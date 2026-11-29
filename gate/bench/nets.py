@@ -222,7 +222,8 @@ VERDICTS = (
     "not run",
 )
 PASSING = frozenset({"caught", "passes"})
-COVERING = frozenset({"caught", "passes", "escaped", "tolerance failed"})  # GATE_COVERED counts these (N1.4, v2)
+# The verdicts that judged a net's test (N1.4, v2): the summary counts them; GATE_COVERED is 1 when any net got one.
+COVERING = frozenset({"caught", "passes", "escaped", "tolerance failed"})
 SUMMARY_ORDER = (
     "caught",
     "passes",
@@ -326,8 +327,17 @@ def summary(counts: Mapping[str, int], wall_s: float) -> str:
 
 
 def covered(counts: Mapping[str, int]) -> int:
-    """GATE_COVERED: the nets whose plant run gave a verdict on the test (N1.4, v2)."""
+    """The nets whose plant run gave a verdict on the test (N1.4, v2); list_covered reads it."""
     return sum(counts.get(word, 0) for word in sorted(COVERING))
+
+
+def list_covered(counts: Mapping[str, int]) -> int:
+    """GATE_COVERED for --judge: 1 when at least one net got a covering verdict, else 0.
+
+    It counts the list files judged, as lawdelta does: verdict.py fails a row whose covered count differs from its
+    expected scope's file count, and the nets rows' scope is gate/nets.json alone, one file.
+    """
+    return 1 if covered(counts) >= 1 else 0
 
 
 # The T2 nets-anchors row (N3): static checks on the working tree, no build, no worktree, no go command.
@@ -811,7 +821,7 @@ def _anchors_main(clock: Callable[[], int]) -> int:
         f"{wall:.2f} s",
         flush=True,
     )
-    rows.covered(len(loaded.nets))
+    rows.covered(1 if loaded.nets else 0)  # the one list judged, as lawdelta; an empty list judges nothing
     return rows.finish(lines)
 
 
@@ -839,7 +849,7 @@ def _judge_main(row_dir: str, budget_s: float, clock: Callable[[], int]) -> int:
         print(f"error: internal: {e}", flush=True)
         return 2
     print(summary(counts, (clock() - begun) / 1e9), flush=True)
-    rows.covered(covered(counts))
+    rows.covered(list_covered(counts))
     return rows.finish(failed)
 
 

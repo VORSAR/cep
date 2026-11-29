@@ -451,6 +451,13 @@ class Lines(unittest.TestCase):
             "not run 9, broken 10; wall 123.5 s",
         )
 
+    def test_judge_covers_its_one_list_only_when_a_net_got_a_covering_verdict(self):
+        # GATE_COVERED for --judge is 1 or 0: verdict.py wants it equal to the expected scope, gate/nets.json alone.
+        self.assertEqual(nets.list_covered({"not run": 3, "unjudged": 2, "stale": 1, "broken": 1}), 0)
+        self.assertEqual(nets.list_covered({}), 0)
+        self.assertEqual(nets.list_covered({"not run": 3, "escaped": 1}), 1)
+        self.assertEqual(nets.list_covered({"caught": 7, "passes": 9}), 1)
+
     def test_covered_sums_the_four(self):
         counts = {
             "caught": 1,
@@ -676,7 +683,7 @@ class Anchors(unittest.TestCase):
         self.assertEqual(len(lines), 3, lines)
         self.assertRegex(lines[0], r"^nets-anchors: 2 nets, 0 retired, 2 plants, 1 stale; \d+\.\d\d s$")
         self.assertEqual(
-            lines[1:], ["GATE_COVERED 2", "failed: net n1 stale: --find occurs 0 times in p/p.go, not exactly once"]
+            lines[1:], ["GATE_COVERED 1", "failed: net n1 stale: --find occurs 0 times in p/p.go, not exactly once"]
         )
         self.assertEqual(code, 1)
 
@@ -761,6 +768,18 @@ class Anchors(unittest.TestCase):
             self.anchors(go_net(), rs=rs), ["plants docs/sprints/s1-1c-7-plants/Y.json: not a batch (a JSON list)"]
         )
         self.assertEqual(sorted(nets.plants(self.root)), [FROM + "0"])
+
+    def test_an_empty_nets_list_covers_nothing(self):
+        # An empty list judges nothing: GATE_COVERED 0, so the gate refuses the vacuous pass (covered != expected 1).
+        code, lines = self.run_main(doc([], []))
+        self.assertRegex(lines[0], r"^nets-anchors: 0 nets, 0 retired, 0 plants, 0 stale; \d+\.\d\d s$")
+        self.assertEqual((code, lines[1:]), (0, ["GATE_COVERED 0"]))
+
+    def test_one_list_with_many_nets_covers_one_file(self):
+        ns = [go_net(), go_net(id="n2", **{"from": FROM + "1"}), go_net(id="n3", **{"from": FROM + "2"})]
+        code, lines = self.run_main(doc(ns, self.plant(ns)))
+        self.assertRegex(lines[0], r"^nets-anchors: 3 nets, 0 retired, 3 plants, 0 stale; \d+\.\d\d s$")
+        self.assertEqual((code, lines[1:]), (0, ["GATE_COVERED 1"]))
 
     def test_the_summary_counts_the_plants(self):
         write(self.root, "docs/sprints/s1-1c-7-plants/P.diff", PATCH)
