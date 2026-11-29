@@ -261,3 +261,198 @@ class Load(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# (control, plant) -> (the verdict under expect "caught", the verdict under expect "passes"), written out by hand
+# from the design note's N1.4 state table: no control is "not run", a control that is not green is "unjudged", no
+# plant run is "not run", then the plant's outcome decides.
+JUDGED = {
+    (None, None): ("not run", "not run"),
+    (None, "red"): ("not run", "not run"),
+    (None, "green"): ("not run", "not run"),
+    (None, "timeout"): ("not run", "not run"),
+    (None, "invalid"): ("not run", "not run"),
+    ("red", None): ("unjudged", "unjudged"),
+    ("red", "red"): ("unjudged", "unjudged"),
+    ("red", "green"): ("unjudged", "unjudged"),
+    ("red", "timeout"): ("unjudged", "unjudged"),
+    ("red", "invalid"): ("unjudged", "unjudged"),
+    ("green", None): ("not run", "not run"),
+    ("green", "red"): ("caught", "tolerance failed"),
+    ("green", "green"): ("escaped", "passes"),
+    ("green", "timeout"): ("timeout", "timeout"),
+    ("green", "invalid"): ("invalid", "invalid"),
+    ("timeout", None): ("unjudged", "unjudged"),
+    ("timeout", "red"): ("unjudged", "unjudged"),
+    ("timeout", "green"): ("unjudged", "unjudged"),
+    ("timeout", "timeout"): ("unjudged", "unjudged"),
+    ("timeout", "invalid"): ("unjudged", "unjudged"),
+    ("invalid", None): ("unjudged", "unjudged"),
+    ("invalid", "red"): ("unjudged", "unjudged"),
+    ("invalid", "green"): ("unjudged", "unjudged"),
+    ("invalid", "timeout"): ("unjudged", "unjudged"),
+    ("invalid", "invalid"): ("unjudged", "unjudged"),
+}
+
+
+class Judge(unittest.TestCase):
+    def test_every_control_plant_and_expect(self):
+        cases = 0
+        for (control, plant), (if_caught, if_passes) in sorted(JUDGED.items(), key=repr):
+            for expect, word in (("caught", if_caught), ("passes", if_passes)):
+                with self.subTest(control=control, plant=plant, expect=expect):
+                    got = nets.judge(control, plant, expect)
+                    self.assertEqual(got, nets.Verdict(word, word in ("caught", "passes")))
+                    cases += 1
+        self.assertEqual(cases, 50)
+
+    def test_stale_overrides_everything(self):
+        for control, plant, expect in (
+            ("green", "red", "caught"),
+            ("green", "green", "passes"),
+            (None, None, "caught"),
+            ("red", "green", "passes"),
+        ):
+            with self.subTest(control=control, plant=plant, expect=expect):
+                self.assertEqual(nets.judge(control, plant, expect, stale="x.go moved"), nets.Verdict("stale", False))
+
+    def test_a_bad_outcome_or_expect_is_a_programming_error(self):
+        for control, plant, expect in (
+            ("blue", "red", "caught"),
+            ("green", "blue", "caught"),
+            ("green", "red", "maybe"),
+            ("green", "red", ""),
+        ):
+            with self.subTest(control=control, plant=plant, expect=expect), self.assertRaises(ValueError):
+                nets.judge(control, plant, expect)
+
+    def test_only_caught_and_passes_pass(self):
+        self.assertEqual(
+            nets.VERDICTS,
+            (
+                "caught",
+                "passes",
+                "escaped",
+                "tolerance failed",
+                "unjudged",
+                "stale",
+                "broken",
+                "timeout",
+                "invalid",
+                "not run",
+            ),
+        )
+        self.assertEqual(nets.PASSING, frozenset({"caught", "passes"}))
+        self.assertEqual(nets.COVERING, frozenset({"caught", "passes", "escaped", "tolerance failed"}))
+        self.assertTrue(nets.judge("green", "red", "caught").passed)
+        self.assertTrue(nets.judge("green", "green", "passes").passed)
+        self.assertFalse(nets.judge("green", "green", "caught").passed)
+        self.assertFalse(nets.judge("green", "red", "passes").passed)
+
+
+def entry(new, pkg):
+    return mutate.Entry(id="n", changes=(), old=new, new=new, pkg=pkg, note="", timeout="2m")
+
+
+class Lines(unittest.TestCase):
+    def test_caught_and_passes(self):
+        self.assertEqual(
+            nets.line("g2-111", "caught", "./p TestX", FROM + "0", "2m", 3.94), "net g2-111 caught (3.9 s)"
+        )
+        self.assertEqual(nets.line("p-1", "passes", "./p TestX", FROM + "0", "2m", 12.0), "net p-1 passes (12.0 s)")
+
+    def test_escaped_and_tolerance_failed(self):
+        self.assertEqual(
+            nets.line("g2-111", "escaped", "./p TestX/a", "d/e.json#0", "2m", 1.0),
+            "net g2-111 escaped: ./p TestX/a passes with its plant from d/e.json#0",
+        )
+        self.assertEqual(
+            nets.line("p-1", "tolerance failed", "./p TestX", "d/p.diff", "2m", 1.0),
+            "net p-1 tolerance failed: ./p TestX fails with its plant from d/p.diff",
+        )
+
+    def test_timeout_and_invalid(self):
+        self.assertEqual(
+            nets.line("g2-111", "timeout", "./p TestX", "s", "120s", None),
+            "net g2-111 timeout: ./p TestX ran past 120s with its plant",
+        )
+        self.assertEqual(
+            nets.line("g2-111", "invalid", "a.b.C.test_d", "s", "2m", 1.0),
+            "net g2-111 invalid: a.b.C.test_d is invalid with its plant (a build or import failure, a skip, or no run)",
+        )
+
+    def test_message_lines(self):
+        for word in ("stale", "broken", "not run", "unjudged"):
+            with self.subTest(word=word):
+                self.assertEqual(
+                    nets.line("g2-111", word, "./p TestX", "s", "2m", None, "the m"), f"net g2-111 {word}: the m"
+                )
+        self.assertEqual(
+            nets.line("g2-111", "not run", "t", "s", "2m", None, "the budget ran out (3 s left, 9 s needed)"),
+            "net g2-111 not run: the budget ran out (3 s left, 9 s needed)",
+        )
+
+    def test_control_reasons(self):
+        self.assertEqual(nets.control_reason("./p TestX", "red", "2m"), "./p TestX fails without its plant")
+        self.assertEqual(
+            nets.control_reason("./p TestX", "timeout", "120s"), "./p TestX ran past 120s without its plant"
+        )
+        self.assertEqual(
+            nets.control_reason("./p TestX/a", "invalid", "2m"),
+            "./p TestX/a is invalid without its plant "
+            "(no run, a skip, a build failure, or a subtest probe not counting one)",
+        )
+        self.assertEqual(
+            nets.line(
+                "g2-111", "unjudged", "./p TestX", "s", "2m", None, nets.control_reason("./p TestX", "red", "2m")
+            ),
+            "net g2-111 unjudged: ./p TestX fails without its plant",
+        )
+
+    def test_target_name(self):
+        sub = entry(mutate.Target(test="TestBreakit", levels=("a", "b_c")), "internal/runtime")
+        self.assertEqual(nets.target_name(sub), "./internal/runtime TestBreakit/a/b_c")
+        top = entry(mutate.Target(test="TestBreakit"), "internal/runtime")
+        self.assertEqual(nets.target_name(top), "./internal/runtime TestBreakit")
+        python = entry(mutate.Target(py="gate.bench.tests.test_nets.Load.test_x"), "")
+        self.assertEqual(nets.target_name(python), "gate.bench.tests.test_nets.Load.test_x")
+
+    def test_summary_zeros_and_order(self):
+        self.assertEqual(
+            nets.summary({}, 0.0),
+            "nets: caught 0, passes 0, escaped 0, tolerance failed 0, unjudged 0, stale 0, timeout 0, invalid 0, "
+            "not run 0, broken 0; wall 0.0 s",
+        )
+        counts = {
+            "broken": 10,
+            "not run": 9,
+            "invalid": 8,
+            "timeout": 7,
+            "stale": 6,
+            "unjudged": 5,
+            "tolerance failed": 4,
+            "escaped": 3,
+            "passes": 2,
+            "caught": 1,
+        }
+        self.assertEqual(
+            nets.summary(counts, 123.456),
+            "nets: caught 1, passes 2, escaped 3, tolerance failed 4, unjudged 5, stale 6, timeout 7, invalid 8, "
+            "not run 9, broken 10; wall 123.5 s",
+        )
+
+    def test_covered_sums_the_four(self):
+        counts = {
+            "caught": 1,
+            "passes": 20,
+            "escaped": 300,
+            "tolerance failed": 4000,
+            "unjudged": 50000,
+            "stale": 50000,
+            "broken": 50000,
+            "timeout": 50000,
+            "invalid": 50000,
+            "not run": 50000,
+        }
+        self.assertEqual(nets.covered(counts), 4321)
+        self.assertEqual(nets.covered({}), 0)
