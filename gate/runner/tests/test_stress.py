@@ -121,6 +121,15 @@ class Timing(support.GateTest):
         self.assertIn("GATE_COVERED 1", out)
         self.assertEqual([line for line in out.splitlines() if line.startswith("failed: ")], [f"failed: {test}: 4/5"])
 
+    def test_a_listed_test_that_skips_is_red_naming_it_skipped(self):
+        test = f"{PLANTS}.plant_skip.Skip.test_skips"
+        code, out, err = self.timing([(test, 2)])
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertIn(f"0/2 {test}", out)  # the witness: both runs reached the test and saw it skip
+        self.assertIn("GATE_COVERED 1", out)
+        failed = [line for line in out.splitlines() if line.startswith("failed: ")]
+        self.assertEqual(failed, [f"failed: {test}: skipped in 2 of 2 runs"])
+
     def test_an_empty_py_list_judges_nothing_and_covers_zero(self):
         code, out, err = self.timing([])
         self.assertEqual((code, err), (0, ""), out)
