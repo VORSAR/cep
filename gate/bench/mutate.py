@@ -173,6 +173,11 @@ class Stale(Refused):
     main() prints it as any refusal (exit 2, `error: refused: <message>`); gate/bench/nets.py reads it as a verdict."""
 
 
+class Dirty(Refused):
+    """A refusal that names a file differing from HEAD: the working tree, not the net, is at fault.
+    main() prints it as any refusal; gate/bench/nets.py refuses the whole judge run with it."""
+
+
 class Internal(Exception):
     """Exit 2: a git step of the run failed, or one of the run's worktrees outlived it."""
 
@@ -494,7 +499,7 @@ def base_text(path: str, rev: str | None = None, label: str = "") -> str:
     if not os.path.isfile(path):
         raise Stale(f"{named} is not a regular file")
     if _git("diff", "--quiet", "HEAD", "--", path).exit != 0:
-        raise Refused(f"{path} differs from HEAD")
+        raise Dirty(f"{path} differs from HEAD")
     with open(path, "rb") as f:
         return f.read().decode("utf-8", errors="surrogateescape")
 
@@ -944,6 +949,30 @@ def run_py(
     return judge_py(result, said, side), result, said
 
 
+def run_args(race: bool = False, cpu: str | None = None) -> argparse.Namespace:
+    """The arguments of a run, exactly the fields the run path reads: _go reads race and cpu; run_py reads none."""
+    return argparse.Namespace(race=race, cpu=cpu)
+
+
+def head_commit() -> str:
+    """HEAD's full commit id."""
+    return _git_ok("rev-parse", "--verify", "HEAD^{commit}").stdout.strip()
+
+
+def pkg_of(spec: Mapping[str, object]) -> str | None:
+    """The Go package directory of a spec as entry derives it: pkg without its leading ./ (never ././), else the
+    directory of the first file the mutation names (a patch's first path), "." for a root file; None for py."""
+    if "py" in spec:
+        return None
+    if spec.get("pkg") is not None:
+        pkg = str(spec["pkg"])
+        while pkg.startswith("./") and len(pkg) > 2:
+            pkg = pkg[2:]
+        return pkg
+    first = parse_patch(str(spec["patch"]))[0][0] if "patch" in spec else str(spec["file"])
+    return os.path.dirname(first) or "."
+
+
 def run_one(
     e: Entry, args: argparse.Namespace, scratch: str, trees: Worktrees, head: str
 ) -> tuple[str, gorun.Result, list[str]]:
@@ -1121,7 +1150,7 @@ def mutate(args: argparse.Namespace) -> tuple[int, list[str]]:
         raise Refused("--race and --cpu apply to go test: not with py")
     if args.cpu is not None and len(args.cpu.split(",")) > 1 and any(e.old.levels or e.new.levels for e in entries):
         raise Refused(f"a subtest with --cpu {args.cpu}: go test runs it once per value")
-    head = _git_ok("rev-parse", "--verify", "HEAD^{commit}").stdout.strip()
+    head = head_commit()
     with tempfile.TemporaryDirectory(prefix="mutate-") as scratch, Worktrees() as trees:
         check_compiled(entries, args.race, trees, head, (args.batch, args.expect) != (None, None))
         if args.expect is not None:
