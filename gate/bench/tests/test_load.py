@@ -15,6 +15,11 @@ from gate import wait
 from gate.bench.tests import support
 from gate.runner import registry
 
+# The load row's slowest recorded CI time, in seconds: its record's duration_ms in W2's burn-in, the dispatched
+# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (92.0, 63.4 and 101.0 s). Its --wall must be at
+# least 3 x this (LoadBudget; PR 2 review, W2A-5).
+SLOWEST_CI_LOAD_S = 101.0
+
 CAP_S = 60
 MODULE = "module example.com/l\n\ngo 1.27\n"
 SOURCE = "package l\n\nfunc One() int { return 1 }\n"
@@ -466,6 +471,14 @@ class LoadBudget(unittest.TestCase):
         self.assertIn("gate/bench/load.py", command)
         wall = float(command[command.index("--wall") + 1])
         self.assertLessEqual(wall + 120, rows[0].timeout_s, f"--wall {wall:g} + 120 s headroom > timeout_s")
+
+    def test_the_load_rows_wall_is_at_least_3_x_its_slowest_ci_run(self):
+        rows = [row for row in registry.load(os.path.join(support.REPO, "gate", "registry.json")) if row.id == "load"]
+        self.assertEqual(len(rows), 1, "'load' not found in gate/registry.json")
+        command = list(rows[0].command)
+        wall = float(command[command.index("--wall") + 1])
+        floor = 3 * SLOWEST_CI_LOAD_S
+        self.assertGreaterEqual(wall, floor, f"--wall {wall:g} < 3 x the slowest CI run {SLOWEST_CI_LOAD_S:g} s")
 
 
 class HogRows(unittest.TestCase):

@@ -4,13 +4,18 @@ import json
 import os
 import subprocess
 import sys
+import unittest
 
-from gate.runner import stress
+from gate.runner import registry, stress
 from gate.runner.tests import support
 
 PLANTS = "gate.runner.testdata.stressplant"
 STRESS = os.path.join(support.GATE, "runner", "stress.py")
 ONCE = f"{PLANTS}.plant_once.Once"
+# The stress row's slowest recorded CI time, in seconds: its record's duration_ms in W2's burn-in, the dispatched
+# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (111.6, 138.1 and 139.1 s). It has no wall flag of
+# its own: its row watchdog (timeout_s) must be at least 3 x this (StressBudget; PR 2 review, W2A-5).
+SLOWEST_CI_STRESS_S = 139.1
 
 
 class Harness(support.GateTest):
@@ -236,3 +241,13 @@ class Hogs(support.GateTest):
     def test_the_default_is_twice_the_cores(self):
         self.assertEqual(stress.hog_count(lambda: 6), 12)
         self.assertEqual(stress.hog_count(lambda: None), 2)
+
+
+class StressBudget(unittest.TestCase):
+    def test_the_stress_rows_timeout_s_is_at_least_3_x_its_slowest_ci_run(self):
+        rows = [row for row in registry.load(os.path.join(support.REPO, "gate", "registry.json")) if row.id == "stress"]
+        self.assertEqual(len(rows), 1, "'stress' not found in gate/registry.json")
+        timeout_s = rows[0].timeout_s
+        floor = 3 * SLOWEST_CI_STRESS_S
+        why = f"timeout_s {timeout_s:g} < 3 x the slowest CI run {SLOWEST_CI_STRESS_S:g} s"
+        self.assertGreaterEqual(timeout_s, floor, why)

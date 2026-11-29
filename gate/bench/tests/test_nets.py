@@ -18,6 +18,10 @@ from gate import wait
 from gate.bench import mutate, nets
 
 FROM = "docs/sprints/s1-1c-7-plants/E1-C3.json#"
+# The nets row's slowest recorded CI time, in seconds: its record's duration_ms in W2's burn-in, the dispatched
+# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (593.6, 784.5 and 631.7 s). Its --budget must be at
+# least 3 x this (Budget; PR 2 review, W2A-5).
+SLOWEST_CI_NETS_S = 784.5
 
 
 def find(**over):
@@ -1103,6 +1107,17 @@ class Budget(LoopBase):
         loaded = nets.load(os.path.join(repo, "gate", "nets.json"))
         self.assertTrue(loaded.nets, "the committed gate/nets.json has no net")
         self.assertGreaterEqual(budget, largest_need(loaded))
+
+    def test_the_nets_budget_is_at_least_3_x_its_slowest_ci_run(self):
+        from gate.runner import registry
+
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        found = [row for row in registry.load(os.path.join(repo, "gate", "registry.json")) if row.id == "nets"]
+        self.assertEqual(len(found), 1, "gate/registry.json has no single nets row")
+        command = list(found[0].command)
+        budget = float(command[command.index("--budget") + 1])
+        floor = 3 * SLOWEST_CI_NETS_S
+        self.assertGreaterEqual(budget, floor, f"--budget {budget:g} < 3 x the slowest CI run {SLOWEST_CI_NETS_S:g} s")
 
     def test_the_largest_need_reads_the_nets_alone_not_a_clean_tree(self):
         # The pin above must not go red for the wrong reason: an uncommitted edit to a file a net plants into.
