@@ -87,7 +87,11 @@ class NetsPlanted(support.DriverTest):
 
         self.assertParityPassed(run, "nets")
         self.assertGateFailed(run)
-        self.assertTrue(self.reason(run).startswith("exit 1: net n1 stale: --find occurs 0 times"), run.stdout)
+        self.assertEqual(
+            self.reason(run),
+            "exit 1: net n1 stale: --find occurs 0 times in internal/clock/clock.go, not exactly once",
+            run.stdout,
+        )
         self.assertIn("net n2 caught", run.row_stdout("nets", "nets"))
 
     def test_a_tolerance_net_that_fails_is_red(self):
@@ -109,6 +113,7 @@ class NetsPlanted(support.DriverTest):
 
         self.assertParityPassed(run, "nets")
         self.assertGateFailed(run)
+        # A prefix only: the seconds in the parentheses vary from run to run.
         self.assertTrue(self.reason(run).startswith("exit 1: net n2 not run: the budget ran out ("), run.stdout)
         self.assertIn("net n1 caught", run.row_file("nets", "nets", "verdicts.txt"))
 
@@ -117,7 +122,11 @@ class NetsPlanted(support.DriverTest):
 
         self.assertParityPassed(run, "nets")
         self.assertGateFailed(run)
-        self.assertTrue(self.reason(run).startswith("exit 1: net n1 escaped: ./internal/clock TestX"), run.stdout)
+        self.assertEqual(
+            self.reason(run),
+            f"exit 1: net n1 escaped: ./internal/clock TestX/a passes with its plant from {FROM}0",
+            run.stdout,
+        )
 
     def test_two_caught_nets_are_green_covering_the_list(self):
         # Two nets, so a count of nets (2) cannot pass for the one list file the scope expects.

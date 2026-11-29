@@ -1469,7 +1469,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_nets_anchors_planted.py",
-          "cases": 6
+          "cases": 7
         }
       ],
       "tiers": [
