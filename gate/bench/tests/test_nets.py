@@ -1017,6 +1017,29 @@ class Budget(LoopBase):
         self.assertEqual(nets.need(plain, "10s"), 160.0)  # 10 + 120 + 30
         self.assertEqual(nets.need(sub, "10s"), 290.0)  # 2 * (10 + 120) + 30
 
+    def test_the_nets_rows_budget_and_its_largest_need_fit_its_timeout_s(self):
+        # N1.6's pin: --budget leaves 300 s of timeout_s for setup, the summary and cleanup, and the committed list's
+        # largest group (control plus one net, a subtest net counting two walls) fits the budget: a row whose one net
+        # cannot fit is red at T2, not at night.
+        from gate.runner import registry
+
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        found = [row for row in registry.load(os.path.join(repo, "gate", "registry.json")) if row.id == "nets"]
+        self.assertEqual(len(found), 1, "gate/registry.json has no single nets row")
+        row = found[0]
+        command = list(row.command)
+        budget = float(command[command.index("--budget") + 1])
+        self.assertLessEqual(budget + 300, row.timeout_s)
+        loaded = nets.load(os.path.join(repo, "gate", "nets.json"))
+        live = [(net, mutate.entry(net.spec, net.timeout)) for net in loaded.nets]
+        self.assertTrue(live, "the committed gate/nets.json has no net")
+        largest = 0.0
+        for group in nets.targets(live):
+            ctl_timeout = max((e.timeout for _, e in group), key=lambda t: mutate.seconds(t, "timeout"))
+            ctl = dataclasses.replace(group[0][1], changes=(), timeout=ctl_timeout)
+            largest = max(largest, nets.need(ctl, ctl_timeout) + max(nets.need(e, e.timeout) for _, e in group))
+        self.assertGreaterEqual(budget, largest)
+
 
 class Verdicts(LoopBase):
     def test_each_verdict_reaches_out_as_it_comes(self):

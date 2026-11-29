@@ -1085,7 +1085,7 @@
         "git",
         ":(glob)gate/proofs/drivers/test_*.py"
       ],
-      "min_wants": 47,
+      "min_wants": 48,
       "lands_in": "S1.1a-1",
       "exclusive": true,
       "command": [
@@ -1406,6 +1406,37 @@
         "gate/runner/stress.py",
         "--timing",
         "gate/timing.json"
+      ]
+    },
+    {
+      "id": "nets",
+      "job": "nets",
+      "tiers": [
+        "nightly"
+      ],
+      "blocking": true,
+      "timeout_s": 3600,
+      "needs": [],
+      "scope": [
+        "tools"
+      ],
+      "expected_scope": [
+        "git",
+        "gate/nets.json"
+      ],
+      "min_wants": 1,
+      "lands_in": "S1.1c-11",
+      "exclusive": false,
+      "command": [
+        "python3.15",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "gate/bench/nets.py",
+        "--judge",
+        "--budget",
+        "3300"
       ]
     }
   ]
