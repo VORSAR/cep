@@ -12,6 +12,7 @@ import unittest
 
 from gate import wait
 from gate.bench.tests import support
+from gate.runner import registry
 
 CAP_S = 60
 MODULE = "module example.com/l\n\ngo 1.27\n"
@@ -398,6 +399,18 @@ class Timing(Base):
         code, out = self.load(["--hogs", "2", "--timing", missing], self.fake_per_test({}))
         self.assertEqual((code, out), (2, f"error: timing.json: cannot read {missing}: No such file or directory\n"))
         self.assertFalse(os.path.exists(self.log))  # no go ran
+
+
+class LoadBudget(unittest.TestCase):
+    """The real load row's --wall plus the 120 s headroom (design note N4.2) fits its timeout_s."""
+
+    def test_the_load_rows_wall_and_its_headroom_fit_its_timeout_s(self):
+        rows = [row for row in registry.load(os.path.join(support.REPO, "gate", "registry.json")) if row.id == "load"]
+        self.assertEqual(len(rows), 1, "'load' not found in gate/registry.json")
+        command = list(rows[0].command)
+        self.assertIn("gate/bench/load.py", command)
+        wall = float(command[command.index("--wall") + 1])
+        self.assertLessEqual(wall + 120, rows[0].timeout_s, f"--wall {wall:g} + 120 s headroom > timeout_s")
 
 
 if __name__ == "__main__":

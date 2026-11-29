@@ -1205,7 +1205,7 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 44,
+      "min_wants": 45,
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_*.py"
@@ -1421,6 +1421,34 @@
       "expected_scope": [
         "go",
         "./internal/playback"
+      ]
+    },
+    {
+      "id": "load",
+      "row": "load",
+      "lands_in": "S1.1c-11",
+      "code": [
+        "gate/bench/gorun.py",
+        "gate/bench/load.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/stress.py",
+        "gate/runner/timing.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_load_planted.py",
+          "cases": 3
+        }
+      ],
+      "tiers": [
+        "nightly"
+      ],
+      "min_wants": 1,
+      "expected_scope": [
+        "git",
+        "gate/timing.json"
       ]
     },
     {
