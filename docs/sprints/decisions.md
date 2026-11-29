@@ -147,6 +147,7 @@
 | 2026-11-27 | [S1.1c-11's plan check](#owner-decisions-2026-11-27--s11c-11s-plan-check) |
 | 2026-11-28 | [S1.1c-11's design (G1)](#owner-decisions-2026-11-28--s11c-11s-design-g1) |
 | 2026-11-28 | [S1.1c-11's PR 1 review](#owner-decisions-2026-11-28--s11c-11s-pr-1-review) |
+| 2026-11-29 | [S1.1c-11's PR 2 review](#owner-decisions-2026-11-29--s11c-11s-pr-2-review) |
 
 ## The decisions
 
@@ -1685,3 +1686,14 @@ Then, after the fix round (green on T2, the T4 lint job and the proofs job), two
    - Rejected: opening PR 1 at once; three more consecutive nightlies.
 5. **`pytests`' watchdog to 1320 s, pinned:** the confirming nightly (run 46124883543, green) ran `pytests` on macOS in 418.6 s, a new slowest, so 1200 s was 2.87×; 1320 s is 3.15×, and a T2 pin holds the watchdog at three times the slowest recorded macOS run.
    - Rejected: opening PR 1 with 1200 s.
+
+### Owner decisions, 2026-11-29 — S1.1c-11's PR 2 review
+
+W2 (lanes A and L: the nets, the timing list, the `load`, `stress`, `nets-anchors` and `nets` rows) was reviewed blind at e501a248 ([architecture](../reviews/s1-1c-11-pr2-architecture.md): no blocker, 6 should-fix, 6 later; [QA](../reviews/s1-1c-11-pr2-qa.md): no blocker, 2 should-fix, 3 later); burn-in nightly 1 (run 46222786584) green on the same head. Three answers.
+
+1. **Every finding is fixed now, all 17, each red first** (≠ R): W2A-1 to -12 and W2Q-1 to -5, the three laters the recommendation would have rejected included — W2A-8 (the anchor check's test declaration matched beyond `(\w+ \*testing\.T)`), W2A-11 (the nightly rows' sharing of a machine outside CI), W2A-12 (one hung timing entry spending the whole load wall).
+   - Recommended: the should-fix and six cheap laters fixed, W2A-8, -11 and -12 rejected with reasons. Rejected: the should-fix only, the laters to S1.1c-15.
+2. **The overflow tests' three neighbours are the recording queue's family** (W2Q-1): `TestCloseStopsAnIdleRecorderItGaveUpOn`, `TestRecorderQueueFullEndsTheRecording` and `TestARecordingThatFallsBehindStops`, count 10 each, beside the two named overflow tests.
+   - Rejected: keeping the two named tests and recording why.
+3. **Design D7 stands:** a list row (`nets`, `nets-anchors`, `load`, `stress`) prints `GATE_COVERED 1` for the one list it judged, `0` for an empty list, as `lawdelta` does; its summary line keeps the real counts.
+   - Rejected: an `expected_scope` kind that counts a JSON list's entries (a gate format change).
