@@ -3,6 +3,7 @@
 import contextlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -526,9 +527,20 @@ class Anchors(unittest.TestCase):
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", "world")
 
-    def anchors(self, *ns):
+    def plant(self, ns, extra=()):
+        """E1-C3.json from the nets' own mutations at their from indexes; gaps and extra are controls."""
+        batch = [{"control": True}] * (1 + max([int(n["from"].rsplit("#", 1)[1]) for n in ns] + [len(extra) - 1]))
+        for n in ns:
+            batch[int(n["from"].rsplit("#", 1)[1])] = {k: n[k] for k in ("file", "find", "replace", "patch") if k in n}
+        write(self.root, "docs/sprints/s1-1c-7-plants/E1-C3.json", json.dumps(batch))
+        return [retired(**{"from": FROM + str(i)}) for i, e in enumerate(batch) if e.get("control")]
+
+    def anchors(self, *ns, rs=None):
+        """With rs None, the plants are the nets' own and every other entry is retired."""
+        if rs is None:
+            rs = self.plant(ns) if ns else []
         with contextlib.chdir(self.root):
-            return nets.anchors(nets.parse(doc(ns)), self.root)
+            return nets.anchors(nets.parse(doc(ns, rs)), self.root)
 
     def edit(self, path, old, new):
         full = os.path.join(self.root, path)
@@ -621,7 +633,7 @@ class Anchors(unittest.TestCase):
     def run_main(self, nets_json):
         write(self.root, "gate/nets.json", nets_json)
         row = os.path.join(self.root, "row")
-        os.mkdir(row)
+        os.makedirs(row, exist_ok=True)
         out = os.path.join(self.root, "main.stdout")
         env = dict(os.environ, GATE_ROW_DIR=row)
         with open(out, "wb") as f:
@@ -639,11 +651,10 @@ class Anchors(unittest.TestCase):
 
     def test_main_prints_the_summary_the_coverage_and_the_failures(self):
         self.edit("p/p.go", "a + b", "b + a")
-        code, lines = self.run_main(
-            doc([go_net(), go_net(id="n2", file="p/p_test.go", find="1, 2", replace="2, 2", **{"from": FROM + "1"})])
-        )
+        ns = [go_net(), go_net(id="n2", file="p/p_test.go", find="1, 2", replace="2, 2", **{"from": FROM + "1"})]
+        code, lines = self.run_main(doc(ns, self.plant(ns)))
         self.assertEqual(len(lines), 3, lines)
-        self.assertRegex(lines[0], r"^nets-anchors: 2 nets, 0 retired, 0 plants, 1 stale; \d+\.\d\d s$")
+        self.assertRegex(lines[0], r"^nets-anchors: 2 nets, 0 retired, 2 plants, 1 stale; \d+\.\d\d s$")
         self.assertEqual(
             lines[1:], ["GATE_COVERED 2", "failed: net n1 stale: --find occurs 0 times in p/p.go, not exactly once"]
         )
@@ -653,4 +664,101 @@ class Anchors(unittest.TestCase):
         code, lines = self.run_main("{}")
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith("error: refused: nets.json: "), lines)
+        self.assertEqual(code, 2)
+
+    # Checks 6-8 (N3 rows 6, 7, 8): the plant directories' inflow and each net's source.
+
+    def test_a_plant_neither_a_net_nor_retired_is_red(self):
+        rs = self.plant([go_net()])
+        self.assertEqual(self.anchors(go_net(), rs=rs), [])
+        rs = self.plant([go_net()], extra=[{}, {}, {}])
+        self.assertEqual(self.anchors(go_net(), rs=rs), [])
+        rs.pop()
+        self.assertEqual(self.anchors(go_net(), rs=rs), [f"plants {FROM}2: neither a net nor retired"])
+
+    def test_a_deleted_net_without_a_retirement_is_red(self):
+        ns = [go_net(), go_net(id="n2", **{"from": FROM + "1"})]
+        rs = self.plant(ns)
+        self.assertEqual(self.anchors(*ns, rs=rs), [])
+        self.assertEqual(self.anchors(ns[0], rs=rs), [f"plants {FROM}1: neither a net nor retired"])
+
+    def test_a_control_may_be_retired_but_not_a_net(self):
+        rs = self.plant([go_net(**{"from": FROM + "1"})])
+        self.assertEqual(rs, [retired(**{"from": FROM + "0"})])
+        self.assertEqual(self.anchors(go_net(**{"from": FROM + "1"}), rs=rs), [])
+        both = [go_net(**{"from": FROM + "1"}), go_net(id="c", **{"from": FROM + "0"})]
+        self.assertEqual(self.anchors(*both, rs=[]), [f"net c: from {FROM}0 is a control, not a plant"])
+
+    def test_an_entry_neither_a_plant_nor_a_control_is_red(self):
+        rs = self.plant([go_net()])
+        write(self.root, "docs/sprints/s1-1c-7-plants/Z.json", json.dumps([{"note": "no mutation"}]))
+        self.assertEqual(
+            self.anchors(go_net(), rs=rs),
+            ["plants docs/sprints/s1-1c-7-plants/Z.json#0: neither a plant nor a control"],
+        )
+        write(self.root, "docs/sprints/s1-1c-7-plants/Z.json", json.dumps({"not": "a list"}))
+        self.assertEqual(
+            self.anchors(go_net(), rs=rs), ["plants docs/sprints/s1-1c-7-plants/Z.json: not a batch (a JSON list)"]
+        )
+
+    def test_a_from_that_names_no_entry_is_red(self):
+        rs = self.plant([go_net()])
+        self.assertEqual(self.anchors(go_net(), rs=rs), [])
+        far = go_net(id="far", **{"from": FROM + "7"})
+        self.assertEqual(self.anchors(go_net(), far, rs=rs), [f"net far: from {FROM}7 names no plant"])
+        self.assertEqual(
+            self.anchors(go_net(), rs=[*rs, retired(**{"from": FROM + "8"})]), [f"retired {FROM}8: names no entry"]
+        )
+
+    def test_a_net_whose_mutation_differs_from_its_source_is_red_unless_reanchored(self):
+        rs = self.plant([go_net()])
+        self.assertEqual(self.anchors(go_net(), rs=rs), [])
+        moved = go_net(replace="Mul(b, a)")
+        self.assertEqual(
+            self.anchors(moved, rs=rs), [f"net n1: its mutation differs from {FROM}0's and it is not marked reanchored"]
+        )
+        self.assertEqual(self.anchors(go_net(replace="Mul(b, a)", reanchored=True), rs=rs), [])
+
+    def test_a_diff_plant_is_a_net_by_its_text(self):
+        source = "docs/sprints/s1-1c-7-plants/P.diff"
+        write(self.root, source, PATCH)
+        net = go_net(id="p1", **{"from": source})
+        for key in ("file", "find", "replace"):
+            del net[key]
+        net["patch"] = PATCH
+        self.assertEqual(self.anchors(net, rs=[]), [])
+        net["patch"] = PATCH.replace("a - b", "b - a")
+        self.assertEqual(
+            self.anchors(net, rs=[]), [f"net p1: its mutation differs from {source}'s and it is not marked reanchored"]
+        )
+        self.assertEqual(self.anchors(rs=[]), [f"plants {source}: neither a net nor retired"])
+
+    def test_the_three_non_plant_files_are_skipped(self):
+        rs = self.plant([go_net()])
+        for name in ("survey-index.json", "naming-prototype.json", "commit-map.json", "Y.json"):
+            write(self.root, f"docs/sprints/s1-1c-7-plants/{name}", json.dumps({"not": "a batch"}))
+        self.assertEqual(
+            self.anchors(go_net(), rs=rs), ["plants docs/sprints/s1-1c-7-plants/Y.json: not a batch (a JSON list)"]
+        )
+        self.assertEqual(sorted(nets.plants(self.root)), [FROM + "0"])
+
+    def test_the_summary_counts_the_plants(self):
+        write(self.root, "docs/sprints/s1-1c-7-plants/P.diff", PATCH)
+        ns = [go_net()]
+        rs = [*self.plant(ns, extra=[{}, {}]), retired(**{"from": "docs/sprints/s1-1c-7-plants/P.diff"})]
+        self.assertEqual(len(nets.plants(self.root)), 3)
+        self.assertEqual(nets.plants(self.root)["docs/sprints/s1-1c-7-plants/P.diff"], PATCH)
+        code, lines = self.run_main(doc(ns, rs))
+        self.assertRegex(lines[0], r"^nets-anchors: 1 nets, 2 retired, 3 plants, 0 stale; \d+\.\d\d s$")
+        self.assertEqual(lines[1:], ["GATE_COVERED 1"])
+        self.assertEqual(code, 0)
+
+    def test_an_internal_failure_is_exit_2(self):
+        code, lines = self.run_main(doc())
+        self.assertEqual((code, lines[1:]), (0, ["GATE_COVERED 0"]))
+        git(self.root, "init", "-q")  # a witness that git ran; now take the repository away
+        shutil.rmtree(os.path.join(self.root, ".git"))
+        code, lines = self.run_main(doc())
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("error: internal: git ls-files exited "), lines)
         self.assertEqual(code, 2)
