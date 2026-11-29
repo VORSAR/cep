@@ -348,7 +348,9 @@ def tracked_files(root: str) -> frozenset[str]:
         data = out.read()
         if done.returncode != 0:
             err.seek(0)
-            raise mutate.Refused(f"git ls-files exited {done.returncode}: {err.read().decode('utf-8', 'replace')}")
+            raise mutate.Internal(
+                f"git ls-files exited {done.returncode}: {err.read().decode('utf-8', 'replace').strip()}"
+            )
     return frozenset(item.decode("utf-8", errors="surrogateescape") for item in data.split(b"\0") if item)
 
 
@@ -520,15 +522,111 @@ def _check(net: Net, root: str, read: Callable[[str, str], str]) -> str:
     return ""
 
 
+PLANT_ROOT = "docs/sprints"
+NON_PLANTS = frozenset({"commit-map.json", "naming-prototype.json", "survey-index.json"})
+MUTATION = ("file", "find", "replace", "patch")
+
+
+def _text(full: str, rel: str) -> str:
+    with open(full, "rb") as f:
+        data = f.read()
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise mutate.Internal(f"{rel}: not UTF-8: {e}") from None
+
+
+def _scan(root: str) -> tuple[dict[str, dict | str], list[tuple[str, str]]]:
+    """Every docs/sprints/*-plants/ entry by name, and (path, line) for each batch that is not a JSON list."""
+    base = os.path.join(root, PLANT_ROOT)
+    if not os.path.isdir(base):
+        return {}, []
+    entries: dict[str, dict | str] = {}
+    refused: list[tuple[str, str]] = []
+    for d in sorted(os.listdir(base)):
+        if not d.endswith("-plants") or not os.path.isdir(os.path.join(base, d)):
+            continue
+        for name in sorted(os.listdir(os.path.join(base, d))):
+            rel = f"{PLANT_ROOT}/{d}/{name}"
+            full = os.path.join(root, rel)
+            if not os.path.isfile(full):
+                continue
+            if name.endswith(".diff"):
+                entries[rel] = _text(full, rel)
+            elif name.endswith(".json") and name not in NON_PLANTS:
+                try:
+                    batch = json.loads(_text(full, rel))
+                except json.JSONDecodeError as e:
+                    raise mutate.Internal(f"{rel}: not UTF-8 JSON: {e}") from None
+                if not isinstance(batch, list):
+                    refused.append((rel, f"plants {rel}: not a batch (a JSON list)"))
+                    continue
+                for i, entry in enumerate(batch):
+                    entries[f"{rel}#{i}"] = entry
+    return dict(sorted(entries.items())), refused
+
+
+def plants(root: str) -> dict[str, dict | str]:
+    """Every plant-directory entry name to its object, or to a .diff's text; sorted by name."""
+    return _scan(root)[0]
+
+
+def _kind(entry: object) -> str:
+    """ "plant", "control" or "" (neither)."""
+    if isinstance(entry, str):
+        return "plant"
+    if isinstance(entry, dict):
+        if entry.get("control") is True:
+            return "control"
+        if ("find" in entry or "patch" in entry) and "control" not in entry:
+            return "plant"
+    return ""
+
+
+def _mutation(entry: Mapping[str, object] | str) -> dict[str, object]:
+    if isinstance(entry, str):
+        return {"patch": entry}
+    return {key: entry[key] for key in MUTATION if key in entry}
+
+
+def _source(net: Net, entries: Mapping[str, dict | str]) -> str:
+    """Checks 7 and 8 for one net: ": ..." for its first failure, "" when both hold."""
+    if net.source not in entries:
+        return f": from {net.source} names no plant"
+    entry = entries[net.source]
+    if _kind(entry) == "control":
+        return f": from {net.source} is a control, not a plant"
+    if not net.reanchored and _mutation(net.spec) != _mutation(entry):
+        return f": its mutation differs from {net.source}'s and it is not marked reanchored"
+    return ""
+
+
 def anchors(nets: Nets, root: str) -> list[str]:
-    """N3's failure lines, in nets.json order, one per net: its first failing check decides."""
+    """N3's failure lines: one per net in nets.json order (checks 7, 8, then 2-5, the first failing deciding), one
+    per failing retirement in file order, then the inflow (check 6) sorted by from."""
     read = reader(root, tracked_files(root))
+    entries, refused = _scan(root)
     lines = []
     for net in nets.nets:
-        if message := _check(net, root, read):
+        if message := _source(net, entries):
+            lines.append(f"net {net.id}{message}")
+        elif message := _check(net, root, read):
             lines.append(f"net {net.id} {message}")
-    # Checks 6-8 (the inflow, every `from` names an entry, a net's mutation equals its source's) go here: next job.
+    for source, _ in nets.retired:
+        if source not in entries:
+            lines.append(f"retired {source}: names no entry")
+    named = {net.source for net in nets.nets} | {source for source, _ in nets.retired}
+    inflow = list(refused)
+    for name, entry in entries.items():
+        if not _kind(entry):
+            inflow.append((name, f"plants {name}: neither a plant nor a control"))
+        elif name not in named:
+            inflow.append((name, f"plants {name}: neither a net nor retired"))
+    lines.extend(text for _, text in sorted(inflow))
     return lines
+
+
+_STALE = re.compile(r"^net \S+ (?:stale|broken): ")
 
 
 def main(argv: list[str], clock: Callable[[], int] = time.monotonic_ns) -> int:
@@ -542,10 +640,16 @@ def main(argv: list[str], clock: Callable[[], int] = time.monotonic_ns) -> int:
         print(f"error: refused: {e}", flush=True)
         return 2
     begun = clock()
-    lines = anchors(loaded, os.getcwd())
+    try:
+        lines = anchors(loaded, os.getcwd())
+        count = len(plants(os.getcwd()))
+    except (mutate.Internal, OSError) as e:
+        print(f"error: internal: {e}", flush=True)
+        return 2
     wall = (clock() - begun) / 1e9
+    stale = sum(1 for text in lines if _STALE.match(text))
     print(
-        f"nets-anchors: {len(loaded.nets)} nets, {len(loaded.retired)} retired, 0 plants, {len(lines)} stale; "
+        f"nets-anchors: {len(loaded.nets)} nets, {len(loaded.retired)} retired, {count} plants, {stale} stale; "
         f"{wall:.2f} s",
         flush=True,
     )
