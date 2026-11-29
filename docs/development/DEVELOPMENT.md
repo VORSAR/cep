@@ -58,7 +58,7 @@ These follow from decided objectives; each names its source.
 - **Deploy-time errors carry line and column**; an unsupported construct is rejected at deploy time, never at match time (O2).
 - **gofmt is not optional**: unformatted code fails T0.
 
-*Go idiom beyond these (naming, error wrapping, generics, iterators) follows the linter's configuration, settled when the gate is built.*
+*Go idiom beyond these (naming, error wrapping, generics, iterators) follows the linter's configuration, settled when the gate is built.* *(Annotated 2026-11-29: names follow [naming.md](naming.md), the owner's naming rules — [S1.1c-12's G1](../sprints/decisions.md#owner-decisions-2026-11-29--s11c-12s-design-g1), decision 2.)*
 
 ---
 

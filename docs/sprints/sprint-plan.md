@@ -368,7 +368,7 @@ The roadmap's MVP strategy (owner, 2026-10-31): one real use case, **the Agent K
 
 ### Status
 
-**Phase 1 in progress: S1.1a-1 to S3.3-2, S1.1c-1 to S1.1c-7 and S1.1c-11 merged (PRs #1–#65), with the re-cut of 2026-11-27 (#62): every name and every test's home before the pattern engine. S1.1c-12, the production names, passed its plan check ([owner](decisions.md#owner-decisions-2026-11-29--s11c-12s-plan-check); [the plan check](s1-1c-12-plan-check.md)): the survey's 230 G5 and G6 findings each get one disposition under a naming guide, and every rename is proven by a type-resolved proof that examines every changed file, built first and broken before any rename → next: W0, the design (the guide, the rename table, the proof note; G1 with the public names), then W1 (the proof, PR 1), W2 (the lane-local renames, PR 2) and W3 (the rest, PR 3); then S1.1c-13, the tests' level, home and name; then S4.1.**
+**Phase 1 in progress: S1.1a-1 to S3.3-2, S1.1c-1 to S1.1c-7 and S1.1c-11 merged (PRs #1–#65), with the re-cut of 2026-11-27 (#62): every name and every test's home before the pattern engine. S1.1c-12, the production names, passed G1 ([owner](decisions.md#owner-decisions-2026-11-29--s11c-12s-design-g1)): the naming guide ([naming.md](../development/naming.md)), the 230-row rename table with its sidecar, and a type-resolved rename proof that examines every changed file, strict for Python ([the design note](s1-1c-12-design.md)) → next: W1 (the proof, lanes TG and TP, then its break-it; PR 1), W2 (six lane-local lanes, 173 rows; PR 2) and W3 (39 cross-lane, file, package and public rows, `io/` → `cepio/`; PR 3); then S1.1c-13, the tests' level, home and name; then S4.1.**
 
 
 

@@ -22,6 +22,8 @@ The full plan is [s1-1c-12-plan-check.md](s1-1c-12-plan-check.md) (v2), drafted 
 
 **The plan check — the owner, 2026-11-29** ([decisions](decisions.md#owner-decisions-2026-11-29--s11c-12s-plan-check); seven answers, all as recommended): the full loop without the semantics panel; a naming guide first; a type-resolved rename proof that examines every changed file, Appendix A's syntactic map replaced and annotated; renames, splits, moves and unexports, the other parts forwarded to S1.1c-15 (G6-31 to S1.1c-13); each lane re-anchors its own nets (a narrow exception to ground rule 17); the public names answered at G1 as one list; the card approved, G0 started.
 
+**The design (G1) — the owner, 2026-11-29** ([decisions](decisions.md#owner-decisions-2026-11-29--s11c-12s-design-g1); nine answers, all as recommended): the Python rename proof strict, with no carve-outs (asked during W0, after the v2 re-check's bypasses); the naming guide approved; decision 3's new-name refusal applied by scope and its leftover scan by object (the plan check's §1 annotated); test-file formatting never blocks a Go rename; a kept string refused in any module with a computed-name lookup; the public names approved as recommended; `io/` → `cepio/` now (ADR-0001, ADR-0008 annotated); G6-6/G6-23's message changes to S1.1c-15; everything found beside the survey and every part the strict rules refuse forwarded to S1.1c-15 with its reason.
+
 **At G0 — 2026-11-29:** main's CI green on #64's merge 24b97361 (the owner's report); on #65's docs-only merge 798a92f5 the owner reports.
 
 ## Done-done
@@ -34,8 +36,8 @@ Entry (G0)   ☑ card complete and approved (the plan check §12; the owner's an
              ☑ plan check reviewed (architect, QA) and answered by the owner
              ☑ test material exists, or making it is an item (the table, the maps and every proof's cases are W0/W1 items, §6–§7)
              ☑ `gate/current-sprint` set, the first commit (cfa2fca5; the record opened after it)
-Design (G1)  ☐ architecture + the-fool findings resolved ☐ QA testability findings resolved
-             ☐ owner decisions recorded (the guide, the word index, the public list) ☐ ADRs written for lasting decisions
+Design (G1)  ☑ architecture + the-fool findings resolved ☑ QA testability findings resolved (DA-1..23, DQ-1..16, NR-1..6, NR2-1..2: each in the design note's tables, v2 to v4)
+             ☑ owner decisions recorded (the guide, the public list, nine answers) ☑ ADRs written for lasting decisions — none new; ADR-0001 and ADR-0008 annotated for `cepio/`
 Build (G2)   ☐ every lane at T2 ☐ T3 combine-check exit 0 (before each integration push for a PR)
              ☐ conformance cases for every construct shipped or changed — n/a (no construct)
              ☐ tests on the real code ☐ every breaker's red test committed
@@ -59,3 +61,10 @@ Exit (G5)    ☐ three PRs, ≤ 100 commits each, merged by the owner
 **G0 — 2026-11-29, on 3e759dcc** (the marker moved, so the `proofs` row ran alone before the next gate: [§10 rule](00-sprint-model.md#10-the-quality-bar) of 2026-11-12):
 - T2 `make check` exit 0 (run 20261129T125609Z-95c12d, wall 238.6 s).
 - `--tier T4 --job proofs` exit 0 (run 20261129T130008Z-066350; `proofs` covered 48, 256.5 s).
+
+**W0 — 2026-11-29, measurements on `main` @ 798a92f5** (scratch programs, the standard library only; each claim the design relies on was run, sprint model §10's "prove a library claim first"):
+- `go list -export -deps -test -json ./...` plus the gc importer type-check the module's 21 packages and all 29 test variants with no error (2 s); `go test -list` 10 s cold, 964 top-level tests. Export data keeps the line, not the column: objects are matched across type-checks by package, name, file and line.
+- A type-checked reference finder gave every Go row's reach (for example `Table.Snapshot`: 88 references, all tests, in three lanes; the survey's graph saw 18).
+- `encoding/json` keys an embedded interface field by its type name and flattens an embedded struct (`w0/jsonspike`); values stored through `atomic.Value` or `context.WithValue` reach `json.Marshal` (the v3 re-check's run) — hence the strict json rule.
+- The re-checks' bypasses ran as code before and after: a class-private attribute's JSON key, a base class's computed dispatch, a `%(k)s` format run, an interface method onto an unlinked type, a `%[1]d` run.
+- Python: 182 test modules, 2,470 test ids, 0.45 s to list; under the strict rules 10 of 87 Python rows lose a part and 3 are forwarded whole; the strict json rule refuses 2 Go field renames (G5-178, G6-37); the test-file exemption returns 8 Go rows.
