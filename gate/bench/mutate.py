@@ -90,7 +90,7 @@ import signal
 import sys
 import tempfile
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import NoReturn
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -501,7 +501,19 @@ def base_text(path: str, rev: str | None = None, label: str = "") -> str:
 
 def changes_of(spec: Mapping[str, object], rev: str | None = None) -> tuple[Change, ...]:
     """The mutation's changed files, on HEAD's file or `rev`'s blob: one from file, find and replace, or one per path
-    of the patch, the hunks of a path named in several ---/+++ pairs merged in order."""
+    of the patch, the hunks of a path named in several ---/+++ pairs merged in order. changes_from's rule, read through
+    base_text at `rev`."""
+    return changes_from(spec, lambda path, label: base_text(path, rev, label))
+
+
+def changes_from(spec: Mapping[str, object], read: Callable[[str, str], str]) -> tuple[Change, ...]:
+    """The mutation's changed files, each read through `read`: one pure rule for both halves (the nightly reads files
+    at HEAD, the PR check reads the working tree). It runs no git and opens no file of its own; every path check, the
+    empty find, find == replace, hunk merging across ---/+++ pairs, and the equal and cancelling hunks live here.
+    `read(path, label)` returns the file's text, or raises Stale (gone, untracked, not a regular file) or Refused;
+    `label` names the file in a refusal, as base_text's does: "" for a patch path, "--file X" for a find. The reader
+    takes the label, unlike the design note's Callable[[str], str], so the "is not a regular file" refusal stays
+    byte-identical for both forms."""
     if "patch" in spec:
         hunks: dict[str, list[tuple[str, str]]] = {}
         for path, found in parse_patch(str(spec["patch"])):
@@ -510,7 +522,7 @@ def changes_of(spec: Mapping[str, object], rev: str | None = None) -> tuple[Chan
         for path, found in hunks.items():
             if any(old == new for old, new in found):
                 raise Refused(f"a plant that changes nothing: a hunk of {path} has the same old and new lines")
-            original = base_text(path, rev)
+            original = read(path, "")
             mutant = apply(path, original, found)
             if mutant == original:
                 raise Refused(f"a plant that changes nothing: {path}'s hunks cancel out")
@@ -523,7 +535,7 @@ def changes_of(spec: Mapping[str, object], rev: str | None = None) -> tuple[Chan
         raise Refused("--find is empty")
     if find == str(spec["replace"]):
         raise Refused("a plant that changes nothing: find equals replace")
-    original = base_text(file, rev, f"--file {file}")
+    original = read(file, f"--file {file}")
     count = _occurrences(original, find)
     if count != 1:
         raise Stale(f"--find occurs {count} times in {file}, not exactly once")
