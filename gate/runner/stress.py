@@ -281,6 +281,7 @@ def _verdict(entry: timing.PyTest, reports: Sequence[dict | None]) -> list[str]:
     """The failure lines for one listed id: its tests are the outcome ids equal to it or under it."""
     appeared: collections.Counter[str] = collections.Counter()
     passed: collections.Counter[str] = collections.Counter()
+    skipped: collections.Counter[str] = collections.Counter()
     for report in reports:
         if report is None:
             continue
@@ -288,12 +289,24 @@ def _verdict(entry: timing.PyTest, reports: Sequence[dict | None]) -> list[str]:
             if test == entry.id or test.startswith(f"{entry.id}."):
                 appeared[test] += 1
                 passed[test] += outcome == PASS
+                skipped[test] += outcome == "skip"
     if not appeared:
         return [f"{entry.id}: selects no test"]
     fewest = min(appeared.values())
     if fewest < entry.runs:
         return [f"{entry.id}: ran {fewest} times, fewer than its runs {entry.runs}"]
-    return [f"{test}: {passed[test]}/{entry.runs}" for test in sorted(appeared) if passed[test] < entry.runs]
+    return [
+        _short(test, passed[test], skipped[test], appeared[test], entry.runs)
+        for test in sorted(appeared)
+        if passed[test] < entry.runs
+    ]
+
+
+def _short(test: str, passes: int, skips: int, appeared: int, runs: int) -> str:
+    """A test whose every non-pass is a skip is named skipped (still red: a skip proves nothing)."""
+    if skips and passes + skips == appeared:
+        return f"{test}: skipped in {skips} of {runs} runs"
+    return f"{test}: {passes}/{runs}"
 
 
 def stress_timing(listed: Sequence[timing.PyTest], *, parallel: int, out_dir: str) -> int:
