@@ -333,7 +333,7 @@ class Timing(Base):
         self.assertEqual(code, 0, out)
         self.assertIn("p TestA: 3/3 under load (hogs 0)\n", out)
         self.assertIn("p TestB: 2/2 under load (hogs 0)\n", out)
-        self.assertIn("GATE_COVERED 2\n", out)
+        self.assertIn("GATE_COVERED 1\n", out)  # the one timing list judged, as gate/timing.json's scope expects
         self.assertEqual(self.failed(out), [], out)
         first, second = self.logged()
         self.assertIn(" test -json -count=3 -run ^TestA$ -timeout ", first)
@@ -380,6 +380,14 @@ class Timing(Base):
         self.assertIn("GATE_COVERED 0\n", out)
         self.assertHogsGone(out)
         self.assertEqual(self.running_fakes(), [], out)
+
+    def test_an_empty_go_list_judges_nothing_and_covers_zero(self):
+        path = self.timing_file([])
+        code, out = self.load(["--hogs", "0", "--timing", path], self.fake_per_test({}))
+        self.assertEqual(code, 0, out)
+        self.assertIn("hogs: 0", out)  # the witness: the timing mode ran
+        self.assertIn("GATE_COVERED 0\n", out)
+        self.assertEqual(self.failed(out), [], out)
 
     def test_timing_with_go_args_is_a_usage_error(self):
         path = self.timing_file([("p", "TestA", 1)])

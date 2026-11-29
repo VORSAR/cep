@@ -19,7 +19,9 @@ under one hog set, runs each go entry in file order as `go test -json -count=<co
 ./<pkg>`, its wall clock the time left of --wall and t that less 60 s (at least 1), printing `<pkg> <test>: k/N under
 load (hogs <n>)`. One `failed:` line per red entry, the first case deciding: killed by the wall clock (every later
 entry then `not run: the wall clock ran out`), selects no test (N = 0), ran fewer than its count, k < N, go test exit
-non-zero. Then GATE_COVERED <entries with N >= 1>; exit 1 when an entry failed, else 0.
+non-zero. Then GATE_COVERED 1 when at least one entry ran (N >= 1), else 0: the one timing list judged, since
+verdict.py wants covered equal to the expected scope's one file (gate/timing.json, as lawdelta's gate/law.json),
+and an empty go list judges nothing, a vacuous pass. Exit 1 when an entry failed, else 0.
 """
 
 import argparse
@@ -208,7 +210,7 @@ def load_timing(args: argparse.Namespace) -> int:
             _print(lines)
             if failure is not None:
                 failures.append(failure)
-    rows.covered(covered)
+    rows.covered(1 if covered else 0)  # the one list file judged; see the module docstring
     return rows.finish(failures)
 
 

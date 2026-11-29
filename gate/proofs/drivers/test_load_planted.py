@@ -13,6 +13,7 @@ from gate.proofs.drivers import support
 HEADER = 'package clock\n\nimport "testing"\n\nvar runs int\n\n'
 ONCE = 'func TestOnce(t *testing.T) {\n\truns++\n\tif runs == 3 {\n\t\tt.Fatal("planted: fails on run 3")\n\t}\n}\n'
 OK = "func TestOK(t *testing.T) {}\n"
+ALSO_OK = "func TestAlsoOK(t *testing.T) {}\n"
 PANICS = 'func TestPanics(t *testing.T) {\n\truns++\n\tif runs == 3 {\n\t\tpanic("planted: panics on run 3")\n\t}\n}\n'
 
 
@@ -56,3 +57,13 @@ class LoadPlanted(support.DriverTest):
         self.assertParityPassed(run, "load")
         self.assertRed(run, "load", "load", "exit 1: internal/clock TestPanics: ran 3 times, fewer than its count 5")
         self.assertIn("internal/clock TestPanics: 2/3 under load (hogs 0)", run.row_stdout("load", "load"))
+
+    def test_a_list_whose_tests_all_pass_is_green(self):
+        # Two entries, so a count of entries (2) cannot pass for the one list file the scope expects.
+        run = self.run_listed(OK + ALSO_OK, [("TestOK", 5), ("TestAlsoOK", 2)])
+
+        self.assertParityPassed(run, "load")
+        self.assertRow(run, "load", "load", True, "covered 1")
+        self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
+        self.assertIn("internal/clock TestOK: 5/5 under load (hogs 0)", run.row_stdout("load", "load"))
+        self.assertIn("internal/clock TestAlsoOK: 2/2 under load (hogs 0)", run.row_stdout("load", "load"))
