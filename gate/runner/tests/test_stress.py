@@ -4,12 +4,34 @@ import json
 import os
 import subprocess
 import sys
+import unittest
 
 from gate.runner import stress
 from gate.runner.tests import support
 
 PLANTS = "gate.runner.testdata.stressplant"
 STRESS = os.path.join(support.GATE, "runner", "stress.py")
+ONCE = "gate.runner.tests.test_stress.plant_once_in_five"
+
+
+def plant_once_in_five():
+    """A planted test failing exactly at its 3rd of 5 runs, by a counter file in TMPDIR (N5 item 4).
+
+    A function, not a module-level TestCase, so the gate's own discovery never runs it; only a timing list that
+    names it does, with TMPDIR set to the world's temporary directory.
+    """
+
+    class Once(unittest.TestCase):
+        def test_third_run_fails(self):
+            path = os.path.join(os.environ["TMPDIR"], "once-counter")
+            with open(path, "a+", encoding="utf-8") as f:
+                f.seek(0)
+                count = len(f.read()) + 1
+                f.write("x")
+            self.assertNotEqual(count, 3, "the planted 3rd run")
+
+    Once.__qualname__ = "plant_once_in_five.Once"
+    return unittest.TestSuite([Once("test_third_run_fails")])
 
 
 class Harness(support.GateTest):
@@ -76,6 +98,64 @@ class Harness(support.GateTest):
         code, _, out, _ = self.harness("gate.runner.testdata.stressplant", runs=2)
         self.assertEqual(code, 1, out)
         self.assertIn("zero is a failure", out)
+
+
+class Timing(support.GateTest):
+    def timing(self, py, *extra, env=None):
+        path = os.path.join(self.root, "timing.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "go": [], "py": [{"id": i, "runs": r} for i, r in py]}, f)
+        argv = [sys.executable, "-I", "-B", "-X", "utf8", STRESS, "--no-hogs", "--out",
+                os.path.join(self.root, "out"), "--timing", path, *extra]  # fmt: skip  # argv grouped by flag
+        code, out, err = support.run_tool(argv, support.REPO, env)
+        return code, out.decode(), err.decode(errors="replace")
+
+    def test_a_timing_list_runs_each_id_its_runs_and_covers_it(self):
+        clean, first = f"{PLANTS}.plant_clean", f"{PLANTS}.plant_order.Order.test_first"
+        code, out, err = self.timing([(clean, 3), (first, 2)])
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn(f"3/3 {clean}.Clean.test_one", out)
+        self.assertIn(f"3/3 {clean}.Clean.test_two", out)
+        self.assertIn(f"2/2 {first}", out)
+        self.assertEqual(out.splitlines()[-1], "GATE_COVERED 2")
+
+    def test_a_listed_id_that_selects_nothing_is_red_naming_it(self):
+        # unittest's loader turns the missing id into a failing _FailedTest, which matches no listed id.
+        clean, missing = f"{PLANTS}.plant_clean", f"{PLANTS}.plant_missing"
+        code, out, err = self.timing([(clean, 2), (missing, 2)])
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertIn("unittest.loader._FailedTest.plant_missing", out)
+        self.assertIn(f"2/2 {clean}.Clean.test_one", out)
+        self.assertIn("GATE_COVERED 1", out)
+        self.assertEqual([line for line in out.splitlines() if line.startswith("failed: ")],
+                         [f"failed: {missing}: selects no test"])  # fmt: skip
+
+    def test_a_test_failing_once_in_n_is_red_with_its_count(self):
+        env = support.base_env()
+        env["TMPDIR"] = self.root
+        code, out, err = self.timing([(ONCE, 5)], env=env)
+        self.assertEqual((code, err), (1, ""), out)
+        with open(os.path.join(self.root, "once-counter"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "xxxxx")  # the witness: five runs reached the test
+        test = f"{ONCE}.Once.test_third_run_fails"
+        self.assertIn(f"why {test}: run 2: AssertionError: 3 == 3 : the planted 3rd run", out)
+        self.assertIn("GATE_COVERED 1", out)
+        self.assertEqual([line for line in out.splitlines() if line.startswith("failed: ")], [f"failed: {test}: 4/5"])
+
+    def test_timing_and_modules_together_are_a_usage_error(self):
+        code, out, err = self.timing([(f"{PLANTS}.plant_clean", 1)], f"{PLANTS}.plant_clean")
+        self.assertEqual((code, out), (2, ""), err)
+        self.assertIn("usage:", err)
+
+    def test_neither_timing_nor_modules_is_a_usage_error(self):
+        code, out, err = support.run_tool([sys.executable, "-I", "-B", "-X", "utf8", STRESS, "--no-hogs"], support.REPO)
+        self.assertEqual((code, out), (2, b""), err)
+        self.assertIn(b"usage:", err)
+
+    def test_a_refused_timing_list_is_exit_2_naming_it(self):
+        code, out, err = self.timing([(f"{PLANTS}.plant_clean", 0)])
+        self.assertEqual((code, err), (2, ""), out)
+        self.assertEqual(out, "error: timing.json: py entry 0: runs must be a positive integer\n")
 
 
 class Child(support.GateTest):

@@ -12,7 +12,7 @@ a class or a method) and its stress runs. Both tuples keep file order.
 
 Every refusal is a LoadError whose message starts "timing.json: ". Checks run in this order and stop at
 the first refusal:
-1. not UTF-8 JSON: <reason>;
+1. not UTF-8 JSON: <reason>; duplicate key <key!r>; <NaN|Infinity|-Infinity> is not JSON;
 2. the top level must be an object with exactly schema, go, py; schema must be 1 (a bool is not an
    integer); go must be a list, py must be a list;
 3. <go|py> entry <i> is not an object (i is 0-based);
@@ -62,6 +62,19 @@ class Timing:
 
 def _refuse(message: str) -> LoadError:
     return LoadError(f"timing.json: {message}")
+
+
+def _refuse_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            raise _refuse(f"duplicate key {key!r}")
+        out[key] = value
+    return out
+
+
+def _refuse_constant(name: str) -> None:
+    raise _refuse(f"{name} is not JSON")
 
 
 def _is_package_dir(value: object) -> bool:
@@ -138,7 +151,7 @@ def _py(entries: list[dict[str, object]]) -> tuple[PyTest, ...]:
 def parse(text: str) -> Timing:
     """Parse the timing list's text; every refusal is raised here."""
     try:
-        doc = json.loads(text)
+        doc = json.loads(text, object_pairs_hook=_refuse_duplicates, parse_constant=_refuse_constant)
     except ValueError as exc:
         raise _refuse(f"not UTF-8 JSON: {exc}") from None
     if type(doc) is not dict or set(doc) != _TOP:
