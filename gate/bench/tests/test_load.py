@@ -13,12 +13,46 @@ import unittest
 
 from gate import wait
 from gate.bench.tests import support
-from gate.runner import registry
+from gate.runner import registry, timing
 
 # The load row's slowest recorded CI time, in seconds: its record's duration_ms in W2's burn-in, the dispatched
-# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (92.0, 63.4 and 101.0 s). Its --wall must be at
-# least 3 x this (LoadBudget; PR 2 review, W2A-5).
+# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (92.0, 63.4 and 101.0 s), and the confirming
+# nightly 46232497662 on 9e9fdf3c (68.9 s). Its --wall must be at least 3 x this (LoadBudget; PR 2 review, W2A-5).
 SLOWEST_CI_LOAD_S = 101.0
+# Each gate/timing.json go entry's wall, in seconds, as load.py printed it (`<pkg> <test>: wall <w> s`) in the
+# confirming nightly 46232497662 on 9e9fdf3c, the first CI run of the per-entry caps (timeout_s; S1.1c-11's record,
+# PR 2 review, W2A-12). Each entry's timeout_s must be at least 3 x its wall here (LoadBudget); a renamed or added
+# entry must be measured in CI and added.
+SLOWEST_CI_ENTRY_S: dict[tuple[str, str], float] = {
+    ("internal/playback", "TestLiveEqualsReplay"): 33.1,
+    ("internal/playback", "TestArrivalRecordingReplaysByteForByte"): 0.7,
+    ("internal/playback", "TestArrivalStampsLiveEventsInArrivalOrder"): 0.7,
+    ("internal/playback", "TestBreakitConcurrentPayloadsReplay"): 0.9,
+    ("internal/playback", "TestBreakitDepthLimitsRoundTrip"): 0.9,
+    ("internal/playback", "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"): 0.7,
+    ("internal/playback", "TestBreakitInvisiblesSlotAsKeyPartReplays"): 0.7,
+    ("internal/playback", "TestBreakitMalformedUTF8PayloadStaysRecordable"): 4.9,
+    ("internal/playback", "TestBreakitRecordsCountsEveryLine"): 0.6,
+    ("internal/playback", "TestBreakitSendBatchIDBeyondTheLine"): 0.7,
+    ("internal/playback", "TestBreakitTableWriteBeyondTheLineIsRefused"): 0.9,
+    ("internal/playback", "TestBreakitTickBeyondYear9999StaysReadable"): 0.8,
+    ("internal/playback", "TestErrorSemanticsTable"): 0.8,
+    ("internal/playback", "TestIngestFlagDeclaredStream"): 0.8,
+    ("internal/playback", "TestIngestFlagUndeclaredStream"): 0.7,
+    ("internal/playback", "TestMultiPartKeysLiveEqualsReplay"): 5.8,
+    ("internal/playback", "TestMultiPartKeysWorkedExamples"): 0.9,
+    ("internal/playback", "TestOverflowDropsTheEventForThatRuleOnly"): 0.8,
+    ("internal/playback", "TestRecorderCallOrder"): 0.8,
+    ("internal/playback", "TestRecorderFailureLeavesDetectionRunning"): 1.1,
+    ("internal/playback", "TestRecorderReplayGivesTheLiveRun"): 0.6,
+    ("internal/playback", "TestRecordingStampsNeverFallBelowTheStart"): 0.7,
+    ("internal/playback", "TestSendPayloadRefusesAWrongTarget"): 0.7,
+    ("internal/playback", "TestARecordingThatOverflowsStaysReadable"): 1.2,
+    ("internal/runtime", "TestAnOverflowedRecordingWritesItsQueuedRecordsThenSettles"): 3.3,
+    ("internal/runtime", "TestCloseStopsAnIdleRecorderItGaveUpOn"): 0.6,
+    ("internal/runtime", "TestRecorderQueueFullEndsTheRecording"): 0.6,
+    ("internal/playback", "TestARecordingThatFallsBehindStops"): 3.6,
+}
 
 CAP_S = 60
 MODULE = "module example.com/l\n\ngo 1.27\n"
@@ -479,6 +513,20 @@ class LoadBudget(unittest.TestCase):
         wall = float(command[command.index("--wall") + 1])
         floor = 3 * SLOWEST_CI_LOAD_S
         self.assertGreaterEqual(wall, floor, f"--wall {wall:g} < 3 x the slowest CI run {SLOWEST_CI_LOAD_S:g} s")
+
+    def test_each_timing_entry_cap_is_at_least_3_x_its_slowest_ci_run(self):
+        entries = timing.load(os.path.join(support.REPO, "gate", "timing.json")).go
+        self.assertTrue(entries, "gate/timing.json lists no go entry")  # the witness: the loop below has entries
+        missing = sorted(f"{e.pkg} {e.test}" for e in entries if (e.pkg, e.test) not in SLOWEST_CI_ENTRY_S)
+        self.assertEqual(
+            missing, [], f"timing entries with no CI wall in SLOWEST_CI_ENTRY_S (measure, then add): {missing}"
+        )
+        for e in entries:
+            wall = SLOWEST_CI_ENTRY_S[(e.pkg, e.test)]
+            with self.subTest(pkg=e.pkg, test=e.test):
+                self.assertGreaterEqual(
+                    e.timeout_s, 3 * wall, f"{e.pkg} {e.test}: timeout_s {e.timeout_s} < 3 x its CI wall {wall:g} s"
+                )
 
 
 class HogRows(unittest.TestCase):
