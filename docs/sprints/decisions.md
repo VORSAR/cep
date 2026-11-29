@@ -148,6 +148,7 @@
 | 2026-11-28 | [S1.1c-11's design (G1)](#owner-decisions-2026-11-28--s11c-11s-design-g1) |
 | 2026-11-28 | [S1.1c-11's PR 1 review](#owner-decisions-2026-11-28--s11c-11s-pr-1-review) |
 | 2026-11-29 | [S1.1c-11's PR 2 review](#owner-decisions-2026-11-29--s11c-11s-pr-2-review) |
+| 2026-11-29 | [S1.1c-11's close-out](#owner-decisions-2026-11-29--s11c-11s-close-out) |
 
 ## The decisions
 
@@ -1697,3 +1698,13 @@ W2 (lanes A and L: the nets, the timing list, the `load`, `stress`, `nets-anchor
    - Rejected: keeping the two named tests and recording why.
 3. **Design D7 stands:** a list row (`nets`, `nets-anchors`, `load`, `stress`) prints `GATE_COVERED 1` for the one list it judged, `0` for an empty list, as `lawdelta` does; its summary line keeps the real counts.
    - Rejected: an `expected_scope` kind that counts a JSON list's entries (a gate format change).
+
+### Owner decisions, 2026-11-29 — S1.1c-11's close-out
+
+After PR #63's and PR #64's merges (rebase, `main` a0ea1afa and 24b97361; `main`'s CI green on both merge commits and main's first scheduled nightly green, the owner reported). Four answers.
+
+1. **The close-out goes up as its own docs PR** (`s1-1c-11/close-out`), as for the sprints before (as recommended).
+   - Rejected: holding it while the owner reads the record first.
+2. **Every gate row's proof driver carries a green case beside its red ones** (from the retro): a driver of red cases only passes for a row that can never pass. At S1.1c-11 four list rows reached the branch unable to pass a clean run (design D7), and no driver noticed (sprint model §10).
+3. **A test asserts only on resources it owns** (from the retro): its own temporary directory or path, never the machine's shared one. At S1.1c-11 a SIGTERM test diffed the system temp dir and failed T2 on a `test_mutate` worktree made beside it (sprint model §10).
+4. **An integration branch is pushed for a burn-in or a pull request only after T3 exits 0** (from the retro), as DEVELOPMENT.md's tier table already says. At S1.1c-11 T3 first ran at G5, on `main` (sprint model §10).

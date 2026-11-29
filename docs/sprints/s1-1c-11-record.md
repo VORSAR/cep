@@ -53,7 +53,7 @@ Verify (G4)  ☑ T4 / CI exit 0, runs complete (#63: run 46128265595, #64: run 4
              ☑ three consecutive green dispatched nightlies per PR (PR 1: 46114653311, 46115572270, 46116481578 on 163935ff, confirming 46124883543 on 4b758d31; PR 2: 46222786584, 46229102774, 46230451356 on e501a248, confirming 46232497662 on 9e9fdf3c)
              ☑ owner's check passed (the owner merged #63, 2026-11-28, and #64, 2026-11-29) ☑ every acceptance line met by its named proof (the table below)
 Exit (G5)    ☑ two PRs, #63 (36 commits) and #64 (51), merged by the owner by rebase (a0ea1afa, 2026-11-28; 24b97361, 2026-11-29)
-             ☐ main CI green on the merge commits; main's first scheduled nightly green (the owner reports)
+             ☑ main CI green on the merge commits (a0ea1afa, 24b97361) and main's first scheduled nightly green (the owner's report, 2026-11-29)
              ☑ sprint record + five-line retro ☑ known issues (none forwarded to or from S1.1c-11) ☑ sprint-plan §Status line
              ☑ documents reconciled (the design note v3: §10, D6, D7; ADR-0015 §2.2 and DEVELOPMENT.md annotated) ☑ memory updated
              ☑ worktrees removed (every S1.1c-11 worktree and branch, local and remote, after an empty `git cherry main`) ☑ points and duration recorded (the retro)
@@ -82,7 +82,7 @@ Exit (G5)    ☑ two PRs, #63 (36 commits) and #64 (51), merged by the owner by 
 2. **Worked —** blind reviews of each wave's combined build. They found that a nightly crash on a `go list` retry, a pin that depended on a clean working tree, and a driver that only proved red would all have reached main; every finding was fixed red first.
 3. **Missed —** two defects reached the branch before review: every list row reported its entry count where the gate's verdict wants one per file in its expected scope (no row could ever pass on a clean night; D7), because each new driver held red cases only; and a SIGTERM test read the shared temp dir, so a `test_mutate` worktree beside it in T2 made it flaky. T3 never ran before an integration push, as DEVELOPMENT.md asks; it ran first on main at G5.
 4. **Friction —** agents that met the deadline sometimes left proof runs owed or wrote code before tests; a briefed test value made one test vacuous (`--wall 60`; the lane caught it); the pre-commit gate's unstaged-change rule defeats per-finding commits on one file.
-5. **Change next sprint** *(proposals for the owner, ground rule 22)* **—**
+5. **Change next sprint** *(proposals for the owner, ground rule 22; all three adopted, [owner, 2026-11-29](decisions.md#owner-decisions-2026-11-29--s11c-11s-close-out), into the sprint model's standing rules)* **—**
    - every gate row's proof driver carries a green case beside its red ones;
    - a test owns every shared resource it asserts on (a temp dir, a fixed path), never the machine's;
    - an integration branch's push for a burn-in or a PR runs T3 first, as DEVELOPMENT.md already says.
