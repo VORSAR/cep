@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from gate import wait
 from gate.bench import mutate
@@ -1072,36 +1073,42 @@ class Echo(unittest.TestCase):
 PY_FIND = "return a + b"
 
 
+def py_repo(case: unittest.TestCase) -> tuple[str, str, dict[str, str]]:
+    """The --py fixture world, owned by `case`: a ceiling, a temporary directory holding a committed repository of the
+    Python calc package and the pytests row's shim. Returns (tmp, repo, env)."""
+    faulthandler.dump_traceback_later(600, exit=True)
+    case.addCleanup(faulthandler.cancel_dump_traceback_later)
+    tmp = tempfile.TemporaryDirectory()
+    case.addCleanup(tmp.cleanup)
+    repo = os.path.join(tmp.name, "repo")
+    os.mkdir(repo)
+    env = {**os.environ, **support.GIT_ENV}
+    support.write(
+        repo,
+        {
+            "pkg/__init__.py": "",
+            "pkg/calc.py": PY_CALC,
+            "pkg/tests/__init__.py": "",
+            "pkg/tests/test_calc.py": PY_TESTS,
+            "pkg/tests/test_two.py": PY_TWO,
+        },
+    )
+    os.makedirs(os.path.join(repo, "gate", "runner"))
+    shutil.copyfile(
+        os.path.join(support.REPO, "gate", "runner", "pyshim.py"),
+        os.path.join(repo, "gate", "runner", "pyshim.py"),
+    )
+    support.git(repo, env, "init", "-q")
+    support.git(repo, env, "add", "-A")
+    support.git(repo, env, "commit", "-q", "-m", "c")
+    return tmp.name, repo, env
+
+
 class PyMode(unittest.TestCase):
     """--py: the unittest id runs under the pytests row's shim in a detached worktree holding the committed plant."""
 
     def setUp(self) -> None:
-        faulthandler.dump_traceback_later(600, exit=True)
-        self.addCleanup(faulthandler.cancel_dump_traceback_later)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = tmp.name
-        self.repo = os.path.join(self.tmp, "repo")
-        os.mkdir(self.repo)
-        self.env = {**os.environ, **support.GIT_ENV}
-        support.write(
-            self.repo,
-            {
-                "pkg/__init__.py": "",
-                "pkg/calc.py": PY_CALC,
-                "pkg/tests/__init__.py": "",
-                "pkg/tests/test_calc.py": PY_TESTS,
-                "pkg/tests/test_two.py": PY_TWO,
-            },
-        )
-        os.makedirs(os.path.join(self.repo, "gate", "runner"))
-        shutil.copyfile(
-            os.path.join(support.REPO, "gate", "runner", "pyshim.py"),
-            os.path.join(self.repo, "gate", "runner", "pyshim.py"),
-        )
-        self.git("init", "-q")
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "c")
+        self.tmp, self.repo, self.env = py_repo(self)
         self.before = self.snapshot()
         self.worktrees = self.git("worktree", "list", "--porcelain")
         self.checked_in_the_test = False
@@ -1803,24 +1810,26 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class HeadCommit(PyMode):
+class HeadCommit(unittest.TestCase):
     """W2A-2: head_commit is HEAD's full commit id, the public name nets.py and mutate's own run share."""
 
     def test_head_commit_is_git_rev_parse_head(self):
-        with contextlib.chdir(self.repo):
+        _, repo, env = py_repo(self)
+        with contextlib.chdir(repo):
             got = mutate.head_commit()
-        self.assertEqual(got, self.git("rev-parse", "HEAD"))
+        self.assertEqual(got, support.git(repo, env, "rev-parse", "HEAD"))
         self.assertRegex(got, r"^[0-9a-f]{40}$")
 
 
-class RunArgs(PyMode):
+class RunArgs(unittest.TestCase):
     """W2A-3: run_args holds exactly the fields the run path reads; run_one runs a real entry through it."""
 
     def test_run_one_through_run_args_runs_a_real_entry(self):
         args = mutate.run_args()
         self.assertEqual(vars(args), {"race": False, "cpu": None})
         spec = {"py": CALC + "test_add", "file": "pkg/calc.py", "find": PY_FIND, "replace": "return a - b"}
-        with contextlib.chdir(self.repo), mutate.Worktrees() as trees, tempfile.TemporaryDirectory() as scratch:
+        _, repo, _ = py_repo(self)
+        with contextlib.chdir(repo), mutate.Worktrees() as trees, tempfile.TemporaryDirectory() as scratch:
             e = mutate.entry(spec, "60s")
             outcome, result, notes = mutate.run_one(e, args, scratch, trees, mutate.head_commit())
         self.assertEqual(outcome, "red", (result, notes))
@@ -1845,3 +1854,24 @@ class PkgOf(unittest.TestCase):
         for spec, want in cases:
             with self.subTest(spec=spec):
                 self.assertEqual(mutate.pkg_of(spec), want)
+
+    def test_entry_takes_its_derived_package_from_pkg_of(self):
+        # One rule: entry's package is pkg_of's, so a second copy of the rule in entry cannot drift from it.
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, **support.GIT_ENV}
+            support.write(tmp, {"x/y.go": "package x\nconst A = 1\n", "root.go": "package w\nconst B = 1\n"})
+            support.git(tmp, env, "init", "-q")
+            support.git(tmp, env, "add", "-A")
+            support.git(tmp, env, "commit", "-q", "-m", "c")
+            specs = (
+                {"file": "x/y.go", "find": "A = 1", "replace": "A = 2", "test": "TestX"},
+                {"file": "root.go", "find": "B = 1", "replace": "B = 2", "test": "TestX"},
+                {"file": "x/y.go", "find": "A = 1", "replace": "A = 2", "test": "TestX", "pkg": "./x"},
+            )
+            with contextlib.chdir(tmp):
+                for spec in specs:
+                    with self.subTest(spec=spec):
+                        self.assertEqual(mutate.entry(spec, "10s").pkg, mutate.pkg_of(spec))
+                derived = specs[0]
+                with mock.patch.object(mutate, "pkg_of", return_value="elsewhere"):
+                    self.assertEqual(mutate.entry(derived, "10s").pkg, "elsewhere")

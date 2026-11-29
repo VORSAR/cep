@@ -596,11 +596,9 @@ def entry(spec: Mapping[str, object], timeout: str, expect: bool = False) -> Ent
     old, new = _side(spec, "old"), _side(spec, "new")
     if bool(old.py) != bool(new.py):
         raise Refused("an entry is all Go or all Python")
-    pkg = None if spec.get("pkg") is None else str(spec["pkg"])
-    while pkg is not None and pkg.startswith("./") and len(pkg) > 2:  # printed as ./<pkg>: never ././
-        pkg = pkg[2:]
-    if new.py and pkg is not None:
+    if new.py and spec.get("pkg") is not None:
         raise Refused("pkg names a Go package: not with py")
+    pkg = None if spec.get("pkg") is None else pkg_of(spec)
     if pkg is not None:
         if not pkg or os.path.isabs(pkg) or ".." in pkg.split("/"):
             raise Refused(f"--pkg {pkg!r} is not a repo-relative directory")
@@ -629,7 +627,7 @@ def entry(spec: Mapping[str, object], timeout: str, expect: bool = False) -> Ent
     elif pkg is None:
         if not changes:
             raise Refused("a Go control entry names its pkg")
-        pkg = os.path.dirname(changes[0].file) or "."
+        pkg = pkg_of(spec)
     note, ident = str(spec.get("note", "")), str(spec.get("id", ""))
     return Entry(ident, changes, old, new, pkg, note, timeout, **extra)
 
@@ -964,10 +962,10 @@ def pkg_of(spec: Mapping[str, object]) -> str | None:
     directory of the first file the mutation names (a patch's first path), "." for a root file; None for py."""
     if "py" in spec:
         return None
-    if spec.get("pkg") is not None:
-        pkg = str(spec["pkg"])
-        while pkg.startswith("./") and len(pkg) > 2:
-            pkg = pkg[2:]
+    pkg = None if spec.get("pkg") is None else str(spec["pkg"])
+    while pkg is not None and pkg.startswith("./") and len(pkg) > 2:  # printed as ./<pkg>: never ././
+        pkg = pkg[2:]
+    if pkg is not None:
         return pkg
     first = parse_patch(str(spec["patch"]))[0][0] if "patch" in spec else str(spec["file"])
     return os.path.dirname(first) or "."

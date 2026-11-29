@@ -650,10 +650,15 @@ USAGE = "error: usage: nets.py --anchors | --judge --budget <seconds>"
 
 
 def need(e: mutate.Entry, timeout: str) -> float:
+    """need_of(timeout, whether the entry's target is a subtest)."""
+    return need_of(timeout, bool(e.new.levels))
+
+
+def need_of(timeout: str, subtest: bool) -> float:
     """seconds(timeout) + mutate.WALL_EXTRA_S + SETUP_S; for a subtest target 2 * (t + WALL_EXTRA_S) + SETUP_S
-    (run_go probes, then runs)."""
+    (run_go probes, then runs). It reads no git and no file: a net alone gives both arguments."""
     t = mutate.seconds(timeout, "timeout")
-    if e.new.levels:
+    if subtest:
         return 2 * (t + mutate.WALL_EXTRA_S) + SETUP_S
     return t + mutate.WALL_EXTRA_S + SETUP_S
 
