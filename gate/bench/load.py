@@ -1,6 +1,7 @@
 """A go test run under CPU hogs, and its per-test pass counts (S1.1c-6 design note §2.3, §3.4).
 
     python3.15 -I -B gate/bench/load.py [--hogs <n>] [--coverprofile <file>] [--wall <seconds>] -- <go test args>
+    python3.15 -I -B gate/bench/load.py [--hogs <n>] [--wall <seconds>] --timing <path>
 
 Starts the hogs (default gate/runner/stress.py's hog_count()), runs `go test -json [-coverprofile=<file>] <args>`
 through gorun with a wall-clock limit (default 3600 s), and stops the hogs whatever happened, a SIGTERM included.
@@ -11,6 +12,14 @@ the `panic:` and FAIL lines of go test's output events (under -json the binary's
 stdout), then the tail of go test's stderr. Exit 0 when every test is N/N with N >= 1 and go test exited 0; 1 when
 a test failed or go test exited non-zero; 2 when no test ran, the wall clock killed the run, or an internal error.
 The last line says which.
+
+With --timing (instead of `-- <go test args>`, and without --coverprofile; S1.1c-11 design note §10) it loads the
+timing list (gate/runner/timing.py; a refused list is exit 2, `error: timing.json: ...`, before any hog starts) and,
+under one hog set, runs each go entry in file order as `go test -json -count=<count> -run ^<test>$ -timeout <t>s
+./<pkg>`, its wall clock the time left of --wall and t that less 60 s (at least 1), printing `<pkg> <test>: k/N under
+load (hogs <n>)`. One `failed:` line per red entry, the first case deciding: killed by the wall clock (every later
+entry then `not run: the wall clock ran out`), selects no test (N = 0), ran fewer than its count, k < N, go test exit
+non-zero. Then GATE_COVERED <entries with N >= 1>; exit 1 when an entry failed, else 0.
 """
 
 import argparse
@@ -19,6 +28,7 @@ import json
 import os
 import signal
 import sys
+import time
 from collections.abc import Iterator, Sequence
 from typing import NoReturn
 
@@ -26,10 +36,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from gate import term
 from gate.bench import gorun
-from gate.runner import stress
+from gate.runner import rows, stress, timing
 
 WALL_S = 3600.0
 TAIL = 20
+PANIC_MARGIN_S = 60
+CLOCK = time.monotonic  # tests may replace it
 
 
 class Error(Exception):
@@ -104,12 +116,17 @@ def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--hogs", type=int)
     parser.add_argument("--coverprofile")
     parser.add_argument("--wall", type=float, default=WALL_S)
+    parser.add_argument("--timing")
     parser.add_argument("go_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     if args.go_args[:1] == ["--"]:
         args.go_args = args.go_args[1:]
-    if not args.go_args:
-        raise Error("no go test arguments after --")
+    if args.timing is not None and args.go_args:
+        raise Error("usage: --timing and -- <go test args> are exclusive")
+    if args.timing is not None and args.coverprofile:
+        raise Error("usage: --coverprofile does not apply to --timing")
+    if args.timing is None and not args.go_args:
+        raise Error("usage: give --timing <path> or -- <go test args>")
     if args.hogs is not None and args.hogs < 0:
         raise Error("--hogs must not be negative")
     if args.wall <= 0:
@@ -147,14 +164,65 @@ def load(args: argparse.Namespace) -> tuple[int, list[str]]:
     return 0, [*lines, f"verdict: every test N/N under load ({len(counts)} tests)"]
 
 
+def _entry(entry: timing.GoTest, left: float, count: int) -> tuple[int, list[str], str | None, bool]:
+    """One go entry run with `left` seconds of wall clock: whether it ran a test, its lines, its failure, and whether
+    the wall clock killed it."""
+    name = f"{entry.pkg} {entry.test}"
+    argv = ["go", "test", "-json", f"-count={entry.count}", "-run", f"^{entry.test}$",
+            "-timeout", f"{max(1, int(left - PANIC_MARGIN_S))}s", f"./{entry.pkg}"]  # fmt: skip  # argv grouped by flag
+    result = gorun.run(argv, cwd=os.getcwd(), timeout_s=left)
+    k, f = tally(result.stdout).get(entry.test, (0, 0))
+    n = k + f
+    lines = [f"{name}: {k}/{n} under load (hogs {count})"]
+    if result.timed_out:
+        return int(n >= 1), lines, f"{name}: killed by the wall clock after {left:g} s", True
+    if n == 0:
+        failure = f"{name}: selects no test"
+    elif n < entry.count:
+        failure = f"{name}: ran {n} times, fewer than its count {entry.count}"
+    elif k < n:
+        failure = f"{name}: {k}/{n} under load"
+    elif result.exit != 0:
+        failure = f"{name}: go test exit {result.exit}"
+    else:
+        return 1, lines, None, False
+    return int(n >= 1), [*lines, *_tail(result)], failure, False
+
+
+def load_timing(args: argparse.Namespace) -> int:
+    """--timing: each listed go test under one hog set (design note §10); exit 0 or 1 by rows.finish."""
+    entries = timing.load(args.timing).go
+    count = stress.hog_count() if args.hogs is None else args.hogs
+    deadline = CLOCK() + args.wall
+    covered, failures, out_of_time = 0, [], False
+    with stress.hogs(count, sys.executable) as procs:
+        _print([f"hogs: {count}, pids {' '.join(str(p) for p in sorted(p.pid for p in procs))}"])
+        for entry in entries:
+            left = deadline - CLOCK()
+            if out_of_time or left <= 0:
+                out_of_time = True
+                failures.append(f"{entry.pkg} {entry.test}: not run: the wall clock ran out")
+                continue
+            ran, lines, failure, out_of_time = _entry(entry, left, count)
+            covered += ran
+            _print(lines)
+            if failure is not None:
+                failures.append(failure)
+    rows.covered(covered)
+    return rows.finish(failures)
+
+
 def main(argv: Sequence[str]) -> int:
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     term.install()
     try:
-        code, lines = load(_parse_args(argv))
+        args = _parse_args(argv)
+        if args.timing is not None:
+            return load_timing(args)
+        code, lines = load(args)
     except Helped:
         return 0
-    except Error as e:
+    except (Error, timing.LoadError) as e:
         code, lines = 2, [f"error: {e}"]
     except BaseException as e:  # every other failure, a stop included, is exit 2 with its reason
         print(f"error: internal error: {type(e).__name__}: {e}", flush=True)

@@ -268,5 +268,137 @@ class DiedOutsideATest(Base):
         self.assertTrue(out.endswith("verdict: below N/N: TestSlow; go test exit 1\n"), out)
 
 
+ONCE_TESTS = """\
+package once
+
+import (
+\t"os"
+\t"testing"
+)
+
+func TestOnce(t *testing.T) {
+\tpath := os.Getenv("LOAD_ONCE_COUNTER")
+\tdone, _ := os.ReadFile(path)
+\tif err := os.WriteFile(path, append(done, 'x'), 0o644); err != nil {
+\t\tt.Fatal(err)
+\t}
+\tif len(done)+1 == 3 {
+\t\tt.Fatal("the planted 3rd run")
+\t}
+}
+"""
+
+
+def passes(test: str, n: int) -> str:
+    return "".join(event("run", test) + event("pass", test) for _ in range(n))
+
+
+class Timing(Base):
+    """load.py --timing: each listed go test under one hog set, its count from the timing list (design note §10)."""
+
+    def timing_file(self, entries: list[tuple[str, str, int]]) -> str:
+        path = os.path.join(self.tmp, "timing.json")
+        go = [{"pkg": pkg, "test": test, "count": count} for pkg, test, count in entries]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "go": go, "py": []}, f)
+        return path
+
+    def fake_per_test(
+        self, outputs: dict[str, str], *, hang: tuple[str, ...] = (), exit_code: int = 0
+    ) -> dict[str, str]:
+        """A fake go that logs its argv, then prints the -json text for the test its `-run ^<Test>$` names; a test in
+        `hang` blocks until stopped."""
+        body = (
+            "import os, signal, sys\n"
+            "args = sys.argv[1:]\n"
+            "test = args[args.index('-run') + 1].strip('^$')\n"
+            f"with open({self.log!r}, 'a', encoding='utf-8') as f:\n"
+            "    f.write(str(os.getpid()) + ' ' + ' '.join(args) + '\\n')\n"
+            f"sys.stdout.write({outputs!r}.get(test, ''))\n"
+            "sys.stdout.flush()\n"
+            f"while test in {hang!r}:\n"
+            "    signal.pause()\n"
+            f"sys.exit({exit_code})\n"
+        )
+        return {**os.environ, "PATH": support.fake_go(self.tmp, body) + os.pathsep + os.environ["PATH"]}
+
+    def failed(self, out: str) -> list[str]:
+        return [line for line in out.splitlines() if line.startswith("failed: ")]
+
+    def test_a_timing_list_runs_each_test_its_count_and_covers_it(self):
+        path = self.timing_file([("p", "TestA", 3), ("p", "TestB", 2)])
+        env = self.fake_per_test({"TestA": passes("TestA", 3), "TestB": passes("TestB", 2)})
+        code, out = self.load(["--hogs", "0", "--timing", path], env)
+        self.assertEqual(code, 0, out)
+        self.assertIn("p TestA: 3/3 under load (hogs 0)\n", out)
+        self.assertIn("p TestB: 2/2 under load (hogs 0)\n", out)
+        self.assertIn("GATE_COVERED 2\n", out)
+        self.assertEqual(self.failed(out), [], out)
+        first, second = self.logged()
+        self.assertIn(" test -json -count=3 -run ^TestA$ -timeout ", first)
+        self.assertTrue(first.endswith("s ./p"), first)
+        self.assertIn(" test -json -count=2 -run ^TestB$ -timeout ", second)
+
+    def test_a_listed_test_that_selects_nothing_is_red_naming_it(self):
+        path = self.timing_file([("p", "TestA", 2), ("p", "TestGone", 2)])
+        code, out = self.load(["--hogs", "0", "--timing", path], self.fake_per_test({"TestA": passes("TestA", 2)}))
+        self.assertEqual(code, 1, out)
+        self.assertIn("p TestA: 2/2 under load (hogs 0)\n", out)
+        self.assertIn("GATE_COVERED 1\n", out)
+        self.assertEqual(self.failed(out), ["failed: p TestGone: selects no test"], out)
+
+    def test_a_test_failing_once_in_n_is_red_with_its_count(self):
+        module = os.path.join(self.tmp, "mod")
+        support.write(module, {"go.mod": MODULE, "once/once_test.go": ONCE_TESTS})
+        counter = os.path.join(self.tmp, "once-counter")
+        path = self.timing_file([("once", "TestOnce", 5)])
+        code, out = self.load(["--hogs", "0", "--timing", path], {**os.environ, "LOAD_ONCE_COUNTER": counter}, module)
+        self.assertEqual(code, 1, out)
+        with open(counter, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "xxxxx", out)  # the witness: five runs reached the test
+        self.assertIn("once TestOnce: 4/5 under load (hogs 0)\n", out)
+        self.assertEqual(self.failed(out), ["failed: once TestOnce: 4/5 under load"], out)
+
+    def test_a_test_that_panics_mid_count_is_red_ran_fewer(self):
+        died = passes("TestA", 2) + event("run", "TestA") + event("output", None, "panic: boom\n") + event("fail")
+        path = self.timing_file([("p", "TestA", 5)])
+        code, out = self.load(["--hogs", "0", "--timing", path], self.fake_per_test({"TestA": died}, exit_code=1))
+        self.assertEqual(code, 1, out)
+        self.assertIn("p TestA: 2/3 under load (hogs 0)\n", out)
+        self.assertIn("\n  panic: boom\n", out)
+        self.assertEqual(self.failed(out), ["failed: p TestA: ran 3 times, fewer than its count 5"], out)
+
+    def test_the_wall_clock_running_out_names_the_rest_not_run(self):
+        path = self.timing_file([("p", "TestA", 1), ("p", "TestB", 1)])
+        env = self.fake_per_test({"TestB": passes("TestB", 1)}, hang=("TestA",))
+        code, out = self.load(["--hogs", "2", "--wall", "2", "--timing", path], env)
+        self.assertEqual(code, 1, out)
+        first, second = self.failed(out)
+        self.assertRegex(first, r"^failed: p TestA: killed by the wall clock after [0-9.]+ s$")
+        self.assertEqual(second, "failed: p TestB: not run: the wall clock ran out")
+        self.assertIn("GATE_COVERED 0\n", out)
+        self.assertHogsGone(out)
+        self.assertEqual(self.running_fakes(), [], out)
+
+    def test_timing_with_go_args_is_a_usage_error(self):
+        path = self.timing_file([("p", "TestA", 1)])
+        env = self.fake_per_test({"TestA": passes("TestA", 1)})
+        for argv in (["--timing", path, "--", "./..."], ["--coverprofile", "c.prof", "--timing", path], []):
+            with self.subTest(argv=argv):
+                code, out = self.load(["--hogs", "0", *argv], env)
+                self.assertEqual(code, 2, out)
+                self.assertTrue(out.startswith("error: usage: "), out)
+        self.assertFalse(os.path.exists(self.log))  # no go ran
+
+    def test_a_refused_timing_list_is_exit_2_before_any_hog(self):
+        path = self.timing_file([("p", "TestA", 0)])
+        code, out = self.load(["--hogs", "2", "--timing", path], self.fake_per_test({}))
+        self.assertEqual((code, out), (2, "error: timing.json: go entry 0: count must be a positive integer\n"))
+        missing = os.path.join(self.tmp, "absent.json")
+        code, out = self.load(["--hogs", "2", "--timing", missing], self.fake_per_test({}))
+        self.assertEqual((code, out), (2, f"error: timing.json: cannot read {missing}: No such file or directory\n"))
+        self.assertFalse(os.path.exists(self.log))  # no go ran
+
+
 if __name__ == "__main__":
     unittest.main()
