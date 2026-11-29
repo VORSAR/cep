@@ -1439,7 +1439,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_load_planted.py",
-          "cases": 3
+          "cases": 4
         }
       ],
       "tiers": [
@@ -1497,7 +1497,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_stress_planted.py",
-          "cases": 2
+          "cases": 3
         }
       ],
       "tiers": [

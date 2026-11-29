@@ -10,7 +10,9 @@ loads the machine meanwhile. The harness prints per-test pass counts; below runs
 
 With --timing (S1.1c-11 §10) the timing list's py ids run instead, grouped by their runs in order of first
 appearance, one stress per group. Per listed id it is red when the id selects no test, ran fewer than its runs,
-or a test of it passed fewer than its runs; then GATE_COVERED counts the ids that selected a test.
+or a test of it passed fewer than its runs; then GATE_COVERED is 1 when at least one id selected a test, else 0:
+the one timing list judged, since verdict.py wants covered equal to the expected scope's one file
+(gate/timing.json, as lawdelta's gate/law.json), and an empty py list judges nothing, a vacuous pass.
 """
 
 import argparse
@@ -313,7 +315,7 @@ def stress_timing(listed: Sequence[timing.PyTest], *, parallel: int, out_dir: st
         lines = _verdict(entry, reports[entry.runs])
         covered += lines != [f"{entry.id}: selects no test"]
         failures.extend(lines)
-    rows.covered(covered)
+    rows.covered(1 if covered else 0)  # the one list file judged; see the module docstring
     return rows.finish(failures)
 
 

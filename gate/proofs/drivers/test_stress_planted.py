@@ -21,7 +21,10 @@ ONCE = (
     + '            f.write(b"x")\n'
     + "        self.assertNotEqual(os.path.getsize(COUNTER), 3, 'planted: fails on run 3')\n"
 )
-STEADY = "import unittest\n\n\nclass Steady(unittest.TestCase):\n    def test_steady(self):\n        pass\n"
+STEADY = (
+    "import unittest\n\n\nclass Steady(unittest.TestCase):\n    def test_steady(self):\n        pass\n"
+    + "\n\nclass Calm(unittest.TestCase):\n    def test_calm(self):\n        pass\n"
+)
 
 
 def stress_row() -> dict:
@@ -57,3 +60,13 @@ class StressPlanted(support.DriverTest):
         self.assertParityPassed(run, "stress")
         self.assertRed(run, "stress", "stress", "exit 1: planted.gone: selects no test")
         self.assertIn("3/3 planted.steady.Steady.test_steady", run.row_stdout("stress", "stress"))
+
+    def test_a_list_whose_ids_all_pass_is_green(self):
+        # Two ids, so a count of ids (2) cannot pass for the one list file the scope expects.
+        run = self.run_listed([("planted.steady.Steady", 3), ("planted.steady.Calm", 2)])
+
+        self.assertParityPassed(run, "stress")
+        self.assertRow(run, "stress", "stress", True, "covered 1")
+        self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
+        self.assertIn("3/3 planted.steady.Steady.test_steady", run.row_stdout("stress", "stress"))
+        self.assertIn("2/2 planted.steady.Calm.test_calm", run.row_stdout("stress", "stress"))

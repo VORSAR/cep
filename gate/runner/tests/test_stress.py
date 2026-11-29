@@ -96,7 +96,7 @@ class Timing(support.GateTest):
         self.assertIn(f"3/3 {clean}.Clean.test_one", out)
         self.assertIn(f"3/3 {clean}.Clean.test_two", out)
         self.assertIn(f"2/2 {first}", out)
-        self.assertEqual(out.splitlines()[-1], "GATE_COVERED 2")
+        self.assertEqual(out.splitlines()[-1], "GATE_COVERED 1")  # the one timing list judged
 
     def test_a_listed_id_that_selects_nothing_is_red_naming_it(self):
         # unittest's loader turns the missing id into a failing _FailedTest, which matches no listed id.
@@ -120,6 +120,12 @@ class Timing(support.GateTest):
         self.assertIn(f"why {test}: run 2: AssertionError: 3 == 3 : the planted 3rd run", out)
         self.assertIn("GATE_COVERED 1", out)
         self.assertEqual([line for line in out.splitlines() if line.startswith("failed: ")], [f"failed: {test}: 4/5"])
+
+    def test_an_empty_py_list_judges_nothing_and_covers_zero(self):
+        code, out, err = self.timing([])
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(out.splitlines()[-1], "GATE_COVERED 0")
+        self.assertEqual([line for line in out.splitlines() if line.startswith("failed: ")], [], out)
 
     def test_timing_and_modules_together_are_a_usage_error(self):
         code, out, err = self.timing([(f"{PLANTS}.plant_clean", 1)], f"{PLANTS}.plant_clean")
