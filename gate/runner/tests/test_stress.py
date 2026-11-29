@@ -106,8 +106,8 @@ class Timing(support.GateTest):
         self.assertIn("unittest.loader._FailedTest.plant_missing", out)
         self.assertIn(f"2/2 {clean}.Clean.test_one", out)
         self.assertIn("GATE_COVERED 1", out)
-        self.assertEqual([line for line in out.splitlines() if line.startswith("failed: ")],
-                         [f"failed: {missing}: selects no test"])  # fmt: skip
+        failed = [line for line in out.splitlines() if line.startswith("failed: ")]
+        self.assertEqual(failed, [f"failed: {missing}: selects no test"])
 
     def test_a_test_failing_once_in_n_is_red_with_its_count(self):
         env = support.base_env()
