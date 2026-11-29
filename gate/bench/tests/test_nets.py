@@ -2,15 +2,18 @@
 
 import contextlib
 import dataclasses
+import faulthandler
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
 import unittest.mock
 
+from gate import wait
 from gate.bench import mutate, nets
 
 FROM = "docs/sprints/s1-1c-7-plants/E1-C3.json#"
@@ -1109,3 +1112,150 @@ class UnwritableVerdicts(unittest.TestCase):
                 text = f.read().decode("utf-8", errors="replace")
         self.assertEqual(done.returncode, 2, text)
         self.assertIn("error: internal: ", text)
+
+
+# TestFast fails at once under its plant (A = 11); TestSlow blocks only under its plant (A = 12), so its control is
+# green and quick while its plant run outlives the test's SIGTERM.
+SIGTERM_TEST = """\
+package p
+
+import (
+\t"testing"
+\t"time"
+)
+
+func TestFast(t *testing.T) {
+\tif A != 1 {
+\t\tt.Fatal("planted")
+\t}
+}
+
+func TestSlow(t *testing.T) {
+\tif A == 12 {
+\t\ttime.Sleep(time.Hour)
+\t}
+}
+"""
+
+
+def ps_rows():
+    """(pid, ppid, pgid, command) of every process, read from ps."""
+    done = subprocess.run(
+        ["ps", "-A", "-o", "pid=,ppid=,pgid=,command="],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=30,
+        check=True,
+    )
+    rows = []
+    for text in done.stdout.decode("utf-8", errors="replace").splitlines():
+        parts = text.split(None, 3)
+        if len(parts) >= 3:
+            rows.append((int(parts[0]), int(parts[1]), int(parts[2]), parts[3] if len(parts) == 4 else ""))
+    return rows
+
+
+def descendants(root_pid):
+    """The rows of root_pid's descendants (not root_pid itself)."""
+    rows = ps_rows()
+    kids = {}
+    for row in rows:
+        kids.setdefault(row[1], []).append(row)
+    found, todo = [], [root_pid]
+    while todo:
+        for row in kids.get(todo.pop(), []):
+            found.append(row)
+            todo.append(row[0])
+    return sorted(found)
+
+
+class Sigterm(unittest.TestCase):
+    """N1.5's SIGTERM paragraph, N1.4 counter-example 11: the first TERM ends --judge with the verdicts written so far
+    kept, its worktree removed and no go test left running."""
+
+    def setUp(self):
+        faulthandler.dump_traceback_later(600, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = os.path.realpath(tmp.name)
+        self.groups = set()
+        self.addCleanup(self.kill_groups)
+
+    def kill_groups(self):
+        for pgid in sorted(self.groups):
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(pgid, signal.SIGKILL)
+
+    def live_in_groups(self):
+        return sorted(row for row in ps_rows() if row[2] in self.groups)
+
+    def test_a_sigterm_keeps_earlier_verdicts_and_leaves_no_worktree(self):
+        repo = os.path.join(self.root, "repo")
+        write(repo, "go.mod", "module example.invalid/w\n\ngo 1.21\n")
+        write(repo, "p/p.go", LOOP_GO)
+        write(repo, "p/p_test.go", SIGTERM_TEST)
+        ns = [loop_net("n1", "TestFast", "A = 11", n=0), loop_net("n2", "TestSlow", "A = 12", timeout="600s", n=1)]
+        write(repo, "gate/nets.json", doc(ns, []))
+        git(repo, "init", "-q")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "world")
+        row = os.path.join(self.root, "row")
+        os.mkdir(row)
+        verdicts = os.path.join(row, "verdicts.txt")
+        temp = tempfile.gettempdir()
+
+        def worktree_dirs():
+            return {name for name in os.listdir(temp) if name.startswith("mutate-wt-")}
+
+        before = worktree_dirs()
+        out = os.path.join(self.root, "main.stdout")
+        argv = [sys.executable, "-I", "-B", "-X", "utf8", os.path.join(REPO, "gate/bench/nets.py")]
+        with open(out, "wb") as f:
+            proc = subprocess.Popen(
+                [*argv, "--judge", "--budget", "1200"],
+                cwd=repo,
+                env=dict(os.environ, GATE_ROW_DIR=row),
+                stdin=subprocess.DEVNULL,
+                stdout=f,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        self.groups.add(proc.pid)
+        self.addCleanup(proc.wait, 60)
+        self.addCleanup(self.kill_groups)
+
+        def caught():
+            with contextlib.suppress(FileNotFoundError), open(verdicts, encoding="utf-8") as v:
+                return any(text.startswith("net n1 caught") for text in v)
+            return False
+
+        def slow_running():
+            rows = descendants(proc.pid)
+            self.groups.update(r[2] for r in rows)
+            return [r for r in rows if "TestSlow" in r[3]]
+
+        wait.until("verdicts.txt to hold net n1 caught", caught, cap_s=120)
+        wait.until("a go test for TestSlow's plant in the run", slow_running, cap_s=120)
+        self.assertNotEqual(self.live_in_groups(), [])  # the witness: the group check sees the live run
+        self.assertNotEqual(worktree_dirs() - before, set())  # the witness: the run made its worktree
+        proc.send_signal(signal.SIGTERM)
+        code = proc.wait(timeout=60)
+        with open(out, "rb") as f:
+            text = f.read().decode("utf-8", errors="replace")
+        self.assertNotEqual(code, 0, text)
+        with open(verdicts, encoding="utf-8") as v:
+            self.assertIn("net n1 caught", v.read(), text)
+        listed = subprocess.run(
+            ["git", "-C", repo, "worktree", "list", "--porcelain"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=30,
+            check=True,
+        ).stdout.decode("utf-8", errors="replace")
+        self.assertEqual([t for t in listed.splitlines() if t.startswith("worktree ")], [f"worktree {repo}"], text)
+        self.assertEqual(worktree_dirs() - before, set(), text)
+        try:
+            wait.until("the run's process groups to empty", lambda: not self.live_in_groups(), cap_s=10)
+        except wait.WaitTimeout:
+            self.fail(f"left running: {self.live_in_groups()}\n{text}")
