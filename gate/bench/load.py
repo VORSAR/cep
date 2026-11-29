@@ -16,10 +16,13 @@ The last line says which.
 With --timing (instead of `-- <go test args>`, and without --coverprofile; S1.1c-11 design note §10) it loads the
 timing list (gate/runner/timing.py; a refused list is exit 2, `error: timing.json: ...`, before any hog starts) and,
 under one hog set, runs each go entry in file order as `go test -json -count=<count> -run ^<test>$ -timeout <t>s
-./<pkg>`, its wall clock the time left of --wall and t that less 60 s (at least 1), printing `<pkg> <test>: k/N under
-load (hogs <n>)`. One `failed:` line per red entry, the first case deciding: killed by the wall clock (every later
-entry then `not run: the wall clock ran out`), selects no test (N = 0), ran fewer than its count, k < N, go test exit
-non-zero. Then GATE_COVERED 1 when at least one entry ran (N >= 1), else 0: the one timing list judged, since
+./<pkg>`, t = min(timeout_s, time left of --wall less 60 s) (at least 1) and its wall clock min(time left, timeout_s +
+120 s), so go's own -timeout panic comes first and the wall clock is the backstop: one hung entry spends its own cap,
+not the night's wall. It prints `<pkg> <test>: k/N under load (hogs <n>)`, then `<pkg> <test>: wall <w> s`, the
+entry's measured wall. One `failed:` line per red entry, the first case deciding: killed by the wall clock (the later
+entries still run while --wall has time left; once --wall runs out, each is `not run: the wall clock ran out`),
+selects no test (N = 0), ran fewer than its count, k < N, go test exit non-zero. Then GATE_COVERED 1 when at least
+one entry ran (N >= 1), else 0: the one timing list judged, since
 verdict.py wants covered equal to the expected scope's one file (gate/timing.json, as lawdelta's gate/law.json),
 and an empty go list judges nothing, a vacuous pass. Exit 1 when an entry failed, else 0.
 """
@@ -167,17 +170,21 @@ def load(args: argparse.Namespace) -> tuple[int, list[str]]:
 
 
 def _entry(entry: timing.GoTest, left: float, count: int) -> tuple[int, list[str], str | None, bool]:
-    """One go entry run with `left` seconds of wall clock: whether it ran a test, its lines, its failure, and whether
-    the wall clock killed it."""
+    """One go entry run with `left` seconds of --wall: whether it ran a test, its lines, its failure, and whether
+    --wall ran out under it (its wall clock was the time left, not its own cap)."""
     name = f"{entry.pkg} {entry.test}"
+    go_timeout = max(1, int(min(entry.timeout_s, left - PANIC_MARGIN_S)))
+    wall = min(left, entry.timeout_s + PANIC_MARGIN_S + 60)
     argv = ["go", "test", "-json", f"-count={entry.count}", "-run", f"^{entry.test}$",
-            "-timeout", f"{max(1, int(left - PANIC_MARGIN_S))}s", f"./{entry.pkg}"]  # fmt: skip  # argv grouped by flag
-    result = gorun.run(argv, cwd=os.getcwd(), timeout_s=left)
+            "-timeout", f"{go_timeout}s", f"./{entry.pkg}"]  # fmt: skip  # argv grouped by flag
+    start = CLOCK()
+    result = gorun.run(argv, cwd=os.getcwd(), timeout_s=wall)
+    took = CLOCK() - start
     k, f = tally(result.stdout).get(entry.test, (0, 0))
     n = k + f
-    lines = [f"{name}: {k}/{n} under load (hogs {count})"]
+    lines = [f"{name}: {k}/{n} under load (hogs {count})", f"{name}: wall {took:.1f} s"]
     if result.timed_out:
-        return int(n >= 1), lines, f"{name}: killed by the wall clock after {left:g} s", True
+        return int(n >= 1), lines, f"{name}: killed by the wall clock after {wall:g} s", wall >= left
     if n == 0:
         failure = f"{name}: selects no test"
     elif n < entry.count:
