@@ -86,6 +86,18 @@ class Refuses(unittest.TestCase):
             timing.parse("{not json")
         self.assertTrue(str(cm.exception).startswith("timing.json: not UTF-8 JSON: "), cm.exception)
 
+    def test_a_missing_file_is_refused_naming_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "absent.json")
+            with self.assertRaises(timing.LoadError) as cm:
+                timing.load(path)
+        self.assertEqual(str(cm.exception), f"timing.json: cannot read {path}: No such file or directory")
+
+    def test_a_directory_is_refused_naming_it(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(timing.LoadError) as cm:
+            timing.load(tmp)
+        self.assertEqual(str(cm.exception), f"timing.json: cannot read {tmp}: Is a directory")
+
     def test_a_file_that_is_not_utf8_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "timing.json")
