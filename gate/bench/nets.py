@@ -197,3 +197,126 @@ def load(path: str = PATH) -> Nets:
     except UnicodeDecodeError as e:
         raise _refuse(f"not UTF-8 JSON: {e}") from None
     return parse(text)
+
+
+# The judge's pure half (N1.4): every control and plant outcome to its verdict, and the exact lines the run prints.
+
+VERDICTS = (
+    "caught",
+    "passes",
+    "escaped",
+    "tolerance failed",
+    "unjudged",
+    "stale",
+    "broken",
+    "timeout",
+    "invalid",
+    "not run",
+)
+PASSING = frozenset({"caught", "passes"})
+COVERING = frozenset({"caught", "passes", "escaped", "tolerance failed"})  # GATE_COVERED counts these (N1.4, v2)
+SUMMARY_ORDER = (
+    "caught",
+    "passes",
+    "escaped",
+    "tolerance failed",
+    "unjudged",
+    "stale",
+    "timeout",
+    "invalid",
+    "not run",
+    "broken",
+)
+_PLANT = {  # plant outcome -> (verdict under expect "caught", verdict under expect "passes")
+    "red": ("caught", "tolerance failed"),
+    "green": ("escaped", "passes"),
+    "timeout": ("timeout", "timeout"),
+    "invalid": ("invalid", "invalid"),
+}
+
+
+@dataclasses.dataclass(frozen=True)
+class Verdict:
+    word: str  # one of VERDICTS
+    passed: bool  # word in PASSING
+
+
+def _verdict(word: str) -> Verdict:
+    return Verdict(word, word in PASSING)
+
+
+def judge(control: str | None, plant: str | None, expect: str, stale: str = "") -> Verdict:
+    """control and plant are mutate outcomes ("red", "green", "timeout", "invalid": mutate.OUTCOMES) or None (not run).
+
+    An unknown outcome or expect raises ValueError: a programming error, not a verdict.
+    """
+    for name, outcome in (("control", control), ("plant", plant)):
+        if outcome is not None and outcome not in mutate.OUTCOMES:
+            raise ValueError(f"judge: unknown {name} outcome {outcome!r}")
+    if expect not in EXPECTS:
+        raise ValueError(f"judge: unknown expect {expect!r}")
+    if stale:
+        return _verdict("stale")
+    if control is None:
+        return _verdict("not run")
+    if control != "green":
+        return _verdict("unjudged")
+    if plant is None:
+        return _verdict("not run")
+    return _verdict(_PLANT[plant][EXPECTS.index(expect)])
+
+
+def target_name(e: mutate.Entry) -> str:
+    """`./<pkg> <test>[/<subtest levels joined by />]` for Go (e.new.full), `<py>` for Python (e.new.py)."""
+    if e.new.py:
+        return e.new.py
+    return f"./{e.pkg} {e.new.full}"
+
+
+def control_reason(target: str, control: str, timeout: str) -> str:
+    """The unjudged line's message for a control that is not green (N1.4, step 3)."""
+    match control:
+        case "red":
+            return f"{target} fails without its plant"
+        case "timeout":
+            return f"{target} ran past {timeout} without its plant"
+        case "invalid":
+            return (
+                f"{target} is invalid without its plant "
+                "(no run, a skip, a build failure, or a subtest probe not counting one)"
+            )
+    raise ValueError(f"control_reason: no reason for control outcome {control!r}")
+
+
+def line(
+    net_id: str, word: str, target: str, source: str, timeout: str, wall_s: float | None, message: str = ""
+) -> str:
+    """The exact net line for a verdict, as N1.4's table writes it."""
+    head = f"net {net_id} {word}"
+    match word:
+        case "caught" | "passes":
+            if wall_s is None:
+                raise ValueError(f"line: {word} needs a wall time")
+            return f"{head} ({wall_s:.1f} s)"
+        case "escaped":
+            return f"{head}: {target} passes with its plant from {source}"
+        case "tolerance failed":
+            return f"{head}: {target} fails with its plant from {source}"
+        case "timeout":
+            return f"{head}: {target} ran past {timeout} with its plant"
+        case "invalid":
+            return f"{head}: {target} is invalid with its plant (a build or import failure, a skip, or no run)"
+        case "stale" | "broken" | "not run" | "unjudged":
+            return f"{head}: {message}"
+    raise ValueError(f"line: unknown verdict {word!r}")
+
+
+def summary(counts: Mapping[str, int], wall_s: float) -> str:
+    """The run's summary line: every verdict word in SUMMARY_ORDER, zeros included; wall with one decimal."""
+    words = ", ".join(f"{word} {counts.get(word, 0)}" for word in SUMMARY_ORDER)
+    return f"nets: {words}; wall {wall_s:.1f} s"
+
+
+def covered(counts: Mapping[str, int]) -> int:
+    """GATE_COVERED: the nets whose plant run gave a verdict on the test (N1.4, v2)."""
+    return sum(counts.get(word, 0) for word in sorted(COVERING))
