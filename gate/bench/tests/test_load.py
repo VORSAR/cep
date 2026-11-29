@@ -468,5 +468,14 @@ class LoadBudget(unittest.TestCase):
         self.assertLessEqual(wall + 120, rows[0].timeout_s, f"--wall {wall:g} + 120 s headroom > timeout_s")
 
 
+class HogRows(unittest.TestCase):
+    """The rows that start CPU hogs run with nothing beside them, so a local --tier nightly cannot skew nets."""
+
+    def test_the_rows_that_start_hogs_run_alone(self):
+        rows = registry.load(os.path.join(support.REPO, "gate", "registry.json"))
+        exclusive = {row.id: row.exclusive for row in rows if row.id in ("load", "stress")}
+        self.assertEqual(exclusive, {"load": True, "stress": True})
+
+
 if __name__ == "__main__":
     unittest.main()

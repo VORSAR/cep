@@ -1364,7 +1364,7 @@
       ],
       "min_wants": 1,
       "lands_in": "S1.1c-11",
-      "exclusive": false,
+      "exclusive": true,
       "command": [
         "python3.15",
         "-I",
@@ -1396,7 +1396,7 @@
       ],
       "min_wants": 1,
       "lands_in": "S1.1c-11",
-      "exclusive": false,
+      "exclusive": true,
       "command": [
         "python3.15",
         "-I",
