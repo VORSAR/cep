@@ -8,6 +8,7 @@
 4. **Blocker** — the control ran with `group[0].timeout`; it now runs with the target's control timeout, the largest of its nets' (N1.5), and N4.3 sizes each net's timeout from both walls; two tests pin it.
 5. **Should-fix** — `_need` for a subtest target (a probe and a run); the per-net `broken` verdict; `go list` failure → `unjudged`; `:490` joins the Stale sites; anchor check 4b (subtest literal) and D2 corrected; the Go regex and the Python walk widened; a plant defined and the three non-plant files named; checks 7–8 apply to retirements, `reanchored`; the named tests in `test_nets.py`; proofs of re-anchored and `passes` nets; the flaky rule; lane C's cpu row and lane L's timing list; N6.2/N6.3/N6.5 additions; N5 per-driver budgets; N1.6 commit-before-`make nets`.
 6. **Later** — see §9 (applied ones marked; the rest go to lane A).
+7. **v3 (the coordinator, 2026-11-29, W2 start)** — §10 settles lane L's details, which v2 left to the lane; N1.2's `Stale` sites are eight, not seven: `base_text`'s at-a-rev `{named} is not a regular file` (`mutate.py:485`) is the twin of `:490`.
 
 *Written against `s1-1c-11/integration` @ 584a8b66 (main 9b62eedf plus the sprint's marker and record). Every code claim cites `file:line` on 584a8b66; "inferred" marks a reading not proven by a run. Callers and imports come from GitNexus `impact` (upstream, tests included) and are confirmed by `git grep`, since the index's commit could not be read from this session. The spec is [the plan check](s1-1c-11-plan-check.md) v2 (§2 S1–S5, §5 N1–N5, §6 counter-examples (1)–(24), §10) and the owner's answers in [decisions.md, 2026-11-27](decisions.md#owner-decisions-2026-11-27--s11c-11s-plan-check) (decisions 2–5 bind this note). Deviations from the plan check are listed in §7.*
 
@@ -482,3 +483,38 @@ The summary's expected set is each selected row's `(job, id)` plus each job's pa
 ## 9. Later findings (v2)
 
 Applied: the timeout tally's off-by-one is called out (N2.4); rule 6 states "the later batch is kept"; tails printed for every non-green control (D2); the `need <s> s` line dropped for the sum of measured walls (N4.3); `GATE_COVERED` counts caught + passes + escaped + tolerance failed (N1.4); the sketch unpacks `run_one`'s 3-tuple (N1.5); a `passes` net's limit written down (N1.4's proving paragraph). To lane A: the control gets an empty commit under the same identity as a plant run, so both runs see the same `git` state (inferred need; lane A checks `Worktrees.at`'s commit path, `mutate.py:780-797`).
+
+## 10. Lane L's details (v3)
+
+The plan check's S5 and N4's "load (L)" and "stress (L)" rows name the timing list, test-id selection and the two red cases; this section fixes the rest, so lane L's briefs and the PR 2 reviews read one spec.
+
+**The timing list.** `gate/timing.json`, `{"schema": 1, "go": [{"pkg", "test", "count"}], "py": [{"id", "runs"}]}`, loaded by `gate/runner/timing.py` (`load(path) -> Timing`, `parse(text)`, `LoadError`; every refusal `timing.json: <message>`): exactly those keys; `pkg` a repo-relative package directory (no `./`, no trailing `/`, no `...`, no `..` part); `test` a top-level Go test name (N3 check 4's regex); `id` a dotted unittest id of two or more identifiers; `count` and `runs` integers ≥ 1 (a bool refused); no (pkg, test) and no id twice. File order is kept.
+
+**`gate/bench/load.py --timing <path>`** (instead of `-- <go args>`; the two are exclusive). One hog set for the whole run; for each go entry in file order, `go test -json -count=<count> -run ^<test>$ -timeout <t>s ./<pkg>` through `gorun` with the time left of `--wall` as its wall clock and `t` = that time less 60 s (at least 1), so a hung test panics with its stack before the wall clock kills it. Per entry it prints `<pkg> <test>: k/N under load (hogs <n>)`. Its failures, each a `failed:` line (`rows.finish`), one per entry, the first case that applies deciding:
+
+| Case | Line |
+|---|---|
+| N = 0 | `<pkg> <test>: selects no test` |
+| 0 < N < count (the binary died mid-count, or a run never ended) | `<pkg> <test>: ran <N> times, fewer than its count <count>` |
+| k < N | `<pkg> <test>: <k>/<N> under load` |
+| every listed test N/N but go test exited non-zero | `<pkg> <test>: go test exit <e>` |
+| the wall clock killed the entry | `<pkg> <test>: killed by the wall clock after <s> s` |
+| entries after it | `<pkg> <test>: not run: the wall clock ran out` |
+
+`GATE_COVERED` counts the entries with N ≥ 1. Exit 0 or 1 (`rows.finish`); a refused list or usage is exit 2 (`error: …`). The `-- <go args>` mode is unchanged.
+
+**`gate/runner/stress.py --timing <path>`** (instead of modules). The py entries are grouped by `runs`, in order of first appearance; each group is one `stress(ids, runs=…)`, as today (each run one process holding every id of the group, in the seed's order), so threaded tests still meet each other inside a group. Then, per listed id, its tests are the outcome ids equal to it or starting with `<id>.`; failures, the first case that applies deciding for an id:
+
+| Case | Line |
+|---|---|
+| no test of the id in any run | `<id>: selects no test` |
+| a test of the id in fewer than `runs` reports (a run died) | `<id>: ran <k> times, fewer than its runs <runs>` |
+| a test below runs/runs | `<test>: <k>/<runs>` (the `why` line follows, as today) |
+
+`GATE_COVERED` counts the listed ids that selected a test. A missing id needs no special case: `unittest`'s loader turns it into a failing `_FailedTest`, which matches no listed id. The modules mode is unchanged.
+
+**The rows** (the coordinator adds them with each driver): `load` — job `load`, `["nightly"]`, command `gate/bench/load.py --timing gate/timing.json --wall <timeout_s − 120>`, `scope ["test"]`, `expected_scope ["git", "gate/timing.json"]`, `min_wants 1`; `stress` — job `stress`, `["nightly"]`, command `gate/runner/stress.py --timing gate/timing.json`, the same scope fields. Pins: the load row's `--wall + 120 <= timeout_s` (N4.2); after the burn-in each row's `timeout_s` ≥ 3 × its slowest CI wall (W1's floor-pin shape).
+
+**The drivers** (`--hogs 0` / `--no-hogs`, N5 item 3; once-in-N by a counter file in the world's temporary directory, N5 item 4): `test_load_planted.py` — a Go test failing exactly at its 3rd of 5 runs is red `<pkg> <test>: 4/5 under load` (21); a listed name that selects nothing beside a live one is red `selects no test`, the live one 5/5 (22); a test that panics at its 3rd run is red `ran 3 times, fewer than its count 5`. `test_stress_planted.py` — a Python test failing exactly at its 3rd of 5 runs is red `<test>: 4/5` (21); a listed id that selects nothing beside a live one is red `selects no test` (22).
+
+**The seed** (provisional counts until the burn-in): Go — `TestLiveEqualsReplay` count 3 (about 78 s a run under hogs); the 22 tests that call `q2Start` count 10; the recording-overflow tests (`internal/playback/s3_2b_2_fixround_test.go:36`, `internal/runtime/recorder_stop_internal_test.go:57` and their three neighbours) count 10. Python — the three `test_stop_children` tests, `test_clock.RealTimers`, `test_main.Cli.test_workers_reach_the_scheduler`, `test_gitnexus_reindex.Overlap`: runs 20.
