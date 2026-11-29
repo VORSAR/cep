@@ -872,9 +872,9 @@ class Clock:
 class FakeRun:
     """Outcomes keyed by (target, "control" or the plant's replace text); each call advances the clock by its wall."""
 
-    def __init__(self, clock, log, outcomes=None, walls=None):
+    def __init__(self, clock, log, outcomes=None, walls=None, notes=None):
         self.clock, self.log = clock, log
-        self.outcomes, self.walls = outcomes or {}, walls or {}
+        self.outcomes, self.walls, self.notes = outcomes or {}, walls or {}, notes or {}
         self.calls, self.active, self.most = [], 0, 0
 
     def __call__(self, e, args, scratch, trees, head):
@@ -889,7 +889,7 @@ class FakeRun:
             self.calls.append((key, e))
             self.log.append(("run", key))
             self.clock.now += self.walls.get(key, 1.0)
-            return self.outcomes[key], None, []
+            return self.outcomes[key], key, list(self.notes.get(key, ()))
         finally:
             self.active -= 1
 
@@ -911,8 +911,8 @@ class LoopBase(unittest.TestCase):
         ).stdout.strip()
         self.clock, self.log = Clock(), []
 
-    def judge_all(self, ns, outcomes, walls=None, budget=10_000.0):
-        self.run = FakeRun(self.clock, self.log, outcomes, walls)
+    def judge_all(self, ns, outcomes, walls=None, budget=10_000.0, notes=None):
+        self.run = FakeRun(self.clock, self.log, outcomes, walls, notes)
         loaded = nets.parse(doc(ns, []))
         with contextlib.chdir(self.root), mutate.Worktrees() as trees:
             return nets.judge_all(
@@ -942,6 +942,24 @@ class ControlTimeout(LoopBase):
 
 
 class Loop(LoopBase):
+    def test_an_invalid_plant_is_red_with_its_details_indented(self):
+        key = ("./p TestA", "A = 11")
+        out = {("./p TestA", "control"): "green", key: "invalid"}
+        with unittest.mock.patch.object(mutate, "tail", lambda result: [f"tail of {result[1]}"]):
+            counts, failed = self.judge_all([loop_net("n1", "TestA", "A = 11")], out, notes={key: ["a note"]})
+        head = "net n1 invalid: ./p TestA is invalid with its plant (a build or import failure, a skip, or no run)"
+        self.assertEqual(counts, {"invalid": 1})
+        self.assertEqual(failed, [head])
+        self.assertEqual(self.outs()[-3:], [head, "  tail of A = 11", "  a note"])
+
+    def test_a_plant_that_times_out_is_red_naming_its_timeout(self):
+        out = {("./p TestA", "control"): "green", ("./p TestA", "A = 11"): "timeout"}
+        counts, failed = self.judge_all([loop_net("n1", "TestA", "A = 11")], out)
+        want = "net n1 timeout: ./p TestA ran past 10s with its plant"
+        self.assertEqual(counts, {"timeout": 1})
+        self.assertEqual(failed, [want])
+        self.assertEqual(self.outs()[-1], want)
+
     def test_a_green_control_and_a_red_plant_is_caught(self):
         counts, failed = self.judge_all(
             [loop_net("n1", "TestA", "A = 11")], {("./p TestA", "control"): "green", ("./p TestA", "A = 11"): "red"}
@@ -1017,6 +1035,22 @@ class Loop(LoopBase):
         )
 
 
+def largest_need(loaded):
+    """The largest target group's need, a control plus one net (a subtest net counting two walls), from the nets
+    alone: no git and no mutate.entry, so an uncommitted edit to a planted file cannot make it raise Dirty."""
+    groups: dict[tuple[object, ...], list[tuple[str, bool]]] = {}
+    for net in loaded.nets:
+        side = {key: net.spec.get(f"new_{key}", net.spec.get(key)) for key in ("test", "subtest", "py")}
+        target = (mutate.pkg_of(net.spec), side["test"], side["subtest"], side["py"])
+        groups.setdefault(target, []).append((net.timeout, side["subtest"] is not None))
+    largest = 0.0
+    for group in groups.values():
+        ctl_timeout = max((timeout for timeout, _ in group), key=lambda t: mutate.seconds(t, "timeout"))
+        plant = max(nets.need_of(timeout, subtest) for timeout, subtest in group)
+        largest = max(largest, nets.need_of(ctl_timeout, group[0][1]) + plant)
+    return largest
+
+
 class Budget(LoopBase):
     def test_a_run_that_does_not_fit_names_it_and_every_later_net_not_run(self):
         # need("10s") = 10 + 120 + 30 = 160 s. Budget 400: the control (t=0) and n1 (t=150) fit; n2 at t=300 does not.
@@ -1067,14 +1101,16 @@ class Budget(LoopBase):
         budget = float(command[command.index("--budget") + 1])
         self.assertLessEqual(budget + 300, row.timeout_s)
         loaded = nets.load(os.path.join(repo, "gate", "nets.json"))
-        live = [(net, mutate.entry(net.spec, net.timeout)) for net in loaded.nets]
-        self.assertTrue(live, "the committed gate/nets.json has no net")
-        largest = 0.0
-        for group in nets.targets(live):
-            ctl_timeout = max((e.timeout for _, e in group), key=lambda t: mutate.seconds(t, "timeout"))
-            ctl = dataclasses.replace(group[0][1], changes=(), timeout=ctl_timeout)
-            largest = max(largest, nets.need(ctl, ctl_timeout) + max(nets.need(e, e.timeout) for _, e in group))
-        self.assertGreaterEqual(budget, largest)
+        self.assertTrue(loaded.nets, "the committed gate/nets.json has no net")
+        self.assertGreaterEqual(budget, largest_need(loaded))
+
+    def test_the_largest_need_reads_the_nets_alone_not_a_clean_tree(self):
+        # The pin above must not go red for the wrong reason: an uncommitted edit to a file a net plants into.
+        # need("10s") = 10 + 120 + 30 = 160 s; the control plus its one net = 320 s.
+        write(self.root, "p/p.go", LOOP_GO + "// an uncommitted edit\n")
+        loaded = nets.parse(doc([loop_net("n1", "TestA", "A = 11")], []))
+        with contextlib.chdir(self.root):
+            self.assertEqual(largest_need(loaded), 320.0)
 
 
 class Verdicts(LoopBase):
