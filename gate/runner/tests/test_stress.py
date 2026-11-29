@@ -4,34 +4,13 @@ import json
 import os
 import subprocess
 import sys
-import unittest
 
 from gate.runner import stress
 from gate.runner.tests import support
 
 PLANTS = "gate.runner.testdata.stressplant"
 STRESS = os.path.join(support.GATE, "runner", "stress.py")
-ONCE = "gate.runner.tests.test_stress.plant_once_in_five"
-
-
-def plant_once_in_five():
-    """A planted test failing exactly at its 3rd of 5 runs, by a counter file in TMPDIR (N5 item 4).
-
-    A function, not a module-level TestCase, so the gate's own discovery never runs it; only a timing list that
-    names it does, with TMPDIR set to the world's temporary directory.
-    """
-
-    class Once(unittest.TestCase):
-        def test_third_run_fails(self):
-            path = os.path.join(os.environ["TMPDIR"], "once-counter")
-            with open(path, "a+", encoding="utf-8") as f:
-                f.seek(0)
-                count = len(f.read()) + 1
-                f.write("x")
-            self.assertNotEqual(count, 3, "the planted 3rd run")
-
-    Once.__qualname__ = "plant_once_in_five.Once"
-    return unittest.TestSuite([Once("test_third_run_fails")])
+ONCE = f"{PLANTS}.plant_once.Once"
 
 
 class Harness(support.GateTest):
@@ -137,7 +116,7 @@ class Timing(support.GateTest):
         self.assertEqual((code, err), (1, ""), out)
         with open(os.path.join(self.root, "once-counter"), encoding="utf-8") as f:
             self.assertEqual(f.read(), "xxxxx")  # the witness: five runs reached the test
-        test = f"{ONCE}.Once.test_third_run_fails"
+        test = f"{ONCE}.test_third_run_fails"
         self.assertIn(f"why {test}: run 2: AssertionError: 3 == 3 : the planted 3rd run", out)
         self.assertIn("GATE_COVERED 1", out)
         self.assertEqual([line for line in out.splitlines() if line.startswith("failed: ")], [f"failed: {test}: 4/5"])
@@ -156,6 +135,14 @@ class Timing(support.GateTest):
         code, out, err = self.timing([(f"{PLANTS}.plant_clean", 0)])
         self.assertEqual((code, err), (2, ""), out)
         self.assertEqual(out, "error: timing.json: py entry 0: runs must be a positive integer\n")
+
+    def test_a_missing_timing_file_is_exit_2_naming_it(self):
+        missing = os.path.join(self.root, "absent.json")
+        argv = [sys.executable, "-I", "-B", "-X", "utf8", STRESS, "--no-hogs", "--out", os.path.join(self.root, "out"),
+                "--timing", missing]  # fmt: skip  # argv grouped by flag
+        code, out, err = support.run_tool(argv, support.REPO)
+        self.assertEqual((code, err), (2, b""), out)
+        self.assertEqual(out.decode(), f"error: timing.json: cannot read {missing}: No such file or directory\n")
 
 
 class Child(support.GateTest):

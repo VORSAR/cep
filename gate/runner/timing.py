@@ -12,6 +12,7 @@ a class or a method) and its stress runs. Both tuples keep file order.
 
 Every refusal is a LoadError whose message starts "timing.json: ". Checks run in this order and stop at
 the first refusal:
+0. cannot read <path>: <strerror> (a missing file, a directory, no permission);
 1. not UTF-8 JSON: <reason>; duplicate key <key!r>; <NaN|Infinity|-Infinity> is not JSON;
 2. the top level must be an object with exactly schema, go, py; schema must be 1 (a bool is not an
    integer); go must be a list, py must be a list;
@@ -168,8 +169,11 @@ def parse(text: str) -> Timing:
 
 def load(path: str = PATH) -> Timing:
     """Read the timing list at path as UTF-8 and parse it."""
-    with open(path, "rb") as f:
-        raw = f.read()
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except OSError as e:
+        raise _refuse(f"cannot read {path}: {e.strerror}") from None
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as exc:
