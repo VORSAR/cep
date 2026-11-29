@@ -59,6 +59,8 @@ Exit (G5)    ☐ two PRs, ≤ 100 commits each, merged by the owner
 
 *Each proof goes in as it is made (sprint model §10).*
 
+**W2 begins** (2026-11-29). PR #63 (W1) merged to main at a0ea1afa; its branches and worktrees deleted (each `git cherry main` empty). `s1-1c-11/integration` re-cut from a0ea1afa for PR 2. The design note's v3 (§10) settles lane L's details; lane A's first job types eight `Stale` sites, `mutate.py:485` added to v2's seven.
+
 **The confirming nightly and `pytests`' watchdog** ([decisions](decisions.md#owner-decisions-2026-11-28--s11c-11s-pr-1-review), 4–5). Run 46124883543 on 4b758d31, green in 14 m 40 s: `race-stress-playback` 847.0 s, `race-stress` 184.0 s, `race-stress-root` 64.2 s, `race-stress-partition` 16.2 s, `race-stress-inmemory` 2.4 s, `cpu` 31.0 s, `fuzz-parser` 616.0 s, `fuzz-decoder` 614.1 s, macOS `pytests` 418.6 s (a new slowest). f89cea09 (picked): `pytests`' `timeout_s` 1320 (3.15 × 418.6 s) and `RaceStressBudget.test_the_pytests_watchdog_is_at_least_3_x_its_slowest_macos_nightly_run` (red first on 1200: `1200 not greater than or equal to 1255.8`); the `test` job's cap 70 → 73 minutes in the three workflows. Proofs (coordinator): T2 exit 0 (run 20261128T084917Z-1c0fe8); the proofs job exit 0, 248.7 s, covered 44 (run 20261128T085327Z-bff720).
 
 **PR 1's review and fix round.** Blind reviews of W1's combined build at dde50079 ([architecture](../reviews/s1-1c-11-pr1-architecture.md): no blocker, 2 should-fix, 4 later; [QA](../reviews/s1-1c-11-pr1-qa.md): no blocker, 3 should-fix, 5 later). The owner's three answers ([decisions](decisions.md#owner-decisions-2026-11-28--s11c-11s-pr-1-review)): a floor pin with more margin; `pytests` to 1200 s; every finding fixed now. The fix round on `s1-1c-11/w1-fixes`, picked:
