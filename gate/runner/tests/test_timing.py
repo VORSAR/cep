@@ -138,7 +138,7 @@ class Refuses(unittest.TestCase):
         self.refused(doc([], [py(), {}]), "timing.json: py entry 1: missing ['id', 'runs']")
 
     def test_a_pkg_that_is_not_a_repo_relative_package_directory_is_refused(self):
-        for pkg in ("", 7, None, "./x", "/x", "x/", "a/../b", "..", "a/...", "...", "a\\b"):
+        for pkg in ("", 7, None, "./x", "/x", "x/", "a/../b", "..", "a/...", "...", "a\\b", "internal//playback"):
             with self.subTest(pkg=pkg):
                 self.refused(
                     doc([go(pkg=pkg)]),
@@ -190,6 +190,15 @@ class Refuses(unittest.TestCase):
             doc([], [py(), py(runs=1)]),
             "timing.json: py gate.runner.tests.test_clock.RealTimers: listed twice",
         )
+
+    def test_a_py_id_inside_another_listed_id_is_refused(self):
+        for first, second in (("a.b", "a.b.c"), ("a.b.c", "a.b")):
+            with self.subTest(first=first, second=second):
+                self.refused(doc([], [py(id=first), py(id=second)]), "timing.json: py a.b.c: inside a.b, listed too")
+
+    def test_a_py_id_that_only_shares_a_string_prefix_is_accepted(self):
+        listed = timing.parse(doc([], [py(id="a.b"), py(id="a.bc")])).py
+        self.assertEqual([entry.id for entry in listed], ["a.b", "a.bc"])
 
     def test_checks_run_in_order_and_stop_at_the_first_refusal(self):
         self.refused(

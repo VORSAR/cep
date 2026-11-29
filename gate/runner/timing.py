@@ -6,7 +6,8 @@ gate/timing.json is a law file, loaded strictly before anything runs. Its format
      "go": [{"pkg": "internal/playback", "test": "TestLiveEqualsReplay", "count": 3}],
      "py": [{"id": "gate.runner.tests.test_clock.RealTimers", "runs": 20}]}
 
-A go entry names a repo-relative package directory (no leading "./", no trailing "/", no "..." pattern),
+A go entry names a repo-relative package directory (no leading "./", no trailing "/", no empty segment,
+no "..." pattern),
 a top-level Go test name and the go test -count for it. A py entry names a dotted unittest id (a module,
 a class or a method) and its stress runs. Both tuples keep file order.
 
@@ -19,11 +20,15 @@ the first refusal:
 3. <go|py> entry <i> is not an object (i is 0-based);
 4. <go|py> entry <i>: unknown keys [...], then missing [...], both sorted (go: pkg, test, count;
    py: id, runs);
-5. go entry <i>: pkg <value!r> is not a repo-relative package directory;
+5. go entry <i>: pkg <value!r> is not a repo-relative package directory (an empty segment, as in
+   "internal//playback", is refused too);
 6. go entry <i>: test <value!r> is not a top-level Go test name (^Test(?:[^\\Wa-z]\\w*)?$);
 7. py entry <i>: id <value!r> is not a dotted unittest id (two or more identifier parts);
 8. <go|py> entry <i>: count (runs) must be a positive integer (a bool is refused);
-9. go <pkg> <test>: listed twice; py <id>: listed twice.
+9. go <pkg> <test>: listed twice; py <id>: listed twice;
+10. py <longer id>: inside <shorter id>, listed too (one listed id is another's dotted prefix, as a.b and
+    a.b.c: each test would run twice per run; a.b with a.bc is a string prefix only and is accepted).
+    The first pair in file order of the inside id, then of the outer id, is named.
 """
 
 import dataclasses
@@ -85,7 +90,8 @@ def _is_package_dir(value: object) -> bool:
         return False
     if "..." in value or "\\" in value:
         return False
-    return ".." not in value.split("/")
+    parts = value.split("/")
+    return ".." not in parts and "" not in parts
 
 
 def _is_unittest_id(value: object) -> bool:
@@ -146,6 +152,10 @@ def _py(entries: list[dict[str, object]]) -> tuple[PyTest, ...]:
             raise _refuse(f"py {ident}: listed twice")
         seen.add(ident)
         out.append(PyTest(id=ident, runs=runs))
+    for inner in out:
+        for outer in out:
+            if inner.id.startswith(f"{outer.id}."):
+                raise _refuse(f"py {inner.id}: inside {outer.id}, listed too")
     return tuple(out)
 
 
