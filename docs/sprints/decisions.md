@@ -149,6 +149,7 @@
 | 2026-11-28 | [S1.1c-11's PR 1 review](#owner-decisions-2026-11-28--s11c-11s-pr-1-review) |
 | 2026-11-29 | [S1.1c-11's PR 2 review](#owner-decisions-2026-11-29--s11c-11s-pr-2-review) |
 | 2026-11-29 | [S1.1c-11's close-out](#owner-decisions-2026-11-29--s11c-11s-close-out) |
+| 2026-11-29 | [S1.1c-12's plan check](#owner-decisions-2026-11-29--s11c-12s-plan-check) |
 
 ## The decisions
 
@@ -1708,3 +1709,21 @@ After PR #63's and PR #64's merges (rebase, `main` a0ea1afa and 24b97361; `main`
 2. **Every gate row's proof driver carries a green case beside its red ones** (from the retro): a driver of red cases only passes for a row that can never pass. At S1.1c-11 four list rows reached the branch unable to pass a clean run (design D7), and no driver noticed (sprint model §10).
 3. **A test asserts only on resources it owns** (from the retro): its own temporary directory or path, never the machine's shared one. At S1.1c-11 a SIGTERM test diffed the system temp dir and failed T2 on a `test_mutate` worktree made beside it (sprint model §10).
 4. **An integration branch is pushed for a burn-in or a pull request only after T3 exits 0** (from the retro), as DEVELOPMENT.md's tier table already says. At S1.1c-11 T3 first ran at G5, on `main` (sprint model §10).
+
+### Owner decisions, 2026-11-29 — S1.1c-12's plan check
+
+After [the plan check](s1-1c-12-plan-check.md) v1 and its blind reviews ([architecture](../reviews/s1-1c-12-plan-check-architecture.md), [QA](../reviews/s1-1c-12-plan-check-qa.md); one blocker shared by both — the proof compared only Go and Python syntax, so a rename commit could change a law, net or golden file unexamined — and QA's other, a renamed method linked across the module's edge and Python's dataclass fields and printed class names; every finding dispositioned in v2's §10). Seven answers, all as recommended.
+
+1. **The full loop without the semantics panel:** the design step is the naming guide, the rename table and the rename-proof design note, each reviewed blind; the break-it aims at the proof on PR 1's combined build, before any rename, and at the renames at step 7.
+   - Rejected: the full loop with the panel; the lighter routine.
+2. **A naming guide first** ([the re-cut's §3](s1-1c-recut-plan-check.md#3-binding-input-to-s11c-11s-s11c-12s-and-s11c-13s-plan-checks), item 3): one page, `docs/development/naming.md`; the table applies it, the reviewers check every new name against it, and the owner approves it at G1.
+   - Rejected: no guide.
+3. **A type-resolved rename proof that examines every changed file:** Go names resolved by the standard library's type checker (`go list -export -deps -test` and the gc importer; no new dependency), as a second mode of `tools/astequal`; a Python proof, `gate/bench/renamecheck.py`, that resolves module names through their imports and refuses what it cannot tell apart; law, nets and golden files compared line by line under the rename map; a scan for old names left in any tracked file; equal top-level test lists (`gate/bench/testlist.py`); T2; the nets row before each rename PR merges. This replaces [Appendix A](s1-1c-7-plan-check.md#appendix-a--binding-input-to-s11c-8s-plan-check-the-names-sprint)'s syntactic map; its refusals and counter-examples are kept, and the plan check's §1 lists each departure.
+   - Rejected: a spelling map over `astequal`, with type resolution only on a shown gap (the plan check's §0 shows it); type resolution through `x/tools/go/packages` (it widens an approval given for the `apidiff` row only).
+4. **Every finding gets a disposition; the sprint makes renames, splits, file, module and package renames, and unexports** (an exportedness change the map flags, proven by the same tool). The parts that are not renames go to S1.1c-15 with their ids — G6-7's removal, G6-10's `String()`, G6-12, G6-15, G5-64's alias, and the merges, signature changes, comments and behaviour fixes inside the 26 mixed findings; G6-31 goes to S1.1c-13, where its cross-package test moves.
+   - Rejected: renames only; everything the findings propose.
+5. **Each rename commit re-anchors its own nets,** so every commit is green: in the parallel wave each lane edits only the `gate/nets.json` entries every path of whose mutation lies in its packages (an entry spanning two lanes goes to the serial wave), and the proof holds every re-anchor to the rename's substitution. A narrow exception to [ground rule 17](../ground-rules.md)'s one owner per file, for this file in this sprint.
+   - Rejected: the coordinator re-anchoring after each lane (red commits in between); one rename lane at a time.
+6. **The public names are answered at G1, as one list,** with the guide: the 41 G6 findings and every other row whose rename changes `api/exports.golden`, each with its new name, the call site before and after, a recommendation (rename, keep or forward) and the projected golden diff; G6-38 (`io/` → `cepio/`) flagged as the one that moves an import path for every embedder.
+   - Rejected: answering now, from the survey's proposals (15 weak, 2 colliding).
+7. **The card is approved and G0 starts;** `s1-1c-12/integration` is pushed after each verified step, and for a pull request only after T3 exits 0. Main's CI is green on #64's merge 24b97361 (the owner's report, 2026-11-29); on #65's docs-only merge 798a92f5 the owner reports.
