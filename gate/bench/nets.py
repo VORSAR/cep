@@ -404,17 +404,23 @@ def _go_tests(root: str, pkg: str) -> list[str]:
 
 
 def _go_check(spec: Mapping[str, str], root: str, first: str) -> str:
-    """Checks 4 and 4b: the test declared, the subtest's first level written; "" when both hold."""
+    """Checks 4 and 4b: the test declared, the subtest's path written; "" when both hold.
+
+    go test splits a subtest name at / into levels, so a path comes from nested t.Run literals or from one literal
+    holding a slash. Check 4b holds when, for some k >= 1, the first k levels joined by / appear as a Go string
+    literal ("..." or `...`) in the package's _test.go files, as written or with go test's _ turned back into spaces.
+    """
     pkg = _pkg(spec, first)
     texts = _go_tests(root, pkg)
     test = spec["test"]
     if not any(m[1] == test for text in texts for m in _TEST_FUNC.finditer(text)):
         return f"stale: {test} is declared in no _test.go file of ./{pkg}"
     if subtest := spec.get("subtest"):
-        level = subtest.split("/")[0]
-        literals = [f"{q}{name}{q}" for name in (level, level.replace("_", " ")) for q in ('"', "`")]
+        levels = subtest.split("/")
+        prefixes = ["/".join(levels[:k]) for k in range(1, len(levels) + 1)]
+        literals = [f"{q}{name}{q}" for p in prefixes for name in (p, p.replace("_", " ")) for q in ('"', "`")]
         if not any(lit in text for text in texts for lit in literals):
-            return f"stale: subtest {level} is written in no _test.go file of ./{pkg}"
+            return f"stale: subtest {levels[0]} is written in no _test.go file of ./{pkg}"
     return ""
 
 
