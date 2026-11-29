@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 
@@ -1259,3 +1260,32 @@ class Sigterm(unittest.TestCase):
             wait.until("the run's process groups to empty", lambda: not self.live_in_groups(), cap_s=10)
         except wait.WaitTimeout:
             self.fail(f"left running: {self.live_in_groups()}\n{text}")
+
+
+class RealAnchors(unittest.TestCase):
+    """N3, "Measured on the real set": the real --anchors over the committed gate/nets.json exits 0 within 10 s."""
+
+    def test_the_committed_nets_anchor_within_10_s(self):
+        faulthandler.dump_traceback_later(120, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            row = os.path.join(tmp, "row")
+            os.makedirs(row)
+            out = os.path.join(tmp, "anchors.stdout")
+            begun = time.monotonic_ns()
+            with open(out, "wb") as f:
+                done = subprocess.run(
+                    [sys.executable, "-I", "-B", "-X", "utf8", os.path.join(REPO, "gate/bench/nets.py"), "--anchors"],
+                    cwd=REPO,
+                    env=dict(os.environ, GATE_ROW_DIR=row),
+                    stdin=subprocess.DEVNULL,
+                    stdout=f,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                    timeout=60,
+                )
+            wall_s = (time.monotonic_ns() - begun) / 1e9
+            with open(out, "rb") as f:
+                said = f.read().decode("utf-8", errors="replace")
+        self.assertEqual(done.returncode, 0, said)
+        self.assertLess(wall_s, 10.0, said)

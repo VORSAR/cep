@@ -1205,7 +1205,7 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 46,
+      "min_wants": 47,
       "expected_scope": [
         "git",
         ":(glob)gate/proofs/drivers/test_*.py"
@@ -1449,6 +1449,38 @@
       "expected_scope": [
         "git",
         "gate/timing.json"
+      ]
+    },
+    {
+      "id": "nets-anchors",
+      "row": "nets-anchors",
+      "lands_in": "S1.1c-11",
+      "code": [
+        "gate/bench/gorun.py",
+        "gate/bench/mutate.py",
+        "gate/bench/nets.py",
+        "gate/runner/jsonstream.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/stress.py",
+        "gate/runner/timing.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_nets_anchors_planted.py",
+          "cases": 6
+        }
+      ],
+      "tiers": [
+        "T2",
+        "T3",
+        "T4"
+      ],
+      "min_wants": 1,
+      "expected_scope": [
+        "git",
+        "gate/nets.json"
       ]
     },
     {
