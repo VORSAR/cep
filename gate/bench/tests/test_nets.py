@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 from gate.bench import mutate, nets
 
@@ -783,6 +784,7 @@ class Anchors(unittest.TestCase):
 
 LOOP_GO = "package p\n\nconst A = 1\n"
 LOOP_TEST = 'package p\n\nimport "testing"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n'
+LOOP_IGNORED = "//go:build ignore\n\npackage p\n\nconst B = 1\n"
 
 
 def loop_net(id_, test, replace, timeout="10s", expect="caught", n=0):
@@ -838,25 +840,30 @@ class LoopBase(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = os.path.realpath(tmp.name)
+        write(self.root, "go.mod", "module example.invalid/w\n\ngo 1.21\n")
         write(self.root, "p/p.go", LOOP_GO)
         write(self.root, "p/p_test.go", LOOP_TEST)
+        write(self.root, "p/ignored.go", LOOP_IGNORED)
         git(self.root, "init", "-q")
         git(self.root, "add", "-A")
         git(self.root, "commit", "-q", "-m", "world")
+        self.head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=self.root, capture_output=True, text=True, check=True
+        ).stdout.strip()
         self.clock, self.log = Clock(), []
 
     def judge_all(self, ns, outcomes, walls=None, budget=10_000.0):
         self.run = FakeRun(self.clock, self.log, outcomes, walls)
         loaded = nets.parse(doc(ns, []))
-        with contextlib.chdir(self.root):
+        with contextlib.chdir(self.root), mutate.Worktrees() as trees:
             return nets.judge_all(
                 loaded,
                 budget,
                 lambda text: self.log.append(("out", text)),
                 run=self.run,
                 clock=self.clock,
-                head="0" * 40,
-                trees=None,
+                head=self.head,
+                trees=trees,
                 scratch=self.root,
             )
 
@@ -1018,3 +1025,87 @@ class Sequential(LoopBase):
         self.judge_all(ns, out)
         self.assertEqual(len(self.run.calls), 4)  # the witness: four runs had their chance to overlap
         self.assertEqual(self.run.most, 1)
+
+
+class Compiled(LoopBase):
+    """N1.1's check_compiled row, N1.4 step 2: one go list per package before any run."""
+
+    def test_a_plant_in_a_file_the_test_build_never_compiles_is_stale(self):
+        ns = [
+            {**loop_net("n1", "TestA", "B = 11", n=0), "file": "p/ignored.go", "find": "B = 1"},
+            loop_net("n2", "TestA", "A = 12", n=1),
+        ]
+        out = {("./p TestA", "control"): "green", ("./p TestA", "B = 11"): "red", ("./p TestA", "A = 12"): "red"}
+        counts, failed = self.judge_all(ns, out)
+        want = "net n1 stale: p/ignored.go is not compiled by ./p's test build"
+        self.assertEqual(counts, {"stale": 1, "caught": 1})
+        self.assertEqual(failed, [want])
+        self.assertIn(("./p TestA", "A = 12"), [key for key, _ in self.run.calls])  # the witness: n2's plant ran
+        self.assertNotIn(("./p TestA", "B = 11"), [key for key, _ in self.run.calls])
+
+    def test_one_go_list_per_package(self):
+        ns = [loop_net("n1", "TestA", "A = 11", n=0), loop_net("n2", "TestB", "A = 12", n=1)]
+        out = {
+            ("./p TestA", "control"): "green",
+            ("./p TestB", "control"): "green",
+            ("./p TestA", "A = 11"): "red",
+            ("./p TestB", "A = 12"): "red",
+        }
+        with unittest.mock.patch.object(mutate, "compiled", wraps=mutate.compiled) as listed:
+            counts, _ = self.judge_all(ns, out)
+        self.assertEqual(counts, {"caught": 2})
+        self.assertEqual(listed.call_count, 1)
+
+    def test_a_package_that_does_not_list_leaves_its_nets_unjudged(self):
+        ns = [loop_net("n1", "TestA", "A = 11", n=0), loop_net("n2", "TestB", "A = 12", n=1)]
+        out = {("./p TestA", "control"): "green", ("./p TestB", "control"): "green"}
+        boom = mutate.Refused("go list ./p at abc: exit 1: boom")
+        with unittest.mock.patch.object(mutate, "compiled", side_effect=boom) as listed:
+            counts, failed = self.judge_all(ns, out)
+        self.assertEqual(listed.call_count, 1)  # the witness: the list was tried
+        want = [f"net {i} unjudged: ./p does not list: go list ./p at abc: exit 1: boom" for i in ("n1", "n2")]
+        self.assertEqual(counts, {"unjudged": 2})
+        self.assertEqual(failed, want)
+        self.assertEqual(self.run.calls, [])
+
+
+class UnwritableVerdicts(unittest.TestCase):
+    def test_an_unwritable_verdicts_file_is_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.realpath(tmp)
+            write(root, "go.mod", "module example.invalid/w\n\ngo 1.21\n")
+            write(root, "p/p.go", LOOP_GO)
+            write(root, "p/p_test.go", LOOP_TEST)
+            write(root, "gate/nets.json", doc([loop_net("n1", "TestA", "A = 11")], []))
+            git(root, "init", "-q")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "world")
+            row = os.path.join(root, "row")
+            os.mkdir(row)
+            os.mkdir(os.path.join(row, "verdicts.txt"))  # a directory where the file goes: open fails
+            env = dict(os.environ, GATE_ROW_DIR=row)
+            out = os.path.join(root, "main.stdout")
+            with open(out, "wb") as f:
+                done = subprocess.run(
+                    [
+                        sys.executable,
+                        "-I",
+                        "-B",
+                        "-X",
+                        "utf8",
+                        os.path.join(REPO, "gate/bench/nets.py"),
+                        "--judge",
+                        "--budget",
+                        "600",
+                    ],
+                    cwd=root,
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    stdout=f,
+                    stderr=subprocess.STDOUT,
+                    timeout=120,
+                )
+            with open(out, "rb") as f:
+                text = f.read().decode("utf-8", errors="replace")
+        self.assertEqual(done.returncode, 2, text)
+        self.assertIn("error: internal: ", text)

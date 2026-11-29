@@ -669,6 +669,41 @@ def targets(entries: Sequence[tuple[Net, mutate.Entry]]) -> list[list[tuple[Net,
     return list(groups.values())
 
 
+def _compile_check(
+    live: list[tuple[Net, mutate.Entry]],
+    verdict: Callable[[str, str], None],
+    head: str,
+    trees: object,
+) -> list[tuple[Net, mutate.Entry]]:
+    """N1.1's check_compiled row (N1.4 step 2): one go list per package of the Go nets with a plant, in order of first
+    appearance; a plant the test build never compiles is stale, a package that does not list leaves its nets
+    unjudged. Returns the nets still to run, in their order. mutate.Internal propagates."""
+    pkgs: dict[str, list[tuple[Net, mutate.Entry]]] = {}
+    for net, e in live:
+        if not e.new.py and e.changes:
+            pkgs.setdefault(e.pkg, []).append((net, e))
+    done: set[str] = set()
+    for pkg, group in pkgs.items():
+        try:
+            mutate.check_compiled([e for _, e in group], False, trees, head, False)
+            continue
+        except mutate.Stale:
+            pass
+        except mutate.Refused as err:
+            for net, e in group:
+                why = f"./{pkg} does not list: {err}"
+                verdict(line(net.id, "unjudged", "", net.source, e.timeout, None, why), "unjudged")
+                done.add(net.id)
+            continue
+        for net, e in group:
+            try:
+                mutate.check_compiled([e], False, trees, head, False)
+            except mutate.Stale as err:
+                verdict(line(net.id, "stale", "", net.source, e.timeout, None, str(err)), "stale")
+                done.add(net.id)
+    return [(net, e) for net, e in live if net.id not in done]
+
+
 def judge_all(
     nets: Nets,
     budget_s: float,
@@ -708,7 +743,7 @@ def judge_all(
             verdict(line(net.id, "stale", "", net.source, net.timeout, None, str(err)), "stale")
         except mutate.Refused as err:
             verdict(line(net.id, "broken", "", net.source, net.timeout, None, str(err)), "broken")
-    # The per-package compile check (mutate.check_compiled, N1.1 and N1.4 step 2) goes here: the next job (A10).
+    live = _compile_check(live, verdict, head, trees)
     stopped = ""
     for group in targets(live):
         name = target_name(group[0][1])
@@ -800,7 +835,7 @@ def _judge_main(row_dir: str, budget_s: float, clock: Callable[[], int]) -> int:
 
             with tempfile.TemporaryDirectory(prefix="nets-") as scratch, mutate.Worktrees() as trees:
                 counts, failed = judge_all(loaded, budget_s, out, head=head, trees=trees, scratch=scratch)
-    except mutate.Internal as e:
+    except (mutate.Internal, OSError) as e:
         print(f"error: internal: {e}", flush=True)
         return 2
     print(summary(counts, (clock() - begun) / 1e9), flush=True)
