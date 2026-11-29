@@ -1204,19 +1204,21 @@ class Sigterm(unittest.TestCase):
         row = os.path.join(self.root, "row")
         os.mkdir(row)
         verdicts = os.path.join(row, "verdicts.txt")
-        temp = tempfile.gettempdir()
+        # The run's own temp dir: mutate's worktree goes under TMPDIR (-I keeps it), so another process's
+        # mutate-wt-* in the system temp dir can never reach these listings (T2 run 20261129T031540Z-ebe80d).
+        temp = os.path.join(self.root, "tmp")
+        os.mkdir(temp)
 
         def worktree_dirs():
-            return {name for name in os.listdir(temp) if name.startswith("mutate-wt-")}
+            return sorted(name for name in os.listdir(temp) if name.startswith("mutate-wt-"))
 
-        before = worktree_dirs()
         out = os.path.join(self.root, "main.stdout")
         argv = [sys.executable, "-I", "-B", "-X", "utf8", os.path.join(REPO, "gate/bench/nets.py")]
         with open(out, "wb") as f:
             proc = subprocess.Popen(
                 [*argv, "--judge", "--budget", "1200"],
                 cwd=repo,
-                env=dict(os.environ, GATE_ROW_DIR=row),
+                env=dict(os.environ, GATE_ROW_DIR=row, TMPDIR=temp),
                 stdin=subprocess.DEVNULL,
                 stdout=f,
                 stderr=subprocess.STDOUT,
@@ -1239,7 +1241,10 @@ class Sigterm(unittest.TestCase):
         wait.until("verdicts.txt to hold net n1 caught", caught, cap_s=120)
         wait.until("a go test for TestSlow's plant in the run", slow_running, cap_s=120)
         self.assertNotEqual(self.live_in_groups(), [])  # the witness: the group check sees the live run
-        self.assertNotEqual(worktree_dirs() - before, set())  # the witness: the run made its worktree
+        self.assertNotEqual(worktree_dirs(), [])  # the witness: the run made its worktree in its own temp dir
+        planted = os.path.join(tempfile.gettempdir(), "mutate-wt-planted")  # a concurrent mutate run's worktree
+        os.mkdir(planted)
+        self.addCleanup(os.rmdir, planted)
         proc.send_signal(signal.SIGTERM)
         code = proc.wait(timeout=60)
         with open(out, "rb") as f:
@@ -1255,7 +1260,7 @@ class Sigterm(unittest.TestCase):
             check=True,
         ).stdout.decode("utf-8", errors="replace")
         self.assertEqual([t for t in listed.splitlines() if t.startswith("worktree ")], [f"worktree {repo}"], text)
-        self.assertEqual(worktree_dirs() - before, set(), text)
+        self.assertEqual(worktree_dirs(), [], text)
         try:
             wait.until("the run's process groups to empty", lambda: not self.live_in_groups(), cap_s=10)
         except wait.WaitTimeout:
