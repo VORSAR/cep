@@ -19,8 +19,8 @@ from gate.bench import mutate, nets
 
 FROM = "docs/sprints/s1-1c-7-plants/E1-C3.json#"
 # The nets row's slowest recorded CI time, in seconds: its record's duration_ms in W2's burn-in, the dispatched
-# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (593.6, 784.5 and 631.7 s). Its --budget must be at
-# least 3 x this (Budget; PR 2 review, W2A-5).
+# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (593.6, 784.5 and 631.7 s), and the confirming
+# nightly 46232497662 on 9e9fdf3c (639.9 s). Its --budget must be at least 3 x this (Budget; PR 2 review, W2A-5).
 SLOWEST_CI_NETS_S = 784.5
 
 
