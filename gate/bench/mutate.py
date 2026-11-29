@@ -168,6 +168,11 @@ class Refused(Exception):
     """Exit 2 before any go or Python test command."""
 
 
+class Stale(Refused):
+    """A refusal that names a net gone stale: its file, find text, hunk, package or build no longer holds the plant.
+    main() prints it as any refusal (exit 2, `error: refused: <message>`); gate/bench/nets.py reads it as a verdict."""
+
+
 class Internal(Exception):
     """Exit 2: a git step of the run failed, or one of the run's worktrees outlived it."""
 
@@ -469,7 +474,7 @@ def apply(path: str, original: str, hunks: Sequence[tuple[str, str]]) -> str:
     for old, new in hunks:
         found = _whole_lines(text, old)
         if len(found) != 1:
-            raise Refused(f"a hunk of {path} occurs {len(found)} times, not exactly once")
+            raise Stale(f"a hunk of {path} occurs {len(found)} times, not exactly once")
         text = text[: found[0]] + new + text[found[0] + len(old) :]
     return text
 
@@ -480,14 +485,14 @@ def base_text(path: str, rev: str | None = None, label: str = "") -> str:
     named = label or path
     if rev is not None:
         if _git("cat-file", "-e", f"{rev}:{path}").exit != 0:
-            raise Refused(f"{path} does not exist at {rev[:12]}")
+            raise Stale(f"{path} does not exist at {rev[:12]}")
         if _git("cat-file", "-t", f"{rev}:{path}").stdout.strip() != "blob":
-            raise Refused(f"{named} is not a regular file")
+            raise Stale(f"{named} is not a regular file")
         return _git_ok("show", f"{rev}:{path}").stdout
     if _git("ls-files", "--error-unmatch", "--", path).exit != 0:
-        raise Refused(f"{path} is not tracked")
+        raise Stale(f"{path} is not tracked")
     if not os.path.isfile(path):
-        raise Refused(f"{named} is not a regular file")
+        raise Stale(f"{named} is not a regular file")
     if _git("diff", "--quiet", "HEAD", "--", path).exit != 0:
         raise Refused(f"{path} differs from HEAD")
     with open(path, "rb") as f:
@@ -521,7 +526,7 @@ def changes_of(spec: Mapping[str, object], rev: str | None = None) -> tuple[Chan
     original = base_text(file, rev, f"--file {file}")
     count = _occurrences(original, find)
     if count != 1:
-        raise Refused(f"--find occurs {count} times in {file}, not exactly once")
+        raise Stale(f"--find occurs {count} times in {file}, not exactly once")
     return (Change(file, original, original.replace(find, str(spec["replace"]), 1)),)
 
 
@@ -583,7 +588,7 @@ def entry(spec: Mapping[str, object], timeout: str, expect: bool = False) -> Ent
         if not pkg or os.path.isabs(pkg) or ".." in pkg.split("/"):
             raise Refused(f"--pkg {pkg!r} is not a repo-relative directory")
         if not os.path.isdir(pkg) or not _git("ls-files", "--", pkg).stdout.strip():
-            raise Refused(f"--pkg {pkg!r} is not a directory holding tracked files")
+            raise Stale(f"--pkg {pkg!r} is not a directory holding tracked files")
     extra: dict[str, object] = {}
     if expect:
         missing = [key for key in EXPECT_REQUIRED if key not in keys]
@@ -867,7 +872,7 @@ def check_compiled(entries: Sequence[Entry], race: bool, trees: Worktrees, head:
                     listed[rev, e.pkg] = compiled(trees, rev, e.pkg, race)
                 if change.file not in listed[rev, e.pkg]:
                     where = f"batch entry {index}: " if batched else ""
-                    raise Refused(f"{where}{change.file} is not compiled by ./{e.pkg}'s test build")
+                    raise Stale(f"{where}{change.file} is not compiled by ./{e.pkg}'s test build")
 
 
 def run_go(e: Entry, side: Target, args: argparse.Namespace, wt: str) -> tuple[str, gorun.Result, list[str]]:

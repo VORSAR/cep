@@ -15,6 +15,7 @@ import tempfile
 import unittest
 
 from gate import wait
+from gate.bench import mutate
 from gate.bench.tests import support
 
 MODULE = "module example.com/m\n\ngo 1.27\n"
@@ -1245,6 +1246,66 @@ class PyMode(unittest.TestCase):
 
 
 PY_ADD = "    def test_add(self):\n"
+
+
+class Stale(Base):
+    """The eight refusals that name a net gone stale (its file, find text, hunk, package or build no longer holds the
+    plant) raise mutate.Stale, a Refused, with the message unchanged (S1.1c-11 N1.2)."""
+
+    def test_each_stale_refusal_is_typed(self):
+        head = self.git("rev-parse", "HEAD").strip()
+        spec = {"file": "m/m.go", "find": FIND, "replace": "x", "test": "TestAdd", "pkg": "nope"}
+        ignored = mutate.Entry(
+            id="",
+            changes=(mutate.Change("m/ignored.go", IGNORED, IGNORED + "// planted\n"),),
+            old=mutate.Target(test="TestAdd"),
+            new=mutate.Target(test="TestAdd"),
+            pkg="m",
+            note="",
+            timeout="1m",
+        )
+
+        def compiled() -> None:
+            with mutate.Worktrees() as trees:
+                mutate.check_compiled([ignored], False, trees, head, False)
+
+        sites = (
+            (
+                "apply",
+                lambda: mutate.apply("m/m.go", "x\nx\n", [("x\n", "y\n")]),
+                "a hunk of m/m.go occurs 2 times, not exactly once",
+            ),
+            (
+                "base_text gone at rev",
+                lambda: mutate.base_text("m/gone.go", head),
+                f"m/gone.go does not exist at {head[:12]}",
+            ),
+            (
+                "base_text not a blob at rev",
+                lambda: mutate.base_text("m", head, "--file m"),
+                "--file m is not a regular file",
+            ),
+            ("base_text untracked", lambda: mutate.base_text("m/untracked.go"), "m/untracked.go is not tracked"),
+            (
+                "base_text not a file at HEAD",
+                lambda: mutate.base_text("m", None, "--file m"),
+                "--file m is not a regular file",
+            ),
+            (
+                "changes_of find count",
+                lambda: mutate.changes_of({"file": "m/m.go", "find": "int", "replace": "x"}),
+                "--find occurs 2 times in m/m.go, not exactly once",
+            ),
+            ("entry pkg", lambda: mutate.entry(spec, "1m"), "--pkg 'nope' is not a directory holding tracked files"),
+            ("check_compiled", compiled, "m/ignored.go is not compiled by ./m's test build"),
+        )
+        with contextlib.chdir(self.repo):
+            for name, call, message in sites:
+                with self.subTest(site=name):
+                    with self.assertRaises(mutate.Stale) as caught:
+                        call()
+                    self.assertEqual(str(caught.exception), message)
+                    self.assertIsInstance(caught.exception, mutate.Refused)
 
 
 class OneTree(Base):
