@@ -291,6 +291,6 @@ Three documents in W0, each reviewed blind by the architect reviewer and the QA 
 5. **Length follows scope.** One letter only for a loop index, a receiver or a two-line closure; a package-level or exported name is a full word or phrase; no single-letter exported field (G6-12, G6-19).
 6. **No history.** No sprint, review, lane, wave or design-row id in a name, a file name or user-visible text (the naming tool's word list, `gate/testnames.json`, is the reference).
 7. **Go idiom.** The package name is the last element of its import path and is not repeated in its names (no stutter); `Err…` for error values only (G6-3); initialisms in one case (`ID`, `URL`); receivers short and the same across a type's methods; a getter has no `Get`.
-8. **Python idiom.** PEP 8 cases; a leading underscore for module-private names; units in numeric names (`timeout_s`); no module name that shadows the standard library (`gate/canary/sort.py`).
+8. **Python idiom.** PEP 8 cases; a leading underscore for module-private names; units in numeric names (`timeout_s`); no module named the same as its main function, and none that hides its job (`gate/canary/sort.py`'s `sort.sort` triages red records, G5-28).
 9. **Units and polarity.** A duration or size in a plain number carries its unit; a boolean says which way is true (`removing`, not `flag`).
 10. **What the guide does not do.** It does not rename tests (S1.1c-13) and does not change behaviour; a name that cannot get better without a behaviour change is forwarded, not forced.

@@ -55,3 +55,7 @@ Exit (G5)    ☐ three PRs, ≤ 100 commits each, merged by the owner
 ## Proofs as made
 
 *Each proof goes in as it is made (sprint model §10).*
+
+**G0 — 2026-11-29, on 3e759dcc** (the marker moved, so the `proofs` row ran alone before the next gate: [§10 rule](00-sprint-model.md#10-the-quality-bar) of 2026-11-12):
+- T2 `make check` exit 0 (run 20261129T125609Z-95c12d, wall 238.6 s).
+- `--tier T4 --job proofs` exit 0 (run 20261129T130008Z-066350; `proofs` covered 48, 256.5 s).
