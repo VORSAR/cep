@@ -62,6 +62,8 @@ Exit (G5)    ☐ three PRs, ≤ 100 commits each, merged by the owner
 - T2 `make check` exit 0 (run 20261129T125609Z-95c12d, wall 238.6 s).
 - `--tier T4 --job proofs` exit 0 (run 20261129T130008Z-066350; `proofs` covered 48, 256.5 s).
 
+**G1 — 2026-11-29, on 794e798e:** T2 `make check` exit 0 (run 20261129T182109Z-a64878, wall 242.2 s).
+
 **W0 — 2026-11-29, measurements on `main` @ 798a92f5** (scratch programs, the standard library only; each claim the design relies on was run, sprint model §10's "prove a library claim first"):
 - `go list -export -deps -test -json ./...` plus the gc importer type-check the module's 21 packages and all 29 test variants with no error (2 s); `go test -list` 10 s cold, 964 top-level tests. Export data keeps the line, not the column: objects are matched across type-checks by package, name, file and line.
 - A type-checked reference finder gave every Go row's reach (for example `Table.Snapshot`: 88 references, all tests, in three lanes; the survey's graph saw 18).
