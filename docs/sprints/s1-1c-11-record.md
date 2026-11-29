@@ -24,6 +24,10 @@ The full plan is [s1-1c-11-plan-check.md](s1-1c-11-plan-check.md) (v2), drafted 
 **At G0 — the owner, 2026-11-27** ([decisions](decisions.md#owner-decisions-2026-11-27--s11c-11s-plan-check), 7–8): main green on 9b62eedf; lane C starts beside the design note; the integration branch pushed as it grows.
 
 
+**PR 1's review — the owner, 2026-11-28** ([decisions](decisions.md#owner-decisions-2026-11-28--s11c-11s-pr-1-review), 1–5): a floor pin with more margin; `pytests` to 1200 s, then 1320 s; every finding fixed before PR 1; one confirming nightly, then PR 1.
+
+**PR 2's review — the owner, 2026-11-29** ([decisions](decisions.md#owner-decisions-2026-11-29--s11c-11s-pr-2-review), 1–3): every one of the 17 findings fixed now (≠ R: three laters the recommendation would have rejected included); the overflow tests' neighbours are the recording queue's family; design D7 stands.
+
 **The design (G1) — the owner, 2026-11-28** ([decisions](decisions.md#owner-decisions-2026-11-28--s11c-11s-design-g1); three answers, all as recommended): the seven plants on the removed `waiting` flag retired; one pure rule, `changes_from(spec, read)`, shared by the nightly and the PR check; the 117 controls listed under `retired`. The same day the owner cut every agent's time box to 10 minutes.
 **The plan check — the owner, 2026-11-27** ([decisions](decisions.md#owner-decisions-2026-11-27--s11c-11s-plan-check); six answers, all as recommended): the lighter routine with one design note and blind reviews; the nets as a maintained live set with a control run and a T2 anchor check (2026-11-22's package A annotated); the macOS test job by a nightly tier; PR CI accepts the small growth; a bounded exception to testing.md rule 2 for the nets row; three green dispatched nightlies before each PR merges.
 
@@ -39,21 +43,51 @@ Entry (G0)   ☑ card complete and approved (the plan check §12; the owner's an
              ☑ `gate/current-sprint` set, the first commit (643423bb; the record opened after it, f54e3bf0)
 Design (G1)  ☑ architecture findings resolved (the 10-minute review ran no the-fool pre-mortem; the plan check's did) ☑ QA testability findings resolved
              ☑ owner decisions recorded ☑ ADRs written for lasting decisions — none needed at G1 (the nets row's law is decided in decisions.md; ADR-0015 §2.2's instrument table is updated as the rows land)
-Build (G2)   ☐ every lane at T2 ☐ T3 combine-check exit 0
-             ☐ conformance cases for every construct shipped or changed — n/a (no construct)
-             ☐ tests on the real code ☐ every breaker's red test committed
-Review (G3)  ☐ architecture review of each PR's combined build: no drift
-             ☐ QA review of each PR's combined build (the lighter routine; no separate break-it)
-             ☐ every finding fixed, forwarded (owner consent for blockers) or rejected with reason
-Verify (G4)  ☐ T4 strict-gate / CI exit 0, run complete ☐ three consecutive green dispatched nightlies per PR
-             ☐ owner's check passed ☐ every acceptance line met by its named proof
-Exit (G5)    ☐ two PRs, ≤ 100 commits each, merged by the owner
-             ☐ main CI green on the merge commit; main's first scheduled nightly green (the owner reports)
-             ☐ sprint record + five-line retro ☐ known issues ☐ sprint-plan §Status line
-             ☐ documents reconciled (plan + reasons only) ☐ memory updated
-             ☐ worktrees removed ☐ points and duration recorded
-             ☐ the row closed in gate/sprints.json as in the plan table (the T2 pin; S1.1c-1)
+Build (G2)   ☑ every lane at T2 (T2 at every pick; each run in Proofs as made) ☑ T3 combine-check exit 0 — run only at G5, on main 24b97361 (run 20261129T091745Z-0fdce3); never before an integration push (the retro)
+             ☑ conformance cases for every construct shipped or changed — n/a (no construct)
+             ☑ tests on the real code ☑ every breaker's red test committed (each driver's red cases; each review finding's red-first test)
+Review (G3)  ☑ architecture review of each PR's combined build, blind (PR 1 at dde50079, PR 2 at e501a248: no blocker either time)
+             ☑ QA review of each PR's combined build, blind (the lighter routine; no separate break-it)
+             ☑ every finding fixed (PR 1: all, before PR 1; PR 2: all 17, the owner's choice, each red first); none forwarded, none rejected
+Verify (G4)  ☑ T4 / CI exit 0, runs complete (#63: run 46128265595, #64: run 46245786476, each green on all seven jobs, strict-gate included)
+             ☑ three consecutive green dispatched nightlies per PR (PR 1: 46114653311, 46115572270, 46116481578 on 163935ff, confirming 46124883543 on 4b758d31; PR 2: 46222786584, 46229102774, 46230451356 on e501a248, confirming 46232497662 on 9e9fdf3c)
+             ☑ owner's check passed (the owner merged #63, 2026-11-28, and #64, 2026-11-29) ☑ every acceptance line met by its named proof (the table below)
+Exit (G5)    ☑ two PRs, #63 (36 commits) and #64 (51), merged by the owner by rebase (a0ea1afa, 2026-11-28; 24b97361, 2026-11-29)
+             ☐ main CI green on the merge commits; main's first scheduled nightly green (the owner reports)
+             ☑ sprint record + five-line retro ☑ known issues (none forwarded to or from S1.1c-11) ☑ sprint-plan §Status line
+             ☑ documents reconciled (the design note v3: §10, D6, D7; ADR-0015 §2.2 and DEVELOPMENT.md annotated) ☑ memory updated
+             ☑ worktrees removed (every S1.1c-11 worktree and branch, local and remote, after an empty `git cherry main`) ☑ points and duration recorded (the retro)
+             ☑ the row closed in gate/sprints.json as in the plan table (the T2 pin; S1.1c-1)
 ```
+
+**The acceptance lines** (the plan check §12's exit criteria):
+
+| # | Line | Proof |
+|---|---|---|
+| 1 | A net whose test no longer catches its plant is red, naming it | `test_nets_planted.py`: `test_an_escaped_net_is_red_naming_it` (and the sibling-subtest case, its exact reason) |
+| 2 | A net whose test fails without its plant is never caught | `test_nets.py` `Loop.test_a_red_control_leaves_every_net_of_its_target_unjudged_and_runs_no_plant`; the driver's unjudged case |
+| 3 | A PR that stales a net is red at T2 | `test_nets_anchors_planted.py`, 7 cases (counter-examples 13–17 and a green case) |
+| 4 | Every committed plant is a net or retired with a reason | the inflow check in the T2 `nets-anchors` row, on the real tree: `284 nets, 133 retired, 417 plants, 0 stale` |
+| 5 | Every live net judged at HEAD passes | the four W2 nightlies' `nets` rows: `caught 280, passes 4`, nothing else; `make nets` twice locally, the same |
+| 6 | A planted race in each newly stressed package, a `-cpu 1`-only failure, and a deterministic once-in-N Go and Python failure are each caught by their row, each count reaching go | `test_racestress_{inmemory,partition,root,playback}_planted.py`, `test_cpu_planted.py`, `test_load_planted.py`, `test_stress_planted.py` |
+| 7 | The nightly test job runs on macOS | `test_generate.py`'s real-registry case; the darwin demonstration (run 46112477166) |
+| 8 | Each new row's go timeout fits its budget | the budget and floor pins: `RaceStressBudget`, the cpu pin, `LoadBudget` (wall, per-entry caps), `Budget` (nets), `StressBudget` |
+| 9 | PR CI about 10 minutes, the proofs job's time before and after | before: #62's CI 5 m 54 s, its proofs job 5 m 35 s (run 46037103165); after: #63 7 m 08 s / 6 m 39 s, #64 5 m 54 s / 5 m 34 s |
+
+## Retro
+
+### Mini-retro — S1.1c-11
+
+1. **Worked —** small jobs under a 10-minute deadline, each verified by the coordinator before its pick: about forty jobs across two waves, and T2 caught each lane's gaps at the next pick (a suppression with no reason, owed module runs). Read-only agents proposed the 20 re-anchored nets; the coordinator applied each from the batch file that ran red.
+2. **Worked —** blind reviews of each wave's combined build. They found that a nightly crash on a `go list` retry, a pin that depended on a clean working tree, and a driver that only proved red would all have reached main; every finding was fixed red first.
+3. **Missed —** two defects reached the branch before review: every list row reported its entry count where the gate's verdict wants one per file in its expected scope (no row could ever pass on a clean night; D7), because each new driver held red cases only; and a SIGTERM test read the shared temp dir, so a `test_mutate` worktree beside it in T2 made it flaky. T3 never ran before an integration push, as DEVELOPMENT.md asks; it ran first on main at G5.
+4. **Friction —** agents that met the deadline sometimes left proof runs owed or wrote code before tests; a briefed test value made one test vacuous (`--wall 60`; the lane caught it); the pre-commit gate's unstaged-change rule defeats per-finding commits on one file.
+5. **Change next sprint** *(proposals for the owner, ground rule 22)* **—**
+   - every gate row's proof driver carries a green case beside its red ones;
+   - a test owns every shared resource it asserts on (a temp dir, a fixed path), never the machine's;
+   - an integration branch's push for a burn-in or a PR runs T3 first, as DEVELOPMENT.md already says.
+
+**Size:** carded at ≈ 10.5 SP → 13, against a cap of 2 weeks. Built in 3 calendar days, from G0 on 2026-11-27 to PR 2's merge on 2026-11-29. The owner added scope at PR 2's review: every finding fixed, three laters included.
 
 ## Proofs as made
 
