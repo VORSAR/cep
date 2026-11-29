@@ -63,6 +63,14 @@ class NetsAnchorsPlanted(support.DriverTest):
         self.world.commit()
         return self.world.run(registry=self.world.registry(support.registry_row("nets-anchors")), tier="T2")
 
+    def test_the_unchanged_world_is_green(self):
+        # n1 names a subtest, so a check that staled every subtest net could not pass here.
+        run = self.run_world()
+
+        self.assertParityPassed(run, "lint")
+        self.assertRow(run, "lint", "nets-anchors", True, "covered 1")
+        self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
+
     def test_an_edit_under_a_nets_find_text_is_red_at_t2(self):
         run = self.run_world(p_go=P_GO.replace("a + b", "b + a"))
 
