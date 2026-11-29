@@ -1165,12 +1165,13 @@
     {
       "id": "g2-117",
       "from": "docs/sprints/s1-1c-7-plants/E1-C2.json#4",
-      "patch": "--- a/internal/runtime/drain.go\n+++ b/internal/runtime/drain.go\n@@ -4,6 +4,7 @@\n \t\"context\"\n \t\"errors\"\n \t\"fmt\"\n+\t\"time\"\n )\n \n // Drain runs the drain barrier for app (design §5; s3-3-1 §2.4): the app's input ends (owner F5); every output\n@@ -31,6 +32,7 @@\n \t\t\treturn DrainResult{Runs: runs}, err\n \t\t}\n \t}\n+\ttime.Sleep(400 * time.Millisecond)\n \tch, err := r.queueDrain(ctx, a, app, was)\n \tif err != nil {\n \t\treturn DrainResult{Runs: runs}, err\n",
+      "patch": "--- a/internal/runtime/drain.go\n+++ b/internal/runtime/drain.go\n@@ -4,6 +4,7 @@\n \t\"context\"\n \t\"errors\"\n \t\"fmt\"\n+\t\"time\"\n )\n \n // Drain runs the drain barrier for app (design §5; s3-3-1 §2.4): the app's input ends (owner F5); every output\n@@ -34,6 +35,7 @@\n \t\t\treturn DrainResult{Runs: runs}, err\n \t\t}\n \t}\n+\ttime.Sleep(400 * time.Millisecond)\n \tch, err := r.queueDrain(ctx, a, app)\n \tif err != nil {\n \t\treturn DrainResult{Runs: runs}, err\n",
       "test": "TestDrainMarksAStoppedRecordingIncompleteAtItsDeadline",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "passes",
-      "guards": "G2-117 K2c slowdown: a 400 ms sleep before queueDrain, past the old test's 300 ms deadline"
+      "guards": "G2-117 K2c slowdown: a 400 ms sleep before queueDrain, past the old test's 300 ms deadline",
+      "reanchored": true
     },
     {
       "id": "g2-118",
@@ -1386,49 +1387,53 @@
       "id": "drain-p2-t1",
       "from": "docs/sprints/s1-1c-7-plants/E1-drain-plants.json#2",
       "file": "internal/runtime/drain.go",
-      "find": "\tif a.started.Load() {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
+      "find": "\tif a.opened.Load() {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
       "replace": "\tif false {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
       "test": "TestActivateOvertakenByADrainThatQueuedNothingLeavesTheAppTakingInput",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "P2, on the one-read form: restorePhase leaves the app inactive whatever the router holds it as"
+      "guards": "P2, on the one-read form: restorePhase leaves the app inactive whatever the router holds it as",
+      "reanchored": true
     },
     {
       "id": "drain-p2-t2",
       "from": "docs/sprints/s1-1c-7-plants/E1-drain-plants.json#3",
       "file": "internal/runtime/drain.go",
-      "find": "\tif a.started.Load() {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
+      "find": "\tif a.opened.Load() {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
       "replace": "\tif false {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
       "test": "TestAnEndedDrainLeavesThePhaseToADrainStillInFlight",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "P2, on the one-read form: restorePhase leaves the app inactive whatever the router holds it as"
+      "guards": "P2, on the one-read form: restorePhase leaves the app inactive whatever the router holds it as",
+      "reanchored": true
     },
     {
       "id": "drain-p2-t4",
       "from": "docs/sprints/s1-1c-7-plants/E1-drain-plants.json#4",
       "file": "internal/runtime/drain.go",
-      "find": "\tif a.started.Load() {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
+      "find": "\tif a.opened.Load() {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
       "replace": "\tif false {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
       "test": "TestADrainThatMarkedBeforeAReleaseRestoredThePhaseStillHoldsItAtDraining",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "P2, on the one-read form: restorePhase leaves the app inactive whatever the router holds it as"
+      "guards": "P2, on the one-read form: restorePhase leaves the app inactive whatever the router holds it as",
+      "reanchored": true
     },
     {
       "id": "drain-p2-active",
       "from": "docs/sprints/s1-1c-7-plants/E1-drain-plants.json#5",
       "file": "internal/runtime/drain.go",
-      "find": "\tif a.started.Load() {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
+      "find": "\tif a.opened.Load() {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
       "replace": "\tif false {\n\t\ta.phase.CompareAndSwap(int32(phaseInactive), int32(phaseActive))\n",
       "test": "TestDrainOfAnActiveAppWithAnExpiredContextLeavesItActive",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "P2, on the one-read form: restorePhase leaves the app inactive whatever the router holds it as"
+      "guards": "P2, on the one-read form: restorePhase leaves the app inactive whatever the router holds it as",
+      "reanchored": true
     },
     {
       "id": "drain-p3-t4",
@@ -2917,32 +2922,35 @@
       "id": "W0-2-0",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#0",
       "file": "gate/bench/mutate.py",
-      "find": "rf\"^\\s*--- FAIL: {name} \\(\"",
-      "replace": "rf\"^--- FAIL: {name} \\(\"",
+      "find": "    if \"fail\" in mine:\n",
+      "replace": "    if \"fail\" in mine and not t.levels:\n",
       "py": "gate.bench.tests.test_mutate.Subtests.test_a_subtest_failing_against_the_plant_is_red_while_its_sibling_passes",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "W0-2 #1: feature-off plant"
+      "guards": "W0-2 #1: feature-off plant",
+      "reanchored": true
     },
     {
       "id": "W0-2-1",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#1",
       "file": "gate/bench/mutate.py",
-      "find": "rf\"^\\s*--- PASS: {name} \\(\"",
-      "replace": "rf\"^--- PASS: {name} \\(\"",
+      "find": " and \"pass\" in mine and not failed:\n",
+      "replace": " and \"pass\" in mine and not failed and not t.levels:\n",
       "py": "gate.bench.tests.test_mutate.Subtests.test_a_subtest_passing_while_its_sibling_fails_is_green",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "W0-2 #2: feature-off plant"
+      "guards": "W0-2 #2: feature-off plant",
+      "reanchored": true
     },
     {
       "id": "W0-2-2",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#2",
-      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(f\"{probe.stdout}\\n{probe.stderr}\", side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", probe, [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    if not t.levels:\n+    if True:\n         if re.search(rf\"^--- FAIL: {re.escape(t.test)} \\(\", text, re.MULTILINE):\n",
+      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", shown(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
       "py": "gate.bench.tests.test_mutate.Subtests.test_a_subtest_that_does_not_exist_is_invalid",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "W0-2 #3: feature-off plant"
+      "guards": "W0-2 #3: feature-off plant",
+      "reanchored": true
     },
     {
       "id": "W0-2-3",
@@ -2959,12 +2967,13 @@
       "id": "W0-2-4",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#4",
       "file": "gate/bench/mutate.py",
-      "find": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]+)?' if probe else ''}$\")\n",
-      "replace": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]+)?' if probe else ''}\")\n",
+      "find": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]{2,})?' if probe else ''}$\")\n",
+      "replace": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]{2,})?' if probe else ''}\")\n",
       "py": "gate.bench.tests.test_mutate.Subtests.test_f3_never_runs_its_sibling_f30",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "W0-2 #5: feature-off plant"
+      "guards": "W0-2 #5: feature-off plant",
+      "reanchored": true
     },
     {
       "id": "W0-2-5",
@@ -2980,20 +2989,22 @@
     {
       "id": "W0-2-6",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#6",
-      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(f\"{probe.stdout}\\n{probe.stderr}\", side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", probe, [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    if not t.levels:\n+    if True:\n         if re.search(rf\"^--- FAIL: {re.escape(t.test)} \\(\", text, re.MULTILINE):\n",
+      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", shown(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
       "py": "gate.bench.tests.test_mutate.Subtests.test_a_parent_failing_before_t_run_is_invalid_never_red",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "W0-2 #7: feature-off plant"
+      "guards": "W0-2 #7: feature-off plant",
+      "reanchored": true
     },
     {
       "id": "W0-2-7",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#7",
-      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(f\"{probe.stdout}\\n{probe.stderr}\", side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", probe, [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    if not t.levels:\n+    if True:\n         if re.search(rf\"^--- FAIL: {re.escape(t.test)} \\(\", text, re.MULTILINE):\n",
+      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", shown(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
       "py": "gate.bench.tests.test_mutate.Subtests.test_a_skipped_subtest_is_invalid",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "W0-2 #8: feature-off plant"
+      "guards": "W0-2 #8: feature-off plant",
+      "reanchored": true
     },
     {
       "id": "W0-2-8",
@@ -3021,12 +3032,13 @@
       "id": "W0-3-1",
       "from": "docs/sprints/s1-1c-7-plants/W0-3.json#1",
       "file": "gate/bench/mutate.py",
-      "find": "    if isinstance(value, str):\n        seconds(value)\n",
+      "find": "    if isinstance(value, str):\n        seconds(value, \"timeout\")\n",
       "replace": "    if isinstance(value, str):\n        pass\n",
       "py": "gate.bench.tests.test_mutate.Refusals.test_a_bad_entry_timeout_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "W0-3 #14c: feature-off plant"
+      "guards": "W0-3 #14c: feature-off plant",
+      "reanchored": true
     },
     {
       "id": "W0-3-2",
