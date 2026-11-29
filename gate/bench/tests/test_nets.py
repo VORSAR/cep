@@ -574,6 +574,20 @@ class Anchors(unittest.TestCase):
         self.edit("p/p_test.go", '"a case"', '"b case"')
         self.assertEqual(self.anchors(go_net()), ["net n1 stale: subtest a_case is written in no _test.go file of ./p"])
 
+    def test_a_subtest_written_as_one_literal_holding_a_slash_is_found(self):
+        self.edit("p/p_test.go", '"a case"', '"repeat/escaped key"')
+        self.assertEqual(self.anchors(go_net(subtest="repeat/escaped_key")), [])
+
+    def test_a_nested_subtest_is_found_by_its_first_level(self):
+        self.assertEqual(self.anchors(go_net(subtest="a_case/inner")), [])
+
+    def test_a_renamed_slash_literal_is_still_stale(self):
+        self.edit("p/p_test.go", '"a case"', '"again/escaped key"')
+        self.assertEqual(
+            self.anchors(go_net(subtest="repeat/escaped_key")),
+            ["net n1 stale: subtest repeat is written in no _test.go file of ./p"],
+        )
+
     def test_an_untracked_planted_file_is_stale(self):
         write(self.root, "p/new.go", P_GO)
         self.assertEqual(self.anchors(go_net(file="p/new.go")), ["net n1 stale: p/new.go is not tracked"])
