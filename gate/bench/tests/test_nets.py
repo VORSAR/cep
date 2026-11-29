@@ -5,12 +5,12 @@ import dataclasses
 import faulthandler
 import json
 import os
+import resource
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import unittest.mock
 
@@ -1313,13 +1313,16 @@ class RealAnchors(unittest.TestCase):
     """N3, "Measured on the real set": the real --anchors over the committed gate/nets.json exits 0 within 10 s."""
 
     def test_the_committed_nets_anchor_within_10_s(self):
+        """The real check over the committed list exits 0 within 10 s of CPU time, its git children's included: CPU,
+        not wall, since pytests runs modules in parallel and T2 measured 6.3 s of wall for a run of 0.8 s alone; a check
+        that ran a git process per file, as changes_of does (18.9 s, design note N3), still fails it."""
         faulthandler.dump_traceback_later(120, exit=True)
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
         with tempfile.TemporaryDirectory() as tmp:
             row = os.path.join(tmp, "row")
             os.makedirs(row)
             out = os.path.join(tmp, "anchors.stdout")
-            begun = time.monotonic_ns()
+            begun = resource.getrusage(resource.RUSAGE_CHILDREN)
             with open(out, "wb") as f:
                 done = subprocess.run(
                     [sys.executable, "-I", "-B", "-X", "utf8", os.path.join(REPO, "gate/bench/nets.py"), "--anchors"],
@@ -1331,8 +1334,9 @@ class RealAnchors(unittest.TestCase):
                     start_new_session=True,
                     timeout=60,
                 )
-            wall_s = (time.monotonic_ns() - begun) / 1e9
+            ended = resource.getrusage(resource.RUSAGE_CHILDREN)
+            cpu_s = (ended.ru_utime - begun.ru_utime) + (ended.ru_stime - begun.ru_stime)
             with open(out, "rb") as f:
                 said = f.read().decode("utf-8", errors="replace")
         self.assertEqual(done.returncode, 0, said)
-        self.assertLess(wall_s, 10.0, said)
+        self.assertLess(cpu_s, 10.0, said)
