@@ -1801,3 +1801,47 @@ class Terminated(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeadCommit(PyMode):
+    """W2A-2: head_commit is HEAD's full commit id, the public name nets.py and mutate's own run share."""
+
+    def test_head_commit_is_git_rev_parse_head(self):
+        with contextlib.chdir(self.repo):
+            got = mutate.head_commit()
+        self.assertEqual(got, self.git("rev-parse", "HEAD"))
+        self.assertRegex(got, r"^[0-9a-f]{40}$")
+
+
+class RunArgs(PyMode):
+    """W2A-3: run_args holds exactly the fields the run path reads; run_one runs a real entry through it."""
+
+    def test_run_one_through_run_args_runs_a_real_entry(self):
+        args = mutate.run_args()
+        self.assertEqual(vars(args), {"race": False, "cpu": None})
+        spec = {"py": CALC + "test_add", "file": "pkg/calc.py", "find": PY_FIND, "replace": "return a - b"}
+        with contextlib.chdir(self.repo), mutate.Worktrees() as trees, tempfile.TemporaryDirectory() as scratch:
+            e = mutate.entry(spec, "60s")
+            outcome, result, notes = mutate.run_one(e, args, scratch, trees, mutate.head_commit())
+        self.assertEqual(outcome, "red", (result, notes))
+        self.assertEqual(vars(mutate.run_args(race=True, cpu="4")), {"race": True, "cpu": "4"})
+
+
+TWO_FILE_PATCH = "--- a/q/r/s.go\n+++ b/q/r/s.go\n@@ -1 +1 @@\n-a\n+b\n--- a/t.go\n+++ b/t.go\n@@ -1 +1 @@\n-c\n+d\n"
+
+
+class PkgOf(unittest.TestCase):
+    """W2A-4: pkg_of is entry's package rule: pkg without its leading ./, else the first file's directory."""
+
+    def test_the_package_rule(self):
+        cases = (
+            ({"file": "x/y.go", "find": "a", "replace": "b", "pkg": "./a/b"}, "a/b"),
+            ({"file": "x/y.go", "find": "a", "replace": "b", "pkg": "././a"}, "a"),
+            ({"file": "x/y.go", "find": "a", "replace": "b"}, "x"),
+            ({"file": "root.go", "find": "a", "replace": "b"}, "."),
+            ({"patch": TWO_FILE_PATCH}, "q/r"),
+            ({"py": "pkg.tests.test_calc.Calc.test_add", "file": "pkg/calc.py", "find": "a", "replace": "b"}, None),
+        )
+        for spec, want in cases:
+            with self.subTest(spec=spec):
+                self.assertEqual(mutate.pkg_of(spec), want)

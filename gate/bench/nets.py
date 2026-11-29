@@ -5,7 +5,6 @@ refusal named as `nets.json: <message>` (N1.3).
 The loader is pure: no git, no build. The `from` format and the anchors themselves are checked later (N3).
 """
 
-import argparse
 import ast
 import dataclasses
 import json
@@ -393,16 +392,6 @@ def _paths(spec: Mapping[str, str]) -> list[str]:
     return [spec["file"]]
 
 
-def _pkg(spec: Mapping[str, str], first: str) -> str:
-    """The Go package directory as mutate.entry derives it: pkg without leading ./, else the first file's directory."""
-    pkg = spec.get("pkg")
-    if pkg is None:
-        return os.path.dirname(first) or "."
-    while pkg.startswith("./") and len(pkg) > 2:
-        pkg = pkg[2:]
-    return pkg
-
-
 def _go_tests(root: str, pkg: str) -> list[str]:
     """The text of every *_test.go directly in the package directory, by name."""
     directory = os.path.join(root, pkg)
@@ -426,7 +415,7 @@ def _go_check(spec: Mapping[str, str], root: str, first: str) -> str:
     holding a slash. Check 4b holds when, for some k >= 1, the first k levels joined by / appear as a Go string
     literal ("..." or `...`) in the package's _test.go files, as written or with go test's _ turned back into spaces.
     """
-    pkg = _pkg(spec, first)
+    pkg = mutate.pkg_of(spec) or "."
     texts = _go_tests(root, pkg)
     test = spec["test"]
     if not any(m[1] == test for text in texts for m in _TEST_FUNC.finditer(text)):
@@ -655,7 +644,7 @@ _STALE = re.compile(r"^net \S+ (?:stale|broken): ")
 # The nightly loop (N1.5): one control per target at its nets' largest timeout, then each net's plant, one run at a
 # time, the budget naming every net it cannot run.
 
-ARGS = argparse.Namespace(race=False, cpu=None)  # _go reads only race and cpu
+ARGS = mutate.run_args()
 SETUP_S = 30.0  # worktree reset and the shim, per run
 USAGE = "error: usage: nets.py --anchors | --judge --budget <seconds>"
 
@@ -760,6 +749,8 @@ def judge_all(
             live.append((net, mutate.entry(net.spec, net.timeout)))
         except mutate.Stale as err:
             verdict(line(net.id, "stale", "", net.source, net.timeout, None, str(err)), "stale")
+        except mutate.Dirty:
+            raise
         except mutate.Refused as err:
             verdict(line(net.id, "broken", "", net.source, net.timeout, None, str(err)), "broken")
     live = _compile_check(live, verdict, head, trees)
@@ -842,7 +833,7 @@ def _judge_main(row_dir: str, budget_s: float, clock: Callable[[], int]) -> int:
         return 2
     begun = clock()
     try:
-        head = mutate._git_ok("rev-parse", "--verify", "HEAD^{commit}").stdout.strip()
+        head = mutate.head_commit()
         print(f"nets: {len(loaded.nets)} live, {len(loaded.retired)} retired, head {head}, budget {budget_s:g} s")
         for text in mutate.record(head, python=any("py" in net.spec for net in loaded.nets)):
             print(text, flush=True)
@@ -854,6 +845,9 @@ def _judge_main(row_dir: str, budget_s: float, clock: Callable[[], int]) -> int:
 
             with tempfile.TemporaryDirectory(prefix="nets-") as scratch, mutate.Worktrees() as trees:
                 counts, failed = judge_all(loaded, budget_s, out, head=head, trees=trees, scratch=scratch)
+    except mutate.Dirty as e:
+        print(f"error: refused: {e}: every net runs at HEAD, so commit first", flush=True)
+        return 2
     except (mutate.Internal, OSError) as e:
         print(f"error: internal: {e}", flush=True)
         return 2

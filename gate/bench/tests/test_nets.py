@@ -1395,3 +1395,40 @@ class RealAnchors(unittest.TestCase):
                 said = f.read().decode("utf-8", errors="replace")
         self.assertEqual(done.returncode, 0, said)
         self.assertLess(cpu_s, 10.0, said)
+
+
+class DirtyTree(unittest.TestCase):
+    """W2A-9: a planted file edited and not committed is a refusal naming the cause, never a broken net."""
+
+    def test_a_dirty_planted_file_is_refused_not_broken(self):
+        faulthandler.dump_traceback_later(300, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.realpath(tmp)
+            write(root, "go.mod", "module example.invalid/w\n\ngo 1.21\n")
+            write(root, "p/p.go", LOOP_GO)
+            write(root, "p/p_test.go", LOOP_TEST)
+            write(root, "gate/nets.json", doc([loop_net("n1", "TestA", "A = 11")], []))
+            git(root, "init", "-q")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", "world")
+            write(root, "p/p.go", LOOP_GO + "\n// edited, not committed\n")
+            row = os.path.join(root, "row")
+            os.mkdir(row)
+            out = os.path.join(root, "main.stdout")
+            argv = [sys.executable, "-I", "-B", "-X", "utf8", os.path.join(REPO, "gate/bench/nets.py"), "--judge"]
+            with open(out, "wb") as f:
+                done = subprocess.run(
+                    [*argv, "--budget", "600"],
+                    cwd=root,
+                    env=dict(os.environ, GATE_ROW_DIR=row),
+                    stdin=subprocess.DEVNULL,
+                    stdout=f,
+                    stderr=subprocess.STDOUT,
+                    timeout=120,
+                )
+            with open(out, "rb") as f:
+                text = f.read().decode("utf-8", errors="replace")
+        self.assertEqual(done.returncode, 2, text)
+        self.assertIn("error: refused: p/p.go differs from HEAD: every net runs at HEAD, so commit first\n", text)
+        self.assertNotIn("broken", text)
