@@ -1,11 +1,16 @@
 """The stress harness (design note §9; QA DQ18): many runs of test modules, each with its own hash seed and order.
 
     python3.15 -I -B -X utf8 gate/runner/stress.py [--runs 50] [--parallel N] [--no-hogs] [--out DIR] <module>...
+    python3.15 -I -B -X utf8 gate/runner/stress.py --timing gate/timing.json [--parallel N] [--no-hogs] [--out DIR]
 
 Each run is a child process WITHOUT -I or -E, since either makes CPython ignore PYTHONHASHSEED, in a scrubbed
 environment carrying the seed, with `-s -B -P -X dev -W error`. It runs every test of every module in one process,
 in an order shuffled from the same seed, so one test can break another across modules. A CPU hog per half-core
 loads the machine meanwhile. The harness prints per-test pass counts; below runs/runs it exits 1.
+
+With --timing (S1.1c-11 §10) the timing list's py ids run instead, grouped by their runs in order of first
+appearance, one stress per group. Per listed id it is red when the id selects no test, ran fewer than its runs,
+or a test of it passed fewer than its runs; then GATE_COVERED counts the ids that selected a test.
 """
 
 import argparse
@@ -27,6 +32,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
+from gate.runner import rows, timing
 
 RUNS = 50
 SCRUBBED_KEEP = (
@@ -198,7 +204,7 @@ def _one_run(seed: int, script: str, root: str, modules: Sequence[str], out_dir:
         return json.loads(f.read())
 
 
-def stress(modules: Sequence[str], *, runs: int, parallel: int, out_dir: str) -> int:
+def _run_all(modules: Sequence[str], *, runs: int, parallel: int, out_dir: str) -> list[dict | None]:
     script = os.path.abspath(__file__)
     root = os.path.dirname(os.path.dirname(os.path.dirname(script)))
     # Runs are submitted by this thread only, `parallel` at a time, as earlier ones finish: a pre-filled queue let a
@@ -222,6 +228,14 @@ def stress(modules: Sequence[str], *, runs: int, parallel: int, out_dir: str) ->
     finally:
         pool.shutdown(wait=True, cancel_futures=True)
 
+    return reports
+
+
+def _tally(
+    reports: Sequence[dict | None], runs: int, out_dir: str
+) -> tuple[collections.Counter[str], dict[str, tuple[int, str]], set[str], bool]:
+    """Print each run's line; give the per-test passes, each failing test's first failure, the tests seen and
+    whether a run died."""
     passes: collections.Counter[str] = collections.Counter()
     why: dict[str, tuple[int, str]] = {}
     seen: set[str] = set()
@@ -238,17 +252,69 @@ def stress(modules: Sequence[str], *, runs: int, parallel: int, out_dir: str) ->
             if outcome != PASS and test not in why:
                 text = report["failures"].get(test, outcome).strip().splitlines()
                 why[test] = (seed, text[-1] if text else outcome)
-    if not seen:
-        print("stress: no test ran: zero is a failure")
-        return 1
+    return passes, why, seen, died
+
+
+def _print_counts(passes: collections.Counter[str], why: dict[str, tuple[int, str]], seen: set[str], runs: int) -> None:
     for test in sorted(seen):
         print(f"{passes[test]}/{runs} {test}")
     for test in sorted(why):
         seed, line = why[test]
         print(f"why {test}: run {seed}: {line} (the traceback is in run-{seed}.json)")
+
+
+def stress(modules: Sequence[str], *, runs: int, parallel: int, out_dir: str) -> int:
+    reports = _run_all(modules, runs=runs, parallel=parallel, out_dir=out_dir)
+    passes, why, seen, died = _tally(reports, runs, out_dir)
+    if not seen:
+        print("stress: no test ran: zero is a failure")
+        return 1
+    _print_counts(passes, why, seen, runs)
     below = sum(1 for test in seen if passes[test] < runs)
     print(f"stress: {len(seen)} tests, {below} below {runs}/{runs}")
     return 1 if below or died else 0
+
+
+def _verdict(entry: timing.PyTest, reports: Sequence[dict | None]) -> list[str]:
+    """The failure lines for one listed id: its tests are the outcome ids equal to it or under it."""
+    appeared: collections.Counter[str] = collections.Counter()
+    passed: collections.Counter[str] = collections.Counter()
+    for report in reports:
+        if report is None:
+            continue
+        for test, outcome in report["outcomes"].items():
+            if test == entry.id or test.startswith(f"{entry.id}."):
+                appeared[test] += 1
+                passed[test] += outcome == PASS
+    if not appeared:
+        return [f"{entry.id}: selects no test"]
+    fewest = min(appeared.values())
+    if fewest < entry.runs:
+        return [f"{entry.id}: ran {fewest} times, fewer than its runs {entry.runs}"]
+    return [f"{test}: {passed[test]}/{entry.runs}" for test in sorted(appeared) if passed[test] < entry.runs]
+
+
+def stress_timing(listed: Sequence[timing.PyTest], *, parallel: int, out_dir: str) -> int:
+    """One stress per runs value, in order of first appearance; then the listed ids' verdicts."""
+    groups: dict[int, list[str]] = {}
+    for entry in listed:
+        groups.setdefault(entry.runs, []).append(entry.id)
+    reports: dict[int, list[dict | None]] = {}
+    for runs, ids in groups.items():
+        group_dir = os.path.join(out_dir, f"runs-{runs}")
+        os.makedirs(group_dir, exist_ok=True)
+        print(f"group runs {runs}: {' '.join(ids)}")
+        reports[runs] = _run_all(ids, runs=runs, parallel=parallel, out_dir=group_dir)
+        passes, why, seen, _ = _tally(reports[runs], runs, group_dir)
+        _print_counts(passes, why, seen, runs)
+    failures: list[str] = []
+    covered = 0
+    for entry in listed:
+        lines = _verdict(entry, reports[entry.runs])
+        covered += lines != [f"{entry.id}: selects no test"]
+        failures.extend(lines)
+    rows.covered(covered)
+    return rows.finish(failures)
 
 
 def main(argv: list[str]) -> int:
@@ -262,12 +328,24 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--parallel", type=int, default=1)
     parser.add_argument("--no-hogs", action="store_true")
     parser.add_argument("--out")
-    parser.add_argument("modules", nargs="+")
+    parser.add_argument("--timing", metavar="PATH")
+    parser.add_argument("modules", nargs="*")
     args = parser.parse_args(argv)
+    if (args.timing is None) == (not args.modules):
+        parser.error("give exactly one of --timing PATH or modules")
+    listed: tuple[timing.PyTest, ...] = ()
+    if args.timing is not None:
+        try:
+            listed = timing.load(args.timing).py
+        except timing.LoadError as exc:
+            print(f"error: {exc}", flush=True)
+            return 2
     with tempfile.TemporaryDirectory(prefix="stress-") as scratch:
         out_dir = args.out or scratch
         os.makedirs(out_dir, exist_ok=True)
         with hogs(0 if args.no_hogs else hog_count(), sys.executable):
+            if args.timing is not None:
+                return stress_timing(listed, parallel=args.parallel, out_dir=out_dir)
             return stress(args.modules, runs=args.runs, parallel=args.parallel, out_dir=out_dir)
 
 

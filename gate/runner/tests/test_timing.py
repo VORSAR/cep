@@ -72,6 +72,15 @@ class Refuses(unittest.TestCase):
             timing.parse(text)
         self.assertEqual(str(cm.exception), message)
 
+    def test_a_key_repeated_in_one_object_is_refused(self):
+        self.refused('{"schema": 1, "go": [], "py": [], "py": []}', "timing.json: duplicate key 'py'")
+
+    def test_nan_and_infinity_are_refused(self):
+        for name in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(name=name):
+                text = '{"schema": 1, "go": [], "py": [{"id": "a.b", "runs": ' + name + "}]}"
+                self.refused(text, f"timing.json: {name} is not JSON")
+
     def test_text_that_is_not_json_is_refused(self):
         with self.assertRaises(timing.LoadError) as cm:
             timing.parse("{not json")
