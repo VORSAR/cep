@@ -150,6 +150,7 @@
 | 2026-11-29 | [S1.1c-11's PR 2 review](#owner-decisions-2026-11-29--s11c-11s-pr-2-review) |
 | 2026-11-29 | [S1.1c-11's close-out](#owner-decisions-2026-11-29--s11c-11s-close-out) |
 | 2026-11-29 | [S1.1c-12's plan check](#owner-decisions-2026-11-29--s11c-12s-plan-check) |
+| 2026-11-29 | [S1.1c-12's design (G1)](#owner-decisions-2026-11-29--s11c-12s-design-g1) |
 
 ## The decisions
 
@@ -1727,3 +1728,26 @@ After [the plan check](s1-1c-12-plan-check.md) v1 and its blind reviews ([archit
 6. **The public names are answered at G1, as one list,** with the guide: the 41 G6 findings and every other row whose rename changes `api/exports.golden`, each with its new name, the call site before and after, a recommendation (rename, keep or forward) and the projected golden diff; G6-38 (`io/` → `cepio/`) flagged as the one that moves an import path for every embedder.
    - Rejected: answering now, from the survey's proposals (15 weak, 2 colliding).
 7. **The card is approved and G0 starts;** `s1-1c-12/integration` is pushed after each verified step, and for a pull request only after T3 exits 0. Main's CI is green on #64's merge 24b97361 (the owner's report, 2026-11-29); on #65's docs-only merge 798a92f5 the owner reports.
+
+### Owner decisions, 2026-11-29 — S1.1c-12's design (G1)
+
+W0's three documents — the naming guide, [the rename table](s1-1c-12-renames.md) (with its sidecar `s1-1c-12-renames.json`) and [the rename-proof design note](s1-1c-12-design.md) — after blind architecture and QA reviews ([architecture](../reviews/s1-1c-12-design-architecture.md): 5 blockers, 14 should-fix, 4 later; [QA](../reviews/s1-1c-12-design-qa.md): 6 blockers, 8 should-fix, 2 later) and two narrow blind re-checks of the note's fixes ([v2](../reviews/s1-1c-12-design-recheck.md): 6 new blockers; [v3](../reviews/s1-1c-12-design-recheck-v3.md): 2 new blockers), each run as code where it could be. Every finding is dispositioned in the note's opening tables (v2 to v4). Nine answers, all as recommended.
+
+1. **The Python rename proof is strict, with no carve-outs** (asked during W0, after the v2 re-check found four bypasses, each in a carve-out): no Python exception class is renamed this sprint; an attribute whose spelling another class or object shares is not renamed; an attribute rename is refused where any lookup by a computed name (`getattr`, `setattr`, `hasattr`, `delattr`, `mock.patch.object`, `patch.multiple`, `operator.attrgetter`, `methodcaller`) can reach its class or hierarchy, under the old or the new spelling; a module's top-level name is not renamed when such a lookup is done on the module; lambda parameters are not renamed. The cost, the parts left unrenamed, is forwarded with reasons (decision 9).
+   - Rejected: patching each carve-out's holes as reviews find them; Python renames proven by the tests alone.
+2. **The naming guide is approved**: [docs/development/naming.md](../development/naming.md), ten rules, rule 1 judging where rules meet.
+   - Rejected: none offered.
+3. **Two rules of the plan check's decision 3 are narrowed** (departures, the plan check's §1 annotated): the refusal of "a new name already spelled in the test binary" is applied by scope (the same or an enclosing scope, the same type's fields and methods, predeclared names), which still refuses the real clashes found (`skipSpace`, `typeFault`, `toks`); the leftover scan searches by object (qualified and receiver forms repo-wide; bare spellings in strings and identifiers of the files that reference the object, the nets and proof drivers that touch its package, and the row's couplings; never comments), because a bare spelling scan finds `name` on 6,328 lines.
+   - Rejected: the letter, package-wide and repo-wide by spelling.
+4. **Formatting inside `_test.go` files never blocks a Go rename**: a field name that reaches only test output changes no product behaviour, and a test that compares such text turns red at T2. The strict json rule (the note's §2.11) applies to production units only.
+   - Rejected: exempting only direct arguments of the testing failure methods.
+5. **A kept string is refused in any module that performs a lookup by a computed name** (the literal reading of decision 1).
+   - Rejected: refusing only where the lookup could reach the renamed name.
+6. **The public names are approved as recommended** ([the rename table](s1-1c-12-renames.md), its public section): among them `Info` → `BuildInfo` with `BuildInfo()` → `ReadBuildInfo()`, `AppHandle` → `App`, `InputHandler` → `StreamInput`, `RecordingStats.Err` → `FailReason`, `StopReport.DrainedPending` → `UnfiredTimers`, `ErrInactive` → `ErrNotStarted`, `ErrConnectorNotBuilt` → `ErrConnectorUnsupported`, `inmemory.Sink.Drain` → `Received`, `cepio`'s type and mode constants prefixed (`TypeString`, `ModeAppend`, …), `cepio.Writer` → `RecordingWriter`, and the internal exported names; the 71 grammar types of `internal/parser` stay exported; `Table.Load`'s removal, `DecodeReason.String()`, `Value`'s one-letter fields and the built-ins registry go to S1.1c-15, `NewIngest` to S1.1c-13.
+   - Rejected: one question per name.
+7. **`io/` moves to `cepio/` now** (G6-38, in W3): the package keeps its name `cepio`, so ADR-0001's reason (no clash with the standard library's `io`) still holds; ADR-0001 and ADR-0008 are annotated.
+   - Rejected: keeping `io/` and its alias.
+8. **The message changes of G6-6 and G6-23 ("not built yet" → "not supported by this release") go to S1.1c-15**, each as its own test-first commit; the renames happen here.
+   - Rejected: changing the messages in this sprint.
+9. **Everything found beside the survey, and every part the strict rules refuse, goes to S1.1c-15 with its reason**: the unused `errNotBuilt` in `cep.go` (its text carries a sprint id); `runtime.RecordingStats.Err`; `gate/differential/shapes.py`'s `operand` beside the renamed Go twin; the json-refused fields `Lists.Tests` (G5-178) and `Entry.Later` (G6-37); and the Python parts of decision 1.
+   - Rejected: pulling them into this sprint.
