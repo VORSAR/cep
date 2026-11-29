@@ -1,7 +1,10 @@
 """The nets list's loader: gate/nets.json's nets and retirements, every refusal named (S1.1c-11 design note N1.3)."""
 
+import contextlib
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -456,3 +459,198 @@ class Lines(unittest.TestCase):
         }
         self.assertEqual(nets.covered(counts), 4321)
         self.assertEqual(nets.covered({}), 0)
+
+
+P_GO = "package p\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Mul(a, b int) int { return a * b }\n"
+P_TEST = (
+    'package p\n\nimport "testing"\n\nfunc TestX(t *testing.T) {\n\tt.Run("a case", func(t *testing.T) {\n'
+    '\t\tif Add(1, 2) != 3 {\n\t\t\tt.Fatal("bad")\n\t\t}\n\t})\n}\n'
+)
+M_T = (
+    "from m.base import Far\n\n\nclass Base:\n    def inherited(self):\n        pass\n\n\n"
+    "class Child(Base, Far):\n    level = 1\n\n    def own(self):\n        pass\n"
+)
+M_BASE = "class Far:\n    async def remote(self):\n        pass\n"
+PATCH = (
+    "--- a/p/p.go\n+++ b/p/p.go\n@@ -3 +3 @@\n-func Add(a, b int) int { return a + b }\n"
+    "+func Add(a, b int) int { return a - b }\n"
+)
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(nets.__file__))))
+
+
+def go_net(**over):
+    base = {
+        "id": "n1",
+        "from": FROM + "0",
+        "file": "p/p.go",
+        "find": "a + b",
+        "replace": "Mul(a, b)",
+        "test": "TestX",
+        "subtest": "a_case",
+        "timeout": "60s",
+        "expect": "caught",
+        "guards": "Add adds",
+    }
+    base.update(over)
+    return base
+
+
+def git(root, *argv):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *argv],
+        cwd=root,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=True,
+    )
+
+
+def write(root, path, text):
+    full = os.path.join(root, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+class Anchors(unittest.TestCase):
+    """N3 checks 1-5 on a tiny git repo of its own: one Go package p, one Python module m/t.py."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = os.path.realpath(tmp.name)
+        for path, text in (("p/p.go", P_GO), ("p/p_test.go", P_TEST), ("m/t.py", M_T), ("m/base.py", M_BASE)):
+            write(self.root, path, text)
+        git(self.root, "init", "-q")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "world")
+
+    def anchors(self, *ns):
+        with contextlib.chdir(self.root):
+            return nets.anchors(nets.parse(doc(ns)), self.root)
+
+    def edit(self, path, old, new):
+        full = os.path.join(self.root, path)
+        with open(full, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn(old, text)
+        write(self.root, path, text.replace(old, new))
+
+    def test_a_live_find_net_has_no_line(self):
+        self.assertEqual(self.anchors(go_net()), [])
+
+    def test_an_uncommitted_edit_under_the_find_text_is_stale(self):
+        self.assertEqual(self.anchors(go_net()), [])
+        self.edit("p/p.go", "a + b", "b + a")
+        self.assertEqual(self.anchors(go_net()), ["net n1 stale: --find occurs 0 times in p/p.go, not exactly once"])
+
+    def test_a_renamed_test_is_stale(self):
+        self.assertEqual(self.anchors(go_net()), [])
+        self.edit("p/p_test.go", "func TestX(", "func TestY(")
+        self.assertEqual(self.anchors(go_net()), ["net n1 stale: TestX is declared in no _test.go file of ./p"])
+
+    def test_a_lower_case_tail_is_no_test(self):
+        self.edit("p/p_test.go", "func TestX(", "func Testx(")
+        self.assertEqual(
+            self.anchors(go_net(test="Testx", subtest="a")),
+            ["net n1 stale: Testx is declared in no _test.go file of ./p"],
+        )
+
+    def test_a_renamed_subtest_literal_is_stale(self):
+        self.assertEqual(self.anchors(go_net()), [])
+        self.edit("p/p_test.go", '"a case"', '"b case"')
+        self.assertEqual(self.anchors(go_net()), ["net n1 stale: subtest a_case is written in no _test.go file of ./p"])
+
+    def test_an_untracked_planted_file_is_stale(self):
+        write(self.root, "p/new.go", P_GO)
+        self.assertEqual(self.anchors(go_net(file="p/new.go")), ["net n1 stale: p/new.go is not tracked"])
+
+    def test_a_patch_net_whose_file_was_renamed_is_stale(self):
+        net = go_net(id="p1")
+        for key in ("file", "find", "replace"):
+            del net[key]
+        net["patch"] = PATCH
+        self.assertEqual(self.anchors(net), [])
+        git(self.root, "mv", "p/p.go", "p/q.go")
+        git(self.root, "commit", "-q", "-m", "rename")
+        self.assertEqual(self.anchors(net), ["net p1 stale: p/p.go is not tracked"])
+
+    def test_a_broken_patch_is_broken(self):
+        net = go_net(id="p1")
+        for key in ("file", "find", "replace"):
+            del net[key]
+        net["patch"] = "--- a/p/p.go\n"
+        self.assertEqual(self.anchors(net), ["net p1 broken: --patch: a --- line without its +++ line"])
+
+    def test_a_python_id_resolves_through_bases_and_a_missing_method_does_not(self):
+        def net(ident):
+            return go_net(file="m/t.py", find="level = 1", replace="level = 2", test=None, subtest=None, py=ident)
+
+        def clean(n):
+            return {k: v for k, v in n.items() if v is not None}
+
+        for ident in ("m.t.Child", "m.t.Child.own", "m.t.Child.level", "m.t.Child.inherited", "m.t.Child.remote"):
+            with self.subTest(ident):
+                self.assertEqual(self.anchors(clean(net(ident))), [])
+        for ident in ("m.t.Child.missing", "m.t.Nobody", "m.t.Child.own.deeper", "m.u.Child"):
+            with self.subTest(ident):
+                self.assertEqual(self.anchors(clean(net(ident))), [f"net n1 stale: {ident} does not resolve"])
+
+    def test_a_renamed_replace_only_identifier_never_stales_the_net(self):
+        self.assertEqual(self.anchors(go_net()), [])
+        self.edit("p/p.go", "func Mul(", "func Times(")
+        self.assertEqual(self.anchors(go_net()), [])
+
+    def test_find_equal_to_replace_is_broken(self):
+        self.assertEqual(
+            self.anchors(go_net(replace="a + b")), ["net n1 broken: a plant that changes nothing: find equals replace"]
+        )
+
+    def test_one_line_per_net_in_file_order(self):
+        self.edit("p/p_test.go", "func TestX(", "func TestY(")
+        got = self.anchors(go_net(id="z", replace="a + b"), go_net(id="a", **{"from": FROM + "1"}))
+        self.assertEqual(
+            got,
+            [
+                "net z broken: a plant that changes nothing: find equals replace",
+                "net a stale: TestX is declared in no _test.go file of ./p",
+            ],
+        )
+
+    def run_main(self, nets_json):
+        write(self.root, "gate/nets.json", nets_json)
+        row = os.path.join(self.root, "row")
+        os.mkdir(row)
+        out = os.path.join(self.root, "main.stdout")
+        env = dict(os.environ, GATE_ROW_DIR=row)
+        with open(out, "wb") as f:
+            done = subprocess.run(
+                [sys.executable, "-I", "-B", "-X", "utf8", os.path.join(REPO, "gate/bench/nets.py"), "--anchors"],
+                cwd=self.root,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=f,
+                stderr=subprocess.STDOUT,
+                timeout=60,
+            )
+        with open(out, "rb") as f:
+            return done.returncode, f.read().decode("utf-8", errors="replace").splitlines()
+
+    def test_main_prints_the_summary_the_coverage_and_the_failures(self):
+        self.edit("p/p.go", "a + b", "b + a")
+        code, lines = self.run_main(
+            doc([go_net(), go_net(id="n2", file="p/p_test.go", find="1, 2", replace="2, 2", **{"from": FROM + "1"})])
+        )
+        self.assertEqual(len(lines), 3, lines)
+        self.assertRegex(lines[0], r"^nets-anchors: 2 nets, 0 retired, 0 plants, 1 stale; \d+\.\d\d s$")
+        self.assertEqual(
+            lines[1:], ["GATE_COVERED 2", "failed: net n1 stale: --find occurs 0 times in p/p.go, not exactly once"]
+        )
+        self.assertEqual(code, 1)
+
+    def test_main_refuses_a_bad_nets_json_with_exit_2(self):
+        code, lines = self.run_main("{}")
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("error: refused: nets.json: "), lines)
+        self.assertEqual(code, 2)
