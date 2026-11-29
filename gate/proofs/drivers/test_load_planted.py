@@ -32,7 +32,7 @@ class LoadPlanted(support.DriverTest):
         self.world.copy_proofs_module("control")
         self.world.track("internal/clock/clock.go", "package clock\n")
         self.world.track("internal/clock/clock_test.go", HEADER + tests)
-        go = [{"pkg": "internal/clock", "test": test, "count": count} for test, count in listed]
+        go = [{"pkg": "internal/clock", "test": test, "count": count, "timeout_s": 300} for test, count in listed]
         self.world.track("gate/timing.json", json.dumps({"schema": 1, "go": go, "py": []}, indent=2) + "\n")
         self.world.commit()
         return self.world.run(registry=self.world.registry(load_row()), tier="nightly")

@@ -8,6 +8,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from gate import wait
@@ -297,18 +298,31 @@ def passes(test: str, n: int) -> str:
 class Timing(Base):
     """load.py --timing: each listed go test under one hog set, its count from the timing list (design note §10)."""
 
-    def timing_file(self, entries: list[tuple[str, str, int]]) -> str:
+    def timing_file(self, entries: list[tuple[str, str, int]], timeout_s: dict[str, int] | None = None) -> str:
+        """A timing list of the (pkg, test, count) entries, each with its timeout_s from `timeout_s` (default 300)."""
+        caps = timeout_s or {}
         path = os.path.join(self.tmp, "timing.json")
-        go = [{"pkg": pkg, "test": test, "count": count} for pkg, test, count in entries]
+        go = [
+            {"pkg": pkg, "test": test, "count": count, "timeout_s": caps.get(test, 300)} for pkg, test, count in entries
+        ]
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"schema": 1, "go": go, "py": []}, f)
         return path
 
     def fake_per_test(
-        self, outputs: dict[str, str], *, hang: tuple[str, ...] = (), exit_code: int = 0
+        self,
+        outputs: dict[str, str],
+        *,
+        hang: tuple[str, ...] = (),
+        go_timeout: tuple[str, ...] = (),
+        exit_code: int = 0,
     ) -> dict[str, str]:
         """A fake go that logs its argv, then prints the -json text for the test its `-run ^<Test>$` names; a test in
-        `hang` blocks until stopped."""
+        `hang` blocks until stopped; a test in `go_timeout` blocks until its -timeout, then panics as go test does."""
+        panics = {
+            test: event("run", test) + event("output", None, "panic: test timed out\n") + event("fail")
+            for test in go_timeout
+        }
         body = (
             "import os, signal, sys\n"
             "args = sys.argv[1:]\n"
@@ -317,6 +331,12 @@ class Timing(Base):
             "    f.write(str(os.getpid()) + ' ' + ' '.join(args) + '\\n')\n"
             f"sys.stdout.write({outputs!r}.get(test, ''))\n"
             "sys.stdout.flush()\n"
+            f"if test in {panics!r}:\n"
+            f"    out = {panics!r}[test]\n"
+            "    signal.signal(signal.SIGALRM, lambda *_: (sys.stdout.write(out), sys.stdout.flush(), os._exit(1)))\n"
+            "    signal.alarm(int(args[args.index('-timeout') + 1].rstrip('s')))\n"
+            "    while True:\n"
+            "        signal.pause()\n"
             f"while test in {hang!r}:\n"
             "    signal.pause()\n"
             f"sys.exit({exit_code})\n"
@@ -380,6 +400,33 @@ class Timing(Base):
         self.assertIn("GATE_COVERED 0\n", out)
         self.assertHogsGone(out)
         self.assertEqual(self.running_fakes(), [], out)
+
+    def test_a_hung_first_entry_spends_only_its_cap_and_the_next_still_runs(self):
+        path = self.timing_file([("p", "TestA", 1), ("p", "TestB", 1)], {"TestA": 2})
+        env = self.fake_per_test({"TestB": passes("TestB", 1)}, go_timeout=("TestA",))
+        start = time.monotonic()
+        # --wall 70: the time left less the 60 s margin (10 s) is above TestA's cap, so the cap is what decides.
+        code, out = self.load(["--hogs", "0", "--wall", "70", "--timing", path], env)
+        took = time.monotonic() - start
+        self.assertEqual(code, 1, out)
+        self.assertIn("p TestB: 1/1 under load (hogs 0)\n", out)  # the witness: the entry after the hang ran
+        (failure,) = self.failed(out)
+        self.assertRegex(failure, r"^failed: p TestA: (killed by the wall clock after [0-9.]+ s|0/1 under load)$")
+        self.assertIn("\n  panic: test timed out\n", out)  # go's own panic came first
+        self.assertLess(took, 8, out)  # TestA spent its 2 s cap, not the 10 s the time left would give it
+        first = self.logged()[0]
+        self.assertIn(" -run ^TestA$ -timeout 2s ", first)  # min(timeout_s 2, left - 60 = 10)
+        self.assertEqual(self.running_fakes(), [], out)
+
+    def test_each_entry_prints_its_wall(self):
+        path = self.timing_file([("p", "TestA", 1), ("p", "TestB", 2)])
+        env = self.fake_per_test({"TestA": passes("TestA", 1), "TestB": passes("TestB", 2)})
+        code, out = self.load(["--hogs", "0", "--timing", path], env)
+        self.assertEqual(code, 0, out)
+        lines = out.splitlines()
+        for name, count in (("p TestA", "1/1"), ("p TestB", "2/2")):
+            at = lines.index(f"{name}: {count} under load (hogs 0)")
+            self.assertRegex(lines[at + 1], rf"^{name}: wall [0-9]+\.[0-9] s$", out)
 
     def test_an_empty_go_list_judges_nothing_and_covers_zero(self):
         path = self.timing_file([])

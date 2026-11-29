@@ -3,12 +3,14 @@
 gate/timing.json is a law file, loaded strictly before anything runs. Its format:
 
     {"schema": 1,
-     "go": [{"pkg": "internal/playback", "test": "TestLiveEqualsReplay", "count": 3}],
+     "go": [{"pkg": "internal/playback", "test": "TestLiveEqualsReplay", "count": 3, "timeout_s": 1200}],
      "py": [{"id": "gate.runner.tests.test_clock.RealTimers", "runs": 20}]}
 
 A go entry names a repo-relative package directory (no leading "./", no trailing "/", no empty segment,
 no "..." pattern),
-a top-level Go test name and the go test -count for it. A py entry names a dotted unittest id (a module,
+a top-level Go test name, the go test -count for it and timeout_s, its own cap in seconds (load.py gives the
+entry go test -timeout min(timeout_s, time left less 60 s), so one hung entry cannot spend the whole wall).
+A py entry names a dotted unittest id (a module,
 a class or a method) and its stress runs. Both tuples keep file order.
 
 Every refusal is a LoadError whose message starts "timing.json: ". Checks run in this order and stop at
@@ -18,13 +20,14 @@ the first refusal:
 2. the top level must be an object with exactly schema, go, py; schema must be 1 (a bool is not an
    integer); go must be a list, py must be a list;
 3. <go|py> entry <i> is not an object (i is 0-based);
-4. <go|py> entry <i>: unknown keys [...], then missing [...], both sorted (go: pkg, test, count;
+4. <go|py> entry <i>: unknown keys [...], then missing [...], both sorted (go: pkg, test, count, timeout_s;
    py: id, runs);
 5. go entry <i>: pkg <value!r> is not a repo-relative package directory (an empty segment, as in
    "internal//playback", is refused too);
 6. go entry <i>: test <value!r> is not a top-level Go test name (^Test(?:[^\\Wa-z]\\w*)?$);
 7. py entry <i>: id <value!r> is not a dotted unittest id (two or more identifier parts);
-8. <go|py> entry <i>: count (runs) must be a positive integer (a bool is refused);
+8. <go|py> entry <i>: count (runs) must be a positive integer (a bool is refused); then go entry <i>: timeout_s
+   must be a positive integer (a bool is refused);
 9. go <pkg> <test>: listed twice; py <id>: listed twice;
 10. py <longer id>: inside <shorter id>, listed too (one listed id is another's dotted prefix, as a.b and
     a.b.c: each test would run twice per run; a.b with a.bc is a string prefix only and is accepted).
@@ -38,7 +41,7 @@ import re
 PATH = "gate/timing.json"
 SCHEMA = 1
 _TOP = frozenset({"schema", "go", "py"})
-_GO_KEYS = frozenset({"pkg", "test", "count"})
+_GO_KEYS = frozenset({"pkg", "test", "count", "timeout_s"})
 _PY_KEYS = frozenset({"id", "runs"})
 _GO_TEST = re.compile(r"Test(?:[^\Wa-z]\w*)?")
 
@@ -52,6 +55,7 @@ class GoTest:
     pkg: str
     test: str
     count: int
+    timeout_s: int
 
 
 @dataclasses.dataclass(frozen=True)
@@ -125,17 +129,19 @@ def _go(entries: list[dict[str, object]]) -> tuple[GoTest, ...]:
     out: list[GoTest] = []
     seen: set[tuple[str, str]] = set()
     for i, entry in enumerate(entries):
-        pkg, test, count = entry["pkg"], entry["test"], entry["count"]
+        pkg, test, count, timeout_s = entry["pkg"], entry["test"], entry["count"], entry["timeout_s"]
         if not _is_package_dir(pkg):
             raise _refuse(f"go entry {i}: pkg {pkg!r} is not a repo-relative package directory")
         if type(test) is not str or not _GO_TEST.fullmatch(test):
             raise _refuse(f"go entry {i}: test {test!r} is not a top-level Go test name")
         if not _positive(count):
             raise _refuse(f"go entry {i}: count must be a positive integer")
+        if not _positive(timeout_s):
+            raise _refuse(f"go entry {i}: timeout_s must be a positive integer")
         if (pkg, test) in seen:
             raise _refuse(f"go {pkg} {test}: listed twice")
         seen.add((pkg, test))
-        out.append(GoTest(pkg=pkg, test=test, count=count))
+        out.append(GoTest(pkg=pkg, test=test, count=count, timeout_s=timeout_s))
     return tuple(out)
 
 

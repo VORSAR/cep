@@ -12,7 +12,7 @@ from gate.runner.tests import support
 
 
 def go(**over):
-    base = {"pkg": "internal/playback", "test": "TestLiveEqualsReplay", "count": 3}
+    base = {"pkg": "internal/playback", "test": "TestLiveEqualsReplay", "count": 3, "timeout_s": 1200}
     base.update(over)
     return base
 
@@ -33,7 +33,7 @@ class Parses(unittest.TestCase):
     def test_a_valid_file_round_trips_to_the_dataclasses_in_file_order(self):
         got = timing.parse(
             doc(
-                [go(), go(pkg="gate", test="Test", count=1)],
+                [go(), go(pkg="gate", test="Test", count=1, timeout_s=5)],
                 [py(), py(id="gate.runner.tests.test_timing", runs=1)],
             )
         )
@@ -41,8 +41,8 @@ class Parses(unittest.TestCase):
             got,
             timing.Timing(
                 go=(
-                    timing.GoTest(pkg="internal/playback", test="TestLiveEqualsReplay", count=3),
-                    timing.GoTest(pkg="gate", test="Test", count=1),
+                    timing.GoTest(pkg="internal/playback", test="TestLiveEqualsReplay", count=3, timeout_s=1200),
+                    timing.GoTest(pkg="gate", test="Test", count=1, timeout_s=5),
                 ),
                 py=(
                     timing.PyTest(id="gate.runner.tests.test_clock.RealTimers", runs=20),
@@ -62,7 +62,7 @@ class Parses(unittest.TestCase):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(doc([go()], [py()]))
             got = timing.load(path)
-        self.assertEqual(got.go, (timing.GoTest("internal/playback", "TestLiveEqualsReplay", 3),))
+        self.assertEqual(got.go, (timing.GoTest("internal/playback", "TestLiveEqualsReplay", 3, 1200),))
         self.assertEqual(got.py, (timing.PyTest("gate.runner.tests.test_clock.RealTimers", 20),))
 
     def test_the_default_path_is_gate_timing_json(self):
@@ -134,7 +134,7 @@ class Refuses(unittest.TestCase):
         self.refused(doc([], [py(x=1)]), "timing.json: py entry 0: unknown keys ['x']")
 
     def test_missing_keys_are_refused_sorted(self):
-        self.refused(doc([{"test": "Test"}]), "timing.json: go entry 0: missing ['count', 'pkg']")
+        self.refused(doc([{"test": "Test"}]), "timing.json: go entry 0: missing ['count', 'pkg', 'timeout_s']")
         self.refused(doc([], [py(), {}]), "timing.json: py entry 1: missing ['id', 'runs']")
 
     def test_a_pkg_that_is_not_a_repo_relative_package_directory_is_refused(self):
@@ -173,6 +173,13 @@ class Refuses(unittest.TestCase):
         for count in (0, -1, True, False, 1.5, "3", None):
             with self.subTest(count=count):
                 self.refused(doc([go(count=count)]), "timing.json: go entry 0: count must be a positive integer")
+
+    def test_a_timeout_s_that_is_not_a_positive_integer_is_refused(self):
+        for timeout_s in (0, -1, True, False, 1.5, "300", None):
+            with self.subTest(timeout_s=timeout_s):
+                self.refused(
+                    doc([go(timeout_s=timeout_s)]), "timing.json: go entry 0: timeout_s must be a positive integer"
+                )
 
     def test_runs_that_are_not_a_positive_integer_are_refused(self):
         for runs in (0, -2, True, 2.0, "20"):
