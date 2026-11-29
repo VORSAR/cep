@@ -471,6 +471,7 @@ The summary's expected set is each selected row's `(job, id)` plus each job's pa
 - **D3 — seven more retirements than the plan check names.** Rule 5 (code removed at 86aea25: starve-2 ×5, starve-4 ×2) and rule 6 (starve-1, a duplicate). Both follow from evidence (`git grep` on `waiting`; identical plants), not from preference; lane A may still re-anchor any of them if the reviewers disagree.
 - **D4 — 29 plants no longer apply, not 28.** G2-15's find text left `gate/current-sprint` with this sprint's marker (643423bb); it is retired by rule 4 either way.
 - **D5 — reversed in v2 (owner Q3).** v1 skipped controls by rule; v2 lists the 117 controls under `retired` with `reason: "a control: folded into the judge"`, so the inflow check is uniform: every batch entry is a net or a retirement.
+- **D6 — `changes_from`'s reader takes `(path, label)`** (v3, lane A2). N1.2 writes `read: Callable[[str], str]`; `base_text`'s `label` names the file in its "is not a regular file" refusal (`--file X …` for a find, `X …` for a patch path), so the reader gets it to keep `mutate.py`'s output byte-identical.
 
 ## 8. The owner's G1 answers (2026-11-28)
 
