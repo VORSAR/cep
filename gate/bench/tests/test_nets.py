@@ -527,6 +527,22 @@ def write(root, path, text):
         f.write(text)
 
 
+class TestFunc(unittest.TestCase):
+    """check 4a's reading of a Go test declaration."""
+
+    def found(self, text):
+        return [m[1] for m in nets._TEST_FUNC.finditer(text)]
+
+    def test_an_aliased_testing_import_and_extra_spaces_are_found(self):
+        self.assertEqual(self.found('import tst "testing"\n\nfunc TestX(t *tst.T) {\n}\n'), ["TestX"])
+        self.assertEqual(self.found("func TestY( t  *testing.T ) {\n}\n"), ["TestY"])
+
+    def test_a_lower_case_name_and_a_benchmark_parameter_are_not_tests(self):
+        self.assertEqual(self.found("func TestA(t *testing.T) {\n}\n"), ["TestA"])  # the witness
+        self.assertEqual(self.found("func Testx(t *testing.T) {\n}\n"), [])
+        self.assertEqual(self.found("func TestX(b *testing.B) {\n}\n"), [])
+
+
 class Anchors(unittest.TestCase):
     """N3 checks 1-5 on a tiny git repo of its own: one Go package p, one Python module m/t.py."""
 
@@ -604,6 +620,26 @@ class Anchors(unittest.TestCase):
     def test_an_untracked_planted_file_is_stale(self):
         write(self.root, "p/new.go", P_GO)
         self.assertEqual(self.anchors(go_net(file="p/new.go")), ["net n1 stale: p/new.go is not tracked"])
+
+    def test_an_untracked_path_returns_at_check_2_whatever_its_message(self):
+        write(self.root, "p/new.go", P_GO)
+        real, calls = nets.reader, []
+
+        def fake_reader(root, tracked):
+            read = real(root, tracked)
+
+            def wrapped(path, label):
+                calls.append((path, label))
+                if path not in tracked:
+                    raise nets.Untracked(f"{path} is outside git's index")
+                return read(path, label)
+
+            return wrapped
+
+        with unittest.mock.patch.object(nets, "reader", fake_reader):
+            got = self.anchors(go_net(file="p/new.go"))
+        self.assertEqual(got, ["net n1 stale: p/new.go is outside git's index"])
+        self.assertEqual(calls, [("p/new.go", "")])  # check 2 ran, and no check after it
 
     def test_a_patch_net_whose_file_was_renamed_is_stale(self):
         net = go_net(id="p1")
@@ -1113,6 +1149,25 @@ class Compiled(LoopBase):
         self.assertEqual(counts, {"unjudged": 2})
         self.assertEqual(failed, want)
         self.assertEqual(self.run.calls, [])
+
+    def test_a_per_entry_list_that_fails_leaves_that_net_unjudged(self):
+        ns = [loop_net("n1", "TestA", "A = 11", n=0), loop_net("n2", "TestB", "A = 12", n=1)]
+        out = {("./p TestA", "control"): "green", ("./p TestB", "control"): "green", ("./p TestB", "A = 12"): "red"}
+        sizes = []
+
+        def fake(entries, *rest):
+            sizes.append(len(entries))
+            if len(sizes) == 1:
+                raise mutate.Stale("p/p.go is not compiled by ./p's test build")
+            if len(sizes) == 2:
+                raise mutate.Refused("go list ./p at abc: exit 1: boom")
+
+        with unittest.mock.patch.object(mutate, "check_compiled", side_effect=fake):
+            counts, failed = self.judge_all(ns, out)
+        self.assertEqual(sizes, [2, 1, 1])  # the witness: the package, then each entry, was listed
+        self.assertEqual(counts, {"unjudged": 1, "caught": 1})
+        self.assertEqual(failed, ["net n1 unjudged: ./p does not list: go list ./p at abc: exit 1: boom"])
+        self.assertIn(("./p TestB", "A = 12"), [key for key, _ in self.run.calls])  # n2 was still judged
 
 
 class UnwritableVerdicts(unittest.TestCase):

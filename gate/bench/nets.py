@@ -342,7 +342,7 @@ def list_covered(counts: Mapping[str, int]) -> int:
 
 # The T2 nets-anchors row (N3): static checks on the working tree, no build, no worktree, no go command.
 
-_TEST_FUNC = re.compile(r"^func (Test(?:[^\Wa-z]\w*)?)\(\w+ \*testing\.T\)", re.M)
+_TEST_FUNC = re.compile(r"^func\s+(Test(?:[^\Wa-z]\w*)?)\s*\(\s*\w+\s+\*\s*\w+\.T\s*\)", re.M)
 
 
 def tracked_files(root: str) -> frozenset[str]:
@@ -366,13 +366,17 @@ def tracked_files(root: str) -> frozenset[str]:
     return frozenset(item.decode("utf-8", errors="surrogateescape") for item in data.split(b"\0") if item)
 
 
+class Untracked(mutate.Stale):
+    """reader's signal that a path is not tracked: check 2 stales the net on it before any placing."""
+
+
 def reader(root: str, tracked: frozenset[str]) -> Callable[[str, str], str]:
     """mutate.changes_from's reader on the working tree: base_text's messages, no git per file and no HEAD check, so an
     uncommitted edit that stales a net shows as stale."""
 
     def read(path: str, label: str) -> str:
         if path not in tracked:
-            raise mutate.Stale(f"{path} is not tracked")
+            raise Untracked(f"{path} is not tracked")
         full = os.path.join(root, path)
         if not os.path.isfile(full):
             raise mutate.Stale(f"{label or path} is not a regular file")
@@ -522,9 +526,10 @@ def _check(net: Net, root: str, read: Callable[[str, str], str]) -> str:
         paths = _paths(spec)
         for path in paths:
             read(path, "")  # check 2: a path not tracked is stale before any placing
-    except mutate.Stale as e:
-        if str(e).endswith(" is not tracked"):
-            return f"stale: {e}"
+    except Untracked as e:
+        return f"stale: {e}"
+    except mutate.Stale:
+        pass
     except mutate.Refused as e:
         return f"broken: {e}"
     try:
@@ -710,6 +715,10 @@ def _compile_check(
                 mutate.check_compiled([e], False, trees, head, False)
             except mutate.Stale as err:
                 verdict(line(net.id, "stale", "", net.source, e.timeout, None, str(err)), "stale")
+                done.add(net.id)
+            except mutate.Refused as err:
+                why = f"./{pkg} does not list: {err}"
+                verdict(line(net.id, "unjudged", "", net.source, e.timeout, None, why), "unjudged")
                 done.add(net.id)
     return [(net, e) for net, e in live if net.id not in done]
 
