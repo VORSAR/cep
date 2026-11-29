@@ -1,0 +1,183 @@
+"""The timing list's loader: go tests with a count, python ids with runs (S1.1c-11 S5)."""
+
+import json
+import os
+import tempfile
+import unittest
+
+from gate.runner import timing
+
+
+def go(**over):
+    base = {"pkg": "internal/playback", "test": "TestLiveEqualsReplay", "count": 3}
+    base.update(over)
+    return base
+
+
+def py(**over):
+    base = {"id": "gate.runner.tests.test_clock.RealTimers", "runs": 20}
+    base.update(over)
+    return base
+
+
+def doc(gos=(), pys=(), **top):
+    body = {"schema": 1, "go": list(gos), "py": list(pys)}
+    body.update(top)
+    return json.dumps(body)
+
+
+class Parses(unittest.TestCase):
+    def test_a_valid_file_round_trips_to_the_dataclasses_in_file_order(self):
+        got = timing.parse(
+            doc(
+                [go(), go(pkg="gate", test="Test", count=1)],
+                [py(), py(id="gate.runner.tests.test_timing", runs=1)],
+            )
+        )
+        self.assertEqual(
+            got,
+            timing.Timing(
+                go=(
+                    timing.GoTest(pkg="internal/playback", test="TestLiveEqualsReplay", count=3),
+                    timing.GoTest(pkg="gate", test="Test", count=1),
+                ),
+                py=(
+                    timing.PyTest(id="gate.runner.tests.test_clock.RealTimers", runs=20),
+                    timing.PyTest(id="gate.runner.tests.test_timing", runs=1),
+                ),
+            ),
+        )
+        with self.assertRaises(AttributeError):
+            got.go[0].count = 9
+
+    def test_an_empty_go_and_py_list_is_valid(self):
+        self.assertEqual(timing.parse(doc()), timing.Timing(go=(), py=()))
+
+    def test_load_reads_a_real_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "timing.json")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(doc([go()], [py()]))
+            got = timing.load(path)
+        self.assertEqual(got.go, (timing.GoTest("internal/playback", "TestLiveEqualsReplay", 3),))
+        self.assertEqual(got.py, (timing.PyTest("gate.runner.tests.test_clock.RealTimers", 20),))
+
+    def test_the_default_path_is_gate_timing_json(self):
+        self.assertEqual(timing.PATH, "gate/timing.json")
+
+
+class Refuses(unittest.TestCase):
+    def refused(self, text, message):
+        with self.assertRaises(timing.LoadError) as cm:
+            timing.parse(text)
+        self.assertEqual(str(cm.exception), message)
+
+    def test_text_that_is_not_json_is_refused(self):
+        with self.assertRaises(timing.LoadError) as cm:
+            timing.parse("{not json")
+        self.assertTrue(str(cm.exception).startswith("timing.json: not UTF-8 JSON: "), cm.exception)
+
+    def test_a_file_that_is_not_utf8_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "timing.json")
+            with open(path, "wb") as f:
+                f.write(b'{"schema": 1, "go": [], "py": ["\xff"]}')
+            with self.assertRaises(timing.LoadError) as cm:
+                timing.load(path)
+        self.assertTrue(str(cm.exception).startswith("timing.json: not UTF-8 JSON: "), cm.exception)
+
+    def test_a_top_level_without_exactly_schema_go_py_is_refused(self):
+        msg = "timing.json: the top level must be an object with exactly schema, go, py"
+        for text in ("[]", '"x"', '{"schema": 1, "go": []}', doc(extra=1)):
+            with self.subTest(text=text):
+                self.refused(text, msg)
+
+    def test_a_schema_other_than_the_integer_1_is_refused(self):
+        for schema in (2, True, "1", 1.0):
+            with self.subTest(schema=schema):
+                self.refused(doc(schema=schema), "timing.json: schema must be 1")
+
+    def test_go_or_py_not_a_list_is_refused(self):
+        self.refused(doc(go={}), "timing.json: go must be a list")
+        self.refused(doc(py="x"), "timing.json: py must be a list")
+
+    def test_an_entry_that_is_not_an_object_is_refused(self):
+        self.refused(doc([go(), "x"]), "timing.json: go entry 1 is not an object")
+        self.refused(doc([], [[]]), "timing.json: py entry 0 is not an object")
+
+    def test_unknown_keys_are_refused_sorted(self):
+        self.refused(doc([go(zz=1, aa=2)]), "timing.json: go entry 0: unknown keys ['aa', 'zz']")
+        self.refused(doc([], [py(x=1)]), "timing.json: py entry 0: unknown keys ['x']")
+
+    def test_missing_keys_are_refused_sorted(self):
+        self.refused(doc([{"test": "Test"}]), "timing.json: go entry 0: missing ['count', 'pkg']")
+        self.refused(doc([], [py(), {}]), "timing.json: py entry 1: missing ['id', 'runs']")
+
+    def test_a_pkg_that_is_not_a_repo_relative_package_directory_is_refused(self):
+        for pkg in ("", 7, None, "./x", "/x", "x/", "a/../b", "..", "a/...", "...", "a\\b"):
+            with self.subTest(pkg=pkg):
+                self.refused(
+                    doc([go(pkg=pkg)]),
+                    f"timing.json: go entry 0: pkg {pkg!r} is not a repo-relative package directory",
+                )
+
+    def test_a_pkg_with_dots_inside_a_part_is_accepted(self):
+        self.assertEqual(timing.parse(doc([go(pkg="a/b..c/d")])).go[0].pkg, "a/b..c/d")
+
+    def test_a_test_that_is_not_a_top_level_go_test_name_is_refused(self):
+        for name in ("Testx", "Foo", "TestA/sub", "", 3, "Test-A", "BenchmarkA"):
+            with self.subTest(name=name):
+                self.refused(
+                    doc([go(test=name)]),
+                    f"timing.json: go entry 0: test {name!r} is not a top-level Go test name",
+                )
+
+    def test_top_level_go_test_names_are_accepted(self):
+        for name in ("Test", "TestA", "Test_x", "Test1", "TestLiveEqualsReplay"):
+            with self.subTest(name=name):
+                self.assertEqual(timing.parse(doc([go(test=name)])).go[0].test, name)
+
+    def test_an_id_that_is_not_a_dotted_unittest_id_is_refused(self):
+        for ident in ("gate", "", "a..b", "a.1b", "a.b-c", ".a", "a.", 5, None):
+            with self.subTest(ident=ident):
+                self.refused(
+                    doc([], [py(id=ident)]),
+                    f"timing.json: py entry 0: id {ident!r} is not a dotted unittest id",
+                )
+
+    def test_a_count_that_is_not_a_positive_integer_is_refused(self):
+        for count in (0, -1, True, False, 1.5, "3", None):
+            with self.subTest(count=count):
+                self.refused(doc([go(count=count)]), "timing.json: go entry 0: count must be a positive integer")
+
+    def test_runs_that_are_not_a_positive_integer_are_refused(self):
+        for runs in (0, -2, True, 2.0, "20"):
+            with self.subTest(runs=runs):
+                self.refused(doc([], [py(runs=runs)]), "timing.json: py entry 0: runs must be a positive integer")
+
+    def test_the_same_go_test_twice_is_refused(self):
+        self.refused(
+            doc([go(), go(pkg="other"), go(count=1)]),
+            "timing.json: go internal/playback TestLiveEqualsReplay: listed twice",
+        )
+
+    def test_the_same_py_id_twice_is_refused(self):
+        self.refused(
+            doc([], [py(), py(runs=1)]),
+            "timing.json: py gate.runner.tests.test_clock.RealTimers: listed twice",
+        )
+
+    def test_checks_run_in_order_and_stop_at_the_first_refusal(self):
+        self.refused(
+            doc([go(pkg="./x", test="bad", count=0)]),
+            "timing.json: go entry 0: pkg './x' is not a repo-relative package directory",
+        )
+        self.refused(
+            doc([go(test="bad", count=0)]), "timing.json: go entry 0: test 'bad' is not a top-level Go test name"
+        )
+        self.refused(doc(go={}, py={}), "timing.json: go must be a list")
+        self.refused(doc(["x"], ["y"]), "timing.json: go entry 0 is not an object")
+
+
+if __name__ == "__main__":
+    unittest.main()
