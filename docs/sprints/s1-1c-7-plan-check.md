@@ -772,6 +772,8 @@ A fresh `qa-expert`, blind to the lane's report. The input commit is the integra
      - a change of exportedness.
 
      go/types resolution is added only if the design shows a gap.
+
+     *(annotated 2026-11-29: S1.1c-12's plan check showed the gap before its design — same-spelled declarations and methods linked through type assertions — so its proof is type-resolved from the start, with this item's refusals and counter-examples kept — [S1.1c-12's plan check](decisions.md#owner-decisions-2026-11-29--s11c-12s-plan-check), decision 3.)*
    - **The test-list comparer runs the listings itself at both revisions.** A listing or build failure is exit 2, never "equal".
    - **Counter-examples:**
      - capture, shadowing, method versus function;
