@@ -25,7 +25,10 @@
     {"pkg": "internal/playback", "test": "TestRecordingStampsNeverFallBelowTheStart", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestSendPayloadRefusesAWrongTarget", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestARecordingThatOverflowsStaysReadable", "count": 10, "timeout_s": 300},
-    {"pkg": "internal/runtime", "test": "TestAnOverflowedRecordingWritesItsQueuedRecordsThenSettles", "count": 10, "timeout_s": 300}
+    {"pkg": "internal/runtime", "test": "TestAnOverflowedRecordingWritesItsQueuedRecordsThenSettles", "count": 10, "timeout_s": 300},
+    {"pkg": "internal/runtime", "test": "TestCloseStopsAnIdleRecorderItGaveUpOn", "count": 10, "timeout_s": 300},
+    {"pkg": "internal/runtime", "test": "TestRecorderQueueFullEndsTheRecording", "count": 10, "timeout_s": 300},
+    {"pkg": "internal/playback", "test": "TestARecordingThatFallsBehindStops", "count": 10, "timeout_s": 300}
   ],
   "py": [
     {"id": "gate.runner.tests.test_stop_children", "runs": 20},
