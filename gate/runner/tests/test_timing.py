@@ -263,6 +263,16 @@ class RealList(unittest.TestCase):
                 missing.append(f"{entry.pkg} {entry.test}")
         self.assertEqual(missing, [], f"not declared: {missing}")
 
+    def test_the_overflow_tests_neighbours_are_listed_after_them_count_10(self):
+        names = [(entry.pkg, entry.test, entry.count) for entry in self.committed().go]
+        overflow = names.index(("internal/runtime", "TestAnOverflowedRecordingWritesItsQueuedRecordsThenSettles", 10))
+        neighbours = [
+            ("internal/runtime", "TestCloseStopsAnIdleRecorderItGaveUpOn", 10),
+            ("internal/runtime", "TestRecorderQueueFullEndsTheRecording", 10),
+            ("internal/playback", "TestARecordingThatFallsBehindStops", 10),
+        ]
+        self.assertEqual(names[overflow + 1 : overflow + 4], neighbours)
+
     def test_every_listed_py_id_resolves(self):
         unresolved = [entry.id for entry in self.committed().py if not _resolves(entry.id)]
         self.assertEqual(unresolved, [], f"does not resolve: {unresolved}")
