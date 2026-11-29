@@ -1308,6 +1308,94 @@ class Stale(Base):
                     self.assertIsInstance(caught.exception, mutate.Refused)
 
 
+def _worktree_read(path: str, label: str) -> str:
+    """A test-local reader of the working tree: the file's bytes, decoded as UTF-8 with surrogateescape."""
+    with open(path, "rb") as f:
+        return f.read().decode("utf-8", errors="surrogateescape")
+
+
+TWO_FILES = """\
+--- a/m/m.go
++++ b/m/m.go
+@@ -4 +4 @@
+-\treturn a + b
++\treturn a - b
+--- a/m/n.go
++++ b/m/n.go
+@@ -8 +8 @@
+-\treturn -a
++\treturn a
+"""
+
+
+class ChangesFrom(Base):
+    """changes_from(spec, read): one pure rule for a plant's changes; the nightly reads at HEAD, the PR check reads
+    the working tree, and both give the same changes or the same refusal (S1.1c-11 N1.2, owner G1 Q2)."""
+
+    def test_a_find_net_reads_the_same_through_both_readers(self):
+        spec = {"file": "m/m.go", "find": FIND, "replace": "return a - b"}
+        want = (mutate.Change("m/m.go", SOURCE, SOURCE.replace(FIND, "return a - b")),)
+        with contextlib.chdir(self.repo):
+            self.assertEqual(mutate.changes_of(spec), want)
+            self.assertEqual(mutate.changes_from(spec, _worktree_read), want)
+
+    def test_a_two_file_patch_reads_the_same_through_both_readers(self):
+        spec = {"patch": TWO_FILES}
+        want = (
+            mutate.Change("m/m.go", SOURCE, SOURCE.replace("\treturn a + b\n", "\treturn a - b\n")),
+            mutate.Change("m/n.go", NEG, NEG.replace("\treturn -a\n", "\treturn a\n")),
+        )
+        with contextlib.chdir(self.repo):
+            self.assertEqual(mutate.changes_of(spec), want)
+            self.assertEqual(mutate.changes_from(spec, _worktree_read), want)
+
+    def test_a_cancelling_patch_is_refused_alike_through_both_readers(self):
+        spec = {
+            "patch": (
+                "--- a/m/n.go\n+++ b/m/n.go\n@@ -4 +4 @@\n-\treturn a * b\n+\treturn a / b\n"
+                "@@ -4 +4 @@\n-\treturn a / b\n+\treturn a * b\n"
+            )
+        }
+        message = "a plant that changes nothing: m/n.go's hunks cancel out"
+        with contextlib.chdir(self.repo):
+            for name, call in (
+                ("changes_of", lambda: mutate.changes_of(spec)),
+                ("changes_from", lambda: mutate.changes_from(spec, _worktree_read)),
+            ):
+                with self.subTest(reader=name):
+                    with self.assertRaises(mutate.Refused) as caught:
+                        call()
+                    self.assertEqual(str(caught.exception), message)
+
+    def test_changes_from_runs_no_git_and_opens_no_file(self):
+        files = {"x.go": "f(a + b)\n", "y.go": "g()\n"}
+        reads: list[tuple[str, str]] = []
+
+        def read(path: str, label: str) -> str:
+            reads.append((path, label))
+            return files[path]
+
+        patch = "--- a/y.go\n+++ b/y.go\n@@ -1 +1 @@\n-g()\n+h()\n"
+        with tempfile.TemporaryDirectory() as bare, contextlib.chdir(bare):
+            self.assertEqual(os.listdir(bare), [])  # no .git, no x.go or y.go: git or open would refuse here
+            found = mutate.changes_from({"file": "x.go", "find": "a + b", "replace": "a - b"}, read)
+            self.assertEqual(found, (mutate.Change("x.go", "f(a + b)\n", "f(a - b)\n"),))
+            self.assertEqual(mutate.changes_from({"patch": patch}, read), (mutate.Change("y.go", "g()\n", "h()\n"),))
+            self.assertEqual(os.listdir(bare), [])
+        self.assertEqual(reads, [("x.go", "--file x.go"), ("y.go", "")])
+
+    def test_a_readers_stale_refusal_passes_through_unchanged(self):
+        stale = mutate.Stale("x is not tracked")
+
+        def read(path: str, label: str) -> str:
+            raise stale
+
+        with self.assertRaises(mutate.Stale) as caught:
+            mutate.changes_from({"file": "x", "find": "a", "replace": "b"}, read)
+        self.assertIs(caught.exception, stale)
+        self.assertEqual(str(caught.exception), "x is not tracked")
+
+
 class OneTree(Base):
     """Every run, Go and Python, in the run's worktree of HEAD with the plant committed (the owner's "one way of
     running", 2026-11-21): an uncommitted edit never reaches a run, a data file read at run time is planted, and the
