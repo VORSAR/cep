@@ -5,9 +5,11 @@ refusal named as `nets.json: <message>` (N1.3).
 The loader is pure: no git, no build. The `from` format and the anchors themselves are checked later (N3).
 """
 
+import argparse
 import ast
 import dataclasses
 import json
+import math
 import os
 import re
 import subprocess
@@ -15,7 +17,7 @@ import sys
 import tempfile
 import time
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -635,11 +637,126 @@ def anchors(nets: Nets, root: str) -> list[str]:
 _STALE = re.compile(r"^net \S+ (?:stale|broken): ")
 
 
-def main(argv: list[str], clock: Callable[[], int] = time.monotonic_ns) -> int:
-    rows.start()
-    if argv[1:] != ["--anchors"]:
-        print("error: usage: nets.py --anchors", flush=True)
-        return 2
+# The nightly loop (N1.5): one control per target at its nets' largest timeout, then each net's plant, one run at a
+# time, the budget naming every net it cannot run.
+
+ARGS = argparse.Namespace(race=False, cpu=None)  # _go reads only race and cpu
+SETUP_S = 30.0  # worktree reset and the shim, per run
+USAGE = "error: usage: nets.py --anchors | --judge --budget <seconds>"
+
+
+def need(e: mutate.Entry, timeout: str) -> float:
+    """seconds(timeout) + mutate.WALL_EXTRA_S + SETUP_S; for a subtest target 2 * (t + WALL_EXTRA_S) + SETUP_S
+    (run_go probes, then runs)."""
+    t = mutate.seconds(timeout, "timeout")
+    if e.new.levels:
+        return 2 * (t + mutate.WALL_EXTRA_S) + SETUP_S
+    return t + mutate.WALL_EXTRA_S + SETUP_S
+
+
+def _target_key(e: mutate.Entry) -> tuple[str, ...]:
+    if e.new.py:
+        return ("py", e.new.py)
+    return ("go", e.pkg, e.new.test, *e.new.levels)
+
+
+def targets(entries: Sequence[tuple[Net, mutate.Entry]]) -> list[list[tuple[Net, mutate.Entry]]]:
+    """Group by target, (pkg, test, subtest levels) for Go and py for Python, in nets.json order of each target's
+    first net."""
+    groups: dict[tuple[str, ...], list[tuple[Net, mutate.Entry]]] = {}
+    for net, e in entries:
+        groups.setdefault(_target_key(e), []).append((net, e))
+    return list(groups.values())
+
+
+def judge_all(
+    nets: Nets,
+    budget_s: float,
+    out: Callable[[str], None],
+    *,
+    run: Callable[..., tuple[str, object, list[str]]] = mutate.run_one,
+    clock: Callable[[], float] = time.monotonic,
+    head: str,
+    trees: object,
+    scratch: str,
+) -> tuple[dict[str, int], list[str]]:
+    """Every net's verdict: (counts per word, the failed lines)."""
+    deadline = clock() + budget_s
+    counts: dict[str, int] = {}
+    failed: list[str] = []
+
+    def verdict(text: str, word: str, extra: Sequence[str] = ()) -> None:
+        counts[word] = counts.get(word, 0) + 1
+        out(text)
+        for detail in extra:
+            out(f"  {detail}")
+        if word not in PASSING:
+            failed.append(text)
+
+    def short(needed: float) -> str:
+        """The not-run message when a run of `needed` seconds does not fit the budget, else ""."""
+        now = clock()
+        if now + needed <= deadline:
+            return ""
+        return f"the budget ran out ({max(0.0, deadline - now):.0f} s left, {needed:.0f} s needed)"
+
+    live: list[tuple[Net, mutate.Entry]] = []
+    for net in nets.nets:
+        try:
+            live.append((net, mutate.entry(net.spec, net.timeout)))
+        except mutate.Stale as err:
+            verdict(line(net.id, "stale", "", net.source, net.timeout, None, str(err)), "stale")
+        except mutate.Refused as err:
+            verdict(line(net.id, "broken", "", net.source, net.timeout, None, str(err)), "broken")
+    # The per-package compile check (mutate.check_compiled, N1.1 and N1.4 step 2) goes here: the next job (A10).
+    stopped = ""
+    for group in targets(live):
+        name = target_name(group[0][1])
+        if not stopped:
+            ctl_timeout = max((e.timeout for _, e in group), key=lambda t: mutate.seconds(t, "timeout"))
+            # Never group[0]'s own timeout (N1.5, v2). changes=() runs the control as mutate's own control entries
+            # run: Worktrees.at(head, ()) checks out clean HEAD and makes no commit, so the control needs no empty
+            # commit (the design note's section 9 inferred item, settled).
+            ctl = dataclasses.replace(group[0][1], changes=(), timeout=ctl_timeout)
+            stopped = short(need(ctl, ctl_timeout))
+        if stopped:
+            for net, e in group:
+                verdict(line(net.id, "not run", name, net.source, e.timeout, None, stopped), "not run")
+            continue
+        begun = clock()
+        control, result, notes = run(ctl, ARGS, scratch, trees, head)
+        out(f"control {name}: {control} ({clock() - begun:.1f} s)")
+        if control != "green":
+            reason = control_reason(name, control, ctl_timeout)
+            for i, (net, e) in enumerate(group):
+                extra = mutate.details(control, result, notes) if i == 0 else ()
+                verdict(line(net.id, "unjudged", name, net.source, e.timeout, None, reason), "unjudged", extra)
+            continue
+        for net, e in group:
+            stopped = stopped or short(need(e, e.timeout))
+            if stopped:
+                verdict(line(net.id, "not run", name, net.source, e.timeout, None, stopped), "not run")
+                continue
+            begun = clock()
+            plant, result, notes = run(e, ARGS, scratch, trees, head)
+            wall = clock() - begun
+            word = judge(control, plant, net.expect).word
+            extra = mutate.details(plant, result, notes) if plant == "invalid" else ()
+            verdict(line(net.id, word, name, net.source, e.timeout, wall), word, extra)
+    return counts, failed
+
+
+def _budget(argv: list[str]) -> float | None:
+    if len(argv) != 3 or argv[:2] != ["--judge", "--budget"]:
+        return None
+    try:
+        budget = float(argv[2])
+    except ValueError:
+        return None
+    return budget if math.isfinite(budget) and budget > 0 else None
+
+
+def _anchors_main(clock: Callable[[], int]) -> int:
     try:
         loaded = load()
     except LoadError as e:
@@ -661,6 +778,45 @@ def main(argv: list[str], clock: Callable[[], int] = time.monotonic_ns) -> int:
     )
     rows.covered(len(loaded.nets))
     return rows.finish(lines)
+
+
+def _judge_main(row_dir: str, budget_s: float, clock: Callable[[], int]) -> int:
+    try:
+        loaded = load()
+    except LoadError as e:
+        print(f"error: refused: {e}", flush=True)
+        return 2
+    begun = clock()
+    try:
+        head = mutate._git_ok("rev-parse", "--verify", "HEAD^{commit}").stdout.strip()
+        print(f"nets: {len(loaded.nets)} live, {len(loaded.retired)} retired, head {head}, budget {budget_s:g} s")
+        for text in mutate.record(head, python=any("py" in net.spec for net in loaded.nets)):
+            print(text, flush=True)
+        with open(os.path.join(row_dir, "verdicts.txt"), "a", encoding="utf-8", buffering=1) as sink:
+
+            def out(text: str) -> None:
+                print(text, flush=True)
+                sink.write(f"{text}\n")
+
+            with tempfile.TemporaryDirectory(prefix="nets-") as scratch, mutate.Worktrees() as trees:
+                counts, failed = judge_all(loaded, budget_s, out, head=head, trees=trees, scratch=scratch)
+    except mutate.Internal as e:
+        print(f"error: internal: {e}", flush=True)
+        return 2
+    print(summary(counts, (clock() - begun) / 1e9), flush=True)
+    rows.covered(covered(counts))
+    return rows.finish(failed)
+
+
+def main(argv: list[str], clock: Callable[[], int] = time.monotonic_ns) -> int:
+    row_dir = rows.start()
+    if argv[1:] == ["--anchors"]:
+        return _anchors_main(clock)
+    budget_s = _budget(argv[1:])
+    if budget_s is None:
+        print(USAGE, flush=True)
+        return 2
+    return _judge_main(row_dir, budget_s, clock)
 
 
 if __name__ == "__main__":

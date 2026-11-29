@@ -1,6 +1,7 @@
 """The nets list's loader: gate/nets.json's nets and retirements, every refusal named (S1.1c-11 design note N1.3)."""
 
 import contextlib
+import dataclasses
 import json
 import os
 import shutil
@@ -776,3 +777,244 @@ class Anchors(unittest.TestCase):
         self.assertEqual(len(lines), 1, lines)
         self.assertTrue(lines[0].startswith("error: internal: git ls-files exited "), lines)
         self.assertEqual(code, 2)
+
+
+# The nightly loop (N1.5): a fake run_one, a fake clock and a tiny git repo for mutate.entry.
+
+LOOP_GO = "package p\n\nconst A = 1\n"
+LOOP_TEST = 'package p\n\nimport "testing"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n'
+
+
+def loop_net(id_, test, replace, timeout="10s", expect="caught", n=0):
+    return {
+        "id": id_,
+        "from": FROM + str(n),
+        "file": "p/p.go",
+        "find": "A = 1",
+        "replace": replace,
+        "test": test,
+        "pkg": "p",
+        "timeout": timeout,
+        "expect": expect,
+        "guards": "a guard",
+    }
+
+
+class Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+class FakeRun:
+    """Outcomes keyed by (target, "control" or the plant's replace text); each call advances the clock by its wall."""
+
+    def __init__(self, clock, log, outcomes=None, walls=None):
+        self.clock, self.log = clock, log
+        self.outcomes, self.walls = outcomes or {}, walls or {}
+        self.calls, self.active, self.most = [], 0, 0
+
+    def __call__(self, e, args, scratch, trees, head):
+        self.active += 1
+        self.most = max(self.most, self.active)
+        try:
+            if e.changes:
+                mark = next(m for _, m in self.outcomes if m != "control" and f"{m}\n" in e.changes[0].mutant)
+            else:
+                mark = "control"
+            key = (nets.target_name(e), mark)
+            self.calls.append((key, e))
+            self.log.append(("run", key))
+            self.clock.now += self.walls.get(key, 1.0)
+            return self.outcomes[key], None, []
+        finally:
+            self.active -= 1
+
+
+class LoopBase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = os.path.realpath(tmp.name)
+        write(self.root, "p/p.go", LOOP_GO)
+        write(self.root, "p/p_test.go", LOOP_TEST)
+        git(self.root, "init", "-q")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", "world")
+        self.clock, self.log = Clock(), []
+
+    def judge_all(self, ns, outcomes, walls=None, budget=10_000.0):
+        self.run = FakeRun(self.clock, self.log, outcomes, walls)
+        loaded = nets.parse(doc(ns, []))
+        with contextlib.chdir(self.root):
+            return nets.judge_all(
+                loaded,
+                budget,
+                lambda text: self.log.append(("out", text)),
+                run=self.run,
+                clock=self.clock,
+                head="0" * 40,
+                trees=None,
+                scratch=self.root,
+            )
+
+    def outs(self):
+        return [text for kind, text in self.log if kind == "out"]
+
+
+class ControlTimeout(LoopBase):
+    def test_the_control_runs_with_the_largest_timeout_of_its_nets(self):
+        ns = [loop_net("n1", "TestA", "A = 11", "10s", n=0), loop_net("n2", "TestA", "A = 12", "300s", n=1)]
+        out = {("./p TestA", "control"): "green", ("./p TestA", "A = 11"): "red", ("./p TestA", "A = 12"): "red"}
+        self.judge_all(ns, out)
+        controls = [e for (_, mark), e in self.run.calls if mark == "control"]
+        self.assertEqual(len(controls), 1)
+        self.assertGreaterEqual(mutate.seconds(controls[0].timeout), 300)
+        self.assertEqual(controls[0].changes, ())
+
+
+class Loop(LoopBase):
+    def test_a_green_control_and_a_red_plant_is_caught(self):
+        counts, failed = self.judge_all(
+            [loop_net("n1", "TestA", "A = 11")], {("./p TestA", "control"): "green", ("./p TestA", "A = 11"): "red"}
+        )
+        self.assertEqual(counts, {"caught": 1})
+        self.assertEqual(failed, [])
+        self.assertEqual(self.outs(), ["control ./p TestA: green (1.0 s)", "net n1 caught (1.0 s)"])
+
+    def test_a_green_plant_escapes_naming_its_source(self):
+        counts, failed = self.judge_all(
+            [loop_net("n1", "TestA", "A = 11")], {("./p TestA", "control"): "green", ("./p TestA", "A = 11"): "green"}
+        )
+        want = f"net n1 escaped: ./p TestA passes with its plant from {FROM}0"
+        self.assertEqual(counts, {"escaped": 1})
+        self.assertEqual(failed, [want])
+        self.assertEqual(self.outs()[-1], want)
+
+    def test_a_red_control_leaves_every_net_of_its_target_unjudged_and_runs_no_plant(self):
+        ns = [loop_net("n1", "TestA", "A = 11", n=0), loop_net("n2", "TestA", "A = 12", n=1)]
+        out = {("./p TestA", "control"): "red", ("./p TestA", "A = 11"): "red", ("./p TestA", "A = 12"): "red"}
+        counts, failed = self.judge_all(ns, out)
+        self.assertEqual([key for key, _ in self.run.calls], [("./p TestA", "control")])  # the control had its run
+        want = [f"net {i} unjudged: ./p TestA fails without its plant" for i in ("n1", "n2")]
+        self.assertEqual(counts, {"unjudged": 2})
+        self.assertEqual(failed, want)
+        self.assertEqual(self.outs(), ["control ./p TestA: red (1.0 s)", *want])
+
+    def test_a_passes_net_red_is_tolerance_failed(self):
+        counts, failed = self.judge_all(
+            [loop_net("n1", "TestA", "A = 11", expect="passes")],
+            {("./p TestA", "control"): "green", ("./p TestA", "A = 11"): "red"},
+        )
+        self.assertEqual(counts, {"tolerance failed": 1})
+        self.assertEqual(failed, [f"net n1 tolerance failed: ./p TestA fails with its plant from {FROM}0"])
+
+    def three(self):
+        ns = [
+            loop_net("n1", "TestB", "A = 11", n=0),
+            loop_net("n2", "TestA", "A = 12", n=1),
+            loop_net("n3", "TestB", "A = 13", n=2),
+        ]
+        out = {
+            ("./p TestA", "control"): "green",
+            ("./p TestB", "control"): "green",
+            ("./p TestB", "A = 11"): "red",
+            ("./p TestA", "A = 12"): "red",
+            ("./p TestB", "A = 13"): "red",
+        }
+        return self.judge_all(ns, out)
+
+    def test_targets_run_in_the_order_of_their_first_net(self):
+        self.three()
+        self.assertEqual(
+            [key for key, _ in self.run.calls],
+            [
+                ("./p TestB", "control"),
+                ("./p TestB", "A = 11"),
+                ("./p TestB", "A = 13"),
+                ("./p TestA", "control"),
+                ("./p TestA", "A = 12"),
+            ],
+        )
+
+    def test_one_control_per_target(self):
+        counts, _ = self.three()
+        self.assertEqual(counts, {"caught": 3})
+        self.assertEqual(
+            sorted(key for key, _ in self.run.calls if key[1] == "control"),
+            [
+                ("./p TestA", "control"),
+                ("./p TestB", "control"),
+            ],
+        )
+
+
+class Budget(LoopBase):
+    def test_a_run_that_does_not_fit_names_it_and_every_later_net_not_run(self):
+        # need("10s") = 10 + 120 + 30 = 160 s. Budget 400: the control (t=0) and n1 (t=150) fit; n2 at t=300 does not.
+        ns = [
+            loop_net("n1", "TestA", "A = 11", n=0),
+            loop_net("n2", "TestA", "A = 12", n=1),
+            loop_net("n3", "TestB", "A = 13", n=2),
+        ]
+        out = {
+            ("./p TestA", "control"): "green",
+            ("./p TestA", "A = 11"): "red",
+            ("./p TestA", "A = 12"): "red",
+            ("./p TestB", "control"): "green",
+            ("./p TestB", "A = 13"): "red",
+        }
+        walls = {key: 150.0 for key in out}
+        counts, failed = self.judge_all(ns, out, walls, budget=400.0)
+        self.assertEqual([key for key, _ in self.run.calls], [("./p TestA", "control"), ("./p TestA", "A = 11")])
+        why = "the budget ran out (100 s left, 160 s needed)"
+        self.assertEqual(counts, {"caught": 1, "not run": 2})
+        self.assertEqual(failed, [f"net n2 not run: {why}", f"net n3 not run: {why}"])
+
+    def test_a_subtest_target_needs_two_walls(self):
+        plain = mutate.Entry(
+            id="",
+            changes=(),
+            old=mutate.Target(test="TestA"),
+            new=mutate.Target(test="TestA"),
+            pkg="p",
+            note="",
+            timeout="10s",
+        )
+        sub = dataclasses.replace(plain, new=mutate.Target(test="TestA", levels=("a",)))
+        self.assertEqual(nets.need(plain, "10s"), 160.0)  # 10 + 120 + 30
+        self.assertEqual(nets.need(sub, "10s"), 290.0)  # 2 * (10 + 120) + 30
+
+
+class Verdicts(LoopBase):
+    def test_each_verdict_reaches_out_as_it_comes(self):
+        ns = [loop_net("n1", "TestA", "A = 11", n=0), loop_net("n2", "TestA", "A = 12", n=1)]
+        out = {("./p TestA", "control"): "green", ("./p TestA", "A = 11"): "red", ("./p TestA", "A = 12"): "red"}
+        self.judge_all(ns, out)
+        self.assertEqual(
+            self.log,
+            [
+                ("run", ("./p TestA", "control")),
+                ("out", "control ./p TestA: green (1.0 s)"),
+                ("run", ("./p TestA", "A = 11")),
+                ("out", "net n1 caught (1.0 s)"),
+                ("run", ("./p TestA", "A = 12")),
+                ("out", "net n2 caught (1.0 s)"),
+            ],
+        )
+
+
+class Sequential(LoopBase):
+    def test_at_most_one_run_at_a_time(self):
+        ns = [loop_net("n1", "TestA", "A = 11", n=0), loop_net("n2", "TestB", "A = 12", n=1)]
+        out = {
+            ("./p TestA", "control"): "green",
+            ("./p TestB", "control"): "green",
+            ("./p TestA", "A = 11"): "red",
+            ("./p TestB", "A = 12"): "red",
+        }
+        self.judge_all(ns, out)
+        self.assertEqual(len(self.run.calls), 4)  # the witness: four runs had their chance to overlap
+        self.assertEqual(self.run.most, 1)
