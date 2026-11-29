@@ -5,16 +5,22 @@ refusal named as `nets.json: <message>` (N1.3).
 The loader is pure: no git, no build. The `from` format and the anchors themselves are checked later (N3).
 """
 
+import ast
 import dataclasses
 import json
 import os
+import re
+import subprocess
 import sys
+import tempfile
+import time
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate.bench import mutate
+from gate.runner import rows
 
 PATH = "gate/nets.json"
 TOP_KEYS = frozenset({"schema", "nets", "retired"})
@@ -320,3 +326,232 @@ def summary(counts: Mapping[str, int], wall_s: float) -> str:
 def covered(counts: Mapping[str, int]) -> int:
     """GATE_COVERED: the nets whose plant run gave a verdict on the test (N1.4, v2)."""
     return sum(counts.get(word, 0) for word in sorted(COVERING))
+
+
+# The T2 nets-anchors row (N3): static checks on the working tree, no build, no worktree, no go command.
+
+_TEST_FUNC = re.compile(r"^func (Test(?:[^\Wa-z]\w*)?)\(\w+ \*testing\.T\)", re.M)
+
+
+def tracked_files(root: str) -> frozenset[str]:
+    """One `git ls-files -z` at the repo root: every tracked path, repo-relative."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        done = subprocess.run(
+            ["git", "ls-files", "-z"],
+            cwd=root,
+            stdin=subprocess.DEVNULL,
+            stdout=out,
+            stderr=err,
+            start_new_session=True,
+        )
+        out.seek(0)
+        data = out.read()
+        if done.returncode != 0:
+            err.seek(0)
+            raise mutate.Refused(f"git ls-files exited {done.returncode}: {err.read().decode('utf-8', 'replace')}")
+    return frozenset(item.decode("utf-8", errors="surrogateescape") for item in data.split(b"\0") if item)
+
+
+def reader(root: str, tracked: frozenset[str]) -> Callable[[str, str], str]:
+    """mutate.changes_from's reader on the working tree: base_text's messages, no git per file and no HEAD check, so an
+    uncommitted edit that stales a net shows as stale."""
+
+    def read(path: str, label: str) -> str:
+        if path not in tracked:
+            raise mutate.Stale(f"{path} is not tracked")
+        full = os.path.join(root, path)
+        if not os.path.isfile(full):
+            raise mutate.Stale(f"{label or path} is not a regular file")
+        with open(full, "rb") as f:
+            return f.read().decode("utf-8", errors="surrogateescape")
+
+    return read
+
+
+def _paths(spec: Mapping[str, str]) -> list[str]:
+    """The files the mutation names, in order: the triple's file, or every path parse_patch names."""
+    if "patch" in spec:
+        return [path for path, _ in mutate.parse_patch(spec["patch"])]
+    return [spec["file"]]
+
+
+def _pkg(spec: Mapping[str, str], first: str) -> str:
+    """The Go package directory as mutate.entry derives it: pkg without leading ./, else the first file's directory."""
+    pkg = spec.get("pkg")
+    if pkg is None:
+        return os.path.dirname(first) or "."
+    while pkg.startswith("./") and len(pkg) > 2:
+        pkg = pkg[2:]
+    return pkg
+
+
+def _go_tests(root: str, pkg: str) -> list[str]:
+    """The text of every *_test.go directly in the package directory, by name."""
+    directory = os.path.join(root, pkg)
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError:
+        return []
+    texts = []
+    for name in names:
+        full = os.path.join(directory, name)
+        if name.endswith("_test.go") and os.path.isfile(full):
+            with open(full, "rb") as f:
+                texts.append(f.read().decode("utf-8", errors="surrogateescape"))
+    return texts
+
+
+def _go_check(spec: Mapping[str, str], root: str, first: str) -> str:
+    """Checks 4 and 4b: the test declared, the subtest's first level written; "" when both hold."""
+    pkg = _pkg(spec, first)
+    texts = _go_tests(root, pkg)
+    test = spec["test"]
+    if not any(m[1] == test for text in texts for m in _TEST_FUNC.finditer(text)):
+        return f"stale: {test} is declared in no _test.go file of ./{pkg}"
+    if subtest := spec.get("subtest"):
+        level = subtest.split("/")[0]
+        literals = [f"{q}{name}{q}" for name in (level, level.replace("_", " ")) for q in ('"', "`")]
+        if not any(lit in text for text in texts for lit in literals):
+            return f"stale: subtest {level} is written in no _test.go file of ./{pkg}"
+    return ""
+
+
+def _module(root: str, parts: list[str]) -> tuple[ast.Module | None, list[str]]:
+    """The longest prefix a/b/c of parts with <root>/a/b/c.py a file, parsed, and the rest; (None, parts) if none."""
+    for n in range(len(parts), 0, -1):
+        path = os.path.join(root, *parts[:n]) + ".py"
+        if os.path.isfile(path):
+            try:
+                with open(path, "rb") as f:
+                    return ast.parse(f.read(), filename=path), parts[n:]
+            except SyntaxError, ValueError:
+                return None, parts
+    return None, parts
+
+
+def _class(tree: ast.Module, name: str) -> ast.ClassDef | None:
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == name:
+            return node
+    return None
+
+
+def _members(cls: ast.ClassDef) -> set[str]:
+    names: set[str] = set()
+    for node in cls.body:
+        match node:
+            case ast.FunctionDef() | ast.AsyncFunctionDef():
+                names.add(node.name)
+            case ast.Assign():
+                names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+            case ast.AnnAssign(target=ast.Name(id=ident)):
+                names.add(ident)
+    return names
+
+
+def _imported(tree: ast.Module, name: str) -> tuple[str, str] | None:
+    """(M, original name) for a top-level `from M import Base [as name]`."""
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            for alias in node.names:
+                if (alias.asname or alias.name) == name:
+                    return node.module, alias.name
+    return None
+
+
+def _has(root: str, tree: ast.Module, cls: ast.ClassDef, name: str, seen: set[int], followed: bool) -> bool:
+    """name is a member of cls, or of a base: a plain Name defined at the top level of the same module (transitively),
+    or imported by `from M import Base` (followed once)."""
+    if name in _members(cls):
+        return True
+    seen.add(id(cls))
+    for base in cls.bases:
+        if not isinstance(base, ast.Name):
+            continue
+        local = _class(tree, base.id)
+        if local is not None:
+            if id(local) not in seen and _has(root, tree, local, name, seen, followed):
+                return True
+            continue
+        if followed or (source := _imported(tree, base.id)) is None:
+            continue
+        other, rest = _module(root, source[0].split("."))
+        if other is None or rest:
+            continue
+        far = _class(other, source[1])
+        if far is not None and _has(root, other, far, name, seen, True):
+            return True
+    return False
+
+
+def resolves(root: str, py: str) -> bool:
+    """Check 5: a Python id, statically, with no import."""
+    tree, rest = _module(root, py.split("."))
+    if tree is None or not 1 <= len(rest) <= 2:
+        return False
+    cls = _class(tree, rest[0])
+    if cls is None:
+        return False
+    return len(rest) == 1 or _has(root, tree, cls, rest[1], set(), False)
+
+
+def _check(net: Net, root: str, read: Callable[[str, str], str]) -> str:
+    """The first failing check of checks 2-5 for one net: "stale: ..." or "broken: ...", "" when all hold."""
+    spec = net.spec
+    try:
+        paths = _paths(spec)
+        for path in paths:
+            read(path, "")  # check 2: a path not tracked is stale before any placing
+    except mutate.Stale as e:
+        if str(e).endswith(" is not tracked"):
+            return f"stale: {e}"
+    except mutate.Refused as e:
+        return f"broken: {e}"
+    try:
+        mutate.changes_from(spec, read)  # check 3: the rule entry runs at night, on the working tree
+    except mutate.Stale as e:
+        return f"stale: {e}"
+    except mutate.Refused as e:
+        return f"broken: {e}"
+    if "test" in spec:
+        return _go_check(spec, root, paths[0])
+    if not resolves(root, spec["py"]):
+        return f"stale: {spec['py']} does not resolve"
+    return ""
+
+
+def anchors(nets: Nets, root: str) -> list[str]:
+    """N3's failure lines, in nets.json order, one per net: its first failing check decides."""
+    read = reader(root, tracked_files(root))
+    lines = []
+    for net in nets.nets:
+        if message := _check(net, root, read):
+            lines.append(f"net {net.id} {message}")
+    # Checks 6-8 (the inflow, every `from` names an entry, a net's mutation equals its source's) go here: next job.
+    return lines
+
+
+def main(argv: list[str], clock: Callable[[], int] = time.monotonic_ns) -> int:
+    rows.start()
+    if argv[1:] != ["--anchors"]:
+        print("error: usage: nets.py --anchors", flush=True)
+        return 2
+    try:
+        loaded = load()
+    except LoadError as e:
+        print(f"error: refused: {e}", flush=True)
+        return 2
+    begun = clock()
+    lines = anchors(loaded, os.getcwd())
+    wall = (clock() - begun) / 1e9
+    print(
+        f"nets-anchors: {len(loaded.nets)} nets, {len(loaded.retired)} retired, 0 plants, {len(lines)} stale; "
+        f"{wall:.2f} s",
+        flush=True,
+    )
+    rows.covered(len(loaded.nets))
+    return rows.finish(lines)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
