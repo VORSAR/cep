@@ -1,11 +1,14 @@
 """The timing list's loader: go tests with a count, python ids with runs (S1.1c-11 S5)."""
 
+import importlib
 import json
 import os
+import re
 import tempfile
 import unittest
 
 from gate.runner import timing
+from gate.runner.tests import support
 
 
 def go(**over):
@@ -198,6 +201,55 @@ class Refuses(unittest.TestCase):
         )
         self.refused(doc(go={}, py={}), "timing.json: go must be a list")
         self.refused(doc(["x"], ["y"]), "timing.json: go entry 0 is not an object")
+
+
+def _resolves(dotted):
+    parts = dotted.split(".")
+    for cut in range(len(parts), 0, -1):
+        try:
+            obj = importlib.import_module(".".join(parts[:cut]))
+        except ImportError:
+            continue
+        try:
+            for name in parts[cut:]:
+                obj = getattr(obj, name)
+        except AttributeError:
+            return False
+        return True
+    return False
+
+
+class RealList(unittest.TestCase):
+    """The committed gate/timing.json loads and every name in it exists, so a rename fails at T2."""
+
+    def committed(self):
+        return timing.load(os.path.join(support.REPO, timing.PATH))
+
+    def test_the_committed_list_loads(self):
+        got = self.committed()
+        self.assertTrue(got.go)
+        self.assertTrue(got.py)
+
+    def test_every_listed_go_test_is_declared_in_its_package(self):
+        missing = []
+        for entry in self.committed().go:
+            pkg = os.path.join(support.REPO, entry.pkg)
+            pattern = re.compile(rf"^func {re.escape(entry.test)}\(\w+ \*testing\.T\)", re.M)
+            found = False
+            for name in sorted(os.listdir(pkg)):
+                if not name.endswith("_test.go"):
+                    continue
+                with open(os.path.join(pkg, name), encoding="utf-8") as f:
+                    if pattern.search(f.read()):
+                        found = True
+                        break
+            if not found:
+                missing.append(f"{entry.pkg} {entry.test}")
+        self.assertEqual(missing, [], f"not declared: {missing}")
+
+    def test_every_listed_py_id_resolves(self):
+        unresolved = [entry.id for entry in self.committed().py if not _resolves(entry.id)]
+        self.assertEqual(unresolved, [], f"does not resolve: {unresolved}")
 
 
 if __name__ == "__main__":

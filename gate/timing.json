@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "go": [
+    {"pkg": "internal/playback", "test": "TestLiveEqualsReplay", "count": 3},
+    {"pkg": "internal/playback", "test": "TestArrivalRecordingReplaysByteForByte", "count": 10},
+    {"pkg": "internal/playback", "test": "TestArrivalStampsLiveEventsInArrivalOrder", "count": 10},
+    {"pkg": "internal/playback", "test": "TestBreakitConcurrentPayloadsReplay", "count": 10},
+    {"pkg": "internal/playback", "test": "TestBreakitDepthLimitsRoundTrip", "count": 10},
+    {"pkg": "internal/playback", "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly", "count": 10},
+    {"pkg": "internal/playback", "test": "TestBreakitInvisiblesSlotAsKeyPartReplays", "count": 10},
+    {"pkg": "internal/playback", "test": "TestBreakitMalformedUTF8PayloadStaysRecordable", "count": 10},
+    {"pkg": "internal/playback", "test": "TestBreakitRecordsCountsEveryLine", "count": 10},
+    {"pkg": "internal/playback", "test": "TestBreakitSendBatchIDBeyondTheLine", "count": 10},
+    {"pkg": "internal/playback", "test": "TestBreakitTableWriteBeyondTheLineIsRefused", "count": 10},
+    {"pkg": "internal/playback", "test": "TestBreakitTickBeyondYear9999StaysReadable", "count": 10},
+    {"pkg": "internal/playback", "test": "TestErrorSemanticsTable", "count": 10},
+    {"pkg": "internal/playback", "test": "TestIngestFlagDeclaredStream", "count": 10},
+    {"pkg": "internal/playback", "test": "TestIngestFlagUndeclaredStream", "count": 10},
+    {"pkg": "internal/playback", "test": "TestMultiPartKeysLiveEqualsReplay", "count": 10},
+    {"pkg": "internal/playback", "test": "TestMultiPartKeysWorkedExamples", "count": 10},
+    {"pkg": "internal/playback", "test": "TestOverflowDropsTheEventForThatRuleOnly", "count": 10},
+    {"pkg": "internal/playback", "test": "TestRecorderCallOrder", "count": 10},
+    {"pkg": "internal/playback", "test": "TestRecorderFailureLeavesDetectionRunning", "count": 10},
+    {"pkg": "internal/playback", "test": "TestRecorderReplayGivesTheLiveRun", "count": 10},
+    {"pkg": "internal/playback", "test": "TestRecordingStampsNeverFallBelowTheStart", "count": 10},
+    {"pkg": "internal/playback", "test": "TestSendPayloadRefusesAWrongTarget", "count": 10},
+    {"pkg": "internal/playback", "test": "TestARecordingThatOverflowsStaysReadable", "count": 10},
+    {"pkg": "internal/runtime", "test": "TestAnOverflowedRecordingWritesItsQueuedRecordsThenSettles", "count": 10}
+  ],
+  "py": [
+    {"id": "gate.runner.tests.test_stop_children", "runs": 20},
+    {"id": "gate.runner.tests.test_clock.RealTimers", "runs": 20},
+    {"id": "gate.runner.tests.test_main.Cli.test_workers_reach_the_scheduler", "runs": 20},
+    {"id": "gate.hooks.tests.test_gitnexus_reindex.Overlap", "runs": 20}
+  ]
+}
