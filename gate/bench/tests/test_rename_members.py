@@ -532,3 +532,163 @@ class ParameterTest(unittest.TestCase):
     def test_parameter_of_directly_called_function_is_equal(self) -> None:
         source = SCALE.replace("return list(map(scale, base))", "return [scale(b) for b in base]")
         self.assertEqual(_member_refusals(source, ("scale#d", "amount")), ([], []))
+
+
+TEST_MODULE = "gate.x.tests.test_thing"
+TEST_PATH = "gate/x/tests/test_thing.py"
+
+THING_TESTS = """\
+import unittest
+
+
+class TestThing(unittest.TestCase):
+    def test_old(self):
+        self.assertEqual(check_x(), 1)
+
+    def helper(self):
+        return 1
+
+
+def check_x():
+    return 1
+"""
+
+CASE_BASE = """\
+import unittest
+
+
+class Base(unittest.TestCase):
+    pass
+"""
+
+DERIVED_TESTS = """\
+from gate.x.base import Base
+
+
+class TestY(Base):
+    def test_a(self):
+        pass
+"""
+
+
+def _test_refusal(i: int, key: str, old: str, new: str) -> str:
+    return f"py[{i}]: {key}: {old} → {new} renames a test (unittest finds tests by name)"
+
+
+class RenamedTestTest(unittest.TestCase):
+    """F-TEST (break-it G-E4's twin): S1.1c-12 renames no test; a TestCase class, or a test-named def of a test*.py
+    module, is refused whichever side holds the test name."""
+
+    def test_test_method_renamed_away_is_refused(self) -> None:
+        refused, _ = _refusals_over({TEST_PATH: THING_TESTS}, (TEST_MODULE, "TestThing.test_old", "check_old"))
+        self.assertEqual(refused, [_test_refusal(0, f"{TEST_MODULE}:TestThing.test_old", "test_old", "check_old")])
+
+    def test_helper_renamed_to_a_test_name_is_refused(self) -> None:
+        refused, _ = _refusals_over({TEST_PATH: THING_TESTS}, (TEST_MODULE, "check_x", "test_x"))
+        self.assertEqual(refused, [_test_refusal(0, f"{TEST_MODULE}:check_x", "check_x", "test_x")])
+
+    def test_testcase_class_renamed_is_refused(self) -> None:
+        refused, _ = _refusals_over({TEST_PATH: THING_TESTS}, (TEST_MODULE, "TestThing", "ThingCases"))
+        self.assertEqual(refused, [_test_refusal(0, f"{TEST_MODULE}:TestThing", "TestThing", "ThingCases")])
+
+    def test_testcase_class_through_repo_base_renamed_is_refused(self) -> None:
+        sources = {"gate/x/base.py": CASE_BASE, TEST_PATH: DERIVED_TESTS}
+        refused, _ = _refusals_over(sources, (TEST_MODULE, "TestY", "CheckY"))
+        self.assertEqual(refused, [_test_refusal(0, f"{TEST_MODULE}:TestY", "TestY", "CheckY")])
+
+    def test_non_test_method_of_testcase_renamed_is_equal(self) -> None:
+        self.assertEqual(
+            _refusals_over({TEST_PATH: THING_TESTS}, (TEST_MODULE, "TestThing.helper", "assist")), ([], [])
+        )
+
+    def test_test_named_function_outside_test_module_renamed_is_equal(self) -> None:
+        source = "def test_like():\n    return 1\n"
+        self.assertEqual(
+            _refusals_over({"gate/x/probe.py": source}, ("gate.x.probe", "test_like", "probe_like")), ([], [])
+        )
+
+
+NAMESPACE_OWNER = """\
+import types
+
+
+class Widget:
+    def __init__(self) -> None:
+        self.zq_old = 1
+
+
+def flag() -> int:
+    ns = types.SimpleNamespace(zq_old=2)
+    return ns.zq_old
+"""
+
+NAMEDTUPLE_OWNER = """\
+import collections
+from collections import namedtuple
+
+
+class Widget:
+    def __init__(self) -> None:
+        self.zq_old = 1
+
+
+def flag() -> int:
+    p = collections.namedtuple("P", "zq_old y")(1, 2)
+    return p.zq_old
+
+
+def other() -> int:
+    q = namedtuple("Q", ["zq_old"])(3)
+    return q.zq_old
+"""
+
+GETATTR_OWNER = """\
+class Widget:
+    def __init__(self) -> None:
+        self.zq_old = 1
+
+
+def flag(o) -> tuple[int, int]:
+    return getattr(o, "zq_old"), o.zq_old
+"""
+
+
+def _dynamic_refusal(where: str, line: int) -> str:
+    return (
+        f"py[0]: {MODULE}:Widget.zq_old: an unresolved ?.zq_old may belong to {where} ({PATH}:{line}), not only to "
+        f"{MODULE}:Widget"
+    )
+
+
+class DynamicOwnerTest(unittest.TestCase):
+    """P-E6: a member rename with an unresolved ?.m is refused when m is also an attribute of an object built at run
+    time (a keyword to a callee outside the repo, a namedtuple field, a getattr-family string)."""
+
+    def test_simple_namespace_keyword_is_refused(self) -> None:
+        line = _line_of(NAMESPACE_OWNER, "SimpleNamespace(")
+        refused, _ = _member_refusals(NAMESPACE_OWNER, ("Widget.zq_old", "zq_new"))
+        self.assertEqual(refused, [_dynamic_refusal("types.SimpleNamespace(zq_old=…)", line)])
+
+    def test_namedtuple_field_is_refused(self) -> None:
+        first = _line_of(NAMEDTUPLE_OWNER, '"zq_old y"')
+        second = _line_of(NAMEDTUPLE_OWNER, '["zq_old"]')
+        refused, _ = _member_refusals(NAMEDTUPLE_OWNER, ("Widget.zq_old", "zq_new"))
+        self.assertEqual(
+            refused,
+            [
+                _dynamic_refusal("collections.namedtuple(…) field zq_old", first),
+                _dynamic_refusal("namedtuple(…) field zq_old", second),
+            ],
+        )
+
+    def test_getattr_string_is_refused(self) -> None:
+        line = _line_of(GETATTR_OWNER, "getattr(")
+        refused, _ = _member_refusals(GETATTR_OWNER, ("Widget.zq_old", "zq_new"))
+        self.assertEqual(refused, [_dynamic_refusal('getattr(…, "zq_old")', line)])
+
+    def test_unresolved_access_without_dynamic_owner_is_equal(self) -> None:
+        source = (
+            "class Widget:\n    def __init__(self) -> None:\n        self.zq_old = 1\n\n\n"
+            "def flag(o):\n    return o.zq_old\n"
+        )
+        self.assertEqual(_member_refusals(source, ("Widget.zq_old", "zq_new")), ([], []))

@@ -11,6 +11,7 @@ tables."""
 import ast
 import builtins
 import dataclasses
+import io
 import json.decoder
 import keyword
 import os
@@ -19,6 +20,7 @@ import re
 import signal
 import symtable
 import sys
+import tokenize
 import unicodedata
 from collections.abc import Callable, Sequence
 
@@ -1714,6 +1716,8 @@ def compare(
         refused += string_rule(before_index, after_index, rmap, resolved, before, after)
     others = rename_others.judge_other_files(before, after, rmap, changed)
     refused += others.refused
+    edited, edited_by = _literals_applied(before, rmap)
+    refused += _unparsable_literal_refusals(rmap, edited, edited_by)
     if refused:
         return Verdict(tuple(refused), (), tuple(linked), (), 0, 0, 0)
     # the scan reads the before modules' trees, which the canonical forms below rewrite in place: it runs first, and
@@ -1724,7 +1728,8 @@ def compare(
     pairs = _compared_modules(before_index, after_index, rmap, changed, resolved)
     spellings = {binding: rmap.py[i].to for i, binding in resolved}
     moves = _module_moves(rmap)
-    compared_index = {**before_index, **index_modules(_literals_applied(before, rmap))}
+    compared_index = {**before_index, **index_modules(edited)}
+    compared_before = {**before, **edited}
     before_forms = _canonical_forms(compared_index, [b for b, _ in pairs if b], spellings, moves)
     after_forms = _canonical_forms(after_index, [a for _, a in pairs if a], {}, {})
     differ: list[str] = []
@@ -1734,6 +1739,10 @@ def compare(
         new = after_forms.get(after_name, [])
         statements += len(new)
         difference = _first_difference(old, new)
+        if not difference and before_name and after_name:
+            difference = _directive_comment_difference(
+                compared_before[compared_index[before_name].path], after[after_index[after_name].path], rmap
+            )
         if difference:
             differ.append(f"{after_name or before_name}: {difference} differs")
     differ += others.differ
@@ -1766,14 +1775,15 @@ def _leftover_scan(
     return rename_scan.scan_refusals(before_index, {**unchanged, **before}, scanned, rmap, resolved)
 
 
-def _literals_applied(before: dict[str, str], rmap: RenameMap) -> dict[str, str]:
+def _literals_applied(before: dict[str, str], rmap: RenameMap) -> tuple[dict[str, str], dict[str, int]]:
     """Each before-side .py file a literals entry edits, with every such entry applied at the span rename_strings
     locates (fix round P-F1): a copy for the canonical compare only; the scan and kept mapping read the real before
     text. An entry not located (rename_strings refuses it) is left out; of two overlapping entries, the later one in
-    the file is applied and the other left out."""
+    the file is applied and the other left out. Also each edited path's first applied entry's index."""
     from gate.bench import rename_strings
 
     spans: dict[str, list[tuple[int, int, str]]] = {}
+    first_entry: dict[str, int] = {}
     for i, literal in enumerate(rmap.literals):
         path = rename_strings._before_path(rmap, literal.file)
         if not literal.file.endswith(".py") or path not in before:
@@ -1781,6 +1791,7 @@ def _literals_applied(before: dict[str, str], rmap: RenameMap) -> dict[str, str]
         start, message = rename_strings.locate_literal(i, literal, before[path])
         if not message:
             spans.setdefault(path, []).append((start, start + len(literal.from_), literal.to))
+            first_entry.setdefault(path, i)
     edited: dict[str, str] = {}
     for path in sorted(spans):
         text, end_bound = before[path], len(before[path])
@@ -1788,7 +1799,24 @@ def _literals_applied(before: dict[str, str], rmap: RenameMap) -> dict[str, str]
             if end <= end_bound:
                 text, end_bound = text[:start] + to + text[end:], start
         edited[path] = text
-    return edited
+    return edited, first_entry
+
+
+def _unparsable_literal_refusals(rmap: RenameMap, edited: dict[str, str], first_entry: dict[str, int]) -> list[str]:
+    """A refusal for each before-side module a literals entry leaves unparsable (FP-CORE1 open item 1), naming the
+    file's first applied entry."""
+    refusals: list[str] = []
+    for path in sorted(edited):
+        try:
+            ast.parse(edited[path], path)
+            symtable.symtable(edited[path], path, "exec")
+        except SyntaxError as e:
+            literal = rmap.literals[first_entry[path]]
+            refusals.append(
+                f"literals[{first_entry[path]}]: {literal.file}:{literal.line}: "
+                f"the module does not parse after the literal: {e.msg}"
+            )
+    return refusals
 
 
 def _module_moves(rmap: RenameMap) -> dict[str, str]:
@@ -1866,18 +1894,21 @@ def _first_difference(old: list[tuple[str, str]], new: list[tuple[str, str]]) ->
 def _canonical_forms(
     index: dict[str, PyModule], modules: list[str], spellings: dict[Binding, str], moves: dict[str, str]
 ) -> dict[str, list[tuple[str, str]]]:
-    """Each module's top-level statements as (label, ast.dump) with docstrings removed and every binding and reference
-    rewritten to its symbolic key under spellings (§3.2). Every module's rewrites are computed before any tree is
-    changed, since resolving one module's references reads other modules' trees."""
+    """Each module's top-level statements as (label, ast.dump) with docstrings removed (kept in a module whose code
+    reads them, fix round P-E2) and every binding and reference rewritten to its symbolic key under spellings (§3.2).
+    Every module's rewrites are computed before any tree is changed, since resolving one module's references reads
+    other modules' trees."""
     hierarchy = Hierarchy(index)
     rewrites = {module: _Rewrites(index, module, spellings, moves, hierarchy).collect() for module in modules}
     forms: dict[str, list[tuple[str, str]]] = {}
     for module in modules:
         tree = index[module].tree
-        labels = _statement_labels(_without_docstring(tree.body))
+        reads_docstrings = _reads_docstrings(tree)
+        labels = _statement_labels(tree.body if reads_docstrings else _without_docstring(tree.body))
         for node, field, text in rewrites[module]:
             setattr(node, field, text)
-        _remove_docstrings(tree)
+        if not reads_docstrings:
+            _remove_docstrings(tree)
         dumps = [ast.dump(statement, include_attributes=False) for statement in tree.body]
         forms[module] = list(zip(labels, dumps, strict=True))
     return forms
@@ -1896,6 +1927,72 @@ def _statement_labels(body: list[ast.stmt]) -> list[str]:
         s.name if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else f"statement {k}"
         for k, s in enumerate(body, 1)
     ]
+
+
+DOCSTRING_READERS = frozenset({"__doc__", "getdoc", "shortDescription"})
+
+
+def _reads_docstrings(tree: ast.Module) -> bool:
+    """Whether the module's code names __doc__, getdoc (inspect.getdoc) or shortDescription (unittest's verbose
+    output), as a name or an attribute: its docstrings are then values the program reads (break-it P-E2)."""
+    return any(
+        (isinstance(node, ast.Name) and node.id in DOCSTRING_READERS)
+        or (isinstance(node, ast.Attribute) and node.attr in DOCSTRING_READERS)
+        for node in ast.walk(tree)
+    )
+
+
+# The words that make a comment a directive Python or a tool reads (break-it P-E1): FIX-ROUND.md's list plus the
+# suppression grammar's git grep patterns (gate/runner/suppressions.py PREFILTER) but Go's "line ", which in a Python
+# comment is prose.
+DIRECTIVE_WORDS = ("noqa", "type:", "pragma", "fmt:", "isort:", "ruff:", "mypy:", "pyright:")
+CODING_COMMENT = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+", re.ASCII)
+
+
+def _directive_comments(text: str) -> list[str]:
+    """The module's comments Python or a tool reads, in order: a #! comment on line 1, a coding comment (PEP 263) on
+    line 1 or 2, and every comment holding a directive word or a suppression pattern."""
+    from gate.runner import suppressions
+
+    words = DIRECTIVE_WORDS + tuple(w for w in suppressions.PREFILTER if w != "line ")
+    lines = text.splitlines()
+    found: list[str] = []
+    for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        if token.type != tokenize.COMMENT:
+            continue
+        line, column = token.start
+        is_shebang = line == 1 and column == 0 and token.string.startswith("#!")
+        is_coding = line <= 2 and CODING_COMMENT.match(lines[line - 1]) is not None
+        held = any(w in token.string for w in words) or suppressions.NOQA.search(token.string) is not None
+        if is_shebang or is_coding or held:
+            found.append(token.string)
+    return found
+
+
+def _directive_comment_difference(before: str, after: str, rmap: RenameMap) -> str:
+    """The first directive comment the rename changed beyond renaming (break-it P-E1): "" when both sides hold the
+    same number and each pair is equal or passes the token rule with the text outside the runs equal byte for byte."""
+    from gate.bench import rename_pairing
+
+    pairs = rename_pairing.rename_pairs(rmap)
+    old, new = _directive_comments(before), _directive_comments(after)
+    for k in range(max(len(old), len(new))):
+        if k >= len(old) or k >= len(new):
+            return f"directive comment {k + 1}"
+        if old[k] == new[k]:
+            continue
+        _, renamed = rename_pairing.token_rule(old[k], new[k], pairs)
+        if not renamed or _outside_runs(old[k]) != _outside_runs(new[k]):
+            return f"directive comment {k + 1}"
+    return ""
+
+
+def _outside_runs(comment: str) -> list[str]:
+    """The comment's text between its identifier runs, before the first and after the last, byte for byte."""
+    from gate.bench import rename_pairing
+
+    _, between = rename_pairing._split_identifier_runs(comment)
+    return [comment[span.start : span.end] for span in between]
 
 
 def _remove_docstrings(tree: ast.Module) -> None:

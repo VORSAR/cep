@@ -7,8 +7,12 @@ unresolved .f(…) call passes the keyword or ** (DA-12). Standard library only.
 import ast
 import builtins
 import dataclasses
+import fnmatch
 import importlib
+import posixpath
+import symtable
 import sys
+import unittest
 import warnings
 from typing import TypeIs
 
@@ -19,6 +23,12 @@ FIELD_DATA_FUNCTIONS = ("dataclasses.asdict", "dataclasses.astuple", "dataclasse
 
 # The NamedTuple attributes that turn its field names into data.
 NAMEDTUPLE_DATA_ATTRIBUTES = ("_asdict", "_field_defaults", "_fields", "_make")
+
+# The builtins whose second argument is an attribute name spelled as a string.
+ATTRIBUTE_NAME_FUNCTIONS = ("delattr", "getattr", "hasattr", "setattr")
+
+# The module file names unittest discovery loads tests from.
+TEST_MODULE_PATTERN = "test*.py"
 
 # Standard-library modules whose import has a side effect (prints or opens a browser); never imported for a lookup.
 UNIMPORTED_MODULES = frozenset({"antigravity", "this", "__main__"})
@@ -202,6 +212,8 @@ def member_refusals(
     for i, binding in resolved:
         entry = rmap.py[i]
         key = f"{entry.module}:{entry.object}"
+        if binding.holder < 0 and _is_test(repo, binding, entry.to):
+            refused.append(f"py[{i}]: {key}: {binding.name} → {entry.to} renames a test (unittest finds tests by name)")
         if not binding.scope:
             continue
         holder = _owner_class(binding)
@@ -212,6 +224,34 @@ def member_refusals(
         elif binding.holder == 0:
             refused += _parameter_refusals(repo, (i, key), binding)
     return refused, linked
+
+
+def _is_test(repo: _Repo, binding: renamecheck.Binding, to: str) -> bool:
+    """F-TEST: a class deriving from unittest.TestCase (directly or through repo bases), or a def whose old or new name
+    starts with test in a test*.py module or in such a class."""
+    if repo.hierarchy.is_class(binding):
+        return _is_test_case(repo, binding)
+    table = renamecheck.symbol_table_at(repo.index[binding.module].table, (*binding.scope, binding.name))
+    if table is None or table.get_type() != symtable.SymbolTableType.FUNCTION:
+        return False
+    if not (binding.name.startswith("test") or to.startswith("test")):
+        return False
+    in_test_module = fnmatch.fnmatchcase(posixpath.basename(repo.index[binding.module].path), TEST_MODULE_PATTERN)
+    return in_test_module or (bool(binding.scope) and _is_test_case(repo, _owner_class(binding)))
+
+
+def _is_test_case(repo: _Repo, cls: renamecheck.Binding) -> bool:
+    """A repo class with a unittest.TestCase subclass of the standard library among its MRO's bases."""
+    if not repo.hierarchy.is_class(cls):
+        return False
+    for owner in repo.hierarchy.mro(cls):
+        node = repo.hierarchy.node(owner)
+        for base in node.bases if node is not None else []:
+            parent, _, name = (_qualified(base, repo.imports[owner.module]) or "").rpartition(".")
+            found = getattr(_stdlib_module(parent), name, None) if parent else None
+            if isinstance(found, type) and issubclass(found, unittest.TestCase):
+                return True
+    return False
 
 
 def _member_refusals(
@@ -255,6 +295,12 @@ def _member_refusals(
             refused.append(
                 f'py[{i}]: {key}: the attribute "{name}" is also spelled by {owners[0]}; nothing types it apart'
             )
+    if spelling in repo.unresolved:
+        refused += [
+            f"py[{i}]: {key}: an unresolved ?.{spelling} may belong to {where} ({at.path}:{at.line}), not only to "
+            f"{_member_key(cls)}"
+            for where, at in _dynamic_owners(repo, spelling)
+        ]
     node = repo.hierarchy.node(cls)
     if node is not None and spelling in _class_body_names(node) and spelling in _instance_names(node):
         refused.append(
@@ -263,6 +309,64 @@ def _member_refusals(
     if node is not None and _is_record(node) and spelling in _fields(node):
         refused += _field_refusals(repo, (i, key), cls, spelling)
     return refused, linked
+
+
+def _dynamic_owners(repo: _Repo, spelling: str) -> list[tuple[str, _Site]]:
+    """P-E6: every place that makes the spelling an attribute of an object built at run time: a keyword to a callee
+    that is not a repo function or class, a namedtuple(…) field, a getattr, setattr, hasattr or delattr name."""
+    found: list[tuple[str, _Site]] = []
+    for module in sorted(repo.index):
+        references = repo.references[module]
+        for call in repo.calls[module]:
+            callee = ast.unparse(call.func)
+            at = repo.site(module, call)
+            if (
+                any(k.arg == spelling for k in call.keywords)
+                and not _is_record_replace(call, repo.imports[module])
+                and not _is_repo_callable(repo, references.get(call.func))
+            ):
+                found.append((f"{callee}({spelling}=…)", at))
+            if callee.rpartition(".")[2] == "namedtuple" and spelling in _namedtuple_fields(call):
+                found.append((f"{callee}(…) field {spelling}", at))
+            if (
+                isinstance(call.func, ast.Name)
+                and call.func.id in ATTRIBUTE_NAME_FUNCTIONS
+                and len(call.args) >= 2
+                and isinstance(call.args[1], ast.Constant)
+                and call.args[1].value == spelling
+            ):
+                found.append((f'{callee}(…, "{spelling}")', at))
+    return sorted(found, key=lambda f: (f[1].path, f[1].line, f[0]))
+
+
+def _is_record_replace(call: ast.Call, imports: dict[str, str]) -> bool:
+    """dataclasses.replace(…) or ._replace(…): a call whose keywords are a record's fields (§3.5 judges them)."""
+    return _qualified(call.func, imports) == "dataclasses.replace" or (
+        isinstance(call.func, ast.Attribute) and call.func.attr == "_replace"
+    )
+
+
+def _is_repo_callable(repo: _Repo, reference: renamecheck.Reference | None) -> bool:
+    """A repo class, or a repo def (a function or method)."""
+    if not isinstance(reference, renamecheck.Binding) or reference.holder >= 0 or reference.module not in repo.index:
+        return False
+    if repo.hierarchy.is_class(reference):
+        return True
+    table = renamecheck.symbol_table_at(repo.index[reference.module].table, (*reference.scope, reference.name))
+    return table is not None and table.get_type() == symtable.SymbolTableType.FUNCTION
+
+
+def _namedtuple_fields(call: ast.Call) -> set[str]:
+    """The field names a namedtuple(typename, field_names) call spells: a string split on commas and spacing, or a
+    list or tuple of strings."""
+    fields = (
+        call.args[1] if len(call.args) >= 2 else next((k.value for k in call.keywords if k.arg == "field_names"), None)
+    )
+    if isinstance(fields, ast.Constant) and isinstance(fields.value, str):
+        return set(fields.value.replace(",", " ").split())
+    if isinstance(fields, (ast.List, ast.Tuple)):
+        return {e.value for e in fields.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+    return set()
 
 
 def _class_body_names(node: ast.ClassDef) -> set[str]:
@@ -342,9 +446,7 @@ def _field_refusals(repo: _Repo, entry: tuple[int, str], cls: renamecheck.Bindin
             if not any(k.arg == spelling for k in call.keywords):
                 continue
             at = repo.site(module, call)
-            is_replace = _qualified(call.func, imports) == "dataclasses.replace" or (
-                isinstance(call.func, ast.Attribute) and call.func.attr == "_replace"
-            )
+            is_replace = _is_record_replace(call, imports)
             if is_replace and others:
                 refused.append(
                     f"py[{i}]: {key}: replace(…, {spelling}=…) at {at.path}:{at.line} cannot be bound to a class"
