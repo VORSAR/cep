@@ -36,7 +36,9 @@ func TestChangedFileRuleTable(t *testing.T) {
 		{"Makefile", changedFileRuleT},
 		{".github/workflows/ci.yml", changedFileRuleT},
 		{"gate/sprints.json", changedFileRuleT},
-		{"internal/plan/testdata/input.txt", changedFileRuleT},
+		{"internal/plan/testdata/input.txt", changedFileGoldenNotInText},
+		{"tools/analyzers/testdata/src/clockcheck/clockcheck.go", changedFileGoldenNotInText},
+		{"internal/model/canonical.golden", changedFileGoldenNotInText},
 	}
 	for _, row := range rows {
 		if got := changedFileRule(row.path, m, changedFileMapPath); got != row.want {
@@ -255,4 +257,86 @@ func TestPathFormsFilesPairAndDottedModule(t *testing.T) {
 			t.Errorf("applyPathForms(%q) = %q, want %q", row.value, got, row.want)
 		}
 	}
+}
+
+// TestRenamePairsIncludeModuleAndPackageElements: the pairs are every entry's last element and its
+// to (two targets for one spelling kept), a moved .py module's differing dotted parts, and a packages
+// pair's differing path elements (design note §2.8).
+func TestRenamePairsIncludeModuleAndPackageElements(t *testing.T) {
+	t.Parallel()
+	m := &renameMap{
+		goNames: []goRename{
+			{pkg: "github.com/vorsar/cep/internal/plan", object: "Row.name", path: parseObject("Row.name"), to: "label"},
+			{pkg: "github.com/vorsar/cep/internal/plan", object: "Col.name", path: parseObject("Col.name"), to: "title"},
+			{pkg: "github.com/vorsar/cep/internal/plan", object: "Cell.name", path: parseObject("Cell.name"), to: "label"},
+		},
+		files: []pathMove{
+			{from: "gate/bench/gorun.py", to: "gate/bench/proc.py"},
+			{from: "internal/plan/row.go", to: "internal/plan/rows.go"},
+		},
+		packages: []pathMove{{from: "io/inmemory", to: "cepio/inmemory"}},
+	}
+	want := map[string][]string{"name": {"label", "title"}, "gorun": {"proc"}, "io": {"cepio"}}
+	got := renamePairs(m)
+	if len(got) != len(want) {
+		t.Fatalf("renamePairs = %q, want %q", got, want)
+	}
+	for old, targets := range want {
+		if !slices.Equal(got[old], targets) {
+			t.Errorf("renamePairs[%s] = %q, want %q", old, got[old], targets)
+		}
+	}
+	py := &renameMap{pyNames: []pyRename{
+		{module: "gate.bench.mutate", object: "run", path: parseObject("run"), to: "execute"},
+		{module: "gate.bench.compare", object: "run", path: parseObject("run"), to: "execute"},
+	}}
+	if got := renamePairs(py); len(got) != 1 || !slices.Equal(got["run"], []string{"execute"}) {
+		t.Errorf("renamePairs(py) = %q, want run → [execute]", got)
+	}
+}
+
+// TestRenamedGoldenNotInTextRefused is design note §6 case 24: a changed Go-owned golden or testdata
+// file (outside gate/) that is not a text entry is refused; listed in text, rule R examines it.
+func TestRenamedGoldenNotInTextRefused(t *testing.T) {
+	t.Parallel()
+	const golden = "internal/plan/testdata/plan.golden"
+	if got := changedFileRule(golden, &renameMap{}, changedFileMapPath); got != changedFileGoldenNotInText {
+		t.Errorf("changedFileRule(%s) without text = %d, want %d", golden, got, changedFileGoldenNotInText)
+	}
+	want := golden + " changed and is not in text (a golden is regenerated only with its test named)"
+	if got := goldenNotInTextRefusal(golden); got != want {
+		t.Errorf("goldenNotInTextRefusal = %q, want %q", got, want)
+	}
+	const driver = "tools/analyzers/testdata/src/clockcheck/clockcheck.go"
+	listed := &renameMap{text: []textFile{
+		{file: golden, test: "TestPlanGolden", flag: "-update", why: "renamed"},
+		{file: driver, test: "TestClockcheck", flag: "-update", why: "renamed"},
+	}}
+	for _, path := range []string{golden, driver} {
+		if got := changedFileRule(path, listed, changedFileMapPath); got != changedFileRuleR {
+			t.Errorf("changedFileRule(%s) in text = %d, want %d", path, got, changedFileRuleR)
+		}
+	}
+}
+
+// TestRenamedOverlappingLiteralsRefused: two literals entries on overlapping bytes of one rule-T file
+// are refused, the later one naming the earlier.
+func TestRenamedOverlappingLiteralsRefused(t *testing.T) {
+	t.Parallel()
+	m := plantedDriverMap(
+		literalEdit{file: plantedDriverPath, line: 3, from: "Executor.Advance", to: "Executor.Step"},
+		literalEdit{file: plantedDriverPath, line: 3, from: "Advance", to: "Step"},
+	)
+	checkRuleT(t, plantedDriverPath, plantedDriverBefore, plantedDriverAfter, m, nil,
+		[]string{`literals[1]: "Advance" overlaps literals[0]`})
+}
+
+// TestRenamedLiteralTwiceOnItsLineRefused: a literal whose from starts twice on its given line is refused.
+func TestRenamedLiteralTwiceOnItsLineRefused(t *testing.T) {
+	t.Parallel()
+	before := "def test_a():\n    run(\"fresh_run\", \"fresh_run\")\n"
+	after := "def test_a():\n    run(\"first_run\", \"first_run\")\n"
+	m := regenMap(literalEdit{file: regenPath, line: 2, from: "fresh_run", to: "first_run"})
+	checkRuleT(t, regenPath, before, after, m, nil,
+		[]string{`literals[0]: "fresh_run" occurs 2 times at ` + regenPath + ":2"})
 }

@@ -1,0 +1,180 @@
+package main
+
+import (
+	"go/token"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+)
+
+const tinyModule = "module example.com/m\n\ngo 1.27\n"
+
+// tinyModuleFiles is the module of TestLoadRevisionSideUnitsAsGoListNamesThem: the root package m and p, each with an
+// in-package and an external test file, and q importing p with an in-package test file.
+func tinyModuleFiles() map[string][]byte {
+	return src(
+		"go.mod", tinyModule,
+		"m.go", "package m\n\n// M is zero.\nfunc M() int { return 0 }\n",
+		"root_test.go", "package m\n\nimport \"testing\"\n\nfunc TestM(t *testing.T) { _ = M() }\n",
+		"m_test.go", "package m_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m\"\n)\n\n"+
+			"func TestRoot(t *testing.T) { _ = m.M() }\n",
+		"p/a.go", "package p\n\n// A is one.\nfunc A() int { return 1 }\n",
+		"p/a_test.go", "package p\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { _ = A() }\n",
+		"p/b_test.go", "package p_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/p\"\n)\n\n"+
+			"func TestB(t *testing.T) { _ = p.A() }\n",
+		"q/q.go", "package q\n\nimport \"example.com/m/p\"\n\n// Q is p.A.\nfunc Q() int { return p.A() }\n",
+		"q/q_test.go", "package q\n\nimport \"testing\"\n\nfunc TestQ(t *testing.T) { _ = Q() }\n",
+	)
+}
+
+// worktreeCount is the number of worktrees git worktree list names for the repository at dir.
+func worktreeCount(t *testing.T, dir string) int {
+	t.Helper()
+	return strings.Count(gitIn(t, dir, "worktree", "list", "--porcelain"), "worktree ")
+}
+
+func TestLoadRevisionSideUnitsAsGoListNamesThem(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, tinyModuleFiles())
+	rev := gitIn(t, dir, "rev-parse", "HEAD")
+	fset := token.NewFileSet()
+	s, cleanup, err := loadRevisionSide(dir, rev, fset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	// go list -test names a package p, its in-package test variant "p [p.test]" compiling p's files and its
+	// _test.go files of package p, and its external test package "p_test [p.test]" importing the test variant.
+	// The root package's external test package is example.com/m_test: neither the module path nor below it.
+	want := []unit{
+		{path: "example.com/m", variant: "example.com/m", files: []string{"m.go"}},
+		{path: "example.com/m", variant: "example.com/m [example.com/m.test]", files: []string{"m.go", "root_test.go"}},
+		{path: "example.com/m/p", variant: "example.com/m/p", files: []string{"p/a.go"}},
+		{path: "example.com/m/p", variant: "example.com/m/p [example.com/m/p.test]",
+			files: []string{"p/a.go", "p/a_test.go"}},
+		{path: "example.com/m/p_test", variant: "example.com/m/p_test [example.com/m/p.test]",
+			files:     []string{"p/b_test.go"},
+			importMap: map[string]string{"example.com/m/p": "example.com/m/p [example.com/m/p.test]"}},
+		{path: "example.com/m/q", variant: "example.com/m/q", files: []string{"q/q.go"}},
+		{path: "example.com/m/q", variant: "example.com/m/q [example.com/m/q.test]",
+			files: []string{"q/q.go", "q/q_test.go"}},
+		{path: "example.com/m_test", variant: "example.com/m_test [example.com/m.test]",
+			files:     []string{"m_test.go"},
+			importMap: map[string]string{"example.com/m": "example.com/m [example.com/m.test]"}},
+	}
+	if s.module != "example.com/m" {
+		t.Errorf("module %q, want example.com/m", s.module)
+	}
+	if len(s.units) != len(want) {
+		t.Fatalf("units %+v, want %+v", s.units, want)
+	}
+	for i, u := range s.units {
+		w := want[i]
+		if u.path != w.path || u.variant != w.variant || !slices.Equal(u.files, w.files) ||
+			!maps.Equal(u.importMap, w.importMap) {
+			t.Errorf("unit %d: %+v, want %+v", i, u, w)
+		}
+	}
+	wantFiles := []string{"m.go", "m_test.go", "p/a.go", "p/a_test.go", "p/b_test.go", "q/q.go", "q/q_test.go",
+		"root_test.go"}
+	if got := slices.Sorted(maps.Keys(s.files)); !slices.Equal(got, wantFiles) {
+		t.Errorf("files %v, want %v", got, wantFiles)
+	}
+	if string(s.files["q/q.go"]) != string(tinyModuleFiles()["q/q.go"]) {
+		t.Errorf("q/q.go read as %q", s.files["q/q.go"])
+	}
+	if _, err := checkSide(s, fset); err != nil {
+		t.Fatalf("checkSide on the loaded side: %v", err)
+	}
+	if _, err := s.external.Import("example.com/elsewhere"); err == nil {
+		t.Error("the external importer found a package go list never named")
+	}
+}
+
+func TestLoadRevisionSideWorkTree(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\n\nfunc A() int { return 1 }\n"))
+	edited := "package p\n\nfunc A() int { return B() }\n"
+	writeFiles(t, dir, src("p/a.go", edited, "p/c.go", "package p\n\nfunc B() int { return 2 }\n"))
+	s, cleanup, err := loadRevisionSide(dir, "", token.NewFileSet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	if len(s.units) != 1 || !slices.Equal(s.units[0].files, []string{"p/a.go", "p/c.go"}) {
+		t.Fatalf("units %+v, want example.com/m/p with p/a.go and the untracked p/c.go", s.units)
+	}
+	if string(s.files["p/a.go"]) != edited {
+		t.Errorf("p/a.go read as %q, want the uncommitted edit", s.files["p/a.go"])
+	}
+}
+
+func TestLoadRevisionSideRemovesItsWorktree(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\n\nfunc A() int { return 1 }\n"))
+	good := gitIn(t, dir, "rev-parse", "HEAD")
+	broken := commitFiles(t, dir, src("p/a.go", "package p\nfunc {"))
+	_, cleanup, err := loadRevisionSide(dir, good, token.NewFileSet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := worktreeCount(t, dir); n != 2 {
+		t.Fatalf("%d worktrees while the side is loaded, want 2", n)
+	}
+	cleanup()
+	if n := worktreeCount(t, dir); n != 1 {
+		t.Errorf("%d worktrees after cleanup, want 1", n)
+	}
+	// The go list error proves the worktree was made; it is gone when the error returns.
+	if _, _, err := loadRevisionSide(dir, broken, token.NewFileSet()); err == nil ||
+		!strings.HasPrefix(err.Error(), "go list at "+broken+": ") {
+		t.Fatalf("err %v, want go list at %s: …", err, broken)
+	}
+	if n := worktreeCount(t, dir); n != 1 {
+		t.Errorf("%d worktrees after a go list failure, want 1", n)
+	}
+}
+
+func TestLoadRevisionSideGoListFailure(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\nfunc {"))
+	rev := gitIn(t, dir, "rev-parse", "HEAD")
+	_, _, err := loadRevisionSide(dir, rev, token.NewFileSet())
+	if err == nil {
+		t.Fatal("want a go list error, got none")
+	}
+	prefix := "go list at " + rev + ": "
+	if msg := err.Error(); !strings.HasPrefix(msg, prefix) || len(msg) == len(prefix) || strings.Contains(msg, "\n") {
+		t.Errorf("err %q, want %q and go list's first stderr line", msg, prefix)
+	}
+	if _, _, err := loadRevisionSide(dir, "no-such-rev", token.NewFileSet()); err == nil ||
+		!strings.HasPrefix(err.Error(), "git rev-parse --verify no-such-rev^{commit}: ") {
+		t.Errorf("err %v, want git rev-parse --verify no-such-rev^{commit}: …", err)
+	}
+}
+
+func TestChangedPathsBetweenRevisionsAndWorkTree(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, src(".gitignore", "*.log\n", "p/a.go", pkgHead, "p/b.go", pkgHead))
+	first := gitIn(t, dir, "rev-parse", "HEAD")
+	second := commitFiles(t, dir, src("p/c.go", pkgHead), "p/a.go")
+	got, err := changedPaths(dir, first, second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"p/a.go", "p/c.go"}; !slices.Equal(got, want) {
+		t.Errorf("between revisions %v, want %v (the rename as a delete and an add)", got, want)
+	}
+	writeFiles(t, dir, src("p/b.go", pkgHead+"var x int\n", "p/d.go", pkgHead, "p/e.log", "ignored"))
+	got, err = changedPaths(dir, second, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"p/b.go", "p/d.go"}; !slices.Equal(got, want) {
+		t.Errorf("against the work tree %v, want %v (the edit and the untracked file, not the ignored one)", got, want)
+	}
+	if _, err := changedPaths(dir, "no-such-rev", ""); err == nil {
+		t.Error("a bad revision: want an error, got none")
+	}
+}

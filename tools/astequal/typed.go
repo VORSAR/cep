@@ -1,0 +1,208 @@
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"go/importer"
+	"go/token"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// goListPackage is the part of one go list -json entry the adapter reads.
+type goListPackage struct {
+	ImportPath string
+	Name       string
+	Dir        string
+	GoFiles    []string
+	ImportMap  map[string]string
+	Export     string
+	Module     *struct {
+		Path string
+		Main bool
+	}
+}
+
+// loadRevisionSide loads one side at rev from the repository at repo (design note §2.13): rev "" is the work tree at
+// repo itself, any other revision a throwaway worktree the returned cleanup removes. Its units are the main module's
+// packages and test variants as go list -export -deps -test names them, its files their Go files' bytes, and its
+// external importer reads the export data go list built for every other package. On an error nothing is left
+// behind and the cleanup does nothing.
+func loadRevisionSide(repo, rev string, fset *token.FileSet) (side, func(), error) {
+	tree, cleanup, err := revisionTree(repo, rev)
+	if err != nil {
+		return side{}, func() {}, err
+	}
+	s, err := listRevisionSide(tree, revisionName(rev), fset)
+	if err != nil {
+		cleanup()
+		return side{}, func() {}, err
+	}
+	return s, cleanup, nil
+}
+
+// revisionName names a revision in an error: the revision, or "the work tree" for "".
+func revisionName(rev string) string {
+	if rev == "" {
+		return "the work tree"
+	}
+	return rev
+}
+
+// revisionTree is the directory holding rev's files: repo for "", else a detached worktree in a new temporary
+// directory, which the returned cleanup removes with the directory (gate/bench/mutate.py's Worktrees).
+func revisionTree(repo, rev string) (string, func(), error) {
+	if rev == "" {
+		return repo, func() {}, nil
+	}
+	commit, err := git(repo, "rev-parse", "--verify", rev+"^{commit}")
+	if err != nil {
+		return "", nil, err
+	}
+	tmp, err := os.MkdirTemp("", "astequal-wt-")
+	if err != nil {
+		return "", nil, err
+	}
+	tree := filepath.Join(tmp, "wt")
+	cleanup := func() {
+		if _, err := git(repo, "worktree", "remove", "--force", tree); err != nil {
+			_ = os.RemoveAll(tree)
+			_, _ = git(repo, "worktree", "prune")
+		}
+		_ = os.RemoveAll(tmp)
+	}
+	hash := strings.TrimSpace(string(commit))
+	if _, err := git(repo, "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", tree, hash); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	return tree, cleanup, nil
+}
+
+// listRevisionSide runs go list -export -deps -test -json ./... in tree and builds the side from its entries.
+func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
+	entries, err := goListEntries(tree, revName)
+	if err != nil {
+		return side{}, err
+	}
+	s := side{files: map[string][]byte{}, module: mainModulePath(entries)}
+	exports := map[string]string{}
+	for _, e := range entries {
+		path, _, _ := strings.Cut(e.ImportPath, " ")
+		if !inModule(path, s.module) {
+			exports[e.ImportPath] = e.Export
+			continue
+		}
+		if e.Name == "main" && strings.HasSuffix(path, ".test") {
+			continue // the synthesized test main package
+		}
+		u := unit{path: path, variant: e.ImportPath, importMap: e.ImportMap}
+		for _, name := range e.GoFiles {
+			rel, err := readUnitFile(tree, filepath.Join(e.Dir, name), s.files)
+			if err != nil {
+				return side{}, err
+			}
+			u.files = append(u.files, rel)
+		}
+		s.units = append(s.units, u)
+	}
+	slices.SortFunc(s.units, func(a, b unit) int { return strings.Compare(a.variant, b.variant) })
+	s.external = importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+		if exports[path] == "" {
+			return nil, fmt.Errorf("no export data for %s at %s", path, revName)
+		}
+		return os.Open(exports[path])
+	})
+	return s, nil
+}
+
+// mainModulePath is the main module's path, from the first entry go list names in it.
+func mainModulePath(entries []goListPackage) string {
+	for _, e := range entries {
+		if e.Module != nil && e.Module.Main {
+			return e.Module.Path
+		}
+	}
+	return ""
+}
+
+// readUnitFile records the file at an absolute path under tree in files by its repo-relative path, reading it once,
+// and returns that path.
+func readUnitFile(tree, abs string, files map[string][]byte) (string, error) {
+	rel, err := filepath.Rel(tree, abs)
+	if err != nil {
+		return "", err
+	}
+	rel = filepath.ToSlash(rel)
+	if _, ok := files[rel]; !ok {
+		if files[rel], err = os.ReadFile(abs); err != nil {
+			return "", err
+		}
+	}
+	return rel, nil
+}
+
+// inModule reports whether an import path is the module's, the root package's external test package
+// (<module>_test), or below the module.
+func inModule(path, module string) bool {
+	return module != "" && (path == module || path == module+"_test" || strings.HasPrefix(path, module+"/"))
+}
+
+// goListEntries runs go list -export -deps -test -json ./... in tree under the gate's Go environment and decodes its
+// stream of entries. A failure is "go list at <rev>: <its first stderr line>".
+func goListEntries(tree, revName string) ([]goListPackage, error) {
+	cmd := exec.Command("go", "list", "-export", "-deps", "-test", "-json", "./...")
+	cmd.Dir = tree
+	// The gate's Go environment (gate/runner/env.py's PINNED) over the process's; PWD makes go list's Dir name tree.
+	cmd.Env = append(cmd.Environ(), "PWD="+tree,
+		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.Output()
+	if err != nil {
+		first, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
+		return nil, fmt.Errorf("go list at %s: %s", revName, cmp.Or(first, err.Error()))
+	}
+	var entries []goListPackage
+	dec := jsontext.NewDecoder(bytes.NewReader(stdout))
+	for {
+		var e goListPackage
+		if err := json.UnmarshalDecode(dec, &e); err != nil {
+			if errors.Is(err, io.EOF) {
+				return entries, nil
+			}
+			return nil, fmt.Errorf("go list at %s: %w", revName, err)
+		}
+		entries = append(entries, e)
+	}
+}
+
+// changedPaths are the repo-relative paths git diff names between before and after with renames off, sorted and
+// unique (design note §2.13 item 4); after "" is the work tree, whose untracked files that are not ignored count too.
+func changedPaths(repo, before, after string) ([]string, error) {
+	diff := []string{"diff", "--name-only", "--no-renames", "-z", before}
+	if after != "" {
+		diff = append(diff, after)
+	}
+	paths, err := gitLines(repo, diff...)
+	if err != nil {
+		return nil, err
+	}
+	if after == "" {
+		untracked, err := gitLines(repo, "ls-files", "-z", "--others", "--exclude-standard")
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, untracked...)
+	}
+	slices.Sort(paths)
+	return slices.Compact(paths), nil
+}

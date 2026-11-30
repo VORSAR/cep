@@ -20,31 +20,46 @@ const (
 	changedFileRuleR                                  // a text entry's file
 	changedFileReadByReviewers                        // a .md file: listed, never compared
 	changedFileTheMap                                 // the map itself
+	changedFileGoldenNotInText                        // a Go-owned golden or testdata file not in text: refused
 )
 
 // importRulesFile is the one file whose bare package directories take the path forms.
 const importRulesFile = "tools/importcheck/rules.json"
 
 // changedFileRule picks the one rule of §2.9's table that examines path. A Python-owned file is
-// matched before the file kinds, so a .md or .go file of a gate testdata directory is refused.
+// matched before the file kinds, so a .md or .go file of a gate testdata directory is refused; a
+// Go-owned golden or testdata file (.go files under testdata/ included) is rule R when a text entry
+// names it and refused when none does.
 func changedFileRule(path string, m *renameMap, mapPath string) changedFileKind {
+	inText := slices.ContainsFunc(m.text, func(t textFile) bool { return t.file == path })
 	switch {
 	case path == mapPath:
 		return changedFileTheMap
 	case isPythonOwned(path):
 		return changedFilePythonOwned
+	case path == "api/exports.golden":
+		return changedFileRuleG
+	case isGoldenOrTestdata(path) && inText:
+		return changedFileRuleR
+	case isGoldenOrTestdata(path):
+		return changedFileGoldenNotInText
+	}
+	return sourceOrDataFileRule(path, inText)
+}
+
+// sourceOrDataFileRule is the rest of §2.9's table, for a path that is neither the map nor a golden
+// or testdata file.
+func sourceOrDataFileRule(path string, inText bool) changedFileKind {
+	switch {
+	case strings.HasSuffix(path, ".go") && strings.HasPrefix(path, "gate/proofs/"):
+		return changedFileRuleT
 	case strings.HasSuffix(path, ".go"):
-		if strings.HasPrefix(path, "gate/proofs/") {
-			return changedFileRuleT
-		}
 		return changedFileGoCompare
 	case path == netsFile:
 		return changedFileRuleN
 	case path == "gate/law.json", path == "gate/registry.json", path == importRulesFile:
 		return changedFileRuleJ
-	case path == "api/exports.golden":
-		return changedFileRuleG
-	case slices.ContainsFunc(m.text, func(t textFile) bool { return t.file == path }):
+	case inText:
 		return changedFileRuleR
 	case strings.HasSuffix(path, ".md"):
 		return changedFileReadByReviewers
@@ -52,18 +67,26 @@ func changedFileRule(path string, m *renameMap, mapPath string) changedFileKind 
 	return changedFileRuleT
 }
 
+// isGoldenOrTestdata reports a golden or testdata file: inside a testdata directory or ending .golden.
+func isGoldenOrTestdata(path string) bool {
+	return strings.HasSuffix(path, ".golden") || slices.Contains(strings.Split(path, "/"), "testdata")
+}
+
 // isPythonOwned reports a golden or testdata file of the gate: under gate/ and inside a testdata
 // directory or ending .golden.
 func isPythonOwned(path string) bool {
-	if !strings.HasPrefix(path, "gate/") {
-		return false
-	}
-	return strings.HasSuffix(path, ".golden") || slices.Contains(strings.Split(path, "/"), "testdata")
+	return strings.HasPrefix(path, "gate/") && isGoldenOrTestdata(path)
 }
 
 // pythonOwnedRefusal is the exit-2 message of §2.9's Python-owned row.
 func pythonOwnedRefusal(path string) string {
 	return path + " is Python-owned; no Python test regenerates a file"
+}
+
+// goldenNotInTextRefusal is the exit-2 message of §2.9's rule R for a changed Go-owned golden or
+// testdata file that no text entry names.
+func goldenNotInTextRefusal(path string) string {
+	return path + " changed and is not in text (a golden is regenerated only with its test named)"
 }
 
 // unpairedPaths refuses each path added or deleted (on one side only) that no files or packages entry
@@ -272,20 +295,43 @@ func betweenQuotes(s string) string {
 	return s
 }
 
-// renamePairs maps each go and py entry's last element to its to; the first entry of a spelling wins.
-func renamePairs(m *renameMap) map[string]string {
-	pairs := map[string]string{}
-	for _, e := range m.goNames {
-		if _, seen := pairs[e.path.last()]; !seen {
-			pairs[e.path.last()] = e.to
+// renamePairs holds the token rule's old → new pairs (design note §2.8): each go and py entry's last
+// element and its to, each .py files move's differing dotted module parts, and each packages pair's
+// differing path elements. One old spelling may have several targets, each listed once in map order.
+func renamePairs(m *renameMap) map[string][]string {
+	pairs := map[string][]string{}
+	add := func(old, to string) {
+		if old != to && !slices.Contains(pairs[old], to) {
+			pairs[old] = append(pairs[old], to)
 		}
+	}
+	for _, e := range m.goNames {
+		add(e.path.last(), e.to)
 	}
 	for _, e := range m.pyNames {
-		if _, seen := pairs[e.path.last()]; !seen {
-			pairs[e.path.last()] = e.to
+		add(e.path.last(), e.to)
+	}
+	for _, move := range m.files {
+		if strings.HasSuffix(move.from, ".py") {
+			addDifferingElements(dottedModule(move.from), dottedModule(move.to), ".", add)
 		}
 	}
+	for _, move := range m.packages {
+		addDifferingElements(move.from, move.to, "/", add)
+	}
 	return pairs
+}
+
+// addDifferingElements adds each element of from that differs from to's element at the same place,
+// both split on sep; paths of different lengths pair nothing.
+func addDifferingElements(from, to, sep string, add func(old, to string)) {
+	fromElements, toElements := strings.Split(from, sep), strings.Split(to, sep)
+	if len(fromElements) != len(toElements) {
+		return
+	}
+	for k, element := range fromElements {
+		add(element, toElements[k])
+	}
 }
 
 // applyLiterals replaces each located literal in before; two entries on overlapping bytes are refused.
