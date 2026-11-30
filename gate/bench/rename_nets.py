@@ -166,9 +166,14 @@ def _hunk_counts(header: str) -> tuple[int, int]:
 
 
 def _patch_token_text(patch: str) -> str:
-    """What the token rule reads of a patch: its frame, then each hunk's old and new block (tags and headers out)."""
-    hunks, text = read_patch(patch)
-    return text + "".join(hunk.old + hunk.new for hunk in hunks)
+    """What the token rule reads of a patch (F-NETS): its frame, then each hunk's header context (the raw text after
+    the closing @@, where git writes the enclosing function's line), old block and new block, the line tags and the
+    header's numbers out; joined by a newline, so the last word of one part never merges with the next one's first."""
+    hunks, frame = read_patch(patch)
+    parts = [frame]
+    for hunk in hunks:
+        parts += [HUNK_HEADER.sub("", hunk.header), hunk.old, hunk.new]
+    return "\n".join(parts)
 
 
 def _occurrences(text: str, block: str, whole_lines: bool) -> list[int]:

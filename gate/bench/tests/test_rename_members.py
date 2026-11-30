@@ -653,11 +653,98 @@ def flag(o) -> tuple[int, int]:
 """
 
 
+NEW_SPELLING_OWNER = """\
+import types
+
+
+class Widget:
+    def __init__(self) -> None:
+        self.zq_old = 1
+
+
+def flag(o) -> int:
+    return o.zq_new
+
+
+def build():
+    return types.SimpleNamespace(zq_new=2)
+"""
+
+
 def _dynamic_refusal(where: str, line: int) -> str:
     return (
         f"py[0]: {MODULE}:Widget.zq_old: an unresolved ?.zq_old may belong to {where} ({PATH}:{line}), not only to "
         f"{MODULE}:Widget"
     )
+
+
+def _new_dynamic_refusal(where: str, line: int) -> str:
+    return (
+        f"py[0]: {MODULE}:Widget.zq_old: an unresolved ?.zq_new may belong to {where} ({PATH}:{line}) and could reach "
+        f"{MODULE}:Widget.zq_new after the rename"
+    )
+
+
+def _built_type_source(spelling: str, imports: str, call: str) -> str:
+    """Widget.zq_old, an unresolved ?.<spelling>, and a type built at run time by call."""
+    return (
+        f"{imports}\n\n\nclass Widget:\n    def __init__(self) -> None:\n        self.zq_old = 1\n\n\n"
+        f"def flag(o):\n    return o.{spelling}\n\n\ndef build():\n    return {call}  # built\n"
+    )
+
+
+class BuiltTypeTest(unittest.TestCase):
+    """P-E6b: a typing.NamedTuple field, an enum member and a type(…) attribute, each made by a call, are attributes of
+    an object built at run time, for the old spelling and the new."""
+
+    def assert_refused(self, imports: str, call: str, where: str) -> None:
+        """call (its <m> the spelling) is refused as where, for the old and the new spelling; with another name there,
+        neither is."""
+        for spelling, refusal in (("zq_old", _dynamic_refusal), ("zq_new", _new_dynamic_refusal)):
+            with self.subTest(spelling=spelling):
+                source = _built_type_source(spelling, imports, call.replace("<m>", spelling))
+                refused, _ = _member_refusals(source, ("Widget.zq_old", "zq_new"))
+                self.assertEqual(refused, [refusal(where.replace("<m>", spelling), _line_of(source, "# built"))])
+            with self.subTest(spelling=spelling, neighbour="another name"):
+                source = _built_type_source(spelling, imports, call.replace("<m>", "zq_other"))
+                self.assertEqual(_member_refusals(source, ("Widget.zq_old", "zq_new")), ([], []))
+
+    def test_typing_namedtuple_call_field_is_refused(self) -> None:
+        self.assert_refused("import typing", 'typing.NamedTuple("P", [("<m>", int)])', "typing.NamedTuple(…) field <m>")
+
+    def test_typing_namedtuple_call_fields_keyword_is_refused(self) -> None:
+        self.assert_refused(
+            "from typing import NamedTuple",
+            'NamedTuple("P", fields=(("y", int), ("<m>", int)))',
+            "NamedTuple(…) field <m>",
+        )
+
+    def test_enum_call_string_is_refused(self) -> None:
+        self.assert_refused("import enum", 'enum.Enum("E", "<m> b")', "enum.Enum(…) member <m>")
+
+    def test_enum_call_list_is_refused(self) -> None:
+        self.assert_refused("import enum", 'enum.Enum("E", ["<m>"])', "enum.Enum(…) member <m>")
+
+    def test_enum_call_mapping_is_refused(self) -> None:
+        self.assert_refused("import enum", 'enum.Enum("E", {"<m>": 1})', "enum.Enum(…) member <m>")
+
+    def test_enum_call_pairs_is_refused(self) -> None:
+        self.assert_refused("import enum", 'enum.Enum("E", [("b", 1), ("<m>", 2)])', "enum.Enum(…) member <m>")
+
+    def test_enum_subclass_names_keyword_is_refused(self) -> None:
+        self.assert_refused("import enum", 'enum.IntFlag("E", names="b,<m>")', "enum.IntFlag(…) member <m>")
+
+    def test_enum_under_another_name_is_refused(self) -> None:
+        self.assert_refused("from enum import Enum as Choice", 'Choice("E", "<m> b")', "Choice(…) member <m>")
+
+    def test_three_argument_type_is_refused(self) -> None:
+        self.assert_refused("import enum", 'type("C", (), {"<m>": 1})', "type(…) attribute <m>")
+
+    def test_one_argument_type_is_equal(self) -> None:
+        for spelling in ("zq_old", "zq_new"):
+            with self.subTest(spelling=spelling):
+                source = _built_type_source(spelling, "import enum", "type(enum)")
+                self.assertEqual(_member_refusals(source, ("Widget.zq_old", "zq_new")), ([], []))
 
 
 class DynamicOwnerTest(unittest.TestCase):
@@ -691,4 +778,17 @@ class DynamicOwnerTest(unittest.TestCase):
             "class Widget:\n    def __init__(self) -> None:\n        self.zq_old = 1\n\n\n"
             "def flag(o):\n    return o.zq_old\n"
         )
+        self.assertEqual(_member_refusals(source, ("Widget.zq_old", "zq_new")), ([], []))
+
+    def test_new_spelling_owned_at_run_time_is_refused(self) -> None:
+        line = _line_of(NEW_SPELLING_OWNER, "SimpleNamespace(")
+        refused, _ = _member_refusals(NEW_SPELLING_OWNER, ("Widget.zq_old", "zq_new"))
+        self.assertEqual(refused, [_new_dynamic_refusal("types.SimpleNamespace(zq_new=…)", line)])
+
+    def test_new_spelling_owned_at_run_time_without_unresolved_access_is_equal(self) -> None:
+        source = NEW_SPELLING_OWNER.replace("return o.zq_new", "return o.zq_other")
+        self.assertEqual(_member_refusals(source, ("Widget.zq_old", "zq_new")), ([], []))
+
+    def test_unresolved_new_spelling_without_run_time_owner_is_left_to_the_scope_rules(self) -> None:
+        source = NEW_SPELLING_OWNER.replace("SimpleNamespace(zq_new=2)", "SimpleNamespace(zq_other=2)")
         self.assertEqual(_member_refusals(source, ("Widget.zq_old", "zq_new")), ([], []))

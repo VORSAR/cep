@@ -89,5 +89,81 @@ class EditsOutsideTheScan(unittest.TestCase):
         self.assertEqual(scan(SCOPED_SOURCES, sides, after, **lists), [])
 
 
+LABELS = "gate/bench/labels.py"
+KEY_STRING_LITERAL = {"file": LABELS, "line": 1, "from": '"key"', "to": '"finding_key"'}
+
+
+def renamed_after(before: dict[str, str], old: str, new: str) -> dict[str, str]:
+    """The after side: every file's old spelling replaced (a Python file's text is skipped by the non-.py scan)."""
+    return {path: text.replace(old, new) for path, text in before.items()}
+
+
+class PythonLiteralsOutsideTheStringScan(unittest.TestCase):
+    """A .py literals entry is covered only where rename_strings would report the unedited string (F-SCOPE (c))."""
+
+    def test_a_scoped_bare_string_in_a_module_outside_the_scope_is_refused(self) -> None:
+        sources = {**SCOPED_SOURCES, LABELS: 'NAME = "key"\n'}
+        after = renamed_after({LABELS: sources[LABELS]}, '"key"', '"finding_key"')
+        self.assertEqual(
+            scan(sources, sources, after, py=[KEY_ENTRY], literals=[KEY_STRING_LITERAL]),
+            [
+                'literals[0]: gate/bench/labels.py:1: "key" → "finding_key" is outside the leftover scan of key'
+                " (not qualified, not distinctive, gate/bench/labels.py not in its fixed set)"
+            ],
+        )
+
+    def test_a_docstring_of_the_declaring_module_is_refused(self) -> None:
+        sources = {**SCOPED_SOURCES, SMELLS: 'def key():\n    """The key."""\n'}
+        literal = {"file": SMELLS, "line": 2, "from": "The key.", "to": "The finding_key."}
+        after = {SMELLS: 'def finding_key():\n    """The finding_key."""\n'}
+        self.assertEqual(
+            scan(sources, sources, after, py=[KEY_ENTRY], literals=[literal]),
+            [
+                'literals[0]: gate/bench/smells.py:2: "key" → "finding_key" is outside the leftover scan of key'
+                " (not qualified, not distinctive, gate/bench/smells.py not in its fixed set)"
+            ],
+        )
+
+    def test_part_of_a_longer_word_in_the_declaring_module_is_refused(self) -> None:
+        sources = {**SCOPED_SOURCES, SMELLS: 'def key():\n    pass\nNAME = "monkey"\n'}
+        literal = {"file": SMELLS, "line": 3, "from": "key", "to": "finding_key"}
+        after = {SMELLS: 'def finding_key():\n    pass\nNAME = "monfinding_key"\n'}
+        self.assertEqual(
+            scan(sources, sources, after, py=[KEY_ENTRY], literals=[literal]),
+            [
+                'literals[0]: gate/bench/smells.py:3: "key" → "finding_key" is outside the leftover scan of key'
+                " (not qualified, not distinctive, gate/bench/smells.py not in its fixed set)"
+            ],
+        )
+
+    def test_the_same_string_in_the_declaring_module_is_a_rename(self) -> None:
+        sources = {**SCOPED_SOURCES, SMELLS: 'def key():\n    pass\nNAME = "key"\n'}
+        literal = {**KEY_STRING_LITERAL, "file": SMELLS, "line": 3}
+        after = {SMELLS: 'def finding_key():\n    pass\nNAME = "finding_key"\n'}
+        self.assertEqual(scan(sources, sources, after, py=[KEY_ENTRY], literals=[literal]), [])
+
+    def test_the_same_string_in_a_module_that_uses_the_declaring_one_is_a_rename(self) -> None:
+        sources = {**SCOPED_SOURCES, LABELS: 'from gate.bench import smells\nNAME = "key"\nsmells.key()\n'}
+        literal = {**KEY_STRING_LITERAL, "line": 2}
+        after = renamed_after({LABELS: sources[LABELS]}, '"key"', '"finding_key"')
+        self.assertEqual(scan(sources, sources, after, py=[KEY_ENTRY], literals=[literal]), [])
+
+    def test_the_same_string_of_a_distinctive_spelling_is_a_rename(self) -> None:
+        sources = {**DISTINCTIVE_SOURCES, LABELS: 'NAME = "key"\n'}
+        after = renamed_after({LABELS: sources[LABELS]}, '"key"', '"finding_key"')
+        self.assertEqual(scan(sources, sources, after, py=[KEY_ENTRY], literals=[KEY_STRING_LITERAL]), [])
+
+    def test_a_qualified_dotted_string_in_from_is_a_rename(self) -> None:
+        sources = {**SCOPED_SOURCES, LABELS: 'NAME = "gate.bench.smells.key"\n'}
+        literal = {
+            "file": LABELS,
+            "line": 1,
+            "from": '"gate.bench.smells.key"',
+            "to": '"gate.bench.smells.finding_key"',
+        }
+        after = renamed_after({LABELS: sources[LABELS]}, "smells.key", "smells.finding_key")
+        self.assertEqual(scan(sources, sources, after, py=[KEY_ENTRY], literals=[literal]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
