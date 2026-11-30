@@ -279,3 +279,98 @@ func TestReflectiveParticipleOtherFieldAllowed(t *testing.T) {
 	m.goNames[2].to = "Start"
 	wantReflectiveRefusalsFor(t, []string{"internal/parser/grammar.go", reflectiveGrammar}, m)
 }
+
+// reflectiveNodeTypes is package q with the interface Node, its implementer *Ident (whose field At is a Span), and
+// the methodless State, which no Node can hold.
+const reflectiveNodeTypes = "package q\n\ntype Node interface{ Pos() int }\n\ntype Span struct{ Start int }\n\n" +
+	"type Ident struct {\n\tName string\n\tAt   Span\n}\n\nfunc (i *Ident) Pos() int { return i.At.Start }\n\n" +
+	"type State struct{ Count int }\n"
+
+// reflectiveNodeShow is package p printing a Node holding a *q.Ident with format, on line 12, and referring to
+// q.State.
+func reflectiveNodeShow(format string) string {
+	return reflectiveFmtImports + "func Show(s q.State) string {\n\t_ = s\n\tvar n q.Node = &q.Ident{}\n" +
+		"\treturn fmt.Sprintf(\"" + format + "\", n)\n}\n"
+}
+
+func TestReflectiveFmtTypeVerbOnNodeInterfaceMethodlessTypeAllowed(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{"q/q.go", reflectiveNodeTypes, "p/p.go", reflectiveNodeShow("%T")},
+		[]string{"example.com/m/q", "State", "example.com/m/q", "Ident"},
+		"go[1]: example.com/m/q.Ident is read by name by fmt (p/p.go:12)")
+}
+
+func TestReflectiveFmtPlusVOnInterfaceImplementerRefused(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{"q/q.go", reflectiveNodeTypes, "p/p.go", reflectiveNodeShow("%+v")},
+		[]string{"example.com/m/q", "State.Count", "example.com/m/q", "Ident.Name"},
+		"go[1]: example.com/m/q.Ident.Name is read by name by fmt (p/p.go:12)")
+}
+
+func TestReflectiveFmtPlusVNestedFieldThroughImplementerRefused(t *testing.T) {
+	t.Parallel()
+	entries := []string{"example.com/m/q", "Span.Start", "example.com/m/q", "Span"}
+	wantReflectiveRefusals(t, []string{"q/q.go", reflectiveNodeTypes, "p/p.go", reflectiveNodeShow("%+v")}, entries,
+		"go[0]: example.com/m/q.Span.Start is read by name by fmt (p/p.go:12)")
+	wantReflectiveRefusals(t, []string{"q/q.go", reflectiveNodeTypes, "p/p.go", reflectiveNodeShow("%T")}, entries)
+}
+
+func TestReflectiveFmtAnyArgumentStillReachesEverything(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveNodeTypes,
+		"p/p.go", reflectiveFmtImports + "func show(v any) string { return fmt.Sprintf(\"%#v\", v) }\n\n" +
+			"func Show(s q.State) string { return show(s) }\n",
+	}, []string{"example.com/m/q", "State.Count", "example.com/m/q", "State"},
+		"go[0]: example.com/m/q.State.Count is read by name by fmt (p/p.go:9)",
+		"go[1]: example.com/m/q.State is read by name by fmt (p/p.go:9)")
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveNodeTypes,
+		"p/p.go", reflectiveFmtImports + "func show[T interface{}](v T) string { return fmt.Sprintf(\"%T\", v) }\n\n" +
+			"func Show(s q.State) string { return show(s) }\n",
+	}, []string{"example.com/m/q", "State"}, "go[0]: example.com/m/q.State is read by name by fmt (p/p.go:9)")
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveNodeTypes,
+		"p/p.go", reflectiveFmtImports + "func show[T any](v []T) string { return fmt.Sprintf(\"%T\", v) }\n\n" +
+			"func Show(s q.State) string { return show([]q.State{s}) }\n",
+	}, []string{"example.com/m/q", "State"}, "go[0]: example.com/m/q.State is read by name by fmt (p/p.go:9)")
+}
+
+func TestReflectiveFmtPlusVImplementerOnlyInUnnamedPackageRefused(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveNodeTypes,
+		"q2/q2.go", "package q2\n\nimport \"example.com/m/q\"\n\ntype Leaf struct{ Label string }\n\n" +
+			"func (Leaf) Pos() int { return 0 }\n\ntype Note struct{ Text string }\n\n" +
+			"func New() q.Node { _ = Note{}; return Leaf{} }\n",
+		"p/p.go", reflectiveFmtImports + "func Show(n q.Node) string { return fmt.Sprintf(\"%+v\", n) }\n",
+	}, []string{"example.com/m/q2", "Note.Text", "example.com/m/q2", "Leaf.Label"},
+		"go[1]: example.com/m/q2.Leaf.Label is read by name by fmt (p/p.go:9)")
+}
+
+// reflectiveRowMeta is package q's Row, whose field Meta is a struct literal with the field Label.
+const reflectiveRowMeta = "package q\n\ntype Row struct{ Meta struct{ Label string } }\n"
+
+func TestReflectiveFmtTypeVerbOnStructLiteralFieldRefused(t *testing.T) {
+	t.Parallel()
+	entries := []string{"example.com/m/q", "Row.Meta.Label", "example.com/m/q", "Row"}
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveRowMeta,
+		"p/p.go", reflectiveFmtImports + "func Show(r q.Row) string { return fmt.Sprintf(\"%T\", r.Meta) }\n",
+	}, entries, "go[0]: example.com/m/q.Row.Meta.Label is read by name by fmt (p/p.go:9)")
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveRowMeta,
+		"p/p.go", reflectiveFmtImports + "func show(v any) string { return fmt.Sprintf(\"%T\", v) }\n\n" +
+			"func Show(r q.Row) string { return show(r.Meta) }\n",
+	}, entries, "go[0]: example.com/m/q.Row.Meta.Label is read by name by fmt (p/p.go:9)",
+		"go[1]: example.com/m/q.Row is read by name by fmt (p/p.go:9)")
+}
+
+func TestReflectiveFmtTypeVerbOnNamedTypeLiteralFieldAllowed(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveRowMeta,
+		"p/p.go", reflectiveFmtImports + "func Show(r q.Row) string { return fmt.Sprintf(\"%T\", r) }\n",
+	}, []string{"example.com/m/q", "Row.Meta.Label", "example.com/m/q", "Row"},
+		"go[1]: example.com/m/q.Row is read by name by fmt (p/p.go:9)")
+}

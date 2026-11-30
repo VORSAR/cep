@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"go/ast"
-	"go/constant"
 	"go/types"
 	"maps"
 	"slices"
@@ -33,9 +32,10 @@ func reflectiveRefusals(before *checkedSide, module string, m *renameMap, target
 		}
 	}
 	var encoded, printed, imported []reflectiveRefusal
+	implementers := &moduleImplementers{units: before.units, byInterface: map[*types.Interface][]types.Type{}}
 	for _, cu := range production {
 		encoded = append(encoded, before.encodedFieldRefusals(cu, m, byID)...)
-		printed = append(printed, before.fmtRefusals(cu, m, byID)...)
+		printed = append(printed, before.fmtRefusals(cu, m, byID, implementers)...)
 		imported = append(imported, before.reflectiveImportRefusals(cu, m, targets)...)
 	}
 	found := slices.Concat(encoded, printed, imported, before.canonicalEncoderRefusals(production, module, m, byID),
@@ -158,13 +158,18 @@ type referencedStruct struct {
 // walkUnitStructs walks every type the unit references (expressions, declarations, signatures), in first-reached order.
 func walkUnitStructs(cu checkedUnit) *referencedStructWalk {
 	walk := &referencedStructWalk{seen: map[types.Type]bool{}}
+	walk.addUnit(cu)
+	return walk
+}
+
+// addUnit records every type the unit references (expressions, declarations, signatures), in first-reached order.
+func (w *referencedStructWalk) addUnit(cu checkedUnit) {
 	for _, expr := range sortedExprs(cu) {
-		walk.add(cu.info.Types[expr].Type, "")
+		w.add(cu.info.Types[expr].Type, "")
 	}
 	for _, obj := range sortedObjects(cu) {
-		walk.add(obj.Type(), "")
+		w.add(obj.Type(), "")
 	}
-	return walk
 }
 
 // walkTypeStructs walks t and every type it reaches.
@@ -176,10 +181,11 @@ func walkTypeStructs(t types.Type) *referencedStructWalk {
 
 // referencedStructWalk closes a set of types over their element, field and signature types.
 type referencedStructWalk struct {
-	seen             map[types.Type]bool
-	structs          []referencedStruct
-	named            []*types.TypeName // the named types reached, in first-reached order
-	reachesInterface bool              // an interface or a type parameter was reached: its dynamic types are unknown
+	seen       map[types.Type]bool
+	structs    []referencedStruct
+	named      []*types.TypeName  // the named types reached, in first-reached order
+	holdable   []types.Type       // the named types and struct literals reached: the types a value can have at run time
+	interfaces []*types.Interface // the interfaces reached, a type parameter's by its constraint: their values' types vary
 }
 
 // add records t and every type it reaches; name is the named type whose underlying type t is ("" for none).
@@ -191,12 +197,19 @@ func (w *referencedStructWalk) add(t types.Type, name string) {
 	switch t := t.(type) {
 	case *types.Named:
 		w.named = append(w.named, t.Obj())
+		w.holdable = append(w.holdable, t)
 		w.add(t.Underlying(), types.TypeString(t, nil))
 		return
 	case *types.Struct:
 		w.structs = append(w.structs, referencedStruct{st: t, name: cmp.Or(name, types.TypeString(t, nil))})
-	case *types.Interface, *types.TypeParam:
-		w.reachesInterface = true
+		if name == "" {
+			w.holdable = append(w.holdable, t)
+		}
+	case *types.Interface:
+		w.interfaces = append(w.interfaces, t)
+	case *types.TypeParam:
+		constraint, _ := t.Underlying().(*types.Interface) // always an interface; nil reads as any type
+		w.interfaces = append(w.interfaces, constraint)
 	}
 	for _, inner := range innerTypes(t) {
 		w.add(inner, "")
@@ -271,142 +284,6 @@ func sortedObjects(cu checkedUnit) []types.Object {
 		}
 	}
 	return objs
-}
-
-// fmtRefusals applies §2.11's fmt row to a production unit's non-test files: %+v and %#v show the field names of every
-// struct an argument's static type reaches, %T and %#v the type names. An argument whose type reaches an interface or
-// a type parameter may hold any type: read, conservatively, as every type the unit references at all.
-func (c *checkedSide) fmtRefusals(cu checkedUnit, m *renameMap, byID map[string][]target) []reflectiveRefusal {
-	var found []reflectiveRefusal
-	var unitWide *referencedStructWalk // built on first need
-	for _, name := range cu.unit.files {
-		for n := range ast.Preorder(c.files[name]) {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				continue
-			}
-			for _, pa := range fmtPrintedArgs(cu.info, call) {
-				walk := walkTypeStructs(cu.info.Types[pa.expr].Type)
-				if walk.reachesInterface {
-					unitWide = cmp.Or(unitWide, walkUnitStructs(cu))
-					walk = unitWide
-				}
-				pos := c.fset.Position(pa.expr.Pos())
-				for _, id := range c.nameIDs(walk, pa.fields, pa.typeNames) {
-					for _, tg := range byID[id] {
-						found = append(found, readByNameRefusal(m, tg, "fmt", fmt.Sprintf("%s:%d", pos.Filename, pos.Line)))
-					}
-				}
-			}
-		}
-	}
-	return found
-}
-
-// printedArg is one argument of a fmt call whose names the call prints: field names, type names, or both.
-type printedArg struct {
-	expr              ast.Expr
-	fields, typeNames bool
-}
-
-// fmtCall returns, for a call of a fmt function with a format (Printf, Sprintf, Errorf, Fprintf, Appendf; Print,
-// Println, Sprint, … print %v-like defaults, showing no names), the arguments after it and its constant value.
-func fmtCall(info *types.Info, call *ast.CallExpr) (args []ast.Expr, format constant.Value) {
-	callee, _ := ast.Unparen(call.Fun).(*ast.Ident)
-	if sel, isSelector := ast.Unparen(call.Fun).(*ast.SelectorExpr); isSelector {
-		callee = sel.Sel
-	}
-	fn, isFunc := info.Uses[callee].(*types.Func)
-	if !isFunc || fn.Pkg() == nil || fn.Pkg().Path() != "fmt" {
-		return nil, nil
-	}
-	at, known := map[string]int{"Printf": 0, "Sprintf": 0, "Errorf": 0, "Fprintf": 1, "Appendf": 1}[fn.Name()]
-	if !known || len(call.Args) <= at {
-		return nil, nil
-	}
-	return call.Args[at+1:], info.Types[call.Args[at]].Value
-}
-
-// fmtPrintedArgs returns the arguments of a fmt call that its format prints by name, every one for a non-constant
-// format; a spread argument (args...) stands for every argument from its position on.
-func fmtPrintedArgs(info *types.Info, call *ast.CallExpr) []printedArg {
-	args, format := fmtCall(info, call)
-	var printed []printedArg
-	if format == nil || format.Kind() != constant.String {
-		for _, arg := range args {
-			printed = append(printed, printedArg{expr: arg, fields: true, typeNames: true})
-		}
-		return printed
-	}
-	for _, v := range fmtVerbs(constant.StringVal(format)) {
-		i := v.index
-		if call.Ellipsis.IsValid() {
-			i = min(i, len(args)-1)
-		}
-		if fields, typeNames := v.printsNames(); i >= 0 && i < len(args) {
-			printed = append(printed, printedArg{expr: args[i], fields: fields, typeNames: typeNames})
-		}
-	}
-	return printed
-}
-
-// fmtVerb is one format directive: its verb, its flags, width and precision, and the index of the argument it prints.
-type fmtVerb struct {
-	verb  byte
-	flags string
-	index int
-}
-
-// printsNames reports whether the directive prints field names (%+v, %#v) and type names (%T, %#v).
-func (v fmtVerb) printsNames() (fields, typeNames bool) {
-	sharp := strings.Contains(v.flags, "#")
-	return v.verb == 'v' && (sharp || strings.Contains(v.flags, "+")), v.verb == 'T' || v.verb == 'v' && sharp
-}
-
-// fmtVerbs returns the directives of format that print an argument, in order, numbering the arguments as fmt does:
-// one per directive and one per '*' before it, an explicit [n] setting the number.
-func fmtVerbs(format string) []fmtVerb {
-	var verbs []fmtVerb
-	next := 0
-	for i := 0; i < len(format); i++ {
-		if format[i] != '%' {
-			continue
-		}
-		v, span := fmtDirective(format[i+1:], next)
-		i += span
-		if v.verb != 0 && v.verb != '%' {
-			verbs = append(verbs, v)
-			next = v.index + 1
-		}
-	}
-	return verbs
-}
-
-// fmtDirective reads one directive after its '%', next being the argument it prints unless it says otherwise: the
-// directive (verb 0 when the format ends first) and the bytes it spans.
-func fmtDirective(s string, next int) (fmtVerb, int) {
-	v := fmtVerb{index: next}
-	for i := 0; i < len(s); i++ {
-		switch c := s[i]; {
-		case c == '*':
-			v.index++
-		case c == '[':
-			end := strings.IndexByte(s[i:], ']')
-			if end < 0 {
-				return fmtVerb{}, len(s)
-			}
-			if n, err := strconv.Atoi(s[i+1 : i+end]); err == nil {
-				v.index = n - 1
-			}
-			i += end
-		case strings.IndexByte("+#- 0123456789.", c) >= 0:
-			v.flags += string(c)
-		default:
-			v.verb = c
-			return v, i + 1
-		}
-	}
-	return fmtVerb{}, len(s)
 }
 
 // reflectiveImportRefusals applies §2.11's other-imports row: each listed import in a non-test file of the unit,
