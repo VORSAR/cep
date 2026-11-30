@@ -1848,8 +1848,8 @@ def _is_class_member(hierarchy: Hierarchy, binding: Binding) -> bool:
 
 
 def _modules_spelling_members(index: dict[str, PyModule], resolved: list[tuple[int, Binding]]) -> set[str]:
-    """The modules that spell a renamed class member's old name as an attribute or a call keyword (fix round P-E9): an
-    instance reaches a module that imports nothing from the member's module."""
+    """The modules that spell a renamed class member's old name as an attribute, a call keyword or a class pattern's
+    keyword (fix round P-E9): an instance reaches a module that imports nothing from the member's module."""
     hierarchy = Hierarchy(index)
     spellings = {binding.name for _, binding in resolved if _is_class_member(hierarchy, binding)}
     if not spellings:
@@ -1860,6 +1860,7 @@ def _modules_spelling_members(index: dict[str, PyModule], resolved: list[tuple[i
         if any(
             (isinstance(node, ast.Attribute) and node.attr in spellings)
             or (isinstance(node, ast.keyword) and node.arg in spellings)
+            or (isinstance(node, ast.MatchClass) and not spellings.isdisjoint(node.kwd_attrs))
             for node in ast.walk(module.tree)
         )
     }
@@ -2028,7 +2029,8 @@ def _remove_docstrings(tree: ast.Module) -> None:
 
 class _Rewrites:
     """One module's rewrites to symbolic keys: (node, field, key) for every name, resolved or unresolved attribute,
-    def and class name, parameter, import, global and except name, and every keyword the map renames (§3.3-§3.5)."""
+    def and class name, parameter, import, global and except name, and every keyword the map renames (§3.3-§3.5), a
+    class pattern's too."""
 
     def __init__(
         self,
@@ -2074,7 +2076,16 @@ class _Rewrites:
                     isinstance(node.func, ast.Attribute) and node.func.attr == "_replace"
                 )
                 self.keywords(node, refs, is_replace)
+            elif isinstance(node, ast.MatchClass):
+                node.kwd_attrs = [self.pattern_keyword(refs.get(node.cls), name) for name in node.kwd_attrs]
         return self.found
+
+    def pattern_keyword(self, cls: Reference | None, name: str) -> str:
+        """A class pattern's keyword, which reads the attribute name: the member of the repo class cls resolves to; of
+        any other class (an untyped one, a base that lacks it, object) an unresolved ?.name, renamed with the member
+        (P-E9)."""
+        member = self.hierarchy.lookup(cls, name) if isinstance(cls, Binding) and self.hierarchy.is_class(cls) else None
+        return self.spellings.get(member, name) if member else self.members.get(name, name)
 
     def bound(self, path: tuple[str, ...], kind: str, name: str) -> Binding:
         """The binding a name has in the scope at path: kind "function" (a def's own scope), "class" or "module"."""
