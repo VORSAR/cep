@@ -53,8 +53,8 @@ func (s sides) afterName() string {
 // run compares the Go files at args[0] with args[1] when it names a commit, else with the work tree rooted at dir,
 // and returns the exit code.
 func run(dir string, args []string, stdout, stderr io.Writer) int {
-	if len(args) > 0 && args[0] == "-renames" {
-		return runRenames(dir, args[1:], stdout, stderr)
+	if code, ok := runMode(dir, args, stdout, stderr); ok {
+		return code
 	}
 	if len(args) == 0 {
 		_, _ = fmt.Fprintln(stderr, "usage: astequal <before-rev> [<after-rev>] [<paths>]")
@@ -82,6 +82,21 @@ func run(dir string, args []string, stdout, stderr io.Writer) int {
 	}
 	_, _ = fmt.Fprintf(stdout, "astequal: %d files, %d declarations equal\n", countFiles(before, after), decls)
 	return 0
+}
+
+// runMode runs the mode args[0] names, astequal -renames … or astequal -project-golden …, and returns its exit code;
+// ok is false when args names no mode.
+func runMode(dir string, args []string, stdout, stderr io.Writer) (code int, ok bool) {
+	if len(args) == 0 {
+		return 0, false
+	}
+	switch args[0] {
+	case "-renames":
+		return runRenames(dir, args[1:], stdout, stderr), true
+	case "-project-golden":
+		return runProjectGolden(dir, args[1:], stdout, stderr), true
+	}
+	return 0, false
 }
 
 // countFiles counts the paths read on either side.

@@ -76,11 +76,24 @@ func TestRenamesUsageExit2(t *testing.T) {
 				stderr)
 		}
 	}
-	// A revision that names no commit is git's error, on either side.
-	wantRenamesExit(t, dir, 2, "", "astequal: git rev-parse --verify no-such-rev^{commit}: ",
+	// A revision that names no commit is git's error, refused on either side (§2.12 item 10).
+	wantRenamesBroken(t, dir, "astequal: git rev-parse --verify no-such-rev^{commit}: ",
 		renamesMapPath, "no-such-rev", after)
-	wantRenamesExit(t, dir, 2, "", "astequal: git rev-parse --verify no-such-rev^{commit}: ",
+	wantRenamesBroken(t, dir, "astequal: git rev-parse --verify no-such-rev^{commit}: ",
 		renamesMapPath, before, "no-such-rev")
+}
+
+// wantRenamesBroken checks a broken run's refusal (§2.12 item 10): exit 2, nothing on stderr, and on stdout one line
+// starting with prefix and saying more, then "astequal: refused".
+func wantRenamesBroken(t *testing.T, dir, prefix string, args ...string) {
+	t.Helper()
+	code, stdout, stderr := renamesIn(dir, args...)
+	first, rest, _ := strings.Cut(stdout, "\n")
+	if code != 2 || stderr != "" || !strings.HasPrefix(first, prefix) || len(first) <= len(prefix) ||
+		rest != "astequal: refused\n" {
+		t.Fatalf("astequal -renames %q: exit %d stdout %q stderr %q; want exit 2, no stderr, and stdout %q… then "+
+			"astequal: refused", args, code, stdout, stderr, prefix)
+	}
 }
 
 func TestRenamesConsistentRenameExit0(t *testing.T) {
@@ -129,12 +142,7 @@ func TestRenamedListingFailureRefused(t *testing.T) {
 	broken := renamesRenamed("<")
 	broken["r/r.go"] = []byte("package r\nfunc {")
 	dir, before, after := renamesRepo(t, broken)
-	gotCode, gotOut, gotErr := renamesIn(dir, renamesMapPath, before, after)
-	prefix := "astequal: go list at " + after + ": "
-	if gotCode != 2 || gotOut != "" || !strings.HasPrefix(gotErr, prefix) || len(gotErr) <= len(prefix)+1 {
-		t.Fatalf("exit %d stdout %q stderr %q; want exit 2, no stdout and stderr %q with go list's first line",
-			gotCode, gotOut, gotErr, prefix)
-	}
+	wantRenamesBroken(t, dir, "astequal: go list at "+after+": ", renamesMapPath, before, after)
 	if n := worktreeCount(t, dir); n != 1 {
 		t.Errorf("%d worktrees after the failure, want 1: the before side's worktree is removed", n)
 	}
@@ -222,4 +230,87 @@ func TestRenamesErrorNamesItsRevision(t *testing.T) {
 		"import cycle at A: x -> x" {
 		t.Errorf("an error the before side does not reproduce: %q, want import cycle at A: x -> x", got)
 	}
+}
+
+// renamesMapWith is renamesMapBody with more top-level members, each one `"name": value`.
+func renamesMapWith(members ...string) string {
+	body := strings.TrimSuffix(renamesMapBody, "}\n")
+	for _, member := range members {
+		body += ", " + member
+	}
+	return body + "}\n"
+}
+
+// renamesOtherFilesBase is renamesBase with a planting driver, the registry and a note, each spelling Old.
+func renamesOtherFilesBase() map[string][]byte {
+	base := renamesBase()
+	base[plantedDriver] = []byte("NAME = \"Old\"\n")
+	base["gate/registry.json"] = []byte(`{"rows": [{"note": "reads Old"}]}` + "\n")
+	base["docs/notes.md"] = []byte("Old compares a and b.\n")
+	return base
+}
+
+// renamesWithOthers is renamesRenamed("<") with the map's body replaced and the other files given as path, bytes
+// pairs.
+func renamesWithOthers(mapBody string, pairs ...string) map[string][]byte {
+	after := renamesRenamed("<")
+	after[renamesMapPath] = []byte(mapBody)
+	for i := 0; i < len(pairs); i += 2 {
+		after[pairs[i]] = []byte(pairs[i+1])
+	}
+	return after
+}
+
+// driverLiteral is the literals entry for the planting driver's "Old" on its line 1.
+const driverLiteral = `"literals": [{"file": "` + plantedDriver + `", "line": 1, "from": "\"Old\"", "to": "\"New\""}]`
+
+// registryNoteEdit is the edits entry for the registry's note.
+const registryNoteEdit = `"edits": [{"file": "gate/registry.json", "pointer": "/rows/0/note", "from": "Old", "to": "New"}]`
+
+// TestRenamesOtherFilesBothSidesFilled runs the other-file rules through the command line (design note §2.9, §2.13
+// item 5): the driver's string under rule T, the registry under rule J, at a revision and in the work tree.
+func TestRenamesOtherFilesBothSidesFilled(t *testing.T) {
+	t.Parallel()
+	const driverAfter = "NAME = \"New\"\n"
+	const registryAfter = `{"rows": [{"note": "reads New"}]}` + "\n"
+	for _, tc := range []struct {
+		name  string
+		after map[string][]byte
+		code  int
+		want  string
+	}{
+		{"driver listed", renamesWithOthers(renamesMapWith(driverLiteral), plantedDriver, driverAfter), 0,
+			renamesConsistentLine},
+		{"driver unlisted", renamesWithOthers(renamesMapBody, plantedDriver, driverAfter), 2,
+			"astequal: " + plantedDriver + " changed and is neither compared nor listed\nastequal: refused\n"},
+		{"registry listed", renamesWithOthers(renamesMapWith(registryNoteEdit), "gate/registry.json", registryAfter), 0,
+			renamesConsistentLine},
+		{"registry unlisted", renamesWithOthers(renamesMapBody, "gate/registry.json", registryAfter), 1,
+			"astequal: gate/registry.json: /rows/0/note: \"reads Old\" → \"reads New\", want \"reads Old\"\n"},
+	} {
+		dir := gitRepo(t, renamesOtherFilesBase())
+		before := gitIn(t, dir, "rev-parse", "HEAD")
+		writeFiles(t, dir, tc.after)
+		if code, stdout, stderr := renamesIn(dir, renamesMapPath, "HEAD"); code != tc.code || stdout != tc.want ||
+			stderr != "" {
+			t.Errorf("%s, work tree: exit %d stdout %q stderr %q; want exit %d stdout %q", tc.name, code, stdout,
+				stderr, tc.code, tc.want)
+		}
+		after := commitFiles(t, dir, nil)
+		if code, stdout, stderr := renamesIn(dir, renamesMapPath, before, after); code != tc.code ||
+			stdout != tc.want || stderr != "" {
+			t.Errorf("%s, revisions: exit %d stdout %q stderr %q; want exit %d stdout %q", tc.name, code, stdout,
+				stderr, tc.code, tc.want)
+		}
+	}
+}
+
+// TestRenamesReadByReviewersPrinted checks §2.12's exit 0: a changed .md is listed as read before the counts line.
+func TestRenamesReadByReviewersPrinted(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, renamesOtherFilesBase())
+	before := gitIn(t, dir, "rev-parse", "HEAD")
+	after := commitFiles(t, dir, renamesWithOthers(renamesMapBody, "docs/notes.md", "New compares a and b.\n"))
+	wantRenamesExit(t, dir, 0, "astequal: read by the reviewers: docs/notes.md\n"+renamesConsistentLine, "",
+		renamesMapPath, before, after)
 }

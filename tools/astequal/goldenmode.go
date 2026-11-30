@@ -1,0 +1,224 @@
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"go/token"
+	"io"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+// projectGoldenUsage is the -project-golden mode's usage line (design note §5 check 4).
+const projectGoldenUsage = "usage: astequal -project-golden <sidecar.json> <base> <head>"
+
+// goldenPath is the golden rule G and the -project-golden mode compare, repo-relative.
+const goldenPath = "api/exports.golden"
+
+// goldenNotRegeneratedRefusal is design note §2.9 rule G check 1's refusal.
+const goldenNotRegeneratedRefusal = "api/exports.golden is not what apipartition --write writes"
+
+// apidiffScript is the apidiff row's script in gate/registry.json; the row's package dirs are its arguments.
+const apidiffScript = "gate/runner/rows/apidiff.py"
+
+// goldenRegenerationCeiling bounds one go run ./tools/apipartition --write: the apidiff row's own timeout_s.
+const goldenRegenerationCeiling = 300 * time.Second
+
+// errGoldenRegenerationCeiling is the cause a regeneration past its ceiling is cancelled with.
+var errGoldenRegenerationCeiling = errors.New(
+	"go run ./tools/apipartition --write: not finished under the 300s ceiling")
+
+// renameSidecar is the part of docs/sprints/s1-1c-12-renames.json the mode reads: each row's entries.
+type renameSidecar struct {
+	Schema int `json:"schema"`
+	Rows   []struct {
+		Entries []struct {
+			Lang     string `json:"lang"`
+			Pkg      string `json:"pkg"`
+			Object   string `json:"object"`
+			To       string `json:"to"`
+			Unexport bool   `json:"unexport"`
+		} `json:"entries"`
+	} `json:"rows"`
+}
+
+// registryRows is the part of gate/registry.json goldenRegenerationRefusal reads: each row's id and command.
+type registryRows struct {
+	Rows []struct {
+		ID      string   `json:"id"`
+		Command []string `json:"command"`
+	} `json:"rows"`
+}
+
+// runProjectGolden is the -project-golden mode, astequal -project-golden <sidecar.json> <base> <head> (design note
+// §5 check 4, sharing §2.9 rule G check 2's code): the sidecar read at <head>, its go entries resolved at <base>'s
+// type check, <base>'s golden projected per object and compared with <head>'s as sorted multisets. Exit 0 equal, 1
+// an entry missing or extra, 2 a refusal (on stdout, then "refused"), a usage error or any other error (on stderr).
+func runProjectGolden(dir string, args []string, stdout, stderr io.Writer) int {
+	if len(args) != 3 {
+		_, _ = fmt.Fprintln(stderr, projectGoldenUsage)
+		return 2
+	}
+	lines, code, err := projectGoldenVerdict(dir, path.Clean(args[0]), args[1], args[2])
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "astequal:", err)
+		return 2
+	}
+	for _, line := range lines {
+		_, _ = fmt.Fprintln(stdout, "astequal:", line)
+	}
+	return code
+}
+
+// projectGoldenVerdict returns the mode's lines and exit code: the resolution refusals and "refused" (2), else each
+// entry missing or extra (1), else the count of equal entries (0).
+func projectGoldenVerdict(dir, sidecar, base, head string) ([]string, int, error) {
+	m, beforeGolden, afterGolden, err := readProjectGoldenInputs(dir, sidecar, base, head)
+	if err != nil {
+		return nil, 0, err
+	}
+	fset := token.NewFileSet()
+	s, cleanup, err := loadRevisionSide(dir, base, fset)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer cleanup()
+	c, err := checkSide(s, fset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("%w (at %s)", err, base)
+	}
+	targets, refused := c.resolve(m)
+	if len(refused) > 0 {
+		return append(refused, "refused"), 2, nil
+	}
+	projected, err := projectGolden(c, beforeGolden, targets, newSpellings(targets, m))
+	if err != nil {
+		return nil, 0, err
+	}
+	if differ := compareGoldenEntries(projected, goldenEntryTexts(afterGolden)); len(differ) > 0 {
+		return differ, 1, nil
+	}
+	return []string{fmt.Sprintf("golden: %d entries equal", len(projected))}, 0, nil
+}
+
+// readProjectGoldenInputs verifies both revisions and reads the sidecar at head (as a rename map), and the golden
+// at base and at head.
+func readProjectGoldenInputs(dir, sidecar, base, head string) (m *renameMap, beforeGolden, afterGolden []byte,
+	err error,
+) {
+	for _, rev := range []string{base, head} {
+		if _, err := git(dir, "rev-parse", "--verify", rev+"^{commit}"); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	data, err := git(dir, "show", head+":"+sidecar)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if m, err = sidecarRenameMap(sidecar, data); err != nil {
+		return nil, nil, nil, err
+	}
+	if beforeGolden, err = git(dir, "show", base+":"+goldenPath); err != nil {
+		return nil, nil, nil, err
+	}
+	if afterGolden, err = git(dir, "show", head+":"+goldenPath); err != nil {
+		return nil, nil, nil, err
+	}
+	return m, beforeGolden, afterGolden, nil
+}
+
+// sidecarRenameMap builds a rename map whose go entries are the sidecar's go entries, every row's in file order,
+// each with its unexport flag; the py entries are not the Go proof's. A sidecar that is not JSON or not schema 1 is
+// an error naming it.
+func sidecarRenameMap(name string, data []byte) (*renameMap, error) {
+	var sidecar renameSidecar
+	if err := json.Unmarshal(data, &sidecar); err != nil {
+		return nil, fmt.Errorf("sidecar %s: %w", name, err)
+	}
+	if sidecar.Schema != 1 {
+		return nil, fmt.Errorf("sidecar %s: schema must be 1", name)
+	}
+	m := &renameMap{schema: 1}
+	for _, row := range sidecar.Rows {
+		for _, e := range row.Entries {
+			if e.Lang != "go" {
+				continue
+			}
+			m.goNames = append(m.goNames, goRename{pkg: e.Pkg, object: e.Object, path: parseObject(e.Object), to: e.To,
+				unexport: e.Unexport})
+		}
+	}
+	return m, nil
+}
+
+// goldenRegenerationRefusal is design note §2.9 rule G check 1: in tree, go run ./tools/apipartition --write over
+// the apidiff row's package dirs (the registry row's command arguments after its script) must write tree's
+// api/exports.golden byte for byte. It returns "" when it does, else the refusal; a run that fails, or a registry
+// that names no dirs, adds its reason after ": ".
+func goldenRegenerationRefusal(tree string, registry []byte) string {
+	dirs, err := apidiffPackageDirs(registry)
+	if err != nil {
+		return goldenNotRegeneratedRefusal + ": " + err.Error()
+	}
+	written, err := regenerateGolden(tree, dirs)
+	if err != nil {
+		return goldenNotRegeneratedRefusal + ": " + err.Error()
+	}
+	committed, err := os.ReadFile(filepath.Join(tree, filepath.FromSlash(goldenPath)))
+	if err != nil || !bytes.Equal(written, committed) {
+		return goldenNotRegeneratedRefusal
+	}
+	return ""
+}
+
+// apidiffPackageDirs are the apidiff row's package dirs: its command's arguments after apidiffScript.
+func apidiffPackageDirs(registry []byte) ([]string, error) {
+	var rows registryRows
+	if err := json.Unmarshal(registry, &rows); err != nil {
+		return nil, fmt.Errorf("the registry: %w", err)
+	}
+	for _, row := range rows.Rows {
+		if i := slices.Index(row.Command, apidiffScript); row.ID == "apidiff" && i >= 0 && i+1 < len(row.Command) {
+			return row.Command[i+1:], nil
+		}
+	}
+	return nil, errors.New("the registry has no apidiff row running " + apidiffScript + " over package dirs")
+}
+
+// regenerateGolden runs go run ./tools/apipartition --write <a temporary golden> <dirs> in tree under the gate's Go
+// environment (gate/runner/env.py's PINNED) and goldenRegenerationCeiling, and returns the bytes it wrote. A failure
+// is the first line of its stderr, or the ceiling's cause.
+func regenerateGolden(tree string, dirs []string) ([]byte, error) {
+	tmp, err := os.MkdirTemp("", "astequal-golden-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	written := filepath.Join(tmp, "exports.golden")
+	ctx, cancel := context.WithTimeoutCause(context.Background(), goldenRegenerationCeiling,
+		errGoldenRegenerationCeiling)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", append([]string{"run", "./tools/apipartition", "--write", written}, dirs...)...)
+	cmd.Dir = tree
+	cmd.Env = append(cmd.Environ(), "PWD="+tree,
+		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		if cause := context.Cause(ctx); cause != nil {
+			return nil, cause
+		}
+		first, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
+		return nil, errors.New(cmp.Or(first, err.Error()))
+	}
+	return os.ReadFile(written)
+}
