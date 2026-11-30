@@ -4,7 +4,8 @@ values run by run, and the line map that pairs each before line with its after l
 
 The token rule gives the same verdict and the same reason as the Go reference, tools/astequal/tokenrule.go, for every
 input: the same three directive grammars (Go fmt, Python %, str.format), the same identifier slots, spacing compared
-exactly inside a format directive (the owner's decision of 2026-11-30, 2) and ignored between runs elsewhere (DA-9).
+exactly inside a format directive (the owner's decision of 2026-11-30, 2) and, between runs elsewhere, free to change
+in amount but not in presence (DA-9 as F-TOK rule 2 of the W1 fix round tightens it).
 """
 
 import dataclasses
@@ -17,7 +18,7 @@ GO_FMT_FLAGS = "+-# 0"
 PYTHON_PERCENT_FLAGS = "#0- +"
 PYTHON_PERCENT_LENGTHS = "hlL"
 PYTHON_PERCENT_CONVERSIONS = "diouxXeEfFgGcrsa"
-SPACING_CHARACTERS = " \t\r\n"  # what DA-9 ignores between runs, outside format directives
+SPACING_CHARACTERS = " \t\r\n"  # what DA-9 collapses to one space between runs, outside format directives
 
 
 # The token rule (design note §2.8).
@@ -50,16 +51,22 @@ class _MarkedText:
 
 def token_rule(before: str, after: str, pairs: dict[str, list[str]]) -> tuple[str, bool]:
     """The token rule of design note §2.8 (DA-3, NR-2, DA-9) on two decoded string values: after must be before with
-    identifier runs renamed by pairs (old run → its new runs) and nothing else changed but spaces, tabs and line
-    breaks between runs and outside format directives (inside one, as marked in either string, spacing must be equal
-    too). A differing run is refused after a backslash or anywhere inside a format directive, except wholly inside an
-    identifier slot. Returns ("", True) for a rename, else (the reason, False)."""
+    identifier runs renamed by pairs (old run → its new runs) and nothing else changed but the amount of spacing
+    (spaces, tabs, CR, LF) between runs and outside format directives: the texts between runs, and before the first
+    and after the last, must be equal once each maximal run of spacing is one space, so spacing may grow, shrink or
+    change kind but never appear or vanish (F-TOK rule 2). Inside a format directive, as marked in either string,
+    spacing must be equal character for character. At least one run must be renamed: an edit whose runs are all equal
+    renames nothing and is refused (F-TOK rule 1, break-it P-E4), checked right after the runs' number and before the
+    texts between them. A differing run is refused after a backslash or anywhere inside a format directive, except
+    wholly inside an identifier slot. Returns ("", True) for a rename, else (the reason, False)."""
     before_runs, before_texts = _split_identifier_runs(before)
     after_runs, after_texts = _split_identifier_runs(after)
     if len(before_runs) != len(after_runs):
         return "runs differ in number", False
+    if all(before[b.start : b.end] == after[a.start : a.end] for b, a in zip(before_runs, after_runs, strict=True)):
+        return "renames nothing", False
     for b, a in zip(before_texts, after_texts, strict=True):
-        if _remove_spacing(before[b.start : b.end]) != _remove_spacing(after[a.start : a.end]):
+        if _collapse_spacing(before[b.start : b.end]) != _collapse_spacing(after[a.start : a.end]):
             return "text between runs differs", False
     marked_before = _MarkedText(before, _mark_format_directives(before))
     marked_after = _MarkedText(after, _mark_format_directives(after))
@@ -94,7 +101,7 @@ def _differing_run_refusal(
 
 
 def _spacing_inside_directive_refusal(before: _MarkedText, after: _MarkedText, b: TextSpan, a: TextSpan) -> str:
-    """Two texts between runs whose non-spacing characters are equal pair one to one, so their spacing gaps pair too;
+    """Two texts between runs that are equal with spacing collapsed pair one to one, so their spacing gaps pair too;
     a gap inside a format directive of either string must be equal character for character."""
     bi, ai = b.start, a.start
     while True:
@@ -143,9 +150,15 @@ def _is_identifier_start(c: str) -> bool:
     return c == "_" or "a" <= c <= "z" or "A" <= c <= "Z"
 
 
-def _remove_spacing(s: str) -> str:
-    """s without spaces, tabs and line breaks (DA-9)."""
-    return "".join(c for c in s if c not in SPACING_CHARACTERS)
+def _collapse_spacing(s: str) -> str:
+    """s with each maximal run of spaces, tabs and line breaks replaced by one space (DA-9, F-TOK rule 2)."""
+    collapsed: list[str] = []
+    for c in s:
+        if c not in SPACING_CHARACTERS:
+            collapsed.append(c)
+        elif not collapsed or collapsed[-1] != " ":  # a space in collapsed always stands for a whole run
+            collapsed.append(" ")
+    return "".join(collapsed)
 
 
 def _is_after_backslash(s: str, run: TextSpan) -> bool:

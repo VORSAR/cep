@@ -1724,7 +1724,8 @@ def compare(
     pairs = _compared_modules(before_index, after_index, rmap, changed, resolved)
     spellings = {binding: rmap.py[i].to for i, binding in resolved}
     moves = _module_moves(rmap)
-    before_forms = _canonical_forms(before_index, [b for b, _ in pairs if b], spellings, moves)
+    compared_index = {**before_index, **index_modules(_literals_applied(before, rmap))}
+    before_forms = _canonical_forms(compared_index, [b for b, _ in pairs if b], spellings, moves)
     after_forms = _canonical_forms(after_index, [a for _, a in pairs if a], {}, {})
     differ: list[str] = []
     statements = 0
@@ -1763,6 +1764,31 @@ def _leftover_scan(
     }
     unchanged = {path: text for path, text in after.items() if path not in changed}
     return rename_scan.scan_refusals(before_index, {**unchanged, **before}, scanned, rmap, resolved)
+
+
+def _literals_applied(before: dict[str, str], rmap: RenameMap) -> dict[str, str]:
+    """Each before-side .py file a literals entry edits, with every such entry applied at the span rename_strings
+    locates (fix round P-F1): a copy for the canonical compare only; the scan and kept mapping read the real before
+    text. An entry not located (rename_strings refuses it) is left out; of two overlapping entries, the later one in
+    the file is applied and the other left out."""
+    from gate.bench import rename_strings
+
+    spans: dict[str, list[tuple[int, int, str]]] = {}
+    for i, literal in enumerate(rmap.literals):
+        path = rename_strings._before_path(rmap, literal.file)
+        if not literal.file.endswith(".py") or path not in before:
+            continue
+        start, message = rename_strings.locate_literal(i, literal, before[path])
+        if not message:
+            spans.setdefault(path, []).append((start, start + len(literal.from_), literal.to))
+    edited: dict[str, str] = {}
+    for path in sorted(spans):
+        text, end_bound = before[path], len(before[path])
+        for start, end, to in sorted(spans[path], reverse=True):
+            if end <= end_bound:
+                text, end_bound = text[:start] + to + text[end:], start
+        edited[path] = text
+    return edited
 
 
 def _module_moves(rmap: RenameMap) -> dict[str, str]:
@@ -1922,9 +1948,15 @@ class _Rewrites:
             self.found.append((node, "id" if isinstance(node, ast.Name) else "attr", self.key(reference)))
         for statement in self.index[self.module].tree.body:
             self.walk(statement, (), "module")
+        from gate.bench import rename_members
+
+        imports = rename_members._external_imports(self.index, self.index[self.module].tree)
         for node in ast.walk(self.index[self.module].tree):
             if isinstance(node, ast.Call):
-                self.keywords(node, refs)
+                is_replace = rename_members._qualified(node.func, imports) == "dataclasses.replace" or (
+                    isinstance(node.func, ast.Attribute) and node.func.attr == "_replace"
+                )
+                self.keywords(node, refs, is_replace)
         return self.found
 
     def bound(self, path: tuple[str, ...], kind: str, name: str) -> Binding:
@@ -1984,16 +2016,17 @@ class _Rewrites:
             else:
                 self.found.append((alias, "name", self.spellings.get(Binding(base, (), alias.name), alias.name)))
 
-    def keywords(self, call: ast.Call, refs: dict[ast.expr, Reference]) -> None:
+    def keywords(self, call: ast.Call, refs: dict[ast.expr, Reference], is_replace: bool) -> None:
         """A keyword the map renames: a parameter of the function the callee resolves to; a field (or an __init__
-        parameter) of the class it resolves to; a renamed member's old spelling in a replace(…) or ._replace(…) call."""
+        parameter) of the class it resolves to; a renamed member's old spelling in a call is_replace marks, one to
+        dataclasses.replace through the module's imports or to an attribute ._replace (fix round P-E8): any other
+        callee spelled replace keeps its keywords."""
         callee = refs.get(call.func)
-        spelled = call.func.id if isinstance(call.func, ast.Name) else getattr(call.func, "attr", "")
         for argument in call.keywords:
             if argument.arg is None:
                 continue
             to = ""
-            if spelled in ("replace", "_replace"):
+            if is_replace:
                 to = self.members.get(argument.arg, "")
             if not to and isinstance(callee, Binding) and self.hierarchy.is_class(callee):
                 member = self.hierarchy.lookup(callee, argument.arg)

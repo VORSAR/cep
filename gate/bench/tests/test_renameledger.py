@@ -468,6 +468,76 @@ def _named(sha: str, subject: str) -> str:
     return f'commit {sha[:12]} "{subject}": no map and not a docs or marker commit'
 
 
+LITERAL = {"file": "a/a.go", "line": 3, "from": "old5x181", "to": "n5x181"}
+TEXT = {"file": "a/testdata/out.txt", "test": "TestOut", "flag": "-update", "why": "regenerated"}
+
+
+class MapsEditBytes(unittest.TestCase):
+    """Check 3 holds every entry that edits bytes, `literals` and `text` too, to the reviewed sidecar (break-it G-E1,
+    G-E2: an unreviewed literal or regenerated file got past the ledger)."""
+
+    def _check(self, row_extra: dict, map_extra: dict) -> list[str]:
+        row = _row("G5-181")
+        row["wave"] = "W1"
+        row.update(row_extra)
+        m = {"schema": 1, "commit": "rename a", "go": [{k: row["entries"][0][k] for k in ("pkg", "object", "to")}]}
+        m.update(map_extra)
+        return renameledger.check_maps(
+            [row], {MAPS + "TG-1.json": m}, {MAPS + "TG-1.json": ("a" * 40, "rename a")}, "W1"
+        )
+
+    def test_map_literal_not_in_sidecar_is_named(self) -> None:
+        self.assertEqual(
+            self._check({}, {"literals": [LITERAL]}),
+            [
+                "map docs/sprints/s1-1c-12-renames/TG-1.json:"
+                ' {"file":"a/a.go","from":"old5x181","line":3,"to":"n5x181"} is not in the sidecar'
+            ],
+        )
+
+    def test_sidecar_literal_without_map_is_named(self) -> None:
+        self.assertEqual(
+            self._check({"literals": [LITERAL]}, {}),
+            ['sidecar G5-181: {"file":"a/a.go","from":"old5x181","line":3,"to":"n5x181"} has no map'],
+        )
+
+    def test_map_text_not_in_sidecar_is_named(self) -> None:
+        self.assertEqual(
+            self._check({}, {"text": [TEXT]}),
+            [
+                "map docs/sprints/s1-1c-12-renames/TG-1.json:"
+                ' {"file":"a/testdata/out.txt","flag":"-update","test":"TestOut","why":"regenerated"}'
+                " is not in the sidecar"
+            ],
+        )
+
+    def test_sidecar_text_without_map_is_named(self) -> None:
+        self.assertEqual(
+            self._check({"text": [TEXT]}, {}),
+            [
+                "sidecar G5-181:"
+                ' {"file":"a/testdata/out.txt","flag":"-update","test":"TestOut","why":"regenerated"} has no map'
+            ],
+        )
+
+    def test_literal_and_text_in_both_pass(self) -> None:
+        self.assertEqual(
+            self._check({"literals": [LITERAL], "text": [TEXT]}, {"literals": [LITERAL], "text": [TEXT]}), []
+        )
+
+    def test_a_literal_in_another_row_does_not_stand_for_this_one(self) -> None:
+        row = _row("G5-181")
+        row["wave"] = "W1"
+        other = _row("G5-182")
+        other["wave"] = "W1"
+        other["literals"] = [LITERAL]
+        m = {"schema": 1, "commit": "rename a", "go": [{k: row["entries"][0][k] for k in ("pkg", "object", "to")}]}
+        found = renameledger.check_maps(
+            [row, other], {MAPS + "TG-1.json": m}, {MAPS + "TG-1.json": ("a" * 40, "rename a")}, "W1"
+        )
+        self.assertIn('sidecar G5-182: {"file":"a/a.go","from":"old5x181","line":3,"to":"n5x181"} has no map', found)
+
+
 class Commits(unittest.TestCase):
     """Check 6: each commit in base..head adds exactly one map, or is docs only, or is the marker. Each passing kind is
     walked beside a tool commit, whose finding is the witness that the walk reached the range."""
