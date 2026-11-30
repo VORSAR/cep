@@ -177,6 +177,219 @@ class LookupRefusalsTest(unittest.TestCase):
                 }
                 self.assertEqual(self.refusals(sources, ("pkg.shape", "make", "build")), [])
 
+    # Names printed through a nested object (P-E7b).
+
+    NESTED = (
+        "class Widget:\n    limit = 3\n\n    class Part:\n        pass\n\n    def run(self):\n        return 1\n\n"
+        "    @property\n    def size(self):\n        return 2\n\n    def label(self):\n        return {inside}\n\n\n"
+        "def label(widget: Widget):\n    return {outside}\n"
+    )
+
+    def test_nested_object_printed_inside_its_renamed_class_is_refused(self) -> None:
+        for printed in (
+            "self.run.__qualname__",
+            "repr(self.run)",
+            'f"{self.run}"',
+            "self.Part.__qualname__",
+            "type(self.Part()).__qualname__",
+        ):
+            with self.subTest(printed=printed):
+                sources = {"pkg/shape.py": self.NESTED.format(inside=printed, outside="0")}
+                got = self.refusals(sources, ("pkg.shape", "Widget", "Gadget"))
+                self.assertEqual(got, ["py[0]: pkg.shape:Widget: its name is printed at pkg/shape.py:15"])
+
+    def test_nested_object_printed_outside_its_renamed_class_is_refused(self) -> None:
+        for printed in (
+            "Widget.run.__qualname__",
+            "repr(Widget.run)",
+            '"%s" % Widget.run',
+            "widget.run.__qualname__",
+            "repr(widget.run)",
+            "Widget.Part.__qualname__",
+            "repr(Widget.Part)",
+            "repr(Widget.Part())",
+        ):
+            with self.subTest(printed=printed):
+                sources = {"pkg/shape.py": self.NESTED.format(inside="0", outside=printed)}
+                got = self.refusals(sources, ("pkg.shape", "Widget", "Gadget"))
+                self.assertEqual(got, ["py[0]: pkg.shape:Widget: its name is printed at pkg/shape.py:19"])
+
+    def test_nested_object_used_without_printing_its_renamed_class_is_equal(self) -> None:
+        for inside, outside in (
+            ("self.run()", "Widget.run.__name__"),
+            ("repr(self.run())", "widget.run()"),
+            ("self.run.__name__", "widget.run.__name__"),
+            ('f"{self.size}"', 'f"{widget.size}"'),
+            ('f"{self.limit}"', 'f"{Widget.limit}"'),
+            ("self.Part.__name__", "type(Widget.Part()).__name__"),
+        ):
+            with self.subTest(inside=inside, outside=outside):
+                sources = {"pkg/shape.py": self.NESTED.format(inside=inside, outside=outside)}
+                self.assertEqual(self.refusals(sources, ("pkg.shape", "Widget", "Gadget")), [])
+
+    def test_bound_method_inherited_from_a_base_printed_is_refused(self) -> None:
+        base = (
+            "class Base:\n    @classmethod\n    def make(cls):\n        return 1\n\n"
+            "    def run(self):\n        return 1\n"
+        )
+        for printed in ("repr(widget.run)", "repr(Widget.make)", "repr(Widget().run)"):
+            with self.subTest(printed=printed):
+                sources = {
+                    "pkg/shape.py": (
+                        f"{base}\n\nclass Widget(Base):\n    pass\n\n\n"
+                        f"def label(widget: Widget):\n    return {printed}\n"
+                    )
+                }
+                got = self.refusals(sources, ("pkg.shape", "Widget", "Gadget"))
+                self.assertEqual(got, ["py[0]: pkg.shape:Widget: its name is printed at pkg/shape.py:15"])
+
+    def test_value_bound_by_another_module_printed_refuses_class_rename(self) -> None:
+        sources = {
+            "pkg/shape.py": "class Widget:\n    pass\n\n\ncurrent = None\n",
+            "pkg/show.py": "from pkg import shape\n\nshape.current = shape.Widget()\nprint(shape.current)\n",
+        }
+        got = self.refusals(sources, ("pkg.shape", "Widget", "Gadget"))
+        self.assertEqual(got, ["py[0]: pkg.shape:Widget: its name is printed at pkg/show.py:4"])
+
+    OUTER = (
+        "def outer():\n    def inner():\n        return 1\n\n    class Part:\n        pass\n\n    return {printed}\n"
+    )
+
+    def test_nested_object_printed_inside_its_renamed_function_is_refused(self) -> None:
+        for printed in (
+            "inner.__qualname__",
+            "repr(inner)",
+            "print(inner)",
+            "Part.__qualname__",
+            "repr(Part())",
+        ):
+            with self.subTest(printed=printed):
+                sources = {"pkg/shape.py": self.OUTER.format(printed=printed)}
+                got = self.refusals(sources, ("pkg.shape", "outer", "renamed"))
+                self.assertEqual(got, ["py[0]: pkg.shape:outer: its name is printed at pkg/shape.py:8"])
+
+    def test_nested_object_used_without_printing_its_renamed_function_is_equal(self) -> None:
+        for used in ("inner.__name__", "inner()", "repr(inner())", "Part.__name__", "Part()"):
+            with self.subTest(used=used):
+                sources = {"pkg/shape.py": self.OUTER.format(printed=used)}
+                self.assertEqual(self.refusals(sources, ("pkg.shape", "outer", "renamed")), [])
+
+    def test_lambda_printed_names_the_function_or_class_around_it(self) -> None:
+        for renamed, source in (
+            ("outer", "def outer():\n    return 1 and repr(lambda: 0)\n"),
+            ("outer", "def outer():\n    thunk = lambda: 0; return repr(thunk)\n"),
+            ("outer", "def outer():\n    thunk = lambda: 0; return thunk.__qualname__\n"),
+            ("Widget", "class Widget:\n    thunk = lambda self: 0; print(thunk)\n"),
+        ):
+            with self.subTest(source=source):
+                got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", renamed, "renamed"))
+                self.assertEqual(got, [f"py[0]: pkg.shape:{renamed}: its name is printed at pkg/shape.py:2"])
+
+    def test_lambda_used_without_printing_the_function_around_it_is_equal(self) -> None:
+        for source in (
+            "def outer():\n    thunk = lambda: 0\n    return thunk.__name__\n",
+            "def outer():\n    thunk = lambda: 0\n    return repr(thunk())\n",
+            "def outer():\n    return 0\n\n\nthunk = lambda: 0\nprint(thunk)\n",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(self.refusals({"pkg/shape.py": source}, ("pkg.shape", "outer", "renamed")), [])
+
+    def test_method_of_a_record_printed_by_its_own_name_is_refused(self) -> None:
+        for printed in ("Row.run.__name__", "repr(Row.run)"):
+            with self.subTest(printed=printed):
+                sources = {
+                    "pkg/model.py": (
+                        "import dataclasses\n\n\n@dataclasses.dataclass\nclass Row:\n    count: int\n\n"
+                        f"    def run(self):\n        return 1\n\n\nSHOWN = {printed}\n"
+                    )
+                }
+                got = self.refusals(sources, ("pkg.model", "Row.run", "go"))
+                self.assertEqual(got, ["py[0]: pkg.model:Row.run: its name is printed at pkg/model.py:12"])
+
+    # Names printed through an alias (P-E7b).
+
+    ALIAS_FORMS = ("print(alias)", "repr(alias)", "alias.__name__", "alias.__qualname__", 'f"{alias}"')
+
+    def test_alias_printed_at_module_level_is_refused(self) -> None:
+        for printed in self.ALIAS_FORMS:
+            with self.subTest(printed=printed):
+                sources = {"pkg/shape.py": f"def make():\n    return 1\n\n\nalias = make\n{printed}\n"}
+                got = self.refusals(sources, ("pkg.shape", "make", "build"))
+                self.assertEqual(got, ["py[0]: pkg.shape:make: its name is printed at pkg/shape.py:6"])
+
+    def test_alias_printed_inside_a_function_is_refused(self) -> None:
+        for printed in self.ALIAS_FORMS:
+            with self.subTest(printed=printed):
+                sources = {
+                    "pkg/shape.py": (
+                        f"def make():\n    return 1\n\n\ndef label():\n    alias = make\n    return {printed}\n"
+                    )
+                }
+                got = self.refusals(sources, ("pkg.shape", "make", "build"))
+                self.assertEqual(got, ["py[0]: pkg.shape:make: its name is printed at pkg/shape.py:7"])
+
+    def test_every_way_an_alias_is_bound_is_refused(self) -> None:
+        for bound in (
+            "alias: object = make",
+            "first = make; alias = first",
+            "alias, other = make, len",
+            "alias = make if FLAG else len",
+            "(alias := make)",
+            "for alias in (len, make): pass",
+            "alias = make; alias = len",
+        ):
+            with self.subTest(bound=bound):
+                sources = {"pkg/shape.py": f"def make():\n    return 1\n\n\nFLAG = 1\n{bound}\nprint(alias)\n"}
+                got = self.refusals(sources, ("pkg.shape", "make", "build"))
+                self.assertEqual(got, ["py[0]: pkg.shape:make: its name is printed at pkg/shape.py:7"])
+
+    def test_class_or_nested_object_printed_through_an_alias_is_refused(self) -> None:
+        for bound, printed in (
+            ("Widget", "alias.__name__"),
+            ("Widget", "repr(alias)"),
+            ("Widget", "repr(alias())"),
+            ("Widget.run", "alias.__qualname__"),
+            ("Widget.run", "repr(alias)"),
+        ):
+            with self.subTest(bound=bound, printed=printed):
+                sources = {
+                    "pkg/shape.py": (
+                        "class Widget:\n    def run(self):\n        return 1\n\n\n"
+                        f"def label():\n    alias = {bound}\n    return {printed}\n"
+                    )
+                }
+                got = self.refusals(sources, ("pkg.shape", "Widget", "Gadget"))
+                self.assertEqual(got, ["py[0]: pkg.shape:Widget: its name is printed at pkg/shape.py:8"])
+
+    def test_alias_of_another_module_printed_is_refused(self) -> None:
+        sources = {
+            "pkg/shape.py": "def make():\n    return 1\n\n\nalias = make\n",
+            "pkg/show.py": "from pkg.shape import alias\n\nprint(alias)\n",
+        }
+        got = self.refusals(sources, ("pkg.shape", "make", "build"))
+        self.assertEqual(got, ["py[0]: pkg.shape:make: its name is printed at pkg/show.py:3"])
+
+    def test_alias_used_without_printing_its_name_is_equal(self) -> None:
+        for bound, used in (
+            ("make", "alias()"),
+            ("make", "print(alias())"),
+            ("make()", "print(alias)"),
+            ("len", "print(alias)"),
+            ("alias", "print(alias)"),
+        ):
+            with self.subTest(bound=bound, used=used):
+                sources = {"pkg/shape.py": f"def make():\n    return 1\n\n\nalias = {bound}\n{used}\n"}
+                self.assertEqual(self.refusals(sources, ("pkg.shape", "make", "build")), [])
+
+    def test_nested_method_name_printed_through_an_alias_is_equal(self) -> None:
+        sources = {
+            "pkg/shape.py": (
+                "class Widget:\n    def run(self):\n        return 1\n\n\n"
+                "def label():\n    alias = Widget.run\n    return alias.__name__\n"
+            )
+        }
+        self.assertEqual(self.refusals(sources, ("pkg.shape", "Widget", "Gadget")), [])
+
     def test_plain_dataclass_in_printing_module_is_equal(self) -> None:
         sources = {
             "pkg/model.py": (

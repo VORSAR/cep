@@ -191,6 +191,119 @@ class OnePairListTest(unittest.TestCase):
         self.assertEqual(rename_others.compare_rule_t(plan, 'module: "c"\n', 'module: "d"\n', rmap), ([], []))
 
 
+# A .md the code reads is data (FIX-ROUND F-OTHERS, break-it P-E3); READER is the code file that names it.
+TABLE = "docs/x/table.md"
+READER = "gate/canary/reader.py"
+TABLE_BEFORE = "| first | a |\n| S2-2 |\n"
+TABLE_AFTER = "| third | a |\n| S2-9 |\n"
+TABLE_LISTED = ((TABLE, 1, "first", "third"),)
+TABLE_UNLISTED = f"{TABLE} changed and is neither compared nor listed"
+TABLE_READ = f"read by the reviewers: {TABLE}"
+
+
+def _table_verdict(
+    readers: dict[str, str],
+    literals: tuple[tuple[str, int, str, str], ...] = (),
+    after: str = TABLE_AFTER,
+) -> Verdict:
+    """_compare() of a changed docs/x/table.md beside the given files, the same at both sides."""
+    return _compare({**readers, TABLE: TABLE_BEFORE}, {**readers, TABLE: after}, _map(literals=literals))
+
+
+class MarkdownReadByCodeTest(unittest.TestCase):
+    """A changed .md whose repo path the before side's code holds in a string is judged by rule T; any other one is
+    read by the reviewers."""
+
+    def test_markdown_named_by_a_string_of_the_code_is_rule_t(self) -> None:
+        readers = {
+            "a Python string": {READER: 'TABLE = "docs/x/table.md"\n'},
+            "a part of a Python string": {READER: 'TABLE = "see docs/x/table.md here"\n'},
+            "an f-string's constant part": {READER: 'ROOT = "."\nTABLE = f"{ROOT}/docs/x/table.md"\n'},
+            "a bytes string": {READER: 'TABLE = b"docs/x/table.md"\n'},
+            "a string beside a docstring": {READER: '"""A reader."""\n\nTABLE = "docs/x/table.md"\n'},
+            "a Go interpreted string": {"p/a.go": 'package p\n\nconst tablePath = "docs/x/table.md"\n'},
+            "a Go raw string": {"p/a.go": "package p\n\nvar raw = `see\ndocs/x/table.md`\n"},
+            "a JSON string value": {"gate/conf.json": '{"table": "docs/x/table.md"}\n'},
+            "a part of a JSON string value": {"gate/conf.json": '{"rows": [["read docs/x/table.md here"]]}\n'},
+            "a JSON value of a repeated key": {"gate/conf.json": '{"a": "docs/x/table.md", "a": 1}\n'},
+            "an escaped JSON string value": {"gate/conf.json": '{"table": "docs\\/x\\/table.md"}\n'},
+            "a JSON text of two values": {"gate/conf.json": '{"a": 1}\n{"table": "docs/x/table.md"}\n'},
+            "a net's field": {"gate/nets.json": '{"nets": [\n{\n"id": "x",\n"file": "docs/x/table.md"\n}\n]}\n'},
+        }
+        for place, files in readers.items():
+            with self.subTest(place):
+                verdict = _table_verdict(files)
+                self.assertEqual((verdict.refused, verdict.read), ((TABLE_UNLISTED,), ()))
+
+    def test_markdown_the_code_reads_differs_beyond_its_literals(self) -> None:
+        verdict = _table_verdict({READER: 'TABLE = "docs/x/table.md"\n'}, TABLE_LISTED)
+        self.assertEqual((verdict.refused, verdict.read), ((), ()))
+        self.assertEqual(verdict.differ, ("docs/x/table.md:2: differs from the before side with its literals applied",))
+
+    def test_markdown_the_code_reads_renamed_by_its_literals_is_equal(self) -> None:
+        after = TABLE_BEFORE.replace("first", "third")
+        verdict = _table_verdict({READER: 'TABLE = "docs/x/table.md"\n'}, TABLE_LISTED, after)
+        self.assertEqual((verdict.refused, verdict.differ, verdict.read), ((), (), ()))
+        self.assertEqual(verdict.renamed, 1)
+
+    def test_markdown_no_string_of_the_code_names_is_read_by_the_reviewers(self) -> None:
+        in_map = '{"checked": ["docs/x/table.md"]}\n'
+        readers = {
+            "a Python comment": {READER: "VALUE = 1  # docs/x/table.md\n"},
+            "a module docstring": {READER: '"""Reads docs/x/table.md."""\n\nVALUE = 1\n'},
+            "a function docstring": {READER: 'def read():\n    """Reads docs/x/table.md."""\n    return 1\n'},
+            "Go comments": {"p/a.go": "package p\n\n// docs/x/table.md\n/* docs/x/table.md */\nvar x = 1\n"},
+            "a JSON key": {"gate/conf.json": '{"docs/x/table.md": 1}\n'},
+            "a key of a JSON text of two values": {"gate/conf.json": '{"docs/x/table.md": 1}\n{"a": 1}\n'},
+            "a rename map": {"docs/sprints/s1-1c-12-renames/TP-1.json": in_map},
+            "the sidecar": {"docs/sprints/s1-1c-12-renames.json": in_map},
+            "another kind of file": {"gate/canary/plan.yaml": 'table: "docs/x/table.md"\n'},
+            "another path's string": {READER: 'OTHER = "docs/x/other.md"\n'},
+            "nothing": {},
+        }
+        for place, files in readers.items():
+            with self.subTest(place):
+                verdict = _table_verdict(files)
+                self.assertEqual((verdict.refused, verdict.differ, verdict.read), ((), (), (TABLE_READ,)))
+
+    def test_known_issues_row_changed_is_not_proved(self) -> None:
+        issues = "docs/product/known-issues.md"
+        reader = {"gate/runner/knownissues.py": f'TABLE = "{issues}"\n'}
+        row = "| S2.2b-2 | S2.2b build |\n"
+        before, after = {**reader, issues: row}, {**reader, issues: row.replace("S2.2b-2", "S2.2b-9")}
+        verdict = _compare(before, after, _map())
+        self.assertEqual(verdict.refused, (f"{issues} changed and is neither compared nor listed",))
+
+    def test_markdown_read_by_an_unchanged_file_only_the_after_side_holds_is_rule_t(self) -> None:
+        # the adapter's before side holds the .py files and the changed paths; an unchanged file's text is the same
+        reader = {"p/a.go": 'package p\n\nconst tablePath = "docs/x/table.md"\n'}
+        before = {A: PAIR, TABLE: TABLE_BEFORE}
+        after = {A: RENAMED, TABLE: TABLE_AFTER, **reader}
+        verdict = renamecheck.compare(before, after, _map(), frozenset((A, TABLE)))
+        self.assertEqual((verdict.refused, verdict.read), ((TABLE_UNLISTED,), ()))
+
+    def test_markdown_is_judged_by_the_before_side_of_a_changed_reader(self) -> None:
+        reads, reads_not = 'TABLE = "docs/x/table.md"\n', "VALUE = 1\n"
+        for old, new, refused, read in (
+            (reads, reads_not, (TABLE_UNLISTED,), ()),
+            (reads_not, reads, (), (TABLE_READ,)),
+        ):
+            with self.subTest(old):
+                got = rename_others.judge_other_files(
+                    {READER: old, TABLE: TABLE_BEFORE},
+                    {READER: new, TABLE: TABLE_AFTER},
+                    _map(),
+                    frozenset((READER, TABLE)),
+                )
+                self.assertEqual((got.refused, got.read), (refused, read))
+
+    def test_deleted_markdown_the_code_reads_is_refused(self) -> None:
+        reader = {READER: 'TABLE = "docs/x/table.md"\n'}
+        verdict = _compare({**reader, TABLE: TABLE_BEFORE}, reader, _map())
+        self.assertEqual(verdict.refused, (f"{TABLE} is added or deleted and no files or packages entry pairs it",))
+        self.assertEqual(verdict.read, ())
+
+
 class NotUTF8Test(unittest.TestCase):
     """The adapter decodes with replacement, so two different invalid byte strings can decode to one text: a changed
     non-.py path holding U+FFFD on a side is refused, never compared (fail closed)."""

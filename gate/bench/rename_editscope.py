@@ -53,8 +53,8 @@ def _spelled_places(
     parts = {name: rename_strings.string_parts(before_texts.get(path, "")) for name, path in modules.items()}
     scopes = rename_strings.spelling_scopes(before_index, before_texts, before_index, rmap, resolved)
     return {
-        (path, offset, scope.old, rmap.py[i].to)
-        for (i, _), scope in zip(resolved, scopes, strict=True)
+        (path, offset, scope.old, scope.to)
+        for scope in scopes
         for name, path in modules.items()
         for part in parts[name]
         for offset in rename_strings.spelled_offsets(scope, name, part)
@@ -106,7 +106,7 @@ def _edit_refusal(i: int, edit: renamecheck.LawEdit, needles: list[rename_scan.N
             return rename_scan.needle_applies(needle, edit.file, value, at)
 
         if not _covered(edit.from_, at, old, new, needles, applies):
-            where = edit.pointer if edit.has_pointer else f"net {edit.net} {edit.field}"
+            where = edit.pointer if edit.has_pointer else f"{edit.net} {edit.field}"
             return [f'edits[{i}]: {edit.file} {where}: "{old}" → "{new}" {OUTSIDE.format(old=old, file=edit.file)}']
     return []
 

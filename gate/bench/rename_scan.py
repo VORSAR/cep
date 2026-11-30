@@ -139,7 +139,22 @@ def _needles(
         needles.append(Needle(move.from_, QUALIFIED))
         if move.from_.endswith(".py"):
             needles.append(Needle(renamecheck.module_of_path(move.from_), QUALIFIED))
+    needles.extend(needle for _, needle in moved_module_needles(rmap))
     return needles, report
+
+
+def moved_module_needles(rmap: renamecheck.RenameMap) -> list[tuple[int, Needle]]:
+    """Each files entry renaming a Python module's bare name (its path's base name without .py), with that name's
+    needle: a hit only in the map's scan list, each scanned path under both its names when the file moved (F-PKG-PY;
+    rename_strings searches the same needles in .py strings)."""
+    other_side = {move.from_: move.to for move in rmap.files} | {move.to: move.from_ for move in rmap.files}
+    fixed = frozenset((*rmap.scan, *(other_side[path] for path in rmap.scan if path in other_side)))
+    needles: list[tuple[int, Needle]] = []
+    for i, move in enumerate(rmap.files):
+        old, new = (path.rpartition("/")[2].removesuffix(".py") for path in (move.from_, move.to))
+        if move.from_.endswith(".py") and old != new:
+            needles.append((i, Needle(old, STRING, fixed, to=new)))
+    return needles
 
 
 def _fixed_set(
@@ -220,6 +235,21 @@ def _module_aliases(index: dict[str, renamecheck.PyModule]) -> dict[str, set[str
                     if dotted in index:
                         aliases.setdefault(dotted, set()).add(alias.asname or alias.name)
     return aliases
+
+
+def imported_references(index: dict[str, renamecheck.PyModule], name: str) -> set[renamecheck.Reference]:
+    """What the module's import statements name, used by its code or not: each repo module, and each name a
+    from-import takes from one."""
+    found: set[renamecheck.Reference] = set()
+    for node in ast.walk(index[name].tree):
+        if isinstance(node, ast.Import):
+            found.update(renamecheck.RepoModule(alias.name) for alias in node.names if alias.name in index)
+        elif isinstance(node, ast.ImportFrom) and (base := _import_base(index[name], node)):
+            modules = [base, *(f"{base}.{alias.name}" for alias in node.names)]
+            found.update(renamecheck.RepoModule(module) for module in modules if module in index)
+            if base in index:
+                found.update(renamecheck.Binding(base, (), alias.name) for alias in node.names)
+    return found
 
 
 def _import_base(module: renamecheck.PyModule, node: ast.ImportFrom) -> str:

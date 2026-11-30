@@ -4,7 +4,7 @@ the Go reference's tests (tools/astequal/tokenrule_test.go, same inputs and reas
 import json
 import unittest
 
-from gate.bench import rename_pairing, rename_strings, renamecheck
+from gate.bench import rename_others, rename_pairing, rename_strings, renamecheck
 
 OLD_NEW = {"old": ["new"]}
 DELAY = {"d": ["delay"]}
@@ -653,6 +653,205 @@ class StringRefusalsTest(unittest.TestCase):
         after = {"pkg/work.py": WORK_AFTER + '\n\nMESSAGE = "start_row: %d"\n'}
         literal = {"file": "pkg/work.py", "from": "run_row: %d", "to": "start_row: %d"}
         self.assertEqual(self.refusals(before, after, RUN_ROW, literals=(literal,)), [])
+
+
+class LiteralInsideALongerWord(unittest.TestCase):
+    """Fix round F-BOUND: a literals entry's from inside a longer word is not an occurrence (an identifier character,
+    ASCII or not, touches it), through rule T and through the .py string rule."""
+
+    def rule_t(self, before: str, after: str, line: int = 2) -> tuple[list[str], list[str]]:
+        literal = {"file": "conf/cache.yml", "from": "key", "to": "finding_key"}
+        if line:
+            literal["line"] = line
+        entry = {"module": "gate.bench.smells", "object": "key", "to": "finding_key"}
+        top = {"schema": 1, "commit": "c", "py": [entry], "literals": [literal]}
+        rmap = renamecheck.load_map("m.json", json.dumps(top).encode())
+        return rename_others.compare_rule_t("conf/cache.yml", before, after, rmap)
+
+    def test_the_end_of_a_longer_word_is_refused(self) -> None:
+        got = self.rule_t("a: b\nmonkey: x\n", "a: b\nmonfinding_key: x\n")
+        self.assertEqual(got, ([], ['literals[0]: "key" at conf/cache.yml:2 is part of a longer word']))
+
+    def test_the_start_of_a_longer_word_without_a_line_is_refused(self) -> None:
+        got = self.rule_t("a: b\nkeys: x\n", "a: b\nfinding_keys: x\n", line=0)
+        self.assertEqual(got, ([], ['literals[0]: "key" at conf/cache.yml is part of a longer word']))
+
+    def test_a_word_with_a_non_ascii_letter_is_refused(self) -> None:
+        got = self.rule_t("a: b\n\u00e9key: x\n", "a: b\n\u00e9finding_key: x\n")
+        self.assertEqual(got, ([], ['literals[0]: "key" at conf/cache.yml:2 is part of a longer word']))
+
+    def test_the_whole_word_beside_a_longer_one_is_a_rename(self) -> None:
+        self.assertEqual(self.rule_t("a: b\nmonkey: key\n", "a: b\nmonkey: finding_key\n"), ([], []))
+
+    def test_a_from_ending_in_punctuation_before_a_word_is_a_rename(self) -> None:
+        literal = {"file": "pkg/labels.py", "line": 1, "from": "run_row(", "to": "start_row("}
+        self.assertEqual(self.string_refusals('LABEL = "run_row(x)"\n', 'LABEL = "start_row(x)"\n', literal), [])
+
+    def test_part_of_a_longer_word_of_a_python_string_is_refused(self) -> None:
+        literal = {"file": "pkg/labels.py", "line": 1, "from": "run_row", "to": "start_row"}
+        got = self.string_refusals('LABEL = "pre_run_row"\n', 'LABEL = "pre_start_row"\n', literal)
+        self.assertEqual(got, ['literals[0]: "run_row" at pkg/labels.py:1 is part of a longer word'])
+
+    def string_refusals(self, before_labels: str, after_labels: str, literal: dict[str, object]) -> list[str]:
+        before = {"pkg/work.py": WORK_BEFORE, "pkg/labels.py": before_labels}
+        after = {"pkg/work.py": WORK_AFTER, "pkg/labels.py": after_labels}
+        rmap = renamecheck.load_map("test", _strings_map((RUN_ROW,), (literal,), ()))
+        before_index, after_index = renamecheck.index_modules(before), renamecheck.index_modules(after)
+        resolved, _ = renamecheck.resolve_entries(before_index, rmap)
+        return rename_strings.string_refusals(before_index, after_index, rmap, resolved, before, after)
+
+
+class MovedModuleBareNameInAString(unittest.TestCase):
+    """Fix round F-PKG-PY: a moved module's bare name left in a .py string of a scan-listed file is refused unless
+    kept; a docstring and a file not scanned are not searched."""
+
+    def refused(self, text: str, *scanned: str, kept: tuple[object, ...] = ()) -> list[str]:
+        before = {"pkg/gorun.py": "def go():\n    pass\n", "pkg/test_gorun.py": text}
+        after = {"pkg/process_group.py": "def go():\n    pass\n", "pkg/test_gorun.py": text}
+        top: dict[str, object] = {"schema": 1, "commit": "c"}
+        top["files"] = [{"from": "pkg/gorun.py", "to": "pkg/process_group.py"}]
+        if scanned:
+            top["scan"] = list(scanned)
+        if kept:
+            top["kept"] = list(kept)
+        rmap = renamecheck.load_map("test", json.dumps(top).encode())
+        before_index, after_index = renamecheck.index_modules(before), renamecheck.index_modules(after)
+        return rename_strings.string_refusals(before_index, after_index, rmap, [], before, after)
+
+    def test_left_in_a_scanned_file_is_refused(self) -> None:
+        self.assertEqual(
+            self.refused('CODE = "import gorun"\n', "pkg/test_gorun.py"),
+            [
+                'files[0]: pkg/gorun.py: "gorun" is spelled in a string at pkg/test_gorun.py:1;'
+                " list it in literals or kept"
+            ],
+        )
+
+    def test_left_in_a_file_not_scanned_is_equal(self) -> None:
+        self.assertEqual(self.refused('CODE = "import gorun"\n', "pkg/process_group.py"), [])
+
+    def test_kept_in_a_scanned_file_is_equal(self) -> None:
+        kept = {"file": "pkg/test_gorun.py", "line": 1, "index": 0, "text": '"import gorun"'}
+        self.assertEqual(self.refused('CODE = "import gorun"\n', "pkg/test_gorun.py", kept=(kept,)), [])
+
+    def test_a_docstring_of_a_scanned_file_is_equal(self) -> None:
+        self.assertEqual(self.refused('"""gorun."""\n', "pkg/test_gorun.py"), [])
+
+
+def _verdict(before: dict[str, str], after: dict[str, str], **lists: object) -> renamecheck.Verdict:
+    """The proof's verdict on one commit, whose changed paths are those on one side only or differing."""
+    rmap = renamecheck.load_map("test", json.dumps({"schema": 1, "commit": "c", **lists}).encode())
+    changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    return renamecheck.compare(before, after, rmap, changed)
+
+
+KEY_PY = [{"module": "pkg.work", "object": "key", "to": "finding_key"}]
+KEY_LEFT = 'py[0]: pkg.work:key: "key" is spelled in a string at {}; list it in literals or kept'
+
+
+class LinesSplitAfterNewlineOnly(unittest.TestCase):
+    """Fix round F-LINES: tokenize and the AST count lines by a newline, so a line separator str.splitlines also
+    splits on (U+2028, U+0085, a form feed, ...) must not move the later positions."""
+
+    def test_a_leftover_after_a_line_separator_in_a_comment_is_refused(self) -> None:
+        for separator in ("\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):
+            with self.subTest(separator=repr(separator)):
+                head = f"# one {separator} two\n"
+                before = {"pkg/work.py": head + 'def key():\n    pass\nNAME = "key"\n'}
+                after = {"pkg/work.py": head + 'def finding_key():\n    pass\nNAME = "key"\n'}
+                refused = _verdict(before, after, py=KEY_PY).refused
+                self.assertEqual(refused, (KEY_LEFT.format("pkg/work.py:4"),))
+
+    def test_a_coding_comment_changed_after_a_separator_on_line_one_differs(self) -> None:
+        for separator in ("\u2028", "\x0c"):
+            with self.subTest(separator=repr(separator)):
+                head = f"# one {separator} two\n"
+                before = {"pkg/work.py": head + "# -*- coding: utf-8 -*-\ndef key():\n    pass\n"}
+                after = {"pkg/work.py": head + "# -*- coding: ascii -*-\ndef finding_key():\n    pass\n"}
+                verdict = _verdict(before, after, py=KEY_PY)
+                self.assertEqual((verdict.refused, verdict.differ), ((), ("pkg.work: directive comment 1 differs",)))
+
+    def test_a_renamed_file_holding_a_separator_is_equal(self) -> None:
+        head = "# one \u2028 two\n# -*- coding: utf-8 -*-\n"
+        before = {"pkg/work.py": head + 'def key():\n    pass\nNAME = "other"\n'}
+        after = {"pkg/work.py": head + 'def finding_key():\n    pass\nNAME = "other"\n'}
+        verdict = _verdict(before, after, py=KEY_PY)
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_a_part_holds_its_tokens_text_after_a_crlf_line_and_a_separator(self) -> None:
+        text = '# one \u2028\r\nNAME = "key"\r\nOTHER = "more"\r\n'
+        self.assertEqual([p.text for p in rename_strings.string_parts(text)], ['"key"', '"more"'])
+
+
+KEY_WORK = "def key():\n    pass\n"
+FINDING_WORK = "def finding_key():\n    pass\n"
+
+
+class ReexportingModuleIsSearched(unittest.TestCase):
+    """A module that imports the object's module, or the object, is searched for the bare old spelling even when its
+    code uses neither (§2.10: "an import of it"): a string naming a re-exported name would break at run time."""
+
+    def left(self, importing: str, renamed: str) -> tuple[str, ...]:
+        before = {"pkg/work.py": KEY_WORK, "pkg/api.py": importing}
+        after = {"pkg/work.py": FINDING_WORK, "pkg/api.py": renamed}
+        verdict = _verdict(before, after, py=KEY_PY)
+        self.assertEqual(verdict.differ, ())
+        return verdict.refused
+
+    def test_all_left_in_a_module_reexporting_the_object_is_refused(self) -> None:
+        importing = 'from pkg.work import key\n\n__all__ = ["key"]\n'
+        got = self.left(importing, importing.replace("import key", "import finding_key"))
+        self.assertEqual(got, (KEY_LEFT.format("pkg/api.py:3"),))
+
+    def test_a_string_left_in_a_module_importing_the_module_is_refused(self) -> None:
+        for importing in ("from pkg import work\n", "import pkg.work\n"):
+            with self.subTest(importing=importing):
+                text = importing + '\nNAME = "key"\n'
+                self.assertEqual(self.left(text, text), (KEY_LEFT.format("pkg/api.py:3"),))
+
+    def test_a_string_in_a_module_importing_neither_is_equal(self) -> None:
+        text = 'import json\n\nNAME = "key"\n'
+        self.assertEqual(self.left(text, text), ())
+
+    def test_a_members_string_left_in_a_module_importing_its_class_is_refused(self) -> None:
+        shape = "class Row:\n    def {}(self):\n        pass\n"
+        text = 'from pkg.work import Row\n\n__all__ = ["Row"]\nNAME = "size"\n'
+        before = {"pkg/work.py": shape.format("size"), "pkg/api.py": text}
+        after = {"pkg/work.py": shape.format("width"), "pkg/api.py": text}
+        entry = [{"module": "pkg.work", "object": "Row.size", "to": "width"}]
+        self.assertEqual(
+            _verdict(before, after, py=entry).refused,
+            ('py[0]: pkg.work:Row.size: "size" is spelled in a string at pkg/api.py:4; list it in literals or kept',),
+        )
+
+
+class MovedModuleStringsAreSearched(unittest.TestCase):
+    """After a files move the moved module is searched under its new name, as the edit scope searches it under its
+    old one: its own strings, and those of a moved module that refers to the object."""
+
+    MOVE = ({"from": "pkg/work.py", "to": "pkg/labor.py"},)
+
+    def test_a_string_left_in_the_moved_declaring_module_is_refused(self) -> None:
+        before = {"pkg/work.py": KEY_WORK + 'NAME = "key"\n'}
+        after = {"pkg/labor.py": FINDING_WORK + 'NAME = "key"\n'}
+        got = _verdict(before, after, py=KEY_PY, files=list(self.MOVE))
+        self.assertEqual((got.refused, got.differ), ((KEY_LEFT.format("pkg/labor.py:3"),), ()))
+
+    def test_the_same_string_listed_is_equal(self) -> None:
+        before = {"pkg/work.py": KEY_WORK + 'NAME = "key"\n'}
+        after = {"pkg/labor.py": FINDING_WORK + 'NAME = "finding_key"\n'}
+        literal = {"file": "pkg/labor.py", "line": 3, "from": '"key"', "to": '"finding_key"'}
+        got = _verdict(before, after, py=KEY_PY, files=list(self.MOVE), literals=[literal])
+        self.assertEqual((got.refused, got.differ), ((), ()))
+
+    def test_a_string_left_in_a_moved_module_using_the_object_is_refused(self) -> None:
+        before = {"pkg/work.py": KEY_WORK, "pkg/user.py": 'from pkg import work\n\nwork.key()\nNAME = "key"\n'}
+        after = {
+            "pkg/work.py": FINDING_WORK,
+            "pkg/client.py": 'from pkg import work\n\nwork.finding_key()\nNAME = "key"\n',
+        }
+        got = _verdict(before, after, py=KEY_PY, files=[{"from": "pkg/user.py", "to": "pkg/client.py"}])
+        self.assertEqual((got.refused, got.differ), ((KEY_LEFT.format("pkg/client.py:4"),), ()))
 
 
 if __name__ == "__main__":
