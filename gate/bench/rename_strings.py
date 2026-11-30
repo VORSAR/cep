@@ -13,7 +13,7 @@ import io
 import re
 import tokenize
 
-from gate.bench import renamecheck
+from gate.bench import rename_lawfiles, renamecheck
 from gate.bench.rename_lookups import GETTER_FACTORIES, LOOKUP_BUILTINS
 
 # The format-directive grammars of design note §2.8 (NR-2).
@@ -443,16 +443,6 @@ def _before_path(rmap: renamecheck.RenameMap, path: str) -> str:
     return next((move.from_ for move in rmap.files if move.to == path), path)
 
 
-def _rename_pairs(rmap: renamecheck.RenameMap) -> dict[str, list[str]]:
-    """The token rule's pairs: each py and go entry's last element and its to, each target listed once."""
-    pairs: dict[str, list[str]] = {}
-    for entry in (*rmap.go, *rmap.py):
-        old = entry.path.last()
-        if old != entry.to and entry.to not in pairs.setdefault(old, []):
-            pairs[old].append(entry.to)
-    return pairs
-
-
 # The scan: every after-side string that spells an old name.
 
 
@@ -556,17 +546,17 @@ def _function_node(tree: ast.Module, path: tuple[str, ...]) -> ast.AST | None:
 
 
 def _literal_refusals(before: _SourceSide, rmap: renamecheck.RenameMap) -> list[str]:
-    pairs = _rename_pairs(rmap)
+    pairs = rename_lawfiles.rename_pairs(rmap)
     refused: list[str] = []
     for i, literal in enumerate(rmap.literals):
         if not literal.file.endswith(".py"):
             continue
         text = before.texts.get(_before_path(rmap, literal.file), "")
-        start, message = _locate_literal(i, literal, text)
+        start, message = locate_literal(i, literal, text)
         if not message:
             message = _outside_string_refusal(i, literal, text, start)
         if not message:
-            reason, ok = token_rule(_between_quotes(literal.from_), _between_quotes(literal.to), pairs)
+            reason, ok = token_rule(between_quotes(literal.from_), between_quotes(literal.to), pairs)
             if not ok:
                 message = f'literals[{i}]: "{literal.from_}" → "{literal.to}" is not a rename under this map ({reason})'
         if message:
@@ -574,7 +564,7 @@ def _literal_refusals(before: _SourceSide, rmap: renamecheck.RenameMap) -> list[
     return refused
 
 
-def _locate_literal(i: int, literal: renamecheck.LiteralEdit, text: str) -> tuple[int, str]:
+def locate_literal(i: int, literal: renamecheck.LiteralEdit, text: str) -> tuple[int, str]:
     """The literal's start offset in the before text: the one occurrence starting on its line, or the file's only
     occurrence when the line is absent (the Go reference's locateLiteral, message for message)."""
     starts: list[int] = []
@@ -601,7 +591,7 @@ def _outside_string_refusal(i: int, literal: renamecheck.LiteralEdit, text: str,
     return f'literals[{i}]: "{literal.from_}" at {literal.file}:{line} is not inside one string literal'
 
 
-def _between_quotes(s: str) -> str:
+def between_quotes(s: str) -> str:
     """The text between a whole quoted token's outer quotes; other text as is (the Go reference's betweenQuotes)."""
     if len(s) >= 2 and s[0] in QUOTE_CHARACTERS and s[-1] == s[0]:
         return s[1:-1]

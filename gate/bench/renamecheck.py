@@ -232,22 +232,22 @@ def _parse_map(data: bytes) -> tuple[RenameMap | None, str]:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Number:
+class JSONNumber:
     """A JSON number's source text."""
 
     text: str
 
 
-class _NotJSON(Exception):
+class NotJSON(Exception):
     pass
 
 
-class _DuplicateKey(Exception):
+class DuplicateJSONKey(Exception):
     pass
 
 
 @dataclasses.dataclass
-class _Object:
+class JSONObject:
     """A decoded JSON object with its keys in source order."""
 
     keys: list[str] = dataclasses.field(default_factory=list)
@@ -266,7 +266,7 @@ class _Object:
         if k not in self.vals:
             return 0
         v = self.vals[k]
-        n = _atoi(v.text) if isinstance(v, _Number) else None
+        n = _atoi(v.text) if isinstance(v, JSONNumber) else None
         if n is None or n < least:
             return -1
         return n
@@ -289,58 +289,58 @@ def _atoi(text: str) -> int | None:
     return n if INT64_MIN <= n <= INT64_MAX else None
 
 
-def _skip(s: str, i: int) -> int:
+def skip_json_whitespace(s: str, i: int) -> int:
     while i < len(s) and s[i] in _WHITESPACE:
         i += 1
     return i
 
 
 def _scalar(s: str, i: int) -> tuple[object, int]:
-    """The string, number or literal at s[i]; raises _NotJSON."""
+    """The string, number or literal at s[i]; raises NotJSON."""
     c = s[i] if i < len(s) else ""
     if c == '"':
         try:
             value, end = json.decoder.scanstring(s, i + 1, True)
         except ValueError as err:
-            raise _NotJSON(f"{err}") from None
+            raise NotJSON(f"{err}") from None
         if any("\ud800" <= ch <= "\udfff" for ch in value):
-            raise _NotJSON(f"invalid surrogate escape in the string at offset {i}")
+            raise NotJSON(f"invalid surrogate escape in the string at offset {i}")
         return value, end
     if m := _NUMBER.match(s, i):
         end = m.end()
         if end < len(s) and s[end] not in _END_OF_VALUE:
-            raise _NotJSON(f"invalid character {s[end]!r} after a number at offset {end}")
-        return _Number(m.group()), end
+            raise NotJSON(f"invalid character {s[end]!r} after a number at offset {end}")
+        return JSONNumber(m.group()), end
     for text, value in _LITERALS:
         if s.startswith(text, i):
             end = i + len(text)
             if end < len(s) and s[end] not in _END_OF_VALUE:
-                raise _NotJSON(f"invalid character {s[end]!r} after a literal at offset {end}")
+                raise NotJSON(f"invalid character {s[end]!r} after a literal at offset {end}")
             return value, end
     if not c:
-        raise _NotJSON("unexpected end of input")
-    raise _NotJSON(f"invalid character {c!r} at the start of a value at offset {i}")
+        raise NotJSON("unexpected end of input")
+    raise NotJSON(f"invalid character {c!r} at the start of a value at offset {i}")
 
 
-def _value(s: str, i: int) -> tuple[object, int]:
+def decode_json_value(s: str, i: int) -> tuple[object, int]:
     """The JSON value at s[i] (after whitespace), iteratively so nesting is bounded by MAX_DEPTH, not the stack."""
     root: list[object] = []
     stack: list[tuple[object, str]] = []  # (the open container, the key its next value goes under)
-    i = _skip(s, i)
+    i = skip_json_whitespace(s, i)
     while True:
         c = s[i] if i < len(s) else ""
         if c in "{[":
             if len(stack) >= MAX_DEPTH:
-                raise _NotJSON(f"exceeded max depth at offset {i}")
-            container: object = _Object() if c == "{" else []
-            i = _skip(s, i + 1)
+                raise NotJSON(f"exceeded max depth at offset {i}")
+            container: object = JSONObject() if c == "{" else []
+            i = skip_json_whitespace(s, i + 1)
             close = "}" if c == "{" else "]"
             if i < len(s) and s[i] == close:
                 value: object = container
                 i += 1
             else:
                 key = ""
-                if isinstance(container, _Object):
+                if isinstance(container, JSONObject):
                     key, i = _read_key(s, i, container)
                 stack.append((container, key))
                 continue
@@ -352,18 +352,18 @@ def _value(s: str, i: int) -> tuple[object, int]:
                 root.append(value)
                 return root[0], i
             parent, key = stack[-1]
-            if isinstance(parent, _Object):
+            if isinstance(parent, JSONObject):
                 parent.keys.append(key)
                 parent.vals[key] = value
             else:
                 assert isinstance(parent, list)
                 parent.append(value)
-            i = _skip(s, i)
+            i = skip_json_whitespace(s, i)
             c = s[i] if i < len(s) else ""
-            close = "}" if isinstance(parent, _Object) else "]"
+            close = "}" if isinstance(parent, JSONObject) else "]"
             if c == ",":
-                i = _skip(s, i + 1)
-                if isinstance(parent, _Object):
+                i = skip_json_whitespace(s, i + 1)
+                if isinstance(parent, JSONObject):
                     next_key, i = _read_key(s, i, parent)
                     stack[-1] = (parent, next_key)
                 break
@@ -372,58 +372,58 @@ def _value(s: str, i: int) -> tuple[object, int]:
                 value = parent
                 i += 1
                 continue
-            raise _NotJSON(f"expected ',' or {close!r} at offset {i}")
-        i = _skip(s, i)
+            raise NotJSON(f"expected ',' or {close!r} at offset {i}")
+        i = skip_json_whitespace(s, i)
 
 
 def _read_key(s: str, i: int, obj: object) -> tuple[str, int]:
     """An object's next key at s[i] and the offset after its ':' and whitespace; a repeated key is refused here."""
     if i >= len(s) or s[i] != '"':
-        raise _NotJSON(f"expected a string for an object name at offset {i}")
+        raise NotJSON(f"expected a string for an object name at offset {i}")
     key, i = _scalar(s, i)
-    assert isinstance(key, str) and isinstance(obj, _Object)
+    assert isinstance(key, str) and isinstance(obj, JSONObject)
     if key in obj.vals:
-        raise _DuplicateKey(key)
-    i = _skip(s, i)
+        raise DuplicateJSONKey(key)
+    i = skip_json_whitespace(s, i)
     if i >= len(s) or s[i] != ":":
-        raise _NotJSON(f"expected ':' after an object name at offset {i}")
-    return key, _skip(s, i + 1)
+        raise NotJSON(f"expected ':' after an object name at offset {i}")
+    return key, skip_json_whitespace(s, i + 1)
 
 
-def _next_token_valid(s: str, i: int) -> bool:
+def next_json_token_valid(s: str, i: int) -> bool:
     """Whether the text at s[i] starts a JSON token Go's ReadToken would return without error."""
     if s[i] in "{[":
         return True
     try:
         _scalar(s, i)
-    except _NotJSON:
+    except NotJSON:
         return False
     return True
 
 
-def _decode_map(data: bytes) -> tuple[_Object | None, str]:
+def _decode_map(data: bytes) -> tuple[JSONObject | None, str]:
     """Rule 1: UTF-8 JSON, one top-level object, no duplicate key at any depth."""
     try:
         s = data.decode("utf-8")
     except UnicodeDecodeError:
         return None, "not JSON: invalid UTF-8"
     try:
-        v, i = _value(s, 0)
-        i = _skip(s, i)
+        v, i = decode_json_value(s, 0)
+        i = skip_json_whitespace(s, i)
         if i < len(s):
-            if _next_token_valid(s, i):
+            if next_json_token_valid(s, i):
                 return None, "not JSON: more than one top-level value"
-            raise _NotJSON(f"invalid character {s[i]!r} after the top-level value at offset {i}")
-    except _DuplicateKey as err:
-        return None, f"duplicate key {_go_quote(str(err.args[0]))}"
-    except _NotJSON as err:
+            raise NotJSON(f"invalid character {s[i]!r} after the top-level value at offset {i}")
+    except DuplicateJSONKey as err:
+        return None, f"duplicate key {go_quote(str(err.args[0]))}"
+    except NotJSON as err:
         return None, f"not JSON: {err}"
-    if not isinstance(v, _Object):
+    if not isinstance(v, JSONObject):
         return None, "the top level is not an object"
     return v, ""
 
 
-def _go_quote(s: str) -> str:
+def go_quote(s: str) -> str:
     """Go's strconv.Quote, the messages' %q."""
     out = ['"']
     for c in s:
@@ -447,18 +447,18 @@ def _go_quote(s: str) -> str:
 # Rules 2 to 4, on the decoded top level.
 
 
-def _check_top_keys(top: _Object) -> str:
+def _check_top_keys(top: JSONObject) -> str:
     """Rule 2."""
     for k in top.keys:
         if k not in ("schema", "commit") and k not in MAP_LISTS:
-            return f"unknown key {_go_quote(k)}"
+            return f"unknown key {go_quote(k)}"
     schema = top.vals.get("schema")
-    if not isinstance(schema, _Number) or schema.text != "1":
+    if not isinstance(schema, JSONNumber) or schema.text != "1":
         return "schema must be 1"
     return ""
 
 
-def _check_commit(top: _Object) -> str:
+def _check_commit(top: JSONObject) -> str:
     """Rule 3; only "\\n" breaks the line."""
     commit = top.vals.get("commit")
     if not isinstance(commit, str) or commit == "" or "\n" in commit:
@@ -466,7 +466,7 @@ def _check_commit(top: _Object) -> str:
     return ""
 
 
-def _check_lists(top: _Object) -> str:
+def _check_lists(top: JSONObject) -> str:
     """Rule 4: each list an array of objects (of strings for scan and checked) with exactly its keys."""
     for name in MAP_LISTS:
         if name not in top.vals:
@@ -483,7 +483,7 @@ def _check_lists(top: _Object) -> str:
 def _check_entry(name: str, v: object) -> str:
     if name in ("scan", "checked"):
         return "" if isinstance(v, str) else "not a string"
-    if not isinstance(v, _Object):
+    if not isinstance(v, JSONObject):
         return "not an object"
     required, optional = _entry_schema(name, v)
     if name == "kept" and required[1] == "net" and v.has("line"):
@@ -491,22 +491,22 @@ def _check_entry(name: str, v: object) -> str:
     return _check_entry_keys(v, required, optional)
 
 
-def _check_entry_keys(e: _Object, required: tuple[str, ...], optional: tuple[str, ...]) -> str:
+def _check_entry_keys(e: JSONObject, required: tuple[str, ...], optional: tuple[str, ...]) -> str:
     """No unknown key (in source order), every required key (in §1.2's order), then each value's type (in source
     order)."""
     for k in e.keys:
         if k not in required and k not in optional:
-            return f"unknown key {_go_quote(k)}"
+            return f"unknown key {go_quote(k)}"
     for k in required:
         if not e.has(k):
-            return f"missing {_go_quote(k)}"
+            return f"missing {go_quote(k)}"
     for k in e.keys:
         if msg := _check_value_type(k, e.vals[k]):
             return msg
     return ""
 
 
-def _entry_schema(name: str, e: _Object) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def _entry_schema(name: str, e: JSONObject) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """A list entry's required and optional keys (§1.2); kept has a source and a nets.json form."""
     match name:
         case "go":
@@ -538,7 +538,7 @@ def _check_value_type(k: str, v: object) -> str:
 # The typed map, from a top level that passed rules 1 to 4.
 
 
-def _convert_map(top: _Object) -> RenameMap:
+def _convert_map(top: JSONObject) -> RenameMap:
     go = tuple(
         GoRename(
             e.string("pkg"),
@@ -677,19 +677,19 @@ def _check_identifiers(m: RenameMap) -> str:
 def _check_names(p: ObjectPath, to: str, is_ident: Callable[[str], bool]) -> str:
     for s in p.scope:
         if not is_ident(s):
-            return f"{_go_quote(s)} is not an identifier"
+            return f"{go_quote(s)} is not an identifier"
     if p.has_local:
         if not is_ident(p.local):
-            return f"{_go_quote(p.local)} is not an identifier"
+            return f"{go_quote(p.local)} is not an identifier"
         if p.ordinal < 0:
             return f"@{p.ordinal_text} is not a declaration ordinal"
         for s in p.member:
             if not is_ident(s):
-                return f"{_go_quote(s)} is not an identifier"
+                return f"{go_quote(s)} is not an identifier"
     if "." in to:
-        return f"to renames one element; {_go_quote(to)} is dotted"
+        return f"to renames one element; {go_quote(to)} is dotted"
     if not is_ident(to):
-        return f"{_go_quote(to)} is not an identifier"
+        return f"{go_quote(to)} is not an identifier"
     return ""
 
 
@@ -697,10 +697,10 @@ def _check_no_op(m: RenameMap) -> str:
     """Rule 8."""
     for i, g in enumerate(m.go):
         if g.to == g.path.last():
-            return f"go[{i}]: {_go_quote(g.to)} renames nothing"
+            return f"go[{i}]: {go_quote(g.to)} renames nothing"
     for i, p in enumerate(m.py):
         if p.to == p.path.last():
-            return f"py[{i}]: {_go_quote(p.to)} renames nothing"
+            return f"py[{i}]: {go_quote(p.to)} renames nothing"
     return ""
 
 
@@ -764,7 +764,7 @@ def _clean_path(p: str) -> bool:
 
 
 def _not_clean(at: str, p: str) -> str:
-    return f"{at}: {_go_quote(p)} is not a clean repo-relative path"
+    return f"{at}: {go_quote(p)} is not a clean repo-relative path"
 
 
 def _go_ext(p: str) -> str:
@@ -840,7 +840,7 @@ def _check_checked(checked: tuple[str, ...]) -> str:
         if not _clean_path(p):
             return _not_clean(at, p)
         if p in seen:
-            return f"checked: {_go_quote(p)} listed twice"
+            return f"checked: {go_quote(p)} listed twice"
         if not p.endswith(".md") and not p.startswith("docs/sprints/") and not p.startswith("docs/reviews/"):
             return f"{at}: {p} is live; fix the leftover or keep it"
         seen.add(p)
@@ -853,7 +853,7 @@ def _check_scan(scan: tuple[str, ...]) -> str:
         if not _clean_path(p):
             return _not_clean(f"scan[{i}]", p)
         if p in seen:
-            return f"scan: {_go_quote(p)} listed twice"
+            return f"scan: {go_quote(p)} listed twice"
         seen.add(p)
     return ""
 
