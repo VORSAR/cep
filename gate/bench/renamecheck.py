@@ -8,10 +8,12 @@ The loaders may differ only on non-ASCII text: identifiers (Python's str.isident
 token.IsIdentifier), an upper-case first letter and the quoting of a message's %q use each language's Unicode
 tables."""
 
+import ast
 import dataclasses
 import json.decoder
 import keyword
 import re
+import symtable
 import unicodedata
 from collections.abc import Callable
 
@@ -931,3 +933,228 @@ def _check_text(m: RenameMap) -> str:
         if t.file.endswith(".py") or t.file.startswith("gate/"):
             return f"{at}: {t.file} is Python-owned; no Python test regenerates a file"
     return ""
+
+
+# The Python proof's index (design note §3.3): every tracked module's tree and symbol table, each py[] entry resolved
+# to its binding, and each binding's symbolic key.
+
+# The symbol-table names of a function's child scopes that hold its locals: generator expressions and lambdas (list,
+# set and dict comprehensions are inlined into the function under Python 3.15, PEP 709).
+CHILD_SCOPE_NAMES = ("<genexpr>", "<lambda>")
+
+LAMBDA_SCOPE_NAME = "<lambda>"
+
+
+@dataclasses.dataclass(frozen=True, order=True)
+class Binding:
+    """One Python binding, named by its before-side spellings: a module-level name (scope ()), a class member or a
+    nested def or class (scope the path to its class or function; holder -1), or a parameter or local of the function
+    at scope (holder its binding scope's index among the function's scopes: 0 the function's own, 1… its
+    generator-expression and lambda child scopes in source order)."""
+
+    module: str
+    scope: tuple[str, ...]
+    name: str
+    holder: int = -1
+
+
+@dataclasses.dataclass(frozen=True)
+class PyModule:
+    """One tracked module: its repo-relative path, its tree and its symbol table."""
+
+    module: str
+    path: str
+    tree: ast.Module
+    table: symtable.SymbolTable
+
+
+def module_of_path(path: str) -> str:
+    """The dotted module of a repo-relative .py path; a package's __init__.py is the package."""
+    parts = path.removesuffix(".py").split("/")
+    if parts[-1] == "__init__" and len(parts) > 1:
+        parts.pop()
+    return ".".join(parts)
+
+
+def index_modules(sources: dict[str, str]) -> dict[str, PyModule]:
+    """Every .py path of sources indexed by its dotted module."""
+    index: dict[str, PyModule] = {}
+    for path in sorted(sources):
+        if not path.endswith(".py"):
+            continue
+        name = module_of_path(path)
+        text = sources[path]
+        index[name] = PyModule(name, path, ast.parse(text, path), symtable.symtable(text, path, "exec"))
+    return index
+
+
+def _named_children(table: symtable.SymbolTable, name: str) -> list[symtable.SymbolTable]:
+    """The class and function scopes table declares as name (a def or class statement), in source order."""
+    return [
+        c
+        for c in table.get_children()
+        if c.get_name() == name and c.get_type() in (symtable.SymbolTableType.CLASS, symtable.SymbolTableType.FUNCTION)
+    ]
+
+
+def _scope_table(top: symtable.SymbolTable, scope: tuple[str, ...]) -> symtable.SymbolTable | None:
+    """The class or function scope at a dotted scope path; the first one when a name is declared more than once."""
+    table = top
+    for name in scope:
+        found = _named_children(table, name)
+        if not found:
+            return None
+        table = found[0]
+    return table
+
+
+def _binding_scopes(function: symtable.SymbolTable) -> list[symtable.SymbolTable]:
+    """The function's own scope, then its generator-expression and lambda child scopes (at any depth through such
+    scopes) in source order."""
+    scopes = [function]
+    pending = [c for c in reversed(function.get_children()) if c.get_name() in CHILD_SCOPE_NAMES]
+    while pending:
+        child = pending.pop()
+        scopes.append(child)
+        pending.extend(c for c in reversed(child.get_children()) if c.get_name() in CHILD_SCOPE_NAMES)
+    return scopes
+
+
+def _binds(table: symtable.SymbolTable, holder: int, name: str) -> bool:
+    """Whether the scope binds name as a parameter or local; a nested def or class in the function's own scope is a
+    path element of its own, not a local."""
+    try:
+        symbol = table.lookup(name)
+    except KeyError:
+        return False
+    if holder == 0 and _named_children(table, name):
+        return False
+    return symbol.is_parameter() or symbol.is_local()
+
+
+def _is_member(table: symtable.SymbolTable, module: PyModule, scope: tuple[str, ...], name: str) -> bool:
+    """Whether the class at scope defines name: a def, class-body assignment or annotation, or self.name = … in one of
+    its methods."""
+    try:
+        symbol = table.lookup(name)
+    except KeyError:
+        symbol = None
+    if symbol is not None and (symbol.is_assigned() or symbol.is_annotated() or symbol.is_imported()):
+        return True
+    return name in _instance_attributes(module.tree, scope)
+
+
+def _instance_attributes(tree: ast.Module, scope: tuple[str, ...]) -> set[str]:
+    """The names a method of the class at scope assigns as <first parameter>.<name>."""
+    body: list[ast.stmt] = tree.body
+    found: ast.ClassDef | None = None
+    for name in scope:
+        found = None
+        for statement in body:
+            if isinstance(statement, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and statement.name == name:
+                found = statement if isinstance(statement, ast.ClassDef) else None
+                body = statement.body
+                break
+    names: set[str] = set()
+    if found is None:
+        return names
+    for method in found.body:
+        if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) or not method.args.args:
+            continue
+        receiver = method.args.args[0].arg
+        for node in ast.walk(method):
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.ctx, ast.Store)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == receiver
+            ):
+                names.add(node.attr)
+    return names
+
+
+def _resolve_scoped(module: PyModule, scope: tuple[str, ...]) -> Binding | None:
+    """name, Class.member, func.inner and Class.method.inner."""
+    parent_scope, name = scope[:-1], scope[-1]
+    parent = _scope_table(module.table, parent_scope)
+    if parent is None:
+        return None
+    if parent.get_type() == symtable.SymbolTableType.MODULE:
+        try:
+            symbol = parent.lookup(name)
+        except KeyError:
+            return None
+        bound = symbol.is_assigned() or symbol.is_imported() or bool(_named_children(parent, name))
+        return Binding(module.module, (), name) if bound else None
+    if parent.get_type() == symtable.SymbolTableType.CLASS:
+        bound = _is_member(parent, module, parent_scope, name)
+    else:
+        bound = bool(_named_children(parent, name))
+    return Binding(module.module, parent_scope, name) if bound else None
+
+
+def _resolve_local(module: PyModule, entry: PyRename) -> tuple[Binding | None, str]:
+    """<scope path>#local[@k]: the binding, or the refusal (without its py[<i>]: prefix)."""
+    path = entry.path
+    function = _scope_table(module.table, path.scope)
+    if function is None or function.get_type() != symtable.SymbolTableType.FUNCTION or path.member:
+        return None, ""
+    scopes = _binding_scopes(function)
+    holders = [h for h, table in enumerate(scopes) if _binds(table, h, path.local)]
+    if path.ordinal == 0 and len(holders) > 1:
+        return None, f"{entry.object} names {len(holders)} objects; add @1 … @{len(holders)}"
+    if path.ordinal > 0 and path.ordinal <= len(holders):
+        holder = holders[path.ordinal - 1]
+    elif path.ordinal == 0 and len(holders) == 1:
+        holder = holders[0]
+    else:
+        return None, ""
+    table = scopes[holder]
+    if table.get_name() == LAMBDA_SCOPE_NAME and table.lookup(path.local).is_parameter():
+        key = f"{entry.module}:{entry.object}"
+        return None, f"{key} is a lambda parameter; lambda parameters are not renamed this sprint"
+    return Binding(module.module, path.scope, path.local, holder), ""
+
+
+def resolve_entries(index: dict[str, PyModule], rmap: RenameMap) -> tuple[list[tuple[int, Binding]], list[str]]:
+    """Every py[] entry resolved to its binding, by entry index, and the refusals (design note §3.3, §3.5)."""
+    resolved: list[tuple[int, Binding]] = []
+    refused: list[str] = []
+    for i, entry in enumerate(rmap.py):
+        module = index.get(entry.module)
+        binding: Binding | None = None
+        message = ""
+        if module is not None and entry.path.has_local:
+            binding, message = _resolve_local(module, entry)
+        elif module is not None and not entry.path.member:
+            binding = _resolve_scoped(module, entry.path.scope)
+        if message:
+            refused.append(f"py[{i}]: {message}")
+        elif binding is None:
+            refused.append(f"py[{i}]: {entry.module} has no object {entry.object}")
+        else:
+            resolved.append((i, binding))
+    return resolved, refused
+
+
+def binding_key(index: dict[str, PyModule], binding: Binding, spellings: dict[Binding, str]) -> str:
+    """The binding's symbolic key, every element spelled under spellings (binding → new spelling; empty on the after
+    side) and a local's @k counted over the new spellings: <module>:<name>, <module>:<Class>.<member>,
+    <module>:<scope path>#<local>@<k>."""
+    path = [
+        spellings.get(Binding(binding.module, binding.scope[:i], name), name) for i, name in enumerate(binding.scope)
+    ]
+    spelled = spellings.get(binding, binding.name)
+    if binding.holder < 0:
+        return f"{binding.module}:{'.'.join([*path, spelled])}"
+    function = _scope_table(index[binding.module].table, binding.scope)
+    if function is None:
+        raise ValueError(f"no function scope {binding.module}:{'.'.join(binding.scope)}")
+    scopes = _binding_scopes(function)
+    ordinal = 1
+    for holder in range(binding.holder):
+        names = [s.get_name() for s in scopes[holder].get_symbols() if _binds(scopes[holder], holder, s.get_name())]
+        local = Binding(binding.module, binding.scope, "", holder)
+        if any(spellings.get(dataclasses.replace(local, name=n), n) == spelled for n in names):
+            ordinal += 1
+    return f"{binding.module}:{'.'.join(path)}#{spelled}@{ordinal}"

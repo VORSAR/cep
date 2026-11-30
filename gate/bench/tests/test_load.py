@@ -8,7 +8,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 from gate import wait
@@ -355,15 +354,18 @@ class Timing(Base):
         hang: tuple[str, ...] = (),
         go_timeout: tuple[str, ...] = (),
         exit_code: int = 0,
+        slow_start_s: float = 0,
     ) -> dict[str, str]:
         """A fake go that logs its argv, then prints the -json text for the test its `-run ^<Test>$` names; a test in
-        `hang` blocks until stopped; a test in `go_timeout` blocks until its -timeout, then panics as go test does."""
+        `hang` blocks until stopped; a test in `go_timeout` blocks until its -timeout, then panics as go test does.
+        With slow_start_s it first spends that long starting, as a go on a loaded machine does."""
         panics = {
             test: event("run", test) + event("output", None, "panic: test timed out\n") + event("fail")
             for test in go_timeout
         }
         body = (
-            "import os, signal, sys\n"
+            "import os, signal, sys, time\n"
+            f"time.sleep({slow_start_s!r})\n"
             "args = sys.argv[1:]\n"
             "test = args[args.index('-run') + 1].strip('^$')\n"
             f"with open({self.log!r}, 'a', encoding='utf-8') as f:\n"
@@ -441,20 +443,22 @@ class Timing(Base):
         self.assertEqual(self.running_fakes(), [], out)
 
     def test_a_hung_first_entry_spends_only_its_cap_and_the_next_still_runs(self):
+        # Each fake go starts 3 s late, as one on a loaded machine does: the cap must decide whatever the machine's
+        # speed, so nothing here bounds the time taken (testing.md rule 2); --wall 70 only breaks a hang (rule 1).
         path = self.timing_file([("p", "TestA", 1), ("p", "TestB", 1)], {"TestA": 2})
-        env = self.fake_per_test({"TestB": passes("TestB", 1)}, go_timeout=("TestA",))
-        start = time.monotonic()
+        env = self.fake_per_test({"TestB": passes("TestB", 1)}, go_timeout=("TestA",), slow_start_s=3)
         # --wall 70: the time left less the 60 s margin (10 s) is above TestA's cap, so the cap is what decides.
         code, out = self.load(["--hogs", "0", "--wall", "70", "--timing", path], env)
-        took = time.monotonic() - start
         self.assertEqual(code, 1, out)
-        self.assertIn("p TestB: 1/1 under load (hogs 0)\n", out)  # the witness: the entry after the hang ran
-        (failure,) = self.failed(out)
-        self.assertRegex(failure, r"^failed: p TestA: (killed by the wall clock after [0-9.]+ s|0/1 under load)$")
-        self.assertIn("\n  panic: test timed out\n", out)  # go's own panic came first
-        self.assertLess(took, 8, out)  # TestA spent its 2 s cap, not the 10 s the time left would give it
         first = self.logged()[0]
-        self.assertIn(" -run ^TestA$ -timeout 2s ", first)  # min(timeout_s 2, left - 60 = 10)
+        self.assertIn(" -run ^TestA$ -timeout 2s ", first)  # min(timeout_s 2, left - 60 = 10): the cap was passed
+        # TestA's wall clock is the time left (min(70, 2 + 60 + 60)), and the fake ends at its own -timeout, so the
+        # failure is go's own and never "killed by the wall clock" (which would also leave TestB not run).
+        self.assertEqual(self.failed(out), ["failed: p TestA: 0/1 under load"], out)
+        lines = out.splitlines()
+        at = lines.index("p TestA: 0/1 under load (hogs 0)")
+        self.assertEqual(lines[at + 2], "  panic: test timed out", out)  # go's own panic came first in TestA's tail
+        self.assertIn("p TestB: 1/1 under load (hogs 0)\n", out)  # the witness: the entry after the hang ran
         self.assertEqual(self.running_fakes(), [], out)
 
     def test_each_entry_prints_its_wall(self):
