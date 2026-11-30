@@ -40,8 +40,11 @@ const countedShape = "package p\n\ntype Stats struct{ N int }\n\ntype Counted in
 func TestLinkConcreteMethodMissesModuleInterfaceRefused(t *testing.T) {
 	t.Parallel()
 	refused, linked := linkVerdict(t, []string{"T.Stats", "Snapshot"}, "p/a.go", countedShape)
-	wantLinkLines(t, "refused", refused, []string{"go[0]: example.com/m/p.T.Stats is linked to " +
-		"example.com/m/p.Counted.Stats (T satisfies Counted); add it to the map with the same to"})
+	wantLinkLines(t, "refused", refused, []string{
+		"go[0]: example.com/m/p.T.Stats is linked to example.com/m/p.Counted.Stats (T satisfies Counted); add it " +
+			"to the map with the same to",
+		"go[0]: example.com/m/p.T.Stats → Snapshot makes T stop satisfying Counted, tested at p/a.go:16",
+	})
 	wantLinkLines(t, "linked", linked, nil)
 }
 
@@ -68,6 +71,8 @@ func TestLinkFlushThroughWriterAssertionRefused(t *testing.T) {
 			"(*Recorder satisfies interface{Flush() error}); add it to the map with the same to",
 		"go[0]: example.com/m/p.Recorder.Flush is linked to interface{Flush() error} outside the module " +
 			"(asserted on io.Writer at p/a.go:8); a type the module does not own can be asked for Flush",
+		"go[0]: example.com/m/p.Recorder.Flush → Drain makes *Recorder stop satisfying interface{Flush() error}, " +
+			"tested at p/a.go:8",
 	})
 }
 
@@ -127,5 +132,125 @@ func TestLinkEmbeddedInterfaceMethodAllowed(t *testing.T) {
 	wantLinkLines(t, "refused", refused, nil)
 	wantLinkLines(t, "linked", linked, []string{
 		"linked example.com/m/p.T.Do -> Run", "linked example.com/m/p.Inner.Do -> Run",
+	})
+}
+
+// noTimersShape is case 12's shape (G6-21's NoTimers, embedded in plan's state and twState), one by pointer.
+const noTimersShape = "package p\n\ntype NoTimers struct{}\n\ntype state struct {\n\tNoTimers\n\tn int\n}\n\n" +
+	"type twState struct {\n\t*NoTimers\n}\n\n" +
+	"func F(s state, w twState) (NoTimers, *NoTimers) { return s.NoTimers, w.NoTimers }\n"
+
+func TestLinkEmbeddedTypeFieldsListedAllowed(t *testing.T) {
+	t.Parallel()
+	refused, linked := linkVerdict(t, []string{"NoTimers", "Quiet", "state.NoTimers", "Quiet",
+		"twState.NoTimers", "Quiet"}, "p/a.go", noTimersShape)
+	wantLinkLines(t, "refused", refused, nil)
+	wantLinkLines(t, "linked", linked, []string{
+		"linked example.com/m/p.state.NoTimers -> Quiet", "linked example.com/m/p.twState.NoTimers -> Quiet",
+	})
+}
+
+func TestLinkLinkedEmbeddedFieldMissingRefused(t *testing.T) {
+	t.Parallel()
+	refused, linked := linkVerdict(t, []string{"NoTimers", "Quiet"}, "p/a.go", noTimersShape)
+	wantLinkLines(t, "refused", refused, []string{
+		"go[0]: example.com/m/p.NoTimers is linked to example.com/m/p.state.NoTimers (embedded in state); " +
+			"add it to the map with the same to",
+		"go[0]: example.com/m/p.NoTimers is linked to example.com/m/p.twState.NoTimers (embedded in twState); " +
+			"add it to the map with the same to",
+	})
+	wantLinkLines(t, "linked", linked, nil)
+	refused, linked = linkVerdict(t, []string{"NoTimers", "Quiet", "state.NoTimers", "Calm",
+		"twState.NoTimers", "Quiet"}, "p/a.go", noTimersShape)
+	wantLinkLines(t, "refused (another to)", refused, []string{
+		"go[0]: example.com/m/p.NoTimers is linked to example.com/m/p.state.NoTimers (embedded in state); " +
+			"add it to the map with the same to",
+	})
+	wantLinkLines(t, "linked (another to)", linked, []string{"linked example.com/m/p.twState.NoTimers -> Quiet"})
+}
+
+// sourceShape opens every rule 6 shape: a module interface the assertions are made on, so no assertion is on an
+// outside or empty operand (§2.5 step 5 (b)).
+const sourceShape = "package p\n\ntype Source interface{ Kind() int }\n\n"
+
+// assertedShape asserts v.(<iface>) at line 4 of its own text.
+func assertedShape(iface string) string {
+	return "func F(v Source) bool {\n\t_, ok := v.(" + iface + ")\n\treturn ok\n}\n"
+}
+
+// labelerShape: Labeler (line 5) wants Label; T (line 7) has Name.
+const labelerShape = sourceShape + "type Labeler interface{ Label() string }\n\ntype T struct{}\n\n" +
+	"func (T) Name() string { return \"t\" }\n\n"
+
+func TestLinkNewNameSatisfiesModuleInterfaceRefused(t *testing.T) {
+	t.Parallel()
+	refused, _ := linkVerdict(t, []string{"T.Name", "Label"}, "p/a.go", labelerShape+assertedShape("Labeler"))
+	wantLinkLines(t, "refused", refused, []string{
+		"go[0]: example.com/m/p.T.Name → Label makes T satisfy Labeler, tested at p/a.go:12"})
+	refused, _ = linkVerdict(t, []string{"T.Name", "Label"}, "p/a.go", labelerShape)
+	wantLinkLines(t, "refused (no site)", refused, []string{
+		"go[0]: example.com/m/p.T.Name → Label makes T satisfy Labeler, tested at nowhere"})
+}
+
+// namerShape: Namer (line 5) wants Name; T (line 7) has it.
+const namerShape = sourceShape + "type Namer interface{ Name() string }\n\ntype T struct{}\n\n" +
+	"func (T) Name() string { return \"t\" }\n\n"
+
+func TestLinkNewNameLosesModuleInterfaceRefused(t *testing.T) {
+	t.Parallel()
+	refused, _ := linkVerdict(t, []string{"T.Name", "Title"}, "p/a.go", namerShape+assertedShape("Namer"))
+	wantLinkLines(t, "refused", refused, []string{
+		"go[0]: example.com/m/p.T.Name is linked to example.com/m/p.Namer.Name (T satisfies Namer); add it to " +
+			"the map with the same to",
+		"go[0]: example.com/m/p.T.Name → Title makes T stop satisfying Namer, tested at p/a.go:12",
+	})
+}
+
+func TestLinkMethodKeepsSatisfactionSetAllowed(t *testing.T) {
+	t.Parallel()
+	refused, linked := linkVerdict(t, []string{"T.Name", "Title", "Namer.Name", "Title"},
+		"p/a.go", namerShape+assertedShape("Namer"))
+	wantLinkLines(t, "refused", refused, nil)
+	wantLinkLines(t, "linked", linked, []string{
+		"linked example.com/m/p.Namer.Name -> Title", "linked example.com/m/p.T.Name -> Title",
+	})
+}
+
+func TestLinkPromotedMethodSatisfiesInterfaceRefused(t *testing.T) {
+	t.Parallel()
+	refused, _ := linkVerdict(t, []string{"T.Name", "Label"}, "p/a.go", sourceShape+
+		"type Labeler interface {\n\tLabel() string\n\tKind() int\n}\n\ntype T struct{}\n\n"+
+		"func (T) Name() string { return \"t\" }\n\ntype E struct{ T }\n\nfunc (E) Kind() int { return 1 }\n\n"+
+		assertedShape("Labeler"))
+	wantLinkLines(t, "refused", refused, []string{
+		"go[0]: example.com/m/p.T.Name → Label makes E satisfy Labeler, tested at p/a.go:19"})
+}
+
+// nr1Shape is NR-1's shape: Labeler.Label and T.Label, a third type U with the method other (line 13), asserted at
+// line 16 and converted at line 20.
+func nr1Shape(other string) string {
+	return sourceShape + "type Labeler interface{ Label() string }\n\ntype T struct{}\n\n" +
+		"func (T) Label() string { return \"t\" }\n\ntype U struct{}\n\n" +
+		"func (U) " + other + "() string { return \"u\" }\n\n" + assertedShape("Labeler") + "\nvar _ = Labeler(T{})\n"
+}
+
+func TestLinkInterfaceMethodOntoUnlinkedTypesMethodRefused(t *testing.T) {
+	t.Parallel()
+	refused, linked := linkVerdict(t, []string{"Labeler.Label", "Name", "T.Label", "Name"}, "p/a.go", nr1Shape("Name"))
+	wantLinkLines(t, "refused", refused, []string{
+		"go[0]: example.com/m/p.Labeler.Label → Name makes U satisfy Labeler, tested at p/a.go:16",
+		"go[0]: example.com/m/p.Labeler.Label → Name makes U satisfy Labeler, tested at p/a.go:20",
+	})
+	wantLinkLines(t, "linked", linked, []string{
+		"linked example.com/m/p.T.Label -> Name", "linked example.com/m/p.Labeler.Label -> Name",
+	})
+}
+
+func TestLinkInterfaceMethodNoOtherSatisfierAllowed(t *testing.T) {
+	t.Parallel()
+	refused, linked := linkVerdict(t, []string{"Labeler.Label", "Name", "T.Label", "Name"}, "p/a.go", nr1Shape("Title"))
+	wantLinkLines(t, "refused", refused, nil)
+	wantLinkLines(t, "linked", linked, []string{
+		"linked example.com/m/p.T.Label -> Name", "linked example.com/m/p.Labeler.Label -> Name",
 	})
 }

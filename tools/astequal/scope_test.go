@@ -180,3 +180,39 @@ func TestScopeNotNamedByExampleAllowed(t *testing.T) {
 		"p/a_test.go", "package p\n\nfunc ExampleFG() { F() }\n\nfunc Example_other() {}\n\nfunc Examples() {}\n")
 	wantScopeRefusals(t, got, nil)
 }
+
+// scopeVerdictAt type-checks the pairs and returns scopeRefusals for one entry (object → to of package
+// example.com/m/p) whose target is the object declared at file:line:col, for a key the resolver does not take: a
+// member of a type literal inside a function, <Decl>#<k>.<M>.
+func scopeVerdictAt(t *testing.T, object, to, at string, pairs ...string) []string {
+	t.Helper()
+	c := checkedModule(t, pairs...)
+	m := &renameMap{goNames: []goRename{{pkg: pkgP, object: object, path: parseObject(object), to: to}}}
+	obj := declaredObjectAt(t, c, at)
+	targets := []target{{entry: 0, id: c.objectID(obj), obj: obj}}
+	return scopeRefusals(c, m, targets, newSpellings(targets, m))
+}
+
+// anonymousStructShape declares an anonymous struct inside F, its fields a (p/a.go:4:16) and b.
+const anonymousStructShape = "package p\n\nfunc F() int {\n\tvar x struct{ a, b int }\n\treturn x.a + x.b\n}\n"
+
+func TestScopeAnonymousStructFieldOntoSiblingRefused(t *testing.T) {
+	t.Parallel()
+	wantScopeRefusals(t, scopeVerdictAt(t, "F#1.a", "b", "p/a.go:4:16", "p/a.go", anonymousStructShape),
+		[]string{"go[0]: struct{a int; b int}.b already exists (p/a.go:4)"})
+	got := scopeVerdictAt(t, "G#1.M", "N", "p/a.go:3:21",
+		"p/a.go", "package p\n\nfunc G(y interface{ M(); N() }) { y.M() }\n")
+	wantScopeRefusals(t, got, []string{"go[0]: interface{M(); N()}.N already exists (p/a.go:3)"})
+}
+
+func TestScopeAnonymousStructFieldAllowed(t *testing.T) {
+	t.Parallel()
+	wantScopeRefusals(t, scopeVerdictAt(t, "F#1.a", "c", "p/a.go:4:16", "p/a.go", anonymousStructShape), nil)
+}
+
+func TestScopeNestedAnonymousStructFieldOntoSiblingRefused(t *testing.T) {
+	t.Parallel()
+	got := scopeVerdict(t, []string{"T.outer.inner", "other"},
+		"p/a.go", "package p\n\ntype T struct{ outer struct{ inner, other int } }\n")
+	wantScopeRefusals(t, got, []string{"go[0]: struct{inner int; other int}.other already exists (p/a.go:3)"})
+}
