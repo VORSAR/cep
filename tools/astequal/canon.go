@@ -129,13 +129,29 @@ var (
 	}
 )
 
-// file keys every top-level declaration of one file.
+// file keys every top-level declaration of one file: it parses the file, then keys its tree.
 func (side *sideState) file(name string, body []byte) error {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, name, body, parser.ParseComments|parser.SkipObjectResolution)
+	file, fset, err := parse(name, body)
 	if err != nil {
 		return err
 	}
+	side.parsed(name, fset, file, len(body))
+	return nil
+}
+
+// parse reads one file's syntax tree with its comments, which carry the //go: directives.
+func parse(name string, body []byte) (*ast.File, *token.FileSet, error) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, name, body, parser.ParseComments|parser.SkipObjectResolution)
+	if err != nil {
+		return nil, nil, err
+	}
+	return file, fset, nil
+}
+
+// parsed keys every top-level declaration of one parsed file; size is the file's length in bytes, which bounds its
+// trailing directives.
+func (side *sideState) parsed(name string, fset *token.FileSet, file *ast.File, size int) {
 	build, directives := fileDirectives(file)
 	ctx := fileContext(name, file.Name.Name, build)
 	heads := side.heads[path.Dir(name)]
@@ -172,11 +188,10 @@ func (side *sideState) file(name string, body []byte) error {
 		}
 		side.out[key] = text
 	}
-	end := token.Pos(fset.File(file.Pos()).Base() + len(body) + 1)
+	end := token.Pos(fset.File(file.Pos()).Base() + size + 1)
 	if trailing := directivesBefore(directives, prev, end); trailing != "" {
 		heads["trailing "+trailing] = true
 	}
-	return nil
 }
 
 // addImport adds one import's text to its key's set: two files of one context that import one package count once.
