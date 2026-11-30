@@ -8,8 +8,12 @@ import faulthandler
 import io
 import json
 import os
+import signal
+import subprocess
+import sys
 import tempfile
 import unittest
+from collections.abc import Sequence
 
 from gate.bench import gorun, renameledger
 
@@ -72,6 +76,19 @@ def _table(sidecar: dict, disposition: dict[str, str] | None = None, old_new: di
     return "# t\n\n" + HEADER + "".join(lines) + "\n## Next\n"
 
 
+def _golden_world(golden: str, dirs: Sequence[str] = (".",)) -> dict[str, str]:
+    """A copy of tools/apipartition, a registry whose apidiff row's command names dirs, and api/exports.golden."""
+    with open(os.path.join(REPO, "tools", "apipartition", "main.go"), encoding="utf-8") as f:
+        apipartition = f.read()
+    command = ["python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/apidiff.py", *dirs]
+    registry = {"schema": 1, "rows": [{"id": "lawdelta", "command": ["x"]}, {"id": "apidiff", "command": command}]}
+    return {
+        "tools/apipartition/main.go": apipartition,
+        "gate/registry.json": json.dumps(registry),
+        "api/exports.golden": golden,
+    }
+
+
 class Repo:
     """A git repository in its own temp dir; commits carry a fixed author, committer and date, and no global config."""
 
@@ -109,11 +126,45 @@ class Repo:
         return self.git("rev-parse", "HEAD").strip()
 
 
-def _ledger(repo: str, base: str, head: str, through: str) -> tuple[int, list[str]]:
-    """main run with repo as the working directory; its exit code and its lines without the prefix."""
+def _fake_astequal(directory: str, lines: Sequence[str], code: int) -> str:
+    """An executable standing in for the Go proof's binary: it appends its working directory and arguments to
+    <directory>/calls.jsonl, prints lines and exits with code."""
+    path, calls = os.path.join(directory, "astequal"), os.path.join(directory, "calls.jsonl")
+    body = (
+        f"#!{sys.executable} -IB\n"
+        "import json, os, sys\n"
+        f"with open({calls!r}, 'a', encoding='utf-8') as f:\n"
+        "    f.write(json.dumps([os.getcwd(), sys.argv[1:]]) + '\\n')\n"
+        f"for line in {list(lines)!r}:\n"
+        "    print(line)\n"
+        f"sys.exit({code})\n"
+    )
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(body)
+    os.chmod(path, 0o755)
+    return path
+
+
+def _calls(astequal: str) -> list[list]:
+    """The fake's calls, [working directory, arguments] each; none when it never ran."""
+    path = os.path.join(os.path.dirname(astequal), "calls.jsonl")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f]
+
+
+def _ledger(repo: str, base: str, head: str, through: str, astequal: str | None = None) -> tuple[int, list[str]]:
+    """main run with repo as the working directory; its exit code and its lines without the prefix. Without astequal,
+    a fake whose projection agrees (exit 0, no lines). main installs its own SIGTERM handler; the test's is restored."""
     out = io.StringIO()
-    with contextlib.chdir(repo), contextlib.redirect_stdout(out):
-        code = renameledger.main([base, head, "--through", through])
+    previous = signal.getsignal(signal.SIGTERM)
+    try:
+        with tempfile.TemporaryDirectory() as fakes, contextlib.chdir(repo), contextlib.redirect_stdout(out):
+            binary = astequal or _fake_astequal(fakes, [], 0)
+            code = renameledger.main([base, head, "--through", through, "--astequal", binary])
+    finally:
+        signal.signal(signal.SIGTERM, previous)
     return code, [line.removeprefix(renameledger.PREFIX) for line in out.getvalue().splitlines()]
 
 
@@ -278,6 +329,14 @@ class Adapter(unittest.TestCase):
         self.assertEqual(cm.exception.code, 2)
         self.assertTrue(out.getvalue().startswith("renameledger: error: internal error: ArgumentError"), out.getvalue())
 
+    def test_astequal_is_required(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as cm:
+            renameledger.main(["a", "b", "--through", "W1"])
+        self.assertEqual(cm.exception.code, 2)
+        want = "renameledger: error: internal error: ArgumentError: the following arguments are required: --astequal"
+        self.assertEqual(out.getvalue(), want + "\n")
+
     def test_repo_is_the_working_directory(self) -> None:
         # DA-10: git runs in the working directory, never in the script's own tree. This repo's HEAD sidecar lacks
         # G6-41, which the script tree's HEAD has: the finding is the witness that the working directory was read.
@@ -286,9 +345,8 @@ class Adapter(unittest.TestCase):
         sidecar["rows"] = [r for r in sidecar["rows"] if r["id"] != "G6-41"]
         with tempfile.TemporaryDirectory() as tmp:
             repo = Repo(tmp)
-            repo.commit(
-                "base", {"go.mod": GO_MOD, renameledger.SIDECAR: json.dumps(sidecar), renameledger.TABLE: table}
-            )
+            sidecar_files = {renameledger.SIDECAR: json.dumps(sidecar), renameledger.TABLE: table}
+            repo.commit("base", {"go.mod": GO_MOD, **sidecar_files, **_golden_world("")})
             code, out = _ledger(tmp, "HEAD", "HEAD", "W1")
         self.assertEqual((code, out), (1, ["id G6-41 missing", "table G6-41 not in the sidecar"]))
 
@@ -310,9 +368,10 @@ def _map_of(commit: str, *rows: dict) -> str:
 
 
 def _base(repo: Repo, sidecar: dict, files: dict[str, str] | None = None) -> str:
-    """The base commit: go.mod (check 5 runs `go list ./...` at base and head), the sidecar, the table and files."""
+    """The base commit: go.mod (check 5 runs `go list ./...` at base and head), the sidecar, the table, the golden's
+    world (check 4 runs apipartition at head) and files."""
     sidecar_files = {renameledger.SIDECAR: json.dumps(sidecar), renameledger.TABLE: _table(sidecar)}
-    return repo.commit("base", {"go.mod": GO_MOD, **sidecar_files, **(files or {})})
+    return repo.commit("base", {"go.mod": GO_MOD, **sidecar_files, **_golden_world(""), **(files or {})})
 
 
 GO_181 = '{"lang":"go","object":"old5x181","pkg":"github.com/vorsar/cep","to":"n5x181"}'
@@ -564,6 +623,123 @@ class ImportPathsListed(unittest.TestCase):
         self.assertEqual(len(out), 1, out)
         self.assertTrue(out[0].startswith("error: go list ./... at HEAD: exit 1: "), out)
         self.assertIn("b.go", out[0])
+
+
+GOLDEN_CEILING_S = 300  # two throwaway worktrees, two `go list ./...` runs and one `go run` per ledger run
+PUBLIC = "package cep\n\nfunc Open() {}\n\nfunc Close() {}\n"
+# What apipartition writes for PUBLIC, by its header's rule: one `<package> <ident> <kind> <signature>` line per
+# exported declaration, sorted.
+PUBLIC_GOLDEN = "cep Close func func Close()\ncep Open func func Open()\n"
+
+
+class ProjectedGolden(unittest.TestCase):
+    """Check 4: the Go proof's projection of the base golden through the sidecar equals the head golden, and the head
+    golden is what apipartition --write writes at head."""
+
+    def setUp(self) -> None:
+        faulthandler.dump_traceback_later(GOLDEN_CEILING_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+
+    def _project(self, lines: Sequence[str], code: int, golden: str = "") -> tuple[int, list[str], list[list], str]:
+        """The ledger over a base and one map commit (G5-181, W1), with a fake astequal printing lines and exiting
+        with code, and a head golden over PUBLIC; the exit, the lines, the fake's calls and the argv it should have
+        had, its working directory first (the repo's real path)."""
+        sidecar, by = _git_world(("G5-181",))
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as fakes:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar, {"cep.go": PUBLIC, **_golden_world(golden or PUBLIC_GOLDEN)})
+            repo.commit("rename a", {MAPS + "TG-1.json": _map_of("rename a", by["G5-181"])})
+            astequal = _fake_astequal(fakes, lines, code)
+            code, out = _ledger(tmp, base, "HEAD", "W1", astequal)
+            want = [os.path.realpath(tmp), ["-project-golden", "docs/sprints/s1-1c-12-renames.json", base, "HEAD"]]
+            return code, out, _calls(astequal), want
+
+    def test_projected_golden_same_spelled_other_object_passes(self) -> None:
+        # The fake stands for a projection that renamed one object and left a same-spelled other alone: exit 0. The
+        # witness that check 4 had its chance: the proof ran once, in the repo, on the sidecar, base and head.
+        code, out, calls, want = self._project([], 0)
+        self.assertEqual((code, out), (0, []))
+        self.assertEqual([[os.path.realpath(cwd), argv] for cwd, argv in calls], [want])
+
+    def test_projected_golden_missing_entry_is_named(self) -> None:
+        line = "astequal: golden: entry missing cep Renamed func func Renamed()"
+        code, out, _, _ = self._project([line], 1)
+        self.assertEqual((code, out), (1, ["golden: entry missing cep Renamed func func Renamed()"]))
+
+    def test_planted_extra_golden_entry_is_named(self) -> None:
+        lines = ["astequal: golden: entry extra cep Planted func func Planted()", "astequal: golden: entry extra cep Z"]
+        code, out, _, _ = self._project(lines, 1)
+        self.assertEqual(
+            (code, out), (1, ["golden: entry extra cep Planted func func Planted()", "golden: entry extra cep Z"])
+        )
+
+    def test_projection_refused_exits_2(self) -> None:
+        code, out, _, _ = self._project(["astequal: refused: the sidecar does not type-check"], 2)
+        self.assertEqual(
+            (code, out),
+            (2, ["error: astequal -project-golden: exit 2: astequal: refused: the sidecar does not type-check"]),
+        )
+
+    def test_golden_not_regenerated_is_named(self) -> None:
+        # The committed golden lacks Close's entry; the projection (the fake) agrees with it, apipartition does not.
+        code, out, _, _ = self._project([], 0, golden="cep Open func func Open()\n")
+        self.assertEqual((code, out), (1, ["golden: not what apipartition --write writes"]))
+
+    def test_golden_regenerated_passes(self) -> None:
+        # The witness first: the same world with Close's entry dropped from the golden is named; whole, it passes.
+        dropped = self._project([], 0, golden="cep Open func func Open()\n")[:2]
+        self.assertEqual(dropped, (1, ["golden: not what apipartition --write writes"]))
+        self.assertEqual(self._project([], 0, golden=PUBLIC_GOLDEN)[:2], (0, []))
+
+
+class Stop(unittest.TestCase):
+    """A SIGTERM to the ledger stops the child it is running, then the ledger exits 2 naming the stop."""
+
+    def setUp(self) -> None:
+        faulthandler.dump_traceback_later(GOLDEN_CEILING_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+
+    def test_term_stops_the_projection_and_exits_2(self) -> None:
+        sidecar, by = _git_world(("G5-181",))
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as fakes:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar)
+            repo.commit("rename a", {MAPS + "TG-1.json": _map_of("rename a", by["G5-181"])})
+            # The fake proof writes its pid into a FIFO (the test's read waits for it, no polling), then waits for a
+            # signal for ever.
+            ready, fake = os.path.join(fakes, "ready"), os.path.join(fakes, "astequal")
+            os.mkfifo(ready)
+            with open(fake, "w", encoding="utf-8") as f:
+                f.write(
+                    f"#!{sys.executable} -IB\nimport os, signal\nwith open({ready!r}, 'w') as f:\n"
+                    "    f.write(str(os.getpid()))\nwhile True:\n    signal.pause()\n"
+                )
+            os.chmod(fake, 0o755)
+            script = os.path.join(REPO, "gate", "bench", "renameledger.py")
+            argv = [sys.executable, "-I", "-B", script, base, "HEAD", "--through", "W1", "--astequal", fake]
+            log = os.path.join(fakes, "ledger.log")
+            with open(log, "wb") as out:
+                proc = subprocess.Popen(
+                    argv, cwd=tmp, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True
+                )
+            fake_pid = 0
+            try:
+                with open(ready, encoding="utf-8") as f:  # the state waited for: the fake proof is running
+                    fake_pid = int(f.read())
+                proc.send_signal(signal.SIGTERM)
+                code = proc.wait(timeout=60)
+                with self.assertRaises(ProcessLookupError):  # its own session, gone with the ledger's stop
+                    os.killpg(fake_pid, 0)
+            finally:
+                for pgid in (proc.pid, fake_pid):
+                    with contextlib.suppress(ProcessLookupError):
+                        if pgid:
+                            os.killpg(pgid, signal.SIGKILL)
+                proc.wait()
+            with open(log, encoding="utf-8") as f:
+                text = f.read()
+        self.assertEqual(code, 2, text)
+        self.assertEqual(text, "renameledger: error: internal error: Terminated: stopped by SIGTERM\n")
 
 
 class Committed(unittest.TestCase):

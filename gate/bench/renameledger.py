@@ -1,16 +1,21 @@
 """The rename ledger: the sidecar, the table and the maps agree (S1.1c-12 design note v4 §5).
 
-    python3.15 -I -B <proof-worktree>/gate/bench/renameledger.py <base> <head> --through <W1|W2|W3>
+    python3.15 -I -B <proof-worktree>/gate/bench/renameledger.py <base> <head> --through <W1|W2|W3> \
+        --astequal <proof-bin>
 
-run with the repository under test as the working directory (DA-10).
+run with the repository under test as the working directory (DA-10); <proof-bin> is the Go proof's binary built at
+the proof worktree (§3.1: the proof tools run from PR 1's tip).
 
-Checks 1 (ids), 2 (the sidecar against the table), 3 (the maps against the sidecar), 5 (the import paths), 6 (every
-commit) and 7 (scan paths), and the sidecar's `checked` rule (documents only). The sidecar and the table are read at
-<head>; the maps are those added in <base>..<head> under docs/sprints/s1-1c-12-renames/, each read through
-renamecheck.load_map. Check 5 runs `go list ./...` at <base> and at <head>, each in a throwaway worktree, against the
-`packages` moves of the rows whose wave is at most --through. Exit 0 all hold; 1 findings, one line each; 2 an
-unreadable sidecar, table or map (a map load_map refuses), a git or worktree failure, or a `go list` that failed or
-was killed by the wall clock. Check 4 is not built yet; this file does not run it.
+Checks 1 (ids), 2 (the sidecar against the table), 3 (the maps against the sidecar), 5 (the import paths), 4 (the
+projected golden), 6 (every commit) and 7 (scan paths), and the sidecar's `checked` rule (documents only). The sidecar
+and the table are read at <head>; the maps are those added in <base>..<head> under docs/sprints/s1-1c-12-renames/,
+each read through renamecheck.load_map. Check 5 runs `go list ./...` at <base> and at <head>, each in a throwaway
+worktree, against the `packages` moves of the rows whose wave is at most --through. Check 4 runs `<proof-bin>
+-project-golden <sidecar> <base> <head>` in the working directory (its `golden: …` lines are findings), then `go run
+./tools/apipartition --write` over the apidiff row's package directories in a throwaway worktree at <head>: its bytes
+must be api/exports.golden's there. Exit 0 all hold; 1 findings, one line each; 2 an unreadable sidecar, table or
+map (a map load_map refuses), a git or worktree failure, a `go list`, projection or apipartition that failed or was
+killed by the wall clock. A SIGTERM stops every child process before the exit.
 """
 
 import argparse
@@ -19,10 +24,12 @@ import os
 import re
 import signal
 import sys
+import tempfile
 from collections.abc import Mapping, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from gate import term
 from gate.bench import gorun, mutate, renamecheck
 from gate.runner import env
 
@@ -36,6 +43,12 @@ WAVES = ("W1", "W2", "W3")
 MARKER = frozenset({"gate/current-sprint", "gate/sprints.json"})
 GIT_TIMEOUT_S = 60.0
 GO_LIST_TIMEOUT_S = 300.0  # `go list ./...` parses every package; it builds nothing
+PROJECTION_TIMEOUT_S = 600.0  # the Go proof lists and type-checks <base> and reads both goldens
+APIPARTITION_TIMEOUT_S = 300.0  # `go run` builds one stdlib-only command and parses the public packages
+GOLDEN = "api/exports.golden"
+REGISTRY = "gate/registry.json"
+APIDIFF_SCRIPT = "gate/runner/rows/apidiff.py"  # the apidiff row's command: its arguments are the package dirs
+PROOF_PREFIX = "astequal: "
 MODULE = "github.com/vorsar/cep"
 
 IDS = tuple([f"G5-{n}" for n in range(1, 190)] + [f"G6-{n}" for n in range(1, 42)])
@@ -507,6 +520,72 @@ def import_paths(base: str, head: str) -> tuple[list[str], list[str]]:
         raise Unreadable(str(e)) from e
 
 
+def projected_golden(repo: str, astequal: str, base: str, head: str) -> list[str]:
+    """Check 4's projection: the Go proof's `-project-golden` run in repo. Exit 0 → no finding; exit 1 → each of its
+    lines, `astequal: golden: …`, without the `astequal: ` prefix (a line of another form, or none, is Unreadable);
+    exit 2, any other exit, a binary that does not start or a run killed by the wall clock → Unreadable."""
+    argv = [astequal, "-project-golden", SIDECAR, base, head]
+    env_go = {**os.environ, **env.PINNED, "PWD": repo}
+    try:
+        result = gorun.run(argv, cwd=repo, env=env_go, timeout_s=PROJECTION_TIMEOUT_S)
+    except OSError as e:
+        raise Unreadable(f"astequal -project-golden: {astequal}: {e.strerror}") from e
+    if result.timed_out:
+        raise Unreadable("astequal -project-golden: killed by the wall clock")
+    lines = result.stdout.splitlines()
+    if result.exit == 0:
+        return []
+    if result.exit == 1 and lines and all(line.startswith(PROOF_PREFIX + "golden: ") for line in lines):
+        return [line.removeprefix(PROOF_PREFIX) for line in lines]
+    first = (lines or result.stderr.strip().splitlines() or [""])[0]
+    raise Unreadable(f"astequal -project-golden: exit {result.exit}: {first}")
+
+
+def apidiff_dirs(registry: str) -> list[str]:
+    """The package directories of the apidiff row: its command's arguments after apidiff.py."""
+    try:
+        rows = json.loads(registry)["rows"]
+        command = next(r["command"] for r in rows if r.get("id") == "apidiff")
+        dirs = command[command.index(APIDIFF_SCRIPT) + 1 :]
+    except (ValueError, KeyError, TypeError, AttributeError, StopIteration) as e:
+        raise Unreadable(f"{REGISTRY}: no apidiff row whose command runs {APIDIFF_SCRIPT}") from e
+    if not dirs or not all(isinstance(d, str) for d in dirs):
+        raise Unreadable(f"{REGISTRY}: the apidiff row names no package directory")
+    return dirs
+
+
+def _read_bytes(path: str, what: str) -> bytes:
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError as e:
+        raise Unreadable(f"{what}: {e.strerror}") from e
+
+
+def golden_regenerated(head: str) -> list[str]:
+    """Check 4's other half: in a throwaway worktree at head, `go run ./tools/apipartition --write <tmp> <dirs>` with
+    the gate's Go environment (dirs: the apidiff row's, from the registry at head); its bytes must be the golden's."""
+    try:
+        with mutate.Worktrees() as trees, tempfile.TemporaryDirectory(prefix="renameledger-") as tmp:
+            wt = trees.at(head, ())
+            dirs = apidiff_dirs(_read_bytes(os.path.join(wt, REGISTRY), f"{REGISTRY} at {head}").decode("utf-8"))
+            written = os.path.join(tmp, "exports.golden")
+            argv = ["go", "run", "./tools/apipartition", "--write", written, *dirs]
+            env_go = {**os.environ, **env.PINNED, "PWD": wt}
+            result = gorun.run(argv, cwd=wt, env=env_go, timeout_s=APIPARTITION_TIMEOUT_S)
+            if result.timed_out:
+                raise Unreadable(f"apipartition --write at {head}: killed by the wall clock")
+            if result.exit != 0:
+                first = (result.stderr.strip().splitlines() or result.stdout.strip().splitlines() or [""])[0]
+                raise Unreadable(f"apipartition --write at {head}: exit {result.exit}: {first}")
+            same = _read_bytes(written, "apipartition --write") == _read_bytes(
+                os.path.join(wt, GOLDEN), f"{GOLDEN} at {head}"
+            )
+    except mutate.Internal as e:
+        raise Unreadable(str(e)) from e
+    return [] if same else ["golden: not what apipartition --write writes"]
+
+
 def _commits(repo: str, base: str, head: str) -> list[tuple[str, str, list[tuple[str, str]]]]:
     out = []
     for line in _git(repo, "log", "--reverse", "--format=%H%x00%s", f"{base}..{head}").splitlines():
@@ -517,7 +596,7 @@ def _commits(repo: str, base: str, head: str) -> list[tuple[str, str, list[tuple
     return out
 
 
-def run(repo: str, base: str, head: str, through: str) -> list[str]:
+def run(repo: str, base: str, head: str, through: str, astequal: str) -> list[str]:
     rows = parse_sidecar(_git(repo, "show", f"{head}:{SIDECAR}"))
     table = parse_table(_git(repo, "show", f"{head}:{TABLE}"))
     names = _git(repo, "diff", "-z", "--name-only", "--no-renames", "--diff-filter=A", base, head, "--", MAPS)
@@ -544,20 +623,23 @@ def run(repo: str, base: str, head: str, through: str) -> list[str]:
     moves = package_moves(rows, through)
     before, after = import_paths(base, head)
     pairs = [(src, dst) for _, src, dst in moves]
-    return findings + check_move_sources(moves, before, MODULE, base) + check_import_paths(before, after, pairs, MODULE)
+    findings += check_move_sources(moves, before, MODULE, base) + check_import_paths(before, after, pairs, MODULE)
+    return findings + projected_golden(repo, astequal, base, head) + golden_regenerated(head)
 
 
 def main(argv: Sequence[str]) -> int:
     """The repository under test is the working directory (DA-10), never this script's own tree: worktrees share one
     object store, so a hash resolves either way, but HEAD names the working directory's tree."""
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+    term.install()
     try:
         ap = argparse.ArgumentParser(prog="renameledger.py", exit_on_error=False)
         ap.add_argument("base")
         ap.add_argument("head")
         ap.add_argument("--through", required=True, choices=("W1", "W2", "W3"))
+        ap.add_argument("--astequal", required=True)
         args = ap.parse_args(list(argv))
-        findings = run(os.getcwd(), args.base, args.head, args.through)
+        findings = run(os.getcwd(), args.base, args.head, args.through, args.astequal)
     except Unreadable as e:
         print(f"{PREFIX}error: {e}", flush=True)
         return 2

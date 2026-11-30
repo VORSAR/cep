@@ -13,10 +13,14 @@ import builtins
 import dataclasses
 import json.decoder
 import keyword
+import os
+import posixpath
 import re
+import signal
 import symtable
+import sys
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 NETS_FILE = "gate/nets.json"
 
@@ -1656,7 +1660,6 @@ def references(
 GO_MAP_REFUSAL = "the map renames Go objects; run astequal -renames"
 NOTHING_COMPARED_REFUSAL = "the map renames Python objects but no .py file differs; nothing was compared"
 STRING_RULE_MISSING_REFUSAL = "py: the string rule is not built yet; the proof cannot judge strings"
-OTHER_FILE_REFUSAL = "{path}: the other-file rules are not built yet; the proof cannot judge this file"
 
 # §2.4a's scope relations, as a refusal prints them (the Go proof's texts).
 SAME_SCOPE = "in the same scope as"
@@ -1673,6 +1676,7 @@ class Verdict:
     modules: int
     statements: int
     renamed: int
+    read: tuple[str, ...] = ()  # "read by the reviewers: <path>": each changed .md file (§2.9)
 
 
 def compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap, changed: frozenset[str]) -> Verdict:
@@ -1681,7 +1685,7 @@ def compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap, chan
     in canonical form; else the counts."""
     if rmap.go:
         return Verdict((GO_MAP_REFUSAL,), (), (), (), 0, 0, 0)
-    refused = [OTHER_FILE_REFUSAL.format(path=p) for p in sorted(changed) if not p.endswith(".py")]
+    refused: list[str] = []
     if rmap.py and not any(p.endswith(".py") for p in changed):
         refused.append(NOTHING_COMPARED_REFUSAL)
     before_index, after_index = index_modules(before), index_modules(after)
@@ -1689,7 +1693,7 @@ def compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap, chan
     refused += unresolved
     refused += scope_refusals(before_index, rmap, resolved)
     # The rule families are sibling modules that import this one, so they load here, from this module's own tree.
-    from gate.bench import rename_lookups, rename_members, rename_strings
+    from gate.bench import rename_lookups, rename_members, rename_others, rename_strings
 
     member_refused, linked = rename_members.member_refusals(before_index, rmap, resolved)
     refused += member_refused
@@ -1699,6 +1703,8 @@ def compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap, chan
         refused.append(STRING_RULE_MISSING_REFUSAL)
     else:
         refused += string_rule(before_index, after_index, rmap, resolved, before, after)
+    others = rename_others.judge_other_files(before, after, rmap, changed)
+    refused += others.refused
     if refused:
         return Verdict(tuple(refused), (), tuple(linked), (), 0, 0, 0)
     pairs = _compared_modules(before_index, after_index, rmap, changed, resolved)
@@ -1715,7 +1721,8 @@ def compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap, chan
         difference = _first_difference(old, new)
         if difference:
             differ.append(f"{after_name or before_name}: {difference} differs")
-    return Verdict((), tuple(differ), tuple(linked), (), len(pairs), statements, len(resolved))
+    differ += others.differ
+    return Verdict((), tuple(differ), tuple(linked), (), len(pairs), statements, len(resolved), others.read)
 
 
 def _module_moves(rmap: RenameMap) -> dict[str, str]:
@@ -2068,3 +2075,148 @@ def _binding_line(tree: ast.Module, table: symtable.SymbolTable, name: str) -> i
         if stored or imported or (isinstance(node, ast.arg) and node.arg == name):
             lines.append(line)
     return min(lines) if lines else start
+
+
+# The command line (design note §3.1): `python3.15 -I -B <proof-worktree>/gate/bench/renamecheck.py <map.json>
+# <before-rev> [<after-rev>]` with the repo under test as the working directory. The after side is <after-rev>, or the
+# work tree when it is absent. The adapter is git: rev-parse, diff --name-only --no-renames -z, ls-tree or ls-files -z,
+# and show; no worktree (Python needs no build). Every line is printed with "renamecheck: " (§2.12): the refusals then
+# "refused" (exit 2), the differences (exit 1), else the linked, checked and read lines and the counts (exit 0). A
+# revision that names no commit or a git failure prints on stderr with exit 2, as any other exception does.
+
+USAGE = "usage: renamecheck.py <map.json> <before-rev> [<after-rev>]"
+MAP_NOT_IN_COMMIT_REFUSAL = "the map is not in the commit"
+GIT_TIMEOUT_S = 60.0
+
+
+class GitFailure(Exception):
+    """A git command that failed: exit 2, its first line of output on stderr."""
+
+
+def _git(repo: str, *args: str) -> str:
+    """git's stdout in repo, run in a session of its own with its output in files; a failure is a GitFailure."""
+    from gate.bench import gorun
+
+    result = gorun.run(["git", *args], cwd=repo, timeout_s=GIT_TIMEOUT_S)
+    if result.exit != 0 or result.timed_out:
+        reason = "killed by the wall clock" if result.timed_out else f"exit {result.exit}"
+        first = (result.stderr.strip().splitlines() or result.stdout.strip().splitlines() or [""])[0]
+        raise GitFailure(f"git {args[0]} {' '.join(args[1:])}: {reason}: {first}")
+    return result.stdout
+
+
+def _git_paths(repo: str, *args: str) -> list[str]:
+    """The NUL-separated paths git prints, sorted."""
+    return sorted(p for p in _git(repo, *args).split("\0") if p)
+
+
+def _changed_paths(repo: str, before: str, after: str) -> frozenset[str]:
+    """Every path git diff names between the sides (renames off, both sides' names); for the work tree, its
+    untracked files that are not ignored too."""
+    changed = _git_paths(repo, "diff", "--name-only", "--no-renames", "-z", before, *([after] if after else []))
+    if not after:
+        changed += _git_paths(repo, "ls-files", "-z", "--others", "--exclude-standard")
+    return frozenset(changed)
+
+
+def _side_texts(repo: str, rev: str, changed: frozenset[str]) -> dict[str, str]:
+    """Every tracked .py file and every changed path present at rev (git show), or in the work tree when rev is ""."""
+    if rev:
+        tracked = set(_git_paths(repo, "ls-tree", "-r", "-z", "--name-only", rev))
+        wanted = sorted(p for p in tracked if p.endswith(".py") or p in changed)
+        return {p: _git(repo, "show", f"{rev}:{p}") for p in wanted}
+    tracked = set(_git_paths(repo, "ls-files", "-z"))
+    texts: dict[str, str] = {}
+    for path in sorted(p for p in tracked | changed if p.endswith(".py") or p in changed):
+        full = os.path.join(repo, *path.split("/"))
+        if os.path.isfile(full):
+            with open(full, "rb") as f:
+                texts[path] = f.read().decode("utf-8", errors="replace")
+    return texts
+
+
+def _load_after_map(
+    repo: str, map_path: str, before: str, after: str, changed: frozenset[str]
+) -> tuple[RenameMap | None, list[str]]:
+    """The map read from the after side and loaded; the refusals are its own error (§1.3) and "the map is not in the
+    commit" when the after side does not add it: absent there, present at before, or not among the changed paths."""
+    data: bytes | None = None
+    if not after:
+        full = os.path.join(repo, *map_path.split("/"))
+        if os.path.isfile(full):
+            with open(full, "rb") as f:
+                data = f.read()
+    elif _git_paths(repo, "ls-tree", "-z", "--name-only", after, "--", map_path):
+        data = _git(repo, "show", f"{after}:{map_path}").encode("utf-8")
+    rmap: RenameMap | None = None
+    refused: list[str] = []
+    if data is not None:
+        try:
+            rmap = load_map(map_path, data)
+        except MapError as e:
+            refused.append(str(e))
+    at_before = _git_paths(repo, "ls-tree", "-z", "--name-only", before, "--", map_path)
+    if data is None or at_before or map_path not in changed:
+        refused.append(MAP_NOT_IN_COMMIT_REFUSAL)
+    return rmap, refused
+
+
+def rename_verdict(repo: str, map_path: str, before: str, after: str) -> Verdict:
+    """Both revisions verified, the map loaded from the after side, and, when it loads and the after side adds it,
+    the two sides compared under it."""
+    for rev in (before, after):
+        if rev:
+            _git(repo, "rev-parse", "--verify", f"{rev}^{{commit}}")
+    changed = _changed_paths(repo, before, after)
+    rmap, refused = _load_after_map(repo, map_path, before, after, changed)
+    if refused or rmap is None:
+        return Verdict(tuple(refused), (), (), (), 0, 0, 0)
+    return compare(_side_texts(repo, before, changed), _side_texts(repo, after, changed), rmap, changed)
+
+
+def verdict_lines(verdict: Verdict) -> tuple[int, list[str]]:
+    """The exit code and the lines of a verdict, each prefixed "renamecheck: " (§2.12)."""
+    if verdict.refused:
+        code, lines = 2, [*verdict.refused, "refused"]
+    elif verdict.differ:
+        code, lines = 1, list(verdict.differ)
+    else:
+        counts = (
+            f"{verdict.modules} modules, {verdict.statements} statements equal; "
+            f"{verdict.renamed} objects renamed ({len(verdict.linked)} linked)"
+        )
+        code, lines = 0, [*verdict.linked, *verdict.checked, *verdict.read, counts]
+    return code, [f"renamecheck: {line}" for line in lines]
+
+
+def main(argv: Sequence[str]) -> int:
+    """The command line; run through the package import (gate.bench.renamecheck), never a __main__ copy, so the rule
+    modules and this one share one Binding class."""
+    signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+    from gate import term
+
+    term.install()
+    try:
+        if not 2 <= len(argv) <= 3:
+            print(USAGE, file=sys.stderr, flush=True)
+            return 2
+        after = argv[2] if len(argv) == 3 else ""
+        code, lines = verdict_lines(rename_verdict(os.getcwd(), posixpath.normpath(argv[0]), argv[1], after))
+    except GitFailure as e:
+        print(f"renamecheck: {e}", file=sys.stderr, flush=True)
+        return 2
+    except BaseException as e:  # every other failure, a stop included, is exit 2 with its reason
+        print(f"renamecheck: internal error: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+        raise SystemExit(2) from e
+    for line in lines:
+        print(line, flush=True)
+    return code
+
+
+if __name__ == "__main__":
+    # -I keeps the script's directory and the working directory off sys.path: this tree's root goes first by hand, so
+    # gate.bench resolves to the pinned proof tree, never to the repo under test (DA-10).
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    from gate.bench import renamecheck as package_copy
+
+    sys.exit(package_copy.main(sys.argv[1:]))
