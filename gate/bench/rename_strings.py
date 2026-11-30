@@ -8,12 +8,11 @@ exactly inside a format directive (the owner's decision of 2026-11-30, 2) and ig
 
 import ast
 import dataclasses
-import difflib
 import io
 import re
 import tokenize
 
-from gate.bench import rename_lawfiles, renamecheck
+from gate.bench import rename_lawfiles, rename_scan, renamecheck
 from gate.bench.rename_lookups import GETTER_FACTORIES, LOOKUP_BUILTINS
 
 # The format-directive grammars of design note §2.8 (NR-2).
@@ -31,6 +30,7 @@ IDENTIFIER_RUN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 DEFINITIONS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 DOCSTRING_OWNERS = (ast.Module, *DEFINITIONS)
 KEPT_LOOKUP_REASON = "a kept string there could name the renamed object"
+EVERY_LINE = (1, 1 << 62)  # a bare scope's line range covering a whole module
 
 
 @dataclasses.dataclass(frozen=True)
@@ -370,14 +370,17 @@ def string_refusals(
 ) -> list[str]:
     """The string refusals of design note §3.6 and §2.8, in order: each resolved py[] entry's old spelling left in an
     after-side string that is neither kept nor in a checked document, each .py literals entry not located, not inside
-    one string token or not a rename under the token rule, and each source kept entry not unchanged or in a module that
-    performs a lookup its string could feed."""
+    one string token or not a rename under the token rule, each source kept entry not unchanged or in a module that
+    performs a lookup its string could feed, and each one whose string spells no old name (scankept.go's
+    unmatchedKeptRefusals: a stale entry must not pass silently)."""
     before = _SourceSide(before_index, before_texts)
     after = _SourceSide(after_index, after_texts)
-    kept_refused, kept_parts = _kept_refusals(before, after, rmap)
+    kept_refused, held = _kept_refusals(before, after, rmap)
+    kept_parts = {(rmap.kept[i].file, part.span.start) for i, part in held.items()}
     refused = _spelled_refusals(before, after, rmap, resolved, kept_parts)
     refused.extend(_literal_refusals(before, rmap))
     refused.extend(kept_refused)
+    refused.extend(_unmatched_kept_refusals(rmap, resolved, held))
     return refused
 
 
@@ -396,24 +399,6 @@ def string_parts(text: str) -> list[StringPart]:
         key = (token.start[0], len(token.line[: token.start[1]].encode()))
         parts.append(StringPart(text[start:end], token.start[0], _Span(start, end), key in docstrings))
     return parts
-
-
-def after_line_of(before_text: str, after_text: str, line: int) -> int:
-    """The after-side line a before-side line maps to through a line diff: an unchanged line to its copy, a changed
-    line to the most similar line of its changed block, a deleted line to the line after the deletion; 0 for none."""
-    before_lines, after_lines = before_text.splitlines(), after_text.splitlines()
-    matcher = difflib.SequenceMatcher(None, before_lines, after_lines, autojunk=False)
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if not i1 <= line - 1 < i2:
-            continue
-        if tag == "equal":
-            return j1 + (line - 1 - i1) + 1
-        if j2 == j1:
-            return j1 + 1
-        target = before_lines[line - 1]
-        ratios = [difflib.SequenceMatcher(None, target, after_lines[j]).ratio() for j in range(j1, j2)]
-        return j1 + ratios.index(max(ratios)) + 1
-    return 0
 
 
 def _line_starts(text: str) -> list[int]:
@@ -464,6 +449,11 @@ def _spelled_refusals(
         entry = rmap.py[i]
         key, old = f"{entry.module}:{entry.object}", binding.name
         scope = _bare_scope(hierarchy, after.index, references, binding)
+        # the fixed set's .py drivers (§2.10): a driver naming the module only as a string is searched whole
+        drivers = rename_scan.drivers_naming_module(before.index, before.texts, binding.module)
+        for name, module in sorted(after.index.items()):
+            if _before_path(rmap, module.path) in drivers:
+                scope[name] = EVERY_LINE
         dotted = _dotted_pattern(binding)
         for name in sorted(after.index):
             path = after.index[name].path
@@ -500,15 +490,14 @@ def _bare_scope(
     that refers to that module (an import of it, or a name or dotted reference into it); a member's module and every
     module that refers to its class or a class of its hierarchy, or has an unresolved attribute access of its old
     spelling."""
-    every_line = (1, 1 << 62)
     if binding.holder >= 0:
         module = after_index.get(binding.module)
         node = module and _function_node(module.tree, binding.scope)
-        return {binding.module: (node.lineno, node.end_lineno or node.lineno) if node else every_line}
-    scope = {binding.module: every_line}
+        return {binding.module: (node.lineno, node.end_lineno or node.lineno) if node else EVERY_LINE}
+    scope = {binding.module: EVERY_LINE}
     for name, found in references.items():
         if any(_reaches(hierarchy, binding, value) for value in set(found.values())):
-            scope[name] = every_line
+            scope[name] = EVERY_LINE
     return {name: lines for name, lines in scope.items() if name in after_index}
 
 
@@ -603,24 +592,28 @@ def between_quotes(s: str) -> str:
 
 def _kept_refusals(
     before: _SourceSide, after: _SourceSide, rmap: renamecheck.RenameMap
-) -> tuple[list[str], set[tuple[str, int]]]:
-    """The kept refusals, and the (path, start) of every after-side string part a kept entry holds."""
+) -> tuple[list[str], dict[int, StringPart]]:
+    """The kept refusals, and the after-side string part each .py kept entry holds, by the entry's index."""
     modules = {module.path: module for module in after.index.values()}
     refused: list[str] = []
-    held: set[tuple[str, int]] = set()
+    held: dict[int, StringPart] = {}
     for i, kept in enumerate(rmap.kept):
         if kept.file == renamecheck.NETS_FILE or not kept.file.endswith(".py"):
             continue
         before_text = before.texts.get(_before_path(rmap, kept.file), "")
         after_text = after.texts.get(kept.file, "")
-        after_line = after_line_of(before_text, after_text, kept.line)
+        after_line = rename_scan.kept_line_map(before_text, after_text).get(kept.line)
+        if after_line is None:
+            # a line of a changed block whose line counts differ: the entry names nothing (scankept.go)
+            refused.append(f"kept[{i}]: matches no occurrence of an old spelling at {kept.file}:{kept.line}")
+            continue
         before_same = [p for p in string_parts(before_text) if p.line == kept.line and p.text == kept.text]
         after_same = [p for p in string_parts(after_text) if p.line == after_line and p.text == kept.text]
         if len(before_same) <= kept.index or len(after_same) <= kept.index:
             refused.append(f'kept[{i}]: "{kept.text}" is not unchanged at {kept.file}:{after_line}')
             continue
         part = after_same[kept.index]
-        held.add((kept.file, part.span.start))
+        held[i] = part
         module = modules.get(kept.file)
         if module is None:
             continue
@@ -632,6 +625,27 @@ def _kept_refusals(
             at = f"{kept.file}:{part.line}"
             refused.append(f'kept[{i}]: "{kept.text}" names the attribute of a lookup at {at}; {KEPT_LOOKUP_REASON}')
     return refused, held
+
+
+def _unmatched_kept_refusals(
+    rmap: renamecheck.RenameMap, resolved: list[tuple[int, renamecheck.Binding]], held: dict[int, StringPart]
+) -> list[str]:
+    """Each held .py kept entry whose string holds no old spelling as a whole word: no renamed object's old name
+    (its dotted spelling included) and no moved file's old path or module."""
+    spellings = {binding.name for _, binding in resolved}
+    moved = [move.from_ for move in rmap.files]
+    moved += [renamecheck.module_of_path(path) for path in moved if path.endswith(".py")]
+    refused: list[str] = []
+    for i, part in sorted(held.items()):
+        if spellings & _identifier_runs(part) or any(_whole_word(part.text, path) for path in moved):
+            continue
+        kept = rmap.kept[i]
+        refused.append(f"kept[{i}]: matches no occurrence of an old spelling at {kept.file}:{kept.line}")
+    return refused
+
+
+def _whole_word(text: str, needle: str) -> bool:
+    return re.search(rf"(?<![A-Za-z0-9_]){re.escape(needle)}(?![A-Za-z0-9_])", text) is not None
 
 
 def _utf8_column(text: str, part: StringPart) -> int:

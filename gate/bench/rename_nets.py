@@ -537,7 +537,8 @@ def python_mutants(
     rmap: renamecheck.RenameMap, before_files: Mapping[str, str], after_files: Mapping[str, str]
 ) -> MutantComparer:
     """Tie 2 for a Python map (§3.8, DQ-10): each side's mutant laid over that side's Python files, then renamecheck's
-    compare on the two with the same map; a Go net is the Go proof's, a mutant that does not parse is refused."""
+    compare on the two with the same map (the leftover scan left to the commit's own compare: the mutant sides hold
+    Python files only); a Go net is the Go proof's, a mutant that does not parse is refused."""
 
     def compare_mutants(net_id: str, before_mutant: dict[str, str], after_mutant: dict[str, str]) -> tuple[str, str]:
         if any(path.endswith(".go") for path in (*before_mutant, *after_mutant)):
@@ -551,7 +552,7 @@ def python_mutants(
         before = {**before_files, **before_mutant}
         after = {**after_files, **after_mutant}
         changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
-        verdict = renamecheck.compare(before, after, rmap, changed)
+        verdict = renamecheck.compare(before, after, rmap, changed, leftover_scan=False)
         if verdict.refused:
             return "", MUTANT_REFUSAL.format(net=net_id, side="before and after")
         return "; ".join(verdict.differ), ""
@@ -616,6 +617,17 @@ def changed_net_paths(nets: bytes, other: bytes) -> list[str]:
         else:
             paths.add(net.string("file"))
     return sorted(paths)
+
+
+def net_plantings(nets: bytes) -> list[tuple[str, list[str], str]]:
+    """Each net of a gate/nets.json in file order: its id, the files its mutation names (gate/bench/nets.py's _paths:
+    its file, or each +++ path of its patch) and its py test; none when the file does not decode."""
+    plantings: list[tuple[str, list[str], str]] = []
+    for net in _decoded_nets(nets):
+        patch = net.vals.get("patch")
+        paths = [hunk.path for hunk in read_patch(patch)[0]] if isinstance(patch, str) else [net.string("file")]
+        plantings.append((net.string("id"), paths, net.string("py")))
+    return plantings
 
 
 def _decoded_nets(nets: bytes) -> list[renamecheck.JSONObject]:

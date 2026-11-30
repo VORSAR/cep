@@ -132,6 +132,75 @@ class Exemptions(unittest.TestCase):
         self.assertEqual(refused, ['leftover tools/x/main.go:4: "gate.bench.mutate.tail" (qualified)'])
 
 
+def planting_nets(file: str, find: str) -> str:
+    """A gate/nets.json of one net, G5-7-x, planting into file; its find on line 7."""
+    return (
+        '{\n  "schema": 1,\n  "nets": [\n    {\n      "id": "G5-7-x",\n'
+        f'      "file": "{file}",\n      "find": "{find}"\n    }}\n  ]\n}}\n'
+    )
+
+
+class FixedSetStrings(unittest.TestCase):
+    """§2.10's bare old spelling of a scoped object, whole word, in the fixed set's string values and code: the nets
+    planting into the declaring module's file or a file referencing the object, the drivers naming the module, and
+    the map's scan paths; (string) in a refusal."""
+
+    def test_bare_name_left_in_net_planting_the_module_is_refused(self) -> None:
+        nets = planting_nets(MUTATE, "    return tail()")
+        refused, checked = scan(SCOPED_SOURCES, {"gate/nets.json": nets}, py=[TAIL_ENTRY])
+        self.assertEqual(refused, ['leftover gate/nets.json:7: "tail" (string)'])
+        self.assertEqual(checked, [SCOPED_REPORT])
+
+    def test_bare_name_in_net_planting_elsewhere_is_equal(self) -> None:
+        # other.py spells tail as its own parameter, which is not the object: the net is not in the fixed set
+        nets = planting_nets("gate/bench/other.py", "    return tail")
+        refused, checked = scan(SCOPED_SOURCES, {"gate/nets.json": nets}, py=[TAIL_ENTRY])
+        self.assertEqual(refused, [])
+        self.assertEqual(checked, [SCOPED_REPORT])
+
+    def test_bare_name_left_in_net_planting_a_referencing_module_is_refused(self) -> None:
+        """v4: a net planting into a file that holds a reference to the object at the before side."""
+        sources = {**SCOPED_SOURCES, "gate/bench/user.py": "from gate.bench.mutate import tail\n\ntail()\n"}
+        nets = planting_nets("gate/bench/user.py", "tail()")
+        refused, _ = scan(sources, {"gate/nets.json": nets}, py=[TAIL_ENTRY])
+        self.assertEqual(refused, ['leftover gate/nets.json:7: "tail" (string)'])
+
+    def test_bare_name_left_in_driver_naming_the_module_is_refused(self) -> None:
+        by_path = 'target = "gate/bench/mutate.py"\nfind = "tail()"\n'
+        by_module = 'module = "gate.bench.mutate"\n\nfind = "tail()"\n'
+        drivers = {"gate/proofs/drivers/by_path.toml": by_path, "gate/proofs/drivers/by_module.toml": by_module}
+        refused, _ = scan(SCOPED_SOURCES, drivers, py=[TAIL_ENTRY])
+        self.assertEqual(
+            refused,
+            [
+                'leftover gate/proofs/drivers/by_module.toml:3: "tail" (string)',
+                'leftover gate/proofs/drivers/by_path.toml:2: "tail" (string)',
+            ],
+        )
+
+    def test_driver_naming_another_module_is_equal(self) -> None:
+        drivers = {
+            "gate/proofs/drivers/by_path.toml": 'target = "gate/bench/other.py"\nfind = "tail()"\n',
+            "gate/proofs/drivers/by_module.toml": 'module = "gate.bench.mutate_more"\nfind = "tail()"\n',
+        }
+        refused, _ = scan(SCOPED_SOURCES, drivers, py=[TAIL_ENTRY])
+        self.assertEqual(refused, [])
+
+    def test_bare_name_in_scan_path_is_refused(self) -> None:
+        # line 1's code is the positive witness; line 2's '#' comment is not searched by the bare spelling, and the
+        # same text outside the scan paths is no hit
+        workflow = "run: tail --all\n# the tail step\n"
+        refused, _ = scan(
+            SCOPED_SOURCES, {"conf/ci.yml": workflow, "conf/cd.yml": workflow}, py=[TAIL_ENTRY], scan=["conf/ci.yml"]
+        )
+        self.assertEqual(refused, ['leftover conf/ci.yml:1: "tail" (string)'])
+
+    def test_bare_name_in_json_value_is_refused_and_in_key_is_not(self) -> None:
+        config = '{\n  "tail": "x",\n  "step": "tail"\n}\n'
+        refused, _ = scan(SCOPED_SOURCES, {"conf/m.json": config}, py=[TAIL_ENTRY], scan=["conf/m.json"])
+        self.assertEqual(refused, ['leftover conf/m.json:3: "tail" (string)'])
+
+
 KEPT_TOKEN = '"gate.bench.mutate.tail"'
 WORKFLOW_BEFORE = f'jobs:\n  name: "other"\n  run: {KEPT_TOKEN}\n'
 WORKFLOW_AFTER = f'# the kept job\njobs:\n  name: "other"\n  run: {KEPT_TOKEN}\n'  # line 3 moved to line 4
@@ -187,6 +256,28 @@ class KeptEntries(unittest.TestCase):
                 "kept[1]: matches no occurrence in net G5-7-x guards",
             ],
         )
+
+    def test_kept_in_rewrapped_block_is_refused(self) -> None:
+        """keptLineMap: a changed block whose before and after line counts differ maps no line, so the entry names
+        nothing: the occurrence is a hit and the entry is refused (Go's verdict)."""
+        before = 'jobs:\n  run: "gate.bench.mutate.tail" --all --verbose\nend: 1\n'
+        after = 'jobs:\n  run: "gate.bench.mutate.tail" --all\n    --verbose\nend: 1\n'
+        kept = {"file": "conf/ci.yml", "line": 2, "index": 0, "text": KEPT_TOKEN}
+        refused, _ = scan(SCOPED_SOURCES, {"conf/ci.yml": after}, {"conf/ci.yml": before}, py=[TAIL_ENTRY], kept=[kept])
+        self.assertEqual(
+            refused,
+            [
+                'leftover conf/ci.yml:2: "gate.bench.mutate.tail" (qualified)',
+                "kept[0]: matches no occurrence of an old spelling at conf/ci.yml:2",
+            ],
+        )
+
+    def test_kept_in_equal_count_block_is_used(self) -> None:
+        before = 'jobs:\n  run: "gate.bench.mutate.tail" --all --verbose\nend: 1\n'
+        after = 'jobs:\n  run: "gate.bench.mutate.tail" --every\nend: 1\n'
+        kept = {"file": "conf/ci.yml", "line": 2, "index": 0, "text": KEPT_TOKEN}
+        refused, _ = scan(SCOPED_SOURCES, {"conf/ci.yml": after}, {"conf/ci.yml": before}, py=[TAIL_ENTRY], kept=[kept])
+        self.assertEqual(refused, [])
 
     def test_kept_naming_a_scoped_bare_spelling_is_used(self) -> None:
         """Go's bare needle marks a kept entry used whether or not it is searched there: a scoped spelling's kept

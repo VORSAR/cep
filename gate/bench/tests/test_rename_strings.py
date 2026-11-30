@@ -413,6 +413,37 @@ class StringRefusalsTest(unittest.TestCase):
         # The string on line 6 is refused (the scan saw this file); the docstring on line 2 is not.
         self.assertEqual(self.refusals(before, after, RUN_ROW), [_spelled("run_row", "pkg/work.py:6")])
 
+    # §2.10's fixed set, .py part: a driver under gate/proofs/drivers/ that names the module only as a string (its
+    # file path or its dotted path, no import) is searched for the bare old spelling in its strings.
+
+    def test_bare_name_left_in_driver_naming_the_module_is_refused(self) -> None:
+        by_path = 'TARGET = "pkg/work.py"\nFUNCTION = "run_row"\n'
+        by_module = 'TARGET = "pkg.work"\n\n\nFUNCTION = "run_row"\n'
+        before = {
+            "pkg/work.py": WORK_BEFORE,
+            "gate/proofs/drivers/test_by_path.py": by_path,
+            "gate/proofs/drivers/test_by_module.py": by_module,
+        }
+        after = {**before, "pkg/work.py": WORK_AFTER}
+        got = self.refusals(before, after, RUN_ROW)
+        want = [
+            _spelled("run_row", "gate/proofs/drivers/test_by_module.py:4"),
+            _spelled("run_row", "gate/proofs/drivers/test_by_path.py:2"),
+        ]
+        self.assertEqual(got, want)
+
+    def test_bare_name_in_driver_naming_another_module_is_equal(self) -> None:
+        driver = 'TARGET = "pkg/other.py"\nMODULE = "pkg.workshop"\nFUNCTION = "run_row"\n'
+        before = {"pkg/work.py": WORK_BEFORE, "gate/proofs/drivers/test_other.py": driver}
+        after = {**before, "pkg/work.py": WORK_AFTER}
+        self.assertEqual(self.refusals(before, after, RUN_ROW), [])
+
+    def test_bare_name_in_driver_outside_the_drivers_dir_is_equal(self) -> None:
+        driver = 'TARGET = "pkg/work.py"\nFUNCTION = "run_row"\n'
+        before = {"pkg/work.py": WORK_BEFORE, "gate/proofs/test_planted.py": driver}
+        after = {**before, "pkg/work.py": WORK_AFTER}
+        self.assertEqual(self.refusals(before, after, RUN_ROW), [])
+
     # Locating a literal (§2.8).
 
     def test_repeated_literal_by_line_is_equal(self) -> None:
@@ -456,12 +487,44 @@ class StringRefusalsTest(unittest.TestCase):
         kept = {"file": "pkg/work.py", "line": 5, "index": 0, "text": '"run_row"'}
         self.assertEqual(self.refusals(before, after, RUN_ROW, kept=(kept,)), [])
 
+    def test_kept_string_holding_no_old_spelling_is_refused(self) -> None:
+        """The twin of test_kept_string_is_equal: an entry naming a string that spells no old name names no
+        occurrence of one, and a stale entry must not pass silently (scankept.go's unmatchedKeptRefusals)."""
+        before = {"pkg/work.py": WORK_BEFORE + '\n\nLABEL = "other_row"\n'}
+        after = {"pkg/work.py": WORK_AFTER + '\n\nLABEL = "other_row"\n'}
+        kept = {"file": "pkg/work.py", "line": 5, "index": 0, "text": '"other_row"'}
+        got = self.refusals(before, after, RUN_ROW, kept=(kept,))
+        self.assertEqual(got, ["kept[0]: matches no occurrence of an old spelling at pkg/work.py:5"])
+
     def test_kept_string_changed_is_refused(self) -> None:
         before = {"pkg/work.py": WORK_BEFORE + '\n\nLABEL = "run_row"\n'}
-        after = {"pkg/work.py": WORK_AFTER + '\n\n# moved\nLABEL = "run row"\n'}
+        # the line moves by one (an added line above the blank lines) and its block keeps one line: it maps to line 6
+        after = {"pkg/work.py": WORK_AFTER + '# moved\n\n\nLABEL = "run row"\n'}
         kept = {"file": "pkg/work.py", "line": 5, "index": 0, "text": '"run_row"'}
         got = self.refusals(before, after, RUN_ROW, kept=(kept,))
         self.assertEqual(got, ['kept[0]: ""run_row"" is not unchanged at pkg/work.py:6'])
+
+    def test_kept_string_in_rewrapped_block_is_refused(self) -> None:
+        """scankept.go's keptLineMap: a changed block whose before and after line counts differ maps no line, so the
+        entry names nothing: its string is a hit and the entry is refused (Go's verdict)."""
+        before = {"pkg/work.py": WORK_BEFORE + '\n\nLABEL = "run_row"  # a label\n'}
+        after = {"pkg/work.py": WORK_AFTER + '\n\nLABEL = "run_row"\n# a label\n'}
+        kept = {"file": "pkg/work.py", "line": 5, "index": 0, "text": '"run_row"'}
+        got = self.refusals(before, after, RUN_ROW, kept=(kept,))
+        self.assertEqual(
+            got,
+            [
+                _spelled("run_row", "pkg/work.py:5"),
+                "kept[0]: matches no occurrence of an old spelling at pkg/work.py:5",
+            ],
+        )
+
+    def test_kept_string_in_equal_count_block_is_equal(self) -> None:
+        """The twin: a changed block of one line on both sides maps its line, so the entry names the string."""
+        before = {"pkg/work.py": WORK_BEFORE + '\n\nLABEL = "run_row"  # a label\n'}
+        after = {"pkg/work.py": WORK_AFTER + '\n\nLABEL = "run_row"  # the label\n'}
+        kept = {"file": "pkg/work.py", "line": 5, "index": 0, "text": '"run_row"'}
+        self.assertEqual(self.refusals(before, after, RUN_ROW, kept=(kept,)), [])
 
     def test_kept_string_in_module_with_non_literal_getattr_is_refused(self) -> None:
         find = "\n\ndef find(name: str) -> object:\n    return getattr(sys.modules[__name__], name)\n"
