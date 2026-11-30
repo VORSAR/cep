@@ -1,0 +1,402 @@
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/types"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// linkRefusals is design note §2.5 (P2) over the before side: for each mapped method X.M its link set L (the methods
+// that must share its name through module interfaces), every member of L listed in the map with the same to (else
+// refused; each listed member yields a linked line), and the module's edge (step 5: an outside interface, an
+// assertion on an outside or empty interface operand, a name the standard library calls at run time). Refusals and
+// linked lines are sorted per entry, the entries in map order. The after side is not read: every judgement is made
+// on the before side, its "after" read under spellings.
+func linkRefusals(before, _ *checkedSide, m *renameMap, targets []target, spellings map[string]string) (
+	refused, linked []string) {
+	world := newLinkWorld(before)
+	keyer := newSymbolicKeyer(before, nil)
+	byID := map[string]target{}
+	for _, tg := range targets {
+		byID[tg.id] = tg
+	}
+	for _, tg := range targets {
+		method, ok := tg.obj.(*types.Func)
+		if !ok || method.Signature().Recv() == nil {
+			continue
+		}
+		g := m.goNames[tg.entry]
+		j := &linkJudgement{world: world, rename: g, target: tg, spellings: spellings}
+		j.members = world.linkSet(tg.id, method.Name())
+		var lines, links []string
+		for _, id := range slices.Sorted(maps.Keys(j.members)) {
+			member := j.members[id]
+			if id == tg.id {
+				continue
+			}
+			if listed, ok := byID[id]; ok && m.goNames[listed.entry].to == g.to {
+				links = append(links, fmt.Sprintf("linked %s -> %s", keyer.key(member.obj), g.to))
+				continue
+			}
+			lines = append(lines, fmt.Sprintf("%s is linked to %s (%s); add it to the map with the same to",
+				j.key(), keyer.key(member.obj), member.why))
+		}
+		lines = append(lines, j.edgeRefusals()...)
+		slices.Sort(lines)
+		for _, line := range slices.Compact(lines) {
+			refused = append(refused, fmt.Sprintf("go[%d]: %s", tg.entry, line))
+		}
+		slices.Sort(links)
+		linked = append(linked, slices.Compact(links)...)
+	}
+	return refused, linked
+}
+
+// linkMember is one method of a link set, with why it joined.
+type linkMember struct {
+	obj *types.Func
+	why string // "<type> satisfies <interface>"; "" for the mapped method itself
+}
+
+// linkInterface is one interface the module mentions: a named module interface or an interface literal.
+type linkInterface struct {
+	iface *types.Interface
+	name  string // its name, or its literal, as a message prints it
+}
+
+// linkAssertion is one type-assertion or type-switch target in a module file, with its operand's static type.
+type linkAssertion struct {
+	target, operand types.Type
+	at              string // <file:line>
+}
+
+// linkView is what one unit sees: its module interfaces, its named non-interface module types and its assertions.
+type linkView struct {
+	interfaces []linkInterface
+	concrete   []*types.Named
+	assertions []linkAssertion
+}
+
+// linkWorld is every unit's view of one side, and the interfaces declared outside the module that the units loaded.
+type linkWorld struct {
+	side    *checkedSide
+	views   []linkView
+	outside []linkInterface // every interface of a non-module package the type-check loaded, and the universe's error
+}
+
+// newLinkWorld collects design note §2.5 steps 1 and 2 for every unit of the side.
+func newLinkWorld(c *checkedSide) *linkWorld {
+	w := &linkWorld{side: c}
+	modulePaths := map[string]bool{}
+	for _, cu := range c.units {
+		modulePaths[cu.unit.path] = true
+	}
+	outside := map[string]linkInterface{}
+	for _, cu := range c.units {
+		v := linkView{}
+		w.collectPackage(cu.pkg, modulePaths, map[*types.Package]bool{}, &v, outside)
+		for _, obj := range cu.info.Defs {
+			if tn, ok := obj.(*types.TypeName); ok && tn.Parent() != tn.Pkg().Scope() {
+				linkAddTypeName(tn, &v)
+			}
+		}
+		w.collectLiterals(cu, &v)
+		w.views = append(w.views, v)
+	}
+	outside["error"] = linkInterface{iface: types.Universe.Lookup("error").Type().Underlying().(*types.Interface),
+		name: "error"}
+	for _, name := range slices.Sorted(maps.Keys(outside)) {
+		w.outside = append(w.outside, outside[name])
+	}
+	return w
+}
+
+// collectPackage adds a module package's package-level types to the view and walks its imports; a non-module
+// package's interfaces go to outside, keyed by their printed name.
+func (w *linkWorld) collectPackage(pkg *types.Package, modulePaths map[string]bool, seen map[*types.Package]bool,
+	v *linkView, outside map[string]linkInterface) {
+	if seen[pkg] {
+		return
+	}
+	seen[pkg] = true
+	module := modulePaths[pkg.Path()]
+	for _, name := range pkg.Scope().Names() {
+		tn, ok := pkg.Scope().Lookup(name).(*types.TypeName)
+		switch {
+		case !ok || tn.IsAlias():
+		case module:
+			linkAddTypeName(tn, v)
+		default:
+			if iface, ok := tn.Type().Underlying().(*types.Interface); ok {
+				label := types.TypeString(tn.Type(), (*types.Package).Name)
+				outside[label] = linkInterface{iface: iface, name: label}
+			}
+		}
+	}
+	for _, imported := range pkg.Imports() {
+		w.collectPackage(imported, modulePaths, seen, v, outside)
+	}
+}
+
+// linkAddTypeName files a module type name under the view's interfaces or concrete types.
+func linkAddTypeName(tn *types.TypeName, v *linkView) {
+	named, ok := tn.Type().(*types.Named)
+	if !ok || tn.IsAlias() {
+		return
+	}
+	if iface, ok := named.Underlying().(*types.Interface); ok {
+		v.interfaces = append(v.interfaces, linkInterface{iface: iface, name: tn.Name()})
+		return
+	}
+	v.concrete = append(v.concrete, named)
+}
+
+// collectLiterals adds the unit's interface literals and its assertion targets with their operands.
+func (w *linkWorld) collectLiterals(cu checkedUnit, v *linkView) {
+	for _, name := range cu.unit.files {
+		ast.Inspect(w.side.files[name], func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.InterfaceType:
+				if iface, ok := cu.info.Types[n].Type.(*types.Interface); ok {
+					v.interfaces = append(v.interfaces, linkInterface{iface: iface, name: scopeTypeName(iface)})
+				}
+			case *ast.TypeAssertExpr:
+				if n.Type != nil {
+					v.assertions = append(v.assertions, w.assertion(cu, n.Type, n.X))
+				}
+			case *ast.TypeSwitchStmt:
+				w.switchAssertions(cu, n, v)
+			}
+			return true
+		})
+	}
+}
+
+// switchAssertions adds each case type of a type switch as an assertion on the switch's operand.
+func (w *linkWorld) switchAssertions(cu checkedUnit, sw *ast.TypeSwitchStmt, v *linkView) {
+	var operand ast.Expr
+	ast.Inspect(sw.Assign, func(n ast.Node) bool {
+		if ta, ok := n.(*ast.TypeAssertExpr); ok {
+			operand = ta.X
+		}
+		return operand == nil
+	})
+	for _, stmt := range sw.Body.List {
+		for _, typ := range stmt.(*ast.CaseClause).List {
+			v.assertions = append(v.assertions, w.assertion(cu, typ, operand))
+		}
+	}
+}
+
+// assertion records one assertion target with its operand's static type and its position.
+func (w *linkWorld) assertion(cu checkedUnit, target, operand ast.Expr) linkAssertion {
+	p := w.side.fset.Position(target.Pos())
+	return linkAssertion{
+		target: cu.info.Types[target].Type, operand: cu.info.Types[operand].Type,
+		at: fmt.Sprintf("%s:%d", p.Filename, p.Line),
+	}
+}
+
+// linkSet is design note §2.5 step 3: the methods named name that must share the mapped method's spelling, keyed by
+// objectID (the mapped method's own entry has no object), grown over every unit's view to a fixed point.
+func (w *linkWorld) linkSet(id, name string) map[string]linkMember {
+	members := map[string]linkMember{id: {}}
+	for grown := true; grown; {
+		grown = false
+		for _, v := range w.views {
+			grown = w.growView(v, name, members) || grown
+		}
+	}
+	return members
+}
+
+// growView adds, from one view, the method of every interface that a type with a member method satisfies, and the
+// method of every type that satisfies an interface with a member method; true when it added any.
+func (w *linkWorld) growView(v linkView, name string, members map[string]linkMember) bool {
+	grown := false
+	in := func(f *types.Func) bool { _, ok := members[w.side.objectID(f)]; return ok }
+	for _, t := range v.concrete {
+		f := linkMethod(t, name)
+		if f == nil {
+			continue
+		}
+		for _, i := range v.interfaces {
+			im := interfaceMethod(i.iface, name)
+			if im == nil || in(f) == in(im) {
+				continue
+			}
+			if satisfier := linkSatisfier(t, i.iface); satisfier != "" {
+				joined := map[bool]*types.Func{true: im, false: f}[in(f)]
+				members[w.side.objectID(joined)] = linkMember{obj: joined, why: satisfier + " satisfies " + i.name}
+				grown = true
+			}
+		}
+	}
+	return grown
+}
+
+// linkMethod is the method named name in *t's method set; nil when there is none.
+func linkMethod(t *types.Named, name string) *types.Func {
+	obj, _, _ := types.LookupFieldOrMethod(types.NewPointer(t), false, t.Obj().Pkg(), name)
+	f, _ := obj.(*types.Func)
+	return f
+}
+
+// interfaceMethod is the interface's method named name; nil when it has none.
+func interfaceMethod(iface *types.Interface, name string) *types.Func {
+	for f := range iface.Methods() {
+		if f.Name() == name {
+			return f
+		}
+	}
+	return nil
+}
+
+// linkSatisfier is t's name when t satisfies iface, *t's when only *t does, "" when neither does.
+func linkSatisfier(t *types.Named, iface *types.Interface) string {
+	switch {
+	case types.Implements(t, iface):
+		return t.Obj().Name()
+	case types.Implements(types.NewPointer(t), iface):
+		return "*" + t.Obj().Name()
+	}
+	return ""
+}
+
+// linkJudgement judges one mapped method's link set at the module's edge.
+type linkJudgement struct {
+	world     *linkWorld
+	rename    goRename
+	target    target
+	spellings map[string]string
+	members   map[string]linkMember
+}
+
+// key is the target's key as the map writes it, <pkg>.<object>.
+func (j *linkJudgement) key() string {
+	return j.rename.pkg + "." + j.rename.object
+}
+
+// edgeRefusals is design note §2.5 step 5, (a), (b) and (c), without the go[<i>] prefix.
+func (j *linkJudgement) edgeRefusals() []string {
+	old := j.target.obj.Name()
+	var lines []string
+	refuse := func(ext, reason string) {
+		lines = append(lines, fmt.Sprintf("%s is linked to %s outside the module (%s); a type the module does not "+
+			"own can be asked for %s", j.key(), ext, reason, old))
+	}
+	for _, spelling := range []string{old, j.rename.to} {
+		if linkCalledByName(spelling) {
+			refuse(spelling, spelling+" is called by name at run time by fmt or errors")
+		}
+	}
+	for _, ext := range j.outsideSatisfied() {
+		refuse(ext, "satisfies "+ext)
+	}
+	for _, a := range j.outsideAssertions() {
+		refuse(scopeTypeName(a.target), fmt.Sprintf("asserted on %s at %s",
+			types.TypeString(a.operand, (*types.Package).Name), a.at))
+	}
+	return lines
+}
+
+// outsideSatisfied is (a): every outside interface with the old or new spelling that a receiver of the link set
+// satisfies before, or after with every method spelled under the map.
+func (j *linkJudgement) outsideSatisfied() []string {
+	var names []string
+	for _, ext := range j.world.outside {
+		if interfaceMethod(ext.iface, j.target.obj.Name()) == nil && interfaceMethod(ext.iface, j.rename.to) == nil {
+			continue
+		}
+		for _, v := range j.world.views {
+			for _, t := range v.concrete {
+				if j.receives(t) && (linkSatisfier(t, ext.iface) != "" || j.satisfiesUnderMap(t, ext.iface)) {
+					names = append(names, ext.name)
+				}
+			}
+		}
+	}
+	return names
+}
+
+// receives reports whether t's method of the target's name is a member of the link set.
+func (j *linkJudgement) receives(t *types.Named) bool {
+	f := linkMethod(t, j.target.obj.Name())
+	if f == nil {
+		return false
+	}
+	_, ok := j.members[j.world.side.objectID(f)]
+	return ok
+}
+
+// satisfiesUnderMap reports whether *t has, for every method of iface, a method spelled the same under the map with
+// an identical signature.
+func (j *linkJudgement) satisfiesUnderMap(t *types.Named, iface *types.Interface) bool {
+	methods := types.NewMethodSet(types.NewPointer(t))
+	for want := range iface.Methods() {
+		if !slices.ContainsFunc(slices.Collect(methods.Methods()), func(sel *types.Selection) bool {
+			f := sel.Obj().(*types.Func)
+			return j.spelled(f) == want.Name() && types.Identical(f.Signature(), want.Signature())
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+// spelled is obj's spelling under the map: its new spelling when the map renames it, else its name.
+func (j *linkJudgement) spelled(obj types.Object) string {
+	if s, ok := j.spellings[j.world.side.objectID(obj)]; ok {
+		return s
+	}
+	return obj.Name()
+}
+
+// outsideAssertions is (b): every assertion whose target is an interface of the link set and whose operand's static
+// type is an interface declared outside the module, or the empty interface.
+func (j *linkJudgement) outsideAssertions() []linkAssertion {
+	var found []linkAssertion
+	for _, v := range j.world.views {
+		for _, a := range v.assertions {
+			iface, ok := a.target.Underlying().(*types.Interface)
+			if !ok {
+				continue
+			}
+			im := interfaceMethod(iface, j.target.obj.Name())
+			if im == nil {
+				continue
+			}
+			if _, in := j.members[j.world.side.objectID(im)]; in && j.outsideOperand(a.operand) {
+				found = append(found, a)
+			}
+		}
+	}
+	return found
+}
+
+// outsideOperand reports whether an operand's static type is an interface declared outside the module, or empty.
+func (j *linkJudgement) outsideOperand(t types.Type) bool {
+	iface, ok := t.Underlying().(*types.Interface)
+	if !ok {
+		return false
+	}
+	if iface.Empty() {
+		return true
+	}
+	named, ok := t.(*types.Named)
+	return ok && !strings.Contains(j.world.side.objectID(named.Obj()), "@")
+}
+
+// linkCalledByName reports whether the standard library calls a method of this name at run time (design note §2.5
+// step 5 (c)).
+func linkCalledByName(name string) bool {
+	switch name {
+	case "String", "GoString", "Format", "Error", "Unwrap", "Is", "As", "MarshalJSON", "UnmarshalJSON",
+		"MarshalText", "UnmarshalText", "MarshalBinary", "UnmarshalBinary":
+		return true
+	}
+	return false
+}
