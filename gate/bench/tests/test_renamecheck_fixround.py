@@ -281,5 +281,43 @@ class MemberUserTest(unittest.TestCase):
         self.assertEqual((verdict.refused, verdict.differ, verdict.modules), ((), (), 2))
 
 
+PATTERN_USERS = {
+    "imported class": ("from pkg.rec import Rec\n\n\ndef check(r):\n    match r:\n", "Rec"),
+    "subclass": ("from pkg.rec import Rec\n\n\nclass Sub(Rec):\n    pass\n\n\ndef check(r):\n    match r:\n", "Sub"),
+    "class of an untyped object": ("def check(r, kinds):\n    match r:\n", "kinds.Rec"),
+    "object": ("def check(r):\n    match r:\n", "object"),
+}
+PATTERN_BODY = "        case {pattern}({field}=1):\n            return True\n    return False\n"
+
+
+class ClassPatternTest(unittest.TestCase):
+    """P-E9, FP-REACH's open item: a class pattern's keyword names a member, so it is renamed and reached like one."""
+
+    def _verdict(self, user: str, used_after: str) -> Verdict:
+        head, pattern = PATTERN_USERS[user]
+        shape = head + PATTERN_BODY
+        before = {
+            REC: REC_SHAPE.format(field="zq_f", call="zq_f"),
+            USE: shape.format(pattern=pattern, field="zq_f"),
+        }
+        after = {
+            REC: REC_SHAPE.format(field="zq_g", call="zq_f"),
+            USE: shape.format(pattern=pattern, field=used_after),
+        }
+        return _compare(before, after, _map((REC_FIELD,)))
+
+    def test_pattern_keyword_kept_differs(self) -> None:
+        for user in sorted(PATTERN_USERS):
+            with self.subTest(user=user):
+                verdict = self._verdict(user, "zq_f")
+                self.assertEqual((verdict.refused, verdict.differ), ((), ("pkg.use: check differs",)))
+
+    def test_pattern_keyword_renamed_is_equal(self) -> None:
+        for user in sorted(PATTERN_USERS):
+            with self.subTest(user=user):
+                verdict = self._verdict(user, "zq_g")
+                self.assertEqual((verdict.refused, verdict.differ, verdict.modules), ((), (), 2))
+
+
 if __name__ == "__main__":
     unittest.main()
