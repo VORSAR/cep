@@ -24,14 +24,14 @@ The full plan is [s1-1c-12-plan-check.md](s1-1c-12-plan-check.md) (v2), drafted 
 
 **The design (G1) — the owner, 2026-11-29** ([decisions](decisions.md#owner-decisions-2026-11-29--s11c-12s-design-g1); nine answers, all as recommended): the Python rename proof strict, with no carve-outs (asked during W0, after the v2 re-check's bypasses); the naming guide approved; decision 3's new-name refusal applied by scope and its leftover scan by object (the plan check's §1 annotated); test-file formatting never blocks a Go rename; a kept string refused in any module with a computed-name lookup; the public names approved as recommended; `io/` → `cepio/` now (ADR-0001, ADR-0008 annotated); G6-6/G6-23's message changes to S1.1c-15; everything found beside the survey and every part the strict rules refuse forwarded to S1.1c-15 with its reason.
 
-**At G0 — 2026-11-29:** main's CI green on #64's merge 24b97361 (the owner's report); on #65's docs-only merge 798a92f5 the owner reports.
+**At G0 — 2026-11-29:** main's CI green on #64's merge 24b97361 (the owner's report); on #65's docs-only merge 798a92f5 green too (the owner's report, 2026-11-30).
 
 ## Done-done
 
 ```
 Sprint S1.1c-12 — the production names · routine: full, no semantics panel · SP ≈ 25 (inferred) · cap 2 weeks
 Entry (G0)   ☑ card complete and approved (the plan check §12; the owner's answers)
-             ☑ dependencies merged, main green (S1.1c-11 merged, #63–#65; main's CI on 24b97361 green, the owner's report; on 798a92f5 the owner reports)
+             ☑ dependencies merged, main green (S1.1c-11 merged, #63–#65; main's CI green on 24b97361 and on 798a92f5, the owner's reports of 2026-11-29 and 2026-11-30)
              ☑ fits the cap, lanes ≤ 8 days (§1, §12: four waves, the largest lane ≈ 6 SP)
              ☑ plan check reviewed (architect, QA) and answered by the owner
              ☑ test material exists, or making it is an item (the table, the maps and every proof's cases are W0/W1 items, §6–§7)
