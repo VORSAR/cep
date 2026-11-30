@@ -12,8 +12,13 @@ const reflectiveJSONKeyLine = "is an untagged field of example.com/m/q.T, which 
 // order; each expected line is written by hand from design note §2.11 and the brief's texts.
 func wantReflectiveRefusals(t *testing.T, sources, entries []string, want ...string) {
 	t.Helper()
+	wantReflectiveRefusalsFor(t, sources, goMap(entries...), want...)
+}
+
+// wantReflectiveRefusalsFor is wantReflectiveRefusals for a map built by the caller (an entry's to set by hand).
+func wantReflectiveRefusalsFor(t *testing.T, sources []string, m *renameMap, want ...string) {
+	t.Helper()
 	c := checkedModule(t, sources...)
-	m := goMap(entries...)
 	targets, refused := c.resolve(m)
 	if len(refused) != 0 {
 		t.Fatalf("resolve refused %q", refused)
@@ -102,4 +107,175 @@ func TestReflectiveUntaggedForOneOfTwoEncodingsRefused(t *testing.T) {
 			"func Dump(t q.T) ([]byte, error) {\n\t_, _ = json.Marshal(t)\n\treturn xml.Marshal(t)\n}\n",
 	}, []string{"example.com/m/q", "T.Name"}, "go[0]: example.com/m/q.T.Name is an untagged field of example.com/m/q.T, "+
 		"which example.com/m/p (imports encoding/xml) references; a rename can change encoded keys")
+}
+
+// reflectiveFmtImports is package p's header importing fmt and q; its first declaration is on line 9.
+const reflectiveFmtImports = "package p\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/m/q\"\n)\n\n"
+
+func TestReflectiveFmtPlusVFieldRefused(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"p/p.go", reflectiveFmtImports + "func Show(t q.T) string { return fmt.Sprintf(\"%+v\", t) }\n",
+	}, []string{"example.com/m/q", "T.Name", "example.com/m/q", "T"},
+		"go[0]: example.com/m/q.T.Name is read by name by fmt (p/p.go:9)")
+}
+
+func TestReflectiveFieldPrintedInProductionPlusVRefused(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType + "\ntype Row struct{ Cells map[string][]*T }\n",
+		"p/p.go", reflectiveFmtImports + "func Check(rows []*q.Row) error {\n" +
+			"\treturn fmt.Errorf(\"%[2]d bad rows: %#[1]v\",\n\t\trows, len(rows))\n}\n",
+	}, []string{"example.com/m/q", "T.Name", "example.com/m/q", "Row.Cells", "example.com/m/q", "Row"},
+		"go[0]: example.com/m/q.T.Name is read by name by fmt (p/p.go:11)",
+		"go[1]: example.com/m/q.Row.Cells is read by name by fmt (p/p.go:11)",
+		"go[2]: example.com/m/q.Row is read by name by fmt (p/p.go:11)")
+}
+
+func TestReflectiveFmtTypeNameVerbRefused(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"p/p.go", reflectiveFmtImports + "func Show(t *q.T) { fmt.Printf(\"%5.2f %T\\n\", 1.0, t) }\n",
+	}, []string{"example.com/m/q", "T", "example.com/m/q", "T.Name"},
+		"go[0]: example.com/m/q.T is read by name by fmt (p/p.go:9)")
+}
+
+func TestReflectiveNonConstantFormatRefused(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"p/p.go", reflectiveFmtImports + "func Show(format string, t q.T) string { return fmt.Sprintf(format, t) }\n",
+	}, []string{"example.com/m/q", "T.Name", "example.com/m/q", "T"},
+		"go[0]: example.com/m/q.T.Name is read by name by fmt (p/p.go:9)",
+		"go[1]: example.com/m/q.T is read by name by fmt (p/p.go:9)")
+}
+
+func TestReflectiveFmtInterfaceArgumentRefused(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"p/p.go", reflectiveFmtImports + "func show(v any) string { return fmt.Sprintf(\"%+v\", v) }\n\n" +
+			"func Show() string { return show(q.T{}) }\n",
+	}, []string{"example.com/m/q", "T.Name"}, "go[0]: example.com/m/q.T.Name is read by name by fmt (p/p.go:9)")
+}
+
+func TestReflectiveFmtPlusVOtherTypeAllowed(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType + "\ntype U struct{ Count int }\n",
+		"p/p.go", reflectiveFmtImports + "func Show(t q.T, u q.U) string { return fmt.Sprintf(\"%s %+v %%\", t.Name, u) }\n",
+	}, []string{"example.com/m/q", "T.Name", "example.com/m/q", "T"})
+}
+
+func TestReflectiveFieldPrintedInTestErrorfAllowed(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"p/p.go", "package p\n\nimport \"example.com/m/q\"\n\nfunc Make() q.T { return q.T{Name: \"a\"} }\n",
+		"p/p_test.go", "package p\n\nimport \"testing\"\n\n" +
+			"func TestMake(t *testing.T) { t.Errorf(\"%+v %#v %T\", Make(), Make(), Make()) }\n",
+	}, []string{"example.com/m/q", "T.Name", "example.com/m/q", "T"})
+}
+
+func TestReflectiveFieldPrintedInTestHelperSprintfAllowed(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"p/p.go", "package p\n\nimport \"example.com/m/q\"\n\nfunc Make() q.T { return q.T{Name: \"a\"} }\n",
+		"p/p_test.go", "package p\n\nimport (\n\t\"fmt\"\n\t\"testing\"\n\n\t\"example.com/m/q\"\n)\n\n" +
+			"func describe(v q.T) string { return fmt.Sprintf(\"%+v\", v) }\n\n" +
+			"func TestMake(t *testing.T) {\n\tif got := describe(Make()); got == \"\" {\n\t\tt.Fatal(got)\n\t}\n}\n",
+		"p/x_test.go", "package p_test\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/m/p\"\n)\n\n" +
+			"func Example() { fmt.Printf(\"%#v %T\\n\", p.Make(), p.Make()) }\n",
+	}, []string{"example.com/m/q", "T.Name", "example.com/m/q", "T"})
+}
+
+func TestReflectivePlainPrintlnAllowed(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"p/p.go", reflectiveFmtImports + "func Show(t q.T) string {\n\tfmt.Println(t)\n\tfmt.Printf(\"%v %s\\n\", t, t.Name)\n" +
+			"\treturn fmt.Sprint(t) + fmt.Sprintf(\"%+v\")\n}\n",
+	}, []string{"example.com/m/q", "T.Name", "example.com/m/q", "T"})
+}
+
+func TestReflectiveOtherReflectImportRefused(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"p/p.go", "package p\n\nimport (\n\t\"reflect\"\n\n\t\"example.com/m/q\"\n)\n\n" +
+			"func Kind(t q.T) reflect.Kind { return reflect.TypeOf(t).Kind() }\n",
+		"p/tmpl.go", "package p\n\nimport \"text/template\"\n\nvar _ = template.New\n",
+	}, []string{"example.com/m/q", "T", "example.com/m/q", "T.Name"},
+		"go[0]: example.com/m/q.T is read by name by reflect (p/p.go:4)",
+		"go[0]: example.com/m/q.T is read by name by text/template (p/tmpl.go:3)")
+}
+
+func TestReflectiveGobUnitGetsBothRows(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"p/p.go", "package p\n\nimport (\n\t\"encoding/gob\"\n\t\"io\"\n\n\t\"example.com/m/q\"\n)\n\n" +
+			"func Dump(w io.Writer, t q.T) error { return gob.NewEncoder(w).Encode(t.Name) }\n",
+	}, []string{"example.com/m/q", "T.Name"},
+		"go[0]: example.com/m/q.T.Name is an untagged field of example.com/m/q.T, which example.com/m/p (imports "+
+			"encoding/gob) references; a rename can change encoded keys",
+		"go[0]: example.com/m/q.T.Name is read by name by encoding/gob (p/p.go:4)")
+}
+
+func TestReflectiveListedConsumerAllowed(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"q/q.go", reflectiveQType,
+		"internal/model/canonical.go", "package model\n\nimport (\n\t\"reflect\"\n\n\t\"example.com/m/q\"\n)\n\n" +
+			"func Kind(t q.T) reflect.Kind { return reflect.TypeOf(t).Kind() }\n",
+		"p/p_test.go", "package p\n\nimport (\n\t\"reflect\"\n\t\"testing\"\n\n\t\"example.com/m/q\"\n)\n\n" +
+			"func TestKind(t *testing.T) { _ = reflect.TypeOf(q.T{}) }\n",
+	}, []string{"example.com/m/q", "T"})
+}
+
+// reflectiveModelPkg is the canonical encoder's package in module example.com/m.
+const reflectiveModelPkg = "example.com/m/internal/model"
+
+func TestReflectiveCanonicalEncoderFieldRefused(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"internal/model/model.go", "package model\n\ntype App struct {\n\tName  string\n\tRules []*Rule\n}\n\n" +
+			"type Rule struct{ Steps map[string]Step }\n\ntype Step struct{ Within int64 }\n",
+	}, []string{reflectiveModelPkg, "App.Name", reflectiveModelPkg, "Step.Within", reflectiveModelPkg, "Step"},
+		"go[0]: example.com/m/internal/model.App.Name is read by name by the canonical encoder (internal/model/canonical.go)",
+		"go[1]: example.com/m/internal/model.Step.Within is read by name by the canonical encoder "+
+			"(internal/model/canonical.go)")
+}
+
+func TestReflectiveFieldNotReachableFromAppAllowed(t *testing.T) {
+	t.Parallel()
+	wantReflectiveRefusals(t, []string{
+		"internal/model/model.go", "package model\n\ntype App struct{ Name string }\n\ntype Other struct{ Count int }\n",
+	}, []string{reflectiveModelPkg, "Other.Count", reflectiveModelPkg, "App"})
+}
+
+// reflectiveGrammar is package parser with the grammar type Rule (a field carries a parser tag) and the plain type
+// Helper.
+const reflectiveGrammar = "package parser\n\ntype Position struct{ Line int }\n\ntype Rule struct {\n\tPos  Position\n" +
+	"\tName string `parser:\"@Ident\"`\n\tAt   Position\n}\n\ntype Helper struct{ Pos Position }\n"
+
+func TestReflectiveParticiplePosFieldRefused(t *testing.T) {
+	t.Parallel()
+	const parserPkg = "example.com/m/internal/parser"
+	m := goMap(parserPkg, "Rule.Pos", parserPkg, "Rule.At")
+	m.goNames[1].to = "EndPos"
+	wantReflectiveRefusalsFor(t, []string{"internal/parser/grammar.go", reflectiveGrammar}, m,
+		"go[0]: example.com/m/internal/parser.Rule.Pos is read by name by participle",
+		"go[1]: example.com/m/internal/parser.Rule.At is read by name by participle")
+}
+
+func TestReflectiveParticipleOtherFieldAllowed(t *testing.T) {
+	t.Parallel()
+	const parserPkg = "example.com/m/internal/parser"
+	m := goMap(parserPkg, "Rule.Name", parserPkg, "Helper.Pos", parserPkg, "Rule.At")
+	m.goNames[2].to = "Start"
+	wantReflectiveRefusalsFor(t, []string{"internal/parser/grammar.go", reflectiveGrammar}, m)
 }
