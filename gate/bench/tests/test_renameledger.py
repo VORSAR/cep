@@ -366,6 +366,20 @@ class Maps(unittest.TestCase):
             (1, [f'map docs/sprints/s1-1c-12-renames/TG-1.json: commit "rename it" is not the subject of {sha[:12]}']),
         )
 
+    def test_invalid_map_exits_2_naming_it(self) -> None:
+        # Strict map reading: every map goes through renamecheck.load_map; a map without `commit` is refused.
+        sidecar, by = _git_world(("G5-181",))
+        go = [{k: e[k] for k in ("pkg", "object", "to")} for e in by["G5-181"]["entries"]]
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar)
+            repo.commit("rename a", {MAPS + "TG-1.json": json.dumps({"schema": 1, "go": go})})
+            code, out = _ledger(tmp, base, "HEAD", "W1")
+        self.assertEqual(
+            (code, out),
+            (2, ["error: map docs/sprints/s1-1c-12-renames/TG-1.json: commit must be one non-empty line"]),
+        )
+
     def test_not_a_map_name_is_named(self) -> None:
         sidecar, by = _git_world(("G5-181",))
         with tempfile.TemporaryDirectory() as tmp:
@@ -444,6 +458,62 @@ class Commits(unittest.TestCase):
         both = f'commit {two[:12]} "rename both": adds 2 maps'
         self.assertEqual(w1, (1, [both]))
         self.assertEqual(w2, (1, [_named(tool, "tool"), both]))
+
+
+MODULE = "github.com/vorsar/cep"
+
+
+def _paths(*rel: str) -> list[str]:
+    """The import paths of the module's root and of each repo-relative directory in rel."""
+    return [MODULE, *(f"{MODULE}/{r}" for r in rel)]
+
+
+def _changed(*rel: str) -> list[str]:
+    return [f"import path {MODULE}/{r} changed and the sidecar does not name it" for r in rel]
+
+
+class ImportPaths(unittest.TestCase):
+    """Check 5: the public import paths differ exactly by the sidecar's packages moves."""
+
+    def test_unlisted_import_path_change_is_named(self) -> None:
+        got = renameledger.check_import_paths(_paths("io", "foo"), _paths("io", "bar"), [], MODULE)
+        self.assertEqual(got, _changed("bar", "foo"))
+
+    def test_subpackage_move_derived_from_prefix_passes(self) -> None:
+        before, after = (
+            _paths("io", "io/inmemory", "io/inmemory/x"),
+            _paths("cepio", "cepio/inmemory", "cepio/inmemory/x"),
+        )
+        # The witness that the comparison sees the move: without the sidecar's pair, all six paths are named.
+        self.assertEqual(
+            renameledger.check_import_paths(before, after, [], MODULE),
+            _changed("cepio", "cepio/inmemory", "cepio/inmemory/x", "io", "io/inmemory", "io/inmemory/x"),
+        )
+        self.assertEqual(renameledger.check_import_paths(before, after, [("io", "cepio")], MODULE), [])
+
+    def test_subpackage_move_not_under_prefix_is_named(self) -> None:
+        # iox merely starts with io's letters: the pair io -> cepio does not move it.
+        got = renameledger.check_import_paths(_paths("io", "iox"), _paths("cepio", "cepiox"), [("io", "cepio")], MODULE)
+        self.assertEqual(got, _changed("cepiox", "iox"))
+
+    def test_internal_and_tools_paths_ignored(self) -> None:
+        before = _paths("internal/a", "tools/b", "gate/c", "internalx")
+        after = _paths("internal/z", "tools/y", "gate/d")
+        # internalx is public (not under internal/): its removal is the witness that the comparison ran.
+        self.assertEqual(renameledger.check_import_paths(before, after, [], MODULE), _changed("internalx"))
+
+    def test_move_from_not_at_base_is_named(self) -> None:
+        moves = [("G5-100", "iox", "cepiox"), ("G5-101", "io", "cepio"), ("G5-102", "internal/a", "internal/b")]
+        got = renameledger.check_move_sources(moves, _paths("io", "internal/a"), MODULE, "abc123")
+        self.assertEqual(got, ["sidecar G5-100: package iox is not at abc123"])
+
+    def test_package_moves_of_rows_through_the_wave(self) -> None:
+        sidecar, by = _world()
+        by["G5-10"].update(wave="W2", packages=[{"from": "io", "to": "cepio"}])
+        by["G5-11"].update(wave="W3", packages=[{"from": "x", "to": "y"}])
+        rows = renameledger.parse_sidecar(json.dumps(sidecar))
+        self.assertEqual(renameledger.package_moves(rows, "W2"), [("G5-10", "io", "cepio")])
+        self.assertEqual(renameledger.package_moves(rows, "W3"), [("G5-10", "io", "cepio"), ("G5-11", "x", "y")])
 
 
 class Committed(unittest.TestCase):

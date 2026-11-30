@@ -6,8 +6,9 @@ run with the repository under test as the working directory (DA-10).
 
 Checks 1 (ids), 2 (the sidecar against the table), 3 (the maps against the sidecar), 6 (every commit) and 7 (scan
 paths), and the sidecar's `checked` rule (documents only). The sidecar and the table are read at <head>; the maps are
-those added in <base>..<head> under docs/sprints/s1-1c-12-renames/. Exit 0 all hold; 1 findings, one line each; 2 an
-unreadable sidecar, table or map, or a git failure. Checks 4 and 5 are not built yet; this file runs neither.
+those added in <base>..<head> under docs/sprints/s1-1c-12-renames/, each read through renamecheck.load_map. Exit 0 all
+hold; 1 findings, one line each; 2 an unreadable sidecar, table or map (a map load_map refuses), or a git failure.
+Checks 4 and 5 are not built yet; this file runs neither.
 """
 
 import argparse
@@ -20,7 +21,7 @@ from collections.abc import Mapping, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from gate.bench import gorun
+from gate.bench import gorun, renamecheck
 
 SIDECAR = "docs/sprints/s1-1c-12-renames.json"
 TABLE = "docs/sprints/s1-1c-12-renames.md"
@@ -70,6 +71,8 @@ ROW_KEYS = (
 LIST_KEYS = ("parts", "entries", "files", "packages", "scan", "edits", "literals", "kept", "text", "checked")
 COLUMNS = ("Id", "Status", "Disposition", "Old → new", "Rule", "Reach (lanes)", "Wave/lane", "Couplings")
 DOC_DIRS = ("docs/sprints/", "docs/reviews/")
+# Check 5: the module's directories whose packages are not public import paths.
+PRIVATE_DIRS = ("internal", "tools", "gate")
 
 
 class Unreadable(Exception):
@@ -373,6 +376,67 @@ def check_commits(commits: Sequence[tuple[str, str, Sequence[tuple[str, str]]]],
     return out
 
 
+def package_moves(rows: Sequence[dict], through: str) -> list[tuple[str, str, str]]:
+    """The (id, from, to) of each `packages` pair of the rows whose wave is at most through, in row order; from and to
+    are repo-relative directories (`{"from": "io", "to": "cepio"}`)."""
+    waves = WAVES[: WAVES.index(through) + 1]
+    moves = []
+    for r in rows:
+        if r["wave"] not in waves:
+            continue
+        for e in r["packages"]:
+            if not (isinstance(e, dict) and isinstance(e.get("from"), str) and isinstance(e.get("to"), str)):
+                raise Unreadable(f"sidecar: row {r['id']}: a packages entry is not {{from, to}}")
+            moves.append((r["id"], e["from"], e["to"]))
+    return moves
+
+
+def _under(path: str, directory: str) -> bool:
+    """path is directory or inside it, at a path boundary: github.com/vorsar/cep/iox is not under .../io."""
+    return path == directory or path.startswith(directory + "/")
+
+
+def _public(paths: Sequence[str], module: str) -> set[str]:
+    """The module's import paths minus those under <module>/internal, <module>/tools and <module>/gate."""
+    hidden = [f"{module}/{d}" for d in PRIVATE_DIRS]
+    return {p for p in paths if _under(p, module) and not any(_under(p, h) for h in hidden)}
+
+
+def _moved(path: str, moves: Sequence[tuple[str, str]], module: str) -> str:
+    """path after the longest move whose from it is under (`io` -> `cepio` moves .../io/inmemory to
+    .../cepio/inmemory); path itself when none is."""
+    best = None
+    for src, dst in moves:
+        anchor = f"{module}/{src}"
+        if _under(path, anchor) and (best is None or len(anchor) > len(best[0])):
+            best = (anchor, f"{module}/{dst}")
+    return path if best is None else best[1] + path[len(best[0]) :]
+
+
+def check_import_paths(
+    before: Sequence[str], after: Sequence[str], moves: Sequence[tuple[str, str]], module: str
+) -> list[str]:
+    """Check 5. before and after: `go list ./...` import paths at the two revisions; moves: the sidecar's approved
+    packages pairs (repo-relative from, to). The public paths at before, each moved by its pair, must be the public
+    paths at after; each path removed or added that no pair explains is named once, sorted."""
+    public_before, public_after = _public(before, module), _public(after, module)
+    expected = {_moved(p, moves, module) for p in public_before}
+    changed = {p for p in public_before if _moved(p, moves, module) not in public_after}
+    changed |= public_after - expected
+    return [f"import path {p} changed and the sidecar does not name it" for p in sorted(changed)]
+
+
+def check_move_sources(
+    moves: Sequence[tuple[str, str, str]], before: Sequence[str], module: str, base: str
+) -> list[str]:
+    """Check 5's other half: each (id, from, to) move's from is a package, or holds one, at base."""
+    return [
+        f"sidecar {rid}: package {src} is not at {base}"
+        for rid, src, _ in moves
+        if not any(_under(p, f"{module}/{src}") for p in before)
+    ]
+
+
 def _check_scan(rows: Sequence[dict], maps: Mapping[str, Mapping]) -> list[str]:
     """A map's rows are the sidecar rows sharing at least one go, py, files, packages or edits entry with it."""
     out = []
@@ -435,13 +499,12 @@ def run(repo: str, base: str, head: str, through: str) -> list[str]:
         added[path] = (sha, subject)
         if not _is_map(path):
             continue
+        text = _git(repo, "show", f"{head}:{path}")
         try:
-            m = json.loads(_git(repo, "show", f"{head}:{path}"))
-        except ValueError as e:
-            raise Unreadable(f"map {path}: not JSON: {e}") from e
-        if not isinstance(m, dict) or m.get("schema") != 1:
-            raise Unreadable(f"map {path}: not a schema 1 object")
-        maps[path] = m
+            renamecheck.load_map(path, text.encode("utf-8"))
+        except renamecheck.MapError as e:
+            raise Unreadable(str(e)) from e
+        maps[path] = json.loads(text)
     return (
         check(rows, table, maps)
         + check_maps(rows, maps, added, through)
