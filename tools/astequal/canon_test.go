@@ -12,7 +12,7 @@ import (
 func viaParsed(t *testing.T, files map[string][]byte) map[string]string {
 	t.Helper()
 	side := &sideState{
-		out: map[string]string{}, states: map[string]*pkgState{},
+		out: map[string]string{}, countersByContext: map[string]*contextCounters{},
 		heads: map[string]map[string]bool{}, imports: map[string]map[string]bool{},
 	}
 	for _, name := range slices.Sorted(maps.Keys(files)) {

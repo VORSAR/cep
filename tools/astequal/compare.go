@@ -127,14 +127,14 @@ func rewriteToSymbolicKeys(c *checkedSide, k *symbolicKeyer, dirs map[string]boo
 
 // indexDecls maps each canonical declaration key of the compared files to its node, keyed as sideState.parsed does.
 func (r *rewrittenSide) indexDecls() {
-	states := map[string]*pkgState{}
+	states := map[string]*contextCounters{}
 	isIndexed := func(key string) bool { return r.decls[key] != nil }
 	for _, name := range r.names {
 		file := r.side.files[name]
 		build, _ := fileDirectives(file)
 		ctx := fileContext(name, file.Name.Name, build)
 		if states[ctx] == nil {
-			states[ctx] = &pkgState{}
+			states[ctx] = &contextCounters{}
 		}
 		for _, decl := range file.Decls {
 			for _, it := range declItems(decl, states[ctx]) {

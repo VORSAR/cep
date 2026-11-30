@@ -8,22 +8,22 @@ import (
 )
 
 // declItems keys one top-level declaration; a grouped declaration yields one item per spec.
-func declItems(decl ast.Decl, st *pkgState) []item {
+func declItems(decl ast.Decl, counters *contextCounters) []item {
 	switch d := decl.(type) {
 	case *ast.FuncDecl:
-		return []item{{key: funcKey(d, st), pos: d.Pos(), text: nodeText(d)}}
+		return []item{{key: funcKey(d, counters), pos: d.Pos(), text: nodeText(d)}}
 	case *ast.GenDecl:
-		return genItems(d, st)
+		return genItems(d, counters)
 	default:
 		return []item{{key: "bad declaration", pos: decl.Pos(), text: nodeText(decl)}}
 	}
 }
 
-func funcKey(d *ast.FuncDecl, st *pkgState) string {
+func funcKey(d *ast.FuncDecl, counters *contextCounters) string {
 	if d.Recv == nil || len(d.Recv.List) == 0 {
 		if d.Name.Name == "init" {
-			st.inits++
-			return "func init#" + strconv.Itoa(st.inits)
+			counters.inits++
+			return "func init#" + strconv.Itoa(counters.inits)
 		}
 		return "func " + d.Name.Name
 	}
@@ -56,7 +56,7 @@ func identName(e ast.Expr) string {
 }
 
 // genItems keys each spec of an import, const, var or type declaration.
-func genItems(d *ast.GenDecl, st *pkgState) []item {
+func genItems(d *ast.GenDecl, counters *contextCounters) []item {
 	items := make([]item, 0, len(d.Specs))
 	var inherited *ast.ValueSpec
 	for i, spec := range d.Specs {
@@ -73,7 +73,7 @@ func genItems(d *ast.GenDecl, st *pkgState) []item {
 			if len(s.Values) > 0 || s.Type != nil {
 				inherited = s
 			}
-			it.key, it.text = valueKey(d.Tok, s, st), it.text+valueText(d.Tok, i, s, inherited)
+			it.key, it.text = valueKey(d.Tok, s, counters), it.text+valueText(d.Tok, i, s, inherited)
 		}
 		items = append(items, it)
 	}
@@ -88,7 +88,7 @@ func importKey(s *ast.ImportSpec) string {
 	return key
 }
 
-func valueKey(tok token.Token, s *ast.ValueSpec, st *pkgState) string {
+func valueKey(tok token.Token, s *ast.ValueSpec, counters *contextCounters) string {
 	names := make([]string, len(s.Names))
 	blank := true
 	for i, n := range s.Names {
@@ -97,8 +97,8 @@ func valueKey(tok token.Token, s *ast.ValueSpec, st *pkgState) string {
 	}
 	key := tok.String() + " " + strings.Join(names, ",")
 	if blank {
-		st.blanks++
-		key += "#" + strconv.Itoa(st.blanks)
+		counters.blanks++
+		key += "#" + strconv.Itoa(counters.blanks)
 	}
 	return key
 }
