@@ -2,6 +2,7 @@
 tools/astequal/netsrule_test.go, case for case (same inputs, same expected lines), then tie 2's Python mutant
 comparer on a .py net (§3.8, §6 DQ-10's Python rows) and the committed gate/nets.json against itself."""
 
+import dataclasses
 import json
 import os
 import unittest
@@ -470,6 +471,16 @@ class PythonMutantsTest(unittest.TestCase):
             differ[0].startswith("net G5-9: the after mutant is not the before mutant renamed (gate.plan.drain: "),
             differ,
         )
+
+    def test_net_mutant_with_a_nets_kept_entry_is_equal(self) -> None:
+        """The mutant sides hold only Python files, so the leftover scan is not tie 2's: a nets kept entry (used by
+        the commit's own scan) is not refused there as naming no occurrence."""
+        before = py_net("    return pending(items)\n", "    return pending(items[1:])\n", False)
+        after = py_net("    return waiting(items)\n", "    return waiting(items[1:])\n", True)
+        kept = renamecheck.KeptString(rename_nets.NETS_FILE, net="G5-9", field="guards", context="every")
+        edits = (py_edit("find", "pending", "waiting"), py_edit("replace", "pending", "waiting"))
+        rmap = dataclasses.replace(py_map(*edits), kept=(kept,))
+        self.assertEqual(py_compare(before, after, rmap), ([], []))
 
     def test_net_mutant_that_does_not_parse_is_refused(self) -> None:
         before = py_net("    return pending(items)\n", "    return pending(items[1:]\n", False)
