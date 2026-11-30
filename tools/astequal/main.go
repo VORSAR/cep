@@ -53,6 +53,9 @@ func (s sides) afterName() string {
 // run compares the Go files at args[0] with args[1] when it names a commit, else with the work tree rooted at dir,
 // and returns the exit code.
 func run(dir string, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "-renames" {
+		return runRenames(dir, args[1:], stdout, stderr)
+	}
 	if len(args) == 0 {
 		_, _ = fmt.Fprintln(stderr, "usage: astequal <before-rev> [<after-rev>] [<paths>]")
 		return 2

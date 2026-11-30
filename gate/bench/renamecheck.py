@@ -1502,15 +1502,44 @@ class Hierarchy:
         node = self.node(cls)
         if node is None:
             return ()
-        names = self.names(cls.module)
-        found: list[Binding] = []
-        for base in node.bases:
-            reference = names.get(base)
-            if reference is None and isinstance(base, ast.Attribute):
-                reference = self._module_attribute(base, names)
-            if isinstance(reference, Binding) and self.is_class(reference):
-                found.append(reference)
-        return tuple(found)
+        found = (self.base_class(cls.module, base) for base in node.bases)
+        return tuple(b for b in found if b is not None)
+
+    def base_class(self, module: str, base: ast.expr) -> Binding | None:
+        """The repo class a base expression of a class in module names, through the re-exports of a name a module
+        binds by its own from-import (to a fixed point); None for anything else."""
+        names = self.names(module)
+        reference = names.get(base)
+        if reference is None and isinstance(base, ast.Attribute):
+            reference = self._module_attribute(base, names)
+        seen: set[Binding] = set()
+        while isinstance(reference, Binding) and not self.is_class(reference) and reference not in seen:
+            seen.add(reference)
+            reference = self._reexported(reference)
+        return reference if isinstance(reference, Binding) and self.is_class(reference) else None
+
+    def _reexported(self, name: Binding) -> Reference | None:
+        """What a module-level name refers to when its module binds it only by top-level from-imports of one target
+        (no assignment, def, class or plain import binds it)."""
+        if name.scope or name.holder >= 0 or name.module not in self.index:
+            return None
+        module = self.index[name.module]
+        symbol = _lookup(module.table, name.name)
+        if symbol is None or symbol.is_assigned() or _named_children(module.table, name.name):
+            return None
+        walker = _ReferenceWalk(self.index, module)
+        targets: list[Reference] = []
+        for statement in module.tree.body:
+            if not isinstance(statement, (ast.Import, ast.ImportFrom)):
+                continue
+            for alias in statement.names:
+                bound = alias.asname or alias.name.partition(".")[0]
+                if bound != name.name:
+                    continue
+                if isinstance(statement, ast.Import):
+                    return None
+                targets.append(walker._from_import(statement, alias.name, bound))
+        return targets[0] if targets and all(t == targets[0] for t in targets) else None
 
     def _module_attribute(self, node: ast.Attribute, names: dict[ast.expr, Reference]) -> Reference | None:
         value = names.get(node.value)

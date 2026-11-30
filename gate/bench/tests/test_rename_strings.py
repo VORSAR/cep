@@ -1,0 +1,521 @@
+"""The Python rename proof's strings (S1.1c-12 design note v4 §2.8, §3.6 "Strings"): the token rule, case for case
+the Go reference's tests (tools/astequal/tokenrule_test.go, same inputs and reasons), and the note's Python rows."""
+
+import json
+import unittest
+
+from gate.bench import rename_strings, renamecheck
+
+OLD_NEW = {"old": ["new"]}
+DELAY = {"d": ["delay"]}
+
+# (name, before, after, pairs, reason); reason "" means the pair is a rename. Written by hand from §2.8 and copied
+# from tokenrule_test.go, one Go test function per tuple.
+RENAME_IS_OK = (
+    ("one run renamed", "Old field", "New field", {"Old": ["New"]}, ""),
+    ("two runs, the second renamed", "alpha beta", "alpha gamma", {"beta": ["gamma"]}, ""),
+    ("identical strings, no map", "same text: %d {x}", "same text: %d {x}", {}, ""),
+    ("empty strings", "", "", {}, ""),
+)
+REWRAPPED_IS_OK = (
+    ("only spacing changed", "one two,\nthree", "one  two, three", {}, ""),
+    ("rename and rewrap", "Old  field\tx", "New\nfield x", {"Old": ["New"]}, ""),
+    ("carriage return dropped", "a +\r\nb", "a+b", {}, ""),
+)
+RUNS_DIFFER_IN_NUMBER = (
+    ("a run added", "a b", "a b c", {}, "runs differ in number"),
+    ("two runs joined", "a b", "ab", {"a": ["ab"]}, "runs differ in number"),
+)
+TEXT_BETWEEN_DIFFERS = (
+    ("punctuation changed", "a, b", "a; b", {}, "text between runs differs"),
+    ("leading text changed", "(x)", "[x]", {}, "text between runs differs"),
+    ("text changed beside a rename", "Old.f", "New:f", {"Old": ["New"]}, "text between runs differs"),
+)
+NOT_A_PAIR = (
+    ("G6-23 message change", "not built yet", "not supported by this release", {}, "runs differ in number"),
+    ("word swapped, empty map", "not built", "not supported", {}, "built → supported is not a pair of the map"),
+    (
+        "old run maps elsewhere",
+        "not built",
+        "not supported",
+        {"built": ["made"]},
+        "built → supported is not a pair of the map",
+    ),
+    (
+        "pair in the other direction",
+        "not built",
+        "not supported",
+        {"supported": ["built"]},
+        "built → supported is not a pair of the map",
+    ),
+)
+ESCAPE_RUN_REFUSED = (
+    ("backslash in both", r"\n", r"\fired", {"n": ["fired"]}, "run after \\"),
+    ("backslash only after", r"\ n", r"\fired", {"n": ["fired"]}, "run after \\"),
+    ("backslash only before", r"\n", r"\ fired", {"n": ["fired"]}, "run after \\"),
+)
+FORMAT_VERB_RUN_REFUSED = (
+    ("verb d", "%d", "%delay", DELAY, "run inside a format directive %d"),
+    ("directive only after", "{x!zed}", "{x!s}", {"zed": ["s"]}, "run inside a format directive {x!s}"),
+)
+ARG_INDEX_VERB_RUN_REFUSED = (("index then verb", "%[1]d", "%[1]delay", DELAY, "run inside a format directive %[1]d"),)
+PRECISION_VERB_RUN_REFUSED = (("star precision", "%.*d", "%.*delay", DELAY, "run inside a format directive %.*d"),)
+PERCENT_MAPPING_TYPE_RUN_REFUSED = (
+    ("conversion after key", "%(k)s", "%(k)step", {"s": ["step"]}, "run inside a format directive %(k)s"),
+)
+RUN_OUTSIDE_DIRECTIVE_IS_OK = (("run after a verb and a space", "%d items", "%d entries", {"items": ["entries"]}, ""),)
+PERCENT_MAPPING_KEY_IS_OK = (
+    ("key renamed", "%(old)s", "%(new)s", OLD_NEW, ""),
+    ("key renamed with flags", "%(old)-5.2f", "%(new)-5.2f", OLD_NEW, ""),
+)
+FORMAT_FIELD_NAME_IS_OK = (
+    ("field name", "{old}", "{new}", OLD_NEW, ""),
+    ("attribute in field name", "{0.old}", "{0.new}", OLD_NEW, ""),
+    ("conversion and spec", "{old!r:>5}", "{new!r:>5}", OLD_NEW, ""),
+    ("index in field name", "{a[old]}", "{a[new]}", OLD_NEW, ""),
+)
+FORMAT_SPEC_RUN_REFUSED = (
+    ("spec", "{x:d}", "{x:delay}", DELAY, "run inside a format directive {x:d}"),
+    ("nested spec", "{x:{w}d}", "{x:{w}delay}", DELAY, "run inside a format directive {x:{w}d}"),
+    ("conversion", "{x!s}", "{x!step}", {"s": ["step"]}, "run inside a format directive {x!s}"),
+)
+DOUBLE_PERCENT_AND_BRACES = (
+    ("%% captures nothing", "%%d", "%%delay", DELAY, ""),
+    ("{{ }} capture nothing", "{{d}}", "{{delay}}", DELAY, ""),
+    ("escaped braces around a spec shape", "{{x:d}}", "{{x:delay}}", DELAY, ""),
+    ("directive after %%", "%%%d", "%%%delay", DELAY, "run inside a format directive %d"),
+    ("field inside escaped braces", "{{{x:d}}}", "{{{x:delay}}}", DELAY, "run inside a format directive {x:d}"),
+)
+
+
+def _refused(name: str, directive: str) -> tuple[str, str, str, dict[str, list[str]], str]:
+    """The run d renamed to delay where a grammar makes it the directive's verb or conversion."""
+    return (name, directive, directive + "elay", DELAY, "run inside a format directive " + directive)
+
+
+DIRECTIVE_GRAMMARS = (
+    _refused("go flags", "%+-# 0d"),
+    _refused("go width", "%5d"),
+    _refused("go star width", "%*d"),
+    _refused("go indexed star width", "%[2]*d"),
+    _refused("go precision", "%.5d"),
+    _refused("go indexed star precision", "%.[2]*d"),
+    _refused("go index after precision", "%5.2[3]d"),
+    _refused("go bad index", "%[x]d"),
+    _refused("go unclosed index", "%[d"),
+    ("python length", "%-5.3ld", "%-5.3ldelay", {"ld": ["ldelay"]}, "run inside a format directive %-5.3l"),
+    _refused("python star width", "% *d"),
+    _refused("python nested key", "%(a(b)c)d"),
+    ("go verb is not a python conversion", "%v d", "%v delay", DELAY, ""),
+    ("python key unclosed", "%(old", "%(new", OLD_NEW, ""),
+    ("go directive at the end", "x %", "y %", {"x": ["y"]}, ""),
+    ("format field unclosed", "{old", "{new", OLD_NEW, ""),
+    ("format brace in field name", "{a{d", "{a{delay", DELAY, ""),
+    ("format index unclosed", "{a[d", "{a[delay", DELAY, ""),
+    ("format conversion unclosed", "{a!d", "{a!delay", DELAY, ""),
+    ("format spec unclosed", "{a:d", "{a:delay", DELAY, ""),
+    ("single closing brace", "}d", "}delay", DELAY, ""),
+)
+SPACING_INSIDE_DIRECTIVE_REFUSED = (
+    ("go space flag added", "%d", "% d", {}, "text inside a format directive differs %d"),
+    ("go space flag removed", "% d", "%d", {}, "text inside a format directive differs % d"),
+    ("go space flag among flags", "%-5d", "%- 5d", {}, "text inside a format directive differs %-5d"),
+    ("format spec fill", "{x:>5}", "{x: >5}", {}, "text inside a format directive differs {x:>5}"),
+    ("python key spacing", "%(old)s", "%( new )s", OLD_NEW, "text inside a format directive differs %(old)s"),
+    ("go tab verb removed", "%\td", "%delay", DELAY, "text inside a format directive differs %\t"),
+    ("directive only after", "{x! s}", "{x!s}", {}, "text inside a format directive differs {x!s}"),
+)
+SPACING_OUTSIDE_DIRECTIVE_IS_OK = (
+    ("before a verb", "a  %d", "a %d", {}, ""),
+    ("after a verb", "%d  items", "%d\nitems", {}, ""),
+    ("after a field", "{x}  y", "{x} y", {}, ""),
+)
+TWO_TARGETS = {"name": ["label", "title"]}
+PAIRS_HOLD_TWO_TARGETS = (
+    ("first target", "row name", "row label", TWO_TARGETS, ""),
+    ("second target", "row name", "row title", TWO_TARGETS, ""),
+    ("neither target", "row name", "row caption", TWO_TARGETS, "name → caption is not a pair of the map"),
+)
+
+
+class TokenRuleTest(unittest.TestCase):
+    """tokenrule_test.go, case for case."""
+
+    def _assert_cases(self, cases: tuple[tuple[str, str, str, dict[str, list[str]], str], ...]) -> None:
+        for name, before, after, pairs, reason in cases:
+            with self.subTest(name):
+                self.assertEqual(rename_strings.token_rule(before, after, pairs), (reason, reason == ""))
+
+    def test_rename_is_ok(self) -> None:
+        self._assert_cases(RENAME_IS_OK)
+
+    def test_rewrapped_is_ok(self) -> None:
+        self._assert_cases(REWRAPPED_IS_OK)
+
+    def test_runs_differ_in_number(self) -> None:
+        self._assert_cases(RUNS_DIFFER_IN_NUMBER)
+
+    def test_text_between_differs(self) -> None:
+        self._assert_cases(TEXT_BETWEEN_DIFFERS)
+
+    def test_not_a_pair(self) -> None:
+        self._assert_cases(NOT_A_PAIR)
+
+    def test_escape_run_refused(self) -> None:
+        self._assert_cases(ESCAPE_RUN_REFUSED)
+
+    def test_format_verb_run_refused(self) -> None:
+        self._assert_cases(FORMAT_VERB_RUN_REFUSED)
+
+    def test_arg_index_verb_run_refused(self) -> None:
+        self._assert_cases(ARG_INDEX_VERB_RUN_REFUSED)
+
+    def test_precision_verb_run_refused(self) -> None:
+        self._assert_cases(PRECISION_VERB_RUN_REFUSED)
+
+    def test_percent_mapping_type_run_refused(self) -> None:
+        self._assert_cases(PERCENT_MAPPING_TYPE_RUN_REFUSED)
+
+    def test_run_outside_directive_is_ok(self) -> None:
+        self._assert_cases(RUN_OUTSIDE_DIRECTIVE_IS_OK)
+
+    def test_percent_mapping_key_is_ok(self) -> None:
+        self._assert_cases(PERCENT_MAPPING_KEY_IS_OK)
+
+    def test_format_field_name_is_ok(self) -> None:
+        self._assert_cases(FORMAT_FIELD_NAME_IS_OK)
+
+    def test_format_spec_run_refused(self) -> None:
+        self._assert_cases(FORMAT_SPEC_RUN_REFUSED)
+
+    def test_double_percent_and_braces(self) -> None:
+        self._assert_cases(DOUBLE_PERCENT_AND_BRACES)
+
+    def test_directive_grammars(self) -> None:
+        self._assert_cases(DIRECTIVE_GRAMMARS)
+
+    def test_spacing_inside_directive_refused(self) -> None:
+        self._assert_cases(SPACING_INSIDE_DIRECTIVE_REFUSED)
+
+    def test_spacing_outside_directive_is_ok(self) -> None:
+        self._assert_cases(SPACING_OUTSIDE_DIRECTIVE_IS_OK)
+
+    def test_pairs_hold_two_targets_for_one_old_spelling(self) -> None:
+        self._assert_cases(PAIRS_HOLD_TWO_TARGETS)
+
+
+class TokenRuleNoteRowsTest(unittest.TestCase):
+    """The design note's §6 Python rows for the token rule (NR-2, DA-3), each refusal with its green twin."""
+
+    def _assert_rule(self, before: str, after: str, pairs: dict[str, list[str]], reason: str) -> None:
+        self.assertEqual(rename_strings.token_rule(before, after, pairs), (reason, reason == ""))
+
+    def test_literal_percent_mapping_type_run_is_refused(self) -> None:
+        self._assert_rule("%(k)s", "%(k)step", {"s": ["step"]}, "run inside a format directive %(k)s")
+
+    def test_format_spec_run_is_refused(self) -> None:
+        self._assert_rule("{when:d}", "{when:delay}", DELAY, "run inside a format directive {when:d}")
+
+    def test_literal_percent_mapping_key_rename_is_equal(self) -> None:
+        self._assert_rule("%(old)s left", "%(new)s left", OLD_NEW, "")
+
+    def test_format_field_name_rename_is_equal(self) -> None:
+        self._assert_rule("{0.old} left", "{0.new} left", OLD_NEW, "")
+
+    def test_listed_literal_not_a_rename_is_refused(self) -> None:
+        self._assert_rule("not built yet", "not supported yet", {}, "built → supported is not a pair of the map")
+
+    def test_literal_escape_run_is_refused(self) -> None:
+        self._assert_rule(r"tab\n", r"tab\fired", {"n": ["fired"]}, "run after \\")
+
+    def test_literal_percent_verb_run_is_refused(self) -> None:
+        self._assert_rule("took %d", "took %delay", DELAY, "run inside a format directive %d")
+
+    def test_format_field_run_is_refused(self) -> None:
+        self._assert_rule("{x!s}", "{x!step}", {"s": ["step"]}, "run inside a format directive {x!s}")
+
+    def test_listed_literal_rename_is_equal(self) -> None:
+        self._assert_rule("old: %d", "new: %d", OLD_NEW, "")
+
+
+WORK_BEFORE = "def run_row() -> int:\n    return 0\n"
+WORK_AFTER = "def start_row() -> int:\n    return 0\n"
+RUN_ROW = ("pkg.work", "run_row", "start_row")
+LOOKUP_KEPT = "a kept string there could name the renamed object"
+MOCK_PATCH_TEST = (
+    'from unittest import mock\n\n\ndef test() -> None:\n    with mock.patch("pkg.work.run_row"):\n        pass\n'
+)
+
+
+def _strings_map(
+    entries: tuple[tuple[str, str, str], ...], literals: tuple[object, ...], kept: tuple[object, ...]
+) -> bytes:
+    top: dict[str, object] = {"schema": 1, "commit": "refactor: names"}
+    top["py"] = [{"module": m, "object": o, "to": t} for m, o, t in entries]
+    if literals:
+        top["literals"] = list(literals)
+    if kept:
+        top["kept"] = list(kept)
+    return json.dumps(top).encode()
+
+
+def _spelled(old: str, at: str) -> str:
+    return f'py[0]: pkg.work:{old}: "{old}" is spelled in a string at {at}; list it in literals or kept'
+
+
+class StringRefusalsTest(unittest.TestCase):
+    """Design note §3.6 "Strings" and §2.8's literals and kept, each refusal with its green twin. Expected messages
+    are written by hand from the note and the coordinator's answers."""
+
+    def refusals(
+        self,
+        before: dict[str, str],
+        after: dict[str, str],
+        *entries: tuple[str, str, str],
+        literals: tuple[object, ...] = (),
+        kept: tuple[object, ...] = (),
+    ) -> list[str]:
+        before_index = renamecheck.index_modules(before)
+        after_index = renamecheck.index_modules(after)
+        rmap = renamecheck.load_map("test", _strings_map(entries, literals, kept))
+        resolved, refused = renamecheck.resolve_entries(before_index, rmap)
+        self.assertEqual(refused, [])
+        self.assertEqual(len(resolved), len(entries))
+        return rename_strings.string_refusals(before_index, after_index, rmap, resolved, before, after)
+
+    # §6 case 2: a mock.patch target, searched in every module by its dotted spelling.
+
+    def test_mock_patch_string_left_behind_is_refused(self) -> None:
+        test = MOCK_PATCH_TEST
+        before = {"pkg/work.py": WORK_BEFORE, "pkg/tests/test_work.py": test}
+        after = {"pkg/work.py": WORK_AFTER, "pkg/tests/test_work.py": test}
+        got = self.refusals(before, after, RUN_ROW)
+        self.assertEqual(got, [_spelled("run_row", "pkg/tests/test_work.py:5")])
+
+    def test_mock_patch_string_listed_is_equal(self) -> None:
+        test = MOCK_PATCH_TEST
+        before = {"pkg/work.py": WORK_BEFORE, "pkg/tests/test_work.py": test}
+        after = {"pkg/work.py": WORK_AFTER, "pkg/tests/test_work.py": test.replace("run_row", "start_row")}
+        literal = {"file": "pkg/tests/test_work.py", "from": "pkg.work.run_row", "to": "pkg.work.start_row"}
+        self.assertEqual(self.refusals(before, after, RUN_ROW, literals=(literal,)), [])
+
+    # §6 case 3a: a literal getattr name in a module that refers to the object.
+
+    def test_getattr_with_old_name_unlisted_is_refused(self) -> None:
+        use = 'from pkg import work\n\n\ndef call() -> int:\n    return work.{0}() + getattr(work, "run_row")()\n'
+        before = {"pkg/work.py": WORK_BEFORE, "pkg/use.py": use.format("run_row")}
+        after = {"pkg/work.py": WORK_AFTER, "pkg/use.py": use.format("start_row")}
+        self.assertEqual(self.refusals(before, after, RUN_ROW), [_spelled("run_row", "pkg/use.py:5")])
+
+    def test_name_in_dunder_all_unlisted_is_refused(self) -> None:
+        before = {"pkg/work.py": '__all__ = ["run_row"]\n\n\n' + WORK_BEFORE}
+        after = {"pkg/work.py": '__all__ = ["run_row"]\n\n\n' + WORK_AFTER}
+        self.assertEqual(self.refusals(before, after, RUN_ROW), [_spelled("run_row", "pkg/work.py:1")])
+
+    def test_listed_string_is_equal(self) -> None:
+        before = {"pkg/work.py": '__all__ = ["run_row"]\n\n\n' + WORK_BEFORE}
+        after = {"pkg/work.py": '__all__ = ["start_row"]\n\n\n' + WORK_AFTER}
+        literal = {"file": "pkg/work.py", "line": 1, "from": '"run_row"', "to": '"start_row"'}
+        self.assertEqual(self.refusals(before, after, RUN_ROW, literals=(literal,)), [])
+
+    def test_name_in_fstring_unlisted_is_refused(self) -> None:
+        name = '\n\ndef name(n: int) -> str:\n    return f"{0} {{n}}"\n'
+        before = {"pkg/work.py": WORK_BEFORE + name.format("run_row")}
+        after = {"pkg/work.py": WORK_AFTER + name.format("run_row")}
+        self.assertEqual(self.refusals(before, after, RUN_ROW), [_spelled("run_row", "pkg/work.py:6")])
+
+    def test_name_in_fstring_listed_is_equal(self) -> None:
+        name = '\n\ndef name(n: int) -> str:\n    return f"{0} {{n}}"\n'
+        before = {"pkg/work.py": WORK_BEFORE + name.format("run_row")}
+        after = {"pkg/work.py": WORK_AFTER + name.format("start_row")}
+        literal = {"file": "pkg/work.py", "line": 6, "from": "run_row", "to": "start_row"}
+        self.assertEqual(self.refusals(before, after, RUN_ROW, literals=(literal,)), [])
+
+    def test_name_in_format_field_unlisted_is_refused(self) -> None:
+        work = (
+            "class Row:\n    def __init__(self) -> None:\n        self.{0} = 0\n\n\n"
+            'def show(row: Row) -> str:\n    return "{{0.{1}}}".format(row)\n'
+        )
+        before = {"pkg/work.py": work.format("size", "size")}
+        after = {"pkg/work.py": work.format("width", "size")}
+        got = self.refusals(before, after, ("pkg.work", "Row.size", "width"))
+        self.assertEqual(got, [_spelled("Row.size", "pkg/work.py:7").replace('"Row.size"', '"size"')])
+
+    def test_name_in_format_field_listed_is_equal(self) -> None:
+        work = (
+            "class Row:\n    def __init__(self) -> None:\n        self.{0} = 0\n\n\n"
+            'def show(row: Row) -> str:\n    return "{{0.{1}}}".format(row)\n'
+        )
+        before = {"pkg/work.py": work.format("size", "size")}
+        after = {"pkg/work.py": work.format("width", "width")}
+        literal = {"file": "pkg/work.py", "line": 7, "from": '"{0.size}"', "to": '"{0.width}"'}
+        self.assertEqual(self.refusals(before, after, ("pkg.work", "Row.size", "width"), literals=(literal,)), [])
+
+    # §6 case 12: a JSON key equal to a dataclass field.
+
+    def test_json_key_equal_to_field_unlisted_is_refused(self) -> None:
+        work = (
+            "import dataclasses\n\n\n@dataclasses.dataclass\nclass Row:\n    {0}: int\n\n\nSAMPLE = '{{\"{1}\": 1}}'\n"
+        )
+        before = {"pkg/work.py": work.format("size", "size")}
+        after = {"pkg/work.py": work.format("width", "size")}
+        got = self.refusals(before, after, ("pkg.work", "Row.size", "width"))
+        self.assertEqual(
+            got,
+            ['py[0]: pkg.work:Row.size: "size" is spelled in a string at pkg/work.py:9; list it in literals or kept'],
+        )
+
+    def test_json_key_equal_to_field_listed_is_equal(self) -> None:
+        work = (
+            "import dataclasses\n\n\n@dataclasses.dataclass\nclass Row:\n    {0}: int\n\n\nSAMPLE = '{{\"{1}\": 1}}'\n"
+        )
+        before = {"pkg/work.py": work.format("size", "size")}
+        after = {"pkg/work.py": work.format("width", "width")}
+        literal = {"file": "pkg/work.py", "line": 9, "from": '"size"', "to": '"width"'}
+        self.assertEqual(self.refusals(before, after, ("pkg.work", "Row.size", "width"), literals=(literal,)), [])
+
+    def test_docstring_spelling_is_not_scanned(self) -> None:
+        work = 'def {0}() -> int:\n    """run_row returns zero."""\n    return 0\n\n\nLABEL = "run_row"\n'
+        before = {"pkg/work.py": work.format("run_row")}
+        after = {"pkg/work.py": work.format("start_row")}
+        # The string on line 6 is refused (the scan saw this file); the docstring on line 2 is not.
+        self.assertEqual(self.refusals(before, after, RUN_ROW), [_spelled("run_row", "pkg/work.py:6")])
+
+    # Locating a literal (§2.8).
+
+    def test_repeated_literal_by_line_is_equal(self) -> None:
+        work = '\n\nFIRST = "{0}"\nSECOND = "{0}"\n'
+        before = {"pkg/work.py": WORK_BEFORE + work.format("run_row")}
+        after = {"pkg/work.py": WORK_AFTER + work.format("start_row")}
+        literals = (
+            {"file": "pkg/work.py", "line": 5, "from": '"run_row"', "to": '"start_row"'},
+            {"file": "pkg/work.py", "line": 6, "from": '"run_row"', "to": '"start_row"'},
+        )
+        self.assertEqual(self.refusals(before, after, RUN_ROW, literals=literals), [])
+
+    def test_repeated_literal_without_line_is_refused(self) -> None:
+        work = '\n\nFIRST = "{0}"\nSECOND = "{0}"\n'
+        before = {"pkg/work.py": WORK_BEFORE + work.format("run_row")}
+        after = {"pkg/work.py": WORK_AFTER + work.format("start_row")}
+        literals = ({"file": "pkg/work.py", "from": '"run_row"', "to": '"start_row"'},)
+        got = self.refusals(before, after, RUN_ROW, literals=literals)
+        self.assertEqual(got, ['literals[0]: ""run_row"" occurs 2 times in pkg/work.py; give its line'])
+
+    def test_literal_not_found_is_refused(self) -> None:
+        before = {"pkg/work.py": WORK_BEFORE}
+        after = {"pkg/work.py": WORK_AFTER}
+        literals = ({"file": "pkg/work.py", "from": '"run_row"', "to": '"start_row"'},)
+        got = self.refusals(before, after, RUN_ROW, literals=literals)
+        self.assertEqual(got, ['literals[0]: ""run_row"" not found in pkg/work.py'])
+
+    def test_literal_inside_fstring_field_is_refused(self) -> None:
+        name = '\n\ndef name() -> str:\n    return f"x {{{0}()}}"\n'
+        before = {"pkg/work.py": WORK_BEFORE + name.format("run_row")}
+        after = {"pkg/work.py": WORK_AFTER + name.format("start_row")}
+        literal = {"file": "pkg/work.py", "line": 6, "from": "run_row()", "to": "start_row()"}
+        got = self.refusals(before, after, RUN_ROW, literals=(literal,))
+        self.assertEqual(got, ['literals[0]: "run_row()" at pkg/work.py:6 is not inside one string literal'])
+
+    # kept (§2.8, NR-3).
+
+    def test_kept_string_is_equal(self) -> None:
+        before = {"pkg/work.py": WORK_BEFORE + '\n\nLABEL = "run_row"\n'}
+        after = {"pkg/work.py": WORK_AFTER + '\n\nLABEL = "run_row"\n'}
+        kept = {"file": "pkg/work.py", "line": 5, "index": 0, "text": '"run_row"'}
+        self.assertEqual(self.refusals(before, after, RUN_ROW, kept=(kept,)), [])
+
+    def test_kept_string_changed_is_refused(self) -> None:
+        before = {"pkg/work.py": WORK_BEFORE + '\n\nLABEL = "run_row"\n'}
+        after = {"pkg/work.py": WORK_AFTER + '\n\n# moved\nLABEL = "run row"\n'}
+        kept = {"file": "pkg/work.py", "line": 5, "index": 0, "text": '"run_row"'}
+        got = self.refusals(before, after, RUN_ROW, kept=(kept,))
+        self.assertEqual(got, ['kept[0]: ""run_row"" is not unchanged at pkg/work.py:6'])
+
+    def test_kept_string_in_module_with_non_literal_getattr_is_refused(self) -> None:
+        find = "\n\ndef find(name: str) -> object:\n    return getattr(sys.modules[__name__], name)\n"
+        before = {"pkg/work.py": "import sys\n\n\n" + WORK_BEFORE + '\n\nLABEL = "run_row"\n' + find}
+        after = {"pkg/work.py": "import sys\n\n\n" + WORK_AFTER + '\n\nLABEL = "run_row"\n' + find}
+        kept = {"file": "pkg/work.py", "line": 8, "index": 0, "text": '"run_row"'}
+        got = self.refusals(before, after, RUN_ROW, kept=(kept,))
+        self.assertEqual(got, [f"kept[0]: pkg/work.py performs a non-literal lookup at pkg/work.py:12; {LOOKUP_KEPT}"])
+
+    def test_kept_string_in_module_without_lookup_is_equal(self) -> None:
+        find = '\n\ndef find() -> object:\n    return getattr(sys.modules[__name__], "LABEL")\n'
+        before = {"pkg/work.py": "import sys\n\n\n" + WORK_BEFORE + '\n\nLABEL = "run_row"\n' + find}
+        after = {"pkg/work.py": "import sys\n\n\n" + WORK_AFTER + '\n\nLABEL = "run_row"\n' + find}
+        kept = {"file": "pkg/work.py", "line": 8, "index": 0, "text": '"run_row"'}
+        self.assertEqual(self.refusals(before, after, RUN_ROW, kept=(kept,)), [])
+
+    def test_kept_string_reaching_patch_object_through_a_name_is_refused(self) -> None:
+        test = (
+            'from unittest import mock\n\nfrom pkg import work\n\nNAME = "run_row"\n\n\n'
+            "def test() -> None:\n    with mock.patch.object(work, NAME):\n        work.{0}()\n"
+        )
+        before = {"pkg/work.py": WORK_BEFORE, "pkg/test_work.py": test.format("run_row")}
+        after = {"pkg/work.py": WORK_AFTER, "pkg/test_work.py": test.format("start_row")}
+        kept = {"file": "pkg/test_work.py", "line": 5, "index": 0, "text": '"run_row"'}
+        got = self.refusals(before, after, RUN_ROW, kept=(kept,))
+        at = "pkg/test_work.py:9"
+        self.assertEqual(got, [f"kept[0]: pkg/test_work.py performs a non-literal lookup at {at}; {LOOKUP_KEPT}"])
+
+    def test_kept_patch_object_string_is_refused(self) -> None:
+        test = (
+            "from unittest import mock\n\nfrom pkg import work\n\n\n"
+            'def test() -> None:\n    with mock.patch.object(work, "run_row"):\n        work.{0}()\n'
+        )
+        before = {"pkg/work.py": WORK_BEFORE, "pkg/test_work.py": test.format("run_row")}
+        after = {"pkg/work.py": WORK_AFTER, "pkg/test_work.py": test.format("start_row")}
+        kept = {"file": "pkg/test_work.py", "line": 7, "index": 0, "text": '"run_row"'}
+        got = self.refusals(before, after, RUN_ROW, kept=(kept,))
+        self.assertEqual(
+            got, [f'kept[0]: ""run_row"" names the attribute of a lookup at pkg/test_work.py:7; {LOOKUP_KEPT}']
+        )
+
+    # The note's DA-3 rows through a whole map's literals entry.
+
+    def test_listed_literal_not_a_rename_is_refused(self) -> None:
+        before = {"pkg/work.py": WORK_BEFORE + '\n\nMESSAGE = "not built yet"\n'}
+        after = {"pkg/work.py": WORK_AFTER + '\n\nMESSAGE = "not supported yet"\n'}
+        literal = {"file": "pkg/work.py", "from": "not built yet", "to": "not supported yet"}
+        got = self.refusals(before, after, RUN_ROW, literals=(literal,))
+        reason = "built → supported is not a pair of the map"
+        self.assertEqual(
+            got, [f'literals[0]: "not built yet" → "not supported yet" is not a rename under this map ({reason})']
+        )
+
+    def test_literal_escape_run_is_refused(self) -> None:
+        work = 'def tab(n: int) -> str:\n    return "tab\\{0}" + str({0})\n'
+        before = {"pkg/work.py": work.format("n")}
+        after = {"pkg/work.py": work.format("fired")}
+        literal = {"file": "pkg/work.py", "from": '"tab\\n"', "to": '"tab\\fired"'}
+        got = self.refusals(before, after, ("pkg.work", "tab#n", "fired"), literals=(literal,))
+        reason = "run after \\"
+        self.assertEqual(got, [f'literals[0]: ""tab\\n"" → ""tab\\fired"" is not a rename under this map ({reason})'])
+
+    def test_literal_percent_verb_run_is_refused(self) -> None:
+        work = 'def took({0}: int) -> str:\n    return "took %{0}" % {0}\n'
+        before = {"pkg/work.py": work.format("d")}
+        after = {"pkg/work.py": work.format("delay")}
+        literal = {"file": "pkg/work.py", "from": '"took %d"', "to": '"took %delay"'}
+        got = self.refusals(before, after, ("pkg.work", "took#d", "delay"), literals=(literal,))
+        reason = "run inside a format directive %d"
+        self.assertEqual(got, [f'literals[0]: ""took %d"" → ""took %delay"" is not a rename under this map ({reason})'])
+
+    def test_format_field_run_is_refused(self) -> None:
+        work = 'def show(x: int, {0}: int) -> str:\n    return "{{x!{0}}}".format(x=x) + str({0})\n'
+        before = {"pkg/work.py": work.format("s")}
+        after = {"pkg/work.py": work.format("step")}
+        literal = {"file": "pkg/work.py", "from": '"{x!s}"', "to": '"{x!step}"'}
+        got = self.refusals(before, after, ("pkg.work", "show#s", "step"), literals=(literal,))
+        reason = "run inside a format directive {x!s}"
+        self.assertEqual(got, [f'literals[0]: ""{{x!s}}"" → ""{{x!step}}"" is not a rename under this map ({reason})'])
+
+    def test_listed_literal_rename_is_equal(self) -> None:
+        before = {"pkg/work.py": WORK_BEFORE + '\n\nMESSAGE = "run_row: %d"\n'}
+        after = {"pkg/work.py": WORK_AFTER + '\n\nMESSAGE = "start_row: %d"\n'}
+        literal = {"file": "pkg/work.py", "from": "run_row: %d", "to": "start_row: %d"}
+        self.assertEqual(self.refusals(before, after, RUN_ROW, literals=(literal,)), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
