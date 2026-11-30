@@ -1,0 +1,225 @@
+package main
+
+import (
+	"fmt"
+	"go/token"
+	"slices"
+	"strings"
+)
+
+// The leftover scan's kept entries (design note §2.8): which after-side occurrence each names, carried from the
+// before side through the line diff, and the refusal of an entry that names none.
+
+// netObjects are gate/nets.json's nets in file order; none when the file does not decode.
+func netObjects(body []byte) []*jsonObject {
+	top, msg := decodeMap(body)
+	if msg != "" {
+		return nil
+	}
+	var nets []*jsonObject
+	for _, n := range top.list("nets") {
+		if net, ok := n.(*jsonObject); ok {
+			nets = append(nets, net)
+		}
+	}
+	return nets
+}
+
+// keptNetOccurrence is the index of the kept entry naming the occurrence at at of a needle in a gate/nets.json
+// value, -1 when none does: the entry's index-th whole-word occurrence of the spelling in the net's field at the
+// before side, carried to the after side by word position. When the two values hold different numbers of words no
+// entry names it (refused).
+func keptNetOccurrence(seg leftoverSegment, nd leftoverNeedle, at int, beforeNets []byte, m *renameMap) int {
+	if seg.net == "" || !slices.ContainsFunc(m.kept, func(k keptString) bool { return k.net == seg.net }) {
+		return -1
+	}
+	beforeValue := netFieldValue(beforeNets, seg.net, seg.field)
+	occurrences := wordOccurrences(beforeValue, nd.text)
+	if len(words(beforeValue)) != len(words(seg.text)) {
+		return -1
+	}
+	for i, k := range m.kept {
+		if k.file == netsFile && k.net == seg.net && k.field == seg.field && k.index < len(occurrences) &&
+			len(words(beforeValue[:occurrences[k.index]])) == len(words(seg.text[:at])) {
+			return i
+		}
+	}
+	return -1
+}
+
+// netFieldValue is a net's field in gate/nets.json's bytes, line breaks read as spaces; "" when absent.
+func netFieldValue(body []byte, net, field string) string {
+	for _, n := range netObjects(body) {
+		if n.str("id") == net {
+			return strings.ReplaceAll(n.str(field), "\n", " ")
+		}
+	}
+	return ""
+}
+
+// keptRanges returns, for an after-side file offset, the index of the source kept entry naming the string token
+// there (-1 when none does), each entry's before line carried to the after side by keptLineMap and its token by
+// keptToken.
+func keptRanges(name string, before, after []byte, m *renameMap) func(int) int {
+	type keptRange struct {
+		byteRange
+		entry int
+	}
+	var ranges []keptRange
+	var lineMap map[int]int
+	for i, kept := range m.kept {
+		if kept.file != name || name == netsFile {
+			continue
+		}
+		if lineMap == nil {
+			lineMap = keptLineMap(before, after)
+		}
+		afterLine, ok := lineMap[kept.line]
+		if !ok {
+			continue
+		}
+		b, a := stringTokensOnLine(name, before, kept.line), stringTokensOnLine(name, after, afterLine)
+		if r, ok := keptToken(b, a, kept); ok {
+			ranges = append(ranges, keptRange{r, i})
+		}
+	}
+	return func(offset int) int {
+		for _, r := range ranges {
+			if r.start <= offset && offset < r.end {
+				return r.entry
+			}
+		}
+		return -1
+	}
+}
+
+// unmatchedKeptRefusals refuses each kept entry that named no occurrence of an old spelling: a stale entry must not
+// pass silently.
+func unmatchedKeptRefusals(m *renameMap, used map[int]bool) []string {
+	var refused []string
+	for i, k := range m.kept {
+		switch {
+		case used[i]:
+		case k.file == netsFile:
+			refused = append(refused, fmt.Sprintf("kept[%d]: matches no occurrence in net %s %s", i, k.net, k.field))
+		default:
+			refused = append(refused, fmt.Sprintf("kept[%d]: matches no occurrence of an old spelling at %s:%d", i,
+				k.file, k.line))
+		}
+	}
+	return refused
+}
+
+// keptToken is the after-side span of the token a kept entry names: the index-th string token equal to its text on
+// the before line, at the same position among the after line's string tokens; when the lines hold different numbers
+// of string tokens, or that token's text changed, the entry names nothing (the occurrence is refused).
+func keptToken(b, a []leftoverToken, kept keptString) (byteRange, bool) {
+	seen := 0
+	for i, tok := range b {
+		if tok.text != kept.text {
+			continue
+		}
+		if seen == kept.index {
+			if len(a) != len(b) || a[i].text != kept.text {
+				return byteRange{}, false
+			}
+			return byteRange{a[i].offset, a[i].offset + len(a[i].text)}, true
+		}
+		seen++
+	}
+	return byteRange{}, false
+}
+
+// stringTokensOnLine lists the string tokens on a 1-based line: Go STRING tokens starting there, else the line's
+// quoted spans (textLineParts).
+func stringTokensOnLine(name string, body []byte, line int) []leftoverToken {
+	var toks []leftoverToken
+	if strings.HasSuffix(name, ".go") {
+		for _, tok := range goTokens(body) {
+			if tok.kind == token.STRING && tok.line == line {
+				toks = append(toks, tok)
+			}
+		}
+		return toks
+	}
+	lines := strings.Split(string(body), "\n")
+	if line < 1 || line > len(lines) {
+		return nil
+	}
+	start := len(strings.Join(lines[:line-1], "\n")) + min(line-1, 1)
+	_, spans := textLineParts(lines[line-1])
+	for _, s := range spans {
+		toks = append(toks, leftoverToken{kind: token.STRING, text: lines[line-1][s.start:s.end], offset: start + s.start})
+	}
+	return toks
+}
+
+// keptLineMap maps a 1-based before line to its after line: the lines a longest common subsequence of the two
+// files' lines keeps, and inside each changed block of equal length on both sides its lines in order.
+func keptLineMap(before, after []byte) map[int]int {
+	b, a := strings.Split(string(before), "\n"), strings.Split(string(after), "\n")
+	lines := map[int]int{}
+	prevB, prevA := -1, -1
+	for _, p := range append(linePairs(b, a), [2]int{len(b), len(a)}) {
+		if gap := p[0] - prevB - 1; gap == p[1]-prevA-1 {
+			for k := 1; k <= gap; k++ {
+				lines[prevB+k+1] = prevA + k + 1
+			}
+		}
+		if p[0] < len(b) {
+			lines[p[0]+1] = p[1] + 1
+		}
+		prevB, prevA = p[0], p[1]
+	}
+	return lines
+}
+
+// linePairs is a longest common subsequence of the lines b and a as (before, after) index pairs: their common first
+// and last lines, and commonLinePairs' between them.
+func linePairs(b, a []string) [][2]int {
+	pre := 0
+	for pre < len(b) && pre < len(a) && b[pre] == a[pre] {
+		pre++
+	}
+	suf := 0
+	for suf < len(b)-pre && suf < len(a)-pre && b[len(b)-1-suf] == a[len(a)-1-suf] {
+		suf++
+	}
+	var pairs [][2]int
+	for i := range pre {
+		pairs = append(pairs, [2]int{i, i})
+	}
+	pairs = append(pairs, commonLinePairs(b[pre:len(b)-suf], a[pre:len(a)-suf], pre)...)
+	for k := suf; k > 0; k-- {
+		pairs = append(pairs, [2]int{len(b) - k, len(a) - k})
+	}
+	return pairs
+}
+
+// commonLinePairs is a longest common subsequence of b and a as (before, after) index pairs, offset by base.
+func commonLinePairs(b, a []string, base int) [][2]int {
+	width := len(a) + 1
+	table := make([]int32, (len(b)+1)*width)
+	for i := len(b) - 1; i >= 0; i-- {
+		for j := len(a) - 1; j >= 0; j-- {
+			if b[i] == a[j] {
+				table[i*width+j] = table[(i+1)*width+j+1] + 1
+			} else {
+				table[i*width+j] = max(table[(i+1)*width+j], table[i*width+j+1])
+			}
+		}
+	}
+	var pairs [][2]int
+	for i, j := 0, 0; i < len(b) && j < len(a); {
+		switch {
+		case b[i] == a[j]:
+			pairs = append(pairs, [2]int{base + i, base + j})
+			i, j = i+1, j+1
+		case table[(i+1)*width+j] >= table[i*width+j+1]:
+			i++
+		default:
+			j++
+		}
+	}
+	return pairs
+}

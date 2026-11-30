@@ -1,0 +1,288 @@
+"""The Python rename proof's compare (S1.1c-12 design note v4 §3.1, §3.2, §3.7, §2.4a's Python paragraph; §6's
+Python rows 0, 4, 5, 6, 7, 8a, 10, 15a and 16), on in-memory module sets written by hand."""
+
+import json
+import unittest
+from unittest import mock
+
+from gate.bench import rename_strings, renamecheck
+from gate.bench.renamecheck import RenameMap, Verdict
+
+
+def _map(py: tuple[tuple[str, str, str], ...] = (), files: tuple[tuple[str, str], ...] = ()) -> RenameMap:
+    """A map of py[] entries (module, object, to) and files[] entries (from, to), read by the loader."""
+    data: dict[str, object] = {"schema": 1, "commit": "refactor: names"}
+    if py:
+        data["py"] = [{"module": m, "object": o, "to": t} for m, o, t in py]
+    if files:
+        data["files"] = [{"from": f, "to": t} for f, t in files]
+    return renamecheck.load_map("test", json.dumps(data).encode())
+
+
+def _no_string_refusals(*_: object) -> list[str]:
+    return []
+
+
+def _compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Verdict:
+    """compare() with changed = every path on one side only or differing. These cases spell no old name in a string;
+    until rename_strings.string_refusals is built, a stand-in that refuses nothing takes its place for the call."""
+    changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    with mock.patch.dict(rename_strings.__dict__):
+        rename_strings.__dict__.setdefault("string_refusals", _no_string_refusals)
+        return renamecheck.compare(before, after, rmap, changed)
+
+
+A = "gate/canary/a.py"
+B = "gate/canary/b.py"
+C = "gate/canary/c.py"
+
+IMPORTED_BEFORE = {
+    A: "def old():\n    return 1\n",
+    B: ("from gate.canary import a\nfrom gate.canary.a import old\n\n\ndef use():\n    return a.old() + old()\n"),
+    C: "import gate.canary.a\n\n\ndef more():\n    return gate.canary.a.old()\n",
+}
+IMPORTED_AFTER = {
+    A: "def new():\n    return 1\n",
+    B: ("from gate.canary import a\nfrom gate.canary.a import new\n\n\ndef use():\n    return a.new() + new()\n"),
+    C: "import gate.canary.a\n\n\ndef more():\n    return gate.canary.a.new()\n",
+}
+
+PAIR_SHAPE = "def {a}():\n    return 1\n\n\ndef {b}():\n    return 2\n\n\ndef use():\n    return {c}() - {d}()\n"
+PAIR = PAIR_SHAPE.format(a="first", b="second", c="first", d="second")
+
+
+class CompareTest(unittest.TestCase):
+    """The pure core: refusals, then the canonical forms compared module by module."""
+
+    def assert_equal_verdict(self, verdict: Verdict) -> None:
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_module_level_rename_reached_through_imports_is_equal(self) -> None:
+        verdict = _compare(IMPORTED_BEFORE, IMPORTED_AFTER, _map(py=(("gate.canary.a", "old", "new"),)))
+        self.assert_equal_verdict(verdict)
+        self.assertEqual((verdict.modules, verdict.statements, verdict.renamed), (3, 6, 1))
+
+    def test_module_level_rename_with_one_importer_missed_is_unequal(self) -> None:
+        after = dict(IMPORTED_AFTER, **{C: IMPORTED_BEFORE[C]})
+        verdict = _compare(IMPORTED_BEFORE, after, _map(py=(("gate.canary.a", "old", "new"),)))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.c: more differs",))
+
+    def test_docstring_only_change_is_ignored(self) -> None:
+        before = {A: '"""Module text."""\n\n\ndef old():\n    """One."""\n    return 1\n'}
+        after = {A: '"""Other module text."""\n\n\ndef new():\n    """The number one."""\n    return 1\n'}
+        self.assert_equal_verdict(_compare(before, after, _map(py=(("gate.canary.a", "old", "new"),))))
+
+    def test_added_skip_is_unequal(self) -> None:
+        body = "class T(unittest.TestCase):\n{skip}    def test_one(self):\n        self.assertEqual({name}(), 1)\n"
+        head = "import unittest\n\n\ndef {name}():\n    return 1\n\n\n"
+        before = {A: (head + body).format(name="old", skip="")}
+        after = {A: (head + body).format(name="new", skip='    @unittest.skip("later")\n')}
+        verdict = _compare(before, after, _map(py=(("gate.canary.a", "old", "new"),)))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.a: T differs",))
+
+    def test_changed_class_body_statement_is_unequal(self) -> None:
+        source = "def {name}():\n    return 1\n\n\nclass Box:\n    LIMIT = {limit}\n"
+        before = {A: source.format(name="old", limit=3)}
+        after = {A: source.format(name="new", limit=4)}
+        verdict = _compare(before, after, _map(py=(("gate.canary.a", "old", "new"),)))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.a: Box differs",))
+
+    def test_keyword_only_parameter_with_every_call_keyword_renamed_is_equal(self) -> None:
+        source = "def run(*, {p}):\n    return {p}\n\n\ndef use():\n    return run({k1}=1) + run({k2}=2)\n"
+        before = {A: source.format(p="limit", k1="limit", k2="limit")}
+        after = {A: source.format(p="cap", k1="cap", k2="cap")}
+        self.assert_equal_verdict(_compare(before, after, _map(py=(("gate.canary.a", "run#limit", "cap"),))))
+
+    def test_keyword_only_parameter_with_one_call_keyword_missed_is_unequal(self) -> None:
+        source = "def run(*, {p}):\n    return {p}\n\n\ndef use():\n    return run({k1}=1) + run({k2}=2)\n"
+        before = {A: source.format(p="limit", k1="limit", k2="limit")}
+        after = {A: source.format(p="cap", k1="cap", k2="limit")}
+        verdict = _compare(before, after, _map(py=(("gate.canary.a", "run#limit", "cap"),)))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.a: use differs",))
+
+    RECORD = (
+        "import dataclasses\n\n\n@dataclasses.dataclass\nclass Box:\n    {f}: int\n\n\n"
+        "def grow(box):\n    return dataclasses.replace(box, {r}=box.{f} + 1)\n\n\n"
+        "def make():\n    return Box({f}=1)\n"
+    )
+
+    def test_dataclass_field_with_every_keyword_renamed_is_equal(self) -> None:
+        before = {A: self.RECORD.format(f="size", r="size")}
+        after = {A: self.RECORD.format(f="width", r="width")}
+        self.assert_equal_verdict(_compare(before, after, _map(py=(("gate.canary.a", "Box.size", "width"),))))
+
+    def test_dataclass_field_with_replace_keyword_missed_is_unequal(self) -> None:
+        before = {A: self.RECORD.format(f="size", r="size")}
+        after = {A: self.RECORD.format(f="width", r="size")}
+        verdict = _compare(before, after, _map(py=(("gate.canary.a", "Box.size", "width"),)))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.a: grow differs",))
+
+    PROPERTY = (
+        "class Box:\n    def __init__(self):\n        self._n = 0\n\n    @property\n    def {p}(self):\n"
+        "        return self._n\n\n    @{p}.setter\n    def {s}(self, n):\n        self._n = n\n\n\n"
+        "def use(box):\n    box.{p} = 2\n    return box.{p}\n"
+    )
+
+    def test_property_with_setter_renamed_is_equal(self) -> None:
+        before = {A: self.PROPERTY.format(p="level", s="level")}
+        after = {A: self.PROPERTY.format(p="depth", s="depth")}
+        self.assert_equal_verdict(_compare(before, after, _map(py=(("gate.canary.a", "Box.level", "depth"),))))
+
+    def test_property_with_setter_missed_is_unequal(self) -> None:
+        before = {A: self.PROPERTY.format(p="level", s="level")}
+        after = {A: self.PROPERTY.format(p="depth", s="level")}
+        verdict = _compare(before, after, _map(py=(("gate.canary.a", "Box.level", "depth"),)))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.a: Box differs",))
+
+    CHECKS = (
+        "import unittest\n\n\nclass A(unittest.TestCase):\n    def setUp(self):\n        self.n = 1\n{a}\n\n"
+        "class B(unittest.TestCase):\n    def setUp(self):\n        self.n = 2\n{b}"
+    )
+    METHOD = "\n    def test_one(self):\n        self.assertEqual(self.n, 1)\n"
+
+    def test_method_in_the_same_class_after_a_module_rename_is_equal(self) -> None:
+        before = {"gate/canary/checks_a.py": self.CHECKS.format(a=self.METHOD, b="")}
+        after = {"gate/canary/checks_b.py": self.CHECKS.format(a=self.METHOD, b="")}
+        rmap = _map(files=(("gate/canary/checks_a.py", "gate/canary/checks_b.py"),))
+        self.assert_equal_verdict(_compare(before, after, rmap))
+
+    def test_method_moved_into_class_with_different_setup_is_unequal(self) -> None:
+        before = {"gate/canary/checks_a.py": self.CHECKS.format(a=self.METHOD, b="")}
+        after = {"gate/canary/checks_b.py": self.CHECKS.format(a="", b=self.METHOD)}
+        rmap = _map(files=(("gate/canary/checks_a.py", "gate/canary/checks_b.py"),))
+        verdict = _compare(before, after, rmap)
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.checks_b: A differs",))
+
+    def test_module_rename_with_importers_is_equal(self) -> None:
+        use = (
+            "from gate.canary import {m}\nimport gate.canary.{m}\nfrom gate.canary.{m} import order\n\n\n"
+            "def run(xs):\n    return {m}.order(xs) + gate.canary.{m}.order(xs) + order(xs)\n"
+        )
+        sort = "def order(xs):\n    return sorted(xs)\n"
+        before = {"gate/canary/sort.py": sort, "gate/canary/use.py": use.format(m="sort")}
+        after = {"gate/canary/triage.py": sort, "gate/canary/use.py": use.format(m="triage")}
+        verdict = _compare(before, after, _map(files=(("gate/canary/sort.py", "gate/canary/triage.py"),)))
+        self.assert_equal_verdict(verdict)
+        self.assertEqual(verdict.modules, 2)
+
+    def test_module_rename_with_an_importer_missed_is_unequal(self) -> None:
+        use = "from gate.canary import {m}\n\n\ndef run(xs):\n    return {m}.order(xs)\n"
+        sort = "def order(xs):\n    return sorted(xs)\n"
+        before = {"gate/canary/sort.py": sort, "gate/canary/use.py": use.format(m="sort")}
+        after = {"gate/canary/triage.py": sort, "gate/canary/use.py": use.format(m="sort")}
+        verdict = _compare(before, after, _map(files=(("gate/canary/sort.py", "gate/canary/triage.py"),)))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.use: statement 1 differs",))
+
+    # §6 case 16: capture, shadowing, swaps, chains and collisions (§2.4a's rules 1-4 for Python).
+
+    CAPTURE = "LIMIT = 3\n\n\ndef f():\n    cap = 1\n    return LIMIT + cap\n"
+
+    def test_capture_is_refused(self) -> None:
+        verdict = _compare(
+            {A: self.CAPTURE}, {A: self.CAPTURE.replace("LIMIT", "cap")}, _map(py=(("gate.canary.a", "LIMIT", "cap"),))
+        )
+        self.assertEqual(
+            verdict.refused, ('py[0]: "cap" is declared at gate/canary/a.py:5 in a scope inside gate.canary.a:LIMIT',)
+        )
+
+    def test_shadowing_is_refused(self) -> None:
+        after = "LIMIT = 3\n\n\ndef f():\n    LIMIT = 1\n    return LIMIT + LIMIT\n"
+        verdict = _compare({A: self.CAPTURE}, {A: after}, _map(py=(("gate.canary.a", "f#cap", "LIMIT"),)))
+        self.assertEqual(
+            verdict.refused,
+            ('py[0]: "LIMIT" is declared at gate/canary/a.py:1 in a scope enclosing gate.canary.a:f#cap@1',),
+        )
+
+    def test_rename_onto_builtin_is_refused(self) -> None:
+        verdict = _compare({A: PAIR}, {A: PAIR.replace("first", "len")}, _map(py=(("gate.canary.a", "first", "len"),)))
+        self.assertEqual(verdict.refused, ('py[0]: "len" is predeclared',))
+
+    def test_swap_is_equal(self) -> None:
+        after = PAIR_SHAPE.format(a="second", b="first", c="second", d="first")
+        rmap = _map(py=(("gate.canary.a", "first", "second"), ("gate.canary.a", "second", "first")))
+        self.assert_equal_verdict(_compare({A: PAIR}, {A: after}, rmap))
+
+    def test_swap_with_missed_reference_is_unequal(self) -> None:
+        after = PAIR_SHAPE.format(a="second", b="first", c="second", d="second")
+        rmap = _map(py=(("gate.canary.a", "first", "second"), ("gate.canary.a", "second", "first")))
+        verdict = _compare({A: PAIR}, {A: after}, rmap)
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.a: use differs",))
+
+    def test_rename_onto_existing_name_is_refused(self) -> None:
+        after = PAIR.replace("first", "second")
+        verdict = _compare({A: PAIR}, {A: after}, _map(py=(("gate.canary.a", "first", "second"),)))
+        self.assertEqual(
+            verdict.refused,
+            ('py[0]: "second" is declared at gate/canary/a.py:5 in the same scope as gate.canary.a:first',),
+        )
+
+    def test_two_onto_one_is_refused(self) -> None:
+        with self.assertRaisesRegex(renamecheck.MapError, r"^map test: py\[1\]: two objects map onto third$"):
+            _map(py=(("gate.canary.a", "first", "third"), ("gate.canary.a", "second", "third")))
+
+    def test_old_name_still_present_is_unequal(self) -> None:
+        after = (
+            "def third():\n    return 1\n\n\ndef first():\n    return 1\n\n\ndef second():\n    return 2\n\n\n"
+            "def use():\n    return third() - second()\n"
+        )
+        verdict = _compare({A: PAIR}, {A: after}, _map(py=(("gate.canary.a", "first", "third"),)))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("gate.canary.a: first differs",))
+
+    def test_chain_in_one_map_is_equal(self) -> None:
+        after = PAIR_SHAPE.format(a="second", b="third", c="second", d="third")
+        rmap = _map(py=(("gate.canary.a", "first", "second"), ("gate.canary.a", "second", "third")))
+        self.assert_equal_verdict(_compare({A: PAIR}, {A: after}, rmap))
+
+    # The refusals before any compare.
+
+    def test_go_entries_are_refused(self) -> None:
+        rmap = renamecheck.load_map(
+            "test",
+            b'{"schema":1,"commit":"refactor: names","go":[{"pkg":"github.com/vorsar/cep/internal/event",'
+            b'"object":"skipSpace","to":"skipBlank"}]}',
+        )
+        verdict = _compare({A: PAIR}, {A: PAIR}, rmap)
+        self.assertEqual(verdict.refused, ("the map renames Go objects; run astequal -renames",))
+
+    def test_python_map_without_python_change_is_refused(self) -> None:
+        verdict = _compare({A: PAIR}, {A: PAIR}, _map(py=(("gate.canary.a", "first", "third"),)))
+        self.assertEqual(
+            verdict.refused, ("the map renames Python objects but no .py file differs; nothing was compared",)
+        )
+
+    def test_other_changed_file_is_refused(self) -> None:
+        before = {A: PAIR, "docs/x.md": "first\n"}
+        after = {A: PAIR.replace("first", "third"), "docs/x.md": "third\n"}
+        verdict = _compare(before, after, _map(py=(("gate.canary.a", "first", "third"),)))
+        self.assertEqual(
+            verdict.refused,
+            ("docs/x.md: the other-file rules are not built yet; the proof cannot judge this file",),
+        )
+
+    def test_missing_string_rule_is_refused(self) -> None:
+        after = {A: PAIR.replace("first", "third")}
+        changed = frozenset({A})
+        with mock.patch.dict(rename_strings.__dict__):
+            rename_strings.__dict__.pop("string_refusals", None)
+            verdict = renamecheck.compare({A: PAIR}, after, _map(py=(("gate.canary.a", "first", "third"),)), changed)
+        self.assertEqual(verdict.refused, ("py: the string rule is not built yet; the proof cannot judge strings",))
+
+    def test_unresolved_entry_stops_before_the_compare(self) -> None:
+        after = {A: PAIR.replace("first", "third")}
+        verdict = _compare({A: PAIR}, after, _map(py=(("gate.canary.a", "missing", "third"),)))
+        self.assertEqual(verdict.refused, ("py[0]: gate.canary.a has no object missing",))
+        self.assertEqual((verdict.differ, verdict.modules), ((), 0))
+
+
+if __name__ == "__main__":
+    unittest.main()

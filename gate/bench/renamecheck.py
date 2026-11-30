@@ -1649,3 +1649,422 @@ def references(
     for node in attributes:
         attribute(node)
     return found
+
+
+# The pure core (design note §3.1): the refusals in order, then every compared module's canonical form (§3.2, §3.7).
+
+GO_MAP_REFUSAL = "the map renames Go objects; run astequal -renames"
+NOTHING_COMPARED_REFUSAL = "the map renames Python objects but no .py file differs; nothing was compared"
+STRING_RULE_MISSING_REFUSAL = "py: the string rule is not built yet; the proof cannot judge strings"
+OTHER_FILE_REFUSAL = "{path}: the other-file rules are not built yet; the proof cannot judge this file"
+
+# §2.4a's scope relations, as a refusal prints them (the Go proof's texts).
+SAME_SCOPE = "in the same scope as"
+INSIDE_SCOPE = "in a scope inside"
+ENCLOSING_SCOPE = "in a scope enclosing"
+
+
+@dataclasses.dataclass(frozen=True)
+class Verdict:
+    refused: tuple[str, ...]
+    differ: tuple[str, ...]
+    linked: tuple[str, ...]
+    checked: tuple[str, ...]
+    modules: int
+    statements: int
+    renamed: int
+
+
+def compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap, changed: frozenset[str]) -> Verdict:
+    """The Python proof's verdict on one rename commit (§3.1): before/after map a repo-relative path to its text,
+    changed is every path that differs. Refused (every refusal, nothing compared) or the differences, module by module
+    in canonical form; else the counts."""
+    if rmap.go:
+        return Verdict((GO_MAP_REFUSAL,), (), (), (), 0, 0, 0)
+    refused = [OTHER_FILE_REFUSAL.format(path=p) for p in sorted(changed) if not p.endswith(".py")]
+    if rmap.py and not any(p.endswith(".py") for p in changed):
+        refused.append(NOTHING_COMPARED_REFUSAL)
+    before_index, after_index = index_modules(before), index_modules(after)
+    resolved, unresolved = resolve_entries(before_index, rmap)
+    refused += unresolved
+    refused += scope_refusals(before_index, rmap, resolved)
+    # The rule families are sibling modules that import this one, so they load here, from this module's own tree.
+    from gate.bench import rename_lookups, rename_members, rename_strings
+
+    member_refused, linked = rename_members.member_refusals(before_index, rmap, resolved)
+    refused += member_refused
+    refused += rename_lookups.lookup_refusals(before_index, rmap, resolved)
+    string_rule = getattr(rename_strings, "string_refusals", None)
+    if string_rule is None:
+        refused.append(STRING_RULE_MISSING_REFUSAL)
+    else:
+        refused += string_rule(before_index, after_index, rmap, resolved, before, after)
+    if refused:
+        return Verdict(tuple(refused), (), tuple(linked), (), 0, 0, 0)
+    pairs = _compared_modules(before_index, after_index, rmap, changed, resolved)
+    spellings = {binding: rmap.py[i].to for i, binding in resolved}
+    moves = _module_moves(rmap)
+    before_forms = _canonical_forms(before_index, [b for b, _ in pairs if b], spellings, moves)
+    after_forms = _canonical_forms(after_index, [a for _, a in pairs if a], {}, {})
+    differ: list[str] = []
+    statements = 0
+    for before_name, after_name in pairs:
+        old = before_forms.get(before_name, [])
+        new = after_forms.get(after_name, [])
+        statements += len(new)
+        difference = _first_difference(old, new)
+        if difference:
+            differ.append(f"{after_name or before_name}: {difference} differs")
+    return Verdict((), tuple(differ), tuple(linked), (), len(pairs), statements, len(resolved))
+
+
+def _module_moves(rmap: RenameMap) -> dict[str, str]:
+    """Every files[] entry of a .py module: its before module → its after module (K4p, §3.7)."""
+    return {
+        module_of_path(f.from_): module_of_path(f.to)
+        for f in rmap.files
+        if f.from_.endswith(".py") and f.to.endswith(".py")
+    }
+
+
+def _imported_modules(index: dict[str, PyModule], module: PyModule) -> set[str]:
+    """The repo modules a module's import statements name (anywhere in it; a relative import is left out)."""
+    found: set[str] = set()
+    for node in ast.walk(module.tree):
+        if isinstance(node, ast.Import):
+            found |= {alias.name for alias in node.names if alias.name in index}
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            if node.module in index:
+                found.add(node.module)
+            found |= {f"{node.module}.{alias.name}" for alias in node.names} & index.keys()
+    return found
+
+
+def _compared_modules(
+    before_index: dict[str, PyModule],
+    after_index: dict[str, PyModule],
+    rmap: RenameMap,
+    changed: frozenset[str],
+    resolved: list[tuple[int, Binding]],
+) -> list[tuple[str, str]]:
+    """(before module, after module) of every changed .py module and every module that imports, directly or not, a
+    module declaring a renamed object (§3.2); a files[] entry pairs its before module with its after module (§3.7); a
+    module on one side only is paired with "". Sorted."""
+    moves = _module_moves(rmap)
+    declaring = {binding.module for _, binding in resolved} | (moves.keys() & before_index.keys())
+    importers: dict[str, set[str]] = {}
+    for name, module in before_index.items():
+        for imported in _imported_modules(before_index, module):
+            importers.setdefault(imported, set()).add(name)
+    reached = set(declaring)
+    pending = sorted(declaring)
+    while pending:
+        for importer in sorted(importers.get(pending.pop(), set())):
+            if importer not in reached:
+                reached.add(importer)
+                pending.append(importer)
+    after_of = {**{m: m for m in before_index}, **moves}
+    before_of = {to: m for m, to in moves.items()}
+    pairs: set[tuple[str, str]] = set()
+    for path in changed:
+        if not path.endswith(".py"):
+            continue
+        module = module_of_path(path)
+        if module in moves:
+            pairs.add((module, moves[module]))
+        elif module in before_of:
+            pairs.add((before_of[module], module))
+        else:
+            pairs.add((module if module in before_index else "", module if module in after_index else ""))
+    for module in reached:
+        target = after_of[module]
+        pairs.add((module, target if target in after_index else ""))
+    return sorted(pairs)
+
+
+def _first_difference(old: list[tuple[str, str]], new: list[tuple[str, str]]) -> str:
+    """The first differing top-level statement's label (the after side's when it has one): "" when equal."""
+    for k in range(max(len(old), len(new))):
+        if k >= len(old) or k >= len(new) or old[k][1] != new[k][1]:
+            return new[k][0] if k < len(new) else old[k][0]
+    return ""
+
+
+def _canonical_forms(
+    index: dict[str, PyModule], modules: list[str], spellings: dict[Binding, str], moves: dict[str, str]
+) -> dict[str, list[tuple[str, str]]]:
+    """Each module's top-level statements as (label, ast.dump) with docstrings removed and every binding and reference
+    rewritten to its symbolic key under spellings (§3.2). Every module's rewrites are computed before any tree is
+    changed, since resolving one module's references reads other modules' trees."""
+    hierarchy = Hierarchy(index)
+    rewrites = {module: _Rewrites(index, module, spellings, moves, hierarchy).collect() for module in modules}
+    forms: dict[str, list[tuple[str, str]]] = {}
+    for module in modules:
+        tree = index[module].tree
+        labels = _statement_labels(_without_docstring(tree.body))
+        for node, field, text in rewrites[module]:
+            setattr(node, field, text)
+        _remove_docstrings(tree)
+        dumps = [ast.dump(statement, include_attributes=False) for statement in tree.body]
+        forms[module] = list(zip(labels, dumps, strict=True))
+    return forms
+
+
+def _without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
+    first = body[0] if body else None
+    is_docstring = (
+        isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str)
+    )
+    return body[1:] if is_docstring else body
+
+
+def _statement_labels(body: list[ast.stmt]) -> list[str]:
+    return [
+        s.name if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else f"statement {k}"
+        for k, s in enumerate(body, 1)
+    ]
+
+
+def _remove_docstrings(tree: ast.Module) -> None:
+    """The first statement of the module's, every class's and every function's body when it is a string constant."""
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            node.body = _without_docstring(node.body)
+
+
+class _Rewrites:
+    """One module's rewrites to symbolic keys: (node, field, key) for every name, resolved or unresolved attribute,
+    def and class name, parameter, import, global and except name, and every keyword the map renames (§3.3-§3.5)."""
+
+    def __init__(
+        self,
+        index: dict[str, PyModule],
+        module: str,
+        spellings: dict[Binding, str],
+        moves: dict[str, str],
+        hierarchy: Hierarchy,
+    ) -> None:
+        self.index = index
+        self.module = module
+        self.spellings = spellings
+        self.moves = moves
+        self.hierarchy = hierarchy
+        self.found: list[tuple[ast.AST, str, str]] = []
+        # A renamed member's old spelling → its new one: an unresolved ?.m and a replace(…, m=…) rename with it.
+        self.members = {
+            b.name: to
+            for b, to in spellings.items()
+            if b.holder < 0 and b.scope and hierarchy.is_class(Binding(b.module, b.scope[:-1], b.scope[-1]))
+        }
+
+    def key(self, reference: Reference) -> str:
+        match reference:
+            case Binding():
+                module, _, rest = binding_key(self.index, reference, self.spellings).partition(":")
+                return f"{self.moves.get(module, module)}:{rest}"
+            case RepoModule():
+                return self.moves.get(reference.module, reference.module)
+            case Unresolved(spelling=spelling, kind="attribute"):
+                return self.members.get(spelling, spelling)
+            case Unresolved(spelling=spelling):
+                return spelling
+
+    def collect(self) -> list[tuple[ast.AST, str, str]]:
+        refs = references(self.index, self.module, self.hierarchy)
+        for node, reference in refs.items():
+            self.found.append((node, "id" if isinstance(node, ast.Name) else "attr", self.key(reference)))
+        for statement in self.index[self.module].tree.body:
+            self.walk(statement, (), "module")
+        for node in ast.walk(self.index[self.module].tree):
+            if isinstance(node, ast.Call):
+                self.keywords(node, refs)
+        return self.found
+
+    def bound(self, path: tuple[str, ...], kind: str, name: str) -> Binding:
+        """The binding a name has in the scope at path: kind "function" (a def's own scope), "class" or "module"."""
+        if kind == "function":
+            return Binding(self.module, path, name, 0)
+        return Binding(self.module, path, name)
+
+    def walk(self, node: ast.AST, path: tuple[str, ...], kind: str) -> None:
+        match node:
+            case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+                self.found.append((node, "name", self.key(Binding(self.module, path, node.name))))
+                inner = (*path, node.name)
+                if not isinstance(node, ast.ClassDef):
+                    arguments = node.args
+                    for argument in (
+                        *arguments.posonlyargs,
+                        *arguments.args,
+                        arguments.vararg,
+                        *arguments.kwonlyargs,
+                        arguments.kwarg,
+                    ):
+                        if argument is not None:
+                            self.found.append((argument, "arg", self.key(self.bound(inner, "function", argument.arg))))
+                for child in ast.iter_child_nodes(node):
+                    self.walk(child, inner, "class" if isinstance(node, ast.ClassDef) else "function")
+                return
+            case ast.Lambda():
+                return  # a lambda's parameters keep their spelling (never renamed: §3.5)
+            case ast.Import():
+                for alias in node.names:
+                    self.found.append((alias, "name", self.dotted(alias.name)))
+            case ast.ImportFrom():
+                self.from_import(node)
+            case ast.Global():
+                node.names = [self.key(Binding(self.module, (), name)) for name in node.names]
+            case ast.ExceptHandler(name=str(name)):
+                self.found.append((node, "name", self.key(self.bound(path, kind, name))))
+        for child in ast.iter_child_nodes(node):
+            self.walk(child, path, kind)
+
+    def dotted(self, name: str) -> str:
+        """An imported module's dotted name, moved when a files[] entry moves it or a package prefix of it."""
+        for module, target in self.moves.items():
+            if name == module or name.startswith(module + "."):
+                return target + name[len(module) :]
+        return name
+
+    def from_import(self, node: ast.ImportFrom) -> None:
+        if node.level or not node.module:
+            return
+        base = node.module
+        self.found.append((node, "module", self.dotted(base)))
+        for alias in node.names:
+            if f"{base}.{alias.name}" in self.index:
+                self.found.append((alias, "name", self.dotted(f"{base}.{alias.name}").rpartition(".")[2]))
+            else:
+                self.found.append((alias, "name", self.spellings.get(Binding(base, (), alias.name), alias.name)))
+
+    def keywords(self, call: ast.Call, refs: dict[ast.expr, Reference]) -> None:
+        """A keyword the map renames: a parameter of the function the callee resolves to; a field (or an __init__
+        parameter) of the class it resolves to; a renamed member's old spelling in a replace(…) or ._replace(…) call."""
+        callee = refs.get(call.func)
+        spelled = call.func.id if isinstance(call.func, ast.Name) else getattr(call.func, "attr", "")
+        for argument in call.keywords:
+            if argument.arg is None:
+                continue
+            to = ""
+            if spelled in ("replace", "_replace"):
+                to = self.members.get(argument.arg, "")
+            if not to and isinstance(callee, Binding) and self.hierarchy.is_class(callee):
+                member = self.hierarchy.lookup(callee, argument.arg)
+                init = self.hierarchy.lookup(callee, "__init__")
+                to = self.spellings.get(member, "") if member else ""
+                if not to and init is not None:
+                    to = self.spellings.get(Binding(init.module, (*init.scope, init.name), argument.arg, 0), "")
+            elif not to and isinstance(callee, Binding) and callee.holder < 0:
+                to = self.spellings.get(Binding(callee.module, (*callee.scope, callee.name), argument.arg, 0), "")
+            if to:
+                self.found.append((argument, "arg", to))
+
+
+# §2.4a's new-name refusal by scope, rules 1-4, for Python (symtable scopes, Python's own rules): over the before side
+# with the whole map applied, so a swap or a chain is judged on its result. Members follow §3.4 (rename_members).
+
+
+def scope_refusals(index: dict[str, PyModule], rmap: RenameMap, resolved: list[tuple[int, Binding]]) -> list[str]:
+    """Every resolved entry that is not a class member: refused where its new spelling N is bound, under the map, by
+    another object in its own scope (rule 1), in a function, lambda or generator scope inside it (rule 2), in an
+    enclosing function scope or the module scope with its imports (rule 3), or is a builtin (rule 4)."""
+    spellings = {binding: rmap.py[i].to for i, binding in resolved}
+    hierarchy = Hierarchy(index)
+    refused: list[str] = []
+    for i, binding in resolved:
+        owner = Binding(binding.module, binding.scope[:-1], binding.scope[-1]) if binding.scope else None
+        if binding.holder < 0 and owner is not None and hierarchy.is_class(owner):
+            continue
+        new = spellings[binding]
+        module = index[binding.module]
+        key = binding_key(index, binding, {})
+        scopes = _scope_chain(module, binding)
+        if scopes is None:
+            continue
+        own, inside, enclosing = scopes
+        for relation, tables in ((SAME_SCOPE, [own]), (INSIDE_SCOPE, inside), (ENCLOSING_SCOPE, enclosing)):
+            line = _declared(module, tables, new, binding, spellings)
+            if line:
+                refused.append(f'py[{i}]: "{new}" is declared at {module.path}:{line} {relation} {key}')
+        if hasattr(builtins, new):
+            refused.append(f'py[{i}]: "{new}" is predeclared')
+    return refused
+
+
+type _ScopedTable = tuple[symtable.SymbolTable, tuple[str, ...], int]
+
+
+def _scope_chain(
+    module: PyModule, binding: Binding
+) -> tuple[_ScopedTable, list[_ScopedTable], list[_ScopedTable]] | None:
+    """The binding's own scope, the function scopes inside it (through classes, which do not enclose), and the scopes
+    enclosing it (functions and the module; classes do not enclose), each with its scope path and holder."""
+    function = _scope_table(module.table, binding.scope)
+    if function is None:
+        return None
+    if binding.holder > 0:
+        own: _ScopedTable = (_binding_scopes(function)[binding.holder], binding.scope, binding.holder)
+    else:
+        own = (function, binding.scope, 0 if binding.scope else -1)
+    inside: list[_ScopedTable] = []
+    pending = [(c, binding.scope) for c in own[0].get_children()]
+    while pending:
+        table, path = pending.pop()
+        named = table.get_name() not in CHILD_SCOPE_NAMES
+        inner = (*path, table.get_name()) if named else path
+        if table.get_type() == symtable.SymbolTableType.FUNCTION:
+            inside.append((table, inner, 0 if named else 1))
+        pending.extend((c, inner) for c in table.get_children())
+    enclosing: list[_ScopedTable] = []
+    if binding.holder > 0:
+        enclosing.append((function, binding.scope, 0))
+    for k in range(len(binding.scope) - 1, -1, -1):
+        table = _scope_table(module.table, binding.scope[:k])
+        if table is not None and table.get_type() != symtable.SymbolTableType.CLASS:
+            enclosing.append((table, binding.scope[:k], 0 if k else -1))
+    return own, inside, enclosing
+
+
+def _declared(
+    module: PyModule, tables: list[_ScopedTable], new: str, binding: Binding, spellings: dict[Binding, str]
+) -> int:
+    """The line of the first object other than binding that one of the tables binds and the map spells new; 0 when
+    none."""
+    for table, path, holder in tables:
+        for symbol in table.get_symbols():
+            name = symbol.get_name()
+            children = _named_children(table, name)
+            if not (symbol.is_assigned() or symbol.is_imported() or symbol.is_parameter() or children):
+                continue
+            if holder < 0 or children:
+                other = Binding(module.module, path, name)
+            elif table.get_name() in CHILD_SCOPE_NAMES:
+                other = Binding(module.module, path, name, max(holder, 1))
+            else:
+                other = Binding(module.module, path, name, 0)
+            if spellings.get(other, name) != new or (other.module, other.scope, other.name) == (
+                binding.module,
+                binding.scope,
+                binding.name,
+            ):
+                continue
+            return children[0].get_lineno() if children else _binding_line(module.tree, table, name)
+    return 0
+
+
+def _binding_line(tree: ast.Module, table: symtable.SymbolTable, name: str) -> int:
+    """The line of the first statement that binds name at or after the scope's first line (the scope's own line when
+    none is found)."""
+    start = table.get_lineno()
+    lines = []
+    for node in ast.walk(tree):
+        line = getattr(node, "lineno", 0)
+        if line < start:
+            continue
+        stored = isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Store)
+        imported = isinstance(node, (ast.Import, ast.ImportFrom)) and any(
+            (a.asname or a.name.partition(".")[0]) == name for a in node.names
+        )
+        if stored or imported or (isinstance(node, ast.arg) and node.arg == name):
+            lines.append(line)
+    return min(lines) if lines else start

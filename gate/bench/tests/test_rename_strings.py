@@ -307,6 +307,38 @@ class StringRefusalsTest(unittest.TestCase):
         after = {"pkg/work.py": WORK_AFTER, "pkg/use.py": use.format("start_row")}
         self.assertEqual(self.refusals(before, after, RUN_ROW), [_spelled("run_row", "pkg/use.py:5")])
 
+    def test_getattr_only_module_unlisted_is_refused(self) -> None:
+        use = 'from pkg import work\n\n\ndef call() -> int:\n    return getattr(work, "run_row")()\n'
+        before = {"pkg/work.py": WORK_BEFORE, "pkg/use.py": use}
+        after = {"pkg/work.py": WORK_AFTER, "pkg/use.py": use}
+        self.assertEqual(self.refusals(before, after, RUN_ROW), [_spelled("run_row", "pkg/use.py:5")])
+
+    def test_getattr_only_module_listed_is_equal(self) -> None:
+        use = 'from pkg import work\n\n\ndef call() -> int:\n    return getattr(work, "{0}")()\n'
+        before = {"pkg/work.py": WORK_BEFORE, "pkg/use.py": use.format("run_row")}
+        after = {"pkg/work.py": WORK_AFTER, "pkg/use.py": use.format("start_row")}
+        literal = {"file": "pkg/use.py", "from": '"run_row"', "to": '"start_row"'}
+        self.assertEqual(self.refusals(before, after, RUN_ROW, literals=(literal,)), [])
+
+    def test_json_key_in_module_of_imported_class_unlisted_is_refused(self) -> None:
+        work = "import dataclasses\n\n\n@dataclasses.dataclass\nclass Row:\n    {0}: int\n"
+        test = "from pkg.work import Row\n\nKIND = Row\nSAMPLE = '{\"size\": 1}'\n"
+        before = {"pkg/work.py": work.format("size"), "pkg/test_work.py": test}
+        after = {"pkg/work.py": work.format("width"), "pkg/test_work.py": test}
+        got = self.refusals(before, after, ("pkg.work", "Row.size", "width"))
+        message = (
+            'py[0]: pkg.work:Row.size: "size" is spelled in a string at pkg/test_work.py:4; list it in literals or kept'
+        )
+        self.assertEqual(got, [message])
+
+    def test_json_key_in_module_of_imported_class_kept_is_equal(self) -> None:
+        work = "import dataclasses\n\n\n@dataclasses.dataclass\nclass Row:\n    {0}: int\n"
+        test = "from pkg.work import Row\n\nKIND = Row\nSAMPLE = '{\"size\": 1}'\n"
+        before = {"pkg/work.py": work.format("size"), "pkg/test_work.py": test}
+        after = {"pkg/work.py": work.format("width"), "pkg/test_work.py": test}
+        kept = {"file": "pkg/test_work.py", "line": 4, "index": 0, "text": "'{\"size\": 1}'"}
+        self.assertEqual(self.refusals(before, after, ("pkg.work", "Row.size", "width"), kept=(kept,)), [])
+
     def test_name_in_dunder_all_unlisted_is_refused(self) -> None:
         before = {"pkg/work.py": '__all__ = ["run_row"]\n\n\n' + WORK_BEFORE}
         after = {"pkg/work.py": '__all__ = ["run_row"]\n\n\n' + WORK_AFTER}

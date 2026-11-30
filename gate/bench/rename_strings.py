@@ -473,7 +473,7 @@ def _spelled_refusals(
     for i, binding in resolved:
         entry = rmap.py[i]
         key, old = f"{entry.module}:{entry.object}", binding.name
-        scope = _bare_scope(before.index, after.index, references, binding)
+        scope = _bare_scope(hierarchy, after.index, references, binding)
         dotted = _dotted_pattern(binding)
         for name in sorted(after.index):
             path = after.index[name].path
@@ -500,26 +500,46 @@ def _dotted_pattern(binding: renamecheck.Binding) -> re.Pattern[str] | None:
 
 
 def _bare_scope(
-    before_index: dict[str, renamecheck.PyModule],
+    hierarchy: renamecheck.Hierarchy,
     after_index: dict[str, renamecheck.PyModule],
     references: dict[str, dict[ast.expr, renamecheck.Reference]],
     binding: renamecheck.Binding,
 ) -> dict[str, tuple[int, int]]:
     """The after-side modules (and line range in each) whose strings the bare old spelling is searched in (design
-    note §2.10): a local's function; else the object's module and every module that refers to it, a member's also
-    every module with an unresolved attribute access of its old spelling."""
+    note §2.10, widened by the coordinator): a local's function; a module-level object's module and every module
+    that refers to that module (an import of it, or a name or dotted reference into it); a member's module and every
+    module that refers to its class or a class of its hierarchy, or has an unresolved attribute access of its old
+    spelling."""
     every_line = (1, 1 << 62)
     if binding.holder >= 0:
         module = after_index.get(binding.module)
         node = module and _function_node(module.tree, binding.scope)
         return {binding.module: (node.lineno, node.end_lineno or node.lineno) if node else every_line}
-    unresolved = renamecheck.Unresolved(binding.name, "attribute")
     scope = {binding.module: every_line}
     for name, found in references.items():
-        values = set(found.values())
-        if binding in values or (binding.scope and unresolved in values):
+        if any(_reaches(hierarchy, binding, value) for value in set(found.values())):
             scope[name] = every_line
     return {name: lines for name, lines in scope.items() if name in after_index}
+
+
+def _reaches(hierarchy: renamecheck.Hierarchy, binding: renamecheck.Binding, value: renamecheck.Reference) -> bool:
+    """Whether a reference makes its module refer to the object's module (a module-level object) or to the object's
+    class or hierarchy (a member)."""
+    if not binding.scope:
+        return value == renamecheck.RepoModule(binding.module) or (
+            isinstance(value, renamecheck.Binding) and value.module == binding.module
+        )
+    if value == renamecheck.Unresolved(binding.name, "attribute"):
+        return True
+    if not isinstance(value, renamecheck.Binding):
+        return False
+    owner = renamecheck.Binding(binding.module, binding.scope[:-1], binding.scope[-1])
+    classes = [value]
+    if value.scope and value.holder < 0:
+        classes.append(renamecheck.Binding(value.module, value.scope[:-1], value.scope[-1]))
+    return any(
+        hierarchy.is_class(cls) and (owner in hierarchy.mro(cls) or cls in hierarchy.mro(owner)) for cls in classes
+    )
 
 
 def _function_node(tree: ast.Module, path: tuple[str, ...]) -> ast.AST | None:
