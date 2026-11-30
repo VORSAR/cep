@@ -2,6 +2,7 @@
 tools/astequal/testdata/renamemap/ (§1.4), the same files the Go loader's tests read: the same verdict and the same
 message for every fixture."""
 
+import ast
 import keyword
 import re
 import tempfile
@@ -451,6 +452,259 @@ class PyIndexTest(unittest.TestCase):
         self.assertEqual(renamecheck.binding_key(index, twice_h, spellings), "gate.canary.sort:twice#x@1")
         self.assertEqual(renamecheck.binding_key(index, put_what, spellings), "gate.canary.sort:Crate.store#what@1")
         self.assertEqual(renamecheck.binding_key(index, put, spellings), "gate.canary.sort:Crate.store")
+
+
+REFS_MODULE = "gate.canary.refs"
+
+
+def _line_of(source: str, text: str) -> int:
+    """The 1-based number of the first source line containing text."""
+    return next(n for n, line in enumerate(source.splitlines(), 1) if text in line)
+
+
+def _references_on(source: str, text: str, module: str = REFS_MODULE) -> list[tuple[str, object]]:
+    """Each resolved Name or Attribute on the first line containing text, as (its source, its target), in source
+    order (a Name before the Attribute that starts with it)."""
+    sources = {**MODULES, "gate/canary/refs.py": source} if module == REFS_MODULE else MODULES
+    index = renamecheck.index_modules(sources)
+    found = renamecheck.references(index, module)
+    line = _line_of(source, text)
+    nodes = sorted((n for n in found if n.lineno == line), key=lambda n: (n.col_offset, n.end_col_offset))
+    return [(ast.unparse(n), found[n]) for n in nodes]
+
+
+def _local(scope: tuple[str, ...], name: str, holder: int = 0) -> renamecheck.Binding:
+    return renamecheck.Binding(REFS_MODULE, scope, name, holder)
+
+
+def _member(scope: tuple[str, ...], name: str) -> renamecheck.Binding:
+    return renamecheck.Binding(REFS_MODULE, scope, name)
+
+
+MUTATE = renamecheck.RepoModule("gate.bench.mutate")
+MUTATE_TAIL = renamecheck.Binding("gate.bench.mutate", (), "tail")
+
+
+class PyReferencesTest(unittest.TestCase):
+    """Every name a module refers to, resolved to its binding by symtable's classification (design note §3.3) and a
+    module-qualified attribute through its import (§3.4 step 1)."""
+
+    def test_import_binds_repo_module_and_object(self) -> None:
+        got = _references_on(SHAPES, "return mutate_alias, mutate, tail, json, LIMIT", "gate.canary.sort")
+        self.assertEqual(
+            got,
+            [
+                ("mutate_alias", MUTATE),
+                ("mutate", MUTATE),
+                ("tail", MUTATE_TAIL),
+                ("json", renamecheck.Unresolved("json", "external")),
+                ("LIMIT", renamecheck.Binding("gate.canary.sort", (), "LIMIT")),
+            ],
+        )
+        source = "import gate.bench.mutate\n\n\ndef use():\n    return gate\n"
+        self.assertEqual(_references_on(source, "return gate"), [("gate", renamecheck.RepoModule("gate"))])
+
+    def test_module_attribute_resolves_through_import(self) -> None:
+        source = (
+            "from gate.bench import mutate\n"
+            "import gate.bench.mutate as mutate_alias\n"
+            "\n"
+            "\n"
+            "def use():\n"
+            "    return mutate.tail, mutate_alias.tail, mutate.missing\n"
+        )
+        self.assertEqual(
+            _references_on(source, "return mutate.tail"),
+            [
+                ("mutate", MUTATE),
+                ("mutate.tail", MUTATE_TAIL),
+                ("mutate_alias", MUTATE),
+                ("mutate_alias.tail", MUTATE_TAIL),
+                ("mutate", MUTATE),
+            ],
+        )
+
+    def test_free_variable_resolves_to_enclosing_local(self) -> None:
+        source = "def outer(x):\n    def inner():\n        return x\n\n    later = lambda: x\n    return inner, later\n"
+        x = _local(("outer",), "x")
+        self.assertEqual(_references_on(source, "return x"), [("x", x)])
+        self.assertEqual(_references_on(source, "later = lambda"), [("later", _local(("outer",), "later")), ("x", x)])
+        self.assertEqual(
+            _references_on(source, "return inner, later"),
+            [("inner", _member(("outer",), "inner")), ("later", _local(("outer",), "later"))],
+        )
+
+    def test_global_and_nonlocal_declarations(self) -> None:
+        source = (
+            "COUNT = 0\n"
+            "\n"
+            "\n"
+            "def bump():\n"
+            "    global COUNT\n"
+            "    COUNT = COUNT + 1\n"
+            "\n"
+            "\n"
+            "def outer():\n"
+            "    n = 0\n"
+            "\n"
+            "    def inner():\n"
+            "        nonlocal n\n"
+            "        n = n + 1\n"
+            "\n"
+            "    return n\n"
+        )
+        count = _member((), "COUNT")
+        n = _local(("outer",), "n")
+        self.assertEqual(_references_on(source, "COUNT = COUNT"), [("COUNT", count), ("COUNT", count)])
+        self.assertEqual(_references_on(source, "n = n + 1"), [("n", n), ("n", n)])
+        self.assertEqual(_references_on(source, "return n"), [("n", n)])
+
+    def test_class_body_does_not_enclose_method(self) -> None:
+        source = (
+            "size = 1\n\n\nclass Box:\n    size = 2\n\n    def get(self):\n        return size\n\n    width = size\n"
+        )
+        self.assertEqual(_references_on(source, "return size"), [("size", _member((), "size"))])
+        self.assertEqual(
+            _references_on(source, "width = size"),
+            [("width", _member(("Box",), "width")), ("size", _member(("Box",), "size"))],
+        )
+
+    def test_default_and_decorator_resolve_in_enclosing_scope(self) -> None:
+        source = (
+            "def wrap(f):\n"
+            "    return f\n"
+            "\n"
+            "\n"
+            "def outer(limit, Hint, Base):\n"
+            "    @wrap\n"
+            "    def inner(n: Hint = limit, *, k=limit):\n"
+            "        limit = 1\n"
+            "        return limit\n"
+            "\n"
+            "    class Sub(Base):\n"
+            "        Base = 1\n"
+            "\n"
+            "    later = lambda v=limit: v\n"
+            "    return inner, Sub, later\n"
+        )
+        limit = _local(("outer",), "limit")
+        self.assertEqual(_references_on(source, "@wrap"), [("wrap", _member((), "wrap"))])
+        self.assertEqual(
+            _references_on(source, "def inner("),
+            [("Hint", _local(("outer",), "Hint")), ("limit", limit), ("limit", limit)],
+        )
+        self.assertEqual(_references_on(source, "limit = 1"), [("limit", _local(("outer", "inner"), "limit"))])
+        self.assertEqual(_references_on(source, "class Sub("), [("Base", _local(("outer",), "Base"))])
+        self.assertEqual(_references_on(source, "Base = 1"), [("Base", _member(("outer", "Sub"), "Base"))])
+        self.assertEqual(
+            _references_on(source, "later = lambda"),
+            [("later", _local(("outer",), "later")), ("limit", limit), ("v", _local(("outer",), "v", 1))],
+        )
+
+    def test_comprehension_and_generator_references(self) -> None:
+        source = "def pick(rows):\n    kept = [row for row in rows if row]\n    return list(row for row in kept)\n"
+        row = _local(("pick",), "row")
+        self.assertEqual(
+            _references_on(source, "kept = ["),
+            [
+                ("kept", _local(("pick",), "kept")),
+                ("row", row),
+                ("row", row),
+                ("rows", _local(("pick",), "rows")),
+                ("row", row),
+            ],
+        )
+        generator_row = _local(("pick",), "row", 1)
+        self.assertEqual(
+            _references_on(source, "return list("),
+            [
+                ("list", renamecheck.Unresolved("list", "builtin")),
+                ("row", generator_row),
+                ("row", generator_row),
+                ("kept", _local(("pick",), "kept")),
+            ],
+        )
+
+    def test_builtin_and_external_import_unresolved(self) -> None:
+        source = (
+            "import json\n"
+            "from os import path as ospath\n"
+            "\n"
+            "\n"
+            "def use():\n"
+            "    return len(json.dumps(ospath)), undefined_name\n"
+        )
+        self.assertEqual(
+            _references_on(source, "return len("),
+            [
+                ("len", renamecheck.Unresolved("len", "builtin")),
+                ("json", renamecheck.Unresolved("json", "external")),
+                ("ospath", renamecheck.Unresolved("ospath", "external")),
+                ("undefined_name", renamecheck.Unresolved("undefined_name", "unbound")),
+            ],
+        )
+
+    def test_type_parameter_scope_is_walked(self) -> None:
+        # gate/wait.py's shape (PEP 695): a generic def's table sits under its type-parameter scope.
+        source = (
+            "def until[T](state: T, cap_s=LIMIT) -> T:\n"
+            "    return state, cap_s\n"
+            "\n"
+            "\n"
+            "class Box[K](list[K]):\n"
+            "    def get(self) -> K:\n"
+            "        return self\n"
+            "\n"
+            "\n"
+            "LIMIT = 1\n"
+        )
+        parameter = renamecheck.Unresolved("T", "type parameter")
+        self.assertEqual(
+            _references_on(source, "def until["), [("T", parameter), ("LIMIT", _member((), "LIMIT")), ("T", parameter)]
+        )
+        self.assertEqual(
+            _references_on(source, "return state, cap_s"),
+            [("state", _local(("until",), "state")), ("cap_s", _local(("until",), "cap_s"))],
+        )
+        box = renamecheck.Unresolved("K", "type parameter")
+        self.assertEqual(
+            _references_on(source, "class Box["), [("list", renamecheck.Unresolved("list", "builtin")), ("K", box)]
+        )
+        self.assertEqual(_references_on(source, "def get("), [("K", box)])
+        self.assertEqual(_references_on(source, "return self"), [("self", _local(("Box", "get"), "self"))])
+
+    def test_local_of_redefined_function_is_refused(self) -> None:
+        source = (
+            "class Box:\n"
+            "    @property\n"
+            "    def x(self):\n"
+            "        value = 1\n"
+            "        return value\n"
+            "\n"
+            "    @x.setter\n"
+            "    def x(self, value):\n"
+            "        self.kept = value\n"
+            "\n"
+            "\n"
+            "def once():\n"
+            "    pass\n"
+            "\n"
+            "\n"
+            "def once():\n"
+            "    total = 1\n"
+            "    return total\n"
+        )
+        index = renamecheck.index_modules({**MODULES, "gate/canary/refs.py": source})
+        rmap = _py_map((REFS_MODULE, "Box.x#value", "v"), (REFS_MODULE, "once#total", "t"))
+        got, refused = renamecheck.resolve_entries(index, rmap)
+        self.assertEqual(got, [])
+        self.assertEqual(
+            refused,
+            [
+                "py[0]: Box.x is defined 2 times; a local of it cannot be named",
+                "py[1]: once is defined 2 times; a local of it cannot be named",
+            ],
+        )
 
 
 if __name__ == "__main__":
