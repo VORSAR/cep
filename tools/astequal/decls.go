@@ -7,15 +7,15 @@ import (
 	"strings"
 )
 
-// declItems keys one top-level declaration; a grouped declaration yields one item per spec.
-func declItems(decl ast.Decl, counters *contextCounters) []item {
+// keyDecl keys one top-level declaration; a grouped declaration yields one keyedDecl per spec.
+func keyDecl(decl ast.Decl, counters *contextCounters) []keyedDecl {
 	switch d := decl.(type) {
 	case *ast.FuncDecl:
-		return []item{{key: funcKey(d, counters), pos: d.Pos(), text: nodeText(d)}}
+		return []keyedDecl{{key: funcKey(d, counters), pos: d.Pos(), text: nodeText(d)}}
 	case *ast.GenDecl:
-		return genItems(d, counters)
+		return keySpecs(d, counters)
 	default:
-		return []item{{key: "bad declaration", pos: decl.Pos(), text: nodeText(decl)}}
+		return []keyedDecl{{key: "bad declaration", pos: decl.Pos(), text: nodeText(decl)}}
 	}
 }
 
@@ -55,12 +55,12 @@ func identName(e ast.Expr) string {
 	return "?"
 }
 
-// genItems keys each spec of an import, const, var or type declaration.
-func genItems(d *ast.GenDecl, counters *contextCounters) []item {
-	items := make([]item, 0, len(d.Specs))
+// keySpecs keys each spec of an import, const, var or type declaration.
+func keySpecs(d *ast.GenDecl, counters *contextCounters) []keyedDecl {
+	items := make([]keyedDecl, 0, len(d.Specs))
 	var inherited *ast.ValueSpec
 	for i, spec := range d.Specs {
-		it := item{pos: spec.Pos(), text: d.Tok.String() + "\n"}
+		it := keyedDecl{pos: spec.Pos(), text: d.Tok.String() + "\n"}
 		if i == 0 {
 			it.pos = d.Pos()
 		}

@@ -137,14 +137,15 @@ func (r *rewrittenSide) indexDecls() {
 			states[ctx] = &contextCounters{}
 		}
 		for _, decl := range file.Decls {
-			for _, it := range declItems(decl, states[ctx]) {
+			for _, it := range keyDecl(decl, states[ctx]) {
 				r.decls[uniqueDeclKey(ctx, it.key, isIndexed)] = declNodeAt(decl, it.pos)
 			}
 		}
 	}
 }
 
-// declNodeAt is the node the item at pos keys: a spec (the first one's item is at the GenDecl's position), else decl.
+// declNodeAt is the node the keyedDecl at pos keys: a spec (the first one's keyedDecl is at the GenDecl's
+// position), else decl.
 func declNodeAt(decl ast.Decl, pos token.Pos) ast.Node {
 	if d, ok := decl.(*ast.GenDecl); ok {
 		for i, s := range d.Specs {

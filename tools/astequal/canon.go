@@ -29,8 +29,8 @@ var posFields = map[string]bool{
 // headKey ends the key of a directory's file heads: its files' contexts and trailing directives.
 const headKey = ": package"
 
-// item is one keyed top-level declaration of a file, before its directives are attached.
-type item struct {
+// keyedDecl is one keyed top-level declaration of a file, before its directives are attached.
+type keyedDecl struct {
 	key      string
 	pos      token.Pos
 	text     string
@@ -178,9 +178,9 @@ func (side *sideState) parsed(name string, fset *token.FileSet, file *ast.File, 
 	}
 	stripComments(file)
 	foldStrings(file)
-	var items []item
+	var items []keyedDecl
 	for _, decl := range file.Decls {
-		items = append(items, declItems(decl, counters)...)
+		items = append(items, keyDecl(decl, counters)...)
 	}
 	isKeyed := func(key string) bool { _, keyed := side.out[key]; return keyed }
 	prev := token.NoPos

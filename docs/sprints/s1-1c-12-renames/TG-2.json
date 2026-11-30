@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "commit": "refactor(astequal): item -> keyedDecl, declItems -> keyDecl, genItems -> keySpecs (G5-182)",
+  "go": [
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "item", "to": "keyedDecl"},
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "declItems", "to": "keyDecl"},
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "genItems", "to": "keySpecs"}
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
