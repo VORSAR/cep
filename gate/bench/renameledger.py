@@ -11,9 +11,10 @@ projected golden), 6 (every commit) and 7 (scan paths), and the sidecar's `check
 and the table are read at <head>; the maps are those added in <base>..<head> under docs/sprints/s1-1c-12-renames/,
 each read through renamecheck.load_map. Check 5 runs `go list ./...` at <base> and at <head>, each in a throwaway
 worktree, against the `packages` moves of the rows whose wave is at most --through. Check 4 runs `<proof-bin>
--project-golden <sidecar> <base> <head>` in the working directory (its `golden: …` lines are findings), then `go run
-./tools/apipartition --write` over the apidiff row's package directories in a throwaway worktree at <head>: its bytes
-must be api/exports.golden's there. Exit 0 all hold; 1 findings, one line each; 2 an unreadable sidecar, table or
+-project-golden <sidecar> <base> <head> --through <W>` in the working directory (each `golden: …` line, with the
+unprefixed lines after it, is one finding), then `go run ./tools/apipartition --write` over the apidiff row's package
+directories in a throwaway worktree at <head>: its bytes must be api/exports.golden's there. Exit 0 all hold; 1
+findings, one each (a golden entry's finding spans its lines); 2 an unreadable sidecar, table or
 map (a map load_map refuses), a git or worktree failure, a `go list`, projection or apipartition that failed or was
 killed by the wall clock. A SIGTERM stops every child process before the exit.
 """
@@ -523,11 +524,26 @@ def import_paths(base: str, head: str) -> tuple[list[str], list[str]]:
         raise Unreadable(str(e)) from e
 
 
-def projected_golden(repo: str, astequal: str, base: str, head: str) -> list[str]:
-    """Check 4's projection: the Go proof's `-project-golden` run in repo. Exit 0 → no finding; exit 1 → each of its
-    lines, `astequal: golden: …`, without the `astequal: ` prefix (a line of another form, or none, is Unreadable);
-    exit 2, any other exit, a binary that does not start or a run killed by the wall clock → Unreadable."""
-    argv = [astequal, "-project-golden", SIDECAR, base, head]
+def _golden_findings(lines: Sequence[str]) -> list[str] | None:
+    """The proof's exit-1 lines as findings: a line `astequal: golden: …` opens one (without the `astequal: ` prefix);
+    a line not starting `astequal: ` continues the open one (a golden entry's field lines and closing brace), joined
+    with a newline. None when there is no line, a continuation opens the output, or a line is of another form."""
+    findings: list[str] = []
+    for line in lines:
+        if line.startswith(PROOF_PREFIX + "golden: "):
+            findings.append(line.removeprefix(PROOF_PREFIX))
+        elif line.startswith(PROOF_PREFIX) or not findings:
+            return None
+        else:
+            findings[-1] += "\n" + line
+    return findings or None
+
+
+def projected_golden(repo: str, astequal: str, base: str, head: str, through: str) -> list[str]:
+    """Check 4's projection: the Go proof's `-project-golden` run in repo over the rows whose wave is at most through.
+    Exit 0 → no finding; exit 1 → its findings (_golden_findings; output it cannot read is Unreadable); exit 2, any
+    other exit, a binary that does not start or a run killed by the wall clock → Unreadable."""
+    argv = [astequal, "-project-golden", SIDECAR, base, head, "--through", through]
     env_go = {**os.environ, **env.PINNED, "PWD": repo}
     try:
         result = gorun.run(argv, cwd=repo, env=env_go, timeout_s=PROJECTION_TIMEOUT_S)
@@ -538,8 +554,9 @@ def projected_golden(repo: str, astequal: str, base: str, head: str) -> list[str
     lines = result.stdout.splitlines()
     if result.exit == 0:
         return []
-    if result.exit == 1 and lines and all(line.startswith(PROOF_PREFIX + "golden: ") for line in lines):
-        return [line.removeprefix(PROOF_PREFIX) for line in lines]
+    findings = _golden_findings(lines) if result.exit == 1 else None
+    if findings is not None:
+        return findings
     first = (lines or result.stderr.strip().splitlines() or [""])[0]
     raise Unreadable(f"astequal -project-golden: exit {result.exit}: {first}")
 
@@ -629,7 +646,7 @@ def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str
     findings += check_move_sources(moves, before, GO_MODULE_PATH, base) + check_import_paths(
         before, after, pairs, GO_MODULE_PATH
     )
-    return findings + projected_golden(repo, astequal, base, head) + golden_regenerated(head)
+    return findings + projected_golden(repo, astequal, base, head, through) + golden_regenerated(head)
 
 
 def main(argv: Sequence[str]) -> int:

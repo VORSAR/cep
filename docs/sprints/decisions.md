@@ -152,6 +152,7 @@
 | 2026-11-29 | [S1.1c-12's plan check](#owner-decisions-2026-11-29--s11c-12s-plan-check) |
 | 2026-11-29 | [S1.1c-12's design (G1)](#owner-decisions-2026-11-29--s11c-12s-design-g1) |
 | 2026-11-30 | [During S1.1c-12's W1](#owner-decisions-2026-11-30--during-s11c-12s-w1) |
+| 2026-12-01 | [S1.1c-12's PR 1 size](#owner-decisions-2026-12-01--s11c-12s-pr-1-size) |
 
 ## The decisions
 
@@ -1763,3 +1764,8 @@ Three answers while W1 builds the proof tools, all as recommended.
    - Rejected: the note's text as approved.
 3. **One naming pass over W1's new code before the proof's break-it**: every new name in the proof tools is checked against [the naming guide](../development/naming.md) and renamed where it breaks a rule; these are new names, so no rename-table row.
    - Rejected: renaming as each job lands; leaving them to the PR 1 review.
+
+### Owner decisions, 2026-12-01 — S1.1c-12's PR 1 size
+
+1. **PR 1 gets under 100 commits by squashing fix-ups:** before the PR, each follow-up or fix commit is folded into the feature commit it completes, on the local unpushed W1 commits only; the five G5 rename commits stay as they are (each map names its commit's subject); every commit stays green and the history linear. (PR 1 counted 117 commits from main: 6 from G0/G1 and 111 from W1.)
+   - Rejected: splitting PR 1 in two; squash-merging on GitHub.
