@@ -1,0 +1,16 @@
+{
+ "schema": 1,
+ "commit": "refactor(text): IngestFlags -> HasInvisibles",
+ "go": [
+  {
+   "pkg": "p",
+   "object": "a",
+   "to": "c"
+  },
+  {
+   "pkg": "p",
+   "object": "b",
+   "to": "c"
+  }
+ ]
+}

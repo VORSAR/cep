@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "commit": "refactor: the production names",
+ "go": [
+  {
+   "pkg": "github.com/vorsar/cep/internal/text",
+   "object": "IngestFlags",
+   "to": "HasInvisibles"
+  },
+  {
+   "pkg": "github.com/vorsar/cep",
+   "object": "row.what",
+   "to": "ownerLabel"
+  },
+  {
+   "pkg": "github.com/vorsar/cep",
+   "object": "row.put#what",
+   "to": "setter"
+  },
+  {
+   "pkg": "github.com/vorsar/cep/internal/runtime",
+   "object": "drain#n@2",
+   "to": "fired"
+  },
+  {
+   "pkg": "github.com/vorsar/cep/internal/plan",
+   "object": "Anchor",
+   "to": "anchorPoint",
+   "unexport": true
+  }
+ ],
+ "files": [
+  {
+   "from": "internal/runtime/sync.go",
+   "to": "internal/runtime/stepper.go"
+  }
+ ],
+ "packages": [
+  {
+   "from": "io",
+   "to": "cepio"
+  }
+ ],
+ "literals": [
+  {
+   "file": "internal/parser/parseerror.go",
+   "line": 196,
+   "from": "\"PosElem\"",
+   "to": "\"PositiveElem\""
+  }
+ ],
+ "edits": [
+  {
+   "file": "gate/nets.json",
+   "net": "<net id>",
+   "field": "find",
+   "from": "w.what",
+   "to": "w.ownerLabel"
+  },
+  {
+   "file": "gate/nets.json",
+   "net": "<net id>",
+   "field": "guards",
+   "from": "row.what",
+   "to": "row.ownerLabel"
+  }
+ ],
+ "kept": [
+  {
+   "file": "gate/runner/law.py",
+   "line": 722,
+   "index": 1,
+   "text": "\"id\""
+  },
+  {
+   "file": "gate/nets.json",
+   "net": "<id>",
+   "field": "replace",
+   "index": 0,
+   "context": "…start = time.monotonic()…"
+  }
+ ],
+ "scan": [
+  "gate/proofs/drivers/test_api_planted.py"
+ ],
+ "text": [
+  {
+   "file": "internal/parser/testdata/golden/x.golden",
+   "test": "TestGolden",
+   "flag": "-update",
+   "why": "error text names the type"
+  }
+ ],
+ "checked": [
+  "docs/sprints/s1-1c-7-record.md"
+ ]
+}

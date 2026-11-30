@@ -1,0 +1,10 @@
+{
+ "schema": 1,
+ "commit": "docs: move",
+ "files": [
+  {
+   "from": "a.md",
+   "to": "b.md"
+  }
+ ]
+}

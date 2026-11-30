@@ -1,0 +1,10 @@
+{
+ "schema": 1,
+ "commit": "refactor: move",
+ "files": [
+  {
+   "from": "a.go",
+   "to": "a.py"
+  }
+ ]
+}
