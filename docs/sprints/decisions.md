@@ -1780,3 +1780,20 @@ Three answers during the fix round of the rename proof's break-it (12 escapes, e
    - Rejected: members only; every spelling of any kind (about 1,005 extra compares, about 853 of them unresolved).
 3. **Five tightenings of the approved design**: an edit renames something, and spacing is not added or removed between words (this changes DA-9 outside directives, and with it 2026-11-30's answer 2); a literal or law-file edit changes an old name only where the leftover scan would flag it, and never a struct tag; no test is renamed; a `text` file is rewritten by the named test from its before bytes; in Python, directive comments, docstrings a module reads, printed names and run-time objects are checked. Each only refuses more; some W2 and W3 rows may need more listed edits or `scan` entries.
    - Rejected: deciding at the PR 1 review; discussing one or more first.
+
+### Owner decisions, 2026-12-01 — S1.1c-12's W1, the second batch
+
+Six answers on the rest of the fix round and on PR 1; the first is not the one recommended (stop before the push), the others are as recommended.
+
+1. **PR 1 may be pushed and opened without another question, under conditions:** the reviews end with no open blocker, and T2 and T4 are green. It is never merged by anyone but the owner.
+   - Rejected: stopping before the push; stopping before the reviews.
+2. **The Python proof refuses a renamed parameter whose function can escape as a value in one of three shapes** — a decorated function, a bound method used as a value, a class used as a value. This replaces "as a call keyword only" in "S1.1c-12's break-it fixes" 2: the measurement showed that comparing more modules cannot tell which function a callback is. The 19 planned parameter rows are measured first; a refused row is reported, never dropped.
+   - Rejected: rewriting every unresolved call's keyword; leaving it.
+3. **A member rename is refused while the tree holds a run-time form the proof does not read** (`dataclasses.make_dataclass`, `types.new_class`, a call of a repo `Enum` subclass that makes members, and the like), whatever names it builds.
+   - Rejected: judging each form exactly; forwarding them to S1.1c-15.
+4. **The sidecar's mechanical mistakes are corrected**: only `index`, `line`, a kept string's `text`, and `scan`; never a name, a disposition or a wave. Every changed row is listed in the record; an entry the code does not settle stays as it is and is listed.
+   - Rejected: leaving it to each W2 and W3 lane; showing the diff first.
+5. **The PR 1 review's blockers and should-fix findings are fixed, each with a test that failed first**; a later finding goes to S1.1c-15 with its reason; a finding that needs a design change or an owner's decision stays open and is listed.
+   - Rejected: fixing polish too; blockers only.
+6. **Nine `kept` entries are added**: four in G5-109, G5-127 and G5-148 (the line holds the listed string twice) and five in G5-38 (the word `main` in `gate/law.json`). G6-38's four unlisted leftovers decide what `archcheck` checks and wait for W3 and the owner.
+   - Rejected: adding none; deciding G6-38's four as well.
