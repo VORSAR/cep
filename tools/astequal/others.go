@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // changedFileKind is the rule of design note §2.9 that examines one changed path.
@@ -88,9 +89,8 @@ func changedFileRules(changed []string, m *renameMap, mapPath string, before, af
 	return kinds
 }
 
-// markdownReadByCode is the paths of markdown (sorted) that the before side's code holds, whole or as a part of a Go
-// string token in a .go file or of a JSON string value in a .json file: the leftover scan's segments of the two
-// kinds, so a comment or a JSON key never counts. The rename maps and their sidecar are excluded.
+// markdownReadByCode is the paths of markdown (sorted) that a string of the before side's code holds, whole or as a
+// part. The rename maps and their sidecar are excluded.
 func markdownReadByCode(markdown []string, before, after side) []string {
 	if len(markdown) == 0 {
 		return nil
@@ -101,23 +101,33 @@ func markdownReadByCode(markdown []string, before, after side) []string {
 		if !loaded {
 			body = after.files[name]
 		}
-		for _, seg := range leftoverSegments(name, body) {
-			if !strings.HasSuffix(name, ".go") && !seg.bare {
-				continue
-			}
+		for _, text := range codeStrings(name, body) {
 			for _, p := range markdown {
-				if strings.Contains(seg.text, p) {
+				if strings.Contains(text, p) {
 					read[p] = true
 				}
 			}
 		}
 	}
-	readPaths := slices.Collect(maps.Keys(read))
-	slices.Sort(readPaths)
-	return readPaths
+	return slices.Sorted(maps.Keys(read))
 }
 
-// codeFilesReadingMarkdown is the .go and .json files of the before side, sorted, the rename maps and the sidecar
+// codeStrings is the strings of a code file: a .py file's strings that are not docstrings, a .go file's string tokens
+// and a .json file's string values (the leftover scan's segments), so a comment or a JSON key never counts.
+func codeStrings(name string, body []byte) []string {
+	if strings.HasSuffix(name, ".py") {
+		return pythonStringsOutsideDocstrings(body)
+	}
+	var texts []string
+	for _, seg := range leftoverSegments(name, body) {
+		if strings.HasSuffix(name, ".go") || seg.bare {
+			texts = append(texts, seg.text)
+		}
+	}
+	return texts
+}
+
+// codeFilesReadingMarkdown is the .go, .json and .py files of the before side, sorted, the rename maps and the sidecar
 // left out. An unchanged file the before side did not load is read from the after side, where its bytes are equal.
 func codeFilesReadingMarkdown(before, after side) []string {
 	var names []string
@@ -136,9 +146,9 @@ func codeFilesReadingMarkdown(before, after side) []string {
 	return names
 }
 
-// isCodeReadingMarkdown reports a .go or .json file that is neither a rename map nor the sidecar.
+// isCodeReadingMarkdown reports a .go, .json or .py file that is neither a rename map nor the sidecar.
 func isCodeReadingMarkdown(name string) bool {
-	return (strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".json")) &&
+	return (strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".json") || strings.HasSuffix(name, ".py")) &&
 		!strings.HasPrefix(name, renameMapDir) && name != renameSidecarFile
 }
 
@@ -345,34 +355,54 @@ func compareRuleT(path string, before, after []byte, m *renameMap) (differ, refu
 	return nil, nil
 }
 
-// locateLiteral finds edit.from in before: the one occurrence starting on edit.line, or the file's
-// only occurrence when the line is absent.
+// locateLiteral finds edit.from in before as whole words: the one occurrence starting on edit.line, or the file's
+// only occurrence when the line is absent. An occurrence inside a longer word is not one (FIX-ROUND F-BOUND).
 func locateLiteral(i int, edit literalEdit, before []byte) (int, string) {
-	var starts []int
+	starts, insideLongerWord := literalOccurrences(edit, before)
+	at := edit.file
+	if edit.line > 0 {
+		at = fmt.Sprintf("%s:%d", edit.file, edit.line)
+	}
+	switch {
+	case len(starts) == 1:
+		return starts[0], ""
+	case len(starts) == 0 && insideLongerWord:
+		return 0, fmt.Sprintf(`literals[%d]: "%s" at %s is part of a longer word`, i, edit.from, at)
+	case len(starts) == 0:
+		return 0, fmt.Sprintf(`literals[%d]: "%s" not found in %s`, i, edit.from, at)
+	case edit.line > 0:
+		return 0, fmt.Sprintf(`literals[%d]: "%s" occurs %d times at %s`, i, edit.from, len(starts), at)
+	}
+	return 0, fmt.Sprintf(`literals[%d]: "%s" occurs %d times in %s; give its line`, i, edit.from, len(starts), at)
+}
+
+// literalOccurrences is where edit.from starts in before as whole words, on edit.line when it is given, and whether
+// an occurrence there was left out because it is inside a longer word.
+func literalOccurrences(edit literalEdit, before []byte) (starts []int, insideLongerWord bool) {
 	for offset := 0; offset <= len(before); {
 		k := bytes.Index(before[offset:], []byte(edit.from))
 		if k < 0 {
 			break
 		}
-		if edit.line == 0 || bytes.Count(before[:offset+k], []byte("\n"))+1 == edit.line {
-			starts = append(starts, offset+k)
+		start := offset + k
+		offset = start + 1
+		if edit.line > 0 && bytes.Count(before[:start], []byte("\n"))+1 != edit.line {
+			continue
 		}
-		offset += k + 1
+		if splitsWord(before, start) || splitsWord(before, start+len(edit.from)) {
+			insideLongerWord = true
+			continue
+		}
+		starts = append(starts, start)
 	}
-	at := edit.file
-	if edit.line > 0 {
-		at = fmt.Sprintf("%s:%d", edit.file, edit.line)
-	}
-	switch len(starts) {
-	case 0:
-		return 0, fmt.Sprintf(`literals[%d]: "%s" not found in %s`, i, edit.from, at)
-	case 1:
-		return starts[0], ""
-	}
-	if edit.line > 0 {
-		return 0, fmt.Sprintf(`literals[%d]: "%s" occurs %d times at %s`, i, edit.from, len(starts), at)
-	}
-	return 0, fmt.Sprintf(`literals[%d]: "%s" occurs %d times in %s; give its line`, i, edit.from, len(starts), at)
+	return starts, insideLongerWord
+}
+
+// splitsWord reports whether the bytes on both sides of place are identifier bytes: a word byte (ASCII letter, digit
+// or _), or any byte of a non-ASCII character.
+func splitsWord(body []byte, place int) bool {
+	isIdentifierByte := func(c byte) bool { return isWordByte(c) || c >= utf8.RuneSelf }
+	return 0 < place && place < len(body) && isIdentifierByte(body[place-1]) && isIdentifierByte(body[place])
 }
 
 // literalTokenRefusal applies the token rule to the text between the literal's quotes.

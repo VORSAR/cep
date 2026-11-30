@@ -1,16 +1,20 @@
 """The Python rename proof's other changed files (S1.1c-12 design note v4 §2.9, §3.8): every path git diff names that
 the canonical compare does not read is judged by exactly one row of §2.9's table, with the Go proof's texts
 (tools/astequal/others.go). A Python map changes no Go-owned file (one language per map); gate/nets.json goes to rule
-N (rename_nets), the law files to rule J (rename_lawfiles); anything else is rule T.
+N (rename_nets), the law files to rule J (rename_lawfiles); a .md file is read by the reviewers, unless the code reads
+it; anything else is rule T.
 The adapter decodes git's output with replacement, so a changed non-.py path holding U+FFFD on a side is refused,
 never compared."""
 
 import dataclasses
+import json
 import re
+from collections.abc import Iterator
 
-from gate.bench import rename_lawfiles, rename_nets, rename_pairing, rename_strings, renamecheck
+from gate.bench import rename_lawfiles, rename_nets, rename_pairing, rename_scan, rename_strings, renamecheck
 
 MAP_DIR = "docs/sprints/s1-1c-12-renames/"
+SIDECAR_FILE = "docs/sprints/s1-1c-12-renames.json"  # its strings, like a map's, never make a .md file data
 MAP_NAME = re.compile(r"(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json")
 NETS_FILE = "gate/nets.json"
 LAW_FILES = ("gate/law.json", "gate/registry.json", "tools/importcheck/rules.json")
@@ -41,7 +45,7 @@ class OtherFilesJudgement:
 def judge_other_files(
     before: dict[str, str], after: dict[str, str], rmap: renamecheck.RenameMap, changed: frozenset[str]
 ) -> OtherFilesJudgement:
-    """Each changed path by the one rule changed_file_rule picks, in path order, after the unpaired added or deleted
+    """Each changed path by the one rule changed_file_rules picks, in path order, after the unpaired added or deleted
     paths (sorted). A path on one side only is judged by its kind's refusal or read line, never compared."""
     paths = sorted(changed)
     map_path = next((p for p in paths if p.startswith(MAP_DIR) and MAP_NAME.fullmatch(p.removeprefix(MAP_DIR))), "")
@@ -49,8 +53,7 @@ def judge_other_files(
     differ: list[str] = []
     read: list[str] = []
     anchor = rename_lawfiles.PathFormsAnchor(GO_MODULE_PATH, frozenset(before))
-    for path in paths:
-        kind = changed_file_rule(path, map_path)
+    for path, kind in changed_file_rules(paths, map_path, before, after).items():
         if kind != COMPARED and (not_utf8 := not_utf8_refusals(path, before, after)):
             refused += not_utf8
         elif kind == READ_BY_REVIEWERS:
@@ -76,6 +79,67 @@ def judge_other_files(
             differ += rule_differ
             refused += rule_refused
     return OtherFilesJudgement(tuple(refused), tuple(differ), tuple(read))
+
+
+def changed_file_rules(
+    changed: list[str], map_path: str, before: dict[str, str], after: dict[str, str]
+) -> dict[str, str]:
+    """changed_file_rule for each changed path, with §2.9's .md row narrowed (fix round F-OTHERS): a .md file whose
+    repo path the before side's code reads is data, judged by rule T, not read by the reviewers."""
+    kinds = {path: changed_file_rule(path, map_path) for path in changed}
+    markdown = [path for path, kind in kinds.items() if kind == READ_BY_REVIEWERS]
+    if not markdown:
+        return kinds
+    unchanged = {path: text for path, text in after.items() if path not in changed}  # the same text at both sides
+    return kinds | dict.fromkeys(markdown_read_by_code(markdown, unchanged | before), RULE_T)
+
+
+def markdown_read_by_code(markdown: list[str], texts: dict[str, str]) -> list[str]:
+    """The paths of markdown (sorted) that the code of one side (path → text) holds, whole or as a part of a Go string
+    token, of a Python string token that is not a docstring, or of a JSON string value; a comment or a JSON key never
+    counts. The rename maps and their sidecar are excluded."""
+    strings = [
+        string
+        for path, text in texts.items()
+        if not path.startswith(MAP_DIR) and path != SIDECAR_FILE
+        for string in _code_strings(path, text, markdown)
+    ]
+    return sorted(path for path in markdown if any(path in string for string in strings))
+
+
+def _code_strings(path: str, text: str, markdown: list[str]) -> Iterator[str]:
+    """The string tokens (docstrings excluded) of a .py or .go file that holds a path of markdown at all, or the
+    string values of a .json file; none of another file."""
+    if path.endswith(".json"):
+        yield from _json_string_values(path, text)
+    elif not path.endswith((".py", ".go")) or not any(name in text for name in markdown):
+        return
+    elif path.endswith(".py"):
+        yield from (part.text for part in rename_strings.string_parts(text) if not part.docstring)
+    else:
+        yield from _bare_texts(path, text)
+
+
+def _json_string_values(path: str, text: str) -> Iterator[str]:
+    """Every string value of a JSON text, decoded, a repeated key's values all kept; of a text that is not one JSON
+    value, every string token that is not a key, as it stands."""
+    try:
+        pending: list[object] = [json.loads(text, object_pairs_hook=lambda pairs: [value for _, value in pairs])]
+    except ValueError, RecursionError:  # fail closed: read what can be read
+        yield from _bare_texts(path, text)
+        return
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, list):
+            pending.extend(value)
+
+
+def _bare_texts(path: str, text: str) -> Iterator[str]:
+    """The leftover scan's bare spans of a file: a Go file's string literals, a JSON text's string values."""
+    for segment in rename_scan.file_segments(path, text):
+        yield from (segment.text[start:end] for start, end in segment.bare)
 
 
 def changed_file_rule(path: str, map_path: str) -> str:

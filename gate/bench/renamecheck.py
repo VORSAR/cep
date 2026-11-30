@@ -1980,7 +1980,7 @@ def _directive_comments(text: str) -> list[str]:
     from gate.runner import suppressions
 
     words = DIRECTIVE_WORDS + tuple(w for w in suppressions.PREFILTER if w != "line ")
-    lines = text.splitlines()
+    lines = text.split("\n")  # as tokenize counts lines; str.splitlines also splits on U+2028 and a form feed
     found: list[str] = []
     for token in tokenize.generate_tokens(io.StringIO(text).readline):
         if token.type != tokenize.COMMENT:

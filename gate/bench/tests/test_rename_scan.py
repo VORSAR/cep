@@ -287,5 +287,31 @@ class KeptEntries(unittest.TestCase):
         self.assertEqual(refused, [])
 
 
+class MovedModuleBareName(unittest.TestCase):
+    """Fix round F-PKG-PY: a moved module's bare name left in a scan-listed file is a leftover unless kept."""
+
+    def refused(self, text: str, **lists: object) -> list[str]:
+        sources = {"gate/bench/gorun.py": "def go():\n    pass\n"}
+        moved = [{"from": "gate/bench/gorun.py", "to": "gate/bench/process_group.py"}]
+        return scan(sources, {"conf/ci.yml": text}, files=moved, **lists)[0]
+
+    def test_left_in_a_scanned_file_is_refused(self) -> None:
+        got = self.refused("run: gorun\n", scan=["conf/ci.yml"])
+        self.assertEqual(got, ['leftover conf/ci.yml:1: "gorun" (string)'])
+
+    def test_left_in_a_file_not_scanned_is_equal(self) -> None:
+        self.assertEqual(self.refused("run: gorun\n"), [])
+
+    def test_kept_in_a_scanned_file_is_equal(self) -> None:
+        kept = {"file": "conf/ci.yml", "line": 1, "index": 0, "text": '"gorun"'}
+        self.assertEqual(self.refused('run: "gorun"\n', scan=["conf/ci.yml"], kept=[kept]), [])
+
+    def test_the_same_name_in_another_directory_is_no_rename(self) -> None:
+        sources = {"gate/bench/gorun.py": "def go():\n    pass\n"}
+        moved = [{"from": "gate/bench/gorun.py", "to": "gate/runner/gorun.py"}]
+        got = scan(sources, {"conf/ci.yml": "run: gorun\n"}, files=moved, scan=["conf/ci.yml"])
+        self.assertEqual(got, ([], []))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,7 +7,7 @@ import builtins
 import dataclasses
 import importlib
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 
 from gate.bench import renamecheck
 
@@ -47,7 +47,8 @@ class Lookup:
 @dataclasses.dataclass
 class RepoClasses:
     """Every class of the index with its repo bases, its standard-library bases and its count of bases neither
-    resolves, and every module's references."""
+    resolves, every module's references, and the expressions that type each binding and those it is bound to (each with
+    the module it stands in)."""
 
     index: dict[str, renamecheck.PyModule]
     refs: dict[str, References]
@@ -55,6 +56,8 @@ class RepoClasses:
     repo_bases: dict[renamecheck.Binding, list[renamecheck.Binding]]
     stdlib_bases: dict[renamecheck.Binding, list[object]]
     unresolved_bases: dict[renamecheck.Binding, int]
+    typed_by: dict[renamecheck.Binding, list[tuple[str, ast.expr]]] = dataclasses.field(default_factory=dict)
+    bound_to: dict[renamecheck.Binding, list[tuple[str, ast.expr]]] = dataclasses.field(default_factory=dict)
 
     def ancestors(self, cls: renamecheck.Binding) -> list[renamecheck.Binding]:
         found: list[renamecheck.Binding] = []
@@ -193,7 +196,69 @@ def _repo_classes(index: dict[str, renamecheck.PyModule]) -> RepoClasses:
                 repo.unresolved_bases[cls] = repo.unresolved_bases.get(cls, 0) + 1
             else:
                 repo.stdlib_bases.setdefault(cls, []).append(found)
+    for name in sorted(index):
+        for binding, exprs in _type_evidence(repo, name).items():
+            repo.typed_by.setdefault(binding, []).extend((name, e) for e in exprs)
+        for node in ast.walk(index[name].tree):
+            for target, value in _bindings_made(node):
+                bound = refs[name].get(target)
+                if isinstance(bound, renamecheck.Binding):
+                    repo.bound_to.setdefault(bound, []).extend((name, v) for v in _possible_values(value))
     return repo
+
+
+def _possible_values(expr: ast.expr) -> list[ast.expr]:
+    """The expressions whose value expr may have: each arm of a conditional, each operand of and/or, a := value."""
+    match expr:
+        case ast.IfExp(body=body, orelse=orelse):
+            parts = [body, orelse]
+        case ast.BoolOp(values=values):
+            parts = values
+        case ast.NamedExpr(value=value):
+            parts = [value]
+        case _:
+            return [expr]
+    return [value for part in parts for value in _possible_values(part)]
+
+
+def _unpacked(target: ast.expr, value: ast.expr) -> list[tuple[ast.expr, ast.expr]]:
+    """Each name an assignment of value to target binds, with what it is bound to: a display unpacked by position."""
+    if not isinstance(target, (ast.Tuple, ast.List)):
+        return [(target, value)]
+    if not isinstance(value, (ast.Tuple, ast.List)) or len(target.elts) != len(value.elts):
+        return []
+    return [pair for t, v in zip(target.elts, value.elts, strict=True) for pair in _unpacked(t, v)]
+
+
+def _bindings_made(node: ast.AST) -> list[tuple[ast.expr, ast.expr]]:
+    """Each (target, value) a node binds: an assignment, a :=, and a for or a comprehension over a display."""
+    match node:
+        case ast.Assign(targets=targets, value=value):
+            return [pair for target in targets for pair in _unpacked(target, value)]
+        case ast.AnnAssign(target=target, value=ast.expr() as value) | ast.NamedExpr(target=target, value=value):
+            return [(target, value)]
+        case (
+            ast.For(target=target, iter=ast.Tuple(elts=elts) | ast.List(elts=elts) | ast.Set(elts=elts))
+            | ast.comprehension(target=target, iter=ast.Tuple(elts=elts) | ast.List(elts=elts) | ast.Set(elts=elts))
+        ):
+            return [pair for value in elts for pair in _unpacked(target, value)]
+    return []
+
+
+def _origins(repo: RepoClasses, module: str, expr: ast.expr) -> list[tuple[str, ast.expr]]:
+    """Every expression, with its module, whose value expr may have, through the names bound to one another. A name
+    bound more than once has every value it is ever bound to (stricter: the order of the bindings is not judged)."""
+    found: list[tuple[str, ast.expr]] = []
+    pending = [(module, value) for value in _possible_values(expr)]
+    followed: set[renamecheck.Binding] = set()
+    while pending:
+        where, value = pending.pop(0)
+        found.append((where, value))
+        target = repo.refs[where].get(value)
+        if isinstance(target, renamecheck.Binding) and target not in followed:
+            followed.add(target)
+            pending.extend(repo.bound_to.get(target, []))
+    return found
 
 
 def _owner_class(repo: RepoClasses, binding: renamecheck.Binding) -> renamecheck.Binding | None:
@@ -260,23 +325,17 @@ def _receiver_class(repo: RepoClasses, binding: renamecheck.Binding) -> renamech
     return None
 
 
-def _can_be(
-    repo: RepoClasses,
-    module: str,
-    evidence: dict[renamecheck.Binding, list[ast.expr]],
-    expr: ast.expr,
-    family: frozenset[renamecheck.Binding],
-) -> bool:
+def _can_be(repo: RepoClasses, module: str, expr: ast.expr, family: frozenset[renamecheck.Binding]) -> bool:
     """Whether the value of expr can be one of the classes, or an instance of one."""
-    refs = repo.refs[module]
     if isinstance(expr, ast.Call):
-        return refs.get(expr.func) in family
-    target = refs.get(expr)
+        return any(repo.refs[m].get(callee) in family for m, callee in _origins(repo, module, expr.func))
+    target = repo.refs[module].get(expr)
     if not isinstance(target, renamecheck.Binding):
         return False
     if target in family or _receiver_class(repo, target) in family:
         return True
-    return any(_names_any(repo, module, e, family) for e in evidence.get(target, []))
+    typed_by = [origin for where, e in repo.typed_by.get(target, []) for origin in _origins(repo, where, e)]
+    return any(_names_any(repo, where, e, family) for where, e in typed_by)
 
 
 def _is_builtin(refs: References, func: ast.expr, names: frozenset[str]) -> bool:
@@ -330,33 +389,117 @@ def _is_function_def(repo: RepoClasses, binding: renamecheck.Binding) -> bool:
     )
 
 
-def _printed_at(repo: RepoClasses, binding: renamecheck.Binding, owner: renamecheck.Binding | None) -> str:
-    """Where a value of the renamed class (or of the dataclass or NamedTuple whose field it is), or the renamed
-    function itself, is printed, as file:line; empty when nowhere. No map entry exempts it (the owner's strict
-    decision: no carve-outs)."""
-    if binding.holder < 0 and binding in repo.nodes and not repo.is_exception(binding):
+def _is_property(node: ast.AST) -> bool:
+    """A def read as a value, never printed as a function: a property, its setter or deleter, a cached_property."""
+    return isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
+        _spells(decorator, spelling)
+        for decorator in node.decorator_list
+        for spelling in ("property", "cached_property", "setter", "getter", "deleter")
+    )
+
+
+def _defined_inside(repo: RepoClasses, binding: renamecheck.Binding) -> frozenset[renamecheck.Binding]:
+    """Every def (but a property) and class nested in the class or function the binding names: its __qualname__ holds
+    the binding's name."""
+    outer = (*binding.scope, binding.name)
+    return frozenset(
+        renamecheck.Binding(binding.module, scope, node.name)
+        for node, scope in _walk_scoped(repo.index[binding.module].tree)
+        if isinstance(node, DEFINITIONS) and scope[: len(outer)] == outer and not _is_property(node)
+    )
+
+
+def _lambdas_inside(repo: RepoClasses, binding: renamecheck.Binding) -> frozenset[ast.expr]:
+    """Every lambda inside the class or function the binding names: its __qualname__ holds the binding's name too."""
+    outer = (*binding.scope, binding.name)
+    return frozenset(
+        node
+        for node, scope in _walk_scoped(repo.index[binding.module].tree)
+        if isinstance(node, ast.Lambda) and scope[: len(outer)] == outer
+    )
+
+
+def _method_names(repo: RepoClasses, family: frozenset[renamecheck.Binding]) -> frozenset[str]:
+    """The methods (but no property) the classes define."""
+    return frozenset(
+        node.name
+        for cls in family
+        for node in repo.nodes[cls].body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not _is_property(node)
+    )
+
+
+@dataclasses.dataclass(frozen=True)
+class PrintedObject:
+    """What a printed value must not be: the renamed class or function itself (none for a record's field), a value of
+    its classes, and, where the whole __qualname__ shows, an object or a lambda defined inside it, a value of a class
+    defined inside it, or a bound method of one of these values (its repr names the value's class)."""
+
+    itself: renamecheck.Binding | None
+    family: frozenset[renamecheck.Binding]
+    inside: frozenset[renamecheck.Binding]
+    lambdas: frozenset[ast.expr]
+    inside_family: frozenset[renamecheck.Binding]
+    bound_methods: frozenset[str]
+
+    def shown_by(self, repo: RepoClasses, module: str, value: ast.expr, name_only: bool) -> bool:
+        """Whether printing value (its __name__ alone when name_only) shows the renamed name."""
+        target = repo.refs[module].get(value)
+        if (target is not None and target == self.itself) or _can_be(repo, module, value, self.family):
+            return True
+        if name_only:
+            return False
+        if target in self.inside or value in self.lambdas or _can_be(repo, module, value, self.inside_family):
+            return True
+        if not isinstance(value, ast.Attribute) or value.attr not in self.bound_methods:
+            return False
+        receiver = repo.refs[module].get(value.value)
+        if receiver in repo.nodes and receiver != self.itself:
+            return False
+        families = self.family | self.inside_family
+        return any(_can_be(repo, m, v, families) for m, v in _origins(repo, module, value.value))
+
+
+def _printed_object(
+    repo: RepoClasses, binding: renamecheck.Binding, owner: renamecheck.Binding | None
+) -> PrintedObject | None:
+    """What shows the binding's name when printed; None when nothing does."""
+    family: frozenset[renamecheck.Binding] = frozenset()
+    is_class = binding.holder < 0 and binding in repo.nodes and not repo.is_exception(binding)
+    is_function = _is_function_def(repo, binding)
+    if is_class:
         family = repo.hierarchy(binding)
     elif owner is not None and _is_record(repo, owner) and not repo.is_exception(owner):
         family = repo.hierarchy(owner)
-    elif _is_function_def(repo, binding):
-        return _first_printed_site(repo, lambda module, evidence, value: repo.refs[module].get(value) == binding)
-    else:
-        return ""
-    return _first_printed_site(repo, lambda module, evidence, value: _can_be(repo, module, evidence, value, family))
+    elif not is_function:
+        return None
+    itself = binding if is_class or is_function else None
+    inside = _defined_inside(repo, binding) if itself is not None else frozenset()
+    lambdas = _lambdas_inside(repo, binding) if itself is not None else frozenset()
+    nested = {b for b in inside if b in repo.nodes and not repo.is_exception(b)}
+    inside_family = frozenset(cls for b in nested for cls in repo.hierarchy(b))
+    methods = _method_names(repo, family | inside_family) if itself is not None else frozenset()
+    return PrintedObject(itself, family, inside, lambdas, inside_family, methods)
 
 
-def _first_printed_site(
-    repo: RepoClasses, shows_renamed: Callable[[str, dict[renamecheck.Binding, list[ast.expr]], ast.expr], bool]
-) -> str:
+def _printed_at(repo: RepoClasses, binding: renamecheck.Binding, owner: renamecheck.Binding | None) -> str:
+    """Where a value of the renamed class (or of the dataclass or NamedTuple whose field it is), the renamed function
+    itself, or an object defined inside either, is printed, directly or through a name bound to it, as file:line;
+    empty when nowhere. No map entry exempts it (the owner's strict decision: no carve-outs)."""
+    printed = _printed_object(repo, binding, owner)
+    return _first_printed_site(repo, printed) if printed is not None else ""
+
+
+def _first_printed_site(repo: RepoClasses, printed: PrintedObject) -> str:
     """The first file:line, modules in name order, where a printed value shows the renamed object; empty when none."""
     for module in sorted(repo.index):
         refs = repo.refs[module]
-        evidence = _type_evidence(repo, module)
         sites = sorted(
             (node.lineno, node.col_offset)
             for node in ast.walk(repo.index[module].tree)
             for value in _printed_values(refs, node)
-            if shows_renamed(module, evidence, value)
+            for where, origin in _origins(repo, module, value)
+            if printed.shown_by(repo, where, origin, _spells(node, "__name__"))
         )
         if sites:
             return f"{repo.index[module].path}:{sites[0][0]}"
