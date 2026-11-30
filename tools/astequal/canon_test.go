@@ -31,7 +31,7 @@ func viaParsed(t *testing.T, files map[string][]byte) map[string]string {
 	return side.out
 }
 
-// TestParsedMatchesFile: parse followed by parsed keys a file exactly as file does, for a plain file, a trailing
+// TestParsedMatchesFile: parse followed by parsed keys a file exactly as addFile does, for a plain file, a trailing
 // //go: directive after the last declaration, a _test.go file and a //go:build constraint.
 func TestParsedMatchesFile(t *testing.T) {
 	t.Parallel()
@@ -85,7 +85,7 @@ func TestParsedMatchesFile(t *testing.T) {
 			}
 			got := viaParsed(t, tc.files)
 			if !maps.Equal(got, want) {
-				t.Fatalf("parse+parsed differs from file:\n got %q\nwant %q", got, want)
+				t.Fatalf("parse+parsed differs from addFile:\n got %q\nwant %q", got, want)
 			}
 		})
 	}

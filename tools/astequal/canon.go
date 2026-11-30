@@ -55,7 +55,7 @@ type sideState struct {
 func canonical(files map[string][]byte) (map[string]string, error) {
 	side := newSideState()
 	for _, name := range slices.Sorted(maps.Keys(files)) {
-		if err := side.file(name, files[name]); err != nil {
+		if err := side.addFile(name, files[name]); err != nil {
 			return nil, err
 		}
 	}
@@ -140,8 +140,8 @@ var (
 	}
 )
 
-// file keys every top-level declaration of one file: it parses the file, then keys its tree.
-func (side *sideState) file(name string, body []byte) error {
+// addFile keys every top-level declaration of one file: it parses the file, then keys its tree.
+func (side *sideState) addFile(name string, body []byte) error {
 	file, fset, err := parse(name, body)
 	if err != nil {
 		return err
