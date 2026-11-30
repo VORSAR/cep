@@ -243,23 +243,10 @@ func funcDecl(files map[string]*ast.File, units []checkedUnit, scope []string) (
 
 // receiverBase is the base type name of a method's receiver: T in T, *T, T[P] and *T[P, Q].
 func receiverBase(fd *ast.FuncDecl) string {
-	t := fd.Recv.List[0].Type
-	for {
-		switch e := t.(type) {
-		case *ast.StarExpr:
-			t = e.X
-		case *ast.ParenExpr:
-			t = e.X
-		case *ast.IndexExpr:
-			t = e.X
-		case *ast.IndexListExpr:
-			t = e.X
-		case *ast.Ident:
-			return e.Name
-		default:
-			return ""
-		}
+	if id := baseTypeIdent(fd.Recv.List[0].Type); id != nil {
+		return id.Name
 	}
+	return ""
 }
 
 // infoFor is the facts of the first checked unit that compiles the file; every other unit's objects for that file
