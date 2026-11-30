@@ -70,3 +70,10 @@ Exit (G5)    ☐ three PRs, ≤ 100 commits each, merged by the owner
 - `encoding/json` keys an embedded interface field by its type name and flattens an embedded struct (`w0/jsonspike`); values stored through `atomic.Value` or `context.WithValue` reach `json.Marshal` (the v3 re-check's run) — hence the strict json rule.
 - The re-checks' bypasses ran as code before and after: a class-private attribute's JSON key, a base class's computed dispatch, a `%(k)s` format run, an interface method onto an unlinked type, a `%[1]d` run.
 - Python: 182 test modules, 2,470 test ids, 0.45 s to list; under the strict rules 10 of 87 Python rows lose a part and 3 are forwarded whole; the strict json rule refuses 2 Go field renames (G5-178, G6-37); the test-file exemption returns 8 Go rows.
+
+**W1 — 2026-11-30, the proof tools (PR 1), as they land.** Jobs are short agents in lane worktrees; each job's commits are verified by the coordinator and cherry-picked onto the integration branch; T2 runs there on a quiet machine (no agent running).
+- On a95f22e5 (TG-1 map loader and shared fixtures; TG-2 canon split; TG-3a1 one side type-checked; TP-1 `testlist.py`; RL-1, RL-2 ledger checks 1, 2, 3, 6, 7): T2 `make check` exit 0 (run 20261130T154057Z-3f4a24, wall 255.7 s).
+- An earlier T2 on 66b90a58, run while three agents compiled Go, failed one test: `test_load`'s hung-entry test measured 10.8 s against its 8 s wall bound (its 2 s cap was passed correctly; the excess was the machine). It passed 5 of 5 alone at 3.1 s. The bound measures the machine (testing.md rule 2); put to the owner.
+- `testlist.py HEAD HEAD`: 969 Go and 2,481 Python tests equal, 27.0 s.
+- Departures from the design note's §2.2 file table: the loader is `rmap.go` and `rmapcheck.go` (the 500-line file limit); the core's rule families get their own files as their jobs land.
+- Table and sidecar corrections: G5-183's local `st` now in `sideState.parsed` (TG-2's split moved it); every sidecar row carries `checked` (109 rows gained an empty list).

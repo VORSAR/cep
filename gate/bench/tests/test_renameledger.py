@@ -10,7 +10,7 @@ import os
 import tempfile
 import unittest
 
-from gate.bench import renameledger
+from gate.bench import gorun, renameledger
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 HEADER = (
@@ -68,6 +68,51 @@ def _table(sidecar: dict, disposition: dict[str, str] | None = None, old_new: di
         on = (old_new or {}).get(r["id"], _cell(r))
         lines.append(f"| {r['id']} | live | {d} | {on} | 1 | `.` | W2/L1 | none | none |\n")
     return "# t\n\n" + HEADER + "".join(lines) + "\n## Next\n"
+
+
+class Repo:
+    """A git repository in its own temp dir; commits carry a fixed author, committer and date, and no global config."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        self.env = {
+            "PATH": os.environ["PATH"],
+            "HOME": path,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@example.invalid",
+            "GIT_AUTHOR_DATE": "2026-01-01T00:00:00+0000",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@example.invalid",
+            "GIT_COMMITTER_DATE": "2026-01-01T00:00:00+0000",
+        }
+        self.git("init", "-q", "-b", "main")
+
+    def git(self, *args: str) -> str:
+        r = gorun.run(["git", *args], cwd=self.path, env=self.env, timeout_s=60.0)
+        if r.timed_out or r.exit != 0:
+            raise AssertionError(f"git {' '.join(args)}: exit {r.exit}: {r.stderr}")
+        return r.stdout
+
+    def commit(self, subject: str, files: dict[str, str]) -> str:
+        """Writes files (repo-relative path → text) and commits them; returns the commit's full hash."""
+        for rel, text in files.items():
+            path = os.path.join(self.path, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", subject)
+        return self.git("rev-parse", "HEAD").strip()
+
+
+def _ledger(repo: str, base: str, head: str, through: str) -> tuple[int, list[str]]:
+    """main run with repo as the working directory; its exit code and its lines without the prefix."""
+    out = io.StringIO()
+    with contextlib.chdir(repo), contextlib.redirect_stdout(out):
+        code = renameledger.main([base, head, "--through", through])
+    return code, [line.removeprefix(renameledger.PREFIX) for line in out.getvalue().splitlines()]
 
 
 def _check(sidecar: dict, table_text: str, maps: dict[str, dict] | None = None) -> list[str]:
@@ -192,26 +237,213 @@ class Adapter(unittest.TestCase):
         with self.assertRaises(renameledger.Unreadable):
             renameledger.parse_sidecar("{")
 
+    def test_sidecar_row_missing_key_is_unreadable(self) -> None:
+        sidecar, by = _world()
+        del by["G5-3"]["kept"]
+        with self.assertRaises(renameledger.Unreadable) as cm:
+            renameledger.parse_sidecar(json.dumps(sidecar))
+        self.assertEqual(str(cm.exception), 'sidecar: row G5-3: missing "kept"')
+
+    def test_sidecar_row_unknown_key_is_unreadable(self) -> None:
+        sidecar, by = _world()
+        by["G5-4"]["note"] = "x"
+        with self.assertRaises(renameledger.Unreadable) as cm:
+            renameledger.parse_sidecar(json.dumps(sidecar))
+        self.assertEqual(str(cm.exception), 'sidecar: row G5-4: unknown key "note"')
+
+    def test_sidecar_row_list_key_not_a_list_is_unreadable(self) -> None:
+        sidecar, by = _world()
+        by["G5-5"]["entries"] = None
+        with self.assertRaises(renameledger.Unreadable) as cm:
+            renameledger.parse_sidecar(json.dumps(sidecar))
+        self.assertEqual(str(cm.exception), 'sidecar: row G5-5: "entries" is not a list')
+
     def test_table_without_its_section_is_unreadable(self) -> None:
         with self.assertRaises(renameledger.Unreadable):
             renameledger.parse_table("# no table here\n")
 
     def test_main_on_a_missing_revision_exits_2(self) -> None:
-        out = io.StringIO()
-        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(out):
-            code = renameledger.main(["no-such-rev", "HEAD", "--through", "W1"], repo=tmp)
+        with tempfile.TemporaryDirectory() as tmp:
+            Repo(tmp)
+            code, out = _ledger(tmp, "no-such-rev", "HEAD", "W1")
         self.assertEqual(code, 2)
-        self.assertTrue(out.getvalue().startswith("renameledger: error: git show"), out.getvalue())
+        self.assertTrue(out[0].startswith("error: git show"), out)
 
     def test_main_internal_error_exits_2_not_1(self) -> None:
         out = io.StringIO()
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as cm:
-            renameledger.main(["a", "b", "--through", "W4"], repo=REPO)
+            renameledger.main(["a", "b", "--through", "W4"])
         self.assertEqual(cm.exception.code, 2)
         self.assertTrue(out.getvalue().startswith("renameledger: error: internal error: ArgumentError"), out.getvalue())
 
-    def test_default_tree_is_the_scripts_own(self) -> None:
-        self.assertEqual(renameledger.ROOT, REPO)
+    def test_repo_is_the_working_directory(self) -> None:
+        # DA-10: git runs in the working directory, never in the script's own tree. This repo's HEAD sidecar lacks
+        # G6-41, which the script tree's HEAD has: the finding is the witness that the working directory was read.
+        sidecar, _ = _world()
+        table = _table(sidecar)
+        sidecar["rows"] = [r for r in sidecar["rows"] if r["id"] != "G6-41"]
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            repo.commit("base", {renameledger.SIDECAR: json.dumps(sidecar), renameledger.TABLE: table})
+            code, out = _ledger(tmp, "HEAD", "HEAD", "W1")
+        self.assertEqual((code, out), (1, ["id G6-41 missing", "table G6-41 not in the sidecar"]))
+
+
+MAPS = "docs/sprints/s1-1c-12-renames/"
+
+
+def _git_world(w1: tuple[str, ...] = ()) -> tuple[dict, dict[str, dict]]:
+    """The world with every row in W3 except the ids in w1: --through W1 or W2 expects maps for w1's rows only."""
+    sidecar, by = _world()
+    for r in sidecar["rows"]:
+        r["wave"] = "W1" if r["id"] in w1 else "W3"
+    return sidecar, by
+
+
+def _map_of(commit: str, *rows: dict) -> str:
+    go = [{k: e[k] for k in ("pkg", "object", "to")} for r in rows for e in r["entries"]]
+    return json.dumps({"schema": 1, "commit": commit, "go": go})
+
+
+def _base(repo: Repo, sidecar: dict) -> str:
+    return repo.commit("base", {renameledger.SIDECAR: json.dumps(sidecar), renameledger.TABLE: _table(sidecar)})
+
+
+GO_181 = '{"lang":"go","object":"old5x181","pkg":"github.com/vorsar/cep","to":"n5x181"}'
+GO_182 = '{"lang":"go","object":"old5x182","pkg":"github.com/vorsar/cep","to":"n5x182"}'
+
+
+class Maps(unittest.TestCase):
+    """Check 3: the maps added in base..head against the sidecar's rows up to --through."""
+
+    def test_w1_rows_with_their_maps_pass(self) -> None:
+        sidecar, by = _git_world(("G5-181", "G5-182"))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar)
+            repo.commit("rename a", {MAPS + "TG-1.json": _map_of("rename a", by["G5-181"])})
+            repo.commit("rename b", {MAPS + "TG-2.json": _map_of("rename b", by["G5-182"])})
+            self.assertEqual(_ledger(tmp, base, "HEAD", "W1"), (0, []))
+
+    def test_map_entry_not_in_sidecar_is_named(self) -> None:
+        sidecar, by = _git_world(("G5-181",))
+        wrong = copy.deepcopy(by["G5-181"])
+        wrong["entries"][0]["to"] = "wrong"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar)
+            repo.commit("rename a", {MAPS + "TG-1.json": _map_of("rename a", wrong)})
+            code, out = _ledger(tmp, base, "HEAD", "W1")
+        self.assertEqual(
+            (code, out),
+            (
+                1,
+                [
+                    "map docs/sprints/s1-1c-12-renames/TG-1.json:"
+                    ' {"object":"old5x181","pkg":"github.com/vorsar/cep","to":"wrong"} is not in the sidecar',
+                    f"sidecar G5-181: {GO_181} has no map",
+                ],
+            ),
+        )
+
+    def test_sidecar_entry_without_map_is_named(self) -> None:
+        sidecar, by = _git_world(("G5-181", "G5-182"))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar)
+            repo.commit("rename a", {MAPS + "TG-1.json": _map_of("rename a", by["G5-181"])})
+            self.assertEqual(_ledger(tmp, base, "HEAD", "W1"), (1, [f"sidecar G5-182: {GO_182} has no map"]))
+
+    def test_map_commit_not_the_subject_is_named(self) -> None:
+        sidecar, by = _git_world(("G5-181",))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar)
+            sha = repo.commit("rename G5-181", {MAPS + "TG-1.json": _map_of("rename it", by["G5-181"])})
+            code, out = _ledger(tmp, base, "HEAD", "W1")
+        self.assertEqual(
+            (code, out),
+            (1, [f'map docs/sprints/s1-1c-12-renames/TG-1.json: commit "rename it" is not the subject of {sha[:12]}']),
+        )
+
+    def test_not_a_map_name_is_named(self) -> None:
+        sidecar, by = _git_world(("G5-181",))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar)
+            repo.commit("rename a", {MAPS + "TG-01.json": _map_of("rename a", by["G5-181"])})
+            code, out = _ledger(tmp, base, "HEAD", "W1")
+        self.assertEqual(
+            (code, out),
+            (
+                1,
+                [
+                    "map docs/sprints/s1-1c-12-renames/TG-01.json: not a map name",
+                    f"sidecar G5-181: {GO_181} has no map",
+                ],
+            ),
+        )
+
+
+def _named(sha: str, subject: str) -> str:
+    return f'commit {sha[:12]} "{subject}": no map and not a docs or marker commit'
+
+
+class Commits(unittest.TestCase):
+    """Check 6: each commit in base..head adds exactly one map, or is docs only, or is the marker. Each passing kind is
+    walked beside a tool commit, whose finding is the witness that the walk reached the range."""
+
+    def _walk(self, files: dict[str, str]) -> tuple[str, str, tuple[int, list[str]]]:
+        """base, then a commit of the kind under test (files), then a tool commit; walked --through W2."""
+        sidecar, _ = _git_world()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar)
+            kind = repo.commit("the kind", files)
+            tool = repo.commit("tool", {"gate/x.py": "x = 1\n"})
+            return kind, tool, _ledger(tmp, base, "HEAD", "W2")
+
+    def test_commit_without_map_outside_closed_list_is_named(self) -> None:
+        kind, tool, got = self._walk({"gate/y.py": "y = 1\n"})
+        self.assertEqual(got, (1, [_named(kind, "the kind"), _named(tool, "tool")]))
+
+    def test_docs_only_commit_passes(self) -> None:
+        _, tool, got = self._walk({"README.md": "r\n", "docs/a.md": "a\n"})
+        self.assertEqual(got, (1, [_named(tool, "tool")]))
+
+    def test_marker_commit_passes(self) -> None:
+        _, tool, got = self._walk({"gate/current-sprint": "S\n", "gate/sprints.json": "{}\n"})
+        self.assertEqual(got, (1, [_named(tool, "tool")]))
+
+    def test_sidecar_with_table_edit_passes(self) -> None:
+        sidecar, _ = _git_world()
+        files = {renameledger.SIDECAR: json.dumps(sidecar, indent=1), renameledger.TABLE: _table(sidecar) + "\n"}
+        _, tool, got = self._walk(files)
+        self.assertEqual(got, (1, [_named(tool, "tool")]))
+
+    def test_sidecar_alone_is_named(self) -> None:
+        # §5 (a): the sidecar is docs only beside a table edit; alone, it is not.
+        sidecar, _ = _git_world()
+        kind, tool, got = self._walk({renameledger.SIDECAR: json.dumps(sidecar, indent=1)})
+        self.assertEqual(got, (1, [_named(kind, "the kind"), _named(tool, "tool")]))
+
+    def test_w1_walks_only_map_commits(self) -> None:
+        sidecar, by = _git_world(("G5-181", "G5-182"))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar)
+            tool = repo.commit("tool", {"gate/x.py": "x = 1\n"})
+            two = repo.commit(
+                "rename both",
+                {
+                    MAPS + "TG-1.json": _map_of("rename both", by["G5-181"]),
+                    MAPS + "TG-2.json": _map_of("rename both", by["G5-182"]),
+                },
+            )
+            w1, w2 = _ledger(tmp, base, "HEAD", "W1"), _ledger(tmp, base, "HEAD", "W2")
+        both = f'commit {two[:12]} "rename both": adds 2 maps'
+        self.assertEqual(w1, (1, [both]))
+        self.assertEqual(w2, (1, [_named(tool, "tool"), both]))
 
 
 class Committed(unittest.TestCase):

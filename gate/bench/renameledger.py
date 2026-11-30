@@ -1,11 +1,13 @@
 """The rename ledger: the sidecar, the table and the maps agree (S1.1c-12 design note v4 §5).
 
-    python3.15 -I -B <tree>/gate/bench/renameledger.py <base> <head> --through <W1|W2|W3>
+    python3.15 -I -B <proof-worktree>/gate/bench/renameledger.py <base> <head> --through <W1|W2|W3>
 
-Checks 1 (ids), 2 (the sidecar against the table) and 7 (scan paths), and the sidecar's `checked` rule (documents
-only). The sidecar and the table are read at <head>; the maps are those added in <base>..<head> under
-docs/sprints/s1-1c-12-renames/. Exit 0 all hold; 1 findings, one line each; 2 an unreadable sidecar, table or map, or a
-git failure. Checks 3 to 6 are not built yet; this file runs none of them.
+run with the repository under test as the working directory (DA-10).
+
+Checks 1 (ids), 2 (the sidecar against the table), 3 (the maps against the sidecar), 6 (every commit) and 7 (scan
+paths), and the sidecar's `checked` rule (documents only). The sidecar and the table are read at <head>; the maps are
+those added in <base>..<head> under docs/sprints/s1-1c-12-renames/. Exit 0 all hold; 1 findings, one line each; 2 an
+unreadable sidecar, table or map, or a git failure. Checks 4 and 5 are not built yet; this file runs neither.
 """
 
 import argparse
@@ -20,11 +22,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from gate.bench import gorun
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SIDECAR = "docs/sprints/s1-1c-12-renames.json"
 TABLE = "docs/sprints/s1-1c-12-renames.md"
 MAPS = "docs/sprints/s1-1c-12-renames/"
 PREFIX = "renameledger: "
+# A map's name under MAPS (design note §1.1).
+MAP_NAME = re.compile(r"(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json")
+WAVES = ("W1", "W2", "W3")
+MARKER = frozenset({"gate/current-sprint", "gate/sprints.json"})
 GIT_TIMEOUT_S = 60.0
 
 IDS = tuple([f"G5-{n}" for n in range(1, 190)] + [f"G6-{n}" for n in range(1, 42)])
@@ -43,6 +48,26 @@ PART_WORDS = {
     "reject": "rejected",
     "rejected": "rejected",
 }
+# Every sidecar row has exactly these keys; the LIST_KEYS hold lists.
+ROW_KEYS = (
+    "id",
+    "disposition",
+    "parts",
+    "wave",
+    "lane",
+    "entries",
+    "files",
+    "packages",
+    "scan",
+    "edits",
+    "literals",
+    "kept",
+    "text",
+    "forward",
+    "reason",
+    "checked",
+)
+LIST_KEYS = ("parts", "entries", "files", "packages", "scan", "edits", "literals", "kept", "text", "checked")
 COLUMNS = ("Id", "Status", "Disposition", "Old → new", "Rule", "Reach (lanes)", "Wave/lane", "Couplings")
 DOC_DIRS = ("docs/sprints/", "docs/reviews/")
 
@@ -52,7 +77,8 @@ class Unreadable(Exception):
 
 
 def parse_sidecar(text: str) -> list[dict]:
-    """The sidecar's rows; schema 1 with a `rows` list of objects, each with a string `id`."""
+    """The sidecar's rows; schema 1 with a `rows` list of objects, each with a string `id`, exactly ROW_KEYS, and a list
+    under each of LIST_KEYS."""
     try:
         doc = json.loads(text)
     except ValueError as e:
@@ -62,6 +88,14 @@ def parse_sidecar(text: str) -> list[dict]:
     for row in doc["rows"]:
         if not isinstance(row, dict) or not isinstance(row.get("id"), str):
             raise Unreadable("sidecar: a row is not an object with a string id")
+        missing, unknown = sorted(set(ROW_KEYS) - set(row)), sorted(set(row) - set(ROW_KEYS))
+        if missing:
+            raise Unreadable(f'sidecar: row {row["id"]}: missing "{missing[0]}"')
+        if unknown:
+            raise Unreadable(f'sidecar: row {row["id"]}: unknown key "{unknown[0]}"')
+        for k in LIST_KEYS:
+            if not isinstance(row[k], list):
+                raise Unreadable(f'sidecar: row {row["id"]}: "{k}" is not a list')
     return doc["rows"]
 
 
@@ -124,20 +158,20 @@ def _check_ids(rows: Sequence[dict]) -> list[str]:
             out.append(f"id {rid} doubled")
     out.extend(f"id {rid}: not one of G5-1..G5-189, G6-1..G6-41" for rid in sorted(set(seen) - set(IDS)))
     for row in rows:
-        rid, d, parts = row["id"], row.get("disposition"), row.get("parts")
+        rid, d, parts = row["id"], row["disposition"], row["parts"]
         if d not in DISPOSITIONS:
             out.append(f'id {rid}: disposition "{d}" unknown')
             continue
-        if not isinstance(parts, list) or not _parts_fit(d, parts):
+        if not _parts_fit(d, parts):
             out.append(f'id {rid}: parts {json.dumps(parts)} do not fit disposition "{d}"')
             continue
-        reason = row.get("reason")
+        reason = row["reason"]
         if (d == "rejected" or "rejected" in parts) and not reason:
             out.append(f"id {rid}: rejected without a reason")
         if d == "gone" and not reason:
             out.append(f"id {rid}: gone without a reason")
         if "forwarded" in parts:
-            if not row.get("forward"):
+            if not row["forward"]:
                 out.append(f"id {rid}: forwarded part without a destination")
             if not reason:
                 out.append(f"id {rid}: forwarded part without a reason")
@@ -222,19 +256,19 @@ def _check_table(rows: Sequence[dict], table: Sequence[Mapping[str, str]]) -> li
             continue
         t = by_id[rid][0]
         d, parts = table_disposition(t["disposition"])
-        s_d, s_parts = row.get("disposition"), row.get("parts") or []
+        s_d, s_parts = row["disposition"], row["parts"]
         if d is None:
             out.append(f'table {rid}: disposition "{t["disposition"]}" not a known word')
         elif d != s_d or (parts is not None and sorted(parts) != sorted(s_parts)):
             out.append(f"table {rid}: disposition {_show(d, parts)} but the sidecar says {_show(s_d, s_parts)}")
         tos = []
-        for e in row.get("entries") or []:
+        for e in row["entries"]:
             to = e.get("to") if isinstance(e, dict) else None
             if isinstance(to, str):
                 tos.append(to)
                 if not _word_in(to, t["old_new"]):
                     out.append(f"sidecar {rid}: {to} not in the table")
-        paths = [e.get("to") for kind in ("files", "packages") for e in row.get(kind) or [] if isinstance(e, dict)]
+        paths = [e.get("to") for kind in ("files", "packages") for e in row[kind] if isinstance(e, dict)]
         for name in _NEW_NAME.findall(t["old_new"]):
             if _PATH.fullmatch(name) and ("/" in name or name.endswith((".go", ".py"))):
                 if not any(isinstance(p, str) and _path_names(name.rstrip("/"), p) for p in paths):
@@ -257,16 +291,86 @@ def _path_names(name: str, to: str) -> bool:
     return to == name or to.endswith("/" + name)
 
 
-def _keys(row: Mapping) -> set[str]:
-    """A sidecar row's or a map's go, py, files, packages and edits entries as comparable keys."""
-    keys = set()
-    go = [e for e in row.get("entries") or [] if e.get("lang") != "py"] + list(row.get("go") or [])
-    py = [e for e in row.get("entries") or [] if e.get("lang") == "py"] + list(row.get("py") or [])
-    keys.update(json.dumps(["go", e.get("pkg"), e.get("object"), e.get("to")]) for e in go)
-    keys.update(json.dumps(["py", e.get("module"), e.get("object"), e.get("to")]) for e in py)
-    for kind in ("files", "packages", "edits"):
-        keys.update(json.dumps([kind, e], sort_keys=True) for e in row.get(kind) or [])
-    return keys
+def _entry_key(kind: object, e: object) -> str:
+    """go and py entries compare by lang, pkg or module, object and to; files, packages and edits entries whole."""
+    if kind in ("go", "py") and isinstance(e, dict):
+        return json.dumps([kind, e.get("module" if kind == "py" else "pkg"), e.get("object"), e.get("to")])
+    return json.dumps([kind, e], sort_keys=True)
+
+
+def _row_entries(row: Mapping) -> list[tuple[object, object]]:
+    """A sidecar row's `entries` (kind: the entry's lang) and its files, packages and edits, as (kind, entry)."""
+    out: list[tuple[object, object]] = [(e.get("lang") if isinstance(e, dict) else None, e) for e in row["entries"]]
+    return out + [(kind, e) for kind in ("files", "packages", "edits") for e in row[kind]]
+
+
+def _map_entries(m: Mapping) -> list[tuple[object, object]]:
+    """A map's go, py, files, packages and edits entries (each key optional, default []), as (kind, entry)."""
+    return [(kind, e) for kind in ("go", "py", "files", "packages", "edits") for e in m.get(kind, [])]
+
+
+def _keys(entries: Sequence[tuple[object, object]]) -> set[str]:
+    return {_entry_key(kind, e) for kind, e in entries}
+
+
+def _show_entry(e: object) -> str:
+    return json.dumps(e, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def _is_map(path: str) -> bool:
+    return path.startswith(MAPS) and MAP_NAME.fullmatch(path[len(MAPS) :]) is not None
+
+
+def check_maps(
+    rows: Sequence[dict], maps: Mapping[str, Mapping], added: Mapping[str, tuple[str, str]], through: str
+) -> list[str]:
+    """Check 3. added: every path added under MAPS in base..head → (hash, subject) of the commit that added it; maps:
+    the loaded maps among them (those with a map's name). The union of the maps' go, py, files, packages and edits
+    equals the sidecar's for the rows whose wave is at most through, and each map's commit is its commit's subject."""
+    waves = WAVES[: WAVES.index(through) + 1]
+    expected: dict[str, tuple[str, object]] = {}
+    for r in rows:
+        if r["wave"] in waves:
+            for kind, e in _row_entries(r):
+                expected.setdefault(_entry_key(kind, e), (r["id"], e))
+    out, have = [], set()
+    for path in sorted(added):
+        if path not in maps:
+            out.append(f"map {path}: not a map name")
+            continue
+        sha, subject = added[path]
+        m = maps[path]
+        if m.get("commit") != subject:
+            out.append(f'map {path}: commit "{m.get("commit")}" is not the subject of {sha[:12]}')
+        for kind, e in _map_entries(m):
+            key = _entry_key(kind, e)
+            have.add(key)
+            if key not in expected:
+                out.append(f"map {path}: {_show_entry(e)} is not in the sidecar")
+    for key, (rid, e) in expected.items():
+        if key not in have:
+            out.append(f"sidecar {rid}: {_show_entry(e)} has no map")
+    return out
+
+
+def check_commits(commits: Sequence[tuple[str, str, Sequence[tuple[str, str]]]], through: str) -> list[str]:
+    """Check 6. commits: base..head oldest first, each (hash, subject, its (status, path) changes). Each adds exactly
+    one map, or is docs only (every path ends .md, or is the sidecar beside the table), or is the marker (only
+    gate/current-sprint and gate/sprints.json; an empty or merge commit is neither). Through W1 only the commits that
+    add a map are walked."""
+    out = []
+    for sha, subject, changes in commits:
+        paths = {p for _, p in changes}
+        n = sum(1 for status, p in changes if status == "A" and _is_map(p))
+        if n == 1 or (n == 0 and through == "W1"):
+            continue
+        if n > 1:
+            out.append(f'commit {sha[:12]} "{subject}": adds {n} maps')
+            continue
+        docs = all(p.endswith(".md") or (p == SIDECAR and TABLE in paths) for p in paths)
+        if not paths or not (docs or paths <= MARKER):
+            out.append(f'commit {sha[:12]} "{subject}": no map and not a docs or marker commit')
+    return out
 
 
 def _check_scan(rows: Sequence[dict], maps: Mapping[str, Mapping]) -> list[str]:
@@ -274,13 +378,13 @@ def _check_scan(rows: Sequence[dict], maps: Mapping[str, Mapping]) -> list[str]:
     out = []
     for path in sorted(maps):
         m = maps[path]
-        mkeys = _keys(m)
+        mkeys = _keys(_map_entries(m))
         want: dict[str, list[str]] = {}
         for r in rows:
-            if _keys(r) & mkeys:
-                for p in r.get("scan") or []:
+            if _keys(_row_entries(r)) & mkeys:
+                for p in r["scan"]:
                     want.setdefault(p, []).append(r["id"])
-        have = set(m.get("scan") or [])
+        have = set(m.get("scan", []))
         out.extend(f"map {path}: scan {p} is not the row's coupling" for p in sorted(have - set(want)))
         for p in sorted(set(want) - have):
             out.extend(f"sidecar {rid}: coupling {p} missing from the map's scan" for rid in want[p])
@@ -290,7 +394,7 @@ def _check_scan(rows: Sequence[dict], maps: Mapping[str, Mapping]) -> list[str]:
 def _check_checked(rows: Sequence[dict]) -> list[str]:
     out = []
     for row in rows:
-        for p in row.get("checked") or []:
+        for p in row["checked"]:
             if not (isinstance(p, str) and (p.endswith(".md") or p.startswith(DOC_DIRS))):
                 out.append(f"sidecar {row['id']}: checked {p} is not a document")
     return out
@@ -308,12 +412,29 @@ def _git(repo: str, *args: str) -> str:
     return r.stdout
 
 
-def run(repo: str, base: str, head: str) -> list[str]:
+def _commits(repo: str, base: str, head: str) -> list[tuple[str, str, list[tuple[str, str]]]]:
+    out = []
+    for line in _git(repo, "log", "--reverse", "--format=%H%x00%s", f"{base}..{head}").splitlines():
+        sha, _, subject = line.partition("\0")
+        fields = _git(repo, "diff-tree", "-r", "-z", "--root", "--no-commit-id", "--no-renames", "--name-status", sha)
+        f = fields.split("\0")[:-1]
+        out.append((sha, subject, list(zip(f[0::2], f[1::2], strict=True))))
+    return out
+
+
+def run(repo: str, base: str, head: str, through: str) -> list[str]:
     rows = parse_sidecar(_git(repo, "show", f"{head}:{SIDECAR}"))
     table = parse_table(_git(repo, "show", f"{head}:{TABLE}"))
-    added = _git(repo, "diff", "--name-only", "--no-renames", "--diff-filter=A", base, head, "--", MAPS)
-    maps = {}
-    for path in sorted(p for p in added.splitlines() if p.endswith(".json")):
+    names = _git(repo, "diff", "-z", "--name-only", "--no-renames", "--diff-filter=A", base, head, "--", MAPS)
+    added, maps = {}, {}
+    for path in sorted(names.split("\0")[:-1]):
+        log = _git(repo, "log", "--diff-filter=A", "--format=%H%x00%s", f"{base}..{head}", "--", path).splitlines()
+        if not log:
+            raise Unreadable(f"map {path}: no commit in {base}..{head} adds it")
+        sha, _, subject = log[0].partition("\0")
+        added[path] = (sha, subject)
+        if not _is_map(path):
+            continue
         try:
             m = json.loads(_git(repo, "show", f"{head}:{path}"))
         except ValueError as e:
@@ -321,10 +442,16 @@ def run(repo: str, base: str, head: str) -> list[str]:
         if not isinstance(m, dict) or m.get("schema") != 1:
             raise Unreadable(f"map {path}: not a schema 1 object")
         maps[path] = m
-    return check(rows, table, maps)
+    return (
+        check(rows, table, maps)
+        + check_maps(rows, maps, added, through)
+        + check_commits(_commits(repo, base, head), through)
+    )
 
 
-def main(argv: Sequence[str], repo: str | None = None) -> int:
+def main(argv: Sequence[str]) -> int:
+    """The repository under test is the working directory (DA-10), never this script's own tree: worktrees share one
+    object store, so a hash resolves either way, but HEAD names the working directory's tree."""
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     try:
         ap = argparse.ArgumentParser(prog="renameledger.py", exit_on_error=False)
@@ -332,7 +459,7 @@ def main(argv: Sequence[str], repo: str | None = None) -> int:
         ap.add_argument("head")
         ap.add_argument("--through", required=True, choices=("W1", "W2", "W3"))
         args = ap.parse_args(list(argv))
-        findings = run(repo or ROOT, args.base, args.head)
+        findings = run(os.getcwd(), args.base, args.head, args.through)
     except Unreadable as e:
         print(f"{PREFIX}error: {e}", flush=True)
         return 2
