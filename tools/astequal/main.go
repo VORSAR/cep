@@ -150,7 +150,7 @@ func diffPaths(s sides) ([]string, error) {
 	if s.after != "" {
 		diff = append(diff, s.after)
 	}
-	paths, err := gitLines(s.dir, append(diff, "--", "*.go")...)
+	paths, err := gitPaths(s.dir, append(diff, "--", "*.go")...)
 	if err == nil && len(paths) == 0 {
 		err = fmt.Errorf("no Go file differs between %s and %s; nothing was compared", s.before, s.afterName())
 	}
@@ -159,7 +159,7 @@ func diffPaths(s sides) ([]string, error) {
 
 // readRev reads each of paths that is a file at rev.
 func readRev(dir, rev string, paths []string) (map[string][]byte, error) {
-	files, err := gitLines(dir, append([]string{"ls-tree", "-r", "-z", "--name-only", rev, "--"}, paths...)...)
+	files, err := gitPaths(dir, append([]string{"ls-tree", "-r", "-z", "--name-only", rev, "--"}, paths...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -216,8 +216,8 @@ func git(dir string, args ...string) ([]byte, error) {
 	return out, nil
 }
 
-// gitLines runs a git command whose -z output is a list of NUL-terminated paths.
-func gitLines(dir string, args ...string) ([]string, error) {
+// gitPaths runs a git command whose -z output is a list of NUL-terminated paths.
+func gitPaths(dir string, args ...string) ([]string, error) {
 	out, err := git(dir, args...)
 	if err != nil {
 		return nil, err

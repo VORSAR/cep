@@ -192,12 +192,12 @@ func changedPaths(repo, before, after string) ([]string, error) {
 	if after != "" {
 		diff = append(diff, after)
 	}
-	paths, err := gitLines(repo, diff...)
+	paths, err := gitPaths(repo, diff...)
 	if err != nil {
 		return nil, err
 	}
 	if after == "" {
-		untracked, err := gitLines(repo, "ls-files", "-z", "--others", "--exclude-standard")
+		untracked, err := gitPaths(repo, "ls-files", "-z", "--others", "--exclude-standard")
 		if err != nil {
 			return nil, err
 		}
