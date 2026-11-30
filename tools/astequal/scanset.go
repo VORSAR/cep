@@ -26,10 +26,7 @@ func leftoverFixedSet(before *checkedSide, tg target, nets []byte, drivers map[s
 	m *renameMap) map[string]bool {
 	declared := before.fset.Position(tg.obj.Pos()).Filename
 	dir := path.Dir(declared)
-	fixed := map[string]bool{}
-	for _, p := range m.scan {
-		fixed[p] = true
-	}
+	fixed := scanList(m)
 	referencing := referencingFiles(before, tg.id)
 	if m.goNames[tg.entry].path.hasLocal {
 		fixed[declared] = true
@@ -51,6 +48,15 @@ func leftoverFixedSet(before *checkedSide, tg target, nets []byte, drivers map[s
 		}
 	}
 	return fixed
+}
+
+// scanList is the map's scan paths as a set, never nil.
+func scanList(m *renameMap) map[string]bool {
+	listed := map[string]bool{}
+	for _, p := range m.scan {
+		listed[p] = true
+	}
+	return listed
 }
 
 // netsPlantingInto keys "gate/nets.json#<id>" each net whose mutation names a path in dir, whose pkg is dir, or

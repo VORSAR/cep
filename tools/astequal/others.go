@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -65,6 +66,85 @@ func sourceOrDataFileRule(path string, inText bool) changedFileKind {
 		return changedFileReadByReviewers
 	}
 	return changedFileRuleT
+}
+
+// renameSidecarFile is the sidecar of the rename maps; its strings, like a map's, never make a .md file data.
+const renameSidecarFile = "docs/sprints/s1-1c-12-renames.json"
+
+// changedFileRules is changedFileRule for each changed path, with §2.9's .md row narrowed (FIX-ROUND F-OTHERS): a
+// .md file whose repo path the before side's code reads is data, judged by rule T, not read by the reviewers.
+func changedFileRules(changed []string, m *renameMap, mapPath string, before, after side) map[string]changedFileKind {
+	kinds := map[string]changedFileKind{}
+	var markdown []string
+	for _, p := range changed {
+		kinds[p] = changedFileRule(p, m, mapPath)
+		if kinds[p] == changedFileReadByReviewers {
+			markdown = append(markdown, p)
+		}
+	}
+	for _, p := range markdownReadByCode(markdown, before, after) {
+		kinds[p] = changedFileRuleT
+	}
+	return kinds
+}
+
+// markdownReadByCode is the paths of markdown (sorted) that the before side's code holds, whole or as a part of a Go
+// string token in a .go file or of a JSON string value in a .json file: the leftover scan's segments of the two
+// kinds, so a comment or a JSON key never counts. The rename maps and their sidecar are excluded.
+func markdownReadByCode(markdown []string, before, after side) []string {
+	if len(markdown) == 0 {
+		return nil
+	}
+	read := map[string]bool{}
+	for _, name := range codeFilesReadingMarkdown(before, after) {
+		body, loaded := before.files[name]
+		if !loaded {
+			body = after.files[name]
+		}
+		for _, seg := range leftoverSegments(name, body) {
+			if !strings.HasSuffix(name, ".go") && !seg.bare {
+				continue
+			}
+			for _, p := range markdown {
+				if strings.Contains(seg.text, p) {
+					read[p] = true
+				}
+			}
+		}
+	}
+	readPaths := slices.Collect(maps.Keys(read))
+	slices.Sort(readPaths)
+	return readPaths
+}
+
+// codeFilesReadingMarkdown is the .go and .json files of the before side, sorted, the rename maps and the sidecar
+// left out. An unchanged file the before side did not load is read from the after side, where its bytes are equal.
+func codeFilesReadingMarkdown(before, after side) []string {
+	var names []string
+	for name := range before.files {
+		if isCodeReadingMarkdown(name) {
+			names = append(names, name)
+		}
+	}
+	for name := range after.files {
+		if _, loaded := before.files[name]; !loaded && isUnchangedAtBefore(name, before, after) &&
+			isCodeReadingMarkdown(name) {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+// isCodeReadingMarkdown reports a .go or .json file that is neither a rename map nor the sidecar.
+func isCodeReadingMarkdown(name string) bool {
+	return (strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".json")) &&
+		!strings.HasPrefix(name, renameMapDir) && name != renameSidecarFile
+}
+
+// isUnchangedAtBefore reports a path the before side tracks and neither side's changed list names.
+func isUnchangedAtBefore(name string, before, after side) bool {
+	return before.tracked[name] && !slices.Contains(before.changed, name) && !slices.Contains(after.changed, name)
 }
 
 // isGoldenOrTestdata reports a golden or testdata file: inside a testdata directory or ending .golden.

@@ -46,10 +46,7 @@ func (w fixedSetWorld) refused(t *testing.T) []string {
 	for name, body := range w.changed {
 		after[name] = []byte(body)
 	}
-	fixed := map[string]bool{}
-	for _, tg := range targets {
-		maps.Copy(fixed, leftoverFixedSet(bc, tg, s.files[netsFile], s.files, m))
-	}
+	fixed := scanFixedSet(bc, s, m, targets)
 	needles, _ := leftoverNeedles(bc, s, m, targets, nil)
 	refused, _ := scanLeftovers(s.files, after, fixed, needles, m)
 	return refused

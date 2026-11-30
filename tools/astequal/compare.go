@@ -277,11 +277,15 @@ type goLiteralSource struct {
 
 // locate checks literals entry i, found at offset of the file's bytes, and returns its string literal.
 func (g goLiteralSource) locate(i, offset int, edit literalEdit, pairs map[string][]string) (goLiteral, string) {
-	src := g.src
-	start, text, ok := stringTokenHolding(src, offset, offset+len(edit.from))
+	line := bytes.Count(g.src[:offset], []byte("\n")) + 1
+	start, text, ok := stringTokenHolding(g.src, offset, offset+len(edit.from))
 	if !ok {
 		return goLiteral{}, fmt.Sprintf(`literals[%d]: "%s" at %s:%d is not inside one string literal`, i, edit.from,
-			edit.file, bytes.Count(src[:offset], []byte("\n"))+1)
+			edit.file, line)
+	}
+	lit, isTag := g.stringLiteralAt(start)
+	if isTag {
+		return goLiteral{}, fmt.Sprintf("literals[%d]: %s:%d is a struct tag; a rename never edits one", i, edit.file, line)
 	}
 	within := offset - start
 	edited := text[:within] + edit.to + text[within+len(edit.from):]
@@ -294,14 +298,25 @@ func (g goLiteralSource) locate(i, offset int, edit literalEdit, pairs map[strin
 		return goLiteral{}, fmt.Sprintf(`literals[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from,
 			edit.to, reason)
 	}
+	return goLiteral{lit: lit, offset: offset, within: within, index: i, edit: edit}, ""
+}
+
+// stringLiteralAt is the file's string literal starting at offset start, and whether it is a struct field's tag (a
+// tag names a JSON, XML or grammar key, never an object, so a literals entry never edits one).
+func (g goLiteralSource) stringLiteralAt(start int) (*ast.BasicLit, bool) {
 	var lit *ast.BasicLit
+	isTag := false
 	ast.Inspect(g.file, func(n ast.Node) bool {
+		field, isField := n.(*ast.Field)
+		if isField && field.Tag != nil && g.fset.Position(field.Tag.Pos()).Offset == start {
+			lit, isTag = field.Tag, true
+		}
 		if b, isLit := n.(*ast.BasicLit); isLit && g.fset.Position(b.Pos()).Offset == start {
 			lit = b
 		}
 		return lit == nil
 	})
-	return goLiteral{lit: lit, offset: offset, within: within, index: i, edit: edit}, ""
+	return lit, isTag
 }
 
 // stringTokenHolding scans src (go/scanner, comments skipped) for the STRING token whose span holds [start, end):

@@ -357,11 +357,11 @@ type otherFilesJudgement struct {
 	refused, differ, read []string
 }
 
-// judgeOtherFiles examines each path of the union of both sides' changed lists by the one rule changedFileRule picks:
-// rules T, J and N compared, the Python-owned and golden-not-in-text kinds refused, a .md listed as read, the map
-// itself passed; rule G's file is compared by compareRenamed (compareGolden: it needs the before side's type check)
-// and rule R's by the adapter (it regenerates the file in the after side's tree). The unpaired added or deleted
-// paths are refused first.
+// judgeOtherFiles examines each path of the union of both sides' changed lists by the one rule changedFileRules picks:
+// rules T, J and N compared, the Python-owned and golden-not-in-text kinds refused, a .md the code does not read
+// listed as read, the map itself passed; rule G's file is compared by compareRenamed (compareGolden: it needs the
+// before side's type check) and rule R's by the adapter (it regenerates the file in the after side's tree). The
+// unpaired added or deleted paths are refused first.
 func judgeOtherFiles(before, after side, m *renameMap) otherFilesJudgement {
 	changed := slices.Compact(slices.Sorted(slices.Values(slices.Concat(before.changed, after.changed))))
 	mapPath := ""
@@ -369,8 +369,9 @@ func judgeOtherFiles(before, after side, m *renameMap) otherFilesJudgement {
 		mapPath = changed[i]
 	}
 	j := otherFilesJudgement{refused: unpairedPaths(before.changed, after.changed, m, mapPath)}
+	kinds := changedFileRules(changed, m, mapPath, before, after)
 	for _, p := range changed {
-		j.judgeChangedPath(p, changedFileRule(p, m, mapPath), before, after, m)
+		j.judgeChangedPath(p, kinds[p], before, after, m)
 	}
 	return j
 }
