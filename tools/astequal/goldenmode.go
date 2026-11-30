@@ -19,7 +19,7 @@ import (
 )
 
 // projectGoldenUsage is the -project-golden mode's usage line (design note §5 check 4).
-const projectGoldenUsage = "usage: astequal -project-golden <sidecar.json> <base> <head>"
+const projectGoldenUsage = "usage: astequal -project-golden <sidecar.json> <base> <head> [--through W1|W2|W3]"
 
 // goldenPath is the golden rule G and the -project-golden mode compare, repo-relative.
 const goldenPath = "api/exports.golden"
@@ -40,10 +40,11 @@ const goldenRegenerationCeiling = 300 * time.Second
 var errGoldenRegenerationCeiling = errors.New(
 	"go run ./tools/apipartition --write: not finished under the 300s ceiling")
 
-// renameSidecar is the part of docs/sprints/s1-1c-12-renames.json the mode reads: each row's entries.
+// renameSidecar is the part of docs/sprints/s1-1c-12-renames.json the mode reads: each row's wave and entries.
 type renameSidecar struct {
 	Schema int `json:"schema"`
 	Rows   []struct {
+		Wave    *string `json:"wave"`
 		Entries []struct {
 			Lang     string `json:"lang"`
 			Pkg      string `json:"pkg"`
@@ -62,17 +63,23 @@ type registryRows struct {
 	} `json:"rows"`
 }
 
-// runProjectGolden is the -project-golden mode, astequal -project-golden <sidecar.json> <base> <head> (design note
-// §5 check 4, sharing §2.9 rule G check 2's code): the sidecar read at <head>, its go entries of the packages the
-// golden covers (the apidiff row's package dirs in <head>'s registry) resolved at <base>'s type check, <base>'s
-// golden projected per object and compared with <head>'s as sorted multisets. Exit 0 equal, 1 an entry missing or
-// extra, 2 a refusal (on stdout, then "refused"), a usage error or any other error (on stderr).
+// runProjectGolden is the -project-golden mode, astequal -project-golden <sidecar.json> <base> <head> [--through
+// W1|W2|W3] (design note §5 check 4, sharing §2.9 rule G check 2's code): the sidecar read at <head>, its go entries
+// of the packages the golden covers (the apidiff row's package dirs in <head>'s registry) resolved at <base>'s type
+// check, <base>'s golden projected per object and compared with <head>'s as sorted multisets. With --through, only
+// the rows whose wave is at most it contribute entries (W1 < W2 < W3; a null wave never does); without it, every
+// row does. Exit 0 equal, 1 an entry missing or extra, 2 a refusal (on stdout, then "refused"), a usage error or
+// any other error (on stderr).
 func runProjectGolden(dir string, args []string, stdout, stderr io.Writer) int {
-	if len(args) != 3 {
+	through := ""
+	switch {
+	case len(args) == 5 && args[3] == "--through" && sidecarWaveRank(args[4]) >= 0:
+		through = args[4]
+	case len(args) != 3:
 		_, _ = fmt.Fprintln(stderr, projectGoldenUsage)
 		return 2
 	}
-	lines, code, err := projectGoldenVerdict(dir, path.Clean(args[0]), args[1], args[2])
+	lines, code, err := projectGoldenVerdict(dir, path.Clean(args[0]), args[1], args[2], through)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "astequal:", err)
 		return 2
@@ -85,8 +92,8 @@ func runProjectGolden(dir string, args []string, stdout, stderr io.Writer) int {
 
 // projectGoldenVerdict returns the mode's lines and exit code: the resolution refusals and "refused" (2), else each
 // entry missing or extra (1), else the count of equal entries (0).
-func projectGoldenVerdict(dir, sidecar, base, head string) ([]string, int, error) {
-	in, err := readProjectGoldenInputs(dir, sidecar, base, head)
+func projectGoldenVerdict(dir, sidecar, base, head, through string) ([]string, int, error) {
+	in, err := readProjectGoldenInputs(dir, sidecar, base, head, through)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -124,10 +131,10 @@ type projectGoldenInputs struct {
 	goldenDirs                []string
 }
 
-// readProjectGoldenInputs verifies both revisions and reads the sidecar at head (as a rename map), the golden at
-// base and at head, and the apidiff row's package dirs in head's registry. An unreadable registry, or one without
-// the row, is an error naming it.
-func readProjectGoldenInputs(dir, sidecar, base, head string) (projectGoldenInputs, error) {
+// readProjectGoldenInputs verifies both revisions and reads the sidecar at head (as a rename map of the rows through
+// admits), the golden at base and at head, and the apidiff row's package dirs in head's registry. An unreadable
+// registry, or one without the row, is an error naming it.
+func readProjectGoldenInputs(dir, sidecar, base, head, through string) (projectGoldenInputs, error) {
 	var in projectGoldenInputs
 	for _, rev := range []string{base, head} {
 		if _, err := git(dir, "rev-parse", "--verify", rev+"^{commit}"); err != nil {
@@ -138,7 +145,7 @@ func readProjectGoldenInputs(dir, sidecar, base, head string) (projectGoldenInpu
 	if err != nil {
 		return in, err
 	}
-	if in.renames, err = sidecarRenameMap(sidecar, data); err != nil {
+	if in.renames, err = sidecarRenameMap(sidecar, data, through); err != nil {
 		return in, err
 	}
 	if in.beforeGolden, err = git(dir, "show", base+":"+goldenPath); err != nil {
@@ -167,10 +174,16 @@ func goldenCoveredEntries(entries []goRename, module string, dirs []string) []go
 	return slices.DeleteFunc(entries, func(g goRename) bool { return !covered[g.pkg] })
 }
 
-// sidecarRenameMap builds a rename map whose go entries are the sidecar's go entries, every row's in file order,
-// each with its unexport flag; the py entries are not the Go proof's. A sidecar that is not JSON or not schema 1 is
-// an error naming it.
-func sidecarRenameMap(name string, data []byte) (*renameMap, error) {
+// sidecarWaveRank is a wave's place in W1 < W2 < W3, or -1 for any other value.
+func sidecarWaveRank(wave string) int {
+	return slices.Index([]string{"W1", "W2", "W3"}, wave)
+}
+
+// sidecarRenameMap builds a rename map whose go entries are the sidecar's go entries in file order, each with its
+// unexport flag: every row's when through is "", else only the rows whose wave is at most through (a null wave, or
+// one outside W1..W3, is never); the py entries are not the Go proof's. A sidecar that is not JSON or not schema 1
+// is an error naming it.
+func sidecarRenameMap(name string, data []byte, through string) (*renameMap, error) {
 	var sidecar renameSidecar
 	if err := json.Unmarshal(data, &sidecar); err != nil {
 		return nil, fmt.Errorf("sidecar %s: %w", name, err)
@@ -180,6 +193,10 @@ func sidecarRenameMap(name string, data []byte) (*renameMap, error) {
 	}
 	m := &renameMap{schema: 1}
 	for _, row := range sidecar.Rows {
+		if through != "" && (row.Wave == nil || sidecarWaveRank(*row.Wave) < 0 ||
+			sidecarWaveRank(*row.Wave) > sidecarWaveRank(through)) {
+			continue
+		}
 		for _, e := range row.Entries {
 			if e.Lang != "go" {
 				continue

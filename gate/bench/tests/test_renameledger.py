@@ -651,7 +651,8 @@ class ProjectedGolden(unittest.TestCase):
             repo.commit("rename a", {MAPS + "TG-1.json": _map_of("rename a", by["G5-181"])})
             astequal = _fake_astequal(fakes, lines, code)
             code, out = _ledger(tmp, base, "HEAD", "W1", astequal)
-            want = [os.path.realpath(tmp), ["-project-golden", "docs/sprints/s1-1c-12-renames.json", base, "HEAD"]]
+            argv = ["-project-golden", "docs/sprints/s1-1c-12-renames.json", base, "HEAD", "--through", "W1"]
+            want = [os.path.realpath(tmp), argv]
             return code, out, _calls(astequal), want
 
     def test_projected_golden_same_spelled_other_object_passes(self) -> None:
@@ -660,6 +661,12 @@ class ProjectedGolden(unittest.TestCase):
         code, out, calls, want = self._project([], 0)
         self.assertEqual((code, out), (0, []))
         self.assertEqual([[os.path.realpath(cwd), argv] for cwd, argv in calls], [want])
+
+    def test_through_is_passed_to_the_projection(self) -> None:
+        # The projection reads only the rows whose wave is at most the ledger's --through: the fake's argv carries it.
+        code, out, calls, _ = self._project([], 0)
+        self.assertEqual((code, out), (0, []))
+        self.assertEqual([argv[-2:] for _, argv in calls], [["--through", "W1"]])
 
     def test_projected_golden_missing_entry_is_named(self) -> None:
         line = "astequal: golden: entry missing cep Renamed func func Renamed()"
@@ -672,6 +679,33 @@ class ProjectedGolden(unittest.TestCase):
         self.assertEqual(
             (code, out), (1, ["golden: entry extra cep Planted func func Planted()", "golden: entry extra cep Z"])
         )
+
+    def _projection(self, lines: Sequence[str]) -> list[str]:
+        """projected_golden alone, over a fake astequal printing lines and exiting 1."""
+        with tempfile.TemporaryDirectory() as repo, tempfile.TemporaryDirectory() as fakes:
+            return renameledger.projected_golden(repo, _fake_astequal(fakes, lines, 1), "base", "head", "W1")
+
+    def test_multiline_golden_entry_is_one_finding(self) -> None:
+        # A golden entry spans lines (a struct's fields, then its brace); the proof prints the continuation lines
+        # without its prefix. The entry after it opens a finding of its own.
+        lines = [
+            "astequal: golden: entry missing cep App type type App struct {",
+            "\tName string",
+            "}",
+            "astequal: golden: entry extra cep Z func func Z()",
+        ]
+        self.assertEqual(
+            self._projection(lines),
+            [
+                "golden: entry missing cep App type type App struct {\n\tName string\n}",
+                "golden: entry extra cep Z func func Z()",
+            ],
+        )
+
+    def test_continuation_without_entry_exits_2(self) -> None:
+        with self.assertRaises(renameledger.Unreadable) as cm:
+            self._projection(["\tName string", "astequal: golden: entry missing cep Z func func Z()"])
+        self.assertEqual(str(cm.exception), "astequal -project-golden: exit 1: \tName string")
 
     def test_projection_refused_exits_2(self) -> None:
         code, out, _, _ = self._project(["astequal: refused: the sidecar does not type-check"], 2)

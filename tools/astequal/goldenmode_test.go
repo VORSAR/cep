@@ -131,12 +131,46 @@ func TestProjectGoldenModeSkipsEntriesOutsideTheGolden(t *testing.T) {
 	wantProjectGolden(t, dir, 0, "astequal: golden: 2 entries equal\n", "", sidecarPath, base, head)
 }
 
+func TestProjectGoldenModeThroughSkipsLaterWaves(t *testing.T) {
+	t.Parallel()
+	// The W1 row's rename of Beta to Delta is made at <head>; the W3 row's public rename of Alpha to Gamma is not
+	// yet. With --through W1 or W2 only the W1 row contributes, and the goldens agree; without --through, or with
+	// --through W3, the W3 row does too, so Gamma is missing and Alpha extra.
+	sidecar := `{"schema": 1, "rows": [` +
+		`{"id": "G5-2", "wave": "W1", "entries": [{"lang": "go", "pkg": "example.com/m/p", "object": "Beta", ` +
+		`"to": "Delta"}]}, ` +
+		`{"id": "G5-3", "wave": "W3", "entries": [{"lang": "go", "pkg": "example.com/m/p", "object": "Alpha", ` +
+		`"to": "Gamma"}]}]}` + "\n"
+	alphaDeltaSource := "package p\n\ntype Alpha struct {\n\tName string\n}\n\ntype Delta struct {\n\tCount int\n}\n"
+	alphaDeltaGolden := "p Alpha type type Alpha struct {\n\tName string\n}\n" +
+		"p Delta type type Delta struct {\n\tCount int\n}\n"
+	dir, base, head := projectGoldenRepo(t, alphaBetaSource, alphaBetaGolden, alphaDeltaSource, alphaDeltaGolden,
+		sidecar)
+	const equal = "astequal: golden: 2 entries equal\n"
+	const unequal = "astequal: golden: entry missing p Gamma type type Gamma struct {\n\tName string\n}\n" +
+		"astequal: golden: entry extra p Alpha type type Alpha struct {\n\tName string\n}\n"
+	wantProjectGolden(t, dir, 0, equal, "", sidecarPath, base, head, "--through", "W1")
+	wantProjectGolden(t, dir, 0, equal, "", sidecarPath, base, head, "--through", "W2")
+	wantProjectGolden(t, dir, 1, unequal, "", sidecarPath, base, head, "--through", "W3")
+	wantProjectGolden(t, dir, 1, unequal, "", sidecarPath, base, head)
+	// A row whose wave is null never contributes under --through: its entry names no object at <base>, which
+	// would be refused were it resolved.
+	withNull := commitFiles(t, dir, src(sidecarPath, strings.TrimSuffix(sidecar, "]}\n")+", "+
+		`{"id": "G5-141", "wave": null, "entries": [{"lang": "go", "pkg": "example.com/m/p", "object": "Missing", `+
+		`"to": "Present"}]}]}`+"\n"))
+	wantProjectGolden(t, dir, 1, unequal, "", sidecarPath, base, withNull, "--through", "W3")
+}
+
 func TestProjectGoldenModeUsageAndErrorsExit2(t *testing.T) {
 	t.Parallel()
 	dir, base, head := projectGoldenRepo(t, alphaBetaSource, alphaBetaGolden, alphaBetaSource, alphaBetaGolden,
 		sidecarOneRename("Alpha", "Gamma"))
-	const usage = "usage: astequal -project-golden <sidecar.json> <base> <head>\n"
-	for _, args := range [][]string{nil, {sidecarPath, base}, {sidecarPath, base, head, "p"}} {
+	const usage = "usage: astequal -project-golden <sidecar.json> <base> <head> [--through W1|W2|W3]\n"
+	for _, args := range [][]string{
+		nil, {sidecarPath, base}, {sidecarPath, base, head, "p"}, {sidecarPath, base, head, "--through"},
+		{sidecarPath, base, head, "--through", "W4"}, {sidecarPath, base, head, "--through", "w1"},
+		{sidecarPath, base, head, "--wave", "W1"}, {sidecarPath, base, head, "--through", "W1", "W2"},
+	} {
 		wantProjectGolden(t, dir, 2, "", usage, args...)
 	}
 	// A sidecar absent at <head>, and one that is not schema 1, are errors.
