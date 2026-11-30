@@ -239,7 +239,9 @@ func TestRenamedMarkdownReadByReviewers(t *testing.T) {
 	}
 }
 
-func TestRenamedNetsFileRefusedUntilBuilt(t *testing.T) {
+// TestRenamedRulesGAndRRefusedUntilBuilt: rules G and R refuse their files; gate/nets.json, respaced only, passes
+// rule N.
+func TestRenamedRulesGAndRRefusedUntilBuilt(t *testing.T) {
 	t.Parallel()
 	m := goRenamesOfP("Old", "New")
 	m.text = []textFile{{file: "q/testdata/case.golden", test: "TestCase", flag: "-update"}}
@@ -247,7 +249,6 @@ func TestRenamedNetsFileRefusedUntilBuilt(t *testing.T) {
 		"q/testdata/case.golden", "Old\n", "New\n")
 	wantMapVerdict(t, m, before, after, 2,
 		"api/exports.golden: rule G is not built yet; the proof cannot judge this file",
-		"gate/nets.json: rule N is not built yet; the proof cannot judge this file",
 		"q/testdata/case.golden: rule R is not built yet; the proof cannot judge this file")
 }
 
@@ -322,4 +323,38 @@ func TestRenamedLiteralInUnchangedFileRefused(t *testing.T) {
 	if err != nil || !slices.Equal(v.refused, want) {
 		t.Fatalf("compareRenamed: %v, refused %q, differ %q; want refused %q", err, v.refused, v.differ, want)
 	}
+}
+
+// TestRenamedLiteralInUnchangedNonGoFileRefused lists literals in a driver and a text file the commit does not
+// change: refused like a Go file's, whatever the file kind (design note §2.8).
+func TestRenamedLiteralInUnchangedNonGoFileRefused(t *testing.T) {
+	t.Parallel()
+	m := goRenamesOfP("Old", "New")
+	m.literals = []literalEdit{{file: plantedDriver, line: 1, from: `"Old"`, to: `"New"`},
+		{file: "docs/x.txt", line: 1, from: "Old", to: "New"}}
+	fset := token.NewFileSet()
+	before := module(t, fset, "p/a.go", "package p\n\nvar Old = 1\n", plantedDriver, "name = \"Old\"\n",
+		"docs/x.txt", "Old\n")
+	after := module(t, fset, "p/a.go", "package p\n\nvar New = 1\n", plantedDriver, "name = \"Old\"\n",
+		"docs/x.txt", "Old\n")
+	before.changed, after.changed = []string{"p/a.go"}, []string{"p/a.go"}
+	v, err := compareRenamed(before, after, m, fset)
+	want := []string{"literals[0]: " + plantedDriver + " is not changed by this commit",
+		"literals[1]: docs/x.txt is not changed by this commit"}
+	if err != nil || !slices.Equal(v.refused, want) {
+		t.Fatalf("compareRenamed: %v, refused %q, differ %q; want refused %q", err, v.refused, v.differ, want)
+	}
+}
+
+// TestRenamedLiteralInFileNotCompiledBeforeRefused lists a literal in p/b.go, which the commit adds (paired by a
+// files entry) and so no unit compiles at the before side: refused, the proof cannot locate it (design note §2.8).
+func TestRenamedLiteralInFileNotCompiledBeforeRefused(t *testing.T) {
+	t.Parallel()
+	m := goRenamesOfP("Old", "New")
+	m.files = []pathMove{{from: "p/z.go", to: "p/b.go"}}
+	m.literals = []literalEdit{{file: "p/b.go", line: 3, from: `"Old"`, to: `"New"`}}
+	before := []string{"p/a.go", "package p\n\nvar Old = 1\n", "p/z.go", "package p\n\nfunc G() string { return \"Old\" }\n"}
+	after := []string{"p/a.go", "package p\n\nvar New = 1\n", "p/b.go", "package p\n\nfunc G() string { return \"New\" }\n"}
+	wantMapVerdict(t, m, before, after, 2,
+		"literals[0]: p/b.go is not compiled at the before side; the proof cannot locate it")
 }

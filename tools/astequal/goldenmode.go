@@ -27,6 +27,9 @@ const goldenPath = "api/exports.golden"
 // goldenNotRegeneratedRefusal is design note §2.9 rule G check 1's refusal.
 const goldenNotRegeneratedRefusal = "api/exports.golden is not what apipartition --write writes"
 
+// registryPath is the gate's registry, repo-relative: the -project-golden mode reads its apidiff row at <head>.
+const registryPath = "gate/registry.json"
+
 // apidiffScript is the apidiff row's script in gate/registry.json; the row's package dirs are its arguments.
 const apidiffScript = "gate/runner/rows/apidiff.py"
 
@@ -60,9 +63,10 @@ type registryRows struct {
 }
 
 // runProjectGolden is the -project-golden mode, astequal -project-golden <sidecar.json> <base> <head> (design note
-// §5 check 4, sharing §2.9 rule G check 2's code): the sidecar read at <head>, its go entries resolved at <base>'s
-// type check, <base>'s golden projected per object and compared with <head>'s as sorted multisets. Exit 0 equal, 1
-// an entry missing or extra, 2 a refusal (on stdout, then "refused"), a usage error or any other error (on stderr).
+// §5 check 4, sharing §2.9 rule G check 2's code): the sidecar read at <head>, its go entries of the packages the
+// golden covers (the apidiff row's package dirs in <head>'s registry) resolved at <base>'s type check, <base>'s
+// golden projected per object and compared with <head>'s as sorted multisets. Exit 0 equal, 1 an entry missing or
+// extra, 2 a refusal (on stdout, then "refused"), a usage error or any other error (on stderr).
 func runProjectGolden(dir string, args []string, stdout, stderr io.Writer) int {
 	if len(args) != 3 {
 		_, _ = fmt.Fprintln(stderr, projectGoldenUsage)
@@ -82,7 +86,7 @@ func runProjectGolden(dir string, args []string, stdout, stderr io.Writer) int {
 // projectGoldenVerdict returns the mode's lines and exit code: the resolution refusals and "refused" (2), else each
 // entry missing or extra (1), else the count of equal entries (0).
 func projectGoldenVerdict(dir, sidecar, base, head string) ([]string, int, error) {
-	m, beforeGolden, afterGolden, err := readProjectGoldenInputs(dir, sidecar, base, head)
+	in, err := readProjectGoldenInputs(dir, sidecar, base, head)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -96,44 +100,71 @@ func projectGoldenVerdict(dir, sidecar, base, head string) ([]string, int, error
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w (at %s)", err, base)
 	}
+	m := in.renames
+	m.goNames = goldenCoveredEntries(m.goNames, s.module, in.goldenDirs)
 	targets, refused := c.resolve(m)
 	if len(refused) > 0 {
 		return append(refused, "refused"), 2, nil
 	}
-	projected, err := projectGolden(c, beforeGolden, targets, newSpellings(targets, m))
+	projected, err := projectGolden(c, in.beforeGolden, targets, newSpellings(targets, m))
 	if err != nil {
 		return nil, 0, err
 	}
-	if differ := compareGoldenEntries(projected, goldenEntryTexts(afterGolden)); len(differ) > 0 {
+	if differ := compareGoldenEntries(projected, goldenEntryTexts(in.afterGolden)); len(differ) > 0 {
 		return differ, 1, nil
 	}
 	return []string{fmt.Sprintf("golden: %d entries equal", len(projected))}, 0, nil
 }
 
-// readProjectGoldenInputs verifies both revisions and reads the sidecar at head (as a rename map), and the golden
-// at base and at head.
-func readProjectGoldenInputs(dir, sidecar, base, head string) (m *renameMap, beforeGolden, afterGolden []byte,
-	err error,
-) {
+// projectGoldenInputs is what the mode reads before the type check: the sidecar at <head> as a rename map, the
+// golden at <base> and at <head>, and the package dirs of the apidiff row in <head>'s registry.
+type projectGoldenInputs struct {
+	renames                   *renameMap
+	beforeGolden, afterGolden []byte
+	goldenDirs                []string
+}
+
+// readProjectGoldenInputs verifies both revisions and reads the sidecar at head (as a rename map), the golden at
+// base and at head, and the apidiff row's package dirs in head's registry. An unreadable registry, or one without
+// the row, is an error naming it.
+func readProjectGoldenInputs(dir, sidecar, base, head string) (projectGoldenInputs, error) {
+	var in projectGoldenInputs
 	for _, rev := range []string{base, head} {
 		if _, err := git(dir, "rev-parse", "--verify", rev+"^{commit}"); err != nil {
-			return nil, nil, nil, err
+			return in, err
 		}
 	}
 	data, err := git(dir, "show", head+":"+sidecar)
 	if err != nil {
-		return nil, nil, nil, err
+		return in, err
 	}
-	if m, err = sidecarRenameMap(sidecar, data); err != nil {
-		return nil, nil, nil, err
+	if in.renames, err = sidecarRenameMap(sidecar, data); err != nil {
+		return in, err
 	}
-	if beforeGolden, err = git(dir, "show", base+":"+goldenPath); err != nil {
-		return nil, nil, nil, err
+	if in.beforeGolden, err = git(dir, "show", base+":"+goldenPath); err != nil {
+		return in, err
 	}
-	if afterGolden, err = git(dir, "show", head+":"+goldenPath); err != nil {
-		return nil, nil, nil, err
+	if in.afterGolden, err = git(dir, "show", head+":"+goldenPath); err != nil {
+		return in, err
 	}
-	return m, beforeGolden, afterGolden, nil
+	registry, err := git(dir, "show", head+":"+registryPath)
+	if err != nil {
+		return in, err
+	}
+	in.goldenDirs, err = apidiffPackageDirs(registry)
+	return in, err
+}
+
+// goldenCoveredEntries keeps the go entries whose pkg is the import path of a package the golden covers: one of the
+// apidiff row's package dirs under module ("." is module itself, "./io" is <module>/io). Check 4 judges the golden
+// alone, and an entry of any other package cannot change it; its object may even be one the sprint created, absent
+// at <base>, so the entry is skipped, not resolved.
+func goldenCoveredEntries(entries []goRename, module string, dirs []string) []goRename {
+	covered := map[string]bool{}
+	for _, dir := range dirs {
+		covered[path.Join(module, dir)] = true
+	}
+	return slices.DeleteFunc(entries, func(g goRename) bool { return !covered[g.pkg] })
 }
 
 // sidecarRenameMap builds a rename map whose go entries are the sidecar's go entries, every row's in file order,

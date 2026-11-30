@@ -337,8 +337,8 @@ type otherFilesJudgement struct {
 }
 
 // judgeOtherFiles examines each path of the union of both sides' changed lists by the one rule changedFileRule picks:
-// rule T and rule J compared, the Python-owned and golden-not-in-text kinds refused, a .md listed as read, the map
-// itself passed, and rules N, G and R (not built yet) refused, so nothing passes unjudged. The unpaired added or
+// rules T, J and N compared, the Python-owned and golden-not-in-text kinds refused, a .md listed as read, the map
+// itself passed, and rules G and R (not built yet) refused, so nothing passes unjudged. The unpaired added or
 // deleted paths are refused first.
 func judgeOtherFiles(before, after side, m *renameMap) otherFilesJudgement {
 	changed := slices.Compact(slices.Sorted(slices.Values(slices.Concat(before.changed, after.changed))))
@@ -356,12 +356,9 @@ func judgeOtherFiles(before, after side, m *renameMap) otherFilesJudgement {
 	return j
 }
 
-// notBuiltRule names the §2.9 rule the core does not build yet for kind, one of rules N, G and R.
+// notBuiltRule names the §2.9 rule the core does not build yet for kind, rule G or rule R.
 func notBuiltRule(kind changedFileKind) string {
-	switch kind {
-	case changedFileRuleN:
-		return "N"
-	case changedFileRuleG:
+	if kind == changedFileRuleG {
 		return "G"
 	}
 	return "R"
@@ -372,8 +369,8 @@ func (j *otherFilesJudgement) judge(p string, kind changedFileKind, before, afte
 	if kind == changedFileGoCompare || kind == changedFileTheMap || !j.loaded(p, before, after) || j.uncompared(p, kind) {
 		return
 	}
-	beforeBytes, inBefore := before.files[p]
-	afterBytes, inAfter := after.files[p]
+	_, inBefore := before.files[p]
+	_, inAfter := after.files[p]
 	switch {
 	case !inBefore || !inAfter:
 		if isPairedPath(p, m, pathMoveFrom) || isPairedPath(p, m, pathMoveTo) {
@@ -381,17 +378,26 @@ func (j *otherFilesJudgement) judge(p string, kind changedFileKind, before, afte
 				"non-Go file yet")
 		}
 		// an unpaired added or deleted path is refused by unpairedPaths
-	case kind == changedFileRuleJ:
-		differ, refused := compareRuleJ(p, beforeBytes, afterBytes, m, pathFormsAnchor{before.module, before.tracked})
-		j.differ, j.refused = append(j.differ, differ...), append(j.refused, refused...)
-	default: // rule T
-		differ, refused := compareRuleT(p, beforeBytes, afterBytes, m)
+	default:
+		differ, refused := compareOtherFile(p, kind, before, after, m)
 		j.differ, j.refused = append(j.differ, differ...), append(j.refused, refused...)
 	}
 }
 
+// compareOtherFile compares one changed path present at both sides by its rule: J, N, or else T.
+func compareOtherFile(p string, kind changedFileKind, before, after side, m *renameMap) (differ, refused []string) {
+	beforeBytes, afterBytes := before.files[p], after.files[p]
+	switch kind {
+	case changedFileRuleJ:
+		return compareRuleJ(p, beforeBytes, afterBytes, m, pathFormsAnchor{before.module, before.tracked})
+	case changedFileRuleN:
+		return judgeNets(beforeBytes, afterBytes, before, after, m)
+	}
+	return compareRuleT(p, beforeBytes, afterBytes, m)
+}
+
 // uncompared records the kinds judged without comparing bytes (a read line or a refusal) and reports whether kind
-// was one; rules T and J are not.
+// was one; rules T, J and N are not.
 func (j *otherFilesJudgement) uncompared(p string, kind changedFileKind) bool {
 	switch kind {
 	case changedFileReadByReviewers:
@@ -400,7 +406,7 @@ func (j *otherFilesJudgement) uncompared(p string, kind changedFileKind) bool {
 		j.refused = append(j.refused, pythonOwnedRefusal(p))
 	case changedFileGoldenNotInText:
 		j.refused = append(j.refused, goldenNotInTextRefusal(p))
-	case changedFileRuleN, changedFileRuleG, changedFileRuleR:
+	case changedFileRuleG, changedFileRuleR:
 		j.refused = append(j.refused, p+": rule "+notBuiltRule(kind)+" is not built yet; the proof cannot judge this file")
 	default:
 		return false

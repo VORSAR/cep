@@ -340,3 +340,29 @@ func TestRenamedLiteralTwiceOnItsLineRefused(t *testing.T) {
 	checkRuleT(t, regenPath, before, after, m, nil,
 		[]string{`literals[0]: "fresh_run" occurs 2 times at ` + regenPath + ":2"})
 }
+
+// TestPathFormsNetsPkgBareSubstituted: a net's pkg and file are repo-relative paths by the nets schema, so a bare
+// value equal to a packages entry's from, or starting from/, takes its to; the find text keeps a bare path as is.
+func TestPathFormsNetsPkgBareSubstituted(t *testing.T) {
+	t.Parallel()
+	m := &renameMap{packages: []pathMove{{from: "internal/plan", to: "internal/planner"}, {from: "io", to: "connect"}}}
+	anchor := pathFormsAnchor{module: lawModule}
+	for _, c := range []struct{ field, value, want string }{
+		{"pkg", "internal/plan", "internal/planner"},
+		{"pkg", "internal/plan/sub", "internal/planner/sub"},
+		{"pkg", "internal/planning", "internal/planning"},
+		{"pkg", "io", "connect"},
+		{"file", "internal/plan/state.go", "internal/planner/state.go"},
+		{"find", "io", "io"},
+		{"find", "internal/plan", "internal/plan"},
+		{"replace", "io/kafka", "io/kafka"},
+		{"guards", "internal/plan", "internal/plan"},
+	} {
+		if got := applyNetsFieldPathForms(c.field, c.value, m, anchor); got != c.want {
+			t.Errorf("applyNetsFieldPathForms(%q, %q) = %q, want %q", c.field, c.value, got, c.want)
+		}
+	}
+	if got := applyPathForms(netsFile, "internal/plan", m, lawModule, nil); got != "internal/plan" {
+		t.Errorf("applyPathForms(nets.json, internal/plan) = %q, want it unchanged for the whole file", got)
+	}
+}

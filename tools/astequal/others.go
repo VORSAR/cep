@@ -136,6 +136,23 @@ func applyPathForms(file, value string, m *renameMap, module string, trackedBefo
 	return value
 }
 
+// applyNetsFieldPathForms applies the path forms to one string field of a net in gate/nets.json. A
+// net's pkg and file are repo-relative paths by the nets schema, so when applyPathForms leaves them
+// as they are, a bare value equal to a packages entry's from, or starting from/, takes its to; every
+// other field (find, replace, patch, guards) takes applyPathForms alone.
+func applyNetsFieldPathForms(field, value string, m *renameMap, anchor pathFormsAnchor) string {
+	moved := applyPathForms(netsFile, value, m, anchor.module, anchor.trackedBefore)
+	if moved != value || (field != "pkg" && field != "file") {
+		return moved
+	}
+	for _, move := range m.packages {
+		if rest, ok := strings.CutPrefix(value, move.from); ok && (rest == "" || rest[0] == '/') {
+			return move.to + rest
+		}
+	}
+	return value
+}
+
 // applyFileForms substitutes a files entry: the path whole or followed by '/', ':' or '#'; for a
 // .py file also its dotted module whole or followed by '.'.
 func applyFileForms(value string, move pathMove) (string, bool) {
