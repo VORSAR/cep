@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "commit": "refactor(text): IngestFlags -> HasInvisibles",
+ "go": [
+  {
+   "pkg": "github.com/vorsar/cep/internal/text",
+   "object": "IngestFlags",
+   "to": "HasInvisibles"
+  }
+ ],
+ "kept": [
+  {
+   "file": "gate/runner/law.py",
+   "line": 722,
+   "index": 1,
+   "text": "\"id\""
+  },
+  {
+   "file": "gate/nets.json",
+   "net": "<id>",
+   "field": "replace",
+   "index": 0,
+   "context": "…start = time.monotonic()…"
+  }
+ ],
+ "scan": [
+  "gate/proofs/drivers/test_api_planted.py"
+ ]
+}

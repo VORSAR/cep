@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "commit": "refactor: io -> cepio",
+ "packages": [
+  {
+   "from": "io",
+   "to": "cepio"
+  }
+ ],
+ "literals": [
+  {
+   "file": "gate/proofs/drivers/test_api_planted.py",
+   "from": "io/",
+   "to": "cepio/"
+  }
+ ]
+}

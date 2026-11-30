@@ -1,0 +1,15 @@
+{
+ "schema": 1,
+ "commit": "refactor(text): IngestFlags -> HasInvisibles",
+ "go": [
+  {
+   "pkg": "github.com/vorsar/cep/internal/text",
+   "object": "IngestFlags",
+   "to": "HasInvisibles"
+  }
+ ],
+ "checked": [
+  "docs/sprints/s1-1c-7-record.md",
+  "docs/sprints/s1-1c-7-record.md"
+ ]
+}

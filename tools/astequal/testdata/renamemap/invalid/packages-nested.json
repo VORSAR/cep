@@ -1,0 +1,10 @@
+{
+ "schema": 1,
+ "commit": "refactor: move",
+ "packages": [
+  {
+   "from": "io",
+   "to": "io/x"
+  }
+ ]
+}

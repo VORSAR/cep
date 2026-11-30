@@ -1,0 +1,11 @@
+{
+ "schema": 1,
+ "commit": "refactor(gate): tail",
+ "py": [
+  {
+   "module": "gate.bench.mutate",
+   "object": "tail",
+   "to": "class"
+  }
+ ]
+}

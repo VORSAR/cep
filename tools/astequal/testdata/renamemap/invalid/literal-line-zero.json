@@ -1,0 +1,19 @@
+{
+ "schema": 1,
+ "commit": "refactor(text): IngestFlags -> HasInvisibles",
+ "go": [
+  {
+   "pkg": "github.com/vorsar/cep/internal/text",
+   "object": "IngestFlags",
+   "to": "HasInvisibles"
+  }
+ ],
+ "literals": [
+  {
+   "file": "internal/parser/parseerror.go",
+   "line": 0,
+   "from": "\"PosElem\"",
+   "to": "\"PositiveElem\""
+  }
+ ]
+}

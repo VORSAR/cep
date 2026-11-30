@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "commit": "refactor(text): IngestFlags -> HasInvisibles",
+ "go": [
+  {
+   "pkg": "github.com/vorsar/cep/internal/text",
+   "object": "IngestFlags",
+   "to": "HasInvisibles"
+  }
+ ],
+ "literals": [
+  {
+   "file": "gate/baseline/tests/test_regen.py",
+   "line": 43,
+   "from": "\"fresh_run\"",
+   "to": "\"fresh\""
+  },
+  {
+   "file": "gate/baseline/tests/test_regen.py",
+   "line": 302,
+   "from": "\"fresh_run\"",
+   "to": "\"fresh\""
+  }
+ ]
+}

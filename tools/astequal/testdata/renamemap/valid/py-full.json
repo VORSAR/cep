@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "commit": "refactor(gate): bench names",
+ "py": [
+  {
+   "module": "gate.bench.mutate",
+   "object": "tail",
+   "to": "output_tails"
+  },
+  {
+   "module": "gate.bench.compare",
+   "object": "Allocs.count",
+   "to": "allocs_per_op"
+  },
+  {
+   "module": "gate.bench.escapes",
+   "object": "check#old",
+   "to": "heap_before"
+  }
+ ],
+ "files": [
+  {
+   "from": "gate/bench/gorun.py",
+   "to": "gate/bench/proc.py"
+  }
+ ],
+ "literals": [
+  {
+   "file": "gate/bench/tests/test_nets.py",
+   "from": "\"gorun\"",
+   "to": "\"proc\""
+  }
+ ],
+ "checked": [
+  "docs/sprints/s1-1c-7-record.md"
+ ]
+}
