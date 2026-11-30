@@ -1,15 +1,13 @@
 package main
 
 import (
-	"bytes"
-	"cmp"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"maps"
-	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,6 +40,8 @@ type side struct {
 	module string
 	// changed are the repo-relative paths git diff names between the two sides (renames off), both sides' names.
 	changed []string
+	// tracked holds every path git tracks at this revision; the path forms anchor to the before side's (§2.9).
+	tracked map[string]bool
 }
 
 // verdict is the core's answer. Exit 2 when refused is non-empty, else 1 when differ is non-empty, else 0.
@@ -53,7 +53,9 @@ type verdict struct {
 	// linked holds "linked <before key> -> <to>": renames the core derived (P2, P3), printed with exit 0 too.
 	linked []string
 	// checked holds "checked <path>:<line>: <old spelling>": leftover hits in checked files, printed, never refused.
-	checked                       []string
+	checked []string
+	// read holds "read by the reviewers: <path>": changed .md files, listed and never compared (§2.9).
+	read                          []string
 	files, decls, idents, renamed int
 }
 
@@ -288,9 +290,11 @@ func structPath(st *types.Struct, field *types.Var) string {
 const nothingComparedRefusal = "the map renames Go objects but no .go file differs between the sides; " +
 	"nothing was compared"
 
-// compareRenamed is design note §2.3's core: both sides type-checked with one file set; the refusals (resolution,
-// scope, reflective, nothing compared); then the compared files' identifiers rewritten to their symbolic keys, the
-// before side's under the map, and the two canonical forms compared (§2.4 item 4). A type error is the error.
+// compareRenamed is design note §2.3's core: both sides type-checked with one file set; the refusals in order
+// (resolution, scope, link, reflective, nothing compared, the Go literals, every other changed file), any of which
+// stops it; then the listed Go literals applied to the before side, the compared files' identifiers rewritten to
+// their symbolic keys, the before side's under the map, and the two canonical forms compared (§2.4 item 4), the
+// other files' differing lines and read lines joining the verdict. A type error is the error.
 func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verdict, error) {
 	bc, err := checkSide(before, fset)
 	if err != nil {
@@ -303,198 +307,119 @@ func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verd
 	targets, refused := bc.resolve(m)
 	spellings := newSpellings(targets, m)
 	refused = append(refused, scopeRefusals(bc, m, targets, spellings)...)
+	linkRefused, linked := linkRefusals(bc, ac, m, targets, spellings)
+	refused = append(refused, linkRefused...)
 	refused = append(refused, reflectiveRefusals(bc, before.module, m, targets)...)
 	if len(m.goNames) > 0 && !goFileDiffers(before, after) {
 		refused = append(refused, nothingComparedRefusal)
 	}
+	literals, literalRefused := locateGoLiterals(bc, before, m)
+	others := judgeOtherFiles(before, after, m)
+	refused = append(append(refused, literalRefused...), others.refused...)
 	if len(refused) > 0 {
 		return verdict{refused: refused}, nil
 	}
-	dirs := comparedPackageDirs(bc, slices.Concat(before.changed, after.changed), targets)
-	b := rewriteToSymbolicKeys(bc, newSymbolicKeyer(bc, spellings), dirs)
-	a := rewriteToSymbolicKeys(ac, newSymbolicKeyer(ac, map[string]string{}), dirs)
-	differ, decls := compareCanon(b.canonicalForm(before), a.canonicalForm(after))
-	v := verdict{decls: decls, idents: len(a.spelled), renamed: len(targets)}
-	v.files = len(slices.Compact(slices.Sorted(slices.Values(slices.Concat(b.names, a.names)))))
-	for _, key := range differ {
-		v.differ = append(v.differ, key+" differs")
-		v.differ = append(v.differ, renamedIdentifierLines(fset, b, a, key)...)
-	}
+	applyGoLiterals(literals)
+	v := compareRewritten(typedSides{before, after, bc, ac}, targets, spellings)
+	v.differ = append(v.differ, others.differ...)
+	v.linked, v.read = linked, others.read
 	return v, nil
 }
 
-// goFileDiffers reports whether a .go path the sides' changed lists name is on one side only or differs in bytes.
-func goFileDiffers(before, after side) bool {
-	for _, p := range slices.Concat(before.changed, after.changed) {
-		b, inBefore := before.files[p]
-		a, inAfter := after.files[p]
-		if strings.HasSuffix(p, ".go") && (inBefore != inAfter || !bytes.Equal(b, a)) {
-			return true
-		}
-	}
-	return false
+// renameMapDir is where the maps live (design note §1.1); renameMapName is §1.1's pattern for a map's file name.
+const renameMapDir = "docs/sprints/s1-1c-12-renames/"
+
+var renameMapName = regexp.MustCompile(`^(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json$`)
+
+// otherFilesJudgement is §2.9 over every changed path that is not a compared Go file of the main module.
+type otherFilesJudgement struct {
+	refused, differ, read []string
 }
 
-// comparedPackageDirs is §2.4 item 4's set: each directory holding a changed .go file or a unit that declares a
-// renamed object or imports, through any units, a package that does (DA-1: an importer's binding can change).
-func comparedPackageDirs(bc *checkedSide, changed []string, targets []target) map[string]bool {
-	dirs := map[string]bool{}
+// judgeOtherFiles examines each path of the union of both sides' changed lists by the one rule changedFileRule picks:
+// rule T and rule J compared, the Python-owned and golden-not-in-text kinds refused, a .md listed as read, the map
+// itself passed, and rules N, G and R (not built yet) refused, so nothing passes unjudged. The unpaired added or
+// deleted paths are refused first.
+func judgeOtherFiles(before, after side, m *renameMap) otherFilesJudgement {
+	changed := slices.Compact(slices.Sorted(slices.Values(slices.Concat(before.changed, after.changed))))
+	mapPath := ""
 	for _, p := range changed {
-		if strings.HasSuffix(p, ".go") {
-			dirs[path.Dir(p)] = true
+		if rest, ok := strings.CutPrefix(p, renameMapDir); ok && renameMapName.MatchString(rest) {
+			mapPath = p
+			break
 		}
 	}
-	declaring := map[string]bool{}
-	for _, tg := range targets {
-		declaring[tg.obj.Pkg().Path()] = true
+	j := otherFilesJudgement{refused: unpairedPaths(before.changed, after.changed, m, mapPath)}
+	for _, p := range changed {
+		j.judge(p, changedFileRule(p, m, mapPath), before, after, m)
 	}
-	reaches := map[*types.Package]bool{} // a unit's package → declares a renamed object or imports one that reaches it
-	for _, cu := range bc.units {        // imports first: checkSide's order
-		reached := declaring[cu.unit.path] || slices.ContainsFunc(cu.pkg.Imports(), func(imported *types.Package) bool {
-			return reaches[imported]
-		})
-		reaches[cu.pkg] = reached
-		for _, f := range cu.unit.files {
-			dirs[path.Dir(f)] = dirs[path.Dir(f)] || reached
-		}
-	}
-	return dirs
+	return j
 }
 
-// rewrittenSide is one side's compared files after every identifier was set to its object's symbolic key.
-type rewrittenSide struct {
-	side    *checkedSide
-	names   []string              // the compared files, sorted
-	spelled map[*ast.Ident]string // each rewritten identifier → its spelling before the rewrite
-	decls   map[string]ast.Node   // a canonical declaration key → its declaration or spec
+// notBuiltRule names the §2.9 rule the core does not build yet for kind, one of rules N, G and R.
+func notBuiltRule(kind changedFileKind) string {
+	switch kind {
+	case changedFileRuleN:
+		return "N"
+	case changedFileRuleG:
+		return "G"
+	}
+	return "R"
 }
 
-// rewriteToSymbolicKeys sets each identifier of the files in dirs to its object's key (Defs, else Uses, of the first
-// unit compiling the file), a type switch's symbol to typeSwitchSymbolKey; one with no object (the package clause,
-// _) and the predeclared iota (decls.go's usesIota reads it) keep their spelling. Keys are computed before any change.
-func rewriteToSymbolicKeys(c *checkedSide, k *symbolicKeyer, dirs map[string]bool) *rewrittenSide {
-	r := &rewrittenSide{side: c, spelled: map[*ast.Ident]string{}, decls: map[string]ast.Node{}}
-	iota := types.Universe.Lookup("iota")
-	keyed := map[*ast.Ident]string{}
-	for _, name := range slices.Sorted(maps.Keys(c.files)) {
-		if !dirs[path.Dir(name)] {
-			continue
-		}
-		r.names = append(r.names, name)
-		info := c.infoFor(name)
-		ast.Inspect(c.files[name], func(n ast.Node) bool {
-			id, ok := n.(*ast.Ident)
-			if !ok || id.Name == "_" {
-				return true
-			}
-			obj := info.Defs[id]
-			if obj == nil {
-				obj = info.Uses[id]
-			}
-			switch {
-			case obj == nil:
-				if key := k.typeSwitchSymbolKey(id); key != "" {
-					keyed[id] = key
-				}
-			case obj != iota:
-				keyed[id] = k.key(obj)
-			}
-			return true
-		})
+// judge examines one changed path by its kind.
+func (j *otherFilesJudgement) judge(p string, kind changedFileKind, before, after side, m *renameMap) {
+	if kind == changedFileGoCompare || kind == changedFileTheMap || !j.loaded(p, before, after) || j.uncompared(p, kind) {
+		return
 	}
-	for id, key := range keyed {
-		r.spelled[id], id.Name = id.Name, key
-	}
-	r.indexDecls()
-	return r
-}
-
-// indexDecls maps each canonical declaration key of the compared files to its node, keyed as sideState.parsed does.
-func (r *rewrittenSide) indexDecls() {
-	states := map[string]*pkgState{}
-	for _, name := range r.names {
-		file := r.side.files[name]
-		build, _ := fileDirectives(file)
-		ctx := fileContext(name, file.Name.Name, build)
-		if states[ctx] == nil {
-			states[ctx] = &pkgState{}
+	beforeBytes, inBefore := before.files[p]
+	afterBytes, inAfter := after.files[p]
+	switch {
+	case !inBefore || !inAfter:
+		if isPairedPath(p, m, pathMoveFrom) || isPairedPath(p, m, pathMoveTo) {
+			j.refused = append(j.refused, p+" is moved by files or packages; the proof cannot judge a moved "+
+				"non-Go file yet")
 		}
-		for _, decl := range file.Decls {
-			for _, it := range declItems(decl, states[ctx]) {
-				key := ctx + ": " + it.key
-				for n := 2; r.decls[key] != nil; n++ {
-					key = ctx + ": " + it.key + "#dup" + strconv.Itoa(n)
-				}
-				r.decls[key] = declNodeAt(decl, it.pos)
-			}
-		}
+		// an unpaired added or deleted path is refused by unpairedPaths
+	case kind == changedFileRuleJ:
+		differ, refused := compareRuleJ(p, beforeBytes, afterBytes, m, pathFormsAnchor{before.module, before.tracked})
+		j.differ, j.refused = append(j.differ, differ...), append(j.refused, refused...)
+	default: // rule T
+		differ, refused := compareRuleT(p, beforeBytes, afterBytes, m)
+		j.differ, j.refused = append(j.differ, differ...), append(j.refused, refused...)
 	}
 }
 
-// declNodeAt is the node the item at pos keys: a spec (the first one's item is at the GenDecl's position), else decl.
-func declNodeAt(decl ast.Decl, pos token.Pos) ast.Node {
-	if d, ok := decl.(*ast.GenDecl); ok {
-		for i, s := range d.Specs {
-			if s.Pos() == pos || (i == 0 && d.Pos() == pos) {
-				return s
-			}
-		}
+// uncompared records the kinds judged without comparing bytes (a read line or a refusal) and reports whether kind
+// was one; rules T and J are not.
+func (j *otherFilesJudgement) uncompared(p string, kind changedFileKind) bool {
+	switch kind {
+	case changedFileReadByReviewers:
+		j.read = append(j.read, "read by the reviewers: "+p)
+	case changedFilePythonOwned:
+		j.refused = append(j.refused, pythonOwnedRefusal(p))
+	case changedFileGoldenNotInText:
+		j.refused = append(j.refused, goldenNotInTextRefusal(p))
+	case changedFileRuleN, changedFileRuleG, changedFileRuleR:
+		j.refused = append(j.refused, p+": rule "+notBuiltRule(kind)+" is not built yet; the proof cannot judge this file")
+	default:
+		return false
 	}
-	return decl
+	return true
 }
 
-// canonicalForm feeds the rewritten files to a fresh sideState and finishes the heads and imports as canonical does.
-func (r *rewrittenSide) canonicalForm(s side) map[string]string {
-	st := &sideState{
-		out: map[string]string{}, states: map[string]*pkgState{},
-		heads: map[string]map[string]bool{}, imports: map[string]map[string]bool{},
-	}
-	for _, name := range r.names {
-		st.parsed(name, r.side.fset, r.side.files[name], len(s.files[name]))
-	}
-	for dir, h := range st.heads {
-		st.out[dir+headKey] = strings.Join(slices.Sorted(maps.Keys(h)), "\n")
-	}
-	for key, texts := range st.imports {
-		st.out[key] = strings.Join(slices.Sorted(maps.Keys(texts)), "\n")
-	}
-	return st.out
-}
-
-// renamedIdentifierLines walks a differing declaration's two rewritten trees in step: "<file:line:col>: <spelling>
-// resolves to <after key>, before <before key>" per differing identifier; a missing key or other shape gives none.
-func renamedIdentifierLines(fset *token.FileSet, b, a *rewrittenSide, key string) []string {
-	bNodes, aNodes := preorderNodes(b.decls[key]), preorderNodes(a.decls[key])
-	if len(bNodes) == 0 || len(bNodes) != len(aNodes) {
-		return nil
-	}
-	for i := range bNodes {
-		if fmt.Sprintf("%T", bNodes[i]) != fmt.Sprintf("%T", aNodes[i]) {
-			return nil
+// loaded reports whether p's bytes are in each side's files where the side tracks it; a missing side is refused.
+func (j *otherFilesJudgement) loaded(p string, before, after side) bool {
+	ok := true
+	for _, s := range []struct {
+		name  string
+		files map[string][]byte
+		has   bool
+	}{{"before", before.files, before.tracked[p]}, {"after", after.files, after.tracked[p]}} {
+		if _, in := s.files[p]; s.has && !in {
+			j.refused = append(j.refused, p+" changed but its bytes were not loaded at the "+s.name+" side")
+			ok = false
 		}
 	}
-	var lines []string
-	for i := range bNodes {
-		bID, isIdent := bNodes[i].(*ast.Ident)
-		if aID, _ := aNodes[i].(*ast.Ident); isIdent && bID.Name != aID.Name {
-			lines = append(lines, fmt.Sprintf("%s: %s resolves to %s, before %s",
-				fset.Position(aID.Pos()), cmp.Or(a.spelled[aID], aID.Name), aID.Name, bID.Name))
-		}
-	}
-	return lines
-}
-
-// preorderNodes lists n's nodes in ast.Inspect's order; nil gives none.
-func preorderNodes(n ast.Node) []ast.Node {
-	if n == nil {
-		return nil
-	}
-	var nodes []ast.Node
-	ast.Inspect(n, func(c ast.Node) bool {
-		if c != nil {
-			nodes = append(nodes, c)
-		}
-		return true
-	})
-	return nodes
+	return ok
 }
