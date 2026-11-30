@@ -9,6 +9,7 @@ token.IsIdentifier), an upper-case first letter and the quoting of a message's %
 tables."""
 
 import ast
+import builtins
 import dataclasses
 import json.decoder
 import keyword
@@ -1093,9 +1094,26 @@ def _resolve_scoped(module: PyModule, scope: tuple[str, ...]) -> Binding | None:
     return Binding(module.module, parent_scope, name) if bound else None
 
 
+def _redefined_prefix(top: symtable.SymbolTable, scope: tuple[str, ...]) -> tuple[str, int]:
+    """The first prefix of a scope path whose last element names more than one def or class in its scope (a property
+    getter and its setter, a redefined function), with that count; ("", 0) when there is none."""
+    table = top
+    for i, name in enumerate(scope):
+        found = _named_children(table, name)
+        if len(found) > 1:
+            return ".".join(scope[: i + 1]), len(found)
+        if not found:
+            break
+        table = found[0]
+    return "", 0
+
+
 def _resolve_local(module: PyModule, entry: PyRename) -> tuple[Binding | None, str]:
     """<scope path>#local[@k]: the binding, or the refusal (without its py[<i>]: prefix)."""
     path = entry.path
+    redefined, times = _redefined_prefix(module.table, path.scope)
+    if times:
+        return None, f"{redefined} is defined {times} times; a local of it cannot be named"
     function = _scope_table(module.table, path.scope)
     if function is None or function.get_type() != symtable.SymbolTableType.FUNCTION or path.member:
         return None, ""
@@ -1158,3 +1176,283 @@ def binding_key(index: dict[str, PyModule], binding: Binding, spellings: dict[Bi
         if any(spellings.get(dataclasses.replace(local, name=n), n) == spelled for n in names):
             ordinal += 1
     return f"{binding.module}:{'.'.join(path)}#{spelled}@{ordinal}"
+
+
+# Every name a module refers to, resolved to its binding (design note §3.3), and a module-qualified attribute resolved
+# through its import (§3.4 step 1).
+
+
+@dataclasses.dataclass(frozen=True, order=True)
+class RepoModule:
+    """A tracked module (or a package prefix of one) a name is bound to by an import."""
+
+    module: str
+
+
+@dataclasses.dataclass(frozen=True, order=True)
+class Unresolved:
+    """A name with no repo binding, kept under its spelling: kind "builtin" (a builtins name the module does not
+    bind), "external" (bound by an import of a module outside the repo, or of a name a repo module does not bind),
+    "type parameter" (a PEP 695 type parameter) or "unbound" (bound nowhere: __file__, a name no scope binds)."""
+
+    spelling: str
+    kind: str
+
+
+type Reference = Binding | RepoModule | Unresolved
+
+
+@dataclasses.dataclass(frozen=True)
+class _Frame:
+    """One scope of the walk: its table; the scope path and the table of its owner (the nearest def, class or module;
+    a generator expression or lambda belongs to the function, class or module it sits in); and its holder (0 a def's
+    own scope, 1… a generator-expression or lambda child scope in _binding_scopes order, -1 a class or the module)."""
+
+    table: symtable.SymbolTable
+    path: tuple[str, ...]
+    owner: symtable.SymbolTable
+    holder: int
+
+
+def _lookup(table: symtable.SymbolTable, name: str) -> symtable.Symbol | None:
+    try:
+        return table.lookup(name)
+    except KeyError:
+        return None
+
+
+def _is_repo_module(index: dict[str, PyModule], name: str) -> bool:
+    return name in index or any(m.startswith(name + ".") for m in index)
+
+
+class _ReferenceWalk:
+    """One module's tree walked in step with its symbol table: each def, class, lambda and generator expression
+    matched to its child table by (name, line) in source order; decorators, defaults, base classes and a generator's
+    first iterable visited in the enclosing scope; annotations (evaluated lazily in annotation scopes under 3.15)
+    resolved from the scope they are written in."""
+
+    def __init__(self, index: dict[str, PyModule], module: PyModule) -> None:
+        self.index = index
+        self.module = module
+        self.top = _Frame(module.table, (), module.table, -1)
+        self.names: list[tuple[ast.Name, tuple[_Frame, ...], bool]] = []
+        self.attributes: list[ast.Attribute] = []
+        self.imports: dict[tuple[int, str], list[Reference]] = {}
+        self.matched: set[int] = set()
+        self.holders: dict[int, dict[int, int]] = {}
+
+    def walk(self, node: ast.AST, frames: tuple[_Frame, ...]) -> None:
+        match node:
+            case ast.FunctionDef() | ast.AsyncFunctionDef():
+                self._function(node, frames)
+            case ast.ClassDef():
+                self._class(node, frames)
+            case ast.Lambda():
+                self._signature(node.args, frames)
+                frame = self._child_frame(node, "<lambda>", frames)
+                self.walk(node.body, (*frames, frame))
+            case ast.GeneratorExp():
+                self.walk(node.generators[0].iter, frames)
+                frame = self._child_frame(node, "<genexpr>", frames)
+                inner = (*frames, frame)
+                first = node.generators[0]
+                for part in (node.elt, first.target, *first.ifs, *node.generators[1:]):
+                    self.walk(part, inner)
+            case ast.AnnAssign():
+                self.walk(node.target, frames)
+                self._annotation(node.annotation, frames)
+                if node.value is not None:
+                    self.walk(node.value, frames)
+            case ast.Import() | ast.ImportFrom():
+                self._import(node, frames[-1])
+            case ast.Name():
+                self.names.append((node, frames, False))
+            case ast.Attribute():
+                self.attributes.append(node)
+                self.walk(node.value, frames)
+            case _:
+                for child in ast.iter_child_nodes(node):
+                    self.walk(child, frames)
+
+    def _function(self, node: ast.FunctionDef | ast.AsyncFunctionDef, frames: tuple[_Frame, ...]) -> None:
+        for decorator in node.decorator_list:
+            self.walk(decorator, frames)
+        self._signature(node.args, frames)
+        frames = self._type_parameters(node, frames)
+        arguments = node.args
+        for argument in (*arguments.posonlyargs, *arguments.args, arguments.vararg, *arguments.kwonlyargs):
+            if argument is not None and argument.annotation is not None:
+                self._annotation(argument.annotation, frames)
+        if arguments.kwarg is not None and arguments.kwarg.annotation is not None:
+            self._annotation(arguments.kwarg.annotation, frames)
+        if node.returns is not None:
+            self._annotation(node.returns, frames)
+        table = self._child(frames[-1].table, node.name, node.lineno, symtable.SymbolTableType.FUNCTION)
+        frame = _Frame(table, (*frames[-1].path, node.name), table, 0)
+        for statement in node.body:
+            self.walk(statement, (*frames, frame))
+
+    def _class(self, node: ast.ClassDef, frames: tuple[_Frame, ...]) -> None:
+        for decorator in node.decorator_list:
+            self.walk(decorator, frames)
+        frames = self._type_parameters(node, frames)
+        for part in (*node.bases, *node.keywords):
+            self.walk(part, frames)
+        table = self._child(frames[-1].table, node.name, node.lineno, symtable.SymbolTableType.CLASS)
+        frame = _Frame(table, (*frames[-1].path, node.name), table, -1)
+        for statement in node.body:
+            self.walk(statement, (*frames, frame))
+
+    def _type_parameters(
+        self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef, frames: tuple[_Frame, ...]
+    ) -> tuple[_Frame, ...]:
+        """A generic def or class (PEP 695): its type-parameter scope, which holds the def's or class's table and
+        encloses its annotations, bases and body."""
+        if not node.type_params:
+            return frames
+        parent = frames[-1]
+        table = self._child(parent.table, node.name, node.lineno, symtable.SymbolTableType.TYPE_PARAMETERS)
+        return (*frames, _Frame(table, parent.path, parent.owner, -1))
+
+    def _signature(self, arguments: ast.arguments, frames: tuple[_Frame, ...]) -> None:
+        for default in (*arguments.defaults, *arguments.kw_defaults):
+            if default is not None:
+                self.walk(default, frames)
+
+    def _annotation(self, node: ast.expr, frames: tuple[_Frame, ...]) -> None:
+        for part in ast.walk(node):
+            if isinstance(part, ast.Name):
+                self.names.append((part, frames, True))
+            elif isinstance(part, ast.Attribute):
+                self.attributes.append(part)
+
+    def _child(
+        self, table: symtable.SymbolTable, name: str, line: int, kind: symtable.SymbolTableType
+    ) -> symtable.SymbolTable:
+        """The first child table not yet matched that the node declares: its name, line and kind."""
+        for child in table.get_children():
+            if (
+                child.get_id() not in self.matched
+                and child.get_name() == name
+                and child.get_lineno() == line
+                and child.get_type() == kind
+            ):
+                self.matched.add(child.get_id())
+                return child
+        raise ValueError(f"{self.module.path}:{line}: no symbol table for {name}")
+
+    def _child_frame(self, node: ast.expr, name: str, frames: tuple[_Frame, ...]) -> _Frame:
+        parent = frames[-1]
+        table = self._child(parent.table, name, node.lineno, symtable.SymbolTableType.FUNCTION)
+        holders = self.holders.get(parent.owner.get_id())
+        if holders is None:
+            holders = {scope.get_id(): h for h, scope in enumerate(_binding_scopes(parent.owner))}
+            self.holders[parent.owner.get_id()] = holders
+        return _Frame(table, parent.path, parent.owner, holders[table.get_id()])
+
+    def _import(self, node: ast.Import | ast.ImportFrom, frame: _Frame) -> None:
+        for alias in node.names:
+            if alias.name == "*":
+                continue
+            if isinstance(node, ast.Import):
+                bound = alias.asname or alias.name.partition(".")[0]
+                target = alias.name if alias.asname else bound
+                reference: Reference = (
+                    RepoModule(target) if _is_repo_module(self.index, target) else Unresolved(bound, "external")
+                )
+            else:
+                bound = alias.asname or alias.name
+                reference = self._from_import(node, alias.name, bound)
+            self.imports.setdefault((frame.table.get_id(), bound), []).append(reference)
+
+    def _from_import(self, node: ast.ImportFrom, name: str, bound: str) -> Reference:
+        base = node.module or ""
+        if node.level:
+            package = self.module.module.split(".")
+            if not self.module.path.endswith("/__init__.py"):
+                package = package[:-1]
+            package = package[: len(package) - node.level + 1]
+            base = ".".join([*package, base] if base else package)
+        if f"{base}.{name}" in self.index:
+            return RepoModule(f"{base}.{name}")
+        source = self.index.get(base)
+        if source is not None and _resolve_scoped(source, (name,)) is not None:
+            return Binding(base, (), name)
+        return Unresolved(bound, "external")
+
+    def resolve(self, name: str, frames: tuple[_Frame, ...], annotation: bool) -> Reference:
+        frame = frames[-1]
+        symbol = _lookup(frame.table, name)
+        kind = frame.table.get_type()
+        if annotation:
+            # An annotation scope sees its class's namespace, then the enclosing functions, then the module.
+            if kind == symtable.SymbolTableType.CLASS and symbol is not None and symbol.is_local():
+                return self._bound(frame, name)
+            return self._enclosing(frames, name)
+        if symbol is None or kind == symtable.SymbolTableType.MODULE:
+            return self._global(name)
+        if kind == symtable.SymbolTableType.TYPE_PARAMETERS:
+            if symbol.is_local():
+                return Unresolved(name, "type parameter")
+        elif kind == symtable.SymbolTableType.CLASS:
+            if symbol.is_local():
+                return self._bound(frame, name)
+        elif symbol.is_parameter() or symbol.is_local():
+            return self._bound(frame, name)
+        if symbol.is_free() or symbol.is_nonlocal():
+            return self._enclosing(frames[:-1], name)
+        return self._global(name)
+
+    def _enclosing(self, frames: tuple[_Frame, ...], name: str) -> Reference:
+        """The nearest enclosing function scope that binds name; class scopes do not enclose."""
+        for frame in reversed(frames):
+            kind = frame.table.get_type()
+            if kind == symtable.SymbolTableType.MODULE:
+                break
+            symbol = _lookup(frame.table, name)
+            if kind == symtable.SymbolTableType.TYPE_PARAMETERS and symbol is not None and symbol.is_local():
+                return Unresolved(name, "type parameter")
+            if kind != symtable.SymbolTableType.FUNCTION or symbol is None:
+                continue
+            if symbol.is_parameter() or symbol.is_local():
+                return self._bound(frame, name)
+        return self._global(name)
+
+    def _global(self, name: str) -> Reference:
+        symbol = _lookup(self.module.table, name)
+        if symbol is not None and (
+            symbol.is_local() or symbol.is_assigned() or symbol.is_imported() or symbol.is_declared_global()
+        ):
+            return self._bound(self.top, name)
+        if hasattr(builtins, name):
+            return Unresolved(name, "builtin")
+        return Unresolved(name, "unbound")
+
+    def _bound(self, frame: _Frame, name: str) -> Reference:
+        """The binding name has in frame's scope: the import's target when one import binds it there."""
+        targets = self.imports.get((frame.table.get_id(), name), [])
+        if targets and all(t == targets[0] for t in targets):
+            return targets[0]
+        if frame.holder < 0 or (frame.holder == 0 and _named_children(frame.table, name)):
+            return Binding(self.module.module, frame.path, name)
+        return Binding(self.module.module, frame.path, name, frame.holder)
+
+
+def references(index: dict[str, PyModule], module: str) -> dict[ast.expr, Reference]:
+    """Every ast.Name of the module (load, store and delete) mapped to what it denotes: a Binding (a module-level name,
+    a class member, a nested def or class, or a parameter or local of a function with its holder), a RepoModule (a
+    name an import binds to a tracked module) or an Unresolved name. An ast.Attribute whose value is a Name bound to
+    a repo module M is mapped to M:attr when M binds attr at module level; any other attribute is absent."""
+    walker = _ReferenceWalk(index, index[module])
+    for statement in walker.module.tree.body:
+        walker.walk(statement, (walker.top,))
+    found: dict[ast.expr, Reference] = {}
+    for node, frames, annotation in walker.names:
+        found[node] = walker.resolve(node.id, frames, annotation)
+    for attribute in walker.attributes:
+        value = found.get(attribute.value)
+        if not isinstance(value, RepoModule) or value.module not in index:
+            continue
+        if _resolve_scoped(index[value.module], (attribute.attr,)) is not None:
+            found[attribute] = Binding(value.module, (), attribute.attr)
+    return found
