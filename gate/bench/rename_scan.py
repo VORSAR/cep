@@ -11,14 +11,14 @@ import json
 import posixpath
 import re
 
-from gate.bench import rename_nets, renamecheck
+from gate.bench import rename_nets, rename_pairing, renamecheck
 
 QUALIFIED = "qualified"  # a dotted path, an alias-qualified or class-qualified spelling, an old path or module
 DISTINCTIVE = "distinctive"  # an old spelling no other identifier token of the tracked Go and Python files shares
 STRING = "string"  # an old spelling other identifiers share: a hit only in its object's fixed set's strings and code
 WORD_RUN = re.compile(r"[A-Za-z0-9_]+")
 NETS_LINE = re.compile(r'^\s*"(?P<field>[A-Za-z_]+)":\s*(?P<value>".*")\s*,?\s*$')
-NAME_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 DRIVERS_DIR = "gate/proofs/drivers/"  # a driver naming a module's file or dotted path is in its objects' fixed sets
 JSON_STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"')
 JSON_KEY_END = re.compile(r"\s*:")
@@ -257,7 +257,7 @@ def _identifier_sites(tree: ast.Module, spelling: str) -> list[tuple[ast.AST, tu
         for spelled in _spelled_names(node):
             if spelled == spelling:
                 sites.append((node, path))
-        inner = (*path, node.name) if isinstance(node, NAME_DEFINITIONS) else path
+        inner = (*path, node.name) if isinstance(node, DEFINITIONS) else path
         for child in ast.iter_child_nodes(node):
             visit(child, inner)
 
@@ -455,7 +455,7 @@ class _KeptOccurrences:
             if kept.file != path or path == renamecheck.NETS_FILE:
                 continue
             if line_map is None:
-                line_map = kept_line_map(before, after)
+                line_map = rename_pairing.kept_line_map(before, after)
             after_line = line_map.get(kept.line)
             if after_line is None:
                 continue
@@ -492,63 +492,6 @@ class _KeptOccurrences:
             ):
                 return i
         return -1
-
-
-def kept_line_map(before: str, after: str) -> dict[int, int]:
-    """scankept.go's keptLineMap, the one line rule of both proofs' kept entries: each 1-based before line a longest
-    common subsequence of the two texts' lines keeps maps to its after line, and inside each changed block of equal
-    length on both sides its lines in order; a line of a changed block whose lengths differ maps to nothing."""
-    b, a = before.split("\n"), after.split("\n")
-    lines: dict[int, int] = {}
-    previous_before = previous_after = -1
-    for at_before, at_after in [*_line_pairs(b, a), (len(b), len(a))]:
-        gap = at_before - previous_before - 1
-        if gap == at_after - previous_after - 1:
-            for k in range(1, gap + 1):
-                lines[previous_before + k + 1] = previous_after + k + 1
-        if at_before < len(b):
-            lines[at_before + 1] = at_after + 1
-        previous_before, previous_after = at_before, at_after
-    return lines
-
-
-def _line_pairs(b: list[str], a: list[str]) -> list[tuple[int, int]]:
-    """linePairs: a longest common subsequence of the lines b and a as (before, after) index pairs, their common first
-    and last lines taken whole."""
-    prefix = 0
-    while prefix < len(b) and prefix < len(a) and b[prefix] == a[prefix]:
-        prefix += 1
-    suffix = 0
-    while suffix < len(b) - prefix and suffix < len(a) - prefix and b[-1 - suffix] == a[-1 - suffix]:
-        suffix += 1
-    pairs = [(i, i) for i in range(prefix)]
-    pairs += _common_line_pairs(b[prefix : len(b) - suffix], a[prefix : len(a) - suffix], prefix)
-    pairs += [(len(b) - k, len(a) - k) for k in range(suffix, 0, -1)]
-    return pairs
-
-
-def _common_line_pairs(b: list[str], a: list[str], base: int) -> list[tuple[int, int]]:
-    """commonLinePairs: a longest common subsequence of b and a as (before, after) index pairs offset by base, ties
-    broken as Go's (skip a before line first)."""
-    width = len(a) + 1
-    table = [0] * ((len(b) + 1) * width)
-    for i in range(len(b) - 1, -1, -1):
-        for j in range(len(a) - 1, -1, -1):
-            if b[i] == a[j]:
-                table[i * width + j] = table[(i + 1) * width + j + 1] + 1
-            else:
-                table[i * width + j] = max(table[(i + 1) * width + j], table[i * width + j + 1])
-    pairs: list[tuple[int, int]] = []
-    i = j = 0
-    while i < len(b) and j < len(a):
-        if b[i] == a[j]:
-            pairs.append((base + i, base + j))
-            i, j = i + 1, j + 1
-        elif table[(i + 1) * width + j] >= table[i * width + j + 1]:
-            i += 1
-        else:
-            j += 1
-    return pairs
 
 
 def _kept_token(

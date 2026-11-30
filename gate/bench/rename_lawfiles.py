@@ -11,9 +11,9 @@ refused where Go meets it, a number keeps its source text (1.0 is not 1), and ob
 import dataclasses
 import json
 import re
-from collections.abc import Callable, Collection
+from collections.abc import Collection
 
-from gate.bench import rename_strings, renamecheck
+from gate.bench import rename_pairing, renamecheck
 
 # The one file whose bare package directories and object keys take the path forms.
 IMPORT_RULES_FILE = "tools/importcheck/rules.json"
@@ -62,17 +62,12 @@ def _apply_file_forms(value: str, move: renamecheck.PathMove) -> str | None:
             return move.to + rest
     if not (move.from_.endswith(".py") and move.to.endswith(".py")):
         return None
-    dotted = dotted_module(move.from_)
+    dotted = rename_pairing.dotted_module(move.from_)
     if value.startswith(dotted):
         rest = value[len(dotted) :]
         if rest == "" or rest[0] == ".":
-            return dotted_module(move.to) + rest
+            return rename_pairing.dotted_module(move.to) + rest
     return None
-
-
-def dotted_module(path: str) -> str:
-    """A .py file's dotted module; a package's __init__.py is the package's dotted name."""
-    return path.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
 
 
 def _apply_package_forms(
@@ -112,36 +107,6 @@ def _names_tracked_path(path: str, tracked_before: Collection[str]) -> bool:
     if path in tracked_before:
         return True
     return any(tracked.startswith(path + "/") for tracked in tracked_before)
-
-
-def rename_pairs(rmap: renamecheck.RenameMap) -> dict[str, list[str]]:
-    """The token rule's old → new pairs (design note §2.8, others.go's renamePairs): each go and py entry's last
-    element and its to, each .py files move's differing dotted module parts, and each packages pair's differing path
-    elements. One old spelling may have several targets, each listed once in map order."""
-    pairs: dict[str, list[str]] = {}
-
-    def add(old: str, to: str) -> None:
-        if old != to and to not in pairs.setdefault(old, []):
-            pairs[old].append(to)
-
-    for entry in (*rmap.go, *rmap.py):
-        add(entry.path.last(), entry.to)
-    for move in rmap.files:
-        if move.from_.endswith(".py"):
-            _add_differing_elements(dotted_module(move.from_), dotted_module(move.to), ".", add)
-    for move in rmap.packages:
-        _add_differing_elements(move.from_, move.to, "/", add)
-    return pairs
-
-
-def _add_differing_elements(from_: str, to: str, separator: str, add: Callable[[str, str], None]) -> None:
-    """Add each element of from_ that differs from to's element at the same place, both split on separator; paths of
-    different lengths pair nothing."""
-    from_elements, to_elements = from_.split(separator), to.split(separator)
-    if len(from_elements) != len(to_elements):
-        return
-    for old, new in zip(from_elements, to_elements, strict=True):
-        add(old, new)
 
 
 # Rule J (lawfiles.go's compareRuleJ).
@@ -239,7 +204,7 @@ class _RuleJFile:
         original = _law_value_at(self.before, steps)
         if not isinstance(original, str):
             return not_found
-        start, count = _locate_in_law_value(original, edit.from_, edit.line)
+        start, count = locate_in_value(original, edit.from_, edit.line)
         after_value = _law_value_at(self.after, steps)
         if count == 0:
             return not_found
@@ -247,16 +212,16 @@ class _RuleJFile:
             return f"edits[{i}]: listed but {self.path} {edit.pointer} is unchanged"
         if count > 1:
             return f'edits[{i}]: "{edit.from_}" occurs {count} times in {self.path} {edit.pointer}; give its line'
-        if self.path_forms(original) == _replace_at(original, start, edit.from_, edit.to):
+        if self.path_forms(original) == replace_at(original, start, edit.from_, edit.to):
             return f"edits[{i}]: the path forms already make this change"
         current = _law_value_at(self.projected, steps)
         if not isinstance(current, str):
             current = ""
-        start, count = _locate_in_law_value(current, edit.from_, edit.line)
+        start, count = locate_in_value(current, edit.from_, edit.line)
         if count != 1:
             return not_found
-        edited = _replace_at(current, start, edit.from_, edit.to)
-        reason, is_rename = rename_strings.token_rule(current, edited, rename_pairs(self.rmap))
+        edited = replace_at(current, start, edit.from_, edit.to)
+        reason, is_rename = rename_pairing.token_rule(current, edited, rename_pairing.rename_pairs(self.rmap))
         if not is_rename:
             return f'edits[{i}]: "{edit.from_}" → "{edit.to}" is not a rename under this map ({reason})'
         self.projected = _set_law_value(self.projected, steps, edited)
@@ -288,7 +253,7 @@ class _RuleJFile:
         return [f"{self.path}: {pointer}: {law_json(before)} → {after_json}, want {projected_json}"]
 
 
-def _locate_in_law_value(value: str, from_: str, line: int) -> tuple[int, int]:
+def locate_in_value(value: str, from_: str, line: int) -> tuple[int, int]:
     """The start of from_'s first occurrence in value (counting only those starting on the 1-based line within value
     when line > 0) and the number of such occurrences, overlapping ones included."""
     start = count = 0
@@ -305,7 +270,7 @@ def _locate_in_law_value(value: str, from_: str, line: int) -> tuple[int, int]:
     return start, count
 
 
-def _replace_at(value: str, start: int, from_: str, to: str) -> str:
+def replace_at(value: str, start: int, from_: str, to: str) -> str:
     return value[:start] + to + value[start + len(from_) :]
 
 

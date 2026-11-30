@@ -91,7 +91,7 @@ def adm_stream_map(*edits: LawEdit) -> RenameMap:
     entry = GoRename(
         "github.com/vorsar/cep/internal/plan",
         "state.admStream",
-        renamecheck._parse_object("state.admStream"),
+        renamecheck.parse_object_path("state.admStream"),
         "admitStream",
     )
     return RenameMap(schema=1, commit="", go=(entry,), edits=tuple(edits))
@@ -419,7 +419,7 @@ PY_SOURCE_AFTER = PY_SOURCE_BEFORE.replace("def pending", "def waiting").replace
 
 
 def py_map(*edits: LawEdit) -> RenameMap:
-    entry = renamecheck.PyRename("gate.plan.drain", "pending", renamecheck._parse_object("pending"), "waiting")
+    entry = renamecheck.PyRename("gate.plan.drain", "pending", renamecheck.parse_object_path("pending"), "waiting")
     return RenameMap(schema=1, commit="", py=(entry,), edits=tuple(edits))
 
 

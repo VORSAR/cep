@@ -8,14 +8,14 @@ never compared."""
 import dataclasses
 import re
 
-from gate.bench import rename_lawfiles, rename_nets, rename_strings, renamecheck
+from gate.bench import rename_lawfiles, rename_nets, rename_pairing, rename_strings, renamecheck
 
 MAP_DIR = "docs/sprints/s1-1c-12-renames/"
 MAP_NAME = re.compile(r"(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json")
 NETS_FILE = "gate/nets.json"
 LAW_FILES = ("gate/law.json", "gate/registry.json", "tools/importcheck/rules.json")
 EXPORTS_GOLDEN = "api/exports.golden"
-MODULE_PATH = "github.com/vorsar/cep"
+GO_MODULE_PATH = "github.com/vorsar/cep"
 REPLACEMENT_CHARACTER = "\ufffd"
 
 # The kinds of §2.9's table a Python map meets.
@@ -48,7 +48,7 @@ def judge_other_files(
     refused = unpaired_paths(before, after, rmap, paths, map_path)
     differ: list[str] = []
     read: list[str] = []
-    anchor = rename_lawfiles.PathFormsAnchor(MODULE_PATH, frozenset(before))
+    anchor = rename_lawfiles.PathFormsAnchor(GO_MODULE_PATH, frozenset(before))
     for path in paths:
         kind = changed_file_rule(path, map_path)
         if kind != COMPARED and (not_utf8 := not_utf8_refusals(path, before, after)):
@@ -61,7 +61,7 @@ def judge_other_files(
             refused.append(f"{path}: a Python map cannot change it")
         elif kind == RULE_N and path in before and path in after:  # one side only: refused by unpaired_paths
             rule_differ, rule_refused = rename_nets.judge_nets(
-                before[path].encode(), after[path].encode(), before, after, rmap, MODULE_PATH
+                before[path].encode(), after[path].encode(), before, after, rmap, GO_MODULE_PATH
             )
             differ += rule_differ
             refused += rule_refused
@@ -130,7 +130,7 @@ def compare_rule_t(path: str, before: str, after: str, rmap: renamecheck.RenameM
     """Rule T (§2.9, §2.8 "Other-language files"): after must be before with path's literals entries applied, each
     located by its line or found once, each passing the token rule on the text between its quotes. Returns (the
     first differing after-side line, the exit-2 lines), as others.go's compareRuleT."""
-    pairs = rename_lawfiles.rename_pairs(rmap)
+    pairs = rename_pairing.rename_pairs(rmap)
     located: list[tuple[int, int, renamecheck.LiteralEdit]] = []
     refused: list[str] = []
     for i, literal in enumerate(rmap.literals):
@@ -142,7 +142,7 @@ def compare_rule_t(path: str, before: str, after: str, rmap: renamecheck.RenameM
             continue
         located.append((offset, i, literal))
         between = rename_strings.between_quotes
-        reason, ok = rename_strings.token_rule(between(literal.from_), between(literal.to), pairs)
+        reason, ok = rename_pairing.token_rule(between(literal.from_), between(literal.to), pairs)
         if not ok:
             refused.append(
                 f'literals[{i}]: "{literal.from_}" → "{literal.to}" is not a rename under this map ({reason})'

@@ -1,10 +1,6 @@
-"""The Python rename proof's strings (S1.1c-12 design note v4 §2.8, §3.6 "Strings"): the token rule, the string
-constants that spell an old name, and the kept strings a non-literal lookup could reach.
-
-The token rule gives the same verdict and the same reason as the Go reference, tools/astequal/tokenrule.go, for every
-input: the same three directive grammars (Go fmt, Python %, str.format), the same identifier slots, spacing compared
-exactly inside a format directive (the owner's decision of 2026-11-30, 2) and ignored between runs elsewhere (DA-9).
-"""
+"""The Python rename proof's strings (S1.1c-12 design note v4 §2.8, §3.6 "Strings"): the string constants that spell
+an old name, the literals entries the token rule (rename_pairing.py) judges, and the kept strings a non-literal lookup
+could reach."""
 
 import ast
 import dataclasses
@@ -12,15 +8,8 @@ import io
 import re
 import tokenize
 
-from gate.bench import rename_lawfiles, rename_scan, renamecheck
+from gate.bench import rename_pairing, rename_scan, renamecheck
 from gate.bench.rename_lookups import GETTER_FACTORIES, LOOKUP_BUILTINS
-
-# The format-directive grammars of design note §2.8 (NR-2).
-GO_FMT_FLAGS = "+-# 0"
-PYTHON_PERCENT_FLAGS = "#0- +"
-PYTHON_PERCENT_LENGTHS = "hlL"
-PYTHON_PERCENT_CONVERSIONS = "diouxXeEfFgGcrsa"
-SPACING_CHARACTERS = " \t\r\n"  # what DA-9 ignores between runs, outside format directives
 
 # The tokens that hold string text: a whole string or bytes token, or one constant part of an f-string or t-string.
 STRING_PART_TOKENS = frozenset({"STRING", "FSTRING_MIDDLE", "TSTRING_MIDDLE"})
@@ -33,311 +22,6 @@ KEPT_LOOKUP_REASON = "a kept string there could name the renamed object"
 EVERY_LINE = (1, 1 << 62)  # a bare scope's line range covering a whole module
 
 
-@dataclasses.dataclass(frozen=True)
-class _Span:
-    """A range [start, end) of a string."""
-
-    start: int
-    end: int
-
-
-@dataclasses.dataclass(frozen=True)
-class _Directive:
-    """One format directive's span and its identifier slot: the (key) of a Python %-directive or the field name of a
-    str.format field (empty, at 0, when it has none)."""
-
-    span: _Span
-    slot: _Span = _Span(0, 0)
-
-
-@dataclasses.dataclass(frozen=True)
-class _MarkedText:
-    """One side's decoded string and its format directives."""
-
-    text: str
-    directives: tuple[_Directive, ...]
-
-
-def token_rule(before: str, after: str, pairs: dict[str, list[str]]) -> tuple[str, bool]:
-    """The token rule of design note §2.8 (DA-3, NR-2, DA-9) on two decoded string values: after must be before with
-    identifier runs renamed by pairs (old run → its new runs) and nothing else changed but spaces, tabs and line
-    breaks between runs and outside format directives (inside one, as marked in either string, spacing must be equal
-    too). A differing run is refused after a backslash or anywhere inside a format directive, except wholly inside an
-    identifier slot. Returns ("", True) for a rename, else (the reason, False)."""
-    before_runs, before_texts = _split_identifier_runs(before)
-    after_runs, after_texts = _split_identifier_runs(after)
-    if len(before_runs) != len(after_runs):
-        return "runs differ in number", False
-    for b, a in zip(before_texts, after_texts, strict=True):
-        if _remove_spacing(before[b.start : b.end]) != _remove_spacing(after[a.start : a.end]):
-            return "text between runs differs", False
-    marked_before = _MarkedText(before, _mark_format_directives(before))
-    marked_after = _MarkedText(after, _mark_format_directives(after))
-    for b, a in zip(before_texts, after_texts, strict=True):
-        reason = _spacing_inside_directive_refusal(marked_before, marked_after, b, a)
-        if reason:
-            return reason, False
-    for b, a in zip(before_runs, after_runs, strict=True):
-        reason = _differing_run_refusal(marked_before, marked_after, b, a, pairs)
-        if reason:
-            return reason, False
-    return "", True
-
-
-def _differing_run_refusal(
-    before: _MarkedText, after: _MarkedText, b: _Span, a: _Span, pairs: dict[str, list[str]]
-) -> str:
-    """One run position: "" when the runs are equal, or differ as a pair of the map outside escapes and format
-    directives; else the reason."""
-    old_run, new_run = before.text[b.start : b.end], after.text[a.start : a.end]
-    if old_run == new_run:
-        return ""
-    if new_run not in pairs.get(old_run, ()):
-        return f"{old_run} → {new_run} is not a pair of the map"
-    if _is_after_backslash(before.text, b) or _is_after_backslash(after.text, a):
-        return "run after \\"
-    for side, run in ((before, b), (after, a)):
-        directive = _directive_enclosing_run(side.directives, run)
-        if directive is not None:
-            return "run inside a format directive " + side.text[directive.span.start : directive.span.end]
-    return ""
-
-
-def _spacing_inside_directive_refusal(before: _MarkedText, after: _MarkedText, b: _Span, a: _Span) -> str:
-    """Two texts between runs whose non-spacing characters are equal pair one to one, so their spacing gaps pair too;
-    a gap inside a format directive of either string must be equal character for character."""
-    bi, ai = b.start, a.start
-    while True:
-        before_gap = _Span(bi, _skip_characters_of(before.text, bi, SPACING_CHARACTERS))
-        after_gap = _Span(ai, _skip_characters_of(after.text, ai, SPACING_CHARACTERS))
-        if before.text[before_gap.start : before_gap.end] != after.text[after_gap.start : after_gap.end]:
-            for side, gap in ((before, before_gap), (after, after_gap)):
-                directive = _directive_holding_gap(side.directives, gap)
-                if directive is not None:
-                    span = directive.span
-                    return "text inside a format directive differs " + side.text[span.start : span.end]
-        if before_gap.end == b.end:
-            return ""
-        bi, ai = before_gap.end + 1, after_gap.end + 1
-
-
-def _directive_holding_gap(directives: tuple[_Directive, ...], gap: _Span) -> _Directive | None:
-    """The first directive that covers a character of the gap or, for an empty gap, holds the characters on both
-    sides of it."""
-    for d in directives:
-        if d.span.start < gap.end and gap.start < d.span.end:
-            return d
-    return None
-
-
-def _split_identifier_runs(s: str) -> tuple[list[_Span], list[_Span]]:
-    """The identifier runs ([A-Za-z_][A-Za-z0-9_]*) of s and the texts around them: one more text than runs."""
-    runs: list[_Span] = []
-    texts: list[_Span] = []
-    last = i = 0
-    while i < len(s):
-        if not _is_identifier_start(s[i]):
-            i += 1
-            continue
-        j = i + 1
-        while j < len(s) and (_is_identifier_start(s[j]) or "0" <= s[j] <= "9"):
-            j += 1
-        runs.append(_Span(i, j))
-        texts.append(_Span(last, i))
-        last = i = j
-    texts.append(_Span(last, len(s)))
-    return runs, texts
-
-
-def _is_identifier_start(c: str) -> bool:
-    return c == "_" or "a" <= c <= "z" or "A" <= c <= "Z"
-
-
-def _remove_spacing(s: str) -> str:
-    """s without spaces, tabs and line breaks (DA-9)."""
-    return "".join(c for c in s if c not in SPACING_CHARACTERS)
-
-
-def _is_after_backslash(s: str, run: _Span) -> bool:
-    return run.start > 0 and s[run.start - 1] == "\\"
-
-
-def _directive_enclosing_run(directives: tuple[_Directive, ...], run: _Span) -> _Directive | None:
-    """The first directive (by start) the run overlaps without lying wholly inside its identifier slot."""
-    for d in directives:
-        overlaps = d.span.start < run.end and run.start < d.span.end
-        in_slot = d.slot.start <= run.start and run.end <= d.slot.end
-        if overlaps and not in_slot:
-            return d
-    return None
-
-
-def _mark_format_directives(s: str) -> tuple[_Directive, ...]:
-    """Every format directive of s under all three grammars, sorted by start (Go fmt, then Python %, then
-    str.format at the same start)."""
-    directives = [*_mark_go_fmt_directives(s), *_mark_python_percent_directives(s), *_mark_str_format_fields(s)]
-    return tuple(sorted(directives, key=lambda d: d.span.start))
-
-
-def _mark_go_fmt_directives(s: str) -> list[_Directive]:
-    """Go fmt directives: % [flags] [[n]] [width | * | [n]*] [. [precision | * | [n]*]] [[n]] verb, %% included. An
-    argument index runs to the first ']' (fmt consumes a malformed index whole) or is the lone '[' when none
-    follows."""
-    directives: list[_Directive] = []
-    i = 0
-    while i < len(s):
-        if s[i] != "%":
-            i += 1
-            continue
-        j = _skip_width_or_precision(s, _skip_go_argument_index(s, _skip_characters_of(s, i + 1, GO_FMT_FLAGS)))
-        if _is_character_at_one_of(s, j, "."):
-            j = _skip_width_or_precision(s, _skip_go_argument_index(s, j + 1))
-        j = _skip_go_argument_index(s, j)
-        if j < len(s):
-            j += 1
-        directives.append(_Directive(_Span(i, j)))
-        i = j
-    return directives
-
-
-def _is_character_at_one_of(s: str, j: int, characters: str) -> bool:
-    return j < len(s) and s[j] in characters
-
-
-def _skip_characters_of(s: str, j: int, characters: str) -> int:
-    while _is_character_at_one_of(s, j, characters):
-        j += 1
-    return j
-
-
-def _skip_go_argument_index(s: str, j: int) -> int:
-    if not _is_character_at_one_of(s, j, "["):
-        return j
-    k = s.find("]", j)
-    return k + 1 if k >= 0 else j + 1
-
-
-def _skip_width_or_precision(s: str, j: int) -> int:
-    """A width or precision: '*' or a run of digits."""
-    if _is_character_at_one_of(s, j, "*"):
-        return j + 1
-    return _skip_characters_of(s, j, "0123456789")
-
-
-def _mark_python_percent_directives(s: str) -> list[_Directive]:
-    """Python %-directives: % [(key)] [flags] [width | *] [. precision | *] [length] conversion, %% included; the key
-    is the identifier slot."""
-    directives: list[_Directive] = []
-    i = 0
-    while i < len(s):
-        directive = _parse_python_percent_directive(s, i) if s[i] == "%" else None
-        if directive is None:
-            i += 1
-            continue
-        directives.append(directive)
-        i = directive.span.end
-    return directives
-
-
-def _parse_python_percent_directive(s: str, i: int) -> _Directive | None:
-    j = i + 1
-    if _is_character_at_one_of(s, j, "%"):
-        return _Directive(_Span(i, j + 1))
-    slot = _Span(0, 0)
-    if _is_character_at_one_of(s, j, "("):
-        end = _find_closing_paren(s, j)
-        if end < 0:
-            return None
-        slot = _Span(j + 1, end - 1)
-        j = end
-    j = _skip_width_or_precision(s, _skip_characters_of(s, j, PYTHON_PERCENT_FLAGS))
-    if _is_character_at_one_of(s, j, "."):
-        j = _skip_width_or_precision(s, j + 1)
-    if _is_character_at_one_of(s, j, PYTHON_PERCENT_LENGTHS):
-        j += 1
-    if not _is_character_at_one_of(s, j, PYTHON_PERCENT_CONVERSIONS):
-        return None
-    return _Directive(_Span(i, j + 1), slot)
-
-
-def _find_closing_paren(s: str, j: int) -> int:
-    """The index after the ')' matching the '(' at j, nesting counted; -1 when none closes it."""
-    depth = 0
-    for k in range(j, len(s)):
-        if s[k] == "(":
-            depth += 1
-        elif s[k] == ")":
-            depth -= 1
-            if depth == 0:
-                return k + 1
-    return -1
-
-
-def _mark_str_format_fields(s: str) -> list[_Directive]:
-    """str.format fields: { field-name [! conversion] [: format-spec] }; {{ and }} are escapes. The field name is the
-    identifier slot."""
-    directives: list[_Directive] = []
-    i = 0
-    while i < len(s):
-        if s.startswith("{{", i) or s.startswith("}}", i):
-            i += 2
-            continue
-        directive = _parse_str_format_field(s, i) if s[i] == "{" else None
-        if directive is None:
-            i += 1
-            continue
-        directives.append(directive)
-        i = directive.span.end
-    return directives
-
-
-def _parse_str_format_field(s: str, i: int) -> _Directive | None:
-    j = _find_str_format_name_end(s, i + 1)
-    if j < 0:
-        return None
-    slot = _Span(i + 1, j)
-    if s[j] == "!":
-        j += 2  # '!' and its one conversion character
-        if not _is_character_at_one_of(s, j, ":}"):
-            return None
-    if s[j] == ":":
-        j = _find_str_format_spec_end(s, j + 1)
-        if j < 0:
-            return None
-    return _Directive(_Span(i, j + 1), slot)
-
-
-def _find_str_format_name_end(s: str, j: int) -> int:
-    """The index of the '!', ':' or '}' that ends the field name starting at j ('[' … ']' skipped whole); -1 when the
-    name meets '{' or the string's end."""
-    while j < len(s):
-        match s[j]:
-            case "!" | ":" | "}":
-                return j
-            case "{":
-                return -1
-            case "[":
-                j = s.find("]", j)
-                if j < 0:
-                    return -1
-        j += 1
-    return -1
-
-
-def _find_str_format_spec_end(s: str, j: int) -> int:
-    """The index of the '}' that closes a format spec starting at j, nested '{' … '}' counted; -1 when none does."""
-    depth = 0
-    while j < len(s):
-        if s[j] == "{":
-            depth += 1
-        elif s[j] == "}":
-            if depth == 0:
-                return j
-            depth -= 1
-        j += 1
-    return -1
-
-
 # The string scan (design note §3.6 "Strings"), the literals entries (§2.8) and the kept strings (§2.8, NR-3).
 
 
@@ -348,7 +32,7 @@ class StringPart:
 
     text: str
     line: int
-    span: _Span
+    span: rename_pairing.TextSpan
     docstring: bool = False
 
 
@@ -397,7 +81,9 @@ def string_parts(text: str) -> list[StringPart]:
         ends_at = token.end if tokenize.tok_name[token.type] == "STRING" else tokens[k + 1].start
         end = line_starts[ends_at[0] - 1] + ends_at[1]
         key = (token.start[0], len(token.line[: token.start[1]].encode()))
-        parts.append(StringPart(text[start:end], token.start[0], _Span(start, end), key in docstrings))
+        parts.append(
+            StringPart(text[start:end], token.start[0], rename_pairing.TextSpan(start, end), key in docstrings)
+        )
     return parts
 
 
@@ -535,7 +221,7 @@ def _function_node(tree: ast.Module, path: tuple[str, ...]) -> ast.AST | None:
 
 
 def _literal_refusals(before: _SourceSide, rmap: renamecheck.RenameMap) -> list[str]:
-    pairs = rename_lawfiles.rename_pairs(rmap)
+    pairs = rename_pairing.rename_pairs(rmap)
     refused: list[str] = []
     for i, literal in enumerate(rmap.literals):
         if not literal.file.endswith(".py"):
@@ -545,7 +231,7 @@ def _literal_refusals(before: _SourceSide, rmap: renamecheck.RenameMap) -> list[
         if not message:
             message = _outside_string_refusal(i, literal, text, start)
         if not message:
-            reason, ok = token_rule(between_quotes(literal.from_), between_quotes(literal.to), pairs)
+            reason, ok = rename_pairing.token_rule(between_quotes(literal.from_), between_quotes(literal.to), pairs)
             if not ok:
                 message = f'literals[{i}]: "{literal.from_}" → "{literal.to}" is not a rename under this map ({reason})'
         if message:
@@ -602,7 +288,7 @@ def _kept_refusals(
             continue
         before_text = before.texts.get(_before_path(rmap, kept.file), "")
         after_text = after.texts.get(kept.file, "")
-        after_line = rename_scan.kept_line_map(before_text, after_text).get(kept.line)
+        after_line = rename_pairing.kept_line_map(before_text, after_text).get(kept.line)
         if after_line is None:
             # a line of a changed block whose line counts differ: the entry names nothing (scankept.go)
             refused.append(f"kept[{i}]: matches no occurrence of an old spelling at {kept.file}:{kept.line}")

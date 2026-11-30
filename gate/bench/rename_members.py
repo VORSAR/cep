@@ -78,7 +78,7 @@ class _Repo:
             owners += [
                 f"{m}:{spelling}"
                 for m in sorted(self.index)
-                if renamecheck._resolve_scoped(self.index[m], (spelling,)) is not None
+                if renamecheck.resolve_scope_path(self.index[m], (spelling,)) is not None
             ]
         owners += sorted(
             f"builtins.{name}.{spelling}"
@@ -131,12 +131,12 @@ def _external_imports(index: dict[str, renamecheck.PyModule], tree: ast.Module) 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if renamecheck._is_repo_module(index, alias.name):
+                if renamecheck.is_repo_module(index, alias.name):
                     continue
                 top = alias.name.partition(".")[0]
                 bound[alias.asname or top] = alias.name if alias.asname else top
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-            if renamecheck._is_repo_module(index, node.module):
+            if renamecheck.is_repo_module(index, node.module):
                 continue
             for alias in node.names:
                 if alias.name != "*":
@@ -400,7 +400,7 @@ def _parameter_refusals(repo: _Repo, entry: tuple[int, str], parameter: renamech
     """DA-12: the function used other than as a direct callee, or, for a method, an unresolved .f(…) call passing the
     keyword or **."""
     i, key = entry
-    table = renamecheck._scope_table(repo.index[parameter.module].table, parameter.scope)
+    table = renamecheck.symbol_table_at(repo.index[parameter.module].table, parameter.scope)
     if table is None or not table.lookup(parameter.name).is_parameter():
         return []
     function = _owner_class(parameter)

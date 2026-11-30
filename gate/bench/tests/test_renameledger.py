@@ -170,7 +170,7 @@ def _ledger(repo: str, base: str, head: str, through: str, astequal: str | None 
 
 def _check(sidecar: dict, table_text: str, maps: dict[str, dict] | None = None) -> list[str]:
     table = renameledger.parse_table(table_text)
-    return renameledger.check(renameledger.parse_sidecar(json.dumps(sidecar)), table, maps or {})
+    return renameledger.sidecar_findings(renameledger.parse_sidecar(json.dumps(sidecar)), table, maps or {})
 
 
 class Checks(unittest.TestCase):
@@ -749,13 +749,13 @@ class Committed(unittest.TestCase):
         with open(os.path.join(REPO, renameledger.TABLE), encoding="utf-8") as f:
             table = renameledger.parse_table(f.read())
         self.assertEqual((len(sidecar), len(table)), (230, 230))
-        self.assertEqual(renameledger.check(sidecar, table, {}), [])
+        self.assertEqual(renameledger.sidecar_findings(sidecar, table, {}), [])
         # The witness that the comparison ran on the real rows: one part dropped from G5-7's record is named.
         planted = copy.deepcopy(sidecar)
         g57 = next(r for r in planted if r["id"] == "G5-7")
         g57["parts"] = ["rename", "forwarded"]
         self.assertEqual(
-            renameledger.check(planted, table, {}),
+            renameledger.sidecar_findings(planted, table, {}),
             [
                 "table G5-7: disposition split (rename + rejected + forwarded)"
                 " but the sidecar says split (rename + forwarded)"
