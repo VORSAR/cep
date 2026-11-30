@@ -1,0 +1,296 @@
+package main
+
+import (
+	"go/token"
+	"slices"
+	"testing"
+)
+
+// goRenamesOfP is a map renaming objects of package example.com/m/p: object, to pairs.
+func goRenamesOfP(renames ...string) *renameMap {
+	m := &renameMap{}
+	for i := 0; i < len(renames); i += 2 {
+		object := renames[i]
+		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObject(object), to: renames[i+1]})
+	}
+	return m
+}
+
+// wantMapVerdict runs compareRenamed over two module sides under m and checks the exit class and the refused or
+// differ lines (written by hand).
+func wantMapVerdict(t *testing.T, m *renameMap, before, after []string, exit int, lines ...string) verdict {
+	t.Helper()
+	fset := token.NewFileSet()
+	v, err := compareRenamed(module(t, fset, before...), module(t, fset, after...), m, fset)
+	if err != nil {
+		t.Fatalf("compareRenamed: %v", err)
+	}
+	got := v.differ
+	if exit == 2 {
+		got = v.refused
+	}
+	if renamedExit(v) != exit || !slices.Equal(got, lines) {
+		t.Fatalf("compareRenamed: exit %d, refused %q, differ %q; want exit %d with %q",
+			renamedExit(v), v.refused, v.differ, exit, lines)
+	}
+	return v
+}
+
+// literalSide is p/a.go declaring the variable name on line 3 and returning the literal source lit on line 5.
+func literalSide(name, lit string) []string {
+	return []string{"p/a.go", "package p\n\nvar " + name + " = 1\n\nfunc F() string { return " + lit + " }\n"}
+}
+
+// withLiterals adds literals entries of p/a.go to m: line, from, to triples.
+func withLiterals(m *renameMap, triples ...any) *renameMap {
+	for i := 0; i < len(triples); i += 3 {
+		line, _ := triples[i].(int)
+		from, _ := triples[i+1].(string)
+		to, _ := triples[i+2].(string)
+		m.literals = append(m.literals, literalEdit{file: "p/a.go", line: line, from: from, to: to})
+	}
+	return m
+}
+
+func TestRenamedUnlistedLiteralUnequal(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, goRenamesOfP("Old", "New"), literalSide("Old", `"Old count"`), literalSide("New", `"New count"`),
+		1, "p: func "+renamedKeyP+"F differs")
+}
+
+func TestRenamedListedLiteralEqual(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 5, "Old", "New"),
+		literalSide("Old", `"Old count"`), literalSide("New", `"New count"`), 0)
+}
+
+func TestRenamedListedLiteralNotARenameRefused(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 5, "Old", "Fresh"),
+		literalSide("Old", `"Old count"`), literalSide("New", `"Fresh count"`), 2,
+		`literals[0]: "Old" → "Fresh" is not a rename under this map (Old → Fresh is not a pair of the map)`)
+}
+
+func TestRenamedLiteralEscapeRunRefused(t *testing.T) {
+	t.Parallel()
+	// Decoded, "\n" is a line break and "\fired" a form feed before the run ired: the runs differ in number.
+	wantMapVerdict(t, withLiterals(goRenamesOfP("n", "fired"), 5, `\n`, `\fired`),
+		literalSide("n", `"\n"`), literalSide("fired", `"\fired"`), 2,
+		`literals[0]: "\n" → "\fired" is not a rename under this map (runs differ in number)`)
+}
+
+func TestRenamedLiteralFormatVerbRunRefused(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("d", "delay"), 5, "%d", "%delay"),
+		literalSide("d", `"%d"`), literalSide("delay", `"%delay"`), 2,
+		`literals[0]: "%d" → "%delay" is not a rename under this map (run inside a format directive %d)`)
+}
+
+func TestRenamedLiteralArgIndexVerbRunRefused(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("d", "delay"), 5, "%[1]d", "%[1]delay"),
+		literalSide("d", `"%[1]d"`), literalSide("delay", `"%[1]delay"`), 2,
+		`literals[0]: "%[1]d" → "%[1]delay" is not a rename under this map (run inside a format directive %[1]d)`)
+}
+
+func TestRenamedLiteralPrecisionVerbRunRefused(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("d", "delay"), 5, "%.2d", "%.2delay"),
+		literalSide("d", `"%.2d"`), literalSide("delay", `"%.2delay"`), 2,
+		`literals[0]: "%.2d" → "%.2delay" is not a rename under this map (run inside a format directive %.2d)`)
+}
+
+func TestRenamedLiteralRunOutsideDirectiveEqual(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("d", "delay"), 5, `"%d d"`, `"%d delay"`),
+		literalSide("d", `"%d d"`), literalSide("delay", `"%d delay"`), 0)
+}
+
+func TestRenamedMessageChangeRefused(t *testing.T) {
+	t.Parallel()
+	// G6-23's shape: a reworded message is not a rename, even beside a run the map renames.
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 5, "Old is bad", "New is invalid"),
+		literalSide("Old", `"Old is bad"`), literalSide("New", `"New is invalid"`), 2,
+		`literals[0]: "Old is bad" → "New is invalid" is not a rename under this map (bad → invalid is not a pair `+
+			`of the map)`)
+}
+
+func TestRenamedListedLiteralRenameEqual(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 5, `"Old"`, `"New"`),
+		literalSide("Old", `"Old"`), literalSide("New", `"New"`), 0)
+}
+
+func TestRenamedLiteralRewrappedEqual(t *testing.T) {
+	t.Parallel()
+	// DA-9: the space between the runs becomes a line break.
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 5, "Old count", `New\ncount`),
+		literalSide("Old", `"Old count"`), literalSide("New", `"New\ncount"`), 0)
+}
+
+func TestRenamedLiteralEditLeavesStringRefused(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 5, "Old", `New" + "`),
+		literalSide("Old", `"Old count"`), literalSide("New", `"New" + " count"`), 2,
+		`literals[0]: "New" + "" does not keep one string literal`)
+}
+
+func TestRenamedLiteralOutsideStringRefused(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 3, "Old", "New"),
+		literalSide("Old", `"Old count"`), literalSide("New", `"Old count"`), 2,
+		`literals[0]: "Old" at p/a.go:3 is not inside one string literal`)
+}
+
+func TestRenamedLiteralNotFoundRefused(t *testing.T) {
+	t.Parallel()
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 0, "Gone", "New"),
+		literalSide("Old", `"Old count"`), literalSide("New", `"New count"`), 2,
+		`literals[0]: "Gone" not found in p/a.go`)
+}
+
+func TestRenamedGoRepeatedLiteralByLineEqual(t *testing.T) {
+	t.Parallel()
+	const src = "package p\n\nvar Old = 1\n\nfunc F() string { return \"Old\" }\n\nfunc G() string { return \"Old\" }\n"
+	before := []string{"p/a.go", src}
+	after := []string{"p/a.go", swapped(src, "Old", "New")}
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 5, `"Old"`, `"New"`, 7, `"Old"`, `"New"`),
+		before, after, 0)
+	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 0, `"Old"`, `"New"`), before, after, 2,
+		`literals[0]: ""Old"" occurs 2 times in p/a.go; give its line`)
+}
+
+// renamedGoPair is p/a.go renaming Old to New, followed by other path, before, after triples split per side.
+func renamedGoPair(triples ...string) (before, after []string) {
+	before = []string{"p/a.go", "package p\n\nvar Old = 1\n"}
+	after = []string{"p/a.go", "package p\n\nvar New = 1\n"}
+	for i := 0; i < len(triples); i += 3 {
+		if triples[i+1] != "" {
+			before = append(before, triples[i], triples[i+1])
+		}
+		if triples[i+2] != "" {
+			after = append(after, triples[i], triples[i+2])
+		}
+	}
+	return before, after
+}
+
+const plantedDriver = "gate/proofs/drivers/test_api_planted.py"
+
+func TestRenamedRuleTListedDriverEqual(t *testing.T) {
+	t.Parallel()
+	m := goRenamesOfP("Old", "New")
+	m.literals = []literalEdit{{file: plantedDriver, line: 1, from: `"Old"`, to: `"New"`}}
+	before, after := renamedGoPair(plantedDriver, "name = \"Old\"\n", "name = \"New\"\n")
+	wantMapVerdict(t, m, before, after, 0)
+}
+
+func TestRenamedRuleTUnlistedDriverRefused(t *testing.T) {
+	t.Parallel()
+	before, after := renamedGoPair(plantedDriver, "name = \"Old\"\n", "name = \"New\"\n")
+	wantMapVerdict(t, goRenamesOfP("Old", "New"), before, after, 2,
+		plantedDriver+" changed and is neither compared nor listed")
+}
+
+func TestRenamedRegistryEditThroughCompareEqual(t *testing.T) {
+	t.Parallel()
+	m := goRenamesOfP("Old", "New")
+	m.edits = []lawEdit{{file: "gate/registry.json", pointer: "/rows/0/note", hasPointer: true, from: "Old", to: "New"}}
+	before, after := renamedGoPair("gate/registry.json", `{"rows": [{"note": "reads Old"}]}`+"\n",
+		`{"rows": [{"note": "reads New"}]}`+"\n")
+	wantMapVerdict(t, m, before, after, 0)
+	m.edits = nil
+	wantMapVerdict(t, m, before, after, 1, `gate/registry.json: /rows/0/note: "reads Old" → "reads New", want "reads Old"`)
+}
+
+func TestRenamedUnpairedAddedPathRefused(t *testing.T) {
+	t.Parallel()
+	before, after := renamedGoPair("docs/extra.txt", "", "x\n")
+	wantMapVerdict(t, goRenamesOfP("Old", "New"), before, after, 2,
+		"docs/extra.txt is added or deleted and no files or packages entry pairs it")
+}
+
+func TestRenamedTheMapItselfJudgedByNothing(t *testing.T) {
+	t.Parallel()
+	before, after := renamedGoPair("docs/sprints/s1-1c-12-renames/TG-1.json", "", "{}\n")
+	wantMapVerdict(t, goRenamesOfP("Old", "New"), before, after, 0)
+}
+
+func TestRenamedPythonOwnedTestdataRefused(t *testing.T) {
+	t.Parallel()
+	before, after := renamedGoPair("gate/runner/testdata/case.txt", "Old\n", "New\n")
+	wantMapVerdict(t, goRenamesOfP("Old", "New"), before, after, 2,
+		"gate/runner/testdata/case.txt is Python-owned; no Python test regenerates a file")
+}
+
+func TestRenamedGoldenNotInTextThroughCompareRefused(t *testing.T) {
+	t.Parallel()
+	before, after := renamedGoPair("q/testdata/case.golden", "Old\n", "New\n")
+	wantMapVerdict(t, goRenamesOfP("Old", "New"), before, after, 2,
+		"q/testdata/case.golden changed and is not in text (a golden is regenerated only with its test named)")
+}
+
+func TestRenamedMarkdownReadByReviewers(t *testing.T) {
+	t.Parallel()
+	before, after := renamedGoPair("docs/notes.md", "Old\n", "New\n")
+	v := wantMapVerdict(t, goRenamesOfP("Old", "New"), before, after, 0)
+	if want := []string{"read by the reviewers: docs/notes.md"}; !slices.Equal(v.read, want) {
+		t.Errorf("read %q, want %q", v.read, want)
+	}
+}
+
+func TestRenamedNetsFileRefusedUntilBuilt(t *testing.T) {
+	t.Parallel()
+	m := goRenamesOfP("Old", "New")
+	m.text = []textFile{{file: "q/testdata/case.golden", test: "TestCase", flag: "-update"}}
+	before, after := renamedGoPair("gate/nets.json", "{}\n", "{ }\n", "api/exports.golden", "Old\n", "New\n",
+		"q/testdata/case.golden", "Old\n", "New\n")
+	wantMapVerdict(t, m, before, after, 2,
+		"api/exports.golden: rule G is not built yet; the proof cannot judge this file",
+		"gate/nets.json: rule N is not built yet; the proof cannot judge this file",
+		"q/testdata/case.golden: rule R is not built yet; the proof cannot judge this file")
+}
+
+func TestRenamedChangedBytesNotLoadedRefused(t *testing.T) {
+	t.Parallel()
+	before, after := renamedGoPair("docs/x.txt", "Old\n", "New\n")
+	fset := token.NewFileSet()
+	b, a := module(t, fset, before...), module(t, fset, after...)
+	delete(b.files, "docs/x.txt")
+	v, err := compareRenamed(b, a, goRenamesOfP("Old", "New"), fset)
+	want := []string{"docs/x.txt changed but its bytes were not loaded at the before side"}
+	if err != nil || !slices.Equal(v.refused, want) {
+		t.Fatalf("compareRenamed: err %v, refused %q; want %q", err, v.refused, want)
+	}
+}
+
+func TestRenamedLinkedMethodListedEqual(t *testing.T) {
+	t.Parallel()
+	after := swapped(countedShape, "Stats() Stats", "Snapshot() Stats", "c.Stats()", "c.Snapshot()")
+	v := wantMapVerdict(t, goRenamesOfP("T.Stats", "Snapshot", "Counted.Stats", "Snapshot"),
+		[]string{"p/a.go", countedShape}, []string{"p/a.go", after}, 0)
+	want := []string{"linked example.com/m/p.Counted.Stats -> Snapshot", "linked example.com/m/p.T.Stats -> Snapshot"}
+	if !slices.Equal(v.linked, want) {
+		t.Errorf("linked %q, want %q", v.linked, want)
+	}
+}
+
+func TestRenamedConcreteMethodMissesModuleInterfaceRefused(t *testing.T) {
+	t.Parallel()
+	after := swapped(countedShape, "func (T) Stats() Stats", "func (T) Snapshot() Stats")
+	wantMapVerdict(t, goRenamesOfP("T.Stats", "Snapshot"), []string{"p/a.go", countedShape},
+		[]string{"p/a.go", after}, 2,
+		"go[0]: example.com/m/p.T.Stats is linked to example.com/m/p.Counted.Stats (T satisfies Counted); add it "+
+			"to the map with the same to",
+		"go[0]: example.com/m/p.T.Stats → Snapshot makes T stop satisfying Counted, tested at p/a.go:16")
+}
+
+func TestRenamedMovedNonGoFileRefused(t *testing.T) {
+	t.Parallel()
+	m := goRenamesOfP("Old", "New")
+	m.files = []pathMove{{from: "docs/a.txt", to: "docs/b.txt"}}
+	before, after := renamedGoPair("docs/a.txt", "Old\n", "", "docs/b.txt", "", "Old\n")
+	wantMapVerdict(t, m, before, after, 2,
+		"docs/a.txt is moved by files or packages; the proof cannot judge a moved non-Go file yet",
+		"docs/b.txt is moved by files or packages; the proof cannot judge a moved non-Go file yet")
+}
