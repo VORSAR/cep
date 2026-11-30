@@ -5,11 +5,13 @@ directory. The expected lines are §2.12's texts with the prefix "renamecheck: "
 import faulthandler
 import json
 import os
+import runpy
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
-from gate.bench import gorun
+from gate.bench import gorun, renamecheck
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 TOOL = os.path.join(ROOT, "gate", "bench", "renamecheck.py")
@@ -169,6 +171,29 @@ class CommandLineTest(unittest.TestCase):
         result = self.run_tool(MAP, "no-such-revision", "HEAD")
         self.assertEqual((result.exit, result.stdout), (2, ""))
         self.assertTrue(result.stderr.startswith("renamecheck: git rev-parse"), result.stderr)
+
+
+class PackageImportTest(unittest.TestCase):
+    """The script's __main__ block hands the command line to the package module's main (gate.bench.renamecheck), never
+    to the __main__ copy's own: the rule modules import the package module, so only its Binding class is theirs."""
+
+    def test_script_delegates_to_package_main(self) -> None:
+        calls: list[list[str]] = []
+
+        def package_main(argv: list[str]) -> int:
+            calls.append(list(argv))
+            return 7
+
+        # Four arguments: a __main__ copy's own main would print the usage and touch no repository.
+        argv = [TOOL, MAP, "HEAD~1", "HEAD", "extra"]
+        with (
+            mock.patch.object(renamecheck, "main", package_main),
+            mock.patch.object(sys, "argv", argv),
+            mock.patch.object(sys, "path", list(sys.path)),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            runpy.run_path(TOOL, run_name="__main__")
+        self.assertEqual((calls, stopped.exception.code), ([[MAP, "HEAD~1", "HEAD", "extra"]], 7))
 
 
 if __name__ == "__main__":

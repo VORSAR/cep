@@ -13,8 +13,7 @@ import json
 import re
 from collections.abc import Callable, Collection
 
-from gate.bench import renamecheck
-from gate.bench.rename_strings import token_rule
+from gate.bench import rename_strings, renamecheck
 
 # The one file whose bare package directories and object keys take the path forms.
 IMPORT_RULES_FILE = "tools/importcheck/rules.json"
@@ -184,15 +183,15 @@ def _decode_law_file(path: str, data: bytes) -> tuple[object, str]:
     except UnicodeDecodeError:
         return None, f"{path}: not JSON: invalid UTF-8"
     try:
-        value, end = renamecheck._value(text, 0)
-        end = renamecheck._skip(text, end)
+        value, end = renamecheck.decode_json_value(text, 0)
+        end = renamecheck.skip_json_whitespace(text, end)
         if end < len(text):
-            if renamecheck._next_token_valid(text, end):
+            if renamecheck.next_json_token_valid(text, end):
                 return None, f"{path}: not JSON: more than one top-level value"
-            raise renamecheck._NotJSON(f"invalid character {text[end]!r} after the top-level value at offset {end}")
-    except renamecheck._DuplicateKey as err:
-        return None, f"{path}: duplicate key {renamecheck._go_quote(str(err.args[0]))}"
-    except renamecheck._NotJSON as err:
+            raise renamecheck.NotJSON(f"invalid character {text[end]!r} after the top-level value at offset {end}")
+    except renamecheck.DuplicateJSONKey as err:
+        return None, f"{path}: duplicate key {renamecheck.go_quote(str(err.args[0]))}"
+    except renamecheck.NotJSON as err:
         return None, f"{path}: not JSON: {err}"
     return value, ""
 
@@ -220,8 +219,8 @@ class _RuleJFile:
                 return self.path_forms(value)
             case list():
                 return [self.project_path_forms(element) for element in value]
-            case renamecheck._Object():
-                projected = renamecheck._Object()
+            case renamecheck.JSONObject():
+                projected = renamecheck.JSONObject()
                 for key in value.keys:
                     projected_key = self.path_forms(key) if self.path == IMPORT_RULES_FILE else key
                     projected.keys.append(projected_key)
@@ -257,7 +256,7 @@ class _RuleJFile:
         if count != 1:
             return not_found
         edited = _replace_at(current, start, edit.from_, edit.to)
-        reason, is_rename = token_rule(current, edited, rename_pairs(self.rmap))
+        reason, is_rename = rename_strings.token_rule(current, edited, rename_pairs(self.rmap))
         if not is_rename:
             return f'edits[{i}]: "{edit.from_}" → "{edit.to}" is not a rename under this map ({reason})'
         self.projected = _set_law_value(self.projected, steps, edited)
@@ -270,7 +269,9 @@ class _RuleJFile:
         if projected_json == after_json:
             return []
         match before, projected, after:
-            case renamecheck._Object(), renamecheck._Object(), renamecheck._Object() if projected.keys == after.keys:
+            case (renamecheck.JSONObject(), renamecheck.JSONObject(), renamecheck.JSONObject()) if (
+                projected.keys == after.keys
+            ):
                 differ: list[str] = []
                 for k, key in enumerate(projected.keys):
                     token = key.replace("~", "~0").replace("/", "~1")
@@ -329,7 +330,7 @@ def _resolve_law_pointer(value: object, pointer: str) -> list[int] | None:
 def _law_child_position(value: object, token: str) -> int | None:
     """The position of one pointer token in an object or an array."""
     match value:
-        case renamecheck._Object():
+        case renamecheck.JSONObject():
             return value.keys.index(token) if token in value.keys else None
         case list():
             if CANONICAL_INDEX.fullmatch(token) and int(token) < len(value):
@@ -341,7 +342,7 @@ def _law_value_at(value: object, steps: list[int]) -> object:
     """The value at positions resolved on a value of the same shape; None (Go's nil) when there is none."""
     for position in steps:
         match value:
-            case renamecheck._Object() if position < len(value.keys):
+            case renamecheck.JSONObject() if position < len(value.keys):
                 value = value.vals[value.keys[position]]
             case list() if position < len(value):
                 value = value[position]
@@ -356,7 +357,7 @@ def _set_law_value(root: object, steps: list[int], value: object) -> object:
         return value
     position = steps[-1]
     match _law_value_at(root, steps[:-1]):
-        case renamecheck._Object() as container:
+        case renamecheck.JSONObject() as container:
             container.vals[container.keys[position]] = value
         case list() as container:
             container[position] = value
@@ -371,13 +372,13 @@ def law_json(value: object) -> str:
             return "null"
         case bool():
             return "true" if value else "false"
-        case renamecheck._Number():
+        case renamecheck.JSONNumber():
             return value.text
         case str():
             return json.dumps(value, ensure_ascii=False)
         case list():
             return "[" + ",".join(law_json(element) for element in value) + "]"
-        case renamecheck._Object():
+        case renamecheck.JSONObject():
             members = (f"{json.dumps(key, ensure_ascii=False)}:{law_json(value.vals[key])}" for key in value.keys)
             return "{" + ",".join(members) + "}"
     return ""

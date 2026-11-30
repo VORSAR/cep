@@ -1,18 +1,22 @@
 """The Python rename proof's other changed files (S1.1c-12 design note v4 §2.9, §3.8): every path git diff names that
 the canonical compare does not read is judged by exactly one row of §2.9's table, with the Go proof's texts
-(tools/astequal/others.go). A Python map changes no Go-owned file (one language per map); rules N and J are not built
-here yet, so their files are refused (fail closed); anything else is rule T."""
+(tools/astequal/others.go). A Python map changes no Go-owned file (one language per map); rule N is not built here
+yet, so gate/nets.json is refused (fail closed); the law files go to rule J (rename_lawfiles); anything else is rule T.
+The adapter decodes git's output with replacement, so a changed non-.py path holding U+FFFD on a side is refused,
+never compared."""
 
 import dataclasses
 import re
 
-from gate.bench import rename_strings, renamecheck
+from gate.bench import rename_lawfiles, rename_strings, renamecheck
 
 MAP_DIR = "docs/sprints/s1-1c-12-renames/"
 MAP_NAME = re.compile(r"(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json")
 NETS_FILE = "gate/nets.json"
 LAW_FILES = ("gate/law.json", "gate/registry.json", "tools/importcheck/rules.json")
 EXPORTS_GOLDEN = "api/exports.golden"
+MODULE_PATH = "github.com/vorsar/cep"
+REPLACEMENT_CHARACTER = "\ufffd"
 
 # The kinds of §2.9's table a Python map meets.
 THE_MAP = "the map"
@@ -44,16 +48,25 @@ def judge_other_files(
     refused = unpaired_paths(before, after, rmap, paths, map_path)
     differ: list[str] = []
     read: list[str] = []
+    anchor = rename_lawfiles.PathFormsAnchor(MODULE_PATH, frozenset(before))
     for path in paths:
         kind = changed_file_rule(path, map_path)
-        if kind == READ_BY_REVIEWERS:
+        if kind != COMPARED and (not_utf8 := not_utf8_refusals(path, before, after)):
+            refused += not_utf8
+        elif kind == READ_BY_REVIEWERS:
             read.append(f"read by the reviewers: {path}")
         elif kind == PYTHON_OWNED:
             refused.append(f"{path} is Python-owned; no Python test regenerates a file")
         elif kind == GO_OWNED:
             refused.append(f"{path}: a Python map cannot change it")
-        elif kind in (RULE_N, RULE_J):
+        elif kind == RULE_N:
             refused.append(f"{path}: rule {kind} is not built yet; the proof cannot judge this file")
+        elif kind == RULE_J and path in before and path in after:  # one side only: refused by unpaired_paths
+            rule_differ, rule_refused = rename_lawfiles.compare_rule_j(
+                path, before[path].encode(), after[path].encode(), rmap, anchor
+            )
+            differ += rule_differ
+            refused += rule_refused
         elif kind == RULE_T and path in before and path in after:  # one side only: refused by unpaired_paths
             rule_differ, rule_refused = compare_rule_t(path, before[path], after[path], rmap)
             differ += rule_differ
@@ -83,6 +96,16 @@ def changed_file_rule(path: str, map_path: str) -> str:
     return RULE_T
 
 
+def not_utf8_refusals(path: str, before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """A refusal for each side whose text of path holds U+FFFD: the adapter decoded it with replacement, so two
+    different byte strings may read as one text and the proof cannot compare them (fail closed)."""
+    return [
+        f"{path}: not UTF-8 at the {side} side; the proof cannot compare it"
+        for side, texts in (("before", before), ("after", after))
+        if REPLACEMENT_CHARACTER in texts.get(path, "")
+    ]
+
+
 def unpaired_paths(
     before: dict[str, str], after: dict[str, str], rmap: renamecheck.RenameMap, paths: list[str], map_path: str
 ) -> list[str]:
@@ -103,18 +126,18 @@ def compare_rule_t(path: str, before: str, after: str, rmap: renamecheck.RenameM
     """Rule T (§2.9, §2.8 "Other-language files"): after must be before with path's literals entries applied, each
     located by its line or found once, each passing the token rule on the text between its quotes. Returns (the
     first differing after-side line, the exit-2 lines), as others.go's compareRuleT."""
-    pairs = rename_pairs(rmap)
+    pairs = rename_lawfiles.rename_pairs(rmap)
     located: list[tuple[int, int, renamecheck.LiteralEdit]] = []
     refused: list[str] = []
     for i, literal in enumerate(rmap.literals):
         if literal.file != path:
             continue
-        offset, refusal = rename_strings._locate_literal(i, literal, before)
+        offset, refusal = rename_strings.locate_literal(i, literal, before)
         if refusal:
             refused.append(refusal)
             continue
         located.append((offset, i, literal))
-        between = rename_strings._between_quotes
+        between = rename_strings.between_quotes
         reason, ok = rename_strings.token_rule(between(literal.from_), between(literal.to), pairs)
         if not ok:
             refused.append(
@@ -131,31 +154,6 @@ def compare_rule_t(path: str, before: str, after: str, rmap: renamecheck.RenameM
     if line:
         return [f"{path}:{line}: differs from the before side with its literals applied"], []
     return [], []
-
-
-def rename_pairs(rmap: renamecheck.RenameMap) -> dict[str, list[str]]:
-    """The token rule's old → new pairs (§2.8, others.go's renamePairs): each go and py entry's last element and its
-    to, each .py files move's differing dotted module parts, each packages pair's differing path elements; each
-    target listed once, in map order."""
-    pairs: dict[str, list[str]] = {}
-
-    def add(old: str, to: str) -> None:
-        if old != to and to not in pairs.setdefault(old, []):
-            pairs[old].append(to)
-
-    for entry in (*rmap.go, *rmap.py):
-        add(entry.path.last(), entry.to)
-    moves = [
-        (renamecheck.module_of_path(m.from_).split("."), renamecheck.module_of_path(m.to).split("."))
-        for m in rmap.files
-        if m.from_.endswith(".py") and m.to.endswith(".py")
-    ]
-    moves += [(m.from_.split("/"), m.to.split("/")) for m in rmap.packages]
-    for old_elements, new_elements in moves:
-        if len(old_elements) == len(new_elements):
-            for old, to in zip(old_elements, new_elements, strict=True):
-                add(old, to)
-    return pairs
 
 
 def _apply_literals(before: str, located: list[tuple[int, int, renamecheck.LiteralEdit]]) -> tuple[str, str]:
