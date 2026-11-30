@@ -6,7 +6,7 @@ import json
 import pathlib
 import unittest
 
-from gate.bench import rename_lawfiles, renamecheck
+from gate.bench import rename_lawfiles, rename_pairing, renamecheck
 
 MODULE = "github.com/vorsar/cep"
 OTHERS = pathlib.Path(__file__).parent / "testdata" / "renamecheck" / "others"
@@ -312,14 +312,14 @@ class PathFormsTwinsTest(unittest.TestCase):
         packages = (renamecheck.PathMove("io/inmemory", "cepio/inmemory"),)
         rmap = renamecheck.RenameMap(schema=1, commit="refactor: test", go=go, files=files, packages=packages)
         want = {"name": ["label", "title"], "gorun": ["proc"], "io": ["cepio"]}
-        self.assertEqual(rename_lawfiles.rename_pairs(rmap), want)
+        self.assertEqual(rename_pairing.rename_pairs(rmap), want)
         py = loaded_map(
             py=[
                 {"module": "gate.bench.mutate", "object": "run", "to": "execute"},
                 {"module": "gate.bench.compare", "object": "run", "to": "execute"},
             ]
         )
-        self.assertEqual(rename_lawfiles.rename_pairs(py), {"run": ["execute"]})
+        self.assertEqual(rename_pairing.rename_pairs(py), {"run": ["execute"]})
 
 
 def read_cases() -> dict:

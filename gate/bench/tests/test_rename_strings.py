@@ -4,7 +4,7 @@ the Go reference's tests (tools/astequal/tokenrule_test.go, same inputs and reas
 import json
 import unittest
 
-from gate.bench import rename_strings, renamecheck
+from gate.bench import rename_pairing, rename_strings, renamecheck
 
 OLD_NEW = {"old": ["new"]}
 DELAY = {"d": ["delay"]}
@@ -144,7 +144,7 @@ class TokenRuleTest(unittest.TestCase):
     def _assert_cases(self, cases: tuple[tuple[str, str, str, dict[str, list[str]], str], ...]) -> None:
         for name, before, after, pairs, reason in cases:
             with self.subTest(name):
-                self.assertEqual(rename_strings.token_rule(before, after, pairs), (reason, reason == ""))
+                self.assertEqual(rename_pairing.token_rule(before, after, pairs), (reason, reason == ""))
 
     def test_rename_is_ok(self) -> None:
         self._assert_cases(RENAME_IS_OK)
@@ -208,7 +208,7 @@ class TokenRuleNoteRowsTest(unittest.TestCase):
     """The design note's §6 Python rows for the token rule (NR-2, DA-3), each refusal with its green twin."""
 
     def _assert_rule(self, before: str, after: str, pairs: dict[str, list[str]], reason: str) -> None:
-        self.assertEqual(rename_strings.token_rule(before, after, pairs), (reason, reason == ""))
+        self.assertEqual(rename_pairing.token_rule(before, after, pairs), (reason, reason == ""))
 
     def test_literal_percent_mapping_type_run_is_refused(self) -> None:
         self._assert_rule("%(k)s", "%(k)step", {"s": ["step"]}, "run inside a format directive %(k)s")

@@ -4,11 +4,10 @@ and tie 2's mutant comparer on renamecheck's own core for a net whose mutation n
 
 import ast
 import dataclasses
-import json
 import re
 from collections.abc import Callable, Mapping
 
-from gate.bench import rename_lawfiles, rename_strings, renamecheck
+from gate.bench import rename_lawfiles, rename_pairing, renamecheck
 
 NETS_FILE = renamecheck.NETS_FILE
 
@@ -60,7 +59,7 @@ def lawfiles_path_forms(
 # The JSON side: gate/nets.json decoded with its key order and number texts (renamecheck's decoder), printed compact.
 
 
-def _decode(data: bytes) -> tuple[object, str]:
+def _decode_nets_file(data: bytes) -> tuple[object, str]:
     """One side of gate/nets.json; a duplicate key at any depth is refused."""
     try:
         text = data.decode("utf-8")
@@ -78,26 +77,8 @@ def _decode(data: bytes) -> tuple[object, str]:
     return value, ""
 
 
-def law_json(value: object) -> str:
-    """value as compact JSON: object keys in source order, numbers as written."""
-    match value:
-        case None:
-            return "null"
-        case bool():
-            return "true" if value else "false"
-        case renamecheck.JSONNumber():
-            return value.text
-        case str():
-            return json.dumps(value, ensure_ascii=False)
-        case list():
-            return "[" + ",".join(law_json(element) for element in value) + "]"
-        case renamecheck.JSONObject():
-            return "{" + ",".join(f"{law_json(key)}:{law_json(value.vals[key])}" for key in value.keys) + "}"
-    return ""
-
-
 def _value_json(net: renamecheck.JSONObject, key: str) -> str:
-    return law_json(net.vals[key]) if key in net.vals else "absent"
+    return rename_lawfiles.law_json(net.vals[key]) if key in net.vals else "absent"
 
 
 def _union_keys(a: renamecheck.JSONObject, b: renamecheck.JSONObject) -> list[str]:
@@ -109,26 +90,6 @@ def _exact_value(label: str, before: renamecheck.JSONObject, after: renamecheck.
     """One differ line when key's value differs between the sides ("absent" names a missing one)."""
     b, a = _value_json(before, key), _value_json(after, key)
     return [] if b == a else [f"{label}: {b} → {a}, want {b}"]
-
-
-def locate_in_value(value: str, from_: str, line: int) -> tuple[int, int]:
-    """The start of from_'s first occurrence in value (counting only those starting on the 1-based line within value
-    when line > 0) and the number of such occurrences."""
-    start, count, offset = 0, 0, 0
-    while offset <= len(value):
-        found = value.find(from_, offset)
-        if found < 0:
-            break
-        if line == 0 or value.count("\n", 0, found) + 1 == line:
-            if count == 0:
-                start = found
-            count += 1
-        offset = found + 1
-    return start, count
-
-
-def _replace_at(value: str, start: int, from_: str, to: str) -> str:
-    return value[:start] + to + value[start + len(from_) :]
 
 
 # The patch reader: a patch's hunks as gate/bench/mutate.py reads them but without trusting the counts.
@@ -248,7 +209,7 @@ def build_mutant(net: renamecheck.JSONObject, sources: Mapping[str, str]) -> tup
         starts = _occurrences(text, hunk.old, True)
         if len(starts) != 1:
             return {}, f"a hunk of {hunk.path} occurs {len(starts)} times, not exactly once"
-        mutant[hunk.path] = _replace_at(text, starts[0], hunk.old, hunk.new)
+        mutant[hunk.path] = rename_lawfiles.replace_at(text, starts[0], hunk.old, hunk.new)
     return mutant, ""
 
 
@@ -279,8 +240,8 @@ def compare_rule_n(
     """Rule N of design note §2.9 (gate/nets.json): the nets paired by id in order, retired equal, each net's fields
     equal to their projections, a changed mutation reanchored with its hunk headers following the source (DA-9), and
     the three ties (mutants decides tie 2). (differ, refused); any refusal (exit 2) is returned alone."""
-    before_top, before_refusal = _decode(before)
-    after_top, after_refusal = _decode(after)
+    before_top, before_refusal = _decode_nets_file(before)
+    after_top, after_refusal = _decode_nets_file(after)
     if refused := [message for message in (before_refusal, after_refusal) if message]:
         return [], refused
     forms = sources.path_forms
@@ -372,24 +333,26 @@ class _NetsRule:
         original = pair.before.vals.get(edit.field)
         if not isinstance(original, str):
             return not_found
-        start, count = locate_in_value(original, edit.from_, edit.line)
+        start, count = rename_lawfiles.locate_in_value(original, edit.from_, edit.line)
         if count == 0:
             return not_found
         if pair.after.vals.get(edit.field) == original:
             return f"edits[{i}]: listed but {edit.net}.{edit.field} is unchanged"
         if count > 1:
             return f'edits[{i}]: "{edit.from_}" occurs {count} times in net {edit.net} {edit.field}; give its line'
-        if self.field_path_forms(edit.field, original) == _replace_at(original, start, edit.from_, edit.to):
+        if self.field_path_forms(edit.field, original) == rename_lawfiles.replace_at(
+            original, start, edit.from_, edit.to
+        ):
             return f"edits[{i}]: the path forms already make this change"
         current = pair.projected[edit.field]
-        start, count = locate_in_value(current, edit.from_, edit.line)
+        start, count = rename_lawfiles.locate_in_value(current, edit.from_, edit.line)
         if count != 1:
             return not_found
-        edited = _replace_at(current, start, edit.from_, edit.to)
+        edited = rename_lawfiles.replace_at(current, start, edit.from_, edit.to)
         ruled, edited_ruled = current, edited
         if edit.field == "patch":
             ruled, edited_ruled = _patch_token_text(current), _patch_token_text(edited)
-        reason, ok = rename_strings.token_rule(ruled, edited_ruled, rename_lawfiles.rename_pairs(self.rmap))
+        reason, ok = rename_pairing.token_rule(ruled, edited_ruled, rename_pairing.rename_pairs(self.rmap))
         if not ok:
             return f'edits[{i}]: "{edit.from_}" → "{edit.to}" is not a rename under this map ({reason})'
         pair.projected[edit.field] = edited
@@ -529,7 +492,7 @@ def _compare_field(pair: NetPair, key: str) -> list[str]:
         return [f"net {pair.id}: {key} changed and no edits entry lists it"]
     return [
         f"net {pair.id}: {key}: {_value_json(pair.before, key)} → {_value_json(pair.after, key)}, "
-        f"want {law_json(projected)}"
+        f"want {rename_lawfiles.law_json(projected)}"
     ]
 
 
@@ -632,7 +595,7 @@ def net_plantings(nets: bytes) -> list[tuple[str, list[str], str]]:
 
 def _decoded_nets(nets: bytes) -> list[renamecheck.JSONObject]:
     """The nets array's objects of a gate/nets.json; none when it does not decode."""
-    top, refusal = _decode(nets)
+    top, refusal = _decode_nets_file(nets)
     if refusal or not isinstance(top, renamecheck.JSONObject):
         return []
     return [net for net in top.list("nets") if isinstance(net, renamecheck.JSONObject)]

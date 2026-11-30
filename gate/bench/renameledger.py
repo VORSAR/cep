@@ -45,11 +45,11 @@ GIT_TIMEOUT_S = 60.0
 GO_LIST_TIMEOUT_S = 300.0  # `go list ./...` parses every package; it builds nothing
 PROJECTION_TIMEOUT_S = 600.0  # the Go proof lists and type-checks <base> and reads both goldens
 APIPARTITION_TIMEOUT_S = 300.0  # `go run` builds one stdlib-only command and parses the public packages
-GOLDEN = "api/exports.golden"
+EXPORTS_GOLDEN = "api/exports.golden"
 REGISTRY = "gate/registry.json"
 APIDIFF_SCRIPT = "gate/runner/rows/apidiff.py"  # the apidiff row's command: its arguments are the package dirs
 PROOF_PREFIX = "astequal: "
-MODULE = "github.com/vorsar/cep"
+GO_MODULE_PATH = "github.com/vorsar/cep"
 
 IDS = tuple([f"G5-{n}" for n in range(1, 190)] + [f"G6-{n}" for n in range(1, 42)])
 DISPOSITIONS = frozenset({"rename", "split", "file", "package", "unexport", "rejected", "forwarded", "gone"})
@@ -120,7 +120,7 @@ def parse_sidecar(text: str) -> list[dict]:
     return doc["rows"]
 
 
-def _cells(line: str) -> list[str]:
+def _table_cells(line: str) -> list[str]:
     body = line.strip()
     if not (body.startswith("|") and body.endswith("|")):
         return []
@@ -139,7 +139,7 @@ def parse_table(text: str) -> list[dict[str, str]]:
     for line in lines[start + 1 :]:
         if line.startswith("## "):
             break
-        cells = _cells(line)
+        cells = _table_cells(line)
         if not cells:
             continue
         if header is None:
@@ -246,7 +246,7 @@ def table_disposition(cell: str) -> tuple[str | None, list[str] | None]:
     return word, parts
 
 
-def _show(d: object, parts: Sequence[str] | None) -> str:
+def _show_disposition(d: object, parts: Sequence[str] | None) -> str:
     if not parts or list(parts) == [d]:
         return str(d)
     return f"{d} ({' + '.join(parts)})"
@@ -281,7 +281,8 @@ def _check_table(rows: Sequence[dict], table: Sequence[Mapping[str, str]]) -> li
         if d is None:
             out.append(f'table {rid}: disposition "{t["disposition"]}" not a known word')
         elif d != s_d or (parts is not None and sorted(parts) != sorted(s_parts)):
-            out.append(f"table {rid}: disposition {_show(d, parts)} but the sidecar says {_show(s_d, s_parts)}")
+            shown, sidecar_shown = _show_disposition(d, parts), _show_disposition(s_d, s_parts)
+            out.append(f"table {rid}: disposition {shown} but the sidecar says {sidecar_shown}")
         tos = []
         for e in row["entries"]:
             to = e.get("to") if isinstance(e, dict) else None
@@ -330,7 +331,7 @@ def _map_entries(m: Mapping) -> list[tuple[object, object]]:
     return [(kind, e) for kind in ("go", "py", "files", "packages", "edits") for e in m.get(kind, [])]
 
 
-def _keys(entries: Sequence[tuple[object, object]]) -> set[str]:
+def _entry_keys(entries: Sequence[tuple[object, object]]) -> set[str]:
     return {_entry_key(kind, e) for kind, e in entries}
 
 
@@ -409,24 +410,24 @@ def package_moves(rows: Sequence[dict], through: str) -> list[tuple[str, str, st
     return moves
 
 
-def _under(path: str, directory: str) -> bool:
+def _is_under(path: str, directory: str) -> bool:
     """path is directory or inside it, at a path boundary: github.com/vorsar/cep/iox is not under .../io."""
     return path == directory or path.startswith(directory + "/")
 
 
-def _public(paths: Sequence[str], module: str) -> set[str]:
+def _public_import_paths(paths: Sequence[str], module: str) -> set[str]:
     """The module's import paths minus those under <module>/internal, <module>/tools and <module>/gate."""
     hidden = [f"{module}/{d}" for d in PRIVATE_DIRS]
-    return {p for p in paths if _under(p, module) and not any(_under(p, h) for h in hidden)}
+    return {p for p in paths if _is_under(p, module) and not any(_is_under(p, h) for h in hidden)}
 
 
-def _moved(path: str, moves: Sequence[tuple[str, str]], module: str) -> str:
+def _moved_import_path(path: str, moves: Sequence[tuple[str, str]], module: str) -> str:
     """path after the longest move whose from it is under (`io` -> `cepio` moves .../io/inmemory to
     .../cepio/inmemory); path itself when none is."""
     best = None
     for src, dst in moves:
         anchor = f"{module}/{src}"
-        if _under(path, anchor) and (best is None or len(anchor) > len(best[0])):
+        if _is_under(path, anchor) and (best is None or len(anchor) > len(best[0])):
             best = (anchor, f"{module}/{dst}")
     return path if best is None else best[1] + path[len(best[0]) :]
 
@@ -437,9 +438,9 @@ def check_import_paths(
     """Check 5. before and after: `go list ./...` import paths at the two revisions; moves: the sidecar's approved
     packages pairs (repo-relative from, to). The public paths at before, each moved by its pair, must be the public
     paths at after; each path removed or added that no pair explains is named once, sorted."""
-    public_before, public_after = _public(before, module), _public(after, module)
-    expected = {_moved(p, moves, module) for p in public_before}
-    changed = {p for p in public_before if _moved(p, moves, module) not in public_after}
+    public_before, public_after = _public_import_paths(before, module), _public_import_paths(after, module)
+    expected = {_moved_import_path(p, moves, module) for p in public_before}
+    changed = {p for p in public_before if _moved_import_path(p, moves, module) not in public_after}
     changed |= public_after - expected
     return [f"import path {p} changed and the sidecar does not name it" for p in sorted(changed)]
 
@@ -451,7 +452,7 @@ def check_move_sources(
     return [
         f"sidecar {rid}: package {src} is not at {base}"
         for rid, src, _ in moves
-        if not any(_under(p, f"{module}/{src}") for p in before)
+        if not any(_is_under(p, f"{module}/{src}") for p in before)
     ]
 
 
@@ -460,10 +461,10 @@ def _check_scan(rows: Sequence[dict], maps: Mapping[str, Mapping]) -> list[str]:
     out = []
     for path in sorted(maps):
         m = maps[path]
-        mkeys = _keys(_map_entries(m))
+        mkeys = _entry_keys(_map_entries(m))
         want: dict[str, list[str]] = {}
         for r in rows:
-            if _keys(_row_entries(r)) & mkeys:
+            if _entry_keys(_row_entries(r)) & mkeys:
                 for p in r["scan"]:
                     want.setdefault(p, []).append(r["id"])
         have = set(m.get("scan", []))
@@ -482,7 +483,9 @@ def _check_checked(rows: Sequence[dict]) -> list[str]:
     return out
 
 
-def check(rows: Sequence[dict], table: Sequence[Mapping[str, str]], maps: Mapping[str, Mapping]) -> list[str]:
+def sidecar_findings(
+    rows: Sequence[dict], table: Sequence[Mapping[str, str]], maps: Mapping[str, Mapping]
+) -> list[str]:
     """Checks 1, 2 and 7 and the `checked` rule; the findings, one line each."""
     return _check_ids(rows) + _check_table(rows, table) + _check_checked(rows) + _check_scan(rows, maps)
 
@@ -494,7 +497,7 @@ def _git(repo: str, *args: str) -> str:
     return r.stdout
 
 
-def _listed(trees: mutate.Worktrees, rev: str) -> list[str]:
+def _listed_import_paths(trees: mutate.Worktrees, rev: str) -> list[str]:
     """The import paths `go list ./...` prints in a throwaway worktree at rev, with the gate's Go environment."""
     try:
         wt = trees.at(rev, ())
@@ -515,7 +518,7 @@ def import_paths(base: str, head: str) -> tuple[list[str], list[str]]:
     removed before this returns. A worktree left behind is Unreadable too."""
     try:
         with mutate.Worktrees() as trees:
-            return _listed(trees, base), _listed(trees, head)
+            return _listed_import_paths(trees, base), _listed_import_paths(trees, head)
     except mutate.Internal as e:
         raise Unreadable(str(e)) from e
 
@@ -579,7 +582,7 @@ def golden_regenerated(head: str) -> list[str]:
                 first = (result.stderr.strip().splitlines() or result.stdout.strip().splitlines() or [""])[0]
                 raise Unreadable(f"apipartition --write at {head}: exit {result.exit}: {first}")
             same = _read_bytes(written, "apipartition --write") == _read_bytes(
-                os.path.join(wt, GOLDEN), f"{GOLDEN} at {head}"
+                os.path.join(wt, EXPORTS_GOLDEN), f"{EXPORTS_GOLDEN} at {head}"
             )
     except mutate.Internal as e:
         raise Unreadable(str(e)) from e
@@ -596,7 +599,7 @@ def _commits(repo: str, base: str, head: str) -> list[tuple[str, str, list[tuple
     return out
 
 
-def run(repo: str, base: str, head: str, through: str, astequal: str) -> list[str]:
+def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str) -> list[str]:
     rows = parse_sidecar(_git(repo, "show", f"{head}:{SIDECAR}"))
     table = parse_table(_git(repo, "show", f"{head}:{TABLE}"))
     names = _git(repo, "diff", "-z", "--name-only", "--no-renames", "--diff-filter=A", base, head, "--", MAPS)
@@ -616,14 +619,16 @@ def run(repo: str, base: str, head: str, through: str, astequal: str) -> list[st
             raise Unreadable(str(e)) from e
         maps[path] = json.loads(text)
     findings = (
-        check(rows, table, maps)
+        sidecar_findings(rows, table, maps)
         + check_maps(rows, maps, added, through)
         + check_commits(_commits(repo, base, head), through)
     )
     moves = package_moves(rows, through)
     before, after = import_paths(base, head)
     pairs = [(src, dst) for _, src, dst in moves]
-    findings += check_move_sources(moves, before, MODULE, base) + check_import_paths(before, after, pairs, MODULE)
+    findings += check_move_sources(moves, before, GO_MODULE_PATH, base) + check_import_paths(
+        before, after, pairs, GO_MODULE_PATH
+    )
     return findings + projected_golden(repo, astequal, base, head) + golden_regenerated(head)
 
 
@@ -639,7 +644,7 @@ def main(argv: Sequence[str]) -> int:
         ap.add_argument("--through", required=True, choices=("W1", "W2", "W3"))
         ap.add_argument("--astequal", required=True)
         args = ap.parse_args(list(argv))
-        findings = run(os.getcwd(), args.base, args.head, args.through, args.astequal)
+        findings = ledger_findings(os.getcwd(), args.base, args.head, args.through, args.astequal)
     except Unreadable as e:
         print(f"{PREFIX}error: {e}", flush=True)
         return 2

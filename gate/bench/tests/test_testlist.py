@@ -17,39 +17,41 @@ BEFORE = ["go:example.com/a.TestA", "go:example.com/a.TestB", "py:gate.x.tests.t
 
 class Core(unittest.TestCase):
     def test_equal_lists_exit_0(self):
-        removed, added = testlist.diff(BEFORE, list(reversed(BEFORE)))
+        removed, added = testlist.diff_ids(BEFORE, list(reversed(BEFORE)))
         self.assertEqual((removed, added), ([], []))
-        self.assertEqual(testlist.report(removed, added, 2, 1), (0, ["testlist: 2 Go and 1 Python tests equal"]))
+        self.assertEqual(
+            testlist.comparison_verdict(removed, added, 2, 1), (0, ["testlist: 2 Go and 1 Python tests equal"])
+        )
 
     def test_renamed_test_is_named(self):
         after = ["go:example.com/a.TestA", "go:example.com/a.TestRenamed", "py:gate.x.tests.test_x.X.test_one"]
-        removed, added = testlist.diff(BEFORE, after)
+        removed, added = testlist.diff_ids(BEFORE, after)
         self.assertEqual((removed, added), (["go:example.com/a.TestB"], ["go:example.com/a.TestRenamed"]))
         self.assertEqual(
-            testlist.report(removed, added, 2, 1),
+            testlist.comparison_verdict(removed, added, 2, 1),
             (1, ["testlist: - go:example.com/a.TestB", "testlist: + go:example.com/a.TestRenamed"]),
         )
 
     def test_added_test_is_named(self):
         after = [*BEFORE, "py:gate.x.tests.test_x.X.test_two", "go:example.com/a.TestC"]
-        removed, added = testlist.diff(BEFORE, after)
+        removed, added = testlist.diff_ids(BEFORE, after)
         self.assertEqual((removed, added), ([], ["go:example.com/a.TestC", "py:gate.x.tests.test_x.X.test_two"]))
         self.assertEqual(
-            testlist.report(removed, added, 3, 2),
+            testlist.comparison_verdict(removed, added, 3, 2),
             (1, ["testlist: + go:example.com/a.TestC", "testlist: + py:gate.x.tests.test_x.X.test_two"]),
         )
 
     def test_removed_test_is_named(self):
-        removed, added = testlist.diff(BEFORE, ["go:example.com/a.TestB"])
+        removed, added = testlist.diff_ids(BEFORE, ["go:example.com/a.TestB"])
         self.assertEqual((removed, added), (["go:example.com/a.TestA", "py:gate.x.tests.test_x.X.test_one"], []))
         self.assertEqual(
-            testlist.report(removed, added, 1, 0),
+            testlist.comparison_verdict(removed, added, 1, 0),
             (1, ["testlist: - go:example.com/a.TestA", "testlist: - py:gate.x.tests.test_x.X.test_one"]),
         )
 
     def test_a_doubled_id_is_a_difference(self):
         # A test module that imports another's TestCase lists its ids twice; one fewer copy runs it once fewer.
-        removed, added = testlist.diff([*BEFORE, BEFORE[2]], BEFORE)
+        removed, added = testlist.diff_ids([*BEFORE, BEFORE[2]], BEFORE)
         self.assertEqual((removed, added), ([BEFORE[2]], []))
 
 

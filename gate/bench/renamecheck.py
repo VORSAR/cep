@@ -210,7 +210,7 @@ def _parse_map(data: bytes) -> tuple[RenameMap | None, str]:
             return None, msg
     m = _convert_map(top)
     for rule in (
-        _check_something,
+        _check_not_empty,
         _check_language,
         _check_identifiers,
         _check_no_op,
@@ -266,7 +266,7 @@ class JSONObject:
         if k not in self.vals:
             return 0
         v = self.vals[k]
-        n = _atoi(v.text) if isinstance(v, JSONNumber) else None
+        n = _parse_int64(v.text) if isinstance(v, JSONNumber) else None
         if n is None or n < least:
             return -1
         return n
@@ -282,7 +282,7 @@ _LITERALS = (("true", True), ("false", False), ("null", None))
 _END_OF_VALUE = frozenset(_WHITESPACE + ",]}")
 
 
-def _atoi(text: str) -> int | None:
+def _parse_int64(text: str) -> int | None:
     if not re.fullmatch(r"[-+]?[0-9]+", text, flags=re.ASCII):
         return None
     n = int(text) if len(text) <= 20 else INT64_MAX + 1
@@ -543,14 +543,14 @@ def _convert_map(top: JSONObject) -> RenameMap:
         GoRename(
             e.string("pkg"),
             e.string("object"),
-            _parse_object(e.string("object")),
+            parse_object_path(e.string("object")),
             e.string("to"),
             e.vals.get("unexport") is True,
         )
         for e in top.list("go")
     )
     py = tuple(
-        PyRename(e.string("module"), e.string("object"), _parse_object(e.string("object")), e.string("to"))
+        PyRename(e.string("module"), e.string("object"), parse_object_path(e.string("object")), e.string("to"))
         for e in top.list("py")
     )
     literals = tuple(
@@ -603,7 +603,7 @@ def _convert_map(top: JSONObject) -> RenameMap:
     )
 
 
-def _parse_object(obj: str) -> ObjectPath:
+def parse_object_path(obj: str) -> ObjectPath:
     """Split an object on its first '#', the scope on '.', the local part on '.' and its first element on '@'."""
     head, sep, tail = obj.partition("#")
     scope = tuple(head.split("."))
@@ -627,14 +627,14 @@ def _declaration_ordinal(s: str) -> int:
     """k ≥ 1, decimal without leading zeros; -1 when s is not one."""
     if s == "" or s[0] == "0" or any(c < "0" or c > "9" for c in s):
         return -1
-    n = _atoi(s)
+    n = _parse_int64(s)
     return -1 if n is None else n
 
 
 # Rules 5 to 13, on the typed map.
 
 
-def _check_something(m: RenameMap) -> str:
+def _check_not_empty(m: RenameMap) -> str:
     """Rule 5."""
     if not (m.go or m.py or m.files or m.packages):
         return "nothing to rename"
@@ -767,13 +767,13 @@ def _not_clean(at: str, p: str) -> str:
     return f"{at}: {go_quote(p)} is not a clean repo-relative path"
 
 
-def _go_ext(p: str) -> str:
+def _go_path_extension(p: str) -> str:
     """Go's path.Ext: the suffix from the final '.' in the final element; "" when it has none."""
     dot, slash = p.rfind("."), p.rfind("/")
     return p[dot:] if dot > slash else ""
 
 
-def _go_dir(p: str) -> str:
+def _go_path_directory(p: str) -> str:
     """Go's path.Dir on a clean path."""
     slash = p.rfind("/")
     return p[:slash] if slash >= 0 else "."
@@ -800,9 +800,9 @@ def _check_files(files: tuple[PathMove, ...]) -> str:
             return _not_clean(at, f.to)
         if f.from_ == f.to:
             return f"{at}: from and to are the same"
-        if _go_ext(f.from_) != _go_ext(f.to):
+        if _go_path_extension(f.from_) != _go_path_extension(f.to):
             return f"{at}: from and to differ in extension"
-        if _go_ext(f.from_) == ".go" and _go_dir(f.from_) != _go_dir(f.to):
+        if _go_path_extension(f.from_) == ".go" and _go_path_directory(f.from_) != _go_path_directory(f.to):
             return f"{at}: a Go file moves only within its directory"
     return ""
 
@@ -1002,7 +1002,7 @@ def _named_children(table: symtable.SymbolTable, name: str) -> list[symtable.Sym
     ]
 
 
-def _scope_table(top: symtable.SymbolTable, scope: tuple[str, ...]) -> symtable.SymbolTable | None:
+def symbol_table_at(top: symtable.SymbolTable, scope: tuple[str, ...]) -> symtable.SymbolTable | None:
     """The class or function scope at a dotted scope path; the first one when a name is declared more than once."""
     table = top
     for name in scope:
@@ -1078,10 +1078,10 @@ def _instance_attributes(tree: ast.Module, scope: tuple[str, ...]) -> set[str]:
     return names
 
 
-def _resolve_scoped(module: PyModule, scope: tuple[str, ...]) -> Binding | None:
+def resolve_scope_path(module: PyModule, scope: tuple[str, ...]) -> Binding | None:
     """name, Class.member, func.inner and Class.method.inner."""
     parent_scope, name = scope[:-1], scope[-1]
-    parent = _scope_table(module.table, parent_scope)
+    parent = symbol_table_at(module.table, parent_scope)
     if parent is None:
         return None
     if parent.get_type() == symtable.SymbolTableType.MODULE:
@@ -1118,7 +1118,7 @@ def _resolve_local(module: PyModule, entry: PyRename) -> tuple[Binding | None, s
     redefined, times = _redefined_prefix(module.table, path.scope)
     if times:
         return None, f"{redefined} is defined {times} times; a local of it cannot be named"
-    function = _scope_table(module.table, path.scope)
+    function = symbol_table_at(module.table, path.scope)
     if function is None or function.get_type() != symtable.SymbolTableType.FUNCTION or path.member:
         return None, ""
     scopes = _binding_scopes(function)
@@ -1149,7 +1149,7 @@ def resolve_entries(index: dict[str, PyModule], rmap: RenameMap) -> tuple[list[t
         if module is not None and entry.path.has_local:
             binding, message = _resolve_local(module, entry)
         elif module is not None and not entry.path.member:
-            binding = _resolve_scoped(module, entry.path.scope)
+            binding = resolve_scope_path(module, entry.path.scope)
         if message:
             refused.append(f"py[{i}]: {message}")
         elif binding is None:
@@ -1169,7 +1169,7 @@ def binding_key(index: dict[str, PyModule], binding: Binding, spellings: dict[Bi
     spelled = spellings.get(binding, binding.name)
     if binding.holder < 0:
         return f"{binding.module}:{'.'.join([*path, spelled])}"
-    function = _scope_table(index[binding.module].table, binding.scope)
+    function = symbol_table_at(index[binding.module].table, binding.scope)
     if function is None:
         raise ValueError(f"no function scope {binding.module}:{'.'.join(binding.scope)}")
     scopes = _binding_scopes(function)
@@ -1228,7 +1228,7 @@ def _lookup(table: symtable.SymbolTable, name: str) -> symtable.Symbol | None:
         return None
 
 
-def _is_repo_module(index: dict[str, PyModule], name: str) -> bool:
+def is_repo_module(index: dict[str, PyModule], name: str) -> bool:
     return name in index or any(m.startswith(name + ".") for m in index)
 
 
@@ -1365,7 +1365,7 @@ class _ReferenceWalk:
                 bound = alias.asname or alias.name.partition(".")[0]
                 target = alias.name if alias.asname else bound
                 reference: Reference = (
-                    RepoModule(target) if _is_repo_module(self.index, target) else Unresolved(bound, "external")
+                    RepoModule(target) if is_repo_module(self.index, target) else Unresolved(bound, "external")
                 )
             else:
                 bound = alias.asname or alias.name
@@ -1383,7 +1383,7 @@ class _ReferenceWalk:
         if f"{base}.{name}" in self.index:
             return RepoModule(f"{base}.{name}")
         source = self.index.get(base)
-        if source is not None and _resolve_scoped(source, (name,)) is not None:
+        if source is not None and resolve_scope_path(source, (name,)) is not None:
             return Binding(base, (), name)
         return Unresolved(bound, "external")
 
@@ -1495,7 +1495,7 @@ class Hierarchy:
     def is_class(self, reference: Reference | None) -> bool:
         if not isinstance(reference, Binding) or reference.holder >= 0 or reference.module not in self.index:
             return False
-        table = _scope_table(self.index[reference.module].table, (*reference.scope, reference.name))
+        table = symbol_table_at(self.index[reference.module].table, (*reference.scope, reference.name))
         return table is not None and table.get_type() == symtable.SymbolTableType.CLASS
 
     def node(self, cls: Binding) -> ast.ClassDef | None:
@@ -1550,7 +1550,7 @@ class Hierarchy:
         if (
             isinstance(value, RepoModule)
             and value.module in self.index
-            and _resolve_scoped(self.index[value.module], (node.attr,)) is not None
+            and resolve_scope_path(self.index[value.module], (node.attr,)) is not None
         ):
             return Binding(value.module, (), node.attr)
         return None
@@ -1579,7 +1579,7 @@ class Hierarchy:
         """Whether the class defines name: a def, a class-body assignment or annotation, or self.name = … in one of its
         methods."""
         path = (*cls.scope, cls.name)
-        table = _scope_table(self.index[cls.module].table, path)
+        table = symbol_table_at(self.index[cls.module].table, path)
         return table is not None and _is_member(table, self.index[cls.module], path, name)
 
     def lookup(self, cls: Binding, name: str) -> Binding | None:
@@ -1632,9 +1632,9 @@ def references(
         reference: Reference | None
         if isinstance(value, RepoModule):
             dotted = f"{value.module}.{node.attr}"
-            if value.module in index and _resolve_scoped(index[value.module], (node.attr,)) is not None:
+            if value.module in index and resolve_scope_path(index[value.module], (node.attr,)) is not None:
                 reference = Binding(value.module, (), node.attr)
-            elif _is_repo_module(index, dotted):
+            elif is_repo_module(index, dotted):
                 reference = RepoModule(dotted)
             else:
                 reference = None
@@ -2046,7 +2046,7 @@ def _scope_chain(
 ) -> tuple[_ScopedTable, list[_ScopedTable], list[_ScopedTable]] | None:
     """The binding's own scope, the function scopes inside it (through classes, which do not enclose), and the scopes
     enclosing it (functions and the module; classes do not enclose), each with its scope path and holder."""
-    function = _scope_table(module.table, binding.scope)
+    function = symbol_table_at(module.table, binding.scope)
     if function is None:
         return None
     if binding.holder > 0:
@@ -2066,7 +2066,7 @@ def _scope_chain(
     if binding.holder > 0:
         enclosing.append((function, binding.scope, 0))
     for k in range(len(binding.scope) - 1, -1, -1):
-        table = _scope_table(module.table, binding.scope[:k])
+        table = symbol_table_at(module.table, binding.scope[:k])
         if table is not None and table.get_type() != symtable.SymbolTableType.CLASS:
             enclosing.append((table, binding.scope[:k], 0 if k else -1))
     return own, inside, enclosing

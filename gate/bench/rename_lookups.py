@@ -492,7 +492,7 @@ def _overridden(repo: RepoClasses, owner: renamecheck.Binding, old: str, new: st
     return ""
 
 
-def _dests(tree: ast.Module) -> set[str]:
+def _argparse_dests(tree: ast.Module) -> set[str]:
     """Every dest an add_argument of the module declares: dest=, else the first long flag, else the first short flag
     or the positional name."""
     found: set[str] = set()
@@ -515,7 +515,7 @@ def _argparse_dest(repo: RepoClasses, owner: renamecheck.Binding, old: str, new:
     dests: set[str] = set()
     for module in sorted(repo.index):
         if _refers(repo, module, family):
-            dests |= _dests(repo.index[module].tree)
+            dests |= _argparse_dests(repo.index[module].tree)
     return next((name for name in (old, new) if name in dests), "")
 
 
