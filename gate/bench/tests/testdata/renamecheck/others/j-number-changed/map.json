@@ -1,0 +1,1 @@
+{"schema": 1, "commit": "refactor(plan): admStream is admitStream", "go": [{"pkg": "github.com/vorsar/cep/internal/plan", "object": "state.admStream", "to": "admitStream"}], "edits": [{"file": "gate/registry.json", "pointer": "/rows/0/guards", "from": "admStream", "to": "admitStream"}]}

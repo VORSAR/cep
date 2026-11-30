@@ -1,0 +1,22 @@
+{
+  "layout": "Each case is <dir>/map.json, <dir>/before/<file> and <dir>/after/<file>; the before side's tracked paths are every file under <dir>/before/; module anchors the path forms; lines are the verdict's lines without the tool prefix (the exit-2 lines when exit is 2, else the exit-1 lines).",
+  "module": "github.com/vorsar/cep",
+  "cases": [
+    {"dir": "edit-path-forms-already", "rule": "J", "file": "gate/law.json", "exit": 2,
+     "lines": ["edits[0]: the path forms already make this change"]},
+    {"dir": "j-edit-not-found", "rule": "J", "file": "gate/registry.json", "exit": 2,
+     "lines": ["edits[0]: \"admStream\" not found in gate/registry.json /rows/0/id"]},
+    {"dir": "j-edit-ok", "rule": "J", "file": "gate/registry.json", "exit": 0, "lines": []},
+    {"dir": "j-key-order-changed", "rule": "J", "file": "gate/registry.json", "exit": 1,
+     "lines": ["gate/registry.json: /timeouts: {\"unit\":1,\"race\":2.5} → {\"race\":2.5,\"unit\":1}, want {\"unit\":1,\"race\":2.5}"]},
+    {"dir": "j-number-changed", "rule": "J", "file": "gate/registry.json", "exit": 1,
+     "lines": ["gate/registry.json: /rows/0/timeout_s: 120 → 240, want 120"]},
+    {"dir": "j-number-text-changed", "rule": "J", "file": "gate/registry.json", "exit": 1,
+     "lines": ["gate/registry.json: /timeout_s: 1 → 1.0, want 1"]},
+    {"dir": "j-path-forms-substituted", "rule": "J", "file": "gate/law.json", "exit": 0, "lines": []},
+    {"dir": "j-rules-json-bare-key", "rule": "J", "file": "tools/importcheck/rules.json", "exit": 0, "lines": []},
+    {"dir": "t-literal-ok", "rule": "T", "file": "docs/steps.txt", "exit": 0, "lines": []},
+    {"dir": "t-unlisted", "rule": "T", "file": "docs/steps.txt", "exit": 2,
+     "lines": ["docs/steps.txt changed and is neither compared nor listed"]}
+  ]
+}

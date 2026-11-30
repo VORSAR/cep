@@ -1,0 +1,369 @@
+"""Rule J and the path forms for the Python proof (design note §2.9, §3.8): case for case the Go reference's tests
+(tools/astequal/lawfiles_test.go and others_test.go's path-form tests, same inputs and messages), and the shared
+fixture set gate/bench/tests/testdata/renamecheck/others/ that the Go proof reads too."""
+
+import json
+import pathlib
+import unittest
+
+from gate.bench import rename_lawfiles, renamecheck
+
+MODULE = "github.com/vorsar/cep"
+OTHERS = pathlib.Path(__file__).parent / "testdata" / "renamecheck" / "others"
+IMPORT_RULES = "tools/importcheck/rules.json"
+
+REGISTRY_BEFORE = """{"schema": 1, "rows": [{"id": "unit", "timeout_s": 120, "blocking": true, "needs": null,
+ "guards": "admStream 0 holds after a drain"}]}"""
+
+REGISTRY_AFTER_EDITED = """{"schema": 1, "rows": [{"id": "unit", "timeout_s": 120, "blocking": true, "needs": null,
+ "guards": "admitStream 0 holds after a drain"}]}"""
+
+LAW_GORUN_BEFORE = """{"paths": [{"path": "gate/bench/gorun.py", "kind": "driver", "note": "see gate/bench/gorun.py"},
+ {"path": "gate.bench.gorun.main", "kind": "entry"}]}"""
+
+LAW_GORUN_AFTER = """{"paths": [{"path": "gate/bench/proc.py", "kind": "driver", "note": "see gate/bench/gorun.py"},
+ {"path": "gate.bench.proc.main", "kind": "entry"}]}"""
+
+GORUN_MOVE = [{"from": "gate/bench/gorun.py", "to": "gate/bench/proc.py"}]
+
+
+def loaded_map(**lists: object) -> renamecheck.RenameMap:
+    """A rename map from its lists, through the Python map loader."""
+    return renamecheck.load_map("test", json.dumps({"schema": 1, "commit": "refactor: test", **lists}).encode())
+
+
+def adm_stream_map(*edits: dict) -> renamecheck.RenameMap:
+    """The field admStream renamed to admitStream, with the given edits."""
+    go = [{"pkg": "github.com/vorsar/cep/internal/plan", "object": "state.admStream", "to": "admitStream"}]
+    return loaded_map(go=go, edits=list(edits))
+
+
+def registry_edit(pointer: str, from_: str, to: str, line: int = 0) -> dict:
+    edit = {"file": "gate/registry.json", "pointer": pointer, "from": from_, "to": to}
+    if line:
+        edit["line"] = line
+    return edit
+
+
+class RuleJTwinsTest(unittest.TestCase):
+    """lawfiles_test.go, one method per Go test function."""
+
+    def check_rule_j(
+        self, path: str, before: str, after: str, rmap: renamecheck.RenameMap, differ: list[str], refused: list[str]
+    ) -> None:
+        anchor = rename_lawfiles.PathFormsAnchor(MODULE, frozenset())
+        got = rename_lawfiles.compare_rule_j(path, before.encode(), after.encode(), rmap, anchor)
+        self.assertEqual(got, (differ, refused))
+
+    def test_renamed_registry_timeout_changed_unequal(self) -> None:
+        after = """{"schema": 1, "rows": [{"id": "unit", "timeout_s": 240, "blocking": true, "needs": null,
+ "guards": "admitStream 0 holds after a drain"}]}"""
+        rmap = adm_stream_map(registry_edit("/rows/0/guards", "admStream", "admitStream"))
+        self.check_rule_j(
+            "gate/registry.json",
+            REGISTRY_BEFORE,
+            after,
+            rmap,
+            ["gate/registry.json: /rows/0/timeout_s: 120 → 240, want 120"],
+            [],
+        )
+
+    def test_renamed_law_code_changed_unequal(self) -> None:
+        before = (
+            '{"schema": 1, "paths": [{"path": "gate/nets.json", "kind": "nets"}, {"path": "api/", "kind": "golden"}]}'
+        )
+        after = (
+            '{"schema": 1, "paths": [{"path": "gate/nets.json", "kind": "nets"}, {"path": "api/", "kind": "goldens"}]}'
+        )
+        self.check_rule_j(
+            "gate/law.json",
+            before,
+            after,
+            adm_stream_map(),
+            ['gate/law.json: /paths/1/kind: "golden" → "goldens", want "golden"'],
+            [],
+        )
+
+    def test_renamed_registry_edit_listed_equal(self) -> None:
+        rmap = adm_stream_map(registry_edit("/rows/0/guards", "admStream", "admitStream"))
+        self.check_rule_j("gate/registry.json", REGISTRY_BEFORE, REGISTRY_AFTER_EDITED, rmap, [], [])
+        # The same edit, located by its line within the value.
+        before = '{"rows": [{"guards": "drain\\nadmStream 0 holds;\\nadmStream 1 holds"}]}'
+        after = '{"rows": [{"guards": "drain\\nadmitStream 0 holds;\\nadmStream 1 holds"}]}'
+        by_line = adm_stream_map(registry_edit("/rows/0/guards", "admStream", "admitStream", line=2))
+        self.check_rule_j("gate/registry.json", before, after, by_line, [], [])
+        # Without its edit the same change differs.
+        self.check_rule_j(
+            "gate/registry.json",
+            REGISTRY_BEFORE,
+            REGISTRY_AFTER_EDITED,
+            adm_stream_map(),
+            [
+                'gate/registry.json: /rows/0/guards: "admStream 0 holds after a drain" → '
+                '"admitStream 0 holds after a drain", want "admStream 0 holds after a drain"'
+            ],
+            [],
+        )
+
+    def test_renamed_path_form_substituted_equal(self) -> None:
+        rmap = loaded_map(files=GORUN_MOVE)
+        self.check_rule_j("gate/law.json", LAW_GORUN_BEFORE, LAW_GORUN_AFTER, rmap, [], [])
+        # The prose holding the path is not substituted: changing it differs.
+        after = """{"paths": [{"path": "gate/bench/proc.py", "kind": "driver", "note": "see gate/bench/proc.py"},
+ {"path": "gate.bench.proc.main", "kind": "entry"}]}"""
+        self.check_rule_j(
+            "gate/law.json",
+            LAW_GORUN_BEFORE,
+            after,
+            rmap,
+            [
+                'gate/law.json: /paths/0/note: "see gate/bench/gorun.py" → "see gate/bench/proc.py", '
+                'want "see gate/bench/gorun.py"'
+            ],
+            [],
+        )
+
+    def test_renamed_edit_path_forms_already_make_refused(self) -> None:
+        edit = {"file": "gate/law.json", "pointer": "/paths/1/path", "from": "gorun", "to": "proc"}
+        rmap = loaded_map(files=GORUN_MOVE, edits=[edit])
+        self.check_rule_j(
+            "gate/law.json",
+            LAW_GORUN_BEFORE,
+            LAW_GORUN_AFTER,
+            rmap,
+            [],
+            ["edits[0]: the path forms already make this change"],
+        )
+
+    def test_renamed_edit_not_found_refused(self) -> None:
+        rmap = adm_stream_map(
+            registry_edit("/rows/0/id", "admStream", "admitStream"),
+            registry_edit("/rows/3/guards", "admStream", "admitStream"),
+            registry_edit("/rows/0/timeout_s", "admStream", "admitStream"),
+            {"file": "gate/law.json", "pointer": "/rows/0/guards", "from": "admStream", "to": "admitStream"},
+            registry_edit("/rows/0/guards", "admStream", "admitStream"),
+        )
+        self.check_rule_j(
+            "gate/registry.json",
+            REGISTRY_BEFORE,
+            REGISTRY_AFTER_EDITED,
+            rmap,
+            [],
+            [
+                'edits[0]: "admStream" not found in gate/registry.json /rows/0/id',
+                'edits[1]: "admStream" not found in gate/registry.json /rows/3/guards',
+                'edits[2]: "admStream" not found in gate/registry.json /rows/0/timeout_s',
+            ],
+        )
+
+    def test_renamed_edit_not_a_rename_refused(self) -> None:
+        after = """{"schema": 1, "rows": [{"id": "unit", "timeout_s": 120, "blocking": true, "needs": null,
+ "guards": "admissionFlow 0 holds after a drain"}]}"""
+        rmap = adm_stream_map(registry_edit("/rows/0/guards", "admStream", "admissionFlow"))
+        self.check_rule_j(
+            "gate/registry.json",
+            REGISTRY_BEFORE,
+            after,
+            rmap,
+            [],
+            [
+                'edits[0]: "admStream" → "admissionFlow" is not a rename under this map '
+                "(admStream → admissionFlow is not a pair of the map)"
+            ],
+        )
+
+    def test_renamed_edit_listed_unchanged_refused(self) -> None:
+        rmap = adm_stream_map(registry_edit("/rows/0/guards", "admStream", "admitStream"))
+        self.check_rule_j(
+            "gate/registry.json",
+            REGISTRY_BEFORE,
+            REGISTRY_BEFORE,
+            rmap,
+            [],
+            ["edits[0]: listed but gate/registry.json /rows/0/guards is unchanged"],
+        )
+
+    def test_rule_j_key_order_changed_unequal(self) -> None:
+        before = '{"timeouts": {"unit": 1, "race": 2.5}}'
+        after = '{"timeouts": {"race": 2.5, "unit": 1}}'
+        self.check_rule_j(
+            "gate/registry.json",
+            before,
+            after,
+            adm_stream_map(),
+            [
+                'gate/registry.json: /timeouts: {"unit":1,"race":2.5} → {"race":2.5,"unit":1}, '
+                'want {"unit":1,"race":2.5}'
+            ],
+            [],
+        )
+
+    def test_rule_j_duplicate_key_refused(self) -> None:
+        self.check_rule_j(
+            "gate/law.json",
+            '{"paths": [{"path": "a", "path": "b"}]}',
+            '{"paths": []}',
+            adm_stream_map(),
+            [],
+            ['gate/law.json: duplicate key "path"'],
+        )
+        self.check_rule_j(
+            "gate/law.json",
+            '{"paths": []}',
+            '{"paths": [], "paths": []}',
+            adm_stream_map(),
+            [],
+            ['gate/law.json: duplicate key "paths"'],
+        )
+
+    def test_rule_j_import_rules_key_substituted(self) -> None:
+        rmap = loaded_map(packages=[{"from": "io", "to": "cepio"}])
+        before = """{"module": "github.com/vorsar/cep", "allow": {"": ["internal/plan", "io"],
+ "io": [], "io/*": ["", "io"], "iox": ["io/fs"]}}"""
+        after = """{"module": "github.com/vorsar/cep", "allow": {"": ["internal/plan", "cepio"],
+ "cepio": [], "cepio/*": ["", "cepio"], "iox": ["io/fs"]}}"""
+        self.check_rule_j(IMPORT_RULES, before, after, rmap, [], [])
+        # A key the path forms move, left unmoved, differs at its object.
+        unmoved = """{"module": "github.com/vorsar/cep", "allow": {"": ["internal/plan", "cepio"],
+ "cepio": [], "io/*": ["", "cepio"], "iox": ["io/fs"]}}"""
+        self.check_rule_j(
+            IMPORT_RULES,
+            before,
+            unmoved,
+            rmap,
+            [
+                IMPORT_RULES + ": /allow: "
+                '{"":["internal/plan","io"],"io":[],"io/*":["","io"],"iox":["io/fs"]} → '
+                '{"":["internal/plan","cepio"],"cepio":[],"io/*":["","cepio"],"iox":["io/fs"]}, '
+                'want {"":["internal/plan","cepio"],"cepio":[],"cepio/*":["","cepio"],"iox":["io/fs"]}'
+            ],
+            [],
+        )
+
+
+class PathFormsTwinsTest(unittest.TestCase):
+    """others_test.go's path-form and pair tests."""
+
+    def test_path_forms_packages_pair(self) -> None:
+        rmap = loaded_map(packages=[{"from": "io", "to": "connectors"}])
+        tracked = frozenset({"io/inmemory/source.go", "io/doc.go"})
+        rows = (
+            ("gate/law.json", "./io/inmemory", "./connectors/inmemory"),
+            ("gate/law.json", "./io", "./connectors"),
+            ("gate/registry.json", "github.com/vorsar/cep/io", "github.com/vorsar/cep/connectors"),
+            ("gate/registry.json", "github.com/vorsar/cep/io/inmemory", "github.com/vorsar/cep/connectors/inmemory"),
+            (IMPORT_RULES, "io/*", "connectors/*"),
+            (IMPORT_RULES, "io/...", "connectors/..."),
+            (IMPORT_RULES, "io", "connectors"),
+            ("gate/registry.json", "io/inmemory", "connectors/inmemory"),
+            ("gate/registry.json", "io/inmemory/...", "connectors/inmemory/..."),
+            ("gate/registry.json", "io/doc.go", "connectors/doc.go"),
+            # Not substituted: bare io outside rules.json, the standard library's io/fs, prose, other prefixes.
+            ("gate/registry.json", "io", "io"),
+            (IMPORT_RULES, "io/fs", "io/fs"),
+            ("gate/law.json", "see io/inmemory for the source", "see io/inmemory for the source"),
+            ("gate/law.json", "github.com/vorsar/cep/iox", "github.com/vorsar/cep/iox"),
+            ("gate/law.json", "github.com/vorsar/cep/internal/io", "github.com/vorsar/cep/internal/io"),
+            ("gate/law.json", "./iox", "./iox"),
+        )
+        for file, value, want in rows:
+            with self.subTest(file=file, value=value):
+                self.assertEqual(rename_lawfiles.apply_path_forms(file, value, rmap, MODULE, tracked), want)
+
+    def test_path_forms_files_pair_and_dotted_module(self) -> None:
+        # Go's test mixes a .go and .py move in one map, which the map loader refuses; the moves are built directly.
+        moves = (
+            renamecheck.PathMove("gate/bench/gorun.py", "gate/bench/proc.py"),
+            renamecheck.PathMove("gate/old/__init__.py", "gate/fresh/__init__.py"),
+            renamecheck.PathMove("internal/plan/row.go", "internal/plan/rows.go"),
+        )
+        rmap = renamecheck.RenameMap(schema=1, commit="refactor: test", files=moves)
+        rows = (
+            ("gate/bench/gorun.py", "gate/bench/proc.py"),
+            ("gate/bench/gorun.py:12", "gate/bench/proc.py:12"),
+            ("gate/bench/gorun.py#run", "gate/bench/proc.py#run"),
+            ("gate.bench.gorun", "gate.bench.proc"),
+            ("gate.bench.gorun.run", "gate.bench.proc.run"),
+            ("gate.old", "gate.fresh"),
+            ("gate.old.helper", "gate.fresh.helper"),
+            ("internal/plan/row.go:40", "internal/plan/rows.go:40"),
+            # Not substituted: prose holding the path, a longer name, a Go file's dotted form.
+            ("see gate/bench/gorun.py for the driver", "see gate/bench/gorun.py for the driver"),
+            ("gate/bench/gorun.pyc", "gate/bench/gorun.pyc"),
+            ("gate.bench.gorunner", "gate.bench.gorunner"),
+            ("internal.plan.row", "internal.plan.row"),
+        )
+        for value, want in rows:
+            with self.subTest(value=value):
+                self.assertEqual(
+                    rename_lawfiles.apply_path_forms("gate/law.json", value, rmap, MODULE, frozenset()), want
+                )
+
+    def test_rename_pairs_include_module_and_package_elements(self) -> None:
+        plan = "github.com/vorsar/cep/internal/plan"
+        go = tuple(
+            renamecheck.GoRename(plan, obj, renamecheck.ObjectPath(scope=tuple(obj.split("."))), to)
+            for obj, to in (("Row.name", "label"), ("Col.name", "title"), ("Cell.name", "label"))
+        )
+        files = (
+            renamecheck.PathMove("gate/bench/gorun.py", "gate/bench/proc.py"),
+            renamecheck.PathMove("internal/plan/row.go", "internal/plan/rows.go"),
+        )
+        packages = (renamecheck.PathMove("io/inmemory", "cepio/inmemory"),)
+        rmap = renamecheck.RenameMap(schema=1, commit="refactor: test", go=go, files=files, packages=packages)
+        want = {"name": ["label", "title"], "gorun": ["proc"], "io": ["cepio"]}
+        self.assertEqual(rename_lawfiles.rename_pairs(rmap), want)
+        py = loaded_map(
+            py=[
+                {"module": "gate.bench.mutate", "object": "run", "to": "execute"},
+                {"module": "gate.bench.compare", "object": "run", "to": "execute"},
+            ]
+        )
+        self.assertEqual(rename_lawfiles.rename_pairs(py), {"run": ["execute"]})
+
+
+def read_cases() -> dict:
+    return json.loads((OTHERS / "cases.json").read_text(encoding="utf-8"))
+
+
+class SharedOthersFixturesTest(unittest.TestCase):
+    """The shared fixture set: one rule, two implementations, one fixture set (design note §3.8)."""
+
+    def test_cases_manifest_lists_every_directory(self) -> None:
+        cases = read_cases()["cases"]
+        listed = [case["dir"] for case in cases]
+        self.assertEqual(listed, sorted(set(listed)), "cases.json lists each directory once, sorted")
+        on_disk = sorted(entry.name for entry in OTHERS.iterdir() if entry.is_dir())
+        self.assertEqual(listed, on_disk)
+        for case in cases:
+            with self.subTest(case=case["dir"]):
+                root = OTHERS / case["dir"]
+                self.assertIn(case["rule"], ("J", "T"))
+                self.assertIn(case["exit"], (0, 1, 2))
+                self.assertEqual(case["exit"] == 0, case["lines"] == [])
+                self.assertTrue((root / "before" / case["file"]).is_file())
+                self.assertTrue((root / "after" / case["file"]).is_file())
+                renamecheck.load_map(case["dir"], (root / "map.json").read_bytes())
+
+    def test_shared_others_fixtures_rule_j(self) -> None:
+        manifest = read_cases()
+        rule_j = [case for case in manifest["cases"] if case["rule"] == "J"]
+        self.assertGreaterEqual(len(rule_j), 7, "the rule-J cases had their chance")
+        for case in rule_j:
+            with self.subTest(case=case["dir"]):
+                root = OTHERS / case["dir"]
+                before_root = root / "before"
+                tracked = frozenset(
+                    p.relative_to(before_root).as_posix() for p in before_root.rglob("*") if p.is_file()
+                )
+                anchor = rename_lawfiles.PathFormsAnchor(manifest["module"], tracked)
+                rmap = renamecheck.load_map(case["dir"], (root / "map.json").read_bytes())
+                before = (before_root / case["file"]).read_bytes()
+                after = (root / "after" / case["file"]).read_bytes()
+                differ, refused = rename_lawfiles.compare_rule_j(case["file"], before, after, rmap, anchor)
+                exit_class = 2 if refused else 1 if differ else 0
+                self.assertEqual((exit_class, refused or differ), (case["exit"], case["lines"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
