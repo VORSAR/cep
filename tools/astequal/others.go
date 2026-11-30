@@ -1,0 +1,320 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// changedFileKind is the rule of design note §2.9 that examines one changed path.
+type changedFileKind int
+
+const (
+	changedFileGoCompare       changedFileKind = iota // a .go file of the main module: §2.3–§2.8
+	changedFileRuleT                                  // rule T: the bytes with the file's literals applied
+	changedFilePythonOwned                            // a Python-owned golden or testdata file: refused
+	changedFileRuleN                                  // gate/nets.json
+	changedFileRuleJ                                  // gate/law.json, gate/registry.json, tools/importcheck/rules.json
+	changedFileRuleG                                  // api/exports.golden
+	changedFileRuleR                                  // a text entry's file
+	changedFileReadByReviewers                        // a .md file: listed, never compared
+	changedFileTheMap                                 // the map itself
+)
+
+// importRulesFile is the one file whose bare package directories take the path forms.
+const importRulesFile = "tools/importcheck/rules.json"
+
+// changedFileRule picks the one rule of §2.9's table that examines path. A Python-owned file is
+// matched before the file kinds, so a .md or .go file of a gate testdata directory is refused.
+func changedFileRule(path string, m *renameMap, mapPath string) changedFileKind {
+	switch {
+	case path == mapPath:
+		return changedFileTheMap
+	case isPythonOwned(path):
+		return changedFilePythonOwned
+	case strings.HasSuffix(path, ".go"):
+		if strings.HasPrefix(path, "gate/proofs/") {
+			return changedFileRuleT
+		}
+		return changedFileGoCompare
+	case path == netsFile:
+		return changedFileRuleN
+	case path == "gate/law.json", path == "gate/registry.json", path == importRulesFile:
+		return changedFileRuleJ
+	case path == "api/exports.golden":
+		return changedFileRuleG
+	case slices.ContainsFunc(m.text, func(t textFile) bool { return t.file == path }):
+		return changedFileRuleR
+	case strings.HasSuffix(path, ".md"):
+		return changedFileReadByReviewers
+	}
+	return changedFileRuleT
+}
+
+// isPythonOwned reports a golden or testdata file of the gate: under gate/ and inside a testdata
+// directory or ending .golden.
+func isPythonOwned(path string) bool {
+	if !strings.HasPrefix(path, "gate/") {
+		return false
+	}
+	return strings.HasSuffix(path, ".golden") || slices.Contains(strings.Split(path, "/"), "testdata")
+}
+
+// pythonOwnedRefusal is the exit-2 message of §2.9's Python-owned row.
+func pythonOwnedRefusal(path string) string {
+	return path + " is Python-owned; no Python test regenerates a file"
+}
+
+// unpairedPaths refuses each path added or deleted (on one side only) that no files or packages entry
+// pairs: a deleted path by an entry's from, an added path by its to. The map itself is excepted.
+// The messages are sorted.
+func unpairedPaths(changedBefore, changedAfter []string, m *renameMap, mapPath string) []string {
+	var refused []string
+	for _, p := range changedBefore {
+		if !slices.Contains(changedAfter, p) && !isPairedPath(p, m, pathMoveFrom) {
+			refused = append(refused, p+" is added or deleted and no files or packages entry pairs it")
+		}
+	}
+	for _, p := range changedAfter {
+		if p != mapPath && !slices.Contains(changedBefore, p) && !isPairedPath(p, m, pathMoveTo) {
+			refused = append(refused, p+" is added or deleted and no files or packages entry pairs it")
+		}
+	}
+	slices.Sort(refused)
+	return refused
+}
+
+func pathMoveFrom(move pathMove) string { return move.from }
+
+func pathMoveTo(move pathMove) string { return move.to }
+
+// isPairedPath reports whether a files entry's side is path or a packages entry's side holds it.
+func isPairedPath(path string, m *renameMap, sideOf func(pathMove) string) bool {
+	return slices.ContainsFunc(m.files, func(move pathMove) bool { return sideOf(move) == path }) ||
+		slices.ContainsFunc(m.packages, func(move pathMove) bool { return strings.HasPrefix(path, sideOf(move)+"/") })
+}
+
+// applyPathForms applies design note §2.9's path forms P to one whole string value of file: the first
+// files or packages entry whose form the value takes is substituted; anything else, prose holding a
+// path included, is returned unchanged. module is the module path ("github.com/vorsar/cep");
+// trackedBefore holds the before side's tracked file paths.
+func applyPathForms(file, value string, m *renameMap, module string, trackedBefore map[string]bool) string {
+	for _, move := range m.files {
+		if moved, ok := applyFileForms(value, move); ok {
+			return moved
+		}
+	}
+	for _, move := range m.packages {
+		if moved, ok := applyPackageForms(file, value, move, module, trackedBefore); ok {
+			return moved
+		}
+	}
+	return value
+}
+
+// applyFileForms substitutes a files entry: the path whole or followed by '/', ':' or '#'; for a
+// .py file also its dotted module whole or followed by '.'.
+func applyFileForms(value string, move pathMove) (string, bool) {
+	if rest, ok := strings.CutPrefix(value, move.from); ok && (rest == "" || strings.ContainsAny(rest[:1], "/:#")) {
+		return move.to + rest, true
+	}
+	if !strings.HasSuffix(move.from, ".py") || !strings.HasSuffix(move.to, ".py") {
+		return "", false
+	}
+	if rest, ok := strings.CutPrefix(value, dottedModule(move.from)); ok && (rest == "" || rest[0] == '.') {
+		return dottedModule(move.to) + rest, true
+	}
+	return "", false
+}
+
+// dottedModule is a .py file's dotted module; a package's __init__.py is the package's dotted name.
+func dottedModule(path string) string {
+	path = strings.TrimSuffix(strings.TrimSuffix(path, ".py"), "/__init__")
+	return strings.ReplaceAll(path, "/", ".")
+}
+
+// applyPackageForms substitutes a packages entry: <module>/from and ./from, whole or followed by '/';
+// from/<rest> when rest is a pattern or names a tracked path under from/ (never the standard
+// library's io/fs); bare from only in tools/importcheck/rules.json.
+func applyPackageForms(file, value string, move pathMove, module string, trackedBefore map[string]bool) (string, bool) {
+	for _, prefix := range []string{module + "/", "./"} {
+		if rest, ok := strings.CutPrefix(value, prefix+move.from); ok && (rest == "" || rest[0] == '/') {
+			return prefix + move.to + rest, true
+		}
+	}
+	if value == move.from && file == importRulesFile {
+		return move.to, true
+	}
+	rest, ok := strings.CutPrefix(value, move.from+"/")
+	if !ok || !(isPackagePattern(rest) || namesTrackedPath(value, trackedBefore)) {
+		return "", false
+	}
+	return move.to + "/" + rest, true
+}
+
+// isPackagePattern reports a rest made only of the patterns `*` and `...`.
+func isPackagePattern(rest string) bool {
+	for element := range strings.SplitSeq(rest, "/") {
+		if element != "*" && element != "..." {
+			return false
+		}
+	}
+	return true
+}
+
+// namesTrackedPath reports whether path, without a trailing /... or /*, is a tracked file or a
+// directory holding one.
+func namesTrackedPath(path string, trackedBefore map[string]bool) bool {
+	for {
+		trimmed := strings.TrimSuffix(strings.TrimSuffix(path, "/..."), "/*")
+		if trimmed == path {
+			break
+		}
+		path = trimmed
+	}
+	if trackedBefore[path] {
+		return true
+	}
+	for tracked := range trackedBefore {
+		if strings.HasPrefix(tracked, path+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// locatedLiteral is one literals entry found in a rule-T file: its index in the map and its byte offset.
+type locatedLiteral struct {
+	index, offset int
+	edit          literalEdit
+}
+
+// compareRuleT is rule T (design note §2.9, §2.8 "Other-language files"): after must be before with
+// path's literals entries applied, each located by its line or found once, each passing the token
+// rule. differ names the first differing after-side line; refused holds the exit-2 messages.
+func compareRuleT(path string, before, after []byte, m *renameMap) (differ, refused []string) {
+	var located []locatedLiteral
+	for i, edit := range m.literals {
+		if edit.file != path {
+			continue
+		}
+		offset, refusal := locateLiteral(i, edit, before)
+		if refusal != "" {
+			refused = append(refused, refusal)
+			continue
+		}
+		located = append(located, locatedLiteral{i, offset, edit})
+		if refusal := literalTokenRefusal(i, edit, m); refusal != "" {
+			refused = append(refused, refusal)
+		}
+	}
+	switch {
+	case len(refused) > 0:
+		return nil, refused
+	case len(located) == 0 && !bytes.Equal(before, after):
+		return nil, []string{path + " changed and is neither compared nor listed"}
+	}
+	projected, refusal := applyLiterals(before, located)
+	if refusal != "" {
+		return nil, []string{refusal}
+	}
+	if line, differs := firstDifferingLine(projected, after); differs {
+		return []string{fmt.Sprintf("%s:%d: differs from the before side with its literals applied", path, line)}, nil
+	}
+	return nil, nil
+}
+
+// locateLiteral finds edit.from in before: the one occurrence starting on edit.line, or the file's
+// only occurrence when the line is absent.
+func locateLiteral(i int, edit literalEdit, before []byte) (int, string) {
+	var starts []int
+	for offset := 0; offset <= len(before); {
+		k := bytes.Index(before[offset:], []byte(edit.from))
+		if k < 0 {
+			break
+		}
+		if edit.line == 0 || bytes.Count(before[:offset+k], []byte("\n"))+1 == edit.line {
+			starts = append(starts, offset+k)
+		}
+		offset += k + 1
+	}
+	at := edit.file
+	if edit.line > 0 {
+		at = fmt.Sprintf("%s:%d", edit.file, edit.line)
+	}
+	switch len(starts) {
+	case 0:
+		return 0, fmt.Sprintf(`literals[%d]: "%s" not found in %s`, i, edit.from, at)
+	case 1:
+		return starts[0], ""
+	}
+	if edit.line > 0 {
+		return 0, fmt.Sprintf(`literals[%d]: "%s" occurs %d times at %s`, i, edit.from, len(starts), at)
+	}
+	return 0, fmt.Sprintf(`literals[%d]: "%s" occurs %d times in %s; give its line`, i, edit.from, len(starts), at)
+}
+
+// literalTokenRefusal applies the token rule to the text between the literal's quotes.
+func literalTokenRefusal(i int, edit literalEdit, m *renameMap) string {
+	reason, ok := tokenRule(betweenQuotes(edit.from), betweenQuotes(edit.to), renamePairs(m))
+	if ok {
+		return ""
+	}
+	return fmt.Sprintf(`literals[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from, edit.to, reason)
+}
+
+// betweenQuotes strips the outer quote characters of a whole quoted token; other text is returned as is.
+func betweenQuotes(s string) string {
+	if len(s) >= 2 && strings.ContainsAny(s[:1], "\"'`") && s[len(s)-1] == s[0] {
+		return s[1 : len(s)-1]
+	}
+	return s
+}
+
+// renamePairs maps each go and py entry's last element to its to; the first entry of a spelling wins.
+func renamePairs(m *renameMap) map[string]string {
+	pairs := map[string]string{}
+	for _, e := range m.goNames {
+		if _, seen := pairs[e.path.last()]; !seen {
+			pairs[e.path.last()] = e.to
+		}
+	}
+	for _, e := range m.pyNames {
+		if _, seen := pairs[e.path.last()]; !seen {
+			pairs[e.path.last()] = e.to
+		}
+	}
+	return pairs
+}
+
+// applyLiterals replaces each located literal in before; two entries on overlapping bytes are refused.
+func applyLiterals(before []byte, located []locatedLiteral) ([]byte, string) {
+	slices.SortFunc(located, func(a, b locatedLiteral) int { return a.offset - b.offset })
+	var projected []byte
+	last := 0
+	for k, l := range located {
+		if l.offset < last {
+			previous := located[k-1]
+			return nil, fmt.Sprintf(`literals[%d]: "%s" overlaps literals[%d]`, l.index, l.edit.from, previous.index)
+		}
+		projected = append(append(projected, before[last:l.offset]...), l.edit.to...)
+		last = l.offset + len(l.edit.from)
+	}
+	return append(projected, before[last:]...), ""
+}
+
+// firstDifferingLine returns the 1-based after-side line where projected and after first differ.
+func firstDifferingLine(projected, after []byte) (int, bool) {
+	if bytes.Equal(projected, after) {
+		return 0, false
+	}
+	projectedLines := bytes.SplitAfter(projected, []byte("\n"))
+	afterLines := bytes.SplitAfter(after, []byte("\n"))
+	for k := range min(len(projectedLines), len(afterLines)) {
+		if !bytes.Equal(projectedLines[k], afterLines[k]) {
+			return k + 1, true
+		}
+	}
+	return min(len(projectedLines), len(afterLines)) + 1, true
+}
