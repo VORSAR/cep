@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "commit": "refactor(astequal): pkgState -> contextCounters and its counters (G5-183)",
+  "go": [
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "pkgState", "to": "contextCounters"},
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "sideState.states", "to": "countersByContext"},
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "funcKey#st", "to": "counters"},
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "declItems#st", "to": "counters"},
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "genItems#st", "to": "counters"},
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "valueKey#st", "to": "counters"},
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "sideState.parsed#st", "to": "counters"}
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-12-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-record.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}

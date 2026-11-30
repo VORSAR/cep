@@ -37,17 +37,17 @@ type item struct {
 	isImport bool
 }
 
-// pkgState numbers init functions and blank value specs across the files of one context.
-type pkgState struct {
+// contextCounters numbers init functions and blank value specs across the files of one context.
+type contextCounters struct {
 	inits, blanks int
 }
 
 // sideState collects one side's keyed declarations as its files are read in name order.
 type sideState struct {
-	out     map[string]string          // key: canonical text
-	states  map[string]*pkgState       // file context: its numbering
-	heads   map[string]map[string]bool // package dir: its files' heads
-	imports map[string]map[string]bool // import key: the set of its texts
+	out               map[string]string           // key: canonical text
+	countersByContext map[string]*contextCounters // file context: its numbering
+	heads             map[string]map[string]bool  // package dir: its files' heads
+	imports           map[string]map[string]bool  // import key: the set of its texts
 }
 
 // canonical maps "<file context>: <key>" to the declaration's canonical text for every file in files, and
@@ -65,7 +65,7 @@ func canonical(files map[string][]byte) (map[string]string, error) {
 // newSideState is an empty side, ready to key files.
 func newSideState() *sideState {
 	return &sideState{
-		out: map[string]string{}, states: map[string]*pkgState{},
+		out: map[string]string{}, countersByContext: map[string]*contextCounters{},
 		heads: map[string]map[string]bool{}, imports: map[string]map[string]bool{},
 	}
 }
@@ -171,16 +171,16 @@ func (side *sideState) parsed(name string, fset *token.FileSet, file *ast.File, 
 		side.heads[path.Dir(name)] = heads
 	}
 	heads["package "+file.Name.Name+" in "+ctx] = true
-	st := side.states[ctx]
-	if st == nil {
-		st = &pkgState{}
-		side.states[ctx] = st
+	counters := side.countersByContext[ctx]
+	if counters == nil {
+		counters = &contextCounters{}
+		side.countersByContext[ctx] = counters
 	}
 	stripComments(file)
 	foldStrings(file)
 	var items []item
 	for _, decl := range file.Decls {
-		items = append(items, declItems(decl, st)...)
+		items = append(items, declItems(decl, counters)...)
 	}
 	isKeyed := func(key string) bool { _, keyed := side.out[key]; return keyed }
 	prev := token.NoPos
