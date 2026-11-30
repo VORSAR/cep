@@ -27,12 +27,12 @@ type formatDirective struct {
 }
 
 // tokenRule is the token rule of design note §2.8 (DA-3, NR-2, DA-9) on two decoded string
-// values: after must be before with identifier runs renamed by pairs (old run → new run)
+// values: after must be before with identifier runs renamed by pairs (old run → its new runs)
 // and nothing else changed but spaces, tabs and line breaks between runs and outside
 // format directives (inside one, as marked in either string, spacing must be equal too).
 // A differing run is refused after a backslash or anywhere inside a format directive,
 // except wholly inside an identifier slot. On refusal it returns the reason callers wrap.
-func tokenRule(before, after string, pairs map[string]string) (reason string, ok bool) {
+func tokenRule(before, after string, pairs map[string][]string) (reason string, ok bool) {
 	beforeRuns, beforeText := splitIdentifierRuns(before)
 	afterRuns, afterText := splitIdentifierRuns(after)
 	if len(beforeRuns) != len(afterRuns) {
@@ -67,12 +67,12 @@ type directiveMarkedText struct {
 
 // differingRunRefusal checks one run position of the token rule: "" when the runs are equal, or
 // differ as a pair of the map outside escapes and format directives; else the reason.
-func differingRunRefusal(before, after directiveMarkedText, b, a byteRange, pairs map[string]string) string {
+func differingRunRefusal(before, after directiveMarkedText, b, a byteRange, pairs map[string][]string) string {
 	oldRun, newRun := before.text[b.start:b.end], after.text[a.start:a.end]
 	if oldRun == newRun {
 		return ""
 	}
-	if to, found := pairs[oldRun]; !found || to != newRun {
+	if !slices.Contains(pairs[oldRun], newRun) {
 		return oldRun + " → " + newRun + " is not a pair of the map"
 	}
 	if isAfterBackslash(before.text, b) || isAfterBackslash(after.text, a) {
