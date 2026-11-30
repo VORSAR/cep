@@ -29,17 +29,29 @@ func TestTokenRuleRenameIsOk(t *testing.T) {
 	runTokenCases(t, []tokenCase{
 		{"one run renamed", "Old field", "New field", map[string][]string{"Old": {"New"}}, ""},
 		{"two runs, the second renamed", "alpha beta", "alpha gamma", map[string][]string{"beta": {"gamma"}}, ""},
-		{"identical strings, no map", "same text: %d {x}", "same text: %d {x}", nil, ""},
-		{"empty strings", "", "", nil, ""},
+	})
+}
+
+// TestTokenRuleRenamesNothingRefused: an edit must rename at least one run (fix round F-TOK rule 1,
+// break-it P-E4), so an edit whose runs are all equal is refused whatever its other text does.
+func TestTokenRuleRenamesNothingRefused(t *testing.T) {
+	t.Parallel()
+	runTokenCases(t, []tokenCase{
+		{"P-E4 space after a slash", "rows/lawdelta.py", "rows/ lawdelta.py", map[string][]string{"key": {"finding_key"}}, "renames nothing"},
+		{"identical strings, no map", "same text: %d {x}", "same text: %d {x}", nil, "renames nothing"},
+		{"identical strings under a map", "old name", "old name", map[string][]string{"old": {"new"}}, "renames nothing"},
+		{"empty strings", "", "", nil, "renames nothing"},
+		{"spacing amount only", "a  b", "a b", nil, "renames nothing"},
+		{"punctuation only", "a, b", "a; b", nil, "renames nothing"},
 	})
 }
 
 func TestTokenRuleRewrappedIsOk(t *testing.T) {
 	t.Parallel()
 	runTokenCases(t, []tokenCase{
-		{"only spacing changed", "one two,\nthree", "one  two, three", nil, ""},
+		{"spacing changed beside a rename", "one two,\nthree", "one  two, four", map[string][]string{"three": {"four"}}, ""},
 		{"rename and rewrap", "Old  field\tx", "New\nfield x", map[string][]string{"Old": {"New"}}, ""},
-		{"carriage return dropped", "a +\r\nb", "a+b", nil, ""},
+		{"carriage return as spacing", "a +\r\nb", "c + b", map[string][]string{"a": {"c"}}, ""},
 	})
 }
 
@@ -54,8 +66,8 @@ func TestTokenRuleRunsDifferInNumber(t *testing.T) {
 func TestTokenRuleTextBetweenDiffers(t *testing.T) {
 	t.Parallel()
 	runTokenCases(t, []tokenCase{
-		{"punctuation changed", "a, b", "a; b", nil, "text between runs differs"},
-		{"leading text changed", "(x)", "[x]", nil, "text between runs differs"},
+		{"punctuation changed", "a, b", "c; b", map[string][]string{"a": {"c"}}, "text between runs differs"},
+		{"leading text changed", "(x)", "[y]", map[string][]string{"x": {"y"}}, "text between runs differs"},
 		{"text changed beside a rename", "Old.f", "New:f", map[string][]string{"Old": {"New"}}, "text between runs differs"},
 	})
 }
@@ -77,8 +89,11 @@ func TestTokenRuleEscapeRunRefused(t *testing.T) {
 	runTokenCases(t, []tokenCase{
 		// DA-3: the decoded text `\n` renamed to `\fired` turns an escape into another escape.
 		{"backslash in both", `\n`, `\fired`, fired, `run after \`},
-		{"backslash only after", `\ n`, `\fired`, fired, `run after \`},
-		{"backslash only before", `\n`, `\ fired`, fired, `run after \`},
+		// A space between the backslash and the run on one side only changes spacing presence,
+		// which F-TOK rule 2 refuses before the runs are looked at.
+		{"backslash only after", `\ n`, `\fired`, fired, "text between runs differs"},
+		{"backslash only before", `\n`, `\ fired`, fired, "text between runs differs"},
+		{"spaced backslash in both", `\ n`, `\  fired`, fired, ""},
 	})
 }
 
@@ -197,29 +212,71 @@ func TestTokenRuleDirectiveGrammars(t *testing.T) {
 }
 
 // TestTokenRuleSpacingInsideDirectiveRefused: inside a format directive (as marked in either
-// string) spacing is part of the directive, so DA-9's spacing-blind comparison stops there.
+// string) spacing is part of the directive, so it must be equal byte for byte (DA-9): a change
+// in its amount or kind is refused there, though it would pass between runs outside one.
 func TestTokenRuleSpacingInsideDirectiveRefused(t *testing.T) {
 	t.Parallel()
+	xy := map[string][]string{"x": {"y"}}
 	runTokenCases(t, []tokenCase{
-		{"go space flag added", "%d", "% d", nil, "text inside a format directive differs %d"},
-		{"go space flag removed", "% d", "%d", nil, "text inside a format directive differs % d"},
-		{"go space flag among flags", "%-5d", "%- 5d", nil, "text inside a format directive differs %-5d"},
-		{"format spec fill", "{x:>5}", "{x: >5}", nil, "text inside a format directive differs {x:>5}"},
-		{"python key spacing", "%(old)s", "%( new )s", map[string][]string{"old": {"new"}}, "text inside a format directive differs %(old)s"},
-		// A tab is no fmt flag: before, the tab is the verb of `%\t`; removing it changes that directive.
-		{"go tab verb removed", "%\td", "%delay", map[string][]string{"d": {"delay"}}, "text inside a format directive differs %\t"},
-		// `{x! s}` is no field (the conversion is the space, then `s` is no ':' or '}'); `{x!s}` is,
-		// so only the after string marks the gap, and its directive is the one named.
-		{"directive only after", "{x! s}", "{x!s}", nil, "text inside a format directive differs {x!s}"},
+		{"go space flag doubled", "x % d", "y %  d", xy, "text inside a format directive differs % d"},
+		{"go space flag for a tab", "x % d", "y %\td", xy, "text inside a format directive differs % d"},
+		{"format spec fill doubled", "x {v: >5}", "y {v:  >5}", xy, "text inside a format directive differs {v: >5}"},
+		// Before, `%(k) \td` is no Python directive (a tab is no flag or conversion); after, `%(key)  d`
+		// is, so only the after string marks the gap, and its directive is the one named.
+		{"directive only after", "%(k) \td", "%(key)  d", map[string][]string{"k": {"key"}}, "text inside a format directive differs %(key)  d"},
+	})
+}
+
+// TestTokenRuleSpacingPresenceInsideDirectiveRefused: spacing added to or removed from a format
+// directive changes its presence, which F-TOK rule 2 refuses before the directive is looked at.
+func TestTokenRuleSpacingPresenceInsideDirectiveRefused(t *testing.T) {
+	t.Parallel()
+	xy := map[string][]string{"x": {"y"}}
+	runTokenCases(t, []tokenCase{
+		{"go space flag added", "x %d", "y % d", xy, "text between runs differs"},
+		{"go space flag removed", "x % d", "y %d", xy, "text between runs differs"},
+		{"go space flag among flags", "x %-5d", "y %- 5d", xy, "text between runs differs"},
+		{"format spec fill", "x {v:>5}", "y {v: >5}", xy, "text between runs differs"},
+		{"python key spacing", "%(old)s", "%( new )s", map[string][]string{"old": {"new"}}, "text between runs differs"},
+		{"go tab verb removed", "%\td", "%delay", map[string][]string{"d": {"delay"}}, "text between runs differs"},
+		{"field's conversion spacing removed", "x {v! s}", "y {v!s}", xy, "text between runs differs"},
+	})
+}
+
+// TestTokenRuleSpacingPresenceRefused: outside format directives spacing may change in amount,
+// never in presence (fix round F-TOK rule 2); a renamed run elsewhere keeps rule 1 satisfied.
+func TestTokenRuleSpacingPresenceRefused(t *testing.T) {
+	t.Parallel()
+	oldNew := map[string][]string{"Old": {"New"}}
+	runTokenCases(t, []tokenCase{
+		{"space removed", "Old a/ b", "New a/b", oldNew, "text between runs differs"},
+		{"space added", "Old a/b", "New a/ b", oldNew, "text between runs differs"},
+		{"line break added", "Old a/b", "New a/\nb", oldNew, "text between runs differs"},
+		{"leading space added", "Old", " New", oldNew, "text between runs differs"},
+		{"trailing space removed", "Old ", "New", oldNew, "text between runs differs"},
+		{"P-E4 with a rename", "rows/lawdelta key", "rows/ lawdelta finding_key", map[string][]string{"key": {"finding_key"}}, "text between runs differs"},
+	})
+}
+
+// TestTokenRuleSpacingAmountIsOk: a maximal run of spaces, tabs and line breaks compares as one
+// space outside format directives, so its amount and kind may change (fix round F-TOK rule 2).
+func TestTokenRuleSpacingAmountIsOk(t *testing.T) {
+	t.Parallel()
+	oldNew := map[string][]string{"old": {"new"}}
+	runTokenCases(t, []tokenCase{
+		{"two spaces to one", "x  old y", "x new y", oldNew, ""},
+		{"line break and tab to one space", "x\n\told y", "x new y", oldNew, ""},
+		{"space to a carriage return and line break", "x old y", "x new\r\ny", oldNew, ""},
+		{"leading and trailing amount", "  old\t\t", "\nnew ", oldNew, ""},
 	})
 }
 
 func TestTokenRuleSpacingOutsideDirectiveIsOk(t *testing.T) {
 	t.Parallel()
 	runTokenCases(t, []tokenCase{
-		{"before a verb", "a  %d", "a %d", nil, ""},
-		{"after a verb", "%d  items", "%d\nitems", nil, ""},
-		{"after a field", "{x}  y", "{x} y", nil, ""},
+		{"before a verb", "a  %d", "b %d", map[string][]string{"a": {"b"}}, ""},
+		{"after a verb", "%d  items", "%d\nentries", map[string][]string{"items": {"entries"}}, ""},
+		{"after a field", "{x}  y", "{x} z", map[string][]string{"y": {"z"}}, ""},
 	})
 }
 
