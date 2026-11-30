@@ -16,7 +16,7 @@ func foldStrings(file *ast.File) {
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.BasicLit:
-			normalize(n)
+			requoteString(n)
 		default:
 			eachExpr(n, func(e *ast.Expr) { *e = foldChain(*e) })
 		}
@@ -24,7 +24,7 @@ func foldStrings(file *ast.File) {
 	})
 }
 
-func normalize(lit *ast.BasicLit) {
+func requoteString(lit *ast.BasicLit) {
 	if lit.Kind != token.STRING {
 		return
 	}
