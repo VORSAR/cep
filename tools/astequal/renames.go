@@ -155,13 +155,13 @@ func loadTrackedFiles(dir, tree, rev string, s *side) error {
 // are not ignored, less those deleted from the work tree.
 func trackedPaths(dir, rev string) ([]string, error) {
 	if rev != "" {
-		return gitLines(dir, "ls-tree", "-r", "-z", "--name-only", rev)
+		return gitPaths(dir, "ls-tree", "-r", "-z", "--name-only", rev)
 	}
-	present, err := gitLines(dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	present, err := gitPaths(dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	if err != nil {
 		return nil, err
 	}
-	deleted, err := gitLines(dir, "ls-files", "-z", "--deleted")
+	deleted, err := gitPaths(dir, "ls-files", "-z", "--deleted")
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +183,7 @@ func loadRenameMap(dir, mapPath, before, after string, changed []string) (*renam
 			refused = append(refused, err.Error())
 		}
 	}
-	atBefore, err := gitLines(dir, "ls-tree", "-z", "--name-only", before, "--", mapPath)
+	atBefore, err := gitPaths(dir, "ls-tree", "-z", "--name-only", before, "--", mapPath)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -203,7 +203,7 @@ func readAfterSideFile(dir, name, after string) (data []byte, found bool, err er
 		}
 		return data, err == nil, err
 	}
-	listed, err := gitLines(dir, "ls-tree", "-z", "--name-only", after, "--", name)
+	listed, err := gitPaths(dir, "ls-tree", "-z", "--name-only", after, "--", name)
 	if err != nil || len(listed) == 0 {
 		return nil, false, err
 	}
