@@ -1841,6 +1841,30 @@ def _imported_modules(index: dict[str, PyModule], module: PyModule) -> set[str]:
     return found
 
 
+def _is_class_member(hierarchy: Hierarchy, binding: Binding) -> bool:
+    """Whether the binding is a member of a repo class: a method, a class attribute or a field."""
+    owner = Binding(binding.module, binding.scope[:-1], binding.scope[-1]) if binding.scope else None
+    return binding.holder < 0 and hierarchy.is_class(owner)
+
+
+def _modules_spelling_members(index: dict[str, PyModule], resolved: list[tuple[int, Binding]]) -> set[str]:
+    """The modules that spell a renamed class member's old name as an attribute or a call keyword (fix round P-E9): an
+    instance reaches a module that imports nothing from the member's module."""
+    hierarchy = Hierarchy(index)
+    spellings = {binding.name for _, binding in resolved if _is_class_member(hierarchy, binding)}
+    if not spellings:
+        return set()
+    return {
+        name
+        for name, module in index.items()
+        if any(
+            (isinstance(node, ast.Attribute) and node.attr in spellings)
+            or (isinstance(node, ast.keyword) and node.arg in spellings)
+            for node in ast.walk(module.tree)
+        )
+    }
+
+
 def _compared_modules(
     before_index: dict[str, PyModule],
     after_index: dict[str, PyModule],
@@ -1848,9 +1872,9 @@ def _compared_modules(
     changed: frozenset[str],
     resolved: list[tuple[int, Binding]],
 ) -> list[tuple[str, str]]:
-    """(before module, after module) of every changed .py module and every module that imports, directly or not, a
-    module declaring a renamed object (§3.2); a files[] entry pairs its before module with its after module (§3.7); a
-    module on one side only is paired with "". Sorted."""
+    """(before module, after module) of every changed .py module, every module that imports, directly or not, a module
+    declaring a renamed object (§3.2), and every module that spells a renamed member's old name (P-E9); a files[] entry
+    pairs its before module with its after module (§3.7); a module on one side only is paired with "". Sorted."""
     moves = _module_moves(rmap)
     declaring = {binding.module for _, binding in resolved} | (moves.keys() & before_index.keys())
     importers: dict[str, set[str]] = {}
@@ -1877,7 +1901,7 @@ def _compared_modules(
             pairs.add((before_of[module], module))
         else:
             pairs.add((module if module in before_index else "", module if module in after_index else ""))
-    for module in reached:
+    for module in reached | _modules_spelling_members(before_index, resolved):
         target = after_of[module]
         pairs.add((module, target if target in after_index else ""))
     return sorted(pairs)
@@ -2021,11 +2045,7 @@ class _Rewrites:
         self.hierarchy = hierarchy
         self.found: list[tuple[ast.AST, str, str]] = []
         # A renamed member's old spelling → its new one: an unresolved ?.m and a replace(…, m=…) rename with it.
-        self.members = {
-            b.name: to
-            for b, to in spellings.items()
-            if b.holder < 0 and b.scope and hierarchy.is_class(Binding(b.module, b.scope[:-1], b.scope[-1]))
-        }
+        self.members = {b.name: to for b, to in spellings.items() if _is_class_member(hierarchy, b)}
 
     def key(self, reference: Reference) -> str:
         match reference:

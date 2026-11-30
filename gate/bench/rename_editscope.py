@@ -3,28 +3,62 @@ edits entry may rename a run only where the leftover scan would flag the unedite
 scan judge the same set of places. Each renamed run old → new (a run position whose before and after runs differ)
 must be covered by a needle of an object renamed old → new: a qualified needle occurring in the entry's from over the
 run, a distinctive bare needle, or a bare needle the scan applies at the run's place in the before file
-(rename_scan.needle_applies with the object's fixed set). A moved file's needles cover any run inside them. A .py
-literals entry is left to rename_strings (its string test is not public yet)."""
+(rename_scan.needle_applies with the object's fixed set; in a .py file, rename_strings.spelled_offsets with the
+object's spelling scope). A moved file's needles cover any run inside them."""
 
 from collections.abc import Callable
 
 from gate.bench import rename_scan, rename_strings, renamecheck
 
+# An old spelling the string scan reports in a .py file: its path, its offset there, the old and the new spelling.
+type SpelledPlace = tuple[str, int, str, str]
+
 OUTSIDE = "is outside the leftover scan of {old} (not qualified, not distinctive, {file} not in its fixed set)"
 
 
 def edit_scope_refusals(
-    before_texts: dict[str, str], rmap: renamecheck.RenameMap, needles: list[rename_scan.Needle]
+    before_index: dict[str, renamecheck.PyModule],
+    before_texts: dict[str, str],
+    rmap: renamecheck.RenameMap,
+    resolved: list[tuple[int, renamecheck.Binding]],
+    needles: list[rename_scan.Needle],
 ) -> list[str]:
-    """One refusal per literals or edits entry (a non-.py literal) holding a renamed run no needle covers, naming the
-    entry's first such run, in map order (literals, then edits)."""
+    """One refusal per literals or edits entry holding a renamed run no needle covers, naming the entry's first such
+    run, in map order (literals, then edits)."""
+    spelled = _spelled_places(before_index, before_texts, rmap, resolved)
     refused: list[str] = []
     for i, literal in enumerate(rmap.literals):
-        if not literal.file.endswith(".py"):
-            refused.extend(_literal_refusal(i, literal, before_texts, rmap, needles))
+        refused.extend(_literal_refusal(i, literal, before_texts, rmap, needles, spelled))
     for i, edit in enumerate(rmap.edits):
         refused.extend(_edit_refusal(i, edit, needles))
     return refused
+
+
+def _before_path(rmap: renamecheck.RenameMap, literal: renamecheck.LiteralEdit) -> str:
+    """The before-side path of the literal's file: a files move's from, else the path itself."""
+    return next((move.from_ for move in rmap.files if move.to == literal.file), literal.file)
+
+
+def _spelled_places(
+    before_index: dict[str, renamecheck.PyModule],
+    before_texts: dict[str, str],
+    rmap: renamecheck.RenameMap,
+    resolved: list[tuple[int, renamecheck.Binding]],
+) -> set[SpelledPlace]:
+    """Every old spelling the string scan would report at the before side in the .py files the literals name."""
+    files = {_before_path(rmap, literal) for literal in rmap.literals if literal.file.endswith(".py")}
+    modules = {name: module.path for name, module in before_index.items() if module.path in files}
+    if not modules:
+        return set()
+    parts = {name: rename_strings.string_parts(before_texts.get(path, "")) for name, path in modules.items()}
+    scopes = rename_strings.spelling_scopes(before_index, before_texts, before_index, rmap, resolved)
+    return {
+        (path, offset, scope.old, rmap.py[i].to)
+        for (i, _), scope in zip(resolved, scopes, strict=True)
+        for name, path in modules.items()
+        for part in parts[name]
+        for offset in rename_strings.spelled_offsets(scope, name, part)
+    }
 
 
 def _literal_refusal(
@@ -33,15 +67,16 @@ def _literal_refusal(
     before_texts: dict[str, str],
     rmap: renamecheck.RenameMap,
     needles: list[rename_scan.Needle],
+    spelled: set[SpelledPlace],
 ) -> list[str]:
-    """The literal's refusal when a renamed run lies outside the scan; none when it is not located (rule T refuses
-    it)."""
-    path = next((move.from_ for move in rmap.files if move.to == literal.file), literal.file)
+    """The literal's refusal when a renamed run lies outside the scan; none when it is not located (rule T, or
+    rename_strings for a .py file, refuses it)."""
+    path = _before_path(rmap, literal)
     text = before_texts.get(path, "")
     start, problem = rename_strings.locate_literal(i, literal, text)
     if problem:
         return []
-    segments = rename_scan.file_segments(path, text)
+    segments = [] if path.endswith(".py") else rename_scan.file_segments(path, text)
     for at, old, new in _renamed_runs(literal.from_, literal.to):
         place = start + at
         segment = _segment_holding(segments, place, old)
@@ -49,6 +84,8 @@ def _literal_refusal(
         def applies(
             needle: rename_scan.Needle, place: int = place, segment: rename_scan.Segment | None = segment
         ) -> bool:
+            if path.endswith(".py"):
+                return (path, place, needle.text, needle.to) in spelled
             return segment is not None and rename_scan.needle_applies(needle, path, segment, place - segment.offset)
 
         if not _covered(literal.from_, at, old, new, needles, applies):

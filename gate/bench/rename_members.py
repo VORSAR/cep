@@ -27,6 +27,20 @@ NAMEDTUPLE_DATA_ATTRIBUTES = ("_asdict", "_field_defaults", "_fields", "_make")
 # The builtins whose second argument is an attribute name spelled as a string.
 ATTRIBUTE_NAME_FUNCTIONS = ("delattr", "getattr", "hasattr", "setattr")
 
+# The callables that build a type from names given as data: the argument holding the names (its position, and its
+# keyword when it has one), and what each name becomes.
+TYPE_BUILDERS = {
+    "Enum": (1, "names", "member"),
+    "Flag": (1, "names", "member"),
+    "IntEnum": (1, "names", "member"),
+    "IntFlag": (1, "names", "member"),
+    "NamedTuple": (1, "fields", "field"),
+    "ReprEnum": (1, "names", "member"),
+    "StrEnum": (1, "names", "member"),
+    "namedtuple": (1, "field_names", "field"),
+    "type": (2, None, "attribute"),
+}
+
 # The module file names unittest discovery loads tests from.
 TEST_MODULE_PATTERN = "test*.py"
 
@@ -295,12 +309,15 @@ def _member_refusals(
             refused.append(
                 f'py[{i}]: {key}: the attribute "{name}" is also spelled by {owners[0]}; nothing types it apart'
             )
-    if spelling in repo.unresolved:
-        refused += [
-            f"py[{i}]: {key}: an unresolved ?.{spelling} may belong to {where} ({at.path}:{at.line}), not only to "
-            f"{_member_key(cls)}"
-            for where, at in _dynamic_owners(repo, spelling)
-        ]
+    for name, consequence in (
+        (spelling, f", not only to {_member_key(cls)}"),
+        (to, f" and could reach {_member_key(cls)}.{to} after the rename"),
+    ):
+        if name in repo.unresolved:
+            refused += [
+                f"py[{i}]: {key}: an unresolved ?.{name} may belong to {where} ({at.path}:{at.line}){consequence}"
+                for where, at in _dynamic_owners(repo, name)
+            ]
     node = repo.hierarchy.node(cls)
     if node is not None and spelling in _class_body_names(node) and spelling in _instance_names(node):
         refused.append(
@@ -312,8 +329,9 @@ def _member_refusals(
 
 
 def _dynamic_owners(repo: _Repo, spelling: str) -> list[tuple[str, _Site]]:
-    """P-E6: every place that makes the spelling an attribute of an object built at run time: a keyword to a callee
-    that is not a repo function or class, a namedtuple(…) field, a getattr, setattr, hasattr or delattr name."""
+    """P-E6, P-E6b: every place that makes the spelling an attribute of an object built at run time: a keyword to a
+    callee that is not a repo function or class; a namedtuple(…) or NamedTuple(…) field, an Enum(…) member or a
+    three-argument type(…) attribute; a getattr, setattr, hasattr or delattr name."""
     found: list[tuple[str, _Site]] = []
     for module in sorted(repo.index):
         references = repo.references[module]
@@ -326,8 +344,9 @@ def _dynamic_owners(repo: _Repo, spelling: str) -> list[tuple[str, _Site]]:
                 and not _is_repo_callable(repo, references.get(call.func))
             ):
                 found.append((f"{callee}({spelling}=…)", at))
-            if callee.rpartition(".")[2] == "namedtuple" and spelling in _namedtuple_fields(call):
-                found.append((f"{callee}(…) field {spelling}", at))
+            builder = (_qualified(call.func, repo.imports[module]) or callee).rpartition(".")[2]
+            if builder in TYPE_BUILDERS and spelling in _built_names(call, builder):
+                found.append((f"{callee}(…) {TYPE_BUILDERS[builder][2]} {spelling}", at))
             if (
                 isinstance(call.func, ast.Name)
                 and call.func.id in ATTRIBUTE_NAME_FUNCTIONS
@@ -356,17 +375,22 @@ def _is_repo_callable(repo: _Repo, reference: renamecheck.Reference | None) -> b
     return table is not None and table.get_type() == symtable.SymbolTableType.FUNCTION
 
 
-def _namedtuple_fields(call: ast.Call) -> set[str]:
-    """The field names a namedtuple(typename, field_names) call spells: a string split on commas and spacing, or a
-    list or tuple of strings."""
-    fields = (
-        call.args[1] if len(call.args) >= 2 else next((k.value for k in call.keywords if k.arg == "field_names"), None)
-    )
-    if isinstance(fields, ast.Constant) and isinstance(fields.value, str):
-        return set(fields.value.replace(",", " ").split())
-    if isinstance(fields, (ast.List, ast.Tuple)):
-        return {e.value for e in fields.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
-    return set()
+def _built_names(call: ast.Call, builder: str) -> set[str]:
+    """The names a TYPE_BUILDERS call spells: a string split on commas and spacing, a list or tuple of strings or of
+    (name, …) pairs, or a dict's keys."""
+    position, keyword, _ = TYPE_BUILDERS[builder]
+    if len(call.args) > position:
+        names: ast.expr | None = call.args[position]
+    else:
+        names = next((k.value for k in call.keywords if keyword is not None and k.arg == keyword), None)
+    if isinstance(names, ast.Constant) and isinstance(names.value, str):
+        return set(names.value.replace(",", " ").split())
+    spelled: list[ast.expr | None] = []
+    if isinstance(names, (ast.List, ast.Tuple)):
+        spelled += [e.elts[0] if isinstance(e, (ast.List, ast.Tuple)) and e.elts else e for e in names.elts]
+    elif isinstance(names, ast.Dict):
+        spelled += names.keys
+    return {n.value for n in spelled if isinstance(n, ast.Constant) and isinstance(n.value, str)}
 
 
 def _class_body_names(node: ast.ClassDef) -> set[str]:

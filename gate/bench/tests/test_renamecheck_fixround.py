@@ -243,5 +243,43 @@ class ImportedReplaceTest(unittest.TestCase):
         self.assertEqual((verdict.refused, verdict.differ), ((), ("pkg.use: make differs",)))
 
 
+MEMBER_USERS = {
+    "replace": "from dataclasses import replace\n\n\ndef make(r):\n    return replace(r, {field}=2)\n",
+    "attribute": "def read(r):\n    return r.{field}\n",
+}
+OWN_KEYWORD = "def own(zq_f=0):\n    return zq_f\n\n\ndef call():\n    return own(zq_f=1)\n"
+
+
+class MemberUserTest(unittest.TestCase):
+    """P-E9: a module that spells a renamed member's old name as an attribute or a call keyword is compared, though it
+    imports nothing from the member's module."""
+
+    def _verdict(self, user: str, used_after: str) -> Verdict:
+        shape = MEMBER_USERS[user]
+        before = {REC: REC_SHAPE.format(field="zq_f", call="zq_f"), USE: shape.format(field="zq_f")}
+        after = {REC: REC_SHAPE.format(field="zq_g", call="zq_f"), USE: shape.format(field=used_after)}
+        return _compare(before, after, _map((REC_FIELD,)))
+
+    def test_replace_keyword_kept_in_a_module_importing_nothing_differs(self) -> None:
+        verdict = self._verdict("replace", "zq_f")
+        self.assertEqual((verdict.refused, verdict.differ), ((), ("pkg.use: make differs",)))
+
+    def test_attribute_kept_in_a_module_importing_nothing_differs(self) -> None:
+        verdict = self._verdict("attribute", "zq_f")
+        self.assertEqual((verdict.refused, verdict.differ), ((), ("pkg.use: read differs",)))
+
+    def test_member_renamed_in_a_module_importing_nothing_is_equal(self) -> None:
+        for user in sorted(MEMBER_USERS):
+            with self.subTest(user=user):
+                verdict = self._verdict(user, "zq_g")
+                self.assertEqual((verdict.refused, verdict.differ, verdict.modules), ((), (), 2))
+
+    def test_own_parameter_keyword_of_the_same_spelling_is_compared_and_equal(self) -> None:
+        before = {REC: REC_SHAPE.format(field="zq_f", call="zq_f"), USE: OWN_KEYWORD}
+        after = {REC: REC_SHAPE.format(field="zq_g", call="zq_f"), USE: OWN_KEYWORD}
+        verdict = _compare(before, after, _map((REC_FIELD,)))
+        self.assertEqual((verdict.refused, verdict.differ, verdict.modules), ((), (), 2))
+
+
 if __name__ == "__main__":
     unittest.main()

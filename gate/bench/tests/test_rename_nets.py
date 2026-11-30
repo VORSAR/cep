@@ -449,6 +449,80 @@ def py_compare(before_net: str, after_net: str, rmap: RenameMap) -> tuple[list[s
     return rename_nets.compare_rule_n(nets_text("[]", before_net), nets_text("[]", after_net), rmap, sources, mutants)
 
 
+# The header-context world (F-NETS): internal/plan/registry.go declares Registry, renamed to Catalog; the net plants
+# into Build's body, so git writes Build's line as its hunk header's context and the rename changes only that.
+REGISTRY_PATH = "internal/plan/registry.go"
+REGISTRY_SOURCE_BEFORE = (
+    "package plan\n\ntype Registry struct{}\n\nfunc (r *Registry) Build(n int) int {\n\tn = n + 1\n\treturn n\n}\n"
+)
+REGISTRY_SOURCE_AFTER = (
+    "package plan\n\ntype Catalog struct{}\n\nfunc (r *Catalog) Build(n int) int {\n\tn = n + 1\n\treturn n\n}\n"
+)
+REGISTRY_PATCH_HEAD = "--- a/internal/plan/registry.go\n+++ b/internal/plan/registry.go\n"
+REGISTRY_PATCH_BODY = "-\tn = n + 1\n+\tn = n + 2\n"
+
+
+def registry_patch(context: str) -> str:
+    """The net's one-hunk patch on Build's body, its header carrying context after the closing @@."""
+    return REGISTRY_PATCH_HEAD + "@@ -6,1 +6,1 @@" + context + "\n" + REGISTRY_PATCH_BODY
+
+
+def registry_map(*edits: LawEdit) -> RenameMap:
+    """The type Registry renamed to Catalog, with the given edits."""
+    entry = GoRename(
+        "github.com/vorsar/cep/internal/plan", "Registry", renamecheck.parse_object_path("Registry"), "Catalog"
+    )
+    return RenameMap(schema=1, commit="", go=(entry,), edits=tuple(edits))
+
+
+def registry_compare(after_context: str, rmap: RenameMap) -> tuple[list[str], list[str]]:
+    before = nets_text(DRAIN_RETIRED, patch_net(registry_patch(" func (r *Registry) Build(n int) int {"), False))
+    after = nets_text(DRAIN_RETIRED, patch_net(registry_patch(after_context), True))
+    sources = NetsSources(before={REGISTRY_PATH: REGISTRY_SOURCE_BEFORE}, after={REGISTRY_PATH: REGISTRY_SOURCE_AFTER})
+    return rename_nets.compare_rule_n(before, after, rmap, sources, same_mutants_renamed)
+
+
+class HunkHeaderContextTest(unittest.TestCase):
+    """F-NETS: a patch's token text keeps each hunk header's context and joins its parts with a newline."""
+
+    def test_header_context_rename_is_equal(self) -> None:
+        rmap = registry_map(nets_edit("patch", "func (r *Registry) Build(", "func (r *Catalog) Build("))
+        self.assertEqual(registry_compare(" func (r *Catalog) Build(n int) int {", rmap), ([], []))
+
+    def test_header_context_edit_not_a_pair_is_refused(self) -> None:
+        rmap = registry_map(nets_edit("patch", "func (r *Registry) Build(", "func (r *Registry) Make("))
+        self.assertEqual(
+            registry_compare(" func (r *Registry) Make(n int) int {", rmap),
+            (
+                [],
+                [
+                    'edits[0]: "func (r *Registry) Build(" → "func (r *Registry) Make(" is not a rename under this '
+                    "map (Build → Make is not a pair of the map)"
+                ],
+            ),
+        )
+
+    def test_token_text_joins_parts_with_a_newline(self) -> None:
+        """The frame, then each hunk's header context, old block and new block, one newline between each two; the
+        frame's last line here has no newline and the second hunk's blocks start with a word."""
+        patch = (
+            "--- a/f.go\n+++ b/f.go\n@@ -8,1 +8,1 @@ func drain(s *state) {\n-\tx = 0\n+\tx = 1\n"
+            "@@ -20 +20 @@\n-old\n+new\n\\ No newline at end of file"
+        )
+        want = (
+            "--- a/f.go\n+++ b/f.go\n\\ No newline at end of file"
+            "\n func drain(s *state) {\n\tx = 0\n\n\tx = 1\n"
+            "\n\nold\n\nnew\n"
+        )
+        self.assertEqual(rename_nets._patch_token_text(patch), want)
+
+    def test_token_text_leaves_header_numbers_out(self) -> None:
+        text = rename_nets._patch_token_text("@@ -111,7 +112,9 @@ def build(self):\n-a\n+b\n")
+        self.assertEqual(text, "\n def build(self):\na\n\nb\n")
+        for number in ("111", "7", "112", "9"):
+            self.assertNotIn(number, text)
+
+
 class PythonMutantsTest(unittest.TestCase):
     """Tie 2 on renamecheck's own core, for a net whose file is Python."""
 

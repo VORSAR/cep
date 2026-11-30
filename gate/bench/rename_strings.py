@@ -37,6 +37,17 @@ class StringPart:
 
 
 @dataclasses.dataclass(frozen=True)
+class SpellingScope:
+    """Where the string scan reports one renamed object's old spelling: the modules (and the line range in each) whose
+    strings the bare spelling is searched in, and the object's whole dotted spelling, searched everywhere (none for a
+    local)."""
+
+    old: str
+    bare_lines: dict[str, tuple[int, int]]
+    dotted: re.Pattern[str] | None
+
+
+@dataclasses.dataclass(frozen=True)
 class _SourceSide:
     """One side of the compare: every module by dotted name, and every file's text by repo-relative path."""
 
@@ -105,8 +116,10 @@ def _docstring_starts(text: str) -> set[tuple[int, int]]:
     return starts
 
 
-def _identifier_runs(part: StringPart) -> set[str]:
-    return set(IDENTIFIER_RUN.findall(STRING_PREFIX.sub("", part.text, count=1)))
+def _identifier_runs(part: StringPart) -> list[tuple[int, str]]:
+    """Each identifier run of the part's text after its prefix letters: its offset in the text, and the run."""
+    prefix = STRING_PREFIX.match(part.text)
+    return [(run.start(), run.group()) for run in IDENTIFIER_RUN.finditer(part.text, prefix.end() if prefix else 0)]
 
 
 def _before_path(rmap: renamecheck.RenameMap, path: str) -> str:
@@ -124,37 +137,64 @@ def _spelled_refusals(
     resolved: list[tuple[int, renamecheck.Binding]],
     kept_parts: set[tuple[str, int]],
 ) -> list[str]:
-    hierarchy = renamecheck.Hierarchy(before.index)
-    references = {name: renamecheck.references(before.index, name, hierarchy) for name in sorted(before.index)}
-    parts = {
-        name: [p for p in string_parts(after.texts[module.path]) if not p.docstring]
-        for name, module in sorted(after.index.items())
-    }
+    parts = {name: string_parts(after.texts[module.path]) for name, module in sorted(after.index.items())}
+    scopes = spelling_scopes(before.index, before.texts, after.index, rmap, resolved)
     refused: list[str] = []
-    for i, binding in resolved:
-        entry = rmap.py[i]
-        key, old = f"{entry.module}:{entry.object}", binding.name
-        scope = _bare_scope(hierarchy, after.index, references, binding)
-        # the fixed set's .py drivers (§2.10): a driver naming the module only as a string is searched whole
-        drivers = rename_scan.drivers_naming_module(before.index, before.texts, binding.module)
-        for name, module in sorted(after.index.items()):
-            if _before_path(rmap, module.path) in drivers:
-                scope[name] = EVERY_LINE
-        dotted = _dotted_pattern(binding)
+    for (i, _), scope in zip(resolved, scopes, strict=True):
+        key = f"{rmap.py[i].module}:{rmap.py[i].object}"
         for name in sorted(after.index):
             path = after.index[name].path
             if path in rmap.checked:
                 continue
-            lines = scope.get(name)
             for part in parts[name]:
-                bare = lines is not None and lines[0] <= part.line <= lines[1] and old in _identifier_runs(part)
-                qualified = dotted is not None and dotted.search(part.text) is not None
+                if (path, part.span.start) in kept_parts or not spelled_offsets(scope, name, part):
+                    continue
                 message = (
-                    f'py[{i}]: {key}: "{old}" is spelled in a string at {path}:{part.line}; list it in literals or kept'
+                    f'py[{i}]: {key}: "{scope.old}" is spelled in a string at {path}:{part.line};'
+                    " list it in literals or kept"
                 )
-                if (bare or qualified) and (path, part.span.start) not in kept_parts and message not in refused:
+                if message not in refused:
                     refused.append(message)
     return refused
+
+
+def spelling_scopes(
+    before_index: dict[str, renamecheck.PyModule],
+    before_texts: dict[str, str],
+    side_index: dict[str, renamecheck.PyModule],
+    rmap: renamecheck.RenameMap,
+    resolved: list[tuple[int, renamecheck.Binding]],
+) -> list[SpellingScope]:
+    """Each resolved object's spelling scope, in order, over the modules of side_index: the after side's (the string
+    scan) or before_index itself (the edit scope, rename_editscope.py)."""
+    hierarchy = renamecheck.Hierarchy(before_index)
+    references = {name: renamecheck.references(before_index, name, hierarchy) for name in sorted(before_index)}
+    scopes: list[SpellingScope] = []
+    for _, binding in resolved:
+        lines = _bare_scope(hierarchy, side_index, references, binding)
+        # the fixed set's .py drivers (§2.10): a driver naming the module only as a string is searched whole
+        drivers = rename_scan.drivers_naming_module(before_index, before_texts, binding.module)
+        for name, module in sorted(side_index.items()):
+            path = module.path if side_index is before_index else _before_path(rmap, module.path)
+            if path in drivers:
+                lines[name] = EVERY_LINE
+        scopes.append(SpellingScope(binding.name, lines, _dotted_pattern(binding)))
+    return scopes
+
+
+def spelled_offsets(scope: SpellingScope, module: str, part: StringPart) -> list[int]:
+    """The file offset of each old spelling the string scan reports in a string of the module: a whole identifier run
+    on a line the bare spelling is searched in, then the last name of a whole dotted spelling; none in a docstring.
+    The scan (_spelled_refusals) and the edit scope (rename_editscope.py) share this test, so they cannot disagree."""
+    if part.docstring or scope.old not in part.text:
+        return []
+    offsets: list[int] = []
+    lines = scope.bare_lines.get(module)
+    if lines is not None and lines[0] <= part.line <= lines[1]:
+        offsets.extend(at for at, spelling in _identifier_runs(part) if spelling == scope.old)
+    if scope.dotted is not None:
+        offsets.extend(found.end() - len(scope.old) for found in scope.dotted.finditer(part.text))
+    return [part.span.start + at for at in offsets]
 
 
 def _dotted_pattern(binding: renamecheck.Binding) -> re.Pattern[str] | None:
@@ -323,7 +363,9 @@ def _unmatched_kept_refusals(
     moved += [renamecheck.module_of_path(path) for path in moved if path.endswith(".py")]
     refused: list[str] = []
     for i, part in sorted(held.items()):
-        if spellings & _identifier_runs(part) or any(_whole_word(part.text, path) for path in moved):
+        if spellings & {run for _, run in _identifier_runs(part)} or any(
+            _whole_word(part.text, path) for path in moved
+        ):
             continue
         kept = rmap.kept[i]
         refused.append(f"kept[{i}]: matches no occurrence of an old spelling at {kept.file}:{kept.line}")

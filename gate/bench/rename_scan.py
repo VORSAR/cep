@@ -84,7 +84,7 @@ def scan_refusals(
                     into.append(message)
     from gate.bench import rename_editscope
 
-    scope_refused = rename_editscope.edit_scope_refusals(before_texts, rmap, needles)
+    scope_refused = rename_editscope.edit_scope_refusals(before_index, before_texts, rmap, resolved, needles)
     return refused + _unmatched_kept_refusals(rmap, used) + scope_refused, report + checked
 
 
