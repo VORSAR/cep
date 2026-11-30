@@ -39,6 +39,23 @@ def _member_refusals(source: str, *entries: tuple[str, str]) -> tuple[list[str],
     return rename_members.member_refusals(index, rmap, resolved)
 
 
+def _refusals_over(sources: dict[str, str], *entries: tuple[str, str, str]) -> tuple[list[str], list[str]]:
+    """member_refusals over several modules (path to source), each entry (module, object, to) resolved first."""
+    index = renamecheck.index_modules(sources)
+    rmap = renamecheck.load_map(
+        "test",
+        (
+            '{"schema":1,"commit":"refactor: names","py":['
+            + ",".join(f'{{"module":"{m}","object":"{o}","to":"{t}"}}' for m, o, t in entries)
+            + "]}"
+        ).encode(),
+    )
+    resolved, refused = renamecheck.resolve_entries(index, rmap)
+    if refused:
+        raise AssertionError(f"entries not resolved: {refused}")
+    return rename_members.member_refusals(index, rmap, resolved)
+
+
 def _references_on(source: str, text: str) -> list[tuple[str, object]]:
     """Each resolved Name or Attribute on the first line containing text, as (its source, its target)."""
     index = renamecheck.index_modules({PATH: source})
@@ -345,6 +362,116 @@ class FieldTest(unittest.TestCase):
             refused,
             [f"py[0]: {MODULE}:Record.label: asdict at {PATH}:{line} makes the field names data"],
         )
+
+
+TAG = """\
+from typing import NamedTuple
+
+
+class Tag(NamedTuple):
+    label: str
+
+
+def show(t: Tag):
+    return Tag(label="x").label, t.label
+"""
+
+
+class NamedTupleFieldTest(unittest.TestCase):
+    """§3.5: a NamedTuple field is refused when the class, or an instance that can be it, reaches ._asdict(), ._fields,
+    ._field_defaults or ._make(…) in a module that refers to the class (the field names become data)."""
+
+    def test_namedtuple_field_reaching_asdict_method_is_refused(self) -> None:
+        source = TAG + "\n\ndef dump(t: Tag):\n    return t._asdict()\n"
+        line = _line_of(source, "return t._asdict()")
+        refused, _ = _member_refusals(source, ("Tag.label", "caption"))
+        self.assertEqual(
+            refused,
+            [f"py[0]: {MODULE}:Tag.label: t._asdict at {PATH}:{line} makes the field names data"],
+        )
+
+    def test_namedtuple_field_reaching_fields_is_refused(self) -> None:
+        source = TAG + "\n\ndef names():\n    return Tag._fields\n"
+        line = _line_of(source, "return Tag._fields")
+        refused, _ = _member_refusals(source, ("Tag.label", "caption"))
+        self.assertEqual(
+            refused,
+            [f"py[0]: {MODULE}:Tag.label: Tag._fields at {PATH}:{line} makes the field names data"],
+        )
+
+    def test_namedtuple_field_without_data_use_is_equal(self) -> None:
+        self.assertEqual(_member_refusals(TAG, ("Tag.label", "caption")), ([], []))
+
+
+SHAPES = "gate.canary.shapes"
+KIT = "gate.canary.kit"
+
+REEXPORTED = {
+    "gate/canary/shapes.py": "class Shape:\n    def tidy(self):\n        return 1\n",
+    "gate/canary/kit.py": f"from {SHAPES} import Shape\n",
+    PATH: f"from {KIT} import Shape\n\n\nclass Square(Shape):\n    def tidy(self):\n        return 2\n",
+}
+
+UNRESOLVED_BASES = """\
+def make_base():
+    return object
+
+
+class Gauge(make_base()):
+    def bump(self):
+        return 1
+
+
+class Meter(Gauge):
+    def tally(self):
+        return 2
+
+
+class Panel(Mixin):
+    def draw(self):
+        return 3
+"""
+
+STDLIB_BASE = """\
+import argparse
+
+
+class Shelf(argparse.Namespace):
+    def __init__(self):
+        super().__init__()
+        self._cache = {}
+"""
+
+
+class BaseTest(unittest.TestCase):
+    """§3.4: a base re-exported by another module is followed to its class; a base that is neither a repo class nor a
+    builtin or standard-library class refuses a member rename of its class and of any class with it in its MRO."""
+
+    def test_override_through_reexported_base_is_linked(self) -> None:
+        refused, linked = _refusals_over(REEXPORTED, (SHAPES, "Shape.tidy", "clean"), (MODULE, "Square.tidy", "clean"))
+        self.assertEqual(refused, [])
+        self.assertEqual(linked, [f"linked {MODULE}:Square.tidy -> clean"])
+
+    def test_member_of_class_with_unresolved_base_is_refused(self) -> None:
+        call = _line_of(UNRESOLVED_BASES, "class Gauge(make_base())")
+        name = _line_of(UNRESOLVED_BASES, "class Panel(Mixin)")
+        refused, _ = _member_refusals(
+            UNRESOLVED_BASES, ("Gauge.bump", "nudge"), ("Meter.tally", "reckon"), ("Panel.draw", "paint")
+        )
+        self.assertEqual(
+            refused,
+            [
+                f"py[0]: {MODULE}:Gauge.bump: {MODULE}:Gauge has a base the proof cannot resolve (make_base() at "
+                f"{PATH}:{call})",
+                f"py[1]: {MODULE}:Meter.tally: {MODULE}:Gauge has a base the proof cannot resolve (make_base() at "
+                f"{PATH}:{call})",
+                f"py[2]: {MODULE}:Panel.draw: {MODULE}:Panel has a base the proof cannot resolve (Mixin at "
+                f"{PATH}:{name})",
+            ],
+        )
+
+    def test_member_of_class_with_stdlib_base_is_equal(self) -> None:
+        self.assertEqual(_member_refusals(STDLIB_BASE, ("Shelf._cache", "_memo")), ([], []))
 
 
 SCALE = """\

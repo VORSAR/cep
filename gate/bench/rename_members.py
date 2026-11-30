@@ -17,6 +17,9 @@ from gate.bench import renamecheck
 # The callables that turn a dataclass's field names into data.
 FIELD_DATA_FUNCTIONS = ("dataclasses.asdict", "dataclasses.astuple", "dataclasses.fields")
 
+# The NamedTuple attributes that turn its field names into data.
+NAMEDTUPLE_DATA_ATTRIBUTES = ("_asdict", "_field_defaults", "_fields", "_make")
+
 # Standard-library modules whose import has a side effect (prints or opens a browser); never imported for a lookup.
 UNIMPORTED_MODULES = frozenset({"antigravity", "this", "__main__"})
 
@@ -93,6 +96,28 @@ class _Repo:
                 if isinstance(kind, type) and spelling in dir(kind)
             )
         return owners
+
+    def unresolved_base(self, cls: renamecheck.Binding) -> tuple[ast.expr, _Site] | None:
+        """The class's first base that is neither a repo class (through re-exports) nor a builtin or standard-library
+        class: an unresolved name, a computed base, a call."""
+        node = self.hierarchy.node(cls)
+        for base in node.bases if node is not None else []:
+            if self.hierarchy.base_class(cls.module, base) is None and not self._is_outside_class(cls.module, base):
+                return base, self.site(cls.module, base)
+        return None
+
+    def _is_outside_class(self, module: str, base: ast.expr) -> bool:
+        """A builtins type the module does not rebind, or a class (or a base form such as typing.NamedTuple) of a
+        standard-library module the module imports."""
+        root = self.references[module].get(_root(base))
+        if not isinstance(root, renamecheck.Unresolved) or root.kind not in renamecheck.OUTSIDE_KINDS:
+            return False
+        if root.kind == "builtin":
+            return isinstance(base, ast.Name) and isinstance(getattr(builtins, base.id, None), type)
+        qualified = _qualified(base, self.imports[module])
+        parent, _, name = (qualified or "").rpartition(".")
+        found = getattr(_stdlib_module(parent), name, None) if parent else None
+        return isinstance(found, type) or hasattr(found, "__mro_entries__")
 
 
 def _is_open(reference: renamecheck.Reference | None) -> bool:
@@ -196,6 +221,14 @@ def _member_refusals(
     cls = _owner_class(member)
     spelling = member.name
     refused: list[str] = []
+    for owner in repo.hierarchy.mro(cls):
+        unresolved = repo.unresolved_base(owner)
+        if unresolved is not None:
+            base, at = unresolved
+            refused.append(
+                f"py[{i}]: {key}: {_member_key(owner)} has a base the proof cannot resolve ({ast.unparse(base)} at "
+                f"{at.path}:{at.line})"
+            )
     linked: list[str] = []
     family = {cls}
     for sub in repo.subclasses(cls):
@@ -280,6 +313,11 @@ def _is_record(node: ast.ClassDef) -> bool:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator
         if ast.unparse(target) in ("dataclass", "dataclasses.dataclass"):
             return True
+    return _is_named_tuple(node)
+
+
+def _is_named_tuple(node: ast.ClassDef) -> bool:
+    """A class with a base spelled NamedTuple or typing.NamedTuple."""
     return any(ast.unparse(base) in ("NamedTuple", "typing.NamedTuple") for base in node.bases)
 
 
@@ -290,9 +328,12 @@ def _fields(node: ast.ClassDef) -> set[str]:
 
 def _field_refusals(repo: _Repo, entry: tuple[int, str], cls: renamecheck.Binding, spelling: str) -> list[str]:
     """§3.5: a replace(…)/_replace(…) keyword another record could own, a keyword to a callee that may be any class,
-    and asdict, astuple or fields in a module that refers to the class."""
+    and asdict, astuple or fields (for a NamedTuple also ._asdict, ._fields, ._field_defaults or ._make on what can be
+    the class or an instance of it) in a module that refers to the class."""
     i, key = entry
     refused: list[str] = []
+    node = repo.hierarchy.node(cls)
+    named_tuple = node is not None and _is_named_tuple(node)
     others = [c for c in repo.classes if c != cls and _is_record_with(repo, c, spelling)]
     for module in sorted(repo.index):
         imports = repo.imports[module]
@@ -316,10 +357,24 @@ def _field_refusals(repo: _Repo, entry: tuple[int, str], cls: renamecheck.Bindin
         if module != cls.module and cls not in references.values():
             continue
         for node in ast.walk(repo.index[module].tree):
-            if isinstance(node, (ast.Name, ast.Attribute)) and _qualified(node, imports) in FIELD_DATA_FUNCTIONS:
+            if (isinstance(node, (ast.Name, ast.Attribute)) and _qualified(node, imports) in FIELD_DATA_FUNCTIONS) or (
+                named_tuple and _named_tuple_data(repo, references, node, cls)
+            ):
                 at = repo.site(module, node)
                 refused.append(f"py[{i}]: {key}: {ast.unparse(node)} at {at.path}:{at.line} makes the field names data")
     return refused
+
+
+def _named_tuple_data(
+    repo: _Repo, references: dict[ast.expr, renamecheck.Reference], node: ast.AST, cls: renamecheck.Binding
+) -> bool:
+    """X._asdict, X._fields, X._field_defaults or X._make where X can be the NamedTuple class or an instance of it:
+    anything but a repo class, or self or cls of one, whose MRO does not hold the class."""
+    if not isinstance(node, ast.Attribute) or node.attr not in NAMEDTUPLE_DATA_ATTRIBUTES:
+        return False
+    receiver = references.get(node.value)
+    owner = receiver if repo.hierarchy.is_class(receiver) else repo.hierarchy.receiver_class(receiver)
+    return not isinstance(owner, renamecheck.Binding) or cls in repo.hierarchy.mro(owner)
 
 
 def _is_record_with(repo: _Repo, cls: renamecheck.Binding, spelling: str) -> bool:
