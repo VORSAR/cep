@@ -1,0 +1,175 @@
+"""The Python rename proof's command line (S1.1c-12 design note v4 §3.1, §2.12): `renamecheck.py <map.json>
+<before-rev> [<after-rev>]` run on temporary git repositories, each test its own, with the repo as the working
+directory. The expected lines are §2.12's texts with the prefix "renamecheck: ", written by hand."""
+
+import faulthandler
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+from gate.bench import gorun
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+TOOL = os.path.join(ROOT, "gate", "bench", "renamecheck.py")
+CEILING_S = 60.0
+GIT_TIMEOUT_S = 30.0
+TOOL_TIMEOUT_S = 40.0
+MAP = "docs/sprints/s1-1c-12-renames/TP-1.json"
+MODULE = "gate/canary/a.py"
+PAIR = "def first():\n    return 1\n\n\ndef second():\n    return 2\n\n\ndef use():\n    return first() - second()\n"
+RENAMED = PAIR.replace("first", "third")
+RENAME_MAP = {
+    "schema": 1,
+    "commit": "refactor: names",
+    "py": [{"module": "gate.canary.a", "object": "first", "to": "third"}],
+}
+GIT_ENV = {
+    "PATH": os.environ.get("PATH", ""),
+    "HOME": "/nonexistent",
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_AUTHOR_NAME": "test",
+    "GIT_AUTHOR_EMAIL": "test@example.invalid",
+    "GIT_COMMITTER_NAME": "test",
+    "GIT_COMMITTER_EMAIL": "test@example.invalid",
+}
+
+
+class CommandLineTest(unittest.TestCase):
+    """Each test builds a repo of two commits and runs the tool on them."""
+
+    def setUp(self) -> None:
+        faulthandler.dump_traceback_later(CEILING_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        tmp = tempfile.TemporaryDirectory(prefix="renamecheck-cli-")
+        self.addCleanup(tmp.cleanup)
+        self.repo = tmp.name
+        self.git("init", "-q", "-b", "main")
+
+    def git(self, *args: str) -> str:
+        result = gorun.run(["git", *args], cwd=self.repo, env=GIT_ENV, timeout_s=GIT_TIMEOUT_S)
+        self.assertEqual((result.exit, result.timed_out), (0, False), result.stderr)
+        return result.stdout
+
+    def commit(self, files: dict[str, str]) -> str:
+        """Write files (relative path → text), commit every change, and return the commit's hash."""
+        for path, text in files.items():
+            os.makedirs(os.path.join(self.repo, os.path.dirname(path)), exist_ok=True)
+            with open(os.path.join(self.repo, path), "w", encoding="utf-8") as f:
+                f.write(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "change")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def run_tool(self, *args: str) -> gorun.Result:
+        result = gorun.run(
+            [sys.executable, "-I", "-B", TOOL, *args], cwd=self.repo, env=GIT_ENV, timeout_s=TOOL_TIMEOUT_S
+        )
+        self.assertFalse(result.timed_out)
+        return result
+
+    def test_cli_consistent_rename_exit_0(self) -> None:
+        before = self.commit({MODULE: PAIR, "docs/x.md": "first\n"})
+        after = self.commit({MODULE: RENAMED, "docs/x.md": "third\n", MAP: json.dumps(RENAME_MAP)})
+        result = self.run_tool(MAP, before, after)
+        self.assertEqual(
+            (result.exit, result.stdout),
+            (
+                0,
+                "renamecheck: read by the reviewers: docs/x.md\n"
+                "renamecheck: 1 modules, 3 statements equal; 1 objects renamed (0 linked)\n",
+            ),
+            result.stderr,
+        )
+
+    def test_cli_member_rename_exit_0(self) -> None:
+        """A member rename, whose rules compare Binding objects made by several modules: they must be one class."""
+        box = "class Box:\n    def {m}(self):\n        return 1\n\n\ndef use():\n    return Box().{m}()\n"
+        member_map = dict(RENAME_MAP, py=[{"module": "gate.canary.a", "object": "Box.first", "to": "third"}])
+        before = self.commit({MODULE: box.format(m="first")})
+        after = self.commit({MODULE: box.format(m="third"), MAP: json.dumps(member_map)})
+        result = self.run_tool(MAP, before, after)
+        self.assertEqual(
+            (result.exit, result.stdout),
+            (0, "renamecheck: 1 modules, 2 statements equal; 1 objects renamed (0 linked)\n"),
+            result.stderr,
+        )
+
+    def test_cli_old_name_left_in_a_string_exit_2(self) -> None:
+        """The string rule matches references made by the rule modules against this module's bindings."""
+        label = '\n\nLABEL = "first"\n'  # line 13 of the module: PAIR's 10 lines, then two blank ones
+        before = self.commit({MODULE: PAIR + label})
+        after = self.commit({MODULE: RENAMED + label, MAP: json.dumps(RENAME_MAP)})
+        result = self.run_tool(MAP, before, after)
+        self.assertEqual(
+            (result.exit, result.stdout),
+            (
+                2,
+                'renamecheck: py[0]: gate.canary.a:first: "first" is spelled in a string at gate/canary/a.py:13; '
+                "list it in literals or kept\nrenamecheck: refused\n",
+            ),
+            result.stderr,
+        )
+
+    def test_cli_work_tree_after_side_exit_0(self) -> None:
+        before = self.commit({MODULE: PAIR})
+        for path, text in ((MODULE, RENAMED), (MAP, json.dumps(RENAME_MAP))):
+            os.makedirs(os.path.join(self.repo, os.path.dirname(path)), exist_ok=True)
+            with open(os.path.join(self.repo, path), "w", encoding="utf-8") as f:
+                f.write(text)
+        result = self.run_tool(MAP, before)
+        self.assertEqual(
+            (result.exit, result.stdout),
+            (0, "renamecheck: 1 modules, 3 statements equal; 1 objects renamed (0 linked)\n"),
+            result.stderr,
+        )
+
+    def test_cli_behaviour_change_exit_1(self) -> None:
+        before = self.commit({MODULE: PAIR})
+        changed = RENAMED.replace("return 1", "return 9")
+        after = self.commit({MODULE: changed, MAP: json.dumps(RENAME_MAP)})
+        result = self.run_tool(MAP, before, after)
+        self.assertEqual(
+            (result.exit, result.stdout), (1, "renamecheck: gate.canary.a: third differs\n"), result.stderr
+        )
+
+    def test_cli_map_not_in_commit_exit_2(self) -> None:
+        before = self.commit({MODULE: PAIR, MAP: json.dumps(RENAME_MAP)})
+        after = self.commit({MODULE: RENAMED})
+        result = self.run_tool(MAP, before, after)
+        self.assertEqual(
+            (result.exit, result.stdout),
+            (2, "renamecheck: the map is not in the commit\nrenamecheck: refused\n"),
+            result.stderr,
+        )
+
+    def test_cli_refusal_exit_2(self) -> None:
+        before = self.commit({MODULE: PAIR, "internal/event/skip.go": "package event\n"})
+        after = self.commit(
+            {MODULE: RENAMED, "internal/event/skip.go": "package event // first\n", MAP: json.dumps(RENAME_MAP)}
+        )
+        result = self.run_tool(MAP, before, after)
+        self.assertEqual(
+            (result.exit, result.stdout),
+            (2, "renamecheck: internal/event/skip.go: a Python map cannot change it\nrenamecheck: refused\n"),
+            result.stderr,
+        )
+
+    def test_cli_usage_exit_2(self) -> None:
+        result = self.run_tool(MAP)
+        self.assertEqual(
+            (result.exit, result.stdout, result.stderr),
+            (2, "", "usage: renamecheck.py <map.json> <before-rev> [<after-rev>]\n"),
+        )
+
+    def test_cli_unknown_revision_exit_2(self) -> None:
+        self.commit({MODULE: PAIR})
+        result = self.run_tool(MAP, "no-such-revision", "HEAD")
+        self.assertEqual((result.exit, result.stdout), (2, ""))
+        self.assertTrue(result.stderr.startswith("renamecheck: git rev-parse"), result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

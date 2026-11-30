@@ -260,14 +260,11 @@ class CompareTest(unittest.TestCase):
             verdict.refused, ("the map renames Python objects but no .py file differs; nothing was compared",)
         )
 
-    def test_other_changed_file_is_refused(self) -> None:
-        before = {A: PAIR, "docs/x.md": "first\n"}
-        after = {A: PAIR.replace("first", "third"), "docs/x.md": "third\n"}
+    def test_other_changed_file_is_judged_by_its_rule(self) -> None:
+        before = {A: PAIR, "docs/x.txt": "first\n"}
+        after = {A: PAIR.replace("first", "third"), "docs/x.txt": "third\n"}
         verdict = _compare(before, after, _map(py=(("gate.canary.a", "first", "third"),)))
-        self.assertEqual(
-            verdict.refused,
-            ("docs/x.md: the other-file rules are not built yet; the proof cannot judge this file",),
-        )
+        self.assertEqual(verdict.refused, ("docs/x.txt changed and is neither compared nor listed",))
 
     def test_missing_string_rule_is_refused(self) -> None:
         after = {A: PAIR.replace("first", "third")}
