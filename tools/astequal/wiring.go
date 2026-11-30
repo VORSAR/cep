@@ -36,25 +36,32 @@ type leftoverScanResult struct {
 }
 
 // scanAfterSide is the leftover scan at the after side, run once the compare found no difference: the needles of
-// every mapped object (leftoverNeedles, judged on the before side), its fixed set the union of every target's
-// (leftoverFixedSet over the before side's gate/nets.json and gate/proofs/drivers/** files), scanLeftovers over every
+// every mapped object and move (leftoverNeedles, judged on the before side), its fixed set (scanFixedSet, over the
+// before side's gate/nets.json and gate/proofs/drivers/** files), scanLeftovers over every
 // after-side file but the rename maps (which spell the old names by design), every literals and edits entry held to
 // that scan (editScopeRefusals), and the before side's tools/importcheck/rules.json fences when the side holds it.
 // Every object a mapped one links to is itself a map entry (§2.5), so the targets are the scan's own objects.
 func scanAfterSide(bc *checkedSide, before, after side, m *renameMap, targets []target) leftoverScanResult {
 	needles, report := leftoverNeedles(bc, before, m, targets, nil)
-	fixedSet := map[string]bool{}
-	for _, tg := range targets {
-		maps.Copy(fixedSet, leftoverFixedSet(bc, tg, before.files[netsFile], before.files, m))
-	}
+	fixedSet := scanFixedSet(bc, before, m, targets)
 	scanned := maps.Clone(after.files)
 	maps.DeleteFunc(scanned, func(name string, _ []byte) bool { return isRenameMap(name) })
 	refused, checked := scanLeftovers(before.files, scanned, fixedSet, needles, m)
-	refused = append(refused, editScopeRefusals(m, targets, before.files, needles, fixedSet)...)
+	refused = append(refused, editScopeRefusals(m, targets, before, needles, fixedSet)...)
 	if rules, ok := before.files[importRulesFile]; ok {
 		refused = append(refused, fenceRefusals(m, targets, rules, before.module)...)
 	}
 	return leftoverScanResult{refused: refused, checked: checked, report: report}
+}
+
+// scanFixedSet is the leftover scan's fixed set: the map's scan paths, with or without a Go target, and the union of
+// every target's (leftoverFixedSet).
+func scanFixedSet(bc *checkedSide, before side, m *renameMap, targets []target) map[string]bool {
+	fixed := scanList(m)
+	for _, tg := range targets {
+		maps.Copy(fixed, leftoverFixedSet(bc, tg, before.files[netsFile], before.files, m))
+	}
+	return fixed
 }
 
 // isRenameMap reports a rename map's path (design note §1.1).

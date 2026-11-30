@@ -28,6 +28,8 @@ type leftoverNeedle struct {
 	kind string
 	// localFile is a #local's enclosing declaration's file, where its bare spelling is searched besides the fixed set.
 	localFile string
+	// onlyIn, when not nil, is searched instead of the fixed set: a package move's bare spelling, in the scan list.
+	onlyIn map[string]bool
 }
 
 // leftoverNeedles builds each mapped Go object's needles (§2.10's table): its qualified spellings, its bare old
@@ -63,15 +65,36 @@ func leftoverNeedles(before *checkedSide, beforeSide side, m *renameMap, targets
 		}
 		needles = append(needles, bare)
 	}
-	for _, f := range m.files {
-		needles = append(needles, leftoverNeedle{text: f.from, kind: leftoverQualified})
-	}
-	for _, p := range m.packages {
-		for _, form := range []string{beforeSide.module + "/" + p.from, "./" + p.from, p.from + "/"} {
-			needles = append(needles, leftoverNeedle{text: form, kind: leftoverQualified})
-		}
+	for _, form := range movePathForms(beforeSide.module, m) {
+		needles = append(needles, form.needle)
 	}
 	return needles, report
+}
+
+// movePathForm is one old path form the leftover scan searches for a files or packages move, as its needle, with the
+// move's new form.
+type movePathForm struct {
+	needle leftoverNeedle
+	to     string
+}
+
+// movePathForms are the old path forms of the map's moves with their new forms, in map order: each moved file's old
+// path, then each moved package's <module>/<from>, ./<from> and <from>/ (module the before side's), all qualified, and
+// its bare <from>, searched only in the map's scan list (it may spell another package too, as io does).
+func movePathForms(module string, m *renameMap) []movePathForm {
+	var forms []movePathForm
+	qualified := func(from, to string) movePathForm {
+		return movePathForm{needle: leftoverNeedle{text: from, kind: leftoverQualified}, to: to}
+	}
+	for _, move := range m.files {
+		forms = append(forms, qualified(move.from, move.to))
+	}
+	for _, move := range m.packages {
+		forms = append(forms, qualified(module+"/"+move.from, module+"/"+move.to),
+			qualified("./"+move.from, "./"+move.to), qualified(move.from+"/", move.to+"/"), movePathForm{to: move.to,
+				needle: leftoverNeedle{text: move.from, kind: leftoverString, onlyIn: scanList(m)}})
+	}
+	return forms
 }
 
 // qualifiedSpellings are a package-level object's <pkgname>.<Name>, a member's <Type>.<Member> and
@@ -263,13 +286,16 @@ func outermostHits(hits []leftoverHit) []leftoverHit {
 }
 
 // needleApplies says whether a needle is searched in a segment: qualified and distinctive needles everywhere, the
-// bare spelling only where seg.bare holds in the fixed set (or a #local's own file).
+// bare spelling only where seg.bare holds in the fixed set (or a #local's own file, or the needle's onlyIn).
 func needleApplies(nd leftoverNeedle, seg leftoverSegment, name string, fixedSet map[string]bool) bool {
 	if nd.kind != leftoverString {
 		return true
 	}
 	if !seg.bare {
 		return false
+	}
+	if nd.onlyIn != nil {
+		fixedSet = nd.onlyIn
 	}
 	if seg.net != "" {
 		return fixedSet[netsFile+"#"+seg.net]

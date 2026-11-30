@@ -2,7 +2,6 @@ package main
 
 import (
 	"go/token"
-	"maps"
 	"slices"
 	"testing"
 )
@@ -37,11 +36,8 @@ func expectEditScope(t *testing.T, w editScopeWorld, want []string) {
 		s.files[name] = []byte(body)
 	}
 	needles, _ := leftoverNeedles(bc, s, m, targets, nil)
-	fixedSet := map[string]bool{}
-	for _, tg := range targets {
-		maps.Copy(fixedSet, leftoverFixedSet(bc, tg, s.files[netsFile], s.files, m))
-	}
-	if got := editScopeRefusals(m, targets, s.files, needles, fixedSet); !slices.Equal(got, want) {
+	fixedSet := scanFixedSet(bc, s, m, targets)
+	if got := editScopeRefusals(m, targets, s, needles, fixedSet); !slices.Equal(got, want) {
 		t.Errorf("editScopeRefusals: got %q, want %q", got, want)
 	}
 }
@@ -136,5 +132,60 @@ func TestEditScopeNetEditOutsideFixedSetRefused(t *testing.T) {
 	expectEditScope(t, w, []string{`edits[0]: gate/nets.json N1 find: "table" → "isComposite" is outside the ` +
 		`leftover scan of table (not qualified, not distinctive, gate/nets.json not in its fixed set)`})
 	w.otherBefore[netsFile] = `{"nets": [{"id": "N1", "file": "p/p.go", "find": "table", "replace": "x"}]}` + "\n"
+	expectEditScope(t, w, nil)
+}
+
+// movedPathRefusal is the refusal of a renamed run a files or packages move pairs but no old path form of it covers.
+func movedPathRefusal(old, renamed, move string) []string {
+	return []string{`literals[0]: q/q.go:5: "` + old + `" → "` + renamed + `" is outside the leftover scan of the ` +
+		move + ` (not inside an old path form that the edit turns into the move's new form)`}
+}
+
+// TestEditScopeMovedPathRuns holds a literal in q/q.go (outside every fixed set) whose renamed run a files or packages
+// move pairs: covered inside an old path form the edit turns into the new one (F-SCOPE-PATHS), refused elsewhere.
+func TestEditScopeMovedPathRuns(t *testing.T) {
+	t.Parallel()
+	const (
+		packagesMove = `"packages": [{"from": "io", "to": "cepio"}]`
+		filesMove    = `"files": [{"from": "a/old.go", "to": "a/new.go"}]`
+	)
+	cases := []struct {
+		name, moves, literal, from, to string
+		want                           []string
+	}{
+		{"module path form", packagesMove, `example.com/m/io/inmemory`,
+			`example.com/m/io/inmemory`, `example.com/m/cepio/inmemory`, nil},
+		{"package path form", packagesMove, `io/inmemory`, `io/inmemory`, `cepio/inmemory`, nil},
+		{"moved file path", filesMove, `a/old.go`, `a/old.go`, `a/new.go`, nil},
+		{"bare package element", packagesMove, `io`, `\"io\"`, `\"cepio\"`,
+			movedPathRefusal("io", "cepio", "packages move io → cepio")},
+		{"package element in words", packagesMove, `x io y`, `x io y`, `x cepio y`,
+			movedPathRefusal("io", "cepio", "packages move io → cepio")},
+		{"moved file path renamed elsewhere", filesMove, `a/old.go`, `a/old.go`, `a/new.py`,
+			movedPathRefusal("old", "new", "files move a/old.go → a/new.go")},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			literal := `"literals": [{"file": "q/q.go", "line": 5, "from": "` + c.from + `", "to": "` + c.to + `"}]`
+			w := editScopeWorld{
+				goBefore: []string{"p/p.go", tableDecl, "q/q.go", otherTable + "\nconst path = \"" + c.literal + "\"\n"},
+				mapJSON:  renameMapJSON("p", "table", "isComposite", c.moves, literal),
+			}
+			expectEditScope(t, w, c.want)
+		})
+	}
+}
+
+// TestEditScopeMovedFileLawEditEqual edits a JSON law file's value naming a moved file's old path to its new path.
+func TestEditScopeMovedFileLawEditEqual(t *testing.T) {
+	t.Parallel()
+	w := editScopeWorld{
+		goBefore:    []string{"p/p.go", tableDecl, "q/q.go", otherTable},
+		otherBefore: map[string]string{importRules: "{\n  \"imports\": {\n    \"internal/runtime\": [\"a/old.go\"]\n  }\n}\n"},
+		mapJSON: renameMapJSON("p", "table", "isComposite", `"files": [{"from": "a/old.go", "to": "a/new.go"}]`,
+			`"edits": [{"file": "`+importRules+`", "pointer": "/imports/internal~1runtime/0", "from": "a/old.go", `+
+				`"to": "a/new.go"}]`),
+	}
 	expectEditScope(t, w, nil)
 }
