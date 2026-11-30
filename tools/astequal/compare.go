@@ -30,7 +30,7 @@ func compareRewritten(sides typedSides, targets []target, spellings map[string]s
 	b := rewriteToSymbolicKeys(bc, newSymbolicKeyer(bc, spellings), dirs)
 	a := rewriteToSymbolicKeys(ac, newSymbolicKeyer(ac, map[string]string{}), dirs)
 	differ, decls := compareCanon(b.canonicalForm(sides.before), a.canonicalForm(sides.after))
-	v := verdict{decls: decls, idents: len(a.spelled), renamed: len(targets)}
+	v := verdict{decls: decls, idents: len(a.oldSpellings), renamed: len(targets)}
 	v.files = len(slices.Compact(slices.Sorted(slices.Values(slices.Concat(b.names, a.names)))))
 	for _, key := range differ {
 		v.differ = append(v.differ, key+" differs")
@@ -79,17 +79,17 @@ func comparedPackageDirs(bc *checkedSide, changed []string, targets []target) ma
 
 // rewrittenSide is one side's compared files after every identifier was set to its object's symbolic key.
 type rewrittenSide struct {
-	side    *checkedSide
-	names   []string              // the compared files, sorted
-	spelled map[*ast.Ident]string // each rewritten identifier → its spelling before the rewrite
-	decls   map[string]ast.Node   // a canonical declaration key → its declaration or spec
+	side         *checkedSide
+	names        []string              // the compared files, sorted
+	oldSpellings map[*ast.Ident]string // each rewritten identifier → its spelling before the rewrite
+	decls        map[string]ast.Node   // a canonical declaration key → its declaration or spec
 }
 
 // rewriteToSymbolicKeys sets each identifier of the files in dirs to its object's key (Defs, else Uses, of the first
 // unit compiling the file), a type switch's symbol to typeSwitchSymbolKey; one with no object (the package clause,
 // _) and the predeclared iota (decls.go's usesIota reads it) keep their spelling. Keys are computed before any change.
 func rewriteToSymbolicKeys(c *checkedSide, k *symbolicKeyer, dirs map[string]bool) *rewrittenSide {
-	r := &rewrittenSide{side: c, spelled: map[*ast.Ident]string{}, decls: map[string]ast.Node{}}
+	r := &rewrittenSide{side: c, oldSpellings: map[*ast.Ident]string{}, decls: map[string]ast.Node{}}
 	iota := types.Universe.Lookup("iota")
 	keyed := map[*ast.Ident]string{}
 	for _, name := range slices.Sorted(maps.Keys(c.files)) {
@@ -97,7 +97,7 @@ func rewriteToSymbolicKeys(c *checkedSide, k *symbolicKeyer, dirs map[string]boo
 			continue
 		}
 		r.names = append(r.names, name)
-		info := c.infoFor(name)
+		info := c.typeInfoOfFile(name)
 		ast.Inspect(c.files[name], func(n ast.Node) bool {
 			id, ok := n.(*ast.Ident)
 			if !ok || id.Name == "_" {
@@ -119,7 +119,7 @@ func rewriteToSymbolicKeys(c *checkedSide, k *symbolicKeyer, dirs map[string]boo
 		})
 	}
 	for id, key := range keyed {
-		r.spelled[id], id.Name = id.Name, key
+		r.oldSpellings[id], id.Name = id.Name, key
 	}
 	r.indexDecls()
 	return r
@@ -128,6 +128,7 @@ func rewriteToSymbolicKeys(c *checkedSide, k *symbolicKeyer, dirs map[string]boo
 // indexDecls maps each canonical declaration key of the compared files to its node, keyed as sideState.parsed does.
 func (r *rewrittenSide) indexDecls() {
 	states := map[string]*pkgState{}
+	isIndexed := func(key string) bool { return r.decls[key] != nil }
 	for _, name := range r.names {
 		file := r.side.files[name]
 		build, _ := fileDirectives(file)
@@ -137,11 +138,7 @@ func (r *rewrittenSide) indexDecls() {
 		}
 		for _, decl := range file.Decls {
 			for _, it := range declItems(decl, states[ctx]) {
-				key := ctx + ": " + it.key
-				for n := 2; r.decls[key] != nil; n++ {
-					key = ctx + ": " + it.key + "#dup" + strconv.Itoa(n)
-				}
-				r.decls[key] = declNodeAt(decl, it.pos)
+				r.decls[uniqueDeclKey(ctx, it.key, isIndexed)] = declNodeAt(decl, it.pos)
 			}
 		}
 	}
@@ -159,22 +156,13 @@ func declNodeAt(decl ast.Decl, pos token.Pos) ast.Node {
 	return decl
 }
 
-// canonicalForm feeds the rewritten files to a fresh sideState and finishes the heads and imports as canonical does.
+// canonicalForm feeds the rewritten files to a fresh sideState and finishes it as canonical does.
 func (r *rewrittenSide) canonicalForm(s side) map[string]string {
-	st := &sideState{
-		out: map[string]string{}, states: map[string]*pkgState{},
-		heads: map[string]map[string]bool{}, imports: map[string]map[string]bool{},
-	}
+	st := newSideState()
 	for _, name := range r.names {
 		st.parsed(name, r.side.fset, r.side.files[name], len(s.files[name]))
 	}
-	for dir, h := range st.heads {
-		st.out[dir+headKey] = strings.Join(slices.Sorted(maps.Keys(h)), "\n")
-	}
-	for key, texts := range st.imports {
-		st.out[key] = strings.Join(slices.Sorted(maps.Keys(texts)), "\n")
-	}
-	return st.out
+	return st.finishedForm()
 }
 
 // renamedIdentifierLines walks a differing declaration's two rewritten trees in step: "<file:line:col>: <spelling>
@@ -194,7 +182,7 @@ func renamedIdentifierLines(fset *token.FileSet, b, a *rewrittenSide, key string
 		bID, isIdent := bNodes[i].(*ast.Ident)
 		if aID, _ := aNodes[i].(*ast.Ident); isIdent && bID.Name != aID.Name {
 			lines = append(lines, fmt.Sprintf("%s: %s resolves to %s, before %s",
-				fset.Position(aID.Pos()), cmp.Or(a.spelled[aID], aID.Name), aID.Name, bID.Name))
+				fset.Position(aID.Pos()), cmp.Or(a.oldSpellings[aID], aID.Name), aID.Name, bID.Name))
 		}
 	}
 	return lines
@@ -301,7 +289,7 @@ func (g goLiteralSource) locate(i, offset int, edit literalEdit, pairs map[strin
 	if err != nil || !isOneStringToken(edited) {
 		return goLiteral{}, fmt.Sprintf(`literals[%d]: "%s" does not keep one string literal`, i, edit.to)
 	}
-	if reason, ok := tokenRule(beforeValue, afterValue, pairs); !ok {
+	if reason, ok := applyTokenRule(beforeValue, afterValue, pairs); !ok {
 		return goLiteral{}, fmt.Sprintf(`literals[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from,
 			edit.to, reason)
 	}

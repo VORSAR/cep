@@ -275,7 +275,7 @@ func renamedVerdict(t *testing.T, renames, before, after []string) (verdict, err
 	m := &renameMap{}
 	for i := 0; i < len(renames); i += 2 {
 		object := renames[i]
-		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObject(object), to: renames[i+1]})
+		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObjectPath(object), to: renames[i+1]})
 	}
 	fset := token.NewFileSet()
 	return compareRenamed(module(t, fset, before...), module(t, fset, after...), m, fset)
@@ -506,8 +506,8 @@ func TestRenamedUnchangedImporterComparedEqual(t *testing.T) {
 	before := []string{"p/a.go", p, "q/q.go", q}
 	fset := token.NewFileSet()
 	renames := &renameMap{goNames: []goRename{
-		{pkg: pkgP, object: "T.A", path: parseObject("T.A"), to: "B"},
-		{pkg: pkgP, object: "T.B", path: parseObject("T.B"), to: "A"},
+		{pkg: pkgP, object: "T.A", path: parseObjectPath("T.A"), to: "B"},
+		{pkg: pkgP, object: "T.B", path: parseObjectPath("T.B"), to: "A"},
 	}}
 	for _, tc := range []struct {
 		use  string

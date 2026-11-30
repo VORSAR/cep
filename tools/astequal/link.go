@@ -202,12 +202,12 @@ func (w *linkWorld) collectLiterals(cu checkedUnit, v *linkView) {
 				}
 			case *ast.TypeAssertExpr:
 				if n.Type != nil {
-					v.assertions = append(v.assertions, w.assertion(cu, n.Type, n.X))
+					v.assertions = append(v.assertions, w.newLinkAssertion(cu, n.Type, n.X))
 				}
 			case *ast.TypeSwitchStmt:
 				w.switchAssertions(cu, n, v)
 			case *ast.CallExpr:
-				w.conversion(cu, n, v)
+				w.addConversion(cu, n, v)
 			}
 			return true
 		})
@@ -221,10 +221,10 @@ func linkAddLiteral(t types.Type, v *linkView) {
 	}
 }
 
-// conversion adds a call that converts its one operand to an interface type, as an assertion's site.
-func (w *linkWorld) conversion(cu checkedUnit, call *ast.CallExpr, v *linkView) {
+// addConversion adds a call that converts its one operand to an interface type, as an assertion's site.
+func (w *linkWorld) addConversion(cu checkedUnit, call *ast.CallExpr, v *linkView) {
 	if tv := cu.info.Types[call.Fun]; tv.IsType() && types.IsInterface(tv.Type) && len(call.Args) == 1 {
-		v.conversions = append(v.conversions, w.assertion(cu, call.Fun, call.Args[0]))
+		v.conversions = append(v.conversions, w.newLinkAssertion(cu, call.Fun, call.Args[0]))
 	}
 }
 
@@ -239,13 +239,13 @@ func (w *linkWorld) switchAssertions(cu checkedUnit, sw *ast.TypeSwitchStmt, v *
 	})
 	for _, stmt := range sw.Body.List {
 		for _, typ := range stmt.(*ast.CaseClause).List {
-			v.assertions = append(v.assertions, w.assertion(cu, typ, operand))
+			v.assertions = append(v.assertions, w.newLinkAssertion(cu, typ, operand))
 		}
 	}
 }
 
-// assertion records one assertion target with its operand's static type and its position.
-func (w *linkWorld) assertion(cu checkedUnit, target, operand ast.Expr) linkAssertion {
+// newLinkAssertion is one assertion target with its operand's static type and its position.
+func (w *linkWorld) newLinkAssertion(cu checkedUnit, target, operand ast.Expr) linkAssertion {
 	p := w.side.fset.Position(target.Pos())
 	return linkAssertion{
 		target: cu.info.Types[target].Type, operand: cu.info.Types[operand].Type,
@@ -391,10 +391,10 @@ func (j *linkJudgement) receives(t *types.Named) bool {
 func (j *linkJudgement) satisfiesUnderMap(t types.Type, iface *types.Interface) bool {
 	methods := slices.Collect(types.NewMethodSet(t).Methods())
 	for want := range iface.Methods() {
-		name := j.spelled(want)
+		name := j.spellingOf(want)
 		if !slices.ContainsFunc(methods, func(sel *types.Selection) bool {
 			f := sel.Obj().(*types.Func)
-			return j.spelled(f) == name && types.Identical(f.Signature(), want.Signature()) &&
+			return j.spellingOf(f) == name && types.Identical(f.Signature(), want.Signature()) &&
 				(token.IsExported(name) || f.Pkg().Path() == want.Pkg().Path())
 		}) {
 			return false
@@ -403,8 +403,8 @@ func (j *linkJudgement) satisfiesUnderMap(t types.Type, iface *types.Interface) 
 	return true
 }
 
-// spelled is obj's spelling under the map: its new spelling when the map renames it, else its name.
-func (j *linkJudgement) spelled(obj types.Object) string {
+// spellingOf is obj's spelling under the map: its new spelling when the map renames it, else its name.
+func (j *linkJudgement) spellingOf(obj types.Object) string {
 	if s, ok := j.spellings[j.world.side.objectID(obj)]; ok {
 		return s
 	}

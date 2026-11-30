@@ -143,7 +143,7 @@ func (f *ruleJFile) applyEdit(i int, edit lawEdit) string {
 		return notFound
 	}
 	edited := replaceAt(current, start, edit.from, edit.to)
-	if reason, ok := tokenRule(current, edited, renamePairs(f.m)); !ok {
+	if reason, ok := applyTokenRule(current, edited, renamePairs(f.m)); !ok {
 		return fmt.Sprintf(`edits[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from, edit.to, reason)
 	}
 	f.projected = setLawValue(f.projected, steps, edited)

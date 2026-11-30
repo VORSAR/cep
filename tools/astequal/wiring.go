@@ -6,20 +6,17 @@ import (
 	"strings"
 )
 
-// goldenFile is rule G's file (design note §2.9).
-const goldenFile = "api/exports.golden"
-
 // compareGolden is rule G's check 2 in the core (design note §2.9): when api/exports.golden changed and both sides
 // hold it, the before golden's entries projected per object (projectGolden) and compared with the after golden's as
 // sorted multisets (compareGoldenEntries). A projection that fails is the refusal. Check 1, the golden regenerated,
 // runs in the adapter (goldenRegenerationRefusal), which alone has the after side's tree.
 func compareGolden(bc *checkedSide, before, after side, targets []target, spellings map[string]string) (
 	differ []string, refusal string) {
-	if !slices.Contains(before.changed, goldenFile) && !slices.Contains(after.changed, goldenFile) {
+	if !slices.Contains(before.changed, goldenPath) && !slices.Contains(after.changed, goldenPath) {
 		return nil, ""
 	}
-	beforeGolden, inBefore := before.files[goldenFile]
-	afterGolden, inAfter := after.files[goldenFile]
+	beforeGolden, inBefore := before.files[goldenPath]
+	afterGolden, inAfter := after.files[goldenPath]
 	if !inBefore || !inAfter {
 		return nil, "" // an added or deleted golden is judged with the unpaired paths
 	}

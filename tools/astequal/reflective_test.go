@@ -19,7 +19,7 @@ func wantReflectiveRefusals(t *testing.T, sources, entries []string, want ...str
 func wantReflectiveRefusalsFor(t *testing.T, sources []string, m *renameMap, want ...string) {
 	t.Helper()
 	c := checkedModule(t, sources...)
-	targets, refused := c.resolve(m)
+	targets, refused := c.resolveTargets(m)
 	if len(refused) != 0 {
 		t.Fatalf("resolve refused %q", refused)
 	}

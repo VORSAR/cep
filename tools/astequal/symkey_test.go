@@ -18,10 +18,10 @@ func keyedModule(t *testing.T, renames []string, pairs ...string) (*checkedSide,
 	m := &renameMap{}
 	for i := 0; i < len(renames); i += 3 {
 		m.goNames = append(m.goNames, goRename{
-			pkg: renames[i], object: renames[i+1], path: parseObject(renames[i+1]), to: renames[i+2],
+			pkg: renames[i], object: renames[i+1], path: parseObjectPath(renames[i+1]), to: renames[i+2],
 		})
 	}
-	targets, refused := c.resolve(m)
+	targets, refused := c.resolveTargets(m)
 	if len(refused) != 0 {
 		t.Fatalf("resolve: refused %q", refused)
 	}
@@ -70,7 +70,7 @@ func wantKeysAt(t *testing.T, c *checkedSide, k *symbolicKeyer, want map[string]
 
 // useKeys is the key of every identifier that uses an object in file, in source order.
 func useKeys(c *checkedSide, k *symbolicKeyer, file string) []string {
-	info := c.infoFor(file)
+	info := c.typeInfoOfFile(file)
 	var keys []string
 	ast.Inspect(c.files[file], func(n ast.Node) bool {
 		if id, ok := n.(*ast.Ident); ok && info.Uses[id] != nil {

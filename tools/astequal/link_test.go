@@ -13,9 +13,9 @@ func linkVerdict(t *testing.T, renames []string, pairs ...string) (refused, link
 	m := &renameMap{}
 	for i := 0; i < len(renames); i += 2 {
 		object := renames[i]
-		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObject(object), to: renames[i+1]})
+		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObjectPath(object), to: renames[i+1]})
 	}
-	targets, resolveRefused := c.resolve(m)
+	targets, resolveRefused := c.resolveTargets(m)
 	if len(resolveRefused) != 0 {
 		t.Fatalf("resolve refused %q", resolveRefused)
 	}

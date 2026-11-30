@@ -121,14 +121,14 @@ func parseMap(data []byte) (*renameMap, string) {
 	if msg != "" {
 		return nil, msg
 	}
-	for _, rule := range []func(*jsonObject) string{checkTopKeys, checkCommit, checkLists} {
+	for _, rule := range []func(*jsonObject) string{topKeysRefusal, commitRefusal, listsRefusal} {
 		if msg := rule(top); msg != "" {
 			return nil, msg
 		}
 	}
 	m := convertMap(top)
-	rules := []func(*renameMap) string{checkSomething, checkLanguage, checkIdentifiers, checkNoOp, checkOneToOne,
-		checkExportedness, checkPaths, checkLiterals, checkEdits, checkText}
+	rules := []func(*renameMap) string{nothingToRenameRefusal, languageRefusal, identifiersRefusal, noOpRefusal,
+		oneToOneRefusal, exportednessRefusal, pathsRefusal, literalsRefusal, editsRefusal, textRefusal}
 	for _, rule := range rules {
 		if msg := rule(m); msg != "" {
 			return nil, msg
@@ -217,8 +217,8 @@ func decodeArray(dec *jsontext.Decoder) ([]any, error) {
 	return arr, err
 }
 
-// checkTopKeys is rule 2.
-func checkTopKeys(top *jsonObject) string {
+// topKeysRefusal is rule 2.
+func topKeysRefusal(top *jsonObject) string {
 	for _, k := range top.keys {
 		if k != "schema" && k != "commit" && !slices.Contains(mapLists, k) {
 			return fmt.Sprintf("unknown key %q", k)
@@ -230,16 +230,16 @@ func checkTopKeys(top *jsonObject) string {
 	return ""
 }
 
-// checkCommit is rule 3.
-func checkCommit(top *jsonObject) string {
+// commitRefusal is rule 3.
+func commitRefusal(top *jsonObject) string {
 	if s, ok := top.vals["commit"].(string); !ok || s == "" || strings.Contains(s, "\n") {
 		return "commit must be one non-empty line"
 	}
 	return ""
 }
 
-// checkLists is rule 4: each list an array of objects (of strings for scan and checked) with exactly its keys.
-func checkLists(top *jsonObject) string {
+// listsRefusal is rule 4: each list an array of objects (of strings for scan and checked) with exactly its keys.
+func listsRefusal(top *jsonObject) string {
 	for _, list := range mapLists {
 		v, ok := top.vals[list]
 		if !ok {
@@ -250,7 +250,7 @@ func checkLists(top *jsonObject) string {
 			return list + " must be an array"
 		}
 		for i, e := range arr {
-			if msg := checkEntry(list, e); msg != "" {
+			if msg := entryRefusal(list, e); msg != "" {
 				return fmt.Sprintf("%s[%d]: %s", list, i, msg)
 			}
 		}
@@ -258,7 +258,7 @@ func checkLists(top *jsonObject) string {
 	return ""
 }
 
-func checkEntry(list string, v any) string {
+func entryRefusal(list string, v any) string {
 	if list == "scan" || list == "checked" {
 		if _, ok := v.(string); !ok {
 			return "not a string"
@@ -273,12 +273,12 @@ func checkEntry(list string, v any) string {
 	if list == "kept" && required[1] == "net" && e.has("line") {
 		return "a nets.json kept names net, field and index, not a line"
 	}
-	return checkEntryKeys(e, required, optional)
+	return entryKeysRefusal(e, required, optional)
 }
 
-// checkEntryKeys checks an entry's keys: no unknown key (in source order), every required key (in §1.2's order),
-// then each value's type (in source order).
-func checkEntryKeys(e *jsonObject, required, optional []string) string {
+// entryKeysRefusal refuses, in turn, an entry's unknown key (in source order), its missing required key (in §1.2's
+// order), then its value of the wrong type (in source order).
+func entryKeysRefusal(e *jsonObject, required, optional []string) string {
 	for _, k := range e.keys {
 		if !slices.Contains(required, k) && !slices.Contains(optional, k) {
 			return fmt.Sprintf("unknown key %q", k)
@@ -290,7 +290,7 @@ func checkEntryKeys(e *jsonObject, required, optional []string) string {
 		}
 	}
 	for _, k := range e.keys {
-		if msg := checkValueType(k, e.vals[k]); msg != "" {
+		if msg := valueTypeRefusal(k, e.vals[k]); msg != "" {
 			return msg
 		}
 	}
@@ -313,14 +313,14 @@ func entrySchema(list string, e *jsonObject) (required, optional []string) {
 	case "text":
 		return []string{"file", "test", "why"}, []string{"flag"}
 	}
-	if e.str("file") == netsFile {
+	if e.stringAt("file") == netsFile {
 		return []string{"file", "net", "field", "index", "context"}, nil
 	}
 	return []string{"file", "line", "index", "text"}, nil
 }
 
-// checkValueType checks one entry value's JSON type; line and index are checked by rules 11 and 12.
-func checkValueType(k string, v any) string {
+// valueTypeRefusal refuses one entry value of the wrong JSON type; line and index are refused by rules 11 and 12.
+func valueTypeRefusal(k string, v any) string {
 	switch k {
 	case "unexport":
 		if v != true {
@@ -340,13 +340,13 @@ func (o *jsonObject) has(k string) bool {
 	return ok
 }
 
-func (o *jsonObject) str(k string) string {
+func (o *jsonObject) stringAt(k string) string {
 	s, _ := o.vals[k].(string)
 	return s
 }
 
-// num returns an integer value of at least least, 0 when k is absent, -1 when it is not such an integer.
-func (o *jsonObject) num(k string, least int) int {
+// intAt returns an integer value of at least least, 0 when k is absent, -1 when it is not such an integer.
+func (o *jsonObject) intAt(k string, least int) int {
 	v, ok := o.vals[k]
 	if !ok {
 		return 0
@@ -359,14 +359,14 @@ func (o *jsonObject) num(k string, least int) int {
 	return n
 }
 
-func (o *jsonObject) list(k string) []any {
+func (o *jsonObject) listAt(k string) []any {
 	arr, _ := o.vals[k].([]any)
 	return arr
 }
 
-func (o *jsonObject) stringList(k string) []string {
+func (o *jsonObject) stringListAt(k string) []string {
 	var out []string
-	for _, v := range o.list(k) {
+	for _, v := range o.listAt(k) {
 		out = append(out, v.(string))
 	}
 	return out
@@ -374,19 +374,22 @@ func (o *jsonObject) stringList(k string) []string {
 
 // convertMap builds the typed map from a top level that passed rules 1 to 4.
 func convertMap(top *jsonObject) *renameMap {
-	m := &renameMap{schema: 1, commit: top.str("commit"), scan: top.stringList("scan"), checked: top.stringList("checked")}
-	for _, v := range top.list("go") {
-		e := v.(*jsonObject)
-		m.goNames = append(m.goNames, goRename{pkg: e.str("pkg"), object: e.str("object"),
-			path: parseObject(e.str("object")), to: e.str("to"), unexport: e.vals["unexport"] == true})
+	m := &renameMap{
+		schema: 1, commit: top.stringAt("commit"), scan: top.stringListAt("scan"),
+		checked: top.stringListAt("checked"),
 	}
-	for _, v := range top.list("py") {
+	for _, v := range top.listAt("go") {
 		e := v.(*jsonObject)
-		m.pyNames = append(m.pyNames, pyRename{module: e.str("module"), object: e.str("object"),
-			path: parseObject(e.str("object")), to: e.str("to")})
+		m.goNames = append(m.goNames, goRename{pkg: e.stringAt("pkg"), object: e.stringAt("object"),
+			path: parseObjectPath(e.stringAt("object")), to: e.stringAt("to"), unexport: e.vals["unexport"] == true})
 	}
-	m.files = convertMoves(top.list("files"))
-	m.packages = convertMoves(top.list("packages"))
+	for _, v := range top.listAt("py") {
+		e := v.(*jsonObject)
+		m.pyNames = append(m.pyNames, pyRename{module: e.stringAt("module"), object: e.stringAt("object"),
+			path: parseObjectPath(e.stringAt("object")), to: e.stringAt("to")})
+	}
+	m.files = convertMoves(top.listAt("files"))
+	m.packages = convertMoves(top.listAt("packages"))
 	convertEdits(m, top)
 	return m
 }
@@ -395,40 +398,43 @@ func convertMoves(list []any) []pathMove {
 	var out []pathMove
 	for _, v := range list {
 		e := v.(*jsonObject)
-		out = append(out, pathMove{from: e.str("from"), to: e.str("to")})
+		out = append(out, pathMove{from: e.stringAt("from"), to: e.stringAt("to")})
 	}
 	return out
 }
 
 func convertEdits(m *renameMap, top *jsonObject) {
-	for _, v := range top.list("literals") {
+	for _, v := range top.listAt("literals") {
 		e := v.(*jsonObject)
-		m.literals = append(m.literals, literalEdit{file: e.str("file"), line: e.num("line", 1), from: e.str("from"),
-			to: e.str("to")})
+		m.literals = append(m.literals, literalEdit{
+			file: e.stringAt("file"), line: e.intAt("line", 1), from: e.stringAt("from"), to: e.stringAt("to"),
+		})
 	}
-	for _, v := range top.list("edits") {
+	for _, v := range top.listAt("edits") {
 		e := v.(*jsonObject)
-		m.edits = append(m.edits, lawEdit{file: e.str("file"), net: e.str("net"), field: e.str("field"),
-			pointer: e.str("pointer"), hasNet: e.has("net"), hasField: e.has("field"), hasPointer: e.has("pointer"),
-			line: e.num("line", 1), from: e.str("from"), to: e.str("to")})
+		m.edits = append(m.edits, lawEdit{file: e.stringAt("file"), net: e.stringAt("net"), field: e.stringAt("field"),
+			pointer: e.stringAt("pointer"), hasNet: e.has("net"), hasField: e.has("field"), hasPointer: e.has("pointer"),
+			line: e.intAt("line", 1), from: e.stringAt("from"), to: e.stringAt("to")})
 	}
-	for _, v := range top.list("kept") {
+	for _, v := range top.listAt("kept") {
 		e := v.(*jsonObject)
-		m.kept = append(m.kept, keptString{file: e.str("file"), line: e.num("line", 1), index: e.num("index", 0),
-			text: e.str("text"), net: e.str("net"), field: e.str("field"), context: e.str("context")})
+		m.kept = append(m.kept, keptString{file: e.stringAt("file"), line: e.intAt("line", 1), index: e.intAt("index", 0),
+			text: e.stringAt("text"), net: e.stringAt("net"), field: e.stringAt("field"), context: e.stringAt("context")})
 	}
-	for _, v := range top.list("text") {
+	for _, v := range top.listAt("text") {
 		e := v.(*jsonObject)
-		flag := e.str("flag")
+		flag := e.stringAt("flag")
 		if !e.has("flag") {
 			flag = "-update"
 		}
-		m.text = append(m.text, textFile{file: e.str("file"), test: e.str("test"), flag: flag, why: e.str("why")})
+		m.text = append(m.text, textFile{
+			file: e.stringAt("file"), test: e.stringAt("test"), flag: flag, why: e.stringAt("why"),
+		})
 	}
 }
 
-// parseObject splits an object on '#', the scope on '.', the local part on '.' and its first element on '@'.
-func parseObject(object string) objectPath {
+// parseObjectPath splits an object on '#', the scope on '.', the local part on '.' and its first element on '@'.
+func parseObjectPath(object string) objectPath {
 	head, tail, hasLocal := strings.Cut(object, "#")
 	p := objectPath{scope: strings.Split(head, ".")}
 	if !hasLocal {
@@ -455,8 +461,8 @@ func declarationOrdinal(s string) int {
 	return n
 }
 
-// last is the object's last element, the one `to` renames.
-func (p objectPath) last() string {
+// lastName is the object's last element, the one `to` renames.
+func (p objectPath) lastName() string {
 	switch {
 	case len(p.member) > 0:
 		return p.member[len(p.member)-1]

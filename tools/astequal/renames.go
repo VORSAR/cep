@@ -72,12 +72,12 @@ func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
 // two revisions (§2.12 item 10).
 func compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (verdict, error) {
 	fset := token.NewFileSet()
-	b, beforeTree, cleanupBefore, err := loadSideTree(dir, before, fset)
+	b, beforeTree, cleanupBefore, err := loadRevisionSide(dir, before, fset)
 	if err != nil {
 		return verdict{}, err
 	}
 	defer cleanupBefore()
-	a, afterTree, cleanupAfter, err := loadSideTree(dir, after, fset)
+	a, afterTree, cleanupAfter, err := loadRevisionSide(dir, after, fset)
 	if err != nil {
 		return verdict{}, err
 	}
@@ -248,20 +248,6 @@ func printRenameVerdict(v verdict, stdout io.Writer) int {
 	return code
 }
 
-// loadSideTree is loadRevisionSide keeping the directory that holds rev's files: the work tree at repo for "", else
-// the throwaway worktree the cleanup removes. Rules G and R run there (design note §2.13 item 6).
-func loadSideTree(repo, rev string, fset *token.FileSet) (s side, tree string, cleanup func(), err error) {
-	tree, cleanup, err = revisionTree(repo, rev)
-	if err != nil {
-		return side{}, "", func() {}, err
-	}
-	if s, err = listRevisionSide(tree, revisionName(rev), fset); err != nil {
-		cleanup()
-		return side{}, "", func() {}, err
-	}
-	return s, tree, cleanup, nil
-}
-
 // textRegenerationCeiling bounds one text entry's go test run (rule R), as goldenRegenerationCeiling bounds rule G's.
 const textRegenerationCeiling = 300 * time.Second
 
@@ -272,7 +258,7 @@ var errTextRegenerationCeiling = errors.New("go test did not finish under the ce
 // api/exports.golden changed, with the after side's registry; then rule R for each text entry, in map order.
 func afterTreeRefusals(tree string, after side, m *renameMap) []string {
 	var refused []string
-	if slices.Contains(after.changed, goldenFile) && after.tracked[goldenFile] {
+	if slices.Contains(after.changed, goldenPath) && after.tracked[goldenPath] {
 		registry, err := os.ReadFile(filepath.Join(tree, filepath.FromSlash(registryPath)))
 		if err != nil {
 			refused = append(refused, goldenNotRegeneratedRefusal+": "+err.Error())

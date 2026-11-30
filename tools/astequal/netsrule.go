@@ -103,7 +103,7 @@ func (f *netsRuleFile) pairNets(beforeTop, afterTop any) (differ []string) {
 			differ = append(differ, exactNetsValue(key, beforeObject, afterObject, key)...)
 		}
 	}
-	beforeNets, afterNets := beforeObject.list("nets"), afterObject.list("nets")
+	beforeNets, afterNets := beforeObject.listAt("nets"), afterObject.listAt("nets")
 	for k := range max(len(beforeNets), len(afterNets)) {
 		if !f.pairNet(beforeNets, afterNets, k) {
 			return append(differ, fmt.Sprintf("nets: ids differ at %d", k))
@@ -119,10 +119,10 @@ func (f *netsRuleFile) pairNet(beforeNets, afterNets []any, k int) bool {
 	}
 	beforeNet, isNet := beforeNets[k].(*jsonObject)
 	afterNet, bothNets := afterNets[k].(*jsonObject)
-	if !isNet || !bothNets || !beforeNet.has("id") || beforeNet.str("id") != afterNet.str("id") {
+	if !isNet || !bothNets || !beforeNet.has("id") || beforeNet.stringAt("id") != afterNet.stringAt("id") {
 		return false
 	}
-	pair := &netsRulePair{id: beforeNet.str("id"), before: beforeNet, after: afterNet,
+	pair := &netsRulePair{id: beforeNet.stringAt("id"), before: beforeNet, after: afterNet,
 		projected: map[string]string{}, edited: map[string]bool{}}
 	for _, key := range beforeNet.keys {
 		if value, isString := beforeNet.vals[key].(string); isString && isNetsEditableField(key) {
@@ -204,7 +204,7 @@ func (f *netsRuleFile) applyEdit(i int, edit lawEdit) string {
 	if edit.field == "patch" {
 		ruled, editedRuled = netsPatchTokenText(current), netsPatchTokenText(edited)
 	}
-	if reason, ok := tokenRule(ruled, editedRuled, renamePairs(f.m)); !ok {
+	if reason, ok := applyTokenRule(ruled, editedRuled, renamePairs(f.m)); !ok {
 		return fmt.Sprintf(`edits[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from, edit.to, reason)
 	}
 	pair.projected[edit.field], pair.edited[edit.field] = edited, true
@@ -291,8 +291,8 @@ func (f *netsRuleFile) compareTies(pair *netsRulePair, mutants netsMutantCompare
 
 // compareHunkHeaders is DA-9's hunk rule: a header's counts change exactly as the source changes the old block's.
 func (f *netsRuleFile) compareHunkHeaders(pair *netsRulePair) (differ []string) {
-	beforeHunks, _ := readNetsPatch(pair.before.str("patch"))
-	afterHunks, _ := readNetsPatch(pair.after.str("patch"))
+	beforeHunks, _ := readNetsPatch(pair.before.stringAt("patch"))
+	afterHunks, _ := readNetsPatch(pair.after.stringAt("patch"))
 	for k := range min(len(beforeHunks), len(afterHunks)) {
 		b, a := beforeHunks[k], afterHunks[k]
 		sameCounts := netsLineCount(b.old) == netsLineCount(a.old) && netsLineCount(b.new) == netsLineCount(a.new)
@@ -332,12 +332,12 @@ func (f *netsRuleFile) sourceDelta(hunk netsPatchHunk) (int, bool) {
 
 // anchorDifferences is tie 1: a changed find or hunk old block occurs once at each side, where the source maps.
 func (f *netsRuleFile) anchorDifferences(pair *netsRulePair) (whys []string) {
-	if beforeFind, isFind := pair.before.vals["find"].(string); isFind && beforeFind != pair.after.str("find") {
-		whys = append(whys, f.anchorDifference("find", pair.before.str("file"), pair.after.str("file"), beforeFind,
-			pair.after.str("find")))
+	if beforeFind, isFind := pair.before.vals["find"].(string); isFind && beforeFind != pair.after.stringAt("find") {
+		whys = append(whys, f.anchorDifference("find", pair.before.stringAt("file"), pair.after.stringAt("file"), beforeFind,
+			pair.after.stringAt("find")))
 	}
-	beforeHunks, _ := readNetsPatch(pair.before.str("patch"))
-	afterHunks, _ := readNetsPatch(pair.after.str("patch"))
+	beforeHunks, _ := readNetsPatch(pair.before.stringAt("patch"))
+	afterHunks, _ := readNetsPatch(pair.after.stringAt("patch"))
 	for k := range min(len(beforeHunks), len(afterHunks)) {
 		if b, a := beforeHunks[k], afterHunks[k]; b.old != a.old {
 			whys = append(whys, f.anchorDifference(fmt.Sprintf("hunk %d", k+1), b.path, a.path, b.old, a.old))
@@ -376,11 +376,11 @@ func buildNetsMutant(net *jsonObject, sources map[string][]byte) (map[string][]b
 	mutant := map[string][]byte{}
 	patch, isPatch := net.vals["patch"].(string)
 	if !isPatch {
-		path, find := net.str("file"), net.str("find")
+		path, find := net.stringAt("file"), net.stringAt("find")
 		if starts := netsOccurrences(string(sources[path]), find, false); len(starts) != 1 {
 			return nil, fmt.Sprintf("the find occurs %d times in %s, not exactly once", len(starts), path)
 		}
-		mutant[path] = []byte(strings.Replace(string(sources[path]), find, net.str("replace"), 1))
+		mutant[path] = []byte(strings.Replace(string(sources[path]), find, net.stringAt("replace"), 1))
 		return mutant, ""
 	}
 	hunks, _ := readNetsPatch(patch)

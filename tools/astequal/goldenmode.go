@@ -91,7 +91,7 @@ func projectGoldenVerdict(dir, sidecar, base, head string) ([]string, int, error
 		return nil, 0, err
 	}
 	fset := token.NewFileSet()
-	s, cleanup, err := loadRevisionSide(dir, base, fset)
+	s, _, cleanup, err := loadRevisionSide(dir, base, fset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -102,7 +102,7 @@ func projectGoldenVerdict(dir, sidecar, base, head string) ([]string, int, error
 	}
 	m := in.renames
 	m.goNames = goldenCoveredEntries(m.goNames, s.module, in.goldenDirs)
-	targets, refused := c.resolve(m)
+	targets, refused := c.resolveTargets(m)
 	if len(refused) > 0 {
 		return append(refused, "refused"), 2, nil
 	}
@@ -184,7 +184,7 @@ func sidecarRenameMap(name string, data []byte) (*renameMap, error) {
 			if e.Lang != "go" {
 				continue
 			}
-			m.goNames = append(m.goNames, goRename{pkg: e.Pkg, object: e.Object, path: parseObject(e.Object), to: e.To,
+			m.goNames = append(m.goNames, goRename{pkg: e.Pkg, object: e.Object, path: parseObjectPath(e.Object), to: e.To,
 				unexport: e.Unexport})
 		}
 	}

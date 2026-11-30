@@ -78,8 +78,8 @@ func (j *scopeJudgement) collides(obj types.Object) bool {
 	return spelling == j.rename.to && id != j.target.id
 }
 
-// at is obj's declaration as <file:line>.
-func (j *scopeJudgement) at(obj types.Object) string {
+// declaredAt is obj's declaration as <file:line>.
+func (j *scopeJudgement) declaredAt(obj types.Object) string {
 	p := j.side.fset.Position(obj.Pos())
 	return fmt.Sprintf("%s:%d", p.Filename, p.Line)
 }
@@ -129,7 +129,8 @@ func (j *scopeJudgement) scopeChainRefusals() {
 func (j *scopeJudgement) scopeDeclares(s *types.Scope, relation string) {
 	for _, name := range s.Names() {
 		if obj := s.Lookup(name); j.collides(obj) {
-			j.lines = append(j.lines, fmt.Sprintf("%q is declared at %s %s %s", j.rename.to, j.at(obj), relation, j.key()))
+			j.lines = append(j.lines, fmt.Sprintf("%q is declared at %s %s %s", j.rename.to, j.declaredAt(obj), relation,
+				j.key()))
 		}
 	}
 }
@@ -186,7 +187,7 @@ func (j *scopeJudgement) memberRefusals() {
 	scopeMembers(owner, nil, map[*types.Named]bool{}, func(m types.Object, _ []*types.Var) {
 		if j.collides(m) {
 			ofOwner[j.side.objectID(m)] = true
-			j.lines = append(j.lines, fmt.Sprintf("%s.%s already exists (%s)", ownerName, j.rename.to, j.at(m)))
+			j.lines = append(j.lines, fmt.Sprintf("%s.%s already exists (%s)", ownerName, j.rename.to, j.declaredAt(m)))
 		}
 	})
 	named, ok := owner.(*types.Named)
@@ -197,7 +198,7 @@ func (j *scopeJudgement) memberRefusals() {
 		scopeMembers(e, nil, map[*types.Named]bool{}, func(m types.Object, via []*types.Var) {
 			if j.collides(m) && !ofOwner[j.side.objectID(m)] && !j.throughTarget(via) {
 				j.lines = append(j.lines, fmt.Sprintf("%s.%s at %s would hide the promoted %s",
-					e.Obj().Name(), j.rename.to, j.at(m), j.key()))
+					e.Obj().Name(), j.rename.to, j.declaredAt(m), j.key()))
 			}
 		})
 	}

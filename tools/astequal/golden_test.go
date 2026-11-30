@@ -17,7 +17,7 @@ func projectedGoldenFixture(t *testing.T, renames, before []string, golden strin
 	m := &renameMap{}
 	for i := 0; i < len(renames); i += 2 {
 		object, to := renames[i], renames[i+1]
-		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObject(object), to: to,
+		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObjectPath(object), to: to,
 			unexport: !strings.Contains(object, "#") && to[0] >= 'a' && to[0] <= 'z'})
 	}
 	fset := token.NewFileSet()
@@ -25,7 +25,7 @@ func projectedGoldenFixture(t *testing.T, renames, before []string, golden strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	targets, refused := c.resolve(m)
+	targets, refused := c.resolveTargets(m)
 	if len(refused) > 0 {
 		t.Fatalf("refused: %q", refused)
 	}

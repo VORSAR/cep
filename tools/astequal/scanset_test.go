@@ -31,7 +31,7 @@ func (w fixedSetWorld) refused(t *testing.T) []string {
 	if err != nil {
 		t.Fatalf("loadMap: %v", err)
 	}
-	targets, resolveRefused := bc.resolve(m)
+	targets, resolveRefused := bc.resolveTargets(m)
 	if len(resolveRefused) > 0 {
 		t.Fatalf("resolve: %q", resolveRefused)
 	}
@@ -220,7 +220,7 @@ func fenceRefusalsFor(t *testing.T, mapJSON, rules string) []string {
 	if err != nil {
 		t.Fatalf("loadMap: %v", err)
 	}
-	targets, refused := bc.resolve(m)
+	targets, refused := bc.resolveTargets(m)
 	if len(refused) > 0 {
 		t.Fatalf("resolve: %q", refused)
 	}

@@ -13,9 +13,9 @@ func scopeVerdict(t *testing.T, renames []string, pairs ...string) []string {
 	m := &renameMap{}
 	for i := 0; i < len(renames); i += 2 {
 		object := renames[i]
-		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObject(object), to: renames[i+1]})
+		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObjectPath(object), to: renames[i+1]})
 	}
-	targets, refused := c.resolve(m)
+	targets, refused := c.resolveTargets(m)
 	if len(refused) != 0 {
 		t.Fatalf("resolve refused %q", refused)
 	}
@@ -187,7 +187,7 @@ func TestScopeNotNamedByExampleAllowed(t *testing.T) {
 func scopeVerdictAt(t *testing.T, object, to, at string, pairs ...string) []string {
 	t.Helper()
 	c := checkedModule(t, pairs...)
-	m := &renameMap{goNames: []goRename{{pkg: pkgP, object: object, path: parseObject(object), to: to}}}
+	m := &renameMap{goNames: []goRename{{pkg: pkgP, object: object, path: parseObjectPath(object), to: to}}}
 	obj := declaredObjectAt(t, c, at)
 	targets := []target{{entry: 0, id: c.objectID(obj), obj: obj}}
 	return scopeRefusals(c, m, targets, newSpellings(targets, m))

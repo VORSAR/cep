@@ -34,19 +34,19 @@ type goListPackage struct {
 // loadRevisionSide loads one side at rev from the repository at repo (design note §2.13): rev "" is the work tree at
 // repo itself, any other revision a throwaway worktree the returned cleanup removes. Its units are the main module's
 // packages and test variants as go list -export -deps -test names them, its files their Go files' bytes, and its
-// external importer reads the export data go list built for every other package. On an error nothing is left
-// behind and the cleanup does nothing.
-func loadRevisionSide(repo, rev string, fset *token.FileSet) (side, func(), error) {
-	tree, cleanup, err := revisionTree(repo, rev)
+// external importer reads the export data go list built for every other package. tree is the directory that holds
+// rev's files, where rules G and R run (design note §2.13 item 6). On an error nothing is left behind and the
+// cleanup does nothing.
+func loadRevisionSide(repo, rev string, fset *token.FileSet) (s side, tree string, cleanup func(), err error) {
+	tree, cleanup, err = revisionTree(repo, rev)
 	if err != nil {
-		return side{}, func() {}, err
+		return side{}, "", func() {}, err
 	}
-	s, err := listRevisionSide(tree, revisionName(rev), fset)
-	if err != nil {
+	if s, err = listRevisionSide(tree, revisionName(rev), fset); err != nil {
 		cleanup()
-		return side{}, func() {}, err
+		return side{}, "", func() {}, err
 	}
-	return s, cleanup, nil
+	return s, tree, cleanup, nil
 }
 
 // revisionName names a revision in an error: the revision, or "the work tree" for "".
@@ -97,7 +97,7 @@ func listRevisionSide(tree, revName string, fset *token.FileSet) (side, error) {
 	exports := map[string]string{}
 	for _, e := range entries {
 		path, _, _ := strings.Cut(e.ImportPath, " ")
-		if !inModule(path, s.module) {
+		if !isInModule(path, s.module) {
 			exports[e.ImportPath] = e.Export
 			continue
 		}
@@ -150,9 +150,9 @@ func readUnitFile(tree, abs string, files map[string][]byte) (string, error) {
 	return rel, nil
 }
 
-// inModule reports whether an import path is the module's, the root package's external test package
+// isInModule reports whether an import path is the module's, the root package's external test package
 // (<module>_test), or below the module.
-func inModule(path, module string) bool {
+func isInModule(path, module string) bool {
 	return module != "" && (path == module || path == module+"_test" || strings.HasPrefix(path, module+"/"))
 }
 

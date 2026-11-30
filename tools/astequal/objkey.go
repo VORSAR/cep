@@ -14,10 +14,10 @@ type target struct {
 	obj   types.Object // any one unit's object for it
 }
 
-// resolve resolves every go[] entry of m to its object. An entry that names no object, names several without @k,
+// resolveTargets resolves every go[] entry of m to its object. An entry that names no object, names several without @k,
 // or names a label, a generic type or function or a member of one, or a type alias is refused with §2.12's text
 // (items 2 and 6), its key printed as the map writes it, <pkg>.<object>.
-func (c *checkedSide) resolve(m *renameMap) (targets []target, refused []string) {
+func (c *checkedSide) resolveTargets(m *renameMap) (targets []target, refused []string) {
 	for i, g := range m.goNames {
 		obj, generic, msg := c.resolveEntry(g)
 		switch {
@@ -25,8 +25,8 @@ func (c *checkedSide) resolve(m *renameMap) (targets []target, refused []string)
 			refused = append(refused, fmt.Sprintf("go[%d]: %s", i, msg))
 		case obj == nil:
 			refused = append(refused, fmt.Sprintf("go[%d]: %s has no object %s", i, g.pkg, g.object))
-		case refusal(obj, generic) != "":
-			refused = append(refused, fmt.Sprintf("go[%d]: %s.%s is %s", i, g.pkg, g.object, refusal(obj, generic)))
+		case unrenameableReason(obj, generic) != "":
+			refused = append(refused, fmt.Sprintf("go[%d]: %s.%s is %s", i, g.pkg, g.object, unrenameableReason(obj, generic)))
 		default:
 			targets = append(targets, target{entry: i, id: c.objectID(obj), obj: obj})
 		}
@@ -48,7 +48,7 @@ func (c *checkedSide) resolveEntry(g goRename) (obj types.Object, generic bool, 
 // resolveScoped resolves Name, Type.Member and Type.outer.inner…: the object, and whether it is a member of a
 // generic type. A member path through a type alias returns the alias, refused as one.
 func resolveScoped(units []checkedUnit, scope []string) (types.Object, bool) {
-	obj := lookup(units, scope[0])
+	obj := lookupPackageLevel(units, scope[0])
 	if len(scope) == 1 {
 		return obj, false
 	}
@@ -67,15 +67,15 @@ func resolveScoped(units []checkedUnit, scope []string) (types.Object, bool) {
 // must then be a type name.
 func (c *checkedSide) resolveLocal(units []checkedUnit, g goRename) (types.Object, bool, string) {
 	p := g.path
-	decl, file := funcDecl(c.files, units, p.scope)
+	decl, file := findFuncDecl(c.files, units, p.scope)
 	if decl == nil {
 		return nil, false, ""
 	}
-	objs := declared(decl, c.infoFor(file), p.local)
+	objs := localsNamed(decl, c.typeInfoOfFile(file), p.local)
 	if p.ordinal == 0 && len(objs) > 1 {
 		return nil, false, fmt.Sprintf("%s names %d objects; add @1 … @%d", g.object, len(objs), len(objs))
 	}
-	obj := pick(objs, p.ordinal)
+	obj := objectAtOrdinal(objs, p.ordinal)
 	if obj == nil || len(p.member) == 0 {
 		return obj, false, ""
 	}
@@ -86,9 +86,9 @@ func (c *checkedSide) resolveLocal(units []checkedUnit, g goRename) (types.Objec
 	return memberOf(tn, p.member), false, ""
 }
 
-// pick is the k-th of objs (k ≥ 1), or the only one when k is 0; nil when there is no such object (k beyond the
-// count, k not a declaration ordinal, or no objects).
-func pick(objs []types.Object, k int) types.Object {
+// objectAtOrdinal is the k-th of objs (k ≥ 1), or the only one when k is 0; nil when there is no such object (k beyond
+// the count, k not a declaration ordinal, or no objects).
+func objectAtOrdinal(objs []types.Object, k int) types.Object {
 	switch {
 	case k > 0 && k <= len(objs):
 		return objs[k-1]
@@ -108,22 +108,22 @@ func (c *checkedSide) unitsOf(pkg string) []checkedUnit {
 		}
 	}
 	slices.SortStableFunc(units, func(a, b checkedUnit) int {
-		return boolOrder(a.unit.variant != a.unit.path) - boolOrder(b.unit.variant != b.unit.path)
+		return oneIfTrue(a.unit.variant != a.unit.path) - oneIfTrue(b.unit.variant != b.unit.path)
 	})
 	return units
 }
 
-// boolOrder is 1 for true, 0 for false.
-func boolOrder(b bool) int {
+// oneIfTrue is 1 for true, 0 for false.
+func oneIfTrue(b bool) int {
 	if b {
 		return 1
 	}
 	return 0
 }
 
-// lookup returns the package-level object name of the first unit that declares it: the plain unit's, else the
-// in-package test variant's (a declaration in a _test.go file); nil when none does.
-func lookup(units []checkedUnit, name string) types.Object {
+// lookupPackageLevel returns the package-level object name of the first unit that declares it: the plain unit's, else
+// the in-package test variant's (a declaration in a _test.go file); nil when none does.
+func lookupPackageLevel(units []checkedUnit, name string) types.Object {
 	for _, cu := range units {
 		if obj := cu.pkg.Scope().Lookup(name); obj != nil {
 			return obj
@@ -138,9 +138,10 @@ func isGeneric(tn *types.TypeName) bool {
 	return ok && named.TypeParams().Len() > 0
 }
 
-// refusal is §2.12 item 6's reason the resolved object cannot be renamed ("a label", "a type alias", "a generic type
-// or function, or a member of one"); "" when it can. member says the object is a field or method of a generic type.
-func refusal(obj types.Object, member bool) string {
+// unrenameableReason is §2.12 item 6's reason the resolved object cannot be renamed ("a label", "a type alias", "a
+// generic type or function, or a member of one"); "" when it can. member says the object is a field or method of a
+// generic type.
+func unrenameableReason(obj types.Object, member bool) string {
 	const generic = "a generic type or function, or a member of one"
 	switch o := obj.(type) {
 	case *types.Label:
@@ -219,9 +220,9 @@ func fieldNamed(st *types.Struct, name string) types.Object {
 	return nil
 }
 
-// funcDecl finds the top-level declaration a local's scope names, [Func] or [Type Method], in the units' files, with
-// the file it is in; nil when there is none.
-func funcDecl(files map[string]*ast.File, units []checkedUnit, scope []string) (*ast.FuncDecl, string) {
+// findFuncDecl finds the top-level declaration a local's scope names, [Func] or [Type Method], in the units' files,
+// with the file it is in; nil when there is none.
+func findFuncDecl(files map[string]*ast.File, units []checkedUnit, scope []string) (*ast.FuncDecl, string) {
 	if len(scope) > 2 {
 		return nil, ""
 	}
@@ -249,9 +250,9 @@ func receiverBase(fd *ast.FuncDecl) string {
 	return ""
 }
 
-// infoFor is the facts of the first checked unit that compiles the file; every other unit's objects for that file
-// merge with its objects by objectID.
-func (c *checkedSide) infoFor(file string) *types.Info {
+// typeInfoOfFile is the facts of the first checked unit that compiles the file; every other unit's objects for that
+// file merge with its objects by objectID.
+func (c *checkedSide) typeInfoOfFile(file string) *types.Info {
 	for _, cu := range c.units {
 		if slices.Contains(cu.unit.files, file) {
 			return cu.info
@@ -260,12 +261,12 @@ func (c *checkedSide) infoFor(file string) *types.Info {
 	return nil
 }
 
-// declared returns the objects spelled name that the top-level declaration declares, in source order: every
+// localsNamed returns the objects spelled name that the top-level declaration declares, in source order: every
 // identifier info defines inside it except the declaration's own name and the fields and methods of types declared
 // inside it (a member path reaches those) — the receiver, parameters, results, locals of var, :=, const and type,
 // function-literal parameters and locals, range variables, labels — plus, for a type switch, the one object per case
 // clause that info.Implicits records, in its clause's place.
-func declared(decl *ast.FuncDecl, info *types.Info, name string) []types.Object {
+func localsNamed(decl *ast.FuncDecl, info *types.Info, name string) []types.Object {
 	var objs []types.Object
 	ast.Inspect(decl, func(n ast.Node) bool {
 		var obj types.Object

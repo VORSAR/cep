@@ -34,7 +34,7 @@ func newSymbolicKeyer(c *checkedSide, spellings map[string]string) *symbolicKeye
 	k := &symbolicKeyer{side: c, spellings: spellings, keys: map[string]string{}, symbols: map[*ast.Ident]string{}}
 	unnamedFuncs := map[string]int{} // "<pkg> init" or "<pkg> _" → how many such functions came before
 	for _, name := range slices.Sorted(maps.Keys(c.files)) {
-		info := c.infoFor(name)
+		info := c.typeInfoOfFile(name)
 		for _, d := range c.files[name].Decls {
 			k.keyTopLevel(d, info, unnamedFuncs)
 		}
@@ -66,8 +66,8 @@ func (k *symbolicKeyer) typeSwitchSymbolKey(ident *ast.Ident) string {
 	return k.symbols[ident]
 }
 
-// spelled is obj's spelling on this side: its new spelling when the map renames it, else its name.
-func (k *symbolicKeyer) spelled(obj types.Object) string {
+// spellingOf is obj's spelling on this side: its new spelling when the map renames it, else its name.
+func (k *symbolicKeyer) spellingOf(obj types.Object) string {
 	if s, ok := k.spellings[k.side.objectID(obj)]; ok {
 		return s
 	}
@@ -97,13 +97,13 @@ func (k *symbolicKeyer) funcDeclName(
 ) string {
 	switch {
 	case d.Recv != nil:
-		return k.spelled(info.Uses[baseTypeIdent(d.Recv.List[0].Type)]) + "." + k.spelled(fn)
+		return k.spellingOf(info.Uses[baseTypeIdent(d.Recv.List[0].Type)]) + "." + k.spellingOf(fn)
 	case d.Name.Name == "init" || d.Name.Name == "_":
 		counter := fn.Pkg().Path() + " " + d.Name.Name
 		unnamedFuncs[counter]++
 		return fmt.Sprintf("%s@%d", d.Name.Name, unnamedFuncs[counter])
 	}
-	return k.spelled(fn)
+	return k.spellingOf(fn)
 }
 
 // keyTopLevelSpec keys a top-level var, const or type spec's names as package-level objects, a type's fields and
@@ -113,9 +113,9 @@ func (k *symbolicKeyer) keyTopLevelSpec(spec ast.Spec, info *types.Info) {
 	case *ast.ValueSpec:
 		pkg := info.Defs[s.Names[0]].Pkg().Path()
 		for _, n := range s.Names {
-			k.keys[k.side.objectID(info.Defs[n])] = pkg + "." + k.spelled(info.Defs[n])
+			k.keys[k.side.objectID(info.Defs[n])] = pkg + "." + k.spellingOf(info.Defs[n])
 		}
-		w := k.newDeclWalk(pkg+"."+k.spelled(info.Defs[s.Names[0]]), info)
+		w := k.newDeclWalk(pkg+"."+k.spellingOf(info.Defs[s.Names[0]]), info)
 		if s.Type != nil {
 			w.walk(s.Type)
 		}
@@ -124,10 +124,10 @@ func (k *symbolicKeyer) keyTopLevelSpec(spec ast.Spec, info *types.Info) {
 		}
 	case *ast.TypeSpec:
 		tn := info.Defs[s.Name]
-		decl := tn.Pkg().Path() + "." + k.spelled(tn)
+		decl := tn.Pkg().Path() + "." + k.spellingOf(tn)
 		k.keys[k.side.objectID(tn)] = decl
 		w := k.newDeclWalk(decl, info)
-		w.members(decl, s.Type, true)
+		w.keyMembers(decl, s.Type, true)
 		if s.TypeParams != nil {
 			w.walk(s.TypeParams)
 		}
@@ -169,11 +169,11 @@ func (w *declWalk) visit(n ast.Node) bool {
 	case *ast.TypeSpec:
 		tn := w.info.Defs[n.Name]
 		w.keyLocal(tn)
-		w.members(w.keyer.keys[w.keyer.side.objectID(tn)], n.Type, true)
+		w.keyMembers(w.keyer.keys[w.keyer.side.objectID(tn)], n.Type, true)
 	case *ast.StructType, *ast.InterfaceType:
 		if !w.named[n] {
 			w.literals++
-			w.members(fmt.Sprintf("%s#%d", w.decl, w.literals), n.(ast.Expr), false)
+			w.keyMembers(fmt.Sprintf("%s#%d", w.decl, w.literals), n.(ast.Expr), false)
 		}
 	case *ast.TypeSwitchStmt:
 		w.switches = append(w.switches, n)
@@ -199,7 +199,7 @@ func (w *declWalk) keyLocal(obj types.Object) {
 	if _, done := w.keyer.keys[id]; done {
 		return
 	}
-	spelling := w.keyer.spelled(obj)
+	spelling := w.keyer.spellingOf(obj)
 	w.counts[spelling]++
 	if _, ok := obj.(*types.Label); ok {
 		w.keyer.keys[id] = w.decl + ":" + spelling
@@ -208,10 +208,10 @@ func (w *declWalk) keyLocal(obj types.Object) {
 	w.keyer.keys[id] = fmt.Sprintf("%s#%s@%d", w.decl, spelling, w.counts[spelling])
 }
 
-// members keys the fields and methods of the struct or interface type literal lit as <prefix>.<name> (an embedded
+// keyMembers keys the fields and methods of the struct or interface type literal lit as <prefix>.<name> (an embedded
 // field by its type's name). For a named type's literal (nested), it also keys the type literals in each field's
 // type as <prefix>.<field>.<name>, and marks every literal it keys so the walk does not count it as anonymous.
-func (w *declWalk) members(prefix string, lit ast.Expr, nested bool) {
+func (w *declWalk) keyMembers(prefix string, lit ast.Expr, nested bool) {
 	var fields *ast.FieldList
 	switch t := lit.(type) {
 	case *ast.StructType:
@@ -231,20 +231,20 @@ func (w *declWalk) members(prefix string, lit ast.Expr, nested bool) {
 		}
 		for _, n := range names {
 			member := w.info.Defs[n]
-			w.keyer.keys[w.keyer.side.objectID(member)] = prefix + "." + w.keyer.spelled(member)
+			w.keyer.keys[w.keyer.side.objectID(member)] = prefix + "." + w.keyer.spellingOf(member)
 		}
 		if nested && len(names) > 0 {
-			w.nestedMembers(prefix+"."+w.keyer.spelled(w.info.Defs[names[0]]), f.Type)
+			w.keyNestedMembers(prefix+"."+w.keyer.spellingOf(w.info.Defs[names[0]]), f.Type)
 		}
 	}
 }
 
-// nestedMembers keys the outermost type literals in a named type's field type t under prefix (the field's key).
-func (w *declWalk) nestedMembers(prefix string, t ast.Expr) {
+// keyNestedMembers keys the outermost type literals in a named type's field type t under prefix (the field's key).
+func (w *declWalk) keyNestedMembers(prefix string, t ast.Expr) {
 	ast.Inspect(t, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.StructType, *ast.InterfaceType:
-			w.members(prefix, n.(ast.Expr), true)
+			w.keyMembers(prefix, n.(ast.Expr), true)
 			return false
 		}
 		return true
