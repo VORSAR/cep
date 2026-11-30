@@ -67,6 +67,10 @@ type checkedSide struct {
 	fset  *token.FileSet
 	files map[string]*ast.File // repo-relative path → its one syntax tree, shared by every unit that compiles it
 	units []checkedUnit
+	// clauses maps each object a unit's Implicits records for a type switch's *ast.CaseClause to that clause's
+	// position (its case or default keyword): go/types declares every clause's object at the switch's symbol, so
+	// objectID uses the clause's position to make each clause's object its own id (design note §2.4 item 2).
+	clauses map[types.Object]token.Pos
 }
 
 // checkSide type-checks one side, module units from source: it parses every file a unit lists once into fset, then
@@ -74,7 +78,7 @@ type checkedSide struct {
 // checked for that variant and every other import to s.external. A file missing from s.files, an import cycle among
 // the units, or a unit's first type error is returned.
 func checkSide(s side, fset *token.FileSet) (*checkedSide, error) {
-	c := &checkedSide{fset: fset, files: map[string]*ast.File{}}
+	c := &checkedSide{fset: fset, files: map[string]*ast.File{}, clauses: map[types.Object]token.Pos{}}
 	for _, u := range s.units {
 		for _, name := range u.files {
 			if c.files[name] != nil {
@@ -116,6 +120,7 @@ func checkSide(s side, fset *token.FileSet) (*checkedSide, error) {
 		}
 		checked[u.variant] = pkg
 		c.units = append(c.units, checkedUnit{unit: u, pkg: pkg, info: info})
+		c.recordClauses(info)
 	}
 	return c, nil
 }
@@ -210,9 +215,14 @@ func (im unitImporter) Import(importPath string) (*types.Package, error) {
 // object declared in a module file is "<declaring package path>@<file>:<line>:<col>" (a package and its in-package
 // test variant share the path and the syntax tree, so their objects for one declaration share the id); any other
 // object is "<package path or universe>.<name>", a field or method of such a type naming the struct or receiver type
-// before the name ("image.image.Point.X", "strings.*strings.Builder.Len", "universe.error.Error").
+// before the name ("image.image.Point.X", "strings.*strings.Builder.Len", "universe.error.Error"). A type switch
+// clause's object takes its clause's position (c.clauses), so each clause's object is its own id.
 func (c *checkedSide) objectID(obj types.Object) string {
-	if pos := c.fset.Position(obj.Pos()); obj.Pkg() != nil && c.files[pos.Filename] != nil {
+	at := obj.Pos()
+	if clause, ok := c.clauses[obj]; ok {
+		at = clause
+	}
+	if pos := c.fset.Position(at); obj.Pkg() != nil && c.files[pos.Filename] != nil {
 		return fmt.Sprintf("%s@%s:%d:%d", obj.Pkg().Path(), pos.Filename, pos.Line, pos.Column)
 	}
 	pkg := "universe"
