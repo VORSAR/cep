@@ -1760,7 +1760,7 @@ Three answers while W1 builds the proof tools, all as recommended.
 
 1. **`test_load`'s hung-entry test is fixed in this sprint**, as one test-first commit: it keeps the proof that the entry's 2 s cap is the one passed (`-timeout 2s`, go's own panic first, the next entry still run) and drops its 8 s wall bound, which measures the machine (testing.md rule 2). An S1.1c-12 T2 run on a loaded machine took 10.8 s; alone the test passes at 3.1 s.
    - Rejected: forwarding it to S1.1c-15 and running T2 only on a quiet machine meanwhile.
-2. **The token rule compares spacing exactly inside a format directive** (a `%`-directive or a `{…}` field): the design note's DA-9 rule ignored spacing everywhere between identifier runs, so `"%d"` → `"% d"` (the space flag, which changes printed output) passed as a rename. Outside directives DA-9 stands. The rule only refuses more.
+2. **The token rule compares spacing exactly inside a format directive** (a `%`-directive or a `{…}` field): the design note's DA-9 rule ignored spacing everywhere between identifier runs, so `"%d"` → `"% d"` (the space flag, which changes printed output) passed as a rename. Outside directives DA-9 stands. The rule only refuses more. *(Changed 2026-12-01, "S1.1c-12's break-it fixes" 3: outside directives spacing may change in amount, never in presence.)*
    - Rejected: the note's text as approved.
 3. **One naming pass over W1's new code before the proof's break-it**: every new name in the proof tools is checked against [the naming guide](../development/naming.md) and renamed where it breaks a rule; these are new names, so no rename-table row.
    - Rejected: renaming as each job lands; leaving them to the PR 1 review.
@@ -1769,3 +1769,14 @@ Three answers while W1 builds the proof tools, all as recommended.
 
 1. **PR 1 gets under 100 commits by squashing fix-ups:** before the PR, each follow-up or fix commit is folded into the feature commit it completes, on the local unpushed W1 commits only; the five G5 rename commits stay as they are (each map names its commit's subject); every commit stays green and the history linear. (PR 1 counted 117 commits from main: 6 from G0/G1 and 111 from W1.)
    - Rejected: splitting PR 1 in two; squash-merging on GitHub.
+
+### Owner decisions, 2026-12-01 — S1.1c-12's break-it fixes
+
+Three answers during the fix round of the rename proof's break-it (12 escapes, each a blocker), all as recommended. The changes of answers 1 and 3 were built before they were asked; answer 1's was kept off until the answer.
+
+1. **A Markdown file that code or the gate reads is data in a rename commit** (design note §2.9 listed every `.md` for the reviewers): a changed `.md` whose repo path a Go string, a Python string (not a docstring) or a JSON value holds is compared under rule T. Docs-only commits stay as they are, because they claim no rename.
+   - Rejected: refusing those files in docs-only commits too (it blocks this file's and the sprint plan's normal updates); §2.9 as approved.
+2. **The Python proof also compares modules that use a renamed name without importing the module that declares it**: for a member, every module spelling its old name as an attribute or a call keyword; for a parameter, as a call keyword only (what that adds is measured first).
+   - Rejected: members only; every spelling of any kind (about 1,005 extra compares, about 853 of them unresolved).
+3. **Five tightenings of the approved design**: an edit renames something, and spacing is not added or removed between words (this changes DA-9 outside directives, and with it 2026-11-30's answer 2); a literal or law-file edit changes an old name only where the leftover scan would flag it, and never a struct tag; no test is renamed; a `text` file is rewritten by the named test from its before bytes; in Python, directive comments, docstrings a module reads, printed names and run-time objects are checked. Each only refuses more; some W2 and W3 rows may need more listed edits or `scan` entries.
+   - Rejected: deciding at the PR 1 review; discussing one or more first.
