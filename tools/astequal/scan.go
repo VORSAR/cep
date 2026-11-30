@@ -165,7 +165,7 @@ func pythonHasIdentifier(body []byte, name string) bool {
 }
 
 // leftoverSegment is one searchable piece of an after-side file: a Go STRING token, a JSON string, a line's code
-// outside comments, or a whole Markdown file.
+// before a '#' comment or that comment, or a whole Markdown file.
 type leftoverSegment struct {
 	text   string
 	offset int  // the segment's byte offset in the file
@@ -178,8 +178,9 @@ type leftoverSegment struct {
 // the bare spelling is searched in, a net as "gate/nets.json#<id>". An occurrence that a kept entry names is not a
 // hit, nor one lying inside another needle's hit (the value-receiver form inside the pointer form); a hit in a
 // checked file is "checked <path>:<line>: <old>"; every other hit is refused as "leftover <path>:<line>: "<old>"
-// (<kind>)", then each kept entry that named no occurrence (unmatchedKeptRefusals). Comments are never searched (P5
-// reviews them).
+// (<kind>)", then each kept entry that named no occurrence (unmatchedKeptRefusals). A Go comment is never searched
+// (P5 reviews it); a '#' comment of any other text file is searched by the qualified and distinctive needles, never
+// by the bare one.
 func scanLeftovers(before, after map[string][]byte, fixedSet map[string]bool, needles []leftoverNeedle,
 	m *renameMap) (refused, checked []string) {
 	used := map[int]bool{}
@@ -276,9 +277,10 @@ func needleApplies(nd leftoverNeedle, seg leftoverSegment, name string, fixedSet
 	return fixedSet[name] || nd.localFile == name
 }
 
-// leftoverSegments splits an after-side file by its kind: Go STRING tokens (an import path not bare); a JSON file's
-// strings (keys not bare; gate/nets.json's values carry their net and field); a Markdown file whole (not bare); any
-// other text file line by line, each line's code before a '#' comment.
+// leftoverSegments splits an after-side file by its kind: Go STRING tokens (an import path not bare; a Go comment is
+// never a segment); a JSON file's strings (keys not bare; gate/nets.json's values carry their net and field); a
+// Markdown file whole (not bare); any other text file line by line, each line's code before a '#' comment (bare) and
+// the comment (not bare).
 func leftoverSegments(name string, body []byte) []leftoverSegment {
 	var segs []leftoverSegment
 	switch {
@@ -295,8 +297,14 @@ func leftoverSegments(name string, body []byte) []leftoverSegment {
 	default:
 		offset := 0
 		for line := range strings.SplitSeq(string(body), "\n") {
+			// the bare needle searches only the code before a '#' comment; the qualified and distinctive needles
+			// search the comment too (a '#' comment naming an old object is a stale reference). No needle holds a
+			// '#', so no occurrence straddles the two segments.
 			code, _ := textLineParts(line)
 			segs = append(segs, leftoverSegment{text: code, offset: offset, bare: true})
+			if len(code) < len(line) {
+				segs = append(segs, leftoverSegment{text: line[len(code):], offset: offset + len(code)})
+			}
 			offset += len(line) + 1
 		}
 	}

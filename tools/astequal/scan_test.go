@@ -178,16 +178,58 @@ func TestRenamedReceiverFormInUnscopedDriverRefused(t *testing.T) {
 
 func TestRenamedCommentSpellingIgnoredEqual(t *testing.T) {
 	t.Parallel()
+	// a Go comment is searched by no needle (P5 reviews it), the qualified and the distinctive spelling included; a
+	// '#' comment of other text is searched by those two (TestRenamedQualifiedInYamlCommentRefused)
 	w := leftoverWorld{
-		goBefore:    []string{"p/p.go", "package p\n\nfunc Pending() int { return 1 }\n"},
-		otherBefore: map[string]string{"gate/x.py": "X = 1  # p.Pending was renamed\n"},
+		goBefore: []string{"p/p.go", "package p\n\nfunc Pending() int { return 1 }\n"},
 		changed: map[string]string{
 			"p/p.go": "package p\n\n// Waiting was p.Pending; \"Pending\" in a comment.\nfunc Waiting() int { return 1 }\n",
 		},
 		mapJSON:  renameMapJSON("p", "Pending", "Waiting"),
-		fixedSet: []string{"p/p.go", "gate/x.py"},
+		fixedSet: []string{"p/p.go"},
 	}
 	expectScan(t, w, []string{"distinctive: Pending"}, nil, nil)
+}
+
+func TestRenamedQualifiedInYamlCommentRefused(t *testing.T) {
+	t.Parallel()
+	const workflow = ".github/workflows/x.yml"
+	w := pendingWorld("package p\n\nfunc Pending() int { return 1 }\n", "package p\n\nfunc Waiting() int { return 1 }\n")
+	w.otherBefore = map[string]string{workflow: "jobs:\n  bench:\n    # runs p.Pending first\n    runs-on: x\n"}
+	expectScan(t, w, []string{scopedPending}, []string{`leftover .github/workflows/x.yml:3: "p.Pending" (qualified)`}, nil)
+	w.changed[workflow] = "jobs:\n  bench:\n    # runs p.Waiting first\n    runs-on: x\n"
+	expectScan(t, w, []string{scopedPending}, nil, nil)
+}
+
+func TestRenamedBareInYamlCommentEqual(t *testing.T) {
+	t.Parallel()
+	const workflow = ".github/workflows/x.yml"
+	w := pendingWorld("package p\n\nfunc Pending() int { return 1 }\n", "package p\n\nfunc Waiting() int { return 1 }\n")
+	w.otherBefore = map[string]string{workflow: "jobs:\n  bench:\n    # Pending runs first\n    runs-on: x\n"}
+	w.fixedSet = append(w.fixedSet, workflow)
+	expectScan(t, w, []string{scopedPending}, nil, nil)
+	// the witness that the file is in the fixed set and scanned: the same spelling in the line's code is a hit
+	w.changed[workflow] = "jobs:\n  bench:\n    name: Pending  # Pending runs first\n    runs-on: x\n"
+	expectScan(t, w, []string{scopedPending}, []string{`leftover .github/workflows/x.yml:3: "Pending" (string)`}, nil)
+}
+
+func TestRenamedDistinctiveInShellCommentRefused(t *testing.T) {
+	t.Parallel()
+	const script = "scripts/x.sh"
+	w := leftoverWorld{
+		goBefore: []string{
+			"p/p.go", "package p\n\nfunc defaultFactory() int { return 1 }\n\nvar Made = defaultFactory()\n",
+		},
+		otherBefore: map[string]string{script: "#!/bin/sh\n# builds through defaultFactory\nexit 0\n"},
+		changed: map[string]string{
+			"p/p.go": "package p\n\nfunc newFactory() int { return 1 }\n\nvar Made = newFactory()\n",
+		},
+		mapJSON: renameMapJSON("p", "defaultFactory", "newFactory"),
+	}
+	expectScan(t, w, []string{"distinctive: defaultFactory"},
+		[]string{`leftover scripts/x.sh:2: "defaultFactory" (distinctive)`}, nil)
+	w.changed[script] = "#!/bin/sh\n# builds through newFactory\nexit 0\n"
+	expectScan(t, w, []string{"distinctive: defaultFactory"}, nil, nil)
 }
 
 // keptWorld renames p.Pending to Waiting, the after side keeping the string the kept entries name.

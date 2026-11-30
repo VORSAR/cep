@@ -100,11 +100,9 @@ class ChangedFileRuleTest(unittest.TestCase):
         verdict = _compare({p: "first\n" for p in paths}, {p: "third\n" for p in paths}, _map())
         self.assertEqual(verdict.refused, tuple(f"{p}: a Python map cannot change it" for p in paths))
 
-    def test_nets_file_refused_until_built(self) -> None:
+    def test_nets_file_judged_by_rule_n(self) -> None:
         verdict = _compare({"gate/nets.json": "[1]\n"}, {"gate/nets.json": "[2]\n"}, _map())
-        self.assertEqual(
-            verdict.refused, ("gate/nets.json: rule N is not built yet; the proof cannot judge this file",)
-        )
+        self.assertEqual((verdict.refused, verdict.differ), ((), ("gate/nets.json: the top level is not an object",)))
 
     def test_unpaired_added_path_is_refused(self) -> None:
         added = {

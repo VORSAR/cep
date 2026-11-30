@@ -158,7 +158,7 @@ func netsValueJSON(net *jsonObject, key string) string {
 // fieldPathForms applies the path forms to a field: a patch's ---/+++ paths, any other field's whole value.
 func (f *netsRuleFile) fieldPathForms(field, value string) string {
 	if field != "patch" {
-		return applyPathForms(netsFile, value, f.m, f.sources.anchor.module, f.sources.anchor.trackedBefore)
+		return applyNetsFieldPathForms(field, value, f.m, f.sources.anchor)
 	}
 	lines := strings.SplitAfter(value, "\n")
 	for k, line := range lines {
