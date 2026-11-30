@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -98,7 +97,7 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 		v.refused, v.checked, v.scanned = scan.refused, scan.checked, scan.report
 	}
 	if len(v.refused) == 0 {
-		v.refused = afterTreeRefusals(afterTree, a, m)
+		v.refused = afterTreeRefusals(afterTree, b, a, m)
 	}
 	nameRevisions(v.refused, before, after)
 	return v, nil
@@ -255,8 +254,9 @@ const textRegenerationCeiling = 300 * time.Second
 var errTextRegenerationCeiling = errors.New("go test did not finish under the ceiling")
 
 // afterTreeRefusals are the after side's regeneration checks in tree (design note §2.9): rule G's check 1 when
-// api/exports.golden changed, with the after side's registry; then rule R for each text entry, in map order.
-func afterTreeRefusals(tree string, after side, m *renameMap) []string {
+// api/exports.golden changed, with the after side's registry; then rule R for each text entry, in map order, from
+// the before side's bytes of its file.
+func afterTreeRefusals(tree string, before, after side, m *renameMap) []string {
 	var refused []string
 	if slices.Contains(after.changed, goldenPath) && after.tracked[goldenPath] {
 		registry, err := os.ReadFile(filepath.Join(tree, filepath.FromSlash(registryPath)))
@@ -267,18 +267,44 @@ func afterTreeRefusals(tree string, after side, m *renameMap) []string {
 		}
 	}
 	for i, text := range m.text {
-		if refusal := textRegenerationRefusal(tree, i, text); refusal != "" {
+		if refusal := textRegenerationRefusal(tree, i, text, before); refusal != "" {
 			refused = append(refused, refusal)
 		}
 	}
 	return refused
 }
 
-// textRegenerationRefusal is rule R for text[i]: go test -count=1 -run '^<test>$' ./<dir> <flag> in tree, dir the
-// nearest parent of the file holding Go files, under the gate's Go environment and textRegenerationCeiling; then git
-// status --porcelain and the file's bytes must be what they were before the run. It returns "" when they are, else
-// the refusal; a run that fails adds its first output line after ": ".
-func textRegenerationRefusal(tree string, i int, text textFile) string {
+// textRegenerationRefusal is rule R for text[i] (design note §2.9, closed for break-it G-E2), in tree, dir the nearest
+// parent of the file holding Go files, under the gate's Go environment and textRegenerationCeiling: go test -list
+// '^<test>$' ./<dir> prints the line <test>; then, with the file's before bytes in its place (deleted when the before
+// side lacks it), go test -count=1 -v -run '^<test>$' ./<dir> <flag> exits 0 with the line "--- PASS: <test> (…)";
+// then the file holds the after bytes and git status --porcelain is what it was before the run. The after bytes are
+// put back on every path. It returns "" when all hold, else the refusal; a failed run adds its first line after ": ".
+func textRegenerationRefusal(tree string, i int, text textFile, before side) (refusal string) {
+	dir := "./" + nearestGoDir(tree, text.file)
+	if missing := missingTestRefusal(tree, dir, text.test); missing != "" {
+		return fmt.Sprintf("text[%d]: %s", i, missing)
+	}
+	name := filepath.Join(tree, filepath.FromSlash(text.file))
+	data, err := os.ReadFile(name)
+	committed := textBytes{data: data, held: err == nil}
+	defer func() {
+		if err := putTextBytes(name, committed); err != nil && refusal == "" {
+			refusal = fmt.Sprintf("text[%d]: %s could not be put back: %v", i, text.file, err)
+		}
+	}()
+	return regenerationRefusal(tree, i, text, beforeTextBytes(before, text.file, committed), committed)
+}
+
+// textBytes are a file's bytes, and whether the file is there at all.
+type textBytes struct {
+	data []byte
+	held bool
+}
+
+// regenerationRefusal is rule R's run for text[i] once its test exists: with the before bytes at the file, the
+// passing run of notPassedRefusal, then the committed bytes at the file and git status --porcelain unchanged.
+func regenerationRefusal(tree string, i int, text textFile, beforeText, committed textBytes) string {
 	what := text.test
 	if text.flag != "" {
 		what += " " + text.flag
@@ -288,24 +314,95 @@ func textRegenerationRefusal(tree string, i int, text textFile) string {
 	if err != nil {
 		return refusal + ": " + err.Error()
 	}
-	bytesBefore, _ := os.ReadFile(filepath.Join(tree, filepath.FromSlash(text.file)))
-	// The package precedes the flag: go test passes an unknown flag and everything after it to the test binary.
-	args := []string{"test", "-count=1", "-run", "^" + text.test + "$", "./" + nearestGoDir(tree, text.file)}
-	if text.flag != "" {
-		args = append(args, text.flag)
-	}
-	if err := goInTree(tree, args...); err != nil {
+	name := filepath.Join(tree, filepath.FromSlash(text.file))
+	if err := putTextBytes(name, beforeText); err != nil {
 		return refusal + ": " + err.Error()
+	}
+	if notRun := notPassedRefusal(tree, "./"+nearestGoDir(tree, text.file), text); notRun != "" {
+		return fmt.Sprintf("text[%d]: %s", i, notRun)
 	}
 	statusAfter, err := git(tree, "status", "--porcelain", "-z", "--untracked-files=all")
 	if err != nil {
 		return refusal + ": " + err.Error()
 	}
-	bytesAfter, _ := os.ReadFile(filepath.Join(tree, filepath.FromSlash(text.file)))
-	if !bytes.Equal(statusBefore, statusAfter) || !bytes.Equal(bytesBefore, bytesAfter) {
+	written, err := os.ReadFile(name)
+	if !bytes.Equal(statusBefore, statusAfter) || (err == nil) != committed.held || !bytes.Equal(written, committed.data) {
 		return refusal
 	}
 	return ""
+}
+
+// beforeTextBytes are file's bytes at the before side. A file tracked there but not loaded is unchanged and not text
+// (loadTrackedFiles), so its before bytes are the committed ones.
+func beforeTextBytes(before side, file string, committed textBytes) textBytes {
+	if data, held := before.files[file]; held || !before.tracked[file] {
+		return textBytes{data: data, held: held}
+	}
+	return committed
+}
+
+// notPassedRefusal is "<test> did not run" unless go test -count=1 -v -run '^<test>$' <dir> <flag> in tree exits 0
+// with the line "--- PASS: <test> (…)"; a failed run adds its first line after ": ".
+func notPassedRefusal(tree, dir string, text textFile) string {
+	// The package precedes the flag: go test passes an unknown flag and everything after it to the test binary.
+	args := []string{"test", "-count=1", "-v", "-run", "^" + text.test + "$", dir}
+	if text.flag != "" {
+		args = append(args, text.flag)
+	}
+	output, err := goInTree(tree, args...)
+	if err != nil {
+		return text.test + " did not run: " + err.Error()
+	}
+	if !hasLine(output, func(line string) bool {
+		rest, passed := strings.CutPrefix(line, "--- PASS: "+text.test+" (")
+		return passed && strings.HasSuffix(rest, ")")
+	}) {
+		return text.test + " did not run"
+	}
+	return ""
+}
+
+// missingTestRefusal is "<test> is not a test of <dir>" unless go test -list '^<test>$' <dir> in tree prints the line
+// <test>; a failed listing adds its first line after ": ".
+func missingTestRefusal(tree, dir, test string) string {
+	refusal := fmt.Sprintf("%s is not a test of %s", test, dir)
+	output, err := goInTree(tree, "test", "-count=1", "-list", "^"+test+"$", dir)
+	if err != nil {
+		return refusal + ": " + err.Error()
+	}
+	if !hasLine(output, func(line string) bool { return line == test }) {
+		return refusal
+	}
+	return ""
+}
+
+// hasLine reports whether a line of output, its line ending dropped, satisfies matches.
+func hasLine(output string, matches func(string) bool) bool {
+	for line := range strings.Lines(output) {
+		if matches(strings.TrimRight(line, "\r\n")) {
+			return true
+		}
+	}
+	return false
+}
+
+// putTextBytes writes text's bytes at name when it is held, keeping the file's mode (0o644 for a new file), else
+// removes name; a file already absent is no error.
+func putTextBytes(name string, text textBytes) error {
+	if !text.held {
+		if err := os.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	mode := os.FileMode(0o644)
+	if info, err := os.Stat(name); err == nil {
+		mode = info.Mode().Perm()
+	}
+	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(name, text.data, mode)
 }
 
 // nearestGoDir is the nearest directory above file (repo-relative) that holds a .go file in tree; "." at the root.
@@ -324,8 +421,9 @@ func nearestGoDir(tree, file string) string {
 }
 
 // goInTree runs the go command with args in tree under the gate's Go environment (gate/runner/env.py's PINNED) and
-// textRegenerationCeiling; a failure is the first line of its output, or the ceiling's cause.
-func goInTree(tree string, args ...string) error {
+// textRegenerationCeiling, and returns its combined output; a failure is the first output line that is not a -v
+// progress line ("=== "), or the ceiling's cause.
+func goInTree(tree string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeoutCause(context.Background(), textRegenerationCeiling, errTextRegenerationCeiling)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "go", args...)
@@ -334,11 +432,15 @@ func goInTree(tree string, args ...string) error {
 		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
 	output, err := cmd.CombinedOutput()
 	if err == nil {
-		return nil
+		return string(output), nil
 	}
 	if cause := context.Cause(ctx); cause != nil {
-		return cause
+		return string(output), cause
 	}
-	first, _, _ := strings.Cut(strings.TrimSpace(string(output)), "\n")
-	return errors.New(cmp.Or(first, err.Error()))
+	for line := range strings.Lines(string(output)) {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "=== ") {
+			return string(output), errors.New(line)
+		}
+	}
+	return string(output), err
 }
