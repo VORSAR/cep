@@ -87,6 +87,9 @@ ROW_KEYS = (
     "reason",
     "checked",
 )
+# Check 3 compares these map lists with the sidecar: the objects and paths renamed, and every entry that edits bytes
+# (a literal or law-file edit, a regenerated file), so none gets past the reviewed table (break-it G-E1, G-E2).
+MAP_ENTRY_KINDS = ("go", "py", "files", "packages", "edits", "literals", "text")
 LIST_KEYS = ("parts", "entries", "files", "packages", "scan", "edits", "literals", "kept", "text", "checked")
 COLUMNS = ("Id", "Status", "Disposition", "Old → new", "Rule", "Reach (lanes)", "Wave/lane", "Couplings")
 DOC_DIRS = ("docs/sprints/", "docs/reviews/")
@@ -315,21 +318,23 @@ def _path_names(name: str, to: str) -> bool:
 
 
 def _entry_key(kind: object, e: object) -> str:
-    """go and py entries compare by lang, pkg or module, object and to; files, packages and edits entries whole."""
+    """go and py entries compare by lang, pkg or module, object and to; every other kind's entries whole."""
     if kind in ("go", "py") and isinstance(e, dict):
         return json.dumps([kind, e.get("module" if kind == "py" else "pkg"), e.get("object"), e.get("to")])
     return json.dumps([kind, e], sort_keys=True)
 
 
 def _row_entries(row: Mapping) -> list[tuple[object, object]]:
-    """A sidecar row's `entries` (kind: the entry's lang) and its files, packages and edits, as (kind, entry)."""
+    """A sidecar row's `entries` (kind: the entry's lang) and its files, packages and every entry that edits bytes
+    (edits, literals, text), as (kind, entry)."""
     out: list[tuple[object, object]] = [(e.get("lang") if isinstance(e, dict) else None, e) for e in row["entries"]]
-    return out + [(kind, e) for kind in ("files", "packages", "edits") for e in row[kind]]
+    return out + [(kind, e) for kind in MAP_ENTRY_KINDS[2:] for e in row[kind]]
 
 
 def _map_entries(m: Mapping) -> list[tuple[object, object]]:
-    """A map's go, py, files, packages and edits entries (each key optional, default []), as (kind, entry)."""
-    return [(kind, e) for kind in ("go", "py", "files", "packages", "edits") for e in m.get(kind, [])]
+    """A map's go, py, files, packages, edits, literals and text entries (each key optional, default []), as (kind,
+    entry)."""
+    return [(kind, e) for kind in MAP_ENTRY_KINDS for e in m.get(kind, [])]
 
 
 def _entry_keys(entries: Sequence[tuple[object, object]]) -> set[str]:
@@ -348,8 +353,9 @@ def check_maps(
     rows: Sequence[dict], maps: Mapping[str, Mapping], added: Mapping[str, tuple[str, str]], through: str
 ) -> list[str]:
     """Check 3. added: every path added under MAPS in base..head → (hash, subject) of the commit that added it; maps:
-    the loaded maps among them (those with a map's name). The union of the maps' go, py, files, packages and edits
-    equals the sidecar's for the rows whose wave is at most through, and each map's commit is its commit's subject."""
+    the loaded maps among them (those with a map's name). The union of the maps' go, py, files, packages, edits,
+    literals and text equals the sidecar's for the rows whose wave is at most through, and each map's commit is its
+    commit's subject."""
     waves = WAVES[: WAVES.index(through) + 1]
     expected: dict[str, tuple[str, object]] = {}
     for r in rows:
@@ -458,7 +464,8 @@ def check_move_sources(
 
 
 def _check_scan(rows: Sequence[dict], maps: Mapping[str, Mapping]) -> list[str]:
-    """A map's rows are the sidecar rows sharing at least one go, py, files, packages or edits entry with it."""
+    """A map's rows are the sidecar rows sharing at least one go, py, files, packages, edits, literals or text entry
+    with it."""
     out = []
     for path in sorted(maps):
         m = maps[path]

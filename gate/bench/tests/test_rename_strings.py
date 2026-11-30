@@ -14,21 +14,45 @@ DELAY = {"d": ["delay"]}
 RENAME_IS_OK = (
     ("one run renamed", "Old field", "New field", {"Old": ["New"]}, ""),
     ("two runs, the second renamed", "alpha beta", "alpha gamma", {"beta": ["gamma"]}, ""),
-    ("identical strings, no map", "same text: %d {x}", "same text: %d {x}", {}, ""),
-    ("empty strings", "", "", {}, ""),
+)
+# F-TOK rule 1 (break-it P-E4): an edit whose runs are all equal renames nothing and is refused.
+RENAMES_NOTHING = (
+    ("identical strings, no map", "same text: %d {x}", "same text: %d {x}", {}, "renames nothing"),
+    ("empty strings", "", "", {}, "renames nothing"),
+    ("identical strings, a map", "Old field", "Old field", {"Old": ["New"]}, "renames nothing"),
+    (
+        "P-E4: a space added in a path",
+        "gate/runner/rows/lawdelta.py",
+        "gate/runner/rows/ lawdelta.py",
+        {"key": ["finding_key"]},
+        "renames nothing",
+    ),
+    ("only spacing changed", "one two,\nthree", "one  two, three", {}, "renames nothing"),
+    ("carriage return dropped", "a +\r\nb", "a+b", {}, "renames nothing"),
+    ("spacing inside a directive", "%d", "% d", {}, "renames nothing"),
 )
 REWRAPPED_IS_OK = (
-    ("only spacing changed", "one two,\nthree", "one  two, three", {}, ""),
     ("rename and rewrap", "Old  field\tx", "New\nfield x", {"Old": ["New"]}, ""),
-    ("carriage return dropped", "a +\r\nb", "a+b", {}, ""),
+    ("two spaces to one", "x  old y", "x new y", OLD_NEW, ""),
+    ("line break and tab to one space", "x\n\told y", "x new y", OLD_NEW, ""),
+)
+# F-TOK rule 2: spacing may change in amount, never in presence (each case renames a run elsewhere). With identifier
+# runs on both sides of the space, joining or splitting them changes the runs' number instead (RUNS_DIFFER_IN_NUMBER).
+SPACING_PRESENCE_CHANGED = (
+    ("a space removed", "old x, y", "new x,y", OLD_NEW, "text between runs differs"),
+    ("a space added", "old x,y", "new x, y", OLD_NEW, "text between runs differs"),
+    ("P-E4 with a rename", "old rows/lawdelta.py", "new rows/ lawdelta.py", OLD_NEW, "text between runs differs"),
+    ("a line break removed", "old +\r\nx", "new +x", OLD_NEW, "text between runs differs"),
+    ("a leading space added", "old", " new", OLD_NEW, "text between runs differs"),
+    ("a trailing tab removed", "old\t", "new", OLD_NEW, "text between runs differs"),
 )
 RUNS_DIFFER_IN_NUMBER = (
     ("a run added", "a b", "a b c", {}, "runs differ in number"),
     ("two runs joined", "a b", "ab", {"a": ["ab"]}, "runs differ in number"),
 )
 TEXT_BETWEEN_DIFFERS = (
-    ("punctuation changed", "a, b", "a; b", {}, "text between runs differs"),
-    ("leading text changed", "(x)", "[x]", {}, "text between runs differs"),
+    ("punctuation changed", "a, old", "a; new", OLD_NEW, "text between runs differs"),
+    ("leading text changed", "(old)", "[new]", OLD_NEW, "text between runs differs"),
     ("text changed beside a rename", "Old.f", "New:f", {"Old": ["New"]}, "text between runs differs"),
 )
 NOT_A_PAIR = (
@@ -51,8 +75,9 @@ NOT_A_PAIR = (
 )
 ESCAPE_RUN_REFUSED = (
     ("backslash in both", r"\n", r"\fired", {"n": ["fired"]}, "run after \\"),
-    ("backslash only after", r"\ n", r"\fired", {"n": ["fired"]}, "run after \\"),
-    ("backslash only before", r"\n", r"\ fired", {"n": ["fired"]}, "run after \\"),
+    # A space after the backslash on one side only now changes spacing in presence (F-TOK rule 2).
+    ("backslash only after", r"\ n", r"\fired", {"n": ["fired"]}, "text between runs differs"),
+    ("backslash only before", r"\n", r"\ fired", {"n": ["fired"]}, "text between runs differs"),
 )
 FORMAT_VERB_RUN_REFUSED = (
     ("verb d", "%d", "%delay", DELAY, "run inside a format directive %d"),
@@ -116,19 +141,31 @@ DIRECTIVE_GRAMMARS = (
     ("format spec unclosed", "{a:d", "{a:delay", DELAY, ""),
     ("single closing brace", "}d", "}delay", DELAY, ""),
 )
+# Inside a directive spacing stays exact (DA-9): each case renames a run elsewhere and changes only the amount or kind
+# of spacing, which the text between runs (spacing collapsed) lets through.
 SPACING_INSIDE_DIRECTIVE_REFUSED = (
-    ("go space flag added", "%d", "% d", {}, "text inside a format directive differs %d"),
-    ("go space flag removed", "% d", "%d", {}, "text inside a format directive differs % d"),
-    ("go space flag among flags", "%-5d", "%- 5d", {}, "text inside a format directive differs %-5d"),
-    ("format spec fill", "{x:>5}", "{x: >5}", {}, "text inside a format directive differs {x:>5}"),
-    ("python key spacing", "%(old)s", "%( new )s", OLD_NEW, "text inside a format directive differs %(old)s"),
-    ("go tab verb removed", "%\td", "%delay", DELAY, "text inside a format directive differs %\t"),
-    ("directive only after", "{x! s}", "{x!s}", {}, "text inside a format directive differs {x!s}"),
+    ("go space flag doubled", "Old % d", "New %  d", {"Old": ["New"]}, "text inside a format directive differs % d"),
+    ("go space flag to a tab", "Old % d", "New %\td", {"Old": ["New"]}, "text inside a format directive differs % d"),
+    (
+        "format spec fill",
+        "Old {x: >5}",
+        "New {x:  >5}",
+        {"Old": ["New"]},
+        "text inside a format directive differs {x: >5}",
+    ),
+    ("python key spacing", "%( old )s", "%(  new )s", OLD_NEW, "text inside a format directive differs %( old )s"),
+    (
+        "directive only after",
+        "Old {x!  :>5}",
+        "New {x! :>5}",
+        {"Old": ["New"]},
+        "text inside a format directive differs {x! :>5}",
+    ),
 )
 SPACING_OUTSIDE_DIRECTIVE_IS_OK = (
-    ("before a verb", "a  %d", "a %d", {}, ""),
-    ("after a verb", "%d  items", "%d\nitems", {}, ""),
-    ("after a field", "{x}  y", "{x} y", {}, ""),
+    ("before a verb", "old  %d", "new %d", OLD_NEW, ""),
+    ("after a verb", "%d  old", "%d\nnew", OLD_NEW, ""),
+    ("after a field", "{x}  old", "{x} new", OLD_NEW, ""),
 )
 TWO_TARGETS = {"name": ["label", "title"]}
 PAIRS_HOLD_TWO_TARGETS = (
@@ -149,8 +186,14 @@ class TokenRuleTest(unittest.TestCase):
     def test_rename_is_ok(self) -> None:
         self._assert_cases(RENAME_IS_OK)
 
+    def test_renames_nothing_is_refused(self) -> None:
+        self._assert_cases(RENAMES_NOTHING)
+
     def test_rewrapped_is_ok(self) -> None:
         self._assert_cases(REWRAPPED_IS_OK)
+
+    def test_spacing_presence_changed_is_refused(self) -> None:
+        self._assert_cases(SPACING_PRESENCE_CHANGED)
 
     def test_runs_differ_in_number(self) -> None:
         self._assert_cases(RUNS_DIFFER_IN_NUMBER)
