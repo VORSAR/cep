@@ -13,7 +13,7 @@ const (
 	pythonPercentFlags       = "#0- +"
 	pythonPercentLengths     = "hlL"
 	pythonPercentConversions = "diouxXeEfFgGcrsa"
-	spacingBytes             = " \t\r\n" // what DA-9 ignores between runs, outside format directives
+	spacingBytes             = " \t\r\n" // a maximal run compares as one space outside format directives (DA-9)
 )
 
 // byteRange is a byte range [start, end) of a string.
@@ -27,9 +27,11 @@ type formatDirective struct {
 }
 
 // applyTokenRule is the token rule of design note §2.8 (DA-3, NR-2, DA-9) on two decoded string
-// values: after must be before with identifier runs renamed by pairs (old run → its new runs)
-// and nothing else changed but spaces, tabs and line breaks between runs and outside
-// format directives (inside one, as marked in either string, spacing must be equal too).
+// values: after must be before with at least one identifier run renamed by pairs (old run → its
+// new runs) and nothing else changed but the amount of spacing between runs outside format
+// directives: there each maximal run of spaces, tabs and line breaks compares as one space, so
+// spacing may change in amount, never in presence (inside a directive, as marked in either
+// string, spacing must be equal byte for byte).
 // A differing run is refused after a backslash or anywhere inside a format directive,
 // except wholly inside an identifier slot. On refusal it returns the reason callers wrap.
 func applyTokenRule(before, after string, pairs map[string][]string) (reason string, ok bool) {
@@ -38,9 +40,12 @@ func applyTokenRule(before, after string, pairs map[string][]string) (reason str
 	if len(beforeRuns) != len(afterRuns) {
 		return "runs differ in number", false
 	}
+	if !renamesARun(before, after, beforeRuns, afterRuns) {
+		return "renames nothing", false
+	}
 	for i, b := range beforeText {
 		a := afterText[i]
-		if removeSpacing(before[b.start:b.end]) != removeSpacing(after[a.start:a.end]) {
+		if collapseSpacing(before[b.start:b.end]) != collapseSpacing(after[a.start:a.end]) {
 			return "text between runs differs", false
 		}
 	}
@@ -57,6 +62,17 @@ func applyTokenRule(before, after string, pairs map[string][]string) (reason str
 		}
 	}
 	return "", true
+}
+
+// renamesARun reports whether some run position holds different runs in before and after
+// (fix round F-TOK rule 1: an edit that renames nothing is no rename).
+func renamesARun(before, after string, beforeRuns, afterRuns []byteRange) bool {
+	for i, b := range beforeRuns {
+		if a := afterRuns[i]; before[b.start:b.end] != after[a.start:a.end] {
+			return true
+		}
+	}
+	return false
 }
 
 // directiveMarkedText is one side's decoded string and its format directives.
@@ -147,14 +163,19 @@ func isIdentifierStartByte(c byte) bool {
 
 func isASCIIDigit(c byte) bool { return '0' <= c && c <= '9' }
 
-// removeSpacing removes spaces, tabs and line breaks (DA-9).
-func removeSpacing(s string) string {
-	return strings.Map(func(r rune) rune {
-		if strings.ContainsRune(spacingBytes, r) {
-			return -1
+// collapseSpacing replaces each maximal run of spacing bytes in s with one space (DA-9, F-TOK rule 2).
+func collapseSpacing(s string) string {
+	var collapsed strings.Builder
+	for i := 0; i < len(s); {
+		if end := skipBytesOf(s, i, spacingBytes); end > i {
+			collapsed.WriteByte(' ')
+			i = end
+			continue
 		}
-		return r
-	}, s)
+		collapsed.WriteByte(s[i])
+		i++
+	}
+	return collapsed.String()
 }
 
 func isAfterBackslash(s string, r byteRange) bool { return r.start > 0 && s[r.start-1] == '\\' }
