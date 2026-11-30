@@ -1201,6 +1201,9 @@ class Unresolved:
 
 type Reference = Binding | RepoModule | Unresolved
 
+# The kinds of an Unresolved name bound outside the repo: an attribute of one is not a repo member.
+OUTSIDE_KINDS = ("builtin", "external")
+
 
 @dataclasses.dataclass(frozen=True)
 class _Frame:
@@ -1438,21 +1441,182 @@ class _ReferenceWalk:
         return Binding(self.module.module, frame.path, name, frame.holder)
 
 
-def references(index: dict[str, PyModule], module: str) -> dict[ast.expr, Reference]:
-    """Every ast.Name of the module (load, store and delete) mapped to what it denotes: a Binding (a module-level name,
-    a class member, a nested def or class, or a parameter or local of a function with its holder), a RepoModule (a
-    name an import binds to a tracked module) or an Unresolved name. An ast.Attribute whose value is a Name bound to
-    a repo module M is mapped to M:attr when M binds attr at module level; any other attribute is absent."""
+def _name_references(index: dict[str, PyModule], module: str) -> tuple[dict[ast.expr, Reference], list[ast.Attribute]]:
+    """Every ast.Name of the module resolved (§3.3), and every ast.Attribute the walk saw, in walk order."""
     walker = _ReferenceWalk(index, index[module])
     for statement in walker.module.tree.body:
         walker.walk(statement, (walker.top,))
     found: dict[ast.expr, Reference] = {}
     for node, frames, annotation in walker.names:
         found[node] = walker.resolve(node.id, frames, annotation)
-    for attribute in walker.attributes:
-        value = found.get(attribute.value)
-        if not isinstance(value, RepoModule) or value.module not in index:
-            continue
-        if _resolve_scoped(index[value.module], (attribute.attr,)) is not None:
-            found[attribute] = Binding(value.module, (), attribute.attr)
+    return found, walker.attributes
+
+
+def class_node(tree: ast.Module, path: tuple[str, ...]) -> ast.ClassDef | None:
+    """The class statement at a scope path (through defs and classes); the first one when a name is declared more
+    than once in a body."""
+    body: list[ast.stmt] = tree.body
+    found: ast.stmt | None = None
+    for name in path:
+        found = next(
+            (
+                s
+                for s in body
+                if isinstance(s, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and s.name == name
+            ),
+            None,
+        )
+        if found is None:
+            return None
+        body = found.body
+    return found if isinstance(found, ast.ClassDef) else None
+
+
+class Hierarchy:
+    """Every repo class's repo bases and method resolution order, each module's names resolved once (§3.4 step 2). A
+    class is named by its Binding (the scope that binds it and its name)."""
+
+    def __init__(self, index: dict[str, PyModule]) -> None:
+        self.index = index
+        self._names: dict[str, dict[ast.expr, Reference]] = {}
+        self._mro: dict[Binding, tuple[Binding, ...]] = {}
+
+    def names(self, module: str) -> dict[ast.expr, Reference]:
+        found = self._names.get(module)
+        if found is None:
+            found, _ = _name_references(self.index, module)
+            self._names[module] = found
+        return found
+
+    def is_class(self, reference: Reference | None) -> bool:
+        if not isinstance(reference, Binding) or reference.holder >= 0 or reference.module not in self.index:
+            return False
+        table = _scope_table(self.index[reference.module].table, (*reference.scope, reference.name))
+        return table is not None and table.get_type() == symtable.SymbolTableType.CLASS
+
+    def node(self, cls: Binding) -> ast.ClassDef | None:
+        return class_node(self.index[cls.module].tree, (*cls.scope, cls.name))
+
+    def bases(self, cls: Binding) -> tuple[Binding, ...]:
+        """The class's bases that are repo classes, in order; a base outside the repo is skipped."""
+        node = self.node(cls)
+        if node is None:
+            return ()
+        names = self.names(cls.module)
+        found: list[Binding] = []
+        for base in node.bases:
+            reference = names.get(base)
+            if reference is None and isinstance(base, ast.Attribute):
+                reference = self._module_attribute(base, names)
+            if isinstance(reference, Binding) and self.is_class(reference):
+                found.append(reference)
+        return tuple(found)
+
+    def _module_attribute(self, node: ast.Attribute, names: dict[ast.expr, Reference]) -> Reference | None:
+        value = names.get(node.value)
+        if (
+            isinstance(value, RepoModule)
+            and value.module in self.index
+            and _resolve_scoped(self.index[value.module], (node.attr,)) is not None
+        ):
+            return Binding(value.module, (), node.attr)
+        return None
+
+    def mro(self, cls: Binding) -> tuple[Binding, ...]:
+        """The class, then its repo bases in C3 order (depth first, left to right, when C3 has no answer)."""
+        cached = self._mro.get(cls)
+        if cached is not None:
+            return cached
+        self._mro[cls] = (cls,)  # a cycle stops here
+        chains = [list(self.mro(b)) for b in self.bases(cls)]
+        chains.append(list(self.bases(cls)))
+        order = [cls]
+        while any(chains):
+            head = next((c[0] for c in chains if c and not any(c[0] in d[1:] for d in chains)), None)
+            if head is None:
+                order.extend(b for c in chains for b in c if b not in order)
+                break
+            order.append(head)
+            chains = [[b for b in c if b != head] for c in chains]
+        result = tuple(dict.fromkeys(order))
+        self._mro[cls] = result
+        return result
+
+    def defines(self, cls: Binding, name: str) -> bool:
+        """Whether the class defines name: a def, a class-body assignment or annotation, or self.name = … in one of its
+        methods."""
+        path = (*cls.scope, cls.name)
+        table = _scope_table(self.index[cls.module].table, path)
+        return table is not None and _is_member(table, self.index[cls.module], path, name)
+
+    def lookup(self, cls: Binding, name: str) -> Binding | None:
+        """C.name through C's MRO: the member of the first class that defines it."""
+        for owner in self.mro(cls):
+            if self.defines(owner, name):
+                return Binding(owner.module, (*owner.scope, owner.name), name)
+        return None
+
+    def receiver_class(self, reference: Reference | None) -> Binding | None:
+        """The class whose method's first parameter (self or cls, not of a staticmethod) the reference is."""
+        if not isinstance(reference, Binding) or reference.holder != 0 or len(reference.scope) < 1:
+            return None
+        cls = Binding(reference.module, reference.scope[:-2], reference.scope[-2]) if len(reference.scope) > 1 else None
+        if cls is None or not self.is_class(cls):
+            return None
+        node = self.node(cls)
+        method = reference.scope[-1]
+        for statement in node.body if node is not None else []:
+            if not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) or statement.name != method:
+                continue
+            static = any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in statement.decorator_list)
+            parameters = [*statement.args.posonlyargs, *statement.args.args]
+            if not static and parameters and parameters[0].arg == reference.name:
+                return cls
+        return None
+
+
+def references(
+    index: dict[str, PyModule], module: str, hierarchy: Hierarchy | None = None
+) -> dict[ast.expr, Reference]:
+    """Every ast.Name of the module (load, store and delete) mapped to what it denotes: a Binding (a module-level name,
+    a class member, a nested def or class, or a parameter or local of a function with its holder), a RepoModule (a
+    name an import binds to a tracked module) or an Unresolved name. Every ast.Attribute X.attr (§3.4): X a repo
+    module M → M:attr when M binds attr at module level, RepoModule(M.attr) when that is a repo module (or a package
+    prefix of one), absent otherwise; X a repo class C, or self/cls (the first parameter of a method of C) → the
+    member of the first class in C's MRO that defines attr; X a name bound outside the repo (a builtin, an external
+    import) or an absent attribute → absent (an object outside the repo, not a repo member); anything else
+    Unresolved(attr, "attribute")."""
+    hierarchy = hierarchy or Hierarchy(index)
+    found, attributes = _name_references(index, module)
+    hierarchy._names.setdefault(module, dict(found))
+    done: set[int] = set()
+
+    def attribute(node: ast.Attribute) -> Reference | None:
+        if id(node) in done:
+            return found.get(node)
+        done.add(id(node))
+        value = attribute(node.value) if isinstance(node.value, ast.Attribute) else found.get(node.value)
+        reference: Reference | None
+        if isinstance(value, RepoModule):
+            dotted = f"{value.module}.{node.attr}"
+            if value.module in index and _resolve_scoped(index[value.module], (node.attr,)) is not None:
+                reference = Binding(value.module, (), node.attr)
+            elif _is_repo_module(index, dotted):
+                reference = RepoModule(dotted)
+            else:
+                reference = None
+        elif (isinstance(node.value, ast.Attribute) and value is None) or (
+            isinstance(node.value, ast.Name) and isinstance(value, Unresolved) and value.kind in OUTSIDE_KINDS
+        ):
+            reference = None
+        else:
+            cls = value if hierarchy.is_class(value) else hierarchy.receiver_class(value)
+            member = hierarchy.lookup(cls, node.attr) if isinstance(cls, Binding) else None
+            reference = member or Unresolved(node.attr, "attribute")
+        if reference is not None:
+            found[node] = reference
+        return reference
+
+    for node in attributes:
+        attribute(node)
     return found

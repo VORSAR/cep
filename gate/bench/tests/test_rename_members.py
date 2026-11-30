@@ -1,0 +1,407 @@
+"""The Python proof's members (S1.1c-12 design note v4 §3.4, §3.5): an attribute resolved through self, cls and a
+repo class's bases; a member rename refused where another owner spells it (the owner's strict decision, no
+class-private extension), linked to its overrides; dataclass and NamedTuple fields and keywords that cannot be bound
+to a class; a parameter of a function used as a value (DA-12). Every expected line is written by hand from the note."""
+
+import ast
+import unittest
+
+from gate.bench import rename_members, renamecheck
+
+MODULE = "gate.canary.members"
+PATH = "gate/canary/members.py"
+
+
+def _line_of(source: str, text: str) -> int:
+    """The 1-based number of the first source line containing text."""
+    return next(n for n, line in enumerate(source.splitlines(), 1) if text in line)
+
+
+def _py_map(*entries: tuple[str, str]) -> renamecheck.RenameMap:
+    """A map of py[] entries of MODULE (object, to)."""
+    return renamecheck.load_map(
+        "test",
+        (
+            '{"schema":1,"commit":"refactor: names","py":['
+            + ",".join(f'{{"module":"{MODULE}","object":"{o}","to":"{t}"}}' for o, t in entries)
+            + "]}"
+        ).encode(),
+    )
+
+
+def _member_refusals(source: str, *entries: tuple[str, str]) -> tuple[list[str], list[str]]:
+    """member_refusals over one module, every entry resolved first."""
+    index = renamecheck.index_modules({PATH: source})
+    rmap = _py_map(*entries)
+    resolved, refused = renamecheck.resolve_entries(index, rmap)
+    if refused:
+        raise AssertionError(f"entries not resolved: {refused}")
+    return rename_members.member_refusals(index, rmap, resolved)
+
+
+def _references_on(source: str, text: str) -> list[tuple[str, object]]:
+    """Each resolved Name or Attribute on the first line containing text, as (its source, its target)."""
+    index = renamecheck.index_modules({PATH: source})
+    found = renamecheck.references(index, MODULE)
+    line = _line_of(source, text)
+    nodes = sorted((n for n in found if n.lineno == line), key=lambda n: (n.col_offset, n.end_col_offset))
+    return [(ast.unparse(n), found[n]) for n in nodes]
+
+
+HIERARCHY = """\
+class Base:
+    LIMIT = 3
+
+    def tidy(self):
+        return self.LIMIT
+
+    @classmethod
+    def make(cls):
+        return cls.LIMIT
+
+
+class Child(Base):
+    def size(self):
+        self.level = 1
+        return self.tidy(), Child.LIMIT, self.level, self.nothing, other.tidy
+
+    def made(self):
+        return Child().tidy
+"""
+
+
+def _member(scope: tuple[str, ...], name: str) -> renamecheck.Binding:
+    return renamecheck.Binding(MODULE, scope, name)
+
+
+class AttributeTest(unittest.TestCase):
+    """§3.4 steps 2 and 3: X.attr through a repo class or self/cls and the class's repo bases in MRO order; anything
+    else ?.attr."""
+
+    def test_attribute_resolves_through_self_and_mro(self) -> None:
+        receiver = renamecheck.Binding(MODULE, ("Child", "size"), "self", 0)
+        self.assertEqual(
+            _references_on(HIERARCHY, "return self.tidy(), Child.LIMIT"),
+            [
+                ("self", receiver),
+                ("self.tidy", _member(("Base",), "tidy")),
+                ("Child", _member((), "Child")),
+                ("Child.LIMIT", _member(("Base",), "LIMIT")),
+                ("self", receiver),
+                ("self.level", _member(("Child",), "level")),
+                ("self", receiver),
+                ("self.nothing", renamecheck.Unresolved("nothing", "attribute")),
+                ("other", renamecheck.Unresolved("other", "unbound")),
+                ("other.tidy", renamecheck.Unresolved("tidy", "attribute")),
+            ],
+        )
+        self.assertEqual(
+            _references_on(HIERARCHY, "return cls.LIMIT"),
+            [
+                ("cls", renamecheck.Binding(MODULE, ("Base", "make"), "cls", 0)),
+                ("cls.LIMIT", _member(("Base",), "LIMIT")),
+            ],
+        )
+        self.assertEqual(
+            _references_on(HIERARCHY, "return Child().tidy"),
+            [("Child", _member((), "Child")), ("Child().tidy", renamecheck.Unresolved("tidy", "attribute"))],
+        )
+
+
+SHARED = """\
+import argparse
+
+
+class Box:
+    def __init__(self):
+        self._cache = {}
+        self.label = ""
+
+    def tidy(self):
+        return self._cache, self.label
+
+
+class Shelf:
+    def __init__(self):
+        self._store = []
+
+    def tidy(self):
+        return self._store
+"""
+
+SHELF_CACHE = """\
+class Box:
+    def __init__(self):
+        self._cache = {}
+
+
+class Shelf:
+    def __init__(self):
+        self._cache = []
+"""
+
+ESCAPING = """\
+class Box:
+    def __init__(self):
+        self.total = 0
+
+
+class Tally:
+    total = 0
+
+
+def report(found):
+    return found.total
+
+
+def make():
+    return report(Box())
+"""
+
+
+class SharedSpellingTest(unittest.TestCase):
+    """§3.4: a member whose old or new spelling another repo class, a builtin type or an imported standard-library
+    class spells is refused (the owner's strict decision: no class-private extension)."""
+
+    def test_method_whose_attribute_another_class_spells_is_refused(self) -> None:
+        refused, linked = _member_refusals(SHARED, ("Box.tidy", "clean"))
+        self.assertEqual(
+            refused,
+            [
+                f'py[0]: {MODULE}:Box.tidy: the attribute "tidy" is also spelled by {MODULE}:Shelf.tidy; nothing '
+                "types it apart"
+            ],
+        )
+        self.assertEqual(linked, [])
+
+    def test_shared_spelling_attribute_rename_is_refused(self) -> None:
+        refused, _ = _member_refusals(SHELF_CACHE, ("Box._cache", "_memo"))
+        self.assertEqual(
+            refused,
+            [
+                f'py[0]: {MODULE}:Box._cache: the attribute "_cache" is also spelled by {MODULE}:Shelf._cache; '
+                "nothing types it apart"
+            ],
+        )
+
+    def test_unshared_attribute_rename_is_equal(self) -> None:
+        self.assertEqual(_member_refusals(SHARED, ("Box._cache", "_memo")), ([], []))
+
+    def test_rename_onto_another_owners_spelling_is_refused(self) -> None:
+        refused, _ = _member_refusals(SHARED, ("Box._cache", "_store"), ("Box.label", "parse_args"))
+        self.assertEqual(
+            refused,
+            [
+                f'py[0]: {MODULE}:Box._cache: the attribute "_store" is also spelled by {MODULE}:Shelf._store; '
+                "nothing types it apart",
+                f'py[1]: {MODULE}:Box.label: the attribute "parse_args" is also spelled by '
+                "argparse.ArgumentParser.parse_args; nothing types it apart",
+            ],
+        )
+        refused, _ = _member_refusals(SHARED, ("Box.label", "join"))
+        self.assertEqual(
+            refused,
+            [
+                f'py[0]: {MODULE}:Box.label: the attribute "join" is also spelled by builtins.bytearray.join; '
+                "nothing types it apart"
+            ],
+        )
+
+    def test_escaping_instance_attribute_with_shared_spelling_is_refused(self) -> None:
+        refused, _ = _member_refusals(ESCAPING, ("Box.total", "amount"))
+        self.assertEqual(
+            refused,
+            [
+                f'py[0]: {MODULE}:Box.total: the attribute "total" is also spelled by {MODULE}:Tally.total; '
+                "nothing types it apart"
+            ],
+        )
+
+    def test_class_attribute_shadowed_by_instance_attribute_is_refused(self) -> None:
+        source = "class Gauge:\n    level = 0\n\n    def bump(self):\n        self.level = 1\n"
+        refused, _ = _member_refusals(source, ("Gauge.level", "height"))
+        self.assertEqual(
+            refused,
+            [
+                f'py[0]: {MODULE}:Gauge.level: "level" is both a class attribute and an instance attribute of '
+                f"{MODULE}:Gauge"
+            ],
+        )
+
+
+OVERRIDE = """\
+class Base:
+    def tidy(self):
+        return 1
+
+
+class Child(Base):
+    def tidy(self):
+        return 2
+
+
+class Grandchild(Child):
+    pass
+"""
+
+
+class OverrideTest(unittest.TestCase):
+    """§3.4: a member's overrides in repo subclasses are linked; each is its own entry with the same to."""
+
+    def test_override_in_subclass_is_linked(self) -> None:
+        refused, linked = _member_refusals(OVERRIDE, ("Base.tidy", "clean"), ("Child.tidy", "clean"))
+        self.assertEqual(refused, [])
+        self.assertEqual(linked, [f"linked {MODULE}:Child.tidy -> clean"])
+
+    def test_override_missing_from_map_is_refused(self) -> None:
+        refused, linked = _member_refusals(OVERRIDE, ("Base.tidy", "clean"))
+        self.assertEqual(
+            refused,
+            [
+                f"py[0]: {MODULE}:Base.tidy is linked to {MODULE}:Child.tidy (overrides it); add it to the map with "
+                "the same to"
+            ],
+        )
+        self.assertEqual(linked, [])
+
+
+POINT = """\
+import dataclasses
+
+
+@dataclasses.dataclass
+class Point:
+    x: int
+    left: int
+
+    @classmethod
+    def origin(cls):
+        return cls(x=0, left=0)
+
+
+def move(p):
+    return dataclasses.replace(p, left=1)
+"""
+
+PIXEL = """\
+import dataclasses
+from typing import NamedTuple
+
+
+@dataclasses.dataclass(frozen=True)
+class Point:
+    x: int
+
+
+class Pixel(NamedTuple):
+    x: int
+
+
+def move(p):
+    return dataclasses.replace(p, x=1)
+"""
+
+RECORD = """\
+from dataclasses import asdict, dataclass
+
+
+@dataclass
+class Record:
+    label: str
+
+
+def dump(r: Record):
+    return asdict(r)
+"""
+
+
+class FieldTest(unittest.TestCase):
+    """§3.5: a dataclass or NamedTuple field whose keyword cannot be bound to a class, or whose names become data."""
+
+    def test_dataclass_field_with_unbound_call_target_is_refused(self) -> None:
+        line = _line_of(POINT, "return cls(x=0")
+        refused, _ = _member_refusals(POINT, ("Point.x", "across"))
+        self.assertEqual(
+            refused,
+            [f"py[0]: {MODULE}:Point.x: cls(…, x=…) at {PATH}:{line} cannot be bound to a class"],
+        )
+
+    def test_dataclass_field_replace_with_two_candidate_classes_is_refused(self) -> None:
+        line = _line_of(PIXEL, "dataclasses.replace(p, x=1)")
+        refused, _ = _member_refusals(PIXEL, ("Point.x", "across"))
+        self.assertEqual(
+            refused,
+            [
+                f'py[0]: {MODULE}:Point.x: the attribute "x" is also spelled by {MODULE}:Pixel.x; nothing types it '
+                "apart",
+                f"py[0]: {MODULE}:Point.x: replace(…, x=…) at {PATH}:{line} cannot be bound to a class",
+            ],
+        )
+
+    def test_dataclass_field_reaching_asdict_is_refused(self) -> None:
+        line = _line_of(RECORD, "return asdict(r)")
+        refused, _ = _member_refusals(RECORD, ("Record.label", "caption"))
+        self.assertEqual(
+            refused,
+            [f"py[0]: {MODULE}:Record.label: asdict at {PATH}:{line} makes the field names data"],
+        )
+
+
+SCALE = """\
+def scale(d, factor=2):
+    return d * factor
+
+
+def direct(base):
+    return scale(base), scale(d=base, factor=3)
+
+
+def apply(base):
+    return list(map(scale, base))
+"""
+
+SINK = """\
+class Sink:
+    def emit(self, line):
+        return line
+
+
+def forward(target, options):
+    return target.emit(**options)
+
+
+class Relay(Sink):
+    def again(self):
+        return self.emit(line=1)
+"""
+
+
+class ParameterTest(unittest.TestCase):
+    """§3.5, DA-12: a parameter rename refused when its function is used as a value, or, for a method, when an
+    unresolved .f(…) call passes the keyword or **."""
+
+    def test_parameter_of_function_used_as_value_is_refused(self) -> None:
+        line = _line_of(SCALE, "map(scale, base)")
+        refused, _ = _member_refusals(SCALE, ("scale#d", "amount"))
+        self.assertEqual(
+            refused,
+            [
+                f"py[0]: {MODULE}:scale#d: scale is used as a value at {PATH}:{line}; a keyword call through it "
+                "cannot be bound"
+            ],
+        )
+
+    def test_parameter_passed_through_double_star_to_method_is_refused(self) -> None:
+        line = _line_of(SINK, "target.emit(**options)")
+        refused, _ = _member_refusals(SINK, ("Sink.emit#line", "text"))
+        self.assertEqual(
+            refused,
+            [
+                f"py[0]: {MODULE}:Sink.emit#line: target.emit is used as a value at {PATH}:{line}; a keyword call "
+                "through it cannot be bound"
+            ],
+        )
+
+    def test_parameter_of_directly_called_function_is_equal(self) -> None:
+        source = SCALE.replace("return list(map(scale, base))", "return [scale(b) for b in base]")
+        self.assertEqual(_member_refusals(source, ("scale#d", "amount")), ([], []))
