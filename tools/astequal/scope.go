@@ -26,6 +26,7 @@ func scopeRefusals(before *checkedSide, m *renameMap, targets []target, spelling
 	var refused []string
 	for _, t := range targets {
 		j := &scopeJudgement{side: before, spellings: spellings, target: t, rename: m.goNames[t.entry]}
+		j.testFunctionRefusal()
 		refused = append(refused, j.refusals()...)
 	}
 	return refused

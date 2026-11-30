@@ -26,17 +26,18 @@ SUBMODULE_STEP = re.compile(r"\.([A-Za-z_][A-Za-z0-9_]*)")
 
 
 @dataclasses.dataclass(frozen=True)
-class _Needle:
+class Needle:
     """One spelling the scan searches for; a string needle's fixed set holds the paths (a net as
-    gate/nets.json#<id>) where it is a hit."""
+    gate/nets.json#<id>) where it is a hit; to is its renamed object's new spelling ("" for a moved file's)."""
 
     text: str
     kind: str
     fixed: frozenset[str] = frozenset()
+    to: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
-class _Segment:
+class Segment:
     """One searchable piece of an after-side file: its text, its 1-based first line, its offset in the file, for a
     gate/nets.json value its net id and field (the value decoded), and the spans of its text the bare old spelling is
     searched in (string values and code: not a JSON key, a Go comment or code, a '#' comment or Markdown)."""
@@ -58,7 +59,8 @@ def scan_refusals(
 ) -> tuple[list[str], list[str]]:
     """The leftover refusals in every non-.py tracked text file of after_texts (path → text), in path and line order:
     `leftover <path>:<line>: "<old>" (<qualified|string|distinctive>)`, then each kept entry of a non-.py file that
-    names no occurrence of an old spelling (scankept.go's unmatchedKeptRefusals; a .py file's are rename_strings').
+    names no occurrence of an old spelling (scankept.go's unmatchedKeptRefusals; a .py file's are rename_strings'),
+    then each literals or edits entry renaming a run the scan would not flag (rename_editscope.py).
     The second list holds the lines printed but not refused: `distinctive: <spelling>` or `scoped: <spelling> (<n>
     other uses)` per resolved entry, then `checked <path>:<line>: <old>` per hit in a checked document. A kept entry's
     occurrence is not a hit: before_texts (path → text at the before side) carry each entry to the after side."""
@@ -72,7 +74,7 @@ def scan_refusals(
         if path.endswith(".py") or "\0" in text:
             continue
         kept = _KeptOccurrences(path, before_texts.get(path, ""), text, rmap, before_nets)
-        for segment in _segments(path, text):
+        for segment in file_segments(path, text):
             for line, needle in _hits(path, segment, needles, kept, used):
                 if path in rmap.checked:
                     message, into = f"checked {path}:{line}: {needle.text}", checked
@@ -80,7 +82,10 @@ def scan_refusals(
                     message, into = f'leftover {path}:{line}: "{needle.text}" ({needle.kind})', refused
                 if message not in into:
                     into.append(message)
-    return refused + _unmatched_kept_refusals(rmap, used), report + checked
+    from gate.bench import rename_editscope
+
+    scope_refused = rename_editscope.edit_scope_refusals(before_texts, rmap, needles)
+    return refused + _unmatched_kept_refusals(rmap, used) + scope_refused, report + checked
 
 
 def _unmatched_kept_refusals(rmap: renamecheck.RenameMap, used: set[int]) -> list[str]:
@@ -107,31 +112,33 @@ def _needles(
     after_texts: dict[str, str],
     rmap: renamecheck.RenameMap,
     resolved: list[tuple[int, renamecheck.Binding]],
-) -> tuple[list[_Needle], list[str]]:
+) -> tuple[list[Needle], list[str]]:
     aliases = _module_aliases(index)
     hierarchy = renamecheck.Hierarchy(index)
     references = {name: renamecheck.references(index, name, hierarchy) for name in sorted(index)}
-    needles: list[_Needle] = []
+    needles: list[Needle] = []
     report: list[str] = []
-    for _, binding in resolved:
+    for i, binding in resolved:
+        to = rmap.py[i].to
         if binding.holder < 0:
             path = (*binding.scope, binding.name)
             spellings = {".".join((binding.module, *path))}
             spellings.update(".".join((alias, *path)) for alias in aliases.get(binding.module, ()))
             if binding.scope:
                 spellings.add(".".join(path))
-            needles.extend(_Needle(s, QUALIFIED) for s in sorted(spellings))
+            needles.extend(Needle(s, QUALIFIED, to=to) for s in sorted(spellings))
         others = _other_python_uses(index, references, binding) + _go_identifier_uses(after_texts, binding.name)
         if others == 0:
-            needles.append(_Needle(binding.name, DISTINCTIVE))
+            needles.append(Needle(binding.name, DISTINCTIVE, to=to))
             report.append(f"distinctive: {binding.name}")
         else:
-            needles.append(_Needle(binding.name, STRING, _fixed_set(index, references, before_texts, rmap, binding)))
+            fixed = _fixed_set(index, references, before_texts, rmap, binding)
+            needles.append(Needle(binding.name, STRING, fixed, to=to))
             report.append(f"scoped: {binding.name} ({others} other uses)")
     for move in rmap.files:
-        needles.append(_Needle(move.from_, QUALIFIED))
+        needles.append(Needle(move.from_, QUALIFIED))
         if move.from_.endswith(".py"):
-            needles.append(_Needle(renamecheck.module_of_path(move.from_), QUALIFIED))
+            needles.append(Needle(renamecheck.module_of_path(move.from_), QUALIFIED))
     return needles, report
 
 
@@ -188,7 +195,7 @@ def _names_module(value: str, declared: str, module: str, index: dict[str, renam
     dotted path as a whole word not continued into a submodule the before side holds."""
     if posixpath.normpath(value) == declared:
         return True
-    for at in _word_occurrences(value, module):
+    for at in word_occurrences(value, module):
         step = SUBMODULE_STEP.match(value, at + len(module))
         if step is None or f"{module}.{step.group(1)}" not in index:
             return True
@@ -326,29 +333,29 @@ def _go_identifier_uses(after_texts: dict[str, str], spelling: str) -> int:
         if path.endswith(".go"):
             for _, piece, code in _go_pieces(after_texts[path]):
                 if code:
-                    uses += len(_word_occurrences(piece, spelling))
+                    uses += len(word_occurrences(piece, spelling))
     return uses
 
 
 # The segments of an after-side file, and the hits in each.
 
 
-def _segments(path: str, text: str) -> list[_Segment]:
+def file_segments(path: str, text: str) -> list[Segment]:
     """leftoverSegments' kinds: a Go file's code and literals outside comments (its string literals bare); a
     gate/nets.json line by line; a JSON file whole (its string values bare, not its keys); a Markdown file whole (not
     bare); any other text file whole (each line's code before a '#' comment bare)."""
     if path.endswith(".go"):
         return [
-            _Segment(piece, text.count("\n", 0, offset) + 1, offset, bare=_go_string_span(piece, code))
+            Segment(piece, text.count("\n", 0, offset) + 1, offset, bare=_go_string_span(piece, code))
             for offset, piece, code in _go_pieces(text)
         ]
     if path == renamecheck.NETS_FILE:
         return _nets_segments(text)
     if path.endswith(".json"):
-        return [_Segment(text, 1, bare=_json_value_spans(text))]
+        return [Segment(text, 1, bare=_json_value_spans(text))]
     if path.endswith(".md"):
-        return [_Segment(text, 1)]
-    return [_Segment(text, 1, bare=_code_spans(text))]
+        return [Segment(text, 1)]
+    return [Segment(text, 1, bare=_code_spans(text))]
 
 
 def _go_string_span(piece: str, code: bool) -> tuple[tuple[int, int], ...]:
@@ -374,21 +381,21 @@ def _code_spans(text: str) -> tuple[tuple[int, int], ...]:
     return tuple(spans)
 
 
-def _nets_segments(text: str) -> list[_Segment]:
+def _nets_segments(text: str) -> list[Segment]:
     """gate/nets.json line by line, one "<field>": "<value>" per line: a net's field value decoded and carrying the
     net's id (the last "id" line above it) and its field; any other line as it stands."""
-    segments: list[_Segment] = []
+    segments: list[Segment] = []
     net = ""
     for number, line in enumerate(text.split("\n"), start=1):
         match = NETS_LINE.match(line)
         value = _json_string(match.group("value")) if match else None
         if match is None or value is None:
-            segments.append(_Segment(line, number, bare=_json_value_spans(line)))
+            segments.append(Segment(line, number, bare=_json_value_spans(line)))
             continue
         if match.group("field") == "id":
             net = value
         value = value.replace("\n", " ")
-        segments.append(_Segment(value, number, net=net, field=match.group("field"), bare=((0, len(value)),)))
+        segments.append(Segment(value, number, net=net, field=match.group("field"), bare=((0, len(value)),)))
     return segments
 
 
@@ -406,28 +413,28 @@ def _json_string(encoded: str) -> str | None:
 
 
 def _hits(
-    path: str, segment: _Segment, needles: list[_Needle], kept: _KeptOccurrences, used: set[int]
-) -> list[tuple[int, _Needle]]:
+    path: str, segment: Segment, needles: list[Needle], kept: _KeptOccurrences, used: set[int]
+) -> list[tuple[int, Needle]]:
     """The needles' outermost occurrences in the segment of the file at path that no kept entry names, by line and
     offset; an occurrence of any needle that a kept entry names marks the entry used (a string needle's too, wherever
     it lies)."""
-    spans: list[tuple[int, int, _Needle]] = []
+    spans: list[tuple[int, int, Needle]] = []
     for needle in needles:
-        for at in _word_occurrences(segment.text, needle.text):
+        for at in word_occurrences(segment.text, needle.text):
             entry = kept.entry_at(segment, needle, at)
             if entry >= 0:
                 used.add(entry)
-            elif _applies(needle, path, segment, at):
+            elif needle_applies(needle, path, segment, at):
                 spans.append((at, at + len(needle.text), needle))
     spans.sort(key=lambda span: (span[0], -span[1]))
-    outer: list[tuple[int, int, _Needle]] = []
+    outer: list[tuple[int, int, Needle]] = []
     for start, end, needle in spans:
         if not any(s <= start and end <= e for s, e, _ in outer):
             outer.append((start, end, needle))
     return [(segment.line + segment.text.count("\n", 0, start), needle) for start, _, needle in outer]
 
 
-def _applies(needle: _Needle, path: str, segment: _Segment, at: int) -> bool:
+def needle_applies(needle: Needle, path: str, segment: Segment, at: int) -> bool:
     """needleApplies: a qualified or distinctive needle everywhere; a string needle only inside a bare span of a
     fixed-set file (a gate/nets.json value: of a fixed-set net)."""
     if needle.kind != STRING:
@@ -465,7 +472,7 @@ class _KeptOccurrences:
             if span is not None:
                 self.ranges.append((*span, i))
 
-    def entry_at(self, segment: _Segment, needle: _Needle, at: int) -> int:
+    def entry_at(self, segment: Segment, needle: Needle, at: int) -> int:
         """The index of the kept entry naming the occurrence at `at` of the needle in the segment; -1 when none."""
         entry = self._net_entry(segment, needle, at)
         if entry >= 0:
@@ -473,12 +480,12 @@ class _KeptOccurrences:
         offset = segment.offset + at
         return next((i for start, end, i in self.ranges if start <= offset < end), -1)
 
-    def _net_entry(self, segment: _Segment, needle: _Needle, at: int) -> int:
+    def _net_entry(self, segment: Segment, needle: Needle, at: int) -> int:
         """keptNetOccurrence: when the before and after values hold different numbers of words no entry names it."""
         if not segment.net or not any(k.net == segment.net for k in self.rmap.kept):
             return -1
         before_value = self.before_nets.get((segment.net, segment.field), "")
-        occurrences = _word_occurrences(before_value, needle.text)
+        occurrences = word_occurrences(before_value, needle.text)
         if len(WORD_RUN.findall(before_value)) != len(WORD_RUN.findall(segment.text)):
             return -1
         words_before = len(WORD_RUN.findall(segment.text[:at]))
@@ -548,7 +555,7 @@ def _text_line_parts(line: str) -> tuple[int, list[tuple[int, int]]]:
     return len(line), spans
 
 
-def _word_occurrences(text: str, needle: str) -> list[int]:
+def word_occurrences(text: str, needle: str) -> list[int]:
     """The offsets of needle in text as a whole word: an end of needle that is a word character ([A-Za-z0-9_]) does
     not touch another word character in text."""
     found: list[int] = []
