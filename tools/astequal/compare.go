@@ -228,20 +228,23 @@ type goLiteral struct {
 // locateGoLiterals is design note §2.8's locating for each literals entry whose file is a type-checked Go file of the
 // before side: the occurrence by its line or found once, inside one STRING token, the token still one STRING token
 // after the entry, and the decoded values passing the token rule; two entries on overlapping bytes are refused with
-// rule T's line. An entry of a .go file neither side's changed list names is refused; entries of other files are
-// rule T's.
+// rule T's line. An entry of a file neither side's changed list names, whatever its kind, is refused, and so is an
+// entry of a compared .go file no unit compiles at the before side; entries of other files are rule T's.
 func locateGoLiterals(bc *checkedSide, before, after side, m *renameMap) ([]goLiteral, []string) {
 	var located []goLiteral
 	var refused []string
 	pairs := renamePairs(m)
 	for i, edit := range m.literals {
-		if strings.HasSuffix(edit.file, ".go") && !slices.Contains(before.changed, edit.file) &&
-			!slices.Contains(after.changed, edit.file) {
+		file := bc.files[edit.file]
+		switch {
+		case !slices.Contains(before.changed, edit.file) && !slices.Contains(after.changed, edit.file):
 			refused = append(refused, fmt.Sprintf("literals[%d]: %s is not changed by this commit", i, edit.file))
 			continue
-		}
-		file := bc.files[edit.file]
-		if file == nil {
+		case file == nil && changedFileRule(edit.file, m, "") == changedFileGoCompare:
+			refused = append(refused, fmt.Sprintf("literals[%d]: %s is not compiled at the before side; "+
+				"the proof cannot locate it", i, edit.file))
+			continue
+		case file == nil:
 			continue
 		}
 		src := before.files[edit.file]

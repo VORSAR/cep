@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -63,7 +64,8 @@ func projectGoldenRepo(t *testing.T, baseSource, baseGolden, headSource, headGol
 	t.Helper()
 	dir = gitRepo(t, src("go.mod", tinyModule, "p/p.go", baseSource, goldenPath, baseGolden))
 	base = gitIn(t, dir, "rev-parse", "HEAD")
-	head = commitFiles(t, dir, src("p/p.go", headSource, goldenPath, headGolden, sidecarPath, sidecar))
+	head = commitFiles(t, dir, src("p/p.go", headSource, goldenPath, headGolden, sidecarPath, sidecar,
+		registryPath, regenerationRegistry))
 	return dir, base, head
 }
 
@@ -113,6 +115,22 @@ func TestProjectGoldenModeResolutionRefused(t *testing.T) {
 		"astequal: go[0]: example.com/m/p has no object Missing\nastequal: refused\n", "", sidecarPath, base, head)
 }
 
+func TestProjectGoldenModeSkipsEntriesOutsideTheGolden(t *testing.T) {
+	t.Parallel()
+	// The registry's apidiff row covers ./p only. The sidecar's first entry renames q's Helper, created inside the
+	// sprint so absent at <base>: q is not the golden's, so the entry is skipped, not resolved, and the verdict is
+	// the golden's alone, Alpha renamed Gamma on both sides.
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", alphaBetaSource, goldenPath, alphaBetaGolden,
+		"q/q.go", "package q\n\n// Old is q's one declaration.\nfunc Old() {}\n"))
+	base := gitIn(t, dir, "rev-parse", "HEAD")
+	sidecar := `{"schema": 1, "rows": [{"id": "G5-183", "entries": [` +
+		`{"lang": "go", "pkg": "example.com/m/q", "object": "Helper", "to": "Assist"}, ` +
+		`{"lang": "go", "pkg": "example.com/m/p", "object": "Alpha", "to": "Gamma"}]}]}` + "\n"
+	head := commitFiles(t, dir, src("p/p.go", gammaBetaSource, sidecarPath, sidecar, registryPath, regenerationRegistry,
+		goldenPath, "p Beta type type Beta struct {\n\tCount int\n}\np Gamma type type Gamma struct {\n\tName string\n}\n"))
+	wantProjectGolden(t, dir, 0, "astequal: golden: 2 entries equal\n", "", sidecarPath, base, head)
+}
+
 func TestProjectGoldenModeUsageAndErrorsExit2(t *testing.T) {
 	t.Parallel()
 	dir, base, head := projectGoldenRepo(t, alphaBetaSource, alphaBetaGolden, alphaBetaSource, alphaBetaGolden,
@@ -128,6 +146,23 @@ func TestProjectGoldenModeUsageAndErrorsExit2(t *testing.T) {
 	}
 	bad := commitFiles(t, dir, src(sidecarPath, `{"schema": 2, "rows": []}`))
 	wantProjectGolden(t, dir, 2, "", "astequal: sidecar "+sidecarPath+": schema must be 1\n", sidecarPath, base, bad)
+	// A registry at <head> without the apidiff row, one that is not JSON, and none at all are errors naming it.
+	noRow := commitFiles(t, dir, src(sidecarPath, sidecarOneRename("Alpha", "Gamma"),
+		registryPath, `{"schema": 1, "rows": []}`))
+	wantProjectGolden(t, dir, 2, "", "astequal: the registry has no apidiff row running gate/runner/rows/apidiff.py "+
+		"over package dirs\n", sidecarPath, base, noRow)
+	notJSON := commitFiles(t, dir, src(registryPath, `{"rows": `))
+	if code, stdout, stderr := projectGoldenIn(dir, sidecarPath, base, notJSON); code != 2 || stdout != "" ||
+		!strings.HasPrefix(stderr, "astequal: the registry: ") {
+		t.Errorf("registry not JSON: exit %d stdout %q stderr %q; want exit 2 and the registry named", code, stdout,
+			stderr)
+	}
+	absent := commitFiles(t, dir, nil, registryPath)
+	if code, stdout, stderr := projectGoldenIn(dir, sidecarPath, base, absent); code != 2 || stdout != "" ||
+		!strings.Contains(stderr, registryPath) {
+		t.Errorf("registry absent: exit %d stdout %q stderr %q; want exit 2 and the registry named", code, stdout,
+			stderr)
+	}
 }
 
 // regenerationRegistry is a registry whose apidiff row names the package dir ./p after the row's script.
