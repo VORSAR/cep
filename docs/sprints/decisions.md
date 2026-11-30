@@ -151,6 +151,7 @@
 | 2026-11-29 | [S1.1c-11's close-out](#owner-decisions-2026-11-29--s11c-11s-close-out) |
 | 2026-11-29 | [S1.1c-12's plan check](#owner-decisions-2026-11-29--s11c-12s-plan-check) |
 | 2026-11-29 | [S1.1c-12's design (G1)](#owner-decisions-2026-11-29--s11c-12s-design-g1) |
+| 2026-11-30 | [During S1.1c-12's W1](#owner-decisions-2026-11-30--during-s11c-12s-w1) |
 
 ## The decisions
 
@@ -1751,3 +1752,14 @@ W0's three documents — the naming guide, [the rename table](s1-1c-12-renames.m
    - Rejected: changing the messages in this sprint.
 9. **Everything found beside the survey, and every part the strict rules refuse, goes to S1.1c-15 with its reason**: the unused `errNotBuilt` in `cep.go` (its text carries a sprint id); `runtime.RecordingStats.Err`; `gate/differential/shapes.py`'s `operand` beside the renamed Go twin; the json-refused fields `Lists.Tests` (G5-178) and `Entry.Later` (G6-37); and the Python parts of decision 1.
    - Rejected: pulling them into this sprint.
+
+### Owner decisions, 2026-11-30 — during S1.1c-12's W1
+
+Three answers while W1 builds the proof tools, all as recommended.
+
+1. **`test_load`'s hung-entry test is fixed in this sprint**, as one test-first commit: it keeps the proof that the entry's 2 s cap is the one passed (`-timeout 2s`, go's own panic first, the next entry still run) and drops its 8 s wall bound, which measures the machine (testing.md rule 2). An S1.1c-12 T2 run on a loaded machine took 10.8 s; alone the test passes at 3.1 s.
+   - Rejected: forwarding it to S1.1c-15 and running T2 only on a quiet machine meanwhile.
+2. **The token rule compares spacing exactly inside a format directive** (a `%`-directive or a `{…}` field): the design note's DA-9 rule ignored spacing everywhere between identifier runs, so `"%d"` → `"% d"` (the space flag, which changes printed output) passed as a rename. Outside directives DA-9 stands. The rule only refuses more.
+   - Rejected: the note's text as approved.
+3. **One naming pass over W1's new code before the proof's break-it**: every new name in the proof tools is checked against [the naming guide](../development/naming.md) and renamed where it breaks a rule; these are new names, so no rename-table row.
+   - Rejected: renaming as each job lands; leaving them to the PR 1 review.
