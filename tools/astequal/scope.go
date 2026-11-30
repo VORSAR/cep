@@ -209,7 +209,9 @@ func (j *scopeJudgement) throughTarget(via []*types.Var) bool {
 }
 
 // memberOwner is the type a member target belongs to, with its name as a refusal prints it: a method's receiver
-// type; a field's named type, or the anonymous struct holding it inside a module type. nil when none is found.
+// type (an interface literal's methods have the literal); a field's named type, or the anonymous struct holding it
+// inside a module type, or else inside a type literal of any module file (a struct declared in a function, which
+// has no named embedders). nil when none is found.
 func (j *scopeJudgement) memberOwner() (types.Type, string) {
 	if f, ok := j.target.obj.(*types.Func); ok {
 		recv := f.Signature().Recv().Type()
@@ -226,7 +228,30 @@ func (j *scopeJudgement) memberOwner() (types.Type, string) {
 			return st, scopeTypeName(st)
 		}
 	}
+	if st := j.literalHolding(); st != nil {
+		return st, scopeTypeName(st)
+	}
 	return nil, ""
+}
+
+// literalHolding is the struct literal of a module file, or an anonymous struct nested in one, that declares the
+// target field; nil when none does.
+func (j *scopeJudgement) literalHolding() *types.Struct {
+	for _, cu := range j.side.units {
+		for _, name := range cu.unit.files {
+			var found *types.Struct
+			ast.Inspect(j.side.files[name], func(n ast.Node) bool {
+				if lit, ok := n.(*ast.StructType); ok && found == nil {
+					found = j.structHolding(cu.info.Types[lit].Type)
+				}
+				return found == nil
+			})
+			if found != nil {
+				return found
+			}
+		}
+	}
+	return nil
 }
 
 // scopeTypeName is a type's name without its package: a named type's name, else its type literal.
@@ -362,4 +387,97 @@ func scopeExampleParts(name string) ([]string, bool) {
 		return nil, false
 	}
 	return strings.Split(rest, "_"), true
+}
+
+// satisfactionPair is one rule 6 refusal before its sites: the entry blamed and "<key> → <to> makes <R> … <I>".
+type satisfactionPair struct {
+	entry int
+	text  string
+}
+
+// satisfactionRefusals is design note §2.4a rule 6 as the coordinator corrected it, on the before side: for every
+// view's named non-interface type R (as R, then *R) and every interface I of I*, R satisfies I under the old names
+// (types.Implements) exactly when it does under the new ones (satisfiesUnderMap); a pair that changes is refused on
+// the first method entry whose old or new spelling I's methods spell, once per site in any unit that asserts,
+// type-switches or converts to I ("nowhere" when none). I* is the interfaces whose method names include an old or a
+// new spelling of a method entry: an interface whose method set the map changes has a method of an old spelling, and
+// an answer can change only through a method of I spelled old or new, so the note's other parts of I* add no pair
+// that can change. The lines are keyed by entry, without the go[<i>] prefix.
+func (w *linkWorld) satisfactionRefusals(m *renameMap, targets []target, spellings map[string]string) map[int][]string {
+	j := &linkJudgement{world: w, spellings: spellings}
+	sites := map[satisfactionPair]map[string]bool{}
+	for _, v := range w.views {
+		for _, i := range v.interfaces {
+			if blamed, ok := satisfactionBlamed(m, targets, i.iface); ok {
+				j.satisfactionPairs(v, i, blamed.entry, m.goNames[blamed.entry], sites)
+			}
+		}
+	}
+	refused := map[int][]string{}
+	for pair, at := range sites {
+		if len(at) == 0 {
+			at["nowhere"] = true
+		}
+		for _, site := range slices.Sorted(maps.Keys(at)) {
+			refused[pair.entry] = append(refused[pair.entry], fmt.Sprintf("%s, tested at %s", pair.text, site))
+		}
+	}
+	return refused
+}
+
+// satisfactionPairs adds to sites each of the view's types whose answer for i the map changes, blamed on the entry
+// g, with the view's sites testing i.
+func (j *linkJudgement) satisfactionPairs(v linkView, i linkInterface, entry int, g goRename,
+	sites map[satisfactionPair]map[string]bool) {
+	for _, r := range v.concrete {
+		change := j.satisfactionChange(r, i)
+		if change == "" {
+			continue
+		}
+		pair := satisfactionPair{entry: entry, text: fmt.Sprintf("%s.%s → %s %s", g.pkg, g.object, g.to, change)}
+		if sites[pair] == nil {
+			sites[pair] = map[string]bool{}
+		}
+		for _, at := range v.satisfactionSites(i.typ) {
+			sites[pair][at] = true
+		}
+	}
+}
+
+// satisfactionBlamed is the first method entry (in entry order) whose old spelling or to is a method name of iface.
+func satisfactionBlamed(m *renameMap, targets []target, iface *types.Interface) (target, bool) {
+	for _, tg := range targets {
+		f, ok := tg.obj.(*types.Func)
+		if ok && f.Signature().Recv() != nil &&
+			(interfaceMethod(iface, f.Name()) != nil || interfaceMethod(iface, m.goNames[tg.entry].to) != nil) {
+			return tg, true
+		}
+	}
+	return target{}, false
+}
+
+// satisfactionChange is "makes <R> satisfy <I>" or "makes <R> stop satisfying <I>" when the map changes whether r
+// satisfies i, else the same for *r; "" when neither answer changes.
+func (j *linkJudgement) satisfactionChange(r *types.Named, i linkInterface) string {
+	for _, t := range []types.Type{r, types.NewPointer(r)} {
+		switch before, after := types.Implements(t, i.iface), j.satisfiesUnderMap(t, i.iface); {
+		case before == after:
+		case after:
+			return fmt.Sprintf("makes %s satisfy %s", scopeTypeName(t), i.name)
+		default:
+			return fmt.Sprintf("makes %s stop satisfying %s", scopeTypeName(t), i.name)
+		}
+	}
+	return ""
+}
+
+// satisfactionSites is the <file:line> of every assertion, type-switch case and conversion of the view to typ.
+func (v linkView) satisfactionSites(typ types.Type) []string {
+	var at []string
+	for _, a := range slices.Concat(v.assertions, v.conversions) {
+		if types.Identical(a.target, typ) {
+			at = append(at, a.at)
+		}
+	}
+	return at
 }
