@@ -1,0 +1,2 @@
+{"schema": 1, "rows": [{"id": "unit", "timeout_s": 240, "blocking": true, "needs": null,
+ "guards": "admitStream 0 holds after a drain"}]}

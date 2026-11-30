@@ -1,0 +1,2 @@
+{"paths": [{"path": "gate/bench/proc.py", "kind": "driver", "note": "see gate/bench/gorun.py"},
+ {"path": "gate.bench.proc.main", "kind": "entry"}]}

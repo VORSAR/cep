@@ -1,0 +1,2 @@
+{"schema": 1, "commit": "refactor(bench): gorun is proc", "files": [{"from": "gate/bench/gorun.py", "to": "gate/bench/proc.py"}],
+ "edits": [{"file": "gate/law.json", "pointer": "/paths/1/path", "from": "gorun", "to": "proc"}]}
