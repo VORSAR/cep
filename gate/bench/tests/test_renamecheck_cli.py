@@ -20,6 +20,7 @@ GIT_TIMEOUT_S = 30.0
 TOOL_TIMEOUT_S = 40.0
 MAP = "docs/sprints/s1-1c-12-renames/TP-1.json"
 MODULE = "gate/canary/a.py"
+WORKFLOW = "conf/ci.yml"
 PAIR = "def first():\n    return 1\n\n\ndef second():\n    return 2\n\n\ndef use():\n    return first() - second()\n"
 RENAMED = PAIR.replace("first", "third")
 RENAME_MAP = {
@@ -80,6 +81,7 @@ class CommandLineTest(unittest.TestCase):
             (result.exit, result.stdout),
             (
                 0,
+                "renamecheck: distinctive: first\n"
                 "renamecheck: read by the reviewers: docs/x.md\n"
                 "renamecheck: 1 modules, 3 statements equal; 1 objects renamed (0 linked)\n",
             ),
@@ -95,7 +97,12 @@ class CommandLineTest(unittest.TestCase):
         result = self.run_tool(MAP, before, after)
         self.assertEqual(
             (result.exit, result.stdout),
-            (0, "renamecheck: 1 modules, 2 statements equal; 1 objects renamed (0 linked)\n"),
+            (
+                0,
+                # Box().first is an unresolved ?.first (§3.4 (3)): another use of the spelling
+                "renamecheck: scoped: first (1 other uses)\n"
+                "renamecheck: 1 modules, 2 statements equal; 1 objects renamed (0 linked)\n",
+            ),
             result.stderr,
         )
 
@@ -124,7 +131,43 @@ class CommandLineTest(unittest.TestCase):
         result = self.run_tool(MAP, before)
         self.assertEqual(
             (result.exit, result.stdout),
-            (0, "renamecheck: 1 modules, 3 statements equal; 1 objects renamed (0 linked)\n"),
+            (
+                0,
+                "renamecheck: distinctive: first\n"
+                "renamecheck: 1 modules, 3 statements equal; 1 objects renamed (0 linked)\n",
+            ),
+            result.stderr,
+        )
+
+    def test_cli_dotted_name_left_in_unchanged_yaml_exit_2(self) -> None:
+        """The leftover scan reads every tracked text file at the after side, a file the commit leaves alone too."""
+        before = self.commit({MODULE: PAIR, WORKFLOW: 'run: "gate.canary.a.first"\n'})
+        after = self.commit({MODULE: RENAMED, MAP: json.dumps(RENAME_MAP)})
+        result = self.run_tool(MAP, before, after)
+        self.assertEqual(
+            (result.exit, result.stdout),
+            (2, 'renamecheck: leftover conf/ci.yml:1: "gate.canary.a.first" (qualified)\nrenamecheck: refused\n'),
+            result.stderr,
+        )
+
+    def test_cli_dotted_name_updated_in_yaml_exit_0(self) -> None:
+        literal = {"file": WORKFLOW, "line": 1, "from": "gate.canary.a.first", "to": "gate.canary.a.third"}
+        before = self.commit({MODULE: PAIR, WORKFLOW: 'run: "gate.canary.a.first"\n'})
+        after = self.commit(
+            {
+                MODULE: RENAMED,
+                WORKFLOW: 'run: "gate.canary.a.third"\n',
+                MAP: json.dumps(dict(RENAME_MAP, literals=[literal])),
+            }
+        )
+        result = self.run_tool(MAP, before, after)
+        self.assertEqual(
+            (result.exit, result.stdout),
+            (
+                0,
+                "renamecheck: distinctive: first\n"
+                "renamecheck: 1 modules, 3 statements equal; 1 objects renamed (0 linked)\n",
+            ),
             result.stderr,
         )
 

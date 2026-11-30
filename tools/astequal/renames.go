@@ -1,15 +1,20 @@
 package main
 
 import (
+	"bytes"
+	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"go/token"
 	"io"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // renamesUsage is the rename mode's usage line (design note §2.1).
@@ -61,45 +66,60 @@ func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
 }
 
 // compareRevisionSides loads both sides with one file set, each with the changed paths, its tracked paths and the
-// bytes of its changed files, and compares them under the map; the nothing-compared refusal names the two revisions
-// (§2.12 item 10).
+// bytes of its tracked files, and compares them under the map; when the compare finds no difference, the leftover
+// scan at the after side (§2.10); when nothing is refused, rule G's check 1 and rule R run in the after side's tree,
+// kept until they have (§2.13 item 6). The nothing-compared refusal names the
+// two revisions (§2.12 item 10).
 func compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (verdict, error) {
 	fset := token.NewFileSet()
-	b, cleanupBefore, err := loadRevisionSide(dir, before, fset)
+	b, beforeTree, cleanupBefore, err := loadSideTree(dir, before, fset)
 	if err != nil {
 		return verdict{}, err
 	}
 	defer cleanupBefore()
-	a, cleanupAfter, err := loadRevisionSide(dir, after, fset)
+	a, afterTree, cleanupAfter, err := loadSideTree(dir, after, fset)
 	if err != nil {
 		return verdict{}, err
 	}
 	defer cleanupAfter()
 	b.changed, a.changed = changed, changed
-	if err := loadChangedFiles(dir, before, &b); err != nil {
+	if err := loadTrackedFiles(dir, beforeTree, before, &b); err != nil {
 		return verdict{}, err
 	}
-	if err := loadChangedFiles(dir, after, &a); err != nil {
+	if err := loadTrackedFiles(dir, afterTree, after, &a); err != nil {
 		return verdict{}, err
 	}
-	v, err := compareRenamed(b, a, m, fset)
+	v, compared, err := compareRenamedSides(b, a, m, fset)
 	if err != nil {
 		return verdict{}, renamesErrorAt(err, b, before, revisionName(after))
 	}
-	for i, line := range v.refused {
-		if line == nothingComparedRefusal {
-			v.refused[i] = fmt.Sprintf("the map renames Go objects but no .go file differs between %s and %s; "+
-				"nothing was compared", before, revisionName(after))
-		}
+	if len(v.refused) == 0 && len(v.differ) == 0 {
+		scan := scanAfterSide(compared.before, b, a, m, compared.targets)
+		v.refused, v.checked, v.scanned = scan.refused, scan.checked, scan.report
 	}
+	if len(v.refused) == 0 {
+		v.refused = afterTreeRefusals(afterTree, a, m)
+	}
+	nameRevisions(v.refused, before, after)
 	return v, nil
 }
 
-// loadChangedFiles fills s.tracked with every path git tracks at rev (design note §2.9's path forms anchor to it) and
-// adds to s.files the bytes of every changed path s tracks that it has not read yet (§2.13 item 5): at a revision
-// git ls-tree and git show; in the work tree (rev "") its tracked and untracked-not-ignored files less the deleted
-// ones, read from dir.
-func loadChangedFiles(dir, rev string, s *side) error {
+// nameRevisions rewrites the nothing-compared refusal among refused to name the two revisions (§2.12 item 10).
+func nameRevisions(refused []string, before, after string) {
+	for i, line := range refused {
+		if line == nothingComparedRefusal {
+			refused[i] = fmt.Sprintf("the map renames Go objects but no .go file differs between %s and %s; "+
+				"nothing was compared", before, revisionName(after))
+		}
+	}
+}
+
+// loadTrackedFiles fills s.tracked with every path git tracks at rev (design note §2.9's path forms anchor to it) and
+// adds to s.files the bytes of every tracked path it has not read yet, read from tree, the directory holding rev's
+// files (§2.13 item 5): each changed path, and every other regular file that is text (no NUL byte), which the
+// leftover scan reads (§2.10). In the work tree (rev "") the tracked paths are its tracked and untracked-not-ignored
+// files less the deleted ones; a symbolic link is not read.
+func loadTrackedFiles(dir, tree, rev string, s *side) error {
 	tracked, err := trackedPaths(dir, rev)
 	if err != nil {
 		return err
@@ -108,20 +128,25 @@ func loadChangedFiles(dir, rev string, s *side) error {
 	for _, p := range tracked {
 		s.tracked[p] = true
 	}
-	for _, p := range s.changed {
-		if _, read := s.files[p]; read || !s.tracked[p] {
+	for _, p := range tracked {
+		if _, read := s.files[p]; read {
 			continue
 		}
-		var data []byte
-		if rev == "" {
-			data, err = os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
-		} else {
-			data, err = git(dir, "show", rev+":"+p)
-		}
+		name := filepath.Join(tree, filepath.FromSlash(p))
+		info, err := os.Lstat(name)
 		if err != nil {
 			return err
 		}
-		s.files[p] = data
+		if !info.Mode().IsRegular() {
+			continue
+		}
+		data, err := os.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		if bytes.IndexByte(data, 0) < 0 || slices.Contains(s.changed, p) {
+			s.files[p] = data
+		}
 	}
 	return nil
 }
@@ -203,7 +228,7 @@ func renamesErrorAt(err error, before side, beforeName, afterName string) error 
 
 // printRenameVerdict prints the verdict's lines on stdout, each prefixed "astequal: " (design note §2.12), and
 // returns the exit code: every refusal, then "refused" (2); else every difference (1); else the linked lines, the
-// checked lines, the read-by-the-reviewers lines, and the counts (0).
+// checked lines, the read-by-the-reviewers lines, the leftover scan's report lines, and the counts (0).
 func printRenameVerdict(v verdict, stdout io.Writer) int {
 	var lines []string
 	code := 0
@@ -213,7 +238,7 @@ func printRenameVerdict(v verdict, stdout io.Writer) int {
 	case len(v.differ) > 0:
 		lines, code = v.differ, 1
 	default:
-		lines = slices.Concat(v.linked, v.checked, v.read, []string{fmt.Sprintf(
+		lines = slices.Concat(v.linked, v.checked, v.read, v.scanned, []string{fmt.Sprintf(
 			"%d files, %d declarations, %d identifiers equal; %d objects renamed (%d linked)",
 			v.files, v.decls, v.idents, v.renamed, len(v.linked))})
 	}
@@ -221,4 +246,113 @@ func printRenameVerdict(v verdict, stdout io.Writer) int {
 		_, _ = fmt.Fprintln(stdout, "astequal:", line)
 	}
 	return code
+}
+
+// loadSideTree is loadRevisionSide keeping the directory that holds rev's files: the work tree at repo for "", else
+// the throwaway worktree the cleanup removes. Rules G and R run there (design note §2.13 item 6).
+func loadSideTree(repo, rev string, fset *token.FileSet) (s side, tree string, cleanup func(), err error) {
+	tree, cleanup, err = revisionTree(repo, rev)
+	if err != nil {
+		return side{}, "", func() {}, err
+	}
+	if s, err = listRevisionSide(tree, revisionName(rev), fset); err != nil {
+		cleanup()
+		return side{}, "", func() {}, err
+	}
+	return s, tree, cleanup, nil
+}
+
+// textRegenerationCeiling bounds one text entry's go test run (rule R), as goldenRegenerationCeiling bounds rule G's.
+const textRegenerationCeiling = 300 * time.Second
+
+// errTextRegenerationCeiling is the cause a go test run past textRegenerationCeiling is stopped with.
+var errTextRegenerationCeiling = errors.New("go test did not finish under the ceiling")
+
+// afterTreeRefusals are the after side's regeneration checks in tree (design note §2.9): rule G's check 1 when
+// api/exports.golden changed, with the after side's registry; then rule R for each text entry, in map order.
+func afterTreeRefusals(tree string, after side, m *renameMap) []string {
+	var refused []string
+	if slices.Contains(after.changed, goldenFile) && after.tracked[goldenFile] {
+		registry, err := os.ReadFile(filepath.Join(tree, filepath.FromSlash(registryPath)))
+		if err != nil {
+			refused = append(refused, goldenNotRegeneratedRefusal+": "+err.Error())
+		} else if refusal := goldenRegenerationRefusal(tree, registry); refusal != "" {
+			refused = append(refused, refusal)
+		}
+	}
+	for i, text := range m.text {
+		if refusal := textRegenerationRefusal(tree, i, text); refusal != "" {
+			refused = append(refused, refusal)
+		}
+	}
+	return refused
+}
+
+// textRegenerationRefusal is rule R for text[i]: go test -count=1 -run '^<test>$' ./<dir> <flag> in tree, dir the
+// nearest parent of the file holding Go files, under the gate's Go environment and textRegenerationCeiling; then git
+// status --porcelain and the file's bytes must be what they were before the run. It returns "" when they are, else
+// the refusal; a run that fails adds its first output line after ": ".
+func textRegenerationRefusal(tree string, i int, text textFile) string {
+	what := text.test
+	if text.flag != "" {
+		what += " " + text.flag
+	}
+	refusal := fmt.Sprintf("text[%d]: %s is not what %s writes", i, text.file, what)
+	statusBefore, err := git(tree, "status", "--porcelain", "-z", "--untracked-files=all")
+	if err != nil {
+		return refusal + ": " + err.Error()
+	}
+	bytesBefore, _ := os.ReadFile(filepath.Join(tree, filepath.FromSlash(text.file)))
+	// The package precedes the flag: go test passes an unknown flag and everything after it to the test binary.
+	args := []string{"test", "-count=1", "-run", "^" + text.test + "$", "./" + nearestGoDir(tree, text.file)}
+	if text.flag != "" {
+		args = append(args, text.flag)
+	}
+	if err := goInTree(tree, args...); err != nil {
+		return refusal + ": " + err.Error()
+	}
+	statusAfter, err := git(tree, "status", "--porcelain", "-z", "--untracked-files=all")
+	if err != nil {
+		return refusal + ": " + err.Error()
+	}
+	bytesAfter, _ := os.ReadFile(filepath.Join(tree, filepath.FromSlash(text.file)))
+	if !bytes.Equal(statusBefore, statusAfter) || !bytes.Equal(bytesBefore, bytesAfter) {
+		return refusal
+	}
+	return ""
+}
+
+// nearestGoDir is the nearest directory above file (repo-relative) that holds a .go file in tree; "." at the root.
+func nearestGoDir(tree, file string) string {
+	dir := path.Dir(file)
+	for dir != "." {
+		entries, _ := os.ReadDir(filepath.Join(tree, filepath.FromSlash(dir)))
+		if slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+			return e.Type().IsRegular() && strings.HasSuffix(e.Name(), ".go")
+		}) {
+			return dir
+		}
+		dir = path.Dir(dir)
+	}
+	return dir
+}
+
+// goInTree runs the go command with args in tree under the gate's Go environment (gate/runner/env.py's PINNED) and
+// textRegenerationCeiling; a failure is the first line of its output, or the ceiling's cause.
+func goInTree(tree string, args ...string) error {
+	ctx, cancel := context.WithTimeoutCause(context.Background(), textRegenerationCeiling, errTextRegenerationCeiling)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "go", args...)
+	cmd.Dir = tree
+	cmd.Env = append(cmd.Environ(), "PWD="+tree,
+		"GOTOOLCHAIN=local", "GOENV=off", "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0")
+	output, err := cmd.CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	if cause := context.Cause(ctx); cause != nil {
+		return cause
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(string(output)), "\n")
+	return errors.New(cmp.Or(first, err.Error()))
 }

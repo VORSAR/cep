@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"go/token"
+	"maps"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -19,11 +21,13 @@ const renamesMapPath = "docs/sprints/s1-1c-12-renames/TG-1.json"
 const renamesMapBody = `{"schema": 1, "commit": "refactor(p): Old -> New", ` +
 	`"go": [{"pkg": "example.com/m/p", "object": "Old", "to": "New"}]}` + "\n"
 
-// renamesConsistentLine is §2.12's exit-0 line for renamesBase → renamesRenamed("<"), counted by hand: the compared
-// files p/a.go and q/q.go; the declarations func New, q's import of p and func Q; the after side's identifiers with
-// an object, New a b int bool a b in p/a.go and Q bool p New in q/q.go (package clauses have none); one object
-// renamed, none linked.
-const renamesConsistentLine = "astequal: 2 files, 3 declarations, 11 identifiers equal; 1 objects renamed (0 linked)\n"
+// renamesConsistentLine is §2.12's exit-0 tail for renamesBase → renamesRenamed("<"): the leftover scan's report
+// (Old is distinctive: no other identifier of the module spells it, §2.10), then the counts, counted by hand: the
+// compared files p/a.go and q/q.go; the declarations func New, q's import of p and func Q; the after side's
+// identifiers with an object, New a b int bool a b in p/a.go and Q bool p New in q/q.go (package clauses have none);
+// one object renamed, none linked.
+const renamesConsistentLine = "astequal: distinctive: Old\n" +
+	"astequal: 2 files, 3 declarations, 11 identifiers equal; 1 objects renamed (0 linked)\n"
 
 // renamesBase is the tiny module before the rename: p declares Old, q calls it.
 func renamesBase() map[string][]byte {
@@ -241,12 +245,15 @@ func renamesMapWith(members ...string) string {
 	return body + "}\n"
 }
 
-// renamesOtherFilesBase is renamesBase with a planting driver, the registry and a note, each spelling Old.
-func renamesOtherFilesBase() map[string][]byte {
+// renamesOtherFilesBase is renamesBase with one of a planting driver, the registry and a note, each spelling Old:
+// the one named other (a file left spelling Old would be a leftover, design note §2.10).
+func renamesOtherFilesBase(other string) map[string][]byte {
 	base := renamesBase()
-	base[plantedDriver] = []byte("NAME = \"Old\"\n")
-	base["gate/registry.json"] = []byte(`{"rows": [{"note": "reads Old"}]}` + "\n")
-	base["docs/notes.md"] = []byte("Old compares a and b.\n")
+	base[other] = map[string][]byte{
+		plantedDriver:        []byte("NAME = \"Old\"\n"),
+		"gate/registry.json": []byte(`{"rows": [{"note": "reads Old"}]}` + "\n"),
+		"docs/notes.md":      []byte("Old compares a and b.\n"),
+	}[other]
 	return base
 }
 
@@ -288,7 +295,11 @@ func TestRenamesOtherFilesBothSidesFilled(t *testing.T) {
 		{"registry unlisted", renamesWithOthers(renamesMapBody, "gate/registry.json", registryAfter), 1,
 			"astequal: gate/registry.json: /rows/0/note: \"reads Old\" → \"reads New\", want \"reads Old\"\n"},
 	} {
-		dir := gitRepo(t, renamesOtherFilesBase())
+		other := plantedDriver
+		if _, ok := tc.after[plantedDriver]; !ok {
+			other = "gate/registry.json"
+		}
+		dir := gitRepo(t, renamesOtherFilesBase(other))
 		before := gitIn(t, dir, "rev-parse", "HEAD")
 		writeFiles(t, dir, tc.after)
 		if code, stdout, stderr := renamesIn(dir, renamesMapPath, "HEAD"); code != tc.code || stdout != tc.want ||
@@ -308,9 +319,127 @@ func TestRenamesOtherFilesBothSidesFilled(t *testing.T) {
 // TestRenamesReadByReviewersPrinted checks §2.12's exit 0: a changed .md is listed as read before the counts line.
 func TestRenamesReadByReviewersPrinted(t *testing.T) {
 	t.Parallel()
-	dir := gitRepo(t, renamesOtherFilesBase())
+	dir := gitRepo(t, renamesOtherFilesBase("docs/notes.md"))
 	before := gitIn(t, dir, "rev-parse", "HEAD")
 	after := commitFiles(t, dir, renamesWithOthers(renamesMapBody, "docs/notes.md", "New compares a and b.\n"))
 	wantRenamesExit(t, dir, 0, "astequal: read by the reviewers: docs/notes.md\n"+renamesConsistentLine, "",
 		renamesMapPath, before, after)
+}
+
+// textTestSource is q's test TestCase: with -update it writes p's answer for (1, 2) to testdata/case.golden; call is
+// the function of p it calls (Old before the rename, New after).
+func textTestSource(call string) string {
+	return "package q\n\nimport (\n\t\"flag\"\n\t\"os\"\n\t\"strconv\"\n\t\"testing\"\n\n\t\"example.com/m/p\"\n)\n\n" +
+		"var update = flag.Bool(\"update\", false, \"rewrite testdata/case.golden\")\n\n" +
+		"func TestCase(t *testing.T) {\n\tgot := strconv.FormatBool(p." + call + "(1, 2)) + \"\\n\"\n" +
+		"\tif *update {\n\t\tif err := os.WriteFile(\"testdata/case.golden\", []byte(got), 0o644); err != nil {\n" +
+		"\t\t\tt.Fatal(err)\n\t\t}\n\t}\n}\n"
+}
+
+// textRenamesRepo commits renamesBase with q's TestCase and a stale golden, then the rename with the golden as
+// given and a map whose text entry names it, and returns the repository and the two commits.
+func textRenamesRepo(t *testing.T, afterGolden string) (dir, before, renamed string) {
+	t.Helper()
+	files := renamesBase()
+	files["q/q_test.go"], files["q/testdata/case.golden"] = []byte(textTestSource("Old")), []byte("stale\n")
+	dir = gitRepo(t, files)
+	before = gitIn(t, dir, "rev-parse", "HEAD")
+	after := renamesRenamed("<")
+	after["q/q_test.go"], after["q/testdata/case.golden"] = []byte(textTestSource("New")), []byte(afterGolden)
+	after[renamesMapPath] = []byte(`{"schema": 1, "commit": "refactor(p): Old -> New", ` +
+		`"go": [{"pkg": "example.com/m/p", "object": "Old", "to": "New"}], ` +
+		`"text": [{"file": "q/testdata/case.golden", "test": "TestCase", "flag": "-update", "why": "p's answer"}]}` + "\n")
+	return dir, before, commitFiles(t, dir, after)
+}
+
+// TestRenamedTextRegeneratedEqual is rule R: the committed golden is exactly what TestCase -update writes in the
+// after side's worktree, so the commit passes.
+func TestRenamedTextRegeneratedEqual(t *testing.T) {
+	t.Parallel()
+	dir, before, after := textRenamesRepo(t, "true\n")
+	code, stdout, stderr := renamesIn(dir, renamesMapPath, before, after)
+	if code != 0 || !strings.HasSuffix(stdout, " equal; 1 objects renamed (0 linked)\n") || stderr != "" {
+		t.Fatalf("exit %d stdout %q stderr %q; want exit 0 ending with the counts", code, stdout, stderr)
+	}
+}
+
+// TestRenamedTextNotRegeneratedRefused is rule R: TestCase -update writes "true", the commit holds "false".
+func TestRenamedTextNotRegeneratedRefused(t *testing.T) {
+	t.Parallel()
+	dir, before, after := textRenamesRepo(t, "false\n")
+	wantRenamesExit(t, dir, 2, "astequal: text[0]: q/testdata/case.golden is not what TestCase -update writes\n"+
+		"astequal: refused\n", "", renamesMapPath, before, after)
+}
+
+// TestRenamedGoldenNotRegeneratedThroughCLIRefused is rule G check 1 through the CLI: the after golden holds the
+// projected entries (check 2 passes) but not in apipartition's order, so it is not what apipartition --write writes.
+func TestRenamedGoldenNotRegeneratedThroughCLIRefused(t *testing.T) {
+	t.Parallel()
+	apipartition, err := os.ReadFile(filepath.Join("..", "apipartition", "main.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const mid = "func Mid() int { return 1 }\n"
+	dir := gitRepo(t, src("go.mod", tinyModule, "tools/apipartition/main.go", string(apipartition),
+		registryPath, regenerationRegistry,
+		"p/p.go", "package p\n\n"+mid+"\nfunc Old(a, b int) bool { return a < b }\n",
+		goldenPath, "p Mid func func Mid() int\np Old func func Old(a, b int) bool\n"))
+	before := gitIn(t, dir, "rev-parse", "HEAD")
+	after := commitFiles(t, dir, src("p/p.go", "package p\n\n"+mid+"\nfunc Top(a, b int) bool { return a < b }\n",
+		goldenPath, "p Top func func Top(a, b int) bool\np Mid func func Mid() int\n",
+		renamesMapPath, strings.Replace(renamesMapBody, `"to": "New"`, `"to": "Top"`, 1)))
+	wantRenamesExit(t, dir, 2, "astequal: "+goldenNotRegeneratedRefusal+"\nastequal: refused\n", "",
+		renamesMapPath, before, after)
+}
+
+// scanRenamesRepo commits renamesBase with extra, then the rename with afterExtra, and returns the repository and the
+// two commits.
+func scanRenamesRepo(t *testing.T, extra, afterExtra map[string][]byte) (dir, before, renamed string) {
+	t.Helper()
+	files := renamesBase()
+	maps.Copy(files, extra)
+	dir = gitRepo(t, files)
+	before = gitIn(t, dir, "rev-parse", "HEAD")
+	after := renamesRenamed("<")
+	maps.Copy(after, afterExtra)
+	return dir, before, commitFiles(t, dir, after)
+}
+
+// TestRenamedLeftInDriverStringThroughCLIRefused is the leftover scan's string needle (design note §2.10): Old is
+// scoped (r declares another Old), and a driver naming p/a.go is in p's fixed set, so its string "Old" is a hit.
+func TestRenamedLeftInDriverStringThroughCLIRefused(t *testing.T) {
+	t.Parallel()
+	dir, before, after := scanRenamesRepo(t, src("r/r.go", "package r\n\nvar Old = 0\n",
+		"gate/proofs/drivers/test_p.py", "PLANTED = \"p/a.go\"\nNAME = \"Old\"\n"), nil)
+	wantRenamesExit(t, dir, 2, "astequal: leftover gate/proofs/drivers/test_p.py:2: \"Old\" (string)\n"+
+		"astequal: refused\n", "", renamesMapPath, before, after)
+}
+
+// TestRenamedDistinctiveLeftInMarkdownThroughCLIRefused is the distinctive needle: Old is distinctive, so a
+// Markdown file the commit leaves spelling it is a hit.
+func TestRenamedDistinctiveLeftInMarkdownThroughCLIRefused(t *testing.T) {
+	t.Parallel()
+	dir, before, after := scanRenamesRepo(t, src("docs/guide.md", "# Guide\n\nCall Old to compare.\n"), nil)
+	wantRenamesExit(t, dir, 2, "astequal: leftover docs/guide.md:3: \"Old\" (distinctive)\nastequal: refused\n", "",
+		renamesMapPath, before, after)
+}
+
+// TestRenamedConsistentRenameScanCleanEqual: the guide renamed with the code, the scan finds nothing and prints its
+// report before the counts.
+func TestRenamedConsistentRenameScanCleanEqual(t *testing.T) {
+	t.Parallel()
+	dir, before, after := scanRenamesRepo(t, src("docs/guide.md", "# Guide\n\nCall Old to compare.\n"),
+		src("docs/guide.md", "# Guide\n\nCall New to compare.\n"))
+	wantRenamesExit(t, dir, 0, "astequal: read by the reviewers: docs/guide.md\n"+renamesConsistentLine, "",
+		renamesMapPath, before, after)
+}
+
+// TestRenamedCrossesImportFenceThroughCLIRefused: the before side's tools/importcheck/rules.json lets q select from p
+// only names starting "Ol"; New does not, so the rename crosses the fence (design note §2.10). The prefix is not the
+// whole word Old, so the file holds no leftover.
+func TestRenamedCrossesImportFenceThroughCLIRefused(t *testing.T) {
+	t.Parallel()
+	dir, before, after := scanRenamesRepo(t, src(importRulesFile, `{"fences": {"q": {"p": ["Ol"]}}}`+"\n"), nil)
+	wantRenamesExit(t, dir, 2, "astequal: go[0]: Old → New crosses the import fence q → p prefix \"Ol\"\n"+
+		"astequal: refused\n", "", renamesMapPath, before, after)
 }
