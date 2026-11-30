@@ -100,7 +100,7 @@ func plantedDriverMap(literals ...literalEdit) *renameMap {
 	object := "Executor.Advance"
 	return &renameMap{
 		goNames: []goRename{
-			{pkg: "github.com/vorsar/cep/internal/runtime", object: object, path: parseObject(object), to: "Step"},
+			{pkg: "github.com/vorsar/cep/internal/runtime", object: object, path: parseObjectPath(object), to: "Step"},
 		},
 		literals: literals,
 	}
@@ -160,7 +160,7 @@ const regenAfter = "def test_a():\n    run(\"first_run\")\n\ndef test_b():\n    
 func regenMap(literals ...literalEdit) *renameMap {
 	return &renameMap{
 		pyNames: []pyRename{
-			{module: "gate.baseline.regen", object: "fresh_run", path: parseObject("fresh_run"), to: "first_run"},
+			{module: "gate.baseline.regen", object: "fresh_run", path: parseObjectPath("fresh_run"), to: "first_run"},
 		},
 		literals: literals,
 	}
@@ -266,9 +266,9 @@ func TestRenamePairsIncludeModuleAndPackageElements(t *testing.T) {
 	t.Parallel()
 	m := &renameMap{
 		goNames: []goRename{
-			{pkg: "github.com/vorsar/cep/internal/plan", object: "Row.name", path: parseObject("Row.name"), to: "label"},
-			{pkg: "github.com/vorsar/cep/internal/plan", object: "Col.name", path: parseObject("Col.name"), to: "title"},
-			{pkg: "github.com/vorsar/cep/internal/plan", object: "Cell.name", path: parseObject("Cell.name"), to: "label"},
+			{pkg: "github.com/vorsar/cep/internal/plan", object: "Row.name", path: parseObjectPath("Row.name"), to: "label"},
+			{pkg: "github.com/vorsar/cep/internal/plan", object: "Col.name", path: parseObjectPath("Col.name"), to: "title"},
+			{pkg: "github.com/vorsar/cep/internal/plan", object: "Cell.name", path: parseObjectPath("Cell.name"), to: "label"},
 		},
 		files: []pathMove{
 			{from: "gate/bench/gorun.py", to: "gate/bench/proc.py"},
@@ -287,8 +287,8 @@ func TestRenamePairsIncludeModuleAndPackageElements(t *testing.T) {
 		}
 	}
 	py := &renameMap{pyNames: []pyRename{
-		{module: "gate.bench.mutate", object: "run", path: parseObject("run"), to: "execute"},
-		{module: "gate.bench.compare", object: "run", path: parseObject("run"), to: "execute"},
+		{module: "gate.bench.mutate", object: "run", path: parseObjectPath("run"), to: "execute"},
+		{module: "gate.bench.compare", object: "run", path: parseObjectPath("run"), to: "execute"},
 	}}
 	if got := renamePairs(py); len(got) != 1 || !slices.Equal(got["run"], []string{"execute"}) {
 		t.Errorf("renamePairs(py) = %q, want run → [execute]", got)

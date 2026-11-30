@@ -49,7 +49,7 @@ func changedNetPaths(nets, other []byte) []string {
 	mutations := netMutationsByID(other)
 	var paths []string
 	for _, net := range decodedNets(nets) {
-		if mutation, paired := mutations[net.str("id")]; paired && mutation == netMutation(net) {
+		if mutation, paired := mutations[net.stringAt("id")]; paired && mutation == netMutation(net) {
 			continue
 		}
 		if patch, isPatch := net.vals["patch"].(string); isPatch {
@@ -59,7 +59,7 @@ func changedNetPaths(nets, other []byte) []string {
 			}
 			continue
 		}
-		paths = append(paths, net.str("file"))
+		paths = append(paths, net.stringAt("file"))
 	}
 	return slices.Compact(slices.Sorted(slices.Values(paths)))
 }
@@ -71,7 +71,7 @@ func decodedNets(nets []byte) (objects []*jsonObject) {
 	if refusal != "" || !isObject {
 		return nil
 	}
-	for _, net := range topObject.list("nets") {
+	for _, net := range topObject.listAt("nets") {
 		if object, isNet := net.(*jsonObject); isNet {
 			objects = append(objects, object)
 		}
@@ -83,7 +83,7 @@ func decodedNets(nets []byte) (objects []*jsonObject) {
 func netMutationsByID(nets []byte) map[string]string {
 	mutations := map[string]string{}
 	for _, net := range decodedNets(nets) {
-		mutations[net.str("id")] = netMutation(net)
+		mutations[net.stringAt("id")] = netMutation(net)
 	}
 	return mutations
 }
@@ -127,7 +127,7 @@ func renamedMutantComparer(before, after side, m *renameMap) netsMutantComparer 
 		if err != nil {
 			return "", mutantTypeCheckRefusal(netID, "after")
 		}
-		targets, _ := bc.resolve(m)
+		targets, _ := bc.resolveTargets(m)
 		literals, _ := locateGoLiterals(bc, mutantBefore, mutantAfter, m)
 		applyGoLiterals(literals)
 		v := compareRewritten(typedSides{mutantBefore, mutantAfter, bc, ac}, targets, newSpellings(targets, m))

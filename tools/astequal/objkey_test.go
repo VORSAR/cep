@@ -23,7 +23,7 @@ func checkedModule(t *testing.T, pairs ...string) *checkedSide {
 func goMap(pairs ...string) *renameMap {
 	m := &renameMap{}
 	for i := 0; i < len(pairs); i += 2 {
-		m.goNames = append(m.goNames, goRename{pkg: pairs[i], object: pairs[i+1], path: parseObject(pairs[i+1]), to: "z"})
+		m.goNames = append(m.goNames, goRename{pkg: pairs[i], object: pairs[i+1], path: parseObjectPath(pairs[i+1]), to: "z"})
 	}
 	return m
 }
@@ -32,7 +32,7 @@ func goMap(pairs ...string) *renameMap {
 // position identified by hand), with that position in its id.
 func wantDeclaredAt(t *testing.T, c *checkedSide, pkg, object, at string) {
 	t.Helper()
-	targets, refused := c.resolve(goMap(pkg, object))
+	targets, refused := c.resolveTargets(goMap(pkg, object))
 	if len(refused) != 0 || len(targets) != 1 {
 		t.Fatalf("%s.%s: got targets %v, refused %q; want one target", pkg, object, targets, refused)
 	}
@@ -48,7 +48,7 @@ func wantDeclaredAt(t *testing.T, c *checkedSide, pkg, object, at string) {
 // wantRefused resolves the entries and checks the refusal lines, in entry order, and that nothing resolved.
 func wantRefused(t *testing.T, c *checkedSide, want []string, pairs ...string) {
 	t.Helper()
-	targets, refused := c.resolve(goMap(pairs...))
+	targets, refused := c.resolveTargets(goMap(pairs...))
 	if len(targets) != 0 || !slices.Equal(refused, want) {
 		t.Errorf("got targets %v, refused %q; want refused %q", targets, refused, want)
 	}
@@ -164,7 +164,7 @@ func TestResolveTypeSwitchClausesAreOneObjectEach(t *testing.T) {
 	// The clauses' case/default keywords: a.go 5:2, 7:2 and 9:2.
 	want := []string{pkgP + "@p/a.go:5:2", pkgP + "@p/a.go:7:2", pkgP + "@p/a.go:9:2"}
 	for k, id := range want {
-		targets, refused := c.resolve(goMap(pkgP, fmt.Sprintf("F#v@%d", k+1)))
+		targets, refused := c.resolveTargets(goMap(pkgP, fmt.Sprintf("F#v@%d", k+1)))
 		if len(refused) != 0 || len(targets) != 1 || targets[0].id != id {
 			t.Fatalf("F#v@%d: got targets %v, refused %q; want id %s", k+1, targets, refused, id)
 		}

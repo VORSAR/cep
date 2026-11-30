@@ -60,8 +60,8 @@ func netsPlantingInto(nets []byte, dir string, referencing map[string]bool) map[
 	for _, net := range netObjects(nets) {
 		paths := netPaths(net)
 		inDir := slices.ContainsFunc(paths, func(p string) bool { return path.Dir(p) == dir || referencing[p] })
-		if inDir || net.has("pkg") && path.Clean(net.str("pkg")) == dir {
-			planting[netsFile+"#"+net.str("id")] = true
+		if inDir || net.has("pkg") && path.Clean(net.stringAt("pkg")) == dir {
+			planting[netsFile+"#"+net.stringAt("id")] = true
 		}
 	}
 	return planting
@@ -72,7 +72,7 @@ func netsPlantingInto(nets []byte, dir string, referencing map[string]bool) map[
 func referencingFiles(before *checkedSide, id string) map[string]bool {
 	files := map[string]bool{}
 	for name, f := range before.files {
-		info := before.infoFor(name)
+		info := before.typeInfoOfFile(name)
 		ast.Inspect(f, func(n ast.Node) bool {
 			ident, ok := n.(*ast.Ident)
 			if !ok || files[name] {
@@ -96,10 +96,10 @@ func referencingFiles(before *checkedSide, id string) map[string]bool {
 // reads like a header pair only adds a path, which widens the fixed set.
 func netPaths(net *jsonObject) []string {
 	if !net.has("patch") {
-		return []string{net.str("file")}
+		return []string{net.stringAt("file")}
 	}
 	var paths []string
-	lines := strings.Split(net.str("patch"), "\n")
+	lines := strings.Split(net.stringAt("patch"), "\n")
 	for i := 0; i+1 < len(lines); i++ {
 		if !strings.HasPrefix(lines[i], "--- ") || !strings.HasPrefix(lines[i+1], "+++ ") {
 			continue
@@ -165,7 +165,7 @@ func fenceRefusals(m *renameMap, targets []target, rules []byte, module string) 
 			continue
 		}
 		dir := strings.TrimPrefix(strings.TrimPrefix(tg.obj.Pkg().Path(), module), "/")
-		old := g.path.last()
+		old := g.path.lastName()
 		for _, table := range []string{"fences", "test_fences"} {
 			for importer, prefix := range fencesOn(top, table, dir) {
 				if strings.HasPrefix(old, prefix) != strings.HasPrefix(g.to, prefix) {
@@ -191,7 +191,7 @@ func fencesOn(rules *jsonObject, table, dir string) func(yield func(importer, pr
 			if fenced == nil {
 				continue
 			}
-			for _, prefix := range fenced.stringList(dir) {
+			for _, prefix := range fenced.stringListAt(dir) {
 				if !yield(importer, prefix) {
 					return
 				}

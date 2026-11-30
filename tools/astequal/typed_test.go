@@ -39,7 +39,7 @@ func TestLoadRevisionSideUnitsAsGoListNamesThem(t *testing.T) {
 	dir := gitRepo(t, tinyModuleFiles())
 	rev := gitIn(t, dir, "rev-parse", "HEAD")
 	fset := token.NewFileSet()
-	s, cleanup, err := loadRevisionSide(dir, rev, fset)
+	s, _, cleanup, err := loadRevisionSide(dir, rev, fset)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestLoadRevisionSideWorkTree(t *testing.T) {
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\n\nfunc A() int { return 1 }\n"))
 	edited := "package p\n\nfunc A() int { return B() }\n"
 	writeFiles(t, dir, src("p/a.go", edited, "p/c.go", "package p\n\nfunc B() int { return 2 }\n"))
-	s, cleanup, err := loadRevisionSide(dir, "", token.NewFileSet())
+	s, _, cleanup, err := loadRevisionSide(dir, "", token.NewFileSet())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestLoadRevisionSideRemovesItsWorktree(t *testing.T) {
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\n\nfunc A() int { return 1 }\n"))
 	good := gitIn(t, dir, "rev-parse", "HEAD")
 	broken := commitFiles(t, dir, src("p/a.go", "package p\nfunc {"))
-	_, cleanup, err := loadRevisionSide(dir, good, token.NewFileSet())
+	_, _, cleanup, err := loadRevisionSide(dir, good, token.NewFileSet())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestLoadRevisionSideRemovesItsWorktree(t *testing.T) {
 		t.Errorf("%d worktrees after cleanup, want 1", n)
 	}
 	// The go list error proves the worktree was made; it is gone when the error returns.
-	if _, _, err := loadRevisionSide(dir, broken, token.NewFileSet()); err == nil ||
+	if _, _, _, err := loadRevisionSide(dir, broken, token.NewFileSet()); err == nil ||
 		!strings.HasPrefix(err.Error(), "go list at "+broken+": ") {
 		t.Fatalf("err %v, want go list at %s: …", err, broken)
 	}
@@ -140,7 +140,7 @@ func TestLoadRevisionSideGoListFailure(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, src("go.mod", tinyModule, "p/a.go", "package p\nfunc {"))
 	rev := gitIn(t, dir, "rev-parse", "HEAD")
-	_, _, err := loadRevisionSide(dir, rev, token.NewFileSet())
+	_, _, _, err := loadRevisionSide(dir, rev, token.NewFileSet())
 	if err == nil {
 		t.Fatal("want a go list error, got none")
 	}
@@ -148,7 +148,7 @@ func TestLoadRevisionSideGoListFailure(t *testing.T) {
 	if msg := err.Error(); !strings.HasPrefix(msg, prefix) || len(msg) == len(prefix) || strings.Contains(msg, "\n") {
 		t.Errorf("err %q, want %q and go list's first stderr line", msg, prefix)
 	}
-	if _, _, err := loadRevisionSide(dir, "no-such-rev", token.NewFileSet()); err == nil ||
+	if _, _, _, err := loadRevisionSide(dir, "no-such-rev", token.NewFileSet()); err == nil ||
 		!strings.HasPrefix(err.Error(), "git rev-parse --verify no-such-rev^{commit}: ") {
 		t.Errorf("err %v, want git rev-parse --verify no-such-rev^{commit}: …", err)
 	}

@@ -132,8 +132,8 @@ func checkSide(s side, fset *token.FileSet) (*checkedSide, error) {
 	return c, nil
 }
 
-// resolve is the variant an import path of the unit names: its importMap entry, else the path itself.
-func (u unit) resolve(importPath string) string {
+// resolveImport is the variant an import path of the unit names: its importMap entry, else the path itself.
+func (u unit) resolveImport(importPath string) string {
 	if v, ok := u.importMap[importPath]; ok {
 		return v
 	}
@@ -194,8 +194,8 @@ func moduleImports(u unit, files map[string]*ast.File, index map[string]int) ([]
 			if err != nil {
 				return nil, fmt.Errorf("type-check %s: %s: import path %s: %w", u.variant, name, spec.Path.Value, err)
 			}
-			if _, ok := index[u.resolve(p)]; ok {
-				deps[u.resolve(p)] = true
+			if _, ok := index[u.resolveImport(p)]; ok {
+				deps[u.resolveImport(p)] = true
 			}
 		}
 	}
@@ -211,7 +211,7 @@ type unitImporter struct {
 
 // Import returns the package an import path of the unit names; the external importer is asked for the resolved path.
 func (im unitImporter) Import(importPath string) (*types.Package, error) {
-	v := unit{importMap: im.importMap}.resolve(importPath)
+	v := unit{importMap: im.importMap}.resolveImport(importPath)
 	if pkg, ok := im.checked[v]; ok {
 		return pkg, nil
 	}
@@ -320,7 +320,7 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	if err != nil {
 		return verdict{}, renamedSides{}, err
 	}
-	targets, refused := bc.resolve(m)
+	targets, refused := bc.resolveTargets(m)
 	spellings := newSpellings(targets, m)
 	refused = append(refused, scopeRefusals(bc, m, targets, spellings)...)
 	linkRefused, linked := linkRefusals(bc, ac, m, targets, spellings)
@@ -370,14 +370,15 @@ func judgeOtherFiles(before, after side, m *renameMap) otherFilesJudgement {
 	}
 	j := otherFilesJudgement{refused: unpairedPaths(before.changed, after.changed, m, mapPath)}
 	for _, p := range changed {
-		j.judge(p, changedFileRule(p, m, mapPath), before, after, m)
+		j.judgeChangedPath(p, changedFileRule(p, m, mapPath), before, after, m)
 	}
 	return j
 }
 
-// judge examines one changed path by its kind.
-func (j *otherFilesJudgement) judge(p string, kind changedFileKind, before, after side, m *renameMap) {
-	if kind == changedFileGoCompare || kind == changedFileTheMap || !j.loaded(p, before, after) || j.uncompared(p, kind) {
+// judgeChangedPath examines one changed path by its kind.
+func (j *otherFilesJudgement) judgeChangedPath(p string, kind changedFileKind, before, after side, m *renameMap) {
+	if kind == changedFileGoCompare || kind == changedFileTheMap || !j.hasLoadedBytes(p, before, after) ||
+		j.judgeWithoutComparing(p, kind) {
 		return
 	}
 	_, inBefore := before.files[p]
@@ -407,9 +408,9 @@ func compareOtherFile(p string, kind changedFileKind, before, after side, m *ren
 	return compareRuleT(p, beforeBytes, afterBytes, m)
 }
 
-// uncompared records the kinds judged without comparing bytes here (a read line or a refusal) and reports whether
-// kind was one; rules T, J and N are not. Rule G's file is compared by compareGolden, rule R's by the adapter.
-func (j *otherFilesJudgement) uncompared(p string, kind changedFileKind) bool {
+// judgeWithoutComparing records the kinds judged without comparing bytes here (a read line or a refusal) and reports
+// whether kind was one; rules T, J and N are not. Rule G's file is compared by compareGolden, rule R's by the adapter.
+func (j *otherFilesJudgement) judgeWithoutComparing(p string, kind changedFileKind) bool {
 	switch kind {
 	case changedFileReadByReviewers:
 		j.read = append(j.read, "read by the reviewers: "+p)
@@ -424,8 +425,9 @@ func (j *otherFilesJudgement) uncompared(p string, kind changedFileKind) bool {
 	return true
 }
 
-// loaded reports whether p's bytes are in each side's files where the side tracks it; a missing side is refused.
-func (j *otherFilesJudgement) loaded(p string, before, after side) bool {
+// hasLoadedBytes reports whether p's bytes are in each side's files where the side tracks it; a missing side is
+// refused.
+func (j *otherFilesJudgement) hasLoadedBytes(p string, before, after side) bool {
 	ok := true
 	for _, s := range []struct {
 		name  string

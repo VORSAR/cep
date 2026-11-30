@@ -17,7 +17,7 @@ func netObjects(body []byte) []*jsonObject {
 		return nil
 	}
 	var nets []*jsonObject
-	for _, n := range top.list("nets") {
+	for _, n := range top.listAt("nets") {
 		if net, ok := n.(*jsonObject); ok {
 			nets = append(nets, net)
 		}
@@ -35,12 +35,12 @@ func keptNetOccurrence(seg leftoverSegment, nd leftoverNeedle, at int, beforeNet
 	}
 	beforeValue := netFieldValue(beforeNets, seg.net, seg.field)
 	occurrences := wordOccurrences(beforeValue, nd.text)
-	if len(words(beforeValue)) != len(words(seg.text)) {
+	if len(splitWords(beforeValue)) != len(splitWords(seg.text)) {
 		return -1
 	}
 	for i, k := range m.kept {
 		if k.file == netsFile && k.net == seg.net && k.field == seg.field && k.index < len(occurrences) &&
-			len(words(beforeValue[:occurrences[k.index]])) == len(words(seg.text[:at])) {
+			len(splitWords(beforeValue[:occurrences[k.index]])) == len(splitWords(seg.text[:at])) {
 			return i
 		}
 	}
@@ -50,8 +50,8 @@ func keptNetOccurrence(seg leftoverSegment, nd leftoverNeedle, at int, beforeNet
 // netFieldValue is a net's field in gate/nets.json's bytes, line breaks read as spaces; "" when absent.
 func netFieldValue(body []byte, net, field string) string {
 	for _, n := range netObjects(body) {
-		if n.str("id") == net {
-			return strings.ReplaceAll(n.str(field), "\n", " ")
+		if n.stringAt("id") == net {
+			return strings.ReplaceAll(n.stringAt(field), "\n", " ")
 		}
 	}
 	return ""

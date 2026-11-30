@@ -21,7 +21,7 @@ func checkRuleJ(t *testing.T, path, before, after string, m *renameMap, wantDiff
 func admStreamMap(edits ...lawEdit) *renameMap {
 	return &renameMap{
 		goNames: []goRename{{pkg: "github.com/vorsar/cep/internal/plan", object: "state.admStream",
-			path: parseObject("state.admStream"), to: "admitStream"}},
+			path: parseObjectPath("state.admStream"), to: "admitStream"}},
 		edits: edits,
 	}
 }

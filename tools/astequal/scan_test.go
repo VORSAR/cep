@@ -32,7 +32,7 @@ func (w leftoverWorld) scan(t *testing.T) (report, refused, checked []string) {
 	if err != nil {
 		t.Fatalf("loadMap: %v", err)
 	}
-	targets, resolveRefused := bc.resolve(m)
+	targets, resolveRefused := bc.resolveTargets(m)
 	if len(resolveRefused) > 0 {
 		t.Fatalf("resolve: %q", resolveRefused)
 	}

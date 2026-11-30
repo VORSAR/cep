@@ -15,7 +15,7 @@ func runTokenCases(t *testing.T, cases []tokenCase) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			reason, ok := tokenRule(c.before, c.after, c.pairs)
+			reason, ok := applyTokenRule(c.before, c.after, c.pairs)
 			if wantOK := c.reason == ""; ok != wantOK || reason != c.reason {
 				t.Fatalf("tokenRule(%q, %q) = (%q, %v), want (%q, %v)",
 					c.before, c.after, reason, ok, c.reason, wantOK)

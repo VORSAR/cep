@@ -125,3 +125,28 @@ func TestCompareCanonCountsAndDiffers(t *testing.T) {
 		t.Errorf("compareCanon(b, b) = %q, %d; want no keys, 4", differ, decls)
 	}
 }
+
+// TestUniqueDeclKey: a declaration's key is "<context>: <key>" while that is free, else the first free
+// "<context>: <key>#dup<n>" counting n from 2; a taken suffixed key moves it on to the next n.
+func TestUniqueDeclKey(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		taken []string
+		want  string
+	}{
+		"free":                  {nil, "dir: func F"},
+		"taken once":            {[]string{"dir: func F"}, "dir: func F#dup2"},
+		"taken twice":           {[]string{"dir: func F", "dir: func F#dup2"}, "dir: func F#dup3"},
+		"another context taken": {[]string{"other: func F"}, "dir: func F"},
+		"another key taken":     {[]string{"dir: func G"}, "dir: func F"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			isTaken := func(key string) bool { return slices.Contains(c.taken, key) }
+			if got := uniqueDeclKey("dir", "func F", isTaken); got != c.want {
+				t.Errorf("uniqueDeclKey = %q, want %q", got, c.want)
+			}
+		})
+	}
+}

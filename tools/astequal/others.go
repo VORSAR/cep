@@ -297,7 +297,7 @@ func locateLiteral(i int, edit literalEdit, before []byte) (int, string) {
 
 // literalTokenRefusal applies the token rule to the text between the literal's quotes.
 func literalTokenRefusal(i int, edit literalEdit, m *renameMap) string {
-	reason, ok := tokenRule(betweenQuotes(edit.from), betweenQuotes(edit.to), renamePairs(m))
+	reason, ok := applyTokenRule(betweenQuotes(edit.from), betweenQuotes(edit.to), renamePairs(m))
 	if ok {
 		return ""
 	}
@@ -323,10 +323,10 @@ func renamePairs(m *renameMap) map[string][]string {
 		}
 	}
 	for _, e := range m.goNames {
-		add(e.path.last(), e.to)
+		add(e.path.lastName(), e.to)
 	}
 	for _, e := range m.pyNames {
-		add(e.path.last(), e.to)
+		add(e.path.lastName(), e.to)
 	}
 	for _, move := range m.files {
 		if strings.HasSuffix(move.from, ".py") {

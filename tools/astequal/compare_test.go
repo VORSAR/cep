@@ -12,7 +12,7 @@ func goRenamesOfP(renames ...string) *renameMap {
 	m := &renameMap{}
 	for i := 0; i < len(renames); i += 2 {
 		object := renames[i]
-		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObject(object), to: renames[i+1]})
+		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: object, path: parseObjectPath(object), to: renames[i+1]})
 	}
 	return m
 }
@@ -360,8 +360,8 @@ func TestRenamedLiteralInFileNotCompiledBeforeRefused(t *testing.T) {
 // renamedGoldenSides are p/p.go's twoStructs with Alpha renamed to Gamma, each side holding api/exports.golden as
 // given.
 func renamedGoldenSides(beforeGolden, afterGolden string) (before, after []string) {
-	return []string{"p/p.go", twoStructs, goldenFile, beforeGolden},
-		[]string{"p/p.go", strings.Replace(twoStructs, "Alpha", "Gamma", 1), goldenFile, afterGolden}
+	return []string{"p/p.go", twoStructs, goldenPath, beforeGolden},
+		[]string{"p/p.go", strings.Replace(twoStructs, "Alpha", "Gamma", 1), goldenPath, afterGolden}
 }
 
 // TestRenamedGoldenProjectedEqual is design note §6's public rename with the golden updated: rule G projects the

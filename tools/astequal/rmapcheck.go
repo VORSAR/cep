@@ -11,16 +11,16 @@ import (
 	"unicode/utf8"
 )
 
-// checkSomething is rule 5.
-func checkSomething(m *renameMap) string {
+// nothingToRenameRefusal is rule 5.
+func nothingToRenameRefusal(m *renameMap) string {
 	if len(m.goNames)+len(m.pyNames)+len(m.files)+len(m.packages) == 0 {
 		return "nothing to rename"
 	}
 	return ""
 }
 
-// checkLanguage is rule 6; a files entry's language is its from path's.
-func checkLanguage(m *renameMap) string {
+// languageRefusal is rule 6; a files entry's language is its from path's.
+func languageRefusal(m *renameMap) string {
 	isGo := len(m.goNames) > 0 || len(m.packages) > 0
 	isPy := len(m.pyNames) > 0
 	for _, f := range m.files {
@@ -38,22 +38,22 @@ func checkLanguage(m *renameMap) string {
 	return ""
 }
 
-// checkIdentifiers is rule 7.
-func checkIdentifiers(m *renameMap) string {
+// identifiersRefusal is rule 7.
+func identifiersRefusal(m *renameMap) string {
 	for i, e := range m.goNames {
-		if msg := checkNames(e.path, e.to, isGoIdentifier); msg != "" {
+		if msg := namesRefusal(e.path, e.to, isGoIdentifier); msg != "" {
 			return fmt.Sprintf("go[%d]: %s", i, msg)
 		}
 	}
 	for i, e := range m.pyNames {
-		if msg := checkNames(e.path, e.to, isPyIdentifier); msg != "" {
+		if msg := namesRefusal(e.path, e.to, isPyIdentifier); msg != "" {
 			return fmt.Sprintf("py[%d]: %s", i, msg)
 		}
 	}
 	return ""
 }
 
-func checkNames(p objectPath, to string, isIdent func(string) bool) string {
+func namesRefusal(p objectPath, to string, isIdent func(string) bool) string {
 	if s, bad := firstNonIdentifier(p.scope, isIdent); bad {
 		return fmt.Sprintf("%q is not an identifier", s)
 	}
@@ -105,15 +105,15 @@ func isPyKeyword(s string) bool {
 	return false
 }
 
-// checkNoOp is rule 8.
-func checkNoOp(m *renameMap) string {
+// noOpRefusal is rule 8.
+func noOpRefusal(m *renameMap) string {
 	for i, e := range m.goNames {
-		if e.to == e.path.last() {
+		if e.to == e.path.lastName() {
 			return fmt.Sprintf("go[%d]: %q renames nothing", i, e.to)
 		}
 	}
 	for i, e := range m.pyNames {
-		if e.to == e.path.last() {
+		if e.to == e.path.lastName() {
 			return fmt.Sprintf("py[%d]: %q renames nothing", i, e.to)
 		}
 	}
@@ -123,8 +123,8 @@ func checkNoOp(m *renameMap) string {
 // renameKey is one entry's (owner, object, to) for rule 9.
 type renameKey struct{ owner, object, to string }
 
-// checkOneToOne is rule 9.
-func checkOneToOne(m *renameMap) string {
+// oneToOneRefusal is rule 9.
+func oneToOneRefusal(m *renameMap) string {
 	goKeys := make([]renameKey, 0, len(m.goNames))
 	for _, e := range m.goNames {
 		goKeys = append(goKeys, renameKey{e.pkg, e.object, e.to})
@@ -133,10 +133,10 @@ func checkOneToOne(m *renameMap) string {
 	for _, e := range m.pyNames {
 		pyKeys = append(pyKeys, renameKey{e.module, e.object, e.to})
 	}
-	return cmp.Or(oneToOne("go", goKeys), oneToOne("py", pyKeys))
+	return cmp.Or(listOneToOneRefusal("go", goKeys), listOneToOneRefusal("py", pyKeys))
 }
 
-func oneToOne(list string, keys []renameKey) string {
+func listOneToOneRefusal(list string, keys []renameKey) string {
 	objects := map[[2]string]bool{}
 	targets := map[renameKey]bool{}
 	for i, k := range keys {
@@ -166,8 +166,8 @@ func parentOf(object string) string {
 	return object[:i]
 }
 
-// checkExportedness is rule 10 (Go only; a #local is skipped).
-func checkExportedness(m *renameMap) string {
+// exportednessRefusal is rule 10 (Go only; a #local is skipped).
+func exportednessRefusal(m *renameMap) string {
 	for i, e := range m.goNames {
 		if msg := exportedness(e); msg != "" {
 			return fmt.Sprintf("go[%d]: %s", i, msg)
@@ -180,7 +180,7 @@ func exportedness(e goRename) string {
 	if e.path.hasLocal {
 		return ""
 	}
-	oldExported, toExported := isExported(e.path.last()), isExported(e.to)
+	oldExported, toExported := isExported(e.path.lastName()), isExported(e.to)
 	switch {
 	case !e.unexport && oldExported && !toExported:
 		return fmt.Sprintf("%s → %s unexports; flag it \"unexport\": true", e.object, e.to)
@@ -197,8 +197,8 @@ func isExported(s string) bool {
 	return unicode.IsUpper(r)
 }
 
-// cleanPath reports whether p is repo-relative and /-separated with no empty, . or .. element.
-func cleanPath(p string) bool {
+// isCleanPath reports whether p is repo-relative and /-separated with no empty, . or .. element.
+func isCleanPath(p string) bool {
 	for elem := range strings.SplitSeq(p, "/") {
 		if elem == "" || elem == "." || elem == ".." {
 			return false
@@ -207,24 +207,24 @@ func cleanPath(p string) bool {
 	return true
 }
 
-func notClean(at, p string) string {
+func notCleanRefusal(at, p string) string {
 	return fmt.Sprintf("%s: %q is not a clean repo-relative path", at, p)
 }
 
-// checkPaths is rule 11.
-func checkPaths(m *renameMap) string {
-	return cmp.Or(checkFiles(m.files), checkPackages(m.packages), checkFilePaths(m), checkChecked(m.checked),
-		checkScan(m.scan), checkKept(m.kept))
+// pathsRefusal is rule 11.
+func pathsRefusal(m *renameMap) string {
+	return cmp.Or(filesRefusal(m.files), packagesRefusal(m.packages), filePathsRefusal(m), checkedRefusal(m.checked),
+		scanRefusal(m.scan), keptRefusal(m.kept))
 }
 
-func checkFiles(files []pathMove) string {
+func filesRefusal(files []pathMove) string {
 	for i, f := range files {
 		at := fmt.Sprintf("files[%d]", i)
 		switch {
-		case !cleanPath(f.from):
-			return notClean(at, f.from)
-		case !cleanPath(f.to):
-			return notClean(at, f.to)
+		case !isCleanPath(f.from):
+			return notCleanRefusal(at, f.from)
+		case !isCleanPath(f.to):
+			return notCleanRefusal(at, f.to)
 		case f.from == f.to:
 			return at + ": from and to are the same"
 		case path.Ext(f.from) != path.Ext(f.to):
@@ -236,14 +236,14 @@ func checkFiles(files []pathMove) string {
 	return ""
 }
 
-func checkPackages(packages []pathMove) string {
+func packagesRefusal(packages []pathMove) string {
 	for i, p := range packages {
 		at := fmt.Sprintf("packages[%d]", i)
 		switch {
-		case !cleanPath(p.from):
-			return notClean(at, p.from)
-		case !cleanPath(p.to):
-			return notClean(at, p.to)
+		case !isCleanPath(p.from):
+			return notCleanRefusal(at, p.from)
+		case !isCleanPath(p.to):
+			return notCleanRefusal(at, p.to)
 		case p.from == p.to:
 			return at + ": from and to are the same"
 		case strings.HasPrefix(p.to, p.from+"/") || strings.HasPrefix(p.from, p.to+"/"):
@@ -253,28 +253,28 @@ func checkPackages(packages []pathMove) string {
 	return ""
 }
 
-// checkFilePaths checks literals[].file and text[].file before '#'.
-func checkFilePaths(m *renameMap) string {
+// filePathsRefusal refuses an unclean literals[].file, or text[].file before '#'.
+func filePathsRefusal(m *renameMap) string {
 	for i, l := range m.literals {
-		if !cleanPath(l.file) {
-			return notClean(fmt.Sprintf("literals[%d]", i), l.file)
+		if !isCleanPath(l.file) {
+			return notCleanRefusal(fmt.Sprintf("literals[%d]", i), l.file)
 		}
 	}
 	for i, t := range m.text {
-		if file, _, _ := strings.Cut(t.file, "#"); !cleanPath(file) {
-			return notClean(fmt.Sprintf("text[%d]", i), file)
+		if file, _, _ := strings.Cut(t.file, "#"); !isCleanPath(file) {
+			return notCleanRefusal(fmt.Sprintf("text[%d]", i), file)
 		}
 	}
 	return ""
 }
 
-func checkChecked(checked []string) string {
+func checkedRefusal(checked []string) string {
 	seen := map[string]bool{}
 	for i, p := range checked {
 		at := fmt.Sprintf("checked[%d]", i)
 		switch {
-		case !cleanPath(p):
-			return notClean(at, p)
+		case !isCleanPath(p):
+			return notCleanRefusal(at, p)
 		case seen[p]:
 			return fmt.Sprintf("checked: %q listed twice", p)
 		case !strings.HasSuffix(p, ".md") && !strings.HasPrefix(p, "docs/sprints/") &&
@@ -286,11 +286,11 @@ func checkChecked(checked []string) string {
 	return ""
 }
 
-func checkScan(scan []string) string {
+func scanRefusal(scan []string) string {
 	seen := map[string]bool{}
 	for i, p := range scan {
-		if !cleanPath(p) {
-			return notClean(fmt.Sprintf("scan[%d]", i), p)
+		if !isCleanPath(p) {
+			return notCleanRefusal(fmt.Sprintf("scan[%d]", i), p)
 		}
 		if seen[p] {
 			return fmt.Sprintf("scan: %q listed twice", p)
@@ -303,7 +303,7 @@ func checkScan(scan []string) string {
 // keptFields are the gate/nets.json fields a kept entry may name.
 var keptFields = []string{"find", "replace", "patch", "guards", "test", "subtest", "py", "file", "pkg"}
 
-func checkKept(kept []keptString) string {
+func keptRefusal(kept []keptString) string {
 	seen := map[keptString]bool{}
 	for i, k := range kept {
 		at := fmt.Sprintf("kept[%d]", i)
@@ -325,8 +325,8 @@ func checkKept(kept []keptString) string {
 	return ""
 }
 
-// checkLiterals is rule 12's literals part.
-func checkLiterals(m *renameMap) string {
+// literalsRefusal is rule 12's literals part.
+func literalsRefusal(m *renameMap) string {
 	type literalKey struct {
 		file string
 		line int
@@ -357,10 +357,10 @@ var lawFiles = []string{netsFile, "gate/law.json", "gate/registry.json", "tools/
 // editableFields are the gate/nets.json fields a rename may edit.
 var editableFields = []string{"find", "replace", "patch", "file", "pkg", "guards"}
 
-// checkEdits is rule 12's edits part.
-func checkEdits(m *renameMap) string {
+// editsRefusal is rule 12's edits part.
+func editsRefusal(m *renameMap) string {
 	for i, e := range m.edits {
-		if msg := checkEdit(e); msg != "" {
+		if msg := editRefusal(e); msg != "" {
 			return fmt.Sprintf("edits[%d]: %s", i, msg)
 		}
 	}
@@ -371,7 +371,7 @@ func (e lawEdit) namesNetField() bool { return e.hasNet && e.hasField && !e.hasP
 
 func (e lawEdit) namesPointer() bool { return e.hasPointer && !e.hasNet && !e.hasField }
 
-// editTarget checks an edit's file and the keys that locate the edited string in it.
+// editTarget is the refusal of an edit's file and of the keys that locate the edited string in it.
 func editTarget(e lawEdit) string {
 	nets := e.file == netsFile
 	switch {
@@ -387,7 +387,7 @@ func editTarget(e lawEdit) string {
 	return ""
 }
 
-func checkEdit(e lawEdit) string {
+func editRefusal(e lawEdit) string {
 	if msg := editTarget(e); msg != "" {
 		return msg
 	}
@@ -400,8 +400,8 @@ func checkEdit(e lawEdit) string {
 	return ""
 }
 
-// checkText is rule 13.
-func checkText(m *renameMap) string {
+// textRefusal is rule 13.
+func textRefusal(m *renameMap) string {
 	for i, t := range m.text {
 		at := fmt.Sprintf("text[%d]", i)
 		switch {

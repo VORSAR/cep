@@ -46,14 +46,14 @@ func leftoverNeedles(before *checkedSide, beforeSide side, m *renameMap, targets
 	}
 	for _, tg := range targets {
 		g := m.goNames[tg.entry]
-		old := g.path.last()
+		old := g.path.lastName()
 		for _, q := range qualifiedSpellings(tg.obj, g.path) {
 			needles = append(needles, leftoverNeedle{text: q, kind: leftoverQualified})
 		}
 		others := otherDeclarations(before, beforeSide.files, old, own)
 		bare := leftoverNeedle{text: old, kind: leftoverString}
 		if g.path.hasLocal {
-			_, bare.localFile = funcDecl(before.files, before.unitsOf(g.pkg), g.path.scope)
+			_, bare.localFile = findFuncDecl(before.files, before.unitsOf(g.pkg), g.path.scope)
 		}
 		if others == 0 {
 			bare.kind = leftoverDistinctive
@@ -116,7 +116,7 @@ func otherDeclarations(before *checkedSide, beforeFiles map[string][]byte, old s
 // typedOtherDeclarations adds to others each declaration other than own's objects that an identifier spelled old in
 // the type-checked Go file name resolves to: its objectID, its directory's package for the package clause.
 func typedOtherDeclarations(before *checkedSide, name, old string, own, others map[string]bool) {
-	f, info := before.files[name], before.infoFor(name)
+	f, info := before.files[name], before.typeInfoOfFile(name)
 	ast.Inspect(f, func(n ast.Node) bool {
 		id, ok := n.(*ast.Ident)
 		if !ok || id.Name != old {
@@ -348,7 +348,7 @@ func netField(pointer string, nets []*jsonObject) (net, field string) {
 		return "", ""
 	}
 	if i, err := strconv.Atoi(parts[2]); err == nil && i < len(nets) {
-		return nets[i].str("id"), parts[3]
+		return nets[i].stringAt("id"), parts[3]
 	}
 	return "", ""
 }
@@ -459,7 +459,7 @@ func wordOccurrences(s, needle string) []int {
 	return at
 }
 
-// words are the maximal runs of word bytes in s.
-func words(s string) []string {
+// splitWords returns the maximal runs of word bytes in s.
+func splitWords(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return r > 0x7f || !isWordByte(byte(r)) })
 }

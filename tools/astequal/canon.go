@@ -53,22 +53,33 @@ type sideState struct {
 // canonical maps "<file context>: <key>" to the declaration's canonical text for every file in files, and
 // "<package dir>: package" to the directory's file heads.
 func canonical(files map[string][]byte) (map[string]string, error) {
-	side := &sideState{
-		out: map[string]string{}, states: map[string]*pkgState{},
-		heads: map[string]map[string]bool{}, imports: map[string]map[string]bool{},
-	}
+	side := newSideState()
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		if err := side.file(name, files[name]); err != nil {
 			return nil, err
 		}
 	}
+	return side.finishedForm(), nil
+}
+
+// newSideState is an empty side, ready to key files.
+func newSideState() *sideState {
+	return &sideState{
+		out: map[string]string{}, states: map[string]*pkgState{},
+		heads: map[string]map[string]bool{}, imports: map[string]map[string]bool{},
+	}
+}
+
+// finishedForm is the side's canonical form once every file is keyed: each directory's heads and each import key's
+// texts joined in sorted order beside the declarations.
+func (side *sideState) finishedForm() map[string]string {
 	for dir, h := range side.heads {
 		side.out[dir+headKey] = strings.Join(slices.Sorted(maps.Keys(h)), "\n")
 	}
 	for key, texts := range side.imports {
 		side.out[key] = strings.Join(slices.Sorted(maps.Keys(texts)), "\n")
 	}
-	return side.out, nil
+	return side.out
 }
 
 // fileContext is the part of a declaration's key its file decides: the directory, then, when any is set, the
@@ -171,27 +182,32 @@ func (side *sideState) parsed(name string, fset *token.FileSet, file *ast.File, 
 	for _, decl := range file.Decls {
 		items = append(items, declItems(decl, st)...)
 	}
+	isKeyed := func(key string) bool { _, keyed := side.out[key]; return keyed }
 	prev := token.NoPos
 	for _, it := range items {
 		text := directivesBefore(directives, prev, it.pos) + it.text
 		prev = it.pos
-		key := ctx + ": " + it.key
 		if it.isImport {
-			side.addImport(key, text)
+			side.addImport(ctx+": "+it.key, text)
 			continue
 		}
-		for n := 2; ; n++ {
-			if _, dup := side.out[key]; !dup {
-				break
-			}
-			key = ctx + ": " + it.key + "#dup" + strconv.Itoa(n)
-		}
-		side.out[key] = text
+		side.out[uniqueDeclKey(ctx, it.key, isKeyed)] = text
 	}
 	end := token.Pos(fset.File(file.Pos()).Base() + size + 1)
 	if trailing := directivesBefore(directives, prev, end); trailing != "" {
 		heads["trailing "+trailing] = true
 	}
+}
+
+// uniqueDeclKey is a declaration's key in context ctx: "<ctx>: <key>", or, when taken says that is already keyed,
+// "<ctx>: <key>#dup<n>" for the least n from 2 not taken. sideState.parsed and rewrittenSide.indexDecls key by it, so
+// the two agree on every duplicate.
+func uniqueDeclKey(ctx, key string, taken func(string) bool) string {
+	unique := ctx + ": " + key
+	for n := 2; taken(unique); n++ {
+		unique = ctx + ": " + key + "#dup" + strconv.Itoa(n)
+	}
+	return unique
 }
 
 // addImport adds one import's text to its key's set: two files of one context that import one package count once.

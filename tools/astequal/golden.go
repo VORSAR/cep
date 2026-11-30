@@ -138,7 +138,7 @@ func (c *checkedSide) goldenFileCopy(name string, spellings map[string]string) (
 	if len(from) != len(to) {
 		return nil, fmt.Errorf("golden: the copy of %s has %d identifiers, the file %d", name, len(to), len(from))
 	}
-	info := c.infoFor(name)
+	info := c.typeInfoOfFile(name)
 	for i, id := range from {
 		obj := info.Defs[id]
 		if obj == nil {

@@ -7,7 +7,6 @@ import (
 	"go/constant"
 	"go/types"
 	"maps"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,8 +50,9 @@ func reflectiveRefusals(before *checkedSide, module string, m *renameMap, target
 	return lines
 }
 
-// readByName is the refusal "go[<i>]: <key> is read by name by <consumer> (<where>)"; where "" drops the parenthesis.
-func readByName(m *renameMap, tg target, consumer, where string) reflectiveRefusal {
+// readByNameRefusal is the refusal "go[<i>]: <key> is read by name by <consumer> (<where>)"; where "" drops the
+// parenthesis.
+func readByNameRefusal(m *renameMap, tg target, consumer, where string) reflectiveRefusal {
 	g := m.goNames[tg.entry]
 	line := fmt.Sprintf("go[%d]: %s.%s is read by name by %s", tg.entry, g.pkg, g.object, consumer)
 	if where != "" {
@@ -87,7 +87,7 @@ func (c *checkedSide) encodedFieldRefusals(cu checkedUnit, m *renameMap, byID ma
 		return nil
 	}
 	var found []reflectiveRefusal
-	for _, rs := range unitTypeWalk(cu).structs {
+	for _, rs := range walkUnitStructs(cu).structs {
 		for i := range rs.st.NumFields() {
 			f := rs.st.Field(i)
 			untagged := untaggedEncodings(f, rs.st.Tag(i), encodings)
@@ -132,7 +132,8 @@ func untaggedEncodings(f *types.Var, tag string, encodings []string) []string {
 	var untagged []string
 	for _, enc := range encodings {
 		key, _ := encodingTagKey(enc)
-		name, _, _ := strings.Cut(reflect.StructTag(tag).Get(key), ",")
+		tagged, _ := lookupStructTag(tag, key)
+		name, _, _ := strings.Cut(tagged, ",")
 		if key == "" || name == "" {
 			untagged = append(untagged, enc)
 		}
@@ -154,8 +155,8 @@ type referencedStruct struct {
 	name string
 }
 
-// unitTypeWalk walks every type the unit references (expressions, declarations, signatures), in first-reached order.
-func unitTypeWalk(cu checkedUnit) *referencedStructWalk {
+// walkUnitStructs walks every type the unit references (expressions, declarations, signatures), in first-reached order.
+func walkUnitStructs(cu checkedUnit) *referencedStructWalk {
 	walk := &referencedStructWalk{seen: map[types.Type]bool{}}
 	for _, expr := range sortedExprs(cu) {
 		walk.add(cu.info.Types[expr].Type, "")
@@ -166,8 +167,8 @@ func unitTypeWalk(cu checkedUnit) *referencedStructWalk {
 	return walk
 }
 
-// typeWalk walks t and every type it reaches.
-func typeWalk(t types.Type) *referencedStructWalk {
+// walkTypeStructs walks t and every type it reaches.
+func walkTypeStructs(t types.Type) *referencedStructWalk {
 	walk := &referencedStructWalk{seen: map[types.Type]bool{}}
 	walk.add(t, "")
 	return walk
@@ -285,15 +286,15 @@ func (c *checkedSide) fmtRefusals(cu checkedUnit, m *renameMap, byID map[string]
 				continue
 			}
 			for _, pa := range fmtPrintedArgs(cu.info, call) {
-				walk := typeWalk(cu.info.Types[pa.expr].Type)
+				walk := walkTypeStructs(cu.info.Types[pa.expr].Type)
 				if walk.reachesInterface {
-					unitWide = cmp.Or(unitWide, unitTypeWalk(cu))
+					unitWide = cmp.Or(unitWide, walkUnitStructs(cu))
 					walk = unitWide
 				}
 				pos := c.fset.Position(pa.expr.Pos())
 				for _, id := range c.nameIDs(walk, pa.fields, pa.typeNames) {
 					for _, tg := range byID[id] {
-						found = append(found, readByName(m, tg, "fmt", fmt.Sprintf("%s:%d", pos.Filename, pos.Line)))
+						found = append(found, readByNameRefusal(m, tg, "fmt", fmt.Sprintf("%s:%d", pos.Filename, pos.Line)))
 					}
 				}
 			}
@@ -342,7 +343,7 @@ func fmtPrintedArgs(info *types.Info, call *ast.CallExpr) []printedArg {
 		if call.Ellipsis.IsValid() {
 			i = min(i, len(args)-1)
 		}
-		if fields, typeNames := v.names(); i >= 0 && i < len(args) {
+		if fields, typeNames := v.printsNames(); i >= 0 && i < len(args) {
 			printed = append(printed, printedArg{expr: args[i], fields: fields, typeNames: typeNames})
 		}
 	}
@@ -356,8 +357,8 @@ type fmtVerb struct {
 	index int
 }
 
-// names reports whether the directive prints field names (%+v, %#v) and type names (%T, %#v).
-func (v fmtVerb) names() (fields, typeNames bool) {
+// printsNames reports whether the directive prints field names (%+v, %#v) and type names (%T, %#v).
+func (v fmtVerb) printsNames() (fields, typeNames bool) {
 	sharp := strings.Contains(v.flags, "#")
 	return v.verb == 'v' && (sharp || strings.Contains(v.flags, "+")), v.verb == 'T' || v.verb == 'v' && sharp
 }
@@ -436,14 +437,15 @@ func (c *checkedSide) reflectiveImportRefusals(cu checkedUnit, m *renameMap, tar
 		pos := c.fset.Position(spec.Pos())
 		for _, tg := range targets {
 			if referred[tg.id] {
-				found = append(found, readByName(m, tg, p, fmt.Sprintf("%s:%d", pos.Filename, pos.Line)))
+				found = append(found, readByNameRefusal(m, tg, p, fmt.Sprintf("%s:%d", pos.Filename, pos.Line)))
 			}
 		}
 	}
 	return found
 }
 
-// canonicalEncoderRefusals refuses a field of a type reachable from <module>/internal/model.App (§2.11, typeWalk).
+// canonicalEncoderRefusals refuses a field of a type reachable from <module>/internal/model.App (§2.11,
+// walkTypeStructs).
 func (c *checkedSide) canonicalEncoderRefusals(production []checkedUnit, module string, m *renameMap,
 	byID map[string][]target) []reflectiveRefusal {
 	app, ok := productionScope(production, module+"/internal/model").Lookup("App").(*types.TypeName)
@@ -451,9 +453,9 @@ func (c *checkedSide) canonicalEncoderRefusals(production []checkedUnit, module 
 		return nil
 	}
 	var found []reflectiveRefusal
-	for _, id := range c.nameIDs(typeWalk(app.Type()), true, false) {
+	for _, id := range c.nameIDs(walkTypeStructs(app.Type()), true, false) {
 		for _, tg := range byID[id] {
-			found = append(found, readByName(m, tg, "the canonical encoder", "internal/model/canonical.go"))
+			found = append(found, readByNameRefusal(m, tg, "the canonical encoder", "internal/model/canonical.go"))
 		}
 	}
 	return found
@@ -479,7 +481,7 @@ func (c *checkedSide) participleRefusals(production []checkedUnit, module string
 	for _, tg := range targets {
 		field, ok := grammarFields[tg.id]
 		if ok && (slices.Contains(filled, field) || slices.Contains(filled, m.goNames[tg.entry].to)) {
-			found = append(found, readByName(m, tg, "participle", ""))
+			found = append(found, readByNameRefusal(m, tg, "participle", ""))
 		}
 	}
 	return found
@@ -488,7 +490,7 @@ func (c *checkedSide) participleRefusals(production []checkedUnit, module string
 // hasParserTag reports whether a field of st carries a parser tag.
 func hasParserTag(st *types.Struct) bool {
 	for i := range st.NumFields() {
-		if _, ok := reflect.StructTag(st.Tag(i)).Lookup("parser"); ok {
+		if _, ok := lookupStructTag(st.Tag(i), "parser"); ok {
 			return true
 		}
 	}
