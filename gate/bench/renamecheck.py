@@ -1679,10 +1679,19 @@ class Verdict:
     read: tuple[str, ...] = ()  # "read by the reviewers: <path>": each changed .md file (§2.9)
 
 
-def compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap, changed: frozenset[str]) -> Verdict:
+def compare(
+    before: dict[str, str],
+    after: dict[str, str],
+    rmap: RenameMap,
+    changed: frozenset[str],
+    *,
+    leftover_scan: bool = True,
+) -> Verdict:
     """The Python proof's verdict on one rename commit (§3.1): before/after map a repo-relative path to its text,
     changed is every path that differs. Refused (every refusal, nothing compared) or the differences, module by module
-    in canonical form; else the counts."""
+    in canonical form; else, when nothing differs, the leftover scan (§2.10) over the after side's non-.py texts: its
+    refusals, or its printed lines (checked) and the counts. Rule N's mutant compare (tie 2) passes leftover_scan
+    False: its sides are Python files only, so the scan would find no file and refuse every kept entry."""
     if rmap.go:
         return Verdict((GO_MAP_REFUSAL,), (), (), (), 0, 0, 0)
     refused: list[str] = []
@@ -1707,6 +1716,11 @@ def compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap, chan
     refused += others.refused
     if refused:
         return Verdict(tuple(refused), (), tuple(linked), (), 0, 0, 0)
+    # the scan reads the before modules' trees, which the canonical forms below rewrite in place: it runs first, and
+    # its verdict counts only when nothing differs
+    scan_refused, printed = (
+        _leftover_scan(before_index, before, after, rmap, changed, resolved) if leftover_scan else ([], [])
+    )
     pairs = _compared_modules(before_index, after_index, rmap, changed, resolved)
     spellings = {binding: rmap.py[i].to for i, binding in resolved}
     moves = _module_moves(rmap)
@@ -1722,7 +1736,33 @@ def compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap, chan
         if difference:
             differ.append(f"{after_name or before_name}: {difference} differs")
     differ += others.differ
-    return Verdict((), tuple(differ), tuple(linked), (), len(pairs), statements, len(resolved), others.read)
+    if differ:
+        return Verdict((), tuple(differ), tuple(linked), (), len(pairs), statements, len(resolved), others.read)
+    if scan_refused:
+        return Verdict(tuple(scan_refused), (), tuple(linked), (), 0, 0, 0)
+    return Verdict((), (), tuple(linked), tuple(printed), len(pairs), statements, len(resolved), others.read)
+
+
+def _leftover_scan(
+    before_index: dict[str, PyModule],
+    before: dict[str, str],
+    after: dict[str, str],
+    rmap: RenameMap,
+    changed: frozenset[str],
+    resolved: list[tuple[int, Binding]],
+) -> tuple[list[str], list[str]]:
+    """The leftover scan (§2.10) over every after-side text but the commit's own map, which spells every old name by
+    construction (§2.9's table: "the map itself"); an unchanged path's before text is its after text."""
+    from gate.bench import rename_others, rename_scan
+
+    prefix, map_name = rename_others.MAP_DIR, rename_others.MAP_NAME
+    scanned = {
+        path: text
+        for path, text in after.items()
+        if not (path in changed and path.startswith(prefix) and map_name.fullmatch(path.removeprefix(prefix)))
+    }
+    unchanged = {path: text for path, text in after.items() if path not in changed}
+    return rename_scan.scan_refusals(before_index, {**unchanged, **before}, scanned, rmap, resolved)
 
 
 def _module_moves(rmap: RenameMap) -> dict[str, str]:
@@ -2087,6 +2127,7 @@ def _binding_line(tree: ast.Module, table: symtable.SymbolTable, name: str) -> i
 USAGE = "usage: renamecheck.py <map.json> <before-rev> [<after-rev>]"
 MAP_NOT_IN_COMMIT_REFUSAL = "the map is not in the commit"
 GIT_TIMEOUT_S = 60.0
+REPLACEMENT_CHARACTER = "\ufffd"  # what a byte that is not UTF-8 decodes to
 
 
 class GitFailure(Exception):
@@ -2119,19 +2160,34 @@ def _changed_paths(repo: str, before: str, after: str) -> frozenset[str]:
     return frozenset(changed)
 
 
-def _side_texts(repo: str, rev: str, changed: frozenset[str]) -> dict[str, str]:
-    """Every tracked .py file and every changed path present at rev (git show), or in the work tree when rev is ""."""
+def _side_texts(repo: str, rev: str, changed: frozenset[str], *, every_text: bool = False) -> dict[str, str]:
+    """Every tracked .py file and every changed path present at rev (git show), or in the work tree when rev is "";
+    with every_text (the after side, which the leftover scan reads), every other tracked file too, except one whose
+    bytes are not UTF-8 text: it cannot hold a spelling a person reads, and it is listed nowhere."""
     if rev:
         tracked = set(_git_paths(repo, "ls-tree", "-r", "-z", "--name-only", rev))
-        wanted = sorted(p for p in tracked if p.endswith(".py") or p in changed)
-        return {p: _git(repo, "show", f"{rev}:{p}") for p in wanted}
+        texts = {}
+        for path in sorted(tracked):
+            if path.endswith(".py") or path in changed:
+                texts[path] = _git(repo, "show", f"{rev}:{path}")
+            elif every_text and REPLACEMENT_CHARACTER not in (text := _git(repo, "show", f"{rev}:{path}")):
+                texts[path] = text  # git's output was decoded with replacement: U+FFFD marks bytes that are not UTF-8
+        return texts
     tracked = set(_git_paths(repo, "ls-files", "-z"))
-    texts: dict[str, str] = {}
-    for path in sorted(p for p in tracked | changed if p.endswith(".py") or p in changed):
+    texts = {}
+    for path in sorted(tracked | changed):
         full = os.path.join(repo, *path.split("/"))
-        if os.path.isfile(full):
-            with open(full, "rb") as f:
-                texts[path] = f.read().decode("utf-8", errors="replace")
+        if not (path.endswith(".py") or path in changed or every_text) or not os.path.isfile(full):
+            continue
+        with open(full, "rb") as f:
+            data = f.read()
+        if path.endswith(".py") or path in changed:
+            texts[path] = data.decode("utf-8", errors="replace")
+            continue
+        try:
+            texts[path] = data.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
     return texts
 
 
@@ -2171,7 +2227,8 @@ def rename_verdict(repo: str, map_path: str, before: str, after: str) -> Verdict
     rmap, refused = _load_after_map(repo, map_path, before, after, changed)
     if refused or rmap is None:
         return Verdict(tuple(refused), (), (), (), 0, 0, 0)
-    return compare(_side_texts(repo, before, changed), _side_texts(repo, after, changed), rmap, changed)
+    before_texts = _side_texts(repo, before, changed)
+    return compare(before_texts, _side_texts(repo, after, changed, every_text=True), rmap, changed)
 
 
 def verdict_lines(verdict: Verdict) -> tuple[int, list[str]]:

@@ -3,6 +3,7 @@ package main
 import (
 	"go/token"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -239,17 +240,14 @@ func TestRenamedMarkdownReadByReviewers(t *testing.T) {
 	}
 }
 
-// TestRenamedRulesGAndRRefusedUntilBuilt: rules G and R refuse their files; gate/nets.json, respaced only, passes
-// rule N.
-func TestRenamedRulesGAndRRefusedUntilBuilt(t *testing.T) {
+// TestRenamedRuleRFilePassesTheCore: a text entry's file is not judged by the core (the adapter regenerates it in
+// the after side's tree, rule R); gate/nets.json, respaced only, passes rule N.
+func TestRenamedRuleRFilePassesTheCore(t *testing.T) {
 	t.Parallel()
 	m := goRenamesOfP("Old", "New")
 	m.text = []textFile{{file: "q/testdata/case.golden", test: "TestCase", flag: "-update"}}
-	before, after := renamedGoPair("gate/nets.json", "{}\n", "{ }\n", "api/exports.golden", "Old\n", "New\n",
-		"q/testdata/case.golden", "Old\n", "New\n")
-	wantMapVerdict(t, m, before, after, 2,
-		"api/exports.golden: rule G is not built yet; the proof cannot judge this file",
-		"q/testdata/case.golden: rule R is not built yet; the proof cannot judge this file")
+	before, after := renamedGoPair("gate/nets.json", "{}\n", "{ }\n", "q/testdata/case.golden", "Old\n", "New\n")
+	wantMapVerdict(t, m, before, after, 0)
 }
 
 func TestRenamedChangedBytesNotLoadedRefused(t *testing.T) {
@@ -357,4 +355,39 @@ func TestRenamedLiteralInFileNotCompiledBeforeRefused(t *testing.T) {
 	after := []string{"p/a.go", "package p\n\nvar New = 1\n", "p/b.go", "package p\n\nfunc G() string { return \"New\" }\n"}
 	wantMapVerdict(t, m, before, after, 2,
 		"literals[0]: p/b.go is not compiled at the before side; the proof cannot locate it")
+}
+
+// renamedGoldenSides are p/p.go's twoStructs with Alpha renamed to Gamma, each side holding api/exports.golden as
+// given.
+func renamedGoldenSides(beforeGolden, afterGolden string) (before, after []string) {
+	return []string{"p/p.go", twoStructs, goldenFile, beforeGolden},
+		[]string{"p/p.go", strings.Replace(twoStructs, "Alpha", "Gamma", 1), goldenFile, afterGolden}
+}
+
+// TestRenamedGoldenProjectedEqual is design note §6's public rename with the golden updated: rule G projects the
+// before golden per object and the after golden holds exactly the projected entries.
+func TestRenamedGoldenProjectedEqual(t *testing.T) {
+	t.Parallel()
+	before, after := renamedGoldenSides(twoStructsGolden,
+		"p Beta type type Beta struct {\n\tCount int\n}\np Gamma type type Gamma struct {\n\tName string\n}\n")
+	wantMapVerdict(t, goRenamesOfP("Alpha", "Gamma"), before, after, 0)
+}
+
+// TestRenamedGoldenProjectionMissingThroughCompareUnequal: the golden changed but still spells the old entry, so
+// the projected entry is missing and the old one extra (exit 1).
+func TestRenamedGoldenProjectionMissingThroughCompareUnequal(t *testing.T) {
+	t.Parallel()
+	before, after := renamedGoldenSides(twoStructsGolden, "\n"+twoStructsGolden)
+	wantMapVerdict(t, goRenamesOfP("Alpha", "Gamma"), before, after, 1,
+		"golden: entry missing p Gamma type type Gamma struct {\n\tName string\n}",
+		"golden: entry extra p Alpha type type Alpha struct {\n\tName string\n}")
+}
+
+// TestRenamedGoldenProjectionErrorRefused: a before golden entry no declaration prints cannot be projected (exit 2).
+func TestRenamedGoldenProjectionErrorRefused(t *testing.T) {
+	t.Parallel()
+	stale := twoStructsGolden + "p Delta type type Delta int\n"
+	before, after := renamedGoldenSides(stale, stale)
+	wantMapVerdict(t, goRenamesOfP("Alpha", "Gamma"), before, after, 2,
+		"golden: no declaration of the before side prints the entry p Delta type type Delta int")
 }

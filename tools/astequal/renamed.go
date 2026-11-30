@@ -55,7 +55,9 @@ type verdict struct {
 	// checked holds "checked <path>:<line>: <old spelling>": leftover hits in checked files, printed, never refused.
 	checked []string
 	// read holds "read by the reviewers: <path>": changed .md files, listed and never compared (§2.9).
-	read                          []string
+	read []string
+	// scanned holds the leftover scan's "distinctive: <old>" and "scoped: <old> (<n> other declarations)" lines.
+	scanned                       []string
 	files, decls, idents, renamed int
 }
 
@@ -296,13 +298,27 @@ const nothingComparedRefusal = "the map renames Go objects but no .go file diffe
 // their symbolic keys, the before side's under the map, and the two canonical forms compared (§2.4 item 4), the
 // other files' differing lines and read lines joining the verdict. A type error is the error.
 func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verdict, error) {
+	v, _, err := compareRenamedSides(before, after, m, fset)
+	return v, err
+}
+
+// renamedSides is what compareRenamedSides keeps for the leftover scan: the before side's type check and the map's
+// resolved objects.
+type renamedSides struct {
+	before  *checkedSide
+	targets []target
+}
+
+// compareRenamedSides is compareRenamed, keeping the before side's type check and the targets for the leftover scan
+// (scanAfterSide), which the adapter runs once the compare finds no difference.
+func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) (verdict, renamedSides, error) {
 	bc, err := checkSide(before, fset)
 	if err != nil {
-		return verdict{}, err
+		return verdict{}, renamedSides{}, err
 	}
 	ac, err := checkSide(after, fset)
 	if err != nil {
-		return verdict{}, err
+		return verdict{}, renamedSides{}, err
 	}
 	targets, refused := bc.resolve(m)
 	spellings := newSpellings(targets, m)
@@ -316,14 +332,19 @@ func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verd
 	literals, literalRefused := locateGoLiterals(bc, before, after, m)
 	others := judgeOtherFiles(before, after, m)
 	refused = append(append(refused, literalRefused...), others.refused...)
+	kept := renamedSides{before: bc, targets: targets}
 	if len(refused) > 0 {
-		return verdict{refused: refused}, nil
+		return verdict{refused: refused}, kept, nil
 	}
 	applyGoLiterals(literals)
+	golden, goldenRefusal := compareGolden(bc, before, after, targets, spellings)
+	if goldenRefusal != "" {
+		return verdict{refused: []string{goldenRefusal}}, kept, nil
+	}
 	v := compareRewritten(typedSides{before, after, bc, ac}, targets, spellings)
-	v.differ = append(v.differ, others.differ...)
+	v.differ = slices.Concat(v.differ, others.differ, golden)
 	v.linked, v.read = linked, others.read
-	return v, nil
+	return v, kept, nil
 }
 
 // renameMapDir is where the maps live (design note §1.1); renameMapName is §1.1's pattern for a map's file name.
@@ -338,30 +359,20 @@ type otherFilesJudgement struct {
 
 // judgeOtherFiles examines each path of the union of both sides' changed lists by the one rule changedFileRule picks:
 // rules T, J and N compared, the Python-owned and golden-not-in-text kinds refused, a .md listed as read, the map
-// itself passed, and rules G and R (not built yet) refused, so nothing passes unjudged. The unpaired added or
-// deleted paths are refused first.
+// itself passed; rule G's file is compared by compareRenamed (compareGolden: it needs the before side's type check)
+// and rule R's by the adapter (it regenerates the file in the after side's tree). The unpaired added or deleted
+// paths are refused first.
 func judgeOtherFiles(before, after side, m *renameMap) otherFilesJudgement {
 	changed := slices.Compact(slices.Sorted(slices.Values(slices.Concat(before.changed, after.changed))))
 	mapPath := ""
-	for _, p := range changed {
-		if rest, ok := strings.CutPrefix(p, renameMapDir); ok && renameMapName.MatchString(rest) {
-			mapPath = p
-			break
-		}
+	if i := slices.IndexFunc(changed, isRenameMap); i >= 0 {
+		mapPath = changed[i]
 	}
 	j := otherFilesJudgement{refused: unpairedPaths(before.changed, after.changed, m, mapPath)}
 	for _, p := range changed {
 		j.judge(p, changedFileRule(p, m, mapPath), before, after, m)
 	}
 	return j
-}
-
-// notBuiltRule names the §2.9 rule the core does not build yet for kind, rule G or rule R.
-func notBuiltRule(kind changedFileKind) string {
-	if kind == changedFileRuleG {
-		return "G"
-	}
-	return "R"
 }
 
 // judge examines one changed path by its kind.
@@ -396,8 +407,8 @@ func compareOtherFile(p string, kind changedFileKind, before, after side, m *ren
 	return compareRuleT(p, beforeBytes, afterBytes, m)
 }
 
-// uncompared records the kinds judged without comparing bytes (a read line or a refusal) and reports whether kind
-// was one; rules T, J and N are not.
+// uncompared records the kinds judged without comparing bytes here (a read line or a refusal) and reports whether
+// kind was one; rules T, J and N are not. Rule G's file is compared by compareGolden, rule R's by the adapter.
 func (j *otherFilesJudgement) uncompared(p string, kind changedFileKind) bool {
 	switch kind {
 	case changedFileReadByReviewers:
@@ -407,7 +418,6 @@ func (j *otherFilesJudgement) uncompared(p string, kind changedFileKind) bool {
 	case changedFileGoldenNotInText:
 		j.refused = append(j.refused, goldenNotInTextRefusal(p))
 	case changedFileRuleG, changedFileRuleR:
-		j.refused = append(j.refused, p+": rule "+notBuiltRule(kind)+" is not built yet; the proof cannot judge this file")
 	default:
 		return false
 	}
