@@ -4,11 +4,13 @@
 
 run with the repository under test as the working directory (DA-10).
 
-Checks 1 (ids), 2 (the sidecar against the table), 3 (the maps against the sidecar), 6 (every commit) and 7 (scan
-paths), and the sidecar's `checked` rule (documents only). The sidecar and the table are read at <head>; the maps are
-those added in <base>..<head> under docs/sprints/s1-1c-12-renames/, each read through renamecheck.load_map. Exit 0 all
-hold; 1 findings, one line each; 2 an unreadable sidecar, table or map (a map load_map refuses), or a git failure.
-Checks 4 and 5 are not built yet; this file runs neither.
+Checks 1 (ids), 2 (the sidecar against the table), 3 (the maps against the sidecar), 5 (the import paths), 6 (every
+commit) and 7 (scan paths), and the sidecar's `checked` rule (documents only). The sidecar and the table are read at
+<head>; the maps are those added in <base>..<head> under docs/sprints/s1-1c-12-renames/, each read through
+renamecheck.load_map. Check 5 runs `go list ./...` at <base> and at <head>, each in a throwaway worktree, against the
+`packages` moves of the rows whose wave is at most --through. Exit 0 all hold; 1 findings, one line each; 2 an
+unreadable sidecar, table or map (a map load_map refuses), a git or worktree failure, or a `go list` that failed or
+was killed by the wall clock. Check 4 is not built yet; this file does not run it.
 """
 
 import argparse
@@ -21,7 +23,8 @@ from collections.abc import Mapping, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from gate.bench import gorun, renamecheck
+from gate.bench import gorun, mutate, renamecheck
+from gate.runner import env
 
 SIDECAR = "docs/sprints/s1-1c-12-renames.json"
 TABLE = "docs/sprints/s1-1c-12-renames.md"
@@ -32,6 +35,8 @@ MAP_NAME = re.compile(r"(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json")
 WAVES = ("W1", "W2", "W3")
 MARKER = frozenset({"gate/current-sprint", "gate/sprints.json"})
 GIT_TIMEOUT_S = 60.0
+GO_LIST_TIMEOUT_S = 300.0  # `go list ./...` parses every package; it builds nothing
+MODULE = "github.com/vorsar/cep"
 
 IDS = tuple([f"G5-{n}" for n in range(1, 190)] + [f"G6-{n}" for n in range(1, 42)])
 DISPOSITIONS = frozenset({"rename", "split", "file", "package", "unexport", "rejected", "forwarded", "gone"})
@@ -476,6 +481,32 @@ def _git(repo: str, *args: str) -> str:
     return r.stdout
 
 
+def _listed(trees: mutate.Worktrees, rev: str) -> list[str]:
+    """The import paths `go list ./...` prints in a throwaway worktree at rev, with the gate's Go environment."""
+    try:
+        wt = trees.at(rev, ())
+    except mutate.Internal as e:
+        raise Unreadable(f"worktree at {rev}: {e}") from e
+    argv = ["go", "list", "./..."]
+    result = gorun.run(argv, cwd=wt, env={**os.environ, **env.PINNED, "PWD": wt}, timeout_s=GO_LIST_TIMEOUT_S)
+    if result.timed_out:
+        raise Unreadable(f"go list ./... at {rev}: killed by the wall clock")
+    if result.exit != 0:
+        first = (result.stderr.strip().splitlines() or [""])[0]
+        raise Unreadable(f"go list ./... at {rev}: exit {result.exit}: {first}")
+    return result.stdout.split()
+
+
+def import_paths(base: str, head: str) -> tuple[list[str], list[str]]:
+    """`go list ./...` at base and at head; the worktrees are made from the working directory's repository (DA-10) and
+    removed before this returns. A worktree left behind is Unreadable too."""
+    try:
+        with mutate.Worktrees() as trees:
+            return _listed(trees, base), _listed(trees, head)
+    except mutate.Internal as e:
+        raise Unreadable(str(e)) from e
+
+
 def _commits(repo: str, base: str, head: str) -> list[tuple[str, str, list[tuple[str, str]]]]:
     out = []
     for line in _git(repo, "log", "--reverse", "--format=%H%x00%s", f"{base}..{head}").splitlines():
@@ -505,11 +536,15 @@ def run(repo: str, base: str, head: str, through: str) -> list[str]:
         except renamecheck.MapError as e:
             raise Unreadable(str(e)) from e
         maps[path] = json.loads(text)
-    return (
+    findings = (
         check(rows, table, maps)
         + check_maps(rows, maps, added, through)
         + check_commits(_commits(repo, base, head), through)
     )
+    moves = package_moves(rows, through)
+    before, after = import_paths(base, head)
+    pairs = [(src, dst) for _, src, dst in moves]
+    return findings + check_move_sources(moves, before, MODULE, base) + check_import_paths(before, after, pairs, MODULE)
 
 
 def main(argv: Sequence[str]) -> int:

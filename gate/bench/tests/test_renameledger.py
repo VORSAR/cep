@@ -4,6 +4,7 @@ sidecar and table."""
 
 import contextlib
 import copy
+import faulthandler
 import io
 import json
 import os
@@ -12,6 +13,7 @@ import unittest
 
 from gate.bench import gorun, renameledger
 
+GO_MOD = "module github.com/vorsar/cep\n\ngo 1.27\n"
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 HEADER = (
     "## The table\n\n"
@@ -284,7 +286,9 @@ class Adapter(unittest.TestCase):
         sidecar["rows"] = [r for r in sidecar["rows"] if r["id"] != "G6-41"]
         with tempfile.TemporaryDirectory() as tmp:
             repo = Repo(tmp)
-            repo.commit("base", {renameledger.SIDECAR: json.dumps(sidecar), renameledger.TABLE: table})
+            repo.commit(
+                "base", {"go.mod": GO_MOD, renameledger.SIDECAR: json.dumps(sidecar), renameledger.TABLE: table}
+            )
             code, out = _ledger(tmp, "HEAD", "HEAD", "W1")
         self.assertEqual((code, out), (1, ["id G6-41 missing", "table G6-41 not in the sidecar"]))
 
@@ -305,8 +309,10 @@ def _map_of(commit: str, *rows: dict) -> str:
     return json.dumps({"schema": 1, "commit": commit, "go": go})
 
 
-def _base(repo: Repo, sidecar: dict) -> str:
-    return repo.commit("base", {renameledger.SIDECAR: json.dumps(sidecar), renameledger.TABLE: _table(sidecar)})
+def _base(repo: Repo, sidecar: dict, files: dict[str, str] | None = None) -> str:
+    """The base commit: go.mod (check 5 runs `go list ./...` at base and head), the sidecar, the table and files."""
+    sidecar_files = {renameledger.SIDECAR: json.dumps(sidecar), renameledger.TABLE: _table(sidecar)}
+    return repo.commit("base", {"go.mod": GO_MOD, **sidecar_files, **(files or {})})
 
 
 GO_181 = '{"lang":"go","object":"old5x181","pkg":"github.com/vorsar/cep","to":"n5x181"}'
@@ -514,6 +520,50 @@ class ImportPaths(unittest.TestCase):
         rows = renameledger.parse_sidecar(json.dumps(sidecar))
         self.assertEqual(renameledger.package_moves(rows, "W2"), [("G5-10", "io", "cepio")])
         self.assertEqual(renameledger.package_moves(rows, "W3"), [("G5-10", "io", "cepio"), ("G5-11", "x", "y")])
+
+
+GO_LIST_CEILING_S = 300  # two throwaway worktrees and two `go list ./...` runs per ledger run
+
+
+class ImportPathsListed(unittest.TestCase):
+    """Check 5 inside the ledger's run: `go list ./...` at base and head, each in a throwaway worktree."""
+
+    def setUp(self) -> None:
+        faulthandler.dump_traceback_later(GO_LIST_CEILING_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+
+    def _move_io(self, packages: list[dict[str, str]]) -> tuple[int, list[str]]:
+        """io/a.go at base becomes cepio/a.go at head in one commit adding G5-181's map; G5-181 (W1) carries
+        packages, and its map carries G5-181's go entry and packages, so check 3 holds."""
+        sidecar, by = _git_world(("G5-181",))
+        by["G5-181"]["packages"] = packages
+        go = [{k: e[k] for k in ("pkg", "object", "to")} for e in by["G5-181"]["entries"]]
+        move = {"schema": 1, "commit": "move io", "go": go, "packages": packages}
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar, {"io/a.go": "package io\n"})
+            repo.git("rm", "-q", "io/a.go")
+            repo.commit("move io", {"cepio/a.go": "package cepio\n", MAPS + "TG-1.json": json.dumps(move)})
+            return _ledger(tmp, base, "HEAD", "W1")
+
+    def test_package_move_named_by_the_sidecar_passes(self) -> None:
+        # The witness first: without the sidecar's pair, both import paths are named.
+        self.assertEqual(self._move_io([]), (1, _changed("cepio", "io")))
+        self.assertEqual(self._move_io([{"from": "io", "to": "cepio"}]), (0, []))
+
+    def test_go_list_failure_exits_2(self) -> None:
+        # base lists io; head adds a file whose import block does not parse (go list reads only a file's package
+        # clause and imports), so go list fails there and the line names HEAD.
+        sidecar, _ = _git_world()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            base = _base(repo, sidecar, {"io/a.go": "package io\n"})
+            repo.commit("broken", {"io/b.go": "package io\n\nimport (\n"})
+            code, out = _ledger(tmp, base, "HEAD", "W1")
+        self.assertEqual(code, 2, out)
+        self.assertEqual(len(out), 1, out)
+        self.assertTrue(out[0].startswith("error: go list ./... at HEAD: exit 1: "), out)
+        self.assertIn("b.go", out[0])
 
 
 class Committed(unittest.TestCase):
