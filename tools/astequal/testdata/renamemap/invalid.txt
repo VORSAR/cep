@@ -1,23 +1,36 @@
 array.json	the top level is not an object
 checked-nets.json	checked[0]: gate/nets.json is live; fix the leftover or keep it
+checked-not-string.json	checked[0]: not a string
 checked-source.json	checked[0]: gate/runner/law.py is live; fix the leftover or keep it
 checked-twice.json	checked: "docs/sprints/s1-1c-7-record.md" listed twice
 commit-empty.json	commit must be one non-empty line
 duplicate-key.json	duplicate key "schema"
 edit-id.json	edits[0]: field id is not editable in a rename
+edit-line-overflow.json	edits[0]: line must be a positive integer
+edit-line-zero.json	edits[0]: line must be a positive integer
 edit-nets-no-field.json	edits[0]: a nets.json edit names net and field
 edit-other-file.json	edits[0]: Makefile is not a law or data file
 edit-pointer-names-net.json	edits[0]: gate/registry.json edits name a pointer
+edit-same.json	edits[0]: from and to are the same
 entry-extra-key.json	go[0]: unknown key "kind"
 entry-missing-to.json	go[0]: missing "to"
+entry-not-object.json	go[0]: not an object
 exports.json	go[0]: row → Row exports a name; a rename never adds to the API
 file-ext.json	files[0]: only .go and .py files are renamed
 files-ext.json	files[0]: from and to differ in extension
 files-same.json	files[0]: from and to are the same
 go-file-moves-dir.json	files[0]: a Go file moves only within its directory
+kept-index-bool.json	kept[0]: index must be a non-negative integer
+kept-index-negative.json	kept[0]: index must be a non-negative integer
 kept-line-zero.json	kept[0]: line must be a positive integer
 kept-net-and-line.json	kept[0]: a nets.json kept names net, field and index, not a line
+kept-net-field.json	kept[0]: field id is not a nets.json field
 kept-net-no-index.json	kept[0]: missing "index"
+kept-text-empty.json	kept[0]: text must be non-empty
+list-not-array.json	scan must be an array
+literal-empty.json	literals[0]: from and to must be non-empty
+literal-line-exponent.json	literals[0]: line must be a positive integer
+literal-line-float.json	literals[0]: line must be a positive integer
 literal-line-zero.json	literals[0]: line must be a positive integer
 literal-same.json	literals[0]: from and to are the same
 literal-twice.json	literals[1]: listed twice
@@ -30,9 +43,11 @@ nothing.json	nothing to rename
 ordinal-leading-zero.json	go[0]: @01 is not a declaration ordinal
 ordinal-zero.json	go[0]: @0 is not a declaration ordinal
 packages-nested.json	packages[0]: from and to are nested
+packages-same.json	packages[0]: from and to are the same
 path-dotdot.json	checked[0]: "docs/../x.md" is not a clean repo-relative path
 py-keyword.json	py[0]: "class" is not an identifier
 scan-twice.json	scan: "gate/proofs/drivers/test_api_planted.py" listed twice
+scan-unclean.json	scan[0]: "gate//x.py" is not a clean repo-relative path
 schema-2.json	schema must be 1
 text-empty-test.json	text[0]: test must be non-empty
 text-empty-why.json	text[0]: why must be non-empty

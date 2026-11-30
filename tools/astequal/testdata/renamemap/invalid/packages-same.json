@@ -1,0 +1,10 @@
+{
+ "schema": 1,
+ "commit": "refactor(text): IngestFlags -> HasInvisibles",
+ "packages": [
+  {
+   "from": "io",
+   "to": "io"
+  }
+ ]
+}

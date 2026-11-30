@@ -1,0 +1,20 @@
+{
+ "schema": 1,
+ "commit": "refactor(text): IngestFlags -> HasInvisibles",
+ "go": [
+  {
+   "pkg": "github.com/vorsar/cep/internal/text",
+   "object": "IngestFlags",
+   "to": "HasInvisibles"
+  }
+ ],
+ "kept": [
+  {
+   "file": "gate/nets.json",
+   "net": "<id>",
+   "field": "id",
+   "index": 0,
+   "context": "x"
+  }
+ ]
+}

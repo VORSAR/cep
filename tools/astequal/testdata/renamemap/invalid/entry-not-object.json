@@ -1,0 +1,7 @@
+{
+ "schema": 1,
+ "commit": "refactor(text): IngestFlags -> HasInvisibles",
+ "go": [
+  "IngestFlags"
+ ]
+}
