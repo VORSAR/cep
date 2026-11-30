@@ -313,7 +313,7 @@ func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verd
 	if len(m.goNames) > 0 && !goFileDiffers(before, after) {
 		refused = append(refused, nothingComparedRefusal)
 	}
-	literals, literalRefused := locateGoLiterals(bc, before, m)
+	literals, literalRefused := locateGoLiterals(bc, before, after, m)
 	others := judgeOtherFiles(before, after, m)
 	refused = append(append(refused, literalRefused...), others.refused...)
 	if len(refused) > 0 {

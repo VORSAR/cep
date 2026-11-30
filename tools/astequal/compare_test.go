@@ -294,3 +294,32 @@ func TestRenamedMovedNonGoFileRefused(t *testing.T) {
 		"docs/a.txt is moved by files or packages; the proof cannot judge a moved non-Go file yet",
 		"docs/b.txt is moved by files or packages; the proof cannot judge a moved non-Go file yet")
 }
+
+// TestRenamedGoLiteralsOverlapRefused lists two entries on overlapping bytes of one Go string literal: each alone is
+// a rename, together they are refused with rule T's overlap line (design note §2.8, §2.12 item 9).
+func TestRenamedGoLiteralsOverlapRefused(t *testing.T) {
+	t.Parallel()
+	m := withLiterals(goRenamesOfP("Old", "New"), 5, `"Old`, `"New`, 5, "Old count", "New count")
+	wantMapVerdict(t, m, literalSide("Old", `"Old count"`), literalSide("New", `"New count"`), 2,
+		`literals[1]: "Old count" overlaps literals[0]`)
+}
+
+// TestRenamedLiteralInUnchangedFileRefused lists literals in a Go file the commit does not change and in one at
+// neither side: both refused (design note §2.8).
+func TestRenamedLiteralInUnchangedFileRefused(t *testing.T) {
+	t.Parallel()
+	m := goRenamesOfP("Old", "New")
+	m.literals = []literalEdit{{file: "p/b.go", line: 3, from: "Old", to: "New"},
+		{file: "p/c.go", line: 1, from: "Old", to: "New"}}
+	unchanged := "package p\n\nfunc G() string { return \"Old\" }\n"
+	fset := token.NewFileSet()
+	before := module(t, fset, "p/a.go", "package p\n\nvar Old = 1\n", "p/b.go", unchanged)
+	after := module(t, fset, "p/a.go", "package p\n\nvar New = 1\n", "p/b.go", unchanged)
+	before.changed, after.changed = []string{"p/a.go"}, []string{"p/a.go"}
+	v, err := compareRenamed(before, after, m, fset)
+	want := []string{"literals[0]: p/b.go is not changed by this commit",
+		"literals[1]: p/c.go is not changed by this commit"}
+	if err != nil || !slices.Equal(v.refused, want) {
+		t.Fatalf("compareRenamed: %v, refused %q, differ %q; want refused %q", err, v.refused, v.differ, want)
+	}
+}

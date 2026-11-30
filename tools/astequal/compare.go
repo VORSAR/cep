@@ -216,22 +216,30 @@ func preorderNodes(n ast.Node) []ast.Node {
 }
 
 // goLiteral is one literals entry located in a type-checked Go file of the before side: the string literal holding
-// it, where the entry's from starts within the literal's source text, and the entry.
+// it, where the entry's from starts within the literal's source text, and the entry with its index in literals.
 type goLiteral struct {
 	lit    *ast.BasicLit
 	offset int // the from's start in the file
 	within int // the from's start in lit.Value
+	index  int
 	edit   literalEdit
 }
 
 // locateGoLiterals is design note §2.8's locating for each literals entry whose file is a type-checked Go file of the
 // before side: the occurrence by its line or found once, inside one STRING token, the token still one STRING token
-// after the entry, and the decoded values passing the token rule. Entries of other files are rule T's.
-func locateGoLiterals(bc *checkedSide, before side, m *renameMap) ([]goLiteral, []string) {
+// after the entry, and the decoded values passing the token rule; two entries on overlapping bytes are refused with
+// rule T's line. An entry of a .go file neither side's changed list names is refused; entries of other files are
+// rule T's.
+func locateGoLiterals(bc *checkedSide, before, after side, m *renameMap) ([]goLiteral, []string) {
 	var located []goLiteral
 	var refused []string
 	pairs := renamePairs(m)
 	for i, edit := range m.literals {
+		if strings.HasSuffix(edit.file, ".go") && !slices.Contains(before.changed, edit.file) &&
+			!slices.Contains(after.changed, edit.file) {
+			refused = append(refused, fmt.Sprintf("literals[%d]: %s is not changed by this commit", i, edit.file))
+			continue
+		}
 		file := bc.files[edit.file]
 		if file == nil {
 			continue
@@ -240,14 +248,32 @@ func locateGoLiterals(bc *checkedSide, before side, m *renameMap) ([]goLiteral, 
 		offset, refusal := locateLiteral(i, edit, src)
 		if refusal == "" {
 			var l goLiteral
-			l, refusal = goLiteralSource{bc.fset, file, src}.locate(i, offset, edit, pairs)
-			located = append(located, l)
+			if l, refusal = (goLiteralSource{bc.fset, file, src}).locate(i, offset, edit, pairs); refusal == "" {
+				located = append(located, l)
+			}
 		}
 		if refusal != "" {
 			refused = append(refused, refusal)
 		}
 	}
-	return located, refused
+	return located, append(refused, overlappingGoLiterals(located)...)
+}
+
+// overlappingGoLiterals is rule T's overlap refusal over the located entries: in file and offset order, an entry
+// that starts inside the bytes of the one before it in its file, "literals[<j>]: "<from>" overlaps literals[<i>]".
+func overlappingGoLiterals(located []goLiteral) []string {
+	inOrder := slices.SortedFunc(slices.Values(located), func(a, b goLiteral) int {
+		return cmp.Or(strings.Compare(a.edit.file, b.edit.file), a.offset-b.offset, a.index-b.index)
+	})
+	var refused []string
+	for k := 1; k < len(inOrder); k++ {
+		previous, l := inOrder[k-1], inOrder[k]
+		if l.edit.file == previous.edit.file && l.offset < previous.offset+len(previous.edit.from) {
+			refused = append(refused, fmt.Sprintf(`literals[%d]: "%s" overlaps literals[%d]`, l.index, l.edit.from,
+				previous.index))
+		}
+	}
+	return refused
 }
 
 // goLiteralSource is one type-checked Go file of the before side: its syntax tree, in fset, and its bytes.
@@ -283,7 +309,7 @@ func (g goLiteralSource) locate(i, offset int, edit literalEdit, pairs map[strin
 		}
 		return lit == nil
 	})
-	return goLiteral{lit: lit, offset: offset, within: within, edit: edit}, ""
+	return goLiteral{lit: lit, offset: offset, within: within, index: i, edit: edit}, ""
 }
 
 // stringTokenHolding scans src (go/scanner, comments skipped) for the STRING token whose span holds [start, end):
