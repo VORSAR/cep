@@ -309,3 +309,21 @@ func TestRenamedNetMutantComparerConsulted(t *testing.T) {
 		})
 	}
 }
+
+// TestRenamedNetPkgUnderPackagesMoveEqual is rule N's path forms on a net's bare pkg and file (design note §2.9 P):
+// a packages move internal/plan → internal/planner takes pkg "internal/plan" to "internal/planner" and the file
+// under it to its moved path, with no edits entry.
+func TestRenamedNetPkgUnderPackagesMoveEqual(t *testing.T) {
+	t.Parallel()
+	const movedSourcePath = "internal/planner/state.go"
+	before := netsText(drainRetired, drainNet(nil))
+	after := netsText(drainRetired, drainNet(map[string]string{"file": movedSourcePath, "pkg": "internal/planner",
+		"reanchored": "true"}))
+	m := &renameMap{packages: []pathMove{{from: "internal/plan", to: "internal/planner"}}}
+	sources := netsSources{
+		before: map[string][]byte{drainSourcePath: []byte(drainSourceBefore)},
+		after:  map[string][]byte{movedSourcePath: []byte(drainSourceBefore)},
+		anchor: pathFormsAnchor{module: lawModule},
+	}
+	checkRuleN(t, before, after, m, sources, nil, nil)
+}

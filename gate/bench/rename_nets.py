@@ -8,7 +8,7 @@ import json
 import re
 from collections.abc import Callable, Mapping
 
-from gate.bench import rename_strings, renamecheck
+from gate.bench import rename_lawfiles, rename_strings, renamecheck
 
 NETS_FILE = renamecheck.NETS_FILE
 
@@ -52,17 +52,9 @@ class NetsSources:
 
 def lawfiles_path_forms(
     rmap: renamecheck.RenameMap, module: str, tracked_before: frozenset[str]
-) -> Callable[[str], str] | None:
-    """The path forms of gate.bench.rename_lawfiles on a gate/nets.json value, or None while it is not built."""
-    try:
-        # Built by another lane; absent until it lands, when every map moving a path is refused.
-        from gate.bench import rename_lawfiles
-    except ImportError:
-        return None
-    apply_path_forms = getattr(rename_lawfiles, "apply_path_forms", None)
-    if apply_path_forms is None:
-        return None
-    return lambda value: apply_path_forms(NETS_FILE, value, rmap, module, tracked_before)
+) -> Callable[[str], str]:
+    """The path forms of gate.bench.rename_lawfiles on one whole gate/nets.json value."""
+    return lambda value: rename_lawfiles.apply_path_forms(NETS_FILE, value, rmap, module, tracked_before)
 
 
 # The JSON side: gate/nets.json decoded with its key order and number texts (renamecheck's decoder), printed compact.
@@ -75,13 +67,13 @@ def _decode(data: bytes) -> tuple[object, str]:
     except UnicodeDecodeError:
         return None, f"{NETS_FILE}: not JSON: invalid UTF-8"
     try:
-        value, end = renamecheck._value(text, 0)
-        end = renamecheck._skip(text, end)
+        value, end = renamecheck.decode_json_value(text, 0)
+        end = renamecheck.skip_json_whitespace(text, end)
         if end < len(text):
-            raise renamecheck._NotJSON("more than one top-level value")
-    except renamecheck._DuplicateKey as err:
-        return None, f"{NETS_FILE}: duplicate key {renamecheck._go_quote(str(err.args[0]))}"
-    except renamecheck._NotJSON as err:
+            raise renamecheck.NotJSON("more than one top-level value")
+    except renamecheck.DuplicateJSONKey as err:
+        return None, f"{NETS_FILE}: duplicate key {renamecheck.go_quote(str(err.args[0]))}"
+    except renamecheck.NotJSON as err:
         return None, f"{NETS_FILE}: not JSON: {err}"
     return value, ""
 
@@ -93,27 +85,27 @@ def law_json(value: object) -> str:
             return "null"
         case bool():
             return "true" if value else "false"
-        case renamecheck._Number():
+        case renamecheck.JSONNumber():
             return value.text
         case str():
             return json.dumps(value, ensure_ascii=False)
         case list():
             return "[" + ",".join(law_json(element) for element in value) + "]"
-        case renamecheck._Object():
+        case renamecheck.JSONObject():
             return "{" + ",".join(f"{law_json(key)}:{law_json(value.vals[key])}" for key in value.keys) + "}"
     return ""
 
 
-def _value_json(net: renamecheck._Object, key: str) -> str:
+def _value_json(net: renamecheck.JSONObject, key: str) -> str:
     return law_json(net.vals[key]) if key in net.vals else "absent"
 
 
-def _union_keys(a: renamecheck._Object, b: renamecheck._Object) -> list[str]:
+def _union_keys(a: renamecheck.JSONObject, b: renamecheck.JSONObject) -> list[str]:
     """a's keys in order, then b's keys a lacks."""
     return [*a.keys, *(key for key in b.keys if key not in a.vals)]
 
 
-def _exact_value(label: str, before: renamecheck._Object, after: renamecheck._Object, key: str) -> list[str]:
+def _exact_value(label: str, before: renamecheck.JSONObject, after: renamecheck.JSONObject, key: str) -> list[str]:
     """One differ line when key's value differs between the sides ("absent" names a missing one)."""
     b, a = _value_json(before, key), _value_json(after, key)
     return [] if b == a else [f"{label}: {b} → {a}, want {b}"]
@@ -137,32 +129,6 @@ def locate_in_value(value: str, from_: str, line: int) -> tuple[int, int]:
 
 def _replace_at(value: str, start: int, from_: str, to: str) -> str:
     return value[:start] + to + value[start + len(from_) :]
-
-
-def token_pairs(rmap: renamecheck.RenameMap) -> dict[str, list[str]]:
-    """The token rule's old → new pairs (design note §2.8), as the Go proof's renamePairs: each go and py entry's last
-    element and its to, each .py files move's differing dotted module parts, and each packages pair's differing path
-    elements; one old spelling may have several targets, each listed once in map order."""
-    pairs: dict[str, list[str]] = {}
-
-    def add(old: str, to: str) -> None:
-        if old != to and to not in pairs.setdefault(old, []):
-            pairs[old].append(to)
-
-    def add_differing(from_: str, to: str, separator: str) -> None:
-        from_elements, to_elements = from_.split(separator), to.split(separator)
-        if len(from_elements) == len(to_elements):
-            for old, new in zip(from_elements, to_elements, strict=True):
-                add(old, new)
-
-    for entry in (*rmap.go, *rmap.py):
-        add(entry.path.last(), entry.to)
-    for move in rmap.files:
-        if move.from_.endswith(".py"):
-            add_differing(renamecheck.module_of_path(move.from_), renamecheck.module_of_path(move.to), ".")
-    for move in rmap.packages:
-        add_differing(move.from_, move.to, "/")
-    return pairs
 
 
 # The patch reader: a patch's hunks as gate/bench/mutate.py reads them but without trusting the counts.
@@ -266,7 +232,7 @@ def _line_count(text: str) -> int:
     return text.count("\n") + (1 if text and not text.endswith("\n") else 0)
 
 
-def build_mutant(net: renamecheck._Object, sources: Mapping[str, str]) -> tuple[dict[str, str], str]:
+def build_mutant(net: renamecheck.JSONObject, sources: Mapping[str, str]) -> tuple[dict[str, str], str]:
     """A net's mutation applied to its side's sources as gate/bench/mutate.py does (a find once in its file; each
     hunk's old block once as whole lines of the progressively mutated file), else why not."""
     patch = net.vals.get("patch")
@@ -295,8 +261,8 @@ class NetPair:
     then its edits, applied; edited holds the fields an edits entry names."""
 
     id: str
-    before: renamecheck._Object
-    after: renamecheck._Object
+    before: renamecheck.JSONObject
+    after: renamecheck.JSONObject
     projected: dict[str, str] = dataclasses.field(default_factory=dict)
     edited: set[str] = dataclasses.field(default_factory=set)
 
@@ -351,7 +317,7 @@ class _NetsRule:
 
     def pair_nets(self, before_top: object, after_top: object) -> list[str]:
         """The top level's other keys compared exactly; the nets paired index by index while ids agree."""
-        if not isinstance(before_top, renamecheck._Object) or not isinstance(after_top, renamecheck._Object):
+        if not isinstance(before_top, renamecheck.JSONObject) or not isinstance(after_top, renamecheck.JSONObject):
             return [f"{NETS_FILE}: the top level is not an object"]
         differ: list[str] = []
         for key in _union_keys(before_top, after_top):
@@ -367,7 +333,7 @@ class _NetsRule:
         if k >= len(before_nets) or k >= len(after_nets):
             return False
         before_net, after_net = before_nets[k], after_nets[k]
-        if not isinstance(before_net, renamecheck._Object) or not isinstance(after_net, renamecheck._Object):
+        if not isinstance(before_net, renamecheck.JSONObject) or not isinstance(after_net, renamecheck.JSONObject):
             return False
         if not before_net.has("id") or before_net.string("id") != after_net.string("id"):
             return False
@@ -423,7 +389,7 @@ class _NetsRule:
         ruled, edited_ruled = current, edited
         if edit.field == "patch":
             ruled, edited_ruled = _patch_token_text(current), _patch_token_text(edited)
-        reason, ok = rename_strings.token_rule(ruled, edited_ruled, token_pairs(self.rmap))
+        reason, ok = rename_strings.token_rule(ruled, edited_ruled, rename_lawfiles.rename_pairs(self.rmap))
         if not ok:
             return f'edits[{i}]: "{edit.from_}" → "{edit.to}" is not a rename under this map ({reason})'
         pair.projected[edit.field] = edited
@@ -591,3 +557,112 @@ def python_mutants(
         return "; ".join(verdict.differ), ""
 
     return compare_mutants
+
+
+# The wiring (netswire.go's judgeNets): rule N on one commit's sides as the adapter loaded them.
+
+NOT_LOADED_REFUSAL = "{path} changed but its bytes were not loaded at the {side} side"
+
+
+def judge_nets(
+    before_nets: bytes,
+    after_nets: bytes,
+    before: Mapping[str, str],
+    after: Mapping[str, str],
+    rmap: renamecheck.RenameMap,
+    module: str,
+) -> tuple[list[str], list[str]]:
+    """Rule N wired to one commit's sides (path → text): the sources of every net whose mutation changed, the line
+    maps of their changed files and the rename compare of each such net's mutants over each side's Python files
+    (tie 2). A needed source a side does not hold is refused before rule N runs. (differ, refused)."""
+    forms = lawfiles_path_forms(rmap, module, frozenset(before))
+    before_paths, after_paths = changed_net_paths(before_nets, after_nets), changed_net_paths(after_nets, before_nets)
+    refused = [
+        NOT_LOADED_REFUSAL.format(path=path, side=side)
+        for side, paths, texts in (("before", before_paths, before), ("after", after_paths, after))
+        for path in paths
+        if path not in texts
+    ]
+    if refused:
+        return [], refused
+    line_maps: dict[str, dict[int, int]] = {}
+    for path in before_paths:
+        after_source = after.get(forms(path) if rmap.files or rmap.packages else path)
+        if after_source is not None and after_source != before[path]:
+            line_maps[path] = source_line_map(before[path], after_source)
+    sources = NetsSources(
+        before={path: before[path] for path in before_paths},
+        after={path: after[path] for path in after_paths},
+        line_maps=line_maps,
+        path_forms=forms,
+    )
+    python_before = {path: text for path, text in before.items() if path.endswith(".py")}
+    python_after = {path: text for path, text in after.items() if path.endswith(".py")}
+    return compare_rule_n(before_nets, after_nets, rmap, sources, python_mutants(rmap, python_before, python_after))
+
+
+def changed_net_paths(nets: bytes, other: bytes) -> list[str]:
+    """Every path the mutation of a net of nets names (its file, or each +++ path of its patch) when that net's
+    mutation fields differ from the same id's in other, or other has no such net; sorted, each once. A file that does
+    not decode names nothing (rule N refuses it)."""
+    mutations = {net.string("id"): _net_mutation(net) for net in _decoded_nets(other)}
+    paths: set[str] = set()
+    for net in _decoded_nets(nets):
+        if mutations.get(net.string("id")) == _net_mutation(net):
+            continue
+        patch = net.vals.get("patch")
+        if isinstance(patch, str):
+            paths.update(hunk.path for hunk in read_patch(patch)[0])
+        else:
+            paths.add(net.string("file"))
+    return sorted(paths)
+
+
+def _decoded_nets(nets: bytes) -> list[renamecheck.JSONObject]:
+    """The nets array's objects of a gate/nets.json; none when it does not decode."""
+    top, refusal = _decode(nets)
+    if refusal or not isinstance(top, renamecheck.JSONObject):
+        return []
+    return [net for net in top.list("nets") if isinstance(net, renamecheck.JSONObject)]
+
+
+def _net_mutation(net: renamecheck.JSONObject) -> str:
+    """A net's mutation fields as one text, each field's JSON in a fixed order."""
+    return "\0".join(_value_json(net, field) for field in ("file", "find", "replace", "patch", "pkg"))
+
+
+def source_line_map(before: str, after: str) -> dict[int, int]:
+    """The line diff of a changed source file (§2.9 rule N, tie 1; netswire.go's sourceLineMap): each 1-based before
+    line a longest common subsequence of whole lines keeps maps to its after line; a changed block between kept lines
+    maps line by line when both sides of it have the same number of lines (a rename in place), else only its first
+    line to the after block's first line (a rewrap). The line after the last maps too."""
+    b, a = _split_after_newlines(before), _split_after_newlines(after)
+    common = [[0] * (len(a) + 1) for _ in range(len(b) + 1)]
+    for i in range(len(b) - 1, -1, -1):
+        for j in range(len(a) - 1, -1, -1):
+            common[i][j] = common[i + 1][j + 1] + 1 if b[i] == a[j] else max(common[i + 1][j], common[i][j + 1])
+    lines: dict[int, int] = {}
+    i = j = block_before = block_after = 0
+    while i < len(b) and j < len(a):
+        if b[i] == a[j]:
+            _map_changed_block(lines, block_before, i, block_after, j)
+            lines[i + 1] = j + 1
+            i, j = i + 1, j + 1
+            block_before, block_after = i, j
+        elif common[i + 1][j] >= common[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    return lines
+
+
+def _map_changed_block(lines: dict[int, int], from_before: int, to_before: int, from_after: int, to_after: int) -> None:
+    """The before lines [from_before, to_before) of a changed block onto the after lines [from_after, to_after)
+    (0-based): line by line when the lengths agree, else the first line only."""
+    if from_before == to_before or from_after == to_after:
+        return
+    if to_before - from_before == to_after - from_after:
+        for k in range(to_before - from_before):
+            lines[from_before + k + 1] = from_after + k + 1
+        return
+    lines[from_before + 1] = from_after + 1

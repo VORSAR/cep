@@ -1,14 +1,14 @@
 """The Python rename proof's other changed files (S1.1c-12 design note v4 §2.9, §3.8): every path git diff names that
 the canonical compare does not read is judged by exactly one row of §2.9's table, with the Go proof's texts
-(tools/astequal/others.go). A Python map changes no Go-owned file (one language per map); rule N is not built here
-yet, so gate/nets.json is refused (fail closed); the law files go to rule J (rename_lawfiles); anything else is rule T.
+(tools/astequal/others.go). A Python map changes no Go-owned file (one language per map); gate/nets.json goes to rule
+N (rename_nets), the law files to rule J (rename_lawfiles); anything else is rule T.
 The adapter decodes git's output with replacement, so a changed non-.py path holding U+FFFD on a side is refused,
 never compared."""
 
 import dataclasses
 import re
 
-from gate.bench import rename_lawfiles, rename_strings, renamecheck
+from gate.bench import rename_lawfiles, rename_nets, rename_strings, renamecheck
 
 MAP_DIR = "docs/sprints/s1-1c-12-renames/"
 MAP_NAME = re.compile(r"(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json")
@@ -59,8 +59,12 @@ def judge_other_files(
             refused.append(f"{path} is Python-owned; no Python test regenerates a file")
         elif kind == GO_OWNED:
             refused.append(f"{path}: a Python map cannot change it")
-        elif kind == RULE_N:
-            refused.append(f"{path}: rule {kind} is not built yet; the proof cannot judge this file")
+        elif kind == RULE_N and path in before and path in after:  # one side only: refused by unpaired_paths
+            rule_differ, rule_refused = rename_nets.judge_nets(
+                before[path].encode(), after[path].encode(), before, after, rmap, MODULE_PATH
+            )
+            differ += rule_differ
+            refused += rule_refused
         elif kind == RULE_J and path in before and path in after:  # one side only: refused by unpaired_paths
             rule_differ, rule_refused = rename_lawfiles.compare_rule_j(
                 path, before[path].encode(), after[path].encode(), rmap, anchor

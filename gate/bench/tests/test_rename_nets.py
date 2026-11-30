@@ -534,3 +534,57 @@ class CommittedNetsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def wired_verdict(before_net: str, after_net: str, rmap: RenameMap, after_source: str = PY_SOURCE_AFTER):
+    """renamecheck's whole compare on a commit renaming pending in gate/plan/drain.py and re-anchoring net G5-9."""
+    before = {PY_PATH: PY_SOURCE_BEFORE, rename_nets.NETS_FILE: nets_text("[]", before_net).decode()}
+    after = {PY_PATH: after_source, rename_nets.NETS_FILE: nets_text("[]", after_net).decode()}
+    return renamecheck.compare(before, after, rmap, frozenset({PY_PATH, rename_nets.NETS_FILE}))
+
+
+class RuleNWiredTest(unittest.TestCase):
+    """Rule N reached through renamecheck.compare: gate/nets.json is judged, not refused, under a Python map."""
+
+    def test_reanchored_python_net_is_equal(self) -> None:
+        before = py_net("    return pending(items)\n", "    return pending(items[1:])\n", False)
+        after = py_net("    return waiting(items)\n", "    return waiting(items[1:])\n", True)
+        rmap = py_map(py_edit("find", "pending", "waiting"), py_edit("replace", "pending", "waiting"))
+        verdict = wired_verdict(before, after, rmap)
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+        self.assertEqual(verdict.renamed, 1)
+
+    def test_mutant_onto_same_spelled_object_differs(self) -> None:
+        find = "    return [pending for pending in items]\n"
+        before = py_net(find, "    return [pending for pending in items[1:]]\n", False)
+        after = py_net(find, "    return [waiting for waiting in items[1:]]\n", True)
+        rmap = py_map(py_edit("replace", "pending for pending", "waiting for waiting"))
+        verdict = wired_verdict(before, after, rmap)
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(len(verdict.differ), 1, verdict.differ)
+        self.assertTrue(
+            verdict.differ[0].startswith(
+                "net G5-9: the after mutant is not the before mutant renamed (gate.plan.drain: "
+            ),
+            verdict.differ,
+        )
+
+    def test_net_source_not_loaded_is_refused(self) -> None:
+        """The after net names a file the after side does not hold: refused before rule N runs (Go's text)."""
+        before = py_net("    return pending(items)\n", "    return pending(items[1:])\n", False)
+        after = py_net("    return waiting(items)\n", "    return waiting(items[1:])\n", True)
+        after = after.replace(json.dumps(PY_PATH), json.dumps("gate/plan/gone.py"))
+        rmap = py_map(py_edit("find", "pending", "waiting"), py_edit("replace", "pending", "waiting"))
+        verdict = wired_verdict(before, after, rmap)
+        self.assertIn("gate/plan/gone.py changed but its bytes were not loaded at the after side", verdict.refused)
+
+    def test_source_line_map_follows_a_moved_block(self) -> None:
+        """Two lines inserted above: every kept line moves down two; the line after the last maps too."""
+        before = "a\nb\nc\n"
+        after = "x\ny\na\nb\nc\n"
+        self.assertEqual(rename_nets.source_line_map(before, after), {1: 3, 2: 4, 3: 5, 4: 6})
+
+    def test_source_line_map_renamed_in_place_and_rewrapped(self) -> None:
+        """A changed block of equal length maps line by line; of another length, only its first line."""
+        self.assertEqual(rename_nets.source_line_map("a\nb\nc\n", "a\nB\nc\n"), {1: 1, 2: 2, 3: 3, 4: 4})
+        self.assertEqual(rename_nets.source_line_map("a\nb\nc\n", "a\nb1\nb2\nc\n"), {1: 1, 2: 2, 3: 4, 4: 5})
