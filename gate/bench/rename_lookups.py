@@ -7,7 +7,7 @@ import builtins
 import dataclasses
 import importlib
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 from gate.bench import renamecheck
 
@@ -287,14 +287,16 @@ TYPE_BUILTIN = frozenset({"type"})
 
 
 def _printed_values(refs: References, node: ast.AST) -> list[ast.expr]:
-    """The values a node formats into text: type(x).__name__, x.__class__.__name__, repr/str/print(x), {x}, {x!r},
-    '%r'/'%s' % x and '{}'.format(x)."""
+    """The values a node formats into text: type(x).__name__, x.__class__.__name__, x.__name__ (each also with
+    __qualname__), repr/str/format/print(x), {x}, {x!r}, '%r'/'%s' % x and '{}'.format(x)."""
     match node:
-        case ast.Attribute(attr="__name__", value=ast.Call(func=func, args=[value])) if _is_builtin(
+        case ast.Attribute(attr="__name__" | "__qualname__", value=ast.Call(func=func, args=[value])) if _is_builtin(
             refs, func, TYPE_BUILTIN
         ):
             return [value]
-        case ast.Attribute(attr="__name__", value=ast.Attribute(attr="__class__", value=value)):
+        case ast.Attribute(attr="__name__" | "__qualname__", value=ast.Attribute(attr="__class__", value=value)):
+            return [value]
+        case ast.Attribute(attr="__name__" | "__qualname__", value=value):
             return [value]
         case ast.Call(func=func, args=args) if _is_builtin(refs, func, PRINTING_BUILTINS):
             return list(args)
@@ -318,16 +320,35 @@ def _is_record(repo: RepoClasses, cls: renamecheck.Binding) -> bool:
     return any(_spells(d, "dataclass") for d in decorators) or any(_spells(b, "NamedTuple") for b in node.bases)
 
 
+def _is_function_def(repo: RepoClasses, binding: renamecheck.Binding) -> bool:
+    """Whether the binding is a def statement's name (not a class, a parameter or an assigned name)."""
+    return binding.holder < 0 and any(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == binding.name
+        and scope == binding.scope
+        for node, scope in _walk_scoped(repo.index[binding.module].tree)
+    )
+
+
 def _printed_at(repo: RepoClasses, binding: renamecheck.Binding, owner: renamecheck.Binding | None) -> str:
-    """Where a value of the renamed class (or of the dataclass or NamedTuple whose field it is) is printed, as
-    file:line; empty when nowhere. No map entry exempts it (the owner's strict decision: no carve-outs)."""
+    """Where a value of the renamed class (or of the dataclass or NamedTuple whose field it is), or the renamed
+    function itself, is printed, as file:line; empty when nowhere. No map entry exempts it (the owner's strict
+    decision: no carve-outs)."""
     if binding.holder < 0 and binding in repo.nodes and not repo.is_exception(binding):
-        cls = binding
+        family = repo.hierarchy(binding)
     elif owner is not None and _is_record(repo, owner) and not repo.is_exception(owner):
-        cls = owner
+        family = repo.hierarchy(owner)
+    elif _is_function_def(repo, binding):
+        return _first_printed_site(repo, lambda module, evidence, value: repo.refs[module].get(value) == binding)
     else:
         return ""
-    family = repo.hierarchy(cls)
+    return _first_printed_site(repo, lambda module, evidence, value: _can_be(repo, module, evidence, value, family))
+
+
+def _first_printed_site(
+    repo: RepoClasses, shows_renamed: Callable[[str, dict[renamecheck.Binding, list[ast.expr]], ast.expr], bool]
+) -> str:
+    """The first file:line, modules in name order, where a printed value shows the renamed object; empty when none."""
     for module in sorted(repo.index):
         refs = repo.refs[module]
         evidence = _type_evidence(repo, module)
@@ -335,7 +356,7 @@ def _printed_at(repo: RepoClasses, binding: renamecheck.Binding, owner: renamech
             (node.lineno, node.col_offset)
             for node in ast.walk(repo.index[module].tree)
             for value in _printed_values(refs, node)
-            if _can_be(repo, module, evidence, value, family)
+            if shows_renamed(module, evidence, value)
         )
         if sites:
             return f"{repo.index[module].path}:{sites[0][0]}"

@@ -125,6 +125,58 @@ class LookupRefusalsTest(unittest.TestCase):
         got = self.refusals(sources, ("pkg.model", "Row", "Record"))
         self.assertEqual(got, ["py[0]: pkg.model:Row: its name is printed at pkg/model.py:10"])
 
+    # A class or function printed by its own name (break-it E7). One form per line 6 of label().
+
+    PRINTED_FORMS = (
+        "{name}.__name__",
+        "{name}.__qualname__",
+        "repr({name})",
+        "str({name})",
+        "format({name})",
+        'f"{{{name}}}"',
+        '"%s" % {name}',
+        '"{{}}".format({name})',
+        "print({name})",
+    )
+
+    def test_class_printed_by_its_own_name_is_refused(self) -> None:
+        for form in self.PRINTED_FORMS:
+            with self.subTest(form=form):
+                printed = form.format(name="Widget")
+                sources = {
+                    "pkg/shape.py": f"class Widget:\n    pass\n\n\ndef label() -> object:\n    return {printed}\n"
+                }
+                got = self.refusals(sources, ("pkg.shape", "Widget", "Gadget"))
+                self.assertEqual(got, ["py[0]: pkg.shape:Widget: its name is printed at pkg/shape.py:6"])
+
+    def test_function_printed_by_its_own_name_is_refused(self) -> None:
+        for form in self.PRINTED_FORMS:
+            with self.subTest(form=form):
+                printed = form.format(name="make")
+                sources = {
+                    "pkg/shape.py": f"def make() -> int:\n    return 1\n\n\ndef label():\n    return {printed}\n"
+                }
+                got = self.refusals(sources, ("pkg.shape", "make", "build"))
+                self.assertEqual(got, ["py[0]: pkg.shape:make: its name is printed at pkg/shape.py:6"])
+
+    def test_class_used_without_printing_its_name_is_equal(self) -> None:
+        for used in ("Widget()", "isinstance(x, Widget)", "Widget.attr", "type(x).__name__"):
+            with self.subTest(used=used):
+                sources = {
+                    "pkg/shape.py": (
+                        f"class Widget:\n    attr = 1\n\n\ndef label(x: str) -> object:\n    return {used}\n"
+                    )
+                }
+                self.assertEqual(self.refusals(sources, ("pkg.shape", "Widget", "Gadget")), [])
+
+    def test_function_used_without_printing_its_name_is_equal(self) -> None:
+        for used in ("make()", "str(make())", 'f"{make()}"', "make.__doc__", "callable(make)"):
+            with self.subTest(used=used):
+                sources = {
+                    "pkg/shape.py": f"def make() -> int:\n    return 1\n\n\ndef label() -> object:\n    return {used}\n"
+                }
+                self.assertEqual(self.refusals(sources, ("pkg.shape", "make", "build")), [])
+
     def test_plain_dataclass_in_printing_module_is_equal(self) -> None:
         sources = {
             "pkg/model.py": (
