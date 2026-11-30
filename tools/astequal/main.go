@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -223,16 +224,15 @@ func compareSources(before, after map[string][]byte) ([]string, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	keys := make([]string, 0, len(a)+len(b))
-	for k := range b {
-		keys = append(keys, k)
-	}
-	for k := range a {
-		keys = append(keys, k)
-	}
+	differ, decls := compareCanon(b, a)
+	return differ, decls, nil
+}
+
+// compareCanon returns every key, in sorted order, whose canonical text differs between b and a or that one of them
+// lacks, and the number of declarations compared: every key but a directory's file heads.
+func compareCanon(b, a map[string]string) (differ []string, decls int) {
+	keys := slices.AppendSeq(slices.Collect(maps.Keys(b)), maps.Keys(a))
 	slices.Sort(keys)
-	var differ []string
-	decls := 0
 	for _, k := range slices.Compact(keys) {
 		if !strings.HasSuffix(k, headKey) {
 			decls++
@@ -243,5 +243,5 @@ func compareSources(before, after map[string][]byte) ([]string, int, error) {
 			differ = append(differ, k)
 		}
 	}
-	return differ, decls, nil
+	return differ, decls
 }

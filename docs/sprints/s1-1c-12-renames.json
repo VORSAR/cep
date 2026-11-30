@@ -16851,7 +16851,7 @@
     {
      "lang": "go",
      "pkg": "github.com/vorsar/cep/tools/astequal",
-     "object": "sideState.file#st",
+     "object": "sideState.parsed#st",
      "to": "counters"
     }
    ],
