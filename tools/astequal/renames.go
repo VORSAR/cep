@@ -19,8 +19,9 @@ const renamesUsage = "usage: astequal -renames <map.json> <before-rev> [<after-r
 const mapNotInCommitRefusal = "the map is not in the commit"
 
 // runRenames is the rename mode, astequal -renames <map.json> <before-rev> [<after-rev>] (design note §2.1): the
-// after side is <after-rev>, or the work tree at dir when it is absent. An error (a revision that names no commit,
-// go list, a type error) prints on stderr with exit 2; the verdict prints on stdout as printRenameVerdict says.
+// after side is <after-rev>, or the work tree at dir when it is absent. The usage prints on stderr with exit 2; the
+// verdict prints on stdout as printRenameVerdict says, a broken run (a git failure, go list, a type error) as its
+// one refusal (§2.12 item 10).
 func runRenames(dir string, args []string, stdout, stderr io.Writer) int {
 	if len(args) < 2 || len(args) > 3 {
 		_, _ = fmt.Fprintln(stderr, renamesUsage)
@@ -32,8 +33,7 @@ func runRenames(dir string, args []string, stdout, stderr io.Writer) int {
 	}
 	v, err := renamesVerdict(dir, mapPath, before, after)
 	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "astequal:", err)
-		return 2
+		v = verdict{refused: []string{err.Error()}}
 	}
 	return printRenameVerdict(v, stdout)
 }
@@ -60,8 +60,9 @@ func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
 	return compareRevisionSides(dir, before, after, m, changed)
 }
 
-// compareRevisionSides loads both sides with one file set, each with the changed paths, and compares them under the
-// map; the nothing-compared refusal names the two revisions (§2.12 item 10).
+// compareRevisionSides loads both sides with one file set, each with the changed paths, its tracked paths and the
+// bytes of its changed files, and compares them under the map; the nothing-compared refusal names the two revisions
+// (§2.12 item 10).
 func compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (verdict, error) {
 	fset := token.NewFileSet()
 	b, cleanupBefore, err := loadRevisionSide(dir, before, fset)
@@ -75,6 +76,12 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 	}
 	defer cleanupAfter()
 	b.changed, a.changed = changed, changed
+	if err := loadChangedFiles(dir, before, &b); err != nil {
+		return verdict{}, err
+	}
+	if err := loadChangedFiles(dir, after, &a); err != nil {
+		return verdict{}, err
+	}
 	v, err := compareRenamed(b, a, m, fset)
 	if err != nil {
 		return verdict{}, renamesErrorAt(err, b, before, revisionName(after))
@@ -86,6 +93,54 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 		}
 	}
 	return v, nil
+}
+
+// loadChangedFiles fills s.tracked with every path git tracks at rev (design note §2.9's path forms anchor to it) and
+// adds to s.files the bytes of every changed path s tracks that it has not read yet (§2.13 item 5): at a revision
+// git ls-tree and git show; in the work tree (rev "") its tracked and untracked-not-ignored files less the deleted
+// ones, read from dir.
+func loadChangedFiles(dir, rev string, s *side) error {
+	tracked, err := trackedPaths(dir, rev)
+	if err != nil {
+		return err
+	}
+	s.tracked = map[string]bool{}
+	for _, p := range tracked {
+		s.tracked[p] = true
+	}
+	for _, p := range s.changed {
+		if _, read := s.files[p]; read || !s.tracked[p] {
+			continue
+		}
+		var data []byte
+		if rev == "" {
+			data, err = os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
+		} else {
+			data, err = git(dir, "show", rev+":"+p)
+		}
+		if err != nil {
+			return err
+		}
+		s.files[p] = data
+	}
+	return nil
+}
+
+// trackedPaths are the paths git tracks at rev; for the work tree (rev "") the index's and the untracked files that
+// are not ignored, less those deleted from the work tree.
+func trackedPaths(dir, rev string) ([]string, error) {
+	if rev != "" {
+		return gitLines(dir, "ls-tree", "-r", "-z", "--name-only", rev)
+	}
+	present, err := gitLines(dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	if err != nil {
+		return nil, err
+	}
+	deleted, err := gitLines(dir, "ls-files", "-z", "--deleted")
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(present, func(p string) bool { return slices.Contains(deleted, p) }), nil
 }
 
 // loadRenameMap reads the map at mapPath from the after side and loads it. The refusals are, in §2.12's order, the
@@ -148,7 +203,7 @@ func renamesErrorAt(err error, before side, beforeName, afterName string) error 
 
 // printRenameVerdict prints the verdict's lines on stdout, each prefixed "astequal: " (design note §2.12), and
 // returns the exit code: every refusal, then "refused" (2); else every difference (1); else the linked lines, the
-// checked lines, and the counts (0).
+// checked lines, the read-by-the-reviewers lines, and the counts (0).
 func printRenameVerdict(v verdict, stdout io.Writer) int {
 	var lines []string
 	code := 0
@@ -158,7 +213,7 @@ func printRenameVerdict(v verdict, stdout io.Writer) int {
 	case len(v.differ) > 0:
 		lines, code = v.differ, 1
 	default:
-		lines = slices.Concat(v.linked, v.checked, []string{fmt.Sprintf(
+		lines = slices.Concat(v.linked, v.checked, v.read, []string{fmt.Sprintf(
 			"%d files, %d declarations, %d identifiers equal; %d objects renamed (%d linked)",
 			v.files, v.decls, v.idents, v.renamed, len(v.linked))})
 	}
