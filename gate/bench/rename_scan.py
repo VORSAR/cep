@@ -11,11 +11,15 @@ import json
 import posixpath
 import re
 
-from gate.bench import rename_map, rename_nets, rename_pairing, rename_scopes
+from gate.bench import rename_glob, rename_map, rename_nets, rename_pairing, rename_scopes
 
 QUALIFIED = "qualified"  # a dotted path, an alias-qualified or class-qualified spelling, an old path or module
 DISTINCTIVE = "distinctive"  # an old spelling no other identifier token of the tracked Go and Python files shares
 STRING = "string"  # an old spelling other identifiers share: a hit only in its object's fixed set's strings and code
+PATTERN = "pattern"  # a glob pattern whose match a file move changes (decisions.md, S1.1c-12's PR 1 review, answer 5)
+FRAGMENT = "fragment"  # a word-boundary fragment of a moved file's old base name its new one does not share
+GLOB_TOKEN = re.compile(r"[A-Za-z0-9_.\-/*?\[\]^!\\]+")  # a run of name bytes, '/' and glob bytes (globTokens)
+NOT_FRAGMENTS = (".go", ".py", "_", "-")
 WORD_RUN = re.compile(r"[A-Za-z0-9_]+")
 NETS_LINE = re.compile(r'^\s*"(?P<field>[A-Za-z_]+)":\s*(?P<value>".*")\s*,?\s*$')
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
@@ -109,13 +113,77 @@ def needles(
 
 def base_name_needles(rmap: rename_map.RenameMap) -> list[Needle]:
     """Each moved file's old base name (with its extension), of kind string, searched in every file's bare spans as a
-    whole path segment (fix round E-1; the Go proof's baseNameForm); none when the move keeps the base name."""
+    whole path segment (fix round E-1; the Go proof's baseNameForm), then its pattern needle (text the old base name)
+    and its fragment needles (patternForm, fragmentForms); none when the move keeps the base name."""
     needles: list[Needle] = []
     for move in rmap.files:
         old, new = (path.rpartition("/")[2] for path in (move.from_, move.to))
         if old != new:
             needles.append(Needle(old, STRING, to=new, moved_from=move.from_))
+            needles.append(Needle(old, PATTERN, to=new, moved_from=move.from_))
+            needles.extend(Needle(f, FRAGMENT, to=new, moved_from=move.from_) for f in fragment_texts(old, new))
     return needles
+
+
+def fragment_texts(old: str, new: str) -> list[str]:
+    """The word-boundary fragments of an old base name the new one does not share, in boundaryFragments' order
+    without repeats: its suffixes starting with '_' or '-' or right after one that new does not end with, and its
+    stem's prefixes ending with '_' or '-' or right before one that new does not start with; never "", the stem,
+    ".go"/".py" alone, "_" or "-" (fragmentForms)."""
+    stem = old.removesuffix(".go").removesuffix(".py")
+    fragments: list[str] = []
+    for i, c in enumerate(old):
+        if c not in "_-":
+            continue
+        found = [old[i:], old[i + 1 :]] if not new.endswith(old[i:]) else []
+        if i < len(stem) and not new.startswith(stem[: i + 1]):
+            found += [stem[: i + 1], stem[:i]]
+        for fragment in found:
+            if fragment and fragment != stem and fragment not in NOT_FRAGMENTS and fragment not in fragments:
+                fragments.append(fragment)
+    return fragments
+
+
+def needle_spans(text: str, needle: Needle) -> list[tuple[int, int]]:
+    """A needle's occurrences in text as (start, end) spans: a pattern's and a fragment's by their own rules, any
+    other needle's at needle_occurrences' offsets, its text long (needleSpans)."""
+    if needle.kind == PATTERN:
+        return _pattern_spans(text, needle)
+    if needle.kind == FRAGMENT:
+        return _fragment_spans(text, needle.text)
+    return [(at, at + len(needle.text)) for at in needle_occurrences(text, needle)]
+
+
+def _pattern_spans(text: str, needle: Needle) -> list[tuple[int, int]]:
+    """The spans of text's glob tokens (a run of name bytes, '/' and glob bytes holding '*', '?' or '[') whose name
+    pattern after the last '/' matches exactly one of the old and new base names, the directory spelled before the
+    name pattern agreeing with the old one as base_name_occurrences reads it (patternSpans)."""
+    directory = needle.moved_from.rpartition("/")[0] or "."
+    spans: list[tuple[int, int]] = []
+    for token in GLOB_TOKEN.finditer(text):
+        start, end = token.span()
+        if not any(c in "*?[" for c in token.group()):
+            continue
+        name = start + token.group().rfind("/") + 1
+        if rename_glob.pattern_match_differs(text[name:end], needle.text, needle.to) and _same_trailing_segments(
+            _spelled_directory(text, name), directory
+        ):
+            spans.append((start, end))
+    return spans
+
+
+def _fragment_spans(text: str, fragment: str) -> list[tuple[int, int]]:
+    """The spans where text holds the fragment as a whole string: all of text, or one same quote byte on each side
+    (fragmentSpans)."""
+    spans: list[tuple[int, int]] = []
+    at = text.find(fragment)
+    while at >= 0:
+        end = at + len(fragment)
+        whole = at == 0 and end == len(text)
+        if whole or at > 0 and end < len(text) and text[at - 1] == text[end] and text[end] in "\"'`":
+            spans.append((at, end))
+        at = text.find(fragment, at + 1)
+    return spans
 
 
 def needle_occurrences(text: str, needle: Needle) -> list[int]:
@@ -428,24 +496,41 @@ def _json_string(encoded: str) -> str | None:
 
 def hits(
     path: str, segment: Segment, needles: list[Needle], kept: KeptOccurrences, used: set[int]
-) -> list[tuple[int, Needle]]:
+) -> list[tuple[int, Needle, str]]:
     """The needles' outermost occurrences in the segment of the file at path that no kept entry names, by line and
-    offset; an occurrence of any needle that a kept entry names marks the entry used (a string needle's too, wherever
-    it lies)."""
+    offset, each with its line and the text it spans (a pattern's or fragment's token); an occurrence of any needle
+    that a kept entry names marks the entry used (a string needle's too, wherever it lies). A pattern token written
+    for the new name (written_for_new_name) is no occurrence."""
     spans: list[tuple[int, int, Needle]] = []
     for needle in needles:
-        for at in needle_occurrences(segment.text, needle):
+        for at, end in needle_spans(segment.text, needle):
+            if written_for_new_name(needle, segment.text[at:end], kept.before):
+                continue
             entry = kept.entry_at(segment, needle, at)
             if entry >= 0:
                 used.add(entry)
-            elif needle_applies(needle, path, segment, at):
-                spans.append((at, at + len(needle.text), needle))
-    spans.sort(key=lambda span: (span[0], -span[1]))
+            elif needle_applies(needle, path, segment, at, end):
+                spans.append((at, end, needle))
+    return [
+        (segment.line + segment.text.count("\n", 0, start), needle, segment.text[start:end])
+        for start, end, needle in outermost_spans(spans)
+    ]
+
+
+def outermost_spans(spans: list[tuple[int, int, Needle]]) -> list[tuple[int, int, Needle]]:
+    """The spans no other span holds, by offset (the longest first at one offset), each with its needle."""
     outer: list[tuple[int, int, Needle]] = []
-    for start, end, needle in spans:
+    for start, end, needle in sorted(spans, key=lambda span: (span[0], -span[1])):
         if not any(s <= start and end <= e for s, e, _ in outer):
             outer.append((start, end, needle))
-    return [(segment.line + segment.text.count("\n", 0, start), needle) for start, _, needle in outer]
+    return outer
+
+
+def written_for_new_name(needle: Needle, token: str, before_text: str) -> bool:
+    """Whether a pattern token matching the new base name but not the old one is absent from the file's before side
+    (before_text): the change wrote it for the moved file, so no query the before side ran changes its match; a token
+    the before side holds too is a file entering it (writtenForNewName, GLOB-GO deviation 1)."""
+    return needle.kind == PATTERN and rename_glob.token_matches_name(token, needle.to) and token not in before_text
 
 
 def base_name_occurrences(text: str, directory: str, base: str) -> list[re.Match[str]]:
@@ -495,14 +580,17 @@ def _known_directory(spelled: str) -> str | None:
     return "/".join(kept)
 
 
-def needle_applies(needle: Needle, path: str, segment: Segment, at: int) -> bool:
-    """needleApplies: a qualified or distinctive needle everywhere; a string needle only inside a bare span of a
-    fixed-set file (a gate/nets.json value: of a fixed-set net)."""
-    if needle.kind != STRING:
-        return True
-    end = at + len(needle.text)
+def needle_applies(needle: Needle, path: str, segment: Segment, at: int, end: int = -1) -> bool:
+    """needleApplies: a qualified or distinctive needle everywhere; a moved file's needle of any kind (base name,
+    pattern, fragment) only inside a bare span; any other string needle only inside a bare span of a fixed-set file
+    (a gate/nets.json value: of a fixed-set net). The occurrence runs from at to end (at plus the needle's length
+    when end is negative)."""
+    if end < 0:
+        end = at + len(needle.text)
     if needle.moved_from:
         return any(start <= at and end <= stop for start, stop in segment.bare)
+    if needle.kind != STRING:
+        return True
     where = f"{rename_map.NETS_FILE}#{segment.net}" if segment.net else path
     if where not in needle.fixed:
         return False
@@ -518,7 +606,7 @@ class KeptOccurrences:
     def __init__(
         self, path: str, before: str, after: str, rmap: rename_map.RenameMap, before_nets: dict[tuple[str, str], str]
     ) -> None:
-        self.path, self.rmap, self.before_nets = path, rmap, before_nets
+        self.path, self.rmap, self.before_nets, self.before = path, rmap, before_nets, before
         self.ranges: list[tuple[int, int, int]] = []  # (start, end, entry) of each source entry's after-side token
         line_map: dict[int, int] | None = None
         for i, kept in enumerate(rmap.kept):

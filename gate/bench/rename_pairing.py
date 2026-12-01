@@ -352,8 +352,9 @@ def dotted_module(path: str) -> str:
 def rename_pairs(rmap: rename_map.RenameMap) -> dict[str, list[str]]:
     """The token rule's old → new pairs (design note §2.8, others.go's renamePairs): each go and py entry's last
     element and its to, each .py files move's differing dotted module parts, each .go → .go files move's differing
-    path elements without the extension (tokenrule.go addFileMoveElements), and each packages pair's differing path
-    elements. One old spelling may have several targets, each listed once in map order."""
+    path elements without the extension (tokenrule.go addFileMoveElements), each .go → .go or .py → .py move's stem
+    tails (_add_stem_fragment_pairs), and each packages pair's differing path elements. One old spelling may have
+    several targets, each listed once in map order."""
     pairs: dict[str, list[str]] = {}
 
     def add(old: str, to: str) -> None:
@@ -367,9 +368,25 @@ def rename_pairs(rmap: rename_map.RenameMap) -> dict[str, list[str]]:
             _add_differing_elements(dotted_module(move.from_), dotted_module(move.to), ".", add)
         elif move.from_.endswith(".go") and move.to.endswith(".go"):
             _add_differing_elements(move.from_.removesuffix(".go"), move.to.removesuffix(".go"), "/", add)
+        extension = move.from_[move.from_.rfind(".") :]
+        if extension in (".go", ".py") and move.to.endswith(extension):
+            stems = (path.rpartition("/")[2].removesuffix(extension) for path in (move.from_, move.to))
+            _add_stem_fragment_pairs(*stems, add)
     for move in rmap.packages:
         _add_differing_elements(move.from_, move.to, "/", add)
     return pairs
+
+
+def _add_stem_fragment_pairs(from_: str, to: str, add: Callable[[str, str], None]) -> None:
+    """Pair each word-boundary tail of the old stem with the new stem's tail after the same shared head ("_out" →
+    "_handoff" and "out" → "handoff" for zz_out → zz_handoff), so a literal turning a pattern or a fragment into the
+    new name's form renames a pair; the edit scope then decides it (tokenrule.go addStemFragmentPairs)."""
+    for i in range(min(len(from_), len(to))):
+        if from_[:i] != to[:i]:
+            return
+        if from_[i] in "_-":
+            add(from_[i:], to[i:])
+            add(from_[i + 1 :], to[i + 1 :])
 
 
 def _add_differing_elements(from_: str, to: str, separator: str, add: Callable[[str, str], None]) -> None:

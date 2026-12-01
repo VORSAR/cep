@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"path"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -403,5 +404,19 @@ func addFileMoveElements(move pathMove, add func(old, to string)) {
 		addDifferingElements(dottedModule(move.from), dottedModule(move.to), ".", add)
 	case strings.HasSuffix(move.from, ".go") && strings.HasSuffix(move.to, ".go"):
 		addDifferingElements(strings.TrimSuffix(move.from, ".go"), strings.TrimSuffix(move.to, ".go"), "/", add)
+		addStemFragmentPairs(strings.TrimSuffix(path.Base(move.from), ".go"),
+			strings.TrimSuffix(path.Base(move.to), ".go"), add)
+	}
+}
+
+// addStemFragmentPairs pairs each word-boundary tail of the old stem with the new stem's tail after the same shared
+// head ("_out" → "_handoff" and "out" → "handoff" for zz_out → zz_handoff), so a literal turning a pattern or a
+// fragment into the new name's form ("*_out.go" → "*_handoff.go") renames a pair; the edit scope then decides it.
+func addStemFragmentPairs(from, to string, add func(old, to string)) {
+	for i := 0; i < len(from) && i < len(to) && from[:i] == to[:i]; i++ {
+		if from[i] == '_' || from[i] == '-' {
+			add(from[i:], to[i:])
+			add(from[i+1:], to[i+1:])
+		}
 	}
 }

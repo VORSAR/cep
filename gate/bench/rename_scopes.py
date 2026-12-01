@@ -4,9 +4,15 @@ that name it."""
 
 import ast
 import builtins
+import contextlib
 import dataclasses
+import importlib
+import io
+import os
 import symtable
 import sys
+import tempfile
+import types
 
 from gate.bench import rename_map
 
@@ -319,9 +325,10 @@ def _lookup(table: symtable.SymbolTable, name: str) -> symtable.Symbol | None:
         return None
 
 
-# Standard-library modules whose import runs code (prints, opens a browser or IDLE, runs the regression tests): a lookup
-# never imports them, nor any __main__ module (unittest.__main__ runs discovery and exits) (PR 1 review WA-1).
-STDLIB_RUNNING_ON_IMPORT = frozenset({"antigravity", "this", "idlelib", "turtledemo", "test"})
+# Standard-library modules whose import runs code (prints, opens a browser or IDLE, runs the regression tests, reads
+# the working directory's turtle.cfg): a lookup never imports them, nor any __main__ module (unittest.__main__ runs
+# discovery and exits) (PR 1 review WA-1; RB3-P-1).
+STDLIB_RUNNING_ON_IMPORT = frozenset({"antigravity", "this", "idlelib", "turtledemo", "test", "turtle"})
 
 
 def importable_stdlib(dotted: str) -> bool:
@@ -329,6 +336,27 @@ def importable_stdlib(dotted: str) -> bool:
     STDLIB_RUNNING_ON_IMPORT, and no __main__ part. The one list both lookups (members, base classes) read."""
     parts = dotted.split(".")
     return parts[0] in sys.stdlib_module_names and parts[0] not in STDLIB_RUNNING_ON_IMPORT and "__main__" not in parts
+
+
+def import_isolated(name: str) -> types.ModuleType:
+    """importlib.import_module(name) run with the working directory an empty temporary directory and sys.stdout and
+    sys.stderr captured, all restored in a finally, so a module that reads its working directory or prints at import
+    acts on neither the repo nor the proof's output (RB3-P-1: one not on STDLIB_RUNNING_ON_IMPORT too). A module
+    already imported runs no code, so it is returned as it is."""
+    found = sys.modules.get(name)
+    if found is not None:
+        return found
+    home = os.getcwd()
+    with (
+        tempfile.TemporaryDirectory() as empty,
+        contextlib.redirect_stdout(io.StringIO()),
+        contextlib.redirect_stderr(io.StringIO()),
+    ):
+        os.chdir(empty)
+        try:
+            return importlib.import_module(name)
+        finally:
+            os.chdir(home)
 
 
 def is_repo_module(index: dict[str, PyModule], name: str) -> bool:

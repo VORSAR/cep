@@ -1,0 +1,131 @@
+{
+ "comment": "A glob pattern's match of a moved file's old and new base names: want is whether it differs (Go patternMatchDiffers over path.Match, Python pattern_match_differs). path.Match's rules: '*' any run of bytes, '?' one, '[...]' a class with ranges, '[^...]' its negation ('!' is no negation: '[!a]' is the class of '!' and 'a'), '\\\\' escapes the next byte; a malformed pattern ('[' unclosed, a range with no end) matches no name, so it never differs.",
+ "cases": [
+  {
+   "pattern": "*_out.go",
+   "old": "zz_out.go",
+   "new": "zz_handoff.go",
+   "want": true
+  },
+  {
+   "pattern": "zz_*.go",
+   "old": "zz_out.go",
+   "new": "zz_handoff.go",
+   "want": false
+  },
+  {
+   "pattern": "*.go",
+   "old": "zz_out.go",
+   "new": "zz_handoff.go",
+   "want": false
+  },
+  {
+   "pattern": "*_handoff.go",
+   "old": "zz_out.go",
+   "new": "zz_handoff.go",
+   "want": true
+  },
+  {
+   "pattern": "*",
+   "old": "zz_out.go",
+   "new": "zz_handoff.go",
+   "want": false
+  },
+  {
+   "pattern": "zz_ou?.go",
+   "old": "zz_out.go",
+   "new": "zz_handoff.go",
+   "want": true
+  },
+  {
+   "pattern": "zz_???.go",
+   "old": "zz_out.go",
+   "new": "zz_handoff.go",
+   "want": true
+  },
+  {
+   "pattern": "?",
+   "old": "a",
+   "new": "bc",
+   "want": true
+  },
+  {
+   "pattern": "zz_[a-c]*.go",
+   "old": "zz_out.go",
+   "new": "zz_bridge.go",
+   "want": true
+  },
+  {
+   "pattern": "zz_[a-c]*.go",
+   "old": "zz_alpha.go",
+   "new": "zz_bravo.go",
+   "want": false
+  },
+  {
+   "pattern": "[^a]*",
+   "old": "alpha.go",
+   "new": "bravo.go",
+   "want": true
+  },
+  {
+   "pattern": "[!a]*",
+   "old": "alpha.go",
+   "new": "bravo.go",
+   "want": true
+  },
+  {
+   "pattern": "[^a]*",
+   "old": "bravo.go",
+   "new": "charlie.go",
+   "want": false
+  },
+  {
+   "pattern": "[!a]*",
+   "old": "!x",
+   "new": "bx",
+   "want": true
+  },
+  {
+   "pattern": "\\*_out.go",
+   "old": "*_out.go",
+   "new": "zz_out.go",
+   "want": true
+  },
+  {
+   "pattern": "\\*_out.go",
+   "old": "zz_out.go",
+   "new": "yy_out.go",
+   "want": false
+  },
+  {
+   "pattern": "zz_\\?ut.go",
+   "old": "zz_?ut.go",
+   "new": "zz_out.go",
+   "want": true
+  },
+  {
+   "pattern": "[",
+   "old": "[",
+   "new": "a",
+   "want": false
+  },
+  {
+   "pattern": "zz_[out.go",
+   "old": "zz_[out.go",
+   "new": "zz_out.go",
+   "want": false
+  },
+  {
+   "pattern": "[a-",
+   "old": "a",
+   "new": "b",
+   "want": false
+  },
+  {
+   "pattern": "*_out.go",
+   "old": "zz_out.go",
+   "new": "yy_out.go",
+   "want": false
+  }
+ ]
+}

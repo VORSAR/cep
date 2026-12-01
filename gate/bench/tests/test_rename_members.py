@@ -4,7 +4,17 @@ class-private extension), linked to its overrides; dataclass and NamedTuple fiel
 to a class; a parameter of a function used as a value (DA-12). Every expected line is written by hand from the note."""
 
 import ast
+import contextlib
 import importlib
+import importlib.abc
+import importlib.machinery
+import importlib.util
+import io
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -804,6 +814,7 @@ class DynamicOwnerTest(unittest.TestCase):
         self.assertEqual(_member_refusals(source, ("Widget.zq_old", "zq_new")), ([], []))
 
 
+REPO = pathlib.Path(__file__).resolve().parents[3]
 WORK = "gate/pkg/work.py"
 USE = "gate/pkg/use.py"
 MAIN = "gate/pkg/main.py"
@@ -959,6 +970,7 @@ class StdlibImportTest(unittest.TestCase):
         "test.autotest",
         "antigravity",
         "this",
+        "turtle",
     )
 
     def test_a_module_whose_import_runs_code_is_never_imported(self) -> None:
@@ -971,6 +983,77 @@ class StdlibImportTest(unittest.TestCase):
     def test_a_plain_module_is_still_read(self) -> None:
         self.assertIsNotNone(rename_repo.stdlib_module("threading"))
         self.assertIsNotNone(rename_lookups._stdlib_object("threading.Thread"))
+
+    def test_an_import_runs_in_an_empty_directory_with_its_output_captured(self) -> None:
+        """RB3-P-1: a module not on the list that reads its working directory or prints at import acts on neither the
+        repo nor the proof's output; the working directory and the streams are restored after the lookup."""
+        seen: list[str] = []
+
+        class Planted(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+            def find_spec(
+                self, name: str, path: object, target: object = None
+            ) -> importlib.machinery.ModuleSpec | None:
+                return importlib.util.spec_from_loader(name, self) if name == "zz_planted_cfg" else None
+
+            def create_module(self, spec: importlib.machinery.ModuleSpec) -> None:
+                return None
+
+            def exec_module(self, module: object) -> None:
+                seen.append(os.getcwd())
+                seen.append(str(sorted(os.listdir("."))))
+                print("Bad line in config-file zz.cfg:")
+                print("bad line", file=sys.stderr)
+
+        home, stdout, stderr = os.getcwd(), sys.stdout, sys.stderr
+        sys.meta_path.insert(0, Planted())
+        self.addCleanup(sys.modules.pop, "zz_planted_cfg", None)
+        self.addCleanup(sys.meta_path.pop, 0)
+        printed, warned = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(warned):
+            module = rename_scopes.import_isolated("zz_planted_cfg")
+            self.assertIs(sys.stdout, printed)
+            self.assertIs(sys.stderr, warned)
+        self.assertEqual(module.__name__, "zz_planted_cfg")
+        self.assertEqual(len(seen), 2, "the planted module ran")
+        self.assertNotEqual(seen[0], home)
+        self.assertEqual(seen[1], "[]")
+        self.assertEqual((printed.getvalue(), warned.getvalue()), ("", ""))
+        self.assertEqual((os.getcwd(), sys.stdout, sys.stderr), (home, stdout, stderr))
+
+    def test_a_turtle_cfg_in_the_working_directory_prints_nothing_into_the_proof(self) -> None:
+        """RB3-P-1's plant: turtle.cfg with a bad line in the working directory and a repo class Pen(turtle.Turtle);
+        a compare run there prints only its own verdict. The positive witness: a bare import there prints the line."""
+        pen = 'import turtle\n\n\nclass Pen(turtle.Turtle):\n    """A pen."""\n\n\ndef draw_pen():\n    return 1\n'
+        code = (
+            f"import sys; sys.path.insert(0, {str(REPO)!r})\n"
+            "from gate.bench import rename_map, renamecheck\n"
+            f"before = {{'gate/zz/pen.py': {pen!r}}}\n"
+            "after = {'gate/zz/pen.py': before['gate/zz/pen.py'].replace('draw_pen', 'draw_line')}\n"
+            'rmap = rename_map.load_map(\'test\', b\'{"schema":1,"commit":"refactor: names","py":'
+            '[{"module":"gate.zz.pen","object":"draw_pen","to":"draw_line"}]}\')\n'
+            "verdict = renamecheck.compare(before, after, rmap, frozenset(before))\n"
+            "print('verdict', len(verdict.refused), len(verdict.differ), verdict.renamed)\n"
+        )
+        with tempfile.TemporaryDirectory() as work:
+            pathlib.Path(work, "turtle.cfg").write_text("bad line no equals\n", encoding="utf-8")
+            witness = subprocess.run(
+                [sys.executable, "-I", "-B", "-c", "import turtle"],
+                cwd=work,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertIn("Bad line in config-file turtle.cfg:", witness.stdout)
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", "-c", code],
+                cwd=work,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "verdict 0 0 1\n", ""))
 
 
 class UnreadFormsTest(unittest.TestCase):

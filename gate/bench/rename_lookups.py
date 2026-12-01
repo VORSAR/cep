@@ -6,7 +6,6 @@ refers to a renamed object."""
 import ast
 import builtins
 import dataclasses
-import importlib
 from collections.abc import Iterator
 
 from gate.bench import rename_map, rename_printed, rename_repo, rename_scopes
@@ -111,7 +110,7 @@ def _stdlib_object(dotted: str) -> object | None:
         return None
     for split in range(len(parts), 0, -1):
         try:
-            found: object = importlib.import_module(".".join(parts[:split]))
+            found: object = rename_scopes.import_isolated(".".join(parts[:split]))
         except ImportError, Warning:
             continue
         try:
