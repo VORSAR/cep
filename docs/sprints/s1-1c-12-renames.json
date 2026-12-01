@@ -4812,7 +4812,14 @@
    "scan": [],
    "edits": [],
    "kept": [],
-   "literals": [],
+   "literals": [
+    {
+     "file": "gate/runner/tests/test_parity_stop.py",
+     "line": 39,
+     "from": "main.Deps(",
+     "to": "main.Host("
+    }
+   ],
    "text": [],
    "forward": null,
    "reason": "Rejected part: main.main#deps -> host (proof note v2 §3.5 DA-12: main.main is passed as a value at gate/canary/tests/test_commands.py:189, run(main.main, [...]), so a deps= keyword call through it cannot be bound). The keyword-only parameter keeps the name deps.",

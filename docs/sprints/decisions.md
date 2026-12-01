@@ -1815,3 +1815,14 @@ Two answers after measuring them, both as recommended.
    - Rejected: full accept-only (strings, docstrings and lookup facilities too: about 48–56 more rows); only in modules that refer to the object (4 rows; misses a module passed as a parameter); keep listing shapes.
 2. **Design note §2.8's kept-string rule for `mock.patch.object` and computed lookups (NR-3) is the Python proof's alone:** a Python lookup cannot name a Go object, and the Go audit could not make a wrong Go rename pass through it. The note is annotated; the Go proof gets no such rule.
    - Rejected: building it in the Go proof too.
+
+### Owner decisions, 2026-12-01 — S1.1c-12's W1, the fifth batch
+
+Three answers after measuring them, all as recommended.
+
+1. **The Go proof's reflect-name rule stays strict** (gap G4 of the Go audit): a renamed type, field or method is refused while any string in the tests of a package that reads names through `reflect` spells its old name. Measured with the proof's own code it refuses 13 planned Go rows (G5-102, G5-120, G5-125, G5-127, G5-132, G5-135, G5-138, G5-139, G5-145, G5-151, G6-4, G6-8, G6-29); per row in W2 the owner chooses between reworking the test's strings first and forwarding the row.
+   - Rejected: narrowing it to the reading function and the helpers it calls; to the reading function only.
+2. **The Python proof's own tests stop using real module and object names as sample data**: their samples become invented names, in W1, before the proof is frozen, so no sidecar entry is needed for them (88 hits in G5-11, G5-28 and G5-82).
+   - Rejected: listing the 88 hits as kept in the sidecar.
+3. **G5-69 gains one literals entry** in the sidecar: the child-process source string at `gate/runner/tests/test_parity_stop.py:32` names `gate.runner.main:Deps`, and the child would fail after the rename.
+   - Rejected: leaving it to the W2 lane.
