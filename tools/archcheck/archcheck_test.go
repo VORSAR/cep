@@ -362,7 +362,7 @@ func TestExprTableFence(t *testing.T) {
 	})
 }
 
-// ---- S1.1c-2 lane C (design §3): archcheck reads tools/allowlists/; the -tests fence; Stale.
+// ---- S1.1c-2 lane C (design §3): archcheck reads tools/allowlists/; the -tests fence; StaleTargetLines.
 
 const (
 	cronSrc = "package window\nimport \"time\"\nfunc f() (*time.Location, error) { return time.LoadLocation(\"UTC\") }\n"
@@ -483,7 +483,7 @@ func TestStale(t *testing.T) {
 			[]string{"io/inmemory/x_test.go", "io/gone_test.go"})
 		touch(t, root, "internal/event/x.go")
 		touch(t, root, "io/inmemory/x_test.go")
-		got := Stale(loadAt(t, root), root)
+		got := StaleTargetLines(loadAt(t, root), root)
 		want := []string{
 			"tools/allowlists/clock.json: internal/window/cron.go: time: does not exist (a stale target)",
 			"tools/allowlists/purity.json: internal/gone: sync.Mutex: does not exist (a stale target)",
@@ -491,12 +491,12 @@ func TestStale(t *testing.T) {
 		}
 		slices.Sort(got)
 		if !slices.Equal(got, want) {
-			t.Fatalf("Stale = %q, want %q", got, want)
+			t.Fatalf("StaleTargetLines = %q, want %q", got, want)
 		}
 	})
 	t.Run("the repository's own lists have no stale target", func(t *testing.T) {
-		if got := Stale(testLists(t), filepath.Join("..", "..")); len(got) != 0 {
-			t.Fatalf("Stale = %q, want none", got)
+		if got := StaleTargetLines(testLists(t), filepath.Join("..", "..")); len(got) != 0 {
+			t.Fatalf("StaleTargetLines = %q, want none", got)
 		}
 	})
 }
@@ -1381,7 +1381,7 @@ func TestFixCasesLiveVerdicts(t *testing.T) {
 
 // TestFixUnusedTargets (BK-S3): each mode reports a target of its own lists whose file or package exists but which
 // waives nothing — "failed: tools/allowlists/<name>.json: <target>: waives nothing (an unused target)" — and leaves the
-// other mode's lists alone, as Stale's scoping does.
+// other mode's lists alone, as StaleTargetLines' scoping does.
 func TestFixUnusedTargets(t *testing.T) {
 	t.Parallel()
 	const (
@@ -1420,7 +1420,7 @@ func TestFixUnusedTargets(t *testing.T) {
 		},
 		{
 			// git holds no empty directory, so only a proof world has one: support.make_purity_targets places one per
-			// purity package so Stale sees the list as live (S1.1c-2 lane C's open item 1).
+			// purity package so StaleTargetLines sees the list as live (S1.1c-2 lane C's open item 1).
 			name: "normal mode: a purity package directory holding no Go file is not judged",
 			root: func(t *testing.T) string {
 				root := cliRoot(t, []string{"internal/table: sync.Mutex"}, nil, nil, map[string]string{model: "package model\n"})
@@ -1493,9 +1493,9 @@ func TestFixUnusedTargets(t *testing.T) {
 	}
 	t.Run("the repository's own lists have no unused target", func(t *testing.T) {
 		t.Parallel()
-		got, err := Unused(testLists(t), filepath.Join("..", ".."))
+		got, err := UnusedTargetLines(testLists(t), filepath.Join("..", ".."))
 		if err != nil || len(got) != 0 {
-			t.Fatalf("Unused = %q, %v; want none", got, err)
+			t.Fatalf("UnusedTargetLines = %q, %v; want none", got, err)
 		}
 	})
 }
@@ -1518,7 +1518,7 @@ func TestFixGenerated(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return generated(file)
+		return isGenerated(file)
 	}
 	t.Run("the marker before the package clause, after a licence comment too, marks the file", func(t *testing.T) {
 		t.Parallel()
