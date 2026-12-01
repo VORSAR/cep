@@ -3097,12 +3097,13 @@
       "id": "W0-4-0",
       "from": "docs/sprints/s1-1c-7-plants/W0-4.json#0",
       "file": "gate/bench/escapes.py",
-      "find": "_texts(before, counted_before)",
-      "replace": "_texts(before, {original_before})",
+      "find": "_group_heap_texts(before, counted_before)",
+      "replace": "_group_heap_texts(before, {original_before})",
       "py": "gate.bench.tests.test_escapes.Escapes.test_a_helper_that_existed_before_with_its_own_heap_line_is_no_cost",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "W0-4 G10-2: revert plant"
+      "guards": "W0-4 G10-2: revert plant",
+      "reanchored": true
     },
     {
       "id": "W0-4-1",
