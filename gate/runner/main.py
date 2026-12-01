@@ -251,7 +251,7 @@ def _load_json(path: str, what: str) -> object:
         raise CanaryError(f"{what}: {path}: {e}") from e
 
 
-def _ended(code: int, *lines: str) -> int:
+def _finish(code: int, *lines: str) -> int:
     for line in lines:
         print(line)
     print("GATE PASSED" if code == 0 else "GATE FAILED")
@@ -264,7 +264,7 @@ def _canary_error(directory: str, error: Exception) -> int:
     """The step's CanaryError, kept as <directory>/error.txt for the summary's first line, and exit 2."""
     os.makedirs(directory, exist_ok=True)
     _write_atomic(os.path.join(directory, ERROR_TXT), f"{error}\n")
-    return _ended(2, str(error))
+    return _finish(2, str(error))
 
 
 def canary_feeds(argv: list[str], *, repo: str, environ: Mapping[str, str], get: Callable) -> int:
@@ -282,7 +282,7 @@ def canary_feeds(argv: list[str], *, repo: str, environ: Mapping[str, str], get:
         return _canary_error(os.path.dirname(out), e)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     _write_atomic(out, _json_text(fetched))
-    return _ended(0, f"wrote {out}")
+    return _finish(0, f"wrote {out}")
 
 
 def _version_line(tool: Mapping, archive: str, strip: str, platform: str, scratch: str) -> str:
@@ -368,7 +368,7 @@ def canary_candidate(
     ]  # tools.json's order, as the summary names them
     listed = {"newer_lines": list(built.newer_lines), "upgrades": upgrades}
     _write_atomic(os.path.join(out, "upgrades.json"), _json_text(listed))
-    return _ended(0, f"wrote {os.path.join(out, 'tools.json')}", f"wrote {os.path.join(out, 'upgrades.json')}")
+    return _finish(0, f"wrote {os.path.join(out, 'tools.json')}", f"wrote {os.path.join(out, 'upgrades.json')}")
 
 
 def _failure_blocks(text: str) -> list[list[str]]:
@@ -476,7 +476,7 @@ def canary_summary(argv: list[str], *, repo: str, environ: Mapping[str, str]) ->
         if not isinstance(needs, dict):
             raise ValueError("not an object")
     except ValueError as e:
-        return _ended(2, f"canary-summary: NEEDS is not toJSON(needs): {e}")
+        return _finish(2, f"canary-summary: NEEDS is not toJSON(needs): {e}")
     try:
         error_txt = os.path.join(args.candidate, ERROR_TXT)
         error = _read(error_txt) if os.path.isfile(error_txt) else None
@@ -512,12 +512,12 @@ def canary_summary(argv: list[str], *, repo: str, environ: Mapping[str, str]) ->
             breaks=_unrecorded(rows, records) + found.breaks,
         )
     except (CanaryError, KeyError, TypeError, registry.RegistryError) as e:
-        return _ended(2, f"canary-summary: {type(e).__name__}: {e}")
+        return _finish(2, f"canary-summary: {type(e).__name__}: {e}")
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as f:  # GitHub's file: appended to, never replaced
             f.write(markdown)
     sys.stdout.write(markdown)
-    return _ended(code)
+    return _finish(code)
 
 
 def main(argv: list[str], *, deps: Deps | None = None) -> int:

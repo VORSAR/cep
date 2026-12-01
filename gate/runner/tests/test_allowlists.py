@@ -35,8 +35,10 @@ def fake_resolve(ref: str) -> str:
     return "" if ref == GOOD_REF else BAD_WHY
 
 
-def ctx(tier: str = "T2", today: date = TODAY) -> allowlists.Ctx:
-    return allowlists.Ctx(today=today, tier=tier, order=ORDER, current=CURRENT, issues=ISSUES, resolve=fake_resolve)
+def ctx(tier: str = "T2", today: date = TODAY) -> allowlists.EntryContext:
+    return allowlists.EntryContext(
+        today=today, tier=tier, order=ORDER, current=CURRENT, issues=ISSUES, resolve=fake_resolve
+    )
 
 
 def day(k: int) -> str:
@@ -55,8 +57,8 @@ def temp(**over: str) -> dict[str, str]:
     return entry
 
 
-def fields(entry: dict[str, str], c: allowlists.Ctx | None = None) -> list[str]:
-    return allowlists.fields(
+def fields(entry: dict[str, str], c: allowlists.EntryContext | None = None) -> list[str]:
+    return allowlists.field_faults(
         entry["kind"], entry["reason"], entry["ref"], entry["expiry"], entry["issue"], entry["sprint"], c or ctx()
     )
 
@@ -329,9 +331,11 @@ class RefIsARecordedDecision(unittest.TestCase):
 
     WHY = "ref {} is not a recorded decision: cite docs/architecture/adr/… or docs/sprints/decisions.md#…"
 
-    def everywhere(self) -> allowlists.Ctx:
+    def everywhere(self) -> allowlists.EntryContext:
         """A resolver that finds every heading: only the path rule can say no."""
-        return allowlists.Ctx(today=TODAY, tier="T2", order=ORDER, current=CURRENT, issues=ISSUES, resolve=lambda r: "")
+        return allowlists.EntryContext(
+            today=TODAY, tier="T2", order=ORDER, current=CURRENT, issues=ISSUES, resolve=lambda r: ""
+        )
 
     def test_a_ref_into_any_other_document_is_red(self):
         for path in (

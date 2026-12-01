@@ -3,11 +3,11 @@
 A list is `tools/allowlists/<rule>.json`: `{"schema": 1, "note": str, "rule": <rule>, "entries": [...]}`, each entry
 `target`, `kind`, `reason`, `sprint` and, by kind, `ref` (PERMANENT) or `expiry` and `issue` (TEMP); a smells.json
 entry also carries `cap`, a positive integer, the findings it may drop (owner 2026-11-14, S1.1c-5's review and break-it,
-decision 2), and no other list may. `load` reads the shape; `fields` holds the field rules, and it is their only
+decision 2), and no other list may. `load` reads the shape; `field_faults` holds the field rules, and it is their only
 implementation: the suppressions row applies it to the lists and to every in-code directive, and the deps register
-calls `sprint_fault` and `ref_fault` (DA-S1). Pure: the caller builds `Ctx` (the day, the tier, the sprint order, the
-marker, the known issues, a ref resolver), so a test injects all of it and never reads the clock or the law files
-(DQ-S9).
+calls `sprint_fault` and `ref_fault` (DA-S1). Pure: the caller builds `EntryContext` (the day, the tier, the sprint
+order, the marker, the known issues, a ref resolver), so a test injects all of it and never reads the clock or the law
+files (DQ-S9).
 """
 
 import json
@@ -36,7 +36,7 @@ ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 @dataclass(frozen=True)
-class Ctx:
+class EntryContext:
     today: date
     tier: str
     order: sprintid.Order
@@ -163,7 +163,7 @@ def _day(text: str) -> date | None:
         return None
 
 
-def sprint_fault(sprint: str, ctx: Ctx) -> str:
+def sprint_fault(sprint: str, ctx: EntryContext) -> str:
     """ "" when the sprint is a row (or a part of one) of the order, not after the current sprint; else why."""
     try:
         ctx.order.index(sprint)
@@ -179,7 +179,7 @@ DECISION_DIR = "docs/architecture/adr/"
 DECISIONS = "docs/sprints/decisions.md"
 
 
-def ref_fault(ref: str, ctx: Ctx) -> str:
+def ref_fault(ref: str, ctx: EntryContext) -> str:
     """ "" when the ref names a recorded decision — a heading of an ADR or of docs/sprints/decisions.md (CA-S3) —
     that resolves; else why not: the path rule's text, or the resolver's why, verbatim (design §10.6)."""
     try:
@@ -191,7 +191,7 @@ def ref_fault(ref: str, ctx: Ctx) -> str:
     return ctx.resolve(ref)
 
 
-def _expiry_faults(expiry: str, ctx: Ctx) -> list[str]:
+def _expiry_faults(expiry: str, ctx: EntryContext) -> list[str]:
     day = _day(expiry)
     if day is None:
         return ["expiry must be YYYY-MM-DD"]
@@ -203,7 +203,9 @@ def _expiry_faults(expiry: str, ctx: Ctx) -> list[str]:
     return []
 
 
-def fields(kind: str, reason: str, ref: str, expiry: str, issue: str, sprint: str, ctx: Ctx) -> list[str]:
+def field_faults(
+    kind: str, reason: str, ref: str, expiry: str, issue: str, sprint: str, ctx: EntryContext
+) -> list[str]:
     """Every field rule's fault for one exemption, in field order; [] when it is valid."""
     faults: list[str] = []
     if kind not in KINDS:
@@ -234,12 +236,12 @@ def fields(kind: str, reason: str, ref: str, expiry: str, issue: str, sprint: st
     return faults
 
 
-def check(lst: AllowList, ctx: Ctx) -> list[str]:
-    """`fields` for every entry, each fault prefixed with the file, the entry's index and its target."""
+def check(lst: AllowList, ctx: EntryContext) -> list[str]:
+    """`field_faults` for every entry, each fault prefixed with the file, the entry's index and its target."""
     out = []
     for i, e in enumerate(lst.entries):
         prefix = f"tools/allowlists/{lst.name}.json: entries[{i}] ({e.target}): "
-        out += [prefix + fault for fault in fields(e.kind, e.reason, e.ref, e.expiry, e.issue, e.sprint, ctx)]
+        out += [prefix + fault for fault in field_faults(e.kind, e.reason, e.ref, e.expiry, e.issue, e.sprint, ctx)]
     return out
 
 

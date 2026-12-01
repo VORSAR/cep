@@ -12,10 +12,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirna
 
 from gate.runner import rows
 
-OFF = "the hooks are off: run make setup"
+HOOKS_OFF = "the hooks are off: run make setup"
 
 
-def setting(repo: str) -> str:
+def hooks_path(repo: str) -> str:
     """core.hooksPath as git resolves it for this repository, or "" when it is not set."""
     done = subprocess.run(
         ["git", "config", "--get", "core.hooksPath"], cwd=repo, stdin=subprocess.DEVNULL, capture_output=True
@@ -25,8 +25,8 @@ def setting(repo: str) -> str:
 
 
 def problems(repo: str, launchers: list[str]) -> list[str]:
-    if setting(repo) != os.path.realpath(os.path.join(repo, ".githooks")):
-        return [OFF]
+    if hooks_path(repo) != os.path.realpath(os.path.join(repo, ".githooks")):
+        return [HOOKS_OFF]
     return [f"{rel} is not executable: run git checkout -- .githooks" for rel in launchers
             if not os.access(os.path.join(repo, rel), os.X_OK)]  # fmt: skip  # aligned comprehension
 

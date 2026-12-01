@@ -2,7 +2,7 @@
 
 `deps.compare(modules, graph, entries, gomods, read, ctx)`: a graph node selected by neither build list is red;
 every entry carries `sprint` and `ref`, checked by `allowlists.sprint_fault` and `allowlists.ref_fault` (DA-S1,
-DA-L6) with an injected `allowlists.Ctx` (DQ-S9), each fault `deps: <module>: <why>` (v1 §4.6a).
+DA-L6) with an injected `allowlists.EntryContext` (DQ-S9), each fault `deps: <module>: <why>` (v1 §4.6a).
 
 design ambiguity: Entry's field order; these tests build it by keyword with `sprint` and `ref` named.
 design ambiguity: whether a graph-only node with no entry gets both lines; read here as both (v1: "beside its
@@ -23,7 +23,7 @@ def resolve(ref: str) -> str:
     return "" if ref == REF else f"{ref.split('#')[0]} has no heading #{ref.split('#')[-1]}"
 
 
-CTX = allowlists.Ctx(
+CTX = allowlists.EntryContext(
     today=date(2026, 11, 12),
     tier="T2",
     order=ORDER,

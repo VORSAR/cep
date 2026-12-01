@@ -81,8 +81,8 @@ def tracked_files(row_dir: str) -> list[str]:
     return sorted(p for p in rows.read_text(out).split("\0") if p)
 
 
-def context(tracked: set[str]) -> allowlists.Ctx:
-    """The run's Ctx; a ValueError or OSError names the side input that cannot be read."""
+def context(tracked: set[str]) -> allowlists.EntryContext:
+    """The run's EntryContext; a ValueError or OSError names the side input that cannot be read."""
     order = sprintid.load_order(rows.read_text(sprintid.SPRINTS))
     current = sprintid.read_marker(rows.read_text(sprintid.MARKER))
     order.index(sprintid.canonical(current))  # the marker's row is in the order, or a ValueError naming it
@@ -96,7 +96,7 @@ def context(tracked: set[str]) -> allowlists.Ctx:
         except OSError:
             return None
 
-    return allowlists.Ctx(
+    return allowlists.EntryContext(
         today=datetime.now(UTC).date(),
         tier=os.environ["GATE_TIER"],
         order=order,

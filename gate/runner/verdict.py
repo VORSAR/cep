@@ -32,30 +32,35 @@ class Verdict:
     skip: bool = False
 
 
-def decide(f: Facts) -> Verdict:
-    if f.parity_failed:
+def decide(facts: Facts) -> Verdict:
+    if facts.parity_failed:
         return Verdict(False, "not run: parity failed")
-    if f.skipped >= 0:
-        return Verdict(True, f"skip: nothing staged in scope ({f.skipped} tracked)", skip=True)
-    if f.stopped:
-        return Verdict(False, f.stopped)
-    if f.timed_out:
-        return Verdict(False, f"timeout after {f.cap_s}s")
-    if f.spawn_error:
-        return Verdict(False, f"could not start: {f.spawn_error}")
-    if f.scope_error:
-        return Verdict(False, f"scope error: {f.scope_error}")
-    if f.left_running:
-        return Verdict(False, f"left running processes: {f.left_detail}" if f.left_detail else "left running processes")
-    if f.returncode < 0:
-        return Verdict(False, f"killed by signal {-f.returncode}")
-    if f.returncode > 0:
+    if facts.skipped >= 0:
+        return Verdict(True, f"skip: nothing staged in scope ({facts.skipped} tracked)", skip=True)
+    if facts.stopped:
+        return Verdict(False, facts.stopped)
+    if facts.timed_out:
+        return Verdict(False, f"timeout after {facts.cap_s}s")
+    if facts.spawn_error:
+        return Verdict(False, f"could not start: {facts.spawn_error}")
+    if facts.scope_error:
+        return Verdict(False, f"scope error: {facts.scope_error}")
+    if facts.left_running:
+        return Verdict(
+            False, f"left running processes: {facts.left_detail}" if facts.left_detail else "left running processes"
+        )
+    if facts.returncode < 0:
+        return Verdict(False, f"killed by signal {-facts.returncode}")
+    if facts.returncode > 0:
         # owner, 2026-11-03 (review BA3): a red row's reason shows its first failure line, not a bare exit code.
-        return Verdict(False, f"exit {f.returncode}: {f.first_failure}" if f.first_failure else f"exit {f.returncode}")
-    if f.covered.problem:
-        return Verdict(False, f.covered.problem)
-    if f.covered.count != f.expected:
-        return Verdict(False, f"covered {f.covered.count} ≠ expected {f.expected}")
-    if f.covered.count < f.min_wants:
-        return Verdict(False, f"covered {f.covered.count} < min_wants {f.min_wants}")
-    return Verdict(True, f"covered {f.covered.count}")
+        return Verdict(
+            False,
+            f"exit {facts.returncode}: {facts.first_failure}" if facts.first_failure else f"exit {facts.returncode}",
+        )
+    if facts.covered.problem:
+        return Verdict(False, facts.covered.problem)
+    if facts.covered.count != facts.expected:
+        return Verdict(False, f"covered {facts.covered.count} ≠ expected {facts.expected}")
+    if facts.covered.count < facts.min_wants:
+        return Verdict(False, f"covered {facts.covered.count} < min_wants {facts.min_wants}")
+    return Verdict(True, f"covered {facts.covered.count}")
