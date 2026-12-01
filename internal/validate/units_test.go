@@ -327,7 +327,7 @@ func TestCycle(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
-	if got := strings.Join(ruleNames(cases[2].rules, cases[2].want), " -> "); got != "A -> C -> B -> D -> A" {
+	if got := strings.Join(cyclePath(cases[2].rules, cases[2].want), " -> "); got != "A -> C -> B -> D -> A" {
 		t.Errorf("names: %s", got)
 	}
 	// With nothing to explain it, a cycle is reported. No v0.1 program builds one (over declared streams it is an

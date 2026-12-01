@@ -144,8 +144,8 @@ func (c *checker) callMayBeNull(n *model.Expr, sc *scope, r *model.Rule) bool {
 	return slices.ContainsFunc(args, func(x model.Expr) bool { return c.mayBeNull(&x, sc, r) })
 }
 
-// exprText names a select item in a message: its dotted name when it is an attribute, else "the select item".
-func exprText(n model.Expr) string {
+// selectItemText names a select item in a message: its dotted name when it is an attribute, else "the select item".
+func selectItemText(n model.Expr) string {
 	if isAttr(n) {
 		return dotted(n)
 	}

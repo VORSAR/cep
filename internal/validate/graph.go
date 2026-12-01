@@ -148,7 +148,7 @@ func (c *checker) unexplainedCycle(graphFound bool) {
 	// streams passes through a rule reading a derived stream, which derivedReads reports as E-GRAPH-004, and a cycle
 	// through an undeclared stream passes through a rule with a name finding. It stays for Phase 2's rule chaining.
 	if cyc := cycle(c.app.Rules); len(cyc) > 0 && !graphFound && !c.namedFault(cyc) {
-		c.report("E-GRAPH-001", c.app.Rules[cyc[0]].InsertIntoPos, "rules %s form a cycle", strings.Join(ruleNames(
+		c.report("E-GRAPH-001", c.app.Rules[cyc[0]].InsertIntoPos, "rules %s form a cycle", strings.Join(cyclePath(
 			c.app.Rules, cyc), " -> "))
 	}
 }
@@ -247,7 +247,7 @@ func feedEdges(rules []model.Rule) [][]int {
 	return feeds
 }
 
-func ruleNames(rules []model.Rule, idx []int) []string {
+func cyclePath(rules []model.Rule, idx []int) []string {
 	out := make([]string, len(idx)+1)
 	for i, j := range idx {
 		out[i] = rules[j].Name
