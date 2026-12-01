@@ -123,7 +123,7 @@ def spdx_parts(field: str) -> frozenset[str]:
     return frozenset(parts)
 
 
-NEGATIVES = (
+COPYLEFT_FINGERPRINTS = (
     "gnu general public license",
     "gnu lesser general public license",
     "gnu affero general public license",
@@ -142,7 +142,8 @@ def two_versions_line(path: str, root: str, proofs: str) -> str:
 def classify_license(text: str) -> str | None:
     """The SPDX tag a licence text's opening fingerprint names, case-insensitively, first match; None otherwise."""
     lower = text.lower()
-    for copyleft in NEGATIVES:  # a GPL text that cites the Apache License is not Apache-2.0 (the break-it's probe)
+    # a GPL text that cites the Apache License is not Apache-2.0 (the break-it's probe)
+    for copyleft in COPYLEFT_FINGERPRINTS:
         if copyleft in lower:
             return None
     if "apache license" in lower and "version 2.0" in lower:
