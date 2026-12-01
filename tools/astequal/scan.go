@@ -93,6 +93,9 @@ func movePathForms(module string, m *renameMap) []movePathForm {
 		if base, ok := baseNameForm(move); ok {
 			forms = append(forms, base)
 		}
+		if stem, ok := stemForm(move); ok {
+			forms = append(forms, stem)
+		}
 	}
 	for _, move := range m.packages {
 		forms = append(forms, qualified(module+"/"+move.from, module+"/"+move.to),

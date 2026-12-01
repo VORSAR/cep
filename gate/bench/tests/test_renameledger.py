@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from collections.abc import Sequence
 
-from gate.bench import gorun, renamecheck, renameledger
+from gate.bench import gorun, rename_map, renameledger
 
 GO_MOD = "module github.com/vorsar/cep\n\ngo 1.27\n"
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -27,7 +27,8 @@ HEADER = (
 
 
 def _ids() -> list[str]:
-    return [f"G5-{n}" for n in range(1, 190)] + [f"G6-{n}" for n in range(1, 42)]
+    """The table's ids as the ledger holds them, so a row added to the table moves one constant."""
+    return list(renameledger.IDS)
 
 
 def _row(rid: str) -> dict:
@@ -432,7 +433,7 @@ class Maps(unittest.TestCase):
         )
 
     def test_invalid_map_exits_2_naming_it(self) -> None:
-        # Strict map reading: every map goes through renamecheck.load_map; a map without `commit` is refused.
+        # Strict map reading: every map goes through rename_map.load_map; a map without `commit` is refused.
         sidecar, by = _git_world(("G5-181",))
         go = [{k: e[k] for k in ("pkg", "object", "to")} for e in by["G5-181"]["entries"]]
         with tempfile.TemporaryDirectory() as tmp:
@@ -852,7 +853,7 @@ class Committed(unittest.TestCase):
             sidecar = renameledger.parse_sidecar(f.read())
         with open(os.path.join(REPO, renameledger.TABLE), encoding="utf-8") as f:
             table = renameledger.parse_table(f.read())
-        self.assertEqual((len(sidecar), len(table)), (230, 230))
+        self.assertEqual((len(sidecar), len(table)), (232, 232))
         self.assertEqual(renameledger.sidecar_findings(sidecar, table, {}), [])
         # The witness that the comparison ran on the real rows: one part dropped from G5-7's record is named.
         planted = copy.deepcopy(sidecar)
@@ -872,7 +873,7 @@ class Committed(unittest.TestCase):
         with open(os.path.join(REPO, renameledger.SIDECAR), encoding="utf-8") as f:
             sidecar = renameledger.parse_sidecar(f.read())
         renaming = [row for row in sidecar if row["entries"] or row["files"] or row["packages"]]
-        self.assertEqual(len(renaming), 216)
+        self.assertEqual(len(renaming), 218)
         self.assertEqual({row["id"]: refusal for row in renaming if (refusal := _load_refusal(row))}, {})
         # The witness: one kept entry without its index is named.
         planted = copy.deepcopy(next(row for row in renaming if row["id"] == "G5-109"))
@@ -889,8 +890,8 @@ def _load_refusal(row: dict) -> str:
     content = {**entries, **{name: row[name] for name in lists}}
     written = {"schema": 1, "commit": "row", **{name: values for name, values in content.items() if values}}
     try:
-        renamecheck.load_map(MAPS + "L1-1.json", json.dumps(written).encode())
-    except renamecheck.MapError as refusal:
+        rename_map.load_map(MAPS + "L1-1.json", json.dumps(written).encode())
+    except rename_map.MapError as refusal:
         return str(refusal)
     return ""
 

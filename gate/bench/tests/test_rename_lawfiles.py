@@ -9,14 +9,15 @@ from collections.abc import Callable
 
 from gate.bench import (
     rename_lawfiles,
+    rename_map,
     rename_nets,
     rename_others,
     rename_pairing,
     rename_scan,
+    rename_scopes,
     rename_strings,
-    renamecheck,
 )
-from gate.bench.renamecheck import RenameMap
+from gate.bench.rename_map import RenameMap
 
 MODULE = "github.com/vorsar/cep"
 OTHERS = pathlib.Path(__file__).parent / "testdata" / "renamecheck" / "others"
@@ -37,12 +38,12 @@ LAW_GORUN_AFTER = """{"paths": [{"path": "gate/zz/proc.py", "kind": "driver", "n
 GORUN_MOVE = [{"from": "gate/zz/spawn.py", "to": "gate/zz/proc.py"}]
 
 
-def loaded_map(**lists: object) -> renamecheck.RenameMap:
+def loaded_map(**lists: object) -> rename_map.RenameMap:
     """A rename map from its lists, through the Python map loader."""
-    return renamecheck.load_map("test", json.dumps({"schema": 1, "commit": "refactor: test", **lists}).encode())
+    return rename_map.load_map("test", json.dumps({"schema": 1, "commit": "refactor: test", **lists}).encode())
 
 
-def adm_stream_map(*edits: dict) -> renamecheck.RenameMap:
+def adm_stream_map(*edits: dict) -> rename_map.RenameMap:
     """The field admStream renamed to admitStream, with the given edits."""
     go = [{"pkg": "github.com/vorsar/cep/internal/plan", "object": "state.admStream", "to": "admitStream"}]
     return loaded_map(go=go, edits=list(edits))
@@ -59,7 +60,7 @@ class RuleJTwinsTest(unittest.TestCase):
     """lawfiles_test.go, one method per Go test function."""
 
     def check_rule_j(
-        self, path: str, before: str, after: str, rmap: renamecheck.RenameMap, differ: list[str], refused: list[str]
+        self, path: str, before: str, after: str, rmap: rename_map.RenameMap, differ: list[str], refused: list[str]
     ) -> None:
         anchor = rename_lawfiles.PathFormsAnchor(MODULE, frozenset())
         got = rename_lawfiles.compare_rule_j(path, before.encode(), after.encode(), rmap, anchor)
@@ -283,11 +284,11 @@ class PathFormsTwinsTest(unittest.TestCase):
     def test_path_forms_files_pair_and_dotted_module(self) -> None:
         # Go's test mixes a .go and .py move in one map, which the map loader refuses; the moves are built directly.
         moves = (
-            renamecheck.PathMove("gate/zz/spawn.py", "gate/zz/proc.py"),
-            renamecheck.PathMove("gate/old/__init__.py", "gate/fresh/__init__.py"),
-            renamecheck.PathMove("internal/plan/row.go", "internal/plan/rows.go"),
+            rename_map.PathMove("gate/zz/spawn.py", "gate/zz/proc.py"),
+            rename_map.PathMove("gate/old/__init__.py", "gate/fresh/__init__.py"),
+            rename_map.PathMove("internal/plan/row.go", "internal/plan/rows.go"),
         )
-        rmap = renamecheck.RenameMap(schema=1, commit="refactor: test", files=moves)
+        rmap = rename_map.RenameMap(schema=1, commit="refactor: test", files=moves)
         rows = (
             ("gate/zz/spawn.py", "gate/zz/proc.py"),
             ("gate/zz/spawn.py:12", "gate/zz/proc.py:12"),
@@ -312,15 +313,15 @@ class PathFormsTwinsTest(unittest.TestCase):
     def test_rename_pairs_include_module_and_package_elements(self) -> None:
         plan = "github.com/vorsar/cep/internal/plan"
         go = tuple(
-            renamecheck.GoRename(plan, obj, renamecheck.ObjectPath(scope=tuple(obj.split("."))), to)
+            rename_map.GoRename(plan, obj, rename_map.ObjectPath(scope=tuple(obj.split("."))), to)
             for obj, to in (("Row.name", "label"), ("Col.name", "title"), ("Cell.name", "label"))
         )
         files = (
-            renamecheck.PathMove("gate/zz/spawn.py", "gate/zz/proc.py"),
-            renamecheck.PathMove("internal/plan/row.go", "internal/plan/rows.go"),
+            rename_map.PathMove("gate/zz/spawn.py", "gate/zz/proc.py"),
+            rename_map.PathMove("internal/plan/row.go", "internal/plan/rows.go"),
         )
-        packages = (renamecheck.PathMove("io/inmemory", "cepio/inmemory"),)
-        rmap = renamecheck.RenameMap(schema=1, commit="refactor: test", go=go, files=files, packages=packages)
+        packages = (rename_map.PathMove("io/inmemory", "cepio/inmemory"),)
+        rmap = rename_map.RenameMap(schema=1, commit="refactor: test", go=go, files=files, packages=packages)
         # internal/plan/row.go → rows.go pairs row → rows, as the Go twin (others_test.go) pairs it since 679bcaf3.
         want = {"name": ["label", "title"], "spawn": ["proc"], "row": ["rows"], "io": ["cepio"]}
         self.assertEqual(rename_pairing.rename_pairs(rmap), want)
@@ -375,7 +376,7 @@ class SharedOthersFixturesTest(unittest.TestCase):
                 self.assertTrue((root / "before" / stored_file_name(case["file"])).is_file())
                 self.assertTrue((root / "after" / stored_file_name(case["file"])).is_file())
                 for name in ("map.go.json", "map.py.json") if case["rule"] == "edit-scope" else ("map.json",):
-                    renamecheck.load_map(case["dir"], (root / name).read_bytes())
+                    rename_map.load_map(case["dir"], (root / name).read_bytes())
 
     def test_shared_others_fixtures_rule_j(self) -> None:
         manifest = read_cases()
@@ -387,7 +388,7 @@ class SharedOthersFixturesTest(unittest.TestCase):
                 before_root = root / "before"
                 tracked = frozenset(case_file_name(p, before_root) for p in before_root.rglob("*") if p.is_file())
                 anchor = rename_lawfiles.PathFormsAnchor(manifest["module"], tracked)
-                rmap = renamecheck.load_map(case["dir"], (root / "map.json").read_bytes())
+                rmap = rename_map.load_map(case["dir"], (root / "map.json").read_bytes())
                 before = (before_root / case["file"]).read_bytes()
                 after = (root / "after" / case["file"]).read_bytes()
                 differ, refused = rename_lawfiles.compare_rule_j(case["file"], before, after, rmap, anchor)
@@ -404,7 +405,7 @@ class SharedOthersFixturesTest(unittest.TestCase):
             with self.subTest(case=case["dir"]):
                 root = OTHERS / case["dir"]
                 name = "map.py.json" if rule == "edit-scope" else "map.json"
-                rmap = renamecheck.load_map(case["dir"], (root / name).read_bytes())
+                rmap = rename_map.load_map(case["dir"], (root / name).read_bytes())
                 refused, differ, read = judge(case, read_tree(root / "before"), read_tree(root / "after"), rmap)
                 exit_class = 2 if refused else 1 if differ else 0
                 self.assertEqual((exit_class, refused or differ or read), (case["exit"], case["lines"]))
@@ -444,11 +445,11 @@ class SharedOthersFixturesTest(unittest.TestCase):
         base name in a .py string)."""
 
         def judge(_: dict, before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Judged:
-            def python_modules(side: dict[str, str]) -> dict[str, renamecheck.PyModule]:
-                return renamecheck.index_modules({path: text for path, text in side.items() if path.endswith(".py")})
+            def python_modules(side: dict[str, str]) -> dict[str, rename_scopes.PyModule]:
+                return rename_scopes.index_modules({path: text for path, text in side.items() if path.endswith(".py")})
 
             index = python_modules(before)
-            resolved, unresolved = renamecheck.resolve_entries(index, rmap)
+            resolved, unresolved = rename_scopes.resolve_entries(index, rmap)
             self.assertEqual(unresolved, [])
             refused = rename_scan.scan_refusals(index, before, after, rmap, resolved)[0]
             refused += rename_strings.string_refusals(index, python_modules(after), rmap, resolved, before, after)

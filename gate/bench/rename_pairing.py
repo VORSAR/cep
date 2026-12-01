@@ -11,7 +11,7 @@ in amount but not in presence (DA-9 as F-TOK rule 2 of the W1 fix round tightens
 import dataclasses
 from collections.abc import Callable
 
-from gate.bench import renamecheck
+from gate.bench import rename_map
 
 # The format-directive grammars of design note §2.8 (NR-2).
 GO_FMT_FLAGS = "+-# 0"
@@ -349,7 +349,7 @@ def dotted_module(path: str) -> str:
     return path.removesuffix(".py").removesuffix("/__init__").replace("/", ".")
 
 
-def rename_pairs(rmap: renamecheck.RenameMap) -> dict[str, list[str]]:
+def rename_pairs(rmap: rename_map.RenameMap) -> dict[str, list[str]]:
     """The token rule's old → new pairs (design note §2.8, others.go's renamePairs): each go and py entry's last
     element and its to, each .py files move's differing dotted module parts, each .go → .go files move's differing
     path elements without the extension (tokenrule.go addFileMoveElements), and each packages pair's differing path

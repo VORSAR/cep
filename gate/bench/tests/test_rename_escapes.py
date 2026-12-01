@@ -6,7 +6,7 @@ import json
 import pathlib
 import unittest
 
-from gate.bench import rename_escapes, rename_members, renamecheck
+from gate.bench import rename_escapes, rename_map, rename_members, rename_scopes, renamecheck
 
 REC = "pkg/rec.py"
 USE = "pkg/use.py"
@@ -20,7 +20,7 @@ def _verdict(
     before: dict[str, str], after: dict[str, str], target: str, to: str
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """compare()'s refusals and differences of a map renaming pkg.rec's target to to."""
-    rmap = renamecheck.load_map(
+    rmap = rename_map.load_map(
         "test",
         json.dumps(
             {"schema": 1, "commit": "refactor: names", "py": [{"module": "pkg.rec", "object": target, "to": to}]}
@@ -564,5 +564,5 @@ class UnreadFormTest(unittest.TestCase):
             for module in sorted(bench.glob("rename*.py"))
         }
         self.assertGreater(len(sources), 10)
-        repo = rename_members._Repo(renamecheck.index_modules(sources))
+        repo = rename_members._Repo(rename_scopes.index_modules(sources))
         self.assertEqual(repo.unread_forms, [])

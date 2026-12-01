@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from gate.bench import gorun, renamecheck
+from gate.bench import gorun, rename_map, renamecheck
 from gate.bench.tests import test_renamecheck_cli as cli_harness
 
 SORTER = "gate/canary/sorter.py"
@@ -25,7 +25,7 @@ CEILING_S = 60.0
 
 def _compare(before: dict[str, str], after: dict[str, str], data: dict[str, object]) -> renamecheck.Verdict:
     changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
-    rmap = renamecheck.load_map("test", json.dumps(data).encode())
+    rmap = rename_map.load_map("test", json.dumps(data).encode())
     return renamecheck.compare(before, after, rmap, changed)
 
 

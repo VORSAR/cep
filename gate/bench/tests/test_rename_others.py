@@ -5,8 +5,9 @@ texts, with no prefix (the command line adds "renamecheck: ")."""
 import json
 import unittest
 
-from gate.bench import rename_others, rename_strings, renamecheck
-from gate.bench.renamecheck import RenameMap, Verdict
+from gate.bench import rename_map, rename_others, rename_scopes, rename_strings, renamecheck
+from gate.bench.rename_map import RenameMap
+from gate.bench.renamecheck import Verdict
 
 A = "gate/canary/a.py"
 PAIR = "def first():\n    return 1\n\n\ndef second():\n    return 2\n\n\ndef use():\n    return first() - second()\n"
@@ -28,7 +29,7 @@ def _map(literals: tuple[tuple[str, int, str, str], ...] = (), text: tuple[str, 
         data["literals"] = [{"file": f, "line": n, "from": b, "to": a} for f, n, b, a in literals]
     if text:
         data["text"] = [{"file": f, "test": "TestRegenerate", "why": "regenerated"} for f in text]
-    return renamecheck.load_map("test", json.dumps(data).encode())
+    return rename_map.load_map("test", json.dumps(data).encode())
 
 
 def _compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Verdict:
@@ -126,7 +127,7 @@ class ChangedFileRuleTest(unittest.TestCase):
         )
 
     def test_text_entry_for_python_owned_file_is_refused(self) -> None:
-        with self.assertRaises(renamecheck.MapError) as caught:
+        with self.assertRaises(rename_map.MapError) as caught:
             _map(text=("gate/canary/testdata/plan.golden",))
         self.assertEqual(
             str(caught.exception),
@@ -152,7 +153,7 @@ def _moving_map(literals: tuple[tuple[str, int, str, str], ...] = ()) -> RenameM
     }
     if literals:
         data["literals"] = [{"file": f, "line": n, "from": b, "to": a} for f, n, b, a in literals]
-    return renamecheck.load_map("test", json.dumps(data).encode())
+    return rename_map.load_map("test", json.dumps(data).encode())
 
 
 class RuleJTest(unittest.TestCase):
@@ -183,8 +184,8 @@ class OnePairListTest(unittest.TestCase):
         rmap = _moving_map(literals)
         before = {A: PAIR, C: MOVED, use: 'TARGET = "c"\n'}
         after = {A: RENAMED, D: MOVED, use: 'TARGET = "d"\n'}
-        before_index, after_index = renamecheck.index_modules(before), renamecheck.index_modules(after)
-        resolved, unresolved = renamecheck.resolve_entries(before_index, rmap)
+        before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
+        resolved, unresolved = rename_scopes.resolve_entries(before_index, rmap)
         self.assertEqual((unresolved, len(resolved)), ([], 1))
         got = rename_strings.string_refusals(before_index, after_index, rmap, resolved, before, after)
         self.assertEqual(got, [])

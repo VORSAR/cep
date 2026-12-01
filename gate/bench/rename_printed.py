@@ -8,7 +8,7 @@ import collections
 import dataclasses
 from collections.abc import Callable, Iterator
 
-from gate.bench import rename_escapes, rename_lookups, renamecheck
+from gate.bench import rename_escapes, rename_lookups, rename_scopes
 
 PRINTING_BUILTINS = frozenset({"repr", "str", "print", "ascii", "format"})
 CLASS_READERS = frozenset({"type", "vars"})
@@ -41,7 +41,7 @@ def value_reads(tree: ast.Module) -> list[ast.Name | ast.Attribute]:
 
 
 def value_sites(
-    repo: rename_lookups.RepoClasses, binding: renamecheck.Binding, owner: renamecheck.Binding | None
+    repo: rename_lookups.RepoClasses, binding: rename_scopes.Binding, owner: rename_scopes.Binding | None
 ) -> list[str]:
     """Where the renamed class or function is used as a value, as file:line, modules in name order: a read of its name,
     of a name a from-import binds to it, or of a method through a receiver that may be its class's."""
@@ -64,11 +64,11 @@ def value_sites(
     return sites
 
 
-def _denotes(repo: rename_lookups.RepoClasses, module: str, node: ast.expr, binding: renamecheck.Binding) -> bool:
+def _denotes(repo: rename_lookups.RepoClasses, module: str, node: ast.expr, binding: rename_scopes.Binding) -> bool:
     """Whether a name denotes the binding, directly or through the from-imports that bind it."""
     target = repo.refs[module].get(node)
-    followed: set[renamecheck.Binding] = set()
-    while isinstance(target, renamecheck.Binding) and target not in followed:
+    followed: set[rename_scopes.Binding] = set()
+    while isinstance(target, rename_scopes.Binding) and target not in followed:
         if target == binding:
             return True
         followed.add(target)
@@ -81,13 +81,13 @@ def _may_read_member(
     repo: rename_lookups.RepoClasses,
     module: str,
     node: ast.expr,
-    binding: renamecheck.Binding,
-    owners: frozenset[renamecheck.Binding],
+    binding: rename_scopes.Binding,
+    owners: frozenset[rename_scopes.Binding],
 ) -> bool:
     """Whether x.<member> may read the renamed member of one of the classes: x can be one, or nothing types x."""
     if not owners or not isinstance(node, ast.Attribute) or node.attr != binding.name:
         return False
-    if isinstance(repo.refs[module].get(node), renamecheck.Binding):
+    if isinstance(repo.refs[module].get(node), rename_scopes.Binding):
         return False
     return any(
         rename_lookups._can_be(repo, m, receiver, owners) or not _is_known_other(repo, m, receiver)
@@ -102,10 +102,10 @@ def _is_known_other(repo: rename_lookups.RepoClasses, module: str, receiver: ast
         return True
     refs = repo.refs[module]
     target = refs.get(receiver)
-    if isinstance(target, renamecheck.Unresolved):
+    if isinstance(target, rename_scopes.Unresolved):
         return target.kind in ("builtin", "external")
-    if not isinstance(target, renamecheck.Binding):
-        return isinstance(target, renamecheck.RepoModule)
+    if not isinstance(target, rename_scopes.Binding):
+        return isinstance(target, rename_scopes.RepoModule)
     if target in repo.nodes or rename_lookups._receiver_class(repo, target) is not None:
         return True
     evidence = repo.typed_by.get(target, [])
@@ -120,7 +120,7 @@ def _is_builtin_class(refs: rename_lookups.References, expr: ast.expr) -> bool:
     return (
         isinstance(named, type)
         and expr.id not in OPEN_BUILTIN_CLASS_NAMES
-        and not isinstance(refs.get(expr), renamecheck.Binding)
+        and not isinstance(refs.get(expr), rename_scopes.Binding)
     )
 
 
@@ -182,7 +182,7 @@ def _class_read_of(refs: rename_lookups.References, expr: ast.expr) -> ast.expr 
 
 
 def _may_show_class(
-    repo: rename_lookups.RepoClasses, module: str, value: ast.expr, families: frozenset[renamecheck.Binding]
+    repo: rename_lookups.RepoClasses, module: str, value: ast.expr, families: frozenset[rename_scopes.Binding]
 ) -> bool:
     """Whether value, or the x of a class read of it (vars(type(x)) too), can be one of the classes or an instance."""
     pending = [(module, value)]
@@ -238,7 +238,7 @@ def _printed_parts(repo: rename_lookups.RepoClasses, module: str, expr: ast.expr
     return found
 
 
-def _is_record(repo: rename_lookups.RepoClasses, cls: renamecheck.Binding) -> bool:
+def _is_record(repo: rename_lookups.RepoClasses, cls: rename_scopes.Binding) -> bool:
     """A dataclass (any decorator spelled dataclass, called or not) or a NamedTuple subclass."""
     node = repo.nodes[cls]
     decorators = [d.func if isinstance(d, ast.Call) else d for d in node.decorator_list]
@@ -247,7 +247,7 @@ def _is_record(repo: rename_lookups.RepoClasses, cls: renamecheck.Binding) -> bo
     )
 
 
-def _is_function_def(repo: rename_lookups.RepoClasses, binding: renamecheck.Binding) -> bool:
+def _is_function_def(repo: rename_lookups.RepoClasses, binding: rename_scopes.Binding) -> bool:
     """Whether the binding is a def statement's name (not a class, a parameter or an assigned name)."""
     return binding.holder < 0 and any(
         isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
@@ -288,7 +288,7 @@ def _is_shown_def(node: ast.AST) -> bool:
 
 
 def _nodes_inside(
-    repo: rename_lookups.RepoClasses, binding: renamecheck.Binding
+    repo: rename_lookups.RepoClasses, binding: rename_scopes.Binding
 ) -> Iterator[tuple[ast.AST, tuple[str, ...]]]:
     """Every node inside the class or function the binding names, with its scope."""
     outer = (*binding.scope, binding.name)
@@ -298,7 +298,7 @@ def _nodes_inside(
 
 
 def _methods(
-    repo: rename_lookups.RepoClasses, family: frozenset[renamecheck.Binding], chosen: Callable[[ast.AST], bool]
+    repo: rename_lookups.RepoClasses, family: frozenset[rename_scopes.Binding], chosen: Callable[[ast.AST], bool]
 ) -> frozenset[str]:
     """The names of the chosen defs the classes' bodies hold."""
     return frozenset(
@@ -309,7 +309,7 @@ def _methods(
     )
 
 
-def _standard_methods(repo: rename_lookups.RepoClasses, family: frozenset[renamecheck.Binding]) -> frozenset[str]:
+def _standard_methods(repo: rename_lookups.RepoClasses, family: frozenset[rename_scopes.Binding]) -> frozenset[str]:
     """The methods the classes inherit from the standard library (object's, a NamedTuple's included), without the names
     a class body binds to data."""
     bases: list[type] = [object] if family else []
@@ -340,14 +340,14 @@ class PrintedObject:
     its owners. A call of a suspending def (a generator or a coroutine)
     shows what the def itself shows."""
 
-    itself: renamecheck.Binding | None
-    owners: frozenset[renamecheck.Binding]
-    family: frozenset[renamecheck.Binding]
-    inside: frozenset[renamecheck.Binding]
+    itself: rename_scopes.Binding | None
+    owners: frozenset[rename_scopes.Binding]
+    family: frozenset[rename_scopes.Binding]
+    inside: frozenset[rename_scopes.Binding]
     expressions_inside: frozenset[ast.AST]
-    inside_family: frozenset[renamecheck.Binding]
+    inside_family: frozenset[rename_scopes.Binding]
     bound_methods: frozenset[str]
-    suspending: frozenset[renamecheck.Binding]
+    suspending: frozenset[rename_scopes.Binding]
     suspending_methods: frozenset[str]
 
     def shown_by(self, repo: rename_lookups.RepoClasses, module: str, value: ast.expr, name_only: bool) -> bool:
@@ -369,7 +369,7 @@ class PrintedObject:
         module: str,
         value: ast.expr,
         name_only: bool,
-        functions: frozenset[renamecheck.Binding],
+        functions: frozenset[rename_scopes.Binding],
         methods: frozenset[str],
     ) -> bool:
         """Whether value is one of the functions, or one of the methods of a value of the classes."""
@@ -390,10 +390,10 @@ class PrintedObject:
 
 
 def _printed_object(
-    repo: rename_lookups.RepoClasses, binding: renamecheck.Binding, owner: renamecheck.Binding | None
+    repo: rename_lookups.RepoClasses, binding: rename_scopes.Binding, owner: rename_scopes.Binding | None
 ) -> PrintedObject | None:
     """What shows the binding's name when printed; None when nothing does."""
-    none: frozenset[renamecheck.Binding] = frozenset()
+    none: frozenset[rename_scopes.Binding] = frozenset()
     if binding.holder < 0 and binding in repo.nodes and not repo.is_exception(binding):
         return _printed_definition(repo, binding, repo.hierarchy(binding))
     family = repo.hierarchy(owner) if owner is not None and _is_record(repo, owner) else none
@@ -407,20 +407,20 @@ def _printed_object(
 
 
 def _printed_definition(
-    repo: rename_lookups.RepoClasses, binding: renamecheck.Binding, family: frozenset[renamecheck.Binding]
+    repo: rename_lookups.RepoClasses, binding: rename_scopes.Binding, family: frozenset[rename_scopes.Binding]
 ) -> PrintedObject:
     """What shows the name of a class or a def when printed."""
-    definitions: set[renamecheck.Binding] = set()
-    suspending: set[renamecheck.Binding] = set()
+    definitions: set[rename_scopes.Binding] = set()
+    suspending: set[rename_scopes.Binding] = set()
     expressions: set[ast.AST] = set()
     for node, scope in _nodes_inside(repo, binding):
         if isinstance(node, rename_lookups.DEFINITIONS) and _is_shown_def(node):
-            definitions.add(renamecheck.Binding(binding.module, scope, node.name))
-            suspending.update({renamecheck.Binding(binding.module, scope, node.name)} if _suspends(node) else ())
+            definitions.add(rename_scopes.Binding(binding.module, scope, node.name))
+            suspending.update({rename_scopes.Binding(binding.module, scope, node.name)} if _suspends(node) else ())
         elif isinstance(node, (ast.Lambda, ast.GeneratorExp)):
             expressions.add(node)
         elif isinstance(node, ast.Name) and node.id == "__qualname__":
-            around = renamecheck.Binding(binding.module, scope[:-1], scope[-1])
+            around = rename_scopes.Binding(binding.module, scope[:-1], scope[-1])
             expressions.update({node} if around in repo.nodes else ())
     nested = {b for b in definitions if b in repo.nodes and not repo.is_exception(b)}
     inside_family = frozenset(cls for b in nested for cls in repo.hierarchy(b))
@@ -446,7 +446,7 @@ def _printed_definition(
 
 
 def printed_at(
-    repo: rename_lookups.RepoClasses, binding: renamecheck.Binding, owner: renamecheck.Binding | None
+    repo: rename_lookups.RepoClasses, binding: rename_scopes.Binding, owner: rename_scopes.Binding | None
 ) -> str:
     """Where a value of the renamed class (or of the dataclass or NamedTuple whose field it is), the renamed function
     itself, or an object defined inside either, is printed, directly or through a name bound to it, as file:line;

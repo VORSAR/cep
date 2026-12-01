@@ -11,7 +11,7 @@ import json
 import posixpath
 import re
 
-from gate.bench import rename_nets, rename_pairing, renamecheck
+from gate.bench import rename_map, rename_nets, rename_pairing, rename_scopes
 
 QUALIFIED = "qualified"  # a dotted path, an alias-qualified or class-qualified spelling, an old path or module
 DISTINCTIVE = "distinctive"  # an old spelling no other identifier token of the tracked Go and Python files shares
@@ -52,11 +52,11 @@ class Segment:
 
 
 def scan_refusals(
-    before_index: dict[str, renamecheck.PyModule],
+    before_index: dict[str, rename_scopes.PyModule],
     before_texts: dict[str, str],
     after_texts: dict[str, str],
-    rmap: renamecheck.RenameMap,
-    resolved: list[tuple[int, renamecheck.Binding]],
+    rmap: rename_map.RenameMap,
+    resolved: list[tuple[int, rename_scopes.Binding]],
 ) -> tuple[list[str], list[str]]:
     """The leftover refusals in every non-.py tracked text file of after_texts (path → text), in path and line order:
     `leftover <path>:<line>: "<old>" (<qualified|string|distinctive>)`, then each kept entry of a non-.py file that
@@ -66,7 +66,7 @@ def scan_refusals(
     other uses)` per resolved entry, then `checked <path>:<line>: <old>` per hit in a checked document. A kept entry's
     occurrence is not a hit: before_texts (path → text at the before side) carry each entry to the after side."""
     needles, report = _needles(before_index, before_texts, after_texts, rmap, resolved)
-    before_nets = _nets_values(before_texts.get(renamecheck.NETS_FILE, ""))
+    before_nets = _nets_values(before_texts.get(rename_map.NETS_FILE, ""))
     used: set[int] = set()
     refused: list[str] = []
     checked: list[str] = []
@@ -89,14 +89,14 @@ def scan_refusals(
     return refused + _unmatched_kept_refusals(rmap, used) + scope_refused, report + checked
 
 
-def _unmatched_kept_refusals(rmap: renamecheck.RenameMap, used: set[int]) -> list[str]:
+def _unmatched_kept_refusals(rmap: rename_map.RenameMap, used: set[int]) -> list[str]:
     """Each kept entry of a non-.py file that named no occurrence of an old spelling: a stale entry must not pass
     silently (scankept.go's texts)."""
     refused: list[str] = []
     for i, kept in enumerate(rmap.kept):
         if i in used or kept.file.endswith(".py"):
             continue
-        if kept.file == renamecheck.NETS_FILE:
+        if kept.file == rename_map.NETS_FILE:
             refused.append(f"kept[{i}]: matches no occurrence in net {kept.net} {kept.field}")
         else:
             refused.append(f"kept[{i}]: matches no occurrence of an old spelling at {kept.file}:{kept.line}")
@@ -108,15 +108,15 @@ def _unmatched_kept_refusals(rmap: renamecheck.RenameMap, used: set[int]) -> lis
 
 
 def _needles(
-    index: dict[str, renamecheck.PyModule],
+    index: dict[str, rename_scopes.PyModule],
     before_texts: dict[str, str],
     after_texts: dict[str, str],
-    rmap: renamecheck.RenameMap,
-    resolved: list[tuple[int, renamecheck.Binding]],
+    rmap: rename_map.RenameMap,
+    resolved: list[tuple[int, rename_scopes.Binding]],
 ) -> tuple[list[Needle], list[str]]:
     aliases = module_aliases(index)
-    hierarchy = renamecheck.Hierarchy(index)
-    references = {name: renamecheck.references(index, name, hierarchy) for name in sorted(index)}
+    hierarchy = rename_scopes.Hierarchy(index)
+    references = {name: rename_scopes.references(index, name, hierarchy) for name in sorted(index)}
     needles: list[Needle] = []
     report: list[str] = []
     for i, binding in resolved:
@@ -139,13 +139,13 @@ def _needles(
     for move in rmap.files:
         needles.append(Needle(move.from_, QUALIFIED))
         if move.from_.endswith(".py"):
-            needles.append(Needle(renamecheck.module_of_path(move.from_), QUALIFIED))
+            needles.append(Needle(rename_scopes.module_of_path(move.from_), QUALIFIED))
     needles.extend(needle for _, needle in moved_module_needles(rmap))
     needles.extend(base_name_needles(rmap))
     return needles, report
 
 
-def base_name_needles(rmap: renamecheck.RenameMap) -> list[Needle]:
+def base_name_needles(rmap: rename_map.RenameMap) -> list[Needle]:
     """Each moved file's old base name (with its extension), of kind string, searched in every file's bare spans as a
     whole path segment (fix round E-1; the Go proof's baseNameForm); none when the move keeps the base name."""
     needles: list[Needle] = []
@@ -165,7 +165,7 @@ def needle_occurrences(text: str, needle: Needle) -> list[int]:
     return word_occurrences(text, needle.text)
 
 
-def moved_module_needles(rmap: renamecheck.RenameMap) -> list[tuple[int, Needle]]:
+def moved_module_needles(rmap: rename_map.RenameMap) -> list[tuple[int, Needle]]:
     """Each files entry renaming a Python module's bare name (its path's base name without .py), with that name's
     needle: a hit only in the map's scan list, each scanned path under both its names when the file moved (F-PKG-PY;
     rename_strings searches the same needles in .py strings)."""
@@ -180,11 +180,11 @@ def moved_module_needles(rmap: renamecheck.RenameMap) -> list[tuple[int, Needle]
 
 
 def _fixed_set(
-    index: dict[str, renamecheck.PyModule],
-    references: dict[str, dict[ast.expr, renamecheck.Reference]],
+    index: dict[str, rename_scopes.PyModule],
+    references: dict[str, dict[ast.expr, rename_scopes.Reference]],
     before_texts: dict[str, str],
-    rmap: renamecheck.RenameMap,
-    binding: renamecheck.Binding,
+    rmap: rename_map.RenameMap,
+    binding: rename_scopes.Binding,
 ) -> frozenset[str]:
     """§2.10's fixed set of one renamed object, Python form (scanset.go's leftoverFixedSet), at the before side: the
     map's scan paths; the declaring module's file and, unless the object is a local, every module file referencing
@@ -197,16 +197,16 @@ def _fixed_set(
     fixed = {*rmap.scan, declared}
     if binding.holder < 0:
         fixed.update(referencing)
-    nets = before_texts.get(renamecheck.NETS_FILE, "").encode()
+    nets = before_texts.get(rename_map.NETS_FILE, "").encode()
     for net_id, paths, py in rename_nets.net_plantings(nets):
         if any(p in referencing for p in paths) or py == binding.module or py.startswith(binding.module + "."):
-            fixed.add(f"{renamecheck.NETS_FILE}#{net_id}")
+            fixed.add(f"{rename_map.NETS_FILE}#{net_id}")
     fixed.update(drivers_naming_module(index, before_texts, binding.module))
     return frozenset(fixed)
 
 
 def drivers_naming_module(
-    index: dict[str, renamecheck.PyModule], before_texts: dict[str, str], module: str
+    index: dict[str, rename_scopes.PyModule], before_texts: dict[str, str], module: str
 ) -> set[str]:
     """The fixed set's drivers part (shared by the scan and rename_strings' .py drivers): each file under
     gate/proofs/drivers/ at the before side that spells, as a string, the module's file path or its dotted path."""
@@ -227,7 +227,7 @@ def _driver_strings(path: str, text: str) -> list[str]:
     return [line[start:end].strip("\"'") for line in text.split("\n") for start, end in _text_line_parts(line)[1]]
 
 
-def _names_module(value: str, declared: str, module: str, index: dict[str, renamecheck.PyModule]) -> bool:
+def _names_module(value: str, declared: str, module: str, index: dict[str, rename_scopes.PyModule]) -> bool:
     """Whether a driver's string names the module (scanset.go's namesPackage, Python form): its file path, or its
     dotted path as a whole word not continued into a submodule the before side holds."""
     if posixpath.normpath(value) == declared:
@@ -239,7 +239,7 @@ def _names_module(value: str, declared: str, module: str, index: dict[str, renam
     return False
 
 
-def module_aliases(index: dict[str, renamecheck.PyModule]) -> dict[str, set[str]]:
+def module_aliases(index: dict[str, rename_scopes.PyModule]) -> dict[str, set[str]]:
     """Every name a tracked module is bound to by an import somewhere in the repo: `import a.b as x` and `from a
     import b [as x]` (a plain `import a.b` binds a, whose spelling is the dotted path)."""
     aliases: dict[str, set[str]] = {}
@@ -259,22 +259,22 @@ def module_aliases(index: dict[str, renamecheck.PyModule]) -> dict[str, set[str]
     return aliases
 
 
-def imported_references(index: dict[str, renamecheck.PyModule], name: str) -> set[renamecheck.Reference]:
+def imported_references(index: dict[str, rename_scopes.PyModule], name: str) -> set[rename_scopes.Reference]:
     """What the module's import statements name, used by its code or not: each repo module, and each name a
     from-import takes from one."""
-    found: set[renamecheck.Reference] = set()
+    found: set[rename_scopes.Reference] = set()
     for node in ast.walk(index[name].tree):
         if isinstance(node, ast.Import):
-            found.update(renamecheck.RepoModule(alias.name) for alias in node.names if alias.name in index)
+            found.update(rename_scopes.RepoModule(alias.name) for alias in node.names if alias.name in index)
         elif isinstance(node, ast.ImportFrom) and (base := _import_base(index[name], node)):
             modules = [base, *(f"{base}.{alias.name}" for alias in node.names)]
-            found.update(renamecheck.RepoModule(module) for module in modules if module in index)
+            found.update(rename_scopes.RepoModule(module) for module in modules if module in index)
             if base in index:
-                found.update(renamecheck.Binding(base, (), alias.name) for alias in node.names)
+                found.update(rename_scopes.Binding(base, (), alias.name) for alias in node.names)
     return found
 
 
-def _import_base(module: renamecheck.PyModule, node: ast.ImportFrom) -> str:
+def _import_base(module: rename_scopes.PyModule, node: ast.ImportFrom) -> str:
     """The absolute dotted module a from-import names (a relative one resolved against the importing module)."""
     base = node.module or ""
     if not node.level:
@@ -291,9 +291,9 @@ def _import_base(module: renamecheck.PyModule, node: ast.ImportFrom) -> str:
 
 
 def _other_python_uses(
-    index: dict[str, renamecheck.PyModule],
-    references: dict[str, dict[ast.expr, renamecheck.Reference]],
-    binding: renamecheck.Binding,
+    index: dict[str, rename_scopes.PyModule],
+    references: dict[str, dict[ast.expr, rename_scopes.Reference]],
+    binding: rename_scopes.Binding,
 ) -> int:
     """The identifier sites spelled like the object in every tracked .py file that are not the object: a name or
     attribute resolving elsewhere (or nowhere), a def or class, parameter, keyword argument, import name, global or
@@ -348,11 +348,11 @@ def _spelled_names(node: ast.AST) -> list[str]:
 
 
 def _is_own_site(
-    module: renamecheck.PyModule,
-    found: dict[ast.expr, renamecheck.Reference],
+    module: rename_scopes.PyModule,
+    found: dict[ast.expr, rename_scopes.Reference],
     site: ast.AST,
     path: tuple[str, ...],
-    binding: renamecheck.Binding,
+    binding: rename_scopes.Binding,
 ) -> bool:
     """Whether the site names the object: a resolved reference, its own def or class statement, its own parameter,
     a from-import of it from its module, or a global statement in its module."""
@@ -370,7 +370,7 @@ def _is_own_site(
     return False
 
 
-def _imports_from(module: renamecheck.PyModule, alias: ast.alias, source: str) -> bool:
+def _imports_from(module: rename_scopes.PyModule, alias: ast.alias, source: str) -> bool:
     for node in ast.walk(module.tree):
         if isinstance(node, ast.ImportFrom) and alias in node.names:
             return _import_base(module, node) == source
@@ -401,7 +401,7 @@ def file_segments(path: str, text: str) -> list[Segment]:
             Segment(piece, text.count("\n", 0, offset) + 1, offset, bare=_go_string_span(piece, code))
             for offset, piece, code in _go_pieces(text)
         ]
-    if path == renamecheck.NETS_FILE:
+    if path == rename_map.NETS_FILE:
         return _nets_segments(text)
     if path.endswith(".json"):
         return [Segment(text, 1, bare=_json_value_spans(text))]
@@ -541,7 +541,7 @@ def needle_applies(needle: Needle, path: str, segment: Segment, at: int) -> bool
     end = at + len(needle.text)
     if needle.moved_from:
         return any(start <= at and end <= stop for start, stop in segment.bare)
-    where = f"{renamecheck.NETS_FILE}#{segment.net}" if segment.net else path
+    where = f"{rename_map.NETS_FILE}#{segment.net}" if segment.net else path
     if where not in needle.fixed:
         return False
     return any(start <= at and end <= stop for start, stop in segment.bare)
@@ -554,13 +554,13 @@ class _KeptOccurrences:
     tokens."""
 
     def __init__(
-        self, path: str, before: str, after: str, rmap: renamecheck.RenameMap, before_nets: dict[tuple[str, str], str]
+        self, path: str, before: str, after: str, rmap: rename_map.RenameMap, before_nets: dict[tuple[str, str], str]
     ) -> None:
         self.path, self.rmap, self.before_nets = path, rmap, before_nets
         self.ranges: list[tuple[int, int, int]] = []  # (start, end, entry) of each source entry's after-side token
         line_map: dict[int, int] | None = None
         for i, kept in enumerate(rmap.kept):
-            if kept.file != path or path == renamecheck.NETS_FILE:
+            if kept.file != path or path == rename_map.NETS_FILE:
                 continue
             if line_map is None:
                 line_map = rename_pairing.kept_line_map(before, after)
@@ -592,7 +592,7 @@ class _KeptOccurrences:
         words_before = len(WORD_RUN.findall(segment.text[:at]))
         for i, kept in enumerate(self.rmap.kept):
             if (
-                kept.file == renamecheck.NETS_FILE
+                kept.file == rename_map.NETS_FILE
                 and kept.net == segment.net
                 and kept.field == segment.field
                 and kept.index < len(occurrences)
@@ -603,7 +603,7 @@ class _KeptOccurrences:
 
 
 def _kept_token(
-    before_tokens: list[tuple[int, str]], after_tokens: list[tuple[int, str]], kept: renamecheck.KeptString
+    before_tokens: list[tuple[int, str]], after_tokens: list[tuple[int, str]], kept: rename_map.KeptString
 ) -> tuple[int, int] | None:
     """keptToken: the after-side span of the index-th string token equal to the entry's text on the before line, at
     the same place among the after line's string tokens; None when the lines hold different numbers of string tokens

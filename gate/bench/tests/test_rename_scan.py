@@ -6,7 +6,7 @@ import json
 import pathlib
 import unittest
 
-from gate.bench import rename_scan, renamecheck
+from gate.bench import rename_map, rename_scan, rename_scopes
 
 BASE_NAMES = pathlib.Path(__file__).parent / "testdata" / "renamecheck" / "base_names.json"
 
@@ -27,9 +27,9 @@ def scan(
     **lists: object,
 ) -> tuple[list[str], list[str]]:
     """The scan's two lists; the before side's texts are the after side's unless given (an unchanged file)."""
-    rmap = renamecheck.load_map("m.json", json.dumps({"schema": 1, "commit": "c", **lists}).encode())
-    index = renamecheck.index_modules(sources)
-    resolved, refused = renamecheck.resolve_entries(index, rmap)
+    rmap = rename_map.load_map("m.json", json.dumps({"schema": 1, "commit": "c", **lists}).encode())
+    index = rename_scopes.index_modules(sources)
+    resolved, refused = rename_scopes.resolve_entries(index, rmap)
     if refused:
         raise AssertionError(refused)
     before = after_texts if before_texts is None else before_texts

@@ -8,7 +8,7 @@ object's spelling scope). A moved file's needles cover any run inside them."""
 
 from collections.abc import Callable
 
-from gate.bench import rename_scan, rename_strings, renamecheck
+from gate.bench import rename_map, rename_scan, rename_scopes, rename_strings
 
 # An old spelling the string scan reports in a .py file: its path, its offset there, the old and the new spelling.
 type SpelledPlace = tuple[str, int, str, str]
@@ -17,10 +17,10 @@ OUTSIDE = "is outside the leftover scan of {old} (not qualified, not distinctive
 
 
 def edit_scope_refusals(
-    before_index: dict[str, renamecheck.PyModule],
+    before_index: dict[str, rename_scopes.PyModule],
     before_texts: dict[str, str],
-    rmap: renamecheck.RenameMap,
-    resolved: list[tuple[int, renamecheck.Binding]],
+    rmap: rename_map.RenameMap,
+    resolved: list[tuple[int, rename_scopes.Binding]],
     needles: list[rename_scan.Needle],
 ) -> list[str]:
     """One refusal per literals or edits entry holding a renamed run no needle covers, naming the entry's first such
@@ -34,16 +34,16 @@ def edit_scope_refusals(
     return refused
 
 
-def _before_path(rmap: renamecheck.RenameMap, literal: renamecheck.LiteralEdit) -> str:
+def _before_path(rmap: rename_map.RenameMap, literal: rename_map.LiteralEdit) -> str:
     """The before-side path of the literal's file: a files move's from, else the path itself."""
     return next((move.from_ for move in rmap.files if move.to == literal.file), literal.file)
 
 
 def _spelled_places(
-    before_index: dict[str, renamecheck.PyModule],
+    before_index: dict[str, rename_scopes.PyModule],
     before_texts: dict[str, str],
-    rmap: renamecheck.RenameMap,
-    resolved: list[tuple[int, renamecheck.Binding]],
+    rmap: rename_map.RenameMap,
+    resolved: list[tuple[int, rename_scopes.Binding]],
 ) -> set[SpelledPlace]:
     """Every old spelling the string scan would report at the before side in the .py files the literals name."""
     files = {_before_path(rmap, literal) for literal in rmap.literals if literal.file.endswith(".py")}
@@ -63,9 +63,9 @@ def _spelled_places(
 
 def _literal_refusal(
     i: int,
-    literal: renamecheck.LiteralEdit,
+    literal: rename_map.LiteralEdit,
     before_texts: dict[str, str],
-    rmap: renamecheck.RenameMap,
+    rmap: rename_map.RenameMap,
     needles: list[rename_scan.Needle],
     spelled: set[SpelledPlace],
 ) -> list[str]:
@@ -103,10 +103,10 @@ def _literal_refusal(
     return []
 
 
-def _edit_refusal(i: int, edit: renamecheck.LawEdit, needles: list[rename_scan.Needle]) -> list[str]:
+def _edit_refusal(i: int, edit: rename_map.LawEdit, needles: list[rename_scan.Needle]) -> list[str]:
     """The edit's refusal when a renamed run lies outside the scan. An edit names a JSON string value, which the scan
     searches whole (bare): a gate/nets.json value as its net's, any other law file's value as the file's."""
-    net = edit.net if edit.file == renamecheck.NETS_FILE else ""
+    net = edit.net if edit.file == rename_map.NETS_FILE else ""
     value = rename_scan.Segment(edit.from_, 1, net=net, bare=((0, len(edit.from_)),))
     for at, old, new in _renamed_runs(edit.from_, edit.to):
 

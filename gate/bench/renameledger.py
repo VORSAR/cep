@@ -9,7 +9,7 @@ the proof worktree (§3.1: the proof tools run from PR 1's tip).
 Checks 1 (ids), 2 (the sidecar against the table), 3 (the maps against the sidecar), 5 (the import paths), 4 (the
 projected golden), 6 (every commit) and 7 (scan paths), and the sidecar's `checked` rule (documents only). The sidecar
 and the table are read at <head>; the maps are those added in <base>..<head> under docs/sprints/s1-1c-12-renames/,
-each read through renamecheck.load_map. Check 5 runs `go list ./...` at <base> and at <head>, each in a throwaway
+each read through rename_map.load_map. Check 5 runs `go list ./...` at <base> and at <head>, each in a throwaway
 worktree, against the `packages` moves of the rows whose wave is at most --through. Check 4 runs `<proof-bin>
 -project-golden <sidecar> <base> <head> --through <W>` in the working directory (each `golden: …` line, with the
 unprefixed lines after it, is one finding), then `go run ./tools/apipartition --write` over the apidiff row's package
@@ -31,7 +31,7 @@ from collections.abc import Mapping, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
-from gate.bench import gorun, mutate, renamecheck
+from gate.bench import gorun, mutate, rename_map
 from gate.runner import env
 
 SIDECAR = "docs/sprints/s1-1c-12-renames.json"
@@ -52,7 +52,7 @@ APIDIFF_SCRIPT = "gate/runner/rows/apidiff.py"  # the apidiff row's command: its
 PROOF_PREFIX = "astequal: "
 GO_MODULE_PATH = "github.com/vorsar/cep"
 
-IDS = tuple([f"G5-{n}" for n in range(1, 190)] + [f"G6-{n}" for n in range(1, 42)])
+IDS = tuple([f"G5-{n}" for n in range(1, 192)] + [f"G6-{n}" for n in range(1, 42)])
 DISPOSITIONS = frozenset({"rename", "split", "file", "package", "unexport", "rejected", "forwarded", "gone"})
 PARTS = frozenset({"rename", "split", "file", "package", "unexport", "forwarded", "rejected"})
 # The table's words for a part, read from the Disposition cell.
@@ -181,7 +181,7 @@ def _check_ids(rows: Sequence[dict]) -> list[str]:
             out.append(f"id {rid} missing")
         elif seen[rid] > 1:
             out.append(f"id {rid} doubled")
-    out.extend(f"id {rid}: not one of G5-1..G5-189, G6-1..G6-41" for rid in sorted(set(seen) - set(IDS)))
+    out.extend(f"id {rid}: not one of G5-1..G5-191, G6-1..G6-41" for rid in sorted(set(seen) - set(IDS)))
     for row in rows:
         rid, d, parts = row["id"], row["disposition"], row["parts"]
         if d not in DISPOSITIONS:
@@ -638,8 +638,8 @@ def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str
             continue
         text = _git(repo, "show", f"{head}:{path}")
         try:
-            renamecheck.load_map(path, text.encode("utf-8"))
-        except renamecheck.MapError as e:
+            rename_map.load_map(path, text.encode("utf-8"))
+        except rename_map.MapError as e:
             raise Unreadable(str(e)) from e
         maps[path] = json.loads(text)
     findings = (

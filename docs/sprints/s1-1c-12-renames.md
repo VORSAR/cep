@@ -6,14 +6,14 @@
 
 | Disposition | Rows | | Wave / lane | Rows |
 |---|---|---|---|---|
-| rename | 167 | | W1 / TG (the proof's own code) | 5 |
+| rename | 169 | | W1 / TG (the proof's own code) | 7 |
 | split (several parts: renames, forwarded or rejected parts) | 46 | | W2 / L1 · L2 · L3 | 22 · 35 · 22 |
 | file · package · unexport | 1 · 1 · 1 | | W2 / L4 · L5 · L6 | 18 · 42 · 34 |
 | forwarded whole (S1.1c-15; G6-31 to S1.1c-13) | 10 | | W3 / X | 39 |
 | rejected (with reason) | 3 | | none | 13 |
 | gone | 1 | | | |
 
-45 rows forward a part to S1.1c-15 (or S1.1c-13) with its reason. The sidecar holds 487 rename entries, 109 law and net edits, 134 listed literals, 1833 kept strings and 413 checked documents.
+45 rows forward a part to S1.1c-15 (or S1.1c-13) with its reason. The sidecar holds 489 rename entries, 109 law and net edits, 136 listed literals, 1937 kept strings and 428 checked documents.
 
 ## The word index (one word, one meaning — guide rule 2)
 
@@ -238,6 +238,8 @@
 | G5-187 | live (:214) | rename | func `operand` → `textOperandShape`. Read aloud: "textOperandShape(e.Operand)" | 2, 4 | tools/shape; 1 ref | W2/L4 | kept 0. The Python twin is forwarded beside the survey | none |
 | G5-188 | live (:207) | rename | func `leaf` → `qualifierShape`. Read aloud: "qualifierShape(e.Qualifier)" | 1, 2 | tools/shape; 2 refs | W2/L4 | kept 0 | none |
 | G5-189 | live (:22) | rename | type `report` → `fileReport`. Read aloud: "func judge(path, src string) fileReport" | 1, 4 | tools/shape; 2 refs | W2/L4 | A type rename, not a field (v4 §2.11 concerns fields). kept 0 | none |
+| G5-190 | live (tools/astequal/rmapcheck.go:179) | rename | func `exportedness` → `exportednessRefusalFor` (the map-level `exportednessRefusal` stays). Read aloud: "msg := exportednessRefusalFor(e)" | 1, 7 | tools/astequal; 1 ref | W1/TG | kept 0. From PR 1's review (WA-4; the owner's decision 3 of 2026-12-01 with its correction) | none |
+| G5-191 | live (rmapcheck.go:375) | rename | func `editTarget` → `editTargetRefusal`. Read aloud: "msg := editTargetRefusal(e)" | 1, 7 | tools/astequal; 1 ref | W1/TG | kept 0. From PR 1's review (WA-4; the owner's decision 3 of 2026-12-01) | none |
 | G6-1 | live cep.go:15, :18 | rename | `BuildInfo` → `ReadBuildInfo`; `Info` → `BuildInfo`; one commit: the chain is one map (§2.4a chains) | 4, 8, 1 | root only (3 + 1 refs) | W3/X | golden :11, :52; kept 1 | TestCvBuildInfoAndErrors |
 | G6-2 | live input.go:12, :21 | rename | `InputHandler` → `StreamInput`; `newInputHandler` → `newStreamInput`; the receiver h stays (not the finding's fix) | 1, 3, 4 | root only (8 + 2 refs) | W3/X | golden :3, :55, :57, :58 (receiver h unchanged); edits: G10-1-revert.patch | none |
 | G6-3 | live stats.go:29 | rename | `RecordingStats.Err` → `FailReason` | 7 | root (2 refs) | W3/X | kept 1 (1 net strings) | none |
@@ -350,13 +352,13 @@
 | `run` | G5-26 `run_under_load`; G5-47 `run_git`; G5-79 `is_run_by_proofs_row`; G5-86 `run_stress`; G5-94 `_run_tree_child`; G5-94 `_run_probe` |
 | `stream` | G5-125 `streamDecoders`; G5-132 `streamID`; G5-144 `admissionStream`; G6-2 `StreamInput`; G6-2 `newStreamInput`; G6-29 `StreamID` |
 | `table` | G5-68 `TABLE_PATH`; G5-125 `tableDeleteDecoders`; G5-125 `tableKeyIndexes`; G5-125 `tablePutDecoders`; G5-143 `iTableWrite`; G6-29 `TableID` |
+| `target` | G5-85 `VULNDB_WAIVER_TARGET`; G5-164 `reportedTarget`; G5-174 `staleOrUnusedTargetLines`; G5-179 `StaleTargetLines`; G5-179 `UnusedTargetLines`; G5-191 `editTargetRefusal` |
 | `timer` | G5-97 `timerIDOf`; G5-97 `timerID`; G5-99 `siftDownTimer`; G5-99 `siftUpTimer`; G6-21 `TimerFreeState`; G6-21 `TimerFreeBody` |
 | `entry` | G5-65 `EntryContext`; G5-94 `HandoffEntry`; G5-165 `emitEntry`; G5-165 `queuedEntry`; G6-37 `catalogEntry` |
 | `error` | G5-75 `error_line`; G5-92 `_unfinished_install_error`; G5-106 `placeErrorAt`; G5-110 `newError`; G5-140 `ruleError` |
 | `files` | G5-74 `files_read`; G5-77 `tracked_law_files`; G5-79 `unrun_test_files`; G5-80 `_files_named`; G5-80 `files_formatted` |
 | `heap` | G5-19 `_group_heap_texts`; G5-21 `_HEAP_LINE`; G5-21 `_HEAP_LINE_IN_FUNCTION`; G5-23 `heap_before`; G5-23 `heap_after` |
 | `path` | G5-65 `hooks_path`; G5-68 `ENTRIES_PATH`; G5-68 `TABLE_PATH`; G5-93 `_tool_path_dir`; G5-162 `cyclePath` |
-| `target` | G5-85 `VULNDB_WAIVER_TARGET`; G5-164 `reportedTarget`; G5-174 `staleOrUnusedTargetLines`; G5-179 `StaleTargetLines`; G5-179 `UnusedTargetLines` |
 | `context` | G5-65 `EntryContext`; G5-89 `TreeHashContext`; G5-183 `contextCounters`; G5-183 `countersByContext` |
 | `count` | G5-54 `testdata_file_count`; G5-60 `covered_count`; G5-67 `testdata_file_count`; G5-77 `count_change` |
 | `decoders` | G5-125 `tablePutDecoders`; G5-125 `tableDeleteDecoders`; G5-125 `streamDecoders`; G5-139 `decoders` |
@@ -400,6 +402,7 @@
 | `python` | G5-29 `PYTHON_BUILD_STANDALONE`; G5-29 `_PYTHON_BUILD_STANDALONE_REPO`; G5-93 `python_package_dirs` |
 | `queued` | G5-119 `queuedForFree`; G5-145 `queuedRecord`; G5-165 `queuedEntry` |
 | `record` | G5-123 `recordValues`; G5-145 `writeRecord`; G5-145 `queuedRecord` |
+| `refusal` | G5-42 `refusal_lines`; G5-190 `exportednessRefusalFor`; G5-191 `editTargetRefusal` |
 | `rule` | G5-40 `grammar_rule`; G5-140 `ruleError`; G5-159 `ruleExpressions` |
 | `shape` | G5-186 `appendFilterShape`; G5-187 `textOperandShape`; G5-188 `qualifierShape` |
 | `stale` | G5-83 `stale_targets`; G5-174 `staleOrUnusedTargetLines`; G5-179 `StaleTargetLines` |
@@ -430,6 +433,7 @@
 | `expr` | G5-124 `selectExprBoundTo`; G5-164 `reportedExpr` |
 | `fail` | G5-26 `pass_fail_counts`; G6-3 `FailReason` |
 | `finished` | G5-86 `_FinishedRow`; G5-92 `_has_finished_stamp` |
+| `for` | G5-119 `queuedForFree`; G5-190 `exportednessRefusalFor` |
 | `from` | G5-6 `statsFrom`; G5-94 `_taken_from_handoff` |
 | `gate` | G5-36 `GATE_WORKFLOW_TIER`; G5-88 `exec_gate` |
 | `generated` | G5-58 `unlisted_generated_markers`; G5-180 `isGenerated` |

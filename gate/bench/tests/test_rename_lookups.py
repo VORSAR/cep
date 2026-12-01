@@ -4,7 +4,7 @@ argparse dests and refused imports (design note §3.6). Every expected message i
 import json
 import unittest
 
-from gate.bench import rename_lookups, renamecheck
+from gate.bench import rename_lookups, rename_map, rename_scopes
 
 EXCEPTION_MESSAGE = "is an exception class; exception classes are not renamed this sprint"
 
@@ -23,9 +23,9 @@ def lookup_refusals_of(
     literals: tuple[dict[str, object], ...],
 ) -> list[str]:
     """The lookup refusals of a tree under a map of (module, object, new spelling) entries, each of which resolves."""
-    index = renamecheck.index_modules(sources)
-    rmap = renamecheck.load_map("test", _rename_map(entries, literals))
-    resolved, refused = renamecheck.resolve_entries(index, rmap)
+    index = rename_scopes.index_modules(sources)
+    rmap = rename_map.load_map("test", _rename_map(entries, literals))
+    resolved, refused = rename_scopes.resolve_entries(index, rmap)
     case.assertEqual(refused, [])
     case.assertEqual(len(resolved), len(entries))
     return rename_lookups.lookup_refusals(index, rmap, resolved)

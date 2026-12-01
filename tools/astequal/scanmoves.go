@@ -17,6 +17,20 @@ func baseNameForm(move pathMove) (form movePathForm, ok bool) {
 	return movePathForm{needle: leftoverNeedle{text: from, kind: leftoverString, movedFrom: move.from}, to: to}, true
 }
 
+// stemForm is a moved .go file's old stem (its base name without ".go") as a leftover needle of kind string, paired
+// with its new stem (the new base name without ".go"): a path built from the stem ("router_in" + ".go") spells it as
+// a whole token, searched where and as the base name is (baseNameOccurrences; an import path is no bare segment, so
+// `import "sync"` is no hit for a sync.go move), so it cannot go stale unseen (the owner's decision of 2026-12-01,
+// WA-2). ok is false unless the old path ends in ".go" and the stem changes.
+func stemForm(move pathMove) (form movePathForm, ok bool) {
+	from, isGo := strings.CutSuffix(path.Base(move.from), ".go")
+	to := strings.TrimSuffix(path.Base(move.to), ".go")
+	if !isGo || from == "" || from == to {
+		return movePathForm{}, false
+	}
+	return movePathForm{needle: leftoverNeedle{text: from, kind: leftoverString, movedFrom: move.from}, to: to}, true
+}
+
 // needleOccurrences are the offsets of a needle in s: a moved file's base name as a whole path segment
 // (baseNameOccurrences), any other needle as a whole word.
 func needleOccurrences(s string, nd leftoverNeedle) []int {

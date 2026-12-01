@@ -7,7 +7,7 @@ import builtins
 import dataclasses
 import enum
 
-from gate.bench import rename_members, renamecheck
+from gate.bench import rename_members, rename_scopes
 
 # The builtin decorators that leave a function's keywords and its callers as they are.
 TYPED_DECORATORS = ("classmethod", "staticmethod")
@@ -49,7 +49,7 @@ def outside_object(repo: rename_members._Repo, module: str, node: ast.expr) -> o
     if not isinstance(node, (ast.Name, ast.Attribute)):
         return None
     reference = repo.references[module].get(node)
-    if isinstance(node, ast.Name) and isinstance(reference, renamecheck.Unresolved) and reference.kind == "builtin":
+    if isinstance(node, ast.Name) and isinstance(reference, rename_scopes.Unresolved) and reference.kind == "builtin":
         return getattr(builtins, node.id, None)
     parent, _, name = (rename_members._qualified(node, repo.imports[module]) or "").rpartition(".")
     if not parent:
@@ -64,10 +64,10 @@ def _defined_name(found: object) -> str:
     return f"{getattr(found, '__module__', '')}.{getattr(found, '__qualname__', '')}"
 
 
-def repo_class(repo: rename_members._Repo, module: str, node: ast.expr) -> renamecheck.Binding | None:
+def repo_class(repo: rename_members._Repo, module: str, node: ast.expr) -> rename_scopes.Binding | None:
     """The repo class a name or dotted name denotes, through re-exports, or None."""
     reference = repo.references[module].get(node)
-    if isinstance(reference, renamecheck.Binding) and repo.hierarchy.is_class(reference):
+    if isinstance(reference, rename_scopes.Binding) and repo.hierarchy.is_class(reference):
         return reference
     if not isinstance(node, (ast.Name, ast.Attribute)):
         return None
@@ -176,7 +176,7 @@ def _is_unresolved_builder(repo: rename_members._Repo, module: str, callee: ast.
     reference = repo.references[module].get(callee)
     if reference is None or rename_members._is_repo_callable(repo, reference):
         return False
-    if isinstance(reference, renamecheck.Unresolved) and reference.kind in renamecheck.OUTSIDE_KINDS:
+    if isinstance(reference, rename_scopes.Unresolved) and reference.kind in rename_scopes.OUTSIDE_KINDS:
         return False
     return not (isinstance(callee, ast.Attribute) and _is_dict(repo, module, callee.value))
 
@@ -185,10 +185,10 @@ def _is_dict(repo: rename_members._Repo, module: str, receiver: ast.expr) -> boo
     """A local every binding of which is an assignment of a dict display, a dict comprehension or a dict(…) call."""
     references = repo.references[module]
     binding = references.get(receiver)
-    if not isinstance(receiver, ast.Name) or not isinstance(binding, renamecheck.Binding) or binding.holder != 0:
+    if not isinstance(receiver, ast.Name) or not isinstance(binding, rename_scopes.Binding) or binding.holder != 0:
         return False
     tree = repo.index[module].tree
-    table = renamecheck.symbol_table_at(repo.index[module].table, binding.scope)
+    table = rename_scopes.symbol_table_at(repo.index[module].table, binding.scope)
     if table is None or table.lookup(binding.name).is_parameter() or _binds_by_spelling(tree, binding.name):
         return False
     stores = {id(n) for n, r in references.items() if r == binding and not isinstance(n.ctx, ast.Load)}
@@ -292,14 +292,14 @@ def _value_uses(tree: ast.Module) -> list[ast.Name | ast.Attribute]:
 
 
 def parameter_escapes(
-    repo: rename_members._Repo, function: renamecheck.Binding, spelling: str
+    repo: rename_members._Repo, function: rename_scopes.Binding, spelling: str
 ) -> list[tuple[str, rename_members._Site]]:
     """P-PARAM: the shapes through which a keyword may reach the function unseen: its decorator, its bound method used
     as a value, its class used as a value (for __init__ and __new__)."""
     found: list[tuple[str, rename_members._Site]] = []
     for decorator in [d for definition in _function_nodes(repo, function) for d in definition.decorator_list]:
         reference = repo.references[function.module].get(decorator)
-        builtin = isinstance(reference, renamecheck.Unresolved) and reference.kind == "builtin"
+        builtin = isinstance(reference, rename_scopes.Unresolved) and reference.kind == "builtin"
         if not (builtin and ast.unparse(decorator) in TYPED_DECORATORS):
             found.append((f"the decorator {ast.unparse(decorator)}", repo.site(function.module, decorator)))
     found += _named_calls(repo, function.name, spelling)
@@ -363,7 +363,7 @@ def _may_spell(names: list[ast.expr], name: str, *, computed: bool) -> bool:
 
 
 def module_values(
-    repo: rename_members._Repo, owned: list[renamecheck.Binding]
+    repo: rename_members._Repo, owned: list[rename_scopes.Binding]
 ) -> list[tuple[str, rename_members._Site]]:
     """Every use as a value of a module that declares one of the module-level bindings, of a package that holds it, or
     of a module that re-exports one; an argument of getattr, hasattr, setattr, delattr or patch.object is none."""
@@ -379,14 +379,14 @@ def module_values(
         for node in _value_uses(repo.index[module].tree):
             reference = repo.references[module].get(node)
             if (
-                isinstance(reference, renamecheck.RepoModule)
+                isinstance(reference, rename_scopes.RepoModule)
                 and id(node) not in read
                 and any(_holds(repo, reference.module, binding) for binding in owned)
             ):
                 found.append((f"the module {ast.unparse(node)} used as a value", repo.site(module, node)))
         for node, reference in repo.references[module].items():
             if (
-                isinstance(reference, renamecheck.RepoModule)
+                isinstance(reference, rename_scopes.RepoModule)
                 and id(node) in dictionaries
                 and any(_holds(repo, reference.module, binding) for binding in owned)
             ):
@@ -394,7 +394,7 @@ def module_values(
     return found
 
 
-def _holds(repo: rename_members._Repo, module: str, binding: renamecheck.Binding) -> bool:
+def _holds(repo: rename_members._Repo, module: str, binding: rename_scopes.Binding) -> bool:
     """The module is the binding's, a package around it, or binds it by an import."""
     if binding.scope:
         return False
@@ -408,7 +408,7 @@ def _holds(repo: rename_members._Repo, module: str, binding: renamecheck.Binding
         if isinstance(node, ast.ImportFrom)
         for alias in node.names
     }
-    return any(repo.hierarchy._reexported(renamecheck.Binding(module, (), name)) == binding for name in sorted(names))
+    return any(repo.hierarchy._reexported(rename_scopes.Binding(module, (), name)) == binding for name in sorted(names))
 
 
 def _open_calls(repo: rename_members._Repo, name: str, spelling: str) -> list[tuple[str, rename_members._Site]]:
@@ -425,7 +425,7 @@ def _open_calls(repo: rename_members._Repo, name: str, spelling: str) -> list[tu
 
 
 def _method_values(
-    repo: rename_members._Repo, cls: renamecheck.Binding, function: renamecheck.Binding
+    repo: rename_members._Repo, cls: rename_scopes.Binding, function: rename_scopes.Binding
 ) -> list[tuple[str, rename_members._Site]]:
     """Every .<method> read and not called that may be the method's: unresolved, or a class's in its family (DA-12
     judges the method's own)."""
@@ -441,14 +441,14 @@ def _method_values(
                 or reference == function
             ):
                 continue
-            kin = isinstance(reference, renamecheck.Binding) and bool(reference.scope)
+            kin = isinstance(reference, rename_scopes.Binding) and bool(reference.scope)
             if rename_members._is_open(reference) or (kin and rename_members._owner_class(reference) in family):
                 found.append((f"the bound method {ast.unparse(node)} used as a value", repo.site(module, node)))
     return found
 
 
 def class_escapes(
-    repo: rename_members._Repo, cls: renamecheck.Binding, spelling: str
+    repo: rename_members._Repo, cls: rename_scopes.Binding, spelling: str
 ) -> list[tuple[str, rename_members._Site]]:
     """Every use of the class or a subclass of it as a value (its module's and its methods' cls included), each
     decorator on one that is not a dataclass's, and each call that may name one as a string."""
@@ -471,7 +471,7 @@ def class_escapes(
 
 
 def _class_receiver_values(
-    repo: rename_members._Repo, cls: renamecheck.Binding
+    repo: rename_members._Repo, cls: rename_scopes.Binding
 ) -> list[tuple[str, rename_members._Site]]:
     """Every use as a value of the class a method of the class, its bases or its subclasses receives (cls), other than
     as the argument of a __new__ call."""
@@ -488,7 +488,7 @@ def _class_receiver_values(
             if (
                 id(node) not in repo.callees
                 and id(node) not in passed
-                and isinstance(reference, renamecheck.Binding)
+                and isinstance(reference, rename_scopes.Binding)
                 and repo.hierarchy.receiver_class(reference) in family
                 and _receives_class(repo, rename_members._owner_class(reference))
             ):
@@ -496,7 +496,7 @@ def _class_receiver_values(
     return found
 
 
-def _receives_class(repo: rename_members._Repo, method: renamecheck.Binding) -> bool:
+def _receives_class(repo: rename_members._Repo, method: rename_scopes.Binding) -> bool:
     return method.name in CLASS_RECEIVERS or any(
         isinstance(d, ast.Name) and d.id == "classmethod"
         for definition in _function_nodes(repo, method)
@@ -505,7 +505,7 @@ def _receives_class(repo: rename_members._Repo, method: renamecheck.Binding) -> 
 
 
 def _computed_class_calls(
-    repo: rename_members._Repo, cls: renamecheck.Binding, spelling: str
+    repo: rename_members._Repo, cls: rename_scopes.Binding, spelling: str
 ) -> list[tuple[str, rename_members._Site]]:
     """Every call passing the keyword, or **, to type(x), x.__class__ or the first parameter of a method of the class,
     its bases or its subclasses: a class no keyword rewrite sees."""
@@ -529,7 +529,7 @@ def _computed_class_calls(
 
 
 def _function_nodes(
-    repo: rename_members._Repo, function: renamecheck.Binding
+    repo: rename_members._Repo, function: rename_scopes.Binding
 ) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
     """Every def a function binding's scope holds under its name (an if/else may hold two)."""
     bodies: list[list[ast.stmt]] = [repo.index[function.module].tree.body]

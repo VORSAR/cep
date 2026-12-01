@@ -15,7 +15,7 @@ import tokenize
 import warnings
 from collections.abc import Iterator
 
-from gate.bench import rename_lawfiles, rename_nets, rename_pairing, rename_scan, rename_strings, renamecheck
+from gate.bench import rename_lawfiles, rename_map, rename_nets, rename_pairing, rename_scan, rename_strings
 
 MAP_DIR = "docs/sprints/s1-1c-12-renames/"
 SIDECAR_FILE = "docs/sprints/s1-1c-12-renames.json"  # its strings, like a map's, never make a .md file data
@@ -66,7 +66,7 @@ class OtherFilesJudgement:
 
 
 def judge_other_files(
-    before: dict[str, str], after: dict[str, str], rmap: renamecheck.RenameMap, changed: frozenset[str]
+    before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap, changed: frozenset[str]
 ) -> OtherFilesJudgement:
     """Each changed path by the one rule changed_file_rules picks, in path order, after the unpaired added or deleted
     paths (sorted). A path on one side only is judged by its kind's refusal or read line, never compared."""
@@ -314,7 +314,7 @@ def not_utf8_refusals(path: str, before: dict[str, str], after: dict[str, str]) 
 
 
 def unpaired_paths(
-    before: dict[str, str], after: dict[str, str], rmap: renamecheck.RenameMap, paths: list[str], map_path: str
+    before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap, paths: list[str], map_path: str
 ) -> list[str]:
     """Each changed path on one side only that no files or packages entry pairs (a deleted path by an entry's from, an
     added one by its to); the map itself is excepted. Sorted."""
@@ -329,12 +329,12 @@ def unpaired_paths(
     return sorted(refused)
 
 
-def compare_rule_t(path: str, before: str, after: str, rmap: renamecheck.RenameMap) -> tuple[list[str], list[str]]:
+def compare_rule_t(path: str, before: str, after: str, rmap: rename_map.RenameMap) -> tuple[list[str], list[str]]:
     """Rule T (§2.9, §2.8 "Other-language files"): after must be before with path's literals entries applied, each
     located by its line or found once, each passing the token rule on the text between its quotes. Returns (the
     first differing after-side line, the exit-2 lines), as others.go's compareRuleT."""
     pairs = rename_pairing.rename_pairs(rmap)
-    located: list[tuple[int, int, renamecheck.LiteralEdit]] = []
+    located: list[tuple[int, int, rename_map.LiteralEdit]] = []
     refused: list[str] = []
     for i, literal in enumerate(rmap.literals):
         if literal.file != path:
@@ -363,7 +363,7 @@ def compare_rule_t(path: str, before: str, after: str, rmap: renamecheck.RenameM
     return [], []
 
 
-def _apply_literals(before: str, located: list[tuple[int, int, renamecheck.LiteralEdit]]) -> tuple[str, str]:
+def _apply_literals(before: str, located: list[tuple[int, int, rename_map.LiteralEdit]]) -> tuple[str, str]:
     """before with each located literal replaced; two entries on overlapping text are refused."""
     pieces: list[str] = []
     last = 0

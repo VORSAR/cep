@@ -5,8 +5,9 @@ import json
 import unittest
 from unittest import mock
 
-from gate.bench import rename_strings, renamecheck
-from gate.bench.renamecheck import RenameMap, Verdict
+from gate.bench import rename_map, rename_strings, renamecheck
+from gate.bench.rename_map import RenameMap
+from gate.bench.renamecheck import Verdict
 
 
 def _map(py: tuple[tuple[str, str, str], ...] = (), files: tuple[tuple[str, str], ...] = ()) -> RenameMap:
@@ -16,7 +17,7 @@ def _map(py: tuple[tuple[str, str, str], ...] = (), files: tuple[tuple[str, str]
         data["py"] = [{"module": m, "object": o, "to": t} for m, o, t in py]
     if files:
         data["files"] = [{"from": f, "to": t} for f, t in files]
-    return renamecheck.load_map("test", json.dumps(data).encode())
+    return rename_map.load_map("test", json.dumps(data).encode())
 
 
 def _no_string_refusals(*_: object) -> list[str]:
@@ -226,7 +227,7 @@ class CompareTest(unittest.TestCase):
         )
 
     def test_two_onto_one_is_refused(self) -> None:
-        with self.assertRaisesRegex(renamecheck.MapError, r"^map test: py\[1\]: two objects map onto third$"):
+        with self.assertRaisesRegex(rename_map.MapError, r"^map test: py\[1\]: two objects map onto third$"):
             _map(py=(("gate.canary.a", "first", "third"), ("gate.canary.a", "second", "third")))
 
     def test_old_name_still_present_is_unequal(self) -> None:
@@ -246,7 +247,7 @@ class CompareTest(unittest.TestCase):
     # The refusals before any compare.
 
     def test_go_entries_are_refused(self) -> None:
-        rmap = renamecheck.load_map(
+        rmap = rename_map.load_map(
             "test",
             b'{"schema":1,"commit":"refactor: names","go":[{"pkg":"github.com/vorsar/cep/internal/event",'
             b'"object":"skipSpace","to":"skipBlank"}]}',
