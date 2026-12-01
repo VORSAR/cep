@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "commit": "refactor(plan): out -> emitOrSuppress, selected -> selectExprBoundTo (G5-121, G5-124)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan",
+      "object": "body.out",
+      "to": "emitOrSuppress"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan",
+      "object": "selected",
+      "to": "selectExprBoundTo"
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/plan/body_bench_test.go",
+      "line": 18,
+      "index": 0,
+      "text": "\"filtered-out\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-86:fields-before-null-time",
+      "field": "find",
+      "index": 0,
+      "context": "rf(\"%s: %w\", f.Name, err)⏎\t\t}⏎\t\tout[idx] = v⏎\t}⏎\tif timeIdx >= 0"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-86:fields-before-null-time",
+      "field": "find",
+      "index": 1,
+      "context": "idx] = v⏎\t}⏎\tif timeIdx >= 0 && out[timeIdx].Null {⏎\t\treturn nil"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-86:fields-before-null-time",
+      "field": "find",
+      "index": 2,
+      "context": "attrs[timeIdx].Name)⏎\t}⏎\treturn out, nil⏎"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-86:fields-before-null-time",
+      "field": "replace",
+      "index": 0,
+      "context": "me, err)⏎\t\t\t}⏎\t\t\tcontinue⏎\t\t}⏎\t\tout[idx] = v⏎\t}⏎\tif timeIdx >= 0"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-86:fields-before-null-time",
+      "field": "replace",
+      "index": 1,
+      "context": "idx] = v⏎\t}⏎\tif timeIdx >= 0 && out[timeIdx].Null {⏎\t\treturn nil"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-86:fields-before-null-time",
+      "field": "replace",
+      "index": 2,
+      "context": "⏎\t\treturn nil, first⏎\t}⏎\treturn out, nil⏎"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-combined-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}

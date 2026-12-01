@@ -74,7 +74,7 @@ func (s *bodySpec) project(out event.Schema, items []model.SelectItem) error {
 			s.tsIdx = i
 			continue
 		}
-		item := selected(items, a.Name)
+		item := selectExprBoundTo(items, a.Name)
 		if item == nil {
 			return fmt.Errorf("%s.%s is bound by no select item (Build is given only a checked model)", out.Stream(),
 				a.Name)
@@ -185,7 +185,7 @@ func (b *body) OnEvent(in *partition.Instance, e event.Event) {
 	if b.tsIdx >= 0 {
 		vals[b.tsIdx] = event.Value{Kind: event.TTimestamp, T: e.Ts}
 	}
-	b.out(&in.Op.(*state).anchor, event.Event{StreamID: b.target, Ts: e.Ts, Values: vals})
+	b.emitOrSuppress(&in.Op.(*state).anchor, event.Event{StreamID: b.target, Ts: e.Ts, Values: vals})
 }
 
 // passes is OnEvent's filter over b.row: every event passes a rule with no filter; an expression error fails it,
@@ -222,10 +222,11 @@ func (b *body) project(vals []event.Value) bool {
 	return true
 }
 
-// out is the emission stage (SEMANTICS §8): with D > 0, an output with Ts <= At + D (saturating; ties included) is
-// suppressed and counted; otherwise it is emitted and the anchor moves to its Ts. e.Values is the body's projection
-// buffer: an emitted output gets its own copy, so a suppressed one allocates nothing (S3.2b's Q4; review F7).
-func (b *body) out(a *Anchor, e event.Event) {
+// emitOrSuppress is the emission stage (SEMANTICS §8): with D > 0, an output with Ts <= At + D (saturating; ties
+// included) is suppressed and counted; otherwise it is emitted and the anchor moves to its Ts. e.Values is the body's
+// projection buffer: an emitted output gets its own copy, so a suppressed one allocates nothing (S3.2b's Q4; review
+// F7).
+func (b *body) emitOrSuppress(a *Anchor, e event.Event) {
 	if b.every > 0 {
 		if a.Set && e.Ts <= addSat(a.At, b.every) {
 			b.stats.Suppressed++
