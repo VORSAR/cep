@@ -9,7 +9,7 @@ import re
 import tokenize
 
 from gate.bench import rename_pairing, rename_scan, renamecheck
-from gate.bench.rename_lookups import GETTER_FACTORIES, LOOKUP_BUILTINS
+from gate.bench.rename_lookups import GETTER_FACTORIES, LOOKUP_BUILTINS, argparse_cli_strings
 
 # The tokens that hold string text: a whole string or bytes token, or one constant part of an f-string or t-string.
 STRING_PART_TOKENS = frozenset({"STRING", "FSTRING_MIDDLE", "TSTRING_MIDDLE"})
@@ -19,6 +19,7 @@ IDENTIFIER_RUN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 DEFINITIONS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 DOCSTRING_OWNERS = (ast.Module, *DEFINITIONS)
 KEPT_LOOKUP_REASON = "a kept string there could name the renamed object"
+CLI_CHANGE = "a CLI change is not a rename"
 EVERY_LINE = (1, 1 << 62)  # a bare scope's line range covering a whole module
 
 
@@ -40,7 +41,8 @@ class StringPart:
 class SpellingScope:
     """Where the string scan reports one map entry's old spelling (a py entry's object, a moved module's bare name)
     renamed to a new one: the modules (and the line range in each) whose strings the bare spelling is searched in, and
-    an object's whole dotted spelling, searched everywhere (none for a local or a moved module)."""
+    the entry's qualified spellings, searched everywhere (an object's, _qualified_pattern; a moved module's dotted
+    name, old path and import source text; none for a local)."""
 
     entry: str
     old: str
@@ -173,6 +175,7 @@ def spelling_scopes(
         | rename_scan.imported_references(before_index, name)
         for name in sorted(before_index)
     }
+    aliases = rename_scan.module_aliases(before_index)
     moves = [move for move in rmap.files if move.from_.endswith(".py") and side_index is not before_index]
     names = {renamecheck.module_of_path(m.from_): renamecheck.module_of_path(m.to) for m in moves}
     scopes: list[SpellingScope] = []
@@ -186,10 +189,12 @@ def spelling_scopes(
                 lines[name] = EVERY_LINE
         renamed = rmap.py[i]
         entry = f"py[{i}]: {renamed.module}:{renamed.object}"
-        scopes.append(SpellingScope(entry, binding.name, renamed.to, lines, _dotted_pattern(binding)))
+        qualified = _qualified_pattern(binding, aliases.get(binding.module, set()))
+        scopes.append(SpellingScope(entry, binding.name, renamed.to, lines, qualified))
     for i, needle in rename_scan.moved_module_needles(rmap):
         lines = {name: EVERY_LINE for name, module in side_index.items() if module.path in needle.fixed}
-        scopes.append(SpellingScope(f"files[{i}]: {rmap.files[i].from_}", needle.text, needle.to, lines, None))
+        qualified = _moved_module_pattern(rmap.files[i].from_)
+        scopes.append(SpellingScope(f"files[{i}]: {rmap.files[i].from_}", needle.text, needle.to, lines, qualified))
     return scopes
 
 
@@ -208,12 +213,37 @@ def spelled_offsets(scope: SpellingScope, module: str, part: StringPart) -> list
     return [part.span.start + at for at in offsets]
 
 
-def _dotted_pattern(binding: renamecheck.Binding) -> re.Pattern[str] | None:
-    """The object's dotted spelling <module>.<scope…>.<old>, whole (a local has none)."""
+def _moved_module_pattern(old_path: str) -> re.Pattern[str]:
+    """A moved module's qualified spellings (design note §2.10 row 1, §3.7), each ending on its old bare name and
+    searched in every module's strings: the dotted module name, the old path (before its .py) and the import source
+    text `from <package> import <name>`; never a part of a longer dotted name, path or word."""
+    module = renamecheck.module_of_path(old_path)
+    package, _, name = module.rpartition(".")
+    forms = [
+        rf"(?<![\w./]){re.escape(module)}(?!\w)",
+        rf"(?<![\w./]){re.escape(old_path.removesuffix('.py'))}(?=\.py(?!\w))",
+    ]
+    if package:
+        forms.append(rf"(?<![\w.])from\s+{re.escape(package)}\s+import\s+{re.escape(name)}(?!\w)")
+    return re.compile("|".join(forms))
+
+
+def _qualified_pattern(binding: renamecheck.Binding, aliases: set[str]) -> re.Pattern[str] | None:
+    """The object's qualified spellings (design note §2.10 row 1), each ending on its old name and searched in every
+    module's strings: <module>.<scope…>.<old> under the dotted module name, its last segment and every name an import
+    binds the module to; for a member, <Class>.<old> after any prefix; for a module-level object, the import source text
+    `from <module> import <old>`. A local has none."""
     if binding.holder >= 0:
         return None
-    dotted = ".".join((binding.module, *binding.scope, binding.name))
-    return re.compile(rf"(?<![\w.]){re.escape(dotted)}(?!\w)")
+    path = (*binding.scope, binding.name)
+    heads = sorted({binding.module, binding.module.rpartition(".")[2], *aliases})
+    forms = [rf"(?<![\w.]){re.escape('.'.join((head, *path)))}(?!\w)" for head in heads]
+    if binding.scope:
+        forms.append(rf"(?<!\w){re.escape('.'.join(path[-2:]))}(?!\w)")
+    else:
+        module, name = re.escape(binding.module), re.escape(binding.name)
+        forms.append(rf"(?<![\w.])from\s+{module}\s+import\s+(?:\w+\s*,\s*)*{name}(?!\w)")
+    return re.compile("|".join(forms))
 
 
 def _bare_scope(
@@ -287,9 +317,26 @@ def _literal_refusals(before: _SourceSide, rmap: renamecheck.RenameMap) -> list[
             reason, ok = rename_pairing.token_rule(between_quotes(literal.from_), between_quotes(literal.to), pairs)
             if not ok:
                 message = f'literals[{i}]: "{literal.from_}" → "{literal.to}" is not a rename under this map ({reason})'
+        if not message and _is_cli_string(text, start):
+            at = f"{literal.file}:{text.count(chr(10), 0, start) + 1}"
+            message = f'literals[{i}]: "{literal.from_}" at {at} is an argparse flag, dest or choice; {CLI_CHANGE}'
         if message:
             refused.append(message)
     return refused
+
+
+def _is_cli_string(text: str, start: int) -> bool:
+    """Whether the before text's offset lies in a flag, dest or choices string of an add_argument (§3.6 argparse)."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return False
+    line = text.count("\n", 0, start) + 1
+    column = len(text[text.rfind("\n", 0, start) + 1 : start].encode())
+    return any(
+        node.lineno == line == node.end_lineno and node.col_offset <= column < (node.end_col_offset or 0)
+        for node in argparse_cli_strings(tree)
+    )
 
 
 def locate_literal(i: int, literal: renamecheck.LiteralEdit, text: str) -> tuple[int, str]:

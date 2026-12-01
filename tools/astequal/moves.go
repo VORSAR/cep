@@ -193,12 +193,9 @@ func movedFileRefusals(i int, move pathMove, before, after side) []string {
 	case after.tracked[move.from]:
 		refused = append(refused, label+move.from+" is still at the after side")
 	}
-	dir, base := path.Dir(move.from), path.Base(move.from)
+	dir := path.Dir(move.from)
 	if declaresInit(before, dir) || declaresInit(after, dir) {
 		refused = append(refused, label+dir+" has init functions")
-	}
-	if directiveNames(before, dir, base) {
-		refused = append(refused, label+"a //go:embed or //go:generate line names "+base)
 	}
 	return refused
 }
@@ -209,23 +206,6 @@ func declaresInit(s side, dir string) bool {
 		return slices.ContainsFunc(f.Decls, func(d ast.Decl) bool {
 			fn, ok := d.(*ast.FuncDecl)
 			return ok && fn.Recv == nil && fn.Name.Name == "init"
-		})
-	})
-}
-
-// directiveNames reports whether a //go:embed or //go:generate line of a Go file of the directory names base: a field
-// of the line that is base, ends in /base, or is a pattern matching it.
-func directiveNames(s side, dir, base string) bool {
-	return slices.ContainsFunc(goFilesOf(s, dir), func(f *ast.File) bool {
-		_, directives := fileDirectives(f)
-		return slices.ContainsFunc(directives, func(c *ast.Comment) bool {
-			if !strings.HasPrefix(c.Text, "//go:embed") && !strings.HasPrefix(c.Text, "//go:generate") {
-				return false
-			}
-			return slices.ContainsFunc(strings.Fields(c.Text)[1:], func(field string) bool {
-				matched, err := path.Match(path.Base(strings.Trim(field, "\"`")), base)
-				return err == nil && matched
-			})
 		})
 	})
 }

@@ -572,6 +572,25 @@ def _argparse_dests(tree: ast.Module) -> set[str]:
     return found
 
 
+def argparse_cli_strings(tree: ast.Module) -> list[ast.Constant]:
+    """Every string of the module's command lines (design note §3.6 argparse): each add_argument's flag or positional
+    name, its dest= and each string of its choices= (a literal tuple, list or set, or one string)."""
+    found: list[ast.Constant] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        if node.func.attr != "add_argument":
+            continue
+        found.extend(a for a in node.args if isinstance(a, ast.Constant) and _is_literal(a))
+        for keyword in node.keywords:
+            choices = (
+                keyword.value.elts if isinstance(keyword.value, ast.Tuple | ast.List | ast.Set) else [keyword.value]
+            )
+            if keyword.arg == "dest" or keyword.arg == "choices":
+                found.extend(c for c in choices if isinstance(c, ast.Constant) and _is_literal(c))
+    return found
+
+
 def _argparse_dest(repo: RepoClasses, owner: renamecheck.Binding, old: str, new: str) -> str:
     family = repo.hierarchy(owner)
     dests: set[str] = set()

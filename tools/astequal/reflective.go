@@ -449,7 +449,7 @@ func grammarNamesAt(cu checkedUnit, n ast.Node) []grammarName {
 		}
 		return found
 	case *ast.CallExpr:
-		if callee, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok && callee.Sel.Name == "expects" {
+		if calleeName(n) == "expects" {
 			var found []grammarName
 			for _, arg := range n.Args {
 				found = append(found, grammarName{info: cu.info, expr: arg, text: "expects(%q)"})
@@ -458,21 +458,6 @@ func grammarNamesAt(cu checkedUnit, n ast.Node) []grammarName {
 		}
 	}
 	return nil
-}
-
-// mapKeyNames are the keys of the composite literal value that initialises the variable named variable.
-func mapKeyNames(info *types.Info, variable string, value ast.Expr) []grammarName {
-	composite, isComposite := ast.Unparen(value).(*ast.CompositeLit)
-	if !isComposite {
-		return nil
-	}
-	var found []grammarName
-	for _, element := range composite.Elts {
-		if pair, ok := element.(*ast.KeyValueExpr); ok {
-			found = append(found, grammarName{info: info, expr: pair.Key, text: variable + " key %q", isKey: true})
-		}
-	}
-	return found
 }
 
 // constantString is expr's constant string value; ok is false for any other expression.

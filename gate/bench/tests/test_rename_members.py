@@ -792,3 +792,129 @@ class DynamicOwnerTest(unittest.TestCase):
     def test_unresolved_new_spelling_without_run_time_owner_is_left_to_the_scope_rules(self) -> None:
         source = NEW_SPELLING_OWNER.replace("SimpleNamespace(zq_new=2)", "SimpleNamespace(zq_other=2)")
         self.assertEqual(_member_refusals(source, ("Widget.zq_old", "zq_new")), ([], []))
+
+
+WORK = "gate/pkg/work.py"
+USE = "gate/pkg/use.py"
+MAIN = "gate/pkg/main.py"
+
+# P2 (the owner's answer 1 of 2026-12-01): each shape keeps the old name through a receiver the proof cannot type;
+# the file it is in, and the 1-based line of its `.{old}`.
+UNTYPED_RECEIVERS = {
+    "assigned name": (
+        {USE: "from gate.pkg import work\n\nm = work\n\n\ndef go():\n    return m.{old}()\n"},
+        USE,
+        7,
+    ),
+    "self attribute": (
+        {
+            USE: "from gate.pkg import work\n\n\nclass Holder:\n    def __init__(self):\n        self.m = work\n\n"
+            "    def go(self):\n        return self.m.{old}()\n"
+        },
+        USE,
+        9,
+    ),
+    "sys.modules": (
+        {USE: 'import sys\n\n\ndef go():\n    return sys.modules["gate.pkg.work"].{old}()\n'},
+        USE,
+        5,
+    ),
+    "import_module": (
+        {USE: 'import importlib\n\n\ndef go():\n    return importlib.import_module("gate.pkg.work").{old}()\n'},
+        USE,
+        5,
+    ),
+    "module parameter": (
+        {
+            USE: "def go(module):\n    return module.{old}()\n",
+            MAIN: "from gate.pkg import use, work\n\n\ndef start():\n    return use.go(work)\n",
+        },
+        USE,
+        2,
+    ),
+    "list element": (
+        {USE: "from gate.pkg import work\n\n\ndef go():\n    return [work][0].{old}()\n"},
+        USE,
+        5,
+    ),
+}
+
+# A module-level function and a class of WORK, each with the source before and after its rename.
+RENAMED_OBJECTS = {
+    "function": ("run_row", "start_row", "def {name}():\n    return 1\n"),
+    "class": ("Row", "Record", "class {name}:\n    pass\n"),
+}
+
+
+def _compare(before: dict[str, str], after: dict[str, str], *entries: tuple[str, str, str]) -> renamecheck.Verdict:
+    """renamecheck.compare over in-memory modules, changed = every path that differs."""
+    rmap = renamecheck.load_map(
+        "test",
+        (
+            '{"schema":1,"commit":"refactor: names","py":['
+            + ",".join(f'{{"module":"{m}","object":"{o}","to":"{t}"}}' for m, o, t in entries)
+            + "]}"
+        ).encode(),
+    )
+    changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    return renamecheck.compare(before, after, rmap, changed)
+
+
+def _untyped_refusal(key: str, old: str, path: str, line: int) -> str:
+    """P2's text, written from the owner's answer 1 of 2026-12-01."""
+    return f"py[0]: {key}: x.{old} at {path}:{line} has a receiver the proof cannot type; it may be this object"
+
+
+class UntypedReceiverTest(unittest.TestCase):
+    """P2: a renamed module-level function or class is refused while any x.<old> with an untyped receiver exists."""
+
+    def test_old_name_left_on_an_untyped_receiver_is_refused(self) -> None:
+        for kind, (old, new, shape) in RENAMED_OBJECTS.items():
+            for receiver, (uses, path, line) in UNTYPED_RECEIVERS.items():
+                with self.subTest(kind=kind, receiver=receiver):
+                    left = {p: s.format(old=old) for p, s in uses.items()}
+                    before = {WORK: shape.format(name=old), **left}
+                    after = {WORK: shape.format(name=new), **left}
+                    verdict = _compare(before, after, ("gate.pkg.work", old, new))
+                    self.assertEqual(verdict.refused, (_untyped_refusal(f"gate.pkg.work:{old}", old, path, line),))
+
+    def test_rename_with_no_untyped_old_attribute_is_equal(self) -> None:
+        for kind, (old, new, shape) in RENAMED_OBJECTS.items():
+            with self.subTest(kind=kind):
+                before = {WORK: shape.format(name=old) + f"\n\ndef go():\n    return {old}()\n"}
+                after = {WORK: shape.format(name=new) + f"\n\ndef go():\n    return {new}()\n"}
+                verdict = _compare(before, after, ("gate.pkg.work", old, new))
+                self.assertEqual((verdict.refused, verdict.differ, verdict.renamed), ((), (), 1))
+
+    def test_typed_module_attribute_is_equal(self) -> None:
+        use = "from gate.pkg import work\n\n\ndef go():\n    return work.{old}()\n"
+        for kind, (old, new, shape) in RENAMED_OBJECTS.items():
+            with self.subTest(kind=kind):
+                before = {WORK: shape.format(name=old), USE: use.format(old=old)}
+                after = {WORK: shape.format(name=new), USE: use.format(old=new)}
+                verdict = _compare(before, after, ("gate.pkg.work", old, new))
+                self.assertEqual((verdict.refused, verdict.differ, verdict.renamed), ((), (), 1))
+
+    def test_typed_class_attribute_of_the_spelling_is_equal(self) -> None:
+        use = "class Box:\n    def run_row(self):\n        return 2\n\n\ndef go():\n    return Box.run_row\n"
+        before = {WORK: "def run_row():\n    return 1\n", USE: use}
+        after = {WORK: "def start_row():\n    return 1\n", USE: use}
+        verdict = _compare(before, after, ("gate.pkg.work", "run_row", "start_row"))
+        self.assertEqual((verdict.refused, verdict.differ, verdict.renamed), ((), (), 1))
+
+    def test_parameter_and_local_renames_ignore_untyped_attributes(self) -> None:
+        other = "def poke(o):\n    return o.row + o.total\n"
+        work = "def go(row):\n    total = row\n    return total\n"
+        for entry, renamed in (("go#row", work.replace("row", "record")), ("go#total", work.replace("total", "count"))):
+            with self.subTest(entry=entry):
+                new = entry.partition("#")[2]
+                to = "record" if new == "row" else "count"
+                verdict = _compare({WORK: work, USE: other}, {WORK: renamed, USE: other}, ("gate.pkg.work", entry, to))
+                self.assertEqual((verdict.refused, verdict.differ, verdict.renamed), ((), (), 1))
+
+    def test_member_rename_is_left_to_the_member_rules(self) -> None:
+        work = "class Row:\n    def run_row(self):\n        return 1\n"
+        other = "def poke(o):\n    return o.run_row()\n"
+        after = {WORK: work.replace("run_row", "start_row"), USE: other.replace("run_row", "start_row")}
+        verdict = _compare({WORK: work, USE: other}, after, ("gate.pkg.work", "Row.run_row", "start_row"))
+        self.assertEqual((verdict.refused, verdict.differ, verdict.renamed), ((), (), 1))

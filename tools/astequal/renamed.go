@@ -349,13 +349,14 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	if len(refused) > 0 {
 		return verdict{refused: refused}, kept, nil
 	}
+	grammarNames := grammarTypeNamesLeft(bc, before.module, m, targets) // before the literals are applied
 	applyGoLiterals(literals)
 	golden, goldenRefusal := compareGolden(bc, before, after, targets, spellings)
 	if goldenRefusal != "" {
 		return verdict{refused: []string{goldenRefusal}}, kept, nil
 	}
 	v := compareRewritten(typedSides{before, after, bc, ac}, targets, spellings)
-	v.differ = slices.Concat(v.differ, others.differ, golden)
+	v.differ = slices.Concat(v.differ, grammarNames, others.differ, golden)
 	v.linked, v.read = linked, others.read
 	return v, kept, nil
 }
