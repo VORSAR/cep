@@ -1797,3 +1797,12 @@ Six answers on the rest of the fix round and on PR 1; the first is not the one r
    - Rejected: fixing polish too; blockers only.
 6. **Nine `kept` entries are added**: four in G5-109, G5-127 and G5-148 (the line holds the listed string twice) and five in G5-38 (the word `main` in `gate/law.json`). G6-38's four unlisted leftovers decide what `archcheck` checks and wait for W3 and the owner.
    - Rejected: adding none; deciding G6-38's four as well.
+
+### Owner decisions, 2026-12-01 — S1.1c-12's W1, the third batch
+
+1. **W1 ends by closing everything:** every escape found or probed in the rename proofs is fixed before PR 1, in shapes the repo does not hold today too. Not as recommended (a cap: fix only what a planned row can hit, the rest as one list for consent).
+   - Rejected: the cap; no new fixes.
+2. **The Python proof refuses a renamed class or function that is used as a value** (rather than only called), in test files too, as recommended. It refuses three planned rows, G5-28, G5-43 and G5-46; per row the owner decides between reworking the test use in W2 and forwarding to S1.1c-15.
+   - Rejected: leaving it with consent; not counting test files.
+3. **The sidecar's `gate/nets.json` entries are fixed, and a guard is added**, as recommended (the question was asked again, ordered by technical debt): the 77 entries the code settles are converted, the 29 that keep nothing are removed (27, and G5-126's two), and a test, red first, loads every row through the proof's loader. A row that still does not load is listed.
+   - Rejected: no guard; keying a kept string by its content instead of a line; leaving it to the W2 lanes.
