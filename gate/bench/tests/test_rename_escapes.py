@@ -6,7 +6,7 @@ import json
 import pathlib
 import unittest
 
-from gate.bench import rename_escapes, rename_map, rename_members, rename_scopes, renamecheck
+from gate.bench import rename_escapes, rename_map, rename_scopes, renamecheck
 
 REC = "pkg/rec.py"
 USE = "pkg/use.py"
@@ -564,5 +564,5 @@ class UnreadFormTest(unittest.TestCase):
             for module in sorted(bench.glob("rename*.py"))
         }
         self.assertGreater(len(sources), 10)
-        repo = rename_members._Repo(rename_scopes.index_modules(sources))
+        repo = rename_escapes._Repo(rename_scopes.index_modules(sources))
         self.assertEqual(repo.unread_forms, [])

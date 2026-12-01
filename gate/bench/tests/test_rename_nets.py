@@ -445,7 +445,9 @@ def py_edit(field: str, from_: str, to: str) -> LawEdit:
 
 def py_compare(before_net: str, after_net: str, rmap: RenameMap) -> tuple[list[str], list[str]]:
     sources = NetsSources(before={PY_PATH: PY_SOURCE_BEFORE}, after={PY_PATH: PY_SOURCE_AFTER})
-    mutants = rename_nets.python_mutants(rmap, {PY_PATH: PY_SOURCE_BEFORE}, {PY_PATH: PY_SOURCE_AFTER})
+    mutants = rename_nets.python_mutants(
+        rmap, {PY_PATH: PY_SOURCE_BEFORE}, {PY_PATH: PY_SOURCE_AFTER}, renamecheck.compare_mutant_sides
+    )
     return rename_nets.compare_rule_n(nets_text("[]", before_net), nets_text("[]", after_net), rmap, sources, mutants)
 
 
@@ -572,7 +574,7 @@ class PythonMutantsTest(unittest.TestCase):
         )
 
     def test_go_net_under_python_map_is_refused(self) -> None:
-        mutants = rename_nets.python_mutants(py_map(), {}, {})
+        mutants = rename_nets.python_mutants(py_map(), {}, {}, renamecheck.compare_mutant_sides)
         self.assertEqual(
             mutants("G5-58", {DRAIN_SOURCE_PATH: DRAIN_SOURCE_BEFORE}, {DRAIN_SOURCE_PATH: DRAIN_SOURCE_AFTER}),
             ("", "net G5-58: a Go net under a Python map; the Go proof judges it"),

@@ -6,7 +6,7 @@ set). Expected values written by hand from FIX-ROUND.md's texts."""
 import json
 import unittest
 
-from gate.bench import rename_map, rename_scan, rename_scopes
+from gate.bench import rename_editscope, rename_map, rename_scopes
 
 SMELLS = "gate/zz/lint.py"
 KEY_ENTRY = {"module": "gate.zz.lint", "object": "key", "to": "finding_key"}
@@ -30,7 +30,7 @@ def scan(
     resolved, refused = rename_scopes.resolve_entries(index, rmap)
     if refused:
         raise AssertionError(refused)
-    return rename_scan.scan_refusals(index, before_texts, after_texts, rmap, resolved)[0]
+    return rename_editscope.scan_refusals(index, before_texts, after_texts, rmap, resolved)[0]
 
 
 def workflow_after(before: str) -> str:

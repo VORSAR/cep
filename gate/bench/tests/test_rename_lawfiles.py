@@ -8,14 +8,15 @@ import unittest
 from collections.abc import Callable
 
 from gate.bench import (
+    rename_editscope,
     rename_lawfiles,
     rename_map,
     rename_nets,
     rename_others,
     rename_pairing,
-    rename_scan,
     rename_scopes,
     rename_strings,
+    renamecheck,
 )
 from gate.bench.rename_map import RenameMap
 
@@ -435,7 +436,7 @@ class SharedOthersFixturesTest(unittest.TestCase):
     def test_shared_others_fixtures_other_files(self) -> None:
         def judge(_: dict, before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Judged:
             changed = frozenset(path for path in before if before[path] != after.get(path))
-            judged = rename_others.judge_other_files(before, after, rmap, changed)
+            judged = rename_others.judge_other_files(before, after, rmap, changed, renamecheck.compare_mutant_sides)
             return list(judged.refused), list(judged.differ), list(judged.read)
 
         self._assert_cases("other-files", 9, judge)
@@ -451,7 +452,7 @@ class SharedOthersFixturesTest(unittest.TestCase):
             index = python_modules(before)
             resolved, unresolved = rename_scopes.resolve_entries(index, rmap)
             self.assertEqual(unresolved, [])
-            refused = rename_scan.scan_refusals(index, before, after, rmap, resolved)[0]
+            refused = rename_editscope.scan_refusals(index, before, after, rmap, resolved)[0]
             refused += rename_strings.string_refusals(index, python_modules(after), rmap, resolved, before, after)
             return refused, [], []
 

@@ -19108,6 +19108,129 @@
    "reason": null
   },
   {
+   "id": "G5-192",
+   "disposition": "split",
+   "parts": [
+    "rename",
+    "forwarded"
+   ],
+   "wave": "W1",
+   "lane": "TG",
+   "entries": [
+    {
+     "lang": "go",
+     "pkg": "github.com/vorsar/cep/tools/astequal",
+     "object": "checkedSide",
+     "to": "typeCheckedSide"
+    },
+    {
+     "lang": "go",
+     "pkg": "github.com/vorsar/cep/tools/astequal",
+     "object": "checkedUnit",
+     "to": "typeCheckedUnit"
+    },
+    {
+     "lang": "go",
+     "pkg": "github.com/vorsar/cep/tools/astequal",
+     "object": "checkSide#checked",
+     "to": "typeChecked"
+    },
+    {
+     "lang": "go",
+     "pkg": "github.com/vorsar/cep/tools/astequal",
+     "object": "typedSides.beforeChecked",
+     "to": "beforeTypeChecked"
+    },
+    {
+     "lang": "go",
+     "pkg": "github.com/vorsar/cep/tools/astequal",
+     "object": "typedSides.afterChecked",
+     "to": "afterTypeChecked"
+    }
+   ],
+   "files": [],
+   "packages": [],
+   "scan": [],
+   "edits": [],
+   "literals": [],
+   "kept": [
+    {
+     "file": "tools/astequal/othersfix_test.go",
+     "line": 56,
+     "index": 0,
+     "text": "`{\"checked\": [\"docs/w/listed.md\"]}`"
+    },
+    {
+     "file": "tools/astequal/othersfix_test.go",
+     "line": 57,
+     "index": 0,
+     "text": "`{\"rows\": [{\"checked\": [\"docs/w/sidecar.md\"]}]}`"
+    },
+    {
+     "file": "tools/astequal/rmap.go",
+     "line": 93,
+     "index": 0,
+     "text": "\"checked\""
+    },
+    {
+     "file": "tools/astequal/rmap.go",
+     "line": 262,
+     "index": 0,
+     "text": "\"checked\""
+    },
+    {
+     "file": "tools/astequal/rmap.go",
+     "line": 379,
+     "index": 0,
+     "text": "\"checked\""
+    },
+    {
+     "file": "tools/astequal/rmapcheck.go",
+     "line": 274,
+     "index": 0,
+     "text": "\"checked[%d]\""
+    },
+    {
+     "file": "tools/astequal/rmapcheck.go",
+     "line": 279,
+     "index": 0,
+     "text": "\"checked: %q listed twice\""
+    },
+    {
+     "file": "tools/astequal/scan.go",
+     "line": 214,
+     "index": 0,
+     "text": "\"checked %s:%d: %s\""
+    },
+    {
+     "file": "tools/astequal/scan_test.go",
+     "line": 63,
+     "index": 0,
+     "text": "\"checked\""
+    },
+    {
+     "file": "tools/astequal/scan_test.go",
+     "line": 115,
+     "index": 0,
+     "text": "`\"checked\": [\"`"
+    },
+    {
+     "file": "tools/astequal/scan_test.go",
+     "line": 116,
+     "index": 0,
+     "text": "\"checked docs/sprints/old.md:3: p.Pending\""
+    }
+   ],
+   "text": [],
+   "checked": [
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ],
+   "forward": "S1.1c-15",
+   "reason": "forwarded part: the field unitImporter.checked -> typeChecked; the §2.11 fmt row refuses it falsely: a non-empty interface is read as holding every implementing type in the module; the program-aware reach goes to S1.1c-15 with it"
+  },
+  {
    "id": "G6-1",
    "disposition": "rename",
    "parts": [
