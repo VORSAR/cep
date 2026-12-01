@@ -68,7 +68,7 @@ func runBlock(p *plan.App, x *plan.Expect) (res BlockResult, err error) {
 	d.End() // the playback end: every contribution to +∞ (SEMANTICS §2)
 	res = BlockResult{Rule: rule.Name, Block: x.Block, Outputs: outs}
 	res.Counts = blockCounts(d.Stats(), x)
-	res.Divergence, res.Line, res.Col = diverge(p.Streams[rule.Target].Schema, x, outs, res.Counts)
+	res.Divergence, res.Line, res.Col = firstDivergence(p.Streams[rule.Target].Schema, x, outs, res.Counts)
 	return res, nil
 }
 

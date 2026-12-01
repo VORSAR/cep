@@ -22,8 +22,8 @@ type Recorder struct {
 
 var _ runtime.Recorder = (*Recorder)(nil)
 
-// errLineTooLong: a line the reader could not read back is a recording failure, never written (review F4).
-var errLineTooLong = fmt.Errorf("playback: a recording line longer than %d bytes", event.MaxLogLine)
+// errRecordingLineTooLong: a line the reader could not read back is a recording failure, never written (review F4).
+var errRecordingLineTooLong = fmt.Errorf("playback: a recording line longer than %d bytes", event.MaxLogLine)
 
 // NewRecorder is the recorder of app's recording into w.
 func NewRecorder(w io.Writer, app *plan.App) *Recorder { return &Recorder{w: w, app: app} }
@@ -39,7 +39,7 @@ func stamp(ms int64) error {
 
 func (r *Recorder) line(b []byte) error {
 	if len(b) > event.MaxLogLine {
-		return errLineTooLong
+		return errRecordingLineTooLong
 	}
 	b = append(b, '\n')
 	_, err := r.w.Write(b)

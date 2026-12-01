@@ -9,36 +9,36 @@ import (
 	"github.com/vorsar/cep/internal/plan"
 )
 
-// diverge is §5.3's verdict and §5.4's first divergence with its position; "" and 0, 0 when the block passed.
-func diverge(target event.Schema, x *plan.Expect, o []event.Event, c Counts) (string, int, int) {
-	t := x.Then
-	n, m := len(o), len(t)
-	if c.Panics > 0 {
-		return fmt.Sprintf("the rule panicked %d time(s)", c.Panics), x.Line, x.Col
+// firstDivergence is §5.3's verdict and §5.4's first divergence with its position; "" and 0, 0 when the block passed.
+func firstDivergence(target event.Schema, block *plan.Expect, outputs []event.Event, counts Counts) (string, int, int) {
+	thenRecords := block.Then
+	n, m := len(outputs), len(thenRecords)
+	if counts.Panics > 0 {
+		return fmt.Sprintf("the rule panicked %d time(s)", counts.Panics), block.Line, block.Col
 	}
-	if n == m && inOrder(o, t) {
+	if n == m && inOrder(outputs, thenRecords) {
 		return "", 0, 0
 	}
-	reason := drops(c)
-	if j, i := firstMisplaced(o, t); j >= 0 {
+	reason := drops(counts)
+	if j, i := firstMisplaced(outputs, thenRecords); j >= 0 {
 		return fmt.Sprintf("the outputs are in another order: then-record %d matches output %d", j+1, i+1) + reason,
-			t[j].Line, t[j].Col
+			thenRecords[j].Line, thenRecords[j].Col
 	}
 	// The alignment: a longest common subsequence under match; its first edit is the divergence. A matched prefix is
 	// always paired (pairing a match never shortens the subsequence), so the walk starts where the prefix ends; the
 	// first edit then needs only two subsequence lengths, computed in rows of the then-list's width (linear memory,
 	// the break-it's Q-S1). Past alignCap comparisons the positional reading stands in for them.
-	i := matchedPrefix(o, t)
-	if thenRecordFirst(o, t, i) {
-		return missingThen(target, o, t, i, reason)
+	i := matchedPrefix(outputs, thenRecords)
+	if thenRecordFirst(outputs, thenRecords, i) {
+		return missingThen(target, outputs, thenRecords, i, reason)
 	}
-	return unexpectedOutput(target, x, o, i, reason)
+	return unexpectedOutput(target, block, outputs, i, reason)
 }
 
 // matches reports whether output i holds every value then-record j names, under §5.3's equality.
-func matches(o []event.Event, t []plan.ThenRecord, i, j int) bool {
-	for k, a := range t[j].Attrs {
-		if !sameValue(o[i].Values[a], t[j].Values[k]) {
+func matches(outputs []event.Event, thenRecords []plan.ThenRecord, outIdx, thenIdx int) bool {
+	for k, a := range thenRecords[thenIdx].Attrs {
+		if !sameValue(outputs[outIdx].Values[a], thenRecords[thenIdx].Values[k]) {
 			return false
 		}
 	}
@@ -46,10 +46,10 @@ func matches(o []event.Event, t []plan.ThenRecord, i, j int) bool {
 }
 
 // inOrder reports whether every output i matches then-record i; the caller has len(o) == len(t).
-func inOrder(o []event.Event, t []plan.ThenRecord) bool {
-	n := len(o)
+func inOrder(outputs []event.Event, thenRecords []plan.ThenRecord) bool {
+	n := len(outputs)
 	for i := range n {
-		if !matches(o, t, i, i) {
+		if !matches(outputs, thenRecords, i, i) {
 			return false
 		}
 	}
@@ -58,15 +58,15 @@ func inOrder(o []event.Event, t []plan.ThenRecord) bool {
 
 // firstMisplaced is the outputs in another order: the first then-record whose match is not its own output, and that
 // output; -1, -1 unless the lists are of one length and every then-record has an output of its own.
-func firstMisplaced(o []event.Event, t []plan.ThenRecord) (thenIdx, outIdx int) {
-	n, m := len(o), len(t)
+func firstMisplaced(outputs []event.Event, thenRecords []plan.ThenRecord) (thenIdx, outIdx int) {
+	n, m := len(outputs), len(thenRecords)
 	if n == m { // another order: each then-record, in order, takes the first unused output it matches
 		used, of := make([]bool, n), make([]int, m)
 		all := true
 		for j := range m {
 			of[j] = -1
 			for i := range n {
-				if !used[i] && matches(o, t, i, j) {
+				if !used[i] && matches(outputs, thenRecords, i, j) {
 					used[i], of[j] = true, i
 					break
 				}
@@ -85,10 +85,10 @@ func firstMisplaced(o []event.Event, t []plan.ThenRecord) (thenIdx, outIdx int) 
 }
 
 // matchedPrefix is the length of the prefix in which each output i matches then-record i.
-func matchedPrefix(o []event.Event, t []plan.ThenRecord) int {
-	n, m := len(o), len(t)
+func matchedPrefix(outputs []event.Event, thenRecords []plan.ThenRecord) int {
+	n, m := len(outputs), len(thenRecords)
 	i := 0
-	for i < n && i < m && matches(o, t, i, i) {
+	for i < n && i < m && matches(outputs, thenRecords, i, i) {
 		i++
 	}
 	return i
@@ -96,8 +96,8 @@ func matchedPrefix(o []event.Event, t []plan.ThenRecord) int {
 
 // thenRecordFirst reports whether the alignment's first edit after the matched prefix i is then-record i (it has no
 // output) rather than output i (it was not expected).
-func thenRecordFirst(o []event.Event, t []plan.ThenRecord, i int) bool {
-	n, m := len(o), len(t)
+func thenRecordFirst(outputs []event.Event, thenRecords []plan.ThenRecord, i int) bool {
+	n, m := len(outputs), len(thenRecords)
 	switch {
 	case i == m: // every then-record paired: output i is the first edit
 		return false
@@ -107,19 +107,19 @@ func thenRecordFirst(o []event.Event, t []plan.ThenRecord, i int) bool {
 		return true
 	}
 	// The walk's choice at (i, i): then-record i first when the subsequence without it is no shorter.
-	return lcsLength(o, t, i, i+1) >= lcsLength(o, t, i+1, i)
+	return lcsLength(outputs, thenRecords, i, i+1) >= lcsLength(outputs, thenRecords, i+1, i)
 }
 
 // lcsLength is the LCS length of o[a:] and t[b:] under matches, computed in rows of the then-list's width.
-func lcsLength(o []event.Event, t []plan.ThenRecord, a, b int) int {
-	n, m := len(o), len(t)
+func lcsLength(outputs []event.Event, thenRecords []plan.ThenRecord, a, b int) int {
+	n, m := len(outputs), len(thenRecords)
 	w := m - b
 	next, cur := make([]int, w+1), make([]int, w+1)
 	for r := n - 1; r >= a; r-- {
 		cur[w] = 0
 		for k := w - 1; k >= 0; k-- {
 			best := max(next[k], cur[k+1])
-			if matches(o, t, r, b+k) {
+			if matches(outputs, thenRecords, r, b+k) {
 				best = max(best, 1+next[k+1])
 			}
 			cur[k] = best
@@ -131,26 +131,28 @@ func lcsLength(o []event.Event, t []plan.ThenRecord, a, b int) int {
 
 // missingThen is the divergence at then-record i, which has no output: its text with the nearest output, and the
 // then-record's position.
-func missingThen(target event.Schema, o []event.Event, t []plan.ThenRecord, i int, reason string) (string, int, int) {
-	n := len(o)
-	text := fmt.Sprintf("then-record %d has no output: expected %s", i+1, thenText(target, t[i]))
-	if near := nearest(target, o, i, t[i]); near != "" {
+func missingThen(target event.Schema, outputs []event.Event, thenRecords []plan.ThenRecord, i int,
+	reason string) (string, int, int) {
+	n := len(outputs)
+	text := fmt.Sprintf("then-record %d has no output: expected %s", i+1, thenText(target, thenRecords[i]))
+	if near := nearest(target, outputs, i, thenRecords[i]); near != "" {
 		text += "; " + near
 	} else {
 		text += fmt.Sprintf("; the rule emitted %d", n)
 	}
-	return text + reason, t[i].Line, t[i].Col
+	return text + reason, thenRecords[i].Line, thenRecords[i].Col
 }
 
 // unexpectedOutput is the divergence at output i, which was not expected: its text, and the then-list's position.
-func unexpectedOutput(target event.Schema, x *plan.Expect, o []event.Event, i int, reason string) (string, int, int) {
-	m := len(x.Then)
+func unexpectedOutput(target event.Schema, block *plan.Expect, outputs []event.Event, i int,
+	reason string) (string, int, int) {
+	m := len(block.Then)
 	tail := fmt.Sprintf("; the then-list has %d", m)
 	if m == 0 {
 		tail = "; the then-list is empty"
 	}
-	return fmt.Sprintf("output %d was not expected: %s%s", i+1, outputText(target, o[i]), tail) + reason, x.ThenLine,
-		x.ThenCol
+	return fmt.Sprintf("output %d was not expected: %s%s", i+1, outputText(target, outputs[i]), tail) + reason,
+		block.ThenLine, block.ThenCol
 }
 
 // alignCap bounds the comparisons the alignment makes for one block (a block of thousands of records each way);
@@ -159,12 +161,12 @@ const alignCap = 4_000_000
 
 // nearest is "the nearest output is <i>: <a> is <actual>, expected <expected>" — the first attribute, in the
 // then-record's written order, whose value differs from output i's; "" when there is no output i or none differs.
-func nearest(target event.Schema, o []event.Event, i int, r plan.ThenRecord) string {
-	if i >= len(o) {
+func nearest(target event.Schema, outputs []event.Event, i int, r plan.ThenRecord) string {
+	if i >= len(outputs) {
 		return ""
 	}
 	for k, a := range r.Attrs {
-		if got := o[i].Values[a]; !sameValue(got, r.Values[k]) {
+		if got := outputs[i].Values[a]; !sameValue(got, r.Values[k]) {
 			return fmt.Sprintf("the nearest output is %d: %s is %s, expected %s", i+1, target.Attr(a).Name, canon(got), canon(
 				r.Values[k]))
 		}
@@ -173,16 +175,16 @@ func nearest(target event.Schema, o []event.Event, i int, r plan.ThenRecord) str
 }
 
 // drops is the reason a divergence ends with (§5.4 case 4): each non-zero count, in a fixed order.
-func drops(c Counts) string {
+func drops(counts Counts) string {
 	var b strings.Builder
-	if c.Late > 0 {
-		fmt.Fprintf(&b, " (%d given event(s) dropped as stream-late)", c.Late)
+	if counts.Late > 0 {
+		fmt.Fprintf(&b, " (%d given event(s) dropped as stream-late)", counts.Late)
 	}
-	if c.Errored > 0 {
-		fmt.Fprintf(&b, " (%d dropped by an expression error)", c.Errored)
+	if counts.Errored > 0 {
+		fmt.Fprintf(&b, " (%d dropped by an expression error)", counts.Errored)
 	}
-	if c.KeyErrors > 0 {
-		fmt.Fprintf(&b, " (%d dropped by a key error)", c.KeyErrors)
+	if counts.KeyErrors > 0 {
+		fmt.Fprintf(&b, " (%d dropped by a key error)", counts.KeyErrors)
 	}
 	return b.String()
 }
