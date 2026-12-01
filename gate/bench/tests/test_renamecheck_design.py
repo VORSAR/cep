@@ -95,6 +95,50 @@ class MovedModuleStringTest(unittest.TestCase):
                 self.assertEqual((verdict.refused, verdict.differ), ((), ()))
 
 
+class MovedFileBaseNameTest(unittest.TestCase):
+    """E-1 (fix round, "E-1, the reading"): a moved file's old base name with its extension, as a whole string token,
+    after folders that end the old directory, or after a computed leading part, is a leftover in a .py string; after
+    folders naming another directory, or inside a longer name, it is no hit."""
+
+    HIT = (
+        'PARTS = ("canary", "sorter.py")',
+        'PATH = "canary/sorter.py"',
+        'PATH = f"{mock}/sorter.py"',
+        'PATH = f"{mock}/canary/sorter.py"',
+    )
+    NO_HIT = (
+        'NAME = "mysorter.py"',
+        'NAME = "sorter.pyc"',
+        'PATH = "gate/runner/sorter.py"',
+        'P = f"{mock}/x/sorter.py"',
+    )
+
+    def test_base_name_left_is_refused(self) -> None:
+        for left in self.HIT:
+            with self.subTest(left=left):
+                verdict = _compare(*MovedModuleStringTest.moved(self, left), MOVE_MAP)
+                self.assertEqual((verdict.refused, verdict.differ), ((_left_message(4),), ()))
+
+    def test_base_name_inside_a_longer_name_or_another_directory_is_no_hit(self) -> None:
+        for left in self.NO_HIT:
+            with self.subTest(left=left):
+                verdict = _compare(*MovedModuleStringTest.moved(self, left), MOVE_MAP)
+                self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_base_name_listed_in_literals_is_equal(self) -> None:
+        before = {SORTER: ORDER, USE: IMPORTER.format(m="sorter", left='PARTS = ("canary", "sorter.py")')}
+        after = {TRIAGE: ORDER, USE: IMPORTER.format(m="triage", left='PARTS = ("canary", "triage.py")')}
+        literal = {"file": USE, "line": 4, "from": '"sorter.py"', "to": '"triage.py"'}
+        verdict = _compare(before, after, dict(MOVE_MAP, literals=[literal]))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_base_name_kept_is_equal(self) -> None:
+        before, after = MovedModuleStringTest.moved(self, 'PARTS = ("canary", "sorter.py")')
+        kept = {"file": USE, "line": 4, "index": 0, "text": '"sorter.py"'}
+        verdict = _compare(before, after, dict(MOVE_MAP, kept=[kept]))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+
 class MovedModuleCommandLineTest(unittest.TestCase):
     """The three shapes AUDIT-PY ran through the command line (exit 0 before the fix), on a repo of two commits."""
 
@@ -126,7 +170,7 @@ class MovedModuleCommandLineTest(unittest.TestCase):
         return self.git("rev-parse", "HEAD").strip()
 
     def test_cli_moved_module_string_left_exit_2(self) -> None:
-        for left in MovedModuleStringTest.LEFT[:3]:
+        for left in (*MovedModuleStringTest.LEFT[:3], (MovedFileBaseNameTest.HIT[0], 4)):
             with self.subTest(left=left[0]):
                 self.fresh_repo()
                 before = self.commit({SORTER: ORDER, USE: IMPORTER.format(m="sorter", left=left[0])})
@@ -324,3 +368,34 @@ class UntestedNamesTest(unittest.TestCase):
         }
         verdict = _compare(sides[0], sides[1], data)
         self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_module_rename_with_importers_and_law_lists_is_equal(self) -> None:
+        """§6: a .py module moved, its importers moved, and its repo-relative path in gate/law.json's `code` list and
+        in gate/registry.json's scope, and its dotted name there, changed by the path forms (§2.9 P): equal."""
+        sort = "def order(xs):\n    return sorted(xs)\n"
+        use = (
+            "from gate.zz import {m}\nimport gate.zz.{m}\n\n\n"
+            "def run(xs):\n    return {m}.order(xs) + gate.zz.{m}.order(xs)\n"
+        )
+        law = '{{"paths": [{{"path": "gate/zz/{m}.py", "kind": "code"}}, {{"path": "gate/run.py", "kind": "code"}}]}}\n'
+        registry = (
+            '{{"schema": 1, "rows": [{{"id": "zz", "timeout_s": 60, "blocking": true, "needs": null,'
+            ' "scope": ["gate/zz/{m}.py", "gate/zz/use.py"], "entry": "gate.zz.{m}"}}]}}\n'
+        )
+        sides = [
+            {
+                f"gate/zz/{m}.py": sort,
+                "gate/zz/use.py": use.format(m=m),
+                "gate/law.json": law.format(m=m),
+                "gate/registry.json": registry.format(m=m),
+            }
+            for m in ("sort", "triage")
+        ]
+        data = {
+            "schema": 1,
+            "commit": "refactor: names",
+            "files": [{"from": "gate/zz/sort.py", "to": "gate/zz/triage.py"}],
+        }
+        verdict = _compare(sides[0], sides[1], data)
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+        self.assertEqual(verdict.modules, 2)

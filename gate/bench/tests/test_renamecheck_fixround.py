@@ -490,3 +490,110 @@ class ReimportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+GEN = "pkg/gen.py"
+GEN_SHAPE = (
+    "def {helper}(state):\n"
+    "    return state\n"
+    "\n"
+    "\n"
+    "def {until}[T]({state}: str, make: T) -> T:\n"
+    "    {kept} = {helper}({state})\n"
+    "    return make if {kept} else make\n"
+    "\n"
+    "\n"
+    "class {box}[T]:\n"
+    "    def {get}(self, v: T) -> T:\n"
+    "        held = v\n"
+    "        return held\n"
+    "\n"
+    "\n"
+    "def use():\n"
+    "    return {until_use}('s', 1), {box_use}().{get_use}(2)\n"
+)
+GEN_NAMES = {"helper": "named", "until": "until", "state": "state", "kept": "kept", "box": "Box", "get": "zq_peek"}
+
+
+def _gen(**names: str) -> str:
+    """The generic module with names spelled as given (the rest as GEN_NAMES); a use in use() follows its def unless
+    named <field>_use."""
+    spelled = GEN_NAMES | {k: v for k, v in names.items() if not k.endswith("_use")}
+    uses = {f"{k}_use": names.get(f"{k}_use", spelled[k]) for k in ("until", "box", "get")}
+    return GEN_SHAPE.format(**spelled, **uses)
+
+
+class GenericScopeTest(unittest.TestCase):
+    """FR-3: a PEP 695 generic def or class sits inside a type-parameter scope; every lookup descends through it, so a
+    module holding one is compared (never an internal error), and its type parameters bind names under the scope
+    rules."""
+
+    def _verdict(self, entry: tuple[str, str], after: str) -> Verdict:
+        return _compare({GEN: _gen()}, {GEN: after}, _map((("pkg.gen", *entry),)))
+
+    def test_other_function_renamed_beside_generics_is_equal(self) -> None:
+        verdict = self._verdict(("named", "require_named"), _gen(helper="require_named"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_generic_function_renamed_is_equal(self) -> None:
+        verdict = self._verdict(("until", "wait_until"), _gen(until="wait_until"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_generic_function_use_left_differs(self) -> None:
+        verdict = self._verdict(("until", "wait_until"), _gen(until="wait_until", until_use="until"))
+        self.assertEqual(verdict.refused, ())
+        self.assertNotEqual(verdict.differ, ())
+
+    def test_generic_class_renamed_is_equal(self) -> None:
+        verdict = self._verdict(("Box", "Crate"), _gen(box="Crate"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_generic_class_use_left_differs(self) -> None:
+        verdict = self._verdict(("Box", "Crate"), _gen(box="Crate", box_use="Box"))
+        self.assertEqual(verdict.refused, ())
+        self.assertNotEqual(verdict.differ, ())
+
+    def test_generic_class_method_renamed_is_equal(self) -> None:
+        verdict = self._verdict(("Box.zq_peek", "zq_fetch"), _gen(get="zq_fetch"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_generic_class_method_use_left_differs(self) -> None:
+        verdict = self._verdict(("Box.zq_peek", "zq_fetch"), _gen(get="zq_fetch", get_use="zq_peek"))
+        self.assertEqual(verdict.refused, ())
+        self.assertNotEqual(verdict.differ, ())
+
+    def test_generic_function_parameter_renamed_is_equal(self) -> None:
+        verdict = self._verdict(("until#state", "label"), _gen(state="label"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_generic_function_parameter_use_left_differs(self) -> None:
+        after = _gen(state="label").replace("named(label)", "named(state)")
+        verdict = self._verdict(("until#state", "label"), after)
+        self.assertEqual(verdict.refused, ())
+        self.assertNotEqual(verdict.differ, ())
+
+    def test_generic_function_local_renamed_is_equal(self) -> None:
+        verdict = self._verdict(("until#kept", "found"), _gen(kept="found"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_generic_function_local_use_left_differs(self) -> None:
+        after = _gen(kept="found").replace("if found", "if kept")
+        verdict = self._verdict(("until#kept", "found"), after)
+        self.assertEqual(verdict.refused, ())
+        self.assertNotEqual(verdict.differ, ())
+
+    def test_parameter_renamed_to_its_functions_type_parameter_is_refused(self) -> None:
+        verdict = self._verdict(("until#state", "T"), _gen(state="T"))
+        self.assertTrue(any(r.startswith('py[0]: "T" is declared at pkg/gen.py:5 ') for r in verdict.refused), verdict)
+
+    def test_method_local_renamed_to_its_classs_type_parameter_is_refused(self) -> None:
+        after = _gen().replace("held", "T")
+        verdict = self._verdict(("Box.zq_peek#held", "T"), after)
+        self.assertTrue(any(r.startswith('py[0]: "T" is declared at pkg/gen.py:10 ') for r in verdict.refused), verdict)
+
+    def test_module_function_renamed_to_a_type_parameter_it_is_used_under_is_refused(self) -> None:
+        # both generics' type parameters sit in scopes inside the module function's scope; either refusal is the rule
+        verdict = self._verdict(("named", "T"), _gen(helper="T"))
+        inside = ('py[0]: "T" is declared at pkg/gen.py:{} in a scope inside pkg.gen:named',)
+        self.assertEqual(len(verdict.refused), 1, verdict)
+        self.assertIn(verdict.refused[0], (inside[0].format(5), inside[0].format(10)))

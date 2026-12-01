@@ -13,6 +13,8 @@ from gate.bench.rename_lookups import GETTER_FACTORIES, LOOKUP_BUILTINS, argpars
 
 # The tokens that hold string text: a whole string or bytes token, or one constant part of an f-string or t-string.
 STRING_PART_TOKENS = frozenset({"STRING", "FSTRING_MIDDLE", "TSTRING_MIDDLE"})
+TEMPLATE_STRING_STARTS = frozenset({"FSTRING_START", "TSTRING_START"})
+TEMPLATE_STRING_ENDS = frozenset({"FSTRING_END", "TSTRING_END"})
 STRING_PREFIX = re.compile(r"^[bBrRuUfFtT]*(?=[\"'])")  # a string token's prefix letters, before its quote
 QUOTE_CHARACTERS = "\"'`"
 IDENTIFIER_RUN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -29,12 +31,15 @@ EVERY_LINE = (1, 1 << 62)  # a bare scope's line range covering a whole module
 @dataclasses.dataclass(frozen=True)
 class StringPart:
     """One string token, or one constant part of an f-string or t-string: its source text, its 1-based line, its
-    span in the file's text, and whether it is a docstring."""
+    span in the file's text, whether it is a docstring, and whether it follows an f-string's field."""
 
     text: str
     line: int
     span: rename_pairing.TextSpan
     docstring: bool = False
+    after_field: bool = (
+        False  # an f-string or t-string constant part that follows a field: its leading part is computed
+    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -49,6 +54,7 @@ class SpellingScope:
     to: str
     bare_lines: dict[str, tuple[int, int]]
     dotted: re.Pattern[str] | None
+    moved_from: str = ""  # a moved file's old path: its base name is searched as a path (E-1)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -75,7 +81,7 @@ def string_refusals(
     before = _SourceSide(before_index, before_texts)
     after = _SourceSide(after_index, after_texts)
     kept_refused, held = _kept_refusals(before, after, rmap)
-    kept_parts = {(rmap.kept[i].file, part.span.start) for i, part in held.items()}
+    kept_parts = {(rmap.kept[i].file, part.span.start, part.span.end) for i, part in held.items()}
     refused = _spelled_refusals(before, after, rmap, resolved, kept_parts)
     refused.extend(_literal_refusals(before, rmap))
     refused.extend(kept_refused)
@@ -96,10 +102,39 @@ def string_parts(text: str) -> list[StringPart]:
         ends_at = token.end if tokenize.tok_name[token.type] == "STRING" else tokens[k + 1].start
         end = line_starts[ends_at[0] - 1] + ends_at[1]
         key = (token.start[0], len(token.line[: token.start[1]].encode()))
-        parts.append(
-            StringPart(text[start:end], token.start[0], rename_pairing.TextSpan(start, end), key in docstrings)
-        )
+        after_field = tokenize.tok_name[token.type] != "STRING" and tokenize.tok_name[tokens[k - 1].type] == "OP"
+        span = rename_pairing.TextSpan(start, end)
+        parts.append(StringPart(text[start:end], token.start[0], span, key in docstrings, after_field))
     return parts
+
+
+def string_tokens(text: str) -> list[StringPart]:
+    """Every whole string token of a module's text, in source order, as the Go proof reads one (pystrings.go
+    pythonStringTokens): a plain string, or an f-string or t-string from its prefix to its closing quote, fields and
+    all its lines included (an f-string nested in a field is part of the outer one); the line is the token's first."""
+    line_starts = _line_starts(text)
+    tokens: list[StringPart] = []
+    depth = 0
+    opened = (0, 0)
+    for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        kind = tokenize.tok_name[token.type]
+        if kind in TEMPLATE_STRING_STARTS:
+            opened = token.start if depth == 0 else opened
+            depth += 1
+            continue
+        if kind in TEMPLATE_STRING_ENDS:
+            depth -= 1
+            if depth:
+                continue
+            first = opened
+        elif kind == "STRING" and not depth:
+            first = token.start
+        else:
+            continue
+        start = line_starts[first[0] - 1] + first[1]
+        end = line_starts[token.end[0] - 1] + token.end[1]
+        tokens.append(StringPart(text[start:end], first[0], rename_pairing.TextSpan(start, end)))
+    return tokens
 
 
 def _line_starts(text: str) -> list[int]:
@@ -117,6 +152,11 @@ def _docstring_starts(text: str) -> set[tuple[int, int]]:
         if isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
             starts.add((first.value.lineno, first.value.col_offset))
     return starts
+
+
+def _inside_kept_token(path: str, part: StringPart, kept_parts: set[tuple[str, int, int]]) -> bool:
+    """Whether the string part lies inside a whole string token that a kept entry holds."""
+    return any(file == path and start <= part.span.start and part.span.end <= end for file, start, end in kept_parts)
 
 
 def _identifier_runs(part: StringPart) -> list[tuple[int, str]]:
@@ -138,7 +178,7 @@ def _spelled_refusals(
     after: _SourceSide,
     rmap: renamecheck.RenameMap,
     resolved: list[tuple[int, renamecheck.Binding]],
-    kept_parts: set[tuple[str, int]],
+    kept_parts: set[tuple[str, int, int]],
 ) -> list[str]:
     parts = {name: string_parts(after.texts[module.path]) for name, module in sorted(after.index.items())}
     scopes = spelling_scopes(before.index, before.texts, after.index, rmap, resolved)
@@ -149,7 +189,7 @@ def _spelled_refusals(
             if path in rmap.checked:
                 continue
             for part in parts[name]:
-                if (path, part.span.start) in kept_parts or not spelled_offsets(scope, name, part):
+                if _inside_kept_token(path, part, kept_parts) or not spelled_offsets(scope, name, part):
                     continue
                 message = (
                     f'{scope.entry}: "{scope.old}" is spelled in a string at {path}:{part.line};'
@@ -194,7 +234,8 @@ def spelling_scopes(
     for i, needle in rename_scan.moved_module_needles(rmap):
         lines = {name: EVERY_LINE for name, module in side_index.items() if module.path in needle.fixed}
         qualified = _moved_module_pattern(rmap.files[i].from_)
-        scopes.append(SpellingScope(f"files[{i}]: {rmap.files[i].from_}", needle.text, needle.to, lines, qualified))
+        entry = f"files[{i}]: {rmap.files[i].from_}"
+        scopes.append(SpellingScope(entry, needle.text, needle.to, lines, qualified, rmap.files[i].from_))
     return scopes
 
 
@@ -210,7 +251,38 @@ def spelled_offsets(scope: SpellingScope, module: str, part: StringPart) -> list
         offsets.extend(at for at, spelling in _identifier_runs(part) if spelling == scope.old)
     if scope.dotted is not None:
         offsets.extend(found.end() - len(scope.old) for found in scope.dotted.finditer(part.text))
-    return [part.span.start + at for at in offsets]
+    if scope.moved_from:
+        offsets.extend(_base_name_offsets(scope.moved_from, part))
+    return [part.span.start + at for at in sorted(set(offsets))]
+
+
+def _base_name_offsets(old_path: str, part: StringPart) -> list[int]:
+    """The offset in the part's text of each moved file's old base name (with its extension) used as a path (fix round
+    E-1): a whole token, or a path's last segment whose leading folders end the old directory (coverage/main.py for
+    gate/coverage/main.py) or are computed (a field before the part); never inside a longer name or path
+    (tools/gate/coverage/main.py), and never after folders naming another directory."""
+    directory, _, base = old_path.rpartition("/")
+    old_folders = [folder for folder in directory.split("/") if folder]
+    prefix = STRING_PREFIX.match(part.text)
+    body_start = prefix.end() if prefix else 0
+    if part.text[body_start : body_start + 1] in QUOTE_CHARACTERS:
+        quote = part.text[body_start : body_start + 3]
+        body_start += 3 if len(quote) == 3 and len(set(quote)) == 1 else 1
+    offsets: list[int] = []
+    for found in re.finditer(rf"(?<![\w.\-]){re.escape(base)}(?![\w.\-])", part.text):
+        if found.start() < body_start:
+            continue
+        lead_start = found.start()
+        while lead_start > body_start and re.match(r"[\w.\-/]", part.text[lead_start - 1]):
+            lead_start -= 1
+        folders = [f for f in part.text[lead_start : found.start()].split("/") if f not in ("", ".")]
+        if not folders or ".." in folders or _ends_with(old_folders, folders):
+            offsets.append(found.start())
+    return offsets
+
+
+def _ends_with(folders: list[str], tail: list[str]) -> bool:
+    return len(tail) <= len(folders) and folders[len(folders) - len(tail) :] == tail
 
 
 def _moved_module_pattern(old_path: str) -> re.Pattern[str]:
@@ -412,9 +484,12 @@ def _kept_refusals(
             # a line of a changed block whose line counts differ: the entry names nothing (scankept.go)
             refused.append(f"kept[{i}]: matches no occurrence of an old spelling at {kept.file}:{kept.line}")
             continue
-        before_same = [p for p in string_parts(before_text) if p.line == kept.line and p.text == kept.text]
-        after_same = [p for p in string_parts(after_text) if p.line == after_line and p.text == kept.text]
-        if len(before_same) <= kept.index or len(after_same) <= kept.index:
+        before_same = [p for p in string_tokens(before_text) if p.line == kept.line and p.text == kept.text]
+        if len(before_same) <= kept.index:
+            refused.append(f'kept[{i}]: "{kept.text}" names no string token at {kept.file}:{kept.line}')
+            continue
+        after_same = [p for p in string_tokens(after_text) if p.line == after_line and p.text == kept.text]
+        if len(after_same) <= kept.index:
             refused.append(f'kept[{i}]: "{kept.text}" is not unchanged at {kept.file}:{after_line}')
             continue
         part = after_same[kept.index]
