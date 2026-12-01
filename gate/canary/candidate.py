@@ -21,11 +21,11 @@ from gate.toolchain import install
 
 GO = "go"
 GITHUB = "github"
-PBS = "python-build-standalone"
+PYTHON_BUILD_STANDALONE = "python-build-standalone"
 PYPI = "pypi"
 
 _GITHUB_DOWNLOAD = re.compile(r"https://github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/")
-_PBS_REPO = "astral-sh/python-build-standalone"
+_PYTHON_BUILD_STANDALONE_REPO = "astral-sh/python-build-standalone"
 _STABLE = re.compile(r"(?:v|go)?([0-9]+)\.([0-9]+)(?:\.([0-9]+))?")
 _CPYTHON = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -84,7 +84,7 @@ def source(tool: Mapping[str, object]) -> str:
     match = _GITHUB_DOWNLOAD.match(url)
     if match is None:
         raise CanaryError(f"{tool['name']}: no feed is known for {url}")
-    return PBS if match.group(1) == _PBS_REPO else GITHUB
+    return PYTHON_BUILD_STANDALONE if match.group(1) == _PYTHON_BUILD_STANDALONE_REPO else GITHUB
 
 
 def github_repo(tool: Mapping[str, object]) -> str:
@@ -128,7 +128,7 @@ def _pairs(kind: str, old_version: str, new_version: str, old_url: str, new_url:
     """What an upgrade substitutes in url, strip and version_line: the version's forms, and for
     python-build-standalone the build tag, which sits twice in its url (design §4.3)."""
     pairs = _forms(old_version, new_version)
-    if kind == PBS and _build_tag(old_url) != _build_tag(new_url):
+    if kind == PYTHON_BUILD_STANDALONE and _build_tag(old_url) != _build_tag(new_url):
         pairs.append((_build_tag(old_url), _build_tag(new_url)))
     return pairs
 
@@ -157,7 +157,7 @@ def _offers(tool: Mapping[str, object], kind: str, feed: object) -> list[_Offer]
             numbers = _numbers(str(item.get("tag_name", "")))
             if not item.get("prerelease") and not item.get("draft") and numbers is not None:
                 offers.append(_Offer(item["tag_name"], numbers, "", item))
-    elif kind == PBS:
+    elif kind == PYTHON_BUILD_STANDALONE:
         template = _pbs_template(tool)
         for item in feed:
             if item.get("prerelease") or item.get("draft"):
@@ -190,7 +190,7 @@ def _pin_order(tool: Mapping[str, object], kind: str) -> tuple[tuple[int, ...], 
     numbers = _numbers(str(tool["version"]))
     if numbers is None:
         raise CanaryError(f"{tool['name']}: the pin {tool['version']} is not a stable release")
-    return numbers, _build_tag(str(_first_entry(tool)["url"])) if kind == PBS else ""
+    return numbers, _build_tag(str(_first_entry(tool)["url"])) if kind == PYTHON_BUILD_STANDALONE else ""
 
 
 def _newer_lines(name: str, offers: Sequence[_Offer], line: tuple[int, ...]) -> list[str]:
@@ -259,7 +259,7 @@ def _platform_entry(
 def _upgraded(tool: Mapping[str, object], kind: str, offer: _Offer, archive: Callable[[str, str], str]) -> dict:
     pairs = _forms(str(tool["version"]), offer.text)
     pin_tag = _build_tag(str(_first_entry(tool)["url"]))
-    if kind == PBS and pin_tag != offer.build:
+    if kind == PYTHON_BUILD_STANDALONE and pin_tag != offer.build:
         pairs.append((pin_tag, offer.build))
     entry = copy.deepcopy(dict(tool))
     entry["version"] = offer.text
@@ -298,8 +298,8 @@ def build(
             raise CanaryError(f"{name}: no stable release on its line {'.'.join(map(str, pin[0][:2]))}")
         latest = max(on_line, key=_Offer.order)
         if latest.order() < pin:
-            built = f" (build {latest.build})" if kind == PBS else ""
-            pinned_build = f" (build {pin[1]})" if kind == PBS else ""
+            built = f" (build {latest.build})" if kind == PYTHON_BUILD_STANDALONE else ""
+            pinned_build = f" (build {pin[1]})" if kind == PYTHON_BUILD_STANDALONE else ""
             raise CanaryError(
                 f"{name}: the newest on its line, {latest.text}{built}, is older than the pin "
                 f"{tool['version']}{pinned_build}"
@@ -308,7 +308,7 @@ def build(
             tools.append(copy.deepcopy(tool))
             continue
         tools.append(_upgraded(tool, kind, latest, archive))
-        note = f"build {pin[1]} → {latest.build}" if kind == PBS else ""
+        note = f"build {pin[1]} → {latest.build}" if kind == PYTHON_BUILD_STANDALONE else ""
         upgrades.append(Upgrade(name, str(tool["version"]), latest.text, note))
     return Candidate({**copy.deepcopy(dict(pinned)), "tools": tools}, tuple(upgrades), tuple(newer))
 
