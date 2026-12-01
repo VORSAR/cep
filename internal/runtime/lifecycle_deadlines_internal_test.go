@@ -147,7 +147,7 @@ func ldWhen(ctx context.Context, cond func() bool, do func()) {
 
 // ldInWait are the frames of the calls that precede a lifecycle function's own waits: a goroutine parked under one of
 // them is not yet in the wait under test.
-var ldInWait = []string{"(*Runtime).await(", "(*Runtime).awaitRuns(", "(*Runtime).enqueue(", "(*Runtime).requestQueued("}
+var ldInWait = []string{"(*Runtime).await(", "(*Runtime).awaitRuns(", "(*Runtime).enqueue(", "(*Runtime).requestCommitted("}
 
 // ldHeldBody returns an on-arrival body whose OnEvent blocks until let; entered closes at the first.
 func ldHeldBody() (body *rsHeld, let func()) {

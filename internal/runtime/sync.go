@@ -38,7 +38,7 @@ func NewSync(app App, start int64, virtual bool, out func(e event.Event)) (*Sync
 	s.a.ing = NewIngest(app.Streams, start, app.Tables, virtual).withFlagSlots(app.Schemas)
 	s.rt = newRouter(r)
 	s.rt.deliver = func(_ int, m message) {
-		s.sh.process(m)
+		s.sh.applyMessage(m)
 		s.flush()
 	}
 	return s, nil
