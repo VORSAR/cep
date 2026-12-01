@@ -1851,7 +1851,7 @@ Four answers on the blind PR 1 reviews' findings that needed the owner ([archite
 
 ### Owner decisions, 2026-12-02 — S1.1c-12's W2
 
-Five answers before W2 starts, all as recommended.
+Six answers before W2 starts, all as recommended.
 
 1. **One rename commit per package** (or Python module), not per package × kind: measured, W2's 173 rows make 68 package commits, against 102 by package × kind (over PR 2's 100-commit cap). Each commit is proven by its own map.
    - Rejected: package × kind with PR 2 split in two.
@@ -1863,3 +1863,5 @@ Five answers before W2 starts, all as recommended.
    - Rejected: the fix inside PR 2 with a tooling exception to check 6; teaching check 6 to skip commits before the previous wave's last map.
 5. **A W2 row the proof refuses under a rule the owner kept strict is forwarded to S1.1c-15 by default** (measured earlier: about 18 Python rows under the untyped `x.old` rule, G5-28, G5-43 and G5-46 used as a value, 13 Go rows under the reflect-name rule; some are W3 rows): the lane renames the rest of its package, and the table forwards the refused row or part with the proof's refusal line as its reason, each listed in the record; the owner may pull any row back. A W2 commit is a pure rename, so no lane reworks code to make a row provable.
    - Rejected: asking the owner per row while the rows wait.
+6. **A package of more than six W2 rows is split into rename commits of at most six rows** (`internal/runtime` 19, `internal/parser` 15, `internal/playback` 11, `tools/archcheck` 11, `internal/validate` 10, `gate.bench.escapes` 7): 69 rename commits in all, under PR 2's cap, so each lane job stays inside the agents' 10-minute box; each commit is still proven by its own map.
+   - Rejected: one commit per package with a longer box for those six jobs.
