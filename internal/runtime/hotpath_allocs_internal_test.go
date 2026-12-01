@@ -183,7 +183,7 @@ func TestRouteKeyAllocations(t *testing.T) {
 			ok  bool
 		)
 		hpPin(t, "routeKey "+c.name, c.allocs, func() { key, ok = routeKey(c.attrs, values) })
-		if !ok || key.Parts() != max(1, len(c.attrs)) {
+		if !ok || key.NumParts() != max(1, len(c.attrs)) {
 			t.Fatalf("routeKey %s: %+v, %v; want a key of %d parts", c.name, key, ok, max(1, len(c.attrs)))
 		}
 	}

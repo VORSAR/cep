@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "commit": "refactor(partition): Key.Parts to NumParts (G6-22)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition",
+      "object": "Key.Parts",
+      "to": "NumParts"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
