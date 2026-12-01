@@ -105,7 +105,7 @@ func (c *checker) run() {
 	c.resolve()
 	c.graph()
 	c.bounds()
-	c.expressions()
+	c.checkExpressions()
 	c.expects()
 }
 

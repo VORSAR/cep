@@ -32,7 +32,7 @@ func (c *checker) defaults() {
 			c.badParam[p.Name] = true
 			continue
 		}
-		c.effective[p.Name] = as(p.Default, p.Type)
+		c.effective[p.Name] = widenToDeclared(p.Default, p.Type)
 	}
 }
 
@@ -54,7 +54,7 @@ func (c *checker) overrides() {
 			c.badParam[name] = true
 			delete(c.effective, name)
 		default:
-			c.effective[name] = as(v, p.Type)
+			c.effective[name] = widenToDeclared(v, p.Type)
 		}
 	}
 }
@@ -64,7 +64,7 @@ func (c *checker) resolveRule(r *model.Rule) {
 	for _, d := range durationSlots(r) {
 		c.resolveDuration(d)
 	}
-	for _, root := range expressions(r) {
+	for _, root := range ruleExpressions(r) {
 		c.resolveExpr(root, root)
 	}
 }
@@ -76,8 +76,8 @@ func fits(l model.Literal, t event.Type) bool {
 	return ok
 }
 
-// as is the literal as a value of type t: an int literal for a float param becomes a float.
-func as(l model.Literal, t event.Type) model.Literal {
+// widenToDeclared is the literal as a value of type t: an int literal for a float param becomes a float.
+func widenToDeclared(l model.Literal, t event.Type) model.Literal {
 	if t == event.TFloat && l.Kind == model.LitInt {
 		return model.Literal{Kind: model.LitFloat, Float: float64(l.Int)}
 	}
@@ -91,9 +91,9 @@ func kindName(l model.Literal) string {
 	return string(l.Kind) + " value"
 }
 
-// value is a param's effective value; an undeclared one is reported at the reference, a bad one was already
+// paramValue is a param's effective value; an undeclared one is reported at the reference, a bad one was already
 // reported at its declaration.
-func (c *checker) value(name string, at model.Pos) (model.Literal, bool) {
+func (c *checker) paramValue(name string, at model.Pos) (model.Literal, bool) {
 	if v, ok := c.effective[name]; ok {
 		return v, true
 	}
@@ -109,7 +109,7 @@ func (c *checker) resolveAnnotations(as []model.Annotation) {
 			it := &as[i].Items[j]
 			c.resolveAnnotations(it.Nested)
 			if it.Value.Kind == model.LitParam {
-				if v, ok := c.value(it.Value.Param, it.ValuePos); ok {
+				if v, ok := c.paramValue(it.Value.Param, it.ValuePos); ok {
 					it.Value = v
 				}
 			}
@@ -139,7 +139,7 @@ func (c *checker) resolveDuration(d *model.DurationOrParam) {
 	if d.Param == "" {
 		return
 	}
-	v, ok := c.value(d.Param, d.Pos)
+	v, ok := c.paramValue(d.Param, d.Pos)
 	switch {
 	case !ok:
 		c.skipDur[d] = true
@@ -151,8 +151,8 @@ func (c *checker) resolveDuration(d *model.DurationOrParam) {
 	}
 }
 
-// expressions are a rule's filters and select items, each a root a finding can poison.
-func expressions(r *model.Rule) []*model.Expr {
+// ruleExpressions are a rule's filters and select items, each a root a finding can poison.
+func ruleExpressions(r *model.Rule) []*model.Expr {
 	var out []*model.Expr
 	for _, s := range sources(r) {
 		if s.Filter.Kind != "" {
@@ -189,7 +189,7 @@ func (c *checker) resolveExpr(n, root *model.Expr) {
 
 // resolveLiteral: a ${param} literal takes the param's value; one whose param does not resolve poisons root.
 func (c *checker) resolveLiteral(n, root *model.Expr) {
-	if v, ok := c.value(n.Lit.Param, n.Pos); ok {
+	if v, ok := c.paramValue(n.Lit.Param, n.Pos); ok {
 		n.Lit = v
 	} else {
 		c.skipExpr[root] = true
@@ -200,7 +200,7 @@ func (c *checker) resolveLiteral(n, root *model.Expr) {
 // operator; one that does not resolve, is not a string or holds an empty item poisons root.
 func (c *checker) resolveOperand(n, root *model.Expr) {
 	name, at := n.Operand.Param, n.Operand.Pos
-	v, ok := c.value(name, at)
+	v, ok := c.paramValue(name, at)
 	if !ok {
 		c.skipExpr[root] = true
 		return

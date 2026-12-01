@@ -59,7 +59,7 @@ func (c *checker) bindItems(r *model.Rule, sc *scope, target *model.Stream) (map
 // here or earlier, explains it).
 func (c *checker) itemType(r *model.Rule, sc *scope, item *model.SelectItem) (event.Type, bool) {
 	window, pattern := r.Body.Kind == model.BodyWindow, r.Body.Kind == model.BodyPattern
-	if c.skipExpr[&item.Expr] || c.before(&item.Expr, window, pattern) {
+	if c.skipExpr[&item.Expr] || c.foundPreTypingFinding(&item.Expr, window, pattern) {
 		return event.TInvalid, false
 	}
 	e, ok := c.build(&item.Expr, sc)

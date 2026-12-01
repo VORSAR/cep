@@ -223,8 +223,8 @@ func fieldIndex(attrs []model.Attr, name string) int {
 	return idx
 }
 
-// value is a block's literal as a value of type t: an int literal for a float widens (as validate.as); null is t's
-// null.
+// value is a block's literal as a value of type t: an int literal for a float widens (as validate.widenToDeclared);
+// null is t's null.
 func value(l model.Literal, t event.Type) (event.Value, error) {
 	switch {
 	case l.Kind == model.LitNull:

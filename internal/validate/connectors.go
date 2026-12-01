@@ -46,7 +46,7 @@ func connectorNames(cs []connector) []string {
 	return out
 }
 
-func find(cs []connector, name string) *connector {
+func connectorNamed(cs []connector, name string) *connector {
 	for i := range cs {
 		if cs[i].Name == name {
 			return &cs[i]
@@ -74,7 +74,7 @@ func (c *checker) connectorOf(s *model.Stream, annotation string) *connector {
 	for i := range s.Annotations {
 		if a := &s.Annotations[i]; a.Name == annotation {
 			name, _ := typeOf(a)
-			return find(table, name)
+			return connectorNamed(table, name)
 		}
 	}
 	return nil
@@ -110,7 +110,7 @@ func (c *checker) connectorTable(name string) ([]connector, bool) {
 // a nested item goes to mapAnnotation.
 func (c *checker) connectorItems(a *model.Annotation, table []connector) {
 	name, typeItem := typeOf(a)
-	kind := find(table, name)
+	kind := connectorNamed(table, name)
 	if typeItem != nil && kind == nil {
 		c.unknown(typeItem.ValuePos, "@"+a.Name+" type", "'"+name+"'", quoted(connectorNames(table)))
 	}
