@@ -188,7 +188,7 @@ class Render(unittest.TestCase):
         # S1.1c-11 N6.3 case 2: a runner belongs to a (tier, job), so job j's nightly run goes to macOS while its T4
         # run stays on Linux.
         rows = [*ROWS, row("jrow", "j", ("T4", "nightly"))]
-        with mock.patch.object(generate, "RUNNERS", {("nightly", "j"): "macos-latest"}):
+        with mock.patch.object(generate, "RUNNER_OVERRIDES", {("nightly", "j"): "macos-latest"}):
             gate, nightly = (runners_of(generate.render(rows, tier)) for tier in ("T4", "nightly"))
         self.assertEqual(gate["j"], "ubuntu-latest")
         self.assertEqual(nightly["j"], "macos-latest")

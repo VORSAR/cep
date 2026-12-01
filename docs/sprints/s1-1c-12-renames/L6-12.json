@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): generate.TIER, CANDIDATE, RUNNERS, _jobs#mine -> GATE_WORKFLOW_TIER, CANDIDATE_JOB, RUNNER_OVERRIDES, job_rows (G5-36)",
+  "py": [
+    {
+      "module": "gate.ci.generate",
+      "object": "TIER",
+      "to": "GATE_WORKFLOW_TIER"
+    },
+    {
+      "module": "gate.ci.generate",
+      "object": "CANDIDATE",
+      "to": "CANDIDATE_JOB"
+    },
+    {
+      "module": "gate.ci.generate",
+      "object": "RUNNERS",
+      "to": "RUNNER_OVERRIDES"
+    },
+    {
+      "module": "gate.ci.generate",
+      "object": "_jobs#mine",
+      "to": "job_rows"
+    }
+  ],
+  "literals": [
+    {
+      "file": "gate/ci/tests/test_generate.py",
+      "line": 191,
+      "from": "\"RUNNERS\"",
+      "to": "\"RUNNER_OVERRIDES\""
+    }
+  ],
+  "scan": [
+    "gate/ci/tests/test_generate.py"
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-11-design-architecture.md",
+    "docs/reviews/s1-1c-11-plan-check-architecture.md",
+    "docs/reviews/s1-1c-12-design-architecture.md",
+    "docs/reviews/s1-1c-4-design-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-11-plan-check.md",
+    "docs/sprints/s1-1c-11-record.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-4-design.md",
+    "docs/sprints/s3-2b-2-design.md"
+  ]
+}
