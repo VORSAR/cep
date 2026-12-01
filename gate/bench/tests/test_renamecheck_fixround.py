@@ -6,8 +6,9 @@ import dataclasses
 import json
 import unittest
 
-from gate.bench import rename_pairing, renamecheck
-from gate.bench.renamecheck import RenameMap, Verdict
+from gate.bench import rename_map, rename_pairing, renamecheck
+from gate.bench.rename_map import RenameMap
+from gate.bench.renamecheck import Verdict
 
 
 def _map(py: tuple[tuple[str, str, str], ...], literals: tuple[dict[str, object], ...] = ()) -> RenameMap:
@@ -16,7 +17,7 @@ def _map(py: tuple[tuple[str, str, str], ...], literals: tuple[dict[str, object]
     data["py"] = [{"module": m, "object": o, "to": t} for m, o, t in py]
     if literals:
         data["literals"] = list(literals)
-    return renamecheck.load_map("test", json.dumps(data).encode())
+    return rename_map.load_map("test", json.dumps(data).encode())
 
 
 def _compare(before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Verdict:
@@ -606,17 +607,17 @@ class GoFileMovePairsTest(unittest.TestCase):
     others/ rules run one map through both proofs' rule functions."""
 
     def test_go_file_move_pairs_its_base_name(self) -> None:
-        moves = (renamecheck.PathMove("p/z.go", "p/b.go"), renamecheck.PathMove("q/x.py", "q/y.py"))
+        moves = (rename_map.PathMove("p/z.go", "p/b.go"), rename_map.PathMove("q/x.py", "q/y.py"))
         rmap = dataclasses.replace(
-            renamecheck.load_map("TG-1.json", b'{"schema":1,"commit":"c","files":[{"from":"p/z.go","to":"p/b.go"}]}'),
+            rename_map.load_map("TG-1.json", b'{"schema":1,"commit":"c","files":[{"from":"p/z.go","to":"p/b.go"}]}'),
             files=moves,
         )
         self.assertEqual(rename_pairing.rename_pairs(rmap), {"z": ["b"], "x": ["y"]})
 
     def test_move_to_another_extension_pairs_nothing(self) -> None:
         rmap = dataclasses.replace(
-            renamecheck.load_map("TG-1.json", b'{"schema":1,"commit":"c","files":[{"from":"p/z.go","to":"p/b.go"}]}'),
-            files=(renamecheck.PathMove("p/z.go", "p/b.txt"),),
+            rename_map.load_map("TG-1.json", b'{"schema":1,"commit":"c","files":[{"from":"p/z.go","to":"p/b.go"}]}'),
+            files=(rename_map.PathMove("p/z.go", "p/b.txt"),),
         )
         self.assertEqual(rename_pairing.rename_pairs(rmap), {})
 

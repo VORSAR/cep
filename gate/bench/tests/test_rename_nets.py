@@ -7,9 +7,9 @@ import json
 import os
 import unittest
 
-from gate.bench import rename_nets, renamecheck
+from gate.bench import rename_map, rename_nets, renamecheck
+from gate.bench.rename_map import GoRename, LawEdit, RenameMap
 from gate.bench.rename_nets import NetsSources
-from gate.bench.renamecheck import GoRename, LawEdit, RenameMap
 
 # The rule-N tests' world: internal/plan/state.go declares state.admStream, renamed to admitStream by
 # _adm_stream_map; G5-58 plants into drain's assignment on line 8.
@@ -91,7 +91,7 @@ def adm_stream_map(*edits: LawEdit) -> RenameMap:
     entry = GoRename(
         "github.com/vorsar/cep/internal/plan",
         "state.admStream",
-        renamecheck.parse_object_path("state.admStream"),
+        rename_map.parse_object_path("state.admStream"),
         "admitStream",
     )
     return RenameMap(schema=1, commit="", go=(entry,), edits=tuple(edits))
@@ -419,7 +419,7 @@ PY_SOURCE_AFTER = PY_SOURCE_BEFORE.replace("def pending", "def waiting").replace
 
 
 def py_map(*edits: LawEdit) -> RenameMap:
-    entry = renamecheck.PyRename("gate.plan.drain", "pending", renamecheck.parse_object_path("pending"), "waiting")
+    entry = rename_map.PyRename("gate.plan.drain", "pending", rename_map.parse_object_path("pending"), "waiting")
     return RenameMap(schema=1, commit="", py=(entry,), edits=tuple(edits))
 
 
@@ -470,7 +470,7 @@ def registry_patch(context: str) -> str:
 def registry_map(*edits: LawEdit) -> RenameMap:
     """The type Registry renamed to Catalog, with the given edits."""
     entry = GoRename(
-        "github.com/vorsar/cep/internal/plan", "Registry", renamecheck.parse_object_path("Registry"), "Catalog"
+        "github.com/vorsar/cep/internal/plan", "Registry", rename_map.parse_object_path("Registry"), "Catalog"
     )
     return RenameMap(schema=1, commit="", go=(entry,), edits=tuple(edits))
 
@@ -551,7 +551,7 @@ class PythonMutantsTest(unittest.TestCase):
         the commit's own scan) is not refused there as naming no occurrence."""
         before = py_net("    return pending(items)\n", "    return pending(items[1:])\n", False)
         after = py_net("    return waiting(items)\n", "    return waiting(items[1:])\n", True)
-        kept = renamecheck.KeptString(rename_nets.NETS_FILE, net="G5-9", field="guards", context="every")
+        kept = rename_map.KeptString(rename_nets.NETS_FILE, net="G5-9", field="guards", context="every")
         edits = (py_edit("find", "pending", "waiting"), py_edit("replace", "pending", "waiting"))
         rmap = dataclasses.replace(py_map(*edits), kept=(kept,))
         self.assertEqual(py_compare(before, after, rmap), ([], []))
@@ -582,7 +582,7 @@ class PythonMutantsTest(unittest.TestCase):
 class PathFormsTest(unittest.TestCase):
     def test_path_forms_not_built_refused(self) -> None:
         """A map moving a file needs the path forms; without them every net is refused, never skipped."""
-        move = renamecheck.PathMove("gate/plan/drain.py", "gate/plan/settle.py")
+        move = rename_map.PathMove("gate/plan/drain.py", "gate/plan/settle.py")
         rmap = RenameMap(schema=1, commit="", files=(move,))
         text = nets_text(DRAIN_RETIRED, drain_net())
         sources = NetsSources(before={}, after={}, path_forms=None)
@@ -593,7 +593,7 @@ class PathFormsTest(unittest.TestCase):
 
     def test_pkg_takes_bare_package_form(self) -> None:
         """A packages move rewrites a net's bare pkg (the nets schema's repo-relative directory)."""
-        move = renamecheck.PathMove("internal/plan", "internal/planner")
+        move = rename_map.PathMove("internal/plan", "internal/planner")
         rmap = RenameMap(schema=1, commit="", packages=(move,))
         before = nets_text(DRAIN_RETIRED, drain_net({"file": "internal/plan/state.go"}))
         after = nets_text(DRAIN_RETIRED, drain_net({"pkg": "internal/planner"}))

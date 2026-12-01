@@ -4,7 +4,7 @@ the Go reference's tests (tools/astequal/tokenrule_test.go, same inputs and reas
 import json
 import unittest
 
-from gate.bench import rename_others, rename_pairing, rename_strings, renamecheck
+from gate.bench import rename_map, rename_others, rename_pairing, rename_scopes, rename_strings, renamecheck
 
 OLD_NEW = {"old": ["new"]}
 DELAY = {"d": ["delay"]}
@@ -318,10 +318,10 @@ class StringRefusalsTest(unittest.TestCase):
         literals: tuple[object, ...] = (),
         kept: tuple[object, ...] = (),
     ) -> list[str]:
-        before_index = renamecheck.index_modules(before)
-        after_index = renamecheck.index_modules(after)
-        rmap = renamecheck.load_map("test", _strings_map(entries, literals, kept))
-        resolved, refused = renamecheck.resolve_entries(before_index, rmap)
+        before_index = rename_scopes.index_modules(before)
+        after_index = rename_scopes.index_modules(after)
+        rmap = rename_map.load_map("test", _strings_map(entries, literals, kept))
+        resolved, refused = rename_scopes.resolve_entries(before_index, rmap)
         self.assertEqual(refused, [])
         self.assertEqual(len(resolved), len(entries))
         return rename_strings.string_refusals(before_index, after_index, rmap, resolved, before, after)
@@ -719,7 +719,7 @@ class LiteralInsideALongerWord(unittest.TestCase):
             literal["line"] = line
         entry = {"module": "gate.bench.smells", "object": "key", "to": "finding_key"}
         top = {"schema": 1, "commit": "c", "py": [entry], "literals": [literal]}
-        rmap = renamecheck.load_map("m.json", json.dumps(top).encode())
+        rmap = rename_map.load_map("m.json", json.dumps(top).encode())
         return rename_others.compare_rule_t("conf/cache.yml", before, after, rmap)
 
     def test_the_end_of_a_longer_word_is_refused(self) -> None:
@@ -749,9 +749,9 @@ class LiteralInsideALongerWord(unittest.TestCase):
     def string_refusals(self, before_labels: str, after_labels: str, literal: dict[str, object]) -> list[str]:
         before = {"pkg/work.py": WORK_BEFORE, "pkg/labels.py": before_labels}
         after = {"pkg/work.py": WORK_AFTER, "pkg/labels.py": after_labels}
-        rmap = renamecheck.load_map("test", _strings_map((RUN_ROW,), (literal,), ()))
-        before_index, after_index = renamecheck.index_modules(before), renamecheck.index_modules(after)
-        resolved, _ = renamecheck.resolve_entries(before_index, rmap)
+        rmap = rename_map.load_map("test", _strings_map((RUN_ROW,), (literal,), ()))
+        before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
+        resolved, _ = rename_scopes.resolve_entries(before_index, rmap)
         return rename_strings.string_refusals(before_index, after_index, rmap, resolved, before, after)
 
 
@@ -768,8 +768,8 @@ class MovedModuleBareNameInAString(unittest.TestCase):
             top["scan"] = list(scanned)
         if kept:
             top["kept"] = list(kept)
-        rmap = renamecheck.load_map("test", json.dumps(top).encode())
-        before_index, after_index = renamecheck.index_modules(before), renamecheck.index_modules(after)
+        rmap = rename_map.load_map("test", json.dumps(top).encode())
+        before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
         return rename_strings.string_refusals(before_index, after_index, rmap, [], before, after)
 
     def test_left_in_a_scanned_file_is_refused(self) -> None:
@@ -794,7 +794,7 @@ class MovedModuleBareNameInAString(unittest.TestCase):
 
 def _verdict(before: dict[str, str], after: dict[str, str], **lists: object) -> renamecheck.Verdict:
     """The proof's verdict on one commit, whose changed paths are those on one side only or differing."""
-    rmap = renamecheck.load_map("test", json.dumps({"schema": 1, "commit": "c", **lists}).encode())
+    rmap = rename_map.load_map("test", json.dumps({"schema": 1, "commit": "c", **lists}).encode())
     changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
     return renamecheck.compare(before, after, rmap, changed)
 

@@ -19039,6 +19039,75 @@
    "reason": null
   },
   {
+   "id": "G5-190",
+   "disposition": "rename",
+   "parts": [
+    "rename"
+   ],
+   "wave": "W1",
+   "lane": "TG",
+   "entries": [
+    {
+     "lang": "go",
+     "pkg": "github.com/vorsar/cep/tools/astequal",
+     "object": "exportedness",
+     "to": "exportednessRefusalFor"
+    }
+   ],
+   "files": [],
+   "packages": [],
+   "scan": [],
+   "edits": [],
+   "literals": [],
+   "kept": [],
+   "text": [],
+   "checked": [
+    "docs/reviews/s1-1c-12-plan-check-architecture.md",
+    "docs/reviews/s1-1c-12-pr1-architecture.md",
+    "docs/reviews/s3-3-1-design-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s3-3-1-design.md"
+   ],
+   "forward": null,
+   "reason": null
+  },
+  {
+   "id": "G5-191",
+   "disposition": "rename",
+   "parts": [
+    "rename"
+   ],
+   "wave": "W1",
+   "lane": "TG",
+   "entries": [
+    {
+     "lang": "go",
+     "pkg": "github.com/vorsar/cep/tools/astequal",
+     "object": "editTarget",
+     "to": "editTargetRefusal"
+    }
+   ],
+   "files": [],
+   "packages": [],
+   "scan": [],
+   "edits": [],
+   "literals": [],
+   "kept": [],
+   "text": [],
+   "checked": [
+    "docs/reviews/s1-1c-12-pr1-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ],
+   "forward": null,
+   "reason": null
+  },
+  {
    "id": "G6-1",
    "disposition": "rename",
    "parts": [

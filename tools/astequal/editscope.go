@@ -105,10 +105,11 @@ func (s editScope) uncoveredRunRefusal(name string, seg leftoverSegment, from, t
 }
 
 // moveCovers reports whether the run of before lies inside an occurrence of a move's old path form whose place in
-// after holds the move's new form.
+// after holds the move's new form, an occurrence as the leftover scan finds it (needleOccurrences: a moved file's
+// base name or stem as a whole path segment of its old directory, so "router_in" inside "a/router_in.go" is none).
 func (s editScope) moveCovers(before, after string, beforeRuns, afterRuns []byteRange, run byteRange) bool {
 	return slices.ContainsFunc(s.forms, func(form movePathForm) bool {
-		return slices.ContainsFunc(wordOccurrences(before, form.needle.text), func(at int) bool {
+		return slices.ContainsFunc(needleOccurrences(before, form.needle), func(at int) bool {
 			end := at + len(form.needle.text)
 			start, startOK := afterOffset(at, beforeRuns, afterRuns)
 			stop, stopOK := afterOffset(end, beforeRuns, afterRuns)

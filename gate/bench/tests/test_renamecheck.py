@@ -11,8 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gate.bench import renamecheck
-from gate.bench.renamecheck import (
+from gate.bench import rename_map, rename_scopes
+from gate.bench.rename_map import (
     GoRename,
     KeptString,
     LawEdit,
@@ -32,7 +32,7 @@ CEP = "github.com/vorsar/cep"
 
 
 def _load(path: Path) -> RenameMap:
-    return renamecheck.load_map(str(path), path.read_bytes())
+    return rename_map.load_map(str(path), path.read_bytes())
 
 
 def _go_full_want() -> RenameMap:
@@ -180,12 +180,12 @@ class LoadMapTest(unittest.TestCase):
         for data, msg in cases.items():
             with self.subTest(data=data):
                 with self.assertRaises(MapError) as caught:
-                    renamecheck.load_map("m.json", data)
+                    rename_map.load_map("m.json", data)
                 self.assertEqual(str(caught.exception), f"map m.json: {msg}")
         for data in (b"", b"{", b"{} x", b'{"a": NaN}', b'{"a": "\\ud800"}', b"{,}"):
             with self.subTest(data=data):
                 with self.assertRaises(MapError) as caught:
-                    renamecheck.load_map("m.json", data)
+                    rename_map.load_map("m.json", data)
                 self.assertTrue(str(caught.exception).startswith("map m.json: not JSON: "), str(caught.exception))
 
     def test_python_keywords_are_the_go_loaders_list(self) -> None:
@@ -232,7 +232,7 @@ class LoadMapTest(unittest.TestCase):
 
 def _py_map(*entries: tuple[str, str, str]) -> RenameMap:
     """A map of py[] entries (module, object, to), each object parsed as the loader parses it."""
-    return renamecheck.load_map(
+    return rename_map.load_map(
         "test",
         (
             '{"schema":1,"commit":"refactor: names","py":['
@@ -301,18 +301,18 @@ def uses():
 MODULES = {"gate/zz/sort.py": SHAPES, "gate/bench/mutate.py": "def tail():\n    pass\n"}
 
 
-def _resolve(*entries: tuple[str, str, str]) -> tuple[list[tuple[int, renamecheck.Binding]], list[str]]:
-    index = renamecheck.index_modules(MODULES)
-    return renamecheck.resolve_entries(index, _py_map(*entries))
+def _resolve(*entries: tuple[str, str, str]) -> tuple[list[tuple[int, rename_scopes.Binding]], list[str]]:
+    index = rename_scopes.index_modules(MODULES)
+    return rename_scopes.resolve_entries(index, _py_map(*entries))
 
 
 class PyIndexTest(unittest.TestCase):
     """The Python proof's index and the resolution of each py[] entry (design note §1.2's py[].object, §3.3)."""
 
     def test_module_names(self) -> None:
-        self.assertEqual(renamecheck.module_of_path("gate/bench/mutate.py"), "gate.bench.mutate")
-        self.assertEqual(renamecheck.module_of_path("gate/bench/__init__.py"), "gate.bench")
-        index = renamecheck.index_modules({"pkg/__init__.py": "", "pkg/a.py": "", "notes.txt": "x"})
+        self.assertEqual(rename_scopes.module_of_path("gate/bench/mutate.py"), "gate.bench.mutate")
+        self.assertEqual(rename_scopes.module_of_path("gate/bench/__init__.py"), "gate.bench")
+        index = rename_scopes.index_modules({"pkg/__init__.py": "", "pkg/a.py": "", "notes.txt": "x"})
         self.assertEqual(sorted(index), ["pkg", "pkg.a"])
 
     def test_module_level_name_resolves(self) -> None:
@@ -325,9 +325,9 @@ class PyIndexTest(unittest.TestCase):
         self.assertEqual(
             got,
             [
-                (0, renamecheck.Binding("gate.zz.sort", (), "LIMIT")),
-                (1, renamecheck.Binding("gate.zz.sort", (), "Box")),
-                (2, renamecheck.Binding("gate.zz.sort", (), "tail")),
+                (0, rename_scopes.Binding("gate.zz.sort", (), "LIMIT")),
+                (1, rename_scopes.Binding("gate.zz.sort", (), "Box")),
+                (2, rename_scopes.Binding("gate.zz.sort", (), "tail")),
             ],
         )
 
@@ -341,7 +341,7 @@ class PyIndexTest(unittest.TestCase):
         self.assertEqual(refused, [])
         self.assertEqual(
             [b for _, b in got],
-            [renamecheck.Binding("gate.zz.sort", ("Box",), n) for n in ("size", "label", "put", "held")],
+            [rename_scopes.Binding("gate.zz.sort", ("Box",), n) for n in ("size", "label", "put", "held")],
         )
 
     def test_nested_def_resolves(self) -> None:
@@ -354,16 +354,16 @@ class PyIndexTest(unittest.TestCase):
         self.assertEqual(
             [b for _, b in got],
             [
-                renamecheck.Binding("gate.zz.sort", ("outer",), "inner"),
-                renamecheck.Binding("gate.zz.sort", ("outer",), "Local"),
-                renamecheck.Binding("gate.zz.sort", ("Box", "put"), "what", 0),
+                rename_scopes.Binding("gate.zz.sort", ("outer",), "inner"),
+                rename_scopes.Binding("gate.zz.sort", ("outer",), "Local"),
+                rename_scopes.Binding("gate.zz.sort", ("Box", "put"), "what", 0),
             ],
         )
 
     def test_list_comprehension_local_is_the_functions_local_is_equal(self) -> None:
         got, refused = _resolve(("gate.zz.sort", "comp#x", "n"))
         self.assertEqual(refused, [])
-        self.assertEqual(got, [(0, renamecheck.Binding("gate.zz.sort", ("comp",), "x", 0))])
+        self.assertEqual(got, [(0, rename_scopes.Binding("gate.zz.sort", ("comp",), "x", 0))])
 
     def test_generator_local_by_ordinal_is_equal(self) -> None:
         got, refused = _resolve(("gate.zz.sort", "gen#x@2", "n"), ("gate.zz.sort", "twice#x@2", "m"))
@@ -371,8 +371,8 @@ class PyIndexTest(unittest.TestCase):
         self.assertEqual(
             [b for _, b in got],
             [
-                renamecheck.Binding("gate.zz.sort", ("gen",), "x", 1),
-                renamecheck.Binding("gate.zz.sort", ("twice",), "x", 2),
+                rename_scopes.Binding("gate.zz.sort", ("gen",), "x", 1),
+                rename_scopes.Binding("gate.zz.sort", ("twice",), "x", 2),
             ],
         )
 
@@ -391,7 +391,7 @@ class PyIndexTest(unittest.TestCase):
 
     def test_lambda_parameter_by_ordinal_is_refused(self) -> None:
         got, refused = _resolve(("gate.zz.sort", "lam_and_local#x@2", "n"), ("gate.zz.sort", "lam_and_local#x@1", "m"))
-        self.assertEqual(got, [(1, renamecheck.Binding("gate.zz.sort", ("lam_and_local",), "x", 0))])
+        self.assertEqual(got, [(1, rename_scopes.Binding("gate.zz.sort", ("lam_and_local",), "x", 0))])
         self.assertEqual(
             refused,
             [
@@ -431,27 +431,27 @@ class PyIndexTest(unittest.TestCase):
     def test_module_renaming_row_uses_before_module_name_is_equal(self) -> None:
         got, refused = _resolve(("gate.zz.sort", "Box", "Crate"))
         self.assertEqual(refused, [])
-        self.assertEqual(got, [(0, renamecheck.Binding("gate.zz.sort", (), "Box"))])
+        self.assertEqual(got, [(0, rename_scopes.Binding("gate.zz.sort", (), "Box"))])
 
     def test_keys_count_new_spellings(self) -> None:
-        index = renamecheck.index_modules(MODULES)
-        twice_g = renamecheck.Binding("gate.zz.sort", ("twice",), "x", 1)
-        twice_h = renamecheck.Binding("gate.zz.sort", ("twice",), "x", 2)
-        put_what = renamecheck.Binding("gate.zz.sort", ("Box", "put"), "what", 0)
-        box = renamecheck.Binding("gate.zz.sort", (), "Box")
-        put = renamecheck.Binding("gate.zz.sort", ("Box",), "put")
+        index = rename_scopes.index_modules(MODULES)
+        twice_g = rename_scopes.Binding("gate.zz.sort", ("twice",), "x", 1)
+        twice_h = rename_scopes.Binding("gate.zz.sort", ("twice",), "x", 2)
+        put_what = rename_scopes.Binding("gate.zz.sort", ("Box", "put"), "what", 0)
+        box = rename_scopes.Binding("gate.zz.sort", (), "Box")
+        put = rename_scopes.Binding("gate.zz.sort", ("Box",), "put")
         # The after side: no spellings; each generator is its own binding scope of x.
-        self.assertEqual(renamecheck.binding_key(index, twice_g, {}), "gate.zz.sort:twice#x@1")
-        self.assertEqual(renamecheck.binding_key(index, twice_h, {}), "gate.zz.sort:twice#x@2")
-        self.assertEqual(renamecheck.binding_key(index, box, {}), "gate.zz.sort:Box")
-        self.assertEqual(renamecheck.binding_key(index, put, {}), "gate.zz.sort:Box.put")
-        self.assertEqual(renamecheck.binding_key(index, put_what, {}), "gate.zz.sort:Box.put#what@1")
+        self.assertEqual(rename_scopes.binding_key(index, twice_g, {}), "gate.zz.sort:twice#x@1")
+        self.assertEqual(rename_scopes.binding_key(index, twice_h, {}), "gate.zz.sort:twice#x@2")
+        self.assertEqual(rename_scopes.binding_key(index, box, {}), "gate.zz.sort:Box")
+        self.assertEqual(rename_scopes.binding_key(index, put, {}), "gate.zz.sort:Box.put")
+        self.assertEqual(rename_scopes.binding_key(index, put_what, {}), "gate.zz.sort:Box.put#what@1")
         # The first generator's x renamed to y: the second is now the first binding scope of x.
         spellings = {twice_g: "y", box: "Crate", put: "store"}
-        self.assertEqual(renamecheck.binding_key(index, twice_g, spellings), "gate.zz.sort:twice#y@1")
-        self.assertEqual(renamecheck.binding_key(index, twice_h, spellings), "gate.zz.sort:twice#x@1")
-        self.assertEqual(renamecheck.binding_key(index, put_what, spellings), "gate.zz.sort:Crate.store#what@1")
-        self.assertEqual(renamecheck.binding_key(index, put, spellings), "gate.zz.sort:Crate.store")
+        self.assertEqual(rename_scopes.binding_key(index, twice_g, spellings), "gate.zz.sort:twice#y@1")
+        self.assertEqual(rename_scopes.binding_key(index, twice_h, spellings), "gate.zz.sort:twice#x@1")
+        self.assertEqual(rename_scopes.binding_key(index, put_what, spellings), "gate.zz.sort:Crate.store#what@1")
+        self.assertEqual(rename_scopes.binding_key(index, put, spellings), "gate.zz.sort:Crate.store")
 
 
 REFS_MODULE = "gate.zz.refs"
@@ -466,23 +466,23 @@ def _references_on(source: str, text: str, module: str = REFS_MODULE) -> list[tu
     """Each resolved Name or Attribute on the first line containing text, as (its source, its target), in source
     order (a Name before the Attribute that starts with it)."""
     sources = {**MODULES, "gate/zz/refs.py": source} if module == REFS_MODULE else MODULES
-    index = renamecheck.index_modules(sources)
-    found = renamecheck.references(index, module)
+    index = rename_scopes.index_modules(sources)
+    found = rename_scopes.references(index, module)
     line = _line_of(source, text)
     nodes = sorted((n for n in found if n.lineno == line), key=lambda n: (n.col_offset, n.end_col_offset))
     return [(ast.unparse(n), found[n]) for n in nodes]
 
 
-def _local(scope: tuple[str, ...], name: str, holder: int = 0) -> renamecheck.Binding:
-    return renamecheck.Binding(REFS_MODULE, scope, name, holder)
+def _local(scope: tuple[str, ...], name: str, holder: int = 0) -> rename_scopes.Binding:
+    return rename_scopes.Binding(REFS_MODULE, scope, name, holder)
 
 
-def _member(scope: tuple[str, ...], name: str) -> renamecheck.Binding:
-    return renamecheck.Binding(REFS_MODULE, scope, name)
+def _member(scope: tuple[str, ...], name: str) -> rename_scopes.Binding:
+    return rename_scopes.Binding(REFS_MODULE, scope, name)
 
 
-MUTATE = renamecheck.RepoModule("gate.bench.mutate")
-MUTATE_TAIL = renamecheck.Binding("gate.bench.mutate", (), "tail")
+MUTATE = rename_scopes.RepoModule("gate.bench.mutate")
+MUTATE_TAIL = rename_scopes.Binding("gate.bench.mutate", (), "tail")
 
 
 class PyReferencesTest(unittest.TestCase):
@@ -497,12 +497,12 @@ class PyReferencesTest(unittest.TestCase):
                 ("mutate_alias", MUTATE),
                 ("mutate", MUTATE),
                 ("tail", MUTATE_TAIL),
-                ("json", renamecheck.Unresolved("json", "external")),
-                ("LIMIT", renamecheck.Binding("gate.zz.sort", (), "LIMIT")),
+                ("json", rename_scopes.Unresolved("json", "external")),
+                ("LIMIT", rename_scopes.Binding("gate.zz.sort", (), "LIMIT")),
             ],
         )
         source = "import gate.bench.mutate\n\n\ndef use():\n    return gate\n"
-        self.assertEqual(_references_on(source, "return gate"), [("gate", renamecheck.RepoModule("gate"))])
+        self.assertEqual(_references_on(source, "return gate"), [("gate", rename_scopes.RepoModule("gate"))])
 
     def test_module_attribute_resolves_through_import(self) -> None:
         source = (
@@ -618,7 +618,7 @@ class PyReferencesTest(unittest.TestCase):
         self.assertEqual(
             _references_on(source, "return list("),
             [
-                ("list", renamecheck.Unresolved("list", "builtin")),
+                ("list", rename_scopes.Unresolved("list", "builtin")),
                 ("row", generator_row),
                 ("row", generator_row),
                 ("kept", _local(("pick",), "kept")),
@@ -637,10 +637,10 @@ class PyReferencesTest(unittest.TestCase):
         self.assertEqual(
             _references_on(source, "return len("),
             [
-                ("len", renamecheck.Unresolved("len", "builtin")),
-                ("json", renamecheck.Unresolved("json", "external")),
-                ("ospath", renamecheck.Unresolved("ospath", "external")),
-                ("undefined_name", renamecheck.Unresolved("undefined_name", "unbound")),
+                ("len", rename_scopes.Unresolved("len", "builtin")),
+                ("json", rename_scopes.Unresolved("json", "external")),
+                ("ospath", rename_scopes.Unresolved("ospath", "external")),
+                ("undefined_name", rename_scopes.Unresolved("undefined_name", "unbound")),
             ],
         )
 
@@ -658,7 +658,7 @@ class PyReferencesTest(unittest.TestCase):
             "\n"
             "LIMIT = 1\n"
         )
-        parameter = renamecheck.Unresolved("T", "type parameter")
+        parameter = rename_scopes.Unresolved("T", "type parameter")
         self.assertEqual(
             _references_on(source, "def until["), [("T", parameter), ("LIMIT", _member((), "LIMIT")), ("T", parameter)]
         )
@@ -666,9 +666,9 @@ class PyReferencesTest(unittest.TestCase):
             _references_on(source, "return state, cap_s"),
             [("state", _local(("until",), "state")), ("cap_s", _local(("until",), "cap_s"))],
         )
-        box = renamecheck.Unresolved("K", "type parameter")
+        box = rename_scopes.Unresolved("K", "type parameter")
         self.assertEqual(
-            _references_on(source, "class Box["), [("list", renamecheck.Unresolved("list", "builtin")), ("K", box)]
+            _references_on(source, "class Box["), [("list", rename_scopes.Unresolved("list", "builtin")), ("K", box)]
         )
         self.assertEqual(_references_on(source, "def get("), [("K", box)])
         self.assertEqual(_references_on(source, "return self"), [("self", _local(("Box", "get"), "self"))])
@@ -694,9 +694,9 @@ class PyReferencesTest(unittest.TestCase):
             "    total = 1\n"
             "    return total\n"
         )
-        index = renamecheck.index_modules({**MODULES, "gate/zz/refs.py": source})
+        index = rename_scopes.index_modules({**MODULES, "gate/zz/refs.py": source})
         rmap = _py_map((REFS_MODULE, "Box.x#value", "v"), (REFS_MODULE, "once#total", "t"))
-        got, refused = renamecheck.resolve_entries(index, rmap)
+        got, refused = rename_scopes.resolve_entries(index, rmap)
         self.assertEqual(got, [])
         self.assertEqual(
             refused,

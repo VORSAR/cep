@@ -8,7 +8,7 @@ import importlib
 import unittest
 from unittest import mock
 
-from gate.bench import rename_lookups, rename_members, renamecheck
+from gate.bench import rename_lookups, rename_map, rename_members, rename_scopes, renamecheck
 
 MODULE = "gate.canary.members"
 PATH = "gate/canary/members.py"
@@ -19,9 +19,9 @@ def _line_of(source: str, text: str) -> int:
     return next(n for n, line in enumerate(source.splitlines(), 1) if text in line)
 
 
-def _py_map(*entries: tuple[str, str]) -> renamecheck.RenameMap:
+def _py_map(*entries: tuple[str, str]) -> rename_map.RenameMap:
     """A map of py[] entries of MODULE (object, to)."""
-    return renamecheck.load_map(
+    return rename_map.load_map(
         "test",
         (
             '{"schema":1,"commit":"refactor: names","py":['
@@ -33,9 +33,9 @@ def _py_map(*entries: tuple[str, str]) -> renamecheck.RenameMap:
 
 def _member_refusals(source: str, *entries: tuple[str, str]) -> tuple[list[str], list[str]]:
     """member_refusals over one module, every entry resolved first."""
-    index = renamecheck.index_modules({PATH: source})
+    index = rename_scopes.index_modules({PATH: source})
     rmap = _py_map(*entries)
-    resolved, refused = renamecheck.resolve_entries(index, rmap)
+    resolved, refused = rename_scopes.resolve_entries(index, rmap)
     if refused:
         raise AssertionError(f"entries not resolved: {refused}")
     return rename_members.member_refusals(index, rmap, resolved)
@@ -43,8 +43,8 @@ def _member_refusals(source: str, *entries: tuple[str, str]) -> tuple[list[str],
 
 def _refusals_over(sources: dict[str, str], *entries: tuple[str, str, str]) -> tuple[list[str], list[str]]:
     """member_refusals over several modules (path to source), each entry (module, object, to) resolved first."""
-    index = renamecheck.index_modules(sources)
-    rmap = renamecheck.load_map(
+    index = rename_scopes.index_modules(sources)
+    rmap = rename_map.load_map(
         "test",
         (
             '{"schema":1,"commit":"refactor: names","py":['
@@ -52,7 +52,7 @@ def _refusals_over(sources: dict[str, str], *entries: tuple[str, str, str]) -> t
             + "]}"
         ).encode(),
     )
-    resolved, refused = renamecheck.resolve_entries(index, rmap)
+    resolved, refused = rename_scopes.resolve_entries(index, rmap)
     if refused:
         raise AssertionError(f"entries not resolved: {refused}")
     return rename_members.member_refusals(index, rmap, resolved)
@@ -60,8 +60,8 @@ def _refusals_over(sources: dict[str, str], *entries: tuple[str, str, str]) -> t
 
 def _references_on(source: str, text: str) -> list[tuple[str, object]]:
     """Each resolved Name or Attribute on the first line containing text, as (its source, its target)."""
-    index = renamecheck.index_modules({PATH: source})
-    found = renamecheck.references(index, MODULE)
+    index = rename_scopes.index_modules({PATH: source})
+    found = rename_scopes.references(index, MODULE)
     line = _line_of(source, text)
     nodes = sorted((n for n in found if n.lineno == line), key=lambda n: (n.col_offset, n.end_col_offset))
     return [(ast.unparse(n), found[n]) for n in nodes]
@@ -89,8 +89,8 @@ class Child(Base):
 """
 
 
-def _member(scope: tuple[str, ...], name: str) -> renamecheck.Binding:
-    return renamecheck.Binding(MODULE, scope, name)
+def _member(scope: tuple[str, ...], name: str) -> rename_scopes.Binding:
+    return rename_scopes.Binding(MODULE, scope, name)
 
 
 class AttributeTest(unittest.TestCase):
@@ -98,7 +98,7 @@ class AttributeTest(unittest.TestCase):
     else ?.attr."""
 
     def test_attribute_resolves_through_self_and_mro(self) -> None:
-        receiver = renamecheck.Binding(MODULE, ("Child", "size"), "self", 0)
+        receiver = rename_scopes.Binding(MODULE, ("Child", "size"), "self", 0)
         self.assertEqual(
             _references_on(HIERARCHY, "return self.tidy(), Child.LIMIT"),
             [
@@ -109,21 +109,21 @@ class AttributeTest(unittest.TestCase):
                 ("self", receiver),
                 ("self.level", _member(("Child",), "level")),
                 ("self", receiver),
-                ("self.nothing", renamecheck.Unresolved("nothing", "attribute")),
-                ("other", renamecheck.Unresolved("other", "unbound")),
-                ("other.tidy", renamecheck.Unresolved("tidy", "attribute")),
+                ("self.nothing", rename_scopes.Unresolved("nothing", "attribute")),
+                ("other", rename_scopes.Unresolved("other", "unbound")),
+                ("other.tidy", rename_scopes.Unresolved("tidy", "attribute")),
             ],
         )
         self.assertEqual(
             _references_on(HIERARCHY, "return cls.LIMIT"),
             [
-                ("cls", renamecheck.Binding(MODULE, ("Base", "make"), "cls", 0)),
+                ("cls", rename_scopes.Binding(MODULE, ("Base", "make"), "cls", 0)),
                 ("cls.LIMIT", _member(("Base",), "LIMIT")),
             ],
         )
         self.assertEqual(
             _references_on(HIERARCHY, "return Child().tidy"),
-            [("Child", _member((), "Child")), ("Child().tidy", renamecheck.Unresolved("tidy", "attribute"))],
+            [("Child", _member((), "Child")), ("Child().tidy", rename_scopes.Unresolved("tidy", "attribute"))],
         )
 
 
@@ -850,7 +850,7 @@ RENAMED_OBJECTS = {
 
 def _compare(before: dict[str, str], after: dict[str, str], *entries: tuple[str, str, str]) -> renamecheck.Verdict:
     """renamecheck.compare over in-memory modules, changed = every path that differs."""
-    rmap = renamecheck.load_map(
+    rmap = rename_map.load_map(
         "test",
         (
             '{"schema":1,"commit":"refactor: names","py":['

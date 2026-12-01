@@ -6,7 +6,7 @@ set). Expected values written by hand from FIX-ROUND.md's texts."""
 import json
 import unittest
 
-from gate.bench import rename_scan, renamecheck
+from gate.bench import rename_map, rename_scan, rename_scopes
 
 SMELLS = "gate/zz/lint.py"
 KEY_ENTRY = {"module": "gate.zz.lint", "object": "key", "to": "finding_key"}
@@ -25,9 +25,9 @@ def scan(
     sources: dict[str, str], before_texts: dict[str, str], after_texts: dict[str, str], **lists: object
 ) -> list[str]:
     """The scan's refused list for one map over the given sides."""
-    rmap = renamecheck.load_map("m.json", json.dumps({"schema": 1, "commit": "c", **lists}).encode())
-    index = renamecheck.index_modules(sources)
-    resolved, refused = renamecheck.resolve_entries(index, rmap)
+    rmap = rename_map.load_map("m.json", json.dumps({"schema": 1, "commit": "c", **lists}).encode())
+    index = rename_scopes.index_modules(sources)
+    resolved, refused = rename_scopes.resolve_entries(index, rmap)
     if refused:
         raise AssertionError(refused)
     return rename_scan.scan_refusals(index, before_texts, after_texts, rmap, resolved)[0]
