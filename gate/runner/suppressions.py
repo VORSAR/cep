@@ -413,7 +413,7 @@ def check(directives: Iterable[Directive], ctx: allowlists.EntryContext, enabled
     return out
 
 
-def scoped(path: str) -> str:
+def language_of(path: str) -> str:
     """ "go" or "py" for a file whose exemptions are read (tracked `*.go`; `gate/**/*.py` and `.githooks/*`, DA-L1),
     else ""."""
     if path.endswith(".go"):
@@ -424,8 +424,8 @@ def scoped(path: str) -> str:
 
 
 def read(path: str, source: str) -> tuple[list[Directive], list[str]]:
-    """The file's directives or markers, and its faults, by `scoped`; ([], []) for a file out of scope."""
-    match scoped(path):
+    """The file's directives or markers, and its faults, by `language_of`; ([], []) for a file out of scope."""
+    match language_of(path):
         case "go":
             directives, faults = go_directives(path, source)
             foreign, refused = go_foreign(path, source)

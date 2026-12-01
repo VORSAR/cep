@@ -31,7 +31,8 @@ HEAD_IS_MAIN = "LAW Δ: HEAD is main — read the PR run"
 # A parser crash is a named failure, never a pass; `law.delta` itself never raises, so this is the defensive net.
 PARSER_CRASHES = (ArithmeticError, AssertionError, AttributeError, LookupError, RuntimeError, TypeError, ValueError)
 LISTS = "tools/allowlists/"
-IN_CODE_PATHSPECS = (":(glob)**/*.go", ":(glob)gate/**/*.py", ":(glob).githooks/*")  # suppressions.scoped, as pathspecs
+# suppressions.language_of, as pathspecs
+IN_CODE_PATHSPECS = (":(glob)**/*.go", ":(glob)gate/**/*.py", ":(glob).githooks/*")
 
 
 def today() -> date:
@@ -44,7 +45,9 @@ def exemptions_at(rev: str) -> tuple[list[suppressions.Directive], list[str]]:
     files that could not be read there, said on the line (CA-L1)."""
     found: list[suppressions.Directive] = []
     unreadable: list[str] = []
-    paths = sorted(p for p in git.grep_files(rev, suppressions.PREFILTER, IN_CODE_PATHSPECS) if suppressions.scoped(p))
+    paths = sorted(
+        p for p in git.grep_files(rev, suppressions.PREFILTER, IN_CODE_PATHSPECS) if suppressions.language_of(p)
+    )
     texts = git.read_blobs(rev, paths)  # one process for every file (FX-4)
     for path in paths:
         text = texts[path]
