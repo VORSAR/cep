@@ -919,27 +919,29 @@
       "id": "G10-16-a",
       "from": "docs/sprints/s1-1c-7-plants/CD1-parser-K1.json#0",
       "file": "internal/parser/parseerror.go",
-      "find": "return mk(name, \"E-SYN-001\", Position{Line: 1, Column: 1}, err.Error())",
+      "find": "return newError(name, \"E-SYN-001\", Position{Line: 1, Column: 1}, err.Error())",
       "replace": "return &Error{Name: name, Code: \"E-SYN-001\", Line: 1, Col: 1, Msg: err.Error()}",
       "test": "TestParseErrorContract",
       "subtest": "E-SYN-001/not a participle error",
       "pkg": "internal/parser",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "the plant from docs/sprints/s1-1c-7-plants/CD1-parser-K1.json#0"
+      "guards": "the plant from docs/sprints/s1-1c-7-plants/CD1-parser-K1.json#0",
+      "reanchored": true
     },
     {
       "id": "G10-16-b",
       "from": "docs/sprints/s1-1c-7-plants/CD1-parser-K1.json#1",
       "file": "internal/parser/parse.go",
-      "find": "return mk(name, \"E-SYN-001\", Position{Line: 1, Column: 1}, err.Error())",
+      "find": "return newError(name, \"E-SYN-001\", Position{Line: 1, Column: 1}, err.Error())",
       "replace": "return &Error{Name: name, Code: \"E-SYN-001\", Line: 1, Col: 1, Msg: err.Error()}",
       "test": "TestParseErrorContract",
       "subtest": "E-SYN-001/not a participle error from the lexer",
       "pkg": "internal/parser",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "the plant from docs/sprints/s1-1c-7-plants/CD1-parser-K1.json#1"
+      "guards": "the plant from docs/sprints/s1-1c-7-plants/CD1-parser-K1.json#1",
+      "reanchored": true
     },
     {
       "id": "g10-15-revert",
@@ -2656,13 +2658,14 @@
       "id": "PR3Q-21",
       "from": "docs/sprints/s1-1c-7-plants/PR3-fixb-parser.json#0",
       "file": "internal/parser/parse.go",
-      "find": "return mk(name, \"E-SYN-001\", Position{Line: 1, Column: 1}, err.Error())",
-      "replace": "return mk(\"\", \"E-SYN-001\", Position{Line: 1, Column: 1}, err.Error())",
+      "find": "return newError(name, \"E-SYN-001\", Position{Line: 1, Column: 1}, err.Error())",
+      "replace": "return newError(\"\", \"E-SYN-001\", Position{Line: 1, Column: 1}, err.Error())",
       "test": "TestParseErrorContract",
       "pkg": "internal/parser",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "the plant from docs/sprints/s1-1c-7-plants/PR3-fixb-parser.json#0"
+      "guards": "the plant from docs/sprints/s1-1c-7-plants/PR3-fixb-parser.json#0",
+      "reanchored": true
     },
     {
       "id": "PR3Q-20a",

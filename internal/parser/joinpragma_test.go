@@ -22,7 +22,7 @@ func jpTok(typ, value string, off int) Token {
 func jpShape(toks []Token) []string {
 	out := make([]string, 0, len(toks))
 	for _, t := range toks {
-		out = append(out, typeName(t.Type)+":"+t.Value)
+		out = append(out, tokenTypeName(t.Type)+":"+t.Value)
 	}
 	return out
 }
