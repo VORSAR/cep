@@ -120,7 +120,7 @@ func (sh *shard) run(r *Runtime) {
 		}
 		select {
 		case m := <-sh.mailbox:
-			sh.process(m)
+			sh.applyMessage(m)
 		case ho <- handoff{shard: sh.id, items: sh.outbox}:
 			sh.outbox = nil
 		case <-r.stopped:
@@ -129,10 +129,10 @@ func (sh *shard) run(r *Runtime) {
 	}
 }
 
-// process is design §4's shard step: apply, walk the on-arrival rules offered, offer, then walk every rule of the app
-// with the message's snapshot (design s3-2b-1 v2 §3). An on-arrival rule's clock takes only its stream's admission
-// watermark, and a drain's or the end's advances (owner D1 of S3.2b-1).
-func (sh *shard) process(m message) {
+// applyMessage applies one message (design §4): apply, walk the on-arrival rules offered, offer, then walk every rule
+// of the app with the message's snapshot (design s3-2b-1 v2 §3). An on-arrival rule's clock takes only its stream's
+// admission watermark, and a drain's or the end's advances (owner D1 of S3.2b-1).
+func (sh *shard) applyMessage(m message) {
 	defer sh.foldBursts()
 	switch m.kind {
 	case mStats:

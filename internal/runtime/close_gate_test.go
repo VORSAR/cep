@@ -198,7 +198,7 @@ func TestInflightGateRefusesAfterClose(t *testing.T) {
 
 // B2, A1: Close behind a router that waits on a blocked sink (a Write that ignores its context) returns its ctx's
 // error at its deadline. A guard today (Close's drain is bounded by its ctx); red against a barrier awaited through
-// requestQueued, which waits whatever ctx does.
+// requestCommitted, which waits whatever ctx does.
 func TestCloseReturnsAtDeadlineBehindABlockedSink(t *testing.T) {
 	ctx := cgCtx(t)
 	r := cgRuntime(t)

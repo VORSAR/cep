@@ -1148,13 +1148,14 @@
       "id": "g2-112",
       "from": "docs/sprints/s1-1c-7-plants/E1-C2.json#0",
       "file": "internal/runtime/lifecycle.go",
-      "find": "\trep, err := r.requestQueued(ctx, item{kind: iAdd, add: &app})\n\tif err != nil {\n\t\treturn 0, err\n\t}",
-      "replace": "\trep, err := r.requestQueued(ctx, item{kind: iAdd, add: &app})\n\tif err != nil {\n\t\treturn 0, nil\n\t}",
+      "find": "\trep, err := r.requestCommitted(ctx, item{kind: iAdd, add: &app})\n\tif err != nil {\n\t\treturn 0, err\n\t}",
+      "replace": "\trep, err := r.requestCommitted(ctx, item{kind: iAdd, add: &app})\n\tif err != nil {\n\t\treturn 0, nil\n\t}",
       "test": "TestBreakitAddAfterAClosedDeadlineIsNotLeftInstalled",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "G2-112 K2a: the released Add's error dropped (nil instead of ErrClosed)"
+      "guards": "G2-112 K2a: the released Add's error dropped (nil instead of ErrClosed)",
+      "reanchored": true
     },
     {
       "id": "g2-116",

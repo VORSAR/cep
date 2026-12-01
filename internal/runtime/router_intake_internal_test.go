@@ -332,7 +332,7 @@ func TestShardAcksADrainForAFreedSlot(t *testing.T) {
 	w := igNew(t, 1)
 	sh := w.r.shards[0]
 	sh.uninstall(0)
-	sh.process(message{kind: mDrain, app: 0, token: 7, admStream: -1, final: true,
+	sh.applyMessage(message{kind: mDrain, app: 0, token: 7, admStream: -1, final: true,
 		adv: []clock.WMAdvance{{StreamID: 0, Contribution: cgT0, Moved: true}}})
 	if len(sh.outbox) != 1 || sh.outbox[0].kind != oAck || sh.outbox[0].token != 7 || sh.outbox[0].pending != 0 {
 		t.Fatalf("a drain for a freed slot: outbox %+v; want one ack of token 7, nothing pending", sh.outbox)
@@ -345,18 +345,18 @@ func TestShardSkipsAWalkForAFreedSlot(t *testing.T) {
 	w := igNew(t, 1)
 	sh := w.r.shards[0]
 	sh.uninstall(0)
-	sh.process(message{kind: mWalk, app: 0, admStream: 0, adm: cgT0, ev: cgEv(1), offers: []offer{{rule: 0}},
+	sh.applyMessage(message{kind: mWalk, app: 0, admStream: 0, adm: cgT0, ev: cgEv(1), offers: []offer{{rule: 0}},
 		adv: []clock.WMAdvance{{StreamID: 0, Contribution: cgT0, Moved: true}}})
 	if len(sh.outbox) != 0 {
 		t.Fatalf("a walk for a freed slot: outbox %+v; want nothing", sh.outbox)
 	}
-	sh.process(message{kind: mDrain, app: 0, token: 3, admStream: -1}) // the witness: the slot is still answered
+	sh.applyMessage(message{kind: mDrain, app: 0, token: 3, admStream: -1}) // the witness: the slot is still answered
 	if len(sh.outbox) != 1 || sh.outbox[0].token != 3 {
 		t.Fatalf("the drain after the walk: outbox %+v; want its ack", sh.outbox)
 	}
 }
 
-// A walk's advances reach a rule unless it is on-arrival and the message is not final (process's !arrival || final).
+// A walk's advances reach a rule unless it is on-arrival and the message is not final (applyMessage's !arrival || final).
 func TestShardAppliesAWalksAdvancesByTheRulesKind(t *testing.T) {
 	t.Parallel()
 	c := cgT0 + 5_000
@@ -371,7 +371,7 @@ func TestShardAppliesAWalksAdvancesByTheRulesKind(t *testing.T) {
 			t.Parallel()
 			w := igBuild(t, 1, 1, func(app *App) { app.Rules[0].OnArrival = row.onArrival })
 			sh := w.r.shards[0]
-			sh.process(message{kind: mWalk, app: 0, admStream: -1, final: row.final,
+			sh.applyMessage(message{kind: mWalk, app: 0, admStream: -1, final: row.final,
 				adv: []clock.WMAdvance{{StreamID: 0, Contribution: c, Moved: true}}})
 			if got := sh.rules[0][0].Clock() == c; got != row.want {
 				t.Fatalf("the rule's clock %d after an advance to %d; want applied %v", sh.rules[0][0].Clock(), c, row.want)
@@ -396,7 +396,7 @@ func TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue(t *testing.T) {
 			t.Parallel()
 			w := igNew(t, 1)
 			sh := w.r.shards[0]
-			sh.process(message{kind: mWalk, app: 0, admStream: row.stream, adm: row.adm})
+			sh.applyMessage(message{kind: mWalk, app: 0, admStream: row.stream, adm: row.adm})
 			if got := sh.rules[0][0].Clock() == c; got != row.want {
 				t.Fatalf("the on-arrival rule's clock %d after admission %d of stream %d; want applied %v",
 					sh.rules[0][0].Clock(), row.adm, row.stream, row.want)
@@ -509,13 +509,13 @@ func TestShardAppliesAnAdmissionOnlyToOnArrivalRules(t *testing.T) {
 	c := cgT0 + 5_000
 	w := igBuild(t, 1, 1, func(app *App) { app.Rules[0].OnArrival = false })
 	sh := w.r.shards[0]
-	sh.process(message{kind: mWalk, app: 0, admStream: 0, adm: c})
+	sh.applyMessage(message{kind: mWalk, app: 0, admStream: 0, adm: c})
 	if sh.rules[0][0].Clock() == c {
 		t.Fatalf("a rule that is not on-arrival took admission %d; want it ignored", c)
 	}
 }
 
-// broadcast's messages carry no admission (admStream -1), so process applies none: a zero admStream would be stream
+// broadcast's messages carry no admission (admStream -1), so applyMessage applies none: a zero admStream would be stream
 // 0's admission at 0 (a message's adm is 0 unless set), which the on-arrival rule's clock would take. Reached only
 // through broadcast's callers, never called directly (so broadcast's signature is free to change): ingest's iTick
 // (tickApp) and iDrain (drainApp) here, and Sync.End in TestSyncEndBroadcastsAWalkWithNoAdmission, at 4 shards, each
@@ -548,7 +548,7 @@ func TestBroadcastCarriesNoAdmission(t *testing.T) {
 					t.Errorf("a %s's message to shard %d: %+v; want kind %d of app 0, final %v, advances %v and "+
 						"admStream -1", name, sid, m, c.kind, c.final, c.adv)
 				}
-				w.r.shards[sid].process(m)
+				w.r.shards[sid].applyMessage(m)
 			}
 			w.rt.ingest(c.it)
 			if !slices.Equal(got, []int{0, 1, 2, 3}) { // the witness: the caller broadcast once to every shard
@@ -659,7 +659,7 @@ func TestShardPurgesADueKeyBeforeItsNextEvent(t *testing.T) {
 		if !ok {
 			t.Fatal("the fixture's key")
 		}
-		sh.process(message{kind: mWalk, app: 0, admStream: 0, adm: ev.Ts, ev: ev, offers: []offer{{rule: 0, key: key}}})
+		sh.applyMessage(message{kind: mWalk, app: 0, admStream: 0, adm: ev.Ts, ev: ev, offers: []offer{{rule: 0, key: key}}})
 	}
 	walk(0)
 	rule := sh.rules[0][0]

@@ -120,7 +120,7 @@ func TestShardProcessAllocations(t *testing.T) {
 		}
 		offers[0] = offer{rule: 0, key: key}
 		adv[0] = clock.WMAdvance{StreamID: 0, Contribution: ev.Ts, Moved: true}
-		sh.process(message{kind: mWalk, app: 0, adv: adv, admStream: 0, adm: ev.Ts, ev: ev, offers: offers})
+		sh.applyMessage(message{kind: mWalk, app: 0, adv: adv, admStream: 0, adm: ev.Ts, ev: ev, offers: offers})
 	}
 	for range hpWarm {
 		step()

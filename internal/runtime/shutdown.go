@@ -25,7 +25,7 @@ func (r *Runtime) Remove(ctx context.Context, app AppID) error {
 	case phaseRemoved:
 		return ErrRemoved
 	}
-	rep, err := r.requestQueued(ctx, item{kind: iRemove, app: app}) // the router refuses a second removal (break-it B1)
+	rep, err := r.requestCommitted(ctx, item{kind: iRemove, app: app}) // the router refuses a second removal (break-it B1)
 	if err != nil {
 		return err
 	}

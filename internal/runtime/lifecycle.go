@@ -51,18 +51,18 @@ func (r *Runtime) Add(ctx context.Context, app App) (AppID, error) {
 	if err := validateApp(len(r.appList()), &app); err != nil {
 		return 0, err
 	}
-	rep, err := r.requestQueued(ctx, item{kind: iAdd, add: &app})
+	rep, err := r.requestCommitted(ctx, item{kind: iAdd, add: &app})
 	if err != nil {
 		return 0, err
 	}
 	return rep.id, nil
 }
 
-// requestQueued is request for an item whose effect must reach its caller: ctx bounds the wait for the intake only;
+// requestCommitted is request for an item whose effect must reach its caller: ctx bounds the wait for the intake only;
 // once the item is queued the router's answer is awaited whatever ctx does (review S2: an Add or Remove whose ctx
 // ended after queuing would otherwise leave an app its caller cannot see). The router always answers; Close
 // unblocks the wait.
-func (r *Runtime) requestQueued(ctx context.Context, it item) (reply, error) {
+func (r *Runtime) requestCommitted(ctx context.Context, it item) (reply, error) {
 	it.reply = make(chan reply, 1)
 	if err := r.enqueue(ctx, it); err != nil {
 		return reply{}, err
@@ -94,7 +94,7 @@ func (r *Runtime) Activate(ctx context.Context, app AppID) error {
 	if err := activationRefusal(appPhase(a.phase.Load())); err != nil {
 		return err
 	}
-	if _, err := r.requestQueued(ctx, item{kind: iActivate, app: app}); err != nil {
+	if _, err := r.requestCommitted(ctx, item{kind: iActivate, app: app}); err != nil {
 		return err
 	}
 	if r.activateHold != nil { // the package's tests only
