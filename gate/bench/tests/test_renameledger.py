@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from collections.abc import Sequence
 
-from gate.bench import gorun, renameledger
+from gate.bench import gorun, renamecheck, renameledger
 
 GO_MOD = "module github.com/vorsar/cep\n\ngo 1.27\n"
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -865,6 +865,34 @@ class Committed(unittest.TestCase):
                 " but the sidecar says split (rename + forwarded)"
             ],
         )
+
+    def test_every_committed_row_loads_as_a_map(self) -> None:
+        # A row the proofs' loader refuses stops its lane only when it makes the map; loading every row here keeps the
+        # sidecar's entries in the schema (S1.1c-12: 38 rows did not load, and nothing said so).
+        with open(os.path.join(REPO, renameledger.SIDECAR), encoding="utf-8") as f:
+            sidecar = renameledger.parse_sidecar(f.read())
+        renaming = [row for row in sidecar if row["entries"] or row["files"] or row["packages"]]
+        self.assertEqual(len(renaming), 216)
+        self.assertEqual({row["id"]: refusal for row in renaming if (refusal := _load_refusal(row))}, {})
+        # The witness: one kept entry without its index is named.
+        planted = copy.deepcopy(next(row for row in renaming if row["id"] == "G5-109"))
+        del next(k for k in planted["kept"] if "line" in k)["index"]
+        self.assertRegex(_load_refusal(planted), r'kept\[\d+\]: missing "index"')
+
+
+def _load_refusal(row: dict) -> str:
+    """The loader's refusal of the map a row gives, "" when it loads."""
+    entries: dict[str, list[dict]] = {"go": [], "py": []}
+    for entry in row["entries"]:
+        entries[entry["lang"]].append({key: value for key, value in entry.items() if key != "lang"})
+    lists = ("files", "packages", "literals", "edits", "kept", "scan", "text", "checked")
+    content = {**entries, **{name: row[name] for name in lists}}
+    written = {"schema": 1, "commit": "row", **{name: values for name, values in content.items() if values}}
+    try:
+        renamecheck.load_map(MAPS + "L1-1.json", json.dumps(written).encode())
+    except renamecheck.MapError as refusal:
+        return str(refusal)
+    return ""
 
 
 if __name__ == "__main__":

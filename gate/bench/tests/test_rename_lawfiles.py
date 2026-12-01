@@ -329,7 +329,13 @@ type Judged = tuple[list[str], list[str], list[str]]
 
 def read_tree(root: pathlib.Path) -> dict[str, str]:
     """Every file under root: slash path → text."""
-    return {p.relative_to(root).as_posix(): p.read_bytes().decode() for p in sorted(root.rglob("*")) if p.is_file()}
+    return {case_file_name(p, root): p.read_bytes().decode() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def case_file_name(stored: pathlib.Path, root: pathlib.Path) -> str:
+    """The path a fixture stands for: a case's x.py is stored as x.py.txt (only test modules may end .py here)."""
+    name = stored.relative_to(root).as_posix()
+    return name.removesuffix(".txt") if name.endswith(".py.txt") else name
 
 
 def read_cases() -> dict:
@@ -365,9 +371,7 @@ class SharedOthersFixturesTest(unittest.TestCase):
             with self.subTest(case=case["dir"]):
                 root = OTHERS / case["dir"]
                 before_root = root / "before"
-                tracked = frozenset(
-                    p.relative_to(before_root).as_posix() for p in before_root.rglob("*") if p.is_file()
-                )
+                tracked = frozenset(case_file_name(p, before_root) for p in before_root.rglob("*") if p.is_file())
                 anchor = rename_lawfiles.PathFormsAnchor(manifest["module"], tracked)
                 rmap = renamecheck.load_map(case["dir"], (root / "map.json").read_bytes())
                 before = (before_root / case["file"]).read_bytes()
