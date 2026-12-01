@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): coverage.main.evaluate -> judge_coverage (G5-37)",
+  "py": [
+    {
+      "module": "gate.coverage.main",
+      "object": "evaluate",
+      "to": "judge_coverage"
+    }
+  ]
+}
