@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): golangci.covered's testdata_file_count and the aging row's entries_text (G5-67)",
+  "py": [
+    {
+      "module": "gate.runner.golangci",
+      "object": "covered#data",
+      "to": "testdata_file_count"
+    },
+    {
+      "module": "gate.runner.rows.aging",
+      "object": "main#data",
+      "to": "entries_text"
+    }
+  ]
+}
