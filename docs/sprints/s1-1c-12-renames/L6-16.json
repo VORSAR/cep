@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): pre_commit.mixed, refusal, _paths -> partly_staged_paths, refusal_lines, _git_paths (G5-42)",
+  "py": [
+    {
+      "module": "gate.hooks.pre_commit",
+      "object": "mixed",
+      "to": "partly_staged_paths"
+    },
+    {
+      "module": "gate.hooks.pre_commit",
+      "object": "refusal",
+      "to": "refusal_lines"
+    },
+    {
+      "module": "gate.hooks.pre_commit",
+      "object": "_paths",
+      "to": "_git_paths"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}

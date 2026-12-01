@@ -10,14 +10,14 @@ A, B, C = "a" * 40, "b" * 40, "c" * 40
 
 class Guard(unittest.TestCase):
     def test_a_staged_file_with_unstaged_changes_is_named(self):
-        self.assertEqual(pre_commit.mixed([b"a.go", b"b.go"], [b"b.go", b"c.go"]), ["b.go"])
+        self.assertEqual(pre_commit.partly_staged_paths([b"a.go", b"b.go"], [b"b.go", b"c.go"]), ["b.go"])
 
     def test_nothing_in_both_is_nothing(self):
-        self.assertEqual(pre_commit.mixed([b"a.go"], [b"c.go"]), [])
+        self.assertEqual(pre_commit.partly_staged_paths([b"a.go"], [b"c.go"]), [])
 
     def test_the_refusal_names_the_fix(self):
         self.assertEqual(
-            pre_commit.refusal(["b.go"]),
+            pre_commit.refusal_lines(["b.go"]),
             ["b.go has unstaged changes: stage them or stash them, so the check sees what you commit"],
         )
 
