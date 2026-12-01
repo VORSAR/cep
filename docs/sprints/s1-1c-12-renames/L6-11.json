@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): summary._upgrades, _upgrade -> _upgrades_line, _upgrade_text (G5-34)",
+  "py": [
+    {
+      "module": "gate.canary.summary",
+      "object": "_upgrades",
+      "to": "_upgrades_line"
+    },
+    {
+      "module": "gate.canary.summary",
+      "object": "_upgrade",
+      "to": "_upgrade_text"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
