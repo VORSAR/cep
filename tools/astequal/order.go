@@ -22,7 +22,8 @@ type packageOrders [len(orderedKinds)][]string
 // orderRefusals compares, for every unit of the compared directories both sides hold, the orders its behaviour
 // depends on, under the rename: types.Info.InitOrder, and the Test, Benchmark, Fuzz and Example functions in the
 // order go test runs them (file by file, then source order; an example without an output comment never runs). It
-// returns "package <p>: <kind> order differs" per package and kind, sorted. Both sides must be rewritten and not yet
+// returns "package <p>: <kind> order differs" per package and kind, sorted; a moved package's units pair because the
+// before side is read as movedSide names it. Both sides must be rewritten and not yet
 // in canonical form. The order of init functions needs no entry: their symbolic keys are numbered over the package.
 func orderRefusals(b, a *rewrittenSide, dirs map[string]bool) []string {
 	before, after := b.packageOrders(dirs), a.packageOrders(dirs)

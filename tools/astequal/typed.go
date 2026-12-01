@@ -61,7 +61,8 @@ func revisionName(rev string) string {
 // directory, which the returned cleanup removes with the directory (gate/bench/mutate.py's Worktrees).
 func revisionTree(repo, rev string) (string, func(), error) {
 	if rev == "" {
-		return repo, func() {}, nil
+		tree, err := filepath.Abs(repo) // go list names its directories by absolute paths
+		return tree, func() {}, err
 	}
 	commit, err := git(repo, "rev-parse", "--verify", rev+"^{commit}")
 	if err != nil {

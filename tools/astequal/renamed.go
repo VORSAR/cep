@@ -42,6 +42,10 @@ type side struct {
 	changed []string
 	// tracked holds every path git tracks at this revision; the path forms anchor to the before side's (§2.9).
 	tracked map[string]bool
+	// movedImport, set by movedSide alone, is a before-side import path's after-side one; movedFiles maps each moved
+	// file's after-side path to its before-side one.
+	movedImport func(string) string
+	movedFiles  map[string]string
 }
 
 // verdict is the core's answer. Exit 2 when refused is non-empty, else 1 when differ is non-empty, else 0.
@@ -99,6 +103,7 @@ func checkSide(s side, fset *token.FileSet) (*checkedSide, error) {
 			if err != nil {
 				return nil, fmt.Errorf("type-check %s: %w", u.variant, err)
 			}
+			moveMovedImports(f, s.movedImport)
 			c.files[name] = f
 		}
 	}
@@ -302,16 +307,24 @@ func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verd
 	return v, err
 }
 
-// renamedSides is what compareRenamedSides keeps for the leftover scan: the before side's type check and the map's
-// resolved objects.
+// renamedSides is what compareRenamedSides keeps for the leftover scan: the before side as movedSide names it and its
+// type check, the map as movedMap names it and its resolved objects.
 type renamedSides struct {
 	before  *checkedSide
+	moved   side
+	renames *renameMap
 	targets []target
 }
 
 // compareRenamedSides is compareRenamed, keeping the before side's type check and the targets for the leftover scan
-// (scanAfterSide), which the adapter runs once the compare finds no difference.
+// (scanAfterSide), which the adapter runs once the compare finds no difference. A move the compare cannot judge is
+// refused first; then the before side is read as movedSide names it.
 func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) (verdict, renamedSides, error) {
+	others := judgeOtherFiles(before, after, m)
+	if refused := moveRefusals(before, after, m); len(refused) > 0 {
+		return verdict{refused: append(refused, others.refused...)}, renamedSides{}, nil
+	}
+	before, m = movedSide(before, m), movedMap(before, m)
 	bc, err := checkSide(before, fset)
 	if err != nil {
 		return verdict{}, renamedSides{}, err
@@ -330,9 +343,8 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 		refused = append(refused, nothingComparedRefusal)
 	}
 	literals, literalRefused := locateGoLiterals(bc, before, after, m)
-	others := judgeOtherFiles(before, after, m)
 	refused = append(append(refused, literalRefused...), others.refused...)
-	kept := renamedSides{before: bc, targets: targets}
+	kept := renamedSides{before: bc, moved: before, renames: m, targets: targets}
 	if len(refused) > 0 {
 		return verdict{refused: refused}, kept, nil
 	}
