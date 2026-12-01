@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the doclinks row's LinkChecker and files_read (G5-74)",
+  "py": [
+    {
+      "module": "gate.runner.rows.doclinks",
+      "object": "Checker",
+      "to": "LinkChecker"
+    },
+    {
+      "module": "gate.runner.rows.doclinks",
+      "object": "main#read",
+      "to": "files_read"
+    }
+  ],
+  "checked": [
+    ".claude/skills/language-design/phases/5-spec-artifacts.md",
+    "docs/sprints/s1-1c-12-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-2-design.md",
+    "docs/sprints/s1-1c-3-design.md",
+    "docs/sprints/s1-1c-4-design.md"
+  ]
+}

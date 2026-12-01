@@ -30,7 +30,7 @@ REFERENCE = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:|^//")
 
 
-class Checker:
+class LinkChecker:
     def __init__(self, tracked: list[str]) -> None:
         self.files = set(tracked)
         self.dirs = {path[:i] for path in tracked for i, ch in enumerate(path) if ch == "/"}
@@ -84,17 +84,17 @@ def main(argv: list[str]) -> int:
     if code != 0:
         rows.covered(0)
         return rows.finish([f"git ls-files: exit {code}: {rows.read_text(err).strip()}"])
-    checker = Checker([p for p in rows.read_text(out).split("\0") if p])
+    checker = LinkChecker([p for p in rows.read_text(out).split("\0") if p])
     failures: list[str] = []
-    read = 0
+    files_read = 0
     for rel in files:
         broken = checker.check(rel)
         if broken is None:
             failures.append(f"{rel}: listed but not in the work tree")
             continue
-        read += 1
+        files_read += 1
         failures += broken
-    rows.covered(read)
+    rows.covered(files_read)
     return rows.finish(failures)
 
 
