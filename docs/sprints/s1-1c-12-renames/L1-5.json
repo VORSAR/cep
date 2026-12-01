@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "commit": "refactor(runtime): flush to forwardOutbox (G5-153)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Sync.flush",
+      "to": "forwardOutbox"
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/runtime/recorder_stop_internal_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"records %d, stops %d, flushes %d; want 1, 0, 1 (the header, no stop, the stop's flush)\""
+    },
+    {
+      "file": "internal/runtime/fixround_test.go",
+      "line": 61,
+      "index": 0,
+      "text": "\"first Drain, cancelled during its flush: %v, want context.Canceled\""
+    },
+    {
+      "file": "internal/runtime/fixround_test.go",
+      "line": 72,
+      "index": 0,
+      "text": "\"second Drain: %v, want nil: it waits for the first drain's flush (owner, 2026-11-05)\""
+    },
+    {
+      "file": "internal/runtime/lifecycle_test.go",
+      "line": 487,
+      "index": 0,
+      "text": "\"%d outputs after Remove; want 50 (nothing dropped, nothing after the flush)\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g2-118",
+      "field": "replace",
+      "index": 0,
+      "context": "<-q.stop⏎\t\t\tq.drainQueue()⏎\t\t\tq.flush()⏎\t\t\treturn⏎"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
