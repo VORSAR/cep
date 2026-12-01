@@ -73,7 +73,7 @@ func TestRenamedDirectiveGlobMovedFileRefused(t *testing.T) {
 	} {
 		wantDirectiveMove(t, directive, 2, directiveNamesOldFile)
 	}
-	wantDirectiveMove(t, "//go:generate wrap *.txt", 0)
+	wantDirectiveMove(t, "//go:generate wrap *.txt sub/*.go", 0)
 }
 
 func TestRenamedDirectiveGlobInParentPackageRefused(t *testing.T) {

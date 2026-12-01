@@ -422,3 +422,29 @@ func (c *checkedSide) comparableString(info *types.Info, n ast.Node) (expr ast.E
 	value, _ = constantString(info, expr)
 	return expr, value
 }
+
+// calleeName is the name a call spells its callee by: f in f(…) and x.f(…); "" for any other callee.
+func calleeName(call *ast.CallExpr) string {
+	switch callee := ast.Unparen(call.Fun).(type) {
+	case *ast.Ident:
+		return callee.Name
+	case *ast.SelectorExpr:
+		return callee.Sel.Name
+	}
+	return ""
+}
+
+// mapKeyNames are the keys of the composite literal value that initialises the variable named variable.
+func mapKeyNames(info *types.Info, variable string, value ast.Expr) []grammarName {
+	composite, isComposite := ast.Unparen(value).(*ast.CompositeLit)
+	if !isComposite {
+		return nil
+	}
+	var found []grammarName
+	for _, element := range composite.Elts {
+		if pair, ok := element.(*ast.KeyValueExpr); ok {
+			found = append(found, grammarName{info: info, expr: pair.Key, text: variable + " key %q", isKey: true})
+		}
+	}
+	return found
+}

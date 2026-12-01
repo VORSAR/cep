@@ -88,6 +88,21 @@ class _Repo:
         return _Site(self.index[module].path, node.lineno)
 
     @functools.cached_property
+    def untyped_attributes(self) -> dict[str, _Site]:
+        """Each spelling of an attribute whose receiver the proof cannot type (?.attr), with its first site in sorted
+        (path, line) order."""
+        first: dict[str, _Site] = {}
+        for module in sorted(self.index):
+            for node, reference in self.references[module].items():
+                if not _is_open(reference):
+                    continue
+                site = self.site(module, node)
+                spelling = reference.spelling
+                if spelling not in first or (site.path, site.line) < (first[spelling].path, first[spelling].line):
+                    first[spelling] = site
+        return first
+
+    @functools.cached_property
     def unread_forms(self) -> list[tuple[str, _Site]]:
         """P-FORMS: every call that builds members at run time in a form the proof does not read."""
         return rename_escapes.unread_forms(self)
@@ -235,6 +250,7 @@ def member_refusals(
         if binding.holder < 0 and _is_test(repo, binding, entry.to):
             refused.append(f"py[{i}]: {key}: {binding.name} → {entry.to} renames a test (unittest finds tests by name)")
         if not binding.scope:
+            refused += _untyped_refusals(repo, (i, key), binding)
             continue
         holder = _owner_class(binding)
         if binding.holder < 0 and repo.hierarchy.is_class(holder):
@@ -244,6 +260,29 @@ def member_refusals(
         elif binding.holder == 0:
             refused += _parameter_refusals(repo, (i, key), binding)
     return refused, linked
+
+
+def _untyped_refusals(repo: _Repo, entry: tuple[int, str], binding: renamecheck.Binding) -> list[str]:
+    """P2 (the owner's answer 1 of 2026-12-01): a module-level function or class is refused while any ?.<old> exists
+    in a tracked module, at its first site: the receiver may be the object's module."""
+    if binding.holder >= 0 or not _is_function_or_class(repo, binding):
+        return []
+    at = repo.untyped_attributes.get(binding.name)
+    if at is None:
+        return []
+    i, key = entry
+    return [
+        f"py[{i}]: {key}: x.{binding.name} at {at.path}:{at.line} has a receiver the proof cannot type; it may be this "
+        "object"
+    ]
+
+
+def _is_function_or_class(repo: _Repo, binding: renamecheck.Binding) -> bool:
+    """A class binding, or a def's."""
+    if repo.hierarchy.is_class(binding):
+        return True
+    table = renamecheck.symbol_table_at(repo.index[binding.module].table, (*binding.scope, binding.name))
+    return table is not None and table.get_type() == symtable.SymbolTableType.FUNCTION
 
 
 def _is_test(repo: _Repo, binding: renamecheck.Binding, to: str) -> bool:

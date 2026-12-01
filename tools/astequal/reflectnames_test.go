@@ -214,3 +214,46 @@ func TestRenamedReflectNameUnreachableEqual(t *testing.T) {
 	}
 	wantMapVerdict(t, reflectNameMap(), sides("Name"), sides("Title"), 0)
 }
+
+// TestRenamedGrammarTypeKeyMissedUnequal is §2.11's participle row: a grammar type renamed while its productionWords key
+// is left is a difference (exit 1) with the note's line, also when a kept entry names the key; so is an expects
+// argument left, called as a method or as a plain function.
+func TestRenamedGrammarTypeKeyMissedUnequal(t *testing.T) {
+	t.Parallel()
+	key, expected := grammarLiterals()
+	const keyLine = `participle type PosElem renamed; productionWords key "PosElem" unchanged`
+	wantMapVerdict(t, grammarMap(expected), grammarSides("PosElem", "PosElem", "PosElem"),
+		grammarSides("PositiveElem", "PosElem", "PositiveElem"), 1, keyLine)
+	keptKey := grammarMap(expected)
+	keptKey.kept = []keptString{{file: key.file, line: key.line, text: key.from}}
+	wantMapVerdict(t, keptKey, grammarSides("PosElem", "PosElem", "PosElem"),
+		grammarSides("PositiveElem", "PosElem", "PositiveElem"), 1, keyLine)
+	wantMapVerdict(t, grammarMap(key), grammarSides("PosElem", "PosElem", "PosElem"),
+		grammarSides("PositiveElem", "PositiveElem", "PosElem"), 1,
+		`participle type PosElem renamed; expects("PosElem") unchanged`)
+	plain := func(typeName, called string) []string {
+		return []string{"internal/parser/grammar.go", "package parser\n\ntype " + typeName +
+			" struct {\n\tX string `parser:\"@Ident\"`\n}\n",
+			"internal/parser/site.go", "package parser\n\nfunc expects(what string) bool { return what == \"\" }\n\n" +
+				"var Seen = expects(\"" + called + "\")\n"}
+	}
+	wantMapVerdict(t, grammarMap(), plain("PosElem", "PosElem"), plain("PositiveElem", "PosElem"), 1,
+		`participle type PosElem renamed; expects("PosElem") unchanged`)
+}
+
+// TestRenamedGrammarTypeKeyMissedThroughCLIUnequal: the key left through the CLI, the expects literal listed.
+func TestRenamedGrammarTypeKeyMissedThroughCLIUnequal(t *testing.T) {
+	t.Parallel()
+	files := func(sources []string) map[string][]byte { return src(sources...) }
+	before := files(grammarSides("PosElem", "PosElem", "PosElem"))
+	before["go.mod"] = []byte(tinyModule)
+	dir := gitRepo(t, before)
+	base := gitIn(t, dir, "rev-parse", "HEAD")
+	after := files(grammarSides("PositiveElem", "PosElem", "PositiveElem"))
+	after[renamesMapPath] = []byte(`{"schema": 1, "commit": "refactor(parser): PosElem -> PositiveElem", "go": [{"pkg": ` +
+		`"example.com/m/internal/parser", "object": "PosElem", "to": "PositiveElem"}], "literals": [{"file": ` +
+		`"internal/parser/site.go", "line": 7, "from": "\"PosElem\"", "to": "\"PositiveElem\""}]}` + "\n")
+	renamed := commitFiles(t, dir, after)
+	wantRenamesExit(t, dir, 1, "astequal: participle type PosElem renamed; productionWords key \"PosElem\" unchanged\n",
+		"", renamesMapPath, base, renamed)
+}

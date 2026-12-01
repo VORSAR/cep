@@ -113,7 +113,7 @@ def _needles(
     rmap: renamecheck.RenameMap,
     resolved: list[tuple[int, renamecheck.Binding]],
 ) -> tuple[list[Needle], list[str]]:
-    aliases = _module_aliases(index)
+    aliases = module_aliases(index)
     hierarchy = renamecheck.Hierarchy(index)
     references = {name: renamecheck.references(index, name, hierarchy) for name in sorted(index)}
     needles: list[Needle] = []
@@ -217,7 +217,7 @@ def _names_module(value: str, declared: str, module: str, index: dict[str, renam
     return False
 
 
-def _module_aliases(index: dict[str, renamecheck.PyModule]) -> dict[str, set[str]]:
+def module_aliases(index: dict[str, renamecheck.PyModule]) -> dict[str, set[str]]:
     """Every name a tracked module is bound to by an import somewhere in the repo: `import a.b as x` and `from a
     import b [as x]` (a plain `import a.b` binds a, whose spelling is the dotted path)."""
     aliases: dict[str, set[str]] = {}
