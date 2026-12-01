@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the gomods row's _LoadErrors and error_line (G5-75)",
+  "py": [
+    {
+      "module": "gate.runner.rows.gomods",
+      "object": "_Errors",
+      "to": "_LoadErrors"
+    },
+    {
+      "module": "gate.runner.rows.gomods",
+      "object": "_read_stream#text_",
+      "to": "error_line"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
