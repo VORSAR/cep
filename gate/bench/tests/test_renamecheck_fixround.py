@@ -619,3 +619,196 @@ class GoFileMovePairsTest(unittest.TestCase):
             files=(renamecheck.PathMove("p/z.go", "p/b.txt"),),
         )
         self.assertEqual(rename_pairing.rename_pairs(rmap), {})
+
+
+SCOPE = "pkg/scope.py"
+SCOPE_SHAPE = (
+    "class KM:\n"
+    "    pass\n"
+    "\n"
+    "\n"
+    "class KC:\n"
+    "    pass\n"
+    "\n"
+    "\n"
+    "{k} = KM\n"
+    "T = KM\n"
+    "\n"
+    "\n"
+    "class Outer:\n"
+    "    k = KC\n"
+    "\n"
+    "    class Inner[S]({base}):\n"
+    "        pass\n"
+    "\n"
+    "    def method[S = {default}](self, a: {note}) -> S:\n"
+    "        return a\n"
+    "\n"
+    "    type Pair[S: {bound}] = list[{alias}]\n"
+    "\n"
+    "\n"
+    "def free[S: {free_bound}](a: S) -> S:\n"
+    "    return a\n"
+)
+SCOPE_NAMES = {"k": "k", "base": "k", "default": "k", "note": "k", "bound": "k", "alias": "T", "free_bound": "k"}
+
+
+def _scope(**names: str) -> str:
+    return SCOPE_SHAPE.format(**(SCOPE_NAMES | names))
+
+
+class AnnotationScopeTest(unittest.TestCase):
+    """An annotation scope (an annotation, a type alias's value, a type parameter's bound, constraints or default, a
+    generic class's bases) reads its own type parameters, then the namespace of the class it is written in, then the
+    enclosing functions, then the module (PEP 695, checked against python3.15). The module's k is renamed to kind;
+    each Outer use names Outer.k (KC) and keeps its spelling, free's bound names the module's k and follows it."""
+
+    RENAME = (("pkg.scope", "k", "kind"),)
+
+    def _verdict(self, after: str) -> Verdict:
+        return _compare({SCOPE: _scope()}, {SCOPE: after}, _map(self.RENAME))
+
+    def test_class_uses_kept_and_module_bound_renamed_is_equal(self) -> None:
+        verdict = self._verdict(_scope(k="kind", free_bound="kind"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_module_bound_left_differs(self) -> None:
+        verdict = self._verdict(_scope(k="kind"))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("pkg.scope: free differs",))
+
+    def test_a_class_use_renamed_to_the_module_name_differs(self) -> None:
+        for field, owner in (("base", "Outer"), ("default", "Outer"), ("note", "Outer"), ("bound", "Outer")):
+            with self.subTest(field=field):
+                verdict = self._verdict(_scope(k="kind", free_bound="kind", **{field: "kind"}))
+                self.assertEqual(verdict.refused, ())
+                self.assertEqual(verdict.differ, (f"pkg.scope: {owner} differs",))
+
+    def test_the_generic_base_and_method_annotation_renamed_to_the_module_name_differ(self) -> None:
+        # before the rule both read the module's k: this after was accepted, and Outer's uses then named KM
+        verdict = self._verdict(_scope(k="kind", free_bound="kind", base="kind", note="kind"))
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("pkg.scope: Outer differs",))
+
+    def test_a_class_type_alias_s_type_parameter_is_not_the_module_name(self) -> None:
+        before = "T = 1\n\n\nclass Box:\n    type Pair[T] = list[T]\n"
+        rmap = _map((("pkg.scope", "T", "U"),))
+        kept = before.replace("T = 1", "U = 1")
+        verdict = _compare({SCOPE: before}, {SCOPE: kept}, rmap)
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+        verdict = _compare({SCOPE: before}, {SCOPE: kept.replace("list[T]", "list[U]")}, rmap)
+        self.assertEqual(verdict.refused, ())
+        self.assertEqual(verdict.differ, ("pkg.scope: Box differs",))
+
+
+FORMS = (
+    ("a lambda", "(lambda v: v)(1)"),
+    ("a generator expression", "next(v for v in (1,))"),
+    ("a list comprehension", "[v for v in (1,)][0]"),
+    ("a set comprehension", "{v for v in (1,)}.pop()"),
+    ("a dict comprehension", "{v: v for v in (1,)}[1]"),
+)
+PLACES = (
+    ("an argument annotation", "def f(a: {e}):\n    return a\n", 5),
+    ("a return annotation", "def f() -> {e}:\n    return 1\n", 5),
+    ("a variable annotation", "x: {e} = 1\n", 5),
+    ("a type alias's value", "type A = list[{e}]\n", 5),
+    ("a type parameter's bound", "def f[S: {e}](a: S) -> S:\n    return a\n", 5),
+    ("a type parameter's default", "class C[S = {e}]:\n    pass\n", 5),
+)
+
+LAMBDA_REFUSAL = f"py: a lambda in an annotation scope at {SCOPE}:{{line}}; the proof does not resolve its names"
+
+
+class AnnotationScopeFormTest(unittest.TestCase):
+    """A lambda, generator expression or comprehension in an annotation scope reads names under rules of its own (its
+    body does not see the class namespace the scope sees; a lambda's parameters are no ast.Name): a py map over a tree
+    holding one is refused, naming the place. Before the rule a lambda in a type alias's value was an internal error
+    and one in an annotation let a body name follow a module rename."""
+
+    def test_every_form_in_every_place_is_refused(self) -> None:
+        for form, expression in FORMS:
+            for place, shape, line in PLACES:
+                with self.subTest(form=form, place=place):
+                    text = "def zq_old():\n    return 1\n\n\n" + shape.format(e=expression)
+                    renamed = text.replace("zq_old", "zq_new")
+                    verdict = _compare({SCOPE: text}, {SCOPE: renamed}, _map((("pkg.scope", "zq_old", "zq_new"),)))
+                    self.assertEqual(
+                        verdict.refused,
+                        (f"py: {form} in an annotation scope at {SCOPE}:{line}; the proof does not resolve its names",),
+                    )
+
+    def test_a_lambda_body_name_following_a_module_rename_is_refused(self) -> None:
+        before = "x = 1\n\n\ndef f(a: (lambda x: x)(1)):\n    return a\n"
+        after = "y = 1\n\n\ndef f(a: (lambda x: y)(1)):\n    return a\n"
+        verdict = _compare({SCOPE: before}, {SCOPE: after}, _map((("pkg.scope", "x", "y"),)))
+        self.assertEqual(verdict.refused, (LAMBDA_REFUSAL.format(line=4),))
+
+    def test_a_lambda_outside_an_annotation_scope_is_compared(self) -> None:
+        before = "def old():\n    return 1\n\n\ndef f(a=lambda: old()):\n    return a\n"
+        verdict = _compare({SCOPE: before}, {SCOPE: before.replace("old", "new")}, _map((("pkg.scope", "old", "new"),)))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_a_lambda_in_a_generic_class_s_bases_is_refused(self) -> None:
+        # before the rule an internal error (KeyError): the lambda's table sits in the type-parameter scope
+        text = "def zq_old():\n    return 1\n\n\nclass C[S]((lambda: object)()):\n    pass\n"
+        rmap = _map((("pkg.scope", "zq_old", "zq_new"),))
+        verdict = _compare({SCOPE: text}, {SCOPE: text.replace("zq_old", "zq_new")}, rmap)
+        self.assertEqual(verdict.refused, (LAMBDA_REFUSAL.format(line=5),))
+
+
+class ClassComprehensionTest(unittest.TestCase):
+    """A list, set or dict comprehension in a class body is inlined (PEP 709): the symbol table merges its names into
+    the class's, yet outside its first iterable it does not see the class's names (checked against python3.15). A
+    py map over a tree where that reading differs from the walk's is refused, naming the place: a name the class binds
+    read there, or a lambda or generator expression there reading a name the comprehension binds."""
+
+    RENAME = (("pkg.scope", "v", "w"),)
+
+    def _verdict(self, before: str, after: str) -> Verdict:
+        return _compare({SCOPE: before}, {SCOPE: after}, _map(self.RENAME))
+
+    def test_a_class_name_read_inside_is_refused(self) -> None:
+        before = "v = 1\n\n\nclass C:\n    v = 2\n    xs = [v for _ in range(1)]\n"
+        refusal = (
+            f'py: a comprehension in a class body at {SCOPE}:6 reads "v", a name its class binds, which it does not '
+            "see; the proof does not resolve it"
+        )
+        for after in (before.replace("v = 1", "w = 1"), before.replace("v = 1", "w = 1").replace("[v for", "[w for")):
+            with self.subTest(after=after):
+                self.assertEqual(self._verdict(before, after).refused, (refusal,))
+
+    def test_a_lambda_reading_the_comprehension_s_name_is_refused(self) -> None:
+        before = "v = 0\n\n\nclass C:\n    ys = [(lambda: v)() for v in range(3)]\n"
+        after = before.replace("v = 0", "w = 0").replace("lambda: v", "lambda: w")
+        refusal = (
+            f"py: a lambda in a comprehension in a class body at {SCOPE}:5 reads a name the comprehension binds; the "
+            "proof does not resolve it"
+        )
+        self.assertEqual(self._verdict(before, after).refused, (refusal,))
+
+    def test_a_class_name_read_by_a_nested_scope_s_first_part_is_refused(self) -> None:
+        # re-break RB2-P E-1, E-2: a generator expression's first iterable and a lambda's defaults inside the
+        # comprehension are evaluated in its scope, which does not see the class (python3.15: C.Y == [[1, 2]])
+        for line, expression in (
+            ("list(i for i in v)", "[list(i for i in v) for _ in range(1)]"),
+            ("(lambda a=v: a)()", "[(lambda a=v: a)() for _ in range(1)]"),
+            ("(lambda *, a=v: a)()", "[(lambda *, a=v: a)() for _ in range(1)]"),
+        ):
+            with self.subTest(line=line):
+                before = f"v = [1, 2]\n\n\nclass C:\n    v = [9]\n    Y = {expression}\n"
+                refusal = (
+                    f'py: a comprehension in a class body at {SCOPE}:6 reads "v", a name its class binds, which it '
+                    "does not see; the proof does not resolve it"
+                )
+                self.assertEqual(self._verdict(before, before.replace("v = [1, 2]", "w = [1, 2]")).refused, (refusal,))
+
+    def test_the_first_iterable_and_the_comprehension_s_own_names_are_compared(self) -> None:
+        before = (
+            "v = 1\n\n\nclass C:\n    k = 2\n    xs = [u for u in [k]]\n    ys = [(lambda: v)() for _ in range(1)]\n"
+            "    zs = [x for x in (y for y in [k])]\n    ws = [(lambda a=u: a)() for u in range(1)]\n"
+            "    us = [list(i for i in u) for u in [[1]]]\n"
+        )
+        after = before.replace("v = 1", "w = 1").replace("lambda: v", "lambda: w")
+        verdict = self._verdict(before, after)
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
