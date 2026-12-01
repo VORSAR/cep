@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "commit": "refactor(clock): saturatingSub/saturatingAdd, siftUpTimer/siftDownTimer (G5-96, G5-99)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock",
+      "object": "sub",
+      "to": "saturatingSub"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock",
+      "object": "add",
+      "to": "saturatingAdd"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock",
+      "object": "RuleClock.up",
+      "to": "siftUpTimer"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock",
+      "object": "RuleClock.down",
+      "to": "siftDownTimer"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-67",
+      "field": "find",
+      "from": "add(",
+      "to": "saturatingAdd("
+    }
+  ],
+  "scan": [
+    "gate/nets.json"
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2c-breakit-qa.md",
+    "docs/reviews/s3-2c-combined-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
