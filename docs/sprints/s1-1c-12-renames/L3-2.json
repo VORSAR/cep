@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "commit": "refactor(event): setKindOrTypeFault/setNullOrFault, the …UnlessOptional and attr…Fault builders, uncheckedStringByte/verbatimASCIIByte (G5-100, G5-101, G5-103)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "kindInto",
+      "to": "setKindOrTypeFault"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "nullInto",
+      "to": "setNullOrFault"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "absentFault",
+      "to": "missingFaultUnlessOptional"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "nullFault",
+      "to": "nullFaultUnlessOptional"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "missingErr",
+      "to": "attrMissingFault"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "nullErr",
+      "to": "attrNullFault"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "typeErr",
+      "to": "attrTypeFault"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "strByte",
+      "to": "uncheckedStringByte"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "strPlain",
+      "to": "verbatimASCIIByte"
+    }
+  ],
+  "kept": [
+    {
+      "file": "tools/astequal/renamed_test.go",
+      "line": 426,
+      "index": 0,
+      "text": "\"package p\\n\\nvar nullErr = 1\\n\\nvar nullFault = 2\\n\\nvar s = nullErr + nullFault\\n\""
+    },
+    {
+      "file": "tools/astequal/renamed_test.go",
+      "line": 427,
+      "index": 0,
+      "text": "\"nullErr\""
+    },
+    {
+      "file": "tools/astequal/renamed_test.go",
+      "line": 427,
+      "index": 0,
+      "text": "\"nullFault\""
+    },
+    {
+      "file": "tools/astequal/renamed_test.go",
+      "line": 427,
+      "index": 1,
+      "text": "\"nullFault\""
+    },
+    {
+      "file": "tools/astequal/renamed_test.go",
+      "line": 428,
+      "index": 0,
+      "text": "\"nullErr\""
+    },
+    {
+      "file": "tools/astequal/renamed_test.go",
+      "line": 428,
+      "index": 0,
+      "text": "\"nullFault\""
+    },
+    {
+      "file": "tools/astequal/renamed_test.go",
+      "line": 428,
+      "index": 1,
+      "text": "\"nullFault\""
+    },
+    {
+      "file": "tools/astequal/scope_test.go",
+      "line": 170,
+      "index": 0,
+      "text": "\"package p\\n\\nvar nullErr = 1\\n\\nvar nullFault = 2\\n\""
+    },
+    {
+      "file": "tools/astequal/scope_test.go",
+      "line": 171,
+      "index": 0,
+      "text": "\"nullErr\""
+    },
+    {
+      "file": "tools/astequal/scope_test.go",
+      "line": 171,
+      "index": 0,
+      "text": "\"nullFault\""
+    },
+    {
+      "file": "tools/astequal/scope_test.go",
+      "line": 171,
+      "index": 1,
+      "text": "\"nullFault\""
+    },
+    {
+      "file": "tools/astequal/scope_test.go",
+      "line": 172,
+      "index": 0,
+      "text": "\"nullErr\""
+    },
+    {
+      "file": "tools/astequal/scope_test.go",
+      "line": 172,
+      "index": 0,
+      "text": "\"nullFault\""
+    },
+    {
+      "file": "tools/astequal/scope_test.go",
+      "line": 173,
+      "index": 0,
+      "text": "`go[0]: \"nullFault\" is declared at p/a.go:5 in the same scope as example.com/m/p.nullErr`"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-6-combined-architecture.md",
+    "docs/reviews/s1-1c-6-decoder-value-review.md",
+    "docs/reviews/s1-1c-6-event-walkers-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+  ]
+}
