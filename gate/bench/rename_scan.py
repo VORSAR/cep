@@ -508,10 +508,29 @@ def _spelled_directory(text: str, at: int) -> str:
 
 
 def _same_trailing_segments(spelled: str, directory: str) -> bool:
-    """Whether one directory is the other or ends in it as whole segments; "" or "." agrees with every directory."""
-    if spelled in ("", ".") or directory == "." or spelled == directory:
+    """Whether one directory is the other or ends in it as whole segments, the spelled one read by _known_directory;
+    an empty directory, or one a ".." leaves unknown, agrees with every directory (sameTrailingSegments)."""
+    known = _known_directory(spelled)
+    if known is None or known == "" or directory == "." or known == directory:
         return True
-    return spelled.endswith("/" + directory) or directory.endswith("/" + spelled)
+    return known.endswith("/" + directory) or directory.endswith("/" + known)
+
+
+def _known_directory(spelled: str) -> str | None:
+    """A spelled directory with its empty and "." segments dropped and each ".." taking back the segment before it;
+    None when a ".." climbs above what the string spells, so the directory is relative to a place the proof cannot
+    know: os.ReadFile("../data/sample.go") (knownDirectory)."""
+    kept: list[str] = []
+    for segment in spelled.split("/"):
+        if segment in ("", "."):
+            continue
+        if segment == "..":
+            if not kept:
+                return None
+            kept.pop()
+        else:
+            kept.append(segment)
+    return "/".join(kept)
 
 
 def needle_applies(needle: Needle, path: str, segment: Segment, at: int) -> bool:

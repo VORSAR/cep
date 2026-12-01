@@ -1291,6 +1291,9 @@ class _ReferenceWalk:
                 self._annotation(node.annotation, frames)
                 if node.value is not None:
                     self.walk(node.value, frames)
+            case ast.TypeAlias():
+                self.walk(node.name, frames)
+                self._annotation(node.value, self._type_parameters(node, frames))
             case ast.Import() | ast.ImportFrom():
                 self._import(node, frames[-1])
             case ast.Name():
@@ -1323,24 +1326,37 @@ class _ReferenceWalk:
     def _class(self, node: ast.ClassDef, frames: tuple[_Frame, ...]) -> None:
         for decorator in node.decorator_list:
             self.walk(decorator, frames)
-        frames = self._type_parameters(node, frames)
-        for part in (*node.bases, *node.keywords):
-            self.walk(part, frames)
+        inner = self._type_parameters(node, frames)
+        for part in (*node.bases, *(argument.value for argument in node.keywords)):
+            # a generic class's bases are read in its type-parameter scope, an annotation scope
+            if inner is frames:
+                self.walk(part, frames)
+            else:
+                self._annotation(part, inner)
+        frames = inner
         table = self._child(frames[-1].table, node.name, node.lineno, symtable.SymbolTableType.CLASS)
         frame = _Frame(table, (*frames[-1].path, node.name), table, -1)
         for statement in node.body:
             self.walk(statement, (*frames, frame))
 
     def _type_parameters(
-        self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef, frames: tuple[_Frame, ...]
+        self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.TypeAlias, frames: tuple[_Frame, ...]
     ) -> tuple[_Frame, ...]:
-        """A generic def or class (PEP 695): its type-parameter scope, which holds the def's or class's table and
-        encloses its annotations, bases and body."""
+        """A generic def, class or type alias (PEP 695): its type-parameter scope, which holds the def's, class's or
+        alias's table and encloses its annotations, bases, value and body; each type parameter's bound, constraints
+        and default are read there as annotations."""
         if not node.type_params:
             return frames
         parent = frames[-1]
-        table = self._child(parent.table, node.name, node.lineno, symtable.SymbolTableType.TYPE_PARAMETERS)
-        return (*frames, _Frame(table, parent.path, parent.owner, -1))
+        name = node.name.id if isinstance(node, ast.TypeAlias) else node.name
+        table = self._child(parent.table, name, node.lineno, symtable.SymbolTableType.TYPE_PARAMETERS)
+        frames = (*frames, _Frame(table, parent.path, parent.owner, -1))
+        for parameter in node.type_params:
+            bound = parameter.bound if isinstance(parameter, ast.TypeVar) else None
+            for part in (bound, parameter.default_value):
+                if part is not None:
+                    self._annotation(part, frames)
+        return frames
 
     def _signature(self, arguments: ast.arguments, frames: tuple[_Frame, ...]) -> None:
         for default in (*arguments.defaults, *arguments.kw_defaults):
@@ -1412,17 +1428,11 @@ class _ReferenceWalk:
         frame = frames[-1]
         symbol = _lookup(frame.table, name)
         kind = frame.table.get_type()
-        if annotation:
-            # An annotation scope sees its class's namespace, then the enclosing functions, then the module.
-            if kind == symtable.SymbolTableType.CLASS and symbol is not None and symbol.is_local():
-                return self._bound(frame, name)
-            return self._enclosing(frames, name)
+        if annotation or kind == symtable.SymbolTableType.TYPE_PARAMETERS:
+            return self._annotation_scope(frames, name)
         if symbol is None or kind == symtable.SymbolTableType.MODULE:
             return self._global(name)
-        if kind == symtable.SymbolTableType.TYPE_PARAMETERS:
-            if symbol.is_local():
-                return Unresolved(name, "type parameter")
-        elif kind == symtable.SymbolTableType.CLASS:
+        if kind == symtable.SymbolTableType.CLASS:
             if symbol.is_local():
                 return self._bound(frame, name)
         elif symbol.is_parameter() or symbol.is_local():
@@ -1430,6 +1440,22 @@ class _ReferenceWalk:
         if symbol.is_free() or symbol.is_nonlocal():
             return self._enclosing(frames[:-1], name)
         return self._global(name)
+
+    def _annotation_scope(self, frames: tuple[_Frame, ...], name: str) -> Reference:
+        """A name an annotation scope reads (an annotation, a type alias's value, a type parameter's bound, constraints
+        or default, a generic class's bases): its own type parameters, then the namespace of the class it is written
+        in, then the enclosing functions, then the module (PEP 695)."""
+        k = len(frames)
+        while frames[k - 1].table.get_type() == symtable.SymbolTableType.TYPE_PARAMETERS:
+            symbol = _lookup(frames[k - 1].table, name)
+            if symbol is not None and symbol.is_local():
+                return Unresolved(name, "type parameter")
+            k -= 1
+        frame = frames[k - 1]
+        symbol = _lookup(frame.table, name)
+        if frame.table.get_type() == symtable.SymbolTableType.CLASS and symbol is not None and symbol.is_local():
+            return self._bound(frame, name)
+        return self._enclosing(frames[:k], name)
 
     def _enclosing(self, frames: tuple[_Frame, ...], name: str) -> Reference:
         """The nearest enclosing function scope that binds name; class scopes do not enclose."""
@@ -1475,6 +1501,158 @@ def _name_references(index: dict[str, PyModule], module: str) -> tuple[dict[ast.
     for node, frames, annotation in walker.names:
         found[node] = walker.resolve(node.id, frames, annotation)
     return found, walker.attributes
+
+
+# The expressions that open a scope of their own, or (a comprehension, inlined) bind names, where the walk would read
+# their names under the wrong rules: inside an annotation scope a body does not see the class namespace the scope sees,
+# and a lambda's parameters are no ast.Name (P-ANNOTATION).
+SCOPE_FORMS: dict[type[ast.expr], str] = {
+    ast.Lambda: "a lambda",
+    ast.GeneratorExp: "a generator expression",
+    ast.ListComp: "a list comprehension",
+    ast.SetComp: "a set comprehension",
+    ast.DictComp: "a dict comprehension",
+}
+type Comprehension = ast.ListComp | ast.SetComp | ast.DictComp
+
+
+def scope_form_refusals(index: dict[str, PyModule]) -> list[str]:
+    """P-ANNOTATION and P-CLASSCOMP: every place where a name is read under scope rules the walk does not follow -
+    a lambda, generator expression or comprehension in an annotation scope; in a class body's comprehension, a name
+    its class binds or a lambda or generator expression reading a name the comprehension binds. A py map over a tree
+    holding one is refused, naming the place."""
+    refused: list[str] = []
+    for name in sorted(index):
+        module = index[name]
+        for part in _annotation_scope_parts(module.tree):
+            refused += [
+                f"py: {SCOPE_FORMS[type(node)]} in an annotation scope at {module.path}:{node.lineno}; the proof does "
+                "not resolve its names"
+                for node in ast.walk(part)
+                if type(node) in SCOPE_FORMS
+            ]
+        refused += _class_comprehension_refusals(module)
+    return refused
+
+
+def _annotation_scope_parts(tree: ast.Module) -> list[ast.expr]:
+    """Every expression the module evaluates in an annotation scope (PEP 649, PEP 695): annotations, type aliases'
+    values, type parameters' bounds, constraints and defaults, and a generic class's bases and keywords."""
+    parts: list[ast.expr | None] = []
+    for node in ast.walk(tree):
+        match node:
+            case ast.arg() | ast.AnnAssign():
+                parts.append(node.annotation)
+            case ast.FunctionDef() | ast.AsyncFunctionDef():
+                parts.append(node.returns)
+            case ast.TypeAlias():
+                parts.append(node.value)
+            case ast.TypeVar():
+                parts += [node.bound, node.default_value]
+            case ast.ParamSpec() | ast.TypeVarTuple():
+                parts.append(node.default_value)
+            case ast.ClassDef(type_params=[_, *_]):
+                parts += [*node.bases, *(argument.value for argument in node.keywords)]
+    return [part for part in parts if part is not None]
+
+
+def _class_comprehension_refusals(module: PyModule) -> list[str]:
+    """P-CLASSCOMP: a list, set or dict comprehension in a class body is inlined (PEP 709), so the symbol table merges
+    its names into the class's; yet outside its first iterable it does not see the class's names, and the walk reads
+    them from the class. Refused where that reading differs from Python's."""
+    tables: dict[tuple[str, int], symtable.SymbolTable] = {}
+    pending = [module.table]
+    while pending:
+        table = pending.pop()
+        if table.get_type() == symtable.SymbolTableType.CLASS:
+            tables[(table.get_name(), table.get_lineno())] = table
+        pending += table.get_children()
+    refused: list[str] = []
+    for node in ast.walk(module.tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        table = tables[(node.name, node.lineno)]
+        for comprehension in _class_scope_comprehensions(node):
+            for read in _inner_reads(comprehension, frozenset()):
+                if not isinstance(read, ast.Name):
+                    refused.append(
+                        f"py: {SCOPE_FORMS[type(read)]} in a comprehension in a class body at {module.path}:"
+                        f"{read.lineno} reads a name the comprehension binds; the proof does not resolve it"
+                    )
+                elif (symbol := _lookup(table, read.id)) is not None and symbol.is_local():
+                    refused.append(
+                        f'py: a comprehension in a class body at {module.path}:{read.lineno} reads "{read.id}", a name '
+                        "its class binds, which it does not see; the proof does not resolve it"
+                    )
+    return refused
+
+
+def _class_scope_comprehensions(node: ast.ClassDef) -> list[Comprehension]:
+    """The comprehensions the class body evaluates in its own scope: not inside a def, lambda or generator expression
+    (each a scope of its own; their defaults and a generator's first iterable are the class's), a nested class's body,
+    or an annotation scope (P-ANNOTATION's)."""
+    found: list[Comprehension] = []
+    pending: list[ast.AST] = list(node.body)
+    while pending:
+        part = pending.pop()
+        match part:
+            case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.Lambda():
+                decorators = [] if isinstance(part, ast.Lambda) else part.decorator_list
+                pending += [*decorators, *part.args.defaults, *(d for d in part.args.kw_defaults if d is not None)]
+            case ast.ClassDef():
+                pending += part.decorator_list
+                if not part.type_params:
+                    pending += [*part.bases, *part.keywords]
+            case ast.GeneratorExp():
+                pending.append(part.generators[0].iter)
+            case ast.ListComp() | ast.SetComp() | ast.DictComp():
+                found.append(part)
+                pending.append(part.generators[0].iter)
+            case ast.AnnAssign():
+                pending += [part.target, *([part.value] if part.value is not None else [])]
+            case ast.TypeAlias():
+                pending.append(part.name)
+            case _:
+                pending += ast.iter_child_nodes(part)
+    return found
+
+
+def _inner_reads(node: Comprehension, outer: frozenset[str]) -> list[ast.Name | ast.Lambda | ast.GeneratorExp]:
+    """What a class-body comprehension reads outside its first iterable: each name its targets (and outer's) do not
+    bind, and each lambda or generator expression whose own scope spells a name they bind. What such a scope's
+    parent evaluates - a lambda's defaults, a generator expression's first iterable - and a nested comprehension
+    (inlined) are read in the comprehension's scope: here, a nested comprehension's own parts with its targets
+    added."""
+    bound = outer | {n.id for g in node.generators for n in ast.walk(g.target) if isinstance(n, ast.Name)}
+    own: list[ast.AST] = [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]
+    own += [part for g in node.generators for part in (g.target, *g.ifs)]
+    own += [g.iter for g in node.generators[1:]]
+    found: list[ast.Name | ast.Lambda | ast.GeneratorExp] = []
+    while own:
+        part = own.pop()
+        match part:
+            case ast.Name(ctx=ast.Load()) if part.id not in bound:
+                found.append(part)
+            case ast.Lambda():
+                own += [*part.args.defaults, *(d for d in part.args.kw_defaults if d is not None)]
+                if _spells(part.body, bound):
+                    found.append(part)
+            case ast.GeneratorExp():
+                first = part.generators[0]
+                own.append(first.iter)
+                inner = [part.elt, first.target, *first.ifs, *part.generators[1:]]
+                if any(_spells(p, bound) for p in inner):
+                    found.append(part)
+            case ast.ListComp() | ast.SetComp() | ast.DictComp():
+                own.append(part.generators[0].iter)
+                found += _inner_reads(part, bound)
+            case _:
+                own += ast.iter_child_nodes(part)
+    return found
+
+
+def _spells(node: ast.AST, names: frozenset[str]) -> bool:
+    return any(isinstance(n, ast.Name) and n.id in names for n in ast.walk(node))
 
 
 def class_node(tree: ast.Module, path: tuple[str, ...]) -> ast.ClassDef | None:
@@ -1808,6 +1986,7 @@ def compare(
     resolved, unresolved = resolve_entries(before_index, rmap)
     refused += unresolved
     refused += scope_refusals(before_index, rmap, resolved)
+    refused += scope_form_refusals(before_index)
     # The rule families are sibling modules that import this one, so they load here, from this module's own tree.
     from gate.bench import rename_lookups, rename_members, rename_others, rename_strings
 

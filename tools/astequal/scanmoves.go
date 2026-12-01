@@ -63,11 +63,32 @@ func spelledDirectory(s string, j int) string {
 	return strings.TrimPrefix(strings.TrimPrefix(strings.TrimSuffix(s[start:j], "/"), "/"), "./")
 }
 
-// sameTrailingSegments reports whether one directory is the other or ends in it as whole segments; an empty or "."
-// directory agrees with every directory.
+// sameTrailingSegments reports whether one directory is the other or ends in it as whole segments, the spelled one
+// read by knownDirectory; an empty directory, or one a ".." leaves unknown, agrees with every directory.
 func sameTrailingSegments(spelled, dir string) bool {
-	if spelled == "" || spelled == "." || dir == "." || spelled == dir {
+	spelled, known := knownDirectory(spelled)
+	if !known || spelled == "" || dir == "." || spelled == dir {
 		return true
 	}
 	return strings.HasSuffix(spelled, "/"+dir) || strings.HasSuffix(dir, "/"+spelled)
+}
+
+// knownDirectory is a spelled directory with its empty and "." segments dropped and each ".." taking back the
+// segment before it; known is false when a ".." climbs above what the string spells, so the directory is relative to
+// a place the proof cannot know (a test's own directory, a working directory): os.ReadFile("../data/sample.go").
+func knownDirectory(spelled string) (string, bool) {
+	var kept []string
+	for _, segment := range strings.Split(spelled, "/") {
+		switch segment {
+		case "", ".":
+		case "..":
+			if len(kept) == 0 {
+				return "", false
+			}
+			kept = kept[:len(kept)-1]
+		default:
+			kept = append(kept, segment)
+		}
+	}
+	return strings.Join(kept, "/"), true
 }

@@ -338,12 +338,22 @@ class MovedFileBaseName(unittest.TestCase):
             ("x}/p/z.go", 1),
             ("/other/z.go", 0),
             ("/q/z.go", 0),
+            # a ".." climbing above what the string spells leaves the directory unknown: a hit (re-break E-RB2G-1)
+            ("../z.go", 1),
+            ("../p/z.go", 1),
+            ("../../q/z.go", 1),
+            ("q/../p/z.go", 1),
+            ("p/../q/z.go", 0),
+            ("p/./z.go", 1),
+            ("q/./z.go", 0),
         )
         for text, want in table:
             with self.subTest(text=text):
                 self.assertEqual(len(rename_scan.base_name_occurrences(text, "p", "z.go")), want)
         computed = rename_scan.base_name_occurrences('f"{x}/canary/sorter.py"', "gate/canary", "sorter.py")
         self.assertEqual(len(computed), 1)
+        relative = rename_scan.base_name_occurrences('"../data/sample.go"', "tools/relprobe/data", "sample.go")
+        self.assertEqual(len(relative), 1)
 
     def refused(self, after_texts: dict[str, str], **lists: object) -> list[str]:
         sources = {"gate/zz/spawn.py": "def go():\n    pass\n"}

@@ -66,7 +66,10 @@ func TestBaseNameOccurrences(t *testing.T) {
 		s    string
 		want int
 	}{{"z.go", 1}, {"p/z.go", 1}, {"./p/z.go", 1}, {"d/p/z.go", 1}, {"q/z.go", 0}, {"bz.go", 0}, {"z.go.orig", 0},
-		{"z.go z.go", 2}, {"/p/z.go", 1}, {"x}/p/z.go", 1}, {"/other/z.go", 0}, {"/q/z.go", 0}} {
+		{"z.go z.go", 2}, {"/p/z.go", 1}, {"x}/p/z.go", 1}, {"/other/z.go", 0}, {"/q/z.go", 0},
+		// a ".." climbing above what the string spells leaves the directory unknown: a hit (re-break E-RB2G-1)
+		{"../z.go", 1}, {"../p/z.go", 1}, {"../../q/z.go", 1}, {"q/../p/z.go", 1}, {"p/../q/z.go", 0},
+		{"p/./z.go", 1}, {"q/./z.go", 0}} {
 		if got := len(baseNameOccurrences(tc.s, "z.go", "p")); got != tc.want {
 			t.Errorf("baseNameOccurrences(%q) = %d occurrences; want %d", tc.s, got, tc.want)
 		}
@@ -74,6 +77,10 @@ func TestBaseNameOccurrences(t *testing.T) {
 	// A computed leading part ({x}, a join) before the old directory's last folder is a hit (the E-1 reading).
 	if got := len(baseNameOccurrences(`f"{x}/canary/sorter.py"`, "sorter.py", "gate/canary")); got != 1 {
 		t.Errorf("baseNameOccurrences({x}/canary/sorter.py) = %d occurrences; want 1", got)
+	}
+	// a test reads a sibling directory's file relative to its own: os.ReadFile("../data/sample.go")
+	if got := len(baseNameOccurrences(`"../data/sample.go"`, "sample.go", "tools/relprobe/data")); got != 1 {
+		t.Errorf("baseNameOccurrences(../data/sample.go) = %d occurrences; want 1", got)
 	}
 	if !sameTrailingSegments("a/b", ".") || keepsBase() {
 		t.Error("a root directory agrees with every directory; a move keeping the base name has no base form")
