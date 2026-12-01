@@ -64,7 +64,7 @@ func (r *rewrittenSide) packageOrders(dirs map[string]bool) map[string]packageOr
 }
 
 // ordersOf is one unit's orders.
-func (r *rewrittenSide) ordersOf(cu checkedUnit, initialisers map[ast.Expr]string) packageOrders {
+func (r *rewrittenSide) ordersOf(cu typeCheckedUnit, initialisers map[ast.Expr]string) packageOrders {
 	orders := packageOrders{r.initialisationOrder(cu, initialisers)}
 	for _, name := range cu.unit.files {
 		if !strings.HasSuffix(name, "_test.go") {
@@ -87,7 +87,7 @@ func (r *rewrittenSide) ordersOf(cu checkedUnit, initialisers map[ast.Expr]strin
 
 // initialisationOrder is the unit's types.Info.InitOrder: each initialiser by its variables' symbolic keys, one that
 // sets only blank variables by its declaration's canonical key and its place in it.
-func (r *rewrittenSide) initialisationOrder(cu checkedUnit, initialisers map[ast.Expr]string) []string {
+func (r *rewrittenSide) initialisationOrder(cu typeCheckedUnit, initialisers map[ast.Expr]string) []string {
 	var order []string
 	for _, initializer := range cu.info.InitOrder {
 		var keys []string

@@ -46,7 +46,7 @@ func sideDirectives(s side) []commandDirective {
 // entry, a //go:embed or //go:generate line that names the moved file (directive.namesFile), or that spells the
 // object's old name as a whole word in a package the map touches: one that declares a renamed object or holds an old
 // or new path of a moved file.
-func directiveRefusals(before *checkedSide, beforeSide side, m *renameMap, targets []target) []string {
+func directiveRefusals(before *typeCheckedSide, beforeSide side, m *renameMap, targets []target) []string {
 	directives := sideDirectives(beforeSide)
 	if len(directives) == 0 {
 		return nil
@@ -72,7 +72,7 @@ func directiveRefusals(before *checkedSide, beforeSide side, m *renameMap, targe
 
 // touchedPackageDirs are the directories of the packages that declare a renamed object or hold an old or a new path
 // of a files[] entry.
-func (c *checkedSide) touchedPackageDirs(m *renameMap, targets []target) map[string]bool {
+func (c *typeCheckedSide) touchedPackageDirs(m *renameMap, targets []target) map[string]bool {
 	dirs := map[string]bool{}
 	for _, move := range m.files {
 		dirs[path.Dir(move.from)], dirs[path.Dir(move.to)] = true, true

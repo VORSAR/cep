@@ -44,7 +44,7 @@ func goldenPackageName(entry string) string {
 // name the map unexports prints no entry, so its entry is dropped; a field the map unexports leaves its struct's
 // entry. The package column is the package name, which no packages move changes. The targets are the map's resolved
 // objects, whose new spellings spellings carries. An entry no declaration prints is the error.
-func projectGolden(before *checkedSide, golden []byte, _ []target, spellings map[string]string) ([]string, error) {
+func projectGolden(before *typeCheckedSide, golden []byte, _ []target, spellings map[string]string) ([]string, error) {
 	entries := goldenEntryTexts(golden)
 	names := map[string]bool{}
 	for _, e := range entries {
@@ -82,7 +82,7 @@ type goldenProjection struct {
 
 // projectUnit adds the unit's declarations to projections: each file printed twice, as it is and respelled, the
 // entries of one declaration place paired.
-func (c *checkedSide) projectUnit(cu checkedUnit, spellings map[string]string,
+func (c *typeCheckedSide) projectUnit(cu typeCheckedUnit, spellings map[string]string,
 	projections map[string][]goldenProjection) error {
 	var asIs, respelled []*ast.File
 	for _, name := range cu.unit.files {
@@ -121,7 +121,7 @@ func (c *checkedSide) projectUnit(cu checkedUnit, spellings map[string]string,
 // goldenFileCopy is a private copy of the side's file: printed and parsed again, so its positions can be cleared and
 // its identifiers respelled without touching the side's tree. With spellings, every identifier of the copy whose
 // original's object has its id in spellings takes the new spelling.
-func (c *checkedSide) goldenFileCopy(name string, spellings map[string]string) (*ast.File, error) {
+func (c *typeCheckedSide) goldenFileCopy(name string, spellings map[string]string) (*ast.File, error) {
 	original := c.files[name]
 	var b bytes.Buffer
 	if err := printer.Fprint(&b, c.fset, original); err != nil {

@@ -9,7 +9,7 @@ import (
 )
 
 // checkedModule type-checks module's side of the pairs and fails the test on a type error.
-func checkedModule(t *testing.T, pairs ...string) *checkedSide {
+func checkedModule(t *testing.T, pairs ...string) *typeCheckedSide {
 	t.Helper()
 	fset := token.NewFileSet()
 	c, err := checkSide(module(t, fset, pairs...), fset)
@@ -30,7 +30,7 @@ func goMap(pairs ...string) *renameMap {
 
 // wantDeclaredAt resolves one entry and checks that it is the object declared at file:line:col of pkg (the
 // position identified by hand), with that position in its id.
-func wantDeclaredAt(t *testing.T, c *checkedSide, pkg, object, at string) {
+func wantDeclaredAt(t *testing.T, c *typeCheckedSide, pkg, object, at string) {
 	t.Helper()
 	targets, refused := c.resolveTargets(goMap(pkg, object))
 	if len(refused) != 0 || len(targets) != 1 {
@@ -46,7 +46,7 @@ func wantDeclaredAt(t *testing.T, c *checkedSide, pkg, object, at string) {
 }
 
 // wantRefused resolves the entries and checks the refusal lines, in entry order, and that nothing resolved.
-func wantRefused(t *testing.T, c *checkedSide, want []string, pairs ...string) {
+func wantRefused(t *testing.T, c *typeCheckedSide, want []string, pairs ...string) {
 	t.Helper()
 	targets, refused := c.resolveTargets(goMap(pairs...))
 	if len(targets) != 0 || !slices.Equal(refused, want) {

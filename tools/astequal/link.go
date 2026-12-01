@@ -16,7 +16,7 @@ import (
 // module's edge (§2.5 step 5) and §2.4a rule 6 (satisfactionRefusals). Refusals and linked lines are sorted per
 // entry, the entries in map order. The after side is not read: every judgement is made on the before side, its
 // "after" read under spellings.
-func linkRefusals(before, _ *checkedSide, m *renameMap, targets []target, spellings map[string]string) (
+func linkRefusals(before, _ *typeCheckedSide, m *renameMap, targets []target, spellings map[string]string) (
 	refused, linked []string) {
 	world := newLinkWorld(before)
 	keyer := newSymbolicKeyer(before, nil)
@@ -115,13 +115,13 @@ type linkView struct {
 
 // linkWorld is every unit's view of one side, and the interfaces declared outside the module that the units loaded.
 type linkWorld struct {
-	side    *checkedSide
+	side    *typeCheckedSide
 	views   []linkView
 	outside []linkInterface // every interface of a non-module package the type-check loaded, and the universe's error
 }
 
 // newLinkWorld collects design note §2.5 steps 1 and 2 for every unit of the side.
-func newLinkWorld(c *checkedSide) *linkWorld {
+func newLinkWorld(c *typeCheckedSide) *linkWorld {
 	w := &linkWorld{side: c}
 	modulePaths := map[string]bool{}
 	for _, cu := range c.units {
@@ -189,7 +189,7 @@ func linkAddTypeName(tn *types.TypeName, v *linkView) {
 
 // collectLiterals adds the unit's interface literals (not a type declaration's body: its named interface stands for
 // it), its assertion targets with their operands, and its conversions to an interface.
-func (w *linkWorld) collectLiterals(cu checkedUnit, v *linkView) {
+func (w *linkWorld) collectLiterals(cu typeCheckedUnit, v *linkView) {
 	declared := map[ast.Expr]bool{}
 	for _, name := range cu.unit.files {
 		ast.Inspect(w.side.files[name], func(n ast.Node) bool {
@@ -222,14 +222,14 @@ func linkAddLiteral(t types.Type, v *linkView) {
 }
 
 // addConversion adds a call that converts its one operand to an interface type, as an assertion's site.
-func (w *linkWorld) addConversion(cu checkedUnit, call *ast.CallExpr, v *linkView) {
+func (w *linkWorld) addConversion(cu typeCheckedUnit, call *ast.CallExpr, v *linkView) {
 	if tv := cu.info.Types[call.Fun]; tv.IsType() && types.IsInterface(tv.Type) && len(call.Args) == 1 {
 		v.conversions = append(v.conversions, w.newLinkAssertion(cu, call.Fun, call.Args[0]))
 	}
 }
 
 // switchAssertions adds each case type of a type switch as an assertion on the switch's operand.
-func (w *linkWorld) switchAssertions(cu checkedUnit, sw *ast.TypeSwitchStmt, v *linkView) {
+func (w *linkWorld) switchAssertions(cu typeCheckedUnit, sw *ast.TypeSwitchStmt, v *linkView) {
 	var operand ast.Expr
 	ast.Inspect(sw.Assign, func(n ast.Node) bool {
 		if ta, ok := n.(*ast.TypeAssertExpr); ok {
@@ -245,7 +245,7 @@ func (w *linkWorld) switchAssertions(cu checkedUnit, sw *ast.TypeSwitchStmt, v *
 }
 
 // newLinkAssertion is one assertion target with its operand's static type and its position.
-func (w *linkWorld) newLinkAssertion(cu checkedUnit, target, operand ast.Expr) linkAssertion {
+func (w *linkWorld) newLinkAssertion(cu typeCheckedUnit, target, operand ast.Expr) linkAssertion {
 	p := w.side.fset.Position(target.Pos())
 	return linkAssertion{
 		target: cu.info.Types[target].Type, operand: cu.info.Types[operand].Type,

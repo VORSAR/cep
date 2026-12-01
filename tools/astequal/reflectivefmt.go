@@ -22,7 +22,7 @@ import (
 // type by its name (and its type arguments), not the types it contains; a type literal through its elements; a struct
 // literal with its fields' names; a type parameter as each type it can hold. implementers is shared by the side's
 // units.
-func (c *checkedSide) fmtRefusals(cu checkedUnit, m *renameMap, byID map[string][]target,
+func (c *typeCheckedSide) fmtRefusals(cu typeCheckedUnit, m *renameMap, byID map[string][]target,
 	implementers *moduleImplementers) []reflectiveRefusal {
 	var found []reflectiveRefusal
 	held := &unitHeldTypes{cu: cu, implementers: implementers}
@@ -48,7 +48,7 @@ func (c *checkedSide) fmtRefusals(cu checkedUnit, m *renameMap, byID map[string]
 // printedNameIDs returns the ids of the names a printed argument of static type static shows, read as fmtRefusals
 // states: with fields, everything the static type and the types its interfaces can hold reach, transitively; with
 // type names only (%T), the spelling of the static type or, for an interface, of each type it can hold.
-func (c *checkedSide) printedNameIDs(static types.Type, pa printedArg, held *unitHeldTypes) []string {
+func (c *typeCheckedSide) printedNameIDs(static types.Type, pa printedArg, held *unitHeldTypes) []string {
 	switch {
 	case pa.fields:
 		walk := walkTypeStructs(static)
@@ -74,7 +74,7 @@ func (c *checkedSide) printedNameIDs(static types.Type, pa printedArg, held *uni
 
 // typeSpelling collects the ids of the names %T spells for the types added (fmtRefusals' reading).
 type typeSpelling struct {
-	side *checkedSide
+	side *typeCheckedSide
 	held *unitHeldTypes
 	seen map[types.Type]bool
 	ids  []string
@@ -113,7 +113,7 @@ func (s *typeSpelling) add(t types.Type) {
 // moduleImplementers answers which types the side's module units reference implement a non-empty interface; the
 // module-wide walk is built on first need and each interface's answer kept.
 type moduleImplementers struct {
-	units       []checkedUnit
+	units       []typeCheckedUnit
 	referenced  *referencedStructWalk
 	byInterface map[*types.Interface][]types.Type
 }
@@ -143,7 +143,7 @@ func (mi *moduleImplementers) of(iface *types.Interface) []types.Type {
 // unitHeldTypes answers, for one unit, which types a value of an interface can hold (fmtRefusals' reading); the
 // unit's walk is built on first need.
 type unitHeldTypes struct {
-	cu           checkedUnit
+	cu           typeCheckedUnit
 	referenced   *referencedStructWalk
 	implementers *moduleImplementers
 }
@@ -280,7 +280,7 @@ func fmtDirective(s string, next int) (fmtVerb, int) {
 // (reflectSpellings) refuses its entry, unless a literals entry edits it: the proof does not follow the name to what
 // it is compared with, so a comparison may live in any of those files. Failure text that only prints a name holds no
 // such string.
-func (c *checkedSide) reflectNameRefusals(m *renameMap, targets []target) []reflectiveRefusal {
+func (c *typeCheckedSide) reflectNameRefusals(m *renameMap, targets []target) []reflectiveRefusal {
 	spelled := map[string][]target{}
 	for _, tg := range targets {
 		for _, spelling := range reflectSpellings(tg.obj) {
@@ -309,7 +309,7 @@ func (c *checkedSide) reflectNameRefusals(m *renameMap, targets []target) []refl
 
 // spelledNameRefusals refuses the entries of spelled (a spelling → its targets) that a constant string of the test
 // file name spells, unless a literals entry edits it.
-func (c *checkedSide) spelledNameRefusals(info *types.Info, name string, m *renameMap,
+func (c *typeCheckedSide) spelledNameRefusals(info *types.Info, name string, m *renameMap,
 	spelled map[string][]target) []reflectiveRefusal {
 	var found []reflectiveRefusal
 	for n := range ast.Preorder(c.files[name]) {
@@ -327,7 +327,7 @@ func (c *checkedSide) spelledNameRefusals(info *types.Info, name string, m *rena
 
 // reachableSpellings keeps the targets of spelled declared in the unit's package or a package it imports, directly
 // or through others: a value the unit's test reads by reflect has a type of its test binary.
-func reachableSpellings(cu checkedUnit, spelled map[string][]target) map[string][]target {
+func reachableSpellings(cu typeCheckedUnit, spelled map[string][]target) map[string][]target {
 	linked := map[string]bool{} // the package paths of the unit's test binary
 	var link func(p *types.Package)
 	link = func(p *types.Package) {
@@ -351,7 +351,7 @@ func reachableSpellings(cu checkedUnit, spelled map[string][]target) map[string]
 }
 
 // testFilesOf are the unit's _test.go files.
-func testFilesOf(cu checkedUnit) []string {
+func testFilesOf(cu typeCheckedUnit) []string {
 	return slices.DeleteFunc(slices.Clone(cu.unit.files), func(name string) bool {
 		return !strings.HasSuffix(name, "_test.go")
 	})
@@ -377,7 +377,7 @@ func reflectSpellings(obj types.Object) []string {
 
 // readsReflectName reports whether the file reads a name through package reflect: a Type's Name or String, a
 // StructField's or Method's Name, or a lookup of a field or method by its name.
-func (c *checkedSide) readsReflectName(info *types.Info, name string) bool {
+func (c *typeCheckedSide) readsReflectName(info *types.Info, name string) bool {
 	for n := range ast.Preorder(c.files[name]) {
 		id, ok := n.(*ast.Ident)
 		if !ok {
@@ -402,7 +402,7 @@ func (c *checkedSide) readsReflectName(info *types.Info, name string) bool {
 
 // comparableString is the constant string at n: a string literal, a concatenation, or a name of a constant declared
 // outside the test files (one declared in them is read at its literal). expr is nil for any other node.
-func (c *checkedSide) comparableString(info *types.Info, n ast.Node) (expr ast.Expr, value string) {
+func (c *typeCheckedSide) comparableString(info *types.Info, n ast.Node) (expr ast.Expr, value string) {
 	switch n := n.(type) {
 	case *ast.BasicLit:
 		expr = n

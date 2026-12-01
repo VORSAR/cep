@@ -1,0 +1,29 @@
+{
+ "schema": 1,
+ "commit": "refactor(astequal): the type-check names - checkedSide, checkedUnit, the local checked, beforeChecked, afterChecked -> typeChecked... (G5-192)",
+ "go": [
+  {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "checkedSide", "to": "typeCheckedSide"},
+  {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "checkedUnit", "to": "typeCheckedUnit"},
+  {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "checkSide#checked", "to": "typeChecked"},
+  {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "typedSides.beforeChecked", "to": "beforeTypeChecked"},
+  {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "typedSides.afterChecked", "to": "afterTypeChecked"}
+ ],
+ "kept": [
+  {"file": "tools/astequal/othersfix_test.go", "line": 56, "index": 0, "text": "`{\"checked\": [\"docs/w/listed.md\"]}`"},
+  {"file": "tools/astequal/othersfix_test.go", "line": 57, "index": 0, "text": "`{\"rows\": [{\"checked\": [\"docs/w/sidecar.md\"]}]}`"},
+  {"file": "tools/astequal/rmap.go", "line": 93, "index": 0, "text": "\"checked\""},
+  {"file": "tools/astequal/rmap.go", "line": 262, "index": 0, "text": "\"checked\""},
+  {"file": "tools/astequal/rmap.go", "line": 379, "index": 0, "text": "\"checked\""},
+  {"file": "tools/astequal/rmapcheck.go", "line": 274, "index": 0, "text": "\"checked[%d]\""},
+  {"file": "tools/astequal/rmapcheck.go", "line": 279, "index": 0, "text": "\"checked: %q listed twice\""},
+  {"file": "tools/astequal/scan.go", "line": 214, "index": 0, "text": "\"checked %s:%d: %s\""},
+  {"file": "tools/astequal/scan_test.go", "line": 63, "index": 0, "text": "\"checked\""},
+  {"file": "tools/astequal/scan_test.go", "line": 115, "index": 0, "text": "`\"checked\": [\"`"},
+  {"file": "tools/astequal/scan_test.go", "line": 116, "index": 0, "text": "\"checked docs/sprints/old.md:3: p.Pending\""}
+ ],
+ "checked": [
+  "docs/sprints/decisions.md",
+  "docs/sprints/s1-1c-12-renames.json",
+  "docs/sprints/s1-1c-12-renames.md"
+ ]
+}

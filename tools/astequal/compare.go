@@ -17,15 +17,15 @@ import (
 
 // typedSides is the two sides a compare reads: each as loaded and as type-checked.
 type typedSides struct {
-	before, after               side
-	beforeChecked, afterChecked *checkedSide
+	before, after                       side
+	beforeTypeChecked, afterTypeChecked *typeCheckedSide
 }
 
 // compareRewritten is §2.4 item 4's compare: the compared packages' identifiers rewritten to their symbolic keys,
 // the before side's under spellings, the two canonical forms compared, a differing key followed by its identifier
 // lines, and the counts of the exit-0 line. When nothing differs, a differing order (orderRefusals) is the refusal.
 func compareRewritten(sides typedSides, targets []target, spellings map[string]string) verdict {
-	bc, ac := sides.beforeChecked, sides.afterChecked
+	bc, ac := sides.beforeTypeChecked, sides.afterTypeChecked
 	dirs := comparedPackageDirs(bc, slices.Concat(sides.before.changed, sides.after.changed), targets)
 	b := rewriteToSymbolicKeys(bc, newSymbolicKeyer(bc, spellings), dirs)
 	a := rewriteToSymbolicKeys(ac, newSymbolicKeyer(ac, map[string]string{}), dirs)
@@ -57,7 +57,7 @@ func goFileDiffers(before, after side) bool {
 
 // comparedPackageDirs is §2.4 item 4's set: each directory holding a changed .go file or a unit that declares a
 // renamed object or imports, through any units, a package that does (DA-1: an importer's binding can change).
-func comparedPackageDirs(bc *checkedSide, changed []string, targets []target) map[string]bool {
+func comparedPackageDirs(bc *typeCheckedSide, changed []string, targets []target) map[string]bool {
 	dirs := map[string]bool{}
 	for _, p := range changed {
 		if strings.HasSuffix(p, ".go") {
@@ -83,7 +83,7 @@ func comparedPackageDirs(bc *checkedSide, changed []string, targets []target) ma
 
 // rewrittenSide is one side's compared files after every identifier was set to its object's symbolic key.
 type rewrittenSide struct {
-	side         *checkedSide
+	side         *typeCheckedSide
 	keyer        *symbolicKeyer
 	names        []string              // the compared files, sorted
 	oldSpellings map[*ast.Ident]string // each rewritten identifier → its spelling before the rewrite
@@ -93,7 +93,7 @@ type rewrittenSide struct {
 // rewriteToSymbolicKeys sets each identifier of the files in dirs to its object's key (Defs, else Uses, of the first
 // unit compiling the file), a type switch's symbol to typeSwitchSymbolKey; one with no object (the package clause,
 // _) and the predeclared iota (decls.go's usesIota reads it) keep their spelling. Keys are computed before any change.
-func rewriteToSymbolicKeys(c *checkedSide, k *symbolicKeyer, dirs map[string]bool) *rewrittenSide {
+func rewriteToSymbolicKeys(c *typeCheckedSide, k *symbolicKeyer, dirs map[string]bool) *rewrittenSide {
 	r := &rewrittenSide{side: c, keyer: k, oldSpellings: map[*ast.Ident]string{}, decls: map[string]ast.Node{}}
 	iota := types.Universe.Lookup("iota")
 	keyed := map[*ast.Ident]string{}
@@ -224,7 +224,7 @@ type goLiteral struct {
 // after the entry, and the decoded values passing the token rule; two entries on overlapping bytes are refused with
 // rule T's line. An entry of a file neither side's changed list names, whatever its kind, is refused, and so is an
 // entry of a compared .go file no unit compiles at the before side; entries of other files are rule T's.
-func locateGoLiterals(bc *checkedSide, before, after side, m *renameMap) ([]goLiteral, []string) {
+func locateGoLiterals(bc *typeCheckedSide, before, after side, m *renameMap) ([]goLiteral, []string) {
 	var located []goLiteral
 	var refused []string
 	pairs := renamePairs(m)
