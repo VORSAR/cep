@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "commit": "refactor(runtime): bad to ruleError, g to ig (G5-140, G5-142)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "checkRule#bad",
+      "to": "ruleError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "checkKeyShape#bad",
+      "to": "ruleError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "checkKeyTypes#bad",
+      "to": "ruleError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "checkRuleInputs#bad",
+      "to": "ruleError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "checkKeyAttrs#bad",
+      "to": "ruleError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Ingest.Event#g",
+      "to": "ig"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Ingest.Reject#g",
+      "to": "ig"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Ingest.Tick#g",
+      "to": "ig"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Ingest.Drain#g",
+      "to": "ig"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Ingest.End#g",
+      "to": "ig"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Ingest.Snapshot#g",
+      "to": "ig"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Ingest.Registry#g",
+      "to": "ig"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Ingest.Walk#g",
+      "to": "ig"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Ingest.withFlagSlots#g",
+      "to": "ig"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "from": "bad func(",
+      "to": "ruleError func("
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "from": "bad(",
+      "to": "ruleError(",
+      "line": 74
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "from": "bad(",
+      "to": "ruleError(",
+      "line": 77
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "from": "bad(",
+      "to": "ruleError(",
+      "line": 78
+    }
+  ],
+  "scan": [
+    "gate/nets.json"
+  ]
+}
