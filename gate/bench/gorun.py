@@ -116,7 +116,7 @@ _INT = re.compile(r"[0-9]+")
 _SUFFIX = re.compile(r"-[0-9]+$")
 
 
-def _bench(fields: list[str], cpu: int | None) -> Bench:
+def _parse_bench_line(fields: list[str], cpu: int | None) -> Bench:
     name = fields[0]
     if cpu is None:
         name = _SUFFIX.sub("", name)
@@ -157,7 +157,7 @@ def parse_bench(text: str, *, cpu: int | None = None) -> list[Bench]:
         if not any(_NUMBER.fullmatch(f) for f in fields[1:]):
             continue
         try:
-            benches.append(_bench(fields, cpu))
+            benches.append(_parse_bench_line(fields, cpu))
         except ParseError as e:
             raise ParseError(f"unparseable benchmark line {line!r}: {e}") from None
     return benches
