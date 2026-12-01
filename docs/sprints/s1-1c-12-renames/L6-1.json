@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): wait._named -> _require_named (G5-8)",
+  "py": [
+    {
+      "module": "gate.wait",
+      "object": "_named",
+      "to": "_require_named"
+    }
+  ]
+}
