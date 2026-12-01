@@ -12,23 +12,23 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def _paths(*args: str) -> list[bytes]:
+def _git_paths(*args: str) -> list[bytes]:
     out = subprocess.run(["git", *args], cwd=REPO, stdin=subprocess.DEVNULL, capture_output=True, check=True).stdout
     return [p for p in out.split(b"\0") if p]
 
 
-def mixed(staged: list[bytes], unstaged: list[bytes]) -> list[str]:
+def partly_staged_paths(staged: list[bytes], unstaged: list[bytes]) -> list[str]:
     """The staged paths that also have unstaged changes, sorted."""
     return sorted(p.decode("utf-8", errors="replace") for p in set(staged) & set(unstaged))
 
 
-def refusal(paths: list[str]) -> list[str]:
+def refusal_lines(paths: list[str]) -> list[str]:
     return [f"{p} has unstaged changes: stage them or stash them, so the check sees what you commit" for p in paths]
 
 
 def main() -> int:
-    staged = _paths("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR")
-    lines = refusal(mixed(staged, _paths("diff", "--name-only", "-z")))
+    staged = _git_paths("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR")
+    lines = refusal_lines(partly_staged_paths(staged, _git_paths("diff", "--name-only", "-z")))
     if lines:
         print("\n".join([*lines, "GATE FAILED", "exit: 1"]), flush=True)
         return 1
