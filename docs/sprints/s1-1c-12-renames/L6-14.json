@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): shapes.HOLDERS, KEYS, shape#d, shape#c -> EXPRESSION_HOLDERS, PARTITION_KEYS, grammar_rule, children (G5-40)",
+  "py": [
+    {
+      "module": "gate.differential.shapes",
+      "object": "HOLDERS",
+      "to": "EXPRESSION_HOLDERS"
+    },
+    {
+      "module": "gate.differential.shapes",
+      "object": "KEYS",
+      "to": "PARTITION_KEYS"
+    },
+    {
+      "module": "gate.differential.shapes",
+      "object": "shape#d",
+      "to": "grammar_rule"
+    },
+    {
+      "module": "gate.differential.shapes",
+      "object": "shape#c",
+      "to": "children"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-2-design-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}

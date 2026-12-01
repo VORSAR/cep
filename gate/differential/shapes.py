@@ -15,10 +15,10 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 GRAMMAR = os.path.join("docs", "language", "grammar.lark")
 
 # The tree nodes that are one expression in the grammar; each holds its expression as its first child.
-HOLDERS = frozenset({"filter", "sel_item"})
+EXPRESSION_HOLDERS = frozenset({"filter", "sel_item"})
 # A partition key: `a of S` (part_key) and `(a, b, ...) of S` (part_group), shaped `(key S a)` and `(group S a b)`
 # (S3.2b-2, review F8: the differential compares keys, not only accept/reject).
-KEYS = frozenset({"part_key", "part_group"})
+PARTITION_KEYS = frozenset({"part_key", "part_group"})
 # The literal rules (the ?literal alternatives that are not a bare STRING token).
 LITERALS = frozenset({"number", "duration", "true_lit", "false_lit", "ts_lit"})
 TEXT_OPS = frozenset({"text_op", "set_op", "regex_op"})
@@ -63,10 +63,10 @@ def expressions(tree) -> list:
     def walk(node) -> None:
         if not is_tree(node):
             return
-        if node.data in HOLDERS:
+        if node.data in EXPRESSION_HOLDERS:
             out.append(node.children[0])
             return
-        if node.data in KEYS:
+        if node.data in PARTITION_KEYS:
             out.append(node)
             return
         for child in node.children:
@@ -83,47 +83,47 @@ def cname(node) -> str:
 def shape(node) -> str:
     if not is_tree(node):  # a token: the only one an expression position holds is a STRING literal
         return "literal" if node.type == "STRING" else f"?token:{node.type}"
-    d, c = node.data, node.children
-    if d in KEYS:  # the attributes, then the stream after `of`
-        names = [cname(n) for n in c]
-        return f"({'group' if d == 'part_group' else 'key'} {names[-1]} {' '.join(names[:-1])})"
-    if d in LITERALS:
+    grammar_rule, children = node.data, node.children
+    if grammar_rule in PARTITION_KEYS:  # the attributes, then the stream after `of`
+        names = [cname(n) for n in children]
+        return f"({'group' if grammar_rule == 'part_group' else 'key'} {names[-1]} {' '.join(names[:-1])})"
+    if grammar_rule in LITERALS:
         return "literal"
-    if d == "param_ref":
+    if grammar_rule == "param_ref":
         return "param"
-    if d == "bare":
+    if grammar_rule == "bare":
         return "name"
-    if d == "qualified":
+    if grammar_rule == "qualified":
         return "qualified"
-    if d == "raw_wrap":
-        return f"(raw {shape(c[0])})"
-    if d == "neg":
-        return f"(neg {shape(c[0])})"
-    if d == "not_op":
-        return f"(not {shape(c[0])})"
-    if d == "and_op":
-        return f"(and {shape(c[0])} {shape(c[1])})"
-    if d == "or_op":
-        return f"(or {shape(c[0])} {shape(c[1])})"
-    if d == "in_table":
-        return f"(in {shape(c[0])})"
-    if d == "not_in_table":
-        return f"(not-in {shape(c[0])})"
-    if d == "cmp":
-        return f"(cmp {c[1]} {shape(c[0])} {shape(c[2])})"
-    if d == "is_null":
-        return f"(is-null {shape(c[0])})"
-    if d == "is_not_null":
-        return f"(is-not-null {shape(c[0])})"
-    if d in TEXT_OPS:
-        return f"(text {c[1]} {shape(c[0])} {operand(c[2])})"
-    if d == "arith":
-        return f"(arith {c[1]} {shape(c[0])} {shape(c[2])})"
-    if d == "call":
-        return "(" + " ".join(["call", cname(c[0]), *arguments(c[1:])]) + ")"
-    if d == "ns_call":
-        return "(" + " ".join(["call", f"{cname(c[0])}:{cname(c[1])}", *arguments(c[2:])]) + ")"
-    return f"?{d}"
+    if grammar_rule == "raw_wrap":
+        return f"(raw {shape(children[0])})"
+    if grammar_rule == "neg":
+        return f"(neg {shape(children[0])})"
+    if grammar_rule == "not_op":
+        return f"(not {shape(children[0])})"
+    if grammar_rule == "and_op":
+        return f"(and {shape(children[0])} {shape(children[1])})"
+    if grammar_rule == "or_op":
+        return f"(or {shape(children[0])} {shape(children[1])})"
+    if grammar_rule == "in_table":
+        return f"(in {shape(children[0])})"
+    if grammar_rule == "not_in_table":
+        return f"(not-in {shape(children[0])})"
+    if grammar_rule == "cmp":
+        return f"(cmp {children[1]} {shape(children[0])} {shape(children[2])})"
+    if grammar_rule == "is_null":
+        return f"(is-null {shape(children[0])})"
+    if grammar_rule == "is_not_null":
+        return f"(is-not-null {shape(children[0])})"
+    if grammar_rule in TEXT_OPS:
+        return f"(text {children[1]} {shape(children[0])} {operand(children[2])})"
+    if grammar_rule == "arith":
+        return f"(arith {children[1]} {shape(children[0])} {shape(children[2])})"
+    if grammar_rule == "call":
+        return "(" + " ".join(["call", cname(children[0]), *arguments(children[1:])]) + ")"
+    if grammar_rule == "ns_call":
+        return "(" + " ".join(["call", f"{cname(children[0])}:{cname(children[1])}", *arguments(children[2:])]) + ")"
+    return f"?{grammar_rule}"
 
 
 def arguments(rest: list) -> list[str]:
