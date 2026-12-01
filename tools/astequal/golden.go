@@ -320,7 +320,7 @@ func goldenUsesIota(values []ast.Expr) bool {
 	return found
 }
 
-// goldenExportedOnly is apipartition's exportedOnly: a struct keeps its exported fields; an embedded field in a
+// goldenExportedOnly is apipartition's trimToSurface: a struct keeps its exported fields; an embedded field in a
 // struct or an interface is refused.
 func goldenExportedOnly(ts *ast.TypeSpec, pkg, fname string) error {
 	switch t := ts.Type.(type) {
