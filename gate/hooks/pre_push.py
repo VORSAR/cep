@@ -13,7 +13,9 @@ from collections.abc import Callable, Iterable
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def plan(lines: Iterable[str], *, head: str, clean: bool, peel: Callable[[str], str]) -> list[tuple[str, str, str]]:
+def plan_push_checks(
+    lines: Iterable[str], *, head: str, clean: bool, peel: Callable[[str], str]
+) -> list[tuple[str, str, str]]:
     """(ref, commit, "check" or "ci") per distinct pushed commit, in the order git gave them."""
     seen: set[str] = set()
     out = []
@@ -39,8 +41,10 @@ def main() -> int:
     clean = _git("status", "--porcelain", "--untracked-files=no") == ""
     bootstrap = os.path.join(REPO, "gate", "bootstrap.py")
     failed = []
-    for ref, sha, what in plan(sys.stdin, head=head, clean=clean, peel=lambda s: _git("rev-parse", f"{s}^{{commit}}")):
-        if what == "ci":
+    for ref, sha, checked_by in plan_push_checks(
+        sys.stdin, head=head, clean=clean, peel=lambda s: _git("rev-parse", f"{s}^{{commit}}")
+    ):
+        if checked_by == "ci":
             print(f"{ref} ({sha[:12]}) is not checked locally: CI checks it", flush=True)
             continue
         argv = [sys.executable, "-I", "-B", bootstrap, "exec", "--", "--tier", "T1", "--commit", sha]
