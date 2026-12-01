@@ -24,7 +24,7 @@ class Guard(unittest.TestCase):
 
 class PushPlan(unittest.TestCase):
     def plan(self, lines, head=A, clean=True):
-        return pre_push.plan(lines, head=head, clean=clean, peel=lambda sha: sha)
+        return pre_push.plan_push_checks(lines, head=head, clean=clean, peel=lambda sha: sha)
 
     def test_a_clean_head_is_checked(self):
         self.assertEqual(self.plan([f"refs/heads/m {A} refs/heads/m {B}"]), [("refs/heads/m", A, "check")])
@@ -44,7 +44,9 @@ class PushPlan(unittest.TestCase):
         self.assertEqual(self.plan([f"refs/heads/m {A} refs/heads/m {B}"], clean=False), [("refs/heads/m", A, "ci")])
 
     def test_a_tag_is_peeled_to_its_commit(self):
-        got = pre_push.plan([f"refs/tags/v1 {C} refs/tags/v1 {ZERO}"], head=A, clean=True, peel=lambda sha: A)
+        got = pre_push.plan_push_checks(
+            [f"refs/tags/v1 {C} refs/tags/v1 {ZERO}"], head=A, clean=True, peel=lambda sha: A
+        )
         self.assertEqual(got, [("refs/tags/v1", A, "check")])
 
 

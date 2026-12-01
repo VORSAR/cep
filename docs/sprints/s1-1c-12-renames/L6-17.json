@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): pre_push.plan, main#what -> plan_push_checks, checked_by (G5-44)",
+  "py": [
+    {
+      "module": "gate.hooks.pre_push",
+      "object": "plan",
+      "to": "plan_push_checks"
+    },
+    {
+      "module": "gate.hooks.pre_push",
+      "object": "main#what",
+      "to": "checked_by"
+    }
+  ]
+}
