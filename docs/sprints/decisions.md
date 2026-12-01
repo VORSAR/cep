@@ -1851,7 +1851,7 @@ Four answers on the blind PR 1 reviews' findings that needed the owner ([archite
 
 ### Owner decisions, 2026-12-02 — S1.1c-12's W2
 
-Four answers before W2 starts, all as recommended.
+Five answers before W2 starts, all as recommended.
 
 1. **One rename commit per package** (or Python module), not per package × kind: measured, W2's 173 rows make 68 package commits, against 102 by package × kind (over PR 2's 100-commit cap). Each commit is proven by its own map.
    - Rejected: package × kind with PR 2 split in two.
@@ -1861,3 +1861,5 @@ Four answers before W2 starts, all as recommended.
    - Rejected: keeping it until the sprint closes.
 4. **The rename ledger is fixed in a small PR to main before W2** (measured: run from PR 2's base, the eight W1 rows had no map, their maps being added before that base; run from the sprint's start, check 6 found 61 W1 code commits): the maps the base already holds count with those the PR adds, each still held to the sidecar. PR 2 stays rename and docs commits only, as check 6 wants.
    - Rejected: the fix inside PR 2 with a tooling exception to check 6; teaching check 6 to skip commits before the previous wave's last map.
+5. **A W2 row the proof refuses under a rule the owner kept strict is forwarded to S1.1c-15 by default** (measured earlier: about 18 Python rows under the untyped `x.old` rule, G5-28, G5-43 and G5-46 used as a value, 13 Go rows under the reflect-name rule; some are W3 rows): the lane renames the rest of its package, and the table forwards the refused row or part with the proof's refusal line as its reason, each listed in the record; the owner may pull any row back. A W2 commit is a pure rename, so no lane reworks code to make a row provable.
+   - Rejected: asking the owner per row while the rows wait.
