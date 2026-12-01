@@ -19,9 +19,9 @@ func str(s string) event.Value { return event.Value{Kind: event.TString, Str: s}
 // the normalization tables (x/text's) carry one Unicode version, so the text pipeline reads one standard.
 func TestUnicodeTablesAgree(t *testing.T) {
 	t.Parallel()
-	if text.UnicodeTables != text.NormTables {
-		t.Fatalf("the Unicode tables disagree: text.UnicodeTables (unicode.Version) = %q, text.NormTables (norm.Version) = %q",
-			text.UnicodeTables, text.NormTables)
+	if text.UnicodeVersion != text.NormVersion {
+		t.Fatalf("the Unicode tables disagree: text.UnicodeVersion (unicode.Version) = %q, text.NormVersion (norm.Version) = %q",
+			text.UnicodeVersion, text.NormVersion)
 	}
 }
 
@@ -232,9 +232,9 @@ func fixture(t *testing.T) (version string, invisible []bool) {
 func TestIngestFlagsMatchesOracle(t *testing.T) {
 	t.Parallel()
 	version, invisible := fixture(t)
-	if version != text.UnicodeTables {
+	if version != text.UnicodeVersion {
 		t.Fatalf("the fixture was generated under Unicode %s, the Go tables are %s: regenerate it with the pinned interpreter (see its header)",
-			version, text.UnicodeTables)
+			version, text.UnicodeVersion)
 	}
 	var mismatches []string
 	vals := make([]event.Value, 1)
