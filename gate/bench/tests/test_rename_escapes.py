@@ -11,6 +11,8 @@ from gate.bench import rename_escapes, rename_members, renamecheck
 REC = "pkg/rec.py"
 USE = "pkg/use.py"
 REGISTER = "CALLS = []\n\n\ndef add(f):\n    CALLS.append(f)\n    return f\n"
+RUN = "def run(<p>=0):\n    return <p>\n"
+CB = "\ndef call(m):\n    cb = m.run\n    return cb(1)\n"
 CALLBACK = "def call(cb):\n    return cb(zq_p=1)\n"
 
 
@@ -176,6 +178,161 @@ class ParameterEscapeTest(unittest.TestCase):
         self.assertEqual(_kept(files, "Rec.__init__#zq_p"), ((), ()))
 
 
+class IndirectCallTest(unittest.TestCase):
+    """D-ESCAPE: a keyword reaching the function through its name as a string, its module as a value or its cls."""
+
+    def assert_refused(self, files: dict[str, str], target: str, function: str, shape: str, line: int) -> None:
+        self.assertEqual(_kept(files, target), (_escape(target, function, shape, USE, line), ()))
+
+    def test_getattr_of_the_name_is_refused(self) -> None:
+        for holder, target in (
+            ("class Rec:\n    def run(self, <p>=0):\n        return <p>\n", "Rec.run"),
+            (RUN, "run"),
+        ):
+            with self.subTest(target=target):
+                files = {REC: holder, USE: 'def call(r):\n    return getattr(r, "run")(zq_p=1)\n'}
+                self.assert_refused(files, f"{target}#zq_p", target, "getattr(r, 'run')", 2)
+
+    def test_getattr_of_a_computed_name_called_with_the_keyword_is_refused(self) -> None:
+        files = {REC: RUN, USE: "def call(r, name):\n    return getattr(r, name)(zq_p=1)\n"}
+        self.assert_refused(files, "run#zq_p", "run", "getattr(r, name)", 2)
+
+    def test_methodcaller_of_the_name_is_refused(self) -> None:
+        files = {REC: RUN, USE: 'import operator\n\nCALL = operator.methodcaller("run", zq_p=1)\n'}
+        self.assert_refused(files, "run#zq_p", "run", "operator.methodcaller('run', zq_p=1)", 3)
+
+    def test_attrgetter_of_the_name_is_refused(self) -> None:
+        files = {REC: RUN, USE: 'from operator import attrgetter as get\n\nFOUND = get("run")\n'}
+        self.assert_refused(files, "run#zq_p", "run", "get('run')", 3)
+
+    def test_other_names_and_keywords_are_equal(self) -> None:
+        files = {
+            REC: RUN,
+            USE: (
+                "import operator\n\n\ndef call(r, name):\n"
+                '    return getattr(r, "other")(zq_p=1), getattr(r, name)(zq_o=1), r.other(zq_p=1), r.run(zq_o=1)\n\n\n'
+                'CALL = operator.methodcaller("run", zq_o=1), operator.methodcaller("other", zq_p=1)\n'
+                'FOUND = operator.attrgetter("other")\n'
+            ),
+        }
+        self.assertEqual(_kept(files, "run#zq_p"), ((), ()))
+
+    def test_name_reader_used_as_a_value_is_refused(self) -> None:
+        for imports, value in (
+            ("import operator", "operator.methodcaller"),
+            ("import operator", "operator.attrgetter"),
+            ("import operator", "getattr"),
+        ):
+            with self.subTest(value=value):
+                files = {REC: RUN, USE: f"{imports}\n\nREAD = {value}\n"}
+                self.assert_refused(files, "run#zq_p", "run", f"{value} used as a value", 3)
+
+    def test_class_named_as_a_string_is_refused(self) -> None:
+        init = "class Rec:\n    def __init__(self, <p>=0):\n        self.x = <p>\n"
+        field = "import dataclasses\n\n\n@dataclasses.dataclass\nclass Rec:\n    <p>: int = 0\n"
+        call = "operator.methodcaller('Rec', zq_p=1)"
+        for text, target, function, shape in (
+            (init, "Rec.__init__#zq_p", "Rec.__init__", call),
+            (field, "Rec.zq_p", "Rec", call),
+            (init, "Rec.__init__#zq_p", "Rec.__init__", "getattr(operator, 'Rec')"),
+            (field, "Rec.zq_p", "Rec", "getattr(operator, 'Rec')"),
+        ):
+            with self.subTest(target=target, shape=shape):
+                files = {REC: text, USE: f"import operator\n\nCALL = {shape}\n"}
+                self.assert_refused(files, target, function, shape, 3)
+
+    def test_class_called_on_an_untyped_object_is_refused_for_its_init_parameter(self) -> None:
+        files = {
+            REC: "class Rec:\n    def __init__(self, <p>=0):\n        self.x = <p>\n",
+            USE: "def call(m):\n    return m.Rec(zq_p=1)\n",
+        }
+        self.assert_refused(files, "Rec.__init__#zq_p", "Rec.__init__", "the call m.Rec(…)", 2)
+
+    def test_module_s_dict_is_refused(self) -> None:
+        files = {REC: RUN, USE: 'import pkg.rec\n\nFOUND = pkg.rec.__dict__["run"](zq_p=1)\n'}
+        self.assert_refused(files, "run#zq_p", "run", "the module pkg.rec used as a value", 3)
+
+    def test_module_function_called_on_an_untyped_object_is_refused(self) -> None:
+        for arguments in ("zq_p=1", "**k"):
+            with self.subTest(arguments=arguments):
+                files = {REC: RUN, USE: f"def call(m, k):\n    return m.run({arguments})\n"}
+                self.assert_refused(files, "run#zq_p", "run", "the call m.run(…)", 2)
+
+    def test_module_used_as_a_value_is_refused(self) -> None:
+        for imports, value in (
+            ("import pkg.rec", "pkg.rec"),
+            ("from pkg import rec", "rec"),
+            ("import pkg.rec as r", "r"),
+            ("import pkg.rec", "pkg"),
+        ):
+            with self.subTest(imports=imports, value=value):
+                files = {REC: RUN, "pkg/__init__.py": "", USE: f"{imports}\n\n{CB}\n\nFOUND = call({value})\n"}
+                self.assert_refused(files, "run#zq_p", "run", f"the module {value} used as a value", 9)
+
+    def test_module_used_as_a_value_is_refused_for_a_re_exported_function(self) -> None:
+        files = {
+            REC: RUN,
+            "pkg/api.py": "from pkg.rec import run\n",
+            USE: f"import pkg.api\n\n{CB}\n\nFOUND = call(pkg.api)\n",
+        }
+        self.assert_refused(files, "run#zq_p", "run", "the module pkg.api used as a value", 9)
+
+    def test_module_used_as_a_value_is_refused_for_its_class_s_parameter_and_field(self) -> None:
+        for text, target, function in (
+            ("class Rec:\n    def __init__(self, <p>=0):\n        self.x = <p>\n", "Rec.__init__#zq_p", "Rec.__init__"),
+            ("import dataclasses\n\n\n@dataclasses.dataclass\nclass Rec:\n    <p>: int = 0\n", "Rec.zq_p", "Rec"),
+        ):
+            with self.subTest(target=target):
+                files = {REC: text, USE: f"import pkg.rec\n\n{CB}\n\nFOUND = call(pkg.rec)\n"}
+                self.assert_refused(files, target, function, "the module pkg.rec used as a value", 9)
+
+    def test_module_used_by_attribute_only_is_equal(self) -> None:
+        files = {
+            REC: RUN,
+            USE: (
+                "from unittest import mock\n\nimport pkg.other\nimport pkg.rec\n\n"
+                'FOUND = pkg.rec.run(<p>=1), hasattr(pkg.rec, "run"), call(pkg.other)\n'
+                'PATCH = mock.patch.object(pkg.rec, "LIMIT", 1)\n\n\ndef call(m):\n    return m\n'
+            ),
+            "pkg/other.py": "LIMIT = 1\n",
+        }
+        self.assertEqual(_kept(files, "run#zq_p"), ((), ()))
+
+    def test_returned_cls_is_refused(self) -> None:
+        for text, target, function, line in (
+            (
+                "class Rec:\n    def __init__(self, <p>=0):\n        self.x = <p>\n\n    @classmethod\n"
+                "    def kind(cls):\n        return cls\n",
+                "Rec.__init__#zq_p",
+                "Rec.__init__",
+                7,
+            ),
+            (
+                "import dataclasses\n\n\n@dataclasses.dataclass\nclass Rec:\n    <p>: int = 0\n\n    @classmethod\n"
+                "    def kind(cls):\n        return cls\n",
+                "Rec.zq_p",
+                "Rec",
+                10,
+            ),
+        ):
+            with self.subTest(target=target):
+                files = {REC: text, USE: "def call(k):\n    return k.kind()\n"}
+                self.assertEqual(
+                    _kept(files, target),
+                    ((_escape(target, function, "the class cls used as a value", REC, line)[0],), ()),
+                )
+
+    def test_cls_only_called_and_passed_to_new_is_equal(self) -> None:
+        files = {
+            REC: (
+                "class Rec:\n    def __init__(self, <p>=0):\n        self.x = <p>\n\n    @classmethod\n"
+                "    def make(cls):\n        return cls(1)\n\n    def __new__(cls, *a):\n"
+                "        return object.__new__(cls)\n\n    def own(self):\n        return self\n"
+            )
+        }
+        self.assertEqual(_kept(files, "Rec.__init__#zq_p"), ((), ()))
+
+
 WIDGET = "class Widget:\n    def __init__(self) -> None:\n        self.<p> = 1\n"
 
 
@@ -285,6 +442,115 @@ class UnreadFormTest(unittest.TestCase):
             self.built(
                 'import enum\n\n\nclass Colour(enum.Enum):\n    RED = "red"\n\n\n'
                 'KIND = type(Colour)\nFOUND = Colour("red"), Colour["RED"], Colour.RED\n'
+            ),
+            ((), ()),
+        )
+
+    def test_aliased_builder_class_is_refused(self) -> None:
+        for imports, value in (("import enum", "enum.Enum"), ("import abc", "abc.ABCMeta"), ("import types", "type")):
+            with self.subTest(value=value):
+                self.assert_unread(f"{imports}\n\nE = {value}\n", f"{value} used as a value", 3)
+
+    def test_aliased_repo_enum_is_refused(self) -> None:
+        self.assert_unread(
+            "import enum\n\n\nclass Base(enum.Enum):\n    pass\n\n\nE = Base\n", "Base used as a value", 8
+        )
+
+    def test_type_new_is_refused(self) -> None:
+        self.assert_unread('def build(m):\n    return type.__new__(m, "C", (), {"a": 1})\n', "type.__new__(…)", 2)
+
+    def test_super_new_of_a_metaclass_is_refused(self) -> None:
+        self.assert_unread(
+            "class Meta(type):\n    def __new__(m, n, b, ns):\n        return super().__new__(m, n, b, ns)\n",
+            "super().__new__(…)",
+            3,
+        )
+
+    def test_namespace_built_from_a_mapping_is_refused(self) -> None:
+        for imports, callee in (
+            ("import types", "types.SimpleNamespace"),
+            ("import argparse", "argparse.Namespace"),
+            ("from unittest import mock", "mock.Mock"),
+        ):
+            with self.subTest(callee=callee):
+                self.assert_unread(f"{imports}\n\nD = {{'a': 1}}\nC = {callee}(**D)\n", f"{callee}(…)", 4)
+
+    def test_namespace_built_from_a_positional_mapping_is_refused(self) -> None:
+        self.assert_unread(
+            "import types\n\nD = {'a': 1}\nC = types.SimpleNamespace(D)\n", "types.SimpleNamespace(…)", 4
+        )
+
+    def test_namespace_class_used_as_a_value_is_refused(self) -> None:
+        self.assert_unread("import types\n\nB = types.SimpleNamespace\n", "types.SimpleNamespace used as a value", 3)
+
+    def test_mapping_passed_to_an_unresolved_builder_is_refused(self) -> None:
+        for text, callee, line in (
+            ("def call(build, d):\n    return build(**d)\n", "build", 2),
+            ("def call(o, d):\n    return o.update(**d)\n", "o.update", 2),
+            (
+                "class Maker:\n    def __init__(self, build):\n        self.build = build\n\n"
+                "    def call(self, d):\n        return self.build(**d)\n",
+                "self.build",
+                6,
+            ),
+            (
+                "def call(o, d, z):\n    env = {}\n    if z:\n        env = o\n    return env.update(**d)\n",
+                "env.update",
+                5,
+            ),
+            ("def call(env, d):\n    if not env:\n        env = {}\n    return env.update(**d)\n", "env.update", 4),
+        ):
+            with self.subTest(callee=callee, line=line):
+                self.assert_unread(text, f"{callee}(…)", line)
+
+    def test_literal_mapping_spelling_the_new_name_is_refused(self) -> None:
+        for callee, imports in (("types.SimpleNamespace", "import types"), ("build", "build = [].pop")):
+            with self.subTest(callee=callee):
+                self.assertEqual(
+                    self.built(f"{imports}\n\n\ndef call(o):\n    return o.zq_q, {callee}(**{{'zq_q': 1}})\n"),
+                    (
+                        (
+                            f"py[0]: pkg.rec:Widget.zq_p: an unresolved ?.zq_q may belong to {callee}(zq_q=…) "
+                            f"({USE}:5) and could reach pkg.rec:Widget.zq_q after the rename",
+                        ),
+                        (),
+                    ),
+                )
+
+    def test_mapping_passed_to_a_dict_s_method_is_equal(self) -> None:
+        for value in ("{}", '{"b": 2}', "{k: d[k] for k in d}", "dict(d)"):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    self.built(
+                        f"def call(d):\n    env = {value}\n    env.update(a=1, **d)\n    return env\n\n\n"
+                        "def other(env):\n    return env\n"
+                    ),
+                    ((), ()),
+                )
+
+    def test_object_hook_is_refused(self) -> None:
+        self.assert_unread(
+            "import json\n\n\ndef call(text, hook):\n    return json.loads(text, object_hook=hook)\n",
+            "json.loads(…)",
+            5,
+        )
+
+    def test_names_in_a_set_or_comprehension_are_refused(self) -> None:
+        for names in ('{"a"}', '[n for n in "ab"]', 'frozenset(("a",))'):
+            with self.subTest(names=names):
+                self.assert_unread(
+                    f'import collections\n\nC = collections.namedtuple("C", {names})\n', "collections.namedtuple(…)", 3
+                )
+
+    def test_read_mappings_and_typed_builders_are_equal(self) -> None:
+        self.assertEqual(
+            self.built(
+                "import abc\nimport enum\nimport json\nimport types\n\n\nclass Base(metaclass=abc.ABCMeta):\n"
+                "    def __new__(cls, *a):\n        return super().__new__(cls)\n\n\n"
+                "class Colour(enum.Enum):\n    RED = 1\n\n\n"
+                "def forward(build, *a, **k):\n    return build(*a, **k), build(**{'a': 1}), dict(**k)\n\n\n"
+                "def call(text, x, d):\n"
+                "    return json.loads(text), types.SimpleNamespace(a=1), type(x), isinstance(x, type), list(Colour)\n"
             ),
             ((), ()),
         )

@@ -1657,6 +1657,92 @@ def references(
     return found
 
 
+# A rename reached through a module that imports the object again (D-REIMPORT): `from a import old` in b makes b.old a
+# name of b's own, which a correct rename spells b.new. Its spelling follows the object's only where b's module scope
+# binds the name by that import alone and the new spelling is free there; anything else keeps its own name.
+
+
+def _module_scope(tree: ast.Module) -> list[ast.AST]:
+    """Every node of the module's own scope: what no def, class or lambda body holds (a def or class itself is in)."""
+    found: list[ast.AST] = []
+    pending: list[ast.AST] = list(tree.body)
+    while pending:
+        node = pending.pop()
+        found.append(node)
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            pending.extend(ast.iter_child_nodes(node))
+    return found
+
+
+def _names_bound(module: PyModule) -> set[str]:
+    """Every name the module's scope may bind: its own statements' and the names a function declares global."""
+    names = {name for node in ast.walk(module.tree) if isinstance(node, ast.Global) for name in node.names}
+    for symbol in module.table.get_symbols():
+        if symbol.is_assigned() or symbol.is_imported() or _named_children(module.table, symbol.get_name()):
+            names.add(symbol.get_name())
+    return names
+
+
+def _reimports(index: dict[str, PyModule], module: PyModule) -> dict[str, Binding]:
+    """The names the module's scope binds only by importing one repo object (under any name): no star import,
+    assignment, def, class, global declaration or submodule of the name."""
+    targets: dict[str, set[Binding | None]] = {}
+    for node in _module_scope(module.tree):
+        if not isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        for alias in node.names:
+            if alias.name == "*":
+                return {}
+            bound = alias.asname or (alias.name.partition(".")[0] if isinstance(node, ast.Import) else alias.name)
+            target: Binding | None = None
+            if isinstance(node, ast.ImportFrom) and not node.level and node.module in index:
+                target = Binding(node.module, (), alias.name)
+            targets.setdefault(bound, set()).add(target)
+    declared = {name for node in ast.walk(module.tree) if isinstance(node, ast.Global) for name in node.names}
+    found: dict[str, Binding] = {}
+    for name, bound_to in targets.items():
+        (target, *others) = bound_to
+        symbol = _lookup(module.table, name)
+        own = symbol is None or symbol.is_assigned() or bool(_named_children(module.table, name)) or name in declared
+        if target is not None and not others and not own and not is_repo_module(index, f"{module.module}.{name}"):
+            found[name] = target
+    return found
+
+
+def _reimported_spellings(index: dict[str, PyModule], spellings: dict[Binding, str]) -> dict[Binding, str]:
+    """Every module's re-imported name whose object the map renames, through any number of modules, with its new
+    spelling; a name is left out where its module would then bind two names of one spelling."""
+    reimports = {name: _reimports(index, module) for name, module in sorted(index.items())}
+    blocked: set[Binding] = set()
+    while True:
+        found: dict[Binding, str] = {}
+        grown = True
+        while grown:
+            grown = False
+            for module, names in reimports.items():
+                for name, target in names.items():
+                    own = Binding(module, (), name)
+                    to = spellings.get(target) or found.get(target)
+                    if to and name == target.name and own not in found and own not in blocked:
+                        found[own] = to
+                        grown = True
+        taken = {
+            own
+            for own, to in found.items()
+            if is_repo_module(index, f"{own.module}.{to}")
+            or _spelled_again(index[own.module], own, to, {**spellings, **found})
+        }
+        if not taken:
+            return found
+        blocked |= taken
+
+
+def _spelled_again(module: PyModule, own: Binding, to: str, spellings: dict[Binding, str]) -> bool:
+    """Whether another name of the module's scope is spelled to, under the map."""
+    others = _names_bound(module) - {own.name}
+    return any(spellings.get(Binding(module.module, (), name), name) == to for name in others)
+
+
 # The pure core (design note §3.1): the refusals in order, then every compared module's canonical form (§3.2, §3.7).
 
 GO_MAP_REFUSAL = "the map renames Go objects; run astequal -renames"
@@ -1730,6 +1816,7 @@ def compare(
     moves = _module_moves(rmap)
     compared_index = {**before_index, **index_modules(edited)}
     compared_before = {**before, **edited}
+    spellings |= _reimported_spellings(compared_index, spellings)
     before_forms = _canonical_forms(compared_index, [b for b, _ in pairs if b], spellings, moves)
     after_forms = _canonical_forms(after_index, [a for _, a in pairs if a], {}, {})
     differ: list[str] = []
@@ -2142,14 +2229,32 @@ class _Rewrites:
             if f"{base}.{alias.name}" in self.index:
                 self.found.append((alias, "name", self.dotted(f"{base}.{alias.name}").rpartition(".")[2]))
             else:
-                self.found.append((alias, "name", self.spellings.get(Binding(base, (), alias.name), alias.name)))
+                to = self.spellings.get(Binding(base, (), alias.name), alias.name)
+                own = Binding(self.module, (), alias.name)
+                if to != alias.name and not alias.asname and self._taken(own, to):
+                    continue  # the importer's own name of that spelling: not a rename, so the import differs
+                self.found.append((alias, "name", to))
+
+    def reimported(self, callee: Reference | None) -> tuple[Reference | None, bool]:
+        """The object a module's own from-import binds the name to, through any number of modules (D-REIMPORT), and
+        whether each module binds the name by that import alone: a keyword of an uncertain callee differs either way."""
+        seen: set[Binding] = set()
+        is_certain = True
+        while isinstance(callee, Binding) and callee not in seen and (target := self.hierarchy._reexported(callee)):
+            seen.add(callee)
+            is_certain = is_certain and _reimports(self.index, self.index[callee.module]).get(callee.name) == target
+            callee = target
+        return callee, is_certain
+
+    def _taken(self, own: Binding, to: str) -> bool:
+        return _spelled_again(self.index[self.module], own, to, self.spellings)
 
     def keywords(self, call: ast.Call, refs: dict[ast.expr, Reference], is_replace: bool) -> None:
         """A keyword the map renames: a parameter of the function the callee resolves to; a field (or an __init__
         parameter) of the class it resolves to; a renamed member's old spelling in a call is_replace marks, one to
         dataclasses.replace through the module's imports or to an attribute ._replace (fix round P-E8): any other
         callee spelled replace keeps its keywords."""
-        callee = refs.get(call.func)
+        callee, is_certain = self.reimported(refs.get(call.func))
         for argument in call.keywords:
             if argument.arg is None:
                 continue
@@ -2165,7 +2270,7 @@ class _Rewrites:
             elif not to and isinstance(callee, Binding) and callee.holder < 0:
                 to = self.spellings.get(Binding(callee.module, (*callee.scope, callee.name), argument.arg, 0), "")
             if to:
-                self.found.append((argument, "arg", to))
+                self.found.append((argument, "arg", to if is_certain else f"{argument.arg} or {to}"))
 
 
 # §2.4a's new-name refusal by scope, rules 1-4, for Python (symtable scopes, Python's own rules): over the before side
@@ -2288,6 +2393,7 @@ def _binding_line(tree: ast.Module, table: symtable.SymbolTable, name: str) -> i
 USAGE = "usage: renamecheck.py <map.json> <before-rev> [<after-rev>]"
 MAP_NOT_IN_COMMIT_REFUSAL = "the map is not in the commit"
 GIT_TIMEOUT_S = 60.0
+ABSENT_MODE = "000000"  # git's mode of a path a side does not have
 REPLACEMENT_CHARACTER = "\ufffd"  # what a byte that is not UTF-8 decodes to
 
 
@@ -2319,6 +2425,18 @@ def _changed_paths(repo: str, before: str, after: str) -> frozenset[str]:
     if not after:
         changed += _git_paths(repo, "ls-files", "-z", "--others", "--exclude-standard")
     return frozenset(changed)
+
+
+def _mode_refusals(repo: str, before: str, after: str) -> list[str]:
+    """Every path on both sides whose git mode differs (an exec bit, a symlink), in path order: the texts alone do not
+    show it (D-MODE). An added or deleted path has one mode, 000000 on the other side."""
+    fields = _git(repo, "diff", "--raw", "--no-renames", "-z", before, *([after] if after else [])).split("\0")
+    modes = {path: meta.lstrip(":").split(" ")[:2] for meta, path in zip(fields[::2], fields[1::2], strict=False)}
+    return [
+        f"{path}: its mode changed ({old} → {new}); a rename never changes one"
+        for path, (old, new) in sorted(modes.items())
+        if old != new and ABSENT_MODE not in (old, new)
+    ]
 
 
 def _side_texts(repo: str, rev: str, changed: frozenset[str], *, every_text: bool = False) -> dict[str, str]:
@@ -2379,13 +2497,15 @@ def _load_after_map(
 
 
 def rename_verdict(repo: str, map_path: str, before: str, after: str) -> Verdict:
-    """Both revisions verified, the map loaded from the after side, and, when it loads and the after side adds it,
-    the two sides compared under it."""
+    """Both revisions verified, the map loaded from the after side, and, when it loads, the after side adds it and no
+    path's mode changes (a symlink's text is its target's path, so nothing of it is compared), the two sides compared
+    under it."""
     for rev in (before, after):
         if rev:
             _git(repo, "rev-parse", "--verify", f"{rev}^{{commit}}")
     changed = _changed_paths(repo, before, after)
     rmap, refused = _load_after_map(repo, map_path, before, after, changed)
+    refused += _mode_refusals(repo, before, after)
     if refused or rmap is None:
         return Verdict(tuple(refused), (), (), (), 0, 0, 0)
     before_texts = _side_texts(repo, before, changed)
