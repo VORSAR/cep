@@ -39,13 +39,13 @@ func NewSync(app App, start int64, virtual bool, out func(e event.Event)) (*Sync
 	s.rt = newRouter(r)
 	s.rt.deliver = func(_ int, m message) {
 		s.sh.applyMessage(m)
-		s.flush()
+		s.forwardOutbox()
 	}
 	return s, nil
 }
 
-// flush hands the shard's outbox to out in order and keeps a drain's ack.
-func (s *Sync) flush() {
+// forwardOutbox hands the shard's outbox to out in order and keeps a drain's ack.
+func (s *Sync) forwardOutbox() {
 	for _, it := range s.sh.outbox {
 		switch it.kind {
 		case oEvent:
