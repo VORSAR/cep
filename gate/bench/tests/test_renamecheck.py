@@ -784,6 +784,29 @@ class ImportGraphTest(unittest.TestCase):
     def test_rename_scopes_imports_only_rename_map(self) -> None:
         self.assertEqual(self.bench_imports()["rename_scopes"], {"rename_map"})
 
+    def test_rename_repo_imports_only_rename_map_and_rename_scopes(self) -> None:
+        self.assertLessEqual(self.bench_imports()["rename_repo"], {"rename_map", "rename_scopes"})
+
+    def test_no_module_reads_another_modules_private_name(self) -> None:
+        """A gate.bench name another gate/bench module reads is public: no module (tests excluded) reads a
+        leading-underscore, non-dunder attribute of a module it binds by `from gate.bench import X`."""
+        reads: list[str] = []
+        for path in sorted((REPO / "gate" / "bench").glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            bound = {
+                alias.asname or alias.name: alias.name
+                for node in ast.walk(tree)
+                if isinstance(node, ast.ImportFrom) and node.module == "gate.bench"
+                for alias in node.names
+            }
+            for node in ast.walk(tree):
+                if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)):
+                    continue
+                dunder = node.attr.startswith("__") and node.attr.endswith("__")
+                if node.value.id in bound and node.attr.startswith("_") and not dunder:
+                    reads.append(f"{path.stem}:{node.lineno} {bound[node.value.id]}.{node.attr}")
+        self.assertEqual(reads, [])
+
     def test_no_rule_module_imports_renamecheck(self) -> None:
         graph = self.bench_imports()
         rule_modules = sorted(name for name in graph if name.startswith("rename_"))

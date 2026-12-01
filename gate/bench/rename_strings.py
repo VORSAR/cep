@@ -161,7 +161,7 @@ def _identifier_runs(part: StringPart) -> list[tuple[int, str]]:
     return [(run.start(), run.group()) for run in IDENTIFIER_RUN.finditer(part.text, prefix.end() if prefix else 0)]
 
 
-def _before_path(rmap: rename_map.RenameMap, path: str) -> str:
+def before_path(rmap: rename_map.RenameMap, path: str) -> str:
     """The before-side path of an after-side file: a files move's from, else the path itself."""
     return next((move.from_ for move in rmap.files if move.to == path), path)
 
@@ -220,7 +220,7 @@ def spelling_scopes(
         # the fixed set's .py drivers (§2.10): a driver naming the module only as a string is searched whole
         drivers = rename_scan.drivers_naming_module(before_index, before_texts, binding.module)
         for name, module in sorted(side_index.items()):
-            path = module.path if side_index is before_index else _before_path(rmap, module.path)
+            path = module.path if side_index is before_index else before_path(rmap, module.path)
             if path in drivers:
                 lines[name] = EVERY_LINE
         renamed = rmap.py[i]
@@ -363,7 +363,7 @@ def _literal_refusals(before: _SourceSide, rmap: rename_map.RenameMap) -> list[s
     for i, literal in enumerate(rmap.literals):
         if not literal.file.endswith(".py"):
             continue
-        text = before.texts.get(_before_path(rmap, literal.file), "")
+        text = before.texts.get(before_path(rmap, literal.file), "")
         start, message = locate_literal(i, literal, text)
         if not message:
             message = _outside_string_refusal(i, literal, text, start)
@@ -459,7 +459,7 @@ def _kept_refusals(
     for i, kept in enumerate(rmap.kept):
         if kept.file == rename_map.NETS_FILE or not kept.file.endswith(".py"):
             continue
-        before_text = before.texts.get(_before_path(rmap, kept.file), "")
+        before_text = before.texts.get(before_path(rmap, kept.file), "")
         after_text = after.texts.get(kept.file, "")
         after_line = rename_pairing.kept_line_map(before_text, after_text).get(kept.line)
         if after_line is None:

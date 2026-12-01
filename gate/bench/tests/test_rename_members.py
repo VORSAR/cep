@@ -8,7 +8,15 @@ import importlib
 import unittest
 from unittest import mock
 
-from gate.bench import rename_escapes, rename_lookups, rename_map, rename_members, rename_scopes, renamecheck
+from gate.bench import (
+    rename_escapes,
+    rename_lookups,
+    rename_map,
+    rename_members,
+    rename_repo,
+    rename_scopes,
+    renamecheck,
+)
 
 MODULE = "gate.canary.members"
 PATH = "gate/canary/members.py"
@@ -880,6 +888,21 @@ class UntypedReceiverTest(unittest.TestCase):
                     verdict = _compare(before, after, ("gate.pkg.work", old, new))
                     self.assertEqual(verdict.refused, (_untyped_refusal(f"gate.pkg.work:{old}", old, path, line),))
 
+    def test_new_name_on_an_untyped_receiver_is_refused(self) -> None:
+        # PR 1 review WA-7 (the owner's answer 4): an untyped x.<new> may start to resolve to the renamed object
+        receiver, (uses, path, line) = next(iter(UNTYPED_RECEIVERS.items()))
+        for kind, (old, new, shape) in RENAMED_OBJECTS.items():
+            with self.subTest(kind=kind, receiver=receiver):
+                waiting = {p: s.format(old=new) for p, s in uses.items()}
+                before = {WORK: shape.format(name=old), **waiting}
+                after = {WORK: shape.format(name=new), **waiting}
+                verdict = _compare(before, after, ("gate.pkg.work", old, new))
+                refusal = (
+                    f"py[0]: gate.pkg.work:{old}: x.{new} at {path}:{line} has a receiver the proof cannot type; after "
+                    "the rename it may be this object"
+                )
+                self.assertEqual(verdict.refused, (refusal,))
+
     def test_rename_with_no_untyped_old_attribute_is_equal(self) -> None:
         for kind, (old, new, shape) in RENAMED_OBJECTS.items():
             with self.subTest(kind=kind):
@@ -941,10 +964,25 @@ class StdlibImportTest(unittest.TestCase):
     def test_a_module_whose_import_runs_code_is_never_imported(self) -> None:
         for name in self.RUNS_CODE:
             with self.subTest(name=name), mock.patch.object(importlib, "import_module") as imported:
-                self.assertIsNone(rename_escapes._stdlib_module(name))
+                self.assertIsNone(rename_repo.stdlib_module(name))
                 self.assertIsNone(rename_lookups._stdlib_object(name + ".Thing"))
                 self.assertEqual(imported.call_args_list, [])
 
     def test_a_plain_module_is_still_read(self) -> None:
-        self.assertIsNotNone(rename_escapes._stdlib_module("threading"))
+        self.assertIsNotNone(rename_repo.stdlib_module("threading"))
         self.assertIsNotNone(rename_lookups._stdlib_object("threading.Thread"))
+
+
+class UnreadFormsTest(unittest.TestCase):
+    """Ground rule 13a (PR 1 review WA-3, step R3d): member_refusals walks the tree for members built at run time only
+    when a class-member entry needs them, and at most once per call."""
+
+    def test_a_map_without_a_class_member_never_walks_for_them(self) -> None:
+        with mock.patch.object(rename_escapes, "unread_forms", wraps=rename_escapes.unread_forms) as walked:
+            _member_refusals(SINK, ("Sink.emit#line", "text"), ("forward", "relay"))
+        self.assertEqual(walked.call_count, 0)
+
+    def test_two_class_members_walk_for_them_once(self) -> None:
+        with mock.patch.object(rename_escapes, "unread_forms", wraps=rename_escapes.unread_forms) as walked:
+            _member_refusals(HIERARCHY, ("Base.LIMIT", "CAP"), ("Child.size", "measure"))
+        self.assertEqual(walked.call_count, 1)

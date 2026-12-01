@@ -31,8 +31,8 @@ def scan_refusals(
     The second list holds the lines printed but not refused: `distinctive: <spelling>` or `scoped: <spelling> (<n>
     other uses)` per resolved entry, then `checked <path>:<line>: <old>` per hit in a checked document. A kept entry's
     occurrence is not a hit: before_texts (path → text at the before side) carry each entry to the after side."""
-    needles, report = rename_scan._needles(before_index, before_texts, after_texts, rmap, resolved)
-    before_nets = rename_scan._nets_values(before_texts.get(rename_map.NETS_FILE, ""))
+    needles, report = rename_scan.needles(before_index, before_texts, after_texts, rmap, resolved)
+    before_nets = rename_scan.nets_values(before_texts.get(rename_map.NETS_FILE, ""))
     used: set[int] = set()
     refused: list[str] = []
     checked: list[str] = []
@@ -40,9 +40,9 @@ def scan_refusals(
         text = after_texts[path]
         if path.endswith(".py") or "\0" in text:
             continue
-        kept = rename_scan._KeptOccurrences(path, before_texts.get(path, ""), text, rmap, before_nets)
+        kept = rename_scan.KeptOccurrences(path, before_texts.get(path, ""), text, rmap, before_nets)
         for segment in rename_scan.file_segments(path, text):
-            for line, needle in rename_scan._hits(path, segment, needles, kept, used):
+            for line, needle in rename_scan.hits(path, segment, needles, kept, used):
                 if path in rmap.checked:
                     message, into = f"checked {path}:{line}: {needle.text}", checked
                 else:
@@ -50,7 +50,7 @@ def scan_refusals(
                 if message not in into:
                     into.append(message)
     scope_refused = edit_scope_refusals(before_index, before_texts, rmap, resolved, needles)
-    return refused + rename_scan._unmatched_kept_refusals(rmap, used) + scope_refused, report + checked
+    return refused + rename_scan.unmatched_kept_refusals(rmap, used) + scope_refused, report + checked
 
 
 def edit_scope_refusals(
@@ -71,11 +71,6 @@ def edit_scope_refusals(
     return refused
 
 
-def _before_path(rmap: rename_map.RenameMap, literal: rename_map.LiteralEdit) -> str:
-    """The before-side path of the literal's file: a files move's from, else the path itself."""
-    return next((move.from_ for move in rmap.files if move.to == literal.file), literal.file)
-
-
 def _spelled_places(
     before_index: dict[str, rename_scopes.PyModule],
     before_texts: dict[str, str],
@@ -83,7 +78,9 @@ def _spelled_places(
     resolved: list[tuple[int, rename_scopes.Binding]],
 ) -> set[SpelledPlace]:
     """Every old spelling the string scan would report at the before side in the .py files the literals name."""
-    files = {_before_path(rmap, literal) for literal in rmap.literals if literal.file.endswith(".py")}
+    files = {
+        rename_strings.before_path(rmap, literal.file) for literal in rmap.literals if literal.file.endswith(".py")
+    }
     modules = {name: module.path for name, module in before_index.items() if module.path in files}
     if not modules:
         return set()
@@ -108,7 +105,7 @@ def _literal_refusal(
 ) -> list[str]:
     """The literal's refusal when a renamed run lies outside the scan; none when it is not located (rule T, or
     rename_strings for a .py file, refuses it)."""
-    path = _before_path(rmap, literal)
+    path = rename_strings.before_path(rmap, literal.file)
     text = before_texts.get(path, "")
     start, problem = rename_strings.locate_literal(i, literal, text)
     if problem:

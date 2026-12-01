@@ -66,7 +66,7 @@ def index_modules(sources: dict[str, str]) -> dict[str, PyModule]:
 DEFINITION_SCOPE_TYPES = (symtable.SymbolTableType.CLASS, symtable.SymbolTableType.FUNCTION)
 
 
-def _named_children(table: symtable.SymbolTable, name: str) -> list[symtable.SymbolTable]:
+def named_children(table: symtable.SymbolTable, name: str) -> list[symtable.SymbolTable]:
     """The class and function scopes table declares as name (a def or class statement), in source order; a generic
     def's or class's scope (PEP 695) is found inside the type-parameter scope that holds it."""
     found: list[symtable.SymbolTable] = []
@@ -82,7 +82,7 @@ def _named_children(table: symtable.SymbolTable, name: str) -> list[symtable.Sym
     return found
 
 
-def _type_parameter_scopes(table: symtable.SymbolTable, name: str) -> list[symtable.SymbolTable]:
+def type_parameter_scopes(table: symtable.SymbolTable, name: str) -> list[symtable.SymbolTable]:
     """The type-parameter scopes (PEP 695) of the generic defs and classes table declares as name, in source order."""
     return [
         c
@@ -95,14 +95,14 @@ def symbol_table_at(top: symtable.SymbolTable, scope: tuple[str, ...]) -> symtab
     """The class or function scope at a dotted scope path; the first one when a name is declared more than once."""
     table = top
     for name in scope:
-        found = _named_children(table, name)
+        found = named_children(table, name)
         if not found:
             return None
         table = found[0]
     return table
 
 
-def _binding_scopes(function: symtable.SymbolTable) -> list[symtable.SymbolTable]:
+def binding_scopes(function: symtable.SymbolTable) -> list[symtable.SymbolTable]:
     """The function's own scope, then its generator-expression and lambda child scopes (at any depth through such
     scopes) in source order."""
     scopes = [function]
@@ -121,7 +121,7 @@ def _binds(table: symtable.SymbolTable, holder: int, name: str) -> bool:
         symbol = table.lookup(name)
     except KeyError:
         return False
-    if holder == 0 and _named_children(table, name):
+    if holder == 0 and named_children(table, name):
         return False
     return symbol.is_parameter() or symbol.is_local()
 
@@ -178,12 +178,12 @@ def resolve_scope_path(module: PyModule, scope: tuple[str, ...]) -> Binding | No
             symbol = parent.lookup(name)
         except KeyError:
             return None
-        bound = symbol.is_assigned() or symbol.is_imported() or bool(_named_children(parent, name))
+        bound = symbol.is_assigned() or symbol.is_imported() or bool(named_children(parent, name))
         return Binding(module.module, (), name) if bound else None
     if parent.get_type() == symtable.SymbolTableType.CLASS:
         bound = _is_member(parent, module, parent_scope, name)
     else:
-        bound = bool(_named_children(parent, name))
+        bound = bool(named_children(parent, name))
     return Binding(module.module, parent_scope, name) if bound else None
 
 
@@ -192,7 +192,7 @@ def _redefined_prefix(top: symtable.SymbolTable, scope: tuple[str, ...]) -> tupl
     getter and its setter, a redefined function), with that count; ("", 0) when there is none."""
     table = top
     for i, name in enumerate(scope):
-        found = _named_children(table, name)
+        found = named_children(table, name)
         if len(found) > 1:
             return ".".join(scope[: i + 1]), len(found)
         if not found:
@@ -210,7 +210,7 @@ def _resolve_local(module: PyModule, entry: rename_map.PyRename) -> tuple[Bindin
     function = symbol_table_at(module.table, path.scope)
     if function is None or function.get_type() != symtable.SymbolTableType.FUNCTION or path.member:
         return None, ""
-    scopes = _binding_scopes(function)
+    scopes = binding_scopes(function)
     holders = [h for h, table in enumerate(scopes) if _binds(table, h, path.local)]
     if path.ordinal == 0 and len(holders) > 1:
         return None, f"{entry.object} names {len(holders)} objects; add @1 … @{len(holders)}"
@@ -263,7 +263,7 @@ def binding_key(index: dict[str, PyModule], binding: Binding, spellings: dict[Bi
     function = symbol_table_at(index[binding.module].table, binding.scope)
     if function is None:
         raise ValueError(f"no function scope {binding.module}:{'.'.join(binding.scope)}")
-    scopes = _binding_scopes(function)
+    scopes = binding_scopes(function)
     ordinal = 1
     for holder in range(binding.holder):
         names = [s.get_name() for s in scopes[holder].get_symbols() if _binds(scopes[holder], holder, s.get_name())]
@@ -304,7 +304,7 @@ OUTSIDE_KINDS = ("builtin", "external")
 class _Frame:
     """One scope of the walk: its table; the scope path and the table of its owner (the nearest def, class or module;
     a generator expression or lambda belongs to the function, class or module it sits in); and its holder (0 a def's
-    own scope, 1… a generator-expression or lambda child scope in _binding_scopes order, -1 a class or the module)."""
+    own scope, 1… a generator-expression or lambda child scope in binding_scopes order, -1 a class or the module)."""
 
     table: symtable.SymbolTable
     path: tuple[str, ...]
@@ -472,7 +472,7 @@ class _ReferenceWalk:
         table = self._child(parent.table, name, node.lineno, symtable.SymbolTableType.FUNCTION)
         holders = self.holders.get(parent.owner.get_id())
         if holders is None:
-            holders = {scope.get_id(): h for h, scope in enumerate(_binding_scopes(parent.owner))}
+            holders = {scope.get_id(): h for h, scope in enumerate(binding_scopes(parent.owner))}
             self.holders[parent.owner.get_id()] = holders
         return _Frame(table, parent.path, parent.owner, holders[table.get_id()])
 
@@ -569,7 +569,7 @@ class _ReferenceWalk:
         targets = self.imports.get((frame.table.get_id(), name), [])
         if targets and all(t == targets[0] for t in targets):
             return targets[0]
-        if frame.holder < 0 or (frame.holder == 0 and _named_children(frame.table, name)):
+        if frame.holder < 0 or (frame.holder == 0 and named_children(frame.table, name)):
             return Binding(self.module.module, frame.path, name)
         return Binding(self.module.module, frame.path, name, frame.holder)
 
@@ -810,7 +810,7 @@ class Hierarchy:
             return None
         module = self.index[name.module]
         symbol = _lookup(module.table, name.name)
-        if symbol is None or symbol.is_assigned() or _named_children(module.table, name.name):
+        if symbol is None or symbol.is_assigned() or named_children(module.table, name.name):
             return None
         walker = _ReferenceWalk(self.index, module)
         targets: list[Reference] = []
@@ -957,12 +957,12 @@ def _names_bound(module: PyModule) -> set[str]:
     """Every name the module's scope may bind: its own statements' and the names a function declares global."""
     names = {name for node in ast.walk(module.tree) if isinstance(node, ast.Global) for name in node.names}
     for symbol in module.table.get_symbols():
-        if symbol.is_assigned() or symbol.is_imported() or _named_children(module.table, symbol.get_name()):
+        if symbol.is_assigned() or symbol.is_imported() or named_children(module.table, symbol.get_name()):
             names.add(symbol.get_name())
     return names
 
 
-def _reimports(index: dict[str, PyModule], module: PyModule) -> dict[str, Binding]:
+def reimport_targets(index: dict[str, PyModule], module: PyModule) -> dict[str, Binding]:
     """The names the module's scope binds only by importing one repo object (under any name): no star import,
     assignment, def, class, global declaration or submodule of the name."""
     targets: dict[str, set[Binding | None]] = {}
@@ -982,16 +982,16 @@ def _reimports(index: dict[str, PyModule], module: PyModule) -> dict[str, Bindin
     for name, bound_to in targets.items():
         (target, *others) = bound_to
         symbol = _lookup(module.table, name)
-        own = symbol is None or symbol.is_assigned() or bool(_named_children(module.table, name)) or name in declared
+        own = symbol is None or symbol.is_assigned() or bool(named_children(module.table, name)) or name in declared
         if target is not None and not others and not own and not is_repo_module(index, f"{module.module}.{name}"):
             found[name] = target
     return found
 
 
-def _reimported_spellings(index: dict[str, PyModule], spellings: dict[Binding, str]) -> dict[Binding, str]:
+def reimported_spellings(index: dict[str, PyModule], spellings: dict[Binding, str]) -> dict[Binding, str]:
     """Every module's re-imported name whose object the map renames, through any number of modules, with its new
     spelling; a name is left out where its module would then bind two names of one spelling."""
-    reimports = {name: _reimports(index, module) for name, module in sorted(index.items())}
+    reimports = {name: reimport_targets(index, module) for name, module in sorted(index.items())}
     blocked: set[Binding] = set()
     while True:
         found: dict[Binding, str] = {}
@@ -1009,14 +1009,14 @@ def _reimported_spellings(index: dict[str, PyModule], spellings: dict[Binding, s
             own
             for own, to in found.items()
             if is_repo_module(index, f"{own.module}.{to}")
-            or _spelled_again(index[own.module], own, to, {**spellings, **found})
+            or spelled_again(index[own.module], own, to, {**spellings, **found})
         }
         if not taken:
             return found
         blocked |= taken
 
 
-def _spelled_again(module: PyModule, own: Binding, to: str, spellings: dict[Binding, str]) -> bool:
+def spelled_again(module: PyModule, own: Binding, to: str, spellings: dict[Binding, str]) -> bool:
     """Whether another name of the module's scope is spelled to, under the map."""
     others = _names_bound(module) - {own.name}
     return any(spellings.get(Binding(module.module, (), name), name) == to for name in others)
