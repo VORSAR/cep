@@ -14,8 +14,8 @@ import (
 // The Unicode versions of the two table sets the text pipeline reads (SEMANTICS §5.1's pinning; ADR-0007 §2).
 // They must be equal (owner, 2026-11-04, S3.1-2 P5); cep.BuildInfo reports both (S3.3).
 const (
-	UnicodeTables = unicode.Version // the Go toolchain's tables: categories, so the invisible classes
-	NormTables    = norm.Version    // x/text's tables: NFC (S7)
+	UnicodeVersion = unicode.Version // the Go toolchain's tables: categories, so the invisible classes
+	NormVersion    = norm.Version    // x/text's tables: NFC (S7)
 )
 
 // IngestFlags reports whether any non-null string value holds an invisible code point (SEMANTICS §5.1 stage 1):

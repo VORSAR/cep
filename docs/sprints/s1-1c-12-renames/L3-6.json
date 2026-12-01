@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "commit": "refactor(text): UnicodeVersion and NormVersion (G6-35)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/text",
+      "object": "UnicodeTables",
+      "to": "UnicodeVersion"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/text",
+      "object": "NormTables",
+      "to": "NormVersion"
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/text/text_test.go",
+      "line": 23,
+      "from": "\"the Unicode tables disagree: text.UnicodeTables (unicode.Version) = %q, text.NormTables (norm.Version) = %q\"",
+      "to": "\"the Unicode tables disagree: text.UnicodeVersion (unicode.Version) = %q, text.NormVersion (norm.Version) = %q\""
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/text/testdata/gen_invisibles.py",
+      "line": 1,
+      "index": 0,
+      "text": "\"\"\"Writes invisibles.txt: the code points SEMANTICS §5.1 stage 1 flags, as the reference executor decides them.\n\nThe oracle is docs/language/checks/executor.py's own _strip_invisibles, imported, never re-implemented: a code point\nis listed when _strip_invisibles(chr(cp)) flags it. The fixture records the Unicode version of the interpreter's\nunicodedata, which internal/text's cross-check asserts equals text.UnicodeTables.\n\nRun from anywhere with the pinned interpreter (CPython 3.15.2, Unicode 17.0.0):\n\n    python3.15 -I internal/text/testdata/gen_invisibles.py\n\"\"\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-1-2-design.md"
+  ]
+}
