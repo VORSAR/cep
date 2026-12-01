@@ -191,8 +191,13 @@ class LawDeltaPlanted(support.DriverTest):
         run = self.run_committed()
         self.assertRow(run, "lint", "lawdelta", True, "covered 1")
         block = self.assertBlockFirst(run)
-        # Relations, not counts (design DQ-S10): none, the always-printed exemption line (design §2.6), then the edits.
+        # Relations, not counts (design DQ-S10): none, the always-printed exemption line (design §2.6) and any
+        # notice of an exemption near its expiry under it, then the edits last. The notices come and go with the
+        # calendar: a fixed index for the edits line failed once an exemption came within its warning window.
         self.assertEqual(block[0], NONE, run.stdout)
         self.assertRegex(block[1], r"^exemptions: \d+ in code, \d+ listed \(\+0 this diff\)$")
-        self.assertEqual(block[2], f"{BLOCK}: 1 law files have uncommitted edits (not shown)", run.stdout)
+        while block and not block[-1]:
+            block.pop()
+        self.assertTrue(all(line.startswith("  exemption ") for line in block[2:-1]), run.stdout)
+        self.assertEqual(block[-1], f"{BLOCK}: 1 law files have uncommitted edits (not shown)", run.stdout)
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
