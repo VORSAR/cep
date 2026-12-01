@@ -315,3 +315,55 @@ class MovedModuleBareName(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MovedFileBaseName(unittest.TestCase):
+    """Fix round E-1: a moved file's old base name as a whole path segment in a string of any non-Markdown file is a
+    leftover (needle kind string, every file's bare spans) when the directory spelled before it and the old directory
+    end in the same segments; the Go proof's baseNameOccurrences and its messages."""
+
+    def test_base_name_occurrences_match_the_go_table(self) -> None:
+        # TestBaseNameOccurrences (tools/astequal/scanmoves_test.go), base z.go in directory p, and its computed-prefix
+        # case: one trailing '/', then one leading '/', then a leading "./" leave the spelled directory.
+        table = (
+            ("z.go", 1),
+            ("p/z.go", 1),
+            ("./p/z.go", 1),
+            ("d/p/z.go", 1),
+            ("q/z.go", 0),
+            ("bz.go", 0),
+            ("z.go.orig", 0),
+            ("z.go z.go", 2),
+            ("/p/z.go", 1),
+            ("x}/p/z.go", 1),
+            ("/other/z.go", 0),
+            ("/q/z.go", 0),
+        )
+        for text, want in table:
+            with self.subTest(text=text):
+                self.assertEqual(len(rename_scan.base_name_occurrences(text, "p", "z.go")), want)
+        computed = rename_scan.base_name_occurrences('f"{x}/canary/sorter.py"', "gate/canary", "sorter.py")
+        self.assertEqual(len(computed), 1)
+
+    def refused(self, after_texts: dict[str, str], **lists: object) -> list[str]:
+        sources = {"gate/zz/spawn.py": "def go():\n    pass\n"}
+        moved = [{"from": "gate/zz/spawn.py", "to": "gate/zz/process_group.py"}]
+        return scan(sources, after_texts, files=moved, **lists)[0]
+
+    def test_base_name_left_in_json_value_is_refused(self) -> None:
+        for value in ('["python3", "spawn.py"]', '"zz/spawn.py"', '"./zz/spawn.py:3"'):
+            with self.subTest(value=value):
+                got = self.refused({"conf/x.json": f'{{"cmd": {value}}}\n'})
+                self.assertEqual(got, ['leftover conf/x.json:1: "spawn.py" (string)'])
+
+    def test_base_name_of_another_directory_key_or_markdown_is_no_hit(self) -> None:
+        # the positive witness: test_base_name_left_in_json_value_is_refused, the same harness
+        texts = {
+            "conf/x.json": '{"a": "gate/runner/spawn.py", "b": "myspawn.py", "spawn.py": 1, "c": "spawn.pyc"}\n',
+            "docs/x.md": "Run `spawn.py` here.\n",
+        }
+        self.assertEqual(self.refused(texts), [])
+
+    def test_base_name_kept_is_equal(self) -> None:
+        kept = {"file": "conf/x.yml", "line": 1, "index": 0, "text": '"spawn.py"'}
+        self.assertEqual(self.refused({"conf/x.yml": 'cmd: "spawn.py"\n'}, kept=[kept]), [])

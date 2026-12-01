@@ -217,5 +217,33 @@ class MovedPythonModuleBareName(unittest.TestCase):
         )
 
 
+CONF = "conf/x.json"
+
+
+class MovedFileBaseNameLiteral(unittest.TestCase):
+    """Fix round E-1: a non-.py literal renaming a moved file's old base name is covered where the leftover scan
+    reports that base name (its spelled directory agrees with the old one), and refused for another directory's file."""
+
+    def edit_scope(self, value: str, renamed: str) -> list[str]:
+        sources = {GORUN: "def go():\n    pass\n"}
+        before = {CONF: f'{{"cmd": ["python3", "{value}"]}}\n'}
+        after = {CONF: f'{{"cmd": ["python3", "{renamed}"]}}\n'}
+        literal = {"file": CONF, "line": 1, "from": f'"{value}"', "to": f'"{renamed}"'}
+        return scan(sources, before, after, files=[GORUN_MOVE], literals=[literal])
+
+    def test_a_json_value_the_scan_reports_is_a_rename(self) -> None:
+        self.assertEqual(self.edit_scope("zz/spawn.py", "zz/process_group.py"), [])
+        self.assertEqual(self.edit_scope("spawn.py", "process_group.py"), [])
+
+    def test_another_directorys_file_of_the_same_name_is_refused(self) -> None:
+        self.assertEqual(
+            self.edit_scope("gate/runner/spawn.py", "gate/runner/process_group.py"),
+            [
+                'literals[0]: conf/x.json:1: "spawn" → "process_group" is outside the leftover scan of spawn'
+                " (not qualified, not distinctive, conf/x.json not in its fixed set)"
+            ],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

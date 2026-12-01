@@ -52,13 +52,15 @@ func baseNameOccurrences(s, base, dir string) []int {
 }
 
 // spelledDirectory is the directory s spells just before offset j: the run of name bytes and '/' ending there,
-// without its trailing '/' and a leading "./"; "" when nothing known precedes (a whole token, a computed part).
+// without its trailing '/', then one leading '/' (the run starts the segment or follows a byte outside it, so a
+// leading '/' joins a computed or unknown part: x + "/p/z.go", f"{x}/canary/sorter.py"), then a leading "./";
+// "" when nothing known precedes (a whole token, a computed part).
 func spelledDirectory(s string, j int) string {
 	start := j
 	for start > 0 && (isPathNameByte(s[start-1]) || s[start-1] == '/') {
 		start--
 	}
-	return strings.TrimPrefix(strings.TrimSuffix(s[start:j], "/"), "./")
+	return strings.TrimPrefix(strings.TrimPrefix(strings.TrimSuffix(s[start:j], "/"), "/"), "./")
 }
 
 // sameTrailingSegments reports whether one directory is the other or ends in it as whole segments; an empty or "."

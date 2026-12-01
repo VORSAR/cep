@@ -31,15 +31,12 @@ EVERY_LINE = (1, 1 << 62)  # a bare scope's line range covering a whole module
 @dataclasses.dataclass(frozen=True)
 class StringPart:
     """One string token, or one constant part of an f-string or t-string: its source text, its 1-based line, its
-    span in the file's text, whether it is a docstring, and whether it follows an f-string's field."""
+    span in the file's text, and whether it is a docstring."""
 
     text: str
     line: int
     span: rename_pairing.TextSpan
     docstring: bool = False
-    after_field: bool = (
-        False  # an f-string or t-string constant part that follows a field: its leading part is computed
-    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -102,9 +99,8 @@ def string_parts(text: str) -> list[StringPart]:
         ends_at = token.end if tokenize.tok_name[token.type] == "STRING" else tokens[k + 1].start
         end = line_starts[ends_at[0] - 1] + ends_at[1]
         key = (token.start[0], len(token.line[: token.start[1]].encode()))
-        after_field = tokenize.tok_name[token.type] != "STRING" and tokenize.tok_name[tokens[k - 1].type] == "OP"
         span = rename_pairing.TextSpan(start, end)
-        parts.append(StringPart(text[start:end], token.start[0], span, key in docstrings, after_field))
+        parts.append(StringPart(text[start:end], token.start[0], span, key in docstrings))
     return parts
 
 
@@ -257,32 +253,16 @@ def spelled_offsets(scope: SpellingScope, module: str, part: StringPart) -> list
 
 
 def _base_name_offsets(old_path: str, part: StringPart) -> list[int]:
-    """The offset in the part's text of each moved file's old base name (with its extension) used as a path (fix round
-    E-1): a whole token, or a path's last segment whose leading folders end the old directory (coverage/main.py for
-    gate/coverage/main.py) or are computed (a field before the part); never inside a longer name or path
-    (tools/gate/coverage/main.py), and never after folders naming another directory."""
+    """The offset in the part's text of each moved file's old base name (with its extension) as a whole path segment
+    (fix round E-1; the Go proof's baseNameOccurrences, byte for byte): no name byte touches either end, and the
+    directory spelled before it and the old directory end in the same whole segments; nothing known before it (a whole
+    token, a computed part) agrees with every directory."""
+    return [found.start() for found in rename_scan.base_name_occurrences(part.text, *_directory_and_base(old_path))]
+
+
+def _directory_and_base(old_path: str) -> tuple[str, str]:
     directory, _, base = old_path.rpartition("/")
-    old_folders = [folder for folder in directory.split("/") if folder]
-    prefix = STRING_PREFIX.match(part.text)
-    body_start = prefix.end() if prefix else 0
-    if part.text[body_start : body_start + 1] in QUOTE_CHARACTERS:
-        quote = part.text[body_start : body_start + 3]
-        body_start += 3 if len(quote) == 3 and len(set(quote)) == 1 else 1
-    offsets: list[int] = []
-    for found in re.finditer(rf"(?<![\w.\-]){re.escape(base)}(?![\w.\-])", part.text):
-        if found.start() < body_start:
-            continue
-        lead_start = found.start()
-        while lead_start > body_start and re.match(r"[\w.\-/]", part.text[lead_start - 1]):
-            lead_start -= 1
-        folders = [f for f in part.text[lead_start : found.start()].split("/") if f not in ("", ".")]
-        if not folders or ".." in folders or _ends_with(old_folders, folders):
-            offsets.append(found.start())
-    return offsets
-
-
-def _ends_with(folders: list[str], tail: list[str]) -> bool:
-    return len(tail) <= len(folders) and folders[len(folders) - len(tail) :] == tail
+    return directory or ".", base
 
 
 def _moved_module_pattern(old_path: str) -> re.Pattern[str]:

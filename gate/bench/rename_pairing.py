@@ -351,7 +351,8 @@ def dotted_module(path: str) -> str:
 
 def rename_pairs(rmap: renamecheck.RenameMap) -> dict[str, list[str]]:
     """The token rule's old → new pairs (design note §2.8, others.go's renamePairs): each go and py entry's last
-    element and its to, each .py files move's differing dotted module parts, and each packages pair's differing path
+    element and its to, each .py files move's differing dotted module parts, each .go → .go files move's differing
+    path elements without the extension (tokenrule.go addFileMoveElements), and each packages pair's differing path
     elements. One old spelling may have several targets, each listed once in map order."""
     pairs: dict[str, list[str]] = {}
 
@@ -364,6 +365,8 @@ def rename_pairs(rmap: renamecheck.RenameMap) -> dict[str, list[str]]:
     for move in rmap.files:
         if move.from_.endswith(".py"):
             _add_differing_elements(dotted_module(move.from_), dotted_module(move.to), ".", add)
+        elif move.from_.endswith(".go") and move.to.endswith(".go"):
+            _add_differing_elements(move.from_.removesuffix(".go"), move.to.removesuffix(".go"), "/", add)
     for move in rmap.packages:
         _add_differing_elements(move.from_, move.to, "/", add)
     return pairs

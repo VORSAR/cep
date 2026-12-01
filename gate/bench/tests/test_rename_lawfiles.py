@@ -7,7 +7,15 @@ import pathlib
 import unittest
 from collections.abc import Callable
 
-from gate.bench import rename_lawfiles, rename_nets, rename_others, rename_pairing, rename_scan, renamecheck
+from gate.bench import (
+    rename_lawfiles,
+    rename_nets,
+    rename_others,
+    rename_pairing,
+    rename_scan,
+    rename_strings,
+    renamecheck,
+)
 from gate.bench.renamecheck import RenameMap
 
 MODULE = "github.com/vorsar/cep"
@@ -313,7 +321,8 @@ class PathFormsTwinsTest(unittest.TestCase):
         )
         packages = (renamecheck.PathMove("io/inmemory", "cepio/inmemory"),)
         rmap = renamecheck.RenameMap(schema=1, commit="refactor: test", go=go, files=files, packages=packages)
-        want = {"name": ["label", "title"], "spawn": ["proc"], "io": ["cepio"]}
+        # internal/plan/row.go → rows.go pairs row → rows, as the Go twin (others_test.go) pairs it since 679bcaf3.
+        want = {"name": ["label", "title"], "spawn": ["proc"], "row": ["rows"], "io": ["cepio"]}
         self.assertEqual(rename_pairing.rename_pairs(rmap), want)
         py = loaded_map(
             py=[
@@ -338,6 +347,11 @@ def case_file_name(stored: pathlib.Path, root: pathlib.Path) -> str:
     return name.removesuffix(".txt") if name.endswith(".py.txt") else name
 
 
+def stored_file_name(path: str) -> str:
+    """The name a case's file is stored under: x.py as x.py.txt (case_file_name's inverse)."""
+    return path + ".txt" if path.endswith(".py") else path
+
+
 def read_cases() -> dict:
     return json.loads((OTHERS / "cases.json").read_text(encoding="utf-8"))
 
@@ -358,8 +372,8 @@ class SharedOthersFixturesTest(unittest.TestCase):
                 self.assertIn(case["exit"], (0, 1, 2))
                 if case["exit"] or case["rule"] != "other-files":  # at exit 0 other-files lists the files read
                     self.assertEqual(case["exit"] == 0, case["lines"] == [])
-                self.assertTrue((root / "before" / case["file"]).is_file())
-                self.assertTrue((root / "after" / case["file"]).is_file())
+                self.assertTrue((root / "before" / stored_file_name(case["file"])).is_file())
+                self.assertTrue((root / "after" / stored_file_name(case["file"])).is_file())
                 for name in ("map.go.json", "map.py.json") if case["rule"] == "edit-scope" else ("map.json",):
                     renamecheck.load_map(case["dir"], (root / name).read_bytes())
 
@@ -426,13 +440,21 @@ class SharedOthersFixturesTest(unittest.TestCase):
         self._assert_cases("other-files", 9, judge)
 
     def test_shared_others_fixtures_edit_scope(self) -> None:
+        """The leftover scan's refusals, then the .py strings' refusals (rename_strings: a kept entry, a moved file's
+        base name in a .py string)."""
+
         def judge(_: dict, before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Judged:
-            index = renamecheck.index_modules({path: text for path, text in before.items() if path.endswith(".py")})
+            def python_modules(side: dict[str, str]) -> dict[str, renamecheck.PyModule]:
+                return renamecheck.index_modules({path: text for path, text in side.items() if path.endswith(".py")})
+
+            index = python_modules(before)
             resolved, unresolved = renamecheck.resolve_entries(index, rmap)
             self.assertEqual(unresolved, [])
-            return rename_scan.scan_refusals(index, before, after, rmap, resolved)[0], [], []
+            refused = rename_scan.scan_refusals(index, before, after, rmap, resolved)[0]
+            refused += rename_strings.string_refusals(index, python_modules(after), rmap, resolved, before, after)
+            return refused, [], []
 
-        self._assert_cases("edit-scope", 4, judge)
+        self._assert_cases("edit-scope", 7, judge)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,2 @@
+def first(root):
+    return f"{root}/gate/canary/sorter.py {root}/p/z.go"

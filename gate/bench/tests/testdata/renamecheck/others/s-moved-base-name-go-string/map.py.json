@@ -1,0 +1,10 @@
+{
+ "schema": 1,
+ "commit": "refactor: shared rule",
+ "files": [
+  {
+   "from": "gate/canary/sorter.py",
+   "to": "gate/canary/order.py"
+  }
+ ]
+}

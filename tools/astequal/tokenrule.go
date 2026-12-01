@@ -393,3 +393,15 @@ func findStrFormatSpecEnd(s string, j int) (int, bool) {
 	}
 	return 0, false
 }
+
+// addFileMoveElements adds a files move's differing parts to the token rule's pairs: a .py module's dotted parts,
+// a .go file's path elements without the extension (router_in → router_intake, so its base name renames as its
+// module would); a move to another extension, or of any other file, pairs nothing.
+func addFileMoveElements(move pathMove, add func(old, to string)) {
+	switch {
+	case strings.HasSuffix(move.from, ".py"):
+		addDifferingElements(dottedModule(move.from), dottedModule(move.to), ".", add)
+	case strings.HasSuffix(move.from, ".go") && strings.HasSuffix(move.to, ".go"):
+		addDifferingElements(strings.TrimSuffix(move.from, ".go"), strings.TrimSuffix(move.to, ".go"), "/", add)
+	}
+}
