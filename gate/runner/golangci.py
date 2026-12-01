@@ -278,11 +278,11 @@ def covered(
     gomods: Sequence[str],
 ) -> tuple[int, int, list[str]]:
     """(covered, testdata_count, faults): every tracked Go file accounted for, by §2.4's rules."""
-    count = data = 0
+    count = testdata_file_count = 0
     faults: list[str] = []
     for path in sorted(set(tracked)):
         if is_testdata(path):
-            count, data = count + 1, data + 1
+            count, testdata_file_count = count + 1, testdata_file_count + 1
         elif path in ignored_both:
             faults.append(f"{path}: excluded by build constraints under linux and darwin")
         elif path in linux or path in darwin:
@@ -290,4 +290,4 @@ def covered(
         else:
             faults.append(f"{path}: {UNCLAIMED}")
     faults.extend(f"{m}: a nested module is never linted" for m in sorted(set(gomods)) if m not in ROOT_MODULES)
-    return count, data, sorted(faults)
+    return count, testdata_file_count, sorted(faults)

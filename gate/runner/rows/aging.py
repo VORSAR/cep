@@ -52,9 +52,9 @@ def main(argv: list[str]) -> int:
     if faults:
         return rows.finish(faults)
     try:
-        data = _listed(texts, knownissues.JSON)
+        entries_text = _listed(texts, knownissues.JSON)
         try:
-            entries = knownissues._entries(data)
+            entries = knownissues._entries(entries_text)
         except ValueError as e:
             raise ValueError(f"{knownissues.JSON}: {e}") from None
         order = sprintid.load_order(_listed(texts, sprintid.SPRINTS))
