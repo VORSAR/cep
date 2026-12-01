@@ -43,7 +43,8 @@ func runRenames(dir string, args []string, stdout, stderr io.Writer) int {
 }
 
 // renamesVerdict verifies both revisions, loads the map from the after side (design note §2.13 item 1), and, when
-// the map loads and the after side adds it, compares the two sides under it.
+// the map loads, the after side adds it, no mode changes and no text entry needs the work tree (modes.go), compares
+// the two sides under it.
 func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
 	for _, rev := range []string{before, after} {
 		if rev == "" {
@@ -58,6 +59,11 @@ func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
 		return verdict{}, err
 	}
 	m, refused, err := loadRenameMap(dir, mapPath, before, after, changed)
+	if err != nil || len(refused) > 0 {
+		return verdict{refused: refused}, err
+	}
+	refused, err = modeRefusals(dir, before, after)
+	refused = append(refused, workTreeTextRefusals(after, m)...)
 	if err != nil || len(refused) > 0 {
 		return verdict{refused: refused}, err
 	}
@@ -113,11 +119,12 @@ func nameRevisions(refused []string, before, after string) {
 	}
 }
 
-// loadTrackedFiles fills s.tracked with every path git tracks at rev (design note §2.9's path forms anchor to it) and
-// adds to s.files the bytes of every tracked path it has not read yet, read from tree, the directory holding rev's
-// files (§2.13 item 5): each changed path, and every other regular file that is text (no NUL byte), which the
-// leftover scan reads (§2.10). In the work tree (rev "") the tracked paths are its tracked and untracked-not-ignored
-// files less the deleted ones; a symbolic link is not read.
+// loadTrackedFiles fills s.tracked with every path git tracks at rev (design note §2.9's path forms anchor to it),
+// keeps in s.changed the changed paths tracked there (an added or deleted path is on one side only), and adds to
+// s.files the bytes of every tracked path it has not read yet, read from tree, the directory holding rev's files
+// (§2.13 item 5): each changed path, and every other regular file that is text (no NUL byte), which the leftover scan
+// reads (§2.10). In the work tree (rev "") the tracked paths are its tracked and untracked-not-ignored files less the
+// deleted ones; a symbolic link is not read.
 func loadTrackedFiles(dir, tree, rev string, s *side) error {
 	tracked, err := trackedPaths(dir, rev)
 	if err != nil {
@@ -127,6 +134,7 @@ func loadTrackedFiles(dir, tree, rev string, s *side) error {
 	for _, p := range tracked {
 		s.tracked[p] = true
 	}
+	s.changed = slices.DeleteFunc(slices.Clone(s.changed), func(p string) bool { return !s.tracked[p] })
 	for _, p := range tracked {
 		if _, read := s.files[p]; read {
 			continue

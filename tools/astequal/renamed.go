@@ -38,7 +38,7 @@ type side struct {
 	external types.Importer
 	// module is the module path, "github.com/vorsar/cep".
 	module string
-	// changed are the repo-relative paths git diff names between the two sides (renames off), both sides' names.
+	// changed are the repo-relative paths git diff names between the two sides (renames off) that are files of this side.
 	changed []string
 	// tracked holds every path git tracks at this revision; the path forms anchor to the before side's (§2.9).
 	tracked map[string]bool

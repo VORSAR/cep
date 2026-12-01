@@ -23,13 +23,17 @@ type typedSides struct {
 
 // compareRewritten is §2.4 item 4's compare: the compared packages' identifiers rewritten to their symbolic keys,
 // the before side's under spellings, the two canonical forms compared, a differing key followed by its identifier
-// lines, and the counts of the exit-0 line.
+// lines, and the counts of the exit-0 line. When nothing differs, a differing order (orderRefusals) is the refusal.
 func compareRewritten(sides typedSides, targets []target, spellings map[string]string) verdict {
 	bc, ac := sides.beforeChecked, sides.afterChecked
 	dirs := comparedPackageDirs(bc, slices.Concat(sides.before.changed, sides.after.changed), targets)
 	b := rewriteToSymbolicKeys(bc, newSymbolicKeyer(bc, spellings), dirs)
 	a := rewriteToSymbolicKeys(ac, newSymbolicKeyer(ac, map[string]string{}), dirs)
+	orders := orderRefusals(b, a, dirs)
 	differ, decls := compareCanon(b.canonicalForm(sides.before), a.canonicalForm(sides.after))
+	if len(differ) == 0 && len(orders) > 0 {
+		return verdict{refused: orders}
+	}
 	v := verdict{decls: decls, idents: len(a.oldSpellings), renamed: len(targets)}
 	v.files = len(slices.Compact(slices.Sorted(slices.Values(slices.Concat(b.names, a.names)))))
 	for _, key := range differ {
@@ -80,6 +84,7 @@ func comparedPackageDirs(bc *checkedSide, changed []string, targets []target) ma
 // rewrittenSide is one side's compared files after every identifier was set to its object's symbolic key.
 type rewrittenSide struct {
 	side         *checkedSide
+	keyer        *symbolicKeyer
 	names        []string              // the compared files, sorted
 	oldSpellings map[*ast.Ident]string // each rewritten identifier → its spelling before the rewrite
 	decls        map[string]ast.Node   // a canonical declaration key → its declaration or spec
@@ -89,7 +94,7 @@ type rewrittenSide struct {
 // unit compiling the file), a type switch's symbol to typeSwitchSymbolKey; one with no object (the package clause,
 // _) and the predeclared iota (decls.go's usesIota reads it) keep their spelling. Keys are computed before any change.
 func rewriteToSymbolicKeys(c *checkedSide, k *symbolicKeyer, dirs map[string]bool) *rewrittenSide {
-	r := &rewrittenSide{side: c, oldSpellings: map[*ast.Ident]string{}, decls: map[string]ast.Node{}}
+	r := &rewrittenSide{side: c, keyer: k, oldSpellings: map[*ast.Ident]string{}, decls: map[string]ast.Node{}}
 	iota := types.Universe.Lookup("iota")
 	keyed := map[*ast.Ident]string{}
 	for _, name := range slices.Sorted(maps.Keys(c.files)) {
