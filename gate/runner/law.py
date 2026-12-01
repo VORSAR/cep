@@ -720,10 +720,10 @@ def _delta_law(old: dict, new: dict) -> str:
             items.append(f"{path}: flag changed")
     items += [f"−1 path {path}" for path in old_p if path not in new_p]
     old_i, new_i = _by(old.get("instruments", []), "id"), _by(new.get("instruments", []), "id")
-    items += [f"+instrument {id}" for id in new_i if id not in old_i]
-    items += [f"−instrument {id}" for id in old_i if id not in new_i]
-    for id, after in new_i.items():
-        before = old_i.get(id)
+    items += [f"+instrument {instrument_id}" for instrument_id in new_i if instrument_id not in old_i]
+    items += [f"−instrument {instrument_id}" for instrument_id in old_i if instrument_id not in new_i]
+    for instrument_id, after in new_i.items():
+        before = old_i.get(instrument_id)
         if before is None:
             continue
         changed = [
@@ -732,7 +732,7 @@ def _delta_law(old: dict, new: dict) -> str:
             if _instrument_field(before, f) != _instrument_field(after, f)
         ]
         if changed:
-            items.append(f"instrument {id}: {'; '.join(changed)}")
+            items.append(f"instrument {instrument_id}: {'; '.join(changed)}")
     return "; ".join(items)
 
 

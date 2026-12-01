@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the runner's id parameters and locals renamed issue_id, sprint_id, instrument_id, part_id, printed_id (G5-7)",
+  "py": [
+    {
+      "module": "gate.runner.aging",
+      "object": "decided#id",
+      "to": "issue_id"
+    },
+    {
+      "module": "gate.runner.aging",
+      "object": "_age#id",
+      "to": "issue_id"
+    },
+    {
+      "module": "gate.runner.aging",
+      "object": "_forward#id",
+      "to": "issue_id"
+    },
+    {
+      "module": "gate.runner.aging",
+      "object": "_correctness#id",
+      "to": "issue_id"
+    },
+    {
+      "module": "gate.runner.aging",
+      "object": "aged#id",
+      "to": "issue_id"
+    },
+    {
+      "module": "gate.runner.knownissues",
+      "object": "names#id",
+      "to": "issue_id"
+    },
+    {
+      "module": "gate.runner.knownissues",
+      "object": "_row_faults#id",
+      "to": "issue_id"
+    },
+    {
+      "module": "gate.runner.knownissues",
+      "object": "_opened_fault#id",
+      "to": "issue_id"
+    },
+    {
+      "module": "gate.runner.knownissues",
+      "object": "check#id",
+      "to": "issue_id"
+    },
+    {
+      "module": "gate.runner.law",
+      "object": "_delta_law#id",
+      "to": "instrument_id"
+    },
+    {
+      "module": "gate.runner.sprintid",
+      "object": "canonical#id",
+      "to": "sprint_id"
+    },
+    {
+      "module": "gate.runner.sprintid",
+      "object": "row_of#id",
+      "to": "sprint_id"
+    },
+    {
+      "module": "gate.runner.sprintid",
+      "object": "Order.index#id",
+      "to": "sprint_id"
+    },
+    {
+      "module": "gate.runner.sprintid",
+      "object": "Order.reached_part#id",
+      "to": "part_id"
+    },
+    {
+      "module": "gate.runner.sprintid",
+      "object": "_names_its_row#id",
+      "to": "printed_id"
+    },
+    {
+      "module": "gate.runner.notbuilt",
+      "object": "load_entries#id",
+      "to": "sprint_id"
+    },
+    {
+      "module": "gate.runner.parts",
+      "object": "_forward#id",
+      "to": "issue_id"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/aging.py",
+      "line": 107,
+      "index": 0,
+      "text": "\"id\""
+    },
+    {
+      "file": "gate/runner/knownissues.py",
+      "line": 183,
+      "index": 0,
+      "text": "\"id\""
+    },
+    {
+      "file": "gate/runner/law.py",
+      "line": 722,
+      "index": 0,
+      "text": "\"id\""
+    },
+    {
+      "file": "gate/runner/law.py",
+      "line": 722,
+      "index": 1,
+      "text": "\"id\""
+    }
+  ]
+}
