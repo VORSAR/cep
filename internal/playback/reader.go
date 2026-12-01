@@ -12,7 +12,7 @@ import (
 // maxLine is the longest line a log may hold (design note §5.2): event.MaxLogLine, which live intake honours too.
 const maxLine = event.MaxLogLine
 
-var errLongLine = errors.New("line too long")
+var errReadLineTooLong = errors.New("line too long")
 
 // Reader reads a log one record at a time. Its first fault stops it: Next returns the same *LoadError from then on
 // (owner D6 of S3.2a-1).
@@ -37,8 +37,8 @@ type Reader struct {
 	envBuf    []event.Value
 }
 
-// NewReader reads r against app; an invalid App is an error.
-func NewReader(r io.Reader, app *App) (*Reader, error) {
+// NewReader reads src against app; an invalid App is an error.
+func NewReader(src io.Reader, app *App) (*Reader, error) {
 	if err := validateApp(app); err != nil {
 		return nil, err
 	}
@@ -46,21 +46,21 @@ func NewReader(r io.Reader, app *App) (*Reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	rd := &Reader{
-		br: bufio.NewReaderSize(r, 64<<10), app: app, env: event.NewDecoder(envSchema), header: event.NewDecoder(hdrSchema),
+	r := &Reader{
+		br: bufio.NewReaderSize(src, 64<<10), app: app, env: event.NewDecoder(envSchema), header: event.NewDecoder(hdrSchema),
 		rejected: event.NewDecoder(rejSchema),
 		streams:  map[string]int{}, tables: map[string]int{},
 	}
 	for i, s := range app.Streams {
-		rd.streams[s.Schema.Stream()] = i
-		rd.sdec = append(rd.sdec, event.NewDecoder(s.Schema))
+		r.streams[s.Schema.Stream()] = i
+		r.sdec = append(r.sdec, event.NewDecoder(s.Schema))
 	}
 	for i, t := range app.Tables {
-		if err := rd.addTable(i, t); err != nil {
+		if err := r.addTable(i, t); err != nil {
 			return nil, err
 		}
 	}
-	return rd, nil
+	return r, nil
 }
 
 // envelopeSchemas are the schemas every log line is first decoded against: the envelope, the recording header and
@@ -85,8 +85,8 @@ func envelopeSchemas() (env, header, rejected event.Schema, err error) {
 
 // addTable adds table t, id i: its name, its full-row and key-column decoders and its key columns' attribute indexes;
 // a key column t does not declare is an error.
-func (rd *Reader) addTable(i int, t Table) error {
-	rd.tables[t.Name] = i
+func (r *Reader) addTable(i int, t Table) error {
+	r.tables[t.Name] = i
 	full, err := event.NewSchema(t.Name, t.Attrs, event.ArrivalTime)
 	if err != nil {
 		return fmt.Errorf("playback: table %q: %w", t.Name, err)
@@ -108,9 +108,9 @@ func (rd *Reader) addTable(i int, t Table) error {
 	if err != nil {
 		return fmt.Errorf("playback: table %q's key: %w", t.Name, err)
 	}
-	rd.tput = append(rd.tput, event.NewDecoder(full))
-	rd.tdel = append(rd.tdel, event.NewDecoder(keys))
-	rd.tkey = append(rd.tkey, keyIdx)
+	r.tput = append(r.tput, event.NewDecoder(full))
+	r.tdel = append(r.tdel, event.NewDecoder(keys))
+	r.tkey = append(r.tkey, keyIdx)
 	return nil
 }
 
@@ -169,7 +169,7 @@ func (r *Reader) Next() (Record, error) {
 			return Record{}, io.EOF
 		}
 		r.line++
-		if errors.Is(err, errLongLine) {
+		if errors.Is(err, errReadLineTooLong) {
 			r.err = r.fault("the line is longer than %d bytes", maxLine)
 			return Record{}, r.err
 		}
@@ -201,13 +201,13 @@ func (r *Reader) readLine() ([]byte, error) {
 	}
 	chunk = trimLineEnd(chunk)
 	if len(chunk) > maxLine {
-		return nil, errLongLine
+		return nil, errReadLineTooLong
 	}
 	return chunk, nil
 }
 
 // rawLine is the next line with its ending, read whole across buffer-full chunks, and ReadSlice's error;
-// errLongLine past maxLine+2 bytes.
+// errReadLineTooLong past maxLine+2 bytes.
 func (r *Reader) rawLine() ([]byte, error) {
 	var long []byte
 	for {
@@ -215,7 +215,7 @@ func (r *Reader) rawLine() ([]byte, error) {
 		if errors.Is(err, bufio.ErrBufferFull) {
 			long = append(long, chunk...)
 			if len(long) > maxLine+2 {
-				return nil, errLongLine
+				return nil, errReadLineTooLong
 			}
 			continue
 		}

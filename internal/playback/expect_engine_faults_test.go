@@ -10,7 +10,7 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-// TestRunExpectsReportsAPanicOutsideTheRule: a panic outside the rule's recovered body — here diverge's match reading
+// TestRunExpectsReportsAPanicOutsideTheRule: a panic outside the rule's recovered body — here firstDivergence's match reading
 // attribute 99 of an output of 4 — is runBlock's error, named by rule and block (expect.go:54-58), and RunExpects
 // returns no results.
 func TestRunExpectsReportsAPanicOutsideTheRule(t *testing.T) {

@@ -25,10 +25,10 @@ func TestDivergeReadsByPositionPastTheAlignmentCap(t *testing.T) {
 		then[k] = plan.ThenRecord{Line: 100 + k, Col: 5, Attrs: []int{0}, Values: []event.Value{cnInt(int64(k))}}
 	}
 	x := &plan.Expect{Then: then, ThenLine: 7, ThenCol: 8}
-	text, line, col := diverge(target, x, o, Counts{})
+	text, line, col := firstDivergence(target, x, o, Counts{})
 	const want = "then-record 1 has no output: expected {v: 0}; the nearest output is 1: v is -1, expected 0"
 	if text != want || line != 100 || col != 5 {
-		t.Errorf("diverge = %q at %d:%d; want %q at 100:5", text, line, col, want)
+		t.Errorf("firstDivergence = %q at %d:%d; want %q at 100:5", text, line, col, want)
 	}
 }
 
@@ -116,9 +116,9 @@ func TestDivergeNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput(t *testin
 			"then-record 1 has no output: expected {v: 3}; the nearest output is 1: v is 1, expected 3", 50, 2},
 	}
 	for _, c := range cases {
-		text, line, col := diverge(target, &plan.Expect{Then: c.t, ThenLine: 7, ThenCol: 8}, c.o, Counts{})
+		text, line, col := firstDivergence(target, &plan.Expect{Then: c.t, ThenLine: 7, ThenCol: 8}, c.o, Counts{})
 		if text != c.want || line != c.line || col != c.col {
-			t.Errorf("%s: diverge = %q at %d:%d; want %q at %d:%d", c.name, text, line, col, c.want, c.line, c.col)
+			t.Errorf("%s: firstDivergence = %q at %d:%d; want %q at %d:%d", c.name, text, line, col, c.want, c.line, c.col)
 		}
 	}
 }

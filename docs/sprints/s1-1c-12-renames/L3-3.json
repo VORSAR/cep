@@ -1,0 +1,1272 @@
+{
+  "schema": 1,
+  "commit": "refactor(playback): firstDivergence and its parameters, NewReader's src/r and addTable's receiver r, the two line-too-long errors (G5-126, G5-129, G5-130)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "diverge",
+      "to": "firstDivergence"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "diverge#x",
+      "to": "block"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "diverge#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "diverge#c",
+      "to": "counts"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "diverge#t",
+      "to": "thenRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "matches#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "matches#t",
+      "to": "thenRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "matches#i",
+      "to": "outIdx"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "matches#j",
+      "to": "thenIdx"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "inOrder#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "inOrder#t",
+      "to": "thenRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "firstMisplaced#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "firstMisplaced#t",
+      "to": "thenRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "matchedPrefix#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "matchedPrefix#t",
+      "to": "thenRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "thenRecordFirst#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "thenRecordFirst#t",
+      "to": "thenRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "lcsLength#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "lcsLength#t",
+      "to": "thenRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "missingThen#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "missingThen#t",
+      "to": "thenRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "unexpectedOutput#x",
+      "to": "block"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "unexpectedOutput#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "nearest#o",
+      "to": "outputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "drops#c",
+      "to": "counts"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "Reader.addTable#rd",
+      "to": "r"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "NewReader#r",
+      "to": "src"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "NewReader#rd",
+      "to": "r"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "errLineTooLong",
+      "to": "errRecordingLineTooLong"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "errLongLine",
+      "to": "errReadLineTooLong"
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/playback/diverge_choices_internal_test.go",
+      "line": 36,
+      "from": "\"diverge = %q at %d:%d; want %q at 50:2\"",
+      "to": "\"firstDivergence = %q at %d:%d; want %q at 50:2\""
+    },
+    {
+      "file": "internal/playback/diverge_choices_internal_test.go",
+      "line": 51,
+      "from": "\"diverge = %q at %d:%d; want %q at 50:2\"",
+      "to": "\"firstDivergence = %q at %d:%d; want %q at 50:2\""
+    },
+    {
+      "file": "internal/playback/expect_verdict_internal_test.go",
+      "line": 31,
+      "from": "\"diverge = %q at %d:%d; want %q at 100:5\"",
+      "to": "\"firstDivergence = %q at %d:%d; want %q at 100:5\""
+    },
+    {
+      "file": "internal/playback/expect_verdict_internal_test.go",
+      "line": 121,
+      "from": "\"%s: diverge = %q at %d:%d; want %q at %d:%d\"",
+      "to": "\"%s: firstDivergence = %q at %d:%d; want %q at %d:%d\""
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-97",
+      "field": "guards",
+      "index": 0,
+      "context": "K2c slowdown: 20 deliveries x 25 ms past the 300 ms drain de"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90a",
+      "field": "find",
+      "index": 0,
+      "context": "c.report(\"E-PART-004\", k.Pos,"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90a",
+      "field": "replace",
+      "index": 0,
+      "context": "c.report(\"E-PART-007\", k.Pos,"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-104a",
+      "field": "find",
+      "index": 0,
+      "context": "\tfor i := range r.streams {⏎\t\ts := &r"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-104a",
+      "field": "find",
+      "index": 1,
+      "context": "e r.streams {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-104a",
+      "field": "replace",
+      "index": 0,
+      "context": "\tfor i := range r.streams[:0] {⏎\t\ts :"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-104a",
+      "field": "replace",
+      "index": 1,
+      "context": "streams[:0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-104b",
+      "field": "find",
+      "index": 0,
+      "context": "\tfor i := range r.streams {⏎\t\ts := &r"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-104b",
+      "field": "find",
+      "index": 1,
+      "context": "e r.streams {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-104b",
+      "field": "replace",
+      "index": 0,
+      "context": "\tfor i := range r.streams[:0] {⏎\t\ts :"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-104b",
+      "field": "replace",
+      "index": 1,
+      "context": "streams[:0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-92",
+      "field": "find",
+      "index": 0,
+      "context": "\tstart := rt.now(r.cfg.Now())⏎"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-94",
+      "field": "find",
+      "index": 0,
+      "context": "in.Op = r.body.NewState(in)⏎\t}⏎\tin.LastA"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-108",
+      "field": "find",
+      "index": 0,
+      "context": "\treturn r.awaitGoroutines(ctx, first, fa"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-108",
+      "field": "replace",
+      "index": 0,
+      "context": "\tif err := r.awaitGoroutines(ctx, first, fa"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 40,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 44,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 44,
+      "index": 1,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 45,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 45,
+      "index": 1,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 149,
+      "index": 0,
+      "text": "\"\\r\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 150,
+      "index": 0,
+      "text": "\"\\r\\r\\n\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 151,
+      "index": 0,
+      "text": "\"\\r\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 155,
+      "index": 0,
+      "text": "\"\\n \\n\\t\\n\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 170,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":null,\"n\":1}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 172,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"delete\",\"row\":{\"x\":null}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 173,
+      "index": 0,
+      "text": "`{\"table\":\"U\",\"op\":\"delete\",\"row\":{\"x\":\"a\",\"n\":1}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 176,
+      "index": 0,
+      "text": "`{\"recording\":{\"start\":\"2026-01-01T10:00:00Z\",\"x\":1}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 177,
+      "index": 0,
+      "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"a\"},\"stream\":\"R\"}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 190,
+      "index": 0,
+      "text": "\"\\r\\n\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 207,
+      "index": 0,
+      "text": "`{\"stream\":\"A\",\"attrs\":{\"ts\":\"2026-01-01T10:00:00Z\",\"k\":\"a\",\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 208,
+      "index": 0,
+      "text": "`{\"stream\":\"A\",\"attrs\":{\"ts\":\"2026-01-01T10:00:01Z\",\"k\":\"b\",\"x\":\"q\"}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 209,
+      "index": 0,
+      "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"r\",\"n\":1}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 209,
+      "index": 0,
+      "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"s\",\"n\":2}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 225,
+      "index": 0,
+      "text": "`{\"table\":\"U\",\"op\":\"delete\",\"row\":{\"x\":\"nobody\"}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 225,
+      "index": 0,
+      "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"a\"}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 226,
+      "index": 0,
+      "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"a\",\"n\":2}}`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 293,
+      "index": 0,
+      "text": "\"t\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 324,
+      "index": 0,
+      "text": "`{ \"a\" : [ 1 , 2.5e3 , { } ] , \"b\" : \"x  y`"
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 324,
+      "index": 0,
+      "text": "`\"\\t\" }`"
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 118,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 136,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 191,
+      "index": 0,
+      "text": "`{\"k\":\"u\",\"x\":%s,\"ts\":%q}`"
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 192,
+      "index": 0,
+      "text": "`{\"k\":\"o\",\"o\":%s,\"ts\":%q}`"
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 194,
+      "index": 0,
+      "text": "\"t\""
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 269,
+      "index": 0,
+      "text": "`{\"a\":\"g%d\",\"b\":%d,\"note\":\"x%sy\",\"text_invisibles\":true,\"ts\":%q}`"
+    },
+    {
+      "file": "internal/playback/d1_test.go",
+      "line": 48,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/d1_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/d1_test.go",
+      "line": 74,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 52,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 41,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 45,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 46,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 58,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 63,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 64,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 78,
+      "index": 0,
+      "text": "\"x%02d\""
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 88,
+      "index": 0,
+      "text": "`\"x%02d\":%d`"
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 111,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 114,
+      "index": 0,
+      "text": "`{\"attrs\":{\"a\":1,\"b\":2,\"c\":3},\"stream\":\"S\",\"ts\":\"1970-01-01T00:00:00.000Z\"}`"
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 115,
+      "index": 0,
+      "text": "`{\"attrs\":{\"a\":1,\"c\":3},\"stream\":\"S\",\"ts\":\"1970-01-01T00:00:00.000Z\"}`"
+    },
+    {
+      "file": "internal/playback/encode_refusals_internal_test.go",
+      "line": 116,
+      "index": 0,
+      "text": "`{\"attrs\":{\"a\":1,\"b\":2,\"c\":3},\"stream\":\"S\",\"ts\":\"1970-01-01T00:00:00.000Z\"}`"
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 22,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 44,
+      "index": 0,
+      "text": "\"\\b\\f\\n\\r\\t\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 44,
+      "index": 0,
+      "text": "`\"\\b\\f\\n\\r\\t\"`"
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 183,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 195,
+      "index": 0,
+      "text": "\"x=\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 196,
+      "index": 0,
+      "text": "`x=\"a\\nb\"`"
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 197,
+      "index": 0,
+      "text": "`AppendValue(\"x=\", \"a\\nb\") = %q, %v; want \"x=\\\"a\\\\nb\\\"\", nil`"
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 206,
+      "index": 0,
+      "text": "\"o\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 221,
+      "index": 0,
+      "text": "`{\"attrs\":{\"Qty\":3,\"_x\":true,\"amount\":0.75,\"b2\":90000,\"o\":{\"a\":[1]},\"ts\":\"2026-11-04T10:00:00.000Z\",`"
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 231,
+      "index": 0,
+      "text": "\"o\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 233,
+      "index": 0,
+      "text": "`{\"attrs\":{\"f\":null,\"o\":null,\"s\":null},\"stream\":\"N\",\"ts\":\"1970-01-01T00:00:00.000Z\"}`"
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 258,
+      "index": 0,
+      "text": "`{\"attrs\":{\"Qty\":3,\"_x\":true,\"amount\":0.75,\"b2\":90000,\"o\":{\"a\":[1]},\"ts\":\"2026-11-04T10:00:00.000Z\",`"
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 362,
+      "index": 0,
+      "text": "\"i\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 363,
+      "index": 0,
+      "text": "\"o\""
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 145,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/exits_test.go",
+      "line": 108,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/exits_test.go",
+      "line": 109,
+      "index": 0,
+      "text": "\"construct-late %v, want exactly R2/c at line 9%s\""
+    },
+    {
+      "file": "internal/playback/exits_test.go",
+      "line": 177,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"x1\"}}`"
+    },
+    {
+      "file": "internal/playback/exits_test.go",
+      "line": 178,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"delete\",\"row\":{\"x\":\"x1\"}}`"
+    },
+    {
+      "file": "internal/playback/expect_engine_faults_test.go",
+      "line": 47,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/expect_engine_faults_test.go",
+      "line": 50,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/expect_engine_faults_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"outputs %v; want [a b c]\""
+    },
+    {
+      "file": "internal/playback/expect_test.go",
+      "line": 190,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/expect_test.go",
+      "line": 191,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/expect_test.go",
+      "line": 227,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/expect_test.go",
+      "line": 230,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/expect_test.go",
+      "line": 231,
+      "index": 0,
+      "text": "\"one list, a later event with a smaller ts: %v; want [x y] (the list was sorted)\""
+    },
+    {
+      "file": "internal/playback/fixround_s3_2b_1_test.go",
+      "line": 26,
+      "index": 0,
+      "text": "`{\"stream\":\"T\",\"attrs\":{\"k\":\"x\",\"ts\":%q},\"arrival\":%q}`"
+    },
+    {
+      "file": "internal/playback/helpers_enc_test.go",
+      "line": 92,
+      "index": 0,
+      "text": "\"\\r\""
+    },
+    {
+      "file": "internal/playback/helpers_enc_test.go",
+      "line": 92,
+      "index": 0,
+      "text": "\"\\t\""
+    },
+    {
+      "file": "internal/playback/helpers_enc_test.go",
+      "line": 113,
+      "index": 0,
+      "text": "`{\"é\":\"😀 x\"}`"
+    },
+    {
+      "file": "internal/playback/helpers_log_test.go",
+      "line": 73,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/helpers_log_test.go",
+      "line": 80,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/helpers_log_test.go",
+      "line": 85,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/helpers_log_test.go",
+      "line": 85,
+      "index": 1,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/helpers_log_test.go",
+      "line": 93,
+      "index": 0,
+      "text": "`,\"x\":%q`"
+    },
+    {
+      "file": "internal/playback/helpers_log_test.go",
+      "line": 102,
+      "index": 0,
+      "text": "`,\"x\":%q`"
+    },
+    {
+      "file": "internal/playback/helpers_log_test.go",
+      "line": 432,
+      "index": 0,
+      "text": "\"\\n\\t\""
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 54,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 57,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 58,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"delete\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 64,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 68,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 197,
+      "index": 0,
+      "text": "\"tm k%d @%d r%d\""
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 341,
+      "index": 0,
+      "text": "\"%s: live\\n\\t%s\\nwant (the recording's replay)\\n\\t%s\""
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 341,
+      "index": 0,
+      "text": "\"\\n\\t\""
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 341,
+      "index": 1,
+      "text": "\"\\n\\t\""
+    },
+    {
+      "file": "internal/playback/oracle_test.go",
+      "line": 116,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 244,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 244,
+      "index": 1,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 246,
+      "index": 0,
+      "text": "\"a\\n\\nb\\r\\n\\r\\nc\\r\""
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 246,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 247,
+      "index": 0,
+      "text": "\"d\\r\\n\""
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 313,
+      "index": 0,
+      "text": "`{\"reason\":\"syntax\",\"x\":1}`"
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 356,
+      "index": 0,
+      "text": "`{\"reason\":1,\"x\":1}`"
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 358,
+      "index": 0,
+      "text": "`{\"reason\":\"bogus\",\"x\":1}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 23,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 23,
+      "index": 1,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 24,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 24,
+      "index": 1,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 54,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"},\"stream\":\"S\"}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 55,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"},\"batch\":\"b\"}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 58,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 63,
+      "index": 0,
+      "text": "`{\"table\":\"Nope\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 86,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"upsert\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 87,
+      "index": 0,
+      "text": "`{\"table\":\"M\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 88,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\",\"n\":\"one\"}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 89,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":null,\"n\":1}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 89,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 90,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"delete\",\"row\":{\"x\":\"p\",\"n\":1}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 91,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 92,
+      "index": 0,
+      "text": "`{\"table\":\"K\",\"op\":\"delete\",\"row\":{\"x\":null}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 92,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 161,
+      "index": 0,
+      "text": "\" \\t \""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 163,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"n\":2,\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 165,
+      "index": 0,
+      "text": "`{\"table\":\"K\",\"op\":\"delete\",\"row\":{\"x\":\"q\"}}`"
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 168,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 169,
+      "index": 0,
+      "text": "\"\\r\\n\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 169,
+      "index": 1,
+      "text": "\"\\r\\n\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 199,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 228,
+      "index": 0,
+      "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+      "file": "internal/playback/recorder_table_internal_test.go",
+      "line": 21,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/recorder_table_internal_test.go",
+      "line": 22,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/recorder_table_internal_test.go",
+      "line": 53,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/recorder_table_internal_test.go",
+      "line": 56,
+      "index": 0,
+      "text": "`{\"op\":\"delete\",\"row\":{\"c\":3,\"a\":\"x\"},\"table\":\"U\"}`"
+    },
+    {
+      "file": "internal/playback/recorder_table_internal_test.go",
+      "line": 140,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_build_test.go",
+      "line": 43,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_corpus_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"x\\u200by\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_errors_test.go",
+      "line": 93,
+      "index": 0,
+      "text": "`\"more\":\"x\"`"
+    },
+    {
+      "file": "internal/playback/s3_2b_2_fixround_test.go",
+      "line": 61,
+      "index": 0,
+      "text": "\"x\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_keys_test.go",
+      "line": 160,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_keys_test.go",
+      "line": 161,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_recorder_test.go",
+      "line": 56,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_recorder_test.go",
+      "line": 133,
+      "index": 0,
+      "text": "`{\"k\":\"b\",\"x\":\"y\"}`"
+    },
+    {
+      "file": "internal/playback/s3_2b_2_recorder_test.go",
+      "line": 134,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_recorder_test.go",
+      "line": 199,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2c_breakit_test.go",
+      "line": 58,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2c_breakit_test.go",
+      "line": 85,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2c_breakit_test.go",
+      "line": 86,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2c_overflow_test.go",
+      "line": 58,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2c_overflow_test.go",
+      "line": 82,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/s3_2c_overflow_test.go",
+      "line": 84,
+      "index": 0,
+      "text": "\"c\""
+    },
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 88,
+      "index": 0,
+      "text": "\"r\\\"x\""
+    },
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 89,
+      "index": 0,
+      "text": "`{\"at\":2,\"k\":\"note\",\"key\":-1,\"name\":\"w\\u2028\",\"rule\":\"r\\\"x\",\"value\":\"0000-01-01T00:00:00.000Z\"}`"
+    },
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 117,
+      "index": 0,
+      "text": "\"r\""
+    },
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 118,
+      "index": 0,
+      "text": "`\",\"ref\":1,\"rule\":\"r\"}`"
+    },
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 184,
+      "index": 0,
+      "text": "\"r\""
+    },
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 185,
+      "index": 0,
+      "text": "\"r\""
+    },
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 186,
+      "index": 0,
+      "text": "\"r\""
+    },
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 205,
+      "index": 0,
+      "text": "\"r\""
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_1_test.go",
+      "line": 63,
+      "index": 0,
+      "text": "`language cep/0.1;\n\nstream S (k string, j string, ts timestamp)\n  time ts watermark bounded 1 min;\n\nstream O (k string, j string, ts timestamp);\n\nrule Pair\n  intent 'Alert per (k, j) at most once per 5 min.'\n  partition by k of S, j of S ttl 10 min\n  from S\n  select k, j\n  output first every 5 min\n  insert into O;\n`"
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 168,
+      "index": 0,
+      "text": "`language cep/0.1;\n\nstream S (k string, o object optional, ts timestamp)\n  time ts watermark bounded 1 min;\n\nstream O (k string, o object optional, ts timestamp);\n\nrule Fwd\n  intent 'Every event with its object.'\n  from S\n  select k, o\n  insert into O;\n`"
+    },
+    {
+      "file": "internal/playback/s3_2b_2_recorder_test.go",
+      "line": 27,
+      "index": 0,
+      "text": "`language cep/0.1;\n\nstream R (k string, x string optional)\n  time arrival;\n\nstream O (k string, ts timestamp);\n\nrule Fwd\n  intent 'Every arrival, as it arrives.'\n  from R\n  select k\n  insert into O;\n`"
+    }
+  ],
+  "checked": [
+    "docs/development/DEVELOPMENT.md",
+    "docs/language/EVAL.md",
+    "docs/language/PRIOR-ART.md",
+    "docs/language/research/text-operators-litreview.md",
+    "docs/reviews/s1-1a-design-qa.md",
+    "docs/reviews/s1-1c-3-plan-check-architecture.md",
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-6-combined-architecture.md",
+    "docs/reviews/s1-1c-6-design-qa.md",
+    "docs/reviews/s1-1c-6-plan-check-architecture.md",
+    "docs/reviews/s1-1c-6-playback-review.md",
+    "docs/reviews/s1-1c-7-pr2-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-1-2-design-architecture.md",
+    "docs/reviews/s3-2a-1-design-architecture.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/reviews/s3-3-2-breakit-qa.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+  ]
+}
