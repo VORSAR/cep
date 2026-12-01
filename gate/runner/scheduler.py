@@ -81,7 +81,7 @@ class _Live:
 
 
 @dataclass(frozen=True)
-class _Done:
+class _FinishedRow:
     job: str
     id: str
     blocking: bool
@@ -104,7 +104,7 @@ class _Done:
         return (self.end_ns - self.start_ns) // NS_PER_MS
 
 
-def _word(d: _Done) -> str:
+def _verdict_word(d: _FinishedRow) -> str:
     """The summary's verdict column."""
     if d.skipped:
         return "SKIP"
@@ -166,8 +166,8 @@ class Runner:
         self._q: queue.SimpleQueue[tuple] = queue.SimpleQueue()
         self._pending = list(rows)
         self._running: dict[str, _Live] = {}
-        self._finished: dict[str, _Done] = {}
-        self._parity: _Done | None = None
+        self._finished: dict[str, _FinishedRow] = {}
+        self._parity: _FinishedRow | None = None
         self._parity_group = Group()
         self._parity_start = (0, 0)
         self._stop = ""
@@ -333,7 +333,7 @@ class Runner:
     def _settle_parity(self, ok: bool, reason: str, exit_code: int, covered: int) -> None:
         end_ns, end_ms = self._stamp("end", PARITY_ID, self._label)
         start_ns, start_ms = self._parity_start
-        self._parity = _Done(
+        self._parity = _FinishedRow(
             job=self._label,
             id=PARITY_ID,
             blocking=True,
@@ -423,7 +423,7 @@ class Runner:
         if row.id == LAWDELTA and decided.ok and not decided.skip and not law:
             # a pass with no block would print nothing where the owner reads (review: architect S1)
             decided = verdict.Verdict(False, NO_BLOCK)
-        done = _Done(
+        done = _FinishedRow(
             job=row.job,
             id=row.id,
             blocking=row.blocking,
@@ -465,7 +465,7 @@ class Runner:
 
     def _not_run(self, row: Row, reason: str) -> None:
         _, now_ms = self._stamp("not-run", row.id, row.job)
-        done = _Done(
+        done = _FinishedRow(
             job=row.job,
             id=row.id,
             blocking=row.blocking,
@@ -551,12 +551,12 @@ class Runner:
 
     # The run's files.
 
-    def _write_record(self, done: _Done, job: str) -> None:
+    def _write_record(self, done: _FinishedRow, job: str) -> None:
         path = os.path.join(self._run_dir, "records", job, f"{done.id}.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         records.write_atomic(path, records.json_bytes(self._record(done, job)))
 
-    def _record(self, done: _Done, job: str) -> dict:
+    def _record(self, done: _FinishedRow, job: str) -> dict:
         return records.make(
             run_id=self._run_id,
             commit=self._commit,
@@ -577,7 +577,7 @@ class Runner:
             law=done.law,
         )
 
-    def _exit_code(self, ordered: list[_Done]) -> int:
+    def _exit_code(self, ordered: list[_FinishedRow]) -> int:
         if self._internal:
             return 2
         return 1 if self._stop or any(d.blocking and not d.ok for d in ordered) else 0
@@ -589,7 +589,7 @@ class Runner:
         wall_ms = (max(d.end_ns for d in ran) - min(d.start_ns for d in ran)) // NS_PER_MS if ran else 0
         summed_ms = sum(d.duration_ms for d in ran)
         exit_code = self._exit_code(ordered)
-        lines = [summary.Line(d.job, d.id, _word(d), d.duration_ms, d.reason) for d in ordered]
+        lines = [summary.Line(d.job, d.id, _verdict_word(d), d.duration_ms, d.reason) for d in ordered]
         text = summary.render(
             lines,
             law=self._law_block(),

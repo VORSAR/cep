@@ -173,7 +173,7 @@ def _judge(record: dict, args: argparse.Namespace, blocking: bool, sha: str, fou
     return ("FAIL" if blocking else "WARN"), record["reason"]
 
 
-def summarize(args: argparse.Namespace) -> tuple[str, int, dict]:
+def build_summary(args: argparse.Namespace) -> tuple[str, int, dict]:
     loaded, sha = registry.load_with_digest(args.registry)
     rows = registry.select(loaded, args.tier, None)
     jobs = list(dict.fromkeys(r.job for r in rows))
@@ -241,7 +241,7 @@ def summarize(args: argparse.Namespace) -> tuple[str, int, dict]:
 def main(argv: Sequence[str]) -> int:
     try:
         args = _parse(argv)
-        text, code, run = summarize(args)
+        text, code, run = build_summary(args)
     except (UsageError, registry.RegistryError) as e:
         print(e)
         print("GATE FAILED")

@@ -75,7 +75,7 @@ def execute(row: Row, group: Group, ctx: Context) -> Outcome:
     listing = b"".join(item + b"\0" for item in expansion.items)
     records.write_atomic(files, listing)
     digest = hashlib.sha256(listing).hexdigest()
-    done = Outcome(expected=expansion.count, scope_sha256=digest)
+    not_spawned = Outcome(expected=expansion.count, scope_sha256=digest)
 
     stdout = os.path.join(directory, "stdout")
     argv = [files if arg == FILES_TOKEN else arg for arg in row.command]
@@ -84,7 +84,7 @@ def execute(row: Row, group: Group, ctx: Context) -> Outcome:
     except OSError as e:
         return Outcome(spawn_error=str(e), expected=expansion.count, scope_sha256=digest)
     if proc is None:
-        return done
+        return not_spawned
     returncode, left_running = group.reap(proc)
     if left_running:  # the whole listing, unbounded; the reason carries it bounded (known issue S1.1c-1-1)
         records.write_atomic(os.path.join(directory, "left_running.txt"), (group.left_detail + "\n").encode("utf-8"))

@@ -211,8 +211,8 @@ class Stopping(support.GateTest):
     def test_a_run_dequeued_after_the_stop_does_not_start(self):
         # A worker can take the next run before the stop's shutdown cancels it (seen under T4's load, 2026-11-04):
         # a run that starts after the stop returns at once, running nothing.
-        stress.stopping.set()
-        self.addCleanup(stress.stopping.clear)
+        stress.stop_requested.set()
+        self.addCleanup(stress.stop_requested.clear)
         out_dir = os.path.join(self.root, "out")
         os.mkdir(out_dir)
         self.assertIsNone(stress._one_run(0, STRESS, support.REPO, [PLANTS], out_dir))
