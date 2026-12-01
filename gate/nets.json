@@ -768,13 +768,14 @@
       "id": "G2-67",
       "from": "docs/sprints/s1-1c-7-plants/CD1-clock-K2.json#4",
       "file": "internal/clock/clock.go",
-      "find": "to := add(m, 1)",
+      "find": "to := saturatingAdd(m, 1)",
       "replace": "to := m",
       "test": "TestBreakit_RegistryMatchesTheModel",
       "pkg": "internal/clock",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "the plant from docs/sprints/s1-1c-7-plants/CD1-clock-K2.json#4"
+      "guards": "the plant from docs/sprints/s1-1c-7-plants/CD1-clock-K2.json#4",
+      "reanchored": true
     },
     {
       "id": "G2-68",

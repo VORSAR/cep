@@ -253,7 +253,7 @@ func (rc *RuleClock) swapTimers(i, j int) {
 	rc.timers[i].index, rc.timers[j].index = i, j
 }
 
-func (rc *RuleClock) up(i int) {
+func (rc *RuleClock) siftUpTimer(i int) {
 	for i > 0 {
 		p := (i - 1) / 2
 		if !rc.timers[i].before(rc.timers[p]) {
@@ -264,7 +264,7 @@ func (rc *RuleClock) up(i int) {
 	}
 }
 
-func (rc *RuleClock) down(i int) {
+func (rc *RuleClock) siftDownTimer(i int) {
 	for {
 		l, r, m := 2*i+1, 2*i+2, i
 		if l < len(rc.timers) && rc.timers[l].before(rc.timers[m]) {
@@ -284,7 +284,7 @@ func (rc *RuleClock) down(i int) {
 func (rc *RuleClock) pushTimer(t *timer) {
 	t.index = len(rc.timers)
 	rc.timers = append(rc.timers, t)
-	rc.up(t.index)
+	rc.siftUpTimer(t.index)
 }
 
 func (rc *RuleClock) removeTimer(t *timer) {
@@ -295,8 +295,8 @@ func (rc *RuleClock) removeTimer(t *timer) {
 	rc.timers[last] = nil
 	rc.timers = rc.timers[:last]
 	if i != last {
-		rc.down(i)
-		rc.up(i)
+		rc.siftDownTimer(i)
+		rc.siftUpTimer(i)
 	}
 	delete(t.in.timers, keyOf(t.kind, t.ref))
 	t.index = -1
@@ -353,8 +353,8 @@ func (in *Instance) Schedule(due int64, k TimerKind, ref uint64) {
 	in.rc.seq++
 	if old := in.timers[key]; old != nil {
 		old.due, old.ref, old.seq = due, ref, in.rc.seq
-		in.rc.down(old.index)
-		in.rc.up(old.index)
+		in.rc.siftDownTimer(old.index)
+		in.rc.siftUpTimer(old.index)
 		return
 	}
 	t := &timer{due: due, kind: k, ref: ref, seq: in.rc.seq, in: in}

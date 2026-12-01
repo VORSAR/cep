@@ -26,8 +26,8 @@ type WMAdvance struct {
 	Moved        bool
 }
 
-// sub is a − b, saturating at the int64 bounds.
-func sub(a, b int64) int64 {
+// saturatingSub is a − b, saturating at the int64 bounds.
+func saturatingSub(a, b int64) int64 {
 	if b > 0 && a < math.MinInt64+b {
 		return math.MinInt64
 	}
@@ -37,8 +37,8 @@ func sub(a, b int64) int64 {
 	return a - b
 }
 
-// add is a + b, saturating at the int64 bounds.
-func add(a, b int64) int64 {
+// saturatingAdd is a + b, saturating at the int64 bounds.
+func saturatingAdd(a, b int64) int64 {
 	if b > 0 && a > math.MaxInt64-b {
 		return math.MaxInt64
 	}
@@ -105,7 +105,7 @@ func (r *StreamRegistry) ObserveEvent(sid int, ts, arrival int64) (streamLate bo
 	}
 	s.maxTs = max(s.maxTs, ts)
 	s.lastTs = s.maxTs
-	s.adm = max(s.adm, sub(s.maxTs, s.spec.Delay))
+	s.adm = max(s.adm, saturatingSub(s.maxTs, s.spec.Delay))
 	return false, r.raise(sid)
 }
 
@@ -117,11 +117,11 @@ func (r *StreamRegistry) ObserveTick(now int64, buf []WMAdvance) []WMAdvance {
 		if s.spec.Derived || s.spec.IdleAfter <= 0 {
 			continue
 		}
-		elapsed := sub(now, s.lastArrival)
+		elapsed := saturatingSub(now, s.lastArrival)
 		if elapsed < s.spec.IdleAfter {
 			continue
 		}
-		s.floor = max(s.floor, sub(add(s.lastTs, elapsed), s.spec.Delay))
+		s.floor = max(s.floor, saturatingSub(saturatingAdd(s.lastTs, elapsed), s.spec.Delay))
 		if a := r.raise(sid); a.Moved {
 			buf = append(buf, a)
 		}
@@ -136,7 +136,7 @@ func (r *StreamRegistry) ObserveVirtual(now int64, buf []WMAdvance) []WMAdvance 
 		if s.spec.Derived {
 			continue
 		}
-		s.vfloor = max(s.vfloor, sub(now, s.spec.Delay))
+		s.vfloor = max(s.vfloor, saturatingSub(now, s.spec.Delay))
 		if a := r.raise(sid); a.Moved {
 			buf = append(buf, a)
 		}
@@ -180,7 +180,7 @@ func (r *StreamRegistry) Drain(buf []WMAdvance) []WMAdvance {
 	if m == math.MinInt64 {
 		return buf
 	}
-	to := add(m, 1)
+	to := saturatingAdd(m, 1)
 	for sid := range r.streams {
 		r.streams[sid].drain = max(r.streams[sid].drain, to)
 		if a := r.raise(sid); a.Moved {
