@@ -93,14 +93,15 @@ func TestPackageMoveBareStringLeftInScanListRefused(t *testing.T) {
 }
 
 // TestPackageMoveBareNeedleSearchesStringsOnly holds io as an import path, in a comment and as a qualifier of a
-// scan-listed Go file beside the one string that is a leftover; a Python file's code is searched, its comment is not.
+// scan-listed Go file beside the one string that is a leftover; a Python file's string is one, its comment and its
+// code are not.
 func TestPackageMoveBareNeedleSearchesStringsOnly(t *testing.T) {
 	t.Parallel()
 	const gate = "gate/layers.py"
 	expectPackageMove(t, packageMoveWorld{
 		before: []string{
 			layerRules, "package main\n\nimport \"io\"\n\n// the io layer\nvar _ io.Reader\n\nvar top = \"io\"\n",
-			gate, "# the io layer\nTOP = \"io\"\n",
+			gate, "# the io layer\nTOP = \"io\"\nSEP = io.sep\n",
 		},
 		members: `, "scan": ["` + layerRules + `", "` + gate + `"]`,
 	}, `leftover `+gate+`:2: "io" (string)`, `leftover `+layerRules+`:8: "io" (string)`)
