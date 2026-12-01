@@ -58,12 +58,12 @@ func lower(p *Program) (*model.App, *lowerError) {
 	return app, l.err
 }
 
-var types = map[string]event.Type{
+var attrTypeByName = map[string]event.Type{
 	"string": event.TString, "int": event.TInt, "float": event.TFloat, "bool": event.TBool,
 	"timestamp": event.TTimestamp, "duration": event.TDuration, "object": event.TObject,
 }
 
-func attrType(s string) event.Type { return types[s] }
+func attrType(s string) event.Type { return attrTypeByName[s] }
 
 // modelPos is a parse position as the model's: line and column in runes, both 1-based.
 func modelPos(p Position) model.Pos { return model.Pos{Line: p.Line, Col: p.Column} }

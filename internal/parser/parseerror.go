@@ -102,7 +102,7 @@ func (s *failSite) filterError() error {
 // tokenMistake is the mistake the refused token and its neighbours name, or nil: the groups below, called in the
 // order their cases were written, the first match winning.
 func (s *failSite) tokenMistake(name string) *Error {
-	if e := s.startMistake(name); e != nil {
+	if e := s.commentPragmaOrReservedMistake(name); e != nil {
 		return e
 	}
 	if e := s.arrowMistake(name); e != nil {
@@ -120,8 +120,9 @@ func (s *failSite) tokenMistake(name string) *Error {
 	return s.boundMistake(name)
 }
 
-// startMistake is a comment that never closes, a file that does not start with the pragma, or a reserved word.
-func (s *failSite) startMistake(name string) *Error {
+// commentPragmaOrReservedMistake is a comment that never closes, a file that does not start with the pragma, or a
+// reserved word.
+func (s *failSite) commentPragmaOrReservedMistake(name string) *Error {
 	cur := s.tok(s.at)
 	kind := tokenTypeName(cur.Type)
 	switch {
@@ -235,7 +236,7 @@ func (s *failSite) missingClause(name string) *Error {
 func (s *failSite) bareDurationMistake(name string) *Error {
 	cur := s.tok(s.at)
 	if abandonedClause[cur.Value] {
-		if i := bareDuration(s.toks, s.at); i >= 0 && unitMends(s.toks, i) {
+		if i := bareDurationIndex(s.toks, s.at); i >= 0 && unitMends(s.toks, i) {
 			return newError(name, "E-DUR-001", s.toks[i].Pos, s.toks[i].Value+" has no unit")
 		}
 	}
@@ -276,12 +277,12 @@ func unitMends(toks []Token, i int) bool {
 	return at.Line > n.Line || at.Line == n.Line && at.Column > n.Column
 }
 
-// bareDuration is the index of the first number standing alone in a duration slot, from toks[at] to the
+// bareDurationIndex is the index of the first number standing alone in a duration slot, from toks[at] to the
 // statement's end — `bounded 1`, `idle after 5`, `delay(5)`: the optional clause around it was abandoned, so
 // participle stopped before the clause (F3, decision 3 of "S1.1c-3's design, after the reviews"); -1 if none.
-func bareDuration(toks []Token, at int) int {
+func bareDurationIndex(toks []Token, at int) int {
 	for i := at; i < len(toks) && toks[i].Value != ";"; i++ {
-		if tokenTypeName(toks[i].Type) == "Number" && units[tokenValue(toks, i+1)] == 0 && inDurationSlot(toks, i) {
+		if tokenTypeName(toks[i].Type) == "Number" && unitMillis[tokenValue(toks, i+1)] == 0 && inDurationSlot(toks, i) {
 			return i
 		}
 	}

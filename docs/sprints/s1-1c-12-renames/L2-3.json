@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "commit": "refactor(parser): units -> unitMillis, types -> attrTypeByName, bareDuration -> bareDurationIndex, startMistake -> commentPragmaOrReservedMistake (G5-114, G5-115, G5-117, G5-118)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "units",
+      "to": "unitMillis"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "types",
+      "to": "attrTypeByName"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "bareDuration",
+      "to": "bareDurationIndex"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "failSite.startMistake",
+      "to": "commentPragmaOrReservedMistake"
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/parser/bareduration_test.go",
+      "line": 38,
+      "from": "bareDuration(",
+      "to": "bareDurationIndex("
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/parser/errors.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"rewrite with integer counts in descending units.\""
+    },
+    {
+      "file": "internal/parser/literal.go",
+      "line": 141,
+      "index": 0,
+      "text": "\"%s: units must be strictly descending and distinct\""
+    },
+    {
+      "file": "internal/parser/lowering_test.go",
+      "line": 32,
+      "index": 0,
+      "text": "\"units not descending\""
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 456,
+      "index": 0,
+      "text": "\"grammar.go declares %d types; the reader is broken\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-3-breakit-qa.md",
+    "docs/reviews/s1-1c-3-combined-architecture.md",
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-6-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+  ]
+}
