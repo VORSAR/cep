@@ -10,7 +10,7 @@ import (
 
 // ---- callers ----
 
-func (r *Runtime) isClosed() bool {
+func (r *Runtime) isStopped() bool {
 	select {
 	case <-r.stopped:
 		return true
@@ -20,7 +20,7 @@ func (r *Runtime) isClosed() bool {
 }
 
 func (r *Runtime) appOf(app AppID) (*appState, error) {
-	if r.isClosed() {
+	if r.isStopped() {
 		return nil, ErrClosed
 	}
 	apps := r.appList()
@@ -109,14 +109,14 @@ func (r *Runtime) awaitMarkers(ctx context.Context, markers []chan struct{}) err
 }
 
 // Closed says Close has begun: the facade checks it before reading a program (§3.7: Deploy after Close is ErrClosed).
-func (r *Runtime) Closed() bool { return r.isClosed() || r.inflight.closed() }
+func (r *Runtime) Closed() bool { return r.isStopped() || r.inflight.closed() }
 
 // Tick hands a wall tick to the intake, behind every event already there.
 func (r *Runtime) Tick(ctx context.Context, now int64) error {
 	if !event.TimestampInRange(now) {
 		return fmt.Errorf("runtime: Tick at %d ms: outside the years 0000-9999, which a recording cannot write", now)
 	}
-	if r.isClosed() {
+	if r.isStopped() {
 		return ErrClosed
 	}
 	return r.enqueue(ctx, item{kind: iTick, now: now})
@@ -161,4 +161,4 @@ func (r *Runtime) tick() {
 }
 
 // stopping says Close has begun: a loop checks it first, so nothing starts after stop (break-it C1).
-func (r *Runtime) stopping() bool { return r.isClosed() }
+func (r *Runtime) stopping() bool { return r.isStopped() }

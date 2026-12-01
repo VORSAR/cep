@@ -23,7 +23,7 @@ func streamStats(a *appState) []StreamStats {
 
 // Stats is a consistent cut of the counters, taken through the intake (design §6).
 func (r *Runtime) Stats(ctx context.Context) (Stats, error) {
-	if r.isClosed() {
+	if r.isStopped() {
 		return Stats{}, ErrClosed
 	}
 	rep, err := r.request(ctx, item{kind: iStats})

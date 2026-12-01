@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "commit": "refactor(runtime): isClosed to isStopped, now to raiseStamp (G5-134, G5-137)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "Runtime.isClosed",
+      "to": "isStopped"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "router.now",
+      "to": "raiseStamp"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "from": "r.isClosed()",
+      "to": "r.isStopped()",
+      "line": 86
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "from": "r.isClosed()",
+      "to": "r.isStopped()",
+      "line": 95
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-92",
+      "field": "find",
+      "from": "rt.now(",
+      "to": "rt.raiseStamp("
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-92",
+      "field": "replace",
+      "from": "rt.now(",
+      "to": "rt.raiseStamp("
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/runtime/breakit_s3_3_2_test.go",
+      "line": 59,
+      "index": 0,
+      "text": "\"a second Close: %v; want nil (the first left only the held Add, now returned)\""
+    },
+    {
+      "file": "internal/runtime/close_deadline_internal_test.go",
+      "line": 80,
+      "index": 0,
+      "text": "\"a second Close: %v; want nil (the first left only the held Add's router, now free)\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g2-132",
+      "field": "find",
+      "index": 0,
+      "context": ".enqueue(ctx, item{kind: iTick, now: now})\u23ce"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g2-132",
+      "field": "find",
+      "index": 1,
+      "context": "eue(ctx, item{kind: iTick, now: now})\u23ce"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 0,
+      "context": "time) Tick(ctx context.Context, now int64) error {\u23ce \tif !event.T"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 1,
+      "context": " {\u23ce \tif !event.TimestampInRange(now) {\u23ce-\t\treturn fmt.Errorf(\"run"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 2,
+      "context": "hich a recording cannot write\", now)\u23ce+\t\treturn fmt.Errorf(\u23ce+\t\t\t\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "E1-G7a-5-revert",
+      "field": "patch",
+      "index": 3,
+      "context": "\"+\u23ce+\t\t\t\t\"design; break-it S2)\", now)\u23ce \t}\u23ce \tif r.isClosed() {\u23ce \t\t"
+    }
+  ],
+  "scan": [
+    "gate/nets.json"
+  ],
+  "checked": [
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s1-1c-7-survey.md",
+    "docs/reviews/s3-2b-1-design-architecture.md",
+    "docs/reviews/s3-3-1-combined-architecture.md",
+    "docs/reviews/s3-3-1-design-breaker.md",
+    "docs/reviews/s3-3-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-plants/E1-G7a-5-revert.diff",
+    "docs/sprints/s3-2b-1-design.md",
+    "docs/sprints/s3-3-2-design.md"
+  ]
+}

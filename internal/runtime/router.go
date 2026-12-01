@@ -134,8 +134,8 @@ func (rt *router) pop() {
 	}
 }
 
-// now is the monotone wall stamp shared by arrivals and ticks (review F6).
-func (rt *router) now(t int64) int64 {
+// raiseStamp raises the monotone wall stamp shared by arrivals and ticks to at least t and returns it (review F6).
+func (rt *router) raiseStamp(t int64) int64 {
 	rt.stamp = max(rt.stamp, t)
 	return rt.stamp
 }

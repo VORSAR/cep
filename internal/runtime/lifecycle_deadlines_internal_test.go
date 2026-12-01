@@ -698,7 +698,7 @@ func TestActivateIsErrClosedOnceCloseHasBegun(t *testing.T) {
 	if err := ldErr(t, ctx, act, "Activate"); !errors.Is(err, ErrClosed) {
 		t.Errorf("Activate once Close has begun: %v; want ErrClosed", err)
 	}
-	if r.isClosed() {
+	if r.isStopped() {
 		t.Errorf("the runtime is stopped; want Close still waiting on the Add (the gate alone refused)")
 	}
 	let()
