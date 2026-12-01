@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the lawdelta row's helpers and locals named for what they hold, the suppressions row's read_exemptions (G5-51, G5-53, G5-59, G5-76, G5-77)",
+  "py": [
+    {
+      "module": "gate.runner.rows.lawdelta",
+      "object": "_block#data",
+      "to": "file_lines"
+    },
+    {
+      "module": "gate.runner.rows.lawdelta",
+      "object": "changed",
+      "to": "exemption_changes"
+    },
+    {
+      "module": "gate.runner.rows.suppressions",
+      "object": "in_code",
+      "to": "read_exemptions"
+    },
+    {
+      "module": "gate.runner.rows.lawdelta",
+      "object": "in_code",
+      "to": "exemptions_at"
+    },
+    {
+      "module": "gate.runner.rows.lawdelta",
+      "object": "_named",
+      "to": "_exemption_line"
+    },
+    {
+      "module": "gate.runner.rows.lawdelta",
+      "object": "_unreadable",
+      "to": "_unreadable_suffix"
+    },
+    {
+      "module": "gate.runner.rows.lawdelta",
+      "object": "IN_CODE",
+      "to": "IN_CODE_PATHSPECS"
+    },
+    {
+      "module": "gate.runner.rows.lawdelta",
+      "object": "exemptions#d",
+      "to": "count_change"
+    },
+    {
+      "module": "gate.runner.rows.lawdelta",
+      "object": "_block#one",
+      "to": "delta_text"
+    },
+    {
+      "module": "gate.runner.rows.lawdelta",
+      "object": "main#every",
+      "to": "tracked_law_files"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/rows/lawdelta.py",
+      "line": 105,
+      "index": 0,
+      "text": "\"reason changed\""
+    },
+    {
+      "file": "gate/runner/rows/lawdelta.py",
+      "line": 189,
+      "index": 0,
+      "text": "f\"lawdelta: {file} changed under a listed prefix but matches no entry\""
+    },
+    {
+      "file": "gate/runner/tests/test_breakit_s11c1.py",
+      "line": 19,
+      "index": 0,
+      "text": "\"SPEC changed — owner decision required\""
+    },
+    {
+      "file": "gate/runner/tests/test_lawdelta.py",
+      "line": 101,
+      "index": 0,
+      "text": "\"changed\\n\""
+    },
+    {
+      "file": "gate/runner/tests/test_lawdelta.py",
+      "line": 192,
+      "index": 0,
+      "text": "\"failed: lawdelta: zzz/unlisted.txt changed under a listed prefix but matches no entry\""
+    },
+    {
+      "file": "gate/runner/tests/test_lawdelta_exemptions.py",
+      "line": 205,
+      "index": 0,
+      "text": "\"  ~gate/runner/z.py:2 # fmt: skip: reason changed\""
+    },
+    {
+      "file": "gate/runner/tests/test_lawdelta_exemptions.py",
+      "line": 229,
+      "index": 0,
+      "text": "\"  ~internal/x/y.go:3 //nolint:gosec PERMANENT S1.1c-2 ref=docs/a.md#title: reason changed\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}

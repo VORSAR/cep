@@ -31,7 +31,7 @@ HEAD_IS_MAIN = "LAW Δ: HEAD is main — read the PR run"
 # A parser crash is a named failure, never a pass; `law.delta` itself never raises, so this is the defensive net.
 PARSER_CRASHES = (ArithmeticError, AssertionError, AttributeError, LookupError, RuntimeError, TypeError, ValueError)
 LISTS = "tools/allowlists/"
-IN_CODE = (":(glob)**/*.go", ":(glob)gate/**/*.py", ":(glob).githooks/*")  # suppressions.scoped, as pathspecs
+IN_CODE_PATHSPECS = (":(glob)**/*.go", ":(glob)gate/**/*.py", ":(glob).githooks/*")  # suppressions.scoped, as pathspecs
 
 
 def today() -> date:
@@ -39,12 +39,12 @@ def today() -> date:
     return datetime.now(UTC).date()
 
 
-def in_code(rev: str) -> tuple[list[suppressions.Directive], list[str]]:
+def exemptions_at(rev: str) -> tuple[list[suppressions.Directive], list[str]]:
     """The waivers at the revision (§2.3), valid or not (W1-F3), the files found by the PREFILTER patterns; and the
     files that could not be read there, said on the line (CA-L1)."""
     found: list[suppressions.Directive] = []
     unreadable: list[str] = []
-    paths = sorted(p for p in git.grep_files(rev, suppressions.PREFILTER, IN_CODE) if suppressions.scoped(p))
+    paths = sorted(p for p in git.grep_files(rev, suppressions.PREFILTER, IN_CODE_PATHSPECS) if suppressions.scoped(p))
     texts = git.read_blobs(rev, paths)  # one process for every file (FX-4)
     for path in paths:
         text = texts[path]
@@ -82,7 +82,7 @@ def _identity(d: suppressions.Directive) -> tuple:
     return d.path, d.linters, d.kind, tuple(sorted(d.meta.items()))
 
 
-def _named(sign: str, d: suppressions.Directive) -> str:
+def _exemption_line(sign: str, d: suppressions.Directive) -> str:
     if d.kind == "MARKER":
         return f"{sign}{d.path}:{d.line} # fmt: skip"
     if d.kind == "GENERATED":
@@ -106,7 +106,7 @@ def _what_changed(old: suppressions.Directive, new: suppressions.Directive) -> s
     return "; ".join(said)
 
 
-def changed(base: list[suppressions.Directive], head: list[suppressions.Directive]) -> list[str]:
+def exemption_changes(base: list[suppressions.Directive], head: list[suppressions.Directive]) -> list[str]:
     """One sub-line per in-code exemption added, changed in place, then removed; a moved one is none of these. An
     added and a removed one at the same (path, linters, kind) is one whose metadata changed: `~`, never `+` (W1-F3)."""
     before = collections.Counter(map(_identity, base))
@@ -122,14 +122,14 @@ def changed(base: list[suppressions.Directive], head: list[suppressions.Directiv
     for d in sides["+"]:
         old = next((o for o in sides["−"] if (o.path, o.linters, o.kind) == (d.path, d.linters, d.kind)), None)
         if old is None:
-            added.append(_named("+", d))
+            added.append(_exemption_line("+", d))
             continue
         sides["−"].remove(old)
-        edited.append(f"{_named('~', d)}: {_what_changed(old, d)}")
-    return [*added, *edited, *(_named("−", d) for d in sides["−"])]
+        edited.append(f"{_exemption_line('~', d)}: {_what_changed(old, d)}")
+    return [*added, *edited, *(_exemption_line("−", d) for d in sides["−"])]
 
 
-def _unreadable(files: set[str], lists: set[str]) -> str:
+def _unreadable_suffix(files: set[str], lists: set[str]) -> str:
     """` (<n> file(s) unreadable, <m> list(s) unreadable)` when either revision had one; else "" (CA-L1)."""
     parts = [
         f"{len(found)} {noun}{'' if len(found) == 1 else 's'} unreadable"
@@ -163,24 +163,26 @@ def countdown(head_code: list[suppressions.Directive], head_lists: list[tuple[st
 def exemptions(base: str, head: str) -> list[str]:
     """The section: `exemptions: <n> in code, <m> listed (<±d> this diff)`, then any file or list unreadable at
     either revision (CA-L1), the named changes, the countdown."""
-    (head_code, bad_files), (head_lists, bad_lists) = in_code(head), listed(head)
+    (head_code, bad_files), (head_lists, bad_lists) = exemptions_at(head), listed(head)
     if base == head:
         base_code, base_lists = head_code, head_lists
     else:
-        (base_code, base_bad_files), (base_lists, base_bad_lists) = in_code(base), listed(base)
+        (base_code, base_bad_files), (base_lists, base_bad_lists) = exemptions_at(base), listed(base)
         bad_files, bad_lists = [*bad_files, *base_bad_files], [*bad_lists, *base_bad_lists]
-    d = len(head_code) + len(head_lists) - len(base_code) - len(base_lists)
-    sign = "+" if d >= 0 else "−"
-    said = _unreadable(set(bad_files), set(bad_lists))
-    lines = [f"exemptions: {len(head_code)} in code, {len(head_lists)} listed ({sign}{abs(d)} this diff){said}"]
-    lines += law.capped(changed(base_code, head_code))
+    count_change = len(head_code) + len(head_lists) - len(base_code) - len(base_lists)
+    sign = "+" if count_change >= 0 else "−"
+    said = _unreadable_suffix(set(bad_files), set(bad_lists))
+    lines = [
+        f"exemptions: {len(head_code)} in code, {len(head_lists)} listed ({sign}{abs(count_change)} this diff){said}"
+    ]
+    lines += law.capped(exemption_changes(base_code, head_code))
     return lines + countdown(head_code, head_lists, today())
 
 
 def _block(manifest: law.Manifest, base: str, head: str) -> tuple[list[str], str]:
     """(the block's lines, "") or ([], the failure text)."""
     paths = [e.path for e in manifest.paths]
-    data: list[str | list[str]] = []
+    file_lines: list[str | list[str]] = []
     grouped: dict[str, tuple[int, int, int]] = {}
     matched: list[tuple[str, int, int, law.Path]] = []
     for file, added, removed in git.numstat(base, head, paths):
@@ -197,15 +199,15 @@ def _block(manifest: law.Manifest, base: str, head: str) -> tuple[list[str], str
             continue
         old, new = olds[file], news[file]
         try:
-            one = law.doc_line(old, new, entry.flag) if entry.kind == "doc" else law.delta(entry.kind, old, new)
+            delta_text = law.doc_line(old, new, entry.flag) if entry.kind == "doc" else law.delta(entry.kind, old, new)
         except PARSER_CRASHES as e:
             return [], f"lawdelta: the {entry.kind} parser crashed on {file}: {type(e).__name__}: {e}"
-        if isinstance(one, list):  # a list kind: [summary, *sub-lines] (design §2.5)
-            data.append([law.line(file, added, removed, one[0]), *one[1:]])
+        if isinstance(delta_text, list):  # a list kind: [summary, *sub-lines] (design §2.5)
+            file_lines.append([law.line(file, added, removed, delta_text[0]), *delta_text[1:]])
         else:
-            data.append(law.line(file, added, removed, one))
+            file_lines.append(law.line(file, added, removed, delta_text))
     ordered = {e.path: grouped[e.path] for e in manifest.paths if e.path in grouped}
-    return law.block(base[:7], data, ordered), ""
+    return law.block(base[:7], file_lines, ordered), ""
 
 
 def main(argv: list[str]) -> int:
@@ -218,11 +220,15 @@ def main(argv: list[str]) -> int:
         return rows.finish([f"lawdelta: gate/law.json: {e}"])
     faults: list[str] = []
     try:
-        every = git.ls_files([e.path for e in manifest.paths])  # one process for every law path (FX-4)
+        tracked_law_files = git.ls_files([e.path for e in manifest.paths])  # one process for every law path (FX-4)
     except git.GitError as e:
         return rows.finish([f"lawdelta: {e}"])
     for e in manifest.paths:
-        tracked = [f for f in every if f == e.path or f.startswith(e.path if e.path.endswith("/") else f"{e.path}/")]
+        tracked = [
+            f
+            for f in tracked_law_files
+            if f == e.path or f.startswith(e.path if e.path.endswith("/") else f"{e.path}/")
+        ]
         if not tracked:
             faults.append(f"lawdelta: {e.path} is listed in gate/law.json but git tracks nothing there")
         elif not e.path.endswith("/") and tracked != [e.path]:  # a directory listed without its slash (break-it 2)
