@@ -1,0 +1,1 @@
+TABLE = f"{rf'docs\x2fx/table.md'}"

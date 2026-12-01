@@ -280,6 +280,7 @@ class MarkdownReadByCodeTest(unittest.TestCase):
             "an f-string's character name": {READER: 'TABLE = f"{A}\'\\"docs\\N{SOLIDUS}x/table.md"\n'},
             "an f-string holding a quote": {READER: "TABLE = f'{A}\"docs\\x2fx/table.md\"'\n"},
             "a string of an f-string's field": {READER: "TABLE = f\"{read('docs\\x2fx/table.md')}\"\n"},
+            "a raw f-string in an f-string's field": {READER: "A = f\"{rf'docs\\x2fx/table.md'}\"\n"},
             "a string after a raw f-string": {READER: 'A = rf"{B}x" + f"docs\\x2fx/table.md"\n'},
         }
         for place, files in readers.items():
@@ -295,7 +296,6 @@ class MarkdownReadByCodeTest(unittest.TestCase):
             "a Python raw string": {READER: 'TABLE = r"docs\\x2fx/table.md"\n'},
             "a Python raw bytes string": {READER: "TABLE = Rb'docs\\x2fx/table.md'\n"},
             "a Python raw f-string": {READER: 'TABLE = fR"{ROOT}/docs\\x2fx/table.md"\n'},
-            "a raw f-string in an f-string's field": {READER: "A = f\"{rf'docs\\x2fx/table.md'}\"\n"},
             "a Python escaped backslash": {READER: 'TABLE = "docs\\\\x2fx/table.md"\n'},
             "a Python docstring": {READER: '"""Reads docs\\x2fx/table.md."""\n\nVALUE = 1\n'},
             "a Python comment": {READER: 'VALUE = 1  # "docs\\x2fx/table.md"\n'},
@@ -304,6 +304,13 @@ class MarkdownReadByCodeTest(unittest.TestCase):
             with self.subTest(place):
                 verdict = _table_verdict(files)
                 self.assertEqual((verdict.refused, verdict.differ, verdict.read), ((), (), (TABLE_READ,)))
+
+    def test_markdown_named_in_a_file_python_cannot_read_is_rule_t(self) -> None:
+        for source in ("x = = 1  # docs/x/table.md\n", "x = 1  # docs/x/table.md\x00\n", "  x\n y # docs/x/table.md\n"):
+            with self.subTest(source):
+                before, after = {READER: source, TABLE: TABLE_BEFORE}, {READER: source, TABLE: TABLE_AFTER}
+                got = rename_others.judge_other_files(before, after, _map(), frozenset((TABLE,)))
+                self.assertEqual((got.refused, got.read), ((TABLE_UNLISTED,), ()))
 
     def test_known_issues_row_changed_is_not_proved(self) -> None:
         issues = "docs/product/known-issues.md"

@@ -1,0 +1,2 @@
+LIMIT = 1
+def read(): "docs/x/table.md"

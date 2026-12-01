@@ -1,0 +1,1 @@
+TABLE = fR"{ROOT}/docs\x2fx/table.md"

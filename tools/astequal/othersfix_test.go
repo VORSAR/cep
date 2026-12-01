@@ -88,7 +88,7 @@ func TestChangedMarkdownReadByCodeIsRuleT(t *testing.T) {
 
 // TestChangedMarkdownReadByCodeThroughAnEscape: a string that spells docs/x/table.md with an escape holds the path; a
 // raw string, a docstring and a comment spelling the same characters do not (FIX-ROUND F-OTHERS: the code reads the
-// decoded value). A \N{NAME} escape of Python stays undecoded here; the Python proof decodes it.
+// decoded value). A \N{NAME} escape of Python stands for any one character (FIX-ROUND D-MD).
 func TestChangedMarkdownReadByCodeThroughAnEscape(t *testing.T) {
 	t.Parallel()
 	const table = "docs/x/table.md"
@@ -125,16 +125,28 @@ func TestChangedMarkdownReadByCodeThroughAnEscape(t *testing.T) {
 }
 
 // TestDecodedPythonStrings: the decoded value of each string a Python source holds outside its docstrings, a raw
-// string's being its text; an escape Python does not know, or one this reader does not decode (\N), stays as it is.
+// string's being its text; an escape Python does not know stays as it is and a \N{NAME} reads as anyCharacter.
 func TestDecodedPythonStrings(t *testing.T) {
 	t.Parallel()
 	source := "'''Module \\x2f.'''\n" +
 		`A = "\a\b\f\n\r\t\v\\\'\"|\q|\N{SOLIDUS}|\x2|\u00e9|\xe9|\101"` + "\n" +
 		`B = b'\xc3\xa9|\u002f|\101', r'\x2f', f"{A}\x2f{'x'}"  # '\x2f'` + "\n"
-	want := []string{"\a\b\f\n\r\t\v\\'\"|\\q|\\N{SOLIDUS}|\\x2|\u00e9|\u00e9|A", "\u00e9|\\u002f|A", "\\x2f",
+	want := []string{"\a\b\f\n\r\t\v\\'\"|\\q|\uffff|\\x2|\u00e9|\u00e9|A", "\u00e9|\\u002f|A", "\\x2f",
 		"{A}/{'x'}"}
 	if got := decodedPythonStrings([]byte(source)); !slices.Equal(got, want) {
 		t.Errorf("decodedPythonStrings = %q, want %q", got, want)
+	}
+}
+
+// TestJSONTexts: a JSON text's texts outside its keys, each string token as it stands and decoded, the text between
+// the tokens too, whether the text is one value or not (FIX-ROUND D-MD).
+func TestJSONTexts(t *testing.T) {
+	t.Parallel()
+	source := `{"k\"1" : "\ud83d\ude00\u002f\/|\b\f\n\r\t\"\\|\q"} x "open`
+	want := []string{"{", " : ", `"\ud83d\ude00\u002f\/|\b\f\n\r\t\"\\|\q"`, "\"\U0001f600//|\b\f\n\r\t\"\\|\\q\"", "} x ",
+		`"open`, `"open`, ""}
+	if got := jsonTexts([]byte(source)); !slices.Equal(got, want) {
+		t.Errorf("jsonTexts = %q, want %q", got, want)
 	}
 }
 

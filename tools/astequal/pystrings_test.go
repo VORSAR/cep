@@ -33,8 +33,15 @@ func TestPythonStringsOutsideDocstrings(t *testing.T) {
 		{"an if body's first string", "if x:\n    'a'\n", []string{"a"}},
 		{"an f-string first", "def f():\n    f'a'\n", []string{"a"}},
 		{"a bytes first", "def f():\n    b'a'\n", []string{"a"}},
-		{"a docstring on the header's line counts", "def f(): 'a'\n", []string{"a"}},
-		{"strings joined as a docstring count", "'a' 'b'\n", []string{"a", "b"}},
+		{"a docstring on the header's line", "def f(a: int = {1: 2}[1]) -> int: 'a'\n", nil},
+		{"a second statement on the header's line", "class C: x = 1; 'a'\n", []string{"a"}},
+		{"strings joined as a docstring", "'a' r'b' \\\n  u'c'\n", nil},
+		{"a docstring joined with an f-string", "'a' f'b'\n", []string{"a", "b"}},
+		{"a docstring in brackets", "(('a'\n 'b'))\n", nil},
+		{"a docstring in brackets, called", "('a')('b')\n", []string{"a", "b"}},
+		{"a docstring before a semicolon", "'a'; T = 'b'\n", []string{"b"}},
+		{"a string after a one-line body", "def f(): 'a'\n'b'\n", []string{"b"}},
+		{"a lambda as the result's annotation", "def f() -> lambda: 1: 'a'\n", []string{"a"}},
 		{"a method called on the first string", "'a'.strip()\n", []string{"a"}},
 		{"a string in a tuple first", "('a',\n 'b')\n", []string{"a", "b"}},
 		{"a string in brackets after a header", "def f():\n    x = [\n        'a',\n    ]\n", []string{"a"}},
@@ -50,6 +57,32 @@ func TestPythonStringsOutsideDocstrings(t *testing.T) {
 	} {
 		if got := pythonStringsOutsideDocstrings([]byte(c.src)); !slices.Equal(got, c.want) {
 			t.Errorf("%s: pythonStringsOutsideDocstrings(%q) = %q, want %q", c.name, c.src, got, c.want)
+		}
+	}
+}
+
+// TestIsReadablePython: a Python file the reader cannot tell apart into strings, comments and code is none it reads
+// (FIX-ROUND D-MD); the rows are Python's own rules, by hand.
+func TestIsReadablePython(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		src  string
+		want bool
+	}{
+		{"", true},
+		{"A = {'a': [(1)]}  # (\r\n", true},
+		{"A = f\"{d[\"k\"]}\" + '''(''' + r'\\''\n", true},
+		{"def (\n", false},
+		{"A = 1)\n", false},
+		{"A = (1]\n", false},
+		{"A = 'x\n", false},
+		{"A = \"\"\"x\n\"\"\n", false},
+		{"\ufeffA = 1\n", false},
+		{"A = 1\rB = 2\n", false},
+		{"A = '\x00'\n", false},
+	} {
+		if got := isReadablePython([]byte(c.src)); got != c.want {
+			t.Errorf("isReadablePython(%q) = %t, want %t", c.src, got, c.want)
 		}
 	}
 }
