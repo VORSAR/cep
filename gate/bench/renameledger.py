@@ -350,12 +350,17 @@ def _is_map(path: str) -> bool:
 
 
 def check_maps(
-    rows: Sequence[dict], maps: Mapping[str, Mapping], added: Mapping[str, tuple[str, str]], through: str
+    rows: Sequence[dict],
+    maps: Mapping[str, Mapping],
+    added: Mapping[str, tuple[str, str]],
+    through: str,
+    on_base: Mapping[str, Mapping] | None = None,
 ) -> list[str]:
     """Check 3. added: every path added under MAPS in base..head → (hash, subject) of the commit that added it; maps:
-    the loaded maps among them (those with a map's name). The union of the maps' go, py, files, packages, edits,
-    literals and text equals the sidecar's for the rows whose wave is at most through, and each map's commit is its
-    commit's subject."""
+    the loaded maps among them (those with a map's name); on_base: the maps the base already holds, each added and
+    proven in an earlier wave's PR. The union of all those maps' go, py, files, packages, edits, literals and text
+    equals the sidecar's for the rows whose wave is at most through; each map's entries are the sidecar's, and each
+    added map's commit is its commit's subject (a map on the base had its subject checked in its own PR)."""
     waves = WAVES[: WAVES.index(through) + 1]
     expected: dict[str, tuple[str, object]] = {}
     for r in rows:
@@ -363,6 +368,12 @@ def check_maps(
             for kind, e in _row_entries(r):
                 expected.setdefault(_entry_key(kind, e), (r["id"], e))
     out, have = [], set()
+    for path in sorted(on_base or {}):
+        for kind, e in _map_entries(on_base[path]):
+            key = _entry_key(kind, e)
+            have.add(key)
+            if key not in expected:
+                out.append(f"map {path}: {_show_entry(e)} is not in the sidecar")
     for path in sorted(added):
         if path not in maps:
             out.append(f"map {path}: not a map name")
@@ -642,9 +653,19 @@ def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str
         except rename_map.MapError as e:
             raise Unreadable(str(e)) from e
         maps[path] = json.loads(text)
+    on_base = {}
+    for path in sorted(_git(repo, "ls-tree", "-r", "-z", "--name-only", base, "--", MAPS).split("\0")[:-1]):
+        if not _is_map(path):
+            continue
+        text = _git(repo, "show", f"{base}:{path}")
+        try:
+            rename_map.load_map(path, text.encode("utf-8"))
+        except rename_map.MapError as e:
+            raise Unreadable(str(e)) from e
+        on_base[path] = json.loads(text)
     findings = (
         sidecar_findings(rows, table, maps)
-        + check_maps(rows, maps, added, through)
+        + check_maps(rows, maps, added, through, on_base)
         + check_commits(_commits(repo, base, head), through)
     )
     moves = package_moves(rows, through)
