@@ -61,7 +61,7 @@ def read_license(directory: str) -> str | None:
     return None
 
 
-def gather(row_dir: str, env: dict[str, str]) -> tuple[list[deps.Module], frozenset[str], list[str]]:
+def load_modules(row_dir: str, env: dict[str, str]) -> tuple[list[deps.Module], frozenset[str], list[str]]:
     """The union of the build lists marked imported (built), the union of the graphs, the two-version lines and the
     loader's error lines (design §2.7)."""
     loaded = gomods.load(row_dir, env)
@@ -132,7 +132,7 @@ def _tidy_changes(text: str) -> list[tuple[str, str, tuple[str, str] | str, bool
     return changes
 
 
-def _member(member: tuple[str, str] | str) -> str:
+def _member_text(member: tuple[str, str] | str) -> str:
     return member if isinstance(member, str) else " ".join(member)
 
 
@@ -156,12 +156,12 @@ def tidy_faults(mod: str, stdout: str, stderr: str, code: int) -> list[str]:
     removed: dict[str, set] = {}
     for file, sign, member, directive in _tidy_changes(stdout):
         if directive or sign == "+" or member not in allowed.get(file, frozenset()):
-            differing.append(f"{file}: {sign}{_member(member)}")
+            differing.append(f"{file}: {sign}{_member_text(member)}")
         else:
             removed.setdefault(file, set()).add(member)
     for file in sorted(allowed):
         kept = allowed[file] - removed.get(file, set())
-        differing += [f"{file}: {_member(m)} is in TIDY_ALLOWED but tidy keeps it" for m in sorted(kept)]
+        differing += [f"{file}: {_member_text(m)} is in TIDY_ALLOWED but tidy keeps it" for m in sorted(kept)]
     return [f"deps: go mod tidy would change {mod}: {differing[0]}"] if differing else []
 
 
@@ -195,10 +195,10 @@ def gosum_lines(row_dir: str, env: Mapping[str, str], cwd: str = ".") -> list[st
     ]
 
 
-def checks(row_dir: str, env: dict[str, str]) -> list[str]:
+def register_lines(row_dir: str, env: dict[str, str]) -> list[str]:
     """The allowlist, licence and one-module checks (GATE_COVERED 3 once the allowlist is read)."""
     try:
-        modules, graph, failures = gather(row_dir, env)
+        modules, graph, failures = load_modules(row_dir, env)
         listed = gomods.run(row_dir, env, ".", "gomods", ["git", "ls-files", "-z", "--", "go.mod", ":(glob)**/go.mod"])
         ctx = context(row_dir, env)
     except (gomods.Failed, OSError, ValueError) as e:
@@ -216,7 +216,7 @@ def main(argv: list[str]) -> int:
     row_dir = rows.start()
     env = {**os.environ, **ENV}
     # The tidy and go.sum lines last, after every other check has reported; none hides another (review A-S9).
-    return rows.finish(checks(row_dir, env) + tidy_lines(row_dir, env) + gosum_lines(row_dir, env))
+    return rows.finish(register_lines(row_dir, env) + tidy_lines(row_dir, env) + gosum_lines(row_dir, env))
 
 
 if __name__ == "__main__":
