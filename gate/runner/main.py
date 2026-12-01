@@ -91,7 +91,7 @@ def read_commit(repo: str, environ: Mapping[str, str], run_dir: str, tier: str) 
 
 
 @dataclass(frozen=True)
-class Deps:
+class Host:
     """Everything main takes from the world; tests pass fakes."""
 
     repo: str
@@ -104,8 +104,8 @@ class Deps:
     record_go_env: bool = True
 
 
-def default_deps() -> Deps:
-    return Deps(repo=REPO, environ=os.environ, clock=clock.REAL, timers=clock.RealTimers(), toolchain=RealToolchain)
+def default_host() -> Host:
+    return Host(repo=REPO, environ=os.environ, clock=clock.REAL, timers=clock.RealTimers(), toolchain=RealToolchain)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -153,22 +153,22 @@ def _prepare_run_dir(given: str | None, repo: str, run_id: str) -> str:
     return run_dir
 
 
-def _run(argv: list[str], deps: Deps) -> int:
+def _run(argv: list[str], host: Host) -> int:
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)  # ignored, subprocess reports a dead child as exit 0: a false green
     args = _parse(argv)
-    count = workers.parse(deps.environ)
-    default = os.path.join(deps.repo, DEFAULT_REGISTRY)
+    count = workers.parse(host.environ)
+    default = os.path.join(host.repo, DEFAULT_REGISTRY)
     path = args.registry or default
     loaded, registry_sha256 = registry.load_with_digest(path)
     rows = registry.select(loaded, args.tier, args.job)
     # review BA8: a run of any other law says so, so its "exit: 0" cannot pass for the repository's.
     shown = None
     if os.path.realpath(path) != os.path.realpath(default):
-        shown = summary.shown(os.path.abspath(path), deps.repo)
-    toolchain = deps.toolchain(deps.repo, deps.environ)
-    run_id = args.run_id or deps.new_run_id(deps.clock.wall_ms())
-    run_dir = _prepare_run_dir(args.run_dir, deps.repo, run_id)
-    clean = env.clean_env(deps.environ, toolchain.path_dirs())
+        shown = summary.shown(os.path.abspath(path), host.repo)
+    toolchain = host.toolchain(host.repo, host.environ)
+    run_id = args.run_id or host.new_run_id(host.clock.wall_ms())
+    run_dir = _prepare_run_dir(args.run_dir, host.repo, run_id)
+    clean = env.clean_env(host.environ, toolchain.path_dirs())
     runner = scheduler.Runner(
         rows=rows,
         tier=args.tier,
@@ -176,15 +176,15 @@ def _run(argv: list[str], deps: Deps) -> int:
         workers=count,
         run_dir=run_dir,
         run_id=run_id,
-        commit=args.commit or deps.commit(deps.repo, clean, run_dir, args.tier),
-        repo=deps.repo,
-        environ=deps.environ,
+        commit=args.commit or host.commit(host.repo, clean, run_dir, args.tier),
+        repo=host.repo,
+        environ=host.environ,
         toolchain=toolchain,
         registry_sha256=registry_sha256,
         registry_shown=shown,
-        clock=deps.clock,
-        timers=deps.timers,
-        record_go_env=deps.record_go_env,
+        clock=host.clock,
+        timers=host.timers,
+        record_go_env=host.record_go_env,
         install_signals=True,
         parity_handoff=args.parity_handoff,
     )
@@ -520,7 +520,7 @@ def canary_summary(argv: list[str], *, repo: str, environ: Mapping[str, str]) ->
     return _finish(code)
 
 
-def main(argv: list[str], *, deps: Deps | None = None) -> int:
+def main(argv: list[str], *, deps: Host | None = None) -> int:
     code = 2
     try:
         if argv[:1] == ["summarize"]:
@@ -543,7 +543,7 @@ def main(argv: list[str], *, deps: Deps | None = None) -> int:
             return canary_candidate(argv[1:], repo=REPO)
         if argv[:1] == ["canary-summary"]:
             return canary_summary(argv[1:], repo=REPO, environ=os.environ)
-        return _run(argv, deps if deps is not None else default_deps())
+        return _run(argv, deps if deps is not None else default_host())
     except (UsageError, registry.RegistryError, workers.WorkersError, manifest.ManifestError) as e:
         print(e)
     except KeyboardInterrupt:

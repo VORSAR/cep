@@ -392,7 +392,7 @@ class GateTest(unittest.TestCase):
             f.write(records.json_bytes({"schema": 1, "rows": [dataclasses.asdict(r) for r in rows]}))
         return path
 
-    def deps(self, **over: object) -> main.Deps:
+    def deps(self, **over: object) -> main.Host:
         args = {
             "repo": self.repo,
             "environ": base_env(),
@@ -404,7 +404,7 @@ class GateTest(unittest.TestCase):
             "record_go_env": False,
         }
         args.update(over)
-        return main.Deps(**args)
+        return main.Host(**args)
 
     def record(self, job: str, row_id: str) -> dict:
         with open(os.path.join(self.run_dir, "records", job, f"{row_id}.json"), "rb") as f:

@@ -313,7 +313,7 @@ class RealParts(support.GateTest):
         self.assertIn("HEAD", str(caught.exception))
 
     def test_the_real_defaults_are_the_real_modules(self):
-        deps = main.default_deps()
+        deps = main.default_host()
         self.assertIs(deps.clock, main.clock.REAL)
         self.assertIsInstance(deps.timers, main.clock.RealTimers)
         self.assertIs(deps.toolchain, main.RealToolchain)
