@@ -562,6 +562,60 @@ class StringRefusalsTest(unittest.TestCase):
             ],
         )
 
+    # A kept f-string or t-string is one token, its whole source text (fix round KEPT-FSTRING, parity with the Go
+    # proof's pythonStringTokens): prefix, quotes, fields and all its lines.
+
+    def kept_fstring_refusals(self, tail_before: str, tail_after: str, *kept: dict[str, object]) -> list[str]:
+        before = {"pkg/work.py": WORK_BEFORE + "\n\nX = 1\n" + tail_before}
+        after = {"pkg/work.py": WORK_AFTER + "\n\nX = 1\n" + tail_after}
+        return self.refusals(before, after, RUN_ROW, kept=kept)
+
+    def test_kept_whole_fstring_is_equal(self) -> None:
+        tail = 'LABEL = f"{X}: run_row a;"\n'
+        kept = {"file": "pkg/work.py", "line": 6, "index": 0, "text": 'f"{X}: run_row a;"'}
+        self.assertEqual(self.kept_fstring_refusals(tail, tail, kept), [])
+
+    def test_kept_whole_fstring_continued_on_the_next_line_is_equal(self) -> None:
+        """G5-56's shape (smells.py:195): the kept f-string goes on by implicit concatenation."""
+        tail = 'LABEL = (\n    f"{X}: run_row a;"\n    " b"\n)\n'
+        kept = {"file": "pkg/work.py", "line": 7, "index": 0, "text": 'f"{X}: run_row a;"'}
+        self.assertEqual(self.kept_fstring_refusals(tail, tail, kept), [])
+
+    def test_kept_whole_fstring_changed_is_refused(self) -> None:
+        kept = {"file": "pkg/work.py", "line": 6, "index": 0, "text": 'f"{X}: run_row a;"'}
+        got = self.kept_fstring_refusals('LABEL = f"{X}: run_row a;"\n', 'LABEL = f"{X}: run_row b;"\n', kept)
+        self.assertEqual(
+            got,
+            [_spelled("run_row", "pkg/work.py:6"), 'kept[0]: "f"{X}: run_row a;"" is not unchanged at pkg/work.py:6'],
+        )
+
+    def test_kept_fstring_constant_part_is_refused(self) -> None:
+        """A constant part of an f-string is not a token: the entry names none, and the string is a hit."""
+        tail = 'LABEL = f"{X}: run_row a;"\n'
+        kept = {"file": "pkg/work.py", "line": 6, "index": 0, "text": ": run_row a;"}
+        got = self.kept_fstring_refusals(tail, tail, kept)
+        self.assertEqual(
+            got,
+            [_spelled("run_row", "pkg/work.py:6"), 'kept[0]: ": run_row a;" names no string token at pkg/work.py:6'],
+        )
+
+    def test_kept_identical_fstrings_by_index(self) -> None:
+        tail = 'LABEL = (f"{X}: run_row", f"{X}: run_row")\n'
+        first, second = ({"file": "pkg/work.py", "line": 6, "index": k, "text": 'f"{X}: run_row"'} for k in (0, 1))
+        third = dict(first, index=2)
+        self.assertEqual(self.kept_fstring_refusals(tail, tail, first, second), [])
+        self.assertEqual(self.kept_fstring_refusals(tail, tail, second), [_spelled("run_row", "pkg/work.py:6")])
+        self.assertEqual(
+            self.kept_fstring_refusals(tail, tail, first, third),
+            # the second token is then held by no entry: a hit
+            [_spelled("run_row", "pkg/work.py:6"), 'kept[1]: "f"{X}: run_row"" names no string token at pkg/work.py:6'],
+        )
+
+    def test_kept_multiline_triple_quoted_fstring_is_equal(self) -> None:
+        tail = 'LABEL = f"""{X}:\nrun_row a\n"""\n'
+        kept = {"file": "pkg/work.py", "line": 6, "index": 0, "text": 'f"""{X}:\nrun_row a\n"""'}
+        self.assertEqual(self.kept_fstring_refusals(tail, tail, kept), [])
+
     def test_kept_string_in_equal_count_block_is_equal(self) -> None:
         """The twin: a changed block of one line on both sides maps its line, so the entry names the string."""
         before = {"pkg/work.py": WORK_BEFORE + '\n\nLABEL = "run_row"  # a label\n'}

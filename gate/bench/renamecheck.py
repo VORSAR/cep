@@ -995,12 +995,31 @@ def index_modules(sources: dict[str, str]) -> dict[str, PyModule]:
     return index
 
 
+DEFINITION_SCOPE_TYPES = (symtable.SymbolTableType.CLASS, symtable.SymbolTableType.FUNCTION)
+
+
 def _named_children(table: symtable.SymbolTable, name: str) -> list[symtable.SymbolTable]:
-    """The class and function scopes table declares as name (a def or class statement), in source order."""
+    """The class and function scopes table declares as name (a def or class statement), in source order; a generic
+    def's or class's scope (PEP 695) is found inside the type-parameter scope that holds it."""
+    found: list[symtable.SymbolTable] = []
+    for child in table.get_children():
+        if child.get_name() != name:
+            continue
+        if child.get_type() == symtable.SymbolTableType.TYPE_PARAMETERS:
+            found.extend(
+                c for c in child.get_children() if c.get_name() == name and c.get_type() in DEFINITION_SCOPE_TYPES
+            )
+        elif child.get_type() in DEFINITION_SCOPE_TYPES:
+            found.append(child)
+    return found
+
+
+def _type_parameter_scopes(table: symtable.SymbolTable, name: str) -> list[symtable.SymbolTable]:
+    """The type-parameter scopes (PEP 695) of the generic defs and classes table declares as name, in source order."""
     return [
         c
         for c in table.get_children()
-        if c.get_name() == name and c.get_type() in (symtable.SymbolTableType.CLASS, symtable.SymbolTableType.FUNCTION)
+        if c.get_name() == name and c.get_type() == symtable.SymbolTableType.TYPE_PARAMETERS
     ]
 
 
@@ -2323,17 +2342,24 @@ def _scope_chain(
     pending = [(c, binding.scope) for c in own[0].get_children()]
     while pending:
         table, path = pending.pop()
-        named = table.get_name() not in CHILD_SCOPE_NAMES
+        kind = table.get_type()
+        named = table.get_name() not in CHILD_SCOPE_NAMES and kind in DEFINITION_SCOPE_TYPES
         inner = (*path, table.get_name()) if named else path
-        if table.get_type() == symtable.SymbolTableType.FUNCTION:
+        if kind == symtable.SymbolTableType.FUNCTION:
             inside.append((table, inner, 0 if named else 1))
+        elif kind == symtable.SymbolTableType.TYPE_PARAMETERS:
+            inside.append((table, inner, -1))
         pending.extend((c, inner) for c in table.get_children())
     enclosing: list[_ScopedTable] = []
     if binding.holder > 0:
         enclosing.append((function, binding.scope, 0))
     for k in range(len(binding.scope) - 1, -1, -1):
         table = symbol_table_at(module.table, binding.scope[:k])
-        if table is not None and table.get_type() != symtable.SymbolTableType.CLASS:
+        if table is None:
+            continue
+        # a generic def's or class's type parameters enclose it, its methods included (a class does not)
+        enclosing.extend((t, binding.scope[:k], -1) for t in _type_parameter_scopes(table, binding.scope[k])[:1])
+        if table.get_type() != symtable.SymbolTableType.CLASS:
             enclosing.append((table, binding.scope[:k], 0 if k else -1))
     return own, inside, enclosing
 

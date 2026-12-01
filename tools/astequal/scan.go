@@ -30,6 +30,8 @@ type leftoverNeedle struct {
 	localFile string
 	// onlyIn, when not nil, is searched instead of the fixed set: a package move's bare spelling, in the scan list.
 	onlyIn map[string]bool
+	// movedFrom is a moved file's old path when the needle is its old base name (baseNameForm): every file's strings.
+	movedFrom string
 }
 
 // leftoverNeedles builds each mapped Go object's needles (§2.10's table): its qualified spellings, its bare old
@@ -88,6 +90,9 @@ func movePathForms(module string, m *renameMap) []movePathForm {
 	}
 	for _, move := range m.files {
 		forms = append(forms, qualified(move.from, move.to))
+		if base, ok := baseNameForm(move); ok {
+			forms = append(forms, base)
+		}
 	}
 	for _, move := range m.packages {
 		forms = append(forms, qualified(module+"/"+move.from, module+"/"+move.to),
@@ -231,7 +236,7 @@ func (f leftoverFile) hits(seg leftoverSegment, needles []leftoverNeedle) []left
 	var hits []leftoverHit
 	for _, nd := range needles {
 		applies := needleApplies(nd, seg, f.name, f.fixedSet)
-		for _, at := range wordOccurrences(seg.text, nd.text) {
+		for _, at := range needleOccurrences(seg.text, nd) {
 			kept := keptNetOccurrence(seg, nd, at, f.before, f.m)
 			if kept < 0 {
 				kept = f.exempt(seg.offset + at)
@@ -276,8 +281,8 @@ func needleApplies(nd leftoverNeedle, seg leftoverSegment, name string, fixedSet
 	if nd.kind != leftoverString {
 		return true
 	}
-	if !seg.bare {
-		return false
+	if !seg.bare || nd.movedFrom != "" {
+		return seg.bare
 	}
 	if nd.onlyIn != nil {
 		fixedSet = nd.onlyIn

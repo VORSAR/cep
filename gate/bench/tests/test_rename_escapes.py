@@ -555,7 +555,14 @@ class UnreadFormTest(unittest.TestCase):
             ((), ()),
         )
 
-    def test_the_rule_s_own_module_holds_no_unread_form(self) -> None:
-        source = pathlib.Path(rename_escapes.__file__).read_text(encoding="utf-8")
-        repo = rename_members._Repo(renamecheck.index_modules({"gate/bench/rename_escapes.py": source}))
+    def test_the_proof_s_own_modules_hold_no_unread_form(self) -> None:
+        # The proof is part of the tree it scans: one unread form in its own code refuses every member rename
+        # (second break-it, FR-1: a set of builtin classes at rename_printed.py:18 counted as `type` used as a value).
+        bench = pathlib.Path(rename_escapes.__file__).parent
+        sources = {
+            f"gate/bench/{module.name}": module.read_text(encoding="utf-8")
+            for module in sorted(bench.glob("rename*.py"))
+        }
+        self.assertGreater(len(sources), 10)
+        repo = rename_members._Repo(renamecheck.index_modules(sources))
         self.assertEqual(repo.unread_forms, [])

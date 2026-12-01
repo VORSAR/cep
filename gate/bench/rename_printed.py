@@ -14,8 +14,9 @@ PRINTING_BUILTINS = frozenset({"repr", "str", "print", "ascii", "format"})
 CLASS_READERS = frozenset({"type", "vars"})
 GETATTR_BUILTIN = frozenset({"getattr"})
 
-# The builtin classes that may type a value of a repo class.
-OPEN_BUILTIN_CLASSES = frozenset({object, type, super})
+# The names of the builtin classes that may type a value of a repo class; held as names, so the proof's own code
+# holds no builtin class as a value (that is an unread run-time form, and would refuse every member rename).
+OPEN_BUILTIN_CLASS_NAMES = frozenset({"object", "type", "super"})
 
 # Objects used as a value (D-VALUE).
 
@@ -118,7 +119,7 @@ def _is_builtin_class(refs: rename_lookups.References, expr: ast.expr) -> bool:
     named = getattr(builtins, expr.id, None) if isinstance(expr, ast.Name) else None
     return (
         isinstance(named, type)
-        and named not in OPEN_BUILTIN_CLASSES
+        and expr.id not in OPEN_BUILTIN_CLASS_NAMES
         and not isinstance(refs.get(expr), renamecheck.Binding)
     )
 

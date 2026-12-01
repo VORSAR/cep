@@ -109,6 +109,18 @@ class CommandLineTest(unittest.TestCase):
             result.stderr,
         )
 
+    def test_cli_rename_beside_a_generic_function_and_class_exit_0(self) -> None:
+        """FR-3 (gate/wait.py, row G5-8): a module holding a PEP 695 generic def and class is compared, never an
+        internal error."""
+        generic = (
+            "\n\ndef until[T](state: str, make: T) -> T:\n    first()\n    return make\n\n\nclass Box[T]:\n    v: T\n"
+        )
+        before = self.commit({MODULE: PAIR + generic})
+        after = self.commit({MODULE: (PAIR + generic).replace("first", "third"), MAP: json.dumps(RENAME_MAP)})
+        result = self.run_tool(MAP, before, after)
+        self.assertEqual((result.exit, result.stderr), (0, ""), result.stdout)
+        self.assertTrue(result.stdout.endswith(" 1 objects renamed (0 linked)\n"), result.stdout)
+
     def test_cli_old_name_left_in_a_string_exit_2(self) -> None:
         """The string rule matches references made by the rule modules against this module's bindings."""
         label = '\n\nLABEL = "first"\n'  # line 13 of the module: PAIR's 10 lines, then two blank ones
