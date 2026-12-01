@@ -28,16 +28,16 @@ var errRecordingLineTooLong = fmt.Errorf("playback: a recording line longer than
 // NewRecorder is the recorder of app's recording into w.
 func NewRecorder(w io.Writer, app *plan.App) *Recorder { return &Recorder{w: w, app: app} }
 
-// stamp checks a time the recording writes: outside RFC 3339's years the line would not read back, so the recording
-// fails instead (owner Q2 of S3.2b-2; break-it S2).
-func stamp(ms int64) error {
+// checkRecordableTime checks a time the recording writes: outside RFC 3339's years the line would not read back, so
+// the recording fails instead (owner Q2 of S3.2b-2; break-it S2).
+func checkRecordableTime(ms int64) error {
 	if !event.TimestampInRange(ms) {
 		return errTimeRange
 	}
 	return nil
 }
 
-func (r *Recorder) line(b []byte) error {
+func (r *Recorder) writeLine(b []byte) error {
 	if len(b) > event.MaxLogLine {
 		return errRecordingLineTooLong
 	}
@@ -49,13 +49,13 @@ func (r *Recorder) line(b []byte) error {
 
 // Header writes {"recording":{"start":…}}.
 func (r *Recorder) Header(start int64) error {
-	if err := stamp(start); err != nil {
+	if err := checkRecordableTime(start); err != nil {
 		return err
 	}
 	b := r.buf[:0]
 	b = append(b, `{"recording":{"start":`...)
 	b = appendTime(b, start)
-	return r.line(append(b, `}}`...))
+	return r.writeLine(append(b, `}}`...))
 }
 
 // Event writes an event line with its arrival — none on a `time arrival` stream, whose ts is its arrival (S3.2a-1's
@@ -66,7 +66,7 @@ func (r *Recorder) Event(e *event.Event, arrival int64, payload []byte) error {
 		return fmt.Errorf("playback: recorder: stream %d of %d", e.StreamID, len(r.app.Streams))
 	}
 	s := r.app.Streams[e.StreamID].Schema
-	if err := stamp(arrival); err != nil {
+	if err := checkRecordableTime(arrival); err != nil {
 		return err
 	}
 	b := r.buf[:0]
@@ -81,7 +81,7 @@ func (r *Recorder) Event(e *event.Event, arrival int64, payload []byte) error {
 		if err != nil {
 			return err
 		}
-		return r.line(append(b, ev[1:]...))
+		return r.writeLine(append(b, ev[1:]...))
 	}
 	b = append(b, `"attrs":`...)
 	b = append(b, payload...)
@@ -95,7 +95,7 @@ func (r *Recorder) Event(e *event.Event, arrival int64, payload []byte) error {
 		b = append(b, `,"ts":`...)
 		b = appendTime(b, e.Ts)
 	}
-	return r.line(append(b, '}'))
+	return r.writeLine(append(b, '}'))
 }
 
 // reasonNames are the rejected record's reasons, by event.DecodeReason.
@@ -112,7 +112,7 @@ func (r *Recorder) Rejected(stream int, arrival int64, fault *event.DecodeError)
 	if fault == nil {
 		return errors.New("playback: recorder: a rejected event without its fault")
 	}
-	if err := stamp(arrival); err != nil {
+	if err := checkRecordableTime(arrival); err != nil {
 		return err
 	}
 	reason, ok := reasonNames[fault.Reason]
@@ -132,18 +132,18 @@ func (r *Recorder) Rejected(stream int, arrival int64, fault *event.DecodeError)
 	b = appendString(b, reason)
 	b = append(b, `},"stream":`...)
 	b = appendString(b, r.app.Streams[stream].Schema.Stream())
-	return r.line(append(b, '}'))
+	return r.writeLine(append(b, '}'))
 }
 
 // Tick writes {"tick":…}.
 func (r *Recorder) Tick(now int64) error {
-	if err := stamp(now); err != nil {
+	if err := checkRecordableTime(now); err != nil {
 		return err
 	}
 	b := r.buf[:0]
 	b = append(b, `{"tick":`...)
 	b = appendTime(b, now)
-	return r.line(append(b, '}'))
+	return r.writeLine(append(b, '}'))
 }
 
 // Table writes one table record per row: {"op":"put","row":{…},"table":…}; a delete's row holds the key columns.
@@ -191,7 +191,7 @@ func (r *Recorder) tableRows(name, opName string, cols []event.Attr, rows [][]ev
 		}
 		b = append(b, `},"table":`...)
 		b = appendString(b, name)
-		if err := r.line(append(b, '}')); err != nil {
+		if err := r.writeLine(append(b, '}')); err != nil {
 			return err
 		}
 	}
@@ -213,11 +213,11 @@ func (r *Recorder) BatchEnd(stream int, batch string) error {
 	b = appendString(b, batch)
 	b = append(b, `,"stream":`...)
 	b = appendString(b, r.app.Streams[stream].Schema.Stream())
-	return r.line(append(b, '}'))
+	return r.writeLine(append(b, '}'))
 }
 
 func (r *Recorder) Stop() error {
-	if err := r.line(append(r.buf[:0], `{"stop":true}`...)); err != nil {
+	if err := r.writeLine(append(r.buf[:0], `{"stop":true}`...)); err != nil {
 		return err
 	}
 	return r.Flush()

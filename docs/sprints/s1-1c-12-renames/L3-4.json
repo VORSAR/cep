@@ -1,0 +1,486 @@
+{
+  "schema": 1,
+  "commit": "refactor(playback): checkRecordableTime and Recorder.writeLine (G5-131)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "stamp",
+      "to": "checkRecordableTime"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "Recorder.line",
+      "to": "writeLine"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-92",
+      "field": "replace",
+      "index": 0,
+      "context": "\tstart := rt.now(rt.stamp)⏎"
+    },
+    {
+      "file": "internal/playback/driver.go",
+      "line": 76,
+      "index": 0,
+      "text": "\"playback: line %d: a table refused a record the Reader accepted: %v\""
+    },
+    {
+      "file": "internal/playback/driver.go",
+      "line": 91,
+      "index": 0,
+      "text": "\"playback: line %d: record kind %d\""
+    },
+    {
+      "file": "internal/playback/playback.go",
+      "line": 81,
+      "index": 0,
+      "text": "\"playback: line %d: %s\""
+    },
+    {
+      "file": "internal/playback/reader.go",
+      "line": 15,
+      "index": 0,
+      "text": "\"line too long\""
+    },
+    {
+      "file": "internal/playback/reader.go",
+      "line": 173,
+      "index": 0,
+      "text": "\"the line is longer than %d bytes\""
+    },
+    {
+      "file": "internal/playback/recorder.go",
+      "line": 26,
+      "index": 0,
+      "text": "\"playback: a recording line longer than %d bytes\""
+    },
+    {
+      "file": "internal/playback/reader_line_and_table_faults_internal_test.go",
+      "line": 16,
+      "index": 0,
+      "text": "\"fault = line %d %q; want line 1 \\\"not a log record: <the decode fault's message>\\\"\""
+    },
+    {
+      "file": "internal/playback/reader_line_and_table_faults_internal_test.go",
+      "line": 35,
+      "index": 0,
+      "text": "\"a row its decoder refuses: fault = line %d %q; want line 2 %q and the decode fault\""
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 91,
+      "index": 0,
+      "text": "\"fault = line %d %q; want line %d %q\""
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 193,
+      "index": 0,
+      "text": "\"the line is longer than 16777216 bytes\""
+    },
+    {
+      "file": "internal/playback/reader_refusals_internal_test.go",
+      "line": 194,
+      "index": 0,
+      "text": "\"Next = %v; want the LoadError at line 1 \\\"the line is longer than 16777216 bytes\\\"\""
+    },
+    {
+      "file": "internal/playback/baseline_test.go",
+      "line": 302,
+      "index": 0,
+      "text": "\"%s: no `rev N (` in its status line\""
+    },
+    {
+      "file": "internal/playback/baseline_test.go",
+      "line": 335,
+      "index": 0,
+      "text": "\"%s: block line %d is new:\\n  fresh  %s\""
+    },
+    {
+      "file": "internal/playback/baseline_test.go",
+      "line": 337,
+      "index": 0,
+      "text": "\"%s: block line %d is gone:\\n  stored %s\""
+    },
+    {
+      "file": "internal/playback/baseline_test.go",
+      "line": 339,
+      "index": 0,
+      "text": "\"%s: block line %d differs:\\n  fresh  %s\\n  stored %s\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 73,
+      "index": 0,
+      "text": "\"%s: want a *LoadError at line %d, got %v\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 137,
+      "index": 0,
+      "text": "\"a 3-line log (one record at line 1, two blank lines): end at %d, want 2 (the last record's line + 1)\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 151,
+      "index": 0,
+      "text": "\"a last line with no newline, CR-ended\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 200,
+      "index": 0,
+      "text": "\"16 MiB + 1: want one *LoadError at line 2, twice; got %v then %v\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 361,
+      "index": 0,
+      "text": "\"#%d: the reader refused a generated line %q: %v\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 366,
+      "index": 0,
+      "text": "\"#%d: AppendEvent: %v (line %q)\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 370,
+      "index": 0,
+      "text": "\"#%d: the encoded line %q does not read back: %v\""
+    },
+    {
+      "file": "internal/playback/breakit2_test.go",
+      "line": 381,
+      "index": 0,
+      "text": "\"#%d: attribute %d: %+v read back as %+v (line %q, encoded %q)\""
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 147,
+      "index": 0,
+      "text": "\"Recording.Records %d, but the recording holds %d lines (QA G5: every line):\\n%s\""
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 197,
+      "index": 0,
+      "text": "\"Send of an object %d deep (its line %d deep): %v; want accepted\""
+    },
+    {
+      "file": "internal/playback/breakit_s3_2b_2_test.go",
+      "line": 200,
+      "index": 0,
+      "text": "\"Send of an object %d deep (its line %d deep): accepted; want refused\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 23,
+      "index": 0,
+      "text": "\"no step at line %d\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 80,
+      "index": 0,
+      "text": "\"step %d: kind %d line %d, want kind %d line %d\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 84,
+      "index": 0,
+      "text": "\"line %d: Advances %+v, want %+v\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 88,
+      "index": 0,
+      "text": "\"line %d: Step.Tables nil: every step carries the snapshot current after it (design §5.3)\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 92,
+      "index": 0,
+      "text": "\"line %d: stream %d seq %d, want stream %d seq %d (design §5.3 step 1)\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 96,
+      "index": 0,
+      "text": "\"line %d: Event.Tables %v, want the step's *table.Snapshot %p (design §2: set on every event)\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 101,
+      "index": 0,
+      "text": "\"line %d: a put's step must carry the new snapshot, holding p\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 107,
+      "index": 0,
+      "text": "\"End's line %d, want the last line + 1 = 7\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 224,
+      "index": 0,
+      "text": "\"step %d: kind %d line %d, want kind %d line %d\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 227,
+      "index": 0,
+      "text": "\"line %d: Time %d, want %d\""
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 230,
+      "index": 0,
+      "text": "\"line %d: Advances %+v, want %+v\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 417,
+      "index": 0,
+      "text": "\"event %d: line %s: Next: %v\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 421,
+      "index": 0,
+      "text": "\"event %d: line %s: read back %+v; want kind %d, stream %d, Ts %d, batch %q, %d values\""
+    },
+    {
+      "file": "internal/playback/encode_test.go",
+      "line": 426,
+      "index": 0,
+      "text": "\"event %d: line %s: value %d read back %+v; want %+v\""
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 250,
+      "index": 0,
+      "text": "\"line %d: %w (state: the live runtime accepting the record)\""
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 298,
+      "index": 0,
+      "text": "\"line %d: Sync.TableWrite: %v\""
+    },
+    {
+      "file": "internal/playback/exits_test.go",
+      "line": 109,
+      "index": 0,
+      "text": "\"construct-late %v, want exactly R2/c at line 9%s\""
+    },
+    {
+      "file": "internal/playback/exits_test.go",
+      "line": 236,
+      "index": 0,
+      "text": "\"the timer fired in line %d's walk read %v, want that step's Tables %p (owner D5)\""
+    },
+    {
+      "file": "internal/playback/expect_test.go",
+      "line": 380,
+      "index": 0,
+      "text": "\"10 has no `output first every 5 min` line\""
+    },
+    {
+      "file": "internal/playback/helpers_log_test.go",
+      "line": 366,
+      "index": 0,
+      "text": "\"line %d, rule %s: %d body panics, each a silent key reset: the double or a spec hook panicked\""
+    },
+    {
+      "file": "internal/playback/helpers_log_test.go",
+      "line": 369,
+      "index": 0,
+      "text": "\"line %d, rule %s: %v\""
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 104,
+      "index": 0,
+      "text": "\"line %d: Snapshot() %p, want the step's %p\""
+    },
+    {
+      "file": "internal/playback/ingest_test.go",
+      "line": 311,
+      "index": 0,
+      "text": "\"Send line %d: %v\""
+    },
+    {
+      "file": "internal/playback/plandriver_test.go",
+      "line": 81,
+      "index": 0,
+      "text": "\"line %d: s%d @%s %v\""
+    },
+    {
+      "file": "internal/playback/plandriver_test.go",
+      "line": 143,
+      "index": 0,
+      "text": "\"%s: outputs %v; want one alert at 10:00 during line %d's step\""
+    },
+    {
+      "file": "internal/playback/plandriver_test.go",
+      "line": 214,
+      "index": 0,
+      "text": "\"outputs %v, want %v (Divide drops line 2; Plain fires on it)\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 98,
+      "index": 0,
+      "text": "\"BOM at line 1\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 99,
+      "index": 0,
+      "text": "\"a line over 16 MiB\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 107,
+      "index": 0,
+      "text": "\"LoadError at line %d (%q), want line %d\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 110,
+      "index": 0,
+      "text": "\"%d records before the fault, want %d (every line before it is good)\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 180,
+      "index": 0,
+      "text": "\"line 3: %+v\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 184,
+      "index": 0,
+      "text": "\"line 4 (a put: the row in attribute order): %+v\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 187,
+      "index": 0,
+      "text": "\"line 6 (a delete: the key in key order): %+v\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 190,
+      "index": 0,
+      "text": "\"line 7: %+v\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 193,
+      "index": 0,
+      "text": "\"line 8 (time arrival; batch null = absent): %+v\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 196,
+      "index": 0,
+      "text": "\"line 9: %+v\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 219,
+      "index": 0,
+      "text": "\"fault at line %d, want 5\""
+    },
+    {
+      "file": "internal/playback/reader_test.go",
+      "line": 237,
+      "index": 0,
+      "text": "\"Replay returned %v, want the payload fault at line 3 with its DecodeError\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_corpus_test.go",
+      "line": 177,
+      "index": 0,
+      "text": "\"line %d: %v\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_corpus_test.go",
+      "line": 336,
+      "index": 0,
+      "text": "\"the replayed corpus differs from %s at line %d:\\n got  %s\\n want %s\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_keys_test.go",
+      "line": 96,
+      "index": 0,
+      "text": "\"line %d: Send: %v\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_keys_test.go",
+      "line": 100,
+      "index": 0,
+      "text": "\"line %d: Tick: %v\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_keys_test.go",
+      "line": 279,
+      "index": 0,
+      "text": "\"line %d: %v\""
+    },
+    {
+      "file": "internal/playback/s3_2b_2_recorder_test.go",
+      "line": 248,
+      "index": 0,
+      "text": "\"the recording has no rejected line (owner Q1):\\n%s\""
+    },
+    {
+      "file": "internal/playback/trace_test.go",
+      "line": 221,
+      "index": 0,
+      "text": "\"line %q is not JSON: %v\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_regen_baseline.py",
+      "line": 72,
+      "index": 0,
+      "text": "\"\"\"§8.1's line form: keys sorted, no spaces. Equal to the stored text for 10's lines (ASCII strings only).\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_regen_baseline.py",
+      "line": 130,
+      "index": 0,
+      "text": "\"\"\"The stored line of one block, its outputs passed through `change`; every other byte as stored.\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_regen_baseline.py",
+      "line": 155,
+      "index": 0,
+      "text": "\"\"\"Tier 1 green, the fresh run done, exactly the named class printed, REFUSED for the planted block, the\n        refusal's own line, exit 1, the baseline untouched.\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_regen_baseline.py",
+      "line": 126,
+      "index": 0,
+      "text": "\"one \\\\n per line\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_regen_baseline.py",
+      "line": 136,
+      "index": 0,
+      "text": "\"the stored line is not in the form this plant writes\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s3-2b-2-breakit-qa.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
