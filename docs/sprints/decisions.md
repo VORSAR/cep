@@ -1848,3 +1848,14 @@ Four answers on the blind PR 1 reviews' findings that needed the owner ([archite
    - *(Annotated, the coordinator: the escape was found in the Go proof; the Python proof's `.py` file moves have the same class, so the rule is built in both, under [the third batch](#owner-decisions-2026-12-01--s11c-12s-w1-the-third-batch)'s "close every escape found or probed".)*
 6. **A pattern or listing built at run time is a known limit** (the targeted re-check RC-1, escape E1: `filepath.Glob("*_" + kind + ".go")` changed after moving `router_in.go` and the proof passed it — no single string piece matches; the planted test failed, so the gate's tests caught it). The design note names run-time-built patterns, fragments and listings beside the string-less listings; the backstop is the gate's tests, run before and after every rename PR. Measured: the two directory listings in the planned file moves' package (`internal/runtime`) read file contents, not names.
    - Rejected: stem pieces as fragments (`"in"`, `"out"`: about 185 kept entries for G5-149); refusing a file move while its package lists its own directory or builds a pattern at run time (refuses G5-149 and G6-30 today).
+
+### Owner decisions, 2026-12-02 — S1.1c-12's W2
+
+Three answers before W2 starts, all as recommended.
+
+1. **One rename commit per package** (or Python module), not per package × kind: measured, W2's 173 rows make 68 package commits, against 102 by package × kind (over PR 2's 100-commit cap). Each commit is proven by its own map.
+   - Rejected: package × kind with PR 2 split in two.
+2. **Each W2 commit is proven by the pinned proof (exit 0), `testlist.py` (exit 0) and its package's own tests; T2 runs on each lane's batch head on a quiet machine, then T2, T3 and T4 on W2's combined head** (the plan check §7 asked T2 after every commit: 68 serial runs while six lanes wait; the proof already holds each commit to a pure rename).
+   - Rejected: T2 after every commit.
+3. **PR 1's merged branch `s1-1c-12/integration` is deleted** (local and remote; nothing in it missing from main); W2 works on `s1-1c-12/w2` from main.
+   - Rejected: keeping it until the sprint closes.
