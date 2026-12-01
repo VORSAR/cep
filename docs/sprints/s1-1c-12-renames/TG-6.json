@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "commit": "refactor(astequal): exportedness -> exportednessRefusalFor (G5-190)",
+  "go": [
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "exportedness", "to": "exportednessRefusalFor"}
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-12-plan-check-architecture.md",
+    "docs/reviews/s1-1c-12-pr1-architecture.md",
+    "docs/reviews/s3-3-1-design-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s3-3-1-design.md"
+  ]
+}
