@@ -163,7 +163,7 @@ def packages(module_dir: str, scratch: str) -> list[classify.Package]:
     return sorted(found, key=lambda p: p.path)
 
 
-def evaluate(opts: Options, scratch: str) -> tuple[list[str], int, bool]:
+def judge_coverage(opts: Options, scratch: str) -> tuple[list[str], int, bool]:
     """(the lines to print, packages evaluated, whether every one passed)."""
     profile, events = _read_artifact(opts.profile), _read_artifact(opts.events)
     missing = [p for p, data in ((opts.profile, profile), (opts.events, events)) if data is None]
@@ -204,7 +204,7 @@ def main(argv: Sequence[str], environ: Mapping[str, str] = os.environ) -> int:
         return 2
     with tempfile.TemporaryDirectory(prefix="gate-coverage-") as tmp:
         try:
-            lines, evaluated, ok = evaluate(opts, opts.scratch or tmp)
+            lines, evaluated, ok = judge_coverage(opts, opts.scratch or tmp)
         except Failure as e:
             _say(*(f"FAIL {reason}" for reason in e.args), "GATE_COVERED 0")
             return 1
