@@ -143,11 +143,11 @@ HONOURED = (
 )
 
 
-def ctx(tier: str = "T2") -> allowlists.Ctx:
+def ctx(tier: str = "T2") -> allowlists.EntryContext:
     def resolve(ref: str) -> str:
         return anchors.resolves(ref, read_repo)
 
-    return allowlists.Ctx(
+    return allowlists.EntryContext(
         today=TODAY,
         tier=tier,
         order=ORDER,
@@ -166,9 +166,9 @@ def read_repo(path: str) -> str | None:
         return f.read()
 
 
-def fixture_ctx() -> allowlists.Ctx:
+def fixture_ctx() -> allowlists.EntryContext:
     """The META ref resolves through a fake: docs/sprints/decisions.md#title only."""
-    return allowlists.Ctx(
+    return allowlists.EntryContext(
         today=TODAY,
         tier="T2",
         order=ORDER,
@@ -336,11 +336,11 @@ class Check(unittest.TestCase):
         directives = self.directives(comment)
         c = fixture_ctx()
         self.assertEqual(suppressions.check(directives, c, frozenset({"errcheck"})), [])
-        t4 = allowlists.Ctx(c.today, "T4", c.order, c.current, c.issues, c.resolve)
+        t4 = allowlists.EntryContext(c.today, "T4", c.order, c.current, c.issues, c.resolve)
         self.assertEqual(suppressions.check(directives, t4, frozenset({"errcheck"})), ["p.go:3: expired 2026-11-11"])
 
     def test_the_policys_examples_are_valid(self):
-        # §2.7: Ctx(today=2026-11-12, tier="T2", order=<fixture>, current=S1.1c-2, issues={"S3.3-2-1"}), the
+        # §2.7: EntryContext(today=2026-11-12, tier="T2", order=<fixture>, current=S1.1c-2, issues={"S3.3-2-1"}), the
         # linter injected as enabled. Read from DEVELOPMENT.md (two examples today; none is a failure).
         examples = policy_examples()
         self.assertEqual(len(examples), 2, examples)
@@ -783,11 +783,11 @@ class LineDirective(unittest.TestCase):
         self.assertEqual(faults, ["p.go:3: a //line directive moves findings between files; not allowed"])
 
 
-def s1_1c_5_ctx() -> allowlists.Ctx:
+def s1_1c_5_ctx() -> allowlists.EntryContext:
     """The accepted example's context: S1.1c-5 printed after S1.1c, its ADR-0015 ref resolving."""
     order = sprintid.Order((*ORDER.rows[:4], sprintid.Row("S1.1c-5", False), ORDER.rows[4]))
     ref = ACCEPTED_LLL.split("ref=")[1].split()[0]
-    return allowlists.Ctx(
+    return allowlists.EntryContext(
         today=TODAY,
         tier="T2",
         order=order,

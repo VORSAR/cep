@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the allowlists' field_faults and EntryContext, verdict.decide's facts, the hooks row's hooks_path and HOOKS_OFF, main's _finish (G5-45, G5-65)",
+  "py": [
+    {
+      "module": "gate.runner.allowlists",
+      "object": "fields",
+      "to": "field_faults"
+    },
+    {
+      "module": "gate.runner.allowlists",
+      "object": "Ctx",
+      "to": "EntryContext"
+    },
+    {
+      "module": "gate.runner.verdict",
+      "object": "decide#f",
+      "to": "facts"
+    },
+    {
+      "module": "gate.runner.rows.hooks",
+      "object": "setting",
+      "to": "hooks_path"
+    },
+    {
+      "module": "gate.runner.rows.hooks",
+      "object": "OFF",
+      "to": "HOOKS_OFF"
+    },
+    {
+      "module": "gate.runner.main",
+      "object": "_ended",
+      "to": "_finish"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21a",
+      "field": "patch",
+      "index": 0,
+      "context": " ruff.toml alone; write every setting there\"⏎     for key in (*RUFF"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21b",
+      "field": "patch",
+      "index": 0,
+      "context": " ruff.toml alone; write every setting there\"⏎     for key in (*RUFF"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21c",
+      "field": "patch",
+      "index": 0,
+      "context": " ruff.toml alone; write every setting there\"⏎     for key in (*RUFF"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21d",
+      "field": "patch",
+      "index": 0,
+      "context": " ruff.toml alone; write every setting there\"⏎     for key in (*RUFF"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-44",
+      "field": "patch",
+      "index": 0,
+      "context": "nt between the reap and Popen setting its returncode.\"\"\"⏎         l"
+    }
+  ],
+  "checked": [
+    ".claude/agents/product-manager.md",
+    "docs/reviews/s1-1a-design-qa.md",
+    "docs/reviews/s1-1a-design-recheck.md",
+    "docs/reviews/s1-1c-2-combined-architecture.md",
+    "docs/reviews/s1-1c-2-plan-check-architecture.md",
+    "docs/reviews/s1-1c-2-plan-check-product.md",
+    "docs/reviews/s1-1c-2-research-vuln-canary.md",
+    "docs/reviews/s1-1c-5-plan-check-qa.md",
+    "docs/reviews/s1-1c-6-decoder-value-review.md",
+    "docs/reviews/s3-2b-2-breakit-qa.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/history.md",
+    "docs/sprints/s1-1a-plan-check.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-2-design.md",
+    "docs/sprints/s1-1c-5-plan-check.md",
+    "docs/sprints/s1-1c-7-design-a1a.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-plants/A1-4a.json",
+    "docs/sprints/s3-2b-2-design.md",
+    "docs/sprints/s3-2b-2-record.md",
+    "docs/sprints/s3-3-1-design.md"
+  ]
+}

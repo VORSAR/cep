@@ -7,7 +7,7 @@ comment golangci reads as a directive must be written in the one canonical form 
 golangci ignores is not an exemption and passes unseen. A Python marker is `# fmt: skip  # <reason>`; every other
 waiver form ruff honours (or that waives nothing under --ignore-noqa) is red. Every waiver a tool honours is returned
 as a Directive, valid or not, so the LAW Δ count holds it (W1-F3). Pure: texts in, directives and faults out; the
-field rules are allowlists.fields, the only implementation.
+field rules are allowlists.field_faults, the only implementation.
 """
 
 import io
@@ -392,7 +392,7 @@ def py_markers(path: str, source: str) -> tuple[list[Directive], list[str]]:
 # ---------------------------------------------------------------------------------------------------------- check
 
 
-def check(directives: Iterable[Directive], ctx: allowlists.Ctx, enabled: frozenset[str]) -> list[str]:
+def check(directives: Iterable[Directive], ctx: allowlists.EntryContext, enabled: frozenset[str]) -> list[str]:
     """The field rules for each valid Go directive, then each of its linters not enabled; a Python waiver, and a
     directive whose reader faulted it, were judged when they were read."""
     out: list[str] = []
@@ -401,7 +401,7 @@ def check(directives: Iterable[Directive], ctx: allowlists.Ctx, enabled: frozens
             continue
         where = f"{d.path}:{d.line}"
         got = d.meta.get
-        faults = allowlists.fields(
+        faults = allowlists.field_faults(
             d.kind, got("reason", ""), got("ref", ""), got("expiry", ""), got("issue", ""), got("sprint", ""), ctx
         )
         out += [f"{where}: {fault}" for fault in faults]

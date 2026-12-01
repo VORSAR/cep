@@ -78,7 +78,7 @@ def gather(row_dir: str, env: dict[str, str]) -> tuple[list[deps.Module], frozen
     return modules, loaded.graph, failures + list(loaded.errors)
 
 
-def context(row_dir: str, env: dict[str, str]) -> allowlists.Ctx:
+def context(row_dir: str, env: dict[str, str]) -> allowlists.EntryContext:
     """The sprint order, the marker and a resolver over tracked Markdown (an untracked doc never satisfies a ref)."""
     order = sprintid.load_order(rows.read_text(sprintid.SPRINTS))
     current = sprintid.read_marker(rows.read_text(sprintid.MARKER))
@@ -94,7 +94,7 @@ def context(row_dir: str, env: dict[str, str]) -> allowlists.Ctx:
         except OSError:
             return None
 
-    return allowlists.Ctx(
+    return allowlists.EntryContext(
         today=rows.today(),
         tier=env.get("GATE_TIER", ""),
         order=order,

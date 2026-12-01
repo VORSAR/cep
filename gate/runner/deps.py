@@ -186,7 +186,7 @@ def compare(
     entries: Sequence[Entry],
     gomods: Sequence[str],
     read: Callable[[str], str | None],
-    ctx: allowlists.Ctx,
+    ctx: allowlists.EntryContext,
 ) -> list[str]:
     """The failed lines, one each, in the design's order (§5.2), sorted by module within a kind.
 
