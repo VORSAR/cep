@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "commit": "refactor(astequal): editTarget -> editTargetRefusal (G5-191)",
+  "go": [
+    {"pkg": "github.com/vorsar/cep/tools/astequal", "object": "editTarget", "to": "editTargetRefusal"}
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-12-pr1-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
