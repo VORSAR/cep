@@ -51,44 +51,6 @@ class Segment:
     bare: tuple[tuple[int, int], ...] = ()
 
 
-def scan_refusals(
-    before_index: dict[str, rename_scopes.PyModule],
-    before_texts: dict[str, str],
-    after_texts: dict[str, str],
-    rmap: rename_map.RenameMap,
-    resolved: list[tuple[int, rename_scopes.Binding]],
-) -> tuple[list[str], list[str]]:
-    """The leftover refusals in every non-.py tracked text file of after_texts (path → text), in path and line order:
-    `leftover <path>:<line>: "<old>" (<qualified|string|distinctive>)`, then each kept entry of a non-.py file that
-    names no occurrence of an old spelling (scankept.go's unmatchedKeptRefusals; a .py file's are rename_strings'),
-    then each literals or edits entry renaming a run the scan would not flag (rename_editscope.py).
-    The second list holds the lines printed but not refused: `distinctive: <spelling>` or `scoped: <spelling> (<n>
-    other uses)` per resolved entry, then `checked <path>:<line>: <old>` per hit in a checked document. A kept entry's
-    occurrence is not a hit: before_texts (path → text at the before side) carry each entry to the after side."""
-    needles, report = _needles(before_index, before_texts, after_texts, rmap, resolved)
-    before_nets = _nets_values(before_texts.get(rename_map.NETS_FILE, ""))
-    used: set[int] = set()
-    refused: list[str] = []
-    checked: list[str] = []
-    for path in sorted(after_texts):
-        text = after_texts[path]
-        if path.endswith(".py") or "\0" in text:
-            continue
-        kept = _KeptOccurrences(path, before_texts.get(path, ""), text, rmap, before_nets)
-        for segment in file_segments(path, text):
-            for line, needle in _hits(path, segment, needles, kept, used):
-                if path in rmap.checked:
-                    message, into = f"checked {path}:{line}: {needle.text}", checked
-                else:
-                    message, into = f'leftover {path}:{line}: "{needle.text}" ({needle.kind})', refused
-                if message not in into:
-                    into.append(message)
-    from gate.bench import rename_editscope
-
-    scope_refused = rename_editscope.edit_scope_refusals(before_index, before_texts, rmap, resolved, needles)
-    return refused + _unmatched_kept_refusals(rmap, used) + scope_refused, report + checked
-
-
 def _unmatched_kept_refusals(rmap: rename_map.RenameMap, used: set[int]) -> list[str]:
     """Each kept entry of a non-.py file that named no occurrence of an old spelling: a stale entry must not pass
     silently (scankept.go's texts)."""

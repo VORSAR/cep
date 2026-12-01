@@ -853,7 +853,7 @@ class Committed(unittest.TestCase):
             sidecar = renameledger.parse_sidecar(f.read())
         with open(os.path.join(REPO, renameledger.TABLE), encoding="utf-8") as f:
             table = renameledger.parse_table(f.read())
-        self.assertEqual((len(sidecar), len(table)), (232, 232))
+        self.assertEqual((len(sidecar), len(table)), (233, 233))
         self.assertEqual(renameledger.sidecar_findings(sidecar, table, {}), [])
         # The witness that the comparison ran on the real rows: one part dropped from G5-7's record is named.
         planted = copy.deepcopy(sidecar)
@@ -873,7 +873,7 @@ class Committed(unittest.TestCase):
         with open(os.path.join(REPO, renameledger.SIDECAR), encoding="utf-8") as f:
             sidecar = renameledger.parse_sidecar(f.read())
         renaming = [row for row in sidecar if row["entries"] or row["files"] or row["packages"]]
-        self.assertEqual(len(renaming), 218)
+        self.assertEqual(len(renaming), 219)
         self.assertEqual({row["id"]: refusal for row in renaming if (refusal := _load_refusal(row))}, {})
         # The witness: one kept entry without its index is named.
         planted = copy.deepcopy(next(row for row in renaming if row["id"] == "G5-109"))

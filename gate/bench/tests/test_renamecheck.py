@@ -712,8 +712,9 @@ if __name__ == "__main__":
 
 
 class FreshImportTest(unittest.TestCase):
-    """PR 1 review WA-3: the proof's modules import each other (renamecheck loads its rule modules inside compare; two
-    pairs import each other at the top); each must import first in a fresh interpreter, as a tool or a test loads it."""
+    """PR 1 review WA-3: the proof's modules import each other one way (renamecheck imports its rule modules at the
+    top; ImportGraphTest pins the layers); each must import first in a fresh interpreter, as a tool or a test loads
+    it."""
 
     def test_each_proof_module_imports_first(self) -> None:
         modules = sorted(p.stem for p in (REPO / "gate" / "bench").glob("rename*.py")) + ["testlist"]
@@ -725,3 +726,68 @@ class FreshImportTest(unittest.TestCase):
                     [sys.executable, "-I", "-B", "-c", code], capture_output=True, text=True, timeout=60, check=False
                 )
                 self.assertEqual(result.returncode, 0, result.stderr[-600:])
+
+
+class ImportGraphTest(unittest.TestCase):
+    """PR 1 review WA-3, the owner's decision 2 of S1.1c-12's PR 1 review: the gate.bench modules import each other one
+    way. rename_map is the leaf, rename_scopes sits on it alone, no rule module imports renamecheck, and the graph has
+    no cycle; renamecheck's script-run `renamecheck as package_copy` import is its one allowed self-import."""
+
+    ALLOWED_SELF_IMPORTS = frozenset({("renamecheck", "renamecheck")})
+
+    def bench_imports(self) -> dict[str, set[str]]:
+        """Each gate/bench/*.py module's gate imports, top-level and in-function, from its AST: gate.bench modules by
+        their stem, other gate modules by their dotted name."""
+        graph: dict[str, set[str]] = {}
+        for path in sorted((REPO / "gate" / "bench").glob("*.py")):
+            imported: set[str] = set()
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] == "gate":
+                    if node.module == "gate.bench":
+                        imported.update(alias.name for alias in node.names)
+                    elif node.module.startswith("gate.bench."):
+                        imported.add(node.module.removeprefix("gate.bench."))
+                    else:
+                        imported.update(f"{node.module}.{alias.name}" for alias in node.names)
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name.startswith("gate.bench."):
+                            imported.add(alias.name.removeprefix("gate.bench."))
+                        elif alias.name.split(".")[0] == "gate":
+                            imported.add(alias.name)
+            graph[path.stem] = {name for name in imported if (path.stem, name) not in self.ALLOWED_SELF_IMPORTS}
+        return graph
+
+    def test_the_graph_is_acyclic(self) -> None:
+        graph = self.bench_imports()
+        self.assertIn("renamecheck", graph)
+        cycles: list[list[str]] = []
+        finished: set[str] = set()
+
+        def visit(module: str, trail: list[str]) -> None:
+            if module in trail:
+                cycles.append([*trail[trail.index(module) :], module])
+                return
+            if module in finished or module not in graph:
+                return
+            for imported in sorted(graph[module]):
+                visit(imported, [*trail, module])
+            finished.add(module)
+
+        for module in sorted(graph):
+            visit(module, [])
+        self.assertEqual(cycles, [])
+
+    def test_rename_map_imports_nothing_from_gate(self) -> None:
+        self.assertEqual(self.bench_imports()["rename_map"], set())
+
+    def test_rename_scopes_imports_only_rename_map(self) -> None:
+        self.assertEqual(self.bench_imports()["rename_scopes"], {"rename_map"})
+
+    def test_no_rule_module_imports_renamecheck(self) -> None:
+        graph = self.bench_imports()
+        rule_modules = sorted(name for name in graph if name.startswith("rename_"))
+        self.assertGreater(len(rule_modules), 10)
+        for name in rule_modules:
+            with self.subTest(module=name):
+                self.assertNotIn("renamecheck", graph[name])

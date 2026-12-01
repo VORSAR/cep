@@ -17,13 +17,6 @@ GETTER_FACTORIES = frozenset({"attrgetter", "methodcaller"})
 # The names that denote the class around a method (the second one called).
 OWN_CLASS_NAMES = frozenset({"__class__", "super"})
 
-DEFINITIONS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-
-# The references of the expressions that stand for what a from-import binds (RepoClasses.bound_to); no module's name.
-FROM_IMPORTS = ""
-
-type References = dict[ast.expr, rename_scopes.Reference]
-
 
 @dataclasses.dataclass(frozen=True, order=True)
 class Lookup:
@@ -46,48 +39,6 @@ class Lookup:
         )
 
 
-@dataclasses.dataclass
-class RepoClasses:
-    """Every class of the index with its repo bases, its standard-library bases and its count of bases neither
-    resolves, every module's references, the expressions that type each binding and those it is bound to (each with
-    the module it stands in), and every module's reads of a name as a value."""
-
-    index: dict[str, rename_scopes.PyModule]
-    refs: dict[str, References]
-    nodes: dict[rename_scopes.Binding, ast.ClassDef]
-    repo_bases: dict[rename_scopes.Binding, list[rename_scopes.Binding]]
-    stdlib_bases: dict[rename_scopes.Binding, list[object]]
-    unresolved_bases: dict[rename_scopes.Binding, int]
-    typed_by: dict[rename_scopes.Binding, list[tuple[str, ast.expr]]] = dataclasses.field(default_factory=dict)
-    bound_to: dict[rename_scopes.Binding, list[tuple[str, ast.expr]]] = dataclasses.field(default_factory=dict)
-    value_reads: dict[str, list[ast.Name | ast.Attribute]] = dataclasses.field(default_factory=dict)
-
-    def ancestors(self, cls: rename_scopes.Binding) -> list[rename_scopes.Binding]:
-        found: list[rename_scopes.Binding] = []
-        pending = list(self.repo_bases.get(cls, []))
-        while pending:
-            base = pending.pop(0)
-            if base not in found and base != cls:
-                found.append(base)
-                pending.extend(self.repo_bases.get(base, []))
-        return found
-
-    def hierarchy(self, cls: rename_scopes.Binding) -> frozenset[rename_scopes.Binding]:
-        """The class, its repo bases and its repo subclasses."""
-        subclasses = {other for other in self.nodes if cls in self.ancestors(other)}
-        return frozenset({cls, *self.ancestors(cls), *subclasses})
-
-    def stdlib_of(self, cls: rename_scopes.Binding) -> list[object]:
-        """The standard-library bases of the class and of its repo bases."""
-        return [b for c in (cls, *self.ancestors(cls)) for b in self.stdlib_bases.get(c, [])]
-
-    def is_exception(self, cls: rename_scopes.Binding) -> bool:
-        """A class deriving from BaseException, or with a base neither the repo nor the standard library resolves."""
-        if any(self.unresolved_bases.get(c, 0) for c in (cls, *self.ancestors(cls))):
-            return True
-        return any(isinstance(b, type) and issubclass(b, BaseException) for b in self.stdlib_of(cls))
-
-
 def lookup_refusals(
     index: dict[str, rename_scopes.PyModule],
     rmap: rename_map.RenameMap,
@@ -102,7 +53,7 @@ def lookup_refusals(
         entry = rmap.py[i]
         key = f"{entry.module}:{entry.object}"
         old, new = binding.name, entry.to
-        owner = _owner_class(repo, binding)
+        owner = rename_printed._owner_class(repo, binding)
         if binding.holder < 0 and binding in repo.nodes and repo.is_exception(binding):
             refused.append(f"py[{i}]: {key} is an exception class; exception classes are not renamed this sprint")
         elif printed := rename_printed.printed_at(repo, binding, owner):
@@ -123,16 +74,6 @@ def lookup_refusals(
 
 
 # The class index.
-
-
-def _walk_scoped(tree: ast.AST) -> Iterator[tuple[ast.AST, tuple[str, ...]]]:
-    """Every node of tree with the path of the defs and classes around it, in source order."""
-    stack: list[tuple[ast.AST, tuple[str, ...]]] = [(tree, ())]
-    while stack:
-        node, scope = stack.pop()
-        yield node, scope
-        inner = (*scope, node.name) if isinstance(node, DEFINITIONS) else scope
-        stack.extend((child, inner) for child in reversed(list(ast.iter_child_nodes(node))))
 
 
 def _import_aliases(module: rename_scopes.PyModule) -> dict[str, str]:
@@ -182,11 +123,11 @@ def _stdlib_object(dotted: str) -> object | None:
     return None
 
 
-def _repo_classes(index: dict[str, rename_scopes.PyModule]) -> RepoClasses:
+def _repo_classes(index: dict[str, rename_scopes.PyModule]) -> rename_printed.RepoClasses:
     refs = {name: rename_scopes.references(index, name) for name in sorted(index)}
-    repo = RepoClasses(index, refs, {}, {}, {}, {})
+    repo = rename_printed.RepoClasses(index, refs, {}, {}, {}, {})
     for name in sorted(index):
-        for node, scope in _walk_scoped(index[name].tree):
+        for node, scope in rename_printed._walk_scoped(index[name].tree):
             if isinstance(node, ast.ClassDef):
                 repo.nodes[rename_scopes.Binding(name, scope, node.name)] = node
     for name in sorted(index):
@@ -210,22 +151,24 @@ def _repo_classes(index: dict[str, rename_scopes.PyModule]) -> RepoClasses:
             for target, value in _bindings_made(node):
                 bound = refs[name].get(target)
                 if isinstance(bound, rename_scopes.Binding):
-                    repo.bound_to.setdefault(bound, []).extend((name, v) for v in _possible_values(value))
+                    repo.bound_to.setdefault(bound, []).extend(
+                        (name, v) for v in rename_printed._possible_values(value)
+                    )
         repo.value_reads[name] = rename_printed.value_reads(index[name].tree)
-    refs[FROM_IMPORTS] = {}
+    refs[rename_printed.FROM_IMPORTS] = {}
     for name in sorted(index):
         for bound, imported in _module_names_imported(index[name]):
             stand_in = ast.Name(id=imported.name)
-            refs[FROM_IMPORTS][stand_in] = imported
-            repo.bound_to.setdefault(bound, []).append((FROM_IMPORTS, stand_in))
+            refs[rename_printed.FROM_IMPORTS][stand_in] = imported
+            repo.bound_to.setdefault(bound, []).append((rename_printed.FROM_IMPORTS, stand_in))
     return repo
 
 
-def _own_class_reads(repo: RepoClasses, module: str) -> dict[ast.expr, rename_scopes.Reference]:
+def _own_class_reads(repo: rename_printed.RepoClasses, module: str) -> dict[ast.expr, rename_scopes.Reference]:
     """Each __class__ in a method of the module, and each super (a call of it gives a value that stands for self), with
     the class around it."""
     found: dict[ast.expr, rename_scopes.Reference] = {}
-    for node, scope in _walk_scoped(repo.index[module].tree):
+    for node, scope in rename_printed._walk_scoped(repo.index[module].tree):
         if not isinstance(node, ast.Name) or isinstance(repo.refs[module].get(node), rename_scopes.Binding):
             continue
         around = [rename_scopes.Binding(module, scope[:i], scope[i]) for i in range(len(scope) - 1)]
@@ -239,26 +182,12 @@ def _module_names_imported(
     module: rename_scopes.PyModule,
 ) -> Iterator[tuple[rename_scopes.Binding, rename_scopes.Binding]]:
     """Each module-level name a from-import of the module binds (in a try or an if too), with the name it imports."""
-    for node, scope in _walk_scoped(module.tree):
+    for node, scope in rename_printed._walk_scoped(module.tree):
         if isinstance(node, ast.ImportFrom) and scope == ():
             source = _relative_source(module, node)
             for alias in node.names:
                 bound = rename_scopes.Binding(module.module, (), alias.asname or alias.name)
                 yield bound, rename_scopes.Binding(source, (), alias.name)
-
-
-def _possible_values(expr: ast.expr) -> list[ast.expr]:
-    """The expressions whose value expr may have: each arm of a conditional, each operand of and/or, a := value."""
-    match expr:
-        case ast.IfExp(body=body, orelse=orelse):
-            parts = [body, orelse]
-        case ast.BoolOp(values=values):
-            parts = values
-        case ast.NamedExpr(value=value):
-            parts = [value]
-        case _:
-            return [expr]
-    return [value for part in parts for value in _possible_values(part)]
 
 
 def _unpacked(target: ast.expr, value: ast.expr) -> list[tuple[ast.expr, ast.expr]]:
@@ -289,31 +218,7 @@ def _bindings_made(node: ast.AST) -> list[tuple[ast.expr, ast.expr]]:
     return []
 
 
-def _origins(repo: RepoClasses, module: str, expr: ast.expr) -> list[tuple[str, ast.expr]]:
-    """Every expression, with its module, whose value expr may have, through the names bound to one another. A name
-    bound more than once has every value it is ever bound to (stricter: the order of the bindings is not judged)."""
-    found: list[tuple[str, ast.expr]] = []
-    pending = [(module, value) for value in _possible_values(expr)]
-    followed: set[rename_scopes.Binding] = set()
-    while pending:
-        where, value = pending.pop(0)
-        found.append((where, value))
-        target = repo.refs[where].get(value)
-        if isinstance(target, rename_scopes.Binding) and target not in followed:
-            followed.add(target)
-            pending.extend(repo.bound_to.get(target, []))
-    return found
-
-
-def _owner_class(repo: RepoClasses, binding: rename_scopes.Binding) -> rename_scopes.Binding | None:
-    """The class whose member the binding is; None for a module-level name, a nested def or a local."""
-    if binding.holder >= 0 or not binding.scope:
-        return None
-    owner = rename_scopes.Binding(binding.module, binding.scope[:-1], binding.scope[-1])
-    return owner if owner in repo.nodes else None
-
-
-def _refers(repo: RepoClasses, module: str, family: frozenset[rename_scopes.Binding]) -> bool:
+def _refers(repo: rename_printed.RepoClasses, module: str, family: frozenset[rename_scopes.Binding]) -> bool:
     """Whether the module defines or names one of the bindings."""
     if any(b.module == module for b in family):
         return True
@@ -323,12 +228,12 @@ def _refers(repo: RepoClasses, module: str, family: frozenset[rename_scopes.Bind
 # What a value may be.
 
 
-def _type_evidence(repo: RepoClasses, module: str) -> dict[rename_scopes.Binding, list[ast.expr]]:
+def _type_evidence(repo: rename_printed.RepoClasses, module: str) -> dict[rename_scopes.Binding, list[ast.expr]]:
     """Each binding of the module with the expressions that type it: a parameter's or a name's annotation, the callee
     of a call assigned to it (directly or by with … as), and an except clause's type."""
     refs = repo.refs[module]
     evidence: dict[rename_scopes.Binding, list[ast.expr]] = {}
-    for node, scope in _walk_scoped(repo.index[module].tree):
+    for node, scope in rename_printed._walk_scoped(repo.index[module].tree):
         pairs: list[tuple[rename_scopes.Reference | None, ast.expr | None]] = []
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             arguments = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
@@ -346,58 +251,6 @@ def _type_evidence(repo: RepoClasses, module: str) -> dict[rename_scopes.Binding
             if isinstance(target, rename_scopes.Binding) and expr is not None:
                 evidence.setdefault(target, []).append(expr)
     return evidence
-
-
-def _names_any(repo: RepoClasses, module: str, expr: ast.expr, family: frozenset[rename_scopes.Binding]) -> bool:
-    """Whether the expression names one of the classes anywhere, directly or through a name bound to it."""
-    pending = [(module, expr)]
-    followed: set[ast.expr] = set()
-    while pending:
-        where, whole = pending.pop()
-        for part in (part for part in ast.walk(whole) if isinstance(part, ast.expr) and part not in followed):
-            followed.add(part)
-            for origin_module, origin in _origins(repo, where, part):
-                if repo.refs[origin_module].get(origin) in family:
-                    return True
-                pending.append((origin_module, origin))
-    return False
-
-
-def _receiver_class(repo: RepoClasses, binding: rename_scopes.Binding) -> rename_scopes.Binding | None:
-    """The class whose method's first parameter (self or cls) the binding is."""
-    if binding.holder != 0 or len(binding.scope) < 2:
-        return None
-    owner = rename_scopes.Binding(binding.module, binding.scope[:-2], binding.scope[-2])
-    node = repo.nodes.get(owner)
-    if node is None:
-        return None
-    for method in node.body:
-        if isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) and method.name == binding.scope[-1]:
-            static = any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in method.decorator_list)
-            arguments = [*method.args.posonlyargs, *method.args.args]
-            if not static and arguments and arguments[0].arg == binding.name:
-                return owner
-    return None
-
-
-def _can_be(repo: RepoClasses, module: str, expr: ast.expr, family: frozenset[rename_scopes.Binding]) -> bool:
-    """Whether the value of expr can be one of the classes, or an instance of one."""
-    if isinstance(expr, ast.Call):
-        return any(repo.refs[m].get(callee) in family for m, callee in _origins(repo, module, expr.func))
-    target = repo.refs[module].get(expr)
-    if not isinstance(target, rename_scopes.Binding):
-        return False
-    if target in family or _receiver_class(repo, target) in family:
-        return True
-    return any(_names_any(repo, where, e, family) for where, e in repo.typed_by.get(target, []))
-
-
-def _is_builtin(refs: References, func: ast.expr, names: frozenset[str]) -> bool:
-    return isinstance(func, ast.Name) and func.id in names and not isinstance(refs.get(func), rename_scopes.Binding)
-
-
-def _spells(expr: ast.expr, name: str) -> bool:
-    return (isinstance(expr, ast.Name) and expr.id == name) or (isinstance(expr, ast.Attribute) and expr.attr == name)
 
 
 # Computed attribute lookups (NR-5).
@@ -429,13 +282,13 @@ def _is_literal(expr: ast.expr) -> bool:
     return isinstance(expr, ast.Constant) and isinstance(expr.value, str)
 
 
-def _lookup_of(refs: References, call: ast.Call) -> tuple[ast.expr | None, ast.expr] | None:
+def _lookup_of(refs: rename_printed.References, call: ast.Call) -> tuple[ast.expr | None, ast.expr] | None:
     """A non-literal lookup's (receiver, name expression); patch.multiple's ** stands as an empty name (every
     spelling)."""
     func, args = call.func, call.args
-    if _is_builtin(refs, func, LOOKUP_BUILTINS) and len(args) >= 2 and not _is_literal(args[1]):
+    if rename_printed._is_builtin(refs, func, LOOKUP_BUILTINS) and len(args) >= 2 and not _is_literal(args[1]):
         return args[0], args[1]
-    if isinstance(func, ast.Attribute) and _spells(func.value, "patch") and args:
+    if isinstance(func, ast.Attribute) and rename_printed._spells(func.value, "patch") and args:
         names = [*args[1:2], *(k.value for k in call.keywords if k.arg == "attribute")]
         if func.attr == "object" and names and not _is_literal(names[0]):
             return args[0], names[0]
@@ -449,7 +302,7 @@ def _lookup_of(refs: References, call: ast.Call) -> tuple[ast.expr | None, ast.e
     return None
 
 
-def _lookups(repo: RepoClasses, module: rename_scopes.PyModule) -> list[Lookup]:
+def _lookups(repo: rename_printed.RepoClasses, module: rename_scopes.PyModule) -> list[Lookup]:
     refs = repo.refs[module.module]
     found: list[Lookup] = []
     for node in ast.walk(module.tree):
@@ -462,10 +315,10 @@ def _lookups(repo: RepoClasses, module: rename_scopes.PyModule) -> list[Lookup]:
 
 def _is_namespace(evidence: list[ast.expr]) -> bool:
     """A binding assigned from parse_args() or annotated as a Namespace."""
-    return any(_spells(e, "parse_args") or _spells(e, "Namespace") for e in evidence)
+    return any(rename_printed._spells(e, "parse_args") or rename_printed._spells(e, "Namespace") for e in evidence)
 
 
-def _reach(repo: RepoClasses, lookup: Lookup, family: frozenset[rename_scopes.Binding]) -> str:
+def _reach(repo: rename_printed.RepoClasses, lookup: Lookup, family: frozenset[rename_scopes.Binding]) -> str:
     """How a lookup's receiver relates to the classes: "family", "other" (a known other object) or "unknown"."""
     receiver = lookup.receiver
     if receiver is None:
@@ -481,16 +334,16 @@ def _reach(repo: RepoClasses, lookup: Lookup, family: frozenset[rename_scopes.Bi
         return "other" if target.kind in ("builtin", "external") else "unknown"
     if target in repo.nodes:
         return "family" if target in family else "other"
-    if (cls := _receiver_class(repo, target)) is not None:
+    if (cls := rename_printed._receiver_class(repo, target)) is not None:
         return "family" if cls in family else "other"
     evidence = _type_evidence(repo, lookup.module).get(target, [])
-    if any(_names_any(repo, lookup.module, e, family) for e in evidence):
+    if any(rename_printed._names_any(repo, lookup.module, e, family) for e in evidence):
         return "family"
     return "other" if _is_namespace(evidence) else "unknown"
 
 
 def _member_lookup_at(
-    repo: RepoClasses, lookups: list[Lookup], owner: rename_scopes.Binding, old: str, new: str
+    repo: rename_printed.RepoClasses, lookups: list[Lookup], owner: rename_scopes.Binding, old: str, new: str
 ) -> str:
     family = repo.hierarchy(owner)
     for lookup in lookups:
@@ -502,7 +355,7 @@ def _member_lookup_at(
     return ""
 
 
-def _module_receiver(repo: RepoClasses, refs: References, expr: ast.expr | None) -> str:
+def _module_receiver(repo: rename_printed.RepoClasses, refs: rename_printed.References, expr: ast.expr | None) -> str:
     """The repo module an import binds the receiver to (a name, or a dotted attribute chain on one)."""
     if isinstance(expr, ast.Name):
         target = refs.get(expr)
@@ -514,7 +367,9 @@ def _module_receiver(repo: RepoClasses, refs: References, expr: ast.expr | None)
     return ""
 
 
-def _module_lookup_at(repo: RepoClasses, lookups: list[Lookup], binding: rename_scopes.Binding, new: str) -> str:
+def _module_lookup_at(
+    repo: rename_printed.RepoClasses, lookups: list[Lookup], binding: rename_scopes.Binding, new: str
+) -> str:
     for lookup in lookups:
         if not (lookup.matches(binding.name) or lookup.matches(new)):
             continue
@@ -534,7 +389,7 @@ def _class_name(cls: type) -> str:
     return cls.__qualname__ if cls.__module__ == "builtins" else f"{cls.__module__}.{cls.__qualname__}"
 
 
-def _overridden(repo: RepoClasses, owner: rename_scopes.Binding, old: str, new: str) -> str:
+def _overridden(repo: rename_printed.RepoClasses, owner: rename_scopes.Binding, old: str, new: str) -> str:
     """<base>.<name> for the first of old and new that a standard-library base in the MRO defines, or that is a
     dunder (object when no standard-library base defines it)."""
     mro: list[type] = []
@@ -589,7 +444,7 @@ def argparse_cli_strings(tree: ast.Module) -> list[ast.Constant]:
     return found
 
 
-def _argparse_dest(repo: RepoClasses, owner: rename_scopes.Binding, old: str, new: str) -> str:
+def _argparse_dest(repo: rename_printed.RepoClasses, owner: rename_scopes.Binding, old: str, new: str) -> str:
     family = repo.hierarchy(owner)
     dests: set[str] = set()
     for module in sorted(repo.index):
@@ -619,7 +474,7 @@ def _imports_module(module: rename_scopes.PyModule, node: ast.ImportFrom, target
 
 
 def _refused_imports(
-    repo: RepoClasses, binding: rename_scopes.Binding, owner: rename_scopes.Binding | None
+    repo: rename_printed.RepoClasses, binding: rename_scopes.Binding, owner: rename_scopes.Binding | None
 ) -> list[tuple[str, str, str]]:
     """(module, kind, file:line) for each module that refers to the renamed object (or from-imports its module) and
     has a star import, a relative import or a module __getattr__: its first such statement in source order."""

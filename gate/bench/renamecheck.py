@@ -19,7 +19,20 @@ if __name__ == "__main__":
     # gate.bench resolves to the pinned proof tree, never to the repo under test (DA-10).
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from gate.bench import rename_map, rename_scopes
+from gate import term
+from gate.bench import (
+    gorun,
+    rename_editscope,
+    rename_escapes,
+    rename_lookups,
+    rename_map,
+    rename_members,
+    rename_others,
+    rename_pairing,
+    rename_scopes,
+    rename_strings,
+)
+from gate.runner import suppressions
 
 # The pure core (design note §3.1): the refusals in order, then every compared module's canonical form (§3.2, §3.7).
 
@@ -68,9 +81,6 @@ def compare(
     refused += unresolved
     refused += scope_refusals(before_index, rmap, resolved)
     refused += rename_scopes.scope_form_refusals(before_index)
-    # The rule families are sibling modules that import this one, so they load here, from this module's own tree.
-    from gate.bench import rename_lookups, rename_members, rename_others, rename_strings
-
     member_refused, linked = rename_members.member_refusals(before_index, rmap, resolved)
     refused += member_refused
     refused += rename_lookups.lookup_refusals(before_index, rmap, resolved)
@@ -79,7 +89,7 @@ def compare(
         refused.append(STRING_RULE_MISSING_REFUSAL)
     else:
         refused += string_rule(before_index, after_index, rmap, resolved, before, after)
-    others = rename_others.judge_other_files(before, after, rmap, changed)
+    others = rename_others.judge_other_files(before, after, rmap, changed, compare_mutant_sides)
     refused += others.refused
     edited, edited_by = _literals_applied(before, rmap)
     refused += _unparsable_literal_refusals(rmap, edited, edited_by)
@@ -119,6 +129,16 @@ def compare(
     return Verdict((), (), tuple(linked), tuple(printed), len(pairs), statements, len(resolved), others.read)
 
 
+def compare_mutant_sides(
+    before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap, changed: frozenset[str]
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Tie 2's compare of a net's two mutant sides (rename_nets.python_mutants, DQ-10): compare with the leftover
+    scan left to the commit's own compare (the mutant sides hold Python files only); (the refusals, the differences).
+    """
+    verdict = compare(before, after, rmap, changed, leftover_scan=False)
+    return verdict.refused, verdict.differ
+
+
 def _leftover_scan(
     before_index: dict[str, rename_scopes.PyModule],
     before: dict[str, str],
@@ -129,8 +149,6 @@ def _leftover_scan(
 ) -> tuple[list[str], list[str]]:
     """The leftover scan (§2.10) over every after-side text but the commit's own map, which spells every old name by
     construction (§2.9's table: "the map itself"); an unchanged path's before text is its after text."""
-    from gate.bench import rename_others, rename_scan
-
     prefix, map_name = rename_others.MAP_DIR, rename_others.MAP_NAME
     scanned = {
         path: text
@@ -138,7 +156,7 @@ def _leftover_scan(
         if not (path in changed and path.startswith(prefix) and map_name.fullmatch(path.removeprefix(prefix)))
     }
     unchanged = {path: text for path, text in after.items() if path not in changed}
-    return rename_scan.scan_refusals(before_index, {**unchanged, **before}, scanned, rmap, resolved)
+    return rename_editscope.scan_refusals(before_index, {**unchanged, **before}, scanned, rmap, resolved)
 
 
 def _literals_applied(before: dict[str, str], rmap: rename_map.RenameMap) -> tuple[dict[str, str], dict[str, int]]:
@@ -146,8 +164,6 @@ def _literals_applied(before: dict[str, str], rmap: rename_map.RenameMap) -> tup
     locates (fix round P-F1): a copy for the canonical compare only; the scan and kept mapping read the real before
     text. An entry not located (rename_strings refuses it) is left out; of two overlapping entries, the later one in
     the file is applied and the other left out. Also each edited path's first applied entry's index."""
-    from gate.bench import rename_strings
-
     spans: dict[str, list[tuple[int, int, str]]] = {}
     first_entry: dict[str, int] = {}
     for i, literal in enumerate(rmap.literals):
@@ -350,8 +366,6 @@ CODING_COMMENT = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+", re.ASCII)
 def _directive_comments(text: str) -> list[str]:
     """The module's comments Python or a tool reads, in order: a #! comment on line 1, a coding comment (PEP 263) on
     line 1 or 2, and every comment holding a directive word or a suppression pattern."""
-    from gate.runner import suppressions
-
     words = DIRECTIVE_WORDS + tuple(w for w in suppressions.PREFILTER if w != "line ")
     lines = text.split("\n")  # as tokenize counts lines; str.splitlines also splits on U+2028 and a form feed
     found: list[str] = []
@@ -370,8 +384,6 @@ def _directive_comments(text: str) -> list[str]:
 def _directive_comment_difference(before: str, after: str, rmap: rename_map.RenameMap) -> str:
     """The first directive comment the rename changed beyond renaming (break-it P-E1): "" when both sides hold the
     same number and each pair is equal or passes the token rule with the text outside the runs equal byte for byte."""
-    from gate.bench import rename_pairing
-
     pairs = rename_pairing.rename_pairs(rmap)
     old, new = _directive_comments(before), _directive_comments(after)
     for k in range(max(len(old), len(new))):
@@ -387,8 +399,6 @@ def _directive_comment_difference(before: str, after: str, rmap: rename_map.Rena
 
 def _outside_runs(comment: str) -> list[str]:
     """The comment's text between its identifier runs, before the first and after the last, byte for byte."""
-    from gate.bench import rename_pairing
-
     _, between = rename_pairing._split_identifier_runs(comment)
     return [comment[span.start : span.end] for span in between]
 
@@ -440,12 +450,10 @@ class _Rewrites:
             self.found.append((node, "id" if isinstance(node, ast.Name) else "attr", self.key(reference)))
         for statement in self.index[self.module].tree.body:
             self.walk(statement, (), "module")
-        from gate.bench import rename_members
-
-        imports = rename_members._external_imports(self.index, self.index[self.module].tree)
+        imports = rename_escapes._external_imports(self.index, self.index[self.module].tree)
         for node in ast.walk(self.index[self.module].tree):
             if isinstance(node, ast.Call):
-                is_replace = rename_members._qualified(node.func, imports) == "dataclasses.replace" or (
+                is_replace = rename_escapes._qualified(node.func, imports) == "dataclasses.replace" or (
                     isinstance(node.func, ast.Attribute) and node.func.attr == "_replace"
                 )
                 self.keywords(node, refs, is_replace)
@@ -721,8 +729,6 @@ class GitFailure(Exception):
 
 def _git(repo: str, *args: str) -> str:
     """git's stdout in repo, run in a session of its own with its output in files; a failure is a GitFailure."""
-    from gate.bench import gorun
-
     result = gorun.run(["git", *args], cwd=repo, timeout_s=GIT_TIMEOUT_S)
     if result.exit != 0 or result.timed_out:
         reason = "killed by the wall clock" if result.timed_out else f"exit {result.exit}"
@@ -849,8 +855,6 @@ def main(argv: Sequence[str]) -> int:
     """The command line; run through the package import (gate.bench.renamecheck), never a __main__ copy, so the rule
     modules and this one share one Binding class."""
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
-    from gate import term
-
     term.install()
     try:
         if not 2 <= len(argv) <= 3:

@@ -6,7 +6,7 @@ import json
 import pathlib
 import unittest
 
-from gate.bench import rename_map, rename_scan, rename_scopes
+from gate.bench import rename_editscope, rename_map, rename_scan, rename_scopes
 
 BASE_NAMES = pathlib.Path(__file__).parent / "testdata" / "renamecheck" / "base_names.json"
 
@@ -33,7 +33,7 @@ def scan(
     if refused:
         raise AssertionError(refused)
     before = after_texts if before_texts is None else before_texts
-    return rename_scan.scan_refusals(index, before, after_texts, rmap, resolved)
+    return rename_editscope.scan_refusals(index, before, after_texts, rmap, resolved)
 
 
 class QualifiedNeedles(unittest.TestCase):

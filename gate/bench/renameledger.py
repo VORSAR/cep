@@ -52,7 +52,7 @@ APIDIFF_SCRIPT = "gate/runner/rows/apidiff.py"  # the apidiff row's command: its
 PROOF_PREFIX = "astequal: "
 GO_MODULE_PATH = "github.com/vorsar/cep"
 
-IDS = tuple([f"G5-{n}" for n in range(1, 192)] + [f"G6-{n}" for n in range(1, 42)])
+IDS = tuple([f"G5-{n}" for n in range(1, 193)] + [f"G6-{n}" for n in range(1, 42)])
 DISPOSITIONS = frozenset({"rename", "split", "file", "package", "unexport", "rejected", "forwarded", "gone"})
 PARTS = frozenset({"rename", "split", "file", "package", "unexport", "forwarded", "rejected"})
 # The table's words for a part, read from the Disposition cell.
@@ -181,7 +181,7 @@ def _check_ids(rows: Sequence[dict]) -> list[str]:
             out.append(f"id {rid} missing")
         elif seen[rid] > 1:
             out.append(f"id {rid} doubled")
-    out.extend(f"id {rid}: not one of G5-1..G5-191, G6-1..G6-41" for rid in sorted(set(seen) - set(IDS)))
+    out.extend(f"id {rid}: not one of G5-1..G5-192, G6-1..G6-41" for rid in sorted(set(seen) - set(IDS)))
     for row in rows:
         rid, d, parts = row["id"], row["disposition"], row["parts"]
         if d not in DISPOSITIONS:

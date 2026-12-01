@@ -4,7 +4,8 @@ scan judge the same set of places. Each renamed run old → new (a run position 
 must be covered by a needle of an object renamed old → new: a qualified needle occurring in the entry's from over the
 run, a distinctive bare needle, or a bare needle the scan applies at the run's place in the before file
 (rename_scan.needle_applies with the object's fixed set; in a .py file, rename_strings.spelled_offsets with the
-object's spelling scope). A moved file's needles cover any run inside them."""
+object's spelling scope). A moved file's needles cover any run inside them. scan_refusals, the leftover scan's
+refusals with the edit scope's after them, sits here, above rename_scan."""
 
 from collections.abc import Callable
 
@@ -14,6 +15,42 @@ from gate.bench import rename_map, rename_scan, rename_scopes, rename_strings
 type SpelledPlace = tuple[str, int, str, str]
 
 OUTSIDE = "is outside the leftover scan of {old} (not qualified, not distinctive, {file} not in its fixed set)"
+
+
+def scan_refusals(
+    before_index: dict[str, rename_scopes.PyModule],
+    before_texts: dict[str, str],
+    after_texts: dict[str, str],
+    rmap: rename_map.RenameMap,
+    resolved: list[tuple[int, rename_scopes.Binding]],
+) -> tuple[list[str], list[str]]:
+    """The leftover refusals in every non-.py tracked text file of after_texts (path → text), in path and line order:
+    `leftover <path>:<line>: "<old>" (<qualified|string|distinctive>)`, then each kept entry of a non-.py file that
+    names no occurrence of an old spelling (scankept.go's unmatchedKeptRefusals; a .py file's are rename_strings'),
+    then each literals or edits entry renaming a run the scan would not flag (rename_editscope.py).
+    The second list holds the lines printed but not refused: `distinctive: <spelling>` or `scoped: <spelling> (<n>
+    other uses)` per resolved entry, then `checked <path>:<line>: <old>` per hit in a checked document. A kept entry's
+    occurrence is not a hit: before_texts (path → text at the before side) carry each entry to the after side."""
+    needles, report = rename_scan._needles(before_index, before_texts, after_texts, rmap, resolved)
+    before_nets = rename_scan._nets_values(before_texts.get(rename_map.NETS_FILE, ""))
+    used: set[int] = set()
+    refused: list[str] = []
+    checked: list[str] = []
+    for path in sorted(after_texts):
+        text = after_texts[path]
+        if path.endswith(".py") or "\0" in text:
+            continue
+        kept = rename_scan._KeptOccurrences(path, before_texts.get(path, ""), text, rmap, before_nets)
+        for segment in rename_scan.file_segments(path, text):
+            for line, needle in rename_scan._hits(path, segment, needles, kept, used):
+                if path in rmap.checked:
+                    message, into = f"checked {path}:{line}: {needle.text}", checked
+                else:
+                    message, into = f'leftover {path}:{line}: "{needle.text}" ({needle.kind})', refused
+                if message not in into:
+                    into.append(message)
+    scope_refused = edit_scope_refusals(before_index, before_texts, rmap, resolved, needles)
+    return refused + rename_scan._unmatched_kept_refusals(rmap, used) + scope_refused, report + checked
 
 
 def edit_scope_refusals(

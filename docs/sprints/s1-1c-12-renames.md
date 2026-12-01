@@ -6,14 +6,14 @@
 
 | Disposition | Rows | | Wave / lane | Rows |
 |---|---|---|---|---|
-| rename | 169 | | W1 / TG (the proof's own code) | 7 |
-| split (several parts: renames, forwarded or rejected parts) | 46 | | W2 / L1 · L2 · L3 | 22 · 35 · 22 |
+| rename | 169 | | W1 / TG (the proof's own code) | 8 |
+| split (several parts: renames, forwarded or rejected parts) | 47 | | W2 / L1 · L2 · L3 | 22 · 35 · 22 |
 | file · package · unexport | 1 · 1 · 1 | | W2 / L4 · L5 · L6 | 18 · 42 · 34 |
 | forwarded whole (S1.1c-15; G6-31 to S1.1c-13) | 10 | | W3 / X | 39 |
 | rejected (with reason) | 3 | | none | 13 |
 | gone | 1 | | | |
 
-45 rows forward a part to S1.1c-15 (or S1.1c-13) with its reason. The sidecar holds 489 rename entries, 109 law and net edits, 136 listed literals, 1937 kept strings and 428 checked documents.
+46 rows forward a part to S1.1c-15 (or S1.1c-13) with its reason. The sidecar holds 494 rename entries, 109 law and net edits, 136 listed literals, 1948 kept strings and 431 checked documents.
 
 ## The word index (one word, one meaning — guide rule 2)
 
@@ -240,6 +240,7 @@
 | G5-189 | live (:22) | rename | type `report` → `fileReport`. Read aloud: "func judge(path, src string) fileReport" | 1, 4 | tools/shape; 2 refs | W2/L4 | A type rename, not a field (v4 §2.11 concerns fields). kept 0 | none |
 | G5-190 | live (tools/astequal/rmapcheck.go:179) | rename | func `exportedness` → `exportednessRefusalFor` (the map-level `exportednessRefusal` stays). Read aloud: "msg := exportednessRefusalFor(e)" | 1, 7 | tools/astequal; 1 ref | W1/TG | kept 0. From PR 1's review (WA-4; the owner's decision 3 of 2026-12-01 with its correction) | none |
 | G5-191 | live (rmapcheck.go:375) | rename | func `editTarget` → `editTargetRefusal`. Read aloud: "msg := editTargetRefusal(e)" | 1, 7 | tools/astequal; 1 ref | W1/TG | kept 0. From PR 1's review (WA-4; the owner's decision 3 of 2026-12-01) | none |
+| G5-192 | live (tools/astequal/renamed.go:72, :80, :117; compare.go:21) | split (rename + forwarded) | (forwarded) the field unitImporter.checked → typeChecked; type `checkedSide` → `typeCheckedSide`; type `checkedUnit` → `typeCheckedUnit`; the local `checkSide#checked` → `typeChecked`; fields `typedSides.beforeChecked`, `typedSides.afterChecked` → `beforeTypeChecked`, `afterTypeChecked` (the map key `checked` and its fields, the printed `checked` lines and `checkedRefusal` stay). Read aloud: "func checkSide(s side, fset *token.FileSet) (*typeCheckedSide, error)" | 2, 7 | tools/astequal; 61 + 36 + 2 + 1 + 1 refs | W1/TG | kept 11 (the map key `checked` in string literals). From PR 1's review (WA-4; the owner's decision 3 of 2026-12-01 with its correction and its narrowing). Forwarded part → S1.1c-15: the field `unitImporter.checked` → `typeChecked`; the §2.11 fmt row refuses it falsely: a non-empty interface is read as holding every implementing type in the module; the program-aware reach goes to S1.1c-15 with it | none |
 | G6-1 | live cep.go:15, :18 | rename | `BuildInfo` → `ReadBuildInfo`; `Info` → `BuildInfo`; one commit: the chain is one map (§2.4a chains) | 4, 8, 1 | root only (3 + 1 refs) | W3/X | golden :11, :52; kept 1 | TestCvBuildInfoAndErrors |
 | G6-2 | live input.go:12, :21 | rename | `InputHandler` → `StreamInput`; `newInputHandler` → `newStreamInput`; the receiver h stays (not the finding's fix) | 1, 3, 4 | root only (8 + 2 refs) | W3/X | golden :3, :55, :57, :58 (receiver h unchanged); edits: G10-1-revert.patch | none |
 | G6-3 | live stats.go:29 | rename | `RecordingStats.Err` → `FailReason` | 7 | root (2 refs) | W3/X | kept 1 (1 net strings) | none |
@@ -334,7 +335,7 @@
 
 | Word | Rows (new name) |
 |---|---|
-| `type` | G5-20 `_strip_type_args`; G5-100 `setKindOrTypeFault`; G5-101 `attrTypeFault`; G5-105 `commonType`; G5-107 `operandType`; G5-112 `tokenTypeName`; G5-115 `attrTypeByName`; G6-40 `TypeFloat`; G6-40 `TypeDuration`; G6-40 `TypeInvalid`; G6-40 `TypeString`; G6-40 `TypeInt`; G6-40 `TypeObject`; G6-40 `TypeBool`; G6-40 `TypeTimestamp` |
+| `type` | G5-20 `_strip_type_args`; G5-100 `setKindOrTypeFault`; G5-101 `attrTypeFault`; G5-105 `commonType`; G5-107 `operandType`; G5-112 `tokenTypeName`; G5-115 `attrTypeByName`; G5-192 `typeCheckedSide`; G5-192 `typeCheckedUnit`; G5-192 `typeChecked`; G5-192 `beforeTypeChecked`; G5-192 `afterTypeChecked`; G6-40 `TypeFloat`; G6-40 `TypeDuration`; G6-40 `TypeInvalid`; G6-40 `TypeString`; G6-40 `TypeInt`; G6-40 `TypeObject`; G6-40 `TypeBool`; G6-40 `TypeTimestamp` |
 | `line` | G5-21 `_LEAK_LINE`; G5-21 `_HEAP_LINE`; G5-21 `_DIAGNOSTIC_LINE`; G5-21 `_HEAP_LINE_IN_FUNCTION`; G5-25 `_parse_bench_line`; G5-34 `_upgrades_line`; G5-56 `wrong_line_exemptions`; G5-57 `finding_line`; G5-75 `error_line`; G5-76 `_exemption_line`; G5-130 `errRecordingLineTooLong`; G5-130 `errReadLineTooLong`; G5-131 `writeLine` |
 | `lines` | G5-12 `provenance_lines`; G5-26 `failure_lines`; G5-39 `_print_lines`; G5-42 `refusal_lines`; G5-51 `file_lines`; G5-72 `joined_lines`; G5-73 `register_lines`; G5-168 `goldenLines`; G5-168 `currentLines`; G5-174 `staleOrUnusedTargetLines`; G5-179 `StaleTargetLines`; G5-179 `UnusedTargetLines` |
 | `key` | G5-82 `finding_key`; G5-120 `mapKey`; G5-125 `tableKeyIndexes`; G5-154 `rowKey`; G5-154 `lookupKey`; G5-155 `keyHead`; G5-164 `reportedKey`; G5-182 `keySpecs`; G5-182 `keyDecl`; G6-8 `HasInvisiblesKey` |
@@ -347,6 +348,7 @@
 | `param` | G5-17 `leaked_param_name`; G5-18 `declared_param_names`; G5-20 `_param_names`; G5-21 `_NAMED_PARAM`; G5-21 `_LEAK_PARAM_NAME`; G5-158 `paramValue`; G5-164 `reportedParam` |
 | `read` | G5-59 `read_exemptions`; G5-74 `files_read`; G5-78 `list_was_read`; G5-102 `readTopObject`; G5-130 `errReadLineTooLong`; G5-173 `readFileList`; G6-1 `ReadBuildInfo` |
 | `build` | G5-22 `PackageBuild`; G5-29 `PYTHON_BUILD_STANDALONE`; G5-29 `_PYTHON_BUILD_STANDALONE_REPO`; G5-86 `build_summary`; G6-1 `ReadBuildInfo`; G6-1 `BuildInfo` |
+| `checked` | G5-44 `checked_by`; G5-192 `typeCheckedSide`; G5-192 `typeCheckedUnit`; G5-192 `typeChecked`; G5-192 `beforeTypeChecked`; G5-192 `afterTypeChecked` |
 | `entries` | G5-52 `allowlist_entries_at`; G5-67 `entries_text`; G5-68 `entries_text`; G5-68 `ENTRIES_PATH`; G5-168 `currentEntries`; G5-168 `goldenEntries` |
 | `row` | G5-5 `rowWriter`; G5-5 `rowReader`; G5-39 `UNIT_ROW`; G5-79 `is_run_by_proofs_row`; G5-86 `_FinishedRow`; G5-154 `rowKey` |
 | `run` | G5-26 `run_under_load`; G5-47 `run_git`; G5-79 `is_run_by_proofs_row`; G5-86 `run_stress`; G5-94 `_run_tree_child`; G5-94 `_run_probe` |
@@ -359,6 +361,7 @@
 | `files` | G5-74 `files_read`; G5-77 `tracked_law_files`; G5-79 `unrun_test_files`; G5-80 `_files_named`; G5-80 `files_formatted` |
 | `heap` | G5-19 `_group_heap_texts`; G5-21 `_HEAP_LINE`; G5-21 `_HEAP_LINE_IN_FUNCTION`; G5-23 `heap_before`; G5-23 `heap_after` |
 | `path` | G5-65 `hooks_path`; G5-68 `ENTRIES_PATH`; G5-68 `TABLE_PATH`; G5-93 `_tool_path_dir`; G5-162 `cyclePath` |
+| `after` | G5-23 `heap_after`; G5-139 `refusedAfterDrain`; G5-192 `afterTypeChecked`; G6-19 `After` |
 | `context` | G5-65 `EntryContext`; G5-89 `TreeHashContext`; G5-183 `contextCounters`; G5-183 `countersByContext` |
 | `count` | G5-54 `testdata_file_count`; G5-60 `covered_count`; G5-67 `testdata_file_count`; G5-77 `count_change` |
 | `decoders` | G5-125 `tablePutDecoders`; G5-125 `tableDeleteDecoders`; G5-125 `streamDecoders`; G5-139 `decoders` |
@@ -381,7 +384,6 @@
 | `report` | G5-22 `CompilerReport`; G5-189 `fileReport`; G6-11 `DecodeReport`; G6-28 `DecodeReport` |
 | `string` | G5-103 `uncheckedStringByte`; G5-184 `requoteString`; G6-18 `RawString`; G6-40 `TypeString` |
 | `admission` | G5-98 `admission`; G5-144 `admission`; G5-144 `admissionStream` |
-| `after` | G5-23 `heap_after`; G5-139 `refusedAfterDrain`; G6-19 `After` |
 | `and` | G5-20 `_blank_comments_and_literals`; G5-83 `_file_and_code`; G6-17 `ExpectsAndTodos` |
 | `app` | G5-135 `acceptingApp(app)`; G5-135 `acceptingApp`; G6-4 `App` |
 | `block` | G5-126 `block`; G6-27 `BlockDrops`; G6-27 `blockDrops` |
@@ -410,11 +412,13 @@
 | `stats` | G5-6 `statsFrom`; G5-133 `bodyStats`; G6-25 `StatsReporter` |
 | `time` | G5-90 `_validated_modified_time`; G5-100 `err = setNullOrFault(&v, a, missingFaultUnlessOptional(a, isTime, closing))`; G5-131 `checkRecordableTime` |
 | `timers` | G5-119 `PendingTimers()`; G5-119 `PendingTimers`; G6-5 `UnfiredTimers` |
+| `unit` | G5-39 `UNIT_ROW`; G5-114 `unitMillis`; G5-192 `typeCheckedUnit` |
 | `unless` | G5-100 `err = setNullOrFault(&v, a, missingFaultUnlessOptional(a, isTime, closing))`; G5-101 `nullFaultUnlessOptional`; G5-101 `missingFaultUnlessOptional` |
 | `version` | G6-34 `CurrentVersion`; G6-35 `NormVersion`; G6-35 `UnicodeVersion` |
 | `write` | G5-131 `writeLine`; G5-143 `iTableWrite`; G5-145 `writeRecord` |
 | `add` | G5-96 `saturatingAdd`; G5-181 `addFile` |
 | `append` | G5-186 `appendFilterShape`; G6-40 `ModeAppend` |
+| `before` | G5-23 `heap_before`; G5-192 `beforeTypeChecked` |
 | `body` | G5-133 `bodyStats`; G6-21 `TimerFreeBody` |
 | `bound` | G5-124 `selectExprBoundTo`; G6-19 `Bound` |
 | `call` | G5-145 `callRecorder`; G5-171 `isCallTo` |
@@ -456,6 +460,7 @@
 | `rows` | G5-36 `job_rows`; G5-87 `red_rows_by_proof` |
 | `scope` | G5-70 `_require_t0_git_scope`; G5-79 `scope_paths` |
 | `select` | G5-124 `selectExprBoundTo`; G5-163 `selectItemText` |
+| `side` | G5-83 `SIDE_INPUT_ERRORS`; G5-192 `typeCheckedSide` |
 | `sink` | G5-5 `adaptSink`; G5-95 `_CappedSink` |
 | `skip` | G5-20 `_skip_space`; G5-102 `skipSpace` |
 | `source` | G5-164 `reportedSource`; G5-166 `sourceText` |
@@ -469,7 +474,6 @@
 | `tool` | G5-14 `_go_tool_output`; G5-93 `_tool_path_dir` |
 | `tools` | G5-91 `install_tools`; G5-92 `_load_tools` |
 | `tree` | G5-89 `TreeHashContext`; G5-94 `_run_tree_child` |
-| `unit` | G5-39 `UNIT_ROW`; G5-114 `unitMillis` |
 | `unsupported` | G6-6 `ErrConnectorUnsupported`; G6-23 `ErrUnsupported` |
 | `unused` | G5-174 `staleOrUnusedTargetLines`; G5-179 `UnusedTargetLines` |
 | `value` | G5-123 `literalValue`; G5-158 `paramValue` |

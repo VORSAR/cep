@@ -66,10 +66,15 @@ class OtherFilesJudgement:
 
 
 def judge_other_files(
-    before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap, changed: frozenset[str]
+    before: dict[str, str],
+    after: dict[str, str],
+    rmap: rename_map.RenameMap,
+    changed: frozenset[str],
+    compare_python: rename_nets.PythonCompare,
 ) -> OtherFilesJudgement:
     """Each changed path by the one rule changed_file_rules picks, in path order, after the unpaired added or deleted
-    paths (sorted). A path on one side only is judged by its kind's refusal or read line, never compared."""
+    paths (sorted). A path on one side only is judged by its kind's refusal or read line, never compared. compare_python
+    is tie 2's compare for rule N (rename_nets.PythonCompare)."""
     paths = sorted(changed)
     map_path = next((p for p in paths if p.startswith(MAP_DIR) and MAP_NAME.fullmatch(p.removeprefix(MAP_DIR))), "")
     refused = unpaired_paths(before, after, rmap, paths, map_path)
@@ -87,7 +92,7 @@ def judge_other_files(
             refused.append(f"{path}: a Python map cannot change it")
         elif kind == RULE_N and path in before and path in after:  # one side only: refused by unpaired_paths
             rule_differ, rule_refused = rename_nets.judge_nets(
-                before[path].encode(), after[path].encode(), before, after, rmap, GO_MODULE_PATH
+                before[path].encode(), after[path].encode(), before, after, rmap, GO_MODULE_PATH, compare_python
             )
             differ += rule_differ
             refused += rule_refused

@@ -8,7 +8,7 @@ import importlib
 import unittest
 from unittest import mock
 
-from gate.bench import rename_lookups, rename_map, rename_members, rename_scopes, renamecheck
+from gate.bench import rename_escapes, rename_lookups, rename_map, rename_members, rename_scopes, renamecheck
 
 MODULE = "gate.canary.members"
 PATH = "gate/canary/members.py"
@@ -941,10 +941,10 @@ class StdlibImportTest(unittest.TestCase):
     def test_a_module_whose_import_runs_code_is_never_imported(self) -> None:
         for name in self.RUNS_CODE:
             with self.subTest(name=name), mock.patch.object(importlib, "import_module") as imported:
-                self.assertIsNone(rename_members._stdlib_module(name))
+                self.assertIsNone(rename_escapes._stdlib_module(name))
                 self.assertIsNone(rename_lookups._stdlib_object(name + ".Thing"))
                 self.assertEqual(imported.call_args_list, [])
 
     def test_a_plain_module_is_still_read(self) -> None:
-        self.assertIsNotNone(rename_members._stdlib_module("threading"))
+        self.assertIsNotNone(rename_escapes._stdlib_module("threading"))
         self.assertIsNotNone(rename_lookups._stdlib_object("threading.Thread"))

@@ -5,9 +5,9 @@ and tie 2's mutant comparer on renamecheck's own core for a net whose mutation n
 import ast
 import dataclasses
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 
-from gate.bench import rename_lawfiles, rename_map, rename_pairing, renamecheck
+from gate.bench import rename_lawfiles, rename_map, rename_pairing
 
 NETS_FILE = rename_map.NETS_FILE
 
@@ -27,6 +27,13 @@ MUTANT_REFUSAL = (
 # Tie 2 (DQ-10): the rename compare of a net's before and after mutants (the files its mutation names, mutated, by
 # path at each side) → (the difference, or ""; the exit-2 refusal, or "").
 type MutantComparer = Callable[[str, dict[str, str], dict[str, str]], tuple[str, str]]
+
+# Tie 2's core, passed in by renamecheck (its compare_mutant_sides) so that no rule module imports it: the rename
+# compare of two sides under the map, the leftover scan off; (before, after, map, changed paths) → (the refusals,
+# the differences).
+type PythonCompare = Callable[
+    [dict[str, str], dict[str, str], rename_map.RenameMap, frozenset[str]], tuple[Sequence[str], Sequence[str]]
+]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -56,7 +63,7 @@ def lawfiles_path_forms(
     return lambda value: rename_lawfiles.apply_path_forms(NETS_FILE, value, rmap, module, tracked_before)
 
 
-# The JSON side: gate/nets.json decoded with its key order and number texts (renamecheck's decoder), printed compact.
+# The JSON side: gate/nets.json decoded with its key order and number texts (rename_map's decoder), printed compact.
 
 
 def _decode_nets_file(data: bytes) -> tuple[object, str]:
@@ -502,7 +509,10 @@ def _compare_field(pair: NetPair, key: str) -> list[str]:
 
 
 def python_mutants(
-    rmap: rename_map.RenameMap, before_files: Mapping[str, str], after_files: Mapping[str, str]
+    rmap: rename_map.RenameMap,
+    before_files: Mapping[str, str],
+    after_files: Mapping[str, str],
+    compare_python: PythonCompare,
 ) -> MutantComparer:
     """Tie 2 for a Python map (§3.8, DQ-10): each side's mutant laid over that side's Python files, then renamecheck's
     compare on the two with the same map (the leftover scan left to the commit's own compare: the mutant sides hold
@@ -520,10 +530,10 @@ def python_mutants(
         before = {**before_files, **before_mutant}
         after = {**after_files, **after_mutant}
         changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
-        verdict = renamecheck.compare(before, after, rmap, changed, leftover_scan=False)
-        if verdict.refused:
+        refused, differ = compare_python(before, after, rmap, changed)
+        if refused:
             return "", MUTANT_REFUSAL.format(net=net_id, side="before and after")
-        return "; ".join(verdict.differ), ""
+        return "; ".join(differ), ""
 
     return compare_mutants
 
@@ -540,10 +550,12 @@ def judge_nets(
     after: Mapping[str, str],
     rmap: rename_map.RenameMap,
     module: str,
+    compare_python: PythonCompare,
 ) -> tuple[list[str], list[str]]:
     """Rule N wired to one commit's sides (path → text): the sources of every net whose mutation changed, the line
     maps of their changed files and the rename compare of each such net's mutants over each side's Python files
-    (tie 2). A needed source a side does not hold is refused before rule N runs. (differ, refused)."""
+    (tie 2, by compare_python). A needed source a side does not hold is refused before rule N runs. (differ,
+    refused)."""
     forms = lawfiles_path_forms(rmap, module, frozenset(before))
     before_paths, after_paths = changed_net_paths(before_nets, after_nets), changed_net_paths(after_nets, before_nets)
     refused = [
@@ -567,7 +579,9 @@ def judge_nets(
     )
     python_before = {path: text for path, text in before.items() if path.endswith(".py")}
     python_after = {path: text for path, text in after.items() if path.endswith(".py")}
-    return compare_rule_n(before_nets, after_nets, rmap, sources, python_mutants(rmap, python_before, python_after))
+    return compare_rule_n(
+        before_nets, after_nets, rmap, sources, python_mutants(rmap, python_before, python_after, compare_python)
+    )
 
 
 def changed_net_paths(nets: bytes, other: bytes) -> list[str]:

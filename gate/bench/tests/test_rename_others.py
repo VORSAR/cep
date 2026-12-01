@@ -310,7 +310,9 @@ class MarkdownReadByCodeTest(unittest.TestCase):
         for source in ("x = = 1  # docs/x/table.md\n", "x = 1  # docs/x/table.md\x00\n", "  x\n y # docs/x/table.md\n"):
             with self.subTest(source):
                 before, after = {READER: source, TABLE: TABLE_BEFORE}, {READER: source, TABLE: TABLE_AFTER}
-                got = rename_others.judge_other_files(before, after, _map(), frozenset((TABLE,)))
+                got = rename_others.judge_other_files(
+                    before, after, _map(), frozenset((TABLE,)), renamecheck.compare_mutant_sides
+                )
                 self.assertEqual((got.refused, got.read), ((TABLE_UNLISTED,), ()))
 
     def test_known_issues_row_changed_is_not_proved(self) -> None:
@@ -341,6 +343,7 @@ class MarkdownReadByCodeTest(unittest.TestCase):
                     {READER: new, TABLE: TABLE_AFTER},
                     _map(),
                     frozenset((READER, TABLE)),
+                    renamecheck.compare_mutant_sides,
                 )
                 self.assertEqual((got.refused, got.read), (refused, read))
 
