@@ -37,7 +37,7 @@ const typeConstsRenamedGolden = readerEntry + "p Type type type Type int\n" +
 // a row without entries is read too.
 const typeConstsSidecar = `{"schema": 1, "rows": [` +
 	`{"id": "G6-40", "entries": [` +
-	`{"lang": "py", "module": "gate.bench.gorun", "object": "String", "to": "text"}, ` +
+	`{"lang": "py", "module": "gate.zz.launcher", "object": "String", "to": "text"}, ` +
 	`{"lang": "go", "pkg": "example.com/m/p", "object": "String", "to": "TypeString"}, ` +
 	`{"lang": "go", "pkg": "example.com/m/p", "object": "Int", "to": "TypeInt"}]}, ` +
 	`{"id": "G5-141", "entries": []}]}` + "\n"

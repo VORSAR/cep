@@ -54,7 +54,7 @@ func goFullWant() *renameMap {
 			{pkg: cep + "/internal/plan", object: "Anchor", path: objectPath{scope: []string{"Anchor"}},
 				to: "anchorPoint", unexport: true},
 		},
-		files:    []pathMove{{from: "internal/runtime/sync.go", to: "internal/runtime/stepper.go"}},
+		files:    []pathMove{{from: "internal/runtime/pulse.go", to: "internal/runtime/beat.go"}},
 		packages: []pathMove{{from: "io", to: "cepio"}},
 		literals: []literalEdit{{file: "internal/parser/parseerror.go", line: 196, from: `"PosElem"`,
 			to: `"PositiveElem"`}},

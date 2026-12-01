@@ -28,7 +28,7 @@ def find(**over):
     base = {
         "id": "g2-111",
         "from": FROM + "0",
-        "file": "internal/runtime/transitions.go",
+        "file": "internal/runtime/handover.go",
         "find": "ErrRemoved",
         "replace": "ErrStarted",
         "test": "TestBreakitActivateRacesRemove",
@@ -100,7 +100,7 @@ class Load(unittest.TestCase):
                 id="g2-111",
                 source=FROM + "0",
                 spec={
-                    "file": "internal/runtime/transitions.go",
+                    "file": "internal/runtime/handover.go",
                     "find": "ErrRemoved",
                     "replace": "ErrStarted",
                     "test": "TestBreakitActivateRacesRemove",

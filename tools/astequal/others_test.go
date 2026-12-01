@@ -31,7 +31,7 @@ func TestChangedFileRuleTable(t *testing.T) {
 		{"internal/plan/testdata/plan.golden", changedFileRuleR},
 		{"docs/sprints/s1-1c-12-design.md", changedFileReadByReviewers},
 		{changedFileMapPath, changedFileTheMap},
-		{"gate/bench/gorun.py", changedFileRuleT},
+		{"gate/bench/launcher.py", changedFileRuleT},
 		{"gate/proofs/drivers/test_api_planted.py", changedFileRuleT},
 		{"Makefile", changedFileRuleT},
 		{".github/workflows/ci.yml", changedFileRuleT},
@@ -53,10 +53,10 @@ func TestChangedFileRuleTable(t *testing.T) {
 
 func TestRenamedAddedPathUnpairedRefused(t *testing.T) {
 	t.Parallel()
-	before := []string{"gate/bench/gorun.py", "internal/model/canonical.go", "io/inmemory/source.go"}
+	before := []string{"gate/bench/launcher.py", "internal/model/canonical.go", "io/inmemory/source.go"}
 	after := []string{changedFileMapPath, "gate/bench/proc.py", "internal/model/canonical.go", "io/memory/source.go"}
 	want := []string{
-		"gate/bench/gorun.py is added or deleted and no files or packages entry pairs it",
+		"gate/bench/launcher.py is added or deleted and no files or packages entry pairs it",
 		"gate/bench/proc.py is added or deleted and no files or packages entry pairs it",
 		"io/inmemory/source.go is added or deleted and no files or packages entry pairs it",
 		"io/memory/source.go is added or deleted and no files or packages entry pairs it",
@@ -68,22 +68,22 @@ func TestRenamedAddedPathUnpairedRefused(t *testing.T) {
 
 func TestRenamedAddedPathPairedEqual(t *testing.T) {
 	t.Parallel()
-	before := []string{"gate/bench/gorun.py", "internal/model/canonical.go", "io/inmemory/source.go"}
+	before := []string{"gate/bench/launcher.py", "internal/model/canonical.go", "io/inmemory/source.go"}
 	after := []string{changedFileMapPath, "gate/bench/proc.py", "internal/model/canonical.go", "io/memory/source.go"}
 	m := &renameMap{
-		files:    []pathMove{{from: "gate/bench/gorun.py", to: "gate/bench/proc.py"}},
+		files:    []pathMove{{from: "gate/bench/launcher.py", to: "gate/bench/proc.py"}},
 		packages: []pathMove{{from: "io/inmemory", to: "io/memory"}},
 	}
 	if got := unpairedPaths(before, after, m, changedFileMapPath); len(got) != 0 {
 		t.Errorf("unpairedPaths = %q, want none", got)
 	}
 	// A pair is directional: the move's to does not pair a deleted path.
-	reversed := &renameMap{files: []pathMove{{from: "gate/bench/proc.py", to: "gate/bench/gorun.py"}}}
+	reversed := &renameMap{files: []pathMove{{from: "gate/bench/proc.py", to: "gate/bench/launcher.py"}}}
 	want := []string{
-		"gate/bench/gorun.py is added or deleted and no files or packages entry pairs it",
+		"gate/bench/launcher.py is added or deleted and no files or packages entry pairs it",
 		"gate/bench/proc.py is added or deleted and no files or packages entry pairs it",
 	}
-	got := unpairedPaths([]string{"gate/bench/gorun.py"}, []string{"gate/bench/proc.py"}, reversed, changedFileMapPath)
+	got := unpairedPaths([]string{"gate/bench/launcher.py"}, []string{"gate/bench/proc.py"}, reversed, changedFileMapPath)
 	if !slices.Equal(got, want) {
 		t.Errorf("unpairedPaths reversed = %q, want %q", got, want)
 	}
@@ -233,23 +233,23 @@ func TestPathFormsFilesPairAndDottedModule(t *testing.T) {
 	t.Parallel()
 	const module = "github.com/vorsar/cep"
 	m := &renameMap{files: []pathMove{
-		{from: "gate/bench/gorun.py", to: "gate/bench/proc.py"},
+		{from: "gate/bench/launcher.py", to: "gate/bench/proc.py"},
 		{from: "gate/old/__init__.py", to: "gate/fresh/__init__.py"},
 		{from: "internal/plan/row.go", to: "internal/plan/rows.go"},
 	}}
 	rows := []struct{ value, want string }{
-		{"gate/bench/gorun.py", "gate/bench/proc.py"},
-		{"gate/bench/gorun.py:12", "gate/bench/proc.py:12"},
-		{"gate/bench/gorun.py#run", "gate/bench/proc.py#run"},
-		{"gate.bench.gorun", "gate.bench.proc"},
-		{"gate.bench.gorun.run", "gate.bench.proc.run"},
+		{"gate/bench/launcher.py", "gate/bench/proc.py"},
+		{"gate/bench/launcher.py:12", "gate/bench/proc.py:12"},
+		{"gate/bench/launcher.py#run", "gate/bench/proc.py#run"},
+		{"gate.bench.launcher", "gate.bench.proc"},
+		{"gate.bench.launcher.run", "gate.bench.proc.run"},
 		{"gate.old", "gate.fresh"},
 		{"gate.old.helper", "gate.fresh.helper"},
 		{"internal/plan/row.go:40", "internal/plan/rows.go:40"},
 		// Not substituted: prose holding the path, a longer name, a Go file's dotted form.
-		{"see gate/bench/gorun.py for the driver", "see gate/bench/gorun.py for the driver"},
-		{"gate/bench/gorun.pyc", "gate/bench/gorun.pyc"},
-		{"gate.bench.gorunner", "gate.bench.gorunner"},
+		{"see gate/bench/launcher.py for the driver", "see gate/bench/launcher.py for the driver"},
+		{"gate/bench/launcher.pyc", "gate/bench/launcher.pyc"},
+		{"gate.bench.launchers", "gate.bench.launchers"},
 		{"internal.plan.row", "internal.plan.row"},
 	}
 	for _, row := range rows {
@@ -271,12 +271,12 @@ func TestRenamePairsIncludeModuleAndPackageElements(t *testing.T) {
 			{pkg: "github.com/vorsar/cep/internal/plan", object: "Cell.name", path: parseObjectPath("Cell.name"), to: "label"},
 		},
 		files: []pathMove{
-			{from: "gate/bench/gorun.py", to: "gate/bench/proc.py"},
+			{from: "gate/bench/launcher.py", to: "gate/bench/proc.py"},
 			{from: "internal/plan/row.go", to: "internal/plan/rows.go"},
 		},
 		packages: []pathMove{{from: "io/inmemory", to: "cepio/inmemory"}},
 	}
-	want := map[string][]string{"name": {"label", "title"}, "gorun": {"proc"}, "row": {"rows"}, "io": {"cepio"}}
+	want := map[string][]string{"name": {"label", "title"}, "launcher": {"proc"}, "row": {"rows"}, "io": {"cepio"}}
 	got := renamePairs(m)
 	if len(got) != len(want) {
 		t.Fatalf("renamePairs = %q, want %q", got, want)

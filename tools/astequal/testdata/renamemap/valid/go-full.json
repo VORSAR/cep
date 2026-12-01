@@ -31,8 +31,8 @@
  ],
  "files": [
   {
-   "from": "internal/runtime/sync.go",
-   "to": "internal/runtime/stepper.go"
+   "from": "internal/runtime/pulse.go",
+   "to": "internal/runtime/beat.go"
   }
  ],
  "packages": [

@@ -3,7 +3,7 @@
  "commit": "refactor: shared rule",
  "py": [
   {
-   "module": "gate.bench.gorun",
+   "module": "gate.zz.launcher",
    "object": "Registry",
    "to": "Catalog"
   }
