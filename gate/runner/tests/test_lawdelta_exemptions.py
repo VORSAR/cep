@@ -414,7 +414,7 @@ class InCodeScope(support.GateTest):
         ]
         for path in paths:
             self.track(path, "x\n")
-        out = self.git("ls-files", "-z", "--", *lawdelta.IN_CODE)
+        out = self.git("ls-files", "-z", "--", *lawdelta.IN_CODE_PATHSPECS)
         selected = sorted(p.decode() for p in out.split(b"\0") if p)
         self.assertEqual(selected, sorted(p for p in paths if suppressions.scoped(p)))
 

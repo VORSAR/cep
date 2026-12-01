@@ -231,7 +231,7 @@ def stale(lists: dict[str, allowlists.AllowList], tracked: set[str]) -> list[str
     return faults
 
 
-def in_code(files: list[str]) -> tuple[list[suppressions.Directive], list[str], int]:
+def read_exemptions(files: list[str]) -> tuple[list[suppressions.Directive], list[str], int]:
     """(directives and markers, faults, files processed) over the listed files."""
     directives: list[suppressions.Directive] = []
     faults: list[str] = []
@@ -254,7 +254,7 @@ def in_code(files: list[str]) -> tuple[list[suppressions.Directive], list[str], 
 def main(argv: list[str]) -> int:
     row_dir = rows.start()
     files = sorted(rows.show(path) for path in rows.read_list(argv[1]))
-    directives, file_faults, processed = in_code(files)
+    directives, file_faults, processed = read_exemptions(files)
     rows.covered(processed)
     try:
         tracked = tracked_files(row_dir)
