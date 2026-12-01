@@ -169,14 +169,14 @@ func parentOf(object string) string {
 // exportednessRefusal is rule 10 (Go only; a #local is skipped).
 func exportednessRefusal(m *renameMap) string {
 	for i, e := range m.goNames {
-		if msg := exportedness(e); msg != "" {
+		if msg := exportednessRefusalFor(e); msg != "" {
 			return fmt.Sprintf("go[%d]: %s", i, msg)
 		}
 	}
 	return ""
 }
 
-func exportedness(e goRename) string {
+func exportednessRefusalFor(e goRename) string {
 	if e.path.hasLocal {
 		return ""
 	}
