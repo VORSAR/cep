@@ -23,7 +23,7 @@ BATCH = 256
 FLAGS = ("--no-cache", "--config", "ruff.toml", "--output-format", "full")
 ECHO = "ruff> "
 # Bytes patterns, so \d is ASCII only.
-_BOTH = re.compile(rb"(?:(\d+) files? would be reformatted, )?(\d+) files? already formatted")
+_FORMAT_SUMMARY = re.compile(rb"(?:(\d+) files? would be reformatted, )?(\d+) files? already formatted")
 _REFORMAT = re.compile(rb"(\d+) files? would be reformatted")
 # Ruff pads `-->` to its line-number gutter: one space for lines 1-9, two from 10, three from 100.
 _LOCATION = re.compile(rb" *--> (.+):\d+:\d+")
@@ -31,14 +31,14 @@ _LOCATION = re.compile(rb" *--> (.+):\d+:\d+")
 
 def summary_count(line: bytes) -> int | None:
     """The files a summary line accounts for, or None if it is not one of ruff 0.17.6's forms."""
-    match = _BOTH.fullmatch(line)
+    match = _FORMAT_SUMMARY.fullmatch(line)
     if match is not None:
         return int(match.group(1) or b"0") + int(match.group(2))
     match = _REFORMAT.fullmatch(line)
     return None if match is None else int(match.group(1))
 
 
-def _named(output: bytes) -> list[str]:
+def _files_named(output: bytes) -> list[str]:
     """The files ruff's diagnostics point at."""
     return sorted({rows.show(m.group(1)) for line in output.split(b"\n") if (m := _LOCATION.fullmatch(line))})
 
@@ -57,14 +57,14 @@ def _run(name: str, argv: list[str | bytes], row_dir: str, index: int) -> tuple[
 def _failures(name: str, code: int, output: bytes) -> list[str]:
     if code == 0:
         return []
-    named = _named(output)
+    named = _files_named(output)
     return [f"{path}: ruff {name} (exit {code})" for path in named] or [f"ruff {name} exit {code}, naming no file"]
 
 
 def main(argv: list[str]) -> int:
     row_dir = rows.start()
     files = rows.read_list(argv[1])
-    done = 0
+    files_formatted = 0
     failures: list[str] = []
     for index, start in enumerate(range(0, len(files), BATCH)):
         batch = files[start : start + BATCH]
@@ -76,11 +76,11 @@ def main(argv: list[str]) -> int:
                 f"unrecognised ruff summary in batch {index}: {rows.show(lines[-1]) if lines else '(none)'}"
             )
         else:
-            done += count
+            files_formatted += count
         failures += _failures("format", code, out)
         code, out = _run("check", ["ruff", "check", "--ignore-noqa", *FLAGS, "--", *batch], row_dir, index)
         failures += _failures("check", code, out)
-    rows.covered(done)
+    rows.covered(files_formatted)
     return rows.finish(sorted(failures))
 
 
