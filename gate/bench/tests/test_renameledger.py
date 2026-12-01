@@ -465,6 +465,49 @@ class Maps(unittest.TestCase):
         )
 
 
+class MapsOnTheBase(unittest.TestCase):
+    """Check 3 for a later wave's PR (PR 2, PR 3): its base already holds the earlier waves' maps, each proven in its
+    own PR; they cover their rows, and each is still held to the sidecar (S1.1c-12's W2, the owner's fix-PR answer)."""
+
+    def _world(self) -> tuple[dict, dict]:
+        sidecar, by = _git_world(("G5-181",))
+        by["G5-182"]["wave"] = "W2"
+        return sidecar, by
+
+    def test_a_map_on_the_base_covers_its_row(self) -> None:
+        sidecar, by = self._world()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            repo.commit("start", {"go.mod": GO_MOD})
+            repo.commit("rename a", {MAPS + "TG-1.json": _map_of("rename a", by["G5-181"])})
+            base = _base(repo, sidecar)
+            repo.commit("rename b", {MAPS + "L1-1.json": _map_of("rename b", by["G5-182"])})
+            self.assertEqual(_ledger(tmp, base, "HEAD", "W2"), (0, []))
+
+    def test_a_map_on_the_base_not_in_the_sidecar_is_named(self) -> None:
+        sidecar, by = self._world()
+        wrong = copy.deepcopy(by["G5-181"])
+        wrong["entries"][0]["to"] = "wrong"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Repo(tmp)
+            repo.commit("start", {"go.mod": GO_MOD})
+            repo.commit("rename a", {MAPS + "TG-1.json": _map_of("rename a", wrong)})
+            base = _base(repo, sidecar)
+            repo.commit("rename b", {MAPS + "L1-1.json": _map_of("rename b", by["G5-182"])})
+            code, out = _ledger(tmp, base, "HEAD", "W2")
+        self.assertEqual(
+            (code, out),
+            (
+                1,
+                [
+                    "map docs/sprints/s1-1c-12-renames/TG-1.json:"
+                    ' {"object":"old5x181","pkg":"github.com/vorsar/cep","to":"wrong"} is not in the sidecar',
+                    f"sidecar G5-181: {GO_181} has no map",
+                ],
+            ),
+        )
+
+
 def _named(sha: str, subject: str) -> str:
     return f'commit {sha[:12]} "{subject}": no map and not a docs or marker commit'
 
