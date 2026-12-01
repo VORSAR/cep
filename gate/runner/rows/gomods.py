@@ -73,7 +73,7 @@ def _tag(mod: str) -> str:
     return "root" if mod == "." else mod.replace("/", "_")
 
 
-class _Errors:
+class _LoadErrors:
     """Load errors keyed by text: the first package reporting a text names it; the platforms that saw it counted."""
 
     def __init__(self) -> None:
@@ -103,7 +103,7 @@ def _first_line(text: str) -> str:
 
 
 def _read_stream(
-    text: str, mod: str, platform: tuple[str, str], compiled: set[str], errors: _Errors, deps_errors: list
+    text: str, mod: str, platform: tuple[str, str], compiled: set[str], errors: _LoadErrors, deps_errors: list
 ) -> None:
     """One `go list -e -json -deps` stream: the compiled modules, each package's own error, its DepsErrors kept."""
     for obj in deps.decode_json_stream(text):
@@ -119,10 +119,10 @@ def _read_stream(
         else:
             compiled.add(module)
         for item in obj.get("DepsErrors") or []:
-            text_ = _first_line(item.get("Err", ""))
+            error_line = _first_line(item.get("Err", ""))
             stack = item.get("ImportStack") or []
-            if text_:
-                deps_errors.append((("err", text_), stack[-1] if stack else path, mod, text_, platform))
+            if error_line:
+                deps_errors.append((("err", error_line), stack[-1] if stack else path, mod, error_line, platform))
 
 
 def load(row_dir: str, env: Mapping[str, str]) -> Loaded:
@@ -148,7 +148,7 @@ def load(row_dir: str, env: Mapping[str, str]) -> Loaded:
         mains.add(main)
         graph |= deps.graph_nodes(run(row_dir, env, mod, f"{_tag(mod)}.graph", ["go", "mod", "graph"]), [main])
     compiled: set[str] = set()
-    errors = _Errors()
+    errors = _LoadErrors()
     deps_errors: list = []
     for goos, goarch in PLATFORMS:
         penv = {**env, "GOOS": goos, "GOARCH": goarch}
