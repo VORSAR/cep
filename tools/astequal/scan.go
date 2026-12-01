@@ -172,27 +172,12 @@ func originOf(obj types.Object) types.Object {
 	return obj
 }
 
-// pythonHasIdentifier reports a whole-word occurrence of name in a Python file's code outside quotes and '#'
-// comments, line by line (textLineParts' approximation: a triple-quoted string spanning lines is read as code, so
-// it can only make a spelling non-distinctive).
-func pythonHasIdentifier(body []byte, name string) bool {
-	for line := range strings.SplitSeq(string(body), "\n") {
-		code, spans := textLineParts(line)
-		for _, at := range wordOccurrences(code, name) {
-			if !slices.ContainsFunc(spans, func(s byteRange) bool { return s.start <= at && at < s.end }) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// leftoverSegment is one searchable piece of an after-side file: a Go STRING token, a JSON string, a line's code
-// before a '#' comment or that comment, or a whole Markdown file.
+// leftoverSegment is one searchable piece of an after-side file: a Go STRING token, a JSON string, a Python string
+// constant or the text between two, a line's code before a '#' comment or that comment, or a whole Markdown file.
 type leftoverSegment struct {
 	text   string
 	offset int  // the segment's byte offset in the file
-	bare   bool // the bare (string) needle may match here: a string value or code, not a key or an import path
+	bare   bool // the bare (string) needle may match here: a string value, a text line's code; no key, no import path
 	net    string
 	field  string // the gate/nets.json net and field a value belongs to
 }
@@ -305,8 +290,8 @@ func needleApplies(nd leftoverNeedle, seg leftoverSegment, name string, fixedSet
 
 // leftoverSegments splits an after-side file by its kind: Go STRING tokens (an import path not bare; a Go comment is
 // never a segment); a JSON file's strings (keys not bare; gate/nets.json's values carry their net and field); a
-// Markdown file whole (not bare); any other text file line by line, each line's code before a '#' comment (bare) and
-// the comment (not bare).
+// Markdown file whole (not bare); a Python file's string constants (bare) and the text between them (not bare,
+// pythonSegments); any other text file by its lines (textLineSegments).
 func leftoverSegments(name string, body []byte) []leftoverSegment {
 	var segs []leftoverSegment
 	switch {
@@ -320,19 +305,29 @@ func leftoverSegments(name string, body []byte) []leftoverSegment {
 		segs = jsonSegments(name, body)
 	case strings.HasSuffix(name, ".md"):
 		segs = append(segs, leftoverSegment{text: string(body)})
+	case strings.HasSuffix(name, ".py"):
+		segs = pythonSegments(body)
 	default:
-		offset := 0
-		for line := range strings.SplitSeq(string(body), "\n") {
-			// the bare needle searches only the code before a '#' comment; the qualified and distinctive needles
-			// search the comment too (a '#' comment naming an old object is a stale reference). No needle holds a
-			// '#', so no occurrence straddles the two segments.
-			code, _ := textLineParts(line)
-			segs = append(segs, leftoverSegment{text: code, offset: offset, bare: true})
-			if len(code) < len(line) {
-				segs = append(segs, leftoverSegment{text: line[len(code):], offset: offset + len(code)})
-			}
-			offset += len(line) + 1
+		segs = textLineSegments(body)
+	}
+	return segs
+}
+
+// textLineSegments splits a text file line by line: each line's code before a '#' comment (bare) and the comment (not
+// bare).
+func textLineSegments(body []byte) []leftoverSegment {
+	var segs []leftoverSegment
+	offset := 0
+	for line := range strings.SplitSeq(string(body), "\n") {
+		// the bare needle searches only the code before a '#' comment; the qualified and distinctive needles
+		// search the comment too (a '#' comment naming an old object is a stale reference). No needle holds a
+		// '#', so no occurrence straddles the two segments.
+		code, _ := textLineParts(line)
+		segs = append(segs, leftoverSegment{text: code, offset: offset, bare: true})
+		if len(code) < len(line) {
+			segs = append(segs, leftoverSegment{text: line[len(code):], offset: offset + len(code)})
 		}
+		offset += len(line) + 1
 	}
 	return segs
 }
