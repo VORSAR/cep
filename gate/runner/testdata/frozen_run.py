@@ -35,7 +35,7 @@ if __name__ == "__main__":
     with open(sys.argv[1], "w", encoding="utf-8") as f:
         f.write(str(hash("abc")))
     frozen = clock.Clock(wall_ms=lambda: 0, mono_ns=lambda: 0)
-    deps = main.Deps(
+    deps = main.Host(
         repo=os.getcwd(),
         environ=os.environ,
         clock=frozen,

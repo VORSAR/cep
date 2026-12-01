@@ -36,7 +36,7 @@ sys.path.insert(0, cfg["repo"])
 from gate.runner import clock, main
 from gate.toolchain import parity
 parity.TREE_CHILD = tuple(cfg["child"])
-deps = main.Deps(
+deps = main.Host(
     repo=cfg["world"],
     environ=os.environ,
     clock=clock.REAL,
