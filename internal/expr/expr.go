@@ -227,7 +227,7 @@ func (b *builder) node(n model.Expr) (Expr, error) {
 		}
 		id, key, ok := b.scope.Table(n.Table)
 		if !ok {
-			return nil, at(nameErr("table", n.Table), n.TablePos.Line, n.TablePos.Col)
+			return nil, placeErrorAt(nameErr("table", n.Table), n.TablePos.Line, n.TablePos.Col)
 		}
 		if x.Type() != key || x.Type() == event.TObject {
 			return nil, typeErr("in %s needs the key's type %s, got %s", n.Table, key, x.Type())
@@ -243,7 +243,7 @@ func (b *builder) node(n model.Expr) (Expr, error) {
 		}
 		if n.Operand.Table != "" {
 			if _, _, ok := b.scope.Table(n.Operand.Table); !ok {
-				return nil, at(nameErr("table", n.Operand.Table), n.Operand.Pos.Line, n.Operand.Pos.Col)
+				return nil, placeErrorAt(nameErr("table", n.Operand.Table), n.Operand.Pos.Line, n.Operand.Pos.Col)
 			}
 		}
 		return &later{typ: event.TBool, what: "a text operator"}, nil
@@ -298,14 +298,14 @@ func (b *builder) chain(d *Descriptor, n model.Expr) (Expr, error) {
 			return nil, fnErr("chain takes capture names, got %s", a.Kind)
 		}
 		if _, ok := b.scope.Capture(a.Name); !ok {
-			return nil, at(nameErr("capture", a.Name), a.Pos.Line, a.Pos.Col)
+			return nil, placeErrorAt(nameErr("capture", a.Name), a.Pos.Line, a.Pos.Col)
 		}
 	}
 	return &later{typ: event.TObject, what: "chain()"}, nil
 }
 
-// at places err at line:col.
-func at(err error, line, col int) error {
+// placeErrorAt places err at line:col.
+func placeErrorAt(err error, line, col int) error {
 	err.(*Error).Line, err.(*Error).Col = line, col
 	return err
 }

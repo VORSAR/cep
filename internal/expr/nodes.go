@@ -107,8 +107,8 @@ func boolean(b bool) event.Value { return event.Value{Kind: event.TBool, B: b} }
 
 func numeric(t event.Type) bool { return t == event.TInt || t == event.TFloat }
 
-// common gives the type two operands compare or combine at, or TInvalid.
-func common(a, b event.Type) event.Type {
+// commonType gives the type two operands compare or combine at, or TInvalid.
+func commonType(a, b event.Type) event.Type {
 	switch {
 	case a == b:
 		return a
@@ -125,7 +125,7 @@ type compare struct {
 }
 
 func compareNode(op string, l, r Expr) (Expr, error) {
-	at := common(l.Type(), r.Type())
+	at := commonType(l.Type(), r.Type())
 	switch {
 	case at == event.TInvalid:
 		return nil, typeErr("%s compares %s with %s", op, l.Type(), r.Type())

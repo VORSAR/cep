@@ -123,7 +123,7 @@ var builtins = []Descriptor{
 }
 
 func buildCoalesce(args []Expr, _ model.Expr) (Expr, error) {
-	at := common(args[0].Type(), args[1].Type())
+	at := commonType(args[0].Type(), args[1].Type())
 	if at == event.TInvalid {
 		return nil, typeErr("coalesce needs both arguments of one type, got %s and %s", args[0].Type(), args[1].Type())
 	}
@@ -136,7 +136,7 @@ func buildExtreme(max bool) func([]Expr, model.Expr) (Expr, error) {
 		name = "maximum"
 	}
 	return func(args []Expr, _ model.Expr) (Expr, error) {
-		at := common(args[0].Type(), args[1].Type())
+		at := commonType(args[0].Type(), args[1].Type())
 		switch at {
 		case event.TInt, event.TFloat, event.TTimestamp, event.TDuration:
 			return &extreme{x: args[0], y: args[1], typ: at, max: max}, nil
@@ -184,7 +184,7 @@ func buildIfThenElse(args []Expr, _ model.Expr) (Expr, error) {
 	if args[0].Type() != event.TBool {
 		return nil, typeErr("ifThenElse needs a boolean condition, got %s", args[0].Type())
 	}
-	at := common(args[1].Type(), args[2].Type())
+	at := commonType(args[1].Type(), args[2].Type())
 	if at == event.TInvalid {
 		return nil, typeErr("ifThenElse needs both branches of one type, got %s and %s", args[1].Type(), args[2].Type())
 	}

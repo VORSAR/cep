@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "commit": "refactor(expr): at -> placeErrorAt, common -> commonType (G5-105, G5-106)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr",
+      "object": "common",
+      "to": "commonType"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr",
+      "object": "at",
+      "to": "placeErrorAt"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "from": "at(nameErr",
+      "to": "placeErrorAt(nameErr",
+      "line": 15
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "from": "at(nameErr",
+      "to": "placeErrorAt(nameErr",
+      "line": 24
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "from": "at(nameErr",
+      "to": "placeErrorAt(nameErr",
+      "line": 15
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "from": "at(nameErr",
+      "to": "placeErrorAt(nameErr",
+      "line": 24
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "from": "// at places",
+      "to": "// placeErrorAt places"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "from": "// at places",
+      "to": "// placeErrorAt places"
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/expr/registry.go",
+      "line": 50,
+      "index": 0,
+      "text": "\"at least %d argument(s)\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 269,
+      "index": 0,
+      "text": "\"chain needs at least one\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 311,
+      "index": 0,
+      "text": "\"math:round half-up at 0.5\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 312,
+      "index": 0,
+      "text": "\"math:round half-up at 1.5\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 313,
+      "index": 0,
+      "text": "\"math:round half-up at -0.5\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 314,
+      "index": 0,
+      "text": "\"math:round half-up at -1.5\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 183,
+      "index": 0,
+      "text": "\"no snapshots at all\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 266,
+      "index": 0,
+      "text": "\"a type error at the comparison\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 267,
+      "index": 0,
+      "text": "\"an unknown attribute at itself, not its parent\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 269,
+      "index": 0,
+      "text": "\"an unknown table at the table's name\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 288,
+      "index": 0,
+      "text": "\"got %s at %d:%d name %q what %q\""
+    },
+    {
+      "file": "internal/expr/overflow_test.go",
+      "line": 168,
+      "index": 0,
+      "text": "\"Build: %v (an overflow is an expression error at evaluation, counted for the rule, not a deploy error)\""
+    },
+    {
+      "file": "internal/expr/s3_2c_breakit_test.go",
+      "line": 147,
+      "index": 0,
+      "text": "\"(i + j) - j at MaxInt64 + 1 (the wrap undone by the outer -)\""
+    },
+    {
+      "file": "internal/expr/s3_2c_breakit_test.go",
+      "line": 153,
+      "index": 0,
+      "text": "\"-(-i) at MinInt64\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 3,
+      "context": ")\"}, nil⏎ }⏎ ⏎ // at places err at line:col.⏎diff --git a/intern"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 3,
+      "context": ")\"}, nil⏎ }⏎ ⏎ // at places err at line:col.⏎diff --git a/intern"
+    }
+  ],
+  "scan": [
+    "gate/nets.json"
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
