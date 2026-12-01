@@ -19,7 +19,7 @@ import (
 	"github.com/vorsar/cep/internal/parser"
 )
 
-type report struct {
+type fileReport struct {
 	File    string   `json:"file"`
 	Verdict string   `json:"verdict"`
 	Code    string   `json:"code,omitempty"`
@@ -47,8 +47,8 @@ func run(paths []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func judge(path, src string) report {
-	r := report{File: path, Shapes: []string{}}
+func judge(path, src string) fileReport {
+	r := fileReport{File: path, Shapes: []string{}}
 	res, err := parser.Parse(path, src)
 	if err != nil {
 		r.Verdict = "reject"
@@ -103,21 +103,21 @@ func bodyShapes(out []string, body model.Body) []string {
 	case model.BodyPattern:
 		for _, el := range body.Pattern.Elements {
 			for _, step := range el.Steps {
-				out = filtered(out, step.Source)
+				out = appendFilterShape(out, step.Source)
 			}
 			if el.Kind == model.ElemAbsence {
-				out = filtered(out, el.Absence)
+				out = appendFilterShape(out, el.Absence)
 			}
 		}
 	case model.BodyWindow:
-		out = filtered(out, body.Window.Source)
+		out = appendFilterShape(out, body.Window.Source)
 	default:
-		out = filtered(out, body.Source)
+		out = appendFilterShape(out, body.Source)
 	}
 	return out
 }
 
-func filtered(out []string, s model.Source) []string {
+func appendFilterShape(out []string, s model.Source) []string {
 	if s.Filter.Kind == "" {
 		return out
 	}
@@ -135,7 +135,7 @@ func shape(e model.Expr) string {
 	case model.ExprAnd, model.ExprOr, model.ExprCompare, model.ExprArith:
 		return binaryShape(e)
 	case model.ExprText:
-		return "(text " + e.Op + " " + shape(e.Args[0]) + " " + operand(e.Operand) + ")"
+		return "(text " + e.Op + " " + shape(e.Args[0]) + " " + textOperandShape(e.Operand) + ")"
 	}
 	return "?" + string(e.Kind)
 }
@@ -144,9 +144,9 @@ func shape(e model.Expr) string {
 func leafShape(e model.Expr) string {
 	switch {
 	case e.Kind == model.ExprRaw:
-		return "(raw " + leaf(e.Qualifier) + ")"
+		return "(raw " + qualifierShape(e.Qualifier) + ")"
 	case e.Kind == model.ExprAttr:
-		return leaf(e.Qualifier)
+		return qualifierShape(e.Qualifier)
 	case e.Lit.Kind == model.LitParam:
 		return "param"
 	}
@@ -204,14 +204,14 @@ func binaryShape(e model.Expr) string {
 	return "(" + head + " " + shape(e.Args[0]) + " " + shape(e.Args[1]) + ")"
 }
 
-func leaf(qualifier string) string {
+func qualifierShape(qualifier string) string {
 	if qualifier != "" {
 		return "qualified"
 	}
 	return "name"
 }
 
-func operand(o model.TextOperand) string {
+func textOperandShape(o model.TextOperand) string {
 	switch {
 	case o.Param != "":
 		return "param"
