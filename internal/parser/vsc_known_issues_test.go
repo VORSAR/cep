@@ -24,7 +24,7 @@ func vscRule(filter, sel string) string {
 func vscTokens(res *Result) []string {
 	out := make([]string, 0, len(res.Tokens))
 	for _, tok := range res.Tokens {
-		out = append(out, typeName(tok.Type)+":"+tok.Value)
+		out = append(out, tokenTypeName(tok.Type)+":"+tok.Value)
 	}
 	return out
 }

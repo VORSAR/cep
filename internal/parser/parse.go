@@ -59,31 +59,31 @@ var filterGrammar = participle.MustBuild[Expr](
 func Parse(name, src string) (*Result, error) {
 	src = strings.TrimPrefix(src, "\xEF\xBB\xBF")
 	if at := invalidUTF8(src); at.Line > 0 { // SPEC §2.1: source is UTF-8 (the S3.3-2 break-it's Q-L5)
-		return nil, mk(name, "E-SYN-001", at, "the source is not UTF-8: this byte starts no character")
+		return nil, newError(name, "E-SYN-001", at, "the source is not UTF-8: this byte starts no character")
 	}
-	code, trivia, err := lexAll(name, src)
+	tokens, trivia, err := lexAll(name, src)
 	if err != nil {
 		return nil, lexError(name, src, err)
 	}
-	if len(code) == 0 {
-		return nil, mk(name, "E-PRAG-001", Position{Line: 1, Column: 1}, "the file holds no statement")
+	if len(tokens) == 0 {
+		return nil, newError(name, "E-PRAG-001", Position{Line: 1, Column: 1}, "the file holds no statement")
 	}
-	peek, err := lexer.Upgrade(&sliceLexer{toks: code})
+	peek, err := lexer.Upgrade(&sliceLexer{toks: tokens})
 	if err != nil {
 		return nil, lexError(name, src, err)
 	}
 	tree, err := grammar.ParseFromLexer(peek)
 	if err != nil {
-		return nil, parseError(name, code, err)
+		return nil, parseError(name, tokens, err)
 	}
 	app, lerr := lower(tree)
 	if lerr != nil {
-		return nil, mk(name, lerr.code, lerr.pos, lerr.msg)
+		return nil, newError(name, lerr.code, lerr.pos, lerr.msg)
 	}
-	return &Result{App: app, Tokens: code, Trivia: trivia}, nil
+	return &Result{App: app, Tokens: tokens, Trivia: trivia}, nil
 }
 
-func mk(name, code string, pos Position, msg string) *Error {
+func newError(name, code string, pos Position, msg string) *Error {
 	return &Error{Name: name, Code: code, Line: pos.Line, Col: pos.Column, Msg: msg, Fix: fixes[code]}
 }
 
@@ -91,7 +91,7 @@ func mk(name, code string, pos Position, msg string) *Error {
 func lexError(name, src string, err error) *Error {
 	var perr participle.Error
 	if !errors.As(err, &perr) {
-		return mk(name, "E-SYN-001", Position{Line: 1, Column: 1}, err.Error())
+		return newError(name, "E-SYN-001", Position{Line: 1, Column: 1}, err.Error())
 	}
 	pos := perr.Position()
 	lines := strings.Split(src, "\n")
@@ -100,16 +100,16 @@ func lexError(name, src string, err error) *Error {
 		if pos.Column-1 < len(runes) {
 			switch runes[pos.Column-1] {
 			case '\'':
-				return mk(name, "E-STR-001", pos, "a single-quoted string does not end on its line")
+				return newError(name, "E-STR-001", pos, "a single-quoted string does not end on its line")
 			case '"':
-				return mk(name, "E-STR-001", pos, "a double-quoted string does not end on its line")
+				return newError(name, "E-STR-001", pos, "a double-quoted string does not end on its line")
 			case '`':
-				return mk(name, "E-SYN-001", pos, "a backticked name starts with an ASCII letter or `_`, holds only "+
+				return newError(name, "E-SYN-001", pos, "a backticked name starts with an ASCII letter or `_`, holds only "+
 					"ASCII letters, digits, `_`, `-`, `.` and spaces, and closes on its line")
 			}
 		}
 	}
-	return mk(name, "E-SYN-001", pos, ruleWords(perr))
+	return newError(name, "E-SYN-001", pos, ruleWords(perr))
 }
 
 // invalidUTF8 is the position of src's first byte that starts no UTF-8 character (its line, and its column in

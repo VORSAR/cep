@@ -15,7 +15,7 @@ import (
 func parseError(name string, toks []Token, err error) *Error {
 	var perr participle.Error
 	if !errors.As(err, &perr) {
-		return mk(name, "E-SYN-001", Position{Line: 1, Column: 1}, err.Error())
+		return newError(name, "E-SYN-001", Position{Line: 1, Column: 1}, err.Error())
 	}
 	s := newFailSite(toks, perr)
 	if inner := s.filterError(); inner != nil {
@@ -30,7 +30,7 @@ func parseError(name string, toks []Token, err error) *Error {
 	if e := s.bareDurationMistake(name); e != nil {
 		return e
 	}
-	return mk(name, "E-SYN-001", s.tok(s.at).Pos, ruleWords(perr))
+	return newError(name, "E-SYN-001", s.tok(s.at).Pos, ruleWords(perr))
 }
 
 // failSite is where participle stopped: the code tokens, the index of the one it refused (len(toks) at the end of
@@ -66,8 +66,9 @@ func (s *failSite) tok(i int) Token {
 // expects reports whether participle's message expects what first (expectsName).
 func (s *failSite) expects(what string) bool { return expectsName(s.msg, what) }
 
-// later reports whether a keyword appears later in this statement. Then a clause is out of order, not missing.
-func (s *failSite) later(word string) bool {
+// isLaterInStatement reports whether a keyword appears later in this statement. Then a clause is out of order, not
+// missing.
+func (s *failSite) isLaterInStatement(word string) bool {
 	for i := s.at; i < len(s.toks) && s.toks[i].Value != ";"; i++ {
 		if s.toks[i].Value == word {
 			return true
@@ -122,14 +123,14 @@ func (s *failSite) tokenMistake(name string) *Error {
 // startMistake is a comment that never closes, a file that does not start with the pragma, or a reserved word.
 func (s *failSite) startMistake(name string) *Error {
 	cur := s.tok(s.at)
-	kind := typeName(cur.Type)
+	kind := tokenTypeName(cur.Type)
 	switch {
 	case kind == "BadComment":
-		return mk(name, "E-CMT-001", cur.Pos, "the block comment never closes")
+		return newError(name, "E-CMT-001", cur.Pos, "the block comment never closes")
 	case s.at == 0:
-		return mk(name, "E-PRAG-001", cur.Pos, "the file does not start with the version pragma")
+		return newError(name, "E-PRAG-001", cur.Pos, "the file does not start with the version pragma")
 	case kind == "Keyword" && reservedFuture[cur.Value]:
-		return mk(name, "E-RES-001", cur.Pos, cur.Value+" is reserved for a later version")
+		return newError(name, "E-RES-001", cur.Pos, cur.Value+" is reserved for a later version")
 	}
 	return nil
 }
@@ -145,12 +146,12 @@ func (s *failSite) arrowMistake(name string) *Error {
 	// owner's wording (decision 2 of "S1.1c-3's design, after the reviews"); a `->` with no step after it is too
 	// (F5, decision 4), `-> and` with no not among them (decision 3 of "S1.1c-3's review and break-it").
 	case next.Value == "and" && s.tok(s.at+2).Value == "not":
-		return mk(name, "E-PAT-005", next.Pos, "an absence follows its step directly: drop the -> before and not")
+		return newError(name, "E-PAT-005", next.Pos, "an absence follows its step directly: drop the -> before and not")
 	case next.Value == "not":
-		return mk(name, "E-PAT-005", next.Pos,
+		return newError(name, "E-PAT-005", next.Pos,
 			"an absence is written and not, straight after its step: write and not instead of -> not")
 	case endsTheChain(next):
-		return mk(name, "E-PAT-005", next.Pos, "a step must follow ->")
+		return newError(name, "E-PAT-005", next.Pos, "a step must follow ->")
 	}
 	return nil
 }
@@ -158,17 +159,17 @@ func (s *failSite) arrowMistake(name string) *Error {
 // nameMistake is a keyword where a name goes, a keyword not in lowercase, or a name another language uses.
 func (s *failSite) nameMistake(name string) *Error {
 	cur := s.tok(s.at)
-	kind := typeName(cur.Type)
+	kind := tokenTypeName(cur.Type)
 	switch {
 	case (kind == "Keyword" || kind == "MixedKeyword") && s.expects("(<ident>"):
-		return mk(name, "E-KW-001", cur.Pos, cur.Value+" is a reserved word, so it cannot be a name")
+		return newError(name, "E-KW-001", cur.Pos, cur.Value+" is a reserved word, so it cannot be a name")
 	case kind == "MixedKeyword":
-		return mk(name, "E-KW-002", cur.Pos, "keywords are lowercase: write "+strings.ToLower(cur.Value))
+		return newError(name, "E-KW-002", cur.Pos, "keywords are lowercase: write "+strings.ToLower(cur.Value))
 	case kind == "Ident" && synonyms[cur.Value] != "":
-		return mk(name, "E-SYN-001", cur.Pos,
+		return newError(name, "E-SYN-001", cur.Pos,
 			cur.Value+" is not a construct of this language; the canonical form is "+synonyms[cur.Value])
 	case kind == "Ident" && unsuffixed[cur.Value]:
-		return mk(name, "E-TXT-001", cur.Pos, cur.Value+" has no case mode")
+		return newError(name, "E-TXT-001", cur.Pos, cur.Value+" has no case mode")
 	}
 	return nil
 }
@@ -177,14 +178,14 @@ func (s *failSite) nameMistake(name string) *Error {
 func (s *failSite) operatorMistake(name string) *Error {
 	cur, prev, prev2 := s.tok(s.at), s.tok(s.at-1), s.tok(s.at-2)
 	switch {
-	case cur.Value == "=" && prev2.Value == "from" && typeName(prev.Type) == "Ident":
-		return mk(name, "E-PAT-003", cur.Pos, "the pattern has no restart marker")
+	case cur.Value == "=" && prev2.Value == "from" && tokenTypeName(prev.Type) == "Ident":
+		return newError(name, "E-PAT-003", cur.Pos, "the pattern has no restart marker")
 	case cur.Value == "=":
-		return mk(name, "E-SYN-002", cur.Pos, "= is not an operator here")
+		return newError(name, "E-SYN-002", cur.Pos, "= is not an operator here")
 	case cur.Value == "(" && prev.Value == "in":
-		return mk(name, "E-SYN-003", cur.Pos, "in takes a table name, not a list")
+		return newError(name, "E-SYN-003", cur.Pos, "in takes a table name, not a list")
 	case cur.Value == "*" && prev.Value == "select":
-		return mk(name, "E-SYN-004", cur.Pos, "select * is not allowed")
+		return newError(name, "E-SYN-004", cur.Pos, "select * is not allowed")
 	}
 	return nil
 }
@@ -194,9 +195,9 @@ func (s *failSite) missingPartMistake(name string) *Error {
 	cur, prev, prev2 := s.tok(s.at), s.tok(s.at-1), s.tok(s.at-2)
 	switch {
 	case cur.Value == "and" && s.expects("PosElem"):
-		return mk(name, "E-PAT-005", cur.Pos, "the pattern has no positive step")
-	case cur.Value == ")" && typeName(prev.Type) == "String" && prev2.Value == "(":
-		return mk(name, "E-WIN-001", cur.Pos, "cron needs its timezone")
+		return newError(name, "E-PAT-005", cur.Pos, "the pattern has no positive step")
+	case cur.Value == ")" && tokenTypeName(prev.Type) == "String" && prev2.Value == "(":
+		return newError(name, "E-WIN-001", cur.Pos, "cron needs its timezone")
 	}
 	return nil
 }
@@ -204,12 +205,12 @@ func (s *failSite) missingPartMistake(name string) *Error {
 // boundMistake is a number where a duration goes, or an absence with no bound.
 func (s *failSite) boundMistake(name string) *Error {
 	cur := s.tok(s.at)
-	kind := typeName(cur.Type)
+	kind := tokenTypeName(cur.Type)
 	switch {
 	case kind == "Number" && (s.expects("DurationOrParam") || s.expects("Duration")):
-		return mk(name, "E-DUR-001", cur.Pos, cur.Value+" has no unit")
+		return newError(name, "E-DUR-001", cur.Pos, cur.Value+" has no unit")
 	case s.expects(`"for"`) || s.expects("ForBound"):
-		return mk(name, "E-PAT-004", cur.Pos, "the absence has no bound")
+		return newError(name, "E-PAT-004", cur.Pos, "the absence has no bound")
 	}
 	return nil
 }
@@ -220,10 +221,10 @@ func (s *failSite) missingClause(name string) *Error {
 	cur := s.tok(s.at)
 	for _, c := range clauseStart {
 		if s.expects(`"` + c.word + `"`) {
-			if s.later(c.word) {
-				return mk(name, "E-ORD-001", cur.Pos, "clauses are out of order: "+c.word+" comes before "+cur.Value)
+			if s.isLaterInStatement(c.word) {
+				return newError(name, "E-ORD-001", cur.Pos, "clauses are out of order: "+c.word+" comes before "+cur.Value)
 			}
-			return mk(name, c.code, cur.Pos, "the "+c.word+" clause is missing")
+			return newError(name, c.code, cur.Pos, "the "+c.word+" clause is missing")
 		}
 	}
 	return nil
@@ -235,7 +236,7 @@ func (s *failSite) bareDurationMistake(name string) *Error {
 	cur := s.tok(s.at)
 	if abandonedClause[cur.Value] {
 		if i := bareDuration(s.toks, s.at); i >= 0 && unitMends(s.toks, i) {
-			return mk(name, "E-DUR-001", s.toks[i].Pos, s.toks[i].Value+" has no unit")
+			return newError(name, "E-DUR-001", s.toks[i].Pos, s.toks[i].Value+" has no unit")
 		}
 	}
 	return nil
@@ -244,7 +245,7 @@ func (s *failSite) bareDurationMistake(name string) *Error {
 // endsTheChain reports whether t, the token after a `->`, ends the chain instead of beginning a step: another `->`,
 // the end of the statement, or a keyword, and included (F5; decision 3 of "S1.1c-3's review and break-it").
 func endsTheChain(t Token) bool {
-	return t.Value == "->" || t.Value == ";" || t.EOF() || typeName(t.Type) == "Keyword"
+	return t.Value == "->" || t.Value == ";" || t.EOF() || tokenTypeName(t.Type) == "Keyword"
 }
 
 // abandonedClause are the first words of the optional clauses whose duration slot F3 reads: participle backs out of
@@ -280,7 +281,7 @@ func unitMends(toks []Token, i int) bool {
 // participle stopped before the clause (F3, decision 3 of "S1.1c-3's design, after the reviews"); -1 if none.
 func bareDuration(toks []Token, at int) int {
 	for i := at; i < len(toks) && toks[i].Value != ";"; i++ {
-		if typeName(toks[i].Type) == "Number" && units[tokenValue(toks, i+1)] == 0 && inDurationSlot(toks, i) {
+		if tokenTypeName(toks[i].Type) == "Number" && units[tokenValue(toks, i+1)] == 0 && inDurationSlot(toks, i) {
 			return i
 		}
 	}

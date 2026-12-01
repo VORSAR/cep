@@ -24,31 +24,31 @@ var literalGrammar = participle.MustBuild[SignedLiteral](
 // (design s3-3-1 §3.3). The error, if any, is a *Error named "literal".
 func ParseLiteral(text string) (model.Literal, error) {
 	const name = "literal"
-	code, _, err := lexAll(name, text)
+	tokens, _, err := lexAll(name, text)
 	if err != nil {
 		e := lexError(name, text, err)
 		if e.Code == "E-SYN-001" {
 			// a backtick or any other character the lexer refuses: still one literal's text, never a name's form
-			return model.Literal{}, mk(name, "E-SYN-001", Position{Line: e.Line, Column: e.Col}, notALiteral(text))
+			return model.Literal{}, newError(name, "E-SYN-001", Position{Line: e.Line, Column: e.Col}, notALiteral(text))
 		}
 		return model.Literal{}, e
 	}
-	if len(code) == 0 {
-		return model.Literal{}, mk(name, "E-SYN-001", Position{Line: 1, Column: 1}, "the text holds no literal")
+	if len(tokens) == 0 {
+		return model.Literal{}, newError(name, "E-SYN-001", Position{Line: 1, Column: 1}, "the text holds no literal")
 	}
-	peek, err := lexer.Upgrade(&sliceLexer{toks: code})
+	peek, err := lexer.Upgrade(&sliceLexer{toks: tokens})
 	if err != nil {
 		return model.Literal{}, lexError(name, text, err)
 	}
 	tree, err := literalGrammar.ParseFromLexer(peek)
 	if err != nil {
 		// a file's error mapping would speak of the version pragma; an override is one literal (break-it S5)
-		return model.Literal{}, mk(name, "E-SYN-001", code[0].Pos, notALiteral(text))
+		return model.Literal{}, newError(name, "E-SYN-001", tokens[0].Pos, notALiteral(text))
 	}
 	l := &lowerer{}
 	lit := l.signedLiteral(tree)
 	if l.err != nil {
-		return model.Literal{}, mk(name, l.err.code, l.err.pos, l.err.msg)
+		return model.Literal{}, newError(name, l.err.code, l.err.pos, l.err.msg)
 	}
 	return lit, nil
 }
@@ -69,9 +69,9 @@ func (l *lowerer) signedLiteral(s *SignedLiteral) model.Literal {
 	return l.literal(s.Literal)
 }
 
-// minIntDigits says text is an integer literal that fits int64 only with a minus sign before it: the smallest int's
-// digits (SPEC rev 6 §2.4; owner, 2026-11-07). Unary minus over any other number keeps its form.
-func minIntDigits(text string) bool {
+// isMinInt64Magnitude says text is an integer literal that fits int64 only with a minus sign before it: the smallest
+// int's digits (SPEC rev 6 §2.4; owner, 2026-11-07). Unary minus over any other number keeps its form.
+func isMinInt64Magnitude(text string) bool {
 	if text == "" || strings.ContainsAny(text, ".eE") {
 		return false
 	}
@@ -157,9 +157,9 @@ func (l *lowerer) durationOrParam(d *DurationOrParam) model.DurationOrParam {
 		return model.DurationOrParam{}
 	}
 	if d.Param != "" {
-		return model.DurationOrParam{Param: paramName(d.Param), Pos: pos(d.Pos)}
+		return model.DurationOrParam{Param: paramName(d.Param), Pos: modelPos(d.Pos)}
 	}
-	return model.DurationOrParam{Ms: l.duration(d.Duration), Pos: pos(d.Pos)}
+	return model.DurationOrParam{Ms: l.duration(d.Duration), Pos: modelPos(d.Pos)}
 }
 
 func (l *lowerer) timestamp(quoted string, pos Position) int64 {

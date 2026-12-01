@@ -1,0 +1,543 @@
+{
+  "schema": 1,
+  "commit": "refactor(parser): code -> tokens, name -> unquoteName, pos -> modelPos, mk -> newError, three predicates and tokenTypeName (G5-108, G5-109, G5-110, G5-111, G5-112, G5-113)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "lexAll#code",
+      "to": "tokens"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "Parse#code",
+      "to": "tokens"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "ParseLiteral#code",
+      "to": "tokens"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "joinPragma#code",
+      "to": "tokens"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pragmaLead#code",
+      "to": "tokens"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pragmaID#code",
+      "to": "tokens"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pragmaRest#code",
+      "to": "tokens"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "name",
+      "to": "unquoteName"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pos",
+      "to": "modelPos"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "mk",
+      "to": "newError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "failSite.later",
+      "to": "isLaterInStatement"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "typeName",
+      "to": "tokenTypeName"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "minIntDigits",
+      "to": "isMinInt64Magnitude"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-a",
+      "field": "find",
+      "from": "mk(",
+      "to": "newError("
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-b",
+      "field": "find",
+      "from": "mk(",
+      "to": "newError("
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "PR3Q-21",
+      "field": "find",
+      "from": "mk(",
+      "to": "newError("
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "PR3Q-21",
+      "field": "replace",
+      "from": "mk(",
+      "to": "newError("
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/parser/errors.go",
+      "line": 94,
+      "index": 0,
+      "text": "\"an annotation item, <name> = <literal> or a nested annotation\""
+    },
+    {
+      "file": "internal/parser/errors.go",
+      "line": 95,
+      "index": 0,
+      "text": "\"an annotation, @<name>(…)\""
+    },
+    {
+      "file": "internal/parser/errors.go",
+      "line": 119,
+      "index": 0,
+      "text": "\"a name\""
+    },
+    {
+      "file": "internal/parser/errors.go",
+      "line": 138,
+      "index": 0,
+      "text": "\"a step, <name> = <Stream>\""
+    },
+    {
+      "file": "internal/parser/parse.go",
+      "line": 107,
+      "index": 0,
+      "text": "\"a backticked name starts with an ASCII letter or `_`, holds only \""
+    },
+    {
+      "file": "internal/parser/parseerror.go",
+      "line": 164,
+      "index": 0,
+      "text": "\" is a reserved word, so it cannot be a name\""
+    },
+    {
+      "file": "internal/parser/parseerror.go",
+      "line": 185,
+      "index": 0,
+      "text": "\"in takes a table name, not a list\""
+    },
+    {
+      "file": "internal/parser/rulewords.go",
+      "line": 38,
+      "index": 0,
+      "text": "\"a name\""
+    },
+    {
+      "file": "internal/parser/rulewords.go",
+      "line": 38,
+      "index": 1,
+      "text": "\"a name\""
+    },
+    {
+      "file": "internal/parser/bareduration_test.go",
+      "line": 25,
+      "index": 0,
+      "text": "\"a name after bounded\""
+    },
+    {
+      "file": "internal/parser/breakit_s11c3_test.go",
+      "line": 59,
+      "index": 0,
+      "text": "\"the design refuses HTML blocks by name: %q\""
+    },
+    {
+      "file": "internal/parser/firstexpected_test.go",
+      "line": 15,
+      "index": 0,
+      "text": "\"a name\""
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 330,
+      "index": 0,
+      "text": "\"an unknown name\""
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 291,
+      "index": 0,
+      "text": "\"<name>\""
+    },
+    {
+      "file": "internal/parser/joinpragma_test.go",
+      "line": 79,
+      "index": 0,
+      "text": "\"a name after the rest\""
+    },
+    {
+      "file": "internal/parser/joinpragma_test.go",
+      "line": 82,
+      "index": 0,
+      "text": "\"a space before the name\""
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 113,
+      "index": 0,
+      "text": "\"E-KW-001/rule name\""
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 114,
+      "index": 0,
+      "text": "\"select is a reserved word, so it cannot be a name\""
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 142,
+      "index": 0,
+      "text": "\"in takes a table name, not a list\""
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 228,
+      "index": 0,
+      "text": "\"lexError E-SYN-001/backticked name\""
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 229,
+      "index": 0,
+      "text": "\"a backticked name starts with an ASCII letter or `_`, holds only ASCII letters, digits, `_`, `-`, `.` and spaces, and closes on its line\""
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 390,
+      "index": 0,
+      "text": "\"the message %q: want it to name the ] (unexpected token \\\"]\\\"), not <EOF>\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 27,
+      "index": 0,
+      "text": "`unexpected token \"]\"; expected a name`"
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 40,
+      "index": 0,
+      "text": "\":172/:184 a keyword where a name goes\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 41,
+      "index": 0,
+      "text": "\"select is a reserved word, so it cannot be a name\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 64,
+      "index": 0,
+      "text": "\":184/:205 a number where a name goes\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 65,
+      "index": 0,
+      "text": "`unexpected token \"5\"; expected a name`"
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 66,
+      "index": 0,
+      "text": "\":184 a mixed-case keyword where a name goes\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 67,
+      "index": 0,
+      "text": "\"SELECT is a reserved word, so it cannot be a name\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 71,
+      "index": 0,
+      "text": "\":191 a name that is neither\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 80,
+      "index": 0,
+      "text": "\":193 a name after from <name>\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 84,
+      "index": 0,
+      "text": "\"in takes a table name, not a list\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 86,
+      "index": 0,
+      "text": "`unexpected token \"5\"; expected a name`"
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 93,
+      "index": 0,
+      "text": "`unexpected token \")\"; expected a name`"
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 95,
+      "index": 0,
+      "text": "`unexpected token \"*\"; expected a name`"
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 110,
+      "index": 0,
+      "text": "\":203 ) after ( <name>\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 115,
+      "index": 0,
+      "text": "\":205 a name where a duration goes\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 153,
+      "index": 0,
+      "text": "\"start/name: a mixed-case keyword at the start\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 154,
+      "index": 0,
+      "text": "\"start/name: a reserved word where a name goes\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 159,
+      "index": 0,
+      "text": "\"name/clause loop: a synonym where within goes\""
+    },
+    {
+      "file": "internal/parser/rulewords_test.go",
+      "line": 100,
+      "index": 0,
+      "text": "\"the longest name wins\""
+    },
+    {
+      "file": "internal/parser/rulewords_test.go",
+      "line": 109,
+      "index": 0,
+      "text": "\"a name that only begins like a type is not that type\""
+    },
+    {
+      "file": "internal/parser/rulewords_test.go",
+      "line": 123,
+      "index": 0,
+      "text": "`unexpected token \"<EOF>\"; expected a name`"
+    },
+    {
+      "file": "internal/parser/rulewords_test.go",
+      "line": 131,
+      "index": 0,
+      "text": "`lexer: invalid input text \"Step NameTok\" near a name`"
+    },
+    {
+      "file": "internal/parser/vsc_known_issues_test.go",
+      "line": 150,
+      "index": 0,
+      "text": "\"a backticked name starts with an ASCII letter or `_`\""
+    },
+    {
+      "file": "internal/parser/grouped_keys_test.go",
+      "line": 46,
+      "index": 0,
+      "text": "\"a three-part group with a backticked name\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-a",
+      "field": "find",
+      "index": 0,
+      "context": "return mk(name, \"E-SYN-001\", Position{Line"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-a",
+      "field": "replace",
+      "index": 0,
+      "context": "return &Error{Name: name, Code: \"E-SYN-001\", Line: 1"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-b",
+      "field": "find",
+      "index": 0,
+      "context": "return mk(name, \"E-SYN-001\", Position{Line"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-b",
+      "field": "replace",
+      "index": 0,
+      "context": "return &Error{Name: name, Code: \"E-SYN-001\", Line: 1"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "PR3Q-21",
+      "field": "find",
+      "index": 0,
+      "context": "return mk(name, \"E-SYN-001\", Position{Line"
+    },
+    {
+      "file": "gate/proofs/drivers/test_differential_swap.py",
+      "line": 17,
+      "index": 0,
+      "text": "\"(and (cmp > (arith + name (arith * name name)) name) (cmp > (arith - name name) (arith / param literal)))\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_differential_swap.py",
+      "line": 18,
+      "index": 0,
+      "text": "\"(and (cmp > (arith * (arith + name name) name) name) (cmp > (arith - name name) (arith / param literal)))\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_fuzz_parser_planted.py",
+      "line": 1,
+      "index": 0,
+      "text": "\"\"\"The fuzz-parser row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: every row\nwithout a planted proof gets one).\n\nA seed alone cannot fail a correct target, so the plant is a pair: a parser that panics on one input, and that input\ncommitted as a seed of FuzzParse under the package's testdata/fuzz/. `go test -fuzz` runs the seeds before it\nfuzzes, so the row fails at once, naming the fuzz file and the target, and keeps the input under crashers/. The\ntarget's own output must name the planted seed: a build failure would give the row the same reason.\n\nGATE_FUZZTIME is 3s (the row's default is 10m), so a plant that stopped failing costs seconds, not ten minutes.\n\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_fuzz_parser_planted.py",
+      "line": 19,
+      "index": 0,
+      "text": "\"func Parse(name, src string) (*Result, error) {\\n\""
+    },
+    {
+      "file": "internal/parser/parseerror.go",
+      "line": 132,
+      "index": 0,
+      "text": "\" is reserved for a later version\""
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 220,
+      "index": 0,
+      "text": "\"todo 'later'\""
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 111,
+      "index": 0,
+      "text": "\"group is reserved for a later version\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 31,
+      "index": 0,
+      "text": "\":160 the clause written later in the statement\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 39,
+      "index": 0,
+      "text": "\"group is reserved for a later version\""
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 155,
+      "index": 0,
+      "text": "\"group is reserved for a later version\""
+    },
+    {
+      "file": "internal/parser/lowering_test.go",
+      "line": 119,
+      "index": 0,
+      "text": "\"  todo 'later'\\n\""
+    },
+    {
+      "file": "internal/parser/breakit_s11c3_test.go",
+      "line": 75,
+      "index": 0,
+      "text": "\"indented code block\""
+    },
+    {
+      "file": "internal/parser/breakit_s11c3_test.go",
+      "line": 76,
+      "index": 0,
+      "text": "\"BK-S2: an indented code block %s is not refused (a wrong rule in it passes): %q -> %q\""
+    },
+    {
+      "file": "internal/parser/fixtext_test.go",
+      "line": 66,
+      "index": 0,
+      "text": "\"no [parse] code with a Fix line found in errors.md\""
+    },
+    {
+      "file": "internal/parser/fixtext_test.go",
+      "line": 75,
+      "index": 0,
+      "text": "\"%s has a fix here but is neither a [parse] code nor a lowering [static] code in the catalogue\""
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 121,
+      "index": 0,
+      "text": "\"(13) indented code block\""
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 599,
+      "index": 0,
+      "text": "\"HTML block: a code span inside it is not read; write the span outside the block\""
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 660,
+      "index": 0,
+      "text": "\"indented code block: fence it with a tag\""
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 1072,
+      "index": 0,
+      "text": "\"%s: %s: reason %q is not validator: <code> <pkg>.<Test>/<case>\""
+    },
+    {
+      "file": "internal/parser/fuzz_test.go",
+      "line": 40,
+      "index": 0,
+      "text": "\"an error without a code or position: %+v\""
+    }
+  ],
+  "scan": [
+    "gate/nets.json"
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+  ]
+}

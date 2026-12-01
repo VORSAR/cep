@@ -90,7 +90,7 @@ func classify(t lexer.Token, ident lexer.TokenType) lexer.Token {
 
 // lexAll lexes a whole source once and splits it: the tokens the parser sees, and the comments and whitespace as
 // positioned trivia (the printer's side table). Together they reproduce the source byte for byte.
-func lexAll(name, src string) (code, trivia []Token, err error) {
+func lexAll(name, src string) (tokens, trivia []Token, err error) {
 	inner, err := rules.Lex(name, strings.NewReader(src))
 	if err != nil {
 		return nil, nil, err
@@ -104,16 +104,16 @@ func lexAll(name, src string) (code, trivia []Token, err error) {
 			return nil, nil, err
 		}
 		if t.EOF() {
-			code, err = joinPragma(name, code)
+			tokens, err = joinPragma(name, tokens)
 			if err != nil {
 				return nil, nil, err
 			}
-			return code, trivia, nil
+			return tokens, trivia, nil
 		}
 		if t.Type == comment || t.Type == space {
 			trivia = append(trivia, t)
 		} else {
-			code = append(code, t)
+			tokens = append(tokens, t)
 		}
 	}
 }
@@ -124,19 +124,19 @@ func lexAll(name, src string) (code, trivia []Token, err error) {
 // nowhere else, so `risk/2.5` in an expression divides (VSC-F1). A number the lexer took past the version, as in
 // `cep/0.1e5`, is cut after the version and its rest lexed again, together with a name written straight after it
 // (`cep/0.1e5x`), so the parser refuses at the token a pragma rule would have left (`e5`, `e5x`), as lark does.
-func joinPragma(name string, code []Token) ([]Token, error) {
-	out := make([]Token, 0, len(code))
-	for i := 0; i < len(code); i++ {
-		out = append(out, code[i])
-		if !pragmaLead(code, i) {
+func joinPragma(name string, tokens []Token) ([]Token, error) {
+	out := make([]Token, 0, len(tokens))
+	for i := 0; i < len(tokens); i++ {
+		out = append(out, tokens[i])
+		if !pragmaLead(tokens, i) {
 			continue
 		}
-		text, joined, ok := pragmaID(code, i)
+		text, joined, ok := pragmaID(tokens, i)
 		if !ok {
 			continue
 		}
-		out = append(out, Token{Type: tokPragma, Value: joined, Pos: code[i+1].Pos})
-		rest, used, err := pragmaRest(name, code, i, text, joined)
+		out = append(out, Token{Type: tokPragma, Value: joined, Pos: tokens[i+1].Pos})
+		rest, used, err := pragmaRest(name, tokens, i, text, joined)
 		if err != nil {
 			return nil, err
 		}
@@ -146,21 +146,21 @@ func joinPragma(name string, code []Token) ([]Token, error) {
 	return out, nil
 }
 
-// pragmaLead reports whether code[i] is `language`, in any letter case, as a keyword with the three tokens of a
+// pragmaLead reports whether tokens[i] is `language`, in any letter case, as a keyword with the three tokens of a
 // pragma id after it.
-func pragmaLead(code []Token, i int) bool {
-	lead := code[i]
+func pragmaLead(tokens []Token, i int) bool {
+	lead := tokens[i]
 	return (lead.Type == tokKeyword || lead.Type == tokMixedKeyword) && strings.ToLower(lead.Value) == "language" &&
-		i+3 < len(code)
+		i+3 < len(tokens)
 }
 
-// pragmaID reads the three tokens after the lead at code[i]: a name or a keyword, a "/" and a number, each written
+// pragmaID reads the three tokens after the lead at tokens[i]: a name or a keyword, a "/" and a number, each written
 // straight after the last. It returns their text and the pragma id that text begins with; false when the tokens
 // are not that shape or their text does not begin with a pragma id.
-func pragmaID(code []Token, i int) (string, string, bool) {
+func pragmaID(tokens []Token, i int) (string, string, bool) {
 	symbols := rules.Symbols()
 	ident, punct, number := symbols["Ident"], symbols["Punct"], symbols["Number"]
-	id, slash, num := code[i+1], code[i+2], code[i+3]
+	id, slash, num := tokens[i+1], tokens[i+2], tokens[i+3]
 	if (id.Type != ident && id.Type != tokKeyword) || slash.Type != punct || slash.Value != "/" ||
 		num.Type != number || slash.Pos.Offset != id.Pos.Offset+len(id.Value) ||
 		num.Pos.Offset != slash.Pos.Offset+len(slash.Value) {
@@ -174,16 +174,16 @@ func pragmaID(code []Token, i int) (string, string, bool) {
 	return text, joined, true
 }
 
-// pragmaRest lexes again what the number at code[i+3] holds past the pragma id joined, the prefix of text, together
-// with a name written straight after the number, and returns those tokens and how many tokens after code[i] the
+// pragmaRest lexes again what the number at tokens[i+3] holds past the pragma id joined, the prefix of text, together
+// with a name written straight after the number, and returns those tokens and how many tokens after tokens[i] the
 // pragma used: 3, or 4 with that name.
-func pragmaRest(name string, code []Token, i int, text, joined string) ([]Token, int, error) {
-	ident, num := rules.Symbols()["Ident"], code[i+3]
+func pragmaRest(name string, tokens []Token, i int, text, joined string) ([]Token, int, error) {
+	ident, num := rules.Symbols()["Ident"], tokens[i+3]
 	used := 3
 	if rest := text[len(joined):]; rest != "" {
 		skip := len(num.Value) - len(rest)
-		if i+4 < len(code) {
-			if next := code[i+4]; (next.Type == ident || next.Type == tokKeyword || next.Type == tokMixedKeyword) &&
+		if i+4 < len(tokens) {
+			if next := tokens[i+4]; (next.Type == ident || next.Type == tokKeyword || next.Type == tokMixedKeyword) &&
 				next.Pos.Offset == num.Pos.Offset+len(num.Value) {
 				rest += next.Value
 				used = 4
@@ -249,7 +249,7 @@ func (s *sliceLexer) Next() (lexer.Token, error) {
 	return t, nil
 }
 
-func typeName(t lexer.TokenType) string {
+func tokenTypeName(t lexer.TokenType) string {
 	for name, v := range (definition{}).Symbols() {
 		if v == t {
 			return name
