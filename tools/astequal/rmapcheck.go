@@ -371,8 +371,8 @@ func (e lawEdit) namesNetField() bool { return e.hasNet && e.hasField && !e.hasP
 
 func (e lawEdit) namesPointer() bool { return e.hasPointer && !e.hasNet && !e.hasField }
 
-// editTarget is the refusal of an edit's file and of the keys that locate the edited string in it.
-func editTarget(e lawEdit) string {
+// editTargetRefusal is the refusal of an edit's file and of the keys that locate the edited string in it.
+func editTargetRefusal(e lawEdit) string {
 	nets := e.file == netsFile
 	switch {
 	case !slices.Contains(lawFiles, e.file):
@@ -388,7 +388,7 @@ func editTarget(e lawEdit) string {
 }
 
 func editRefusal(e lawEdit) string {
-	if msg := editTarget(e); msg != "" {
+	if msg := editTargetRefusal(e); msg != "" {
 		return msg
 	}
 	switch {
