@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): escapes' helpers, patterns and records get full names (G5-17, G5-18, G5-19, G5-21, G5-22)",
+  "py": [
+    {
+      "module": "gate.bench.escapes",
+      "object": "leaked",
+      "to": "leaked_param_name"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "declared",
+      "to": "declared_param_names"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_in",
+      "to": "_is_in_group"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_texts",
+      "to": "_group_heap_texts"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_LINE",
+      "to": "_DIAGNOSTIC_LINE"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_CAN",
+      "to": "_INLINE_DECISION"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_HEAP",
+      "to": "_HEAP_LINE"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_HEAP_IN",
+      "to": "_HEAP_LINE_IN_FUNCTION"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_LEAK",
+      "to": "_LEAK_LINE"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_LEAKED",
+      "to": "_LEAK_PARAM_NAME"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_NAMED",
+      "to": "_NAMED_PARAM"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_TARGET",
+      "to": "_PRINTED_FUNCTION_NAME"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "Parsed",
+      "to": "CompilerReport"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "Built",
+      "to": "PackageBuild"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "W0-4-0",
+      "field": "find",
+      "from": "_texts",
+      "to": "_group_heap_texts"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "W0-4-0",
+      "field": "replace",
+      "from": "_texts",
+      "to": "_group_heap_texts"
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/playback/expect_test.go",
+      "line": 163,
+      "index": 0,
+      "text": "\"block 2: %d stream-late; want 0 (block 1's watermark leaked)\""
+    },
+    {
+      "file": "gate/bench/escapes.py",
+      "line": 283,
+      "index": 0,
+      "text": "f\"{name} is declared with different parameters at {rev}: {seen}\""
+    }
+  ],
+  "checked": [
+    "docs/architecture/review/fool-premortem.md",
+    "docs/reviews/s1-1a-1-build-architecture.md",
+    "docs/reviews/s1-1a-design-qa.md",
+    "docs/reviews/s1-1a-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-2-design-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1a-2-plan-check.md",
+    "docs/sprints/s1-1c-6-record.md",
+    "docs/sprints/s3-2a-2-design.md",
+    "docs/sprints/s3-2b-2-design.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plants/W0-4.json",
+    ".claude/skills/architecture-designer/references/database-selection.md",
+    "docs/architecture/adr/ADR-0007-text-subsystem.md",
+    "docs/architecture/adr/ADR-0011-expression-evaluation.md",
+    "docs/architecture/research/siddhi-core-architecture.md",
+    "docs/development/DEVELOPMENT.md",
+    "docs/language/PRIOR-ART.md",
+    "docs/language/research/siddhi-surface.md",
+    "docs/language/research/text-operators-litreview.md",
+    "docs/product/00-product-brainstorm.md",
+    "docs/reviews/phase1-decomposition-qa.md",
+    "docs/reviews/s1-1c-3-design-qa.md",
+    "docs/reviews/s1-1c-5-plan-check-architecture.md",
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-7-plan-check-qa.md",
+    "docs/sprints/00-sprint-model.md",
+    "docs/sprints/s1-1c-11-record.md",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-design-cd2.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-record.md",
+    "docs/sprints/s1-1c-12-record.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}

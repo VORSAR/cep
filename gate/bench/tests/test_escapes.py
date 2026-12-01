@@ -356,25 +356,27 @@ func (*router) quiet(int, string) {}
 class Declarations(unittest.TestCase):
     def test_a_grouped_list(self):
         src = {"f.go": "package m\n\nfunc F(a, b int, c string) error {\n\treturn nil\n}\n"}
-        self.assertEqual(escapes.declared(src, "F", "r1"), ["a", "b", "c"])
+        self.assertEqual(escapes.declared_param_names(src, "F", "r1"), ["a", "b", "c"])
 
     def test_a_receiver_comes_first(self):
-        self.assertEqual(escapes.declared({"s.go": ROUTER_GO}, "Schema.Stream", "r1"), ["s"])
-        self.assertEqual(escapes.declared({"s.go": ROUTER_GO}, "(Schema).Stream", "r1"), ["s"])
-        self.assertEqual(escapes.declared({"s.go": ROUTER_GO}, "(*router).quiet", "r1"), [])
+        self.assertEqual(escapes.declared_param_names({"s.go": ROUTER_GO}, "Schema.Stream", "r1"), ["s"])
+        self.assertEqual(escapes.declared_param_names({"s.go": ROUTER_GO}, "(Schema).Stream", "r1"), ["s"])
+        self.assertEqual(escapes.declared_param_names({"s.go": ROUTER_GO}, "(*router).quiet", "r1"), [])
 
     def test_a_function_typed_parameter_and_a_variadic_one(self):
         src = {"f.go": "package m\n\nfunc Each(f func(int, string) error, _ bool, xs ...int) (n int, err error) {}\n"}
-        self.assertEqual(escapes.declared(src, "Each", "r1"), ["f", "_", "xs"])
+        self.assertEqual(escapes.declared_param_names(src, "Each", "r1"), ["f", "_", "xs"])
 
     def test_a_generic_function_and_a_generic_method(self):
         src = {"g.go": "package m\n\nfunc Map[T any, U comparable](xs []T, f func(T) U) []U { return nil }\n"}
-        self.assertEqual(escapes.declared(src, "Map", "r1"), ["xs", "f"])
-        self.assertEqual(escapes.declared({"l.go": ROUTER_GO}, "(*List[go.shape.int]).Push", "r1"), ["l", "v"])
+        self.assertEqual(escapes.declared_param_names(src, "Map", "r1"), ["xs", "f"])
+        self.assertEqual(
+            escapes.declared_param_names({"l.go": ROUTER_GO}, "(*List[go.shape.int]).Push", "r1"), ["l", "v"]
+        )
 
     def test_a_declaration_over_several_lines(self):
         self.assertEqual(
-            escapes.declared({"router.go": ROUTER_GO}, "(*router).broadcast", "r1"),
+            escapes.declared_param_names({"router.go": ROUTER_GO}, "(*router).broadcast", "r1"),
             ["rt", "a", "kind", "adv", "tables", "token", "stamp"],
         )
 
@@ -382,23 +384,23 @@ class Declarations(unittest.TestCase):
         # A comment and a string that read like a declaration are not one.
         src = {"f.go": "package m\n\n// func Missing(x int) {}\nvar s = `\nfunc Missing(y int) {`\n"}
         with self.assertRaises(escapes.Error) as caught:
-            escapes.declared(src, "Missing", "r1")
+            escapes.declared_param_names(src, "Missing", "r1")
         self.assertIn("Missing", str(caught.exception))
         self.assertIn("r1", str(caught.exception))
         with self.assertRaises(escapes.Error):
-            escapes.declared({"router.go": ROUTER_GO}, "(*Other).broadcast", "r1")
+            escapes.declared_param_names({"router.go": ROUTER_GO}, "(*Other).broadcast", "r1")
 
     def test_two_different_declarations_are_an_error(self):
         one = {"a_linux.go": "package m\n\nfunc F(a int) {}\n", "a_darwin.go": "package m\n\nfunc F(b int) {}\n"}
         with self.assertRaises(escapes.Error):
-            escapes.declared(one, "F", "r1")
+            escapes.declared_param_names(one, "F", "r1")
         same = {"a_linux.go": "package m\n\nfunc F(a int) {}\n", "a_darwin.go": "package m\n\nfunc F(a int) {}\n"}
-        self.assertEqual(escapes.declared(same, "F", "r1"), ["a"])
+        self.assertEqual(escapes.declared_param_names(same, "F", "r1"), ["a"])
 
     def test_a_leak_names_its_parameter(self):
-        self.assertEqual(escapes.leaked("leaking param: dst to result ~r0 level=0"), "dst")
-        self.assertEqual(escapes.leaked("leaking param content: rt"), "rt")
-        self.assertEqual(escapes.leaked("leaking param: m"), "m")
+        self.assertEqual(escapes.leaked_param_name("leaking param: dst to result ~r0 level=0"), "dst")
+        self.assertEqual(escapes.leaked_param_name("leaking param content: rt"), "rt")
+        self.assertEqual(escapes.leaked_param_name("leaking param: m"), "m")
 
 
 class Grouping(unittest.TestCase):
