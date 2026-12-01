@@ -491,13 +491,14 @@ def pin(
     counted: Mapping[str, tuple[Sequence[str], Sequence[str]]],
     teeth_targets: Collection[str],
     *,
-    red_rows: Mapping[str, Collection[str]] | None = None,
+    red_rows_by_proof: Mapping[str, Collection[str]] | None = None,
 ) -> list[str]:
     """The instrument pin's faults, each naming the row or instrument and the field; [] when the teeth hold.
 
-    `red_rows` maps a Python proof to the rows its red cases land on (`red_rows(source)`); a proof it does not name
-    lands on none, so a row instrument whose Python proofs hold no red case on its own row is red (check 7, BK-S7)."""
-    red_rows = red_rows or {}
+    `red_rows_by_proof` maps a Python proof to the rows its red cases land on (`red_rows(source)`); a proof it does
+    not name lands on none, so a row instrument whose Python proofs hold no red case on its own row is red (check 7,
+    BK-S7)."""
+    red_rows_by_proof = red_rows_by_proof or {}
     faults: list[str] = []
     by_row = {row.id: row for row in rows}
     row_instruments: dict[str, list[law.Instrument]] = {}
@@ -554,7 +555,7 @@ def pin(
         # 7. a row instrument's Python proofs hold a red case on its own row (BK-S7)
         if not inst.go_test and inst.proofs:
             py = [p.path for p in inst.proofs if p.path.endswith(".py")]
-            if not any(inst.row in red_rows.get(path, ()) for path in py):
+            if not any(inst.row in red_rows_by_proof.get(path, ()) for path in py):
                 faults.append(f"{where}: no Python proof holds a red case on row {inst.row}")
     return faults
 

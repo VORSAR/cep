@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): teeth.pin's red_rows_by_proof (G5-87)",
+  "py": [
+    {
+      "module": "gate.runner.teeth",
+      "object": "pin#red_rows",
+      "to": "red_rows_by_proof"
+    }
+  ]
+}

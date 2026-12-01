@@ -52,7 +52,9 @@ class Pin(unittest.TestCase):
         rows = registry.loads(json.dumps(self.registry))
         counted = {path: (c["cases"], c["faults"]) for path, c in self.world["counted"].items()}
         red_rows = {path: frozenset(c["red_rows"]) for path, c in self.world["counted"].items() if "red_rows" in c}
-        return teeth.pin(manifest, rows, frozenset(self.world["tracked"]), counted, self.teeth, red_rows=red_rows)
+        return teeth.pin(
+            manifest, rows, frozenset(self.world["tracked"]), counted, self.teeth, red_rows_by_proof=red_rows
+        )
 
     def assertNames(self, id: str) -> None:
         faults = self.pin()
@@ -332,7 +334,7 @@ class RealTree(unittest.TestCase):
                 if proof.path.endswith(".py"):
                     with open(os.path.join(repo, proof.path), encoding="utf-8") as f:
                         red_rows[proof.path] = teeth.red_rows(f.read())
-        self.assertEqual(teeth.pin(manifest, rows, tracked, counted, targets, red_rows=red_rows), [])
+        self.assertEqual(teeth.pin(manifest, rows, tracked, counted, targets, red_rows_by_proof=red_rows), [])
         self.assertGreaterEqual(len(manifest.instruments), len(rows))
         # CA-S1: every tracked driver no instrument names is held to the same strength rule.
         unnamed = teeth.unnamed_drivers(manifest, tracked)
