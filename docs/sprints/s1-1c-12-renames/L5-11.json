@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): suppressions' language_of (G5-63)",
+  "py": [
+    {
+      "module": "gate.runner.suppressions",
+      "object": "scoped",
+      "to": "language_of"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-2-design.md"
+  ]
+}

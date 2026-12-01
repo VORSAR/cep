@@ -238,7 +238,7 @@ def read_exemptions(files: list[str]) -> tuple[list[suppressions.Directive], lis
     processed = 0
     for path in files:
         processed += 1
-        if not suppressions.scoped(path):
+        if not suppressions.language_of(path):
             continue  # a side input (a list, ruff.toml): processed, its exemptions read below
         try:
             source = rows.read_text(path)
