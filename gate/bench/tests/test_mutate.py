@@ -352,7 +352,7 @@ class Base(unittest.TestCase):
         self.tmp = tmp.name
         self.repo = os.path.join(self.tmp, "repo")
         os.mkdir(self.repo)
-        self.env = {**os.environ, **support.GIT_ENV}
+        self.env = support.git_env()
         support.write(
             self.repo,
             {
@@ -1082,7 +1082,7 @@ def py_repo(case: unittest.TestCase) -> tuple[str, str, dict[str, str]]:
     case.addCleanup(tmp.cleanup)
     repo = os.path.join(tmp.name, "repo")
     os.mkdir(repo)
-    env = {**os.environ, **support.GIT_ENV}
+    env = support.git_env()
     support.write(
         repo,
         {
@@ -1858,7 +1858,7 @@ class PkgOf(unittest.TestCase):
     def test_entry_takes_its_derived_package_from_pkg_of(self):
         # One rule: entry's package is pkg_of's, so a second copy of the rule in entry cannot drift from it.
         with tempfile.TemporaryDirectory() as tmp:
-            env = {**os.environ, **support.GIT_ENV}
+            env = support.git_env()
             support.write(tmp, {"x/y.go": "package x\nconst A = 1\n", "root.go": "package w\nconst B = 1\n"})
             support.git(tmp, env, "init", "-q")
             support.git(tmp, env, "add", "-A")

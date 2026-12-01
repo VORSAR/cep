@@ -1249,6 +1249,18 @@ def _lookup(table: symtable.SymbolTable, name: str) -> symtable.Symbol | None:
         return None
 
 
+# Standard-library modules whose import runs code (prints, opens a browser or IDLE, runs the regression tests): a lookup
+# never imports them, nor any __main__ module (unittest.__main__ runs discovery and exits) (PR 1 review WA-1).
+STDLIB_RUNNING_ON_IMPORT = frozenset({"antigravity", "this", "idlelib", "turtledemo", "test"})
+
+
+def importable_stdlib(dotted: str) -> bool:
+    """Whether a lookup may import what a dotted name starts with: a standard-library module, none of
+    STDLIB_RUNNING_ON_IMPORT, and no __main__ part. The one list both lookups (members, base classes) read."""
+    parts = dotted.split(".")
+    return parts[0] in sys.stdlib_module_names and parts[0] not in STDLIB_RUNNING_ON_IMPORT and "__main__" not in parts
+
+
 def is_repo_module(index: dict[str, PyModule], name: str) -> bool:
     return name in index or any(m.startswith(name + ".") for m in index)
 

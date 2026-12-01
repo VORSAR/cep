@@ -415,7 +415,7 @@ class SharedOthersFixturesTest(unittest.TestCase):
             differ, refused = rename_others.compare_rule_t(path, before[path], after[path], rmap)
             return refused, differ, []
 
-        self._assert_cases("T", 13, judge)
+        self._assert_cases("T", 15, judge)
 
     def test_shared_others_fixtures_rule_n(self) -> None:
         """Rule N with the case's other files as the nets' sources and the mutants taken as equal."""

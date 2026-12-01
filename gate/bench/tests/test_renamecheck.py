@@ -5,6 +5,8 @@ message for every fixture."""
 import ast
 import keyword
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -707,3 +709,19 @@ class PyReferencesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FreshImportTest(unittest.TestCase):
+    """PR 1 review WA-3: the proof's modules import each other (renamecheck loads its rule modules inside compare; two
+    pairs import each other at the top); each must import first in a fresh interpreter, as a tool or a test loads it."""
+
+    def test_each_proof_module_imports_first(self) -> None:
+        modules = sorted(p.stem for p in (REPO / "gate" / "bench").glob("rename*.py")) + ["testlist"]
+        self.assertGreater(len(modules), 10)
+        for name in modules:
+            with self.subTest(module=name):
+                code = f"import sys; sys.path.insert(0, {str(REPO)!r}); import gate.bench.{name}"
+                result = subprocess.run(
+                    [sys.executable, "-I", "-B", "-c", code], capture_output=True, text=True, timeout=60, check=False
+                )
+                self.assertEqual(result.returncode, 0, result.stderr[-600:])

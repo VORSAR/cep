@@ -4,9 +4,11 @@ class-private extension), linked to its overrides; dataclass and NamedTuple fiel
 to a class; a parameter of a function used as a value (DA-12). Every expected line is written by hand from the note."""
 
 import ast
+import importlib
 import unittest
+from unittest import mock
 
-from gate.bench import rename_members, renamecheck
+from gate.bench import rename_lookups, rename_members, renamecheck
 
 MODULE = "gate.canary.members"
 PATH = "gate/canary/members.py"
@@ -918,3 +920,31 @@ class UntypedReceiverTest(unittest.TestCase):
         after = {WORK: work.replace("run_row", "start_row"), USE: other.replace("run_row", "start_row")}
         verdict = _compare({WORK: work, USE: other}, after, ("gate.pkg.work", "Row.run_row", "start_row"))
         self.assertEqual((verdict.refused, verdict.differ, verdict.renamed), ((), (), 1))
+
+
+class StdlibImportTest(unittest.TestCase):
+    """PR 1 review WA-1: a lookup imports the standard-library modules the tree names; a module whose import runs code
+    (a __main__ module, IDLE, turtledemo, the regression tests, the two jokes) is never imported - unittest.__main__
+    would run discovery and exit, idlelib.idle would open IDLE. Both lookups read one list."""
+
+    RUNS_CODE = (
+        "unittest.__main__",
+        "json.__main__",
+        "idlelib",
+        "idlelib.idle",
+        "turtledemo.__main__",
+        "test.autotest",
+        "antigravity",
+        "this",
+    )
+
+    def test_a_module_whose_import_runs_code_is_never_imported(self) -> None:
+        for name in self.RUNS_CODE:
+            with self.subTest(name=name), mock.patch.object(importlib, "import_module") as imported:
+                self.assertIsNone(rename_members._stdlib_module(name))
+                self.assertIsNone(rename_lookups._stdlib_object(name + ".Thing"))
+                self.assertEqual(imported.call_args_list, [])
+
+    def test_a_plain_module_is_still_read(self) -> None:
+        self.assertIsNotNone(rename_members._stdlib_module("threading"))
+        self.assertIsNotNone(rename_lookups._stdlib_object("threading.Thread"))

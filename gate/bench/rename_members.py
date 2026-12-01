@@ -45,9 +45,6 @@ TYPE_BUILDERS = {
 # The module file names unittest discovery loads tests from.
 TEST_MODULE_PATTERN = "test*.py"
 
-# Standard-library modules whose import has a side effect (prints or opens a browser); never imported for a lookup.
-UNIMPORTED_MODULES = frozenset({"antigravity", "this", "__main__"})
-
 
 @dataclasses.dataclass(frozen=True)
 class _Site:
@@ -192,8 +189,7 @@ def _external_imports(index: dict[str, renamecheck.PyModule], tree: ast.Module) 
 def _stdlib_module(name: str) -> object | None:
     """The standard-library module a dotted import names (a module, or a module's attribute that is a module); None
     for anything else."""
-    top = name.partition(".")[0]
-    if top not in sys.stdlib_module_names or top in UNIMPORTED_MODULES:
+    if not renamecheck.importable_stdlib(name):
         return None
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

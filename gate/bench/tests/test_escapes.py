@@ -213,15 +213,7 @@ class Escapes(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.repo = os.path.join(tmp.name, "repo")
         os.mkdir(self.repo)
-        self.env = {
-            **os.environ,
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@example.com",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@example.com",
-        }
+        self.env = support.git_env()
         self.git("init", "-q")
 
     def git(self, *argv: str) -> str:

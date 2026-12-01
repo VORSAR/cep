@@ -1826,3 +1826,17 @@ Three answers after measuring them, all as recommended.
    - Rejected: listing the 88 hits as kept in the sidecar.
 3. **G5-69 gains one literals entry** in the sidecar: the child-process source string at `gate/runner/tests/test_parity_stop.py:32` names `gate.runner.main:Deps`, and the child would fail after the rename.
    - Rejected: leaving it to the W2 lane.
+
+### Owner decisions, 2026-12-01 — S1.1c-12's PR 1 review
+
+Four answers on the blind PR 1 reviews' findings that needed the owner ([architecture](../reviews/s1-1c-12-pr1-architecture.md) WA-2, WA-3, WA-4, WA-7); three as recommended, one not.
+
+1. **A moved Go file's stem is a needle in both proofs, with no exceptions** (WA-2): a string that holds a moved `.go` file's base name without its extension as a whole token is a leftover unless kept, so a path built from the stem (`"router_in" + ".go"`) cannot go stale unseen. Measured on the planned rows: G5-149's three stems have no hit; G6-30's stem `sync` has five (the standard-library package's name in test import lists), kept in W3.
+   - Rejected: skipping a stem that is also a package name; forwarding to S1.1c-15 with a hand-run grep per move.
+   - *(Annotated 2026-12-01, the coordinator: built in the Go proof only — a Python map never moves a Go file: its loader reads any map moving a `.go` file as a Go map and refuses it, so the Python proof never judges such a move. A Go import spec's path names a package, never a file, so it is no stem hit; G6-30's five hits were measured without import specs.)*
+2. **The Python proof's import cycles are refactored now, in W1** (WA-3), before the proof files freeze: the shared core moves into one leaf module the rule modules import, and the two pairs that import each other are layered. The refactored build is broken again before PR 1.
+   - Rejected (the coordinator's recommendation): forwarding the refactor to S1.1c-15 and keeping the build the break-its proved.
+3. **Three names in W1's own proof code are renamed in W1** (WA-4), each by a rename commit with its map, proven by the pinned build as G5-181..185 were: `exportedness` → `exportednessRefusal`, `editTarget` → `editTargetRefusal`, and the type-check uses of `checked` → `typeChecked` (the map key `checked` stays: it is a format). The rule-letter names (`compareRuleJ`, …) go to S1.1c-15.
+   - Rejected: forwarding all of them to S1.1c-15.
+4. **The untyped-attribute rule checks the new spelling too** (WA-7): a renamed module-level function or class is refused while an attribute of its old *or new* name has a receiver the proof cannot type; its cost on the planned rows is measured and each newly refused row reported.
+   - Rejected: the old spelling only (the fourth batch's text, which this extends).

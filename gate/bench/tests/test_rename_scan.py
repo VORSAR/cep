@@ -3,9 +3,12 @@ distinctive old spellings, checked documents, kept nets occurrences and Go comme
 from the note."""
 
 import json
+import pathlib
 import unittest
 
 from gate.bench import rename_scan, renamecheck
+
+BASE_NAMES = pathlib.Path(__file__).parent / "testdata" / "renamecheck" / "base_names.json"
 
 MUTATE = "gate/bench/mutate.py"
 TAIL_ENTRY = {"module": "gate.bench.mutate", "object": "tail", "to": "output_tails"}
@@ -322,38 +325,14 @@ class MovedFileBaseName(unittest.TestCase):
     leftover (needle kind string, every file's bare spans) when the directory spelled before it and the old directory
     end in the same segments; the Go proof's baseNameOccurrences and its messages."""
 
-    def test_base_name_occurrences_match_the_go_table(self) -> None:
-        # TestBaseNameOccurrences (tools/astequal/scanmoves_test.go), base z.go in directory p, and its computed-prefix
-        # case: one trailing '/', then one leading '/', then a leading "./" leave the spelled directory.
-        table = (
-            ("z.go", 1),
-            ("p/z.go", 1),
-            ("./p/z.go", 1),
-            ("d/p/z.go", 1),
-            ("q/z.go", 0),
-            ("bz.go", 0),
-            ("z.go.orig", 0),
-            ("z.go z.go", 2),
-            ("/p/z.go", 1),
-            ("x}/p/z.go", 1),
-            ("/other/z.go", 0),
-            ("/q/z.go", 0),
-            # a ".." climbing above what the string spells leaves the directory unknown: a hit (re-break E-RB2G-1)
-            ("../z.go", 1),
-            ("../p/z.go", 1),
-            ("../../q/z.go", 1),
-            ("q/../p/z.go", 1),
-            ("p/../q/z.go", 0),
-            ("p/./z.go", 1),
-            ("q/./z.go", 0),
-        )
-        for text, want in table:
-            with self.subTest(text=text):
-                self.assertEqual(len(rename_scan.base_name_occurrences(text, "p", "z.go")), want)
-        computed = rename_scan.base_name_occurrences('f"{x}/canary/sorter.py"', "gate/canary", "sorter.py")
-        self.assertEqual(len(computed), 1)
-        relative = rename_scan.base_name_occurrences('"../data/sample.go"', "tools/relprobe/data", "sample.go")
-        self.assertEqual(len(relative), 1)
+    def test_base_name_occurrences_match_the_shared_table(self) -> None:
+        # the table tools/astequal's TestBaseNameOccurrences reads too
+        table = json.loads(BASE_NAMES.read_text(encoding="utf-8"))
+        self.assertTrue(table["cases"])
+        for case in table["cases"]:
+            with self.subTest(text=case["text"]):
+                found = rename_scan.base_name_occurrences(case["text"], case["dir"], case["base"])
+                self.assertEqual(len(found), case["want"])
 
     def refused(self, after_texts: dict[str, str], **lists: object) -> list[str]:
         sources = {"gate/zz/spawn.py": "def go():\n    pass\n"}

@@ -1,0 +1,11 @@
+{
+ "schema": 1,
+ "commit": "refactor(bench): run -> run",
+ "py": [
+  {
+   "module": "gate.bench.gorun",
+   "object": "run",
+   "to": "run"
+  }
+ ]
+}

@@ -7,16 +7,12 @@ import ast
 import builtins
 import dataclasses
 import importlib
-import sys
 from collections.abc import Iterator
 
 from gate.bench import rename_printed, renamecheck
 
 LOOKUP_BUILTINS = frozenset({"getattr", "setattr", "hasattr", "delattr"})
 GETTER_FACTORIES = frozenset({"attrgetter", "methodcaller"})
-
-# Standard-library modules a base-class lookup never imports (importing them acts).
-UNIMPORTED_STDLIB = frozenset({"antigravity", "this"})
 
 # The names that denote the class around a method (the second one called).
 OWN_CLASS_NAMES = frozenset({"__class__", "super"})
@@ -170,7 +166,7 @@ def _dotted(expr: ast.expr, aliases: dict[str, str]) -> str:
 def _stdlib_object(dotted: str) -> object | None:
     """The standard-library object a dotted name denotes, imported; None when it is not one."""
     parts = dotted.split(".")
-    if not dotted or parts[0] not in sys.stdlib_module_names or parts[0] in UNIMPORTED_STDLIB:
+    if not dotted or not renamecheck.importable_stdlib(dotted):
         return None
     for split in range(len(parts), 0, -1):
         try:
