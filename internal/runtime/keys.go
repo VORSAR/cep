@@ -53,7 +53,7 @@ func (rt *router) shardOf(app AppID, rule int, keyed bool, key partition.Key) in
 	binary.LittleEndian.PutUint64(b[:], uint64(rule))
 	h.Write(b[:])
 	if keyed {
-		for i := range key.Parts() { // inline: a hasher passed on as an interface escapes, one allocation per event
+		for i := range key.NumParts() { // inline: a hasher passed on as an interface escapes, one allocation per event
 			key := key.Part(i)
 			h.Write([]byte{byte(key.Kind)})
 			switch key.Kind {

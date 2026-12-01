@@ -16,7 +16,7 @@ func TestRouteKeyParts(t *testing.T) {
 	f := func(v float64) event.Value { return event.Value{Kind: event.TFloat, F: v} }
 	values := []event.Value{s("a"), f(math.Copysign(0, -1)), {Kind: event.TString, Null: true}, f(math.NaN()), s("b")}
 
-	if k, ok := routeKey([]int{0, 1, 4}, values); !ok || k.Parts() != 3 || k.First != s("a") || math.Signbit(k.Rest[0].F) || k.Rest[1] != s("b") {
+	if k, ok := routeKey([]int{0, 1, 4}, values); !ok || k.NumParts() != 3 || k.First != s("a") || math.Signbit(k.Rest[0].F) || k.Rest[1] != s("b") {
 		t.Errorf("routeKey(a, -0.0, b) = %+v, %v; want (a, +0.0, b), true", k, ok)
 	}
 	if _, ok := routeKey([]int{0, 2}, values); ok {
@@ -25,7 +25,7 @@ func TestRouteKeyParts(t *testing.T) {
 	if _, ok := routeKey([]int{3, 0}, values); ok {
 		t.Error("a NaN first part made a key; want a key error")
 	}
-	if k, ok := routeKey(nil, values); !ok || k.Parts() != 1 || k.First != (event.Value{Kind: event.TString}) {
+	if k, ok := routeKey(nil, values); !ok || k.NumParts() != 1 || k.First != (event.Value{Kind: event.TString}) {
 		t.Errorf("a key-less route: %+v, %v; want the pseudo-key \"\"", k, ok)
 	}
 	k1, _ := routeKey([]int{0, 4}, values)

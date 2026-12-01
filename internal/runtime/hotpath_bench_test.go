@@ -272,7 +272,7 @@ func BenchmarkRouteKey(b *testing.B) {
 			for b.Loop() {
 				key, ok = routeKey(c.attrs, values)
 			}
-			if !ok || key.Parts() != max(1, len(c.attrs)) {
+			if !ok || key.NumParts() != max(1, len(c.attrs)) {
 				b.Fatalf("routeKey(%v) = %+v, %v; want a key of %d parts", c.attrs, key, ok, max(1, len(c.attrs)))
 			}
 		})

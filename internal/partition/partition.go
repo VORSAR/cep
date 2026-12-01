@@ -76,8 +76,8 @@ type Key struct {
 // Single is the single-part key v.
 func Single(v event.Value) Key { return Key{First: v} }
 
-// Parts is the key's number of parts.
-func (k Key) Parts() int { return 1 + len(k.Rest) }
+// NumParts is the key's number of parts.
+func (k Key) NumParts() int { return 1 + len(k.Rest) }
 
 // Part is part i of the key, from 0.
 func (k Key) Part(i int) event.Value {
@@ -262,8 +262,8 @@ func (r *Rule) Apply(a clock.WMAdvance) (advanced bool) {
 // Offer buffers e under key (design note §1, step 2), creating the key's instance when it has none. It panics on a
 // part count other than the rule's, a null part, a part of another type or a NaN part: the router checks first.
 func (r *Rule) Offer(key Key, e event.Event) (constructLate bool) {
-	if key.Parts() != len(r.keyTypes) {
-		panic(fmt.Sprintf("partition: Offer: a key of %d parts for a rule keyed by %d", key.Parts(), len(r.keyTypes))) //nolint:forbidigo,lll // PERMANENT reason="the router checks the key's part count before Offer; a mismatch is a programming fault" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
+	if key.NumParts() != len(r.keyTypes) {
+		panic(fmt.Sprintf("partition: Offer: a key of %d parts for a rule keyed by %d", key.NumParts(), len(r.keyTypes))) //nolint:forbidigo,lll // PERMANENT reason="the router checks the key's part count before Offer; a mismatch is a programming fault" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 	}
 	for i, t := range r.keyTypes {
 		switch p := key.Part(i); {
