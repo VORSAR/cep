@@ -37,7 +37,7 @@ func (rt *router) add(it item) {
 		it.reply <- reply{err: ErrClosed}
 		return
 	}
-	start := rt.now(r.cfg.Now())
+	start := rt.raiseStamp(r.cfg.Now())
 	apps := r.appList()
 	a := r.newAppState(AppID(len(apps)), *it.add, start)
 	next := append(append([]*appState(nil), apps...), a)

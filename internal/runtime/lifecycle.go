@@ -44,7 +44,7 @@ func New(cfg Config) (*Runtime, error) {
 // items; every shard builds its own state for it and acks; on any shard's error nothing is installed, the id is
 // consumed (its slot stays nil) and the error is returned. Nothing accepts the app's input until Activate.
 func (r *Runtime) Add(ctx context.Context, app App) (AppID, error) {
-	if r.isClosed() || !r.inflight.enter() { // Close has begun: refused before it lists the apps (S3.3-1-2)
+	if r.isStopped() || !r.inflight.enter() { // Close has begun: refused before it lists the apps (S3.3-1-2)
 		return 0, ErrClosed
 	}
 	defer r.inflight.leave() // after the router's reply: the install is complete when Close sees the gate empty
@@ -83,7 +83,7 @@ func (r *Runtime) requestQueued(ctx context.Context, it item) (reply, error) {
 // drain or a removal queued first wins, and the router never writes a field a caller reads (review B1; break-it
 // B2). Errors: ErrStarted (already active), ErrDrained (after Drain), ErrRemoved (after or during Remove).
 func (r *Runtime) Activate(ctx context.Context, app AppID) error {
-	if r.isClosed() || !r.inflight.enter() { // Close has begun (S3.3-1-2)
+	if r.isStopped() || !r.inflight.enter() { // Close has begun (S3.3-1-2)
 		return ErrClosed
 	}
 	defer r.inflight.leave() // after the tail below: Close never sees an activation half done (design s3-3-2 §9.1)
@@ -126,7 +126,7 @@ func activationRefusal(p appPhase) error {
 func (r *Runtime) startAppGoroutines(a *appState) error {
 	r.inflight.mu.Lock()
 	defer r.inflight.mu.Unlock()
-	if r.isClosed() {
+	if r.isStopped() {
 		return ErrClosed
 	}
 	for _, q := range a.all {
@@ -158,7 +158,7 @@ func (r *Runtime) Run(ctx context.Context, app AppID, runs ...func(ctx context.C
 	defer a.runMu.Unlock()
 	r.inflight.mu.Lock() // as Activate's tail: no run starts once Close has stopped the runtime (R-S3)
 	defer r.inflight.mu.Unlock()
-	if r.isClosed() {
+	if r.isStopped() {
 		return ErrClosed
 	}
 	for _, run := range runs {

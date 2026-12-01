@@ -57,7 +57,7 @@ func (rt *router) ingestEvent(it item) {
 	if a == nil {
 		return
 	}
-	stamp := rt.now(r.cfg.Now())
+	stamp := rt.raiseStamp(r.cfg.Now())
 	if a.app.Schemas[it.ev.StreamID].TimeAttr() == event.ArrivalTime {
 		it.ev.Ts = stamp // live stamping at ingest (item 3; design s3-2b-2 §4, MUST 6)
 	}
@@ -75,7 +75,7 @@ func (rt *router) ingestReject(it item) {
 	if a == nil {
 		return
 	}
-	stamp := rt.now(r.cfg.Now())
+	stamp := rt.raiseStamp(r.cfg.Now())
 	a.rec.put(recItem{kind: rRejected, stream: it.stream, arrival: stamp, fault: it.fault})
 	a.ing.Reject(it.stream, stamp)
 }
@@ -83,7 +83,7 @@ func (rt *router) ingestReject(it item) {
 // tickApps ticks every activated app the router still drives, in app order.
 func (rt *router) tickApps(now int64) {
 	r := rt.r
-	stamp := rt.now(now)
+	stamp := rt.raiseStamp(now)
 	for _, a := range r.appList() {
 		// the clock starts at Start (owner, 2026-11-08)
 		if a == nil || a.ing == nil || !a.activated || a.drained || a.quiet {
