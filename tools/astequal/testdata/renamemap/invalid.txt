@@ -46,6 +46,7 @@ packages-nested.json	packages[0]: from and to are nested
 packages-same.json	packages[0]: from and to are the same
 path-dotdot.json	checked[0]: "docs/../x.md" is not a clean repo-relative path
 py-keyword.json	py[0]: "class" is not an identifier
+py-no-op.json	py[0]: "run" renames nothing
 scan-twice.json	scan: "gate/proofs/drivers/test_api_planted.py" listed twice
 scan-unclean.json	scan[0]: "gate//x.py" is not a clean repo-relative path
 schema-2.json	schema must be 1

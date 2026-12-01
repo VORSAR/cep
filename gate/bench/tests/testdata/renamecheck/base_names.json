@@ -1,0 +1,131 @@
+{
+ "comment": "A moved file's old base name in a string: how many occurrences each proof finds (Go baseNameOccurrences, Python base_name_occurrences). A computed part or a '..' climbing above what the string spells leaves the directory unknown, a hit.",
+ "cases": [
+  {
+   "text": "z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "p/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "./p/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "d/p/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "q/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 0
+  },
+  {
+   "text": "bz.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 0
+  },
+  {
+   "text": "z.go.orig",
+   "base": "z.go",
+   "dir": "p",
+   "want": 0
+  },
+  {
+   "text": "z.go z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 2
+  },
+  {
+   "text": "/p/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "x}/p/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "/other/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 0
+  },
+  {
+   "text": "/q/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 0
+  },
+  {
+   "text": "../z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "../p/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "../../q/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "q/../p/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "p/../q/z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 0
+  },
+  {
+   "text": "p/./z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 1
+  },
+  {
+   "text": "q/./z.go",
+   "base": "z.go",
+   "dir": "p",
+   "want": 0
+  },
+  {
+   "text": "f\"{x}/canary/sorter.py\"",
+   "base": "sorter.py",
+   "dir": "gate/canary",
+   "want": 1
+  },
+  {
+   "text": "\"../data/sample.go\"",
+   "base": "sample.go",
+   "dir": "tools/relprobe/data",
+   "want": 1
+  }
+ ]
+}

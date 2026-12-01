@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -60,27 +63,30 @@ func TestRenamesMovedFileBaseNameNeighboursEqual(t *testing.T) {
 	}
 }
 
+// sharedBaseNames is the base-name table both proofs read (the Python proof's test_rename_scan reads it too).
+const sharedBaseNames = "gate/bench/tests/testdata/renamecheck/base_names.json"
+
 func TestBaseNameOccurrences(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		s    string
-		want int
-	}{{"z.go", 1}, {"p/z.go", 1}, {"./p/z.go", 1}, {"d/p/z.go", 1}, {"q/z.go", 0}, {"bz.go", 0}, {"z.go.orig", 0},
-		{"z.go z.go", 2}, {"/p/z.go", 1}, {"x}/p/z.go", 1}, {"/other/z.go", 0}, {"/q/z.go", 0},
-		// a ".." climbing above what the string spells leaves the directory unknown: a hit (re-break E-RB2G-1)
-		{"../z.go", 1}, {"../p/z.go", 1}, {"../../q/z.go", 1}, {"q/../p/z.go", 1}, {"p/../q/z.go", 0},
-		{"p/./z.go", 1}, {"q/./z.go", 0}} {
-		if got := len(baseNameOccurrences(tc.s, "z.go", "p")); got != tc.want {
-			t.Errorf("baseNameOccurrences(%q) = %d occurrences; want %d", tc.s, got, tc.want)
+	data, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(sharedBaseNames)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var table struct {
+		Cases []struct {
+			Text string `json:"text"`
+			Base string `json:"base"`
+			Dir  string `json:"dir"`
+			Want int    `json:"want"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &table); err != nil || len(table.Cases) == 0 {
+		t.Fatalf("%s: %v (%d cases)", sharedBaseNames, err, len(table.Cases))
+	}
+	for _, tc := range table.Cases {
+		if got := len(baseNameOccurrences(tc.Text, tc.Base, tc.Dir)); got != tc.Want {
+			t.Errorf("baseNameOccurrences(%q, %q, %q) = %d occurrences; want %d", tc.Text, tc.Base, tc.Dir, got, tc.Want)
 		}
-	}
-	// A computed leading part ({x}, a join) before the old directory's last folder is a hit (the E-1 reading).
-	if got := len(baseNameOccurrences(`f"{x}/canary/sorter.py"`, "sorter.py", "gate/canary")); got != 1 {
-		t.Errorf("baseNameOccurrences({x}/canary/sorter.py) = %d occurrences; want 1", got)
-	}
-	// a test reads a sibling directory's file relative to its own: os.ReadFile("../data/sample.go")
-	if got := len(baseNameOccurrences(`"../data/sample.go"`, "sample.go", "tools/relprobe/data")); got != 1 {
-		t.Errorf("baseNameOccurrences(../data/sample.go) = %d occurrences; want 1", got)
 	}
 	if !sameTrailingSegments("a/b", ".") || keepsBase() {
 		t.Error("a root directory agrees with every directory; a move keeping the base name has no base form")

@@ -6,9 +6,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from gate.bench import testlist
-from gate.bench.tests.support import GIT_ENV, REPO
+from gate.bench.tests.support import GIT_ENV, REPO, git_env
 
 CAP_S = 300.0  # two cold `go test -list` builds of a two-package module, two worktrees, one Python listing each
 
@@ -96,7 +97,7 @@ class Adapter(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = os.path.join(tmp.name, "repo")
-        self.env = {**os.environ, **GIT_ENV}
+        self.env = git_env()
         files = {
             "go.mod": MODULE,
             "a/a.go": "package a\n",
@@ -162,3 +163,34 @@ class Adapter(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OuterRepositoryTest(unittest.TestCase):
+    """PR 1 review WQ2-1: a test's git commands run in its own temporary repo; GIT_DIR or GIT_INDEX_FILE inherited
+    from a hook, a rebase or a shell must not point them at another repository."""
+
+    def test_an_inherited_git_dir_is_never_written(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sentinel = os.path.join(tmp, "sentinel")
+            clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | GIT_ENV
+            subprocess.run(["git", "init", "-q", "-b", "main", sentinel], env=clean, check=True)
+            outer = {
+                "GIT_DIR": os.path.join(sentinel, ".git"),
+                "GIT_INDEX_FILE": os.path.join(sentinel, ".git", "index"),
+            }
+            with mock.patch.dict(os.environ, outer):
+                case = Adapter("test_equal_revisions_list_both_languages")
+                try:
+                    case.setUp()
+                except subprocess.CalledProcessError:
+                    pass
+                finally:
+                    case.doCleanups()
+            log = subprocess.run(
+                ["git", "-C", sentinel, "log", "--all", "--oneline"], env=clean, capture_output=True, text=True
+            )
+            self.assertEqual(log.stdout, "")
+            status = subprocess.run(
+                ["git", "-C", sentinel, "status", "--porcelain"], env=clean, capture_output=True, text=True
+            )
+            self.assertEqual(status.stdout, "")

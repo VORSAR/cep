@@ -80,6 +80,13 @@ GIT_ENV = {
 }
 
 
+def git_env() -> dict[str, str]:
+    """The environment a test's git commands run in: the inherited one without any GIT_ variable (GIT_DIR,
+    GIT_INDEX_FILE or GIT_WORK_TREE from a hook, a rebase or a shell would point them at another repository), plus
+    GIT_ENV's isolation and identity (PR 1 review WQ2-1)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | GIT_ENV
+
+
 def git(repo: str, env: dict[str, str], *argv: str) -> str:
     done = subprocess.run(["git", *argv], cwd=repo, env=env, check=True, capture_output=True)
     return done.stdout.decode().strip()
