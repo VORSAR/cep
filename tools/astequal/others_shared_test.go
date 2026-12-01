@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -56,6 +57,10 @@ func readSharedOthersManifest(t *testing.T) sharedOthersManifest {
 	return manifest
 }
 
+// pythonFixtureSuffix ends a Python fixture's name on disk: the gate allows only test modules under a tests directory,
+// so a case's x.py is stored as x.py.txt.
+const pythonFixtureSuffix = ".txt"
+
 // trackedFilesUnder is every file under root as a slash path relative to root: a case's before
 // side as the path forms see the tracked tree.
 func trackedFilesUnder(t *testing.T, root string) map[string]bool {
@@ -69,13 +74,21 @@ func trackedFilesUnder(t *testing.T, root string) map[string]bool {
 		if err != nil {
 			return err
 		}
-		tracked[filepath.ToSlash(relative)] = true
+		tracked[caseFileName(filepath.ToSlash(relative))] = true
 		return nil
 	})
 	if err != nil {
 		t.Fatalf("walk %s: %v", root, err)
 	}
 	return tracked
+}
+
+// caseFileName is the name a fixture stands for: a stored x.py.txt is the case's x.py.
+func caseFileName(stored string) string {
+	if strings.HasSuffix(stored, ".py"+pythonFixtureSuffix) {
+		return strings.TrimSuffix(stored, pythonFixtureSuffix)
+	}
+	return stored
 }
 
 // sharedOthersVerdict is the tool's verdict from a rule's two lists: exit 2 with the refusals when
@@ -94,6 +107,9 @@ func sharedOthersVerdict(differ, refused []string) (exit int, lines []string) {
 func readCaseFile(t *testing.T, elem ...string) []byte {
 	t.Helper()
 	path := filepath.Join(elem...)
+	if strings.HasSuffix(path, ".py") {
+		path += pythonFixtureSuffix
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)

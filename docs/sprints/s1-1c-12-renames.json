@@ -7056,8 +7056,10 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 946,
-     "text": "\"diff --git a/internal/expr/registry.go b/internal/expr/registry.go\\nindex 497f4671..51505d67 100644\\n--- a/internal/expr/registry.go\\n+++ b/internal/expr/registry.go\\n@@ -37,8 +37,8 @@ type Descriptor struct {\\n \\tMinArgs int\\n \\tMaxArgs int\\n \\tNull    NullRule\\n-\\t// Factory types the built arguments and gives the node; it reports E-TYPE-001 or E-FN-001. It is nil only for a\\n-\\t// pattern-only callable, whose call Build types itself; Register refuses a nil Factory for any other kind.\\n+\\t// Factory types the built arguments and gives the node; it reports E-TYPE-001 or E-FN-001 (nil for the\\n+\\t// kinds that are typed here and built in a later sprint).\\n \\tFactory func(args []Expr, call model.Expr) (Expr, error)\\n }\\n \\n@@ -63,15 +63,8 @@ type Registry struct {\\n // NewRegistry gives an empty registry.\\n func NewRegistry() *Registry { return &Registry{descriptors: map[string]*Descriptor{}} }\\n \\n-// Register adds d. It refuses a descriptor Build could not call (a nil Factory for any kind but PatternOnly, or\\n-// MinArgs above MaxArgs) and a second registration of a name.\\n+// Register adds d; a second registration of a name is an error.\\n func (r *Registry) Register(d Descriptor) error {\\n-\\tswitch {\\n-\\tcase d.Factory == nil && d.Kind != PatternOnly:\\n-\\t\\treturn fmt.Errorf(\\\"expr: %s: a nil Factory; only a %s callable has none\\\", d.Name, PatternOnly)\\n-\\tcase d.MinArgs > d.MaxArgs:\\n-\\t\\treturn fmt.Errorf(\\\"expr: %s: MinArgs %d is above MaxArgs %d\\\", d.Name, d.MinArgs, d.MaxArgs)\\n-\\t}\\n \\tif _, dup := r.descriptors[d.Name]; dup {\\n \\t\\treturn fmt.Errorf(\\\"expr: %s is already registered\\\", d.Name)\\n \\t}\\n\""
+     "net": "g10-15-revert",
+     "field": "patch",
+     "index": 0,
+     "context": "t are typed here and built in a later sprint).⏎ \tFactory func(ar"
     }
    ],
    "text": [],
@@ -7368,13 +7370,59 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 956,
-     "text": "\"diff --git a/internal/expr/expr.go b/internal/expr/expr.go\\nindex ae7ac0bf..a7007c43 100644\\n--- a/internal/expr/expr.go\\n+++ b/internal/expr/expr.go\\n@@ -111,7 +111,7 @@ func (r *Registry) Build(node model.Expr, scope Scope) (Expr, error) {\\n }\\n \\n // NotRunnableError is an expression that types but cannot be evaluated by this release: it holds a construct whose\\n-// Eval always errors (What names the construct, e.g. \\\"a text operator\\\").\\n+// Eval always errors until its sprint (What names both, e.g. \\\"text operators (S7)\\\").\\n type NotRunnableError struct{ What string }\\n \\n func (e *NotRunnableError) Error() string { return \\\"expr: \\\" + e.What + \\\" is not executable yet\\\" }\\n@@ -246,7 +246,7 @@ func (b *builder) node(n model.Expr) (Expr, error) {\\n \\t\\t\\t\\treturn nil, at(nameErr(\\\"table\\\", n.Operand.Table), n.Operand.Pos.Line, n.Operand.Pos.Col)\\n \\t\\t\\t}\\n \\t\\t}\\n-\\t\\treturn &later{typ: event.TBool, what: \\\"a text operator\\\"}, nil\\n+\\t\\treturn &later{typ: event.TBool, what: \\\"text operators (S7)\\\"}, nil\\n \\tcase model.ExprCall:\\n \\t\\treturn b.call(n)\\n \\t}\\n@@ -301,7 +301,7 @@ func (b *builder) chain(d *Descriptor, n model.Expr) (Expr, error) {\\n \\t\\t\\treturn nil, at(nameErr(\\\"capture\\\", a.Name), a.Pos.Line, a.Pos.Col)\\n \\t\\t}\\n \\t}\\n-\\treturn &later{typ: event.TObject, what: \\\"chain()\\\"}, nil\\n+\\treturn &later{typ: event.TObject, what: \\\"chain (S4.1)\\\"}, nil\\n }\\n \\n // at places err at line:col.\\ndiff --git a/internal/expr/registry.go b/internal/expr/registry.go\\nindex b3a9c93d..497f4671 100644\\n--- a/internal/expr/registry.go\\n+++ b/internal/expr/registry.go\\n@@ -192,5 +192,5 @@ func buildIfThenElse(args []Expr, _ model.Expr) (Expr, error) {\\n }\\n \\n func buildCount(_ []Expr, _ model.Expr) (Expr, error) {\\n-\\treturn &later{typ: event.TInt, what: \\\"count()\\\"}, nil\\n+\\treturn &later{typ: event.TInt, what: \\\"count (S8)\\\"}, nil\\n }\\n\""
+     "net": "g7a-3-revert-runnable",
+     "field": "patch",
+     "index": 0,
+     "context": "Expr, error) {⏎ \t\t\t\treturn nil, at(nameErr(\"table\", n.Operand.Ta"
     },
     {
      "file": "gate/nets.json",
-     "line": 966,
-     "text": "\"diff --git a/internal/expr/expr.go b/internal/expr/expr.go\\nindex ae7ac0bf..a7007c43 100644\\n--- a/internal/expr/expr.go\\n+++ b/internal/expr/expr.go\\n@@ -111,7 +111,7 @@ func (r *Registry) Build(node model.Expr, scope Scope) (Expr, error) {\\n }\\n \\n // NotRunnableError is an expression that types but cannot be evaluated by this release: it holds a construct whose\\n-// Eval always errors (What names the construct, e.g. \\\"a text operator\\\").\\n+// Eval always errors until its sprint (What names both, e.g. \\\"text operators (S7)\\\").\\n type NotRunnableError struct{ What string }\\n \\n func (e *NotRunnableError) Error() string { return \\\"expr: \\\" + e.What + \\\" is not executable yet\\\" }\\n@@ -246,7 +246,7 @@ func (b *builder) node(n model.Expr) (Expr, error) {\\n \\t\\t\\t\\treturn nil, at(nameErr(\\\"table\\\", n.Operand.Table), n.Operand.Pos.Line, n.Operand.Pos.Col)\\n \\t\\t\\t}\\n \\t\\t}\\n-\\t\\treturn &later{typ: event.TBool, what: \\\"a text operator\\\"}, nil\\n+\\t\\treturn &later{typ: event.TBool, what: \\\"text operators (S7)\\\"}, nil\\n \\tcase model.ExprCall:\\n \\t\\treturn b.call(n)\\n \\t}\\n@@ -301,7 +301,7 @@ func (b *builder) chain(d *Descriptor, n model.Expr) (Expr, error) {\\n \\t\\t\\treturn nil, at(nameErr(\\\"capture\\\", a.Name), a.Pos.Line, a.Pos.Col)\\n \\t\\t}\\n \\t}\\n-\\treturn &later{typ: event.TObject, what: \\\"chain()\\\"}, nil\\n+\\treturn &later{typ: event.TObject, what: \\\"chain (S4.1)\\\"}, nil\\n }\\n \\n // at places err at line:col.\\ndiff --git a/internal/expr/registry.go b/internal/expr/registry.go\\nindex b3a9c93d..497f4671 100644\\n--- a/internal/expr/registry.go\\n+++ b/internal/expr/registry.go\\n@@ -192,5 +192,5 @@ func buildIfThenElse(args []Expr, _ model.Expr) (Expr, error) {\\n }\\n \\n func buildCount(_ []Expr, _ model.Expr) (Expr, error) {\\n-\\treturn &later{typ: event.TInt, what: \\\"count()\\\"}, nil\\n+\\treturn &later{typ: event.TInt, what: \\\"count (S8)\\\"}, nil\\n }\\n\""
+     "net": "g7a-3-revert-runnable",
+     "field": "patch",
+     "index": 1,
+     "context": "(Expr, error) {⏎ \t\t\treturn nil, at(nameErr(\"capture\", a.Name), a"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "g7a-3-revert-runnable",
+     "field": "patch",
+     "index": 2,
+     "context": ": \"chain (S4.1)\"}, nil⏎ }⏎ ⏎ // at places err at line:col.⏎diff "
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "g7a-3-revert-runnable",
+     "field": "patch",
+     "index": 3,
+     "context": ")\"}, nil⏎ }⏎ ⏎ // at places err at line:col.⏎diff --git a/intern"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "g7a-3-revert-corpus",
+     "field": "patch",
+     "index": 0,
+     "context": "Expr, error) {⏎ \t\t\t\treturn nil, at(nameErr(\"table\", n.Operand.Ta"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "g7a-3-revert-corpus",
+     "field": "patch",
+     "index": 1,
+     "context": "(Expr, error) {⏎ \t\t\treturn nil, at(nameErr(\"capture\", a.Name), a"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "g7a-3-revert-corpus",
+     "field": "patch",
+     "index": 2,
+     "context": ": \"chain (S4.1)\"}, nil⏎ }⏎ ⏎ // at places err at line:col.⏎diff "
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "g7a-3-revert-corpus",
+     "field": "patch",
+     "index": 3,
+     "context": ")\"}, nil⏎ }⏎ ⏎ // at places err at line:col.⏎diff --git a/intern"
     }
    ],
    "text": [],
@@ -7751,28 +7799,38 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 921,
-     "text": "\"return mk(name, \\\"E-SYN-001\\\", Position{Line: 1, Column: 1}, err.Error())\""
+     "net": "G10-16-a",
+     "field": "find",
+     "index": 0,
+     "context": "return mk(name, \"E-SYN-001\", Position{Line"
     },
     {
      "file": "gate/nets.json",
-     "line": 922,
-     "text": "\"return &Error{Name: name, Code: \\\"E-SYN-001\\\", Line: 1, Col: 1, Msg: err.Error()}\""
+     "net": "G10-16-a",
+     "field": "replace",
+     "index": 0,
+     "context": "return &Error{Name: name, Code: \"E-SYN-001\", Line: 1"
     },
     {
      "file": "gate/nets.json",
-     "line": 934,
-     "text": "\"return mk(name, \\\"E-SYN-001\\\", Position{Line: 1, Column: 1}, err.Error())\""
+     "net": "G10-16-b",
+     "field": "find",
+     "index": 0,
+     "context": "return mk(name, \"E-SYN-001\", Position{Line"
     },
     {
      "file": "gate/nets.json",
-     "line": 935,
-     "text": "\"return &Error{Name: name, Code: \\\"E-SYN-001\\\", Line: 1, Col: 1, Msg: err.Error()}\""
+     "net": "G10-16-b",
+     "field": "replace",
+     "index": 0,
+     "context": "return &Error{Name: name, Code: \"E-SYN-001\", Line: 1"
     },
     {
      "file": "gate/nets.json",
-     "line": 2655,
-     "text": "\"return mk(name, \\\"E-SYN-001\\\", Position{Line: 1, Column: 1}, err.Error())\""
+     "net": "PR3Q-21",
+     "field": "find",
+     "index": 0,
+     "context": "return mk(name, \"E-SYN-001\", Position{Line"
     },
     {
      "file": "gate/proofs/drivers/test_differential_swap.py",
@@ -8104,33 +8162,45 @@
    "kept": [
     {
      "file": "gate/nets.json",
-     "line": 921,
-     "text": "\"return mk(name, \\\"E-SYN-001\\\", Position{Line: 1, Column: 1}, err.Error())\""
+     "net": "G10-16-a",
+     "field": "find",
+     "index": 0,
+     "context": ", Position{Line: 1, Column: 1}, err.Error())"
     },
     {
      "file": "gate/nets.json",
-     "line": 922,
-     "text": "\"return &Error{Name: name, Code: \\\"E-SYN-001\\\", Line: 1, Col: 1, Msg: err.Error()}\""
+     "net": "G10-16-a",
+     "field": "replace",
+     "index": 0,
+     "context": "SYN-001\", Line: 1, Col: 1, Msg: err.Error()}"
     },
     {
      "file": "gate/nets.json",
-     "line": 934,
-     "text": "\"return mk(name, \\\"E-SYN-001\\\", Position{Line: 1, Column: 1}, err.Error())\""
+     "net": "G10-16-b",
+     "field": "find",
+     "index": 0,
+     "context": ", Position{Line: 1, Column: 1}, err.Error())"
     },
     {
      "file": "gate/nets.json",
-     "line": 935,
-     "text": "\"return &Error{Name: name, Code: \\\"E-SYN-001\\\", Line: 1, Col: 1, Msg: err.Error()}\""
+     "net": "G10-16-b",
+     "field": "replace",
+     "index": 0,
+     "context": "SYN-001\", Line: 1, Col: 1, Msg: err.Error()}"
     },
     {
      "file": "gate/nets.json",
-     "line": 2655,
-     "text": "\"return mk(name, \\\"E-SYN-001\\\", Position{Line: 1, Column: 1}, err.Error())\""
+     "net": "PR3Q-21",
+     "field": "find",
+     "index": 0,
+     "context": ", Position{Line: 1, Column: 1}, err.Error())"
     },
     {
      "file": "gate/nets.json",
-     "line": 2656,
-     "text": "\"return mk(\\\"\\\", \\\"E-SYN-001\\\", Position{Line: 1, Column: 1}, err.Error())\""
+     "net": "PR3Q-21",
+     "field": "replace",
+     "index": 0,
+     "context": ", Position{Line: 1, Column: 1}, err.Error())"
     }
    ],
    "text": [],
@@ -8301,8 +8371,10 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1934,
-     "text": "\"pending timers differ from what its state implies\\\"\""
+     "net": "G2-84-message",
+     "field": "replace",
+     "index": 0,
+     "context": "pending timers differ from what "
     },
     {
      "file": "internal/partition/panic_test.go",
@@ -8385,13 +8457,45 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1037,
-     "text": "\"\\tfor _, f := range rec.Fields {\\n\\t\\tidx := fieldIndex(attrs, f.Name)\\n\\t\\tif idx < 0 {\\n\\t\\t\\treturn nil, fmt.Errorf(\\\"no attribute %s\\\", f.Name)\\n\\t\\t}\\n\\t\\tv, err := value(f.Value, attrs[idx].Type)\\n\\t\\tif err != nil {\\n\\t\\t\\treturn nil, fmt.Errorf(\\\"%s: %w\\\", f.Name, err)\\n\\t\\t}\\n\\t\\tout[idx] = v\\n\\t}\\n\\tif timeIdx >= 0 && out[timeIdx].Null {\\n\\t\\treturn nil, fmt.Errorf(\\\"the time attribute %s is null\\\", attrs[timeIdx].Name)\\n\\t}\\n\\treturn out, nil\\n\""
+     "net": "G2-86:fields-before-null-time",
+     "field": "find",
+     "index": 0,
+     "context": "rf(\"%s: %w\", f.Name, err)⏎\t\t}⏎\t\tout[idx] = v⏎\t}⏎\tif timeIdx >= 0"
     },
     {
      "file": "gate/nets.json",
-     "line": 1038,
-     "text": "\"\\tvar first error\\n\\tfor _, f := range rec.Fields {\\n\\t\\tidx := fieldIndex(attrs, f.Name)\\n\\t\\tif idx < 0 {\\n\\t\\t\\treturn nil, fmt.Errorf(\\\"no attribute %s\\\", f.Name)\\n\\t\\t}\\n\\t\\tv, err := value(f.Value, attrs[idx].Type)\\n\\t\\tif err != nil {\\n\\t\\t\\tif first == nil {\\n\\t\\t\\t\\tfirst = fmt.Errorf(\\\"%s: %w\\\", f.Name, err)\\n\\t\\t\\t}\\n\\t\\t\\tcontinue\\n\\t\\t}\\n\\t\\tout[idx] = v\\n\\t}\\n\\tif timeIdx >= 0 && out[timeIdx].Null {\\n\\t\\treturn nil, fmt.Errorf(\\\"the time attribute %s is null\\\", attrs[timeIdx].Name)\\n\\t}\\n\\tif first != nil {\\n\\t\\treturn nil, first\\n\\t}\\n\\treturn out, nil\\n\""
+     "net": "G2-86:fields-before-null-time",
+     "field": "find",
+     "index": 1,
+     "context": "idx] = v⏎\t}⏎\tif timeIdx >= 0 && out[timeIdx].Null {⏎\t\treturn nil"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-86:fields-before-null-time",
+     "field": "find",
+     "index": 2,
+     "context": "attrs[timeIdx].Name)⏎\t}⏎\treturn out, nil⏎"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-86:fields-before-null-time",
+     "field": "replace",
+     "index": 0,
+     "context": "me, err)⏎\t\t\t}⏎\t\t\tcontinue⏎\t\t}⏎\t\tout[idx] = v⏎\t}⏎\tif timeIdx >= 0"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-86:fields-before-null-time",
+     "field": "replace",
+     "index": 1,
+     "context": "idx] = v⏎\t}⏎\tif timeIdx >= 0 && out[timeIdx].Null {⏎\t\treturn nil"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-86:fields-before-null-time",
+     "field": "replace",
+     "index": 2,
+     "context": "⏎\t\treturn nil, first⏎\t}⏎\treturn out, nil⏎"
     }
    ],
    "text": [],
@@ -9309,183 +9413,80 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 704,
-     "text": "\"K2c slowdown: 20 deliveries x 25 ms past the 300 ms drain deadline\""
+     "net": "G2-97",
+     "field": "guards",
+     "index": 0,
+     "context": "K2c slowdown: 20 deliveries x 25 ms past the 300 ms drain de"
     },
     {
      "file": "gate/nets.json",
-     "line": 552,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-G2-98.json#0\""
+     "net": "G2-90a",
+     "field": "find",
+     "index": 0,
+     "context": "c.report(\"E-PART-004\", k.Pos,"
     },
     {
      "file": "gate/nets.json",
-     "line": 564,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K1.json#0\""
+     "net": "G2-90a",
+     "field": "replace",
+     "index": 0,
+     "context": "c.report(\"E-PART-007\", k.Pos,"
     },
     {
      "file": "gate/nets.json",
-     "line": 577,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K1.json#1\""
+     "net": "G2-104a",
+     "field": "find",
+     "index": 0,
+     "context": "\tfor i := range r.streams {⏎\t\ts := &r"
     },
     {
      "file": "gate/nets.json",
-     "line": 589,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K1.json#2\""
+     "net": "G2-104a",
+     "field": "find",
+     "index": 1,
+     "context": "e r.streams {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     },
     {
      "file": "gate/nets.json",
-     "line": 603,
-     "text": "\"c.report(\\\"E-PART-004\\\", k.Pos,\""
+     "net": "G2-104a",
+     "field": "replace",
+     "index": 0,
+     "context": "\tfor i := range r.streams[:0] {⏎\t\ts :"
     },
     {
      "file": "gate/nets.json",
-     "line": 604,
-     "text": "\"c.report(\\\"E-PART-007\\\", k.Pos,\""
+     "net": "G2-104a",
+     "field": "replace",
+     "index": 1,
+     "context": "streams[:0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     },
     {
      "file": "gate/nets.json",
-     "line": 609,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#0\""
+     "net": "G2-104b",
+     "field": "find",
+     "index": 0,
+     "context": "\tfor i := range r.streams {⏎\t\ts := &r"
     },
     {
      "file": "gate/nets.json",
-     "line": 601,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2a.json#0\""
+     "net": "G2-104b",
+     "field": "find",
+     "index": 1,
+     "context": "e r.streams {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     },
     {
      "file": "gate/nets.json",
-     "line": 621,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#1\""
+     "net": "G2-104b",
+     "field": "replace",
+     "index": 0,
+     "context": "\tfor i := range r.streams[:0] {⏎\t\ts :"
     },
     {
      "file": "gate/nets.json",
-     "line": 613,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2a.json#1\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 633,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#3\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 625,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2a.json#3\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 645,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#5\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 637,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2a.json#5\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 657,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#7\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 649,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2a.json#7\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 669,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#9\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 661,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2a.json#9\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 681,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#11\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 673,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2a.json#11\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 694,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2b.json#0\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 685,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2b.json#0\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 698,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2b.json#2\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 716,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2b.json#4\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 708,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2b.json#4\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 728,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2b.json#6\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 720,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2b.json#6\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 740,
-     "text": "\"the plant from docs/sprints/s1-1c-7-plants/B-K2b.json#8\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 732,
-     "text": "\"docs/sprints/s1-1c-7-plants/B-K2b.json#8\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_determinism_macos_planted.py",
-     "line": 1,
-     "text": "\"\"\"The determinism-macos row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10:"
-    },
-    {
-     "file": "gate/proofs/drivers/test_racestress_playback_planted.py",
-     "line": 1,
-     "text": "\"\"\"The race-stress-playback row's planted proof (S1.1c-11)."
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 722,
-     "text": "\"\\tfor i := range r.streams {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 723,
-     "text": "\"\\tfor i := range r.streams[:0] {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 734,
-     "text": "\"\\tfor i := range r.streams {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
-    },
-    {
-     "file": "gate/nets.json",
-     "line": 735,
-     "text": "\"\\tfor i := range r.streams[:0] {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
+     "net": "G2-104b",
+     "field": "replace",
+     "index": 1,
+     "context": "streams[:0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     }
    ],
    "text": [],
@@ -10249,23 +10250,52 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 627,
-     "text": "\"[]event.Attr{{Name: \\\"start\\\", Type: event.TTimestamp}}\""
+     "net": "G2-91",
+     "field": "find",
+     "index": 0,
+     "context": "[]event.Attr{{Name: \"start\", Type:"
     },
     {
      "file": "gate/nets.json",
-     "line": 628,
-     "text": "\"[]event.Attr{{Name: \\\"start\\\", Type: event.TTimestamp}, {Name: \\\"start\\\", Type: event.TTimestamp}}\""
+     "net": "G2-91",
+     "field": "find",
+     "index": 1,
+     "context": "vent.Attr{{Name: \"start\", Type: event.TTimestamp}}"
     },
     {
      "file": "gate/nets.json",
-     "line": 688,
-     "text": "\"\\t\\terrors.As(err, &de)\\n\\t\\tif de != nil && de.Reason == event.DecodeSyntax {\\n\\t\\t\\tde = nil\\n\\t\\t}\\n\\t\\treturn values, info, &LoadError{\""
+     "net": "G2-91",
+     "field": "replace",
+     "index": 0,
+     "context": "[]event.Attr{{Name: \"start\", Type:"
     },
     {
      "file": "gate/nets.json",
-     "line": 699,
-     "text": "\"--- a/internal/runtime/sink.go\\n+++ b/internal/runtime/sink.go\\n@@ -3,4 +3,5 @@\\n import (\\n \\t\\\"sync/atomic\\\"\\n+\\t\\\"time\\\"\\n \\n \\t\\\"github.com/vorsar/cep/internal/event\\\"\\n@@ -58,3 +59,4 @@\\n \\t}()\\n+\\ttime.Sleep(25 * time.Millisecond)\\n \\tif err := q.sink(e); err != nil {\\n \\t\\tq.errors.Add(1)\\n\""
+     "net": "G2-91",
+     "field": "replace",
+     "index": 1,
+     "context": "vent.Attr{{Name: \"start\", Type: event.TTimestamp}, {Name: \"start"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-91",
+     "field": "replace",
+     "index": 2,
+     "context": "mestamp}, {Name: \"start\", Type: event.TTimestamp}}"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-96",
+     "field": "replace",
+     "index": 0,
+     "context": "⏎\t\tif de != nil && de.Reason == event.DecodeSyntax {⏎\t\t\tde = nil"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-97",
+     "field": "patch",
+     "index": 0,
+     "context": "\"github.com/vorsar/cep/internal/event\"⏎@@ -58,3 +59,4 @@⏎ \t}()⏎+"
     }
    ],
    "text": [],
@@ -10355,43 +10385,87 @@
    "kept": [
     {
      "file": "gate/nets.json",
-     "line": 639,
-     "text": "\"\\tstart := rt.now(r.cfg.Now())\\n\""
+     "net": "G2-92",
+     "field": "find",
+     "index": 0,
+     "context": "\tstart := rt.now(r.cfg.Now())⏎"
     },
     {
      "file": "gate/nets.json",
-     "line": 651,
-     "text": "\"in.Op = r.body.NewState(in)\\n\\t}\\n\\tin.LastActivity = e.Ts\""
+     "net": "G2-94",
+     "field": "find",
+     "index": 0,
+     "context": "in.Op = r.body.NewState(in)⏎\t}⏎\tin.LastA"
     },
     {
      "file": "gate/nets.json",
-     "line": 675,
-     "text": "\"\\treturn r.awaitGoroutines(ctx, first, failed)\""
+     "net": "G2-108",
+     "field": "find",
+     "index": 0,
+     "context": "\treturn r.awaitGoroutines(ctx, first, fa"
     },
     {
      "file": "gate/nets.json",
-     "line": 676,
-     "text": "\"\\tif err := r.awaitGoroutines(ctx, first, failed); err != nil {\\n\\t\\treturn err\\n\\t}\\n\\treturn ErrClosed\""
+     "net": "G2-108",
+     "field": "replace",
+     "index": 0,
+     "context": "\tif err := r.awaitGoroutines(ctx, first, fa"
     },
     {
      "file": "gate/nets.json",
-     "line": 722,
-     "text": "\"\\tfor i := range r.streams {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
+     "net": "G2-104a",
+     "field": "find",
+     "index": 0,
+     "context": "\tfor i := range r.streams {⏎\t\ts := &r.streams[i]"
     },
     {
      "file": "gate/nets.json",
-     "line": 723,
-     "text": "\"\\tfor i := range r.streams[:0] {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
+     "net": "G2-104a",
+     "field": "find",
+     "index": 1,
+     "context": " i := range r.streams {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     },
     {
      "file": "gate/nets.json",
-     "line": 734,
-     "text": "\"\\tfor i := range r.streams {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
+     "net": "G2-104a",
+     "field": "replace",
+     "index": 0,
+     "context": "\tfor i := range r.streams[:0] {⏎\t\ts := &r.stream"
     },
     {
      "file": "gate/nets.json",
-     "line": 735,
-     "text": "\"\\tfor i := range r.streams[:0] {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
+     "net": "G2-104a",
+     "field": "replace",
+     "index": 1,
+     "context": "= range r.streams[:0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-104b",
+     "field": "find",
+     "index": 0,
+     "context": "\tfor i := range r.streams {⏎\t\ts := &r.streams[i]"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-104b",
+     "field": "find",
+     "index": 1,
+     "context": " i := range r.streams {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-104b",
+     "field": "replace",
+     "index": 0,
+     "context": "\tfor i := range r.streams[:0] {⏎\t\ts := &r.stream"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-104b",
+     "field": "replace",
+     "index": 1,
+     "context": "= range r.streams[:0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     }
    ],
    "text": [],
@@ -10462,8 +10536,10 @@
    "kept": [
     {
      "file": "gate/nets.json",
-     "line": 640,
-     "text": "\"\\tstart := rt.now(rt.stamp)\\n\""
+     "net": "G2-92",
+     "field": "replace",
+     "index": 0,
+     "context": "\tstart := rt.now(rt.stamp)⏎"
     },
     {
      "file": "internal/playback/driver.go",
@@ -12302,28 +12378,38 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 569,
-     "text": "\"a table with a stream key names the key\""
+     "net": "G10-18",
+     "field": "subtest",
+     "index": 0,
+     "context": "a table with a stream key names the key"
     },
     {
      "file": "gate/nets.json",
-     "line": 722,
-     "text": "\"\\tfor i := range r.streams {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
+     "net": "G2-104a",
+     "field": "find",
+     "index": 0,
+     "context": "ms {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     },
     {
      "file": "gate/nets.json",
-     "line": 723,
-     "text": "\"\\tfor i := range r.streams[:0] {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
+     "net": "G2-104a",
+     "field": "replace",
+     "index": 0,
+     "context": "0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     },
     {
      "file": "gate/nets.json",
-     "line": 734,
-     "text": "\"\\tfor i := range r.streams {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
+     "net": "G2-104b",
+     "field": "find",
+     "index": 0,
+     "context": "ms {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     },
     {
      "file": "gate/nets.json",
-     "line": 735,
-     "text": "\"\\tfor i := range r.streams[:0] {\\n\\t\\ts := &r.streams[i]\\n\\t\\tfn(\\\"stream\\\"\""
+     "net": "G2-104b",
+     "field": "replace",
+     "index": 0,
+     "context": "0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
     },
     {
      "file": "gate/proofs/drivers/test_regen_baseline.py",
@@ -12519,8 +12605,10 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 2757,
-     "text": "\"the remove step drops the Set TableWrite's check reads past the gate\""
+     "net": "PR3A-2-P2",
+     "field": "guards",
+     "index": 0,
+     "context": "bleWrite's check reads past the gate"
     },
     {
      "file": "gate/proofs/drivers/test_racestress_planted.py",
@@ -12651,13 +12739,45 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1272,
-     "text": "\"\\treturn r.enqueue(ctx, item{kind: iTick, now: now})\\n\""
+     "net": "g2-132",
+     "field": "find",
+     "index": 0,
+     "context": ".enqueue(ctx, item{kind: iTick, now: now})⏎"
     },
     {
      "file": "gate/nets.json",
-     "line": 1355,
-     "text": "\"diff --git a/internal/runtime/boundary.go b/internal/runtime/boundary.go\\nindex 788974f..e7f055d 100644\\n--- a/internal/runtime/boundary.go\\n+++ b/internal/runtime/boundary.go\\n@@ -176,12 +176,12 @@ func checkEvent(app AppID, a *App, e event.Event) error {\\n \\tif ta := sch.TimeAttr(); ta != event.ArrivalTime && e.Ts != e.Values[ta].T {\\n \\t\\treturn fmt.Errorf(\\n \\t\\t\\t\\\"runtime: app %d stream %q: Ts %d differs from the time attribute %q, %d: an event-time stream's time is its \\\"+\\n-\\t\\t\\t\\t\\\"attribute\\\",\\n+\\t\\t\\t\\t\\\"attribute (S3.2a-1's D2; owner D1 of S3.2b-2's design)\\\",\\n \\t\\t\\tapp, sch.Stream(), e.Ts, sch.Attr(ta).Name, e.Values[ta].T)\\n \\t}\\n \\tif lineBound(sch, e) > event.MaxLogLine {\\n \\t\\treturn fmt.Errorf(\\n-\\t\\t\\t\\\"runtime: app %d stream %q: the event could not fit one recording line of %d bytes\\\",\\n+\\t\\t\\t\\\"runtime: app %d stream %q: the event could not fit one recording line of %d bytes (owner D1 of S3.2b-2's design)\\\",\\n \\t\\t\\tapp, sch.Stream(), event.MaxLogLine)\\n \\t}\\n \\treturn nil\\n@@ -196,7 +196,8 @@ func checkValues(app AppID, sch event.Schema, values []event.Value) error {\\n \\t\\t\\treturn err\\n \\t\\t}\\n \\t\\tif err := recordable(v); err != nil {\\n-\\t\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q %v\\\", app, sch.Stream(), at.Name, err)\\n+\\t\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q %v (owner D1 of S3.2b-2's design)\\\", app, sch.Stream(),\\n+\\t\\t\\t\\tat.Name, err)\\n \\t\\t}\\n \\t}\\n \\treturn nil\\n@@ -210,15 +211,15 @@ func checkValue(app AppID, sch event.Schema, i int, at event.Attr, v event.Value\\n \\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q holds a %v value; it is declared %v\\\", app, sch.Stream(),\\n \\t\\t\\tat.Name, v.Kind, at.Type)\\n \\tcase v.Null && !at.Optional:\\n-\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is null, and it is not optional\\\", app, sch.Stream(),\\n-\\t\\t\\tat.Name)\\n+\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is null, and it is not optional (break-it V1)\\\", app,\\n+\\t\\t\\tsch.Stream(), at.Name)\\n \\tcase v.Null && i == sch.TimeAttr():\\n \\t\\t// the decoder refuses a null time attribute (event.DecodeNull); the Go boundary agrees, so no event enters\\n \\t\\t// at timestamp 0 (S3.3-1's break-it S1)\\n \\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: the time attribute %q is null\\\", app, sch.Stream(), at.Name)\\n \\tcase nonFinite(v):\\n-\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is %v: NaN and infinities are never values\\\", app,\\n-\\t\\t\\tsch.Stream(), at.Name, v.F)\\n+\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is %v: NaN and infinities are never values (S3.1-2's D2)\\\",\\n+\\t\\t\\tapp, sch.Stream(), at.Name, v.F)\\n \\t}\\n \\treturn nil\\n }\\n@@ -239,14 +240,15 @@ func CheckRows(table string, attrs []event.Attr, rows [][]event.Value) error {\\n \\t\\t\\t\\tname = fmt.Sprintf(\\\"%d %q\\\", ci, attrs[ci].Name)\\n \\t\\t\\t}\\n \\t\\t\\tif v.Kind == event.TFloat && !v.Null && (math.IsNaN(v.F) || math.IsInf(v.F, 0)) {\\n-\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s: the float %v is not finite\\\", ri, name, v.F)\\n+\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s: the float %v is not finite (S3.1-2's D2)\\\", ri, name, v.F)\\n \\t\\t\\t}\\n \\t\\t\\tif err := recordable(v); err != nil {\\n-\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s %v\\\", ri, name, err)\\n+\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s %v (owner D1 of S3.2b-2's design)\\\", ri, name, err)\\n \\t\\t\\t}\\n \\t\\t}\\n \\t\\tif rowBound(table, attrs, row) > event.MaxLogLine {\\n-\\t\\t\\treturn fmt.Errorf(\\\"row %d could not fit one recording line of %d bytes\\\", ri, event.MaxLogLine)\\n+\\t\\t\\treturn fmt.Errorf(\\\"row %d could not fit one recording line of %d bytes (owner D1 of S3.2b-2's design)\\\", ri,\\n+\\t\\t\\t\\tevent.MaxLogLine)\\n \\t\\t}\\n \\t}\\n \\treturn nil\\ndiff --git a/internal/runtime/build.go b/internal/runtime/build.go\\nindex 1ba637e..650b69c 100644\\n--- a/internal/runtime/build.go\\n+++ b/internal/runtime/build.go\\n@@ -156,7 +156,7 @@ func checkRuleInputs(a *App, rule Rule, bad func(format string, args ...any) err\\n \\t\\t\\treturn bad(\\\"input %d is not a source stream\\\", sid)\\n \\t\\t}\\n \\t\\tif seen[sid] {\\n-\\t\\t\\treturn bad(\\\"input %d is listed twice\\\", sid)\\n+\\t\\t\\treturn bad(\\\"input %d is listed twice (break-it V2)\\\", sid)\\n \\t\\t}\\n \\t\\tseen[sid] = true\\n \\t\\tif rule.KeyAttrs == nil {\\ndiff --git a/internal/runtime/requests.go b/internal/runtime/requests.go\\nindex 97ff9c8..78409a8 100644\\n--- a/internal/runtime/requests.go\\n+++ b/internal/runtime/requests.go\\n@@ -114,7 +114,9 @@ func (r *Runtime) Closed() bool { return r.isClosed() || r.inflight.closed() }\\n // Tick hands a wall tick to the intake, behind every event already there.\\n func (r *Runtime) Tick(ctx context.Context, now int64) error {\\n \\tif !event.TimestampInRange(now) {\\n-\\t\\treturn fmt.Errorf(\\\"runtime: Tick at %d ms: outside the years 0000-9999, which a recording cannot write\\\", now)\\n+\\t\\treturn fmt.Errorf(\\n+\\t\\t\\t\\\"runtime: Tick at %d ms: outside the years 0000-9999, which a recording cannot write (owner D1 of S3.2b-2's \\\"+\\n+\\t\\t\\t\\t\\\"design; break-it S2)\\\", now)\\n \\t}\\n \\tif r.isClosed() {\\n \\t\\treturn ErrClosed\\ndiff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go\\nindex e0d94dd..e8b7644 100644\\n--- a/internal/runtime/runtime.go\\n+++ b/internal/runtime/runtime.go\\n@@ -81,7 +81,7 @@ type Config struct {\\n // The errors a caller sees.\\n var (\\n \\tErrClosed   = errors.New(\\\"runtime: closed\\\")\\n-\\tErrDrained  = errors.New(\\\"runtime: the app is drained: its input has ended\\\")\\n+\\tErrDrained  = errors.New(\\\"runtime: the app is drained: its input has ended (owner F5)\\\")\\n \\tErrInactive = errors.New(\\\"runtime: the app is not activated\\\")          // design s3-3-1 §2.1\\n \\tErrStarted  = errors.New(\\\"runtime: the app is already activated\\\")      // design s3-3-1 §2.1\\n \\tErrRemoved  = errors.New(\\\"runtime: the app is removed\\\")                // design s3-3-1 §2.1\\n\""
+     "net": "g2-132",
+     "field": "find",
+     "index": 1,
+     "context": "eue(ctx, item{kind: iTick, now: now})⏎"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 0,
+     "context": "time) Tick(ctx context.Context, now int64) error {⏎ \tif !event.T"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 1,
+     "context": " {⏎ \tif !event.TimestampInRange(now) {⏎-\t\treturn fmt.Errorf(\"run"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 2,
+     "context": "hich a recording cannot write\", now)⏎+\t\treturn fmt.Errorf(⏎+\t\t\t\""
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 3,
+     "context": "\"+⏎+\t\t\t\t\"design; break-it S2)\", now)⏎ \t}⏎ \tif r.isClosed() {⏎ \t\t"
     }
    ],
    "text": [],
@@ -13211,23 +13331,178 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 699,
-     "text": "\"--- a/internal/runtime/sink.go\\n+++ b/internal/runtime/sink.go\\n@@ -3,4 +3,5 @@\\n import (\\n \\t\\\"sync/atomic\\\"\\n+\\t\\\"time\\\"\\n \\n \\t\\\"github.com/vorsar/cep/internal/event\\\"\\n@@ -58,3 +59,4 @@\\n \\t}()\\n+\\ttime.Sleep(25 * time.Millisecond)\\n \\tif err := q.sink(e); err != nil {\\n \\t\\tq.errors.Add(1)\\n\""
+     "net": "G2-97",
+     "field": "patch",
+     "index": 0,
+     "context": "\"github.com/vorsar/cep/internal/event\"⏎@@ -58,3 +59,4 @@⏎ \t}()⏎+"
     },
     {
      "file": "gate/nets.json",
-     "line": 1227,
-     "text": "\"--- a/internal/runtime/router_in.go\\n+++ b/internal/runtime/router_in.go\\n@@ -137,7 +137,7 @@\\n \\t\\t\\ta.keyErr[rr.rule]++ // a null or NaN part: this rule's key error only (SEMANTICS §9, §10)\\n \\t\\t\\tcontinue\\n \\t\\t}\\n-\\t\\tsid := rt.shardOf(a.id, rr.rule, rr.attrs != nil, key)\\n+\\t\\tsid := rt.shardOf(a.id, rr.rule, rr.attrs != nil, rawKey(rr.attrs, e.Values, key))\\n \\t\\trt.offers[sid] = append(rt.offers[sid], offer{rule: rr.rule, key: key})\\n \\t}\\n \\tfor sid := range rt.r.shards {\\n--- a/internal/runtime/keys.go\\n+++ b/internal/runtime/keys.go\\n@@ -43,6 +43,13 @@\\n \\treturn key, true\\n }\\n \\n+func rawKey(attrs []int, values []event.Value, key partition.Key) partition.Key {\\n+\\tif attrs == nil {\\n+\\t\\treturn key\\n+\\t}\\n+\\treturn partition.Single(values[attrs[0]])\\n+}\\n+\\n // shardOf is fnv-1a over (app, rule, the key's parts in order): a key-less rule hashes (app, rule). A single-part key\\n // hashes as it did before multi-part keys.\\n func (rt *router) shardOf(app AppID, rule int, keyed bool, key partition.Key) int {\\n\""
+     "net": "g2-115",
+     "field": "patch",
+     "index": 0,
+     "context": " rawKey(attrs []int, values []event.Value, key partition.Key) pa"
     },
     {
      "file": "gate/nets.json",
-     "line": 1251,
-     "text": "\"\\tcase v.Kind != at.Type || (v.Kind == event.TFloat && v.F != v.F):\\n\""
+     "net": "g2-125",
+     "field": "replace",
+     "index": 0,
+     "context": "v.Kind != at.Type || (v.Kind == event.TFloat && v.F != v.F):⏎"
     },
     {
      "file": "gate/nets.json",
-     "line": 1355,
-     "text": "\"diff --git a/internal/runtime/boundary.go b/internal/runtime/boundary.go\\nindex 788974f..e7f055d 100644\\n--- a/internal/runtime/boundary.go\\n+++ b/internal/runtime/boundary.go\\n@@ -176,12 +176,12 @@ func checkEvent(app AppID, a *App, e event.Event) error {\\n \\tif ta := sch.TimeAttr(); ta != event.ArrivalTime && e.Ts != e.Values[ta].T {\\n \\t\\treturn fmt.Errorf(\\n \\t\\t\\t\\\"runtime: app %d stream %q: Ts %d differs from the time attribute %q, %d: an event-time stream's time is its \\\"+\\n-\\t\\t\\t\\t\\\"attribute\\\",\\n+\\t\\t\\t\\t\\\"attribute (S3.2a-1's D2; owner D1 of S3.2b-2's design)\\\",\\n \\t\\t\\tapp, sch.Stream(), e.Ts, sch.Attr(ta).Name, e.Values[ta].T)\\n \\t}\\n \\tif lineBound(sch, e) > event.MaxLogLine {\\n \\t\\treturn fmt.Errorf(\\n-\\t\\t\\t\\\"runtime: app %d stream %q: the event could not fit one recording line of %d bytes\\\",\\n+\\t\\t\\t\\\"runtime: app %d stream %q: the event could not fit one recording line of %d bytes (owner D1 of S3.2b-2's design)\\\",\\n \\t\\t\\tapp, sch.Stream(), event.MaxLogLine)\\n \\t}\\n \\treturn nil\\n@@ -196,7 +196,8 @@ func checkValues(app AppID, sch event.Schema, values []event.Value) error {\\n \\t\\t\\treturn err\\n \\t\\t}\\n \\t\\tif err := recordable(v); err != nil {\\n-\\t\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q %v\\\", app, sch.Stream(), at.Name, err)\\n+\\t\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q %v (owner D1 of S3.2b-2's design)\\\", app, sch.Stream(),\\n+\\t\\t\\t\\tat.Name, err)\\n \\t\\t}\\n \\t}\\n \\treturn nil\\n@@ -210,15 +211,15 @@ func checkValue(app AppID, sch event.Schema, i int, at event.Attr, v event.Value\\n \\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q holds a %v value; it is declared %v\\\", app, sch.Stream(),\\n \\t\\t\\tat.Name, v.Kind, at.Type)\\n \\tcase v.Null && !at.Optional:\\n-\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is null, and it is not optional\\\", app, sch.Stream(),\\n-\\t\\t\\tat.Name)\\n+\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is null, and it is not optional (break-it V1)\\\", app,\\n+\\t\\t\\tsch.Stream(), at.Name)\\n \\tcase v.Null && i == sch.TimeAttr():\\n \\t\\t// the decoder refuses a null time attribute (event.DecodeNull); the Go boundary agrees, so no event enters\\n \\t\\t// at timestamp 0 (S3.3-1's break-it S1)\\n \\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: the time attribute %q is null\\\", app, sch.Stream(), at.Name)\\n \\tcase nonFinite(v):\\n-\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is %v: NaN and infinities are never values\\\", app,\\n-\\t\\t\\tsch.Stream(), at.Name, v.F)\\n+\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is %v: NaN and infinities are never values (S3.1-2's D2)\\\",\\n+\\t\\t\\tapp, sch.Stream(), at.Name, v.F)\\n \\t}\\n \\treturn nil\\n }\\n@@ -239,14 +240,15 @@ func CheckRows(table string, attrs []event.Attr, rows [][]event.Value) error {\\n \\t\\t\\t\\tname = fmt.Sprintf(\\\"%d %q\\\", ci, attrs[ci].Name)\\n \\t\\t\\t}\\n \\t\\t\\tif v.Kind == event.TFloat && !v.Null && (math.IsNaN(v.F) || math.IsInf(v.F, 0)) {\\n-\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s: the float %v is not finite\\\", ri, name, v.F)\\n+\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s: the float %v is not finite (S3.1-2's D2)\\\", ri, name, v.F)\\n \\t\\t\\t}\\n \\t\\t\\tif err := recordable(v); err != nil {\\n-\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s %v\\\", ri, name, err)\\n+\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s %v (owner D1 of S3.2b-2's design)\\\", ri, name, err)\\n \\t\\t\\t}\\n \\t\\t}\\n \\t\\tif rowBound(table, attrs, row) > event.MaxLogLine {\\n-\\t\\t\\treturn fmt.Errorf(\\\"row %d could not fit one recording line of %d bytes\\\", ri, event.MaxLogLine)\\n+\\t\\t\\treturn fmt.Errorf(\\\"row %d could not fit one recording line of %d bytes (owner D1 of S3.2b-2's design)\\\", ri,\\n+\\t\\t\\t\\tevent.MaxLogLine)\\n \\t\\t}\\n \\t}\\n \\treturn nil\\ndiff --git a/internal/runtime/build.go b/internal/runtime/build.go\\nindex 1ba637e..650b69c 100644\\n--- a/internal/runtime/build.go\\n+++ b/internal/runtime/build.go\\n@@ -156,7 +156,7 @@ func checkRuleInputs(a *App, rule Rule, bad func(format string, args ...any) err\\n \\t\\t\\treturn bad(\\\"input %d is not a source stream\\\", sid)\\n \\t\\t}\\n \\t\\tif seen[sid] {\\n-\\t\\t\\treturn bad(\\\"input %d is listed twice\\\", sid)\\n+\\t\\t\\treturn bad(\\\"input %d is listed twice (break-it V2)\\\", sid)\\n \\t\\t}\\n \\t\\tseen[sid] = true\\n \\t\\tif rule.KeyAttrs == nil {\\ndiff --git a/internal/runtime/requests.go b/internal/runtime/requests.go\\nindex 97ff9c8..78409a8 100644\\n--- a/internal/runtime/requests.go\\n+++ b/internal/runtime/requests.go\\n@@ -114,7 +114,9 @@ func (r *Runtime) Closed() bool { return r.isClosed() || r.inflight.closed() }\\n // Tick hands a wall tick to the intake, behind every event already there.\\n func (r *Runtime) Tick(ctx context.Context, now int64) error {\\n \\tif !event.TimestampInRange(now) {\\n-\\t\\treturn fmt.Errorf(\\\"runtime: Tick at %d ms: outside the years 0000-9999, which a recording cannot write\\\", now)\\n+\\t\\treturn fmt.Errorf(\\n+\\t\\t\\t\\\"runtime: Tick at %d ms: outside the years 0000-9999, which a recording cannot write (owner D1 of S3.2b-2's \\\"+\\n+\\t\\t\\t\\t\\\"design; break-it S2)\\\", now)\\n \\t}\\n \\tif r.isClosed() {\\n \\t\\treturn ErrClosed\\ndiff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go\\nindex e0d94dd..e8b7644 100644\\n--- a/internal/runtime/runtime.go\\n+++ b/internal/runtime/runtime.go\\n@@ -81,7 +81,7 @@ type Config struct {\\n // The errors a caller sees.\\n var (\\n \\tErrClosed   = errors.New(\\\"runtime: closed\\\")\\n-\\tErrDrained  = errors.New(\\\"runtime: the app is drained: its input has ended\\\")\\n+\\tErrDrained  = errors.New(\\\"runtime: the app is drained: its input has ended (owner F5)\\\")\\n \\tErrInactive = errors.New(\\\"runtime: the app is not activated\\\")          // design s3-3-1 §2.1\\n \\tErrStarted  = errors.New(\\\"runtime: the app is already activated\\\")      // design s3-3-1 §2.1\\n \\tErrRemoved  = errors.New(\\\"runtime: the app is removed\\\")                // design s3-3-1 §2.1\\n\""
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 0,
+     "context": "checkEvent(app AppID, a *App, e event.Event) error {⏎ \tif ta := "
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 1,
+     "context": "\tif ta := sch.TimeAttr(); ta != event.ArrivalTime && e.Ts != e.V"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 2,
+     "context": "m the time attribute %q, %d: an event-time stream's time is its "
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 3,
+     "context": "T)⏎ \t}⏎ \tif lineBound(sch, e) > event.MaxLogLine {⏎ \t\treturn fmt"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 4,
+     "context": "\"runtime: app %d stream %q: the event could not fit one recordin"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 5,
+     "context": "\"runtime: app %d stream %q: the event could not fit one recordin"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 6,
+     "context": "esign)\",⏎ \t\t\tapp, sch.Stream(), event.MaxLogLine)⏎ \t}⏎ \treturn n"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 7,
+     "context": "func checkValues(app AppID, sch event.Schema, values []event.Val"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 8,
+     "context": "pID, sch event.Schema, values []event.Value) error {⏎ \t\t\treturn "
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 9,
+     "context": " func checkValue(app AppID, sch event.Schema, i int, at event.At"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 10,
+     "context": "ID, sch event.Schema, i int, at event.Attr, v event.Value⏎ \t\tret"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 11,
+     "context": "Schema, i int, at event.Attr, v event.Value⏎ \t\treturn fmt.Errorf"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 12,
+     "context": " refuses a null time attribute (event.DecodeNull); the Go bounda"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 13,
+     "context": "; the Go boundary agrees, so no event enters⏎ \t\t// at timestamp "
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 14,
+     "context": "CheckRows(table string, attrs []event.Attr, rows [][]event.Value"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 15,
+     "context": "g, attrs []event.Attr, rows [][]event.Value) error {⏎ \t\t\t\tname ="
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 16,
+     "context": "i].Name)⏎ \t\t\t}⏎ \t\t\tif v.Kind == event.TFloat && !v.Null && (math"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 17,
+     "context": "f rowBound(table, attrs, row) > event.MaxLogLine {⏎-\t\t\treturn fm"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 18,
+     "context": "ecording line of %d bytes\", ri, event.MaxLogLine)⏎+\t\t\treturn fmt"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 19,
+     "context": "of S3.2b-2's design)\", ri,⏎+\t\t\t\tevent.MaxLogLine)⏎ \t\t}⏎ \t}⏎ \tret"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 20,
+     "context": "ick to the intake, behind every event already there.⏎ func (r *R"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 21,
+     "context": "ntext, now int64) error {⏎ \tif !event.TimestampInRange(now) {⏎-\t"
     }
    ],
    "text": [],
@@ -14203,18 +14478,24 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1163,
-     "text": "\"G2-116 K2a: the drain cuts the recording after its stop was written\""
+     "net": "g2-116",
+     "field": "guards",
+     "index": 0,
+     "context": "a: the drain cuts the recording after its stop was written"
     },
     {
      "file": "gate/nets.json",
-     "line": 1180,
-     "text": "\"\\t\\t\\tq.settle() // the output is final: nothing is put after a full queue; a drain waiting for it goes on\\n\""
+     "net": "g2-118",
+     "field": "find",
+     "index": 0,
+     "context": "output is final: nothing is put after a full queue; a drain wait"
     },
     {
      "file": "gate/nets.json",
-     "line": 1181,
-     "text": "\"\\t\\t\\tq.settle() // the output is final: nothing is put after a full queue; a drain waiting for it goes on\\n\\t\\t\\t<-q.stop\\n\\t\\t\\tq.drainQueue()\\n\\t\\t\\tq.flush()\\n\\t\\t\\treturn\\n\""
+     "net": "g2-118",
+     "field": "replace",
+     "index": 0,
+     "context": "output is final: nothing is put after a full queue; a drain wait"
     }
    ],
    "text": [],
@@ -14484,18 +14765,24 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1466,
-     "text": "\"\\t\\t\\ta.releaseDraining() // a no-op once the quiet item is queued: the app stays draining\\n\""
+     "net": "drain-p5-t1",
+     "field": "find",
+     "index": 0,
+     "context": "ing() // a no-op once the quiet item is queued: the app stays dr"
     },
     {
      "file": "gate/nets.json",
-     "line": 1478,
-     "text": "\"\\t\\t\\ta.releaseDraining() // a no-op once the quiet item is queued: the app stays draining\\n\""
+     "net": "drain-p5-t2",
+     "field": "find",
+     "index": 0,
+     "context": "ing() // a no-op once the quiet item is queued: the app stays dr"
     },
     {
      "file": "gate/nets.json",
-     "line": 1490,
-     "text": "\"\\t\\t\\ta.releaseDraining() // a no-op once the quiet item is queued: the app stays draining\\n\""
+     "net": "drain-p5-active",
+     "field": "find",
+     "index": 0,
+     "context": "ing() // a no-op once the quiet item is queued: the app stays dr"
     },
     {
      "file": "internal/runtime/router_intake_internal_test.go",
@@ -14694,28 +14981,38 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1640,
-     "text": "\"(a) turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve2-a",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/nets.json",
-     "line": 1689,
-     "text": "\"plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve-1-TableWrite",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/nets.json",
-     "line": 1702,
-     "text": "\"plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve-1-BatchEnd",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/nets.json",
-     "line": 1715,
-     "text": "\"plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve-1-Tick",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/nets.json",
-     "line": 1728,
-     "text": "\"plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve-1-late_Send",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/proofs/drivers/test_testhygiene_planted.py",
@@ -14725,13 +15022,17 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1158,
-     "text": "\"\\tr.awaitRecordingStop(ctx, a, rep.recMarker)\\n\\ta.rec.cut()\\n\""
+     "net": "g2-116",
+     "field": "replace",
+     "index": 0,
+     "context": "gStop(ctx, a, rep.recMarker)⏎\ta.rec.cut()⏎"
     },
     {
      "file": "gate/nets.json",
-     "line": 2539,
-     "text": "\"\\t\\ta.rec.q = nil\\n\""
+     "net": "PR2A-3-queue-revert-never-activated",
+     "field": "find",
+     "index": 0,
+     "context": "\t\ta.rec.q = nil⏎"
     }
    ],
    "text": [],
@@ -14972,8 +15273,10 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1360,
-     "text": "\"the revert of 4ee80f0 (boundary refusals state their rule with no process reference)\""
+     "net": "E1-G7a-5-revert",
+     "field": "guards",
+     "index": 0,
+     "context": "fusals state their rule with no process reference)"
     }
    ],
    "text": [],
@@ -15125,13 +15428,17 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1556,
-     "text": "\"P1: a failed Drain's restore reads the router's mark (a.started) again, not Activate's (a.opened)\""
+     "net": "recheck-P1",
+     "field": "guards",
+     "index": 0,
+     "context": "P1: a failed Drain's restore reads the router's mark (a.start"
     },
     {
      "file": "gate/nets.json",
-     "line": 2757,
-     "text": "\"the remove step drops the Set TableWrite's check reads past the gate\""
+     "net": "PR3A-2-P2",
+     "field": "guards",
+     "index": 0,
+     "context": "rops the Set TableWrite's check reads past the gate"
     },
     {
      "file": "gate/proofs/drivers/test_testhygiene_planted.py",
@@ -15347,18 +15654,66 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1168,
-     "text": "\"--- a/internal/runtime/drain.go\\n+++ b/internal/runtime/drain.go\\n@@ -4,6 +4,7 @@\\n \\t\\\"context\\\"\\n \\t\\\"errors\\\"\\n \\t\\\"fmt\\\"\\n+\\t\\\"time\\\"\\n )\\n \\n // Drain runs the drain barrier for app (design §5; s3-3-1 §2.4): the app's input ends (owner F5); every output\\n@@ -34,6 +35,7 @@\\n \\t\\t\\treturn DrainResult{Runs: runs}, err\\n \\t\\t}\\n \\t}\\n+\\ttime.Sleep(400 * time.Millisecond)\\n \\tch, err := r.queueDrain(ctx, a, app)\\n \\tif err != nil {\\n \\t\\treturn DrainResult{Runs: runs}, err\\n\""
+     "net": "g2-117",
+     "field": "patch",
+     "index": 0,
+     "context": "⏎@@ -4,6 +4,7 @@⏎ \t\"context\"⏎ \t\"errors\"⏎ \t\"fmt\"⏎+\t\"time\"⏎ )⏎ ⏎ /"
     },
     {
      "file": "gate/nets.json",
-     "line": 1261,
-     "text": "\"--- a/internal/runtime/drain.go\\n+++ b/internal/runtime/drain.go\\n@@ -4,6 +4,7 @@\\n \\t\\\"context\\\"\\n \\t\\\"errors\\\"\\n \\t\\\"fmt\\\"\\n+\\ttm \\\"time\\\"\\n )\\n \\n // Drain runs the drain barrier for app (design §5; s3-3-1 §2.4): the app's input ends (owner F5); every output\\n@@ -151,3 +152,5 @@\\n \\t}\\n \\treturn err\\n }\\n+\\n+var _ = tm.Sleep\\n\""
+     "net": "g2-127",
+     "field": "patch",
+     "index": 0,
+     "context": "⏎@@ -4,6 +4,7 @@⏎ \t\"context\"⏎ \t\"errors\"⏎ \t\"fmt\"⏎+\ttm \"time\"⏎ )⏎ "
     },
     {
      "file": "gate/nets.json",
-     "line": 1355,
-     "text": "\"diff --git a/internal/runtime/boundary.go b/internal/runtime/boundary.go\\nindex 788974f..e7f055d 100644\\n--- a/internal/runtime/boundary.go\\n+++ b/internal/runtime/boundary.go\\n@@ -176,12 +176,12 @@ func checkEvent(app AppID, a *App, e event.Event) error {\\n \\tif ta := sch.TimeAttr(); ta != event.ArrivalTime && e.Ts != e.Values[ta].T {\\n \\t\\treturn fmt.Errorf(\\n \\t\\t\\t\\\"runtime: app %d stream %q: Ts %d differs from the time attribute %q, %d: an event-time stream's time is its \\\"+\\n-\\t\\t\\t\\t\\\"attribute\\\",\\n+\\t\\t\\t\\t\\\"attribute (S3.2a-1's D2; owner D1 of S3.2b-2's design)\\\",\\n \\t\\t\\tapp, sch.Stream(), e.Ts, sch.Attr(ta).Name, e.Values[ta].T)\\n \\t}\\n \\tif lineBound(sch, e) > event.MaxLogLine {\\n \\t\\treturn fmt.Errorf(\\n-\\t\\t\\t\\\"runtime: app %d stream %q: the event could not fit one recording line of %d bytes\\\",\\n+\\t\\t\\t\\\"runtime: app %d stream %q: the event could not fit one recording line of %d bytes (owner D1 of S3.2b-2's design)\\\",\\n \\t\\t\\tapp, sch.Stream(), event.MaxLogLine)\\n \\t}\\n \\treturn nil\\n@@ -196,7 +196,8 @@ func checkValues(app AppID, sch event.Schema, values []event.Value) error {\\n \\t\\t\\treturn err\\n \\t\\t}\\n \\t\\tif err := recordable(v); err != nil {\\n-\\t\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q %v\\\", app, sch.Stream(), at.Name, err)\\n+\\t\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q %v (owner D1 of S3.2b-2's design)\\\", app, sch.Stream(),\\n+\\t\\t\\t\\tat.Name, err)\\n \\t\\t}\\n \\t}\\n \\treturn nil\\n@@ -210,15 +211,15 @@ func checkValue(app AppID, sch event.Schema, i int, at event.Attr, v event.Value\\n \\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q holds a %v value; it is declared %v\\\", app, sch.Stream(),\\n \\t\\t\\tat.Name, v.Kind, at.Type)\\n \\tcase v.Null && !at.Optional:\\n-\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is null, and it is not optional\\\", app, sch.Stream(),\\n-\\t\\t\\tat.Name)\\n+\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is null, and it is not optional (break-it V1)\\\", app,\\n+\\t\\t\\tsch.Stream(), at.Name)\\n \\tcase v.Null && i == sch.TimeAttr():\\n \\t\\t// the decoder refuses a null time attribute (event.DecodeNull); the Go boundary agrees, so no event enters\\n \\t\\t// at timestamp 0 (S3.3-1's break-it S1)\\n \\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: the time attribute %q is null\\\", app, sch.Stream(), at.Name)\\n \\tcase nonFinite(v):\\n-\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is %v: NaN and infinities are never values\\\", app,\\n-\\t\\t\\tsch.Stream(), at.Name, v.F)\\n+\\t\\treturn fmt.Errorf(\\\"runtime: app %d stream %q: attribute %q is %v: NaN and infinities are never values (S3.1-2's D2)\\\",\\n+\\t\\t\\tapp, sch.Stream(), at.Name, v.F)\\n \\t}\\n \\treturn nil\\n }\\n@@ -239,14 +240,15 @@ func CheckRows(table string, attrs []event.Attr, rows [][]event.Value) error {\\n \\t\\t\\t\\tname = fmt.Sprintf(\\\"%d %q\\\", ci, attrs[ci].Name)\\n \\t\\t\\t}\\n \\t\\t\\tif v.Kind == event.TFloat && !v.Null && (math.IsNaN(v.F) || math.IsInf(v.F, 0)) {\\n-\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s: the float %v is not finite\\\", ri, name, v.F)\\n+\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s: the float %v is not finite (S3.1-2's D2)\\\", ri, name, v.F)\\n \\t\\t\\t}\\n \\t\\t\\tif err := recordable(v); err != nil {\\n-\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s %v\\\", ri, name, err)\\n+\\t\\t\\t\\treturn fmt.Errorf(\\\"row %d: attribute %s %v (owner D1 of S3.2b-2's design)\\\", ri, name, err)\\n \\t\\t\\t}\\n \\t\\t}\\n \\t\\tif rowBound(table, attrs, row) > event.MaxLogLine {\\n-\\t\\t\\treturn fmt.Errorf(\\\"row %d could not fit one recording line of %d bytes\\\", ri, event.MaxLogLine)\\n+\\t\\t\\treturn fmt.Errorf(\\\"row %d could not fit one recording line of %d bytes (owner D1 of S3.2b-2's design)\\\", ri,\\n+\\t\\t\\t\\tevent.MaxLogLine)\\n \\t\\t}\\n \\t}\\n \\treturn nil\\ndiff --git a/internal/runtime/build.go b/internal/runtime/build.go\\nindex 1ba637e..650b69c 100644\\n--- a/internal/runtime/build.go\\n+++ b/internal/runtime/build.go\\n@@ -156,7 +156,7 @@ func checkRuleInputs(a *App, rule Rule, bad func(format string, args ...any) err\\n \\t\\t\\treturn bad(\\\"input %d is not a source stream\\\", sid)\\n \\t\\t}\\n \\t\\tif seen[sid] {\\n-\\t\\t\\treturn bad(\\\"input %d is listed twice\\\", sid)\\n+\\t\\t\\treturn bad(\\\"input %d is listed twice (break-it V2)\\\", sid)\\n \\t\\t}\\n \\t\\tseen[sid] = true\\n \\t\\tif rule.KeyAttrs == nil {\\ndiff --git a/internal/runtime/requests.go b/internal/runtime/requests.go\\nindex 97ff9c8..78409a8 100644\\n--- a/internal/runtime/requests.go\\n+++ b/internal/runtime/requests.go\\n@@ -114,7 +114,9 @@ func (r *Runtime) Closed() bool { return r.isClosed() || r.inflight.closed() }\\n // Tick hands a wall tick to the intake, behind every event already there.\\n func (r *Runtime) Tick(ctx context.Context, now int64) error {\\n \\tif !event.TimestampInRange(now) {\\n-\\t\\treturn fmt.Errorf(\\\"runtime: Tick at %d ms: outside the years 0000-9999, which a recording cannot write\\\", now)\\n+\\t\\treturn fmt.Errorf(\\n+\\t\\t\\t\\\"runtime: Tick at %d ms: outside the years 0000-9999, which a recording cannot write (owner D1 of S3.2b-2's \\\"+\\n+\\t\\t\\t\\t\\\"design; break-it S2)\\\", now)\\n \\t}\\n \\tif r.isClosed() {\\n \\t\\treturn ErrClosed\\ndiff --git a/internal/runtime/runtime.go b/internal/runtime/runtime.go\\nindex e0d94dd..e8b7644 100644\\n--- a/internal/runtime/runtime.go\\n+++ b/internal/runtime/runtime.go\\n@@ -81,7 +81,7 @@ type Config struct {\\n // The errors a caller sees.\\n var (\\n \\tErrClosed   = errors.New(\\\"runtime: closed\\\")\\n-\\tErrDrained  = errors.New(\\\"runtime: the app is drained: its input has ended\\\")\\n+\\tErrDrained  = errors.New(\\\"runtime: the app is drained: its input has ended (owner F5)\\\")\\n \\tErrInactive = errors.New(\\\"runtime: the app is not activated\\\")          // design s3-3-1 §2.1\\n \\tErrStarted  = errors.New(\\\"runtime: the app is already activated\\\")      // design s3-3-1 §2.1\\n \\tErrRemoved  = errors.New(\\\"runtime: the app is removed\\\")                // design s3-3-1 §2.1\\n\""
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 0,
+     "context": "@@ type Config struct {⏎ // The errors a caller sees.⏎ var (⏎ \tE"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 1,
+     "context": "er sees.⏎ var (⏎ \tErrClosed   = errors.New(\"runtime: closed\")⏎-\t"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 2,
+     "context": "ntime: closed\")⏎-\tErrDrained  = errors.New(\"runtime: the app is "
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 3,
+     "context": "put has ended\")⏎+\tErrDrained  = errors.New(\"runtime: the app is "
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 4,
+     "context": "ed (owner F5)\")⏎ \tErrInactive = errors.New(\"runtime: the app is "
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 5,
+     "context": "gn s3-3-1 §2.1⏎ \tErrStarted  = errors.New(\"runtime: the app is a"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "E1-G7a-5-revert",
+     "field": "patch",
+     "index": 6,
+     "context": "n s3-3-1 §2.1⏎ \tErrRemoved  = errors.New(\"runtime: the app is re"
     },
     {
      "file": "internal/runtime/close_gate_test.go",
@@ -15428,28 +15783,38 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1640,
-     "text": "\"(a) turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve2-a",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/nets.json",
-     "line": 1689,
-     "text": "\"plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve-1-TableWrite",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/nets.json",
-     "line": 1702,
-     "text": "\"plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve-1-BatchEnd",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/nets.json",
-     "line": 1715,
-     "text": "\"plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve-1-Tick",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/nets.json",
-     "line": 1728,
-     "text": "\"plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)\""
+     "net": "starve-1-late_Send",
+     "field": "guards",
+     "index": 0,
+     "context": "urn makes no yield (the Gosched call replaced by a reference, so"
     },
     {
      "file": "gate/proofs/drivers/test_testhygiene_planted.py",
@@ -15511,8 +15876,10 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1181,
-     "text": "\"\\t\\t\\tq.settle() // the output is final: nothing is put after a full queue; a drain waiting for it goes on\\n\\t\\t\\t<-q.stop\\n\\t\\t\\tq.drainQueue()\\n\\t\\t\\tq.flush()\\n\\t\\t\\treturn\\n\""
+     "net": "g2-118",
+     "field": "replace",
+     "index": 0,
+     "context": "<-q.stop⏎\t\t\tq.drainQueue()⏎\t\t\tq.flush()⏎\t\t\treturn⏎"
     }
    ],
    "text": [],
@@ -15646,8 +16013,10 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1135,
-     "text": "\"H3 count() in a filter: no type finding for its comparison\""
+     "net": "G2-137",
+     "field": "subtest",
+     "index": 0,
+     "context": "H3 count() in a filter: no type fin"
     }
    ],
    "text": [],
@@ -15962,13 +16331,17 @@
     },
     {
      "file": "gate/nets.json",
-     "line": 1090,
-     "text": "\"G2-135 K2a: the negative bound reported as E-DUR-002, not E-DUR-003\""
+     "net": "G2-135",
+     "field": "guards",
+     "index": 0,
+     "context": "2a: the negative bound reported as E-DUR-002, not E-DUR-003"
     },
     {
      "file": "gate/nets.json",
-     "line": 1139,
-     "text": "\"G2-137 K2-del: the aggregate-placement finding reported as E-FN-002; red on the deleted row at old, red on H3 at new\""
+     "net": "G2-137",
+     "field": "guards",
+     "index": 0,
+     "context": "gate-placement finding reported as E-FN-002; red on the deleted "
     }
    ],
    "text": [],
