@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the smells row's live_exclusions, exclusion, finding_line, undroppable_keys and STAGED_TIER (G5-55, G5-57, G5-81)",
+  "py": [
+    {
+      "module": "gate.runner.rows.smells",
+      "object": "size_entries#entries",
+      "to": "live_exclusions"
+    },
+    {
+      "module": "gate.runner.rows.smells",
+      "object": "judge#entries",
+      "to": "live_exclusions"
+    },
+    {
+      "module": "gate.runner.rows.smells",
+      "object": "main#entries",
+      "to": "live_exclusions"
+    },
+    {
+      "module": "gate.runner.rows.smells",
+      "object": "judge#entry",
+      "to": "exclusion"
+    },
+    {
+      "module": "gate.runner.rows.smells",
+      "object": "show",
+      "to": "finding_line"
+    },
+    {
+      "module": "gate.runner.rows.smells",
+      "object": "STAGED",
+      "to": "STAGED_TIER"
+    },
+    {
+      "module": "gate.runner.rows.smells",
+      "object": "judge#pinned",
+      "to": "undroppable_keys"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}

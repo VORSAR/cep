@@ -27,7 +27,7 @@ from gate.runner.rows import gomods
 from gate.toolchain import manifest
 
 PLATFORMS = (("linux", "amd64"), ("darwin", "arm64"))
-STAGED = "T0"
+STAGED_TIER = "T0"
 SMELLS_LIST = "tools/allowlists/smells.json"
 GENERATED_LIST = "tools/allowlists/generated.json"
 CACHE = "golangci-lint-cache"
@@ -230,7 +230,7 @@ def size_entries(root: str, tier: str, today: date) -> tuple[dict[tuple[str, str
         lst = allowlists.load(text, "smells")
     except ValueError as e:
         return {}, {}, [str(e)]
-    entries: dict[tuple[str, str], bool] = {}
+    live_exclusions: dict[tuple[str, str], bool] = {}
     caps: Caps = {}
     faults: list[str] = []
     for entry in lst.entries:
@@ -245,10 +245,10 @@ def size_entries(root: str, tier: str, today: date) -> tuple[dict[tuple[str, str
             expired = date.fromisoformat(entry.expiry) < today
         except ValueError:
             expired = False  # a malformed expiry is the grammar's fault, the suppressions row's (allowlists.check)
-        entries[(parts[0], parts[1])] = not (expired and tier in allowlists.RED_EXPIRED)
+        live_exclusions[(parts[0], parts[1])] = not (expired and tier in allowlists.RED_EXPIRED)
         if entry.cap is not None:
             caps[(parts[0], parts[1])] = entry.cap
-    return entries, caps, faults
+    return live_exclusions, caps, faults
 
 
 def generated_targets(root: str) -> tuple[frozenset[str], list[str]]:
@@ -261,7 +261,7 @@ def generated_targets(root: str) -> tuple[frozenset[str], list[str]]:
     return frozenset(e.target for e in lst.entries), []
 
 
-def show(issue: golangci.Issue) -> str:
+def finding_line(issue: golangci.Issue) -> str:
     rule = "" if issue.rule == issue.linter else f"/{issue.rule}"
     return f"{issue.file}:{issue.line}:{issue.column}: {issue.linter}{rule}: {issue.text}"
 
@@ -291,34 +291,34 @@ def dropped_by(issue: golangci.Issue, files: dict[str, golangci.GoFile], generat
 
 
 def judge(
-    plats: list[Platform], generated: frozenset[str], entries: dict[tuple[str, str], bool]
+    plats: list[Platform], generated: frozenset[str], live_exclusions: dict[tuple[str, str], bool]
 ) -> tuple[list[golangci.Issue], list[str], dict[tuple[str, str], int]]:
     """Steps 7-8: the file map check, the merge and the drops; (kept issues, faults, dropped per entry)."""
     faults: set[str] = set()
     merged: dict[Key, golangci.Issue] = {}
-    pinned: set[Key] = set()  # never dropped: a typecheck issue, or one at a file no package claims
+    undroppable_keys: set[Key] = set()  # never dropped: a typecheck issue, or one at a file no package claims
     for plat in plats:
         for issue in plat.report.issues if plat.report else ():
             merged.setdefault(key(issue), issue)
             if issue.linter == "typecheck":
-                pinned.add(key(issue))
+                undroppable_keys.add(key(issue))
             if issue.file not in plat.files:
-                pinned.add(key(issue))
+                undroppable_keys.add(key(issue))
                 faults.add(
                     f"{issue.file}:{issue.line}: {issue.linter}: reported at a file no package claims under"
                     f" {plat.goos} (a //line directive?): {issue.text}"
                 )
     files = {f: g for plat in reversed(plats) for f, g in plat.files.items()}
-    dropped = dict.fromkeys(entries, 0)
+    dropped = dict.fromkeys(live_exclusions, 0)
     kept: list[golangci.Issue] = []
     for k in sorted(merged):
         issue = merged[k]
-        if k not in pinned:
+        if k not in undroppable_keys:
             if dropped_by(issue, files, generated):
                 continue
-            entry = (posixpath.dirname(issue.file) or ".", issue.rule)
-            if issue.rule in golangci.SIZE_RULES and entries.get(entry):
-                dropped[entry] += 1
+            exclusion = (posixpath.dirname(issue.file) or ".", issue.rule)
+            if issue.rule in golangci.SIZE_RULES and live_exclusions.get(exclusion):
+                dropped[exclusion] += 1
                 continue
         kept.append(issue)
     return kept, sorted(faults), dropped
@@ -347,14 +347,14 @@ def main(argv: list[str]) -> int:
     row_dir = rows.start()
     tier = os.environ["GATE_TIER"]
     root = os.path.realpath(os.getcwd())
-    staged = sorted(rows.show(p) for p in rows.read_list(argv[1])) if tier == STAGED else []
+    staged = sorted(rows.show(p) for p in rows.read_list(argv[1])) if tier == STAGED_TIER else []
 
     faults = config_faults(root)
     if faults:
         rows.covered(0)
         return rows.finish([f"smells: {line}" for line in faults])
     try:
-        if tier == STAGED:
+        if tier == STAGED_TIER:
             tracked = staged
         else:
             tracked = git_list(["ls-files", "-z", "--", "*.go", ":(exclude)gate/proofs/**"], row_dir, "ls-go", root)
@@ -365,7 +365,7 @@ def main(argv: list[str]) -> int:
 
     cache = os.path.join(manifest.cache_root(os.environ), CACHE)
     os.makedirs(cache, exist_ok=True)
-    targets = targets_of(staged) if tier == STAGED else ["./..."]
+    targets = targets_of(staged) if tier == STAGED_TIER else ["./..."]
     plats = [Platform(goos) for goos, _ in PLATFORMS]
     run_faults: list[str] = []  # steps 1-6: any one and the run proves nothing about an exclusion's liveness
     for plat, (goos, goarch) in zip(plats, PLATFORMS, strict=True):
@@ -376,20 +376,20 @@ def main(argv: list[str]) -> int:
 
     ignored_both = frozenset(plats[0].ignored & plats[1].ignored)
     count, data, cover_faults = golangci.covered(tracked, plats[0].files, plats[1].files, ignored_both, mods)
-    entries, caps, list_faults = size_entries(root, tier, rows.today())
+    live_exclusions, caps, list_faults = size_entries(root, tier, rows.today())
     generated, gen_faults = generated_targets(root)
     faults = sorted(set(run_faults)) + cover_faults + list_faults + gen_faults
 
-    kept, map_faults, dropped = judge(plats, generated, entries)
-    faults += map_faults + [show(issue) for issue in kept]  # kept is in (file, line, column, …) order
+    kept, map_faults, dropped = judge(plats, generated, live_exclusions)
+    faults += map_faults + [finding_line(issue) for issue in kept]  # kept is in (file, line, column, …) order
     lines: list[str] = []
-    if tier == STAGED:
+    if tier == STAGED_TIER:
         lines.append("smells: exclusions not judged at T0 (staged packages only)")
     elif not run_faults:
         faults += [
             f"{SMELLS_LIST}: {pkg} {rule} waives nothing: the package is clean for {rule}; remove it"
             for (pkg, rule), n in sorted(dropped.items())
-            if n == 0 and entries[(pkg, rule)]
+            if n == 0 and live_exclusions[(pkg, rule)]
         ]
         if plats[0].markers + plats[1].markers == 0 and (n := nolint_count(root, tracked)):
             faults.append(NO_MARKER.format(n=n))
