@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): registry's _require_t0_git_scope (G5-70)",
+  "py": [
+    {
+      "module": "gate.runner.registry",
+      "object": "_t0_needs_git",
+      "to": "_require_t0_git_scope"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
