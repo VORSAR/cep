@@ -109,12 +109,11 @@ func (s editScope) uncoveredRunRefusal(name string, seg leftoverSegment, from, t
 // base name or stem as a whole path segment of its old directory, so "router_in" inside "a/router_in.go" is none).
 func (s editScope) moveCovers(before, after string, beforeRuns, afterRuns []byteRange, run byteRange) bool {
 	return slices.ContainsFunc(s.forms, func(form movePathForm) bool {
-		return slices.ContainsFunc(needleOccurrences(before, form.needle), func(at int) bool {
-			end := at + len(form.needle.text)
-			start, startOK := afterOffset(at, beforeRuns, afterRuns)
-			stop, stopOK := afterOffset(end, beforeRuns, afterRuns)
-			return at <= run.start && run.end <= end && startOK && stopOK && start <= stop && stop <= len(after) &&
-				after[start:stop] == form.to
+		return slices.ContainsFunc(needleSpans(before, form.needle), func(span byteRange) bool {
+			start, startOK := afterOffset(span.start, beforeRuns, afterRuns)
+			stop, stopOK := afterOffset(span.end, beforeRuns, afterRuns)
+			return span.start <= run.start && run.end <= span.end && startOK && stopOK && start <= stop &&
+				stop <= len(after) && formCovered(form, before[span.start:span.end], after[start:stop])
 		})
 	})
 }

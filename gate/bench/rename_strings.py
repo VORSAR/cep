@@ -74,12 +74,14 @@ def string_refusals(
     after-side string that is neither kept nor in a checked document, each .py literals entry not located, not inside
     one string token or not a rename under the token rule, each source kept entry not unchanged or in a module that
     performs a lookup its string could feed, and each one whose string spells no old name (scankept.go's
-    unmatchedKeptRefusals: a stale entry must not pass silently)."""
+    unmatchedKeptRefusals: a stale entry must not pass silently). A moved file's pattern or fragment left in a string
+    is refused after the old spellings, as the leftover scan of non-.py files prints it (_glob_refusals)."""
     before = _SourceSide(before_index, before_texts)
     after = _SourceSide(after_index, after_texts)
     kept_refused, held = _kept_refusals(before, after, rmap)
     kept_parts = {(rmap.kept[i].file, part.span.start, part.span.end) for i, part in held.items()}
     refused = _spelled_refusals(before, after, rmap, resolved, kept_parts)
+    refused.extend(_glob_refusals(before, after, rmap, kept_parts))
     refused.extend(_literal_refusals(before, rmap))
     refused.extend(kept_refused)
     refused.extend(_unmatched_kept_refusals(rmap, resolved, held))
@@ -194,6 +196,49 @@ def _spelled_refusals(
                 if message not in refused:
                     refused.append(message)
     return refused
+
+
+def _glob_refusals(
+    before: _SourceSide, after: _SourceSide, rmap: rename_map.RenameMap, kept_parts: set[tuple[str, int, int]]
+) -> list[str]:
+    """Each moved file's pattern or fragment left in an after-side .py string that is neither kept, in a docstring
+    nor in a checked document, by module and line (decisions.md, S1.1c-12's PR 1 review, answer 5): `leftover
+    <path>:<line>: "<token>" (pattern|fragment)`, as the leftover scan of non-.py files prints it. A pattern token
+    written for the new name is no leftover (rename_scan.written_for_new_name, GLOB-GO deviation 1)."""
+    needles = _glob_needles(rmap)
+    if not needles:
+        return []
+    refused: list[str] = []
+    for _, module in sorted(after.index.items()):
+        path = module.path
+        if path in rmap.checked:
+            continue
+        text = after.texts[path]
+        before_text = before.texts.get(before_path(rmap, path), "")
+        for part in string_parts(text):
+            if part.docstring or _inside_kept_token(path, part, kept_parts):
+                continue
+            for start, token, needle in _glob_tokens(part.text, needles):
+                if rename_scan.written_for_new_name(needle, token, before_text):
+                    continue
+                line = part.line + part.text.count("\n", 0, start)
+                message = f'leftover {path}:{line}: "{token}" ({needle.kind})'
+                if message not in refused:
+                    refused.append(message)
+    return refused
+
+
+def _glob_needles(rmap: rename_map.RenameMap) -> list[rename_scan.Needle]:
+    """Each moved file's pattern and fragment needles (rename_scan.base_name_needles), in order."""
+    kinds = (rename_scan.PATTERN, rename_scan.FRAGMENT)
+    return [needle for needle in rename_scan.base_name_needles(rmap) if needle.kind in kinds]
+
+
+def _glob_tokens(text: str, needles: list[rename_scan.Needle]) -> list[tuple[int, str, rename_scan.Needle]]:
+    """The needles' outermost spans in a string part's text (rename_scan.needle_spans, the spans the leftover scan of
+    non-.py files reads), by offset (rename_scan.outermost_spans): each span's offset, its token and its needle."""
+    spans = [(start, end, needle) for needle in needles for start, end in rename_scan.needle_spans(text, needle)]
+    return [(start, text[start:end], needle) for start, end, needle in rename_scan.outermost_spans(spans)]
 
 
 def spelling_scopes(
@@ -493,15 +538,19 @@ def _unmatched_kept_refusals(
     rmap: rename_map.RenameMap, resolved: list[tuple[int, rename_scopes.Binding]], held: dict[int, StringPart]
 ) -> list[str]:
     """Each held .py kept entry whose string holds no old spelling as a whole word: no renamed object's old name
-    (its dotted spelling included) and no moved file's old path, module or bare module name."""
+    (its dotted spelling included) and no moved file's old path, module or bare module name; nor a moved file's
+    pattern or fragment (a held string is unchanged, so the before side holds its pattern token too)."""
     spellings = {binding.name for _, binding in resolved}
     spellings |= {needle.text for _, needle in rename_scan.moved_module_needles(rmap)}
     moved = [move.from_ for move in rmap.files]
     moved += [rename_scopes.module_of_path(path) for path in moved if path.endswith(".py")]
+    glob_needles = _glob_needles(rmap)
     refused: list[str] = []
     for i, part in sorted(held.items()):
-        if spellings & {run for _, run in _identifier_runs(part)} or any(
-            _whole_word(part.text, path) for path in moved
+        if (
+            spellings & {run for _, run in _identifier_runs(part)}
+            or any(_whole_word(part.text, path) for path in moved)
+            or _glob_tokens(part.text, glob_needles)
         ):
             continue
         kept = rmap.kept[i]

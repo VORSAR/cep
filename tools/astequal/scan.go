@@ -32,6 +32,7 @@ type leftoverNeedle struct {
 	onlyIn map[string]bool
 	// movedFrom is a moved file's old path when the needle is its old base name (baseNameForm): every file's strings.
 	movedFrom string
+	newBase   string // a pattern or fragment needle's moved file's new base name
 }
 
 // leftoverNeedles builds each mapped Go object's needles (§2.10's table): its qualified spellings, its bare old
@@ -96,6 +97,10 @@ func movePathForms(module string, m *renameMap) []movePathForm {
 		if stem, ok := stemForm(move); ok {
 			forms = append(forms, stem)
 		}
+		if pattern, ok := patternForm(move); ok {
+			forms = append(forms, pattern)
+		}
+		forms = append(forms, fragmentForms(move)...)
 	}
 	for _, move := range m.packages {
 		forms = append(forms, qualified(module+"/"+move.from, module+"/"+move.to),
@@ -211,10 +216,9 @@ func scanLeftovers(before, after map[string][]byte, fixedSet map[string]bool, ne
 			for _, h := range outermostHits(file.hits(seg, needles)) {
 				line := 1 + bytes.Count(body[:seg.offset], []byte("\n")) + strings.Count(seg.text[:h.start], "\n")
 				if slices.Contains(m.checked, name) {
-					checked = append(checked, fmt.Sprintf("checked %s:%d: %s", name, line, h.needle.text))
+					checked = append(checked, fmt.Sprintf("checked %s:%d: %s", name, line, h.text))
 				} else {
-					refused = append(refused, fmt.Sprintf("leftover %s:%d: %q (%s)", name, line, h.needle.text,
-						h.needle.kind))
+					refused = append(refused, fmt.Sprintf("leftover %s:%d: %q (%s)", name, line, h.text, h.needle.kind))
 				}
 			}
 		}
@@ -239,26 +243,28 @@ func (f leftoverFile) hits(seg leftoverSegment, needles []leftoverNeedle) []left
 	var hits []leftoverHit
 	for _, nd := range needles {
 		applies := needleApplies(nd, seg, f.name, f.fixedSet)
-		for _, at := range needleOccurrences(seg.text, nd) {
-			kept := keptNetOccurrence(seg, nd, at, f.before, f.m)
+		for _, span := range f.spans(seg.text, nd) {
+			kept := keptNetOccurrence(seg, nd, span.start, f.before, f.m)
 			if kept < 0 {
-				kept = f.exempt(seg.offset + at)
+				kept = f.exempt(seg.offset + span.start)
 			}
 			switch {
 			case kept >= 0:
 				f.used[kept] = true
 			case applies:
-				hits = append(hits, leftoverHit{start: at, end: at + len(nd.text), needle: nd})
+				hits = append(hits, leftoverHit{start: span.start, end: span.end, needle: nd,
+					text: seg.text[span.start:span.end]})
 			}
 		}
 	}
 	return hits
 }
 
-// leftoverHit is one needle's occurrence in a segment, start and end its byte offsets there.
+// leftoverHit is one needle's occurrence in a segment, start and end its byte offsets there, text what it spans.
 type leftoverHit struct {
 	start, end int
 	needle     leftoverNeedle
+	text       string
 }
 
 // outermostHits orders a segment's hits by offset and drops each hit lying inside another one.
@@ -281,7 +287,7 @@ func outermostHits(hits []leftoverHit) []leftoverHit {
 // needleApplies says whether a needle is searched in a segment: qualified and distinctive needles everywhere, the
 // bare spelling only where seg.bare holds in the fixed set (or a #local's own file, or the needle's onlyIn).
 func needleApplies(nd leftoverNeedle, seg leftoverSegment, name string, fixedSet map[string]bool) bool {
-	if nd.kind != leftoverString {
+	if nd.kind != leftoverString && nd.movedFrom == "" {
 		return true
 	}
 	if !seg.bare || nd.movedFrom != "" {

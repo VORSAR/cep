@@ -7,7 +7,6 @@ import ast
 import builtins
 import dataclasses
 import functools
-import importlib
 import symtable
 import sys
 import warnings
@@ -173,7 +172,7 @@ def stdlib_module(name: str) -> object | None:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         try:
-            return importlib.import_module(name)
+            return rename_scopes.import_isolated(name)
         except ImportError:
             parent, _, attribute = name.rpartition(".")
             if not parent:
