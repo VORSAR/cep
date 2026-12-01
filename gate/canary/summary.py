@@ -31,7 +31,7 @@ def render(
     canary = _candidate_breaks(result, candidate, error) + _job_breaks(needs, records)
     all_breaks = canary + [str(b) for b in breaks]
     lines = [
-        _upgrades(known, result, candidate, error),
+        _upgrades_line(known, result, candidate, error),
         _section("New lines (not tried)", known.newer_lines if known else None),
         _section("Pins to update", [str(p) for p in pins]),
         _section("Breaks", all_breaks),
@@ -41,14 +41,14 @@ def render(
     return "\n\n".join(lines) + "\n", 1 if all_breaks else 0
 
 
-def _upgrades(known: Candidate | None, result: str, candidate: Candidate | None, error: str | None) -> str:
+def _upgrades_line(known: Candidate | None, result: str, candidate: Candidate | None, error: str | None) -> str:
     if known is not None:
-        return "Upgrades: " + (", ".join(_upgrade(u) for u in known.upgrades) or "none")
+        return "Upgrades: " + (", ".join(_upgrade_text(u) for u in known.upgrades) or "none")
     reason = _one_line(error or "") or ("it wrote no candidate" if result == SUCCESS else "no candidate/error.txt")
     return f"Upgrades: unknown — the candidate job {result}: {reason}"
 
 
-def _upgrade(u: Upgrade) -> str:
+def _upgrade_text(u: Upgrade) -> str:
     named = f"{u.name} {u.pinned}" if u.latest == u.pinned else f"{u.name} {u.pinned} → {u.latest}"
     return f"{named} ({u.note})" if u.note else named
 
