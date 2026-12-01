@@ -22,7 +22,7 @@ from gate.runner.registry import Row
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REGISTRY = "gate/registry.json"
 WORKFLOW = ".github/workflows/gate.yml"
-TIER = "T4"
+GATE_WORKFLOW_TIER = "T4"
 # Each tier with rows of its own gets a workflow: the gate on pull requests and main, nightly on a schedule
 # (owner, 2026-11-04: rows marked nightly never run on a pull request).
 WORKFLOWS = {"T4": WORKFLOW, "nightly": ".github/workflows/nightly.yml"}
@@ -30,7 +30,7 @@ WORKFLOWS = {"T4": WORKFLOW, "nightly": ".github/workflows/nightly.yml"}
 CANARY = ".github/workflows/canary.yml"
 CANARY_CRON = "0 6 * * 1"  # Mondays, 06:00 UTC
 # The candidate job's directory and artifact: feeds.json, tools.json, upgrades.json, or error.txt (design §4.7).
-CANDIDATE = "candidate"
+CANDIDATE_JOB = "candidate"
 
 # name: (repository, full commit SHA, the release it is). Licences: all MIT (checked 2026-11-04).
 ACTIONS = {
@@ -42,7 +42,7 @@ ACTIONS = {
 RUN_ID = "${{ github.run_id }}-${{ github.run_attempt }}"
 # A job's runner when it is not ubuntu-latest, by (tier, job): the determinism proof's second OS at T4 (S3.2b's item
 # 8; owner Q5: macOS) and the test job at the nightly tier (owner, 2026-11-27, S1.1c-11's plan check, decision 3).
-RUNNERS: dict[tuple[str, str], str] = {
+RUNNER_OVERRIDES: dict[tuple[str, str], str] = {
     ("T4", "determinism-macos"): "macos-latest",
     ("nightly", "test"): "macos-latest",
 }
@@ -52,7 +52,7 @@ TOOLS_CACHE = "~/.cache/vorsar/cep/tools"
 
 
 def runner(tier: str, job: str) -> str:
-    return RUNNERS.get((tier, job), "ubuntu-latest")
+    return RUNNER_OVERRIDES.get((tier, job), "ubuntu-latest")
 
 
 def _uses(name: str, sub: str = "") -> str:
@@ -95,8 +95,8 @@ def _candidate_download(continue_on_error: bool = False) -> list[str]:
         f"      - {_uses('download')}",
         *(["        continue-on-error: true"] if continue_on_error else []),
         "        with:",
-        f"          name: {CANDIDATE}",
-        f"          path: {CANDIDATE}",
+        f"          name: {CANDIDATE_JOB}",
+        f"          path: {CANDIDATE_JOB}",
     ]
 
 
@@ -114,7 +114,7 @@ def _setup_steps(
         "        with:",
         "          persist-credentials: false",
         *(["          fetch-depth: 0"] if history else []),
-        *([*_candidate_download(), f"      - run: cp {CANDIDATE}/tools.json tools.json"] if swap else []),
+        *([*_candidate_download(), f"      - run: cp {CANDIDATE_JOB}/tools.json tools.json"] if swap else []),
         f"      - {_cache(restore_only)}",
         "        with:",
         f"          path: {TOOLS_CACHE}",
@@ -146,7 +146,7 @@ def _job(
         f"  {job}:",
         f"    runs-on: {runner(tier, job)}",
         f"    timeout-minutes: {timeout_min}",
-        *([f"    needs: {CANDIDATE}"] if canary else []),
+        *([f"    needs: {CANDIDATE_JOB}"] if canary else []),
         "    steps:",
         *_setup_steps(history, modules, vulndb, restore_only=canary, swap=canary),
         f"      - run: python3 -I -B gate/bootstrap.py exec -- --tier {tier} --job {job} "
@@ -194,7 +194,7 @@ def _strict_gate(jobs: Sequence[str], tier: str) -> list[str]:
     ]
 
 
-def render(rows: Sequence[Row], tier: str = TIER) -> str:
+def render(rows: Sequence[Row], tier: str = GATE_WORKFLOW_TIER) -> str:
     """The workflow's exact bytes for the registry rows at one tier."""
     chosen = registry.select(list(rows), tier, None)
     jobs = list(dict.fromkeys(r.job for r in chosen))
@@ -228,12 +228,12 @@ def render(rows: Sequence[Row], tier: str = TIER) -> str:
 def _jobs(chosen: Sequence[Row], tier: str, canary: bool = False) -> list[str]:
     lines: list[str] = []
     for job in dict.fromkeys(r.job for r in chosen):
-        mine = [r for r in chosen if r.job == job]
+        job_rows = [r for r in chosen if r.job == job]
         # A job's cap: its rows' watchdogs summed, plus a margin for setup (ADR-0015 §1.2: + 20%, at least 60 s).
-        seconds = sum(r.timeout_s for r in mine)
-        history = any(r.id in NEEDS_HISTORY for r in mine)
-        modules = any(r.id in NEEDS_MODULES for r in mine)
-        vulndb = any(r.id in NEEDS_VULNDB for r in mine)
+        seconds = sum(r.timeout_s for r in job_rows)
+        history = any(r.id in NEEDS_HISTORY for r in job_rows)
+        modules = any(r.id in NEEDS_MODULES for r in job_rows)
+        vulndb = any(r.id in NEEDS_VULNDB for r in job_rows)
         timeout_min = max(10, -(-(seconds * 6 // 5 + 60) // 60) + 10)
         lines += _job(job, timeout_min, tier, history, modules, vulndb, canary)
     return lines
@@ -248,7 +248,7 @@ def _candidate_job() -> list[str]:
     python-build-standalone's Linux archives hold names that differ only by case (lane F1). Its directory uploads
     whatever happened, error.txt included (review DQ-S9)."""
     return [
-        f"  {CANDIDATE}:",
+        f"  {CANDIDATE_JOB}:",
         "    runs-on: ubuntu-latest",
         "    timeout-minutes: 30",
         "    steps:",
@@ -256,14 +256,14 @@ def _candidate_job() -> list[str]:
         "      - name: feeds",
         "        env:",
         "          GITHUB_TOKEN: ${{ github.token }}",
-        f"        run: {_exec(f'canary-feeds --out {CANDIDATE}/feeds.json')}",
+        f"        run: {_exec(f'canary-feeds --out {CANDIDATE_JOB}/feeds.json')}",
         "      - name: build",
-        f"        run: {_exec(f'canary-candidate --feeds {CANDIDATE}/feeds.json --out {CANDIDATE}/')}",
+        f"        run: {_exec(f'canary-candidate --feeds {CANDIDATE_JOB}/feeds.json --out {CANDIDATE_JOB}/')}",
         f"      - {_uses('upload')}",
         "        if: always()",
         "        with:",
-        f"          name: {CANDIDATE}",
-        f"          path: {CANDIDATE}/",
+        f"          name: {CANDIDATE_JOB}",
+        f"          path: {CANDIDATE_JOB}/",
         "          if-no-files-found: ignore",
         "          overwrite: true",
     ]
@@ -272,14 +272,15 @@ def _candidate_job() -> list[str]:
 def _canary_summary(jobs: Sequence[str]) -> list[str]:
     """Always runs, after every job, and reads each job's result from toJSON(needs) (review DA-S8)."""
     command = (
-        f"canary-summary --artifacts .gate/artifacts --{CANDIDATE} {CANDIDATE} --attempt ${{{{ github.run_attempt }}}} "
+        f"canary-summary --artifacts .gate/artifacts --{CANDIDATE_JOB} {CANDIDATE_JOB} "
+        f"--attempt ${{{{ github.run_attempt }}}} "
         '--summary "$GITHUB_STEP_SUMMARY"'
     )
     return [
         "  summary:",
         "    runs-on: ubuntu-latest",
         "    timeout-minutes: 15",
-        f"    needs: [{', '.join([CANDIDATE, *jobs])}]",
+        f"    needs: [{', '.join([CANDIDATE_JOB, *jobs])}]",
         "    if: always()",
         "    steps:",
         *_setup_steps(restore_only=True),
@@ -296,7 +297,7 @@ def render_canary(rows: Sequence[Row]) -> str:
     """The weekly canary's exact bytes (S1.1c-4 design §4.7): the candidate job, the gate's T4 jobs each on the
     candidate tools.json, and the summary. The T4 jobs are the gate's exactly, on the same runners (owner,
     2026-11-13, S1.1c-4's design, decision 2)."""
-    chosen = registry.select(list(rows), TIER, None)
+    chosen = registry.select(list(rows), GATE_WORKFLOW_TIER, None)
     jobs = list(dict.fromkeys(r.job for r in chosen))
     lines = [
         f"# Generated from {REGISTRY} by make ci-workflow. Do not edit: the ci-fresh row checks it.",
@@ -316,7 +317,7 @@ def render_canary(rows: Sequence[Row]) -> str:
         "  CGO_ENABLED: '0'",
         "jobs:",
         *_candidate_job(),
-        *_jobs(chosen, TIER, canary=True),
+        *_jobs(chosen, GATE_WORKFLOW_TIER, canary=True),
         *_canary_summary(jobs),
     ]
     return "\n".join(lines) + "\n"
@@ -329,7 +330,7 @@ def targets(rows: Sequence[Row]) -> list[tuple[str, str]]:
     for tier, path in WORKFLOWS.items():
         if any(tier in r.tiers for r in rows):
             out.append((path, render(rows, tier)))
-            if tier == TIER:
+            if tier == GATE_WORKFLOW_TIER:
                 out.append((CANARY, render_canary(rows)))
     return out
 
