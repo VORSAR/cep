@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "commit": "refactor(table): rowKey, lookupKey and keyHead (G5-154, G5-155)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/table",
+      "object": "Table.keyOf",
+      "to": "rowKey"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table",
+      "object": "Table.keyFrom",
+      "to": "lookupKey"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table",
+      "object": "scalar",
+      "to": "keyHead"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}

@@ -155,7 +155,7 @@ func (t *Table) Delete(keys [][]event.Value) error {
 		if err := t.checkKey(i, k); err != nil {
 			return err
 		}
-		ks[i] = t.keyFrom(k)
+		ks[i] = t.lookupKey(k)
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -210,7 +210,7 @@ func (t *Table) prepare(rows [][]event.Value) ([][]event.Value, []key, error) {
 				}
 			}
 		}
-		keys[i] = t.keyOf(stored[i])
+		keys[i] = t.rowKey(stored[i])
 	}
 	return stored, keys, nil
 }
@@ -263,26 +263,26 @@ func (t *Table) checkValue(j int, v event.Value) error { //nolint:gocyclo,lll //
 	return nil
 }
 
-// keyOf is a checked row's key.
-func (t *Table) keyOf(row []event.Value) key {
-	k := scalar(row[t.key[0]])
+// rowKey is a checked row's key.
+func (t *Table) rowKey(row []event.Value) key {
+	k := keyHead(row[t.key[0]])
 	for _, c := range t.key[1:] {
 		k.rest = appendValue(k.rest, row[c])
 	}
 	return k
 }
 
-// keyFrom is a checked key's key.
-func (t *Table) keyFrom(vals []event.Value) key {
-	k := scalar(vals[0])
+// lookupKey is a checked key's key.
+func (t *Table) lookupKey(vals []event.Value) key {
+	k := keyHead(vals[0])
 	for _, v := range vals[1:] {
 		k.rest = appendValue(k.rest, v)
 	}
 	return k
 }
 
-// scalar places a value in its type's own field; every other field stays zero.
-func scalar(v event.Value) key {
+// keyHead places a value in its type's own field; every other field stays zero.
+func keyHead(v event.Value) key {
 	switch v.Kind {
 	case event.TString:
 		return key{s: v.Str}
@@ -351,7 +351,7 @@ func (v *Version) Get(k []event.Value) ([]event.Value, bool) {
 			return nil, false
 		}
 	}
-	kk := scalar(k[0])
+	kk := keyHead(k[0])
 	for _, x := range k[1:] {
 		kk.rest = appendValue(kk.rest, x)
 	}
@@ -365,7 +365,7 @@ func (v *Version) Has(k event.Value) bool {
 	if v.nkey != 1 || k.Null || k.Kind != v.keyKind {
 		return false
 	}
-	_, ok := v.rows[scalar(k)]
+	_, ok := v.rows[keyHead(k)]
 	return ok
 }
 
