@@ -5,8 +5,10 @@ fixture set gate/bench/tests/testdata/renamecheck/others/ that the Go proof read
 import json
 import pathlib
 import unittest
+from collections.abc import Callable
 
-from gate.bench import rename_lawfiles, rename_pairing, renamecheck
+from gate.bench import rename_lawfiles, rename_nets, rename_others, rename_pairing, rename_scan, renamecheck
+from gate.bench.renamecheck import RenameMap
 
 MODULE = "github.com/vorsar/cep"
 OTHERS = pathlib.Path(__file__).parent / "testdata" / "renamecheck" / "others"
@@ -322,6 +324,14 @@ class PathFormsTwinsTest(unittest.TestCase):
         self.assertEqual(rename_pairing.rename_pairs(py), {"run": ["execute"]})
 
 
+type Judged = tuple[list[str], list[str], list[str]]
+
+
+def read_tree(root: pathlib.Path) -> dict[str, str]:
+    """Every file under root: slash path → text."""
+    return {p.relative_to(root).as_posix(): p.read_bytes().decode() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
 def read_cases() -> dict:
     return json.loads((OTHERS / "cases.json").read_text(encoding="utf-8"))
 
@@ -338,12 +348,14 @@ class SharedOthersFixturesTest(unittest.TestCase):
         for case in cases:
             with self.subTest(case=case["dir"]):
                 root = OTHERS / case["dir"]
-                self.assertIn(case["rule"], ("J", "T"))
+                self.assertIn(case["rule"], ("J", "T", "N", "other-files", "edit-scope"))
                 self.assertIn(case["exit"], (0, 1, 2))
-                self.assertEqual(case["exit"] == 0, case["lines"] == [])
+                if case["exit"] or case["rule"] != "other-files":  # at exit 0 other-files lists the files read
+                    self.assertEqual(case["exit"] == 0, case["lines"] == [])
                 self.assertTrue((root / "before" / case["file"]).is_file())
                 self.assertTrue((root / "after" / case["file"]).is_file())
-                renamecheck.load_map(case["dir"], (root / "map.json").read_bytes())
+                for name in ("map.go.json", "map.py.json") if case["rule"] == "edit-scope" else ("map.json",):
+                    renamecheck.load_map(case["dir"], (root / name).read_bytes())
 
     def test_shared_others_fixtures_rule_j(self) -> None:
         manifest = read_cases()
@@ -363,6 +375,60 @@ class SharedOthersFixturesTest(unittest.TestCase):
                 differ, refused = rename_lawfiles.compare_rule_j(case["file"], before, after, rmap, anchor)
                 exit_class = 2 if refused else 1 if differ else 0
                 self.assertEqual((exit_class, refused or differ), (case["exit"], case["lines"]))
+
+    def _assert_cases(
+        self, rule: str, at_least: int, judge: Callable[[dict, dict[str, str], dict[str, str], RenameMap], Judged]
+    ) -> None:
+        """Every case of rule through judge, which gives (refused, differ, the lines at exit 0)."""
+        cases = [case for case in read_cases()["cases"] if case["rule"] == rule]
+        self.assertGreaterEqual(len(cases), at_least, f"the {rule} cases had their chance")
+        for case in cases:
+            with self.subTest(case=case["dir"]):
+                root = OTHERS / case["dir"]
+                name = "map.py.json" if rule == "edit-scope" else "map.json"
+                rmap = renamecheck.load_map(case["dir"], (root / name).read_bytes())
+                refused, differ, read = judge(case, read_tree(root / "before"), read_tree(root / "after"), rmap)
+                exit_class = 2 if refused else 1 if differ else 0
+                self.assertEqual((exit_class, refused or differ or read), (case["exit"], case["lines"]))
+
+    def test_shared_others_fixtures_rule_t(self) -> None:
+        def judge(case: dict, before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Judged:
+            path = case["file"]
+            differ, refused = rename_others.compare_rule_t(path, before[path], after[path], rmap)
+            return refused, differ, []
+
+        self._assert_cases("T", 13, judge)
+
+    def test_shared_others_fixtures_rule_n(self) -> None:
+        """Rule N with the case's other files as the nets' sources and the mutants taken as equal."""
+
+        def judge(case: dict, before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Judged:
+            forms = rename_nets.lawfiles_path_forms(rmap, read_cases()["module"], frozenset(before))
+            sources = rename_nets.NetsSources(before=before, after=after, line_maps={}, path_forms=forms)
+            nets = case["file"]
+            differ, refused = rename_nets.compare_rule_n(
+                before[nets].encode(), after[nets].encode(), rmap, sources, lambda *_: ("", "")
+            )
+            return refused, differ, []
+
+        self._assert_cases("N", 3, judge)
+
+    def test_shared_others_fixtures_other_files(self) -> None:
+        def judge(_: dict, before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Judged:
+            changed = frozenset(path for path in before if before[path] != after.get(path))
+            judged = rename_others.judge_other_files(before, after, rmap, changed)
+            return list(judged.refused), list(judged.differ), list(judged.read)
+
+        self._assert_cases("other-files", 9, judge)
+
+    def test_shared_others_fixtures_edit_scope(self) -> None:
+        def judge(_: dict, before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Judged:
+            index = renamecheck.index_modules({path: text for path, text in before.items() if path.endswith(".py")})
+            resolved, unresolved = renamecheck.resolve_entries(index, rmap)
+            self.assertEqual(unresolved, [])
+            return rename_scan.scan_refusals(index, before, after, rmap, resolved)[0], [], []
+
+        self._assert_cases("edit-scope", 4, judge)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json/v2"
+	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,7 +15,7 @@ import (
 // one fixture set.
 const sharedOthersRoot = "gate/bench/tests/testdata/renamecheck/others"
 
-// sharedOthersCase is one cases.json entry: the case directory, the rule (J or T) that compares
+// sharedOthersCase is one cases.json entry: the case directory, the rule (one of sharedRules) that judges
 // the file, the file's slash path under the case's before/ and after/, and the expected verdict.
 type sharedOthersCase struct {
 	Dir   string   `json:"dir"`
@@ -100,7 +101,92 @@ func readCaseFile(t *testing.T, elem ...string) []byte {
 	return data
 }
 
-// TestSharedOthersFixtures runs every shared case through the Go rule J or rule T and requires the
+// readCaseTree is every file under one side of a case (before or after), as slash path → text.
+func readCaseTree(t *testing.T, dir, sideName string) map[string][]byte {
+	t.Helper()
+	files := map[string][]byte{}
+	for name := range trackedFilesUnder(t, filepath.Join(dir, sideName)) {
+		files[name] = readCaseFile(t, dir, sideName, filepath.FromSlash(name))
+	}
+	return files
+}
+
+// sharedRule judges one case's file by one rule of the shared set.
+type sharedRule func(t *testing.T, fixture sharedOthersCase, dir, module string, m *renameMap) (exit int, lines []string)
+
+// sharedRules is the shared set's rules by name; a case naming another fails.
+func sharedRules() map[string]sharedRule {
+	return map[string]sharedRule{"J": judgeSharedRuleJ, "T": judgeSharedRuleT, "N": judgeSharedRuleN,
+		"other-files": judgeSharedOtherFiles, "edit-scope": judgeSharedEditScope}
+}
+
+func judgeSharedRuleJ(t *testing.T, fixture sharedOthersCase, dir, module string, m *renameMap) (int, []string) {
+	t.Helper()
+	before, after := readCaseTree(t, dir, "before"), readCaseTree(t, dir, "after")
+	anchor := pathFormsAnchor{module: module, trackedBefore: trackedFilesUnder(t, filepath.Join(dir, "before"))}
+	return sharedOthersVerdict(compareRuleJ(fixture.File, before[fixture.File], after[fixture.File], m, anchor))
+}
+
+func judgeSharedRuleT(t *testing.T, fixture sharedOthersCase, dir, _ string, m *renameMap) (int, []string) {
+	t.Helper()
+	before, after := readCaseTree(t, dir, "before"), readCaseTree(t, dir, "after")
+	return sharedOthersVerdict(compareRuleT(fixture.File, before[fixture.File], after[fixture.File], m))
+}
+
+// judgeSharedRuleN is rule N with the case's other files as the nets' sources and the mutants taken as equal (tie 2
+// is each language's own compare).
+func judgeSharedRuleN(t *testing.T, fixture sharedOthersCase, dir, module string, m *renameMap) (int, []string) {
+	t.Helper()
+	before, after := readCaseTree(t, dir, "before"), readCaseTree(t, dir, "after")
+	sources := netsSources{before: before, after: after, lineMaps: map[string]map[int]int{},
+		anchor: pathFormsAnchor{module: module, trackedBefore: trackedFilesUnder(t, filepath.Join(dir, "before"))}}
+	return sharedOthersVerdict(compareRuleN(before[fixture.File], after[fixture.File], m, sources, sameMutantsRenamed))
+}
+
+// judgeSharedOtherFiles judges every file that differs between the sides; at exit 0 the lines are the files read by
+// the reviewers.
+func judgeSharedOtherFiles(t *testing.T, _ sharedOthersCase, dir, module string, m *renameMap) (int, []string) {
+	t.Helper()
+	before := side{files: readCaseTree(t, dir, "before"), tracked: trackedFilesUnder(t, filepath.Join(dir, "before")), module: module}
+	after := side{files: readCaseTree(t, dir, "after"), tracked: trackedFilesUnder(t, filepath.Join(dir, "after")), module: module}
+	for name, body := range before.files {
+		if string(body) != string(after.files[name]) {
+			before.changed = append(before.changed, name)
+		}
+	}
+	after.changed = before.changed
+	judged := judgeOtherFiles(before, after, m)
+	exit, lines := sharedOthersVerdict(judged.differ, judged.refused)
+	if exit == 0 {
+		lines = append(lines, judged.read...)
+	}
+	return exit, lines
+}
+
+// judgeSharedEditScope is the leftover scan of the after side, with every literals and edits entry held to it.
+func judgeSharedEditScope(t *testing.T, _ sharedOthersCase, dir, _ string, m *renameMap) (int, []string) {
+	t.Helper()
+	fset := token.NewFileSet()
+	sideOf := func(name string) side {
+		var pairs []string
+		for path, body := range readCaseTree(t, dir, name) {
+			pairs = append(pairs, path, string(body))
+		}
+		return module(t, fset, pairs...)
+	}
+	before, after := sideOf("before"), sideOf("after")
+	checked, err := checkSide(before, fset)
+	if err != nil {
+		t.Fatalf("checkSide: %v", err)
+	}
+	targets, refused := checked.resolveTargets(m)
+	if len(refused) > 0 {
+		t.Fatalf("resolveTargets: %q", refused)
+	}
+	return sharedOthersVerdict(nil, scanAfterSide(checked, before, after, m, targets).refused)
+}
+
+// TestSharedOthersFixtures runs every shared case through the Go proof's rule and requires the
 // case's exit and lines exactly (design note §3.8).
 func TestSharedOthersFixtures(t *testing.T) {
 	t.Parallel()
@@ -109,24 +195,19 @@ func TestSharedOthersFixtures(t *testing.T) {
 		t.Run(fixture.Dir, func(t *testing.T) {
 			t.Parallel()
 			dir := filepath.Join(sharedOthersDir(), filepath.FromSlash(fixture.Dir))
-			m, err := loadMap(fixture.Dir, readCaseFile(t, dir, "map.json"))
+			judge, known := sharedRules()[fixture.Rule]
+			if !known {
+				t.Fatalf("rule %q is none of the shared rules", fixture.Rule)
+			}
+			mapName := "map.json"
+			if fixture.Rule == "edit-scope" {
+				mapName = "map.go.json"
+			}
+			m, err := loadMap(fixture.Dir, readCaseFile(t, dir, mapName))
 			if err != nil {
 				t.Fatalf("loadMap: %v", err)
 			}
-			file := filepath.FromSlash(fixture.File)
-			before := readCaseFile(t, dir, "before", file)
-			after := readCaseFile(t, dir, "after", file)
-			var differ, refused []string
-			switch fixture.Rule {
-			case "J":
-				anchor := pathFormsAnchor{module: manifest.Module, trackedBefore: trackedFilesUnder(t, filepath.Join(dir, "before"))}
-				differ, refused = compareRuleJ(fixture.File, before, after, m, anchor)
-			case "T":
-				differ, refused = compareRuleT(fixture.File, before, after, m)
-			default:
-				t.Fatalf("rule %q is neither J nor T", fixture.Rule)
-			}
-			exit, lines := sharedOthersVerdict(differ, refused)
+			exit, lines := judge(t, fixture, dir, manifest.Module, m)
 			if exit != fixture.Exit || !slices.Equal(lines, fixture.Lines) {
 				t.Errorf("%s under rule %s = exit %d %q, want exit %d %q", fixture.File, fixture.Rule, exit, lines, fixture.Exit, fixture.Lines)
 			}

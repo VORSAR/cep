@@ -6,9 +6,14 @@ it; anything else is rule T.
 The adapter decodes git's output with replacement, so a changed non-.py path holding U+FFFD on a side is refused,
 never compared."""
 
+import ast
 import dataclasses
+import io
 import json
 import re
+import sys
+import tokenize
+import warnings
 from collections.abc import Iterator
 
 from gate.bench import rename_lawfiles, rename_nets, rename_pairing, rename_scan, rename_strings, renamecheck
@@ -21,6 +26,12 @@ LAW_FILES = ("gate/law.json", "gate/registry.json", "tools/importcheck/rules.jso
 EXPORTS_GOLDEN = "api/exports.golden"
 GO_MODULE_PATH = "github.com/vorsar/cep"
 REPLACEMENT_CHARACTER = "\ufffd"
+GO_ESCAPE = re.compile(
+    rb"""\\(?:(?P<octal>[0-3][0-7]{2})|x(?P<byte>[0-9a-fA-F]{2})|"""
+    rb"""u(?P<short>[0-9a-fA-F]{4})|U(?P<long>[0-9a-fA-F]{8})|(?P<simple>[abfnrtv\\"]))"""
+)
+GO_SIMPLE_ESCAPES = bytes.maketrans(b"abfnrtv", b"\a\b\f\n\r\t\v")  # \\ and \" stand for themselves
+ESCAPE_OR_QUOTE = re.compile(r'\\.|"', re.DOTALL)
 
 # The kinds of §2.9's table a Python map meets.
 THE_MAP = "the map"
@@ -96,8 +107,8 @@ def changed_file_rules(
 
 def markdown_read_by_code(markdown: list[str], texts: dict[str, str]) -> list[str]:
     """The paths of markdown (sorted) that the code of one side (path → text) holds, whole or as a part of a Go string
-    token, of a Python string token that is not a docstring, or of a JSON string value; a comment or a JSON key never
-    counts. The rename maps and their sidecar are excluded."""
+    token, of a Python string token that is not a docstring, or of a JSON string value, each as it stands or decoded;
+    a comment or a JSON key never counts. The rename maps and their sidecar are excluded."""
     strings = [
         string
         for path, text in texts.items()
@@ -108,16 +119,82 @@ def markdown_read_by_code(markdown: list[str], texts: dict[str, str]) -> list[st
 
 
 def _code_strings(path: str, text: str, markdown: list[str]) -> Iterator[str]:
-    """The string tokens (docstrings excluded) of a .py or .go file that holds a path of markdown at all, or the
-    string values of a .json file; none of another file."""
+    """The string tokens (docstrings excluded) of a .py or .go file that holds a path of markdown or a backslash at
+    all, each as it stands and decoded, or the string values of a .json file; none of another file."""
     if path.endswith(".json"):
         yield from _json_string_values(path, text)
-    elif not path.endswith((".py", ".go")) or not any(name in text for name in markdown):
+    elif not path.endswith((".py", ".go")) or not ("\\" in text or any(name in text for name in markdown)):
         return
     elif path.endswith(".py"):
-        yield from (part.text for part in rename_strings.string_parts(text) if not part.docstring)
+        for constant, opening in _python_constants(text):
+            yield from (constant, _decoded_python_constant(constant, opening))
     else:
-        yield from _bare_texts(path, text)
+        for literal in _bare_texts(path, text):
+            yield from (literal, _decoded_go_literal(literal))
+
+
+def _python_constants(text: str) -> Iterator[tuple[str, str]]:
+    """Each whole string token (docstrings excluded) with "", and each constant of an f-string or t-string with its
+    opening: the parts tokenize splits a constant into (after a \\N{NAME}, at a doubled brace) touch, and are joined."""
+    joined: list[tuple[str, str]] = []
+    joined_end = -1
+    for part, opening in zip(rename_strings.string_parts(text), _part_openings(text), strict=True):
+        if part.docstring:
+            continue
+        before_part = joined.pop()[0] if opening and part.span.start == joined_end else ""
+        joined.append((before_part + part.text, opening))
+        joined_end = part.span.end
+    yield from joined
+
+
+def _part_openings(text: str) -> Iterator[str]:
+    """For each of string_parts' parts, in its order: the prefix and quote of the f-string or t-string the part is a
+    constant of, or "" for a whole string token."""
+    openings: list[str] = []
+    for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        kind = tokenize.tok_name[token.type]
+        if kind in ("FSTRING_START", "TSTRING_START"):
+            openings.append(token.string)
+        elif kind in ("FSTRING_END", "TSTRING_END"):
+            openings.pop()
+        elif kind in rename_strings.STRING_PART_TOKENS:
+            yield "" if kind == "STRING" else openings[-1]
+
+
+def _decoded_python_constant(text: str, opening: str) -> str:
+    """The value Python gives a whole string token, or a constant of the f-string or t-string that opens with opening;
+    the text itself when it does not decode."""
+    if "r" in opening.lower():
+        return text
+    if opening:  # quote the constant as a string of its own; only its own quotes need an escape
+        text = '"""' + ESCAPE_OR_QUOTE.sub(lambda found: '\\"' if found[0] == '"' else found[0], text) + '"""'
+    try:
+        with warnings.catch_warnings(action="ignore"):  # an unknown escape warns, and stays as it is
+            decoded = ast.literal_eval(text)
+    except ValueError, SyntaxError:
+        return text
+    return decoded.decode(errors="replace") if isinstance(decoded, bytes) else str(decoded)
+
+
+def _decoded_go_literal(literal: str) -> str:
+    """The value of a Go string literal (a raw one is its text); an escape Go does not know stays as it is."""
+    if literal.startswith("`"):
+        return literal
+    return GO_ESCAPE.sub(_decoded_go_escape, literal.encode()).decode(errors="replace")
+
+
+def _decoded_go_escape(found: re.Match[bytes]) -> bytes:
+    """The bytes one escape of a Go interpreted string stands for."""
+    digits = found.group(found.lastgroup or 0)
+    match found.lastgroup:
+        case "octal":
+            return bytes([int(digits, 8)])
+        case "byte":
+            return bytes([int(digits, 16)])
+        case "simple":
+            return digits.translate(GO_SIMPLE_ESCAPES)
+    code = int(digits, 16)
+    return chr(code).encode(errors="surrogatepass") if code <= sys.maxunicode else found[0]
 
 
 def _json_string_values(path: str, text: str) -> Iterator[str]:

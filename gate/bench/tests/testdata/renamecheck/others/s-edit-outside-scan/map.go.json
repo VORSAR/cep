@@ -1,0 +1,19 @@
+{
+ "schema": 1,
+ "commit": "refactor: shared rule",
+ "go": [
+  {
+   "pkg": "example.com/m/p",
+   "object": "key",
+   "to": "finding_key"
+  }
+ ],
+ "edits": [
+  {
+   "file": "gate/registry.json",
+   "pointer": "/rows/0/guards",
+   "from": "key",
+   "to": "finding_key"
+  }
+ ]
+}

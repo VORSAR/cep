@@ -11,7 +11,49 @@ import (
 // is alone on the first logical line of the module or of a def or class body; a string the reader is not sure of
 // counts as a string, so a path named in it is read by the code (FIX-ROUND F-MD-PY).
 func pythonStringsOutsideDocstrings(src []byte) []string {
-	source := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(strings.TrimPrefix(string(src), "\ufeff"))
+	source := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(strings.TrimPrefix(string(src), byteOrderMark))
+	var bodies []string
+	for _, str := range readPythonStrings(source) {
+		if !str.docstring {
+			bodies = append(bodies, str.body)
+		}
+	}
+	return bodies
+}
+
+// byteOrderMark may open a Python file; it is no part of its source.
+const byteOrderMark = "\ufeff"
+
+// pythonString is one string token of a Python file: its whole source text (prefix and quotes included), the text
+// between its quotes, its byte offset in the file, the 1-based line it starts on, and whether it is a docstring.
+type pythonString struct {
+	text, body   string
+	offset, line int
+	docstring    bool
+}
+
+// pythonStringTokens is every string token of the Python file src, docstrings included, an f-string as one token, in
+// source order. A file holding a carriage return gives none: its line ends are not the reader's.
+func pythonStringTokens(src []byte) []pythonString {
+	source, marked := strings.CutPrefix(string(src), byteOrderMark)
+	if strings.Contains(source, "\r") {
+		return nil
+	}
+	tokens := readPythonStrings(source)
+	line, counted := 1, 0
+	for i := range tokens {
+		line += strings.Count(source[counted:tokens[i].offset], "\n")
+		counted = tokens[i].offset
+		tokens[i].line = line
+		if marked {
+			tokens[i].offset += len(byteOrderMark)
+		}
+	}
+	return tokens
+}
+
+// readPythonStrings reads every string token of source, its offset in it; the line is left to the caller.
+func readPythonStrings(source string) []pythonString {
 	reader := pythonReader{src: source}
 	for reader.at < len(source) {
 		reader.readNext()
@@ -20,11 +62,12 @@ func pythonStringsOutsideDocstrings(src []byte) []string {
 	return reader.strings
 }
 
-// pythonToken is one token of a logical line: a string's body, a name or number, or one operator byte.
+// pythonToken is one token of a logical line: a string, a name or number, or one operator byte.
 type pythonToken struct {
-	text     string
+	text     string // empty for a string
 	isString bool
-	isText   bool // a str literal: no b, f or t in its prefix
+	literal  pythonString // the string, when isString
+	isText   bool         // a str literal: no b, f or t in its prefix
 }
 
 // pythonReader reads Python source as logical lines: a newline inside brackets or after a backslash does not end one.
@@ -32,7 +75,7 @@ type pythonReader struct {
 	src            string
 	at, depth      int
 	line, previous []pythonToken
-	strings        []string
+	strings        []pythonString
 }
 
 // readNext reads one token, comment, newline or spacing byte at the reader's place.
@@ -51,7 +94,7 @@ func (r *pythonReader) readNext() {
 	case strings.IndexByte(" \t\f", c) >= 0:
 		r.at++
 	case isPythonQuote(c):
-		r.readString("")
+		r.readString("", r.at)
 	case isPythonNameByte(c):
 		r.readName()
 	default:
@@ -68,7 +111,7 @@ func (r *pythonReader) readName() {
 	name := r.src[start:r.at]
 	if prefix := strings.ToLower(name); r.at < len(r.src) && isPythonQuote(r.src[r.at]) &&
 		slices.Contains([]string{"r", "u", "b", "f", "t", "br", "rb", "fr", "rf", "tr", "rt"}, prefix) {
-		r.readString(prefix)
+		r.readString(prefix, start)
 		return
 	}
 	r.line = append(r.line, pythonToken{text: name})
@@ -86,8 +129,8 @@ func (r *pythonReader) readOperator(c byte) {
 	r.at++
 }
 
-// readString reads the string whose opening quote is at the reader's place.
-func (r *pythonReader) readString(prefix string) {
+// readString reads the string whose opening quote is at the reader's place and whose prefix starts at first.
+func (r *pythonReader) readString(prefix string, first int) {
 	quote := r.src[r.at : r.at+1]
 	if triple := strings.Repeat(quote, 3); strings.HasPrefix(r.src[r.at:], triple) {
 		quote = triple
@@ -101,19 +144,20 @@ func (r *pythonReader) readString(prefix string) {
 	if strings.HasPrefix(r.src[end:], quote) {
 		r.at += len(quote)
 	}
-	r.line = append(r.line, pythonToken{text: r.src[start:end], isString: true,
-		isText: !strings.ContainsAny(prefix, "bft")})
+	r.line = append(r.line, pythonToken{isString: true, isText: !strings.ContainsAny(prefix, "bft"),
+		literal: pythonString{text: r.src[first:r.at], body: r.src[start:end], offset: first}})
 }
 
-// endLogicalLine keeps the strings of the logical line just read unless it is a docstring.
+// endLogicalLine keeps the strings of the logical line just read, the docstring it may be marked as one.
 func (r *pythonReader) endLogicalLine() {
 	if len(r.line) == 0 {
 		return
 	}
 	isDocstring := len(r.line) == 1 && r.line[0].isText && (len(r.previous) == 0 || isPythonBodyHeader(r.previous))
 	for _, token := range r.line {
-		if token.isString && !isDocstring {
-			r.strings = append(r.strings, token.text)
+		if token.isString {
+			token.literal.docstring = isDocstring
+			r.strings = append(r.strings, token.literal)
 		}
 	}
 	r.previous, r.line = r.line, nil

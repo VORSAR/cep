@@ -20,8 +20,9 @@ const (
 
 // scopeRefusals is design note §2.4a's new-name refusal by scope, rules 1–5 and 7, over the before side with the
 // whole map applied: an object's spelling is spellings[objectID] (every renamed object's new spelling) when present,
-// else its name, so a swap or a chain is judged on its result. Every refusal of every target is returned, the
-// targets in entry order and each target's lines sorted.
+// else its name, so a swap or a chain is judged on its result. A target that renames a test function, its old or new
+// name a test name as go test reads it, is refused too (testFunctionRefusal, fix round F-TEST). Every refusal of
+// every target is returned, the targets in entry order and each target's lines sorted.
 func scopeRefusals(before *checkedSide, m *renameMap, targets []target, spellings map[string]string) []string {
 	var refused []string
 	for _, t := range targets {
