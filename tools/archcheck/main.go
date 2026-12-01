@@ -365,8 +365,8 @@ func selected(root, pkg string) (map[string]bool, error) {
 	return used, nil
 }
 
-// name is how a module-relative package directory is shown: "" is the root package cep.
-func name(dir string) string {
+// displayName is how a module-relative package directory is shown: "" is the root package cep.
+func displayName(dir string) string {
 	if dir == "" {
 		return "cep"
 	}
@@ -473,7 +473,8 @@ func stdlib(p string) bool {
 func (c *checker) imports() {
 	key, ok := c.rules.key(c.dir)
 	if !ok {
-		c.report(c.file.Package, "imports: %s is not in %s: add it there, as ARCHITECTURE §3 says", name(c.dir), RulesPath)
+		c.report(c.file.Package, "imports: %s is not in %s: add it there, as ARCHITECTURE §3 says", displayName(c.dir),
+			RulesPath)
 		return
 	}
 	for _, spec := range c.file.Imports {
@@ -485,13 +486,14 @@ func (c *checker) imports() {
 				target))) {
 				continue
 			}
-			c.report(spec.Pos(), "imports: %s may not import %s (ARCHITECTURE §3; %s)", name(c.dir), name(target), RulesPath)
+			c.report(spec.Pos(), "imports: %s may not import %s (ARCHITECTURE §3; %s)", displayName(c.dir),
+				displayName(target), RulesPath)
 		case stdlib(p):
 		default:
 			listed := func(prefix string) bool { return strings.HasPrefix(p, prefix) }
 			if !slices.ContainsFunc(c.rules.External[key], listed) && !(c.test && slices.ContainsFunc(c.rules.TestExternal[key],
 				listed)) {
-				c.report(spec.Pos(), "imports: %s may not import the third-party package %s (%s)", name(c.dir), p, RulesPath)
+				c.report(spec.Pos(), "imports: %s may not import the third-party package %s (%s)", displayName(c.dir), p, RulesPath)
 			}
 		}
 	}
@@ -505,8 +507,8 @@ func (c *checker) fences() {
 		}
 		locals := c.localNames(c.rules.Module + "/" + target)
 		if slices.Contains(locals, ".") {
-			c.report(c.file.Package, "fence: %s may not dot-import %s: a dot-import hides which identifiers it uses (%s)", name(
-				c.dir), target, RulesPath)
+			c.report(c.file.Package, "fence: %s may not dot-import %s: a dot-import hides which identifiers it uses (%s)",
+				displayName(c.dir), target, RulesPath)
 		}
 		ast.Inspect(c.file, func(n ast.Node) bool {
 			sel, ok := n.(*ast.SelectorExpr)
@@ -519,8 +521,8 @@ func (c *checker) fences() {
 			}
 			if !slices.ContainsFunc(allowed, func(prefix string) bool { return strings.HasPrefix(sel.Sel.Name, prefix) }) {
 				short := target[strings.LastIndex(target, "/")+1:]
-				c.report(sel.Pos(), "fence: %s may use %s.%s* only (%s), not %s.%s", name(c.dir), short, strings.Join(allowed,
-					"*, "+short+"."), RulesPath, short, sel.Sel.Name)
+				c.report(sel.Pos(), "fence: %s may use %s.%s* only (%s), not %s.%s", displayName(c.dir), short,
+					strings.Join(allowed, "*, "+short+"."), RulesPath, short, sel.Sel.Name)
 			}
 			return true
 		})
@@ -562,7 +564,7 @@ func (c *checker) clock() {
 	}
 	if slices.Contains(timeNames, ".") {
 		c.report(c.file.Package, "clock: %s may not dot-import time: a dot-import hides the wall-clock calls (ADR-0015 §2.2)",
-			name(c.dir))
+			displayName(c.dir))
 	}
 	ast.Inspect(c.file, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
@@ -588,14 +590,14 @@ func (c *checker) purity() {
 		case p == "unsafe":
 			c.report(spec.Pos(), "purity: unsafe is banned in first-party code (ADR-0015 §2.2)")
 		case (p == "sync" || p == "sync/atomic") && !syncOK && named[p] == nil:
-			c.report(spec.Pos(), "purity: %s may not import %s (ADR-0015 §2.2)", name(c.dir), p)
+			c.report(spec.Pos(), "purity: %s may not import %s (ADR-0015 §2.2)", displayName(c.dir), p)
 		case named[p] != nil && spec.Name != nil && spec.Name.Name == ".":
-			c.report(spec.Pos(), "purity: %s may not dot-import %s: its named exception is %s only (ADR-0015 §2.2)", name(c.dir),
-				p, exceptionList(named))
+			c.report(spec.Pos(), "purity: %s may not dot-import %s: its named exception is %s only (ADR-0015 §2.2)",
+				displayName(c.dir), p, exceptionList(named))
 		case !boundary && (under(p, "os") || under(p, "net") || under(p, "io")):
 			c.report(spec.Pos(),
-				"purity: %s may not import %s: only io, internal/playback and cmd touch the outside (ADR-0015 §2.2)", name(c.dir),
-				p)
+				"purity: %s may not import %s: only io, internal/playback and cmd touch the outside (ADR-0015 §2.2)",
+				displayName(c.dir), p)
 		}
 	}
 	for _, group := range c.file.Comments {
@@ -641,8 +643,8 @@ func (c *checker) namedSync(named map[string][]string) {
 			}
 			if x, ok := sel.X.(*ast.Ident); ok && x.Name != "." && slices.Contains(locals, x.Name) && !slices.Contains(allowed,
 				sel.Sel.Name) {
-				c.report(sel.Pos(), "purity: %s may use only %s, not %s.%s (ADR-0015 §2.2)", name(c.dir), exceptionList(named),
-					p[strings.LastIndex(p, "/")+1:], sel.Sel.Name)
+				c.report(sel.Pos(), "purity: %s may use only %s, not %s.%s (ADR-0015 §2.2)", displayName(c.dir),
+					exceptionList(named), p[strings.LastIndex(p, "/")+1:], sel.Sel.Name)
 			}
 			return true
 		})
@@ -667,8 +669,8 @@ func generated(file *ast.File) bool {
 	return ast.IsGenerated(file)
 }
 
-// root is the variable an assignment target writes through: x, x[i], x.f, *x.
-func root(e ast.Expr) string {
+// writtenVar is the variable an assignment target writes through: x, x[i], x.f, *x.
+func writtenVar(e ast.Expr) string {
 	for {
 		switch v := e.(type) {
 		case *ast.Ident:
@@ -704,14 +706,14 @@ func (c *checker) written(files map[string]string) (map[string]bool, error) {
 			case *ast.AssignStmt:
 				if n.Tok != token.DEFINE {
 					for _, lhs := range n.Lhs {
-						out[root(lhs)] = true
+						out[writtenVar(lhs)] = true
 					}
 				}
 			case *ast.IncDecStmt:
-				out[root(n.X)] = true
+				out[writtenVar(n.X)] = true
 			case *ast.CallExpr:
 				if f, ok := n.Fun.(*ast.Ident); ok && (f.Name == "delete" || f.Name == "clear") && len(n.Args) > 0 {
-					out[root(n.Args[0])] = true
+					out[writtenVar(n.Args[0])] = true
 				}
 			}
 			return true
@@ -744,7 +746,7 @@ func callee(e ast.Expr) (pkg, fn string, ok bool) {
 	return x.Name, sel.Sel.Name, true
 }
 
-func call(e ast.Expr, pkg string, funcs ...string) bool {
+func isCallTo(e ast.Expr, pkg string, funcs ...string) bool {
 	p, fn, ok := callee(e)
 	return ok && p == pkg && slices.Contains(funcs, fn)
 }
@@ -756,7 +758,7 @@ func mustConstructor(e ast.Expr) bool {
 	return ok && strings.HasPrefix(fn, "Must")
 }
 
-func table(e ast.Expr) bool {
+func isCompositeLiteral(e ast.Expr) bool {
 	if u, ok := e.(*ast.UnaryExpr); ok && u.Op == token.AND {
 		e = u.X
 	}
@@ -785,9 +787,9 @@ func (c *checker) globals(files map[string]string) error {
 					value = vs.Values[i]
 				}
 				switch {
-				case value != nil && (call(value, "errors", "New") || call(value, "fmt", "Errorf")) && !written[id.Name]:
+				case value != nil && (isCallTo(value, "errors", "New") || isCallTo(value, "fmt", "Errorf")) && !written[id.Name]:
 				case value != nil && mustConstructor(value) && !written[id.Name]:
-				case value != nil && table(value) && !written[id.Name]:
+				case value != nil && isCompositeLiteral(value) && !written[id.Name]:
 				default:
 					c.report(id.Pos(),
 						"globals: %s is a mutable package-level var: only error sentinels, Must-constructed values and lookup "+
@@ -1336,7 +1338,7 @@ func (r *caseReader) walk(prefix string, node ast.Node, labels []string, dead bo
 			if !r.runsTable(n.Body) {
 				return true
 			}
-			inner, ok := r.table(n)
+			inner, ok := r.rangeLabels(n)
 			if !ok || labels != nil {
 				r.faults = append(r.faults, prefix+": "+cannotCount)
 				return false
@@ -1380,8 +1382,8 @@ func (r *caseReader) body(f ast.Expr) *ast.BlockStmt {
 	return nil
 }
 
-// table gives the element names of a range Cases can count: <ident>[0] … <ident>[n-1].
-func (r *caseReader) table(rs *ast.RangeStmt) ([]string, bool) {
+// rangeLabels gives the element names of a range Cases can count: <ident>[0] … <ident>[n-1].
+func (r *caseReader) rangeLabels(rs *ast.RangeStmt) ([]string, bool) {
 	x, bound := rs.X, -1
 	if s, ok := x.(*ast.SliceExpr); ok {
 		n, isInt := intLit(s.High)
@@ -1543,13 +1545,13 @@ func writes(stmt ast.Stmt, name string) bool {
 		switch n := n.(type) {
 		case *ast.AssignStmt:
 			if n.Tok != token.DEFINE {
-				found = found || slices.ContainsFunc(n.Lhs, func(e ast.Expr) bool { return root(e) == name })
+				found = found || slices.ContainsFunc(n.Lhs, func(e ast.Expr) bool { return writtenVar(e) == name })
 			}
 		case *ast.IncDecStmt:
-			found = found || root(n.X) == name
+			found = found || writtenVar(n.X) == name
 		case *ast.CallExpr:
 			if f, ok := n.Fun.(*ast.Ident); ok && (f.Name == "delete" || f.Name == "clear") && len(n.Args) > 0 {
-				found = found || root(n.Args[0]) == name
+				found = found || writtenVar(n.Args[0]) == name
 			}
 		}
 		return !found
@@ -1580,8 +1582,8 @@ func pkgFiles(root, path string) (map[string]string, error) {
 	return files, nil
 }
 
-// paths reads a NUL-separated list of root-relative files.
-func paths(listPath string) ([]string, error) {
+// readFileList reads a NUL-separated list of root-relative files.
+func readFileList(listPath string) ([]string, error) {
 	list, err := os.ReadFile(listPath)
 	if err != nil {
 		return nil, err
@@ -1601,7 +1603,7 @@ func run(root string, lists *Lists, listPath string) ([]string, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	list, err := paths(listPath)
+	list, err := readFileList(listPath)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -1628,7 +1630,7 @@ func run(root string, lists *Lists, listPath string) ([]string, int, error) {
 // runTests is -tests: CheckTest over every file the list names, each of which must be a _test.go file; it gives the
 // findings and the number of test files read.
 func runTests(root string, lists *Lists, listPath string) ([]string, int, error) {
-	list, err := paths(listPath)
+	list, err := readFileList(listPath)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -1646,9 +1648,10 @@ func runTests(root string, lists *Lists, listPath string) ([]string, int, error)
 	return findings, len(list), nil
 }
 
-// targetsIn keeps the Stale and Unused findings of the named lists, sorted: each mode reports the lists it reads (the
-// normal mode purity, clock and generated, -tests testhygiene), so no stale or unused target is reported by two rows.
-func targetsIn(lists *Lists, root string, names ...string) ([]string, error) {
+// staleOrUnusedTargetLines keeps the Stale and Unused findings of the named lists, sorted: each mode reports the lists
+// it reads (the normal mode purity, clock and generated, -tests testhygiene), so no stale or unused target is reported
+// by two rows.
+func staleOrUnusedTargetLines(lists *Lists, root string, names ...string) ([]string, error) {
 	unused, err := Unused(lists, root)
 	if err != nil {
 		return nil, err
@@ -1705,12 +1708,12 @@ func cli(root string, args []string, w io.Writer) int {
 	case tests:
 		findings, count, err = runTests(root, lists, args[1])
 		if err == nil {
-			targets, err = targetsIn(lists, root, "testhygiene")
+			targets, err = staleOrUnusedTargetLines(lists, root, "testhygiene")
 		}
 	default:
 		findings, count, err = run(root, lists, args[0])
 		if err == nil {
-			targets, err = targetsIn(lists, root, "purity", "clock", "generated")
+			targets, err = staleOrUnusedTargetLines(lists, root, "purity", "clock", "generated")
 		}
 	}
 	if err != nil {

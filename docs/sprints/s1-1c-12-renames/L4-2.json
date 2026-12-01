@@ -1,0 +1,818 @@
+{
+  "schema": 1,
+  "commit": "refactor(archcheck): helpers named for what they do or give (G5-169, G5-170, G5-171, G5-172, G5-173, G5-174)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "root",
+      "to": "writtenVar"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "table",
+      "to": "isCompositeLiteral"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "caseReader.table",
+      "to": "rangeLabels"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "call",
+      "to": "isCallTo"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "name",
+      "to": "displayName"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "paths",
+      "to": "readFileList"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "targetsIn",
+      "to": "staleOrUnusedTargetLines"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 304,
+      "index": 0,
+      "text": "\"\"\"gate/proofs's go.mod and the named planted packages, at this repository's root: the coverage rows then\n        run exactly as registered, and their real default scope (./internal/...) sees the plants (QA Q16).\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_archcheck_planted.py",
+      "line": 1,
+      "index": 0,
+      "text": "\"\"\"The archcheck row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: every row\nwithout a planted proof gets one).\n\nPlanted: internal/event, which tools/importcheck/rules.json lets import no module package, importing internal/model.\nThe world holds the real tools/archcheck, its rules and the allowlists, the root go.mod, and a clean internal/model\nthat imports internal/event as the rules allow. The archcheck row fails naming the planted file, its line and the\nimports check; the clean file adds nothing to the reason.\n\"\"\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-151-live",
+      "field": "find",
+      "index": 0,
+      "context": "\"target\": \"internal/table: sync.Mutex\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-151-live",
+      "field": "replace",
+      "index": 0,
+      "context": "\"target\": \"internal/table: sync.RWMutex\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"internal/table: sync.Mutex\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"internal/table: sync/atomic.Pointer\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 93,
+      "index": 0,
+      "text": "\"operators never import each other beyond the exception table\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 155,
+      "index": 0,
+      "text": "\"internal/table\\\"\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 156,
+      "index": 0,
+      "text": "\"func f() (*table.Table, error) { return table.New(\\\"T\\\", nil, nil) }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 158,
+      "index": 0,
+      "text": "\"var _ = table.New\\nvar _ *table.Version\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 158,
+      "index": 0,
+      "text": "\"fence: internal/expr may use table.Version\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 159,
+      "index": 0,
+      "text": "\"var _ = table.Walk\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 159,
+      "index": 0,
+      "text": "\"fence: internal/expr may use table.Version\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 181,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 181,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"time\\\"\\nfunc f(d time.Duration) time.Duration { return d }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 181,
+      "index": 0,
+      "text": "\"clock: internal/table may not import time\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 206,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 206,
+      "index": 0,
+      "text": "\"package table\\nimport _ \\\"sync/atomic\\\"\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 229,
+      "index": 0,
+      "text": "\"a lookup table never written is fine, and one written anywhere in the package is red\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 235,
+      "index": 0,
+      "text": "\"a lookup table cleared anywhere in the package is red\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 279,
+      "index": 0,
+      "text": "\"table may use sync.Mutex and atomic.Pointer\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 280,
+      "index": 0,
+      "text": "\"package table\\nimport (\\n\\\"sync\\\"\\n\\\"sync/atomic\\\"\\n)\\ntype V struct{}\\ntype T struct {\\nmu sync.Mutex\\ncur atomic.Pointer[V]\\n}\\nfunc (t *T) f() *V { t.mu.Lock(); defer t.mu.Unlock(); return t.cur.Load() }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 281,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 283,
+      "index": 0,
+      "text": "\"table: each other sync or sync/atomic identifier is red\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 285,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"sync\\\"\\ntype T struct{ mu sync.RWMutex }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 286,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"sync\\\"\\nfunc f() { var o sync.Once; o.Do(f) }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 287,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"sync\\\"\\nfunc f() { var wg sync.WaitGroup; wg.Wait() }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 288,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"sync\\\"\\ntype T struct{ p sync.Pool }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 289,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"sync/atomic\\\"\\ntype T struct{ n atomic.Int64 }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 290,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"sync/atomic\\\"\\ntype T struct{ v atomic.Value }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 291,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"sync/atomic\\\"\\nfunc f(p *int64) { atomic.AddInt64(p, 1) }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 294,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 298,
+      "index": 0,
+      "text": "\"table: an allowed and a banned identifier in one file give one finding\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 299,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"sync\\\"\\ntype T struct {\\nmu sync.Mutex\\nrw sync.RWMutex\\n}\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 300,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 302,
+      "index": 0,
+      "text": "\"table: an aliased import is still read\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 303,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 303,
+      "index": 0,
+      "text": "\"package table\\nimport s \\\"sync\\\"\\ntype T struct{ mu s.RWMutex }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 304,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 304,
+      "index": 0,
+      "text": "\"package table\\nimport s \\\"sync\\\"\\ntype T struct{ mu s.Mutex }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 324,
+      "index": 0,
+      "text": "\"a dot-import of sync or sync/atomic is red in table and event\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 325,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 325,
+      "index": 0,
+      "text": "\"package table\\nimport . \\\"sync\\\"\\ntype T struct{ mu Mutex }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 326,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 326,
+      "index": 0,
+      "text": "\"package table\\nimport . \\\"sync/atomic\\\"\\ntype V struct{}\\ntype T struct{ p Pointer[V] }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 344,
+      "index": 0,
+      "text": "\"tests in table and event are not held to it\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 345,
+      "index": 0,
+      "text": "\"internal/table/x_test.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 353,
+      "index": 0,
+      "text": "\"internal/table\\\"\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 354,
+      "index": 0,
+      "text": "\"table.Version is allowed\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 355,
+      "index": 0,
+      "text": "\"func f(v *table.Version) int { return v.Len() }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 357,
+      "index": 0,
+      "text": "\"table.New is red\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 358,
+      "index": 0,
+      "text": "\"func f() { _, _ = table.New(\\\"T\\\", nil, nil) }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 358,
+      "index": 0,
+      "text": "\"fence: internal/expr may use table.Version\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 360,
+      "index": 0,
+      "text": "\"table.Table is red\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 361,
+      "index": 0,
+      "text": "\"func f(t *table.Table) error { return t.Upsert(nil) }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 361,
+      "index": 0,
+      "text": "\"fence: internal/expr may use table.Version\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 422,
+      "index": 0,
+      "text": "\"internal/table: sync.Mutex\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 422,
+      "index": 0,
+      "text": "\"internal/table: sync/atomic.Pointer\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 425,
+      "index": 0,
+      "text": "\"internal/table\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 431,
+      "index": 0,
+      "text": "\"a list without internal/table: sync.Mutex makes table's mutex red\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 434,
+      "index": 0,
+      "text": "\"package table\\nimport \\\"sync\\\"\\ntype T struct{ mu sync.Mutex }\\nfunc (t *T) f() { t.mu.Lock() }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 435,
+      "index": 0,
+      "text": "\"internal/table: sync.Mutex\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 436,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 436,
+      "index": 1,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 438,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 438,
+      "index": 0,
+      "text": "\"purity: internal/table may not import sync\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 438,
+      "index": 1,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 441,
+      "index": 0,
+      "text": "\"internal/table sync.Mutex\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 441,
+      "index": 0,
+      "text": "\"internal/table: syncMutex\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 441,
+      "index": 0,
+      "text": "\"internal/table: sync.\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 823,
+      "index": 0,
+      "text": "`func TestT(t *testing.T) {\n\ttable := []struct{ name string }{{\"a\"}, {\"b\"}, {\"c\"}}\n\tfor _, tc := range table {\n\t\tt.Run(tc.name, func(t *testing.T) { t.Fatal(tc.name) })\n\t}\n}\n`"
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 848,
+      "index": 0,
+      "text": "`func TestS(t *testing.T) {\n\ttable := []string{\"a\", \"b\", \"c\", \"d\"}\n\tfor _, name := range table[:2] {\n\t\tt.Run(name, func(t *testing.T) { t.Fatal(name) })\n\t}\n}\n`"
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 870,
+      "index": 0,
+      "text": "\"TestF: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 912,
+      "index": 0,
+      "text": "`func TestT(t *testing.T) {\n\ttable := []struct{ name string }{{\"a\"}, {\"b\"}}\n\tfor _, tc := range table {\n\t\tt.Run(tc.name, func(t *testing.T) { t.Fatal(tc.name) })\n\t}\n}\n`"
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 919,
+      "index": 0,
+      "text": "\"TestT/table[0]\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 919,
+      "index": 0,
+      "text": "\"TestT/table[1]\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 934,
+      "index": 0,
+      "text": "`func TestS(t *testing.T) {\n\ttable := []string{\"a\", \"b\", \"c\"}\n\tfor _, n := range table[:2] {\n\t\tt.Run(n, func(t *testing.T) { t.Error(n) })\n\t}\n}\n`"
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 941,
+      "index": 0,
+      "text": "\"TestS/table[0]\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 941,
+      "index": 0,
+      "text": "\"TestS/table[1]\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 956,
+      "index": 0,
+      "text": "\"a table bound in the test, ranged inside a subtest\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1047,
+      "index": 0,
+      "text": "\"TestL: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1050,
+      "index": 0,
+      "text": "\"a table grown after its binding cannot be counted\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1051,
+      "index": 0,
+      "text": "`func TestG(t *testing.T) {\n\ttable := []string{\"a\"}\n\ttable = append(table, \"b\")\n\tfor _, n := range table {\n\t\tt.Run(n, func(t *testing.T) { t.Fatal(n) })\n\t}\n}\n`"
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1060,
+      "index": 0,
+      "text": "\"TestG: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1063,
+      "index": 0,
+      "text": "\"a package-level table and a parameter are not bound in the function\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1079,
+      "index": 0,
+      "text": "\"TestP: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1079,
+      "index": 1,
+      "text": "\"TestP: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1082,
+      "index": 0,
+      "text": "\"a parameter shadowing a bound table is not the table\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1094,
+      "index": 0,
+      "text": "\"TestShadow: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1107,
+      "index": 0,
+      "text": "\"TestFor: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1120,
+      "index": 0,
+      "text": "\"TestR: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1130,
+      "index": 0,
+      "text": "\"TestV: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1144,
+      "index": 0,
+      "text": "\"TestK: t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1234,
+      "index": 0,
+      "text": "\": fault TestB: t.Run over a table -cases cannot count\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1426,
+      "index": 0,
+      "text": "\"internal/table: sync.Mutex\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1427,
+      "index": 0,
+      "text": "\"table\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 33,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 33,
+      "index": 0,
+      "text": "\"package table\\nimport (\\n\\\"sync\\\"\\ns2 \\\"sync\\\"\\n)\\ntype T struct {\\nmu sync.Mutex\\nwg s2.WaitGroup\\n}\\n\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 34,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 34,
+      "index": 0,
+      "text": "\"package table\\nimport (\\n\\\"sync/atomic\\\"\\na2 \\\"sync/atomic\\\"\\n)\\ntype V struct{}\\ntype T struct {\\np atomic.Pointer[V]\\nn a2.Int64\\n}\\n\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 35,
+      "index": 0,
+      "text": "\"internal/table/x.go\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 35,
+      "index": 0,
+      "text": "\"package table\\nimport (\\n_ \\\"sync\\\"\\ns \\\"sync\\\"\\n)\\ntype T struct{ wg s.WaitGroup }\\n\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 49,
+      "index": 0,
+      "text": "\"internal/table\\\"\\nt2 \\\"\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 49,
+      "index": 0,
+      "text": "\"internal/table\\\"\\n)\\n\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 50,
+      "index": 0,
+      "text": "\"func f(v *table.Version) error {\\n_ = v.Len()\\ntb, _ := t2.New(\\\"T\\\", nil, nil)\\nreturn tb.Upsert(nil)\\n}\\n\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 94,
+      "index": 0,
+      "text": "\"expr dot-imports table\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 95,
+      "index": 0,
+      "text": "\"internal/table\\\"\\nfunc f() error {\\ntb, _ := New(\\\"T\\\", nil, nil)\\nreturn tb.Upsert(nil)\\n}\\n\""
+    },
+    {
+      "file": "tools/archcheck/breakit_test.go",
+      "line": 96,
+      "index": 0,
+      "text": "\"internal/table\""
+    },
+    {
+      "file": "tools/archcheck/main.go",
+      "line": 104,
+      "index": 0,
+      "text": "\"internal/table\""
+    },
+    {
+      "file": "tools/archcheck/main.go",
+      "line": 838,
+      "index": 0,
+      "text": "\"t.Run over a table -cases cannot count\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_testhygiene_planted.py",
+      "line": 1,
+      "index": 0,
+      "text": "\"\"\"The testhygiene row's planted proofs (S1.1c-2 lane C; design §3; testing.md rule 1).\n\nThe world holds the gate, the module's go.mod and go.sum, archcheck's sources with the import law it reads, and\ntools/allowlists/ (its testhygiene list). Planted: a `_test.go` under internal/runtime/ calling time.Sleep (red with\ndesign §3's text, naming the file and the line); the same call in bench/x_test.go, which the row's scope excludes and\nso never reads; and a test that waits only on a context.WithTimeout cap (green). Until lane C lands and the\ncoordinator points the row at `go run ./tools/archcheck -tests {files}`, every case is red on the G0 stub's\n`exit 1: testhygiene: not built yet (lane C)`.\n\"\"\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 169,
+      "index": 0,
+      "text": "\"a wall-clock call outside the allowed packages is red\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 860,
+      "index": 0,
+      "text": "\"a range over a function call is a fault\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1329,
+      "index": 0,
+      "text": "\"in a closure whose only call is dead\""
+    },
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 50,
+      "index": 0,
+      "text": "\"user.name=gate proofs\""
+    },
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 134,
+      "index": 0,
+      "text": "\"name\""
+    },
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 201,
+      "index": 0,
+      "text": "\"\"\"The lines of the tool's tree child output, `<run_dir>/parity/tree-<name>.out` (its realpath, its details\n        digest, its tree digest), or None when no tree child ran for it.\"\"\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 611,
+      "index": 0,
+      "text": "\"a second import name of time is read too\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 836,
+      "index": 0,
+      "text": "`func TestI(t *testing.T) {\n\tfor name, want := range map[string]int{\"a\": 1, \"b\": 2} {\n\t\tt.Run(name, func(t *testing.T) { t.Errorf(\"%d\", want) })\n\t}\n}\n`"
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 861,
+      "index": 0,
+      "text": "`func names() []string { return []string{\"a\"} }\n\nfunc TestF(t *testing.T) {\n\tfor _, name := range names() {\n\t\tt.Run(name, func(t *testing.T) { t.Fatal(name) })\n\t}\n}\n`"
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1002,
+      "index": 0,
+      "text": "\"a subtest that never fails is faulted by its own name; its parent counts\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1124,
+      "index": 0,
+      "text": "`func TestV(t *testing.T) {\n\tname := \"a\"\n\tt.Run(name, func(t *testing.T) { t.Fatal(name) })\n}\n`"
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1263,
+      "index": 0,
+      "text": "\"a name go ignores\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1327,
+      "index": 0,
+      "text": "\"in a closure bound to a name never called\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1352,
+      "index": 0,
+      "text": "\"in a closure bound to a name, then called\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1353,
+      "index": 0,
+      "text": "\"in a closure bound to a name, then passed\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1468,
+      "index": 0,
+      "text": "\"-tests: a testhygiene target whose file calls no banned name\""
+    },
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 501,
+      "index": 0,
+      "text": "\"\"\"The tracked .githooks/ launchers, gate/hooks/ (no tests) and the Makefile, byte for byte with their modes, so\n    the hook proofs run the real hooks (QA Q2). Also what the registry's T0 rows run: go.mod and tools/archcheck with\n    its rules (S1.1b added archcheck at T0; without them its row fails in the world), and tools/allowlists/, which\n    archcheck reads from S1.1c-2 on (design §3, DQ-S5). Gives the copied paths.\"\"\""
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
