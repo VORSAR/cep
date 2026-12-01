@@ -222,7 +222,7 @@ func (s *scanner) str() error {
 	b := s.b
 	for i := s.i + 1; i < len(b); i++ {
 		switch c := b[i]; {
-		case strByte[c]:
+		case uncheckedStringByte[c]:
 		case c == '"':
 			s.i = i + 1
 			return nil
@@ -339,10 +339,10 @@ func (s *scanner) literal(word string) error {
 	return nil
 }
 
-// strByte says which bytes a string holds with nothing to check: any but '"', '\\' and the control bytes.
+// uncheckedStringByte says which bytes a string holds with nothing to check: any but '"', '\\' and the control bytes.
 // Written out, as the globals check takes a lookup table (ADR-0015 §2.2): 0x00 to 0x1f false, then row k holds bytes
 // 16k to 16k+15, false at 0x22 and 0x5c.
-var strByte = [256]bool{
+var uncheckedStringByte = [256]bool{
 	0x20: true, true, false, true, true, true, true, true, true, true, true, true, true, true, true, true, // 0x20-0x2f
 	true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, // 0x30-0x3f
 	true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, // 0x40-0x4f

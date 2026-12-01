@@ -79,7 +79,7 @@ func cleanRun(raw []byte, i int, inStr bool) (int, bool) {
 			}
 			inStr = c == '"'
 			i++
-		case strPlain[c]:
+		case verbatimASCIIByte[c]:
 			i++
 		case c == '\\':
 			i += 2 // an escape, kept as written; a \u's hex digits follow as plain bytes
@@ -97,10 +97,10 @@ func cleanRun(raw []byte, i int, inStr bool) (int, bool) {
 	return i, inStr
 }
 
-// strPlain says which bytes a string keeps as one byte with nothing to check: ASCII other than '"' and '\\'.
+// verbatimASCIIByte says which bytes a string keeps as one byte with nothing to check: ASCII other than '"' and '\\'.
 // Written out, as the globals check takes a lookup table (ADR-0015 §2.2): row k holds bytes 16k to 16k+15; false
 // at 0x22 and 0x5c and from 0x80 on.
-var strPlain = [256]bool{
+var verbatimASCIIByte = [256]bool{
 	true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, // 0x00-0x0f
 	true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, // 0x10-0x1f
 	true, true, false, true, true, true, true, true, true, true, true, true, true, true, true, true, // 0x20-0x2f

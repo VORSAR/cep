@@ -40,11 +40,11 @@ func (d *Decoder) valueReference(b []byte, i int, sp span, closing int) (Value, 
 		if raw[0] == '"' {
 			return Value{Kind: TString, Str: decodeString(raw)}, nil
 		}
-		return Value{}, typeErr(a, sp.start, "a string", raw)
+		return Value{}, attrTypeFault(a, sp.start, "a string", raw)
 	case TInt, TDuration:
 		n, ok := parseInt(raw)
 		if !ok {
-			return Value{}, typeErr(a, sp.start, "an integer in the int64 range, with no fraction or exponent", raw)
+			return Value{}, attrTypeFault(a, sp.start, "an integer in the int64 range, with no fraction or exponent", raw)
 		}
 		if a.Type == TInt {
 			return Value{Kind: TInt, I: n}, nil
@@ -56,7 +56,7 @@ func (d *Decoder) valueReference(b []byte, i int, sp span, closing int) (Value, 
 				return Value{Kind: TFloat, F: f}, nil
 			}
 		}
-		return Value{}, typeErr(a, sp.start, "a number in the float64 range", raw)
+		return Value{}, attrTypeFault(a, sp.start, "a number in the float64 range", raw)
 	case TBool:
 		switch raw[0] {
 		case 't':
@@ -64,7 +64,7 @@ func (d *Decoder) valueReference(b []byte, i int, sp span, closing int) (Value, 
 		case 'f':
 			return Value{Kind: TBool}, nil
 		}
-		return Value{}, typeErr(a, sp.start, "true or false", raw)
+		return Value{}, attrTypeFault(a, sp.start, "true or false", raw)
 	case TTimestamp:
 		if raw[0] == '"' {
 			var buf [64]byte
@@ -76,14 +76,14 @@ func (d *Decoder) valueReference(b []byte, i int, sp span, closing int) (Value, 
 				return Value{Kind: TTimestamp, T: ms}, nil
 			}
 		}
-		return Value{}, typeErr(a, sp.start, "an RFC 3339 timestamp string", raw)
+		return Value{}, attrTypeFault(a, sp.start, "an RFC 3339 timestamp string", raw)
 	case TObject:
 		if raw[0] == '{' || raw[0] == '[' {
 			return Value{Kind: TObject, Obj: cleanObject(raw)}, nil
 		}
-		return Value{}, typeErr(a, sp.start, "a JSON object or array", raw)
+		return Value{}, attrTypeFault(a, sp.start, "a JSON object or array", raw)
 	}
-	return Value{}, typeErr(a, sp.start, "a value of a declared type", raw)
+	return Value{}, attrTypeFault(a, sp.start, "a value of a declared type", raw)
 }
 
 // valueRefRaws are hand-picked value spans: every JSON kind, each type's edges, escapes, long excerpts, malformed

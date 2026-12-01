@@ -138,12 +138,12 @@ func (d *Decoder) value(b []byte, i int, sp span, closing int) (v Value, err err
 	}
 	isTime := i == d.schema.timeAttr
 	if !sp.seen {
-		err = nullInto(&v, a, absentFault(a, isTime, closing))
+		err = setNullOrFault(&v, a, missingFaultUnlessOptional(a, isTime, closing))
 		return v, err
 	}
 	raw := b[sp.start:sp.end]
 	if raw[0] == 'n' {
-		err = nullInto(&v, a, nullFault(a, isTime, sp.start))
+		err = setNullOrFault(&v, a, nullFaultUnlessOptional(a, isTime, sp.start))
 		return v, err
 	}
 	want := "a value of a declared type"
@@ -163,54 +163,55 @@ func (d *Decoder) value(b []byte, i int, sp span, closing int) (v Value, err err
 	case TObject:
 		v.Obj, want = objectOf(raw)
 	}
-	err = kindInto(&v, a, sp.start, want, raw)
+	err = setKindOrTypeFault(&v, a, sp.start, want, raw)
 	return v, err
 }
 
-// nullInto sets *v, which is Value{}, to attribute a's null value when fault is nil, and returns fault.
-func nullInto(v *Value, a Attr, fault error) error {
+// setNullOrFault sets *v, which is Value{}, to attribute a's null value when fault is nil, and returns fault.
+func setNullOrFault(v *Value, a Attr, fault error) error {
 	if fault == nil {
 		v.Kind, v.Null = a.Type, true
 	}
 	return fault
 }
 
-// absentFault is nil when attribute a may be absent, else its missing fault at the object closing at offset closing.
-func absentFault(a Attr, isTime bool, closing int) error {
+// missingFaultUnlessOptional is nil when attribute a may be absent, else its missing fault at the object closing at
+// offset closing.
+func missingFaultUnlessOptional(a Attr, isTime bool, closing int) error {
 	if a.Optional && !isTime {
 		return nil
 	}
-	return missingErr(a, isTime, closing)
+	return attrMissingFault(a, isTime, closing)
 }
 
-// nullFault is nil when attribute a may be null, else its null fault at offset at.
-func nullFault(a Attr, isTime bool, at int) error {
+// nullFaultUnlessOptional is nil when attribute a may be null, else its null fault at offset at.
+func nullFaultUnlessOptional(a Attr, isTime bool, at int) error {
 	if a.Optional && !isTime {
 		return nil
 	}
-	return nullErr(a, isTime, at)
+	return attrNullFault(a, isTime, at)
 }
 
-// missingErr is attribute a's missing fault at the object closing at offset closing, with the event time's note
+// attrMissingFault is attribute a's missing fault at the object closing at offset closing, with the event time's note
 // when isTime.
-func missingErr(a Attr, isTime bool, closing int) error {
+func attrMissingFault(a Attr, isTime bool, closing int) error {
 	return &DecodeError{Reason: DecodeMissing, Attr: a.Name, Offset: closing,
 		Msg: fmt.Sprintf("attribute %q (%v) is missing from the object that ends at offset %d%s", a.Name, a.Type, closing,
 			timeNote(isTime))}
 }
 
-// nullErr is attribute a's null fault at offset at, with the event time's note when isTime.
-func nullErr(a Attr, isTime bool, at int) error {
+// attrNullFault is attribute a's null fault at offset at, with the event time's note when isTime.
+func attrNullFault(a Attr, isTime bool, at int) error {
 	return &DecodeError{Reason: DecodeNull, Attr: a.Name, Offset: at,
 		Msg: fmt.Sprintf("attribute %q (%v) at offset %d is null%s", a.Name, a.Type, at, timeNote(isTime))}
 }
 
-// kindInto sets v.Kind to attribute a's type and returns nil when want is "": the type's reader accepted raw and
-// set its field. Otherwise v is still Value{} (each reader returns its zero on a fault) and kindInto returns a's type
-// fault at offset at, want naming what a wants.
-func kindInto(v *Value, a Attr, at int, want string, raw []byte) error {
+// setKindOrTypeFault sets v.Kind to attribute a's type and returns nil when want is "": the type's reader accepted raw
+// and set its field. Otherwise v is still Value{} (each reader returns its zero on a fault) and setKindOrTypeFault
+// returns a's type fault at offset at, want naming what a wants.
+func setKindOrTypeFault(v *Value, a Attr, at int, want string, raw []byte) error {
 	if want != "" {
-		return typeErr(a, at, want, raw)
+		return attrTypeFault(a, at, want, raw)
 	}
 	v.Kind = a.Type
 	return nil
@@ -298,7 +299,7 @@ func timeNote(isTime bool) string {
 	return ""
 }
 
-func typeErr(a Attr, at int, want string, raw []byte) error {
+func attrTypeFault(a Attr, at int, want string, raw []byte) error {
 	return &DecodeError{Reason: DecodeType, Attr: a.Name, Offset: at,
 		Msg: fmt.Sprintf("attribute %q (%v) at offset %d: want %s, found %s %s", a.Name, a.Type, at, want, jsonKind(raw[0]),
 			excerpt(raw))}
