@@ -234,7 +234,7 @@ func locateGoLiterals(bc *checkedSide, before, after side, m *renameMap) ([]goLi
 		case !slices.Contains(before.changed, edit.file) && !slices.Contains(after.changed, edit.file):
 			refused = append(refused, fmt.Sprintf("literals[%d]: %s is not changed by this commit", i, edit.file))
 			continue
-		case file == nil && changedFileRule(edit.file, m, "") == changedFileGoCompare:
+		case isLiteralFileUnlocatable(file, before, edit.file, m):
 			refused = append(refused, fmt.Sprintf("literals[%d]: %s is not compiled at the before side; "+
 				"the proof cannot locate it", i, edit.file))
 			continue
@@ -254,6 +254,12 @@ func locateGoLiterals(bc *checkedSide, before, after side, m *renameMap) ([]goLi
 		}
 	}
 	return located, append(refused, overlappingGoLiterals(located)...)
+}
+
+// isLiteralFileUnlocatable reports a compared .go file no unit compiles under its own path at the before side: one
+// the commit adds, a moved file's after-side path included.
+func isLiteralFileUnlocatable(file *ast.File, before side, name string, m *renameMap) bool {
+	return (file == nil || before.movedFiles[name] != "") && changedFileRule(name, m, "") == changedFileGoCompare
 }
 
 // overlappingGoLiterals is rule T's overlap refusal over the located entries: in file and offset order, an entry

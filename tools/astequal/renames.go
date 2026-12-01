@@ -62,7 +62,7 @@ func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
 	if err != nil || len(refused) > 0 {
 		return verdict{refused: refused}, err
 	}
-	refused, err = modeRefusals(dir, before, after)
+	refused, err = modeRefusals(dir, before, after, m)
 	refused = append(refused, workTreeTextRefusals(after, m)...)
 	if err != nil || len(refused) > 0 {
 		return verdict{refused: refused}, err
@@ -99,7 +99,7 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 		return verdict{}, renamesErrorAt(err, b, before, revisionName(after))
 	}
 	if len(v.refused) == 0 && len(v.differ) == 0 {
-		scan := scanAfterSide(compared.before, b, a, m, compared.targets)
+		scan := scanAfterSide(compared.before, compared.moved, a, compared.renames, compared.targets)
 		v.refused, v.checked, v.scanned = scan.refused, scan.checked, scan.report
 	}
 	if len(v.refused) == 0 {
@@ -109,12 +109,16 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 	return v, nil
 }
 
-// nameRevisions rewrites the nothing-compared refusal among refused to name the two revisions (§2.12 item 10).
+// nameRevisions rewrites the nothing-compared refusal among refused to name the two revisions (§2.12 item 10), and a
+// move target's to name the before one (item 8).
 func nameRevisions(refused []string, before, after string) {
 	for i, line := range refused {
 		if line == nothingComparedRefusal {
 			refused[i] = fmt.Sprintf("the map renames Go objects but no .go file differs between %s and %s; "+
 				"nothing was compared", before, revisionName(after))
+		}
+		if to, held := strings.CutSuffix(line, heldBeforeRefusal); held {
+			refused[i] = to + " already exists at " + before
 		}
 	}
 }
