@@ -57,14 +57,14 @@ class MemberUnreadable(support.GateTest):
             OSError("I/O error"),
         ):
             with self.subTest(type(error).__name__):
-                copy = vulns.Copy("/x", zip=_Raising(error))
+                copy = vulns.VulndbCopy("/x", zip=_Raising(error))
                 with self.assertRaises(vulndb.MemberUnreadable) as caught:
                     copy.read("ID/GO-2099-0200.json")
                 self.assertEqual(caught.exception.name, "ID/GO-2099-0200.json")
                 self.assertIn(str(error), caught.exception.why)
 
     def test_a_missing_member_is_still_none_the_witness(self):
-        copy = vulns.Copy("/x", zip=_Raising(KeyError("ID/GO-2099-0200.json")))
+        copy = vulns.VulndbCopy("/x", zip=_Raising(KeyError("ID/GO-2099-0200.json")))
         self.assertIsNone(copy.read("ID/GO-2099-0200.json"))
 
     def test_check_db_names_an_unreadable_member(self):
@@ -94,7 +94,7 @@ class MemberUnreadable(support.GateTest):
 
     def test_entries_of_marks_the_scan_incomplete(self):
         body = zip_of(db_members(osv("GO-2099-0200", "example.com/dep", "1.0.1")))
-        entries, complete = vulns.entries_of(vulns.Copy("/x", zip=zipfile.ZipFile(io.BytesIO(body))))
+        entries, complete = vulns.entries_of(vulns.VulndbCopy("/x", zip=zipfile.ZipFile(io.BytesIO(body))))
         self.assertEqual((len(entries), complete), (1, True))  # the witness: the same copy read whole
         real = zipfile.ZipFile(io.BytesIO(body))
 
@@ -103,7 +103,7 @@ class MemberUnreadable(support.GateTest):
                 raise zlib.error("Error -3 while decompressing data: invalid code lengths set")
             return real.open(name)
 
-        self.assertEqual(vulns.entries_of(vulns.Copy("/x", zip=mock.Mock(open=open_))), ([], False))
+        self.assertEqual(vulns.entries_of(vulns.VulndbCopy("/x", zip=mock.Mock(open=open_))), ([], False))
 
 
 class Findings(support.GateTest):
@@ -365,10 +365,10 @@ class TotalCap(support.GateTest):
 
     STAMP = {"fetched": "2026-11-12T08:00:00Z", "sha256": SHA, "url": vulndb.CANONICAL_URL}
 
-    def copy(self, body: bytes) -> vulns.Copy:
-        return vulns.Copy("/x", zip=zipfile.ZipFile(io.BytesIO(body)))
+    def copy(self, body: bytes) -> vulns.VulndbCopy:
+        return vulns.VulndbCopy("/x", zip=zipfile.ZipFile(io.BytesIO(body)))
 
-    def check(self, copy: vulns.Copy) -> list[str]:
+    def check(self, copy: vulns.VulndbCopy) -> list[str]:
         names = sorted(copy.zip.namelist())
         return vulndb.check_db(copy.read, names, self.STAMP, root=ROOT, zip_sha256=SHA, now=NOW)
 
