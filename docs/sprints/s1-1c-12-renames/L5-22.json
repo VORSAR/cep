@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the notbuilt row's list_was_read (G5-78)",
+  "py": [
+    {
+      "module": "gate.runner.rows.notbuilt",
+      "object": "main#read_list",
+      "to": "list_was_read"
+    }
+  ]
+}
