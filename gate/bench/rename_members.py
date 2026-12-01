@@ -8,6 +8,7 @@ import ast
 import builtins
 import dataclasses
 import fnmatch
+import functools
 import importlib
 import posixpath
 import symtable
@@ -16,7 +17,7 @@ import unittest
 import warnings
 from typing import TypeIs
 
-from gate.bench import renamecheck
+from gate.bench import rename_escapes, renamecheck
 
 # The callables that turn a dataclass's field names into data.
 FIELD_DATA_FUNCTIONS = ("dataclasses.asdict", "dataclasses.astuple", "dataclasses.fields")
@@ -85,6 +86,11 @@ class _Repo:
 
     def site(self, module: str, node: ast.expr) -> _Site:
         return _Site(self.index[module].path, node.lineno)
+
+    @functools.cached_property
+    def unread_forms(self) -> list[tuple[str, _Site]]:
+        """P-FORMS: every call that builds members at run time in a form the proof does not read."""
+        return rename_escapes.unread_forms(self)
 
     def subclasses(self, cls: renamecheck.Binding) -> list[renamecheck.Binding]:
         return [c for c in self.classes if c != cls and cls in self.hierarchy.mro(c)]
@@ -318,6 +324,11 @@ def _member_refusals(
                 f"py[{i}]: {key}: an unresolved ?.{name} may belong to {where} ({at.path}:{at.line}){consequence}"
                 for where, at in _dynamic_owners(repo, name)
             ]
+    refused += [
+        f"py[{i}]: {key}: the tree builds members at run time at {at.path}:{at.line} ({form}); the proof cannot read "
+        "their names"
+        for form, at in repo.unread_forms
+    ]
     node = repo.hierarchy.node(cls)
     if node is not None and spelling in _class_body_names(node) and spelling in _instance_names(node):
         refused.append(
@@ -325,7 +336,17 @@ def _member_refusals(
         )
     if node is not None and _is_record(node) and spelling in _fields(node):
         refused += _field_refusals(repo, (i, key), cls, spelling)
+        refused += [_escape_refusal((i, key), cls, *escape) for escape in rename_escapes.class_escapes(repo, cls)]
     return refused, linked
+
+
+def _escape_refusal(entry: tuple[int, str], function: renamecheck.Binding, shape: str, at: _Site) -> str:
+    """P-PARAM's text."""
+    i, key = entry
+    return (
+        f"py[{i}]: {key}: a keyword to {_member_key(function)} may reach it through {shape} ({at.path}:{at.line}); the "
+        "proof cannot type it"
+    )
 
 
 def _dynamic_owners(repo: _Repo, spelling: str) -> list[tuple[str, _Site]]:
@@ -344,7 +365,9 @@ def _dynamic_owners(repo: _Repo, spelling: str) -> list[tuple[str, _Site]]:
                 and not _is_repo_callable(repo, references.get(call.func))
             ):
                 found.append((f"{callee}({spelling}=…)", at))
-            builder = (_qualified(call.func, repo.imports[module]) or callee).rpartition(".")[2]
+            builder, _ = rename_escapes.builds_class(repo, module, call.func)
+            if not builder:
+                builder = (_qualified(call.func, repo.imports[module]) or callee).rpartition(".")[2]
             if builder in TYPE_BUILDERS and spelling in _built_names(call, builder):
                 found.append((f"{callee}(…) {TYPE_BUILDERS[builder][2]} {spelling}", at))
             if (
@@ -375,14 +398,18 @@ def _is_repo_callable(repo: _Repo, reference: renamecheck.Reference | None) -> b
     return table is not None and table.get_type() == symtable.SymbolTableType.FUNCTION
 
 
+def _names_argument(call: ast.Call, builder: str) -> ast.expr | None:
+    """The argument of a TYPE_BUILDERS call that holds the names, or None."""
+    position, keyword, _ = TYPE_BUILDERS[builder]
+    if len(call.args) > position:
+        return call.args[position]
+    return next((k.value for k in call.keywords if keyword is not None and k.arg == keyword), None)
+
+
 def _built_names(call: ast.Call, builder: str) -> set[str]:
     """The names a TYPE_BUILDERS call spells: a string split on commas and spacing, a list or tuple of strings or of
     (name, …) pairs, or a dict's keys."""
-    position, keyword, _ = TYPE_BUILDERS[builder]
-    if len(call.args) > position:
-        names: ast.expr | None = call.args[position]
-    else:
-        names = next((k.value for k in call.keywords if keyword is not None and k.arg == keyword), None)
+    names = _names_argument(call, builder)
     if isinstance(names, ast.Constant) and isinstance(names.value, str):
         return set(names.value.replace(",", " ").split())
     spelled: list[ast.expr | None] = []
@@ -524,7 +551,7 @@ def _unbound_callee(callee: ast.expr, references: dict[ast.expr, renamecheck.Ref
 
 def _parameter_refusals(repo: _Repo, entry: tuple[int, str], parameter: renamecheck.Binding) -> list[str]:
     """DA-12: the function used other than as a direct callee, or, for a method, an unresolved .f(…) call passing the
-    keyword or **."""
+    keyword or **; then P-PARAM's escapes."""
     i, key = entry
     table = renamecheck.symbol_table_at(repo.index[parameter.module].table, parameter.scope)
     if table is None or not table.lookup(parameter.name).is_parameter():
@@ -552,6 +579,9 @@ def _parameter_refusals(repo: _Repo, entry: tuple[int, str], parameter: renamech
     return [
         f"py[{i}]: {key}: {name} is used as a value at {path}:{line}; a keyword call through it cannot be bound"
         for path, line, _, name in sorted(sites)
+    ] + [
+        _escape_refusal(entry, function, *escape)
+        for escape in rename_escapes.parameter_escapes(repo, function, parameter.name)
     ]
 
 

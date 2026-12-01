@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "nets": [
+  {
+   "id": "G5-58",
+   "from": "docs/sprints/x.json#0",
+   "patch": "--- a/conf/steps.txt\n+++ b/conf/steps.txt\n@@ -1,1 +1,1 @@ func (r *Catalog) Build(\n-x := 0\n+x := 1\n",
+   "pkg": "internal/plan",
+   "test": "TestDrain",
+   "timeout": "60s",
+   "expect": "caught",
+   "guards": "a step is kept",
+   "reanchored": true
+  }
+ ],
+ "retired": []
+}

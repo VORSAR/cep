@@ -86,6 +86,58 @@ func TestChangedMarkdownReadByCodeIsRuleT(t *testing.T) {
 	}
 }
 
+// TestChangedMarkdownReadByCodeThroughAnEscape: a string that spells docs/x/table.md with an escape holds the path; a
+// raw string, a docstring and a comment spelling the same characters do not (FIX-ROUND F-OTHERS: the code reads the
+// decoded value). A \N{NAME} escape of Python stays undecoded here; the Python proof decodes it.
+func TestChangedMarkdownReadByCodeThroughAnEscape(t *testing.T) {
+	t.Parallel()
+	const table = "docs/x/table.md"
+	for _, c := range []struct {
+		name, source string
+		want         changedFileKind
+	}{
+		{"p/a.go", `package p; const tablePath = "docs\x2fx/table.md"`, changedFileRuleT},
+		{"p/a.go", `package p; const tablePath = "docs\057x/table\u002emd"`, changedFileRuleT},
+		{"p/a.go", "package p; const tablePath = `docs\\x2fx/table.md`", changedFileReadByReviewers},
+		{"p/a.go", `package p // "docs\x2fx/table.md"`, changedFileReadByReviewers},
+		{"gate/r.py", `TABLE = "docs\x2fx/table.md"`, changedFileRuleT},
+		{"gate/r.py", `TABLE = 'docs\u002fx/table\U0000002emd'`, changedFileRuleT},
+		{"gate/r.py", `TABLE = u"docs\57x\057table.md"`, changedFileRuleT},
+		{"gate/r.py", "TABLE = \"docs/x/\\\ntable.md\"", changedFileRuleT},
+		{"gate/r.py", `TABLE = b"docs\x2fx/table.md"`, changedFileRuleT},
+		{"gate/r.py", `TABLE = B"docs\u002fx/table.md"`, changedFileReadByReviewers},
+		{"gate/r.py", `TABLE = f"{ROOT}/docs\x2fx/table.md"`, changedFileRuleT},
+		{"gate/r.py", `TABLE = r"docs\x2fx/table.md"`, changedFileReadByReviewers},
+		{"gate/r.py", `TABLE = Rb'docs\x2fx/table.md'`, changedFileReadByReviewers},
+		{"gate/r.py", `TABLE = fR"{ROOT}/docs\x2fx/table.md"`, changedFileReadByReviewers},
+		{"gate/r.py", `TABLE = "docs\\x2fx/table.md"`, changedFileReadByReviewers},
+		{"gate/r.py", `TABLE = "docs\x2" "docs\q\t\x2fx/table.md"`, changedFileReadByReviewers},
+		{"gate/r.py", `"""Reads docs\x2fx/table.md."""`, changedFileReadByReviewers},
+		{"gate/r.py", `LIMIT = 1  # "docs\x2fx/table.md"`, changedFileReadByReviewers},
+	} {
+		tracked := map[string]bool{c.name: true, table: true}
+		before := side{files: map[string][]byte{c.name: []byte(c.source)}, changed: []string{table}, tracked: tracked}
+		after := side{files: map[string][]byte{}, changed: []string{table}, tracked: tracked}
+		if got := changedFileRules([]string{table}, &renameMap{}, "", before, after)[table]; got != c.want {
+			t.Errorf("changedFileRules beside %s holding %s: kind %d, want %d", c.name, c.source, got, c.want)
+		}
+	}
+}
+
+// TestDecodedPythonStrings: the decoded value of each string a Python source holds outside its docstrings, a raw
+// string's being its text; an escape Python does not know, or one this reader does not decode (\N), stays as it is.
+func TestDecodedPythonStrings(t *testing.T) {
+	t.Parallel()
+	source := "'''Module \\x2f.'''\n" +
+		`A = "\a\b\f\n\r\t\v\\\'\"|\q|\N{SOLIDUS}|\x2|\u00e9|\xe9|\101"` + "\n" +
+		`B = b'\xc3\xa9|\u002f|\101', r'\x2f', f"{A}\x2f{'x'}"  # '\x2f'` + "\n"
+	want := []string{"\a\b\f\n\r\t\v\\'\"|\\q|\\N{SOLIDUS}|\\x2|\u00e9|\u00e9|A", "\u00e9|\\u002f|A", "\\x2f",
+		"{A}/{'x'}"}
+	if got := decodedPythonStrings([]byte(source)); !slices.Equal(got, want) {
+		t.Errorf("decodedPythonStrings = %q, want %q", got, want)
+	}
+}
+
 // TestChangedMarkdownReadByCodeFromTheAfterSide: an unchanged source file is read from the after side when the before
 // side did not load its bytes (the two sides' unchanged files are equal).
 func TestChangedMarkdownReadByCodeFromTheAfterSide(t *testing.T) {

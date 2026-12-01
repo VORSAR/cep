@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "nets": [
+  {
+   "id": "G5-58",
+   "from": "docs/sprints/x.json#0",
+   "patch": "--- a/conf/steps.txt\n+++ b/conf/steps.txt\n@@ -1,2 +1,2 @@\n-z := 0\n+c := 0\n b",
+   "pkg": "internal/plan",
+   "test": "TestDrain",
+   "timeout": "60s",
+   "expect": "caught",
+   "guards": "a step is kept",
+   "reanchored": true
+  }
+ ],
+ "retired": []
+}

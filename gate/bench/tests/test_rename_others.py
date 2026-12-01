@@ -266,6 +266,45 @@ class MarkdownReadByCodeTest(unittest.TestCase):
                 verdict = _table_verdict(files)
                 self.assertEqual((verdict.refused, verdict.differ, verdict.read), ((), (), (TABLE_READ,)))
 
+    def test_markdown_spelled_with_an_escape_is_rule_t(self) -> None:
+        readers = {
+            "a Go hex escape": {"p/a.go": 'package p\n\nconst tablePath = "docs\\x2fx/table.md"\n'},
+            "Go octal and unicode escapes": {"p/a.go": 'package p\n\nvar t = "docs\\057x/table\\u002emd"\n'},
+            "a Python hex escape": {READER: 'TABLE = "docs\\x2fx/table.md"\n'},
+            "Python unicode escapes": {READER: "TABLE = 'docs\\u002fx/table\\U0000002emd'\n"},
+            "a Python character name": {READER: 'TABLE = "docs\\N{SOLIDUS}x/table.md"\n'},
+            "Python octal escapes": {READER: 'TABLE = u"docs\\57x\\057table.md"\n'},
+            "an escaped newline": {READER: 'TABLE = "docs/x/\\\ntable.md"\n'},
+            "a bytes string": {READER: 'TABLE = b"docs\\x2fx/table.md"\n'},
+            "an f-string": {READER: 'ROOT = "."\nTABLE = f"{ROOT}/docs\\x2fx/table.md"\n'},
+            "an f-string's character name": {READER: 'TABLE = f"{A}\'\\"docs\\N{SOLIDUS}x/table.md"\n'},
+            "an f-string holding a quote": {READER: "TABLE = f'{A}\"docs\\x2fx/table.md\"'\n"},
+            "a string of an f-string's field": {READER: "TABLE = f\"{read('docs\\x2fx/table.md')}\"\n"},
+            "a string after a raw f-string": {READER: 'A = rf"{B}x" + f"docs\\x2fx/table.md"\n'},
+        }
+        for place, files in readers.items():
+            with self.subTest(place):
+                verdict = _table_verdict(files)
+                self.assertEqual((verdict.refused, verdict.read), ((TABLE_UNLISTED,), ()))
+
+    def test_markdown_whose_escape_the_code_does_not_decode_is_read_by_the_reviewers(self) -> None:
+        readers = {
+            "a Go raw string": {"p/a.go": "package p\n\nconst tablePath = `docs\\x2fx/table.md`\n"},
+            "a Go comment": {"p/a.go": 'package p\n\n// "docs\\x2fx/table.md"\n'},
+            "a Go escaped backslash": {"p/a.go": 'package p\n\nconst tablePath = "docs\\\\x2fx/table.md"\n'},
+            "a Python raw string": {READER: 'TABLE = r"docs\\x2fx/table.md"\n'},
+            "a Python raw bytes string": {READER: "TABLE = Rb'docs\\x2fx/table.md'\n"},
+            "a Python raw f-string": {READER: 'TABLE = fR"{ROOT}/docs\\x2fx/table.md"\n'},
+            "a raw f-string in an f-string's field": {READER: "A = f\"{rf'docs\\x2fx/table.md'}\"\n"},
+            "a Python escaped backslash": {READER: 'TABLE = "docs\\\\x2fx/table.md"\n'},
+            "a Python docstring": {READER: '"""Reads docs\\x2fx/table.md."""\n\nVALUE = 1\n'},
+            "a Python comment": {READER: 'VALUE = 1  # "docs\\x2fx/table.md"\n'},
+        }
+        for place, files in readers.items():
+            with self.subTest(place):
+                verdict = _table_verdict(files)
+                self.assertEqual((verdict.refused, verdict.differ, verdict.read), ((), (), (TABLE_READ,)))
+
     def test_known_issues_row_changed_is_not_proved(self) -> None:
         issues = "docs/product/known-issues.md"
         reader = {"gate/runner/knownissues.py": f'TABLE = "{issues}"\n'}

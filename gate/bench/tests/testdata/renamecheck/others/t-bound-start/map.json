@@ -1,0 +1,19 @@
+{
+ "schema": 1,
+ "commit": "refactor: shared rule",
+ "py": [
+  {
+   "module": "gate.bench.gorun",
+   "object": "key",
+   "to": "finding_key"
+  }
+ ],
+ "literals": [
+  {
+   "file": "docs/steps.txt",
+   "line": 1,
+   "from": "key",
+   "to": "finding_key"
+  }
+ ]
+}

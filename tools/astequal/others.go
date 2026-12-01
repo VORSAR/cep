@@ -112,15 +112,18 @@ func markdownReadByCode(markdown []string, before, after side) []string {
 	return slices.Sorted(maps.Keys(read))
 }
 
-// codeStrings is the strings of a code file: a .py file's strings that are not docstrings, a .go file's string tokens
-// and a .json file's string values (the leftover scan's segments), so a comment or a JSON key never counts.
+// codeStrings is the strings of a code file, each as it stands and decoded: a .py file's strings that are not
+// docstrings, a .go file's string tokens and a .json file's string values (the leftover scan's segments, which decode
+// them), so a comment or a JSON key never counts.
 func codeStrings(name string, body []byte) []string {
 	if strings.HasSuffix(name, ".py") {
-		return pythonStringsOutsideDocstrings(body)
+		return append(pythonStringsOutsideDocstrings(body), decodedPythonStrings(body)...)
 	}
 	var texts []string
 	for _, seg := range leftoverSegments(name, body) {
-		if strings.HasSuffix(name, ".go") || seg.bare {
+		if strings.HasSuffix(name, ".go") {
+			texts = append(texts, seg.text, decodedGoString(seg.text))
+		} else if seg.bare {
 			texts = append(texts, seg.text)
 		}
 	}

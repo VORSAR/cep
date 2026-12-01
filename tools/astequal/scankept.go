@@ -130,26 +130,37 @@ func keptToken(b, a []leftoverToken, kept keptString) (byteRange, bool) {
 	return byteRange{}, false
 }
 
-// stringTokensOnLine lists the string tokens on a 1-based line: Go STRING tokens starting there, else the line's
-// quoted spans (textLineParts).
+// stringTokensOnLine lists the string tokens on a 1-based line: Go STRING tokens or Python string tokens starting
+// there (their whole text, on as many lines as it has), else the line's quoted spans (textLineParts).
 func stringTokensOnLine(name string, body []byte, line int) []leftoverToken {
-	var toks []leftoverToken
-	if strings.HasSuffix(name, ".go") {
-		for _, tok := range goTokens(body) {
-			if tok.kind == token.STRING && tok.line == line {
-				toks = append(toks, tok)
-			}
-		}
-		return toks
+	switch {
+	case strings.HasSuffix(name, ".go"):
+		return slices.DeleteFunc(goTokens(body), func(tok leftoverToken) bool {
+			return tok.kind != token.STRING || tok.line != line
+		})
+	case strings.HasSuffix(name, ".py"):
+		return pythonTokensOnLine(body, line)
 	}
 	lines := strings.Split(string(body), "\n")
 	if line < 1 || line > len(lines) {
 		return nil
 	}
+	var toks []leftoverToken
 	start := len(strings.Join(lines[:line-1], "\n")) + min(line-1, 1)
 	_, spans := textLineParts(lines[line-1])
 	for _, s := range spans {
 		toks = append(toks, leftoverToken{kind: token.STRING, text: lines[line-1][s.start:s.end], offset: start + s.start})
+	}
+	return toks
+}
+
+// pythonTokensOnLine lists a Python file's string tokens starting on a 1-based line.
+func pythonTokensOnLine(body []byte, line int) []leftoverToken {
+	var toks []leftoverToken
+	for _, str := range pythonStringTokens(body) {
+		if str.line == line {
+			toks = append(toks, leftoverToken{kind: token.STRING, text: str.text, offset: str.offset, line: line})
+		}
 	}
 	return toks
 }

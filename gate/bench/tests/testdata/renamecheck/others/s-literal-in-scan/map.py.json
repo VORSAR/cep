@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "commit": "refactor: shared rule",
+ "py": [
+  {
+   "module": "gate.bench.smells",
+   "object": "key",
+   "to": "finding_key"
+  }
+ ],
+ "literals": [
+  {
+   "file": "conf/cache.yml",
+   "line": 2,
+   "from": "key",
+   "to": "finding_key"
+  }
+ ],
+ "scan": [
+  "conf/cache.yml"
+ ]
+}

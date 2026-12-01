@@ -369,6 +369,41 @@ class LookupRefusalsTest(unittest.TestCase):
         got = self.refusals(sources, ("pkg.shape", "make", "build"))
         self.assertEqual(got, ["py[0]: pkg.shape:make: its name is printed at pkg/show.py:3"])
 
+    HUB = {
+        "pkg/shape.py": "def make():\n    return 1\n\n\nclass Widget:\n    def run(self):\n        return 1\n",
+        "pkg/hub.py": "from pkg.shape import Widget, make as build\n",
+        "pkg/far.py": "try:\n    from pkg.hub import Widget, build\nexcept ImportError:\n    build = None\n",
+    }
+
+    def test_name_imported_again_by_another_module_printed_is_refused(self) -> None:
+        for name, imported, printed in (
+            ("make", "from pkg import hub", "print(hub.build)"),
+            ("make", "from pkg.hub import build", "print(build)"),
+            ("make", "from pkg import far", "far.build.__name__"),
+            ("Widget", "from pkg import hub", "repr(hub.Widget)"),
+            ("Widget", "from pkg import hub", "print(hub.Widget())"),
+            ("Widget", "from pkg import far", "far.Widget.run.__qualname__"),
+            ("Widget", "from pkg import hub", "def show(rows: list[hub.Widget]): print(rows)"),
+        ):
+            with self.subTest(imported=imported, printed=printed):
+                sources = {**self.HUB, "pkg/show.py": f"{imported}\n\n{printed}\n"}
+                got = self.refusals(sources, ("pkg.shape", name, "renamed"))
+                self.assertEqual(got, [f"py[0]: pkg.shape:{name}: its name is printed at pkg/show.py:3"])
+
+    def test_value_typed_through_an_annotation_alias_printed_is_refused(self) -> None:
+        for alias in ("Rows = list[Widget]", "type Rows = list[Widget]", "Rows = 'a' and list[Widget]"):
+            with self.subTest(alias=alias):
+                source = f"class Widget:\n    pass\n\n\n{alias}\ndef show(rows: Rows): print(rows)\n"
+                got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", "Widget", "renamed"))
+                self.assertEqual(got, ["py[0]: pkg.shape:Widget: its name is printed at pkg/shape.py:6"])
+
+    def test_name_imported_again_used_without_printing_it_is_equal(self) -> None:
+        for used in ("hub.build()", "print(hub.build())", "hub.Widget.run.__name__", "print(hub.other)"):
+            with self.subTest(used=used):
+                sources = {**self.HUB, "pkg/show.py": f"from pkg import hub\n\n{used}\n"}
+                self.assertEqual(self.refusals(sources, ("pkg.shape", "make", "renamed")), [])
+                self.assertEqual(self.refusals(sources, ("pkg.shape", "Widget", "renamed")), [])
+
     def test_alias_used_without_printing_its_name_is_equal(self) -> None:
         for bound, used in (
             ("make", "alias()"),
@@ -389,6 +424,202 @@ class LookupRefusalsTest(unittest.TestCase):
             )
         }
         self.assertEqual(self.refusals(sources, ("pkg.shape", "Widget", "Gadget")), [])
+
+    # Printed through more run-time forms (P-PRINT3).
+
+    LATE = (
+        "import threading\n\n\nclass Widget(threading.Thread):\n    def walk(self):\n        yield 1\n\n\n"
+        "def make():\n    yield 1\n\n\nasync def fetch():\n    return 1\n\n\n"
+        "def plain():\n    return 1\n\n\ndef label(widget: Widget, text: str):\n    return {printed}\n"
+    )
+
+    def late(self, name: str, printed: str) -> list[str]:
+        return self.refusals({"pkg/shape.py": self.LATE.format(printed=printed)}, ("pkg.shape", name, "renamed"))
+
+    def assert_printed(self, name: str, *forms: str) -> None:
+        for printed in forms:
+            with self.subTest(name=name, printed=printed):
+                self.assertEqual(
+                    self.late(name, printed), [f"py[0]: pkg.shape:{name}: its name is printed at pkg/shape.py:22"]
+                )
+
+    def assert_not_printed(self, name: str, *forms: str) -> None:
+        for printed in forms:
+            with self.subTest(name=name, printed=printed):
+                self.assertEqual(self.late(name, printed), [])
+
+    def test_class_of_an_instance_printed_is_refused(self) -> None:
+        self.assert_printed(
+            "Widget",
+            "print(type(widget))",
+            "repr(widget.__class__)",
+            'f"{type(widget)}"',
+            '"%s" % type(Widget())',
+            "print(kind := type(widget))",
+            "getattr(type(widget), 'x') or (type(widget) if text else 1).__qualname__",
+        )
+
+    def test_class_of_another_value_printed_is_equal(self) -> None:
+        self.assert_not_printed("Widget", "print(type(text))", "repr(text.__class__)", "type(widget) is int")
+        self.assert_not_printed("plain", "print(type(plain))", "repr(plain.__class__)")
+
+    def test_element_of_a_printed_display_is_refused(self) -> None:
+        displays = (
+            "print([{x}])",
+            'f"{{({x},)}}"',
+            "repr({{{x}}})",
+            "str({{1: {x}}})",
+            "str({{{x}: 1}})",
+            "print([[1, ({x},)]])",
+            "print(*[{x}])",
+            "print([*({x}, 2)])",
+            "repr({{**{{1: {x}}}}})",
+            '"%s" % [{x}]',
+            '"{{}}".format(*[{x}])',
+            "print([each for each in ({x},)])",
+            "print(row := [{x}])",
+        )
+        for name in ("Widget", "plain"):
+            self.assert_printed(name, *(d.format(x=name) for d in displays))
+
+    def test_element_of_a_display_bound_to_a_name_and_printed_is_refused(self) -> None:
+        for printed in ("print(row)", 'f"{row}"', "print(*row)", "print([*row])"):
+            with self.subTest(printed=printed):
+                source = f"def make():\n    return 1\n\n\nrow = [make]\n{printed}\n"
+                got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", "make", "build"))
+                self.assertEqual(got, ["py[0]: pkg.shape:make: its name is printed at pkg/shape.py:6"])
+
+    def test_value_spread_and_printed_by_one_call_is_refused(self) -> None:
+        source = "def make():\n    return 1\n\n\nrow = make\nprint([*row, row])\n"
+        got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", "make", "build"))
+        self.assertEqual(got, ["py[0]: pkg.shape:make: its name is printed at pkg/shape.py:6"])
+
+    def test_generator_defined_twice_printed_is_refused(self) -> None:
+        for first, second in (("yield", "return"), ("return", "yield")):
+            with self.subTest(first=first):
+                source = (
+                    f"def make():\n    {first} 1\n\n\ndef label(): return repr(make())\n\n\n"
+                    f"def make():\n    {second} 1\n"
+                )
+                got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", "make", "build"))
+                self.assertEqual(got, ["py[0]: pkg.shape:make: its name is printed at pkg/shape.py:5"])
+
+    def test_renamed_method_printed_through_a_typed_instance_is_refused(self) -> None:
+        for printed in ("widget.run.__name__", "repr(widget.run)", "repr(Widget().run)", "print(widget.walk())"):
+            with self.subTest(printed=printed):
+                source = (
+                    "class Widget:\n    def run(self):\n        return 1\n\n    def walk(self):\n        yield 1\n\n\n"
+                    f"def label(widget: Widget):\n    return {printed}\n"
+                )
+                method = "walk" if "walk" in printed else "run"
+                got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", f"Widget.{method}", "go"))
+                self.assertEqual(got, [f"py[0]: pkg.shape:Widget.{method}: its name is printed at pkg/shape.py:10"])
+
+    def test_renamed_method_used_through_a_typed_instance_is_equal(self) -> None:
+        for used in (
+            "widget.run()",
+            "repr(widget.run())",
+            "repr(widget.walk)",
+            "list(widget.walk())",
+            "repr(text.run)",
+        ):
+            with self.subTest(used=used):
+                source = (
+                    "class Widget:\n    def run(self):\n        return 1\n\n    def walk(self):\n        yield 1\n\n\n"
+                    f"def label(widget: Widget, text: str):\n    return {used}\n"
+                )
+                self.assertEqual(self.refusals({"pkg/shape.py": source}, ("pkg.shape", "Widget.run", "go")), [])
+
+    def test_display_without_the_renamed_object_printed_is_equal(self) -> None:
+        self.assert_not_printed(
+            "plain", "print([plain()])", "str({1: plain()})", "[plain]", "print([text])", "print(*[plain()])"
+        )
+
+    def test_class_body_read_of_qualname_is_refused(self) -> None:
+        for renamed, source in (
+            ("Widget", "class Widget:\n    tag = __qualname__\n"),
+            ("Widget", "class Widget:\n    class Part: tag = __qualname__\n"),
+            ("outer", "def outer():\n    class Part: tag = __qualname__\n"),
+        ):
+            with self.subTest(source=source):
+                got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", renamed, "renamed"))
+                self.assertEqual(got, [f"py[0]: pkg.shape:{renamed}: its name is printed at pkg/shape.py:2"])
+
+    def test_qualname_not_of_the_renamed_class_is_equal(self) -> None:
+        for source in (
+            "class Widget:\n    tag = __module__\n",
+            "class Other:\n    tag = __qualname__\n\n\nclass Widget:\n    pass\n",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(self.refusals({"pkg/shape.py": source}, ("pkg.shape", "Widget", "renamed")), [])
+
+    def test_name_read_by_getattr_is_refused(self) -> None:
+        self.assert_printed(
+            "Widget",
+            'getattr(Widget, "__name__")',
+            'getattr(Widget, "__qualname__", "")',
+            'getattr(Widget.walk, "__qualname__")',
+            'getattr(type(widget), "__name__")',
+            'getattr(widget.__class__, "__name__")',
+        )
+        self.assert_printed("plain", 'getattr(plain, "__name__")', 'getattr(plain, "__qualname__", None)')
+
+    def test_other_read_by_getattr_is_equal(self) -> None:
+        self.assert_not_printed("plain", 'getattr(plain, "__doc__")', 'getattr(text, "__name__", "")')
+        self.assert_not_printed("Widget", 'getattr(Widget.walk, "__name__")')
+
+    def test_generator_or_coroutine_printed_is_refused(self) -> None:
+        self.assert_printed("make", "print(make())", 'f"{make()}"', "make().__name__", "repr([make()])")
+        self.assert_printed("fetch", "print(fetch())", "fetch().__qualname__")
+        self.assert_printed("Widget", "print(widget.walk())", "repr(Widget().walk())", "widget.walk().__qualname__")
+
+    def test_generator_expression_or_generator_property_printed_is_refused(self) -> None:
+        for renamed, source in (
+            ("outer", "def outer(rows):\n    return repr(r for r in rows)\n"),
+            ("outer", "def outer(rows):\n    each = (r for r in rows); return each.__qualname__\n"),
+            (
+                "Widget",
+                "class Widget:\n    def label(self): return repr(self.rows)\n\n"
+                "    @property\n    def rows(self):\n        yield 1\n",
+            ),
+        ):
+            with self.subTest(source=source):
+                got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", renamed, "renamed"))
+                self.assertEqual(got, [f"py[0]: pkg.shape:{renamed}: its name is printed at pkg/shape.py:2"])
+
+    def test_generator_used_without_printing_it_is_equal(self) -> None:
+        self.assert_not_printed("make", "list(make())", "print(list(make()))", "print(*make())", "print(next(make()))")
+        self.assert_not_printed("fetch", "fetch().close()")
+        self.assert_not_printed("plain", "print(plain())")
+        self.assert_not_printed("Widget", "widget.walk().__name__", "print(list(widget.walk()))")
+        source = "def outer(rows):\n    def inner():\n        yield 1\n\n    return 1\n\n\nprint(outer([]))\n"
+        self.assertEqual(self.refusals({"pkg/shape.py": source}, ("pkg.shape", "outer", "renamed")), [])
+
+    def test_bound_method_of_a_standard_library_base_printed_is_refused(self) -> None:
+        self.assert_printed(
+            "Widget",
+            "print(widget.start)",
+            "repr(Widget().join)",
+            'f"{widget.__init__}"',
+            "print(bound := widget.start)",
+            "print([widget.start])",
+        )
+        source = (
+            "import typing\n\n\nclass Row(typing.NamedTuple):\n    size: int\n\n\n"
+            "def label(row: Row):\n    return repr(row._asdict)\n"
+        )
+        got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", "Row", "renamed"))
+        self.assertEqual(got, ["py[0]: pkg.shape:Row: its name is printed at pkg/shape.py:9"])
+
+    def test_data_of_a_standard_library_base_printed_is_equal(self) -> None:
+        self.assert_not_printed(
+            "Widget", "print(widget.name)", "print(widget.is_alive())", "widget.start()", "widget.start.__name__"
+        )
+        source = (
+            "import typing\n\n\nclass Row(typing.NamedTuple):\n    count: int\n\n\n"
+            "def label(row: Row):\n    return repr(row.count)\n"
+        )
+        self.assertEqual(self.refusals({"pkg/shape.py": source}, ("pkg.shape", "Row", "renamed")), [])
 
     def test_plain_dataclass_in_printing_module_is_equal(self) -> None:
         sources = {
