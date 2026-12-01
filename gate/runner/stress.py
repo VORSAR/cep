@@ -188,11 +188,11 @@ def child(argv: list[str]) -> int:
 
 # Set by the first SIGTERM (review BA1): a run the pool dequeues after the stop must not start, even though the
 # stop's shutdown cancels only the runs still queued.
-stopping = threading.Event()
+stop_requested = threading.Event()
 
 
 def _one_run(seed: int, script: str, root: str, modules: Sequence[str], out_dir: str) -> dict | None:
-    if stopping.is_set():
+    if stop_requested.is_set():
         return None
     path = os.path.join(out_dir, f"run-{seed}.json")
     argv = [*child_argv(sys.executable, script), str(seed), path, root, *modules]
@@ -265,7 +265,7 @@ def _print_counts(passes: collections.Counter[str], why: dict[str, tuple[int, st
         print(f"why {test}: run {seed}: {line} (the traceback is in run-{seed}.json)")
 
 
-def stress(modules: Sequence[str], *, runs: int, parallel: int, out_dir: str) -> int:
+def run_stress(modules: Sequence[str], *, runs: int, parallel: int, out_dir: str) -> int:
     reports = _run_all(modules, runs=runs, parallel=parallel, out_dir=out_dir)
     passes, why, seen, died = _tally(reports, runs, out_dir)
     if not seen:
@@ -336,7 +336,7 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["--child"]:
         return child(argv[1:])
     term.install(
-        stopping.set
+        stop_requested.set
     )  # review BA1: a TERM ends the run through `hogs`'s finally, never leaving the hogs behind
     parser = argparse.ArgumentParser(prog="gate/runner/stress.py")
     parser.add_argument("--runs", type=int, default=RUNS)
@@ -361,7 +361,7 @@ def main(argv: list[str]) -> int:
         with hogs(0 if args.no_hogs else hog_count(), sys.executable):
             if args.timing is not None:
                 return stress_timing(listed, parallel=args.parallel, out_dir=out_dir)
-            return stress(args.modules, runs=args.runs, parallel=args.parallel, out_dir=out_dir)
+            return run_stress(args.modules, runs=args.runs, parallel=args.parallel, out_dir=out_dir)
 
 
 if __name__ == "__main__":

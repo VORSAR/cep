@@ -1,0 +1,231 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): run_stress, stop_requested, build_summary, _FinishedRow, _verdict_word and not_spawned (G5-86)",
+  "py": [
+    {
+      "module": "gate.runner.stress",
+      "object": "stopping",
+      "to": "stop_requested"
+    },
+    {
+      "module": "gate.runner.stress",
+      "object": "stress",
+      "to": "run_stress"
+    },
+    {
+      "module": "gate.runner.summarize",
+      "object": "summarize",
+      "to": "build_summary"
+    },
+    {
+      "module": "gate.runner.scheduler",
+      "object": "_Done",
+      "to": "_FinishedRow"
+    },
+    {
+      "module": "gate.runner.scheduler",
+      "object": "_word",
+      "to": "_verdict_word"
+    },
+    {
+      "module": "gate.runner.step",
+      "object": "execute#done",
+      "to": "not_spawned"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/main.py",
+      "line": 526,
+      "index": 0,
+      "text": "\"summarize\""
+    },
+    {
+      "file": "gate/runner/stress.py",
+      "line": 272,
+      "index": 0,
+      "text": "\"stress: no test ran: zero is a failure\""
+    },
+    {
+      "file": "gate/runner/stress.py",
+      "line": 276,
+      "index": 0,
+      "text": "f\"stress: {len(seen)} tests, {below} below {runs}/{runs}\""
+    },
+    {
+      "file": "gate/runner/stress.py",
+      "line": 341,
+      "index": 0,
+      "text": "\"gate/runner/stress.py\""
+    },
+    {
+      "file": "gate/runner/stress.py",
+      "line": 358,
+      "index": 0,
+      "text": "\"stress-\""
+    },
+    {
+      "file": "gate/runner/summarize.py",
+      "line": 68,
+      "index": 0,
+      "text": "\"gate/run.py summarize\""
+    },
+    {
+      "file": "gate/runner/tests/test_stress.py",
+      "line": 13,
+      "index": 0,
+      "text": "\"stress.py\""
+    },
+    {
+      "file": "gate/runner/tests/test_stress.py",
+      "line": 48,
+      "index": 0,
+      "text": "\"stress: 5 tests, 2 below 50/50\""
+    },
+    {
+      "file": "gate/runner/tests/test_stress.py",
+      "line": 66,
+      "index": 0,
+      "text": "\"stress: 2 tests, 0 below 3/3\""
+    },
+    {
+      "file": "gate/runner/tests/test_stress.py",
+      "line": 249,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/runner/tests/test_stress.py",
+      "line": 250,
+      "index": 0,
+      "text": "\"'stress' not found in gate/registry.json\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 32,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 34,
+      "index": 0,
+      "text": "\"gate/runner/stress.py\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 53,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 54,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 54,
+      "index": 1,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 55,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 55,
+      "index": 1,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 60,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 61,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 61,
+      "index": 1,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 62,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 62,
+      "index": 1,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 68,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 69,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 69,
+      "index": 1,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 71,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 71,
+      "index": 1,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 72,
+      "index": 0,
+      "text": "\"stress\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_stress_planted.py",
+      "line": 72,
+      "index": 1,
+      "text": "\"stress\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-1-design-architecture.md",
+    "docs/reviews/s1-1c-1-plan-check-architecture.md",
+    "docs/reviews/s1-1c-1-plan-check-qa.md",
+    "docs/reviews/s1-1c-12-design-qa.md",
+    "docs/reviews/s1-1c-2-plan-check-architecture.md",
+    "docs/sprints/s1-1c-1-design.md",
+    "docs/sprints/s1-1c-1-plan-check.md",
+    "docs/sprints/s1-1c-12-design.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
