@@ -37,7 +37,7 @@ def module_path(root: str = "") -> str:
     return ""
 
 
-def one_line(text: str) -> str:
+def joined_lines(text: str) -> str:
     """A multi-line report on one line, its lines joined by "; ", for a failure reason."""
     return "; ".join(line.strip() for line in text.splitlines() if line.strip())
 
@@ -128,14 +128,14 @@ def main(argv: list[str]) -> int:
             err = os.path.join(row_dir, f"{name}.err")
             code = rows.run_tool([apidiff, export, ip], out, err)
             if code != 0:  # a package that does not build at HEAD: an empty report would read as "(no change)"
-                failures.append(f"{ip}: apidiff at HEAD failed with exit {code}: {one_line(rows.read_text(err))}")
+                failures.append(f"{ip}: apidiff at HEAD failed with exit {code}: {joined_lines(rows.read_text(err))}")
                 continue
             report = rows.read_text(out)
             compared += 1
             print(f"apidiff: {ip}:\n{report.strip() or '(no change)'}", flush=True)
             if INCOMPATIBLE in report and not golden_changed:
                 # the runner keeps a reason's first line only: the whole report goes on it (QA's second lane, F2)
-                failures.append(f"incompatible API change in {ip} without {GOLDEN} changing: {one_line(report)}")
+                failures.append(f"incompatible API change in {ip} without {GOLDEN} changing: {joined_lines(report)}")
         rows.covered(compared)
         return rows.finish(sorted(failures))
     finally:

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the apidiff row's joined_lines (G5-72)",
+  "py": [
+    {
+      "module": "gate.runner.rows.apidiff",
+      "object": "one_line",
+      "to": "joined_lines"
+    }
+  ]
+}
