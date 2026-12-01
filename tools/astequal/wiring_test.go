@@ -16,7 +16,7 @@ type packageMoveWorld struct {
 }
 
 // movedPackage loads the world's map and type-checks its before side.
-func (w packageMoveWorld) movedPackage(t *testing.T) (*checkedSide, side, *renameMap, []target) {
+func (w packageMoveWorld) movedPackage(t *testing.T) (*typeCheckedSide, side, *renameMap, []target) {
 	t.Helper()
 	fset := token.NewFileSet()
 	s := module(t, fset, w.before...)

@@ -12,7 +12,7 @@ import (
 
 // keyedModule type-checks the pairs and builds the side's keyer; renames, triples of pkg, object and to, are the
 // go[] entries the before side applies (none on an after side).
-func keyedModule(t *testing.T, renames []string, pairs ...string) (*checkedSide, *symbolicKeyer) {
+func keyedModule(t *testing.T, renames []string, pairs ...string) (*typeCheckedSide, *symbolicKeyer) {
 	t.Helper()
 	c := checkedModule(t, pairs...)
 	m := &renameMap{}
@@ -29,7 +29,7 @@ func keyedModule(t *testing.T, renames []string, pairs ...string) (*checkedSide,
 }
 
 // declaredObjectAt is the object declared at file:line:col (a type switch clause's object at its clause's keyword).
-func declaredObjectAt(t *testing.T, c *checkedSide, at string) types.Object {
+func declaredObjectAt(t *testing.T, c *typeCheckedSide, at string) types.Object {
 	t.Helper()
 	for _, cu := range c.units {
 		for obj := range joinedObjects(cu.info) {
@@ -59,7 +59,7 @@ func joinedObjects(info *types.Info) iter.Seq[types.Object] {
 }
 
 // wantKeysAt checks the key of the object declared at each position (positions and keys written by hand).
-func wantKeysAt(t *testing.T, c *checkedSide, k *symbolicKeyer, want map[string]string) {
+func wantKeysAt(t *testing.T, c *typeCheckedSide, k *symbolicKeyer, want map[string]string) {
 	t.Helper()
 	for _, at := range slices.Sorted(maps.Keys(want)) {
 		if got := k.key(declaredObjectAt(t, c, at)); got != want[at] {
@@ -69,7 +69,7 @@ func wantKeysAt(t *testing.T, c *checkedSide, k *symbolicKeyer, want map[string]
 }
 
 // useKeys is the key of every identifier that uses an object in file, in source order.
-func useKeys(c *checkedSide, k *symbolicKeyer, file string) []string {
+func useKeys(c *typeCheckedSide, k *symbolicKeyer, file string) []string {
 	info := c.typeInfoOfFile(file)
 	var keys []string
 	ast.Inspect(c.files[file], func(n ast.Node) bool {

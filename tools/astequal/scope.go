@@ -23,7 +23,7 @@ const (
 // else its name, so a swap or a chain is judged on its result. A target that renames a test function, its old or new
 // name a test name as go test reads it, is refused too (testFunctionRefusal, fix round F-TEST). Every refusal of
 // every target is returned, the targets in entry order and each target's lines sorted.
-func scopeRefusals(before *checkedSide, m *renameMap, targets []target, spellings map[string]string) []string {
+func scopeRefusals(before *typeCheckedSide, m *renameMap, targets []target, spellings map[string]string) []string {
 	var refused []string
 	for _, t := range targets {
 		j := &scopeJudgement{side: before, spellings: spellings, target: t, rename: m.goNames[t.entry]}
@@ -35,7 +35,7 @@ func scopeRefusals(before *checkedSide, m *renameMap, targets []target, spelling
 
 // scopeJudgement judges one target's new spelling against every declaration it could meet.
 type scopeJudgement struct {
-	side      *checkedSide
+	side      *typeCheckedSide
 	spellings map[string]string
 	target    target
 	rename    goRename
@@ -330,7 +330,7 @@ func (j *scopeJudgement) scopeEmbedders(owner *types.Named) []*types.Named {
 }
 
 // scopeEmbeddedID is the objectID of the named type an embedded field embeds (through a pointer); "" for another.
-func scopeEmbeddedID(side *checkedSide, f *types.Var) string {
+func scopeEmbeddedID(side *typeCheckedSide, f *types.Var) string {
 	t := f.Type()
 	if p, ok := t.(*types.Pointer); ok {
 		t = p.Elem()

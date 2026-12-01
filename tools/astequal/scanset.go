@@ -23,7 +23,7 @@ const driversDir = "gate/proofs/drivers/"
 // package's import path; the map's scan paths; and the files that reference the object at the before side with
 // the declaring package's files, or, for a #local, only its enclosing declaration's file. The before side is the one
 // movedSide names; the nets and drivers spell the unmoved paths.
-func leftoverFixedSet(before *checkedSide, tg target, nets []byte, drivers map[string][]byte,
+func leftoverFixedSet(before *typeCheckedSide, tg target, nets []byte, drivers map[string][]byte,
 	m *renameMap) map[string]bool {
 	declared := before.fset.Position(tg.obj.Pos()).Filename
 	dir := path.Dir(declared)
@@ -81,7 +81,7 @@ func netsPlantingInto(nets []byte, dir string, referencing map[string]bool, m *r
 
 // referencingFiles are the type-checked files at the before side holding an identifier that defines or uses the
 // object whose objectID is id.
-func referencingFiles(before *checkedSide, id string) map[string]bool {
+func referencingFiles(before *typeCheckedSide, id string) map[string]bool {
 	files := map[string]bool{}
 	for name, f := range before.files {
 		info := before.typeInfoOfFile(name)

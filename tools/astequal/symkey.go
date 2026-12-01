@@ -22,7 +22,7 @@ func newSpellings(targets []target, m *renameMap) map[string]string {
 // symbolicKeyer prints one side's objects as design note §2.4 item 2's symbolic keys, every element of a key spelled
 // through spellings (objectID → new spelling: the before side's map applied; empty on the after side).
 type symbolicKeyer struct {
-	side      *checkedSide
+	side      *typeCheckedSide
 	spellings map[string]string
 	keys      map[string]string     // objectID → key, for every object declared in a module file
 	symbols   map[*ast.Ident]string // a type switch's symbol → its clause objects' keys, sorted, joined by |
@@ -30,7 +30,7 @@ type symbolicKeyer struct {
 
 // newSymbolicKeyer keys every object the side's module files declare, file by file in name order, each top-level
 // declaration in source order.
-func newSymbolicKeyer(c *checkedSide, spellings map[string]string) *symbolicKeyer {
+func newSymbolicKeyer(c *typeCheckedSide, spellings map[string]string) *symbolicKeyer {
 	k := &symbolicKeyer{side: c, spellings: spellings, keys: map[string]string{}, symbols: map[*ast.Ident]string{}}
 	unnamedFuncs := map[string]int{} // "<pkg> init" or "<pkg> _" → how many such functions came before
 	for _, name := range slices.Sorted(maps.Keys(c.files)) {

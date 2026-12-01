@@ -82,7 +82,7 @@ func module(t *testing.T, fset *token.FileSet, pairs ...string) side {
 }
 
 // idents returns every identifier spelled name in the unit's files with the object it defines or uses.
-func idents(t *testing.T, c *checkedSide, cu checkedUnit, name string) []types.Object {
+func idents(t *testing.T, c *typeCheckedSide, cu typeCheckedUnit, name string) []types.Object {
 	t.Helper()
 	var objs []types.Object
 	for _, f := range cu.unit.files {

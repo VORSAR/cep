@@ -10,7 +10,7 @@ import (
 // hold it, the before golden's entries projected per object (projectGolden) and compared with the after golden's as
 // sorted multisets (compareGoldenEntries). A projection that fails is the refusal. Check 1, the golden regenerated,
 // runs in the adapter (goldenRegenerationRefusal), which alone has the after side's tree.
-func compareGolden(bc *checkedSide, before, after side, targets []target, spellings map[string]string) (
+func compareGolden(bc *typeCheckedSide, before, after side, targets []target, spellings map[string]string) (
 	differ []string, refusal string) {
 	if !slices.Contains(before.changed, goldenPath) && !slices.Contains(after.changed, goldenPath) {
 		return nil, ""
@@ -41,7 +41,7 @@ type leftoverScanResult struct {
 // after-side file but the rename maps (which spell the old names by design), every literals and edits entry held to
 // that scan (editScopeRefusals), and the before side's tools/importcheck/rules.json fences when the side holds it.
 // Every object a mapped one links to is itself a map entry (§2.5), so the targets are the scan's own objects.
-func scanAfterSide(bc *checkedSide, before, after side, m *renameMap, targets []target) leftoverScanResult {
+func scanAfterSide(bc *typeCheckedSide, before, after side, m *renameMap, targets []target) leftoverScanResult {
 	needles, report := leftoverNeedles(bc, before, m, targets, nil)
 	fixedSet := scanFixedSet(bc, before, m, targets)
 	scanned := maps.Clone(after.files)
@@ -56,7 +56,7 @@ func scanAfterSide(bc *checkedSide, before, after side, m *renameMap, targets []
 
 // scanFixedSet is the leftover scan's fixed set: the map's scan paths, with or without a Go target, and the union of
 // every target's (leftoverFixedSet).
-func scanFixedSet(bc *checkedSide, before side, m *renameMap, targets []target) map[string]bool {
+func scanFixedSet(bc *typeCheckedSide, before side, m *renameMap, targets []target) map[string]bool {
 	fixed := scanList(m)
 	for _, tg := range targets {
 		maps.Copy(fixed, leftoverFixedSet(bc, tg, before.files[netsFile], before.files, m))

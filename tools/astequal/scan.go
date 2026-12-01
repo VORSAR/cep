@@ -39,7 +39,7 @@ type leftoverNeedle struct {
 // each moved file's old path and each moved package's old path forms. report holds "distinctive: <old>" or
 // "scoped: <old> (<n> other declarations)" per entry. linkedIDs are the objectIDs of the objects linked to a mapped
 // one; an identifier resolving to one counts as the object's own.
-func leftoverNeedles(before *checkedSide, beforeSide side, m *renameMap, targets []target,
+func leftoverNeedles(before *typeCheckedSide, beforeSide side, m *renameMap, targets []target,
 	linkedIDs map[string]bool) (needles []leftoverNeedle, report []string) {
 	own := maps.Clone(linkedIDs)
 	if own == nil {
@@ -128,7 +128,7 @@ func qualifiedSpellings(obj types.Object, p objectPath) []string {
 // side: each other object an identifier of a type-checked Go file resolves to (a package clause counts as its
 // directory's package); each Go file no unit compiles, and each Python file, holding the spelling as an identifier
 // token counts once (neither is resolved here: Go cannot resolve Python).
-func otherDeclarations(before *checkedSide, beforeFiles map[string][]byte, old string, own map[string]bool) int {
+func otherDeclarations(before *typeCheckedSide, beforeFiles map[string][]byte, old string, own map[string]bool) int {
 	others := map[string]bool{}
 	for _, name := range slices.Sorted(maps.Keys(before.files)) {
 		typedOtherDeclarations(before, name, old, own, others)
@@ -146,7 +146,7 @@ func otherDeclarations(before *checkedSide, beforeFiles map[string][]byte, old s
 
 // typedOtherDeclarations adds to others each declaration other than own's objects that an identifier spelled old in
 // the type-checked Go file name resolves to: its objectID, its directory's package for the package clause.
-func typedOtherDeclarations(before *checkedSide, name, old string, own, others map[string]bool) {
+func typedOtherDeclarations(before *typeCheckedSide, name, old string, own, others map[string]bool) {
 	f, info := before.files[name], before.typeInfoOfFile(name)
 	ast.Inspect(f, func(n ast.Node) bool {
 		id, ok := n.(*ast.Ident)

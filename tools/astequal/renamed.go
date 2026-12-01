@@ -68,19 +68,19 @@ type verdict struct {
 	files, decls, idents, renamed int
 }
 
-// checkedUnit is one unit after its type-check: its package and the facts go/types recorded for its files.
-type checkedUnit struct {
+// typeCheckedUnit is one unit after its type-check: its package and the facts go/types recorded for its files.
+type typeCheckedUnit struct {
 	unit unit
 	pkg  *types.Package
 	info *types.Info
 }
 
-// checkedSide is one side type-checked: every module unit in the order it was checked (imports first), every Go
+// typeCheckedSide is one side type-checked: every module unit in the order it was checked (imports first), every Go
 // file a unit compiles parsed once, and the file set all their positions are in.
-type checkedSide struct {
+type typeCheckedSide struct {
 	fset  *token.FileSet
 	files map[string]*ast.File // repo-relative path → its one syntax tree, shared by every unit that compiles it
-	units []checkedUnit
+	units []typeCheckedUnit
 	// clauses maps each object a unit's Implicits records for a type switch's *ast.CaseClause to that clause's
 	// position (its case or default keyword): go/types declares every clause's object at the switch's symbol, so
 	// objectID uses the clause's position to make each clause's object its own id (design note §2.4 item 2).
@@ -91,8 +91,8 @@ type checkedSide struct {
 // checks the units in import order, a unit's module imports resolving through its importMap to the package already
 // checked for that variant and every other import to s.external. A file missing from s.files, an import cycle among
 // the units, or a unit's first type error is returned.
-func checkSide(s side, fset *token.FileSet) (*checkedSide, error) {
-	c := &checkedSide{fset: fset, files: map[string]*ast.File{}, clauses: map[types.Object]token.Pos{}}
+func checkSide(s side, fset *token.FileSet) (*typeCheckedSide, error) {
+	c := &typeCheckedSide{fset: fset, files: map[string]*ast.File{}, clauses: map[types.Object]token.Pos{}}
 	for _, u := range s.units {
 		for _, name := range u.files {
 			if c.files[name] != nil {
@@ -114,7 +114,7 @@ func checkSide(s side, fset *token.FileSet) (*checkedSide, error) {
 	if err != nil {
 		return nil, err
 	}
-	checked := map[string]*types.Package{}
+	typeChecked := map[string]*types.Package{}
 	for _, u := range order {
 		files := make([]*ast.File, 0, len(u.files))
 		for _, name := range u.files {
@@ -128,13 +128,13 @@ func checkSide(s side, fset *token.FileSet) (*checkedSide, error) {
 			Selections: map[*ast.SelectorExpr]*types.Selection{},
 			Scopes:     map[ast.Node]*types.Scope{},
 		}
-		conf := types.Config{Importer: unitImporter{importMap: u.importMap, checked: checked, external: s.external}}
+		conf := types.Config{Importer: unitImporter{importMap: u.importMap, checked: typeChecked, external: s.external}}
 		pkg, err := conf.Check(u.path, fset, files, info)
 		if err != nil {
 			return nil, fmt.Errorf("type-check %s: %w", u.variant, err)
 		}
-		checked[u.variant] = pkg
-		c.units = append(c.units, checkedUnit{unit: u, pkg: pkg, info: info})
+		typeChecked[u.variant] = pkg
+		c.units = append(c.units, typeCheckedUnit{unit: u, pkg: pkg, info: info})
 		c.recordClauses(info)
 	}
 	return c, nil
@@ -232,7 +232,7 @@ func (im unitImporter) Import(importPath string) (*types.Package, error) {
 // object is "<package path or universe>.<name>", a field or method of such a type naming the struct or receiver type
 // before the name ("image.image.Point.X", "strings.*strings.Builder.Len", "universe.error.Error"). A type switch
 // clause's object takes its clause's position (c.clauses), so each clause's object is its own id.
-func (c *checkedSide) objectID(obj types.Object) string {
+func (c *typeCheckedSide) objectID(obj types.Object) string {
 	at := obj.Pos()
 	if clause, ok := c.clauses[obj]; ok {
 		at = clause
@@ -313,7 +313,7 @@ func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verd
 // renamedSides is what compareRenamedSides keeps for the leftover scan: the before side as movedSide names it and its
 // type check, the map as movedMap names it and its resolved objects.
 type renamedSides struct {
-	before  *checkedSide
+	before  *typeCheckedSide
 	moved   side
 	renames *renameMap
 	targets []target
