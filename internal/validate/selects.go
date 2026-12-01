@@ -107,7 +107,7 @@ func (c *checker) itemValue(r *model.Rule, sc *scope, item *model.SelectItem, ty
 	case !a.Optional && c.mayBeNull(&item.Expr, sc, r):
 		c.report("E-NULL-003", item.Pos,
 			"%s can be null and %s.%s is not optional: wrap it in coalesce(...) or declare %s.%s optional",
-			exprText(item.Expr), target.Name, name, target.Name, name)
+			selectItemText(item.Expr), target.Name, name, target.Name, name)
 	case window && aggregating(r.Body.Window.Kind):
 		if attr := c.perEvent(r, &item.Expr); attr != "" {
 			c.report("E-SEL-002", item.Pos,
