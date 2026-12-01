@@ -59,8 +59,8 @@ def token_rule(before: str, after: str, pairs: dict[str, list[str]]) -> tuple[st
     renames nothing and is refused (F-TOK rule 1, break-it P-E4), checked right after the runs' number and before the
     texts between them. A differing run is refused after a backslash or anywhere inside a format directive, except
     wholly inside an identifier slot. Returns ("", True) for a rename, else (the reason, False)."""
-    before_runs, before_texts = _split_identifier_runs(before)
-    after_runs, after_texts = _split_identifier_runs(after)
+    before_runs, before_texts = split_identifier_runs(before)
+    after_runs, after_texts = split_identifier_runs(after)
     if len(before_runs) != len(after_runs):
         return "runs differ in number", False
     if all(before[b.start : b.end] == after[a.start : a.end] for b, a in zip(before_runs, after_runs, strict=True)):
@@ -127,7 +127,7 @@ def _directive_holding_gap(directives: tuple[_Directive, ...], gap: TextSpan) ->
     return None
 
 
-def _split_identifier_runs(s: str) -> tuple[list[TextSpan], list[TextSpan]]:
+def split_identifier_runs(s: str) -> tuple[list[TextSpan], list[TextSpan]]:
     """The identifier runs ([A-Za-z_][A-Za-z0-9_]*) of s and the texts around them: one more text than runs."""
     runs: list[TextSpan] = []
     texts: list[TextSpan] = []

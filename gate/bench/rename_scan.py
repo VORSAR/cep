@@ -51,7 +51,7 @@ class Segment:
     bare: tuple[tuple[int, int], ...] = ()
 
 
-def _unmatched_kept_refusals(rmap: rename_map.RenameMap, used: set[int]) -> list[str]:
+def unmatched_kept_refusals(rmap: rename_map.RenameMap, used: set[int]) -> list[str]:
     """Each kept entry of a non-.py file that named no occurrence of an old spelling: a stale entry must not pass
     silently (scankept.go's texts)."""
     refused: list[str] = []
@@ -69,7 +69,7 @@ def _unmatched_kept_refusals(rmap: rename_map.RenameMap, used: set[int]) -> list
 # when distinctive, else in the object's fixed set.
 
 
-def _needles(
+def needles(
     index: dict[str, rename_scopes.PyModule],
     before_texts: dict[str, str],
     after_texts: dict[str, str],
@@ -413,7 +413,7 @@ def _nets_segments(text: str) -> list[Segment]:
     return segments
 
 
-def _nets_values(text: str) -> dict[tuple[str, str], str]:
+def nets_values(text: str) -> dict[tuple[str, str], str]:
     """gate/nets.json's field values by (net id, field), read as _nets_segments reads them."""
     return {(s.net, s.field): s.text for s in _nets_segments(text) if s.net}
 
@@ -426,8 +426,8 @@ def _json_string(encoded: str) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _hits(
-    path: str, segment: Segment, needles: list[Needle], kept: _KeptOccurrences, used: set[int]
+def hits(
+    path: str, segment: Segment, needles: list[Needle], kept: KeptOccurrences, used: set[int]
 ) -> list[tuple[int, Needle]]:
     """The needles' outermost occurrences in the segment of the file at path that no kept entry names, by line and
     offset; an occurrence of any needle that a kept entry names marks the entry used (a string needle's too, wherever
@@ -509,7 +509,7 @@ def needle_applies(needle: Needle, path: str, segment: Segment, at: int) -> bool
     return any(start <= at and end <= stop for start, stop in segment.bare)
 
 
-class _KeptOccurrences:
+class KeptOccurrences:
     """The kept entries of one after-side file (scankept.go): a gate/nets.json entry names the index-th whole-word
     occurrence of a needle in its net's field at the before side, carried to the after side by word position; a
     source entry's before line is carried by kept_line_map and its token by its place among the line's string

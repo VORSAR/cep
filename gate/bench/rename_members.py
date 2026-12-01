@@ -2,16 +2,19 @@
 repo subclasses, and refused where another owner spells its old or new name (the owner's strict decision: no
 class-private extension), where a class attribute is also an instance attribute, or where a dataclass or NamedTuple
 field's keyword cannot be bound to a class; a parameter entry refused where its function is used as a value or an
-unresolved .f(…) call passes the keyword or ** (DA-12). Standard library only."""
+unresolved .f(…) call passes the keyword or ** (DA-12). Imports the standard library and gate.bench's rename_escapes,
+rename_map, rename_repo and rename_scopes."""
 
 import ast
 import fnmatch
+import functools
 import posixpath
 import symtable
 import unittest
+from collections.abc import Callable
 from typing import TypeIs
 
-from gate.bench import rename_escapes, rename_map, rename_scopes
+from gate.bench import rename_escapes, rename_map, rename_repo, rename_scopes
 
 # The callables that turn a dataclass's field names into data.
 FIELD_DATA_FUNCTIONS = ("dataclasses.asdict", "dataclasses.astuple", "dataclasses.fields")
@@ -38,7 +41,8 @@ def member_refusals(
 ) -> tuple[list[str], list[str]]:
     """The refusals and the linked lines of every Class.member and parameter entry (design note §3.4, §3.5), in
     entry order."""
-    repo = rename_escapes._Repo(index)
+    repo = rename_repo.Repo(index)
+    unread_forms = functools.cache(lambda: rename_escapes.unread_forms(repo))
     listed = {binding: rmap.py[i].to for i, binding in resolved}
     refused: list[str] = []
     linked: list[str] = []
@@ -48,11 +52,11 @@ def member_refusals(
         if binding.holder < 0 and _is_test(repo, binding, entry.to):
             refused.append(f"py[{i}]: {key}: {binding.name} → {entry.to} renames a test (unittest finds tests by name)")
         if not binding.scope:
-            refused += _untyped_refusals(repo, (i, key), binding)
+            refused += _untyped_refusals(repo, (i, key, entry.to), binding)
             continue
-        holder = rename_escapes._owner_class(binding)
+        holder = rename_repo.owner_class(binding)
         if binding.holder < 0 and repo.hierarchy.is_class(holder):
-            member_refused, member_linked = _member_refusals(repo, listed, (i, key, entry.to), binding)
+            member_refused, member_linked = _member_refusals(repo, listed, unread_forms, (i, key, entry.to), binding)
             refused += member_refused
             linked += member_linked
         elif binding.holder == 0:
@@ -60,22 +64,30 @@ def member_refusals(
     return refused, linked
 
 
-def _untyped_refusals(repo: rename_escapes._Repo, entry: tuple[int, str], binding: rename_scopes.Binding) -> list[str]:
+def _untyped_refusals(repo: rename_repo.Repo, entry: tuple[int, str, str], binding: rename_scopes.Binding) -> list[str]:
     """P2 (the owner's answer 1 of 2026-12-01): a module-level function or class is refused while any ?.<old> exists
-    in a tracked module, at its first site: the receiver may be the object's module."""
+    in a tracked module, at its first site: the receiver may be the object's module; and while any ?.<new> exists
+    (PR 1 review WA-7, the owner's answer 4): after the rename it may be."""
     if binding.holder >= 0 or not _is_function_or_class(repo, binding):
         return []
+    i, key, to = entry
+    refused = []
     at = repo.untyped_attributes.get(binding.name)
-    if at is None:
-        return []
-    i, key = entry
-    return [
-        f"py[{i}]: {key}: x.{binding.name} at {at.path}:{at.line} has a receiver the proof cannot type; it may be this "
-        "object"
-    ]
+    if at is not None:
+        refused.append(
+            f"py[{i}]: {key}: x.{binding.name} at {at.path}:{at.line} has a receiver the proof cannot type; it may be "
+            "this object"
+        )
+    at = repo.untyped_attributes.get(to)
+    if at is not None:
+        refused.append(
+            f"py[{i}]: {key}: x.{to} at {at.path}:{at.line} has a receiver the proof cannot type; after the rename it "
+            "may be this object"
+        )
+    return refused
 
 
-def _is_function_or_class(repo: rename_escapes._Repo, binding: rename_scopes.Binding) -> bool:
+def _is_function_or_class(repo: rename_repo.Repo, binding: rename_scopes.Binding) -> bool:
     """A class binding, or a def's."""
     if repo.hierarchy.is_class(binding):
         return True
@@ -83,7 +95,7 @@ def _is_function_or_class(repo: rename_escapes._Repo, binding: rename_scopes.Bin
     return table is not None and table.get_type() == symtable.SymbolTableType.FUNCTION
 
 
-def _is_test(repo: rename_escapes._Repo, binding: rename_scopes.Binding, to: str) -> bool:
+def _is_test(repo: rename_repo.Repo, binding: rename_scopes.Binding, to: str) -> bool:
     """F-TEST: a class deriving from unittest.TestCase (directly or through repo bases), or a def whose old or new name
     starts with test in a test*.py module or in such a class."""
     if repo.hierarchy.is_class(binding):
@@ -94,31 +106,32 @@ def _is_test(repo: rename_escapes._Repo, binding: rename_scopes.Binding, to: str
     if not (binding.name.startswith("test") or to.startswith("test")):
         return False
     in_test_module = fnmatch.fnmatchcase(posixpath.basename(repo.index[binding.module].path), TEST_MODULE_PATTERN)
-    return in_test_module or (bool(binding.scope) and _is_test_case(repo, rename_escapes._owner_class(binding)))
+    return in_test_module or (bool(binding.scope) and _is_test_case(repo, rename_repo.owner_class(binding)))
 
 
-def _is_test_case(repo: rename_escapes._Repo, cls: rename_scopes.Binding) -> bool:
+def _is_test_case(repo: rename_repo.Repo, cls: rename_scopes.Binding) -> bool:
     """A repo class with a unittest.TestCase subclass of the standard library among its MRO's bases."""
     if not repo.hierarchy.is_class(cls):
         return False
     for owner in repo.hierarchy.mro(cls):
         node = repo.hierarchy.node(owner)
         for base in node.bases if node is not None else []:
-            parent, _, name = (rename_escapes._qualified(base, repo.imports[owner.module]) or "").rpartition(".")
-            found = getattr(rename_escapes._stdlib_module(parent), name, None) if parent else None
+            parent, _, name = (rename_repo.qualified_name(base, repo.imports[owner.module]) or "").rpartition(".")
+            found = getattr(rename_repo.stdlib_module(parent), name, None) if parent else None
             if isinstance(found, type) and issubclass(found, unittest.TestCase):
                 return True
     return False
 
 
 def _member_refusals(
-    repo: rename_escapes._Repo,
+    repo: rename_repo.Repo,
     listed: dict[rename_scopes.Binding, str],
+    unread_forms: Callable[[], list[tuple[str, rename_repo.Site]]],
     entry: tuple[int, str, str],
     member: rename_scopes.Binding,
 ) -> tuple[list[str], list[str]]:
     i, key, to = entry
-    cls = rename_escapes._owner_class(member)
+    cls = rename_repo.owner_class(member)
     spelling = member.name
     refused: list[str] = []
     for owner in repo.hierarchy.mro(cls):
@@ -167,7 +180,7 @@ def _member_refusals(
     refused += [
         f"py[{i}]: {key}: the tree builds members at run time at {at.path}:{at.line} ({form}); the proof cannot read "
         "their names"
-        for form, at in repo.unread_forms
+        for form, at in unread_forms()
     ]
     node = repo.hierarchy.node(cls)
     if node is not None and spelling in _class_body_names(node) and spelling in _instance_names(node):
@@ -182,9 +195,7 @@ def _member_refusals(
     return refused, linked
 
 
-def _escape_refusal(
-    entry: tuple[int, str], function: rename_scopes.Binding, shape: str, at: rename_escapes._Site
-) -> str:
+def _escape_refusal(entry: tuple[int, str], function: rename_scopes.Binding, shape: str, at: rename_repo.Site) -> str:
     """P-PARAM's text."""
     i, key = entry
     return (
@@ -193,11 +204,11 @@ def _escape_refusal(
     )
 
 
-def _dynamic_owners(repo: rename_escapes._Repo, spelling: str) -> list[tuple[str, rename_escapes._Site]]:
+def _dynamic_owners(repo: rename_repo.Repo, spelling: str) -> list[tuple[str, rename_repo.Site]]:
     """P-E6, P-E6b: every place that makes the spelling an attribute of an object built at run time: a keyword to a
     callee that is not a repo function or class; a namedtuple(…) or NamedTuple(…) field, an Enum(…) member or a
     three-argument type(…) attribute; a getattr, setattr, hasattr or delattr name."""
-    found: list[tuple[str, rename_escapes._Site]] = []
+    found: list[tuple[str, rename_repo.Site]] = []
     for module in sorted(repo.index):
         references = repo.references[module]
         for call in repo.calls[module]:
@@ -206,14 +217,14 @@ def _dynamic_owners(repo: rename_escapes._Repo, spelling: str) -> list[tuple[str
             if (
                 any(_spells_keyword(k, spelling) for k in call.keywords)
                 and not _is_record_replace(call, repo.imports[module])
-                and not rename_escapes._is_repo_callable(repo, references.get(call.func))
+                and not rename_repo.is_repo_callable(repo, references.get(call.func))
             ):
                 found.append((f"{callee}({spelling}=…)", at))
             builder, _ = rename_escapes.builds_class(repo, module, call.func)
             if not builder:
-                builder = (rename_escapes._qualified(call.func, repo.imports[module]) or callee).rpartition(".")[2]
-            if builder in rename_escapes.TYPE_BUILDERS and spelling in _built_names(call, builder):
-                found.append((f"{callee}(…) {rename_escapes.TYPE_BUILDERS[builder][2]} {spelling}", at))
+                builder = (rename_repo.qualified_name(call.func, repo.imports[module]) or callee).rpartition(".")[2]
+            if builder in rename_repo.TYPE_BUILDERS and spelling in _built_names(call, builder):
+                found.append((f"{callee}(…) {rename_repo.TYPE_BUILDERS[builder][2]} {spelling}", at))
             if (
                 isinstance(call.func, ast.Name)
                 and call.func.id in ATTRIBUTE_NAME_FUNCTIONS
@@ -235,7 +246,7 @@ def _spells_keyword(keyword: ast.keyword, spelling: str) -> bool:
 
 def _is_record_replace(call: ast.Call, imports: dict[str, str]) -> bool:
     """dataclasses.replace(…) or ._replace(…): a call whose keywords are a record's fields (§3.5 judges them)."""
-    return rename_escapes._qualified(call.func, imports) == "dataclasses.replace" or (
+    return rename_repo.qualified_name(call.func, imports) == "dataclasses.replace" or (
         isinstance(call.func, ast.Attribute) and call.func.attr == "_replace"
     )
 
@@ -243,7 +254,7 @@ def _is_record_replace(call: ast.Call, imports: dict[str, str]) -> bool:
 def _built_names(call: ast.Call, builder: str) -> set[str]:
     """The names a TYPE_BUILDERS call spells: a string split on commas and spacing, a list or tuple of strings or of
     (name, …) pairs, or a dict's keys."""
-    names = rename_escapes._names_argument(call, builder)
+    names = rename_repo.names_argument(call, builder)
     if isinstance(names, ast.Constant) and isinstance(names.value, str):
         return set(names.value.replace(",", " ").split())
     spelled: list[ast.expr | None] = []
@@ -316,7 +327,7 @@ def _fields(node: ast.ClassDef) -> set[str]:
 
 
 def _field_refusals(
-    repo: rename_escapes._Repo, entry: tuple[int, str], cls: rename_scopes.Binding, spelling: str
+    repo: rename_repo.Repo, entry: tuple[int, str], cls: rename_scopes.Binding, spelling: str
 ) -> list[str]:
     """§3.5: a replace(…)/_replace(…) keyword another record could own, a keyword to a callee that may be any class,
     and asdict, astuple or fields (for a NamedTuple also ._asdict, ._fields, ._field_defaults or ._make on what can be
@@ -348,7 +359,7 @@ def _field_refusals(
         for node in ast.walk(repo.index[module].tree):
             if (
                 isinstance(node, (ast.Name, ast.Attribute))
-                and rename_escapes._qualified(node, imports) in FIELD_DATA_FUNCTIONS
+                and rename_repo.qualified_name(node, imports) in FIELD_DATA_FUNCTIONS
             ) or (named_tuple and _named_tuple_data(repo, references, node, cls)):
                 at = repo.site(module, node)
                 refused.append(f"py[{i}]: {key}: {ast.unparse(node)} at {at.path}:{at.line} makes the field names data")
@@ -356,7 +367,7 @@ def _field_refusals(
 
 
 def _named_tuple_data(
-    repo: rename_escapes._Repo,
+    repo: rename_repo.Repo,
     references: dict[ast.expr, rename_scopes.Reference],
     node: ast.AST,
     cls: rename_scopes.Binding,
@@ -370,7 +381,7 @@ def _named_tuple_data(
     return not isinstance(owner, rename_scopes.Binding) or cls in repo.hierarchy.mro(owner)
 
 
-def _is_record_with(repo: rename_escapes._Repo, cls: rename_scopes.Binding, spelling: str) -> bool:
+def _is_record_with(repo: rename_repo.Repo, cls: rename_scopes.Binding, spelling: str) -> bool:
     node = repo.hierarchy.node(cls)
     return node is not None and _is_record(node) and spelling in _fields(node)
 
@@ -380,7 +391,7 @@ def _unbound_callee(callee: ast.expr, references: dict[ast.expr, rename_scopes.R
     computed expression (cls, type(x), factories[k]); a builtin, an external name or a repo object is bound."""
     if not isinstance(callee, (ast.Name, ast.Attribute)):
         return True
-    root = references.get(rename_escapes._root(callee))
+    root = references.get(rename_repo.attribute_root(callee))
     if isinstance(root, rename_scopes.Unresolved) and root.kind in rename_scopes.OUTSIDE_KINDS:
         return False
     found = references.get(callee)
@@ -389,17 +400,15 @@ def _unbound_callee(callee: ast.expr, references: dict[ast.expr, rename_scopes.R
     return not isinstance(found, rename_scopes.RepoModule)
 
 
-def _parameter_refusals(
-    repo: rename_escapes._Repo, entry: tuple[int, str], parameter: rename_scopes.Binding
-) -> list[str]:
+def _parameter_refusals(repo: rename_repo.Repo, entry: tuple[int, str], parameter: rename_scopes.Binding) -> list[str]:
     """DA-12: the function used other than as a direct callee, or, for a method, an unresolved .f(…) call passing the
     keyword or **; then P-PARAM's escapes."""
     i, key = entry
     table = rename_scopes.symbol_table_at(repo.index[parameter.module].table, parameter.scope)
     if table is None or not table.lookup(parameter.name).is_parameter():
         return []
-    function = rename_escapes._owner_class(parameter)
-    method = bool(function.scope) and repo.hierarchy.is_class(rename_escapes._owner_class(function))
+    function = rename_repo.owner_class(parameter)
+    method = bool(function.scope) and repo.hierarchy.is_class(rename_repo.owner_class(function))
     sites: list[tuple[str, int, int, str]] = []
     for module in sorted(repo.index):
         path = repo.index[module].path
@@ -414,7 +423,7 @@ def _parameter_refusals(
                 method
                 and isinstance(call.func, ast.Attribute)
                 and call.func.attr == function.name
-                and rename_escapes._is_open(references.get(call.func))
+                and rename_repo.is_open(references.get(call.func))
                 and any(k.arg in (parameter.name, None) for k in call.keywords)
             ):
                 sites.append((path, call.lineno, call.col_offset, ast.unparse(call.func)))
@@ -439,4 +448,4 @@ def _patches(
     owner = references.get(target)
     if not function.scope:
         return owner == rename_scopes.RepoModule(function.module)
-    return owner == rename_escapes._owner_class(function)
+    return owner == rename_repo.owner_class(function)

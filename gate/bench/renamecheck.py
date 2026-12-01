@@ -23,12 +23,12 @@ from gate import term
 from gate.bench import (
     gorun,
     rename_editscope,
-    rename_escapes,
     rename_lookups,
     rename_map,
     rename_members,
     rename_others,
     rename_pairing,
+    rename_repo,
     rename_scopes,
     rename_strings,
 )
@@ -105,7 +105,7 @@ def compare(
     moves = _module_moves(rmap)
     compared_index = {**before_index, **rename_scopes.index_modules(edited)}
     compared_before = {**before, **edited}
-    spellings |= rename_scopes._reimported_spellings(compared_index, spellings)
+    spellings |= rename_scopes.reimported_spellings(compared_index, spellings)
     before_forms = _canonical_forms(compared_index, [b for b, _ in pairs if b], spellings, moves)
     after_forms = _canonical_forms(after_index, [a for _, a in pairs if a], {}, {})
     differ: list[str] = []
@@ -167,7 +167,7 @@ def _literals_applied(before: dict[str, str], rmap: rename_map.RenameMap) -> tup
     spans: dict[str, list[tuple[int, int, str]]] = {}
     first_entry: dict[str, int] = {}
     for i, literal in enumerate(rmap.literals):
-        path = rename_strings._before_path(rmap, literal.file)
+        path = rename_strings.before_path(rmap, literal.file)
         if not literal.file.endswith(".py") or path not in before:
             continue
         start, message = rename_strings.locate_literal(i, literal, before[path])
@@ -399,7 +399,7 @@ def _directive_comment_difference(before: str, after: str, rmap: rename_map.Rena
 
 def _outside_runs(comment: str) -> list[str]:
     """The comment's text between its identifier runs, before the first and after the last, byte for byte."""
-    _, between = rename_pairing._split_identifier_runs(comment)
+    _, between = rename_pairing.split_identifier_runs(comment)
     return [comment[span.start : span.end] for span in between]
 
 
@@ -450,10 +450,10 @@ class _Rewrites:
             self.found.append((node, "id" if isinstance(node, ast.Name) else "attr", self.key(reference)))
         for statement in self.index[self.module].tree.body:
             self.walk(statement, (), "module")
-        imports = rename_escapes._external_imports(self.index, self.index[self.module].tree)
+        imports = rename_repo.external_imports(self.index, self.index[self.module].tree)
         for node in ast.walk(self.index[self.module].tree):
             if isinstance(node, ast.Call):
-                is_replace = rename_escapes._qualified(node.func, imports) == "dataclasses.replace" or (
+                is_replace = rename_repo.qualified_name(node.func, imports) == "dataclasses.replace" or (
                     isinstance(node.func, ast.Attribute) and node.func.attr == "_replace"
                 )
                 self.keywords(node, refs, is_replace)
@@ -546,13 +546,13 @@ class _Rewrites:
             seen.add(callee)
             is_certain = (
                 is_certain
-                and rename_scopes._reimports(self.index, self.index[callee.module]).get(callee.name) == target
+                and rename_scopes.reimport_targets(self.index, self.index[callee.module]).get(callee.name) == target
             )
             callee = target
         return callee, is_certain
 
     def _taken(self, own: rename_scopes.Binding, to: str) -> bool:
-        return rename_scopes._spelled_again(self.index[self.module], own, to, self.spellings)
+        return rename_scopes.spelled_again(self.index[self.module], own, to, self.spellings)
 
     def keywords(self, call: ast.Call, refs: dict[ast.expr, rename_scopes.Reference], is_replace: bool) -> None:
         """A keyword the map renames: a parameter of the function the callee resolves to; a field (or an __init__
@@ -629,7 +629,7 @@ def _scope_chain(
     if function is None:
         return None
     if binding.holder > 0:
-        own: _ScopedTable = (rename_scopes._binding_scopes(function)[binding.holder], binding.scope, binding.holder)
+        own: _ScopedTable = (rename_scopes.binding_scopes(function)[binding.holder], binding.scope, binding.holder)
     else:
         own = (function, binding.scope, 0 if binding.scope else -1)
     inside: list[_ScopedTable] = []
@@ -653,7 +653,7 @@ def _scope_chain(
             continue
         # a generic def's or class's type parameters enclose it, its methods included (a class does not)
         enclosing.extend(
-            (t, binding.scope[:k], -1) for t in rename_scopes._type_parameter_scopes(table, binding.scope[k])[:1]
+            (t, binding.scope[:k], -1) for t in rename_scopes.type_parameter_scopes(table, binding.scope[k])[:1]
         )
         if table.get_type() != symtable.SymbolTableType.CLASS:
             enclosing.append((table, binding.scope[:k], 0 if k else -1))
@@ -672,7 +672,7 @@ def _declared(
     for table, path, holder in tables:
         for symbol in table.get_symbols():
             name = symbol.get_name()
-            children = rename_scopes._named_children(table, name)
+            children = rename_scopes.named_children(table, name)
             if not (symbol.is_assigned() or symbol.is_imported() or symbol.is_parameter() or children):
                 continue
             if holder < 0 or children:
