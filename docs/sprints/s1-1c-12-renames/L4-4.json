@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "commit": "refactor(shape): the shape helpers and the report type named for what they give (G5-186, G5-187, G5-188, G5-189)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/tools/shape",
+      "object": "filtered",
+      "to": "appendFilterShape"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/shape",
+      "object": "operand",
+      "to": "textOperandShape"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/shape",
+      "object": "leaf",
+      "to": "qualifierShape"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/shape",
+      "object": "report",
+      "to": "fileReport"
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/plan/body_bench_test.go",
+      "line": 18,
+      "index": 0,
+      "text": "\"filtered-out\""
+    }
+  ],
+  "checked": [
+    "docs/language/research/text-operators-litreview.md",
+    "docs/reviews/s1-1c-2-plan-check-architecture.md",
+    "docs/reviews/s1-1c-4-plan-check-qa.md",
+    "docs/reviews/s1-1c-6-design-architecture.md",
+    "docs/reviews/s1-1c-7-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-breakit-qa.md",
+    "docs/reviews/s3-3-2-combined-architecture.md",
+    "docs/reviews/s3-3-2-design-breaker.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-w0.md"
+  ]
+}
