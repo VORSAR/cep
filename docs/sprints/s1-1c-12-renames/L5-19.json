@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the deps row's load_modules, register_lines and _member_text (G5-73)",
+  "py": [
+    {
+      "module": "gate.runner.rows.deps",
+      "object": "gather",
+      "to": "load_modules"
+    },
+    {
+      "module": "gate.runner.rows.deps",
+      "object": "checks",
+      "to": "register_lines"
+    },
+    {
+      "module": "gate.runner.rows.deps",
+      "object": "_member",
+      "to": "_member_text"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-1-breakit-qa.md",
+    "docs/reviews/s1-1c-4-design-architecture.md",
+    "docs/reviews/s1-1c-4-design-qa.md",
+    "docs/reviews/s1-1c-4-plan-check-architecture.md",
+    "docs/reviews/s1-1c-4-plan-check-qa.md",
+    "docs/sprints/s1-1c-1-record.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-4-design.md",
+    "docs/sprints/s1-1c-4-plan-check.md"
+  ]
+}

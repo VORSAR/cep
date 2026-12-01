@@ -94,7 +94,7 @@ class DepsGather(support.GateTest):
         v1.0.0 (or a local directory, or another module path) is what ships. A replace must be a named line."""
 
         def fake(row_dir: str, env: dict, cwd: str, name: str, argv, *, ok=(0,)) -> str:
-            # gomods.run, answered by argv (design §2.7: the loader is the deps row's gather; review DA-S12).
+            # gomods.run, answered by argv (design §2.7: the loader is the deps row's load_modules; review DA-S12).
             argv = list(argv)
             if argv[:3] == ["go", "list", "-m"]:
                 return LIST_M if cwd == "." else '{"Path": "example.com/proofs", "Main": true, "Dir": "/p"}\n'
@@ -111,7 +111,7 @@ class DepsGather(support.GateTest):
             raise AssertionError(argv)
 
         with mock.patch.object(gomods, "run", fake):
-            modules, graph, failures = deps_row.gather(self.run_dir, {})
-        # Owner, 2026-11-11 (the fix round): gather carries the replacement; the allowlist decides (compare).
+            modules, graph, failures = deps_row.load_modules(self.run_dir, {})
+        # Owner, 2026-11-11 (the fix round): load_modules carries the replacement; the allowlist decides (compare).
         self.assertEqual([f for f in failures if "replace" in f], [], f"failures {failures}")
         self.assertEqual([m.replace for m in modules if m.path == "example.com/dep"], ["example.com/dep v1.0.0"])
