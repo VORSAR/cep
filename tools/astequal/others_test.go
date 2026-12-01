@@ -260,8 +260,8 @@ func TestPathFormsFilesPairAndDottedModule(t *testing.T) {
 }
 
 // TestRenamePairsIncludeModuleAndPackageElements: the pairs are every entry's last element and its
-// to (two targets for one spelling kept), a moved .py module's differing dotted parts, and a packages
-// pair's differing path elements (design note §2.8).
+// to (two targets for one spelling kept), a moved .py module's differing dotted parts, a moved .go file's
+// differing path elements without the extension, and a packages pair's differing path elements (design note §2.8).
 func TestRenamePairsIncludeModuleAndPackageElements(t *testing.T) {
 	t.Parallel()
 	m := &renameMap{
@@ -276,7 +276,7 @@ func TestRenamePairsIncludeModuleAndPackageElements(t *testing.T) {
 		},
 		packages: []pathMove{{from: "io/inmemory", to: "cepio/inmemory"}},
 	}
-	want := map[string][]string{"name": {"label", "title"}, "gorun": {"proc"}, "io": {"cepio"}}
+	want := map[string][]string{"name": {"label", "title"}, "gorun": {"proc"}, "row": {"rows"}, "io": {"cepio"}}
 	got := renamePairs(m)
 	if len(got) != len(want) {
 		t.Fatalf("renamePairs = %q, want %q", got, want)

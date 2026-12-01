@@ -427,7 +427,7 @@ func betweenQuotes(s string) string {
 }
 
 // renamePairs holds the token rule's old → new pairs (design note §2.8): each go and py entry's last
-// element and its to, each .py files move's differing dotted module parts, and each packages pair's
+// element and its to, each files move's differing parts (addFileMoveElements), and each packages pair's
 // differing path elements. One old spelling may have several targets, each listed once in map order.
 func renamePairs(m *renameMap) map[string][]string {
 	pairs := map[string][]string{}
@@ -443,9 +443,7 @@ func renamePairs(m *renameMap) map[string][]string {
 		add(e.path.lastName(), e.to)
 	}
 	for _, move := range m.files {
-		if strings.HasSuffix(move.from, ".py") {
-			addDifferingElements(dottedModule(move.from), dottedModule(move.to), ".", add)
-		}
+		addFileMoveElements(move, add)
 	}
 	for _, move := range m.packages {
 		addDifferingElements(move.from, move.to, "/", add)

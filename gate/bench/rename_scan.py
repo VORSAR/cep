@@ -34,6 +34,7 @@ class Needle:
     kind: str
     fixed: frozenset[str] = frozenset()
     to: str = ""
+    moved_from: str = ""  # a moved file's old path when the needle is its old base name (fix round E-1)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -140,7 +141,28 @@ def _needles(
         if move.from_.endswith(".py"):
             needles.append(Needle(renamecheck.module_of_path(move.from_), QUALIFIED))
     needles.extend(needle for _, needle in moved_module_needles(rmap))
+    needles.extend(base_name_needles(rmap))
     return needles, report
+
+
+def base_name_needles(rmap: renamecheck.RenameMap) -> list[Needle]:
+    """Each moved file's old base name (with its extension), of kind string, searched in every file's bare spans as a
+    whole path segment (fix round E-1; the Go proof's baseNameForm); none when the move keeps the base name."""
+    needles: list[Needle] = []
+    for move in rmap.files:
+        old, new = (path.rpartition("/")[2] for path in (move.from_, move.to))
+        if old != new:
+            needles.append(Needle(old, STRING, to=new, moved_from=move.from_))
+    return needles
+
+
+def needle_occurrences(text: str, needle: Needle) -> list[int]:
+    """The needle's offsets in text: a moved file's base name as a whole path segment (rename_strings'
+    base_name_occurrences, the test the .py strings share), any other needle as a whole word."""
+    if needle.moved_from:
+        directory, _, base = needle.moved_from.rpartition("/")
+        return [found.start() for found in base_name_occurrences(text, directory or ".", base)]
+    return word_occurrences(text, needle.text)
 
 
 def moved_module_needles(rmap: renamecheck.RenameMap) -> list[tuple[int, Needle]]:
@@ -450,7 +472,7 @@ def _hits(
     it lies)."""
     spans: list[tuple[int, int, Needle]] = []
     for needle in needles:
-        for at in word_occurrences(segment.text, needle.text):
+        for at in needle_occurrences(segment.text, needle):
             entry = kept.entry_at(segment, needle, at)
             if entry >= 0:
                 used.add(entry)
@@ -464,15 +486,45 @@ def _hits(
     return [(segment.line + segment.text.count("\n", 0, start), needle) for start, _, needle in outer]
 
 
+def base_name_occurrences(text: str, directory: str, base: str) -> list[re.Match[str]]:
+    """Each whole-segment occurrence of base in text whose spelled directory agrees with directory (the .py strings,
+    rename_strings, share it, so the two scans cannot disagree)."""
+    return [
+        found
+        for found in re.finditer(rf"(?<![A-Za-z0-9_.\-]){re.escape(base)}(?![A-Za-z0-9_.\-])", text)
+        if _same_trailing_segments(_spelled_directory(text, found.start()), directory)
+    ]
+
+
+def _spelled_directory(text: str, at: int) -> str:
+    """The directory text spells just before offset at: the run of name bytes and '/' ending there, without its
+    trailing '/', then one leading '/' (the run starts the text or follows a byte outside it, so a leading '/' joins a
+    computed or unknown part: f"{x}/canary/sorter.py"), then a leading "./"; "" when nothing known precedes
+    (spelledDirectory)."""
+    start = at
+    while start > 0 and re.match(r"[A-Za-z0-9_.\-/]", text[start - 1]):
+        start -= 1
+    return text[start:at].removesuffix("/").removeprefix("/").removeprefix("./")
+
+
+def _same_trailing_segments(spelled: str, directory: str) -> bool:
+    """Whether one directory is the other or ends in it as whole segments; "" or "." agrees with every directory."""
+    if spelled in ("", ".") or directory == "." or spelled == directory:
+        return True
+    return spelled.endswith("/" + directory) or directory.endswith("/" + spelled)
+
+
 def needle_applies(needle: Needle, path: str, segment: Segment, at: int) -> bool:
     """needleApplies: a qualified or distinctive needle everywhere; a string needle only inside a bare span of a
     fixed-set file (a gate/nets.json value: of a fixed-set net)."""
     if needle.kind != STRING:
         return True
+    end = at + len(needle.text)
+    if needle.moved_from:
+        return any(start <= at and end <= stop for start, stop in segment.bare)
     where = f"{renamecheck.NETS_FILE}#{segment.net}" if segment.net else path
     if where not in needle.fixed:
         return False
-    end = at + len(needle.text)
     return any(start <= at and end <= stop for start, stop in segment.bare)
 
 

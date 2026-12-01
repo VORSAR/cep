@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "commit": "refactor: shared rule",
+ "go": [
+  {
+   "pkg": "example.com/m/p",
+   "object": "key",
+   "to": "finding_key"
+  }
+ ],
+ "files": [
+  {
+   "from": "p/z.go",
+   "to": "p/b.go"
+  }
+ ],
+ "kept": [
+  {
+   "file": "gate/bench/other.py",
+   "line": 2,
+   "index": 0,
+   "text": "f\"{root}/gate/canary/sorter.py {root}/p/z.go\""
+  }
+ ]
+}

@@ -80,8 +80,10 @@ class MovedModuleStringTest(unittest.TestCase):
 
     def test_old_name_inside_a_longer_path_or_word_is_no_hit(self) -> None:
         # the positive witness: the same harness refuses the whole spelling (test_module_rename_with_one_unlisted…)
+        # "tools/gate/canary/sorter.py" is no qualified hit, but it is one by the base-name rule (fix round E-1: folders
+        # that end with the old directory, whatever precedes them, as the Go proof's baseNameOccurrences):
+        # MovedFileBaseNameTest.HIT holds it
         for left in (
-            'PATH = "tools/gate/canary/sorter.py"',
             'PATH = "gate/canary/sorter.pyc"',
             'PATH = "gate/canary/sorter_old.py"',
             'DOTTED = "gate.canary.sorters"',
@@ -104,6 +106,9 @@ class MovedFileBaseNameTest(unittest.TestCase):
         'PARTS = ("canary", "sorter.py")',
         'PATH = "canary/sorter.py"',
         'PATH = f"{mock}/sorter.py"',
+        'PATH = "tools/gate/canary/sorter.py"',
+        'PATH = "/repo/gate/canary/sorter.py"',
+        'PATH = "./canary/sorter.py"',
         'PATH = f"{mock}/canary/sorter.py"',
     )
     NO_HIT = (

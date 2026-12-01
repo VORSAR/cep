@@ -82,11 +82,19 @@ def _literal_refusal(
         segment = _segment_holding(segments, place, old)
 
         def applies(
-            needle: rename_scan.Needle, place: int = place, segment: rename_scan.Segment | None = segment
+            needle: rename_scan.Needle,
+            place: int = place,
+            segment: rename_scan.Segment | None = segment,
+            old: str = old,
+            new: str = new,
         ) -> bool:
             if path.endswith(".py"):
-                return (path, place, needle.text, needle.to) in spelled
-            return segment is not None and rename_scan.needle_applies(needle, path, segment, place - segment.offset)
+                return not needle.moved_from and (path, place, needle.text, needle.to) in spelled
+            if segment is None:
+                return False
+            if needle.moved_from:
+                return _base_name_covers(needle, path, segment, place - segment.offset, old, new)
+            return rename_scan.needle_applies(needle, path, segment, place - segment.offset)
 
         if not _covered(literal.from_, at, old, new, needles, applies):
             line = text.count("\n", 0, place) + 1
@@ -102,7 +110,9 @@ def _edit_refusal(i: int, edit: renamecheck.LawEdit, needles: list[rename_scan.N
     value = rename_scan.Segment(edit.from_, 1, net=net, bare=((0, len(edit.from_)),))
     for at, old, new in _renamed_runs(edit.from_, edit.to):
 
-        def applies(needle: rename_scan.Needle, at: int = at) -> bool:
+        def applies(needle: rename_scan.Needle, at: int = at, old: str = old, new: str = new) -> bool:
+            if needle.moved_from:
+                return _base_name_covers(needle, edit.file, value, at, old, new)
             return rename_scan.needle_applies(needle, edit.file, value, at)
 
         if not _covered(edit.from_, at, old, new, needles, applies):
@@ -155,6 +165,24 @@ def _covered(
                     return True
                 if not needle.to and found <= at and end <= found + len(needle.text):
                     return True
+        elif needle.moved_from:
+            if applies(needle):
+                return True
         elif needle.text == old and needle.to == new and (needle.kind == rename_scan.DISTINCTIVE or applies(needle)):
+            return True
+    return False
+
+
+def _base_name_covers(
+    needle: rename_scan.Needle, path: str, segment: rename_scan.Segment, at: int, old: str, new: str
+) -> bool:
+    """Whether the run old → new at offset at of segment lies inside an occurrence of the moved file's old base name
+    that the scan reports there (its spelled directory agrees with the old one, in a span the needle applies to), and
+    renaming the run turns that base name into the new one."""
+    for found in rename_scan.needle_occurrences(segment.text, needle):
+        inside = at - found
+        renamed = needle.text[:inside] + new + needle.text[inside + len(old) :]
+        holds = 0 <= inside <= len(needle.text) - len(old) and renamed == needle.to
+        if holds and rename_scan.needle_applies(needle, path, segment, found):
             return True
     return False
