@@ -77,9 +77,9 @@ const (
 
 func TestRenamedJSONFieldThroughStdlibContainerRefused(t *testing.T) {
 	t.Parallel()
-	wantPendingRefused(t, []string{"q/q.go", pendingPackage, "p/p.go", "package p\n\nimport (\n\t\"encoding/json\"\n" +
-		"\t\"sync/atomic\"\n\n\t\"example.com/m/q\"\n)\n\nfunc Dump(t q.T) ([]byte, error) {\n\tvar box atomic.Value\n" +
-		"\tbox.Store(t)\n\treturn json.Marshal(box.Load())\n}\n"}, pendingUntagged)
+	wantPendingRefused(t, []string{"q/q.go", pendingPackage, "p/p.go", "package p\n\nimport (\n\t\"container/list\"\n" +
+		"\t\"encoding/json\"\n\n\t\"example.com/m/q\"\n)\n\nfunc Dump(t q.T) ([]byte, error) {\n\tbox := list.New()\n" +
+		"\tbox.PushBack(t)\n\treturn json.Marshal(box.Front().Value)\n}\n"}, pendingUntagged)
 }
 
 func TestRenamedJSONFieldInSliceElementRefused(t *testing.T) {

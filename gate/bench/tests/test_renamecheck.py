@@ -52,7 +52,7 @@ def _go_full_want() -> RenameMap:
             ),
             GoRename(CEP + "/internal/plan", "Anchor", ObjectPath(("Anchor",)), "anchorPoint", unexport=True),
         ),
-        files=(PathMove("internal/runtime/sync.go", "internal/runtime/stepper.go"),),
+        files=(PathMove("internal/runtime/pulse.go", "internal/runtime/beat.go"),),
         packages=(PathMove("io", "cepio"),),
         literals=(LiteralEdit("internal/parser/parseerror.go", 196, '"PosElem"', '"PositiveElem"'),),
         edits=(

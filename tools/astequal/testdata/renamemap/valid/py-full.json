@@ -20,14 +20,14 @@
  ],
  "files": [
   {
-   "from": "gate/bench/gorun.py",
+   "from": "gate/bench/launcher.py",
    "to": "gate/bench/proc.py"
   }
  ],
  "literals": [
   {
    "file": "gate/bench/tests/test_nets.py",
-   "from": "\"gorun\"",
+   "from": "\"launcher\"",
    "to": "\"proc\""
   }
  ],

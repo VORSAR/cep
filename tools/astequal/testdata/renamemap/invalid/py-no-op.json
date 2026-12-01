@@ -3,7 +3,7 @@
  "commit": "refactor(bench): run -> run",
  "py": [
   {
-   "module": "gate.bench.gorun",
+   "module": "gate.zz.launcher",
    "object": "run",
    "to": "run"
   }

@@ -1,2 +1,2 @@
-{"paths": [{"path": "gate/bench/gorun.py", "kind": "driver", "note": "see gate/bench/gorun.py"},
- {"path": "gate.bench.gorun.main", "kind": "entry"}]}
+{"paths": [{"path": "gate/bench/launcher.py", "kind": "driver", "note": "see gate/bench/launcher.py"},
+ {"path": "gate.bench.launcher.main", "kind": "entry"}]}

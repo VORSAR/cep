@@ -1,1 +1,1 @@
-{"schema": 1, "commit": "refactor(bench): gorun is proc", "files": [{"from": "gate/bench/gorun.py", "to": "gate/bench/proc.py"}]}
+{"schema": 1, "commit": "refactor(bench): launcher is proc", "files": [{"from": "gate/bench/launcher.py", "to": "gate/bench/proc.py"}]}

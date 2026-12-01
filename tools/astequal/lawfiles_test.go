@@ -71,32 +71,32 @@ func TestRenamedRegistryEditListedEqual(t *testing.T) {
 			`want "admStream 0 holds after a drain"`}, nil)
 }
 
-// gorunMove is a .py files move whose path reaches gate/law.json.
-var gorunMove = []pathMove{{from: "gate/bench/gorun.py", to: "gate/bench/proc.py"}}
+// launcherMove is a .py files move whose path reaches gate/law.json.
+var launcherMove = []pathMove{{from: "gate/bench/launcher.py", to: "gate/bench/proc.py"}}
 
-const lawGorunBefore = `{"paths": [{"path": "gate/bench/gorun.py", "kind": "driver", "note": "see gate/bench/gorun.py"},
- {"path": "gate.bench.gorun.main", "kind": "entry"}]}`
+const lawLauncherBefore = `{"paths": [{"path": "gate/bench/launcher.py", "kind": "driver", "note": "see gate/bench/launcher.py"},
+ {"path": "gate.bench.launcher.main", "kind": "entry"}]}`
 
-const lawGorunAfter = `{"paths": [{"path": "gate/bench/proc.py", "kind": "driver", "note": "see gate/bench/gorun.py"},
+const lawLauncherAfter = `{"paths": [{"path": "gate/bench/proc.py", "kind": "driver", "note": "see gate/bench/launcher.py"},
  {"path": "gate.bench.proc.main", "kind": "entry"}]}`
 
 func TestRenamedPathFormSubstitutedEqual(t *testing.T) {
 	t.Parallel()
-	checkRuleJ(t, "gate/law.json", lawGorunBefore, lawGorunAfter, &renameMap{files: gorunMove}, nil, nil)
+	checkRuleJ(t, "gate/law.json", lawLauncherBefore, lawLauncherAfter, &renameMap{files: launcherMove}, nil, nil)
 	// The prose holding the path is not substituted: changing it differs.
 	after := `{"paths": [{"path": "gate/bench/proc.py", "kind": "driver", "note": "see gate/bench/proc.py"},
  {"path": "gate.bench.proc.main", "kind": "entry"}]}`
-	checkRuleJ(t, "gate/law.json", lawGorunBefore, after, &renameMap{files: gorunMove}, []string{
-		`gate/law.json: /paths/0/note: "see gate/bench/gorun.py" → "see gate/bench/proc.py", want "see gate/bench/gorun.py"`},
+	checkRuleJ(t, "gate/law.json", lawLauncherBefore, after, &renameMap{files: launcherMove}, []string{
+		`gate/law.json: /paths/0/note: "see gate/bench/launcher.py" → "see gate/bench/proc.py", want "see gate/bench/launcher.py"`},
 		nil)
 }
 
 func TestRenamedEditPathFormsAlreadyMakeRefused(t *testing.T) {
 	t.Parallel()
-	m := &renameMap{files: gorunMove, edits: []lawEdit{
-		{file: "gate/law.json", pointer: "/paths/1/path", hasPointer: true, from: "gorun", to: "proc"},
+	m := &renameMap{files: launcherMove, edits: []lawEdit{
+		{file: "gate/law.json", pointer: "/paths/1/path", hasPointer: true, from: "launcher", to: "proc"},
 	}}
-	checkRuleJ(t, "gate/law.json", lawGorunBefore, lawGorunAfter, m, nil,
+	checkRuleJ(t, "gate/law.json", lawLauncherBefore, lawLauncherAfter, m, nil,
 		[]string{"edits[0]: the path forms already make this change"})
 }
 

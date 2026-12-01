@@ -2,45 +2,45 @@
  "comment": "A glob pattern's match of a moved file's old and new base names: want is whether it differs (Go patternMatchDiffers over path.Match, Python pattern_match_differs). path.Match's rules: '*' any run of bytes, '?' one, '[...]' a class with ranges, '[^...]' its negation ('!' is no negation: '[!a]' is the class of '!' and 'a'), '\\\\' escapes the next byte; a malformed pattern ('[' unclosed, a range with no end) matches no name, so it never differs.",
  "cases": [
   {
-   "pattern": "*_out.go",
-   "old": "zz_out.go",
-   "new": "zz_handoff.go",
+   "pattern": "*_qex.go",
+   "old": "zz_qex.go",
+   "new": "zz_qhandex.go",
    "want": true
   },
   {
    "pattern": "zz_*.go",
-   "old": "zz_out.go",
-   "new": "zz_handoff.go",
+   "old": "zz_qex.go",
+   "new": "zz_qhandex.go",
    "want": false
   },
   {
    "pattern": "*.go",
-   "old": "zz_out.go",
-   "new": "zz_handoff.go",
+   "old": "zz_qex.go",
+   "new": "zz_qhandex.go",
    "want": false
   },
   {
-   "pattern": "*_handoff.go",
-   "old": "zz_out.go",
-   "new": "zz_handoff.go",
+   "pattern": "*_qhandex.go",
+   "old": "zz_qex.go",
+   "new": "zz_qhandex.go",
    "want": true
   },
   {
    "pattern": "*",
-   "old": "zz_out.go",
-   "new": "zz_handoff.go",
+   "old": "zz_qex.go",
+   "new": "zz_qhandex.go",
    "want": false
   },
   {
-   "pattern": "zz_ou?.go",
-   "old": "zz_out.go",
-   "new": "zz_handoff.go",
+   "pattern": "zz_qe?.go",
+   "old": "zz_qex.go",
+   "new": "zz_qhandex.go",
    "want": true
   },
   {
    "pattern": "zz_???.go",
-   "old": "zz_out.go",
-   "new": "zz_handoff.go",
+   "old": "zz_qex.go",
+   "new": "zz_qhandex.go",
    "want": true
   },
   {
@@ -51,7 +51,7 @@
   },
   {
    "pattern": "zz_[a-c]*.go",
-   "old": "zz_out.go",
+   "old": "zz_qex.go",
    "new": "zz_bridge.go",
    "want": true
   },
@@ -86,21 +86,21 @@
    "want": true
   },
   {
-   "pattern": "\\*_out.go",
-   "old": "*_out.go",
-   "new": "zz_out.go",
+   "pattern": "\\*_qex.go",
+   "old": "*_qex.go",
+   "new": "zz_qex.go",
    "want": true
   },
   {
-   "pattern": "\\*_out.go",
-   "old": "zz_out.go",
-   "new": "yy_out.go",
+   "pattern": "\\*_qex.go",
+   "old": "zz_qex.go",
+   "new": "yy_qex.go",
    "want": false
   },
   {
    "pattern": "zz_\\?ut.go",
    "old": "zz_?ut.go",
-   "new": "zz_out.go",
+   "new": "zz_qex.go",
    "want": true
   },
   {
@@ -110,9 +110,9 @@
    "want": false
   },
   {
-   "pattern": "zz_[out.go",
-   "old": "zz_[out.go",
-   "new": "zz_out.go",
+   "pattern": "zz_[qex.go",
+   "old": "zz_[qex.go",
+   "new": "zz_qex.go",
    "want": false
   },
   {
@@ -122,9 +122,9 @@
    "want": false
   },
   {
-   "pattern": "*_out.go",
-   "old": "zz_out.go",
-   "new": "yy_out.go",
+   "pattern": "*_qex.go",
+   "old": "zz_qex.go",
+   "new": "yy_qex.go",
    "want": false
   }
  ]
