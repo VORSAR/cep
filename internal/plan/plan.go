@@ -271,8 +271,9 @@ func newBody(spec bodySpec, r *model.Rule) func(emit func(event.Event)) partitio
 	}
 }
 
-// selected is the select item bound to attribute name: by `as`, or by its own attribute name (validate's binding).
-func selected(items []model.SelectItem, name string) *model.Expr {
+// selectExprBoundTo is the select item bound to attribute name: by `as`, or by its own attribute name (validate's
+// binding).
+func selectExprBoundTo(items []model.SelectItem, name string) *model.Expr {
 	for i := range items {
 		it := &items[i]
 		bound := it.As
