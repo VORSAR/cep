@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"go/scanner"
+	"go/token"
 	"maps"
 	"path"
 	"slices"
@@ -12,14 +14,25 @@ import (
 // the directive's name.
 type commandDirective struct{ file, arguments string }
 
-// commandDirectives are the side's //go:embed and //go:generate lines, by file then source order.
-func (c *checkedSide) commandDirectives() []commandDirective {
+// sideDirectives are the //go:embed and //go:generate lines of every .go file of the side, compiled by a unit or
+// not (another platform's, one under an unmet build constraint), by file then source order: each line comment that
+// starts one, read by go/scanner, so a string's text is never one.
+func sideDirectives(s side) []commandDirective {
 	var found []commandDirective
-	for _, name := range slices.Sorted(maps.Keys(c.files)) {
-		_, directives := fileDirectives(c.files[name])
-		for _, comment := range directives {
+	for _, name := range slices.Sorted(maps.Keys(s.files)) {
+		if !strings.HasSuffix(name, ".go") {
+			continue
+		}
+		body := s.files[name]
+		var sc scanner.Scanner
+		sc.Init(token.NewFileSet().AddFile(name, -1, len(body)), body, nil, scanner.ScanComments)
+		for {
+			_, tok, text := sc.Scan()
+			if tok == token.EOF {
+				break
+			}
 			for _, prefix := range []string{"//go:embed", "//go:generate"} {
-				if arguments, ok := strings.CutPrefix(comment.Text, prefix); ok {
+				if arguments, ok := strings.CutPrefix(text, prefix); ok && tok == token.COMMENT {
 					found = append(found, commandDirective{file: name, arguments: arguments})
 				}
 			}
@@ -28,12 +41,13 @@ func (c *checkedSide) commandDirectives() []commandDirective {
 	return found
 }
 
-// directiveRefusals returns design note §2.7's refusals over the before side: for each files[] entry, then each go[]
+// directiveRefusals returns design note §2.7's refusals over the before side (beforeSide its files, before its type
+// check): for each files[] entry, then each go[]
 // entry, a //go:embed or //go:generate line that names the moved file (directive.namesFile), or that spells the
 // object's old name as a whole word in a package the map touches: one that declares a renamed object or holds an old
 // or new path of a moved file.
-func directiveRefusals(before *checkedSide, m *renameMap, targets []target) []string {
-	directives := before.commandDirectives()
+func directiveRefusals(before *checkedSide, beforeSide side, m *renameMap, targets []target) []string {
+	directives := sideDirectives(beforeSide)
 	if len(directives) == 0 {
 		return nil
 	}

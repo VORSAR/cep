@@ -21,8 +21,8 @@ type reflectiveRefusal struct {
 
 // reflectiveRefusals returns design note §2.11's refusals (P7) for the resolved go[] entries over the before side's
 // production units (_test.go files exempt: S1.1c-12's G1 decision 4, but for the names a test reads by reflect), by
-// entry, then row (json, fmt, other imports, the canonical encoder, participle, reflect in a test), then unit; then
-// §2.7's directive refusals. module is the module path ("github.com/vorsar/cep").
+// entry, then row (json, fmt, other imports, the canonical encoder, participle, reflect in a test), then unit. module
+// is the module path ("github.com/vorsar/cep").
 func reflectiveRefusals(before *checkedSide, module string, m *renameMap, targets []target) []string {
 	byID := map[string][]target{}
 	for _, tg := range targets {
@@ -50,7 +50,7 @@ func reflectiveRefusals(before *checkedSide, module string, m *renameMap, target
 			lines = append(lines, r.line)
 		}
 	}
-	return append(lines, directiveRefusals(before, m, targets)...)
+	return lines
 }
 
 // readByNameRefusal is the refusal "go[<i>]: <key> is read by name by <consumer> (<where>)"; where "" drops the

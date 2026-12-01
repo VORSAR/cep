@@ -52,15 +52,15 @@ class QualifiedNeedles(unittest.TestCase):
         self.assertEqual(refused, ['leftover conf/x.toml:2: "mutating.tail" (qualified)'])
 
     def test_moved_module_old_path_left_in_yaml_is_refused(self) -> None:
-        sources = {"gate/bench/gorun.py": "def go():\n    pass\n"}
-        workflow = "jobs:\n  t:\n    run: python3 gate/bench/gorun.py\n    mod: gate.bench.gorun\n"
-        moved = [{"from": "gate/bench/gorun.py", "to": "gate/bench/gorunner.py"}]
+        sources = {"gate/zz/spawn.py": "def go():\n    pass\n"}
+        workflow = "jobs:\n  t:\n    run: python3 gate/zz/spawn.py\n    mod: gate.zz.spawn\n"
+        moved = [{"from": "gate/zz/spawn.py", "to": "gate/zz/spawnner.py"}]
         refused, checked = scan(sources, {".github/workflows/ci.yml": workflow}, files=moved)
         self.assertEqual(
             refused,
             [
-                'leftover .github/workflows/ci.yml:3: "gate/bench/gorun.py" (qualified)',
-                'leftover .github/workflows/ci.yml:4: "gate.bench.gorun" (qualified)',
+                'leftover .github/workflows/ci.yml:3: "gate/zz/spawn.py" (qualified)',
+                'leftover .github/workflows/ci.yml:4: "gate.zz.spawn" (qualified)',
             ],
         )
         self.assertEqual(checked, [])
@@ -291,25 +291,25 @@ class MovedModuleBareName(unittest.TestCase):
     """Fix round F-PKG-PY: a moved module's bare name left in a scan-listed file is a leftover unless kept."""
 
     def refused(self, text: str, **lists: object) -> list[str]:
-        sources = {"gate/bench/gorun.py": "def go():\n    pass\n"}
-        moved = [{"from": "gate/bench/gorun.py", "to": "gate/bench/process_group.py"}]
+        sources = {"gate/zz/spawn.py": "def go():\n    pass\n"}
+        moved = [{"from": "gate/zz/spawn.py", "to": "gate/zz/process_group.py"}]
         return scan(sources, {"conf/ci.yml": text}, files=moved, **lists)[0]
 
     def test_left_in_a_scanned_file_is_refused(self) -> None:
-        got = self.refused("run: gorun\n", scan=["conf/ci.yml"])
-        self.assertEqual(got, ['leftover conf/ci.yml:1: "gorun" (string)'])
+        got = self.refused("run: spawn\n", scan=["conf/ci.yml"])
+        self.assertEqual(got, ['leftover conf/ci.yml:1: "spawn" (string)'])
 
     def test_left_in_a_file_not_scanned_is_equal(self) -> None:
-        self.assertEqual(self.refused("run: gorun\n"), [])
+        self.assertEqual(self.refused("run: spawn\n"), [])
 
     def test_kept_in_a_scanned_file_is_equal(self) -> None:
-        kept = {"file": "conf/ci.yml", "line": 1, "index": 0, "text": '"gorun"'}
-        self.assertEqual(self.refused('run: "gorun"\n', scan=["conf/ci.yml"], kept=[kept]), [])
+        kept = {"file": "conf/ci.yml", "line": 1, "index": 0, "text": '"spawn"'}
+        self.assertEqual(self.refused('run: "spawn"\n', scan=["conf/ci.yml"], kept=[kept]), [])
 
     def test_the_same_name_in_another_directory_is_no_rename(self) -> None:
-        sources = {"gate/bench/gorun.py": "def go():\n    pass\n"}
-        moved = [{"from": "gate/bench/gorun.py", "to": "gate/runner/gorun.py"}]
-        got = scan(sources, {"conf/ci.yml": "run: gorun\n"}, files=moved, scan=["conf/ci.yml"])
+        sources = {"gate/zz/spawn.py": "def go():\n    pass\n"}
+        moved = [{"from": "gate/zz/spawn.py", "to": "gate/yy/spawn.py"}]
+        got = scan(sources, {"conf/ci.yml": "run: spawn\n"}, files=moved, scan=["conf/ci.yml"])
         self.assertEqual(got, ([], []))
 
 

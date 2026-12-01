@@ -46,6 +46,9 @@ type side struct {
 	// file's after-side path to its before-side one.
 	movedImport func(string) string
 	movedFiles  map[string]string
+	// fileSet is the file set external's positions are in, set by compareRenamedSides: a later type check of this
+	// side (a net's mutant) parses into it, so no module file's position is an imported object's.
+	fileSet *token.FileSet
 }
 
 // verdict is the core's answer. Exit 2 when refused is non-empty, else 1 when differ is non-empty, else 0.
@@ -320,6 +323,7 @@ type renamedSides struct {
 // (scanAfterSide), which the adapter runs once the compare finds no difference. A move or a changed Go file the compare
 // cannot judge is refused first; then the before side is read as movedSide names it.
 func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) (verdict, renamedSides, error) {
+	before.fileSet, after.fileSet = fset, fset
 	others := judgeOtherFiles(before, after, m)
 	refused := append(moveRefusals(before, after, m), unbuiltRefusals(before, after, m)...)
 	if len(refused) > 0 {
@@ -340,6 +344,7 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	linkRefused, linked := linkRefusals(bc, ac, m, targets, spellings)
 	refused = append(refused, linkRefused...)
 	refused = append(refused, reflectiveRefusals(bc, before.module, m, targets)...)
+	refused = append(refused, directiveRefusals(bc, before, m, targets)...)
 	if len(m.goNames) > 0 && !goFileDiffers(before, after) {
 		refused = append(refused, nothingComparedRefusal)
 	}

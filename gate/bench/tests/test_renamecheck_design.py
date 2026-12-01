@@ -256,3 +256,71 @@ class ArgparseLiteralTest(unittest.TestCase):
             with self.subTest(arguments=arguments, prog=prog):
                 verdict = self.judged(arguments, prog)
                 self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+
+ZZ_WORK = "gate/zz/work.py"
+ZZ_TEST = "gate/zz/t.py"
+RUN_ROW_MAP = {
+    "schema": 1,
+    "commit": "refactor: names",
+    "py": [{"module": "gate.zz.work", "object": "run_row", "to": "start_row"}],
+}
+
+
+class UntestedNamesTest(unittest.TestCase):
+    """§6's names AUDIT-PY found built but untested, through renamecheck.compare."""
+
+    def test_vars_args_key_compared_in_test_is_refused(self) -> None:
+        cli = (
+            "import argparse\n\n\ndef parse():\n    p = argparse.ArgumentParser()\n"
+            '    p.add_argument("--dry")\n    return p.parse_args([])\n'
+        )
+        test = 'from gate.zz import cli, m\n\n\ndef test():\n    return vars(cli.parse())["dry"] == m.{f}()\n'
+        before = {"gate/zz/cli.py": cli, "gate/zz/m.py": "def dry():\n    return 1\n", ZZ_TEST: test.format(f="dry")}
+        after = {"gate/zz/cli.py": cli, "gate/zz/m.py": "def wet():\n    return 1\n", ZZ_TEST: test.format(f="wet")}
+        data = {"schema": 1, "commit": "refactor: names", "py": [{"module": "gate.zz.m", "object": "dry", "to": "wet"}]}
+        verdict = _compare(before, after, data)
+        message = 'py[0]: gate.zz.m:dry: "dry" is spelled in a string at gate/zz/t.py:5; list it in literals or kept'
+        self.assertEqual((verdict.refused, verdict.differ), ((message,), ()))
+
+    def test_checked_document_is_equal(self) -> None:
+        work = "def {f}():\n    return 1\n"
+        before = {ZZ_WORK: work.format(f="run_row"), "docs/zz/rec.md": "gate.zz.work.run_row\n"}
+        after = {ZZ_WORK: work.format(f="start_row"), "docs/zz/rec.md": "gate.zz.work.run_row\n"}
+        verdict = _compare(before, after, dict(RUN_ROW_MAP, checked=["docs/zz/rec.md"]))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+        # the positive witness: the unlisted twin is refused
+        unlisted = _compare(before, after, RUN_ROW_MAP)
+        self.assertEqual(unlisted.refused, ('leftover docs/zz/rec.md:1: "gate.zz.work.run_row" (qualified)',))
+
+    def test_module_level_rename_reached_through_imports_with_listed_patch_object_is_equal(self) -> None:
+        work = "def {f}():\n    return 1\n"
+        use = "from gate.zz import work\nfrom gate.zz.work import {f}\n\n\ndef use():\n    return work.{f}() + {f}()\n"
+        test = (
+            "from unittest import mock\n\nfrom gate.zz import work\n\n\ndef test():\n"
+            '    with mock.patch.object(work, "{f}"):\n        return work.{f}()\n'
+        )
+        sides = [
+            {ZZ_WORK: work.format(f=f), "gate/zz/use.py": use.format(f=f), ZZ_TEST: test.format(f=f)}
+            for f in ("run_row", "start_row")
+        ]
+        literal = {"file": ZZ_TEST, "line": 7, "from": '"run_row"', "to": '"start_row"'}
+        verdict = _compare(sides[0], sides[1], dict(RUN_ROW_MAP, literals=[literal]))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_stutter_module_name_kept_is_equal(self) -> None:
+        anchors = "def {f}():\n    return 1\n"
+        use = (
+            "import gate.zz.anchors\nfrom gate.zz import anchors\n\n\n"
+            "def use():\n    return anchors.{f}() + gate.zz.anchors.{f}()\n"
+        )
+        sides = [
+            {"gate/zz/anchors.py": anchors.format(f=f), "gate/zz/use.py": use.format(f=f)} for f in ("anchors", "check")
+        ]
+        data = {
+            "schema": 1,
+            "commit": "refactor: names",
+            "py": [{"module": "gate.zz.anchors", "object": "anchors", "to": "check"}],
+        }
+        verdict = _compare(sides[0], sides[1], data)
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))

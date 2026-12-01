@@ -296,7 +296,7 @@ def uses():
     return mutate_alias, mutate, tail, json, LIMIT
 """
 
-MODULES = {"gate/canary/sort.py": SHAPES, "gate/bench/mutate.py": "def tail():\n    pass\n"}
+MODULES = {"gate/zz/sort.py": SHAPES, "gate/bench/mutate.py": "def tail():\n    pass\n"}
 
 
 def _resolve(*entries: tuple[str, str, str]) -> tuple[list[tuple[int, renamecheck.Binding]], list[str]]:
@@ -315,146 +315,144 @@ class PyIndexTest(unittest.TestCase):
 
     def test_module_level_name_resolves(self) -> None:
         got, refused = _resolve(
-            ("gate.canary.sort", "LIMIT", "CAP"),
-            ("gate.canary.sort", "Box", "Crate"),
-            ("gate.canary.sort", "tail", "end"),
+            ("gate.zz.sort", "LIMIT", "CAP"),
+            ("gate.zz.sort", "Box", "Crate"),
+            ("gate.zz.sort", "tail", "end"),
         )
         self.assertEqual(refused, [])
         self.assertEqual(
             got,
             [
-                (0, renamecheck.Binding("gate.canary.sort", (), "LIMIT")),
-                (1, renamecheck.Binding("gate.canary.sort", (), "Box")),
-                (2, renamecheck.Binding("gate.canary.sort", (), "tail")),
+                (0, renamecheck.Binding("gate.zz.sort", (), "LIMIT")),
+                (1, renamecheck.Binding("gate.zz.sort", (), "Box")),
+                (2, renamecheck.Binding("gate.zz.sort", (), "tail")),
             ],
         )
 
     def test_class_member_and_instance_attribute_resolve(self) -> None:
         got, refused = _resolve(
-            ("gate.canary.sort", "Box.size", "width"),
-            ("gate.canary.sort", "Box.label", "name"),
-            ("gate.canary.sort", "Box.put", "store"),
-            ("gate.canary.sort", "Box.held", "kept"),
+            ("gate.zz.sort", "Box.size", "width"),
+            ("gate.zz.sort", "Box.label", "name"),
+            ("gate.zz.sort", "Box.put", "store"),
+            ("gate.zz.sort", "Box.held", "kept"),
         )
         self.assertEqual(refused, [])
         self.assertEqual(
             [b for _, b in got],
-            [renamecheck.Binding("gate.canary.sort", ("Box",), n) for n in ("size", "label", "put", "held")],
+            [renamecheck.Binding("gate.zz.sort", ("Box",), n) for n in ("size", "label", "put", "held")],
         )
 
     def test_nested_def_resolves(self) -> None:
         got, refused = _resolve(
-            ("gate.canary.sort", "outer.inner", "deeper"),
-            ("gate.canary.sort", "outer.Local", "Inner"),
-            ("gate.canary.sort", "Box.put#what", "item"),
+            ("gate.zz.sort", "outer.inner", "deeper"),
+            ("gate.zz.sort", "outer.Local", "Inner"),
+            ("gate.zz.sort", "Box.put#what", "item"),
         )
         self.assertEqual(refused, [])
         self.assertEqual(
             [b for _, b in got],
             [
-                renamecheck.Binding("gate.canary.sort", ("outer",), "inner"),
-                renamecheck.Binding("gate.canary.sort", ("outer",), "Local"),
-                renamecheck.Binding("gate.canary.sort", ("Box", "put"), "what", 0),
+                renamecheck.Binding("gate.zz.sort", ("outer",), "inner"),
+                renamecheck.Binding("gate.zz.sort", ("outer",), "Local"),
+                renamecheck.Binding("gate.zz.sort", ("Box", "put"), "what", 0),
             ],
         )
 
     def test_list_comprehension_local_is_the_functions_local_is_equal(self) -> None:
-        got, refused = _resolve(("gate.canary.sort", "comp#x", "n"))
+        got, refused = _resolve(("gate.zz.sort", "comp#x", "n"))
         self.assertEqual(refused, [])
-        self.assertEqual(got, [(0, renamecheck.Binding("gate.canary.sort", ("comp",), "x", 0))])
+        self.assertEqual(got, [(0, renamecheck.Binding("gate.zz.sort", ("comp",), "x", 0))])
 
     def test_generator_local_by_ordinal_is_equal(self) -> None:
-        got, refused = _resolve(("gate.canary.sort", "gen#x@2", "n"), ("gate.canary.sort", "twice#x@2", "m"))
+        got, refused = _resolve(("gate.zz.sort", "gen#x@2", "n"), ("gate.zz.sort", "twice#x@2", "m"))
         self.assertEqual(refused, [])
         self.assertEqual(
             [b for _, b in got],
             [
-                renamecheck.Binding("gate.canary.sort", ("gen",), "x", 1),
-                renamecheck.Binding("gate.canary.sort", ("twice",), "x", 2),
+                renamecheck.Binding("gate.zz.sort", ("gen",), "x", 1),
+                renamecheck.Binding("gate.zz.sort", ("twice",), "x", 2),
             ],
         )
 
     def test_ambiguous_generator_and_function_local_is_refused(self) -> None:
-        got, refused = _resolve(("gate.canary.sort", "gen#x", "n"))
+        got, refused = _resolve(("gate.zz.sort", "gen#x", "n"))
         self.assertEqual(got, [])
         self.assertEqual(refused, ["py[0]: gen#x names 2 objects; add @1 … @2"])
 
     def test_lambda_parameter_rename_is_refused(self) -> None:
-        got, refused = _resolve(("gate.canary.sort", "lam#x", "n"))
+        got, refused = _resolve(("gate.zz.sort", "lam#x", "n"))
         self.assertEqual(got, [])
         self.assertEqual(
             refused,
-            ["py[0]: gate.canary.sort:lam#x is a lambda parameter; lambda parameters are not renamed this sprint"],
+            ["py[0]: gate.zz.sort:lam#x is a lambda parameter; lambda parameters are not renamed this sprint"],
         )
 
     def test_lambda_parameter_by_ordinal_is_refused(self) -> None:
-        got, refused = _resolve(
-            ("gate.canary.sort", "lam_and_local#x@2", "n"), ("gate.canary.sort", "lam_and_local#x@1", "m")
-        )
-        self.assertEqual(got, [(1, renamecheck.Binding("gate.canary.sort", ("lam_and_local",), "x", 0))])
+        got, refused = _resolve(("gate.zz.sort", "lam_and_local#x@2", "n"), ("gate.zz.sort", "lam_and_local#x@1", "m"))
+        self.assertEqual(got, [(1, renamecheck.Binding("gate.zz.sort", ("lam_and_local",), "x", 0))])
         self.assertEqual(
             refused,
             [
-                "py[0]: gate.canary.sort:lam_and_local#x@2 is a lambda parameter; lambda parameters are not renamed "
+                "py[0]: gate.zz.sort:lam_and_local#x@2 is a lambda parameter; lambda parameters are not renamed "
                 "this sprint"
             ],
         )
 
     def test_no_such_object_is_refused(self) -> None:
         got, refused = _resolve(
-            ("gate.canary.sort", "Missing", "Found"),
-            ("gate.canary.sort", "Box.missing", "found"),
-            ("gate.canary.sort", "comp#missing", "found"),
-            ("gate.canary.sort", "gen#x@3", "n"),
-            ("gate.canary.sort", "outer#inner", "deeper"),
+            ("gate.zz.sort", "Missing", "Found"),
+            ("gate.zz.sort", "Box.missing", "found"),
+            ("gate.zz.sort", "comp#missing", "found"),
+            ("gate.zz.sort", "gen#x@3", "n"),
+            ("gate.zz.sort", "outer#inner", "deeper"),
             ("gate.missing", "name", "other"),
         )
         self.assertEqual(got, [])
         self.assertEqual(
             refused,
             [
-                "py[0]: gate.canary.sort has no object Missing",
-                "py[1]: gate.canary.sort has no object Box.missing",
-                "py[2]: gate.canary.sort has no object comp#missing",
-                "py[3]: gate.canary.sort has no object gen#x@3",
-                "py[4]: gate.canary.sort has no object outer#inner",
+                "py[0]: gate.zz.sort has no object Missing",
+                "py[1]: gate.zz.sort has no object Box.missing",
+                "py[2]: gate.zz.sort has no object comp#missing",
+                "py[3]: gate.zz.sort has no object gen#x@3",
+                "py[4]: gate.zz.sort has no object outer#inner",
                 "py[5]: gate.missing has no object name",
             ],
         )
 
     def test_module_renaming_row_with_after_module_name_is_refused(self) -> None:
-        # G5-28's shape: gate/canary/sort.py moves to triage.py; the entry names the after-side module.
-        got, refused = _resolve(("gate.canary.triage", "Box", "Crate"))
+        # G5-28's shape: gate/zz/sort.py moves to triage.py; the entry names the after-side module.
+        got, refused = _resolve(("gate.zz.triage", "Box", "Crate"))
         self.assertEqual(got, [])
-        self.assertEqual(refused, ["py[0]: gate.canary.triage has no object Box"])
+        self.assertEqual(refused, ["py[0]: gate.zz.triage has no object Box"])
 
     def test_module_renaming_row_uses_before_module_name_is_equal(self) -> None:
-        got, refused = _resolve(("gate.canary.sort", "Box", "Crate"))
+        got, refused = _resolve(("gate.zz.sort", "Box", "Crate"))
         self.assertEqual(refused, [])
-        self.assertEqual(got, [(0, renamecheck.Binding("gate.canary.sort", (), "Box"))])
+        self.assertEqual(got, [(0, renamecheck.Binding("gate.zz.sort", (), "Box"))])
 
     def test_keys_count_new_spellings(self) -> None:
         index = renamecheck.index_modules(MODULES)
-        twice_g = renamecheck.Binding("gate.canary.sort", ("twice",), "x", 1)
-        twice_h = renamecheck.Binding("gate.canary.sort", ("twice",), "x", 2)
-        put_what = renamecheck.Binding("gate.canary.sort", ("Box", "put"), "what", 0)
-        box = renamecheck.Binding("gate.canary.sort", (), "Box")
-        put = renamecheck.Binding("gate.canary.sort", ("Box",), "put")
+        twice_g = renamecheck.Binding("gate.zz.sort", ("twice",), "x", 1)
+        twice_h = renamecheck.Binding("gate.zz.sort", ("twice",), "x", 2)
+        put_what = renamecheck.Binding("gate.zz.sort", ("Box", "put"), "what", 0)
+        box = renamecheck.Binding("gate.zz.sort", (), "Box")
+        put = renamecheck.Binding("gate.zz.sort", ("Box",), "put")
         # The after side: no spellings; each generator is its own binding scope of x.
-        self.assertEqual(renamecheck.binding_key(index, twice_g, {}), "gate.canary.sort:twice#x@1")
-        self.assertEqual(renamecheck.binding_key(index, twice_h, {}), "gate.canary.sort:twice#x@2")
-        self.assertEqual(renamecheck.binding_key(index, box, {}), "gate.canary.sort:Box")
-        self.assertEqual(renamecheck.binding_key(index, put, {}), "gate.canary.sort:Box.put")
-        self.assertEqual(renamecheck.binding_key(index, put_what, {}), "gate.canary.sort:Box.put#what@1")
+        self.assertEqual(renamecheck.binding_key(index, twice_g, {}), "gate.zz.sort:twice#x@1")
+        self.assertEqual(renamecheck.binding_key(index, twice_h, {}), "gate.zz.sort:twice#x@2")
+        self.assertEqual(renamecheck.binding_key(index, box, {}), "gate.zz.sort:Box")
+        self.assertEqual(renamecheck.binding_key(index, put, {}), "gate.zz.sort:Box.put")
+        self.assertEqual(renamecheck.binding_key(index, put_what, {}), "gate.zz.sort:Box.put#what@1")
         # The first generator's x renamed to y: the second is now the first binding scope of x.
         spellings = {twice_g: "y", box: "Crate", put: "store"}
-        self.assertEqual(renamecheck.binding_key(index, twice_g, spellings), "gate.canary.sort:twice#y@1")
-        self.assertEqual(renamecheck.binding_key(index, twice_h, spellings), "gate.canary.sort:twice#x@1")
-        self.assertEqual(renamecheck.binding_key(index, put_what, spellings), "gate.canary.sort:Crate.store#what@1")
-        self.assertEqual(renamecheck.binding_key(index, put, spellings), "gate.canary.sort:Crate.store")
+        self.assertEqual(renamecheck.binding_key(index, twice_g, spellings), "gate.zz.sort:twice#y@1")
+        self.assertEqual(renamecheck.binding_key(index, twice_h, spellings), "gate.zz.sort:twice#x@1")
+        self.assertEqual(renamecheck.binding_key(index, put_what, spellings), "gate.zz.sort:Crate.store#what@1")
+        self.assertEqual(renamecheck.binding_key(index, put, spellings), "gate.zz.sort:Crate.store")
 
 
-REFS_MODULE = "gate.canary.refs"
+REFS_MODULE = "gate.zz.refs"
 
 
 def _line_of(source: str, text: str) -> int:
@@ -465,7 +463,7 @@ def _line_of(source: str, text: str) -> int:
 def _references_on(source: str, text: str, module: str = REFS_MODULE) -> list[tuple[str, object]]:
     """Each resolved Name or Attribute on the first line containing text, as (its source, its target), in source
     order (a Name before the Attribute that starts with it)."""
-    sources = {**MODULES, "gate/canary/refs.py": source} if module == REFS_MODULE else MODULES
+    sources = {**MODULES, "gate/zz/refs.py": source} if module == REFS_MODULE else MODULES
     index = renamecheck.index_modules(sources)
     found = renamecheck.references(index, module)
     line = _line_of(source, text)
@@ -490,7 +488,7 @@ class PyReferencesTest(unittest.TestCase):
     module-qualified attribute through its import (§3.4 step 1)."""
 
     def test_import_binds_repo_module_and_object(self) -> None:
-        got = _references_on(SHAPES, "return mutate_alias, mutate, tail, json, LIMIT", "gate.canary.sort")
+        got = _references_on(SHAPES, "return mutate_alias, mutate, tail, json, LIMIT", "gate.zz.sort")
         self.assertEqual(
             got,
             [
@@ -498,7 +496,7 @@ class PyReferencesTest(unittest.TestCase):
                 ("mutate", MUTATE),
                 ("tail", MUTATE_TAIL),
                 ("json", renamecheck.Unresolved("json", "external")),
-                ("LIMIT", renamecheck.Binding("gate.canary.sort", (), "LIMIT")),
+                ("LIMIT", renamecheck.Binding("gate.zz.sort", (), "LIMIT")),
             ],
         )
         source = "import gate.bench.mutate\n\n\ndef use():\n    return gate\n"
@@ -694,7 +692,7 @@ class PyReferencesTest(unittest.TestCase):
             "    total = 1\n"
             "    return total\n"
         )
-        index = renamecheck.index_modules({**MODULES, "gate/canary/refs.py": source})
+        index = renamecheck.index_modules({**MODULES, "gate/zz/refs.py": source})
         rmap = _py_map((REFS_MODULE, "Box.x#value", "v"), (REFS_MODULE, "once#total", "t"))
         got, refused = renamecheck.resolve_entries(index, rmap)
         self.assertEqual(got, [])

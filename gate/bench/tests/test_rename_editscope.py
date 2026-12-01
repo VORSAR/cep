@@ -8,8 +8,8 @@ import unittest
 
 from gate.bench import rename_scan, renamecheck
 
-SMELLS = "gate/bench/smells.py"
-KEY_ENTRY = {"module": "gate.bench.smells", "object": "key", "to": "finding_key"}
+SMELLS = "gate/zz/lint.py"
+KEY_ENTRY = {"module": "gate.zz.lint", "object": "key", "to": "finding_key"}
 # key is scoped: other.py declares a parameter key and reads it, two identifier tokens of another object.
 SCOPED_SOURCES = {SMELLS: "def key():\n    pass\n", "gate/bench/other.py": "def f(key):\n    return key\n"}
 DISTINCTIVE_SOURCES = {SMELLS: "def key():\n    pass\n"}
@@ -64,9 +64,9 @@ class LiteralsOutsideTheScan(unittest.TestCase):
         self.assertEqual(scan(DISTINCTIVE_SOURCES, sides, after, **lists), [])
 
     def test_a_qualified_dotted_spelling_in_from_is_a_rename(self) -> None:
-        sides = {WORKFLOW: "steps:\n  run: gate.bench.smells.key\n"}
-        after = {WORKFLOW: "steps:\n  run: gate.bench.smells.finding_key\n"}
-        literal = {"file": WORKFLOW, "line": 2, "from": "gate.bench.smells.key", "to": "gate.bench.smells.finding_key"}
+        sides = {WORKFLOW: "steps:\n  run: gate.zz.lint.key\n"}
+        after = {WORKFLOW: "steps:\n  run: gate.zz.lint.finding_key\n"}
+        literal = {"file": WORKFLOW, "line": 2, "from": "gate.zz.lint.key", "to": "gate.zz.lint.finding_key"}
         self.assertEqual(scan(SCOPED_SOURCES, sides, after, py=[KEY_ENTRY], literals=[literal]), [])
 
 
@@ -129,8 +129,8 @@ class PythonLiteralsOutsideTheStringScan(unittest.TestCase):
         self.assertEqual(
             scan(sources, sources, after, py=[KEY_ENTRY], literals=[literal]),
             [
-                'literals[0]: gate/bench/smells.py:2: "key" → "finding_key" is outside the leftover scan of key'
-                " (not qualified, not distinctive, gate/bench/smells.py not in its fixed set)"
+                'literals[0]: gate/zz/lint.py:2: "key" → "finding_key" is outside the leftover scan of key'
+                " (not qualified, not distinctive, gate/zz/lint.py not in its fixed set)"
             ],
         )
 
@@ -141,7 +141,7 @@ class PythonLiteralsOutsideTheStringScan(unittest.TestCase):
         self.assertEqual(scan(sources, sources, after, py=[KEY_ENTRY], literals=[literal]), [])
 
     def test_the_same_string_in_a_module_that_uses_the_declaring_one_is_a_rename(self) -> None:
-        sources = {**SCOPED_SOURCES, LABELS: 'from gate.bench import smells\nNAME = "key"\nsmells.key()\n'}
+        sources = {**SCOPED_SOURCES, LABELS: 'from gate.zz import lint\nNAME = "key"\nlint.key()\n'}
         literal = {**KEY_STRING_LITERAL, "line": 2}
         after = renamed_after({LABELS: sources[LABELS]}, '"key"', '"finding_key"')
         self.assertEqual(scan(sources, sources, after, py=[KEY_ENTRY], literals=[literal]), [])
@@ -152,20 +152,20 @@ class PythonLiteralsOutsideTheStringScan(unittest.TestCase):
         self.assertEqual(scan(sources, sources, after, py=[KEY_ENTRY], literals=[KEY_STRING_LITERAL]), [])
 
     def test_a_qualified_dotted_string_in_from_is_a_rename(self) -> None:
-        sources = {**SCOPED_SOURCES, LABELS: 'NAME = "gate.bench.smells.key"\n'}
+        sources = {**SCOPED_SOURCES, LABELS: 'NAME = "gate.zz.lint.key"\n'}
         literal = {
             "file": LABELS,
             "line": 1,
-            "from": '"gate.bench.smells.key"',
-            "to": '"gate.bench.smells.finding_key"',
+            "from": '"gate.zz.lint.key"',
+            "to": '"gate.zz.lint.finding_key"',
         }
-        after = renamed_after({LABELS: sources[LABELS]}, "smells.key", "smells.finding_key")
+        after = renamed_after({LABELS: sources[LABELS]}, "lint.key", "lint.finding_key")
         self.assertEqual(scan(sources, sources, after, py=[KEY_ENTRY], literals=[literal]), [])
 
 
-GORUN = "gate/bench/gorun.py"
-PROCESS_GROUP = "gate/bench/process_group.py"
-TEST_GORUN = "gate/bench/tests/test_gorun.py"
+GORUN = "gate/zz/spawn.py"
+PROCESS_GROUP = "gate/zz/process_group.py"
+TEST_GORUN = "gate/zz/tests/test_spawn.py"
 GORUN_MOVE = {"from": GORUN, "to": PROCESS_GROUP}
 
 
@@ -174,9 +174,9 @@ class MovedPythonModuleBareName(unittest.TestCase):
 
     def edit_scope(self, literal: dict[str, object], *scanned: str) -> list[str]:
         sources = {
-            GORUN: 'def go():\n    return "gorun-"\n',
-            TEST_GORUN: 'CODE = "import gorun"\n',
-            WORKFLOW: "steps:\n  run: gorun\n",
+            GORUN: 'def go():\n    return "spawn-"\n',
+            TEST_GORUN: 'CODE = "import spawn"\n',
+            WORKFLOW: "steps:\n  run: spawn\n",
         }
         after = {WORKFLOW: "steps:\n  run: process_group\n"}
         lists: dict[str, object] = {"files": [GORUN_MOVE], "literals": [literal]}
@@ -185,33 +185,33 @@ class MovedPythonModuleBareName(unittest.TestCase):
         return scan(sources, sources, after, **lists)
 
     def test_a_python_string_of_a_scanned_file_is_a_rename(self) -> None:
-        literal = {"file": TEST_GORUN, "line": 1, "from": "import gorun", "to": "import process_group"}
+        literal = {"file": TEST_GORUN, "line": 1, "from": "import spawn", "to": "import process_group"}
         self.assertEqual(self.edit_scope(literal, TEST_GORUN), [])
 
     def test_a_python_string_of_a_file_not_scanned_is_refused(self) -> None:
-        literal = {"file": TEST_GORUN, "line": 1, "from": "import gorun", "to": "import process_group"}
+        literal = {"file": TEST_GORUN, "line": 1, "from": "import spawn", "to": "import process_group"}
         self.assertEqual(
             self.edit_scope(literal, WORKFLOW),
             [
-                'literals[0]: gate/bench/tests/test_gorun.py:1: "gorun" → "process_group" is outside the leftover scan'
-                " of gorun (not qualified, not distinctive, gate/bench/tests/test_gorun.py not in its fixed set)"
+                'literals[0]: gate/zz/tests/test_spawn.py:1: "spawn" → "process_group" is outside the leftover scan'
+                " of spawn (not qualified, not distinctive, gate/zz/tests/test_spawn.py not in its fixed set)"
             ],
         )
 
     def test_a_string_of_the_moved_module_itself_scanned_by_its_new_path_is_a_rename(self) -> None:
-        literal = {"file": PROCESS_GROUP, "line": 2, "from": '"gorun-"', "to": '"process_group-"'}
+        literal = {"file": PROCESS_GROUP, "line": 2, "from": '"spawn-"', "to": '"process_group-"'}
         self.assertEqual(self.edit_scope(literal, PROCESS_GROUP), [])
 
     def test_a_line_of_a_scanned_yaml_file_is_a_rename(self) -> None:
-        literal = {"file": WORKFLOW, "line": 2, "from": "gorun", "to": "process_group"}
+        literal = {"file": WORKFLOW, "line": 2, "from": "spawn", "to": "process_group"}
         self.assertEqual(self.edit_scope(literal, WORKFLOW), [])
 
     def test_a_line_of_a_yaml_file_not_scanned_is_refused(self) -> None:
-        literal = {"file": WORKFLOW, "line": 2, "from": "gorun", "to": "process_group"}
+        literal = {"file": WORKFLOW, "line": 2, "from": "spawn", "to": "process_group"}
         self.assertEqual(
             self.edit_scope(literal),
             [
-                'literals[0]: conf/cache.yml:2: "gorun" → "process_group" is outside the leftover scan of gorun'
+                'literals[0]: conf/cache.yml:2: "spawn" → "process_group" is outside the leftover scan of spawn'
                 " (not qualified, not distinctive, conf/cache.yml not in its fixed set)"
             ],
         )

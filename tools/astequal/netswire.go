@@ -108,9 +108,11 @@ func mutantTypeCheckRefusal(netID, sideName string) string {
 }
 
 // renamedMutantComparer is tie 2 for one commit: each side with the net's mutated files swapped in, both
-// type-checked on one new file set, then the rename compare (§2.3) under the same map, the listed Go literals
-// applied, the before side read as movedSide names it; the first differing key is the difference. A Python net (one
-// language per map) or a mutant that does not type-check at a side is refused.
+// type-checked on the compare's file set (side.fileSet: the external importer's positions are in it, and on a new
+// one an imported object's position can fall in a module file and read as a module object), then the rename
+// compare (§2.3) under the same map, the listed Go literals applied, the before side read as movedSide names it;
+// the first differing key is the difference. A Python net (one language per map) or a mutant that does not
+// type-check at a side is refused.
 func renamedMutantComparer(before, after side, m *renameMap) netsMutantComparer {
 	return func(netID string, beforeMutant, afterMutant map[string][]byte) (difference, refusal string) {
 		mutated := slices.Concat(slices.Collect(maps.Keys(beforeMutant)), slices.Collect(maps.Keys(afterMutant)))
@@ -118,7 +120,10 @@ func renamedMutantComparer(before, after side, m *renameMap) netsMutantComparer 
 			return "", pythonNetRefusal(netID)
 		}
 		mutantBefore, mutantAfter := movedSide(withMutant(before, beforeMutant), m), withMutant(after, afterMutant)
-		fset := token.NewFileSet()
+		fset := before.fileSet
+		if fset == nil {
+			fset = token.NewFileSet()
+		}
 		bc, err := checkSide(mutantBefore, fset)
 		if err != nil {
 			return "", mutantTypeCheckRefusal(netID, "before")
