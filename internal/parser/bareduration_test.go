@@ -1,6 +1,6 @@
 package parser
 
-// bareDuration's net (S1.1c-6 design Q.3): the first number standing alone in a duration slot — after bounded,
+// bareDurationIndex's net (S1.1c-6 design Q.3): the first number standing alone in a duration slot — after bounded,
 // after idle after, inside delay( — from the given index to the statement's end, or -1.
 
 import "testing"
@@ -34,8 +34,8 @@ func TestBareDurationFindsTheFirstUnitlessNumber(t *testing.T) {
 			if err != nil {
 				t.Fatalf("lexAll(%q): %v", r.src, err)
 			}
-			if got := bareDuration(toks, r.at); got != r.want {
-				t.Errorf("bareDuration(%q, %d) = %d; want %d", r.src, r.at, got, r.want)
+			if got := bareDurationIndex(toks, r.at); got != r.want {
+				t.Errorf("bareDurationIndex(%q, %d) = %d; want %d", r.src, r.at, got, r.want)
 			}
 		})
 	}

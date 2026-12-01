@@ -117,7 +117,7 @@ func TestBreakitBacktickInfoStringIsNotAFence(t *testing.T) {
 	}
 }
 
-// BK-S4: F3's forward scan (bareDuration) reports a later bare number in the statement in place of the error
+// BK-S4: F3's forward scan (bareDurationIndex) reports a later bare number in the statement in place of the error
 // participle actually stopped at. A stream with a missing comma is E-SYN-001 at the attribute after it; the same
 // stream with a bare `bounded 1` later in the statement is E-DUR-001 at the 1, so the first mistake is never named
 // and the position jumps past it (decision 3 of "S1.1c-3's design, after the reviews" fixed the bare number where

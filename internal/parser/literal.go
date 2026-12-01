@@ -114,7 +114,7 @@ func (l *lowerer) number(text string, pos Position) model.Literal {
 	return model.Literal{Kind: model.LitInt, Int: i}
 }
 
-var units = map[string]int64{"ms": 1, "sec": 1000, "min": 60_000, "hour": 3_600_000, "day": 86_400_000,
+var unitMillis = map[string]int64{"ms": 1, "sec": 1000, "min": 60_000, "hour": 3_600_000, "day": 86_400_000,
 	"week": 604_800_000}
 
 // unitRank orders the units from small to large: a duration's units are strictly descending (SPEC §2.4).
@@ -143,11 +143,11 @@ func (l *lowerer) duration(d *Duration) int64 {
 		} else {
 			prev = r
 		}
-		if count > (math.MaxInt64-total)/units[p.Unit] {
+		if count > (math.MaxInt64-total)/unitMillis[p.Unit] {
 			l.fail("E-DUR-002", at, "%s is too long", text)
 			return 0
 		}
-		total += count * units[p.Unit]
+		total += count * unitMillis[p.Unit]
 	}
 	return total
 }
