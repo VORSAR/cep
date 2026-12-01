@@ -31,7 +31,7 @@ from gate.toolchain import manifest, vulndb_fetch
 
 WAIVERS = "tools/allowlists/vulns.json"
 COVERED = 6  # go.mod, go.sum, gate/proofs/go.mod, gate/proofs/go.sum, the register, the waivers (design §2.5)
-VULNDB = "vulndb"
+VULNDB_WAIVER_TARGET = "vulndb"
 ANY_EXIT = range(-255, 256)  # `go version -m`'s exit code is judged by build_info, never raised
 PAIR = re.compile(r"(GO-[0-9]{4}-[0-9]{4,}) (\S+)", re.ASCII)
 # The faults the `vulndb` waiver may silence: the copy's availability and age, never its integrity (review DA-B3).
@@ -45,11 +45,12 @@ AVAILABILITY = (
 NOT_READ = (
     "not read: ruff, CPython (outside the Go database); build tags beyond linux/amd64 and darwin/arm64, CGO_ENABLED=1"
 )
-BINARY = frozenset({"stdlib"})  # a declared binary's pseudo-modules: its build never runs the go command (§6)
+# a declared binary's pseudo-modules: its build never runs the go command (§6)
+BINARY_PSEUDO_MODULES = frozenset({"stdlib"})
 
 
 @dataclass
-class Copy:
+class VulndbCopy:
     """What the copy gave: the zip (None when no zip could be read), its stamp, its faults and notes."""
 
     root: str
@@ -98,9 +99,9 @@ def _parsed(data: bytes | None) -> object:
         return None
 
 
-def open_copy(root: str, now: datetime) -> Copy:
+def open_copy(root: str, now: datetime) -> VulndbCopy:
     """The zip read once, its stamp and fetch-error.txt, and check_db's faults; every fault one line."""
-    copy = Copy(root)
+    copy = VulndbCopy(root)
     path = os.path.join(root, vulndb_fetch.ZIP)
     body: bytes | None = None
     try:
@@ -147,7 +148,7 @@ def open_copy(root: str, now: datetime) -> Copy:
     return copy
 
 
-def entries_of(copy: Copy) -> tuple[list[dict], bool]:
+def entries_of(copy: VulndbCopy) -> tuple[list[dict], bool]:
     """The entries index/vulns.json lists, and whether both indexes parsed and every listed entry was read."""
     try:
         index = _parsed(copy.read(vulndb.VULNS_JSON))
@@ -185,7 +186,7 @@ def waivers(lst: allowlists.AllowList, today: date) -> tuple[dict[str, Waiver], 
     live: dict[str, Waiver] = {}
     faults: list[str] = []
     for e in lst.entries:
-        if e.target != VULNDB and PAIR.fullmatch(e.target) is None:
+        if e.target != VULNDB_WAIVER_TARGET and PAIR.fullmatch(e.target) is None:
             faults.append(f'vulns: {e.target}: not "<id> <module>" or "vulndb"')
             continue
         expiry = allowlists._day(e.expiry)
@@ -278,7 +279,7 @@ def binary_findings(
     tool: str, info: BuildInfo, entries: list[dict]
 ) -> tuple[list[tuple[str, vulndb.Finding]], list[tuple[str, str, str]]]:
     """The findings of one declared binary, each with its `<id> <tool>` pair, judged against stdlib only (§6)."""
-    found, faults = vulndb.findings(info.deps, frozenset(), info.go_version, entries, pseudo=BINARY)
+    found, faults = vulndb.findings(info.deps, frozenset(), info.go_version, entries, pseudo=BINARY_PSEUDO_MODULES)
     named = [(entry_id, tool, f"{text} (in {tool})") for entry_id, _, text in faults]
     return [(f"{f.id} {tool}", f) for f in found], sorted(set(named), key=lambda f: (f[0], f[2]))
 
@@ -307,7 +308,7 @@ def binaries(tools: list[manifest.Tool], cache: str) -> list[Binary]:
     return sorted(found, key=lambda b: b.tool.name)
 
 
-def _day(text: object) -> str:
+def _format_day(text: object) -> str:
     moment = vulndb._time(text)
     return vulndb._utc_day(moment).isoformat() if moment is not None else "?"
 
@@ -356,9 +357,9 @@ def scan(
     notes += copy.notes
     silenced_copy: list[str] = []
     for fault in copy.faults:
-        if VULNDB in live and fault.startswith(AVAILABILITY):
+        if VULNDB_WAIVER_TARGET in live and fault.startswith(AVAILABILITY):
             silenced_copy.append(fault)
-            used.add(VULNDB)
+            used.add(VULNDB_WAIVER_TARGET)
         else:
             faults.append(fault)
 
@@ -416,18 +417,18 @@ def scan(
         else:
             faults.append(text)
     for target in sorted(set(live) - used):
-        if target == VULNDB or complete:
+        if target == VULNDB_WAIVER_TARGET or complete:
             faults.append(f"vulns: {target} matches nothing: remove it")
 
     if copy.zip is None and silenced_copy and not faults:
-        w = live[VULNDB]
+        w = live[VULNDB_WAIVER_TARGET]
         lines.append(f"vulns: not scanned: {'; '.join(silenced_copy)}; exempted by vulndb until {w.expiry} ({w.issue})")
     if copy.zip is not None and loaded is not None:
         stamp = copy.stamp if isinstance(copy.stamp, dict) else {}
         db = _parsed(copy.cache.get(vulndb.DB_JSON))
         lines.append(
-            f"vulns: vulndb {_day(db.get('modified') if isinstance(db, dict) else None)} (fetched"
-            f" {_day(stamp.get('fetched'))}, {copy.root}), {len(entries)} entries; {len(loaded.modules)} modules"
+            f"vulns: vulndb {_format_day(db.get('modified') if isinstance(db, dict) else None)} (fetched"
+            f" {_format_day(stamp.get('fetched'))}, {copy.root}), {len(entries)} entries; {len(loaded.modules)} modules"
             f" ({sum(1 for m in loaded.modules if m.built)} built); stdlib and toolchain at {loaded.go_version}"
         )
     if scanned:

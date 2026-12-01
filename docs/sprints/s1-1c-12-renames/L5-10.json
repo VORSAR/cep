@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the vulns row's BINARY_PSEUDO_MODULES, VulndbCopy, _format_day and VULNDB_WAIVER_TARGET (G5-61, G5-85)",
+  "py": [
+    {
+      "module": "gate.runner.rows.vulns",
+      "object": "BINARY",
+      "to": "BINARY_PSEUDO_MODULES"
+    },
+    {
+      "module": "gate.runner.rows.vulns",
+      "object": "Copy",
+      "to": "VulndbCopy"
+    },
+    {
+      "module": "gate.runner.rows.vulns",
+      "object": "_day",
+      "to": "_format_day"
+    },
+    {
+      "module": "gate.runner.rows.vulns",
+      "object": "VULNDB",
+      "to": "VULNDB_WAIVER_TARGET"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-a1a.md"
+  ]
+}

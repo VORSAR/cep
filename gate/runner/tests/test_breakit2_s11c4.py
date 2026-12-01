@@ -30,14 +30,14 @@ def bomb() -> bytes:
 
 class BreakIt2(unittest.TestCase):
     def test_bk2_3_the_entries_read_never_hold_every_member_in_memory_at_once(self):
-        # Red today: rows/vulns.py Copy.read caches every member's decompressed bytes for the whole scan (Copy.cache),
-        # and nothing bounds their sum: MEMBER_CAP bounds one member, FETCH_CAP the compressed zip. Deflate packs
-        # 4 MiB of whitespace into about 4 KiB, so a 64 MiB zip can list some 16,000 such entries, tens of GiB held at
-        # once, and the row dies by the kernel's OOM kill with no named line. Here 24 entries: the peak is the sum
-        # (about 96 MiB), not one member.
+        # Red today: rows/vulns.py VulndbCopy.read caches every member's decompressed bytes for the whole scan
+        # (VulndbCopy.cache), and nothing bounds their sum: MEMBER_CAP bounds one member, FETCH_CAP the compressed zip.
+        # Deflate packs 4 MiB of whitespace into about 4 KiB, so a 64 MiB zip can list some 16,000 such entries, tens of
+        # GiB held at once, and the row dies by the kernel's OOM kill with no named line. Here 24 entries: the peak is
+        # the sum (about 96 MiB), not one member.
         data = bomb()
         self.assertLess(len(data), 1 << 20)
-        copy = vulns.Copy("/nonexistent", zip=zipfile.ZipFile(io.BytesIO(data)))
+        copy = vulns.VulndbCopy("/nonexistent", zip=zipfile.ZipFile(io.BytesIO(data)))
         tracemalloc.start()
         try:
             entries, complete = vulns.entries_of(copy)
