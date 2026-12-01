@@ -21,7 +21,8 @@ const driversDir = "gate/proofs/drivers/"
 // patch), whose pkg is that directory, or any of whose named files holds a reference to the object; (ii) every
 // file of drivers under gate/proofs/drivers/ that spells, inside a string, a path in that directory or the
 // package's import path; the map's scan paths; and the files that reference the object at the before side with
-// the declaring package's files, or, for a #local, only its enclosing declaration's file.
+// the declaring package's files, or, for a #local, only its enclosing declaration's file. The before side is the one
+// movedSide names; the nets and drivers spell the unmoved paths.
 func leftoverFixedSet(before *checkedSide, tg target, nets []byte, drivers map[string][]byte,
 	m *renameMap) map[string]bool {
 	declared := before.fset.Position(tg.obj.Pos()).Filename
@@ -38,11 +39,14 @@ func leftoverFixedSet(before *checkedSide, tg target, nets []byte, drivers map[s
 			}
 		}
 	}
-	maps.Copy(fixed, netsPlantingInto(nets, dir, referencing))
+	maps.Copy(fixed, netsPlantingInto(nets, dir, referencing, m))
 	importPath := strings.TrimSuffix(tg.obj.Pkg().Path(), "_test")
+	if below, ok := strings.CutSuffix(importPath, "/"+dir); ok {
+		importPath = below + "/" + unmovedDirectory(dir, m)
+	}
 	for name, body := range drivers {
 		if strings.HasPrefix(name, driversDir) && slices.ContainsFunc(driverStrings(name, body), func(s string) bool {
-			return namesPackage(s, dir, importPath, before.files)
+			return namesPackage(s, dir, importPath, before.files, m)
 		}) {
 			fixed[name] = true
 		}
@@ -60,13 +64,15 @@ func scanList(m *renameMap) map[string]bool {
 }
 
 // netsPlantingInto keys "gate/nets.json#<id>" each net whose mutation names a path in dir, whose pkg is dir, or
-// any of whose named files is referencing.
-func netsPlantingInto(nets []byte, dir string, referencing map[string]bool) map[string]bool {
+// any of whose named files is referencing. The nets are the before side's, so each path is read under the moves.
+func netsPlantingInto(nets []byte, dir string, referencing map[string]bool, m *renameMap) map[string]bool {
 	planting := map[string]bool{}
 	for _, net := range netObjects(nets) {
 		paths := netPaths(net)
-		inDir := slices.ContainsFunc(paths, func(p string) bool { return path.Dir(p) == dir || referencing[p] })
-		if inDir || net.has("pkg") && path.Clean(net.stringAt("pkg")) == dir {
+		inDir := slices.ContainsFunc(paths, func(p string) bool {
+			return path.Dir(movedPath(p, m)) == dir || referencing[movedPath(p, m)]
+		})
+		if inDir || net.has("pkg") && movedPath(path.Clean(net.stringAt("pkg")), m) == dir {
 			planting[netsFile+"#"+net.stringAt("id")] = true
 		}
 	}
@@ -143,9 +149,9 @@ func driverStrings(name string, body []byte) []string {
 
 // namesPackage reports whether a driver's string names the package: the directory itself, a path directly in it
 // (in the root directory only a file the before side type-checks, so a bare word is no path), or the import path as
-// a whole word not followed by '/' (a subpackage).
-func namesPackage(s, dir, importPath string, files map[string]*ast.File) bool {
-	clean := path.Clean(s)
+// a whole word not followed by '/' (a subpackage). The string spells unmoved paths.
+func namesPackage(s, dir, importPath string, files map[string]*ast.File, m *renameMap) bool {
+	clean := movedPath(path.Clean(s), m)
 	if clean == dir || path.Dir(clean) == dir && (dir != "." || files[clean] != nil) {
 		return true
 	}
