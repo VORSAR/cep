@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): vulndb.findings' go_tag (G5-64)",
+  "py": [
+    {
+      "module": "gate.runner.vulndb",
+      "object": "findings#go_version",
+      "to": "go_tag"
+    }
+  ]
+}
