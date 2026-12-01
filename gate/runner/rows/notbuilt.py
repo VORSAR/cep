@@ -45,8 +45,8 @@ def check() -> tuple[bool, list[str]]:
 
 def main(argv: list[str]) -> int:
     rows.start()
-    read_list, failures = check()
-    if read_list:
+    list_was_read, failures = check()
+    if list_was_read:
         rows.covered(1)
     return rows.finish([f"notbuilt: {line}" for line in failures])
 
