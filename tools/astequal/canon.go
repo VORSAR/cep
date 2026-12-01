@@ -176,6 +176,7 @@ func (side *sideState) parsed(name string, fset *token.FileSet, file *ast.File, 
 		counters = &contextCounters{}
 		side.countersByContext[ctx] = counters
 	}
+	outputs := exampleOutputs(name, file)
 	stripComments(file)
 	foldStrings(file)
 	var items []keyedDecl
@@ -185,7 +186,7 @@ func (side *sideState) parsed(name string, fset *token.FileSet, file *ast.File, 
 	isKeyed := func(key string) bool { _, keyed := side.out[key]; return keyed }
 	prev := token.NoPos
 	for _, it := range items {
-		text := directivesBefore(directives, prev, it.pos) + it.text
+		text := directivesBefore(directives, prev, it.pos) + outputs[it.pos] + it.text
 		prev = it.pos
 		if it.isImport {
 			side.addImport(ctx+": "+it.key, text)
