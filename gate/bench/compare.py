@@ -201,7 +201,7 @@ def _alloc_verdict(before: Allocs, after: Allocs) -> tuple[bool, str]:
     return before.count != after.count, text
 
 
-def _lookup(argv: list[str], cwd: str) -> str:
+def _go_tool_output(argv: list[str], cwd: str) -> str:
     """Best effort, for the record only: the command's output, or `unavailable: <first stderr line>`."""
     go = shutil.which("go")
     if go is None:
@@ -216,7 +216,7 @@ def _lookup(argv: list[str], cwd: str) -> str:
     return " ".join(result.stdout.split())
 
 
-def _num(value: Fraction) -> str:
+def _format_ns(value: Fraction) -> str:
     return f"{float(value):.6g}"
 
 
@@ -239,18 +239,19 @@ def judge(args: argparse.Namespace) -> tuple[int, list[str]]:
             costs.append(name)
         ratio = m_after / m_before if m_before else Fraction(0)
         lines.append(
-            f"{name}: median before {_num(m_before)} ns/op, after {_num(m_after)} ns/op, ratio {float(ratio):.4f}, "
+            f"{name}: median before {_format_ns(m_before)} ns/op, after {_format_ns(m_after)} ns/op, "
+            f"ratio {float(ratio):.4f}, "
             f"p {float(p):.4g}, {alloc_text}: {verdict}"
         )
     for name in names:
         for side in ("before", "after"):
-            lines.append(f"samples {name} {side}: {' '.join(_num(v) for v in samples[side][name])}")
+            lines.append(f"samples {name} {side}: {' '.join(_format_ns(v) for v in samples[side][name])}")
     for side in ("before", "after"):
         binary = getattr(args, side)
         lines.append(f"{side} label: {getattr(args, side + '_label')}")
         lines.append(f"{side} binary: {binary}")
-        lines.append(f"go version {side}: {_lookup(['version', binary], args.dir)}")
-        lines.append(f"go buildid {side}: {_lookup(['tool', 'buildid', binary], args.dir)}")
+        lines.append(f"go version {side}: {_go_tool_output(['version', binary], args.dir)}")
+        lines.append(f"go buildid {side}: {_go_tool_output(['tool', 'buildid', binary], args.dir)}")
     if costs:
         lines.append(f"verdict: costs ({', '.join(costs)})")
         return 1, lines
