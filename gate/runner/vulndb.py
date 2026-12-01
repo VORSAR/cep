@@ -164,7 +164,9 @@ def go_version(tag: str) -> str:
     return version
 
 
-_go_version = go_version  # findings' parameter of the same name shadows it
+# findings' parameter go_version shadowed the function until G5-64 renamed the parameter go_tag; nothing shadows it
+# now, and the alias is left for S1.1c-15 to remove.
+_go_version = go_version
 
 
 def _events(ranges: Sequence[Mapping[str, object]]) -> list[list[tuple[str, str]]] | None:
@@ -234,20 +236,20 @@ def _shown(value: object) -> str:
 def findings(
     modules: Mapping[str, str | Collection[str]],
     never_built: frozenset[str],
-    go_version: str,
+    go_tag: str,
     entries: Iterable[Mapping[str, object]],
     *,
     pseudo: frozenset[str] = frozenset(GO_PSEUDO),
 ) -> tuple[list[Finding], list[tuple[str, str, str]]]:
     """Every entry affecting a module of `modules` (path -> the version, or the versions, the build lists give it,
     a `replace` already applied: one path may be built at two versions, review BK-B2), `stdlib` and `toolchain` at
-    `go_version` (`go env GOVERSION`, e.g. go1.27.4, converted once: a tag it cannot convert is one fault, review
+    `go_tag` (`go env GOVERSION`, e.g. go1.27.4, converted once: a tag it cannot convert is one fault, review
     CA-L9); an entry withdrawn at an RFC 3339 time skipped, any other `withdrawn` but null a fault (review BK-S1);
     a module in `never_built` gives findings with built=False; sorted by (module, id, version). It never stops at a
     bad entry: each one it cannot judge is a fault (id, module, text), collected (review DA-S1). `pseudo` names the
-    pseudo-modules judged at `go_version`: a declared binary's scan passes {"stdlib"} (its build never runs the go
+    pseudo-modules judged at `go_tag`: a declared binary's scan passes {"stdlib"} (its build never runs the go
     command); it narrows only which blocks are judged, never the entry's shape check (S1.1c-5 design §6, DA-S7)."""
-    tag = go_version
+    tag = go_tag
     found: list[Finding] = []
     faults: list[tuple[str, str, str]] = []
     try:
