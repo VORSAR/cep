@@ -5,6 +5,8 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/types"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -271,4 +273,152 @@ func fmtDirective(s string, next int) (fmtVerb, int) {
 		}
 	}
 	return fmtVerb{}, len(s)
+}
+
+// reflectNameRefusals applies §2.11's last row: once a test file of a package directory reads a name through reflect
+// (readsReflectName), each constant string of that directory's test files that spells a renamed type, field or method
+// (reflectSpellings) refuses its entry, unless a literals entry edits it: the proof does not follow the name to what
+// it is compared with, so a comparison may live in any of those files. Failure text that only prints a name holds no
+// such string.
+func (c *checkedSide) reflectNameRefusals(m *renameMap, targets []target) []reflectiveRefusal {
+	spelled := map[string][]target{}
+	for _, tg := range targets {
+		for _, spelling := range reflectSpellings(tg.obj) {
+			spelled[spelling] = append(spelled[spelling], tg)
+		}
+	}
+	if len(spelled) == 0 {
+		return nil
+	}
+	reading := map[string]bool{}
+	for _, cu := range c.units {
+		for _, name := range testFilesOf(cu) {
+			reading[path.Dir(name)] = reading[path.Dir(name)] || c.readsReflectName(cu.info, name)
+		}
+	}
+	var found []reflectiveRefusal
+	for _, cu := range c.units {
+		for _, name := range testFilesOf(cu) {
+			if reading[path.Dir(name)] {
+				found = append(found, c.spelledNameRefusals(cu.info, name, m, reachableSpellings(cu, spelled))...)
+			}
+		}
+	}
+	return found
+}
+
+// spelledNameRefusals refuses the entries of spelled (a spelling → its targets) that a constant string of the test
+// file name spells, unless a literals entry edits it.
+func (c *checkedSide) spelledNameRefusals(info *types.Info, name string, m *renameMap,
+	spelled map[string][]target) []reflectiveRefusal {
+	var found []reflectiveRefusal
+	for n := range ast.Preorder(c.files[name]) {
+		expr, value := c.comparableString(info, n)
+		if len(spelled[value]) == 0 || c.literalsEdit(expr, m) {
+			continue
+		}
+		pos := c.fset.Position(expr.Pos())
+		for _, tg := range spelled[value] {
+			found = append(found, readByNameRefusal(m, tg, "reflect", fmt.Sprintf("%s:%d", pos.Filename, pos.Line)))
+		}
+	}
+	return found
+}
+
+// reachableSpellings keeps the targets of spelled declared in the unit's package or a package it imports, directly
+// or through others: a value the unit's test reads by reflect has a type of its test binary.
+func reachableSpellings(cu checkedUnit, spelled map[string][]target) map[string][]target {
+	linked := map[string]bool{} // the package paths of the unit's test binary
+	var link func(p *types.Package)
+	link = func(p *types.Package) {
+		if !linked[p.Path()] {
+			linked[p.Path()] = true
+			for _, imported := range p.Imports() {
+				link(imported)
+			}
+		}
+	}
+	link(cu.pkg)
+	reachable := map[string][]target{}
+	for spelling, tgs := range spelled {
+		for _, tg := range tgs {
+			if linked[tg.obj.Pkg().Path()] {
+				reachable[spelling] = append(reachable[spelling], tg)
+			}
+		}
+	}
+	return reachable
+}
+
+// testFilesOf are the unit's _test.go files.
+func testFilesOf(cu checkedUnit) []string {
+	return slices.DeleteFunc(slices.Clone(cu.unit.files), func(name string) bool {
+		return !strings.HasSuffix(name, "_test.go")
+	})
+}
+
+// reflectSpellings are the strings reflect shows for an object: a type's name and its name after the package's
+// (reflect.Type.String), a field's or a method's name; none for any other object.
+func reflectSpellings(obj types.Object) []string {
+	switch obj := obj.(type) {
+	case *types.TypeName:
+		return []string{obj.Name(), obj.Pkg().Name() + "." + obj.Name()}
+	case *types.Var:
+		if obj.IsField() {
+			return []string{obj.Name()}
+		}
+	case *types.Func:
+		if obj.Signature().Recv() != nil {
+			return []string{obj.Name()}
+		}
+	}
+	return nil
+}
+
+// readsReflectName reports whether the file reads a name through package reflect: a Type's Name or String, a
+// StructField's or Method's Name, or a lookup of a field or method by its name.
+func (c *checkedSide) readsReflectName(info *types.Info, name string) bool {
+	for n := range ast.Preorder(c.files[name]) {
+		id, ok := n.(*ast.Ident)
+		if !ok {
+			continue
+		}
+		obj := info.Uses[id]
+		if obj == nil || obj.Pkg() == nil || obj.Pkg().Path() != "reflect" {
+			continue
+		}
+		if field, isField := obj.(*types.Var); isField && field.Name() == "Name" {
+			return true
+		}
+		if method, isFunc := obj.(*types.Func); isFunc && slices.Contains([]string{"(reflect.Type).Name",
+			"(reflect.Type).String", "(reflect.Type).FieldByName", "(reflect.Type).FieldByNameFunc",
+			"(reflect.Type).MethodByName", "(reflect.Value).FieldByName", "(reflect.Value).FieldByNameFunc",
+			"(reflect.Value).MethodByName"}, method.FullName()) {
+			return true
+		}
+	}
+	return false
+}
+
+// comparableString is the constant string at n: a string literal, a concatenation, or a name of a constant declared
+// outside the test files (one declared in them is read at its literal). expr is nil for any other node.
+func (c *checkedSide) comparableString(info *types.Info, n ast.Node) (expr ast.Expr, value string) {
+	switch n := n.(type) {
+	case *ast.BasicLit:
+		expr = n
+	case *ast.BinaryExpr:
+		expr = n
+	case *ast.Ident:
+		constantName, isConst := info.Uses[n].(*types.Const)
+		if !isConst || constantName.Val().Kind() != constant.String ||
+			strings.HasSuffix(c.fset.Position(constantName.Pos()).Filename, "_test.go") {
+			return nil, ""
+		}
+		return n, constant.StringVal(constantName.Val())
+	}
+	if expr == nil {
+		return nil, ""
+	}
+	value, _ = constantString(info, expr)
+	return expr, value
 }

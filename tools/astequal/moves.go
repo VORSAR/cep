@@ -29,6 +29,17 @@ func movedPath(name string, m *renameMap) string {
 	return name
 }
 
+// unmovedDirectory is an after-side directory at the before side: its place under the from of the packages entry whose
+// to holds it; any other unchanged.
+func unmovedDirectory(dir string, m *renameMap) string {
+	for _, move := range m.packages {
+		if rest, ok := strings.CutPrefix(dir, move.to); ok && (rest == "" || rest[0] == '/') {
+			return move.from + rest
+		}
+	}
+	return dir
+}
+
 // movedImport is a before-side import path at the after side: movedPath of a path below the module, so a standard
 // library package of a moved directory's name never moves.
 func movedImport(importPath, module string, m *renameMap) string {
@@ -132,7 +143,7 @@ func moveMovedImports(f *ast.File, movedImport func(string) string) {
 
 // moveRefusals refuses the files and packages moves the compare cannot judge (design note §2.12 items 7 and 8): a
 // target that exists before, a source absent before or left after, a Go file moved in a directory with init functions
-// or named by a directive, a moved Go file no unit compiles, a go entry naming a moved package's new path.
+// or named by a directive, a go entry naming a moved package's new path.
 func moveRefusals(before, after side, m *renameMap) []string {
 	var refused []string
 	for i, move := range m.files {
@@ -152,8 +163,7 @@ func moveRefusals(before, after side, m *renameMap) []string {
 			refused = append(refused, label+name+" is still at the after side")
 		}
 	}
-	refused = append(refused, afterPathRefusals(before.module, m)...)
-	return append(refused, uncompiledMoveRefusals(before, m)...)
+	return append(refused, afterPathRefusals(before.module, m)...)
 }
 
 // afterPathRefusals refuses each go entry naming a package by a moved directory's after-side path: no before-side
@@ -242,22 +252,4 @@ func pathsBelow(tracked map[string]bool, dir string) []string {
 		}
 	}
 	return below
-}
-
-// uncompiledMoveRefusals refuses each moved Go file of the before side no unit compiles there: the compare never reads
-// it (another platform's file).
-func uncompiledMoveRefusals(before side, m *renameMap) []string {
-	compiled := map[string]bool{}
-	for _, u := range before.units {
-		for _, name := range u.files {
-			compiled[name] = true
-		}
-	}
-	var refused []string
-	for _, name := range slices.Sorted(maps.Keys(before.tracked)) {
-		if movedPath(name, m) != name && !compiled[name] && changedFileRule(name, m, "") == changedFileGoCompare {
-			refused = append(refused, name+" is moved but no unit compiles it; the proof cannot compare it")
-		}
-	}
-	return refused
 }

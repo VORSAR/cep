@@ -219,7 +219,11 @@ func TestRenamedMovedFileNoUnitCompilesRefused(t *testing.T) {
 			sides[i].changed = append(sides[i].changed, name)
 		}
 		v, err := compareRenamed(sides[0], sides[1], m, fset)
-		want := []string{"p/z_plan9.go is moved but no unit compiles it; the proof cannot compare it"}
+		var want []string
+		for _, name := range []string{"p/z_plan9.go", movedPath("p/z_plan9.go", m)} {
+			want = append(want, name+": no package built on this platform holds it; the proof cannot compare it")
+		}
+		slices.Sort(want)
 		if err != nil || !slices.Equal(v.refused, want) {
 			t.Errorf("compareRenamed: %v, refused %q, differ %q; want refused %q", err, v.refused, v.differ, want)
 		}

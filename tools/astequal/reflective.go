@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/types"
+	"iter"
 	"maps"
 	"slices"
 	"strconv"
@@ -18,8 +20,9 @@ type reflectiveRefusal struct {
 }
 
 // reflectiveRefusals returns design note §2.11's refusals (P7) for the resolved go[] entries over the before side's
-// production units (_test.go files exempt: S1.1c-12's G1 decision 4), by entry, then row (json, fmt, other imports,
-// the canonical encoder, participle), then unit. module is the module path ("github.com/vorsar/cep").
+// production units (_test.go files exempt: S1.1c-12's G1 decision 4, but for the names a test reads by reflect), by
+// entry, then row (json, fmt, other imports, the canonical encoder, participle, reflect in a test), then unit; then
+// §2.7's directive refusals. module is the module path ("github.com/vorsar/cep").
 func reflectiveRefusals(before *checkedSide, module string, m *renameMap, targets []target) []string {
 	byID := map[string][]target{}
 	for _, tg := range targets {
@@ -39,7 +42,7 @@ func reflectiveRefusals(before *checkedSide, module string, m *renameMap, target
 		imported = append(imported, before.reflectiveImportRefusals(cu, m, targets)...)
 	}
 	found := slices.Concat(encoded, printed, imported, before.canonicalEncoderRefusals(production, module, m, byID),
-		before.participleRefusals(production, module, m, targets))
+		before.participleRefusals(production, module, m, targets), before.reflectNameRefusals(m, targets))
 	slices.SortStableFunc(found, func(a, b reflectiveRefusal) int { return cmp.Compare(a.entry, b.entry) })
 	lines := make([]string, 0, len(found))
 	for _, r := range found {
@@ -47,7 +50,7 @@ func reflectiveRefusals(before *checkedSide, module string, m *renameMap, target
 			lines = append(lines, r.line)
 		}
 	}
-	return lines
+	return append(lines, directiveRefusals(before, m, targets)...)
 }
 
 // readByNameRefusal is the refusal "go[<i>]: <key> is read by name by <consumer> (<where>)"; where "" drops the
@@ -372,4 +375,122 @@ func hasParserTag(st *types.Struct) bool {
 		}
 	}
 	return false
+}
+
+// grammarTypeNamesLeft is §2.11's participle type-name row over the before side: for each renamed type of
+// <module>/internal/parser, the difference (exit 1, whatever a kept entry says) for each string naming it that no
+// literals entry edits: a key of a package-level map variable keyed by strings (productionWords), an argument of an
+// expects call. A type no such string names (participle never prints an embedded production) gives none.
+func grammarTypeNamesLeft(before *checkedSide, module string, m *renameMap, targets []target) []string {
+	old := map[string]bool{}
+	for _, tg := range targets {
+		if _, isType := tg.obj.(*types.TypeName); isType && tg.obj.Pkg().Path() == module+"/internal/parser" {
+			old[tg.obj.Name()] = true
+		}
+	}
+	if len(old) == 0 {
+		return nil
+	}
+	var keys, expected []string
+	for named := range before.parserGrammarNames(module) {
+		typeName, _ := constantString(named.info, named.expr)
+		if !old[typeName] || before.literalsEdit(named.expr, m) {
+			continue
+		}
+		line := "participle type " + typeName + " renamed; " + fmt.Sprintf(named.text, typeName) + " unchanged"
+		if named.isKey {
+			keys = append(keys, line)
+		} else {
+			expected = append(expected, line)
+		}
+	}
+	return append(keys, expected...)
+}
+
+// parserGrammarNames are the expressions of <module>/internal/parser's production files that can name a grammar type,
+// in file then source order.
+func (c *checkedSide) parserGrammarNames(module string) iter.Seq[grammarName] {
+	return func(yield func(grammarName) bool) {
+		i := slices.IndexFunc(c.units, func(cu checkedUnit) bool { return cu.unit.variant == module+"/internal/parser" })
+		if i < 0 {
+			return
+		}
+		cu := c.units[i]
+		for _, name := range cu.unit.files {
+			for n := range ast.Preorder(c.files[name]) {
+				for _, named := range grammarNamesAt(cu, n) {
+					if !yield(named) {
+						return
+					}
+				}
+			}
+		}
+	}
+}
+
+// grammarName is one expression that can name a grammar type: a string-keyed map's key or an expects argument, with
+// the words the difference prints for it and the type facts of its unit.
+type grammarName struct {
+	info  *types.Info
+	expr  ast.Expr
+	text  string
+	isKey bool
+}
+
+// grammarNamesAt returns the expressions at n that can name a grammar type (grammarTypeNamesLeft's two kinds).
+func grammarNamesAt(cu checkedUnit, n ast.Node) []grammarName {
+	switch n := n.(type) {
+	case *ast.ValueSpec:
+		var found []grammarName
+		for i, value := range n.Values {
+			if i < len(n.Names) && cu.pkg.Scope().Lookup(n.Names[i].Name) == cu.info.Defs[n.Names[i]] {
+				found = append(found, mapKeyNames(cu.info, n.Names[i].Name, value)...)
+			}
+		}
+		return found
+	case *ast.CallExpr:
+		if callee, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok && callee.Sel.Name == "expects" {
+			var found []grammarName
+			for _, arg := range n.Args {
+				found = append(found, grammarName{info: cu.info, expr: arg, text: "expects(%q)"})
+			}
+			return found
+		}
+	}
+	return nil
+}
+
+// mapKeyNames are the keys of the composite literal value that initialises the variable named variable.
+func mapKeyNames(info *types.Info, variable string, value ast.Expr) []grammarName {
+	composite, isComposite := ast.Unparen(value).(*ast.CompositeLit)
+	if !isComposite {
+		return nil
+	}
+	var found []grammarName
+	for _, element := range composite.Elts {
+		if pair, ok := element.(*ast.KeyValueExpr); ok {
+			found = append(found, grammarName{info: info, expr: pair.Key, text: variable + " key %q", isKey: true})
+		}
+	}
+	return found
+}
+
+// constantString is expr's constant string value; ok is false for any other expression.
+func constantString(info *types.Info, expr ast.Expr) (value string, ok bool) {
+	known := info.Types[expr].Value
+	if known == nil || known.Kind() != constant.String {
+		return "", false
+	}
+	return constant.StringVal(known), true
+}
+
+// literalsEdit reports whether a literals entry edits the string literal expr: the entry names expr's file and, when
+// it has a line, expr's, and the literal holds its from, which locateLiteral finds once there.
+func (c *checkedSide) literalsEdit(expr ast.Expr, m *renameMap) bool {
+	lit, isLit := ast.Unparen(expr).(*ast.BasicLit)
+	pos := c.fset.Position(expr.Pos())
+	return isLit && slices.ContainsFunc(m.literals, func(edit literalEdit) bool {
+		return edit.file == pos.Filename && (edit.line == 0 || edit.line == pos.Line) &&
+			strings.Contains(lit.Value, edit.from)
+	})
 }

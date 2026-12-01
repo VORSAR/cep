@@ -317,11 +317,12 @@ type renamedSides struct {
 }
 
 // compareRenamedSides is compareRenamed, keeping the before side's type check and the targets for the leftover scan
-// (scanAfterSide), which the adapter runs once the compare finds no difference. A move the compare cannot judge is
-// refused first; then the before side is read as movedSide names it.
+// (scanAfterSide), which the adapter runs once the compare finds no difference. A move or a changed Go file the compare
+// cannot judge is refused first; then the before side is read as movedSide names it.
 func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) (verdict, renamedSides, error) {
 	others := judgeOtherFiles(before, after, m)
-	if refused := moveRefusals(before, after, m); len(refused) > 0 {
+	refused := append(moveRefusals(before, after, m), unbuiltRefusals(before, after, m)...)
+	if len(refused) > 0 {
 		return verdict{refused: append(refused, others.refused...)}, renamedSides{}, nil
 	}
 	before, m = movedSide(before, m), movedMap(before, m)

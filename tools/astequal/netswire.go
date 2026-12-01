@@ -109,15 +109,15 @@ func mutantTypeCheckRefusal(netID, sideName string) string {
 
 // renamedMutantComparer is tie 2 for one commit: each side with the net's mutated files swapped in, both
 // type-checked on one new file set, then the rename compare (§2.3) under the same map, the listed Go literals
-// applied; the first differing key is the difference. A Python net (one language per map) or a mutant that does
-// not type-check at a side is refused.
+// applied, the before side read as movedSide names it; the first differing key is the difference. A Python net (one
+// language per map) or a mutant that does not type-check at a side is refused.
 func renamedMutantComparer(before, after side, m *renameMap) netsMutantComparer {
 	return func(netID string, beforeMutant, afterMutant map[string][]byte) (difference, refusal string) {
 		mutated := slices.Concat(slices.Collect(maps.Keys(beforeMutant)), slices.Collect(maps.Keys(afterMutant)))
 		if slices.ContainsFunc(mutated, func(p string) bool { return strings.HasSuffix(p, ".py") }) {
 			return "", pythonNetRefusal(netID)
 		}
-		mutantBefore, mutantAfter := withMutant(before, beforeMutant), withMutant(after, afterMutant)
+		mutantBefore, mutantAfter := movedSide(withMutant(before, beforeMutant), m), withMutant(after, afterMutant)
 		fset := token.NewFileSet()
 		bc, err := checkSide(mutantBefore, fset)
 		if err != nil {
@@ -127,10 +127,11 @@ func renamedMutantComparer(before, after side, m *renameMap) netsMutantComparer 
 		if err != nil {
 			return "", mutantTypeCheckRefusal(netID, "after")
 		}
-		targets, _ := bc.resolveTargets(m)
-		literals, _ := locateGoLiterals(bc, mutantBefore, mutantAfter, m)
+		moved := movedMap(before, m)
+		targets, _ := bc.resolveTargets(moved)
+		literals, _ := locateGoLiterals(bc, mutantBefore, mutantAfter, moved)
 		applyGoLiterals(literals)
-		v := compareRewritten(typedSides{mutantBefore, mutantAfter, bc, ac}, targets, newSpellings(targets, m))
+		v := compareRewritten(typedSides{mutantBefore, mutantAfter, bc, ac}, targets, newSpellings(targets, moved))
 		if len(v.differ) == 0 {
 			return "", ""
 		}
