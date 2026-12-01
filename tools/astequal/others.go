@@ -103,7 +103,7 @@ func markdownReadByCode(markdown []string, before, after side) []string {
 		}
 		for _, text := range codeStrings(name, body) {
 			for _, p := range markdown {
-				if strings.Contains(text, p) {
+				if holdsPath(text, p) {
 					read[p] = true
 				}
 			}
@@ -113,19 +113,20 @@ func markdownReadByCode(markdown []string, before, after side) []string {
 }
 
 // codeStrings is the strings of a code file, each as it stands and decoded: a .py file's strings that are not
-// docstrings, a .go file's string tokens and a .json file's string values (the leftover scan's segments, which decode
-// them), so a comment or a JSON key never counts.
+// docstrings (all of one the reader cannot read), a .go file's string tokens (the leftover scan's segments) and a .json
+// file's texts outside its keys, so a comment or a JSON key never counts.
 func codeStrings(name string, body []byte) []string {
-	if strings.HasSuffix(name, ".py") {
+	switch {
+	case strings.HasSuffix(name, ".py") && !isReadablePython(body):
+		return []string{string(body), decodedPythonBody(string(body), "")}
+	case strings.HasSuffix(name, ".py"):
 		return append(pythonStringsOutsideDocstrings(body), decodedPythonStrings(body)...)
+	case strings.HasSuffix(name, ".json"):
+		return jsonTexts(body)
 	}
 	var texts []string
 	for _, seg := range leftoverSegments(name, body) {
-		if strings.HasSuffix(name, ".go") {
-			texts = append(texts, seg.text, decodedGoString(seg.text))
-		} else if seg.bare {
-			texts = append(texts, seg.text)
-		}
+		texts = append(texts, seg.text, decodedGoString(seg.text))
 	}
 	return texts
 }

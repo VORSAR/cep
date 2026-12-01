@@ -1,0 +1,11 @@
+{
+ "schema": 1,
+ "commit": "refactor: shared rule",
+ "py": [
+  {
+   "module": "gate.bench.gorun",
+   "object": "key",
+   "to": "finding_key"
+  }
+ ]
+}

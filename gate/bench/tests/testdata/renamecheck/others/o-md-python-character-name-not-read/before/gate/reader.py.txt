@@ -1,0 +1,1 @@
+TABLE = ("docs\\N{SOLIDUS}x/table.md", r"docs\N{SOLIDUS}x/table.md")

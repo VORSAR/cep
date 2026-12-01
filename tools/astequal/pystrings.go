@@ -7,9 +7,9 @@ import (
 )
 
 // pythonStringsOutsideDocstrings is the body (the source text between the quotes) of each string token of the Python
-// source src that is not a docstring, in source order; comments are never strings. A docstring is a str literal that
-// is alone on the first logical line of the module or of a def or class body; a string the reader is not sure of
-// counts as a string, so a path named in it is read by the code (FIX-ROUND F-MD-PY).
+// source src that is not a docstring, in source order; comments are never strings. A docstring is what Python's ast
+// says (FIX-ROUND D-MD): the first statement of a module, def or class body, when it is one str constant; a string the
+// reader is not sure of counts as a string, so a path named in it is read by the code (FIX-ROUND F-MD-PY).
 func pythonStringsOutsideDocstrings(src []byte) []string {
 	source := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(strings.TrimPrefix(string(src), byteOrderMark))
 	var bodies []string
@@ -68,6 +68,7 @@ type pythonToken struct {
 	isString bool
 	literal  pythonString // the string, when isString
 	isText   bool         // a str literal: no b, f or t in its prefix
+	depth    int          // the brackets open before an operator
 }
 
 // pythonReader reads Python source as logical lines: a newline inside brackets or after a backslash does not end one.
@@ -119,13 +120,13 @@ func (r *pythonReader) readName() {
 
 // readOperator reads one operator byte, counting the open brackets.
 func (r *pythonReader) readOperator(c byte) {
+	r.line = append(r.line, pythonToken{text: string(c), depth: r.depth})
 	switch c {
 	case '(', '[', '{':
 		r.depth++
 	case ')', ']', '}':
 		r.depth = max(0, r.depth-1)
 	}
-	r.line = append(r.line, pythonToken{text: string(c)})
 	r.at++
 }
 
@@ -148,30 +149,53 @@ func (r *pythonReader) readString(prefix string, first int) {
 		literal: pythonString{text: r.src[first:r.at], body: r.src[start:end], offset: first}})
 }
 
-// endLogicalLine keeps the strings of the logical line just read, the docstring it may be marked as one.
+// endLogicalLine keeps the strings of the logical line just read, those of its docstring marked.
 func (r *pythonReader) endLogicalLine() {
 	if len(r.line) == 0 {
 		return
 	}
-	isDocstring := len(r.line) == 1 && r.line[0].isText && (len(r.previous) == 0 || isPythonBodyHeader(r.previous))
-	for _, token := range r.line {
+	first, last := pythonHeaderLength(r.line), 0 // the tokens of a body's first statement that is a docstring
+	if first > 0 || len(r.previous) == 0 || pythonHeaderLength(r.previous) == len(r.previous) {
+		last = first + pythonDocstringLength(r.line[first:])
+	}
+	for i, token := range r.line {
 		if token.isString {
-			token.literal.docstring = isDocstring
+			token.literal.docstring = first <= i && i < last
 			r.strings = append(r.strings, token.literal)
 		}
 	}
 	r.previous, r.line = r.line, nil
 }
 
-// isPythonBodyHeader reports a logical line that opens a def or class body on the lines below it.
-func isPythonBodyHeader(line []pythonToken) bool {
+// pythonDocstringLength is how many tokens of statements, the statements of one logical line, are a first statement
+// that is one str constant: str literals, joined, in brackets or not (an f-string is no constant); 0 when it is not.
+func pythonDocstringLength(statements []pythonToken) int {
+	at, parts := 0, 0
+	for ; at < len(statements) && statements[at].text == "("; at++ {
+	}
+	for ; at < len(statements) && statements[at].isText; at++ {
+		parts++
+	}
+	for ; at < len(statements) && statements[at].text == ")"; at++ {
+	}
+	if parts == 0 || at < len(statements) && statements[at].text != ";" {
+		return 0
+	}
+	return at
+}
+
+// pythonHeaderLength is how many tokens of a logical line are a def or class header: the tokens through its first
+// colon outside brackets; 0 when the line is no such header.
+func pythonHeaderLength(line []pythonToken) int {
 	opens := func(words ...string) bool {
 		return len(line) > len(words) && slices.EqualFunc(line[:len(words)], words, func(t pythonToken, word string) bool {
 			return !t.isString && t.text == word
 		})
 	}
-	last := line[len(line)-1]
-	return !last.isString && last.text == ":" && (opens("def") || opens("class") || opens("async", "def"))
+	if !opens("def") && !opens("class") && !opens("async", "def") {
+		return 0
+	}
+	return 1 + slices.IndexFunc(line, func(t pythonToken) bool { return t.text == ":" && t.depth == 0 })
 }
 
 // pythonStringEnd is where the body of the string starting at start ends: at its closing quote, at the end of its
@@ -242,3 +266,28 @@ func isPythonNameByte(c byte) bool { return isWordByte(c) || c >= utf8.RuneSelf 
 
 // isPythonQuote is a byte that opens a Python string.
 func isPythonQuote(c byte) bool { return c == '"' || c == '\'' }
+
+// isReadablePython reports whether the string reader can read src as Python: no byte order mark, no carriage return
+// alone, no NUL, every string and every bracket closed. A file it cannot read is searched whole (codeStrings).
+func isReadablePython(src []byte) bool {
+	source := strings.ReplaceAll(string(src), "\r\n", "\n")
+	if strings.HasPrefix(source, byteOrderMark) || strings.ContainsAny(source, "\r\x00") {
+		return false
+	}
+	const openers, closers = "([{", ")]}"
+	reader, open := pythonReader{src: source}, []int{-1} // open is the kinds of the brackets open, outermost first
+	for reader.at < len(source) {
+		c := source[reader.at]
+		reader.readNext()
+		if kind := strings.IndexByte(openers, c); kind >= 0 {
+			open = append(open, kind)
+		} else if kind := strings.IndexByte(closers, c); kind >= 0 {
+			if open[len(open)-1] != kind {
+				return false
+			}
+			open = open[:len(open)-1]
+		}
+	}
+	reader.endLogicalLine()
+	return len(open) == 1 && !slices.ContainsFunc(reader.strings, isOpenPythonString)
+}

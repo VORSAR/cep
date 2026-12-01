@@ -1,0 +1,1 @@
+TABLE = rf"{read('docs\x2fx/table.md')}"
