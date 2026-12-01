@@ -39,7 +39,7 @@ def feed_url(tool: Mapping[str, object]) -> str:
     return f"{GITHUB_API}repos/{repo}/releases?per_page={PER_PAGE.get(repo, PER_PAGE_DEFAULT)}"
 
 
-def _spent(headers: Message) -> str | None:
+def _rate_limit_spent_text(headers: Message) -> str | None:
     """GitHub's rate-limit text when the answer says the limit is spent, else None."""
     if headers.get("x-ratelimit-remaining") != "0":
         return None
@@ -61,11 +61,11 @@ def fetch(pinned: Mapping[str, object], *, token: str, get: Get) -> dict[str, ob
         if url.startswith(GITHUB_API):
             headers |= {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}"}
         try:
-            status, answer, body = get(url, headers)
+            status, response_headers, body = get(url, headers)
         except OSError as e:
             raise CanaryError(f"{names[0]}: {url}: {e}") from e
         if status in (403, 429) and url.startswith(GITHUB_API):
-            spent = _spent(answer)
+            spent = _rate_limit_spent_text(response_headers)
             if spent is not None:
                 raise CanaryError(f"{names[0]}: {spent}")
         if status != 200:
