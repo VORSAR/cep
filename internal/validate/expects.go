@@ -222,7 +222,7 @@ func readsTable(r *model.Rule, t string) bool {
 		}
 		return false
 	}
-	return slices.ContainsFunc(expressions(r), walk)
+	return slices.ContainsFunc(ruleExpressions(r), walk)
 }
 
 func attrNamed(attrs []model.Attr, name string) *model.Attr {

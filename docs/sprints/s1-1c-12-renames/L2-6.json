@@ -1,0 +1,513 @@
+{
+  "schema": 1,
+  "commit": "refactor(validate): before -> foundPreTypingFinding (count, chain -> aggregatesAllowed, patternOnlyAllowed), as -> widenToDeclared, value -> paramValue, expressions -> ruleExpressions/checkExpressions, find -> connectorNamed (G5-156, G5-157, G5-158, G5-159, G5-161)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "checker.before",
+      "to": "foundPreTypingFinding"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "checker.before#count",
+      "to": "aggregatesAllowed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "checker.before#chain",
+      "to": "patternOnlyAllowed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "checker.placement#count",
+      "to": "aggregatesAllowed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "checker.placement#chain",
+      "to": "patternOnlyAllowed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "checker.callPlacement#count",
+      "to": "aggregatesAllowed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "checker.callPlacement#chain",
+      "to": "patternOnlyAllowed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "as",
+      "to": "widenToDeclared"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "checker.value",
+      "to": "paramValue"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "expressions",
+      "to": "ruleExpressions"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "checker.expressions",
+      "to": "checkExpressions"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "find",
+      "to": "connectorNamed"
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/validate/catalog.go",
+      "line": 38,
+      "index": 0,
+      "text": "\"`coalesce(x, '<sentinel>')` before the operator, or guard with `is null`.\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-137",
+      "field": "subtest",
+      "index": 0,
+      "context": "H3 count() in a filter: no type fin"
+    },
+    {
+      "file": "internal/validate/selects.go",
+      "line": 87,
+      "index": 0,
+      "text": "\"select item %d binds no attribute of %s: add `as <attribute>`\""
+    },
+    {
+      "file": "internal/validate/fixround_test.go",
+      "line": 25,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = S -> b = R within 5 min after match skip past last late events drop select a.k as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/fixround_test.go",
+      "line": 27,
+      "index": 0,
+      "text": "\"a.k as k\""
+    },
+    {
+      "file": "internal/validate/fixround_test.go",
+      "line": 28,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S3 ttl 10 min from S3 select n as k insert into O9;\\n\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 67,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select chain(k) as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 73,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select k + 1 as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 76,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select k, n as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 77,
+      "index": 0,
+      "text": "\"n as k\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 79,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select count() + ${nope} as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 94,
+      "index": 0,
+      "text": "\" select k, count() as n insert into W;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 96,
+      "index": 0,
+      "text": "\"a.k, chain(a) as e insert into E;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 99,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select kk as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 108,
+      "index": 0,
+      "text": "\"zz as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 124,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select k, n as m insert into O2;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 133,
+      "index": 0,
+      "text": "\" select k, n as m insert into W;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 139,
+      "index": 0,
+      "text": "\" time at watermark bounded 1 min idle after 1 min;\\nrule P intent 'x' from S select k, ts as at insert into TT;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 156,
+      "index": 0,
+      "text": "\"rule P intent 'x' from Q select k, raw(text_invisibles) as f insert into F;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 160,
+      "index": 0,
+      "text": "\"rule P intent 'x' from Q select k, text_invisibles as f insert into F;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 162,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select k, text_invisibles as f insert into F;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 166,
+      "index": 0,
+      "text": "\"a.u as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 170,
+      "index": 0,
+      "text": "\"b.u as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 27,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S2 select m + 1 as m insert into OM;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 28,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S2 select -m as m insert into OM;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 29,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S2 select maximum(m, 1) as m insert into OM;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 30,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S2 select abs(m) as m insert into OM;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 31,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select ifThenElse(n > 0, note, 'x') as note insert into O2;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 32,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select coalesce(note, note) as note insert into O2;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 33,
+      "index": 0,
+      "text": "\"a.note as note\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 36,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select coalesce(note, 'none') as note insert into O2;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 38,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select 'x' as note insert into O2;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 39,
+      "index": 0,
+      "text": "\"param word string = 'w';\\nrule P intent 'x' from S select ${word} as note insert into O2;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 40,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select ifThenElse(note is null, 'a', 'b') as note insert into O2;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 41,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select note == 'x' as b insert into OB;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 42,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S2 select not b as b insert into OB;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 43,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S2 select b and k == 'x' as b insert into OB;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 44,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select note is null as b insert into OB;\\n\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 45,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select coalesce(note, '') in T as b insert into OB;\\n\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 30,
+      "index": 0,
+      "text": "\"  from every a = A -> b = B within 5 min after match skip past last late events drop select 1 as n insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 73,
+      "index": 0,
+      "text": "\"a capture shadowing a stream reads as a capture\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 76,
+      "index": 0,
+      "text": "\"rule A intent 'x' from S select k, n as m insert into R;\\nrule B intent 'x' from R select k, m as n, k as note insert into S;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 115,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select n as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 116,
+      "index": 0,
+      "text": "\"stream F (x float, ts timestamp);\\nrule P intent 'x' from S select n as x insert into F;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 117,
+      "index": 0,
+      "text": "\"add `as <attribute>`\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 119,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S select k, note as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 123,
+      "index": 0,
+      "text": "\"a.k, chain(b) as e\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 204,
+      "index": 0,
+      "text": "\"  within 10 min after match skip past last late events drop select a.agentId as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/s3_2c_breakit_test.go",
+      "line": 31,
+      "index": 0,
+      "text": "\"diagnostics %+v; want exactly one E-DUR-003, a negative bound refused at deploy as a zero one is\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-135",
+      "field": "guards",
+      "index": 0,
+      "context": "2a: the negative bound reported as E-DUR-002, not E-DUR-003"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-137",
+      "field": "guards",
+      "index": 0,
+      "context": "gate-placement finding reported as E-FN-002; red on the deleted "
+    },
+    {
+      "file": "internal/validate/catalog.go",
+      "line": 21,
+      "index": 0,
+      "text": "\"name a stream or table the rule reads or writes, and give each field a value of its declared type.\""
+    },
+    {
+      "file": "internal/validate/catalog.go",
+      "line": 39,
+      "index": 0,
+      "text": "\"A value that can be null bound to a non-optional output attribute\""
+    },
+    {
+      "file": "internal/validate/catalog.go",
+      "line": 42,
+      "index": 0,
+      "text": "\"declare the param with a default, or correct the value's type.\""
+    },
+    {
+      "file": "internal/validate/resolve.go",
+      "line": 91,
+      "index": 0,
+      "text": "\" value\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 25,
+      "index": 0,
+      "text": "\"S.n is int; the block gives a string value\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 26,
+      "index": 0,
+      "text": "\"Out.k is string; the block gives an int value\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 27,
+      "index": 0,
+      "text": "\"T.k is string; the block gives an int value\""
+    },
+    {
+      "file": "internal/validate/paramslots_test.go",
+      "line": 45,
+      "index": 0,
+      "text": "\"the annotation value ${hook}: %+v, want string http://x\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 154,
+      "index": 0,
+      "text": "\"an annotation value from a param\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 155,
+      "index": 0,
+      "text": "\"an annotation value from an undeclared param\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 60,
+      "index": 0,
+      "text": "\"H3 count() in a filter: no type finding for its comparison\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 61,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S[count() > 'a'] select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 62,
+      "index": 0,
+      "text": "\"count\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 64,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S[k has_any_ci(Pair) or count() > 1] select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 66,
+      "index": 0,
+      "text": "\"H6 chain() outside a pattern select: no finding for its argument\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 68,
+      "index": 0,
+      "text": "\"chain\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 254,
+      "index": 0,
+      "text": "\"rule P intent 'x' from S[nope:count() > 1] select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 255,
+      "index": 0,
+      "text": "\"unknown function nope:count\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 72,
+      "index": 0,
+      "text": "\"part counts differ and types differ: only the count\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 123,
+      "index": 0,
+      "text": "\"an unknown capture in chain\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 356,
+      "index": 0,
+      "text": "\"count\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-6-design-architecture.md",
+    "docs/reviews/s1-1c-6-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-6-plan-check.md",
+    "docs/sprints/s3-3-2-design.md"
+  ]
+}

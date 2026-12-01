@@ -9,10 +9,10 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// expressions is phase 6: every filter and select item is typed by expr (E-TYPE-001, E-FN-001, E-NAME-001) after
+// checkExpressions is phase 6: every filter and select item is typed by expr (E-TYPE-001, E-FN-001, E-NAME-001) after
 // the checks that must come first (E-TBL-001, a callable's placement); then the null lints, the regex pre-scan and
 // the select binding.
-func (c *checker) expressions() {
+func (c *checker) checkExpressions() {
 	for _, r := range c.rules() {
 		if c.poisoned[r] {
 			continue
@@ -41,7 +41,7 @@ func (c *checker) expressions() {
 }
 
 func (c *checker) filter(root *model.Expr, sc *scope, inAbsence bool) {
-	if root.Kind == "" || c.skipExpr[root] || c.before(root, false, false) {
+	if root.Kind == "" || c.skipExpr[root] || c.foundPreTypingFinding(root, false, false) {
 		return
 	}
 	e, ok := c.build(root, sc)
@@ -56,14 +56,14 @@ func (c *checker) filter(root *model.Expr, sc *scope, inAbsence bool) {
 	c.regex(root)
 }
 
-// before reports the findings that must precede typing; true when it found one, so Build is skipped. The node is
-// checked before its arguments, the arguments in order, and the first finding stops the walk.
-func (c *checker) before(n *model.Expr, count, chain bool) bool {
-	if c.placement(n, count, chain) {
+// foundPreTypingFinding reports the findings that must precede typing; true when it found one, so Build is skipped. The
+// node is checked before its arguments, the arguments in order, and the first finding stops the walk.
+func (c *checker) foundPreTypingFinding(n *model.Expr, aggregatesAllowed, patternOnlyAllowed bool) bool {
+	if c.placement(n, aggregatesAllowed, patternOnlyAllowed) {
 		return true
 	}
 	for i := range n.Args {
-		if c.before(&n.Args[i], count, chain) {
+		if c.foundPreTypingFinding(&n.Args[i], aggregatesAllowed, patternOnlyAllowed) {
 			return true
 		}
 	}
@@ -72,14 +72,14 @@ func (c *checker) before(n *model.Expr, count, chain bool) bool {
 
 // placement checks the node itself: an `in` against a single-column key, a text operator against a one-column
 // table, a callable where it may be called; true when it reported.
-func (c *checker) placement(n *model.Expr, count, chain bool) bool {
+func (c *checker) placement(n *model.Expr, aggregatesAllowed, patternOnlyAllowed bool) bool {
 	switch n.Kind {
 	case model.ExprIn:
 		return c.singleColumnKey(n)
 	case model.ExprText:
 		return c.oneColumnTable(n)
 	case model.ExprCall:
-		return c.callPlacement(n, count, chain)
+		return c.callPlacement(n, aggregatesAllowed, patternOnlyAllowed)
 	default:
 		return false
 	}
@@ -106,14 +106,14 @@ func (c *checker) oneColumnTable(n *model.Expr) bool {
 
 // callPlacement is E-FN-001 for an aggregate outside a window rule's select (count false) or a pattern-only
 // function outside a pattern rule's select (chain false).
-func (c *checker) callPlacement(n *model.Expr, count, chain bool) bool {
+func (c *checker) callPlacement(n *model.Expr, aggregatesAllowed, patternOnlyAllowed bool) bool {
 	full := callName(n)
 	if d, ok := c.reg.Lookup(full); ok {
-		if d.Kind == expr.Aggregate && !count {
+		if d.Kind == expr.Aggregate && !aggregatesAllowed {
 			c.report("E-FN-001", n.Pos, "%s() is an aggregate: it belongs in a window rule's select", full)
 			return true
 		}
-		if d.Kind == expr.PatternOnly && !chain {
+		if d.Kind == expr.PatternOnly && !patternOnlyAllowed {
 			c.report("E-FN-001", n.Pos, "%s() belongs in a pattern rule's select", full)
 			return true
 		}
