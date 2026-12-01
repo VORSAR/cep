@@ -113,63 +113,63 @@ func checkSchemas(i int, a *App) error {
 // fault wins.
 func checkRule(i, ri int, a *App) error {
 	rule := a.Rules[ri]
-	bad := func(format string, args ...any) error {
+	ruleError := func(format string, args ...any) error {
 		return fmt.Errorf("runtime: app %d rule %d (%q): %s", i, ri, rule.Name, fmt.Sprintf(format, args...))
 	}
 	switch {
 	case len(rule.Inputs) == 0:
-		return bad("reads no stream")
+		return ruleError("reads no stream")
 	case rule.NewBody == nil:
-		return bad("has no body")
+		return ruleError("has no body")
 	}
-	if err := checkKeyShape(rule, bad); err != nil {
+	if err := checkKeyShape(rule, ruleError); err != nil {
 		return err
 	}
-	if err := checkKeyTypes(rule, bad); err != nil {
+	if err := checkKeyTypes(rule, ruleError); err != nil {
 		return err
 	}
-	return checkRuleInputs(a, rule, bad)
+	return checkRuleInputs(a, rule, ruleError)
 }
 
 // checkKeyShape checks the rule's key has a part, one attribute list per input and, keyed, a TTL above 0.
-func checkKeyShape(rule Rule, bad func(format string, args ...any) error) error {
+func checkKeyShape(rule Rule, ruleError func(format string, args ...any) error) error {
 	switch {
 	case len(rule.KeyTypes) == 0:
-		return bad("a key has at least one part (a key-less rule: one string part)")
+		return ruleError("a key has at least one part (a key-less rule: one string part)")
 	case rule.KeyAttrs != nil && len(rule.KeyAttrs) != len(rule.Inputs):
-		return bad("%d key attribute lists for %d inputs", len(rule.KeyAttrs), len(rule.Inputs))
+		return ruleError("%d key attribute lists for %d inputs", len(rule.KeyAttrs), len(rule.Inputs))
 	case rule.KeyAttrs != nil && rule.TTL <= 0:
-		return bad("a keyed rule needs a TTL above 0")
+		return ruleError("a keyed rule needs a TTL above 0")
 	}
 	return nil
 }
 
 // checkKeyTypes checks a key-less rule's pseudo-key and that every key part's type can key a partition.
-func checkKeyTypes(rule Rule, bad func(format string, args ...any) error) error {
+func checkKeyTypes(rule Rule, ruleError func(format string, args ...any) error) error {
 	switch {
 	case rule.KeyAttrs == nil && (rule.TTL != 0 || len(rule.KeyTypes) != 1 || rule.KeyTypes[0] != event.TString):
-		return bad("a key-less rule has TTL 0 and the string pseudo-key")
+		return ruleError("a key-less rule has TTL 0 and the string pseudo-key")
 	case slices.ContainsFunc(rule.KeyTypes, func(t event.Type) bool { return t < event.TString || t >= event.TObject }):
-		return bad("key types %v: a part of these types cannot key a partition", rule.KeyTypes)
+		return ruleError("key types %v: a part of these types cannot key a partition", rule.KeyTypes)
 	}
 	return nil
 }
 
 // checkRuleInputs checks each input is a source stream listed once and, keyed, its key attributes.
-func checkRuleInputs(a *App, rule Rule, bad func(format string, args ...any) error) error {
+func checkRuleInputs(a *App, rule Rule, ruleError func(format string, args ...any) error) error {
 	seen := map[int]bool{}
 	for k, sid := range rule.Inputs {
 		if sid < 0 || sid >= len(a.Streams) || a.Streams[sid].Derived {
-			return bad("input %d is not a source stream", sid)
+			return ruleError("input %d is not a source stream", sid)
 		}
 		if seen[sid] {
-			return bad("input %d is listed twice", sid)
+			return ruleError("input %d is listed twice", sid)
 		}
 		seen[sid] = true
 		if rule.KeyAttrs == nil {
 			continue
 		}
-		if err := checkKeyAttrs(a, sid, rule.KeyAttrs[k], rule.KeyTypes, bad); err != nil {
+		if err := checkKeyAttrs(a, sid, rule.KeyAttrs[k], rule.KeyTypes, ruleError); err != nil {
 			return err
 		}
 	}
@@ -177,13 +177,14 @@ func checkRuleInputs(a *App, rule Rule, bad func(format string, args ...any) err
 }
 
 // checkKeyAttrs checks input stream sid's key attributes: one per key part, each an attribute of the part's type.
-func checkKeyAttrs(a *App, sid int, attrs []int, types []event.Type, bad func(format string, args ...any) error) error {
+func checkKeyAttrs(a *App, sid int, attrs []int, types []event.Type,
+	ruleError func(format string, args ...any) error) error {
 	if len(attrs) != len(types) {
-		return bad("stream %d's key has %d parts, the rule's %d", sid, len(attrs), len(types))
+		return ruleError("stream %d's key has %d parts, the rule's %d", sid, len(attrs), len(types))
 	}
 	for p, attr := range attrs {
 		if attr < 0 || attr >= a.Schemas[sid].NumAttrs() || a.Schemas[sid].Attr(attr).Type != types[p] {
-			return bad("key attribute %d of stream %d is not a %v attribute", attr, sid, types[p])
+			return ruleError("key attribute %d of stream %d is not a %v attribute", attr, sid, types[p])
 		}
 	}
 	return nil

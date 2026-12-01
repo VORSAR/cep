@@ -52,87 +52,88 @@ func NewIngest(specs []clock.StreamSpec, start int64, set *table.Set, virtual bo
 // unknown key, a payload's own text_invisibles: §6), then judges it with the registry; arrival is first raised to the
 // last stamp, as the router's is. The advances are its own stream's, then (virtual) the virtual floors; valid until
 // the next call.
-func (g *Ingest) Event(e *event.Event, arrival int64, info event.Decoded) (late bool, advances []clock.WMAdvance) {
-	g.stamp = max(g.stamp, arrival)
-	arrival = g.stamp
-	c := &g.counts[e.StreamID]
+func (ig *Ingest) Event(e *event.Event, arrival int64, info event.Decoded) (late bool, advances []clock.WMAdvance) {
+	ig.stamp = max(ig.stamp, arrival)
+	arrival = ig.stamp
+	c := &ig.counts[e.StreamID]
 	c.unknown += int64(info.Unknown)
 	if info.Reserved {
 		c.overrides++
 	}
 	e.Invisibles = text.IngestFlags(e.Values)
-	if g.flags != nil && g.flags[e.StreamID] >= 0 { // a declared slot holds the engine's flag, so a key on it is the flag
-		e.Values[g.flags[e.StreamID]] = event.Value{Kind: event.TBool, B: e.Invisibles}
+	// a declared slot holds the engine's flag, so a key on it is the flag
+	if ig.flags != nil && ig.flags[e.StreamID] >= 0 {
+		e.Values[ig.flags[e.StreamID]] = event.Value{Kind: event.TBool, B: e.Invisibles}
 	}
-	g.seq[e.StreamID]++
-	e.Seq = g.seq[e.StreamID]
-	e.Tables = g.set.Snapshot()
-	late, a := g.reg.ObserveEvent(e.StreamID, e.Ts, arrival)
-	g.buf = g.buf[:0]
+	ig.seq[e.StreamID]++
+	e.Seq = ig.seq[e.StreamID]
+	e.Tables = ig.set.Snapshot()
+	late, a := ig.reg.ObserveEvent(e.StreamID, e.Ts, arrival)
+	ig.buf = ig.buf[:0]
 	if late {
-		return true, g.buf
+		return true, ig.buf
 	}
 	if a.Moved {
-		g.buf = append(g.buf, a)
+		ig.buf = append(ig.buf, a)
 	}
-	if g.virtual {
-		g.vnow = max(g.vnow, e.Ts)
-		g.buf = g.reg.ObserveVirtual(g.vnow, g.buf)
+	if ig.virtual {
+		ig.vnow = max(ig.vnow, e.Ts)
+		ig.buf = ig.reg.ObserveVirtual(ig.vnow, ig.buf)
 	}
-	return false, g.buf
+	return false, ig.buf
 }
 
 // Reject is a payload that failed its stream's schema (owner Q1 of S3.2b-2; design §6, MUST 8): it raises the stamp,
 // as an arrival does, and is counted; it takes no Seq, reaches no clock and no rule.
-func (g *Ingest) Reject(stream int, arrival int64) {
-	g.stamp = max(g.stamp, arrival)
-	g.counts[stream].rejected++
+func (ig *Ingest) Reject(stream int, arrival int64) {
+	ig.stamp = max(ig.stamp, arrival)
+	ig.counts[stream].rejected++
 }
 
 // Tick is a live idle tick (ObserveTick).
-func (g *Ingest) Tick(now int64) []clock.WMAdvance {
-	g.stamp = max(g.stamp, now)
-	g.buf = g.reg.ObserveTick(g.stamp, g.buf[:0])
-	return g.buf
+func (ig *Ingest) Tick(now int64) []clock.WMAdvance {
+	ig.stamp = max(ig.stamp, now)
+	ig.buf = ig.reg.ObserveTick(ig.stamp, ig.buf[:0])
+	return ig.buf
 }
 
 // Drain is the registry's Drain: one past the largest admitted event time.
-func (g *Ingest) Drain() []clock.WMAdvance {
-	g.buf = g.reg.Drain(g.buf[:0])
-	return g.buf
+func (ig *Ingest) Drain() []clock.WMAdvance {
+	ig.buf = ig.reg.Drain(ig.buf[:0])
+	return ig.buf
 }
 
 // End is the end of input: every contribution to +∞.
-func (g *Ingest) End() []clock.WMAdvance {
-	g.buf = g.reg.EndOfInput(g.buf[:0])
-	return g.buf
+func (ig *Ingest) End() []clock.WMAdvance {
+	ig.buf = ig.reg.EndOfInput(ig.buf[:0])
+	return ig.buf
 }
 
 // Snapshot is the current table snapshot: what a walk this step triggers reads (owner D5 of S3.2a-1).
-func (g *Ingest) Snapshot() *table.Snapshot { return g.set.Snapshot() }
+func (ig *Ingest) Snapshot() *table.Snapshot { return ig.set.Snapshot() }
 
 // Registry is the app's stream registry.
-func (g *Ingest) Registry() *clock.StreamRegistry { return g.reg }
+func (ig *Ingest) Registry() *clock.StreamRegistry { return ig.reg }
 
 // Walk yields the Seq counters (component "seq", key the stream name), in declaration order: a state holder.
-func (g *Ingest) Walk(fn func(component, key string, state any)) {
-	for i, s := range g.specs {
-		fn("seq", s.Name, g.seq[i])
+func (ig *Ingest) Walk(fn func(component, key string, state any)) {
+	for i, s := range ig.specs {
+		fn("seq", s.Name, ig.seq[i])
 	}
 }
 
 // withFlagSlots records each stream's declared text_invisibles slot (break-it B1): the ingest step writes the engine's
 // flag there, so whatever reads the slot — a partition key, the recording's omission — sees the one flag, live and in
 // replay alike.
-func (g *Ingest) withFlagSlots(schemas []event.Schema) *Ingest {
-	g.flags = make([]int, len(schemas))
+func (ig *Ingest) withFlagSlots(schemas []event.Schema) *Ingest {
+	ig.flags = make([]int, len(schemas))
 	for sid, sch := range schemas {
-		g.flags[sid] = -1
+		ig.flags[sid] = -1
 		for i := range sch.NumAttrs() {
 			if sch.Attr(i).Name == event.InvisiblesAttr {
-				g.flags[sid] = i
+				ig.flags[sid] = i
 			}
 		}
 	}
-	return g
+	return ig
 }
