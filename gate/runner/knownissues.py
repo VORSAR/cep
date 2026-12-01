@@ -93,10 +93,10 @@ def table_cells(md: str) -> dict[str, list[str]]:
     return rows
 
 
-def names(text: str, id: str) -> bool:
+def names(text: str, issue_id: str) -> bool:
     """Whether the text names the id as a whole word: no id character before it, and none after it but a sentence's
     full stop (a "." that no id character follows)."""
-    return re.search(rf"(?<!{ID_CHAR}){re.escape(id)}{NOT_CONTINUED}", text) is not None
+    return re.search(rf"(?<!{ID_CHAR}){re.escape(issue_id)}{NOT_CONTINUED}", text) is not None
 
 
 def day(text: str) -> date | None:
@@ -145,30 +145,30 @@ def _sprint_fault(where: str, sprint: str, order: sprintid.Order) -> str:
     return ""
 
 
-def _row_faults(id: str, e: dict, cells: list[str]) -> list[str]:
+def _row_faults(issue_id: str, e: dict, cells: list[str]) -> list[str]:
     """The table row against its entry: the Found cell's first_seen, its date against opened, the Issue cell's word."""
     found, issue = cells[0], cells[1] if len(cells) > 1 else ""
     faults = []
     if not re.match(rf"{re.escape(e['first_seen'])}(?!{ID_CHAR})", found) or not e["first_seen"]:
-        faults.append(f"{id}: the Found cell {found!r} does not begin with first_seen {e['first_seen']}")
+        faults.append(f"{issue_id}: the Found cell {found!r} does not begin with first_seen {e['first_seen']}")
     found_days = sorted(d for d in (day(text) for text in FOUND_DAY.findall(found)) if d is not None)
     opened = day(e["opened"])
     if opened is not None and found_days and opened > found_days[0]:
-        faults.append(f"{id}: opened {e['opened']} is after the date {found_days[0]} its Found cell gives")
+        faults.append(f"{issue_id}: opened {e['opened']} is after the date {found_days[0]} its Found cell gives")
     if e["correctness"] and not issue.startswith(CORRECTNESS_WORD):
-        faults.append(f"{id}: a correctness issue's Issue cell begins {CORRECTNESS_WORD}")
+        faults.append(f"{issue_id}: a correctness issue's Issue cell begins {CORRECTNESS_WORD}")
     if not e["correctness"] and issue.startswith(CORRECTNESS_WORD):
-        faults.append(f"{id}: the Issue cell begins {CORRECTNESS_WORD}, and correctness is false")
+        faults.append(f"{issue_id}: the Issue cell begins {CORRECTNESS_WORD}, and correctness is false")
     return faults
 
 
-def _opened_fault(id: str, opened: str, today: date) -> str:
+def _opened_fault(issue_id: str, opened: str, today: date) -> str:
     """ "" when opened is a day not after today; else why, naming the field."""
     d = day(opened)
     if d is None:
-        return f"{id}: opened {opened!r} is not a day YYYY-MM-DD"
+        return f"{issue_id}: opened {opened!r} is not a day YYYY-MM-DD"
     if d > today:
-        return f"{id}: opened {opened} is after today {today.isoformat()}"
+        return f"{issue_id}: opened {opened} is after today {today.isoformat()}"
     return ""
 
 
@@ -181,13 +181,13 @@ def check(data: str, table: str, order: sprintid.Order, read: Callable[[str], st
         return [f"{JSON}: {e}"]
     rows = table_cells(table)
     by_id = {e["id"]: e for e in entries}
-    faults = [f"{id}: in {JSON} and not in the table of {TABLE}" for id in sorted(set(by_id) - set(rows))]
-    faults += [f"{id}: in the table of {TABLE} and not in {JSON}" for id in sorted(set(rows) - set(by_id))]
-    for id in sorted(set(by_id) & set(rows)):
-        faults += _row_faults(id, by_id[id], rows[id])
-    for id in sorted(by_id):
-        e = by_id[id]
-        why = _opened_fault(id, e["opened"], today)
+    faults = [f"{issue_id}: in {JSON} and not in the table of {TABLE}" for issue_id in sorted(set(by_id) - set(rows))]
+    faults += [f"{issue_id}: in the table of {TABLE} and not in {JSON}" for issue_id in sorted(set(rows) - set(by_id))]
+    for issue_id in sorted(set(by_id) & set(rows)):
+        faults += _row_faults(issue_id, by_id[issue_id], rows[issue_id])
+    for issue_id in sorted(by_id):
+        e = by_id[issue_id]
+        why = _opened_fault(issue_id, e["opened"], today)
         if why:
             faults.append(why)
         for where in ("first_seen", "forward"):
@@ -195,14 +195,14 @@ def check(data: str, table: str, order: sprintid.Order, read: Callable[[str], st
                 continue
             why = _sprint_fault(where, e[where], order)
             if why:
-                faults.append(f"{id}: {why}")
+                faults.append(f"{issue_id}: {why}")
         if not e["decision"]:
             continue
         why = anchors.resolves(e["decision"], read)
         if why:
-            faults.append(f"{id}: decision {why}")
+            faults.append(f"{issue_id}: decision {why}")
             continue
         path, anchor = anchors.split_ref(e["decision"])
-        if not names(section(read(path) or "", anchor), id):
-            faults.append(f"{id}: decision {e['decision']}: the section does not name {id}")
+        if not names(section(read(path) or "", anchor), issue_id):
+            faults.append(f"{issue_id}: decision {e['decision']}: the section does not name {issue_id}")
     return faults

@@ -78,9 +78,9 @@ def _size(entry: allowlists.Entry) -> tuple[str, str] | None:
     return fields[0], fields[1]
 
 
-def _forward(issues: Mapping[str, Mapping[str, object]] | None, id: str) -> tuple[str, str] | None:
+def _forward(issues: Mapping[str, Mapping[str, object]] | None, issue_id: str) -> tuple[str, str] | None:
     """(forward, decision) of the issue, None when the issue is absent or has no forward."""
-    item = (issues or {}).get(id)
+    item = (issues or {}).get(issue_id)
     if item is None:
         return None
     forward, decision = item.get("forward", ""), item.get("decision", "")

@@ -54,10 +54,10 @@ def load_entries(text: str) -> tuple[Entry, ...]:
             if not isinstance(item[key], str) or not item[key]:
                 raise ValueError(f"{where}: {key} is not a non-empty string")
         try:
-            id = sprintid.parse(item["sprint"])
+            sprint_id = sprintid.parse(item["sprint"])
         except ValueError as e:
             raise ValueError(f"{where}: {e}") from None
-        if id.n:
+        if sprint_id.n:
             raise ValueError(f"{NOTBUILT}: entries name a row, not a part: {item['sprint']}")
         if any(entry.file == item["file"] for entry in entries):
             raise ValueError(f"{where}: duplicate file {item['file']}")

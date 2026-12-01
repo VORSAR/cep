@@ -51,12 +51,17 @@ def parse(text: str) -> ID:
     return ID(int(m["stage"]), int(m["part"] or 0), m["letter"] or "", int(m["n"] or 0))
 
 
-def canonical(id: ID) -> str:
-    return f"S{id.stage}" + (f".{id.part}" if id.part else "") + id.letter + (f"-{id.n}" if id.n else "")
+def canonical(sprint_id: ID) -> str:
+    return (
+        f"S{sprint_id.stage}"
+        + (f".{sprint_id.part}" if sprint_id.part else "")
+        + sprint_id.letter
+        + (f"-{sprint_id.n}" if sprint_id.n else "")
+    )
 
 
-def row_of(id: ID) -> str:
-    return canonical(dataclasses.replace(id, n=0))
+def row_of(sprint_id: ID) -> str:
+    return canonical(dataclasses.replace(sprint_id, n=0))
 
 
 @dataclass(frozen=True)
@@ -67,9 +72,9 @@ class Order:
 
     def index(self, text: str) -> int:
         """The position of the printed id, else of its row; a part is not validated by the table (pinned)."""
-        id = parse(text)
+        sprint_id = parse(text)
         ids = [row.id for row in self.rows]
-        for candidate in (canonical(id), row_of(id)):
+        for candidate in (canonical(sprint_id), row_of(sprint_id)):
             if candidate in ids:
                 return ids.index(candidate)
         raise ValueError(f"{text}: not a row of {SPRINTS}")
@@ -96,10 +101,10 @@ class Order:
         a part-less marker at the part's own row sits before every printed part → False."""
         refused = ValueError(f"{part}: not a printed part of {SPRINTS}")
         try:
-            id = parse(part)
+            part_id = parse(part)
         except ValueError:
             raise refused from None
-        if id.n == 0 or canonical(id) != part or part not in {row.id for row in self.rows}:
+        if part_id.n == 0 or canonical(part_id) != part or part not in {row.id for row in self.rows}:
             raise refused
         return self.index(marker) >= self.index(part)
 
@@ -229,7 +234,7 @@ def _names_its_row(marker: str, ids: Sequence[str]) -> bool:
     if marker in ids:
         return True
     row = row_of(parse(marker))
-    return not any(id != row and row_of(parse(id)) == row for id in ids)
+    return not any(printed_id != row and row_of(parse(printed_id)) == row for printed_id in ids)
 
 
 def first_open_mismatch(marker: ID, order: Order, records: Collection[str]) -> str:
