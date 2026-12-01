@@ -319,5 +319,174 @@ class ClassPatternTest(unittest.TestCase):
                 self.assertEqual((verdict.refused, verdict.differ, verdict.modules), ((), (), 2))
 
 
+RE_A, RE_B, RE_C, RE_D = "pkg/a.py", "pkg/b.py", "pkg/c.py", "pkg/d.py"
+RE_MAP = (("pkg.a", "old", "new"),)
+RE_B_CORRECT = "from pkg.a import new\n\n\ndef use():\n    return new()\n"
+RE_B_UNCHANGED = "from pkg.a import old\n\n\ndef use():\n    return old()\n"
+RE_B_ALIASED = "from pkg.a import new as old\n\n\ndef use():\n    return old()\n"
+RE_B_REBOUND = "from pkg.a import other as new\n\n\ndef use():\n    return new()\n"
+
+
+def _re_a(name: str) -> str:
+    return f"def {name}():\n    return 1\n\n\ndef other():\n    return 2\n"
+
+
+def _re_c(name: str) -> str:
+    return f"from pkg import b\n\n\ndef more():\n    return b.{name}()\n"
+
+
+class ReimportTest(unittest.TestCase):
+    """D-REIMPORT: a correct rename reached through a module that imports the object again is equal; every variant
+    that leaves one spelling behind, or binds another object, differs."""
+
+    def _differ(self, before: dict[str, str], after: dict[str, str], py: tuple = RE_MAP) -> tuple[str, ...]:
+        verdict = _compare(before, after, _map(py))
+        self.assertEqual(verdict.refused, ())
+        return verdict.differ
+
+    def _through_b(self, b: str, c: str, *, b_before: str = RE_B_UNCHANGED, c_before: str = "") -> tuple[str, ...]:
+        before = {RE_A: _re_a("old"), RE_B: b_before, RE_C: c_before or _re_c("old")}
+        return self._differ(before, {RE_A: _re_a("new"), RE_B: b, RE_C: c})
+
+    def test_attribute_through_one_reimport_renamed_is_equal(self) -> None:
+        self.assertEqual(self._through_b(RE_B_CORRECT, _re_c("new")), ())
+
+    def test_from_import_through_one_reimport_renamed_is_equal(self) -> None:
+        shape = "from pkg.b import {n}\n\n\ndef more():\n    return {n}()\n"
+        differ = self._through_b(RE_B_CORRECT, shape.format(n="new"), c_before=shape.format(n="old"))
+        self.assertEqual(differ, ())
+
+    def test_through_two_reimports_renamed_is_equal(self) -> None:
+        between = "from pkg.b import {n}\n\n\ndef between():\n    return {n}()\n"
+        last = "from pkg import c\n\n\ndef last():\n    return c.{n}()\n"
+        for last_after, expected in (("new", ()), ("old", ("pkg.d: last differs",))):
+            with self.subTest(last_after=last_after):
+                before = {RE_A: _re_a("old"), RE_B: RE_B_UNCHANGED, RE_C: between.format(n="old")}
+                after = {RE_A: _re_a("new"), RE_B: RE_B_CORRECT, RE_C: between.format(n="new")}
+                before[RE_D], after[RE_D] = last.format(n="old"), last.format(n=last_after)
+                self.assertEqual(self._differ(before, after), expected)
+
+    def test_module_imported_under_an_alias_is_equal(self) -> None:
+        shape = "import pkg.a as x\n\n\ndef more():\n    return x.{n}()\n"
+        before = {RE_A: _re_a("old"), RE_C: shape.format(n="old")}
+        self.assertEqual(self._differ(before, {RE_A: _re_a("new"), RE_C: shape.format(n="new")}), ())
+
+    def test_member_through_a_reimported_class_is_equal(self) -> None:
+        shape = "class Widget:\n    def {n}(self):\n        return 1\n"
+        hub = "from pkg.a import Widget\n\n\ndef make():\n    return Widget()\n"
+        user = "from pkg import b\n\n\ndef more(w):\n    return b.Widget.{n}(w)\n"
+        py = (("pkg.a", "Widget.zq_old", "zq_new"),)
+        before = {RE_A: shape.format(n="zq_old"), RE_B: hub, RE_C: user.format(n="zq_old")}
+        for used, expected in (("zq_new", ()), ("zq_old", ("pkg.c: more differs",))):
+            with self.subTest(used=used):
+                after = {RE_A: shape.format(n="zq_new"), RE_B: hub, RE_C: user.format(n=used)}
+                self.assertEqual(self._differ(before, after, py), expected)
+
+    def test_class_renamed_behind_a_reimport_is_equal(self) -> None:
+        shape = "class {n}:\n    def run(self):\n        return 1\n"
+        hub = "from pkg.a import {n}\n\n\ndef make():\n    return {n}()\n"
+        user = "from pkg import b\n\n\ndef more(w):\n    return b.{n}.run(w)\n"
+        before = {RE_A: shape.format(n="Old"), RE_B: hub.format(n="Old"), RE_C: user.format(n="Old")}
+        after = {RE_A: shape.format(n="New"), RE_B: hub.format(n="New"), RE_C: user.format(n="New")}
+        self.assertEqual(self._differ(before, after, (("pkg.a", "Old", "New"),)), ())
+
+    def test_user_left_on_the_old_attribute_differs(self) -> None:
+        self.assertEqual(self._through_b(RE_B_CORRECT, _re_c("old")), ("pkg.c: more differs",))
+
+    def test_reimport_left_on_the_old_name_differs(self) -> None:
+        differ = self._through_b(RE_B_UNCHANGED, _re_c("new"))
+        self.assertEqual(differ, ("pkg.b: statement 1 differs", "pkg.c: more differs"))
+
+    def test_reimport_of_a_different_object_under_the_new_name_differs(self) -> None:
+        self.assertIn("pkg.b: statement 1 differs", self._through_b(RE_B_REBOUND, _re_c("new")))
+
+    def test_reimport_keeping_the_old_name_by_as_differs(self) -> None:
+        self.assertIn("pkg.b: statement 1 differs", self._through_b(RE_B_ALIASED, _re_c("new")))
+
+    def test_module_level_assignment_is_refused_as_a_value_use(self) -> None:
+        # old = a.old binds b's own name to a's object: a value use, refused whatever b and c do after it.
+        shape = "from pkg import a\n\n{b} = a.{n}\n"
+        before = {RE_A: _re_a("old"), RE_B: shape.format(b="old", n="old"), RE_C: _re_c("old")}
+        for b_after in ("new", "old"):
+            with self.subTest(b_after=b_after):
+                after = {RE_A: _re_a("new"), RE_B: shape.format(b=b_after, n="new"), RE_C: _re_c("new")}
+                self.assertEqual(
+                    _compare(before, after, _map(RE_MAP)).refused,
+                    ("py[0]: pkg.a:old: used as a value at pkg/b.py:3; its name may be printed",),
+                )
+
+    def test_every_pair_of_reimport_and_user_but_the_correct_one_differs(self) -> None:
+        hubs = {"correct": RE_B_CORRECT, "unchanged": RE_B_UNCHANGED, "aliased": RE_B_ALIASED, "rebound": RE_B_REBOUND}
+        for hub, b in sorted(hubs.items()):
+            for used in ("new", "old"):
+                with self.subTest(b=hub, c=used):
+                    differ = self._through_b(b, _re_c(used))
+                    self.assertEqual(differ == (), (hub, used) == ("correct", "new"), differ)
+
+    def test_reimport_that_may_bind_another_object_differs(self) -> None:
+        shapes = {
+            "conditional import": "from pkg.a import {n}\n\nif __debug__:\n    from pkg.z import old\n",
+            "star import": "from pkg.a import {n}\nfrom pkg.z import *\n",
+            "global rebound": "from pkg.a import {n}\n\n\ndef put():\n    global old\n    old = 3\n",
+            "own new name": "from pkg.a import {n}\n\n\ndef new():\n    return 9\n",
+            "own new name by import": "from pkg.a import {n}\nfrom pkg.z import new\n",
+        }
+        z = "def old():\n    return 3\n\n\ndef new():\n    return 4\n"
+        for label, b in sorted(shapes.items()):
+            with self.subTest(label):
+                before = {RE_A: _re_a("old"), RE_B: b.format(n="old"), RE_C: _re_c("old"), "pkg/z.py": z}
+                after = {RE_A: _re_a("new"), RE_B: b.format(n="new"), RE_C: _re_c("new"), "pkg/z.py": z}
+                self.assertNotEqual(self._differ(before, after), ())
+
+    def test_user_whose_own_name_takes_the_new_spelling_differs(self) -> None:
+        shape = "from pkg.b import {n}\n\n\ndef new():\n    return 9\n\n\ndef more():\n    return {n}()\n"
+        differ = self._through_b(RE_B_CORRECT, shape.format(n="new"), c_before=shape.format(n="old"))
+        self.assertIn("pkg.c: statement 1 differs", differ)
+
+    def test_importer_whose_own_name_takes_the_new_spelling_differs(self) -> None:
+        shape = "from pkg.a import {n}\n\n\ndef new():\n    return 9\n\n\ndef more():\n    return {n}()\n"
+        before = {RE_A: _re_a("old"), RE_C: shape.format(n="old")}
+        after = {RE_A: _re_a("new"), RE_C: shape.format(n="new")}
+        self.assertEqual(self._differ(before, after), ("pkg.c: statement 1 differs",))
+
+    def test_keyword_of_a_call_through_a_reimport_is_renamed(self) -> None:
+        shape = (
+            "import dataclasses\n\n\n@dataclasses.dataclass\nclass Rec:\n    {f}: int = 0\n\n\n"
+            "def run(*, {p}=1):\n    return {p}\n"
+        )
+        hub = "from pkg.a import Rec, run\n\n\ndef use():\n    return Rec(), run()\n"
+        calls = {
+            "attribute, field": ("from pkg import b\n", "b.Rec({f}=1)"),
+            "from-import, field": ("from pkg.b import Rec\n", "Rec({f}=1)"),
+            "alias, field": ("from pkg.b import Rec as R\n", "R({f}=1)"),
+            "attribute, parameter": ("from pkg import b\n", "b.run({p}=1)"),
+            "from-import, parameter": ("from pkg.b import run\n", "run({p}=1)"),
+        }
+        before_a = shape.format(f="zq_f", p="zq_p")
+        for label, (head, call) in sorted(calls.items()):
+            field = "{f}" in call
+            py = (("pkg.a", "Rec.zq_f", "zq_g"),) if field else (("pkg.a", "run#zq_p", "zq_q"),)
+            after_a = shape.format(f="zq_g", p="zq_p") if field else shape.format(f="zq_f", p="zq_q")
+            user = head + "\n\ndef more():\n    return " + call + "\n"
+            before = {RE_A: before_a, RE_B: hub, RE_C: user.format(f="zq_f", p="zq_p")}
+            for used, expected in (("new", ()), ("old", ("pkg.c: more differs",))):
+                with self.subTest(label, used=used):
+                    f, p = ("zq_g", "zq_q") if used == "new" else ("zq_f", "zq_p")
+                    after = {RE_A: after_a, RE_B: hub, RE_C: user.format(f=f, p=p)}
+                    self.assertEqual(self._differ(before, after, py), expected)
+
+    def test_keyword_of_a_call_through_an_uncertain_reimport_differs(self) -> None:
+        hub = "from pkg.a import run\n\nif __debug__:\n    from pkg.z import run\n"
+        user = "from pkg import b\n\n\ndef more():\n    return b.run({p}=1)\n"
+        function = "def run(*, {p}=1):\n    return {p}\n"
+        fixed = {RE_B: hub, "pkg/z.py": function.format(p="zq_p")}
+        before = {RE_A: function.format(p="zq_p"), RE_C: user.format(p="zq_p"), **fixed}
+        for used in ("zq_q", "zq_p"):
+            with self.subTest(used=used):
+                after = {RE_A: function.format(p="zq_q"), RE_C: user.format(p=used), **fixed}
+                differ = self._differ(before, after, (("pkg.a", "run#zq_p", "zq_q"),))
+                self.assertEqual(differ, ("pkg.c: more differs",))
+
+
 if __name__ == "__main__":
     unittest.main()

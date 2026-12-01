@@ -56,12 +56,15 @@ class CommandLineTest(unittest.TestCase):
         self.assertEqual((result.exit, result.timed_out), (0, False), result.stderr)
         return result.stdout
 
-    def commit(self, files: dict[str, str]) -> str:
-        """Write files (relative path → text), commit every change, and return the commit's hash."""
+    def write(self, files: dict[str, str]) -> None:
         for path, text in files.items():
             os.makedirs(os.path.join(self.repo, os.path.dirname(path)), exist_ok=True)
             with open(os.path.join(self.repo, path), "w", encoding="utf-8") as f:
                 f.write(text)
+
+    def commit(self, files: dict[str, str]) -> str:
+        """Write files (relative path → text), commit every change, and return the commit's hash."""
+        self.write(files)
         self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", "change")
         return self.git("rev-parse", "HEAD").strip()
@@ -179,6 +182,48 @@ class CommandLineTest(unittest.TestCase):
         self.assertEqual(
             (result.exit, result.stdout), (1, "renamecheck: gate.canary.a: third differs\n"), result.stderr
         )
+
+    MODE_TEXT = "renamecheck: {}: its mode changed ({} → {}); a rename never changes one\n"
+
+    def test_cli_exec_bit_changed_exit_2(self) -> None:
+        self.write({MODULE: PAIR, "docs/x.md": "text\n", "run.sh": "true\n"})
+        os.chmod(os.path.join(self.repo, "run.sh"), 0o755)
+        before = self.commit({})
+        self.write({MODULE: RENAMED, MAP: json.dumps(RENAME_MAP)})
+        for path, bits in ((MODULE, 0o755), ("docs/x.md", 0o755), ("run.sh", 0o644)):
+            os.chmod(os.path.join(self.repo, path), bits)
+        expected = (
+            self.MODE_TEXT.format("docs/x.md", "100644", "100755")
+            + self.MODE_TEXT.format(MODULE, "100644", "100755")
+            + self.MODE_TEXT.format("run.sh", "100755", "100644")
+            + "renamecheck: refused\n"
+        )
+        for revisions in ((before,), (before, self.commit({}))):
+            with self.subTest(revisions=len(revisions)):
+                result = self.run_tool(MAP, *revisions)
+                self.assertEqual((result.exit, result.stdout), (2, expected), result.stderr)
+
+    def test_cli_file_turned_into_a_symlink_exit_2(self) -> None:
+        other = "gate/canary/b.py"
+        before = self.commit({MODULE: PAIR, other: "X = 1\n"})
+        self.write({MODULE: RENAMED, MAP: json.dumps(RENAME_MAP)})
+        os.remove(os.path.join(self.repo, other))
+        os.symlink("a.py", os.path.join(self.repo, other))
+        expected = self.MODE_TEXT.format(other, "100644", "120000") + "renamecheck: refused\n"
+        for revisions in ((before,), (before, self.commit({}))):
+            with self.subTest(revisions=len(revisions)):
+                result = self.run_tool(MAP, *revisions)
+                self.assertEqual((result.exit, result.stdout), (2, expected), result.stderr)
+
+    def test_cli_added_and_deleted_files_keep_their_verdict(self) -> None:
+        before = self.commit({MODULE: PAIR, "gate/canary/b.py": "X = 1\n"})
+        self.write({MODULE: RENAMED, MAP: json.dumps(RENAME_MAP), "gate/canary/c.py": "Y = 1\n"})
+        os.remove(os.path.join(self.repo, "gate/canary/b.py"))
+        os.chmod(os.path.join(self.repo, "gate/canary/c.py"), 0o755)
+        result = self.run_tool(MAP, before, self.commit({}))
+        unpaired = "renamecheck: gate/canary/{}.py is added or deleted and no files or packages entry pairs it\n"
+        expected = unpaired.format("b") + unpaired.format("c") + "renamecheck: refused\n"
+        self.assertEqual((result.exit, result.stdout), (2, expected), result.stderr)
 
     def test_cli_map_not_in_commit_exit_2(self) -> None:
         before = self.commit({MODULE: PAIR, MAP: json.dumps(RENAME_MAP)})

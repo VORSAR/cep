@@ -336,7 +336,9 @@ def _member_refusals(
         )
     if node is not None and _is_record(node) and spelling in _fields(node):
         refused += _field_refusals(repo, (i, key), cls, spelling)
-        refused += [_escape_refusal((i, key), cls, *escape) for escape in rename_escapes.class_escapes(repo, cls)]
+        refused += [
+            _escape_refusal((i, key), cls, *escape) for escape in rename_escapes.class_escapes(repo, cls, spelling)
+        ]
     return refused, linked
 
 
@@ -360,7 +362,7 @@ def _dynamic_owners(repo: _Repo, spelling: str) -> list[tuple[str, _Site]]:
             callee = ast.unparse(call.func)
             at = repo.site(module, call)
             if (
-                any(k.arg == spelling for k in call.keywords)
+                any(_spells_keyword(k, spelling) for k in call.keywords)
                 and not _is_record_replace(call, repo.imports[module])
                 and not _is_repo_callable(repo, references.get(call.func))
             ):
@@ -379,6 +381,14 @@ def _dynamic_owners(repo: _Repo, spelling: str) -> list[tuple[str, _Site]]:
             ):
                 found.append((f'{callee}(…, "{spelling}")', at))
     return sorted(found, key=lambda f: (f[1].path, f[1].line, f[0]))
+
+
+def _spells_keyword(keyword: ast.keyword, spelling: str) -> bool:
+    """<spelling>=…, or ** of a dict display with the spelling among its keys."""
+    if keyword.arg is not None:
+        return keyword.arg == spelling
+    keys = keyword.value.keys if isinstance(keyword.value, ast.Dict) else []
+    return any(isinstance(k, ast.Constant) and k.value == spelling for k in keys)
 
 
 def _is_record_replace(call: ast.Call, imports: dict[str, str]) -> bool:
