@@ -92,22 +92,22 @@ func main() {
 
 // delta is the added and removed `<pkg>.<ident>` names between the golden's entries and the current ones, each
 // sorted; a changed signature is one removed and one added.
-func delta(old, cur []entry) (added, removed []string) {
-	oldLines := map[string]bool{}
-	for _, e := range old {
-		oldLines[e.line()] = true
+func delta(goldenEntries, currentEntries []entry) (added, removed []string) {
+	goldenLines := map[string]bool{}
+	for _, e := range goldenEntries {
+		goldenLines[e.line()] = true
 	}
-	curLines := map[string]bool{}
-	for _, e := range cur {
-		curLines[e.line()] = true
+	currentLines := map[string]bool{}
+	for _, e := range currentEntries {
+		currentLines[e.line()] = true
 	}
-	for _, e := range cur {
-		if !oldLines[e.line()] {
+	for _, e := range currentEntries {
+		if !goldenLines[e.line()] {
 			added = append(added, e.pkg+"."+e.ident)
 		}
 	}
-	for _, e := range old {
-		if !curLines[e.line()] {
+	for _, e := range goldenEntries {
+		if !currentLines[e.line()] {
 			removed = append(removed, e.pkg+"."+e.ident)
 		}
 	}
@@ -220,7 +220,7 @@ func fileSurface(fset *token.FileSet, pkg string, f *ast.File, fname string, hid
 			fd := *d
 			fd.Doc, fd.Body = nil, nil
 			canon(&fd)
-			out = append(out, entry{pkg: pkg, ident: funcIdent(d), kind: "func", sig: print(fset, &fd)})
+			out = append(out, entry{pkg: pkg, ident: funcIdent(d), kind: "func", sig: sourceText(fset, &fd)})
 		case *ast.GenDecl:
 			var lastType ast.Expr
 			var lastValues []ast.Expr
@@ -238,12 +238,12 @@ func fileSurface(fset *token.FileSet, pkg string, f *ast.File, fname string, hid
 					if id, ok := ts.Type.(*ast.Ident); ok && ts.Assign.IsValid() && hidden[id.Name] != nil {
 						ts.Type = hidden[id.Name].Type
 					}
-					if err := exportedOnly(&ts, pkg, fname); err != nil {
+					if err := trimToSurface(&ts, pkg, fname); err != nil {
 						return nil, err
 					}
 					gd := &ast.GenDecl{Tok: token.TYPE, Specs: []ast.Spec{&ts}}
 					canon(gd)
-					out = append(out, entry{pkg: pkg, ident: s.Name.Name, kind: "type", sig: print(fset, gd)})
+					out = append(out, entry{pkg: pkg, ident: s.Name.Name, kind: "type", sig: sourceText(fset, gd)})
 				case *ast.ValueSpec:
 					typ, values := s.Type, s.Values
 					if d.Tok == token.CONST {
@@ -265,7 +265,7 @@ func fileSurface(fset *token.FileSet, pkg string, f *ast.File, fname string, hid
 						}
 						gd := &ast.GenDecl{Tok: d.Tok, Specs: []ast.Spec{vs}}
 						canon(gd)
-						sig := print(fset, gd)
+						sig := sourceText(fset, gd)
 						if d.Tok == token.CONST && usesIota(vs.Values) {
 							sig += fmt.Sprintf(" // iota %d", specIndex)
 						}
@@ -293,8 +293,8 @@ func usesIota(values []ast.Expr) bool {
 	return found
 }
 
-// exportedOnly keeps a struct's exported fields and refuses an embedded field in a struct or an interface.
-func exportedOnly(ts *ast.TypeSpec, pkg, fname string) error {
+// trimToSurface keeps a struct's exported fields and refuses an embedded field in a struct or an interface.
+func trimToSurface(ts *ast.TypeSpec, pkg, fname string) error {
 	switch t := ts.Type.(type) {
 	case *ast.StructType:
 		st := *t
@@ -345,7 +345,7 @@ func exportedOnly(ts *ast.TypeSpec, pkg, fname string) error {
 	return nil
 }
 
-func print(fset *token.FileSet, n ast.Node) string {
+func sourceText(fset *token.FileSet, n ast.Node) string {
 	var b bytes.Buffer
 	cfg := printer.Config{Mode: printer.UseSpaces | printer.TabIndent, Tabwidth: 8}
 	if err := cfg.Fprint(&b, fset, n); err != nil {
