@@ -162,24 +162,24 @@ class CompareTest(unittest.TestCase):
 
     def test_module_rename_with_importers_is_equal(self) -> None:
         use = (
-            "from gate.canary import {m}\nimport gate.canary.{m}\nfrom gate.canary.{m} import order\n\n\n"
-            "def run(xs):\n    return {m}.order(xs) + gate.canary.{m}.order(xs) + order(xs)\n"
+            "from gate.zz import {m}\nimport gate.zz.{m}\nfrom gate.zz.{m} import order\n\n\n"
+            "def run(xs):\n    return {m}.order(xs) + gate.zz.{m}.order(xs) + order(xs)\n"
         )
         sort = "def order(xs):\n    return sorted(xs)\n"
-        before = {"gate/canary/sort.py": sort, "gate/canary/use.py": use.format(m="sort")}
-        after = {"gate/canary/triage.py": sort, "gate/canary/use.py": use.format(m="triage")}
-        verdict = _compare(before, after, _map(files=(("gate/canary/sort.py", "gate/canary/triage.py"),)))
+        before = {"gate/zz/sort.py": sort, "gate/zz/use.py": use.format(m="sort")}
+        after = {"gate/zz/triage.py": sort, "gate/zz/use.py": use.format(m="triage")}
+        verdict = _compare(before, after, _map(files=(("gate/zz/sort.py", "gate/zz/triage.py"),)))
         self.assert_equal_verdict(verdict)
         self.assertEqual(verdict.modules, 2)
 
     def test_module_rename_with_an_importer_missed_is_unequal(self) -> None:
-        use = "from gate.canary import {m}\n\n\ndef run(xs):\n    return {m}.order(xs)\n"
+        use = "from gate.zz import {m}\n\n\ndef run(xs):\n    return {m}.order(xs)\n"
         sort = "def order(xs):\n    return sorted(xs)\n"
-        before = {"gate/canary/sort.py": sort, "gate/canary/use.py": use.format(m="sort")}
-        after = {"gate/canary/triage.py": sort, "gate/canary/use.py": use.format(m="sort")}
-        verdict = _compare(before, after, _map(files=(("gate/canary/sort.py", "gate/canary/triage.py"),)))
+        before = {"gate/zz/sort.py": sort, "gate/zz/use.py": use.format(m="sort")}
+        after = {"gate/zz/triage.py": sort, "gate/zz/use.py": use.format(m="sort")}
+        verdict = _compare(before, after, _map(files=(("gate/zz/sort.py", "gate/zz/triage.py"),)))
         self.assertEqual(verdict.refused, ())
-        self.assertEqual(verdict.differ, ("gate.canary.use: statement 1 differs",))
+        self.assertEqual(verdict.differ, ("gate.zz.use: statement 1 differs",))
 
     # §6 case 16: capture, shadowing, swaps, chains and collisions (§2.4a's rules 1-4 for Python).
 

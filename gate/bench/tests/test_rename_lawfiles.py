@@ -20,13 +20,13 @@ REGISTRY_BEFORE = """{"schema": 1, "rows": [{"id": "unit", "timeout_s": 120, "bl
 REGISTRY_AFTER_EDITED = """{"schema": 1, "rows": [{"id": "unit", "timeout_s": 120, "blocking": true, "needs": null,
  "guards": "admitStream 0 holds after a drain"}]}"""
 
-LAW_GORUN_BEFORE = """{"paths": [{"path": "gate/bench/gorun.py", "kind": "driver", "note": "see gate/bench/gorun.py"},
- {"path": "gate.bench.gorun.main", "kind": "entry"}]}"""
+LAW_GORUN_BEFORE = """{"paths": [{"path": "gate/zz/spawn.py", "kind": "driver", "note": "see gate/zz/spawn.py"},
+ {"path": "gate.zz.spawn.main", "kind": "entry"}]}"""
 
-LAW_GORUN_AFTER = """{"paths": [{"path": "gate/bench/proc.py", "kind": "driver", "note": "see gate/bench/gorun.py"},
- {"path": "gate.bench.proc.main", "kind": "entry"}]}"""
+LAW_GORUN_AFTER = """{"paths": [{"path": "gate/zz/proc.py", "kind": "driver", "note": "see gate/zz/spawn.py"},
+ {"path": "gate.zz.proc.main", "kind": "entry"}]}"""
 
-GORUN_MOVE = [{"from": "gate/bench/gorun.py", "to": "gate/bench/proc.py"}]
+GORUN_MOVE = [{"from": "gate/zz/spawn.py", "to": "gate/zz/proc.py"}]
 
 
 def loaded_map(**lists: object) -> renamecheck.RenameMap:
@@ -111,22 +111,22 @@ class RuleJTwinsTest(unittest.TestCase):
         rmap = loaded_map(files=GORUN_MOVE)
         self.check_rule_j("gate/law.json", LAW_GORUN_BEFORE, LAW_GORUN_AFTER, rmap, [], [])
         # The prose holding the path is not substituted: changing it differs.
-        after = """{"paths": [{"path": "gate/bench/proc.py", "kind": "driver", "note": "see gate/bench/proc.py"},
- {"path": "gate.bench.proc.main", "kind": "entry"}]}"""
+        after = """{"paths": [{"path": "gate/zz/proc.py", "kind": "driver", "note": "see gate/zz/proc.py"},
+ {"path": "gate.zz.proc.main", "kind": "entry"}]}"""
         self.check_rule_j(
             "gate/law.json",
             LAW_GORUN_BEFORE,
             after,
             rmap,
             [
-                'gate/law.json: /paths/0/note: "see gate/bench/gorun.py" → "see gate/bench/proc.py", '
-                'want "see gate/bench/gorun.py"'
+                'gate/law.json: /paths/0/note: "see gate/zz/spawn.py" → "see gate/zz/proc.py", '
+                'want "see gate/zz/spawn.py"'
             ],
             [],
         )
 
     def test_renamed_edit_path_forms_already_make_refused(self) -> None:
-        edit = {"file": "gate/law.json", "pointer": "/paths/1/path", "from": "gorun", "to": "proc"}
+        edit = {"file": "gate/law.json", "pointer": "/paths/1/path", "from": "spawn", "to": "proc"}
         rmap = loaded_map(files=GORUN_MOVE, edits=[edit])
         self.check_rule_j(
             "gate/law.json",
@@ -275,24 +275,24 @@ class PathFormsTwinsTest(unittest.TestCase):
     def test_path_forms_files_pair_and_dotted_module(self) -> None:
         # Go's test mixes a .go and .py move in one map, which the map loader refuses; the moves are built directly.
         moves = (
-            renamecheck.PathMove("gate/bench/gorun.py", "gate/bench/proc.py"),
+            renamecheck.PathMove("gate/zz/spawn.py", "gate/zz/proc.py"),
             renamecheck.PathMove("gate/old/__init__.py", "gate/fresh/__init__.py"),
             renamecheck.PathMove("internal/plan/row.go", "internal/plan/rows.go"),
         )
         rmap = renamecheck.RenameMap(schema=1, commit="refactor: test", files=moves)
         rows = (
-            ("gate/bench/gorun.py", "gate/bench/proc.py"),
-            ("gate/bench/gorun.py:12", "gate/bench/proc.py:12"),
-            ("gate/bench/gorun.py#run", "gate/bench/proc.py#run"),
-            ("gate.bench.gorun", "gate.bench.proc"),
-            ("gate.bench.gorun.run", "gate.bench.proc.run"),
+            ("gate/zz/spawn.py", "gate/zz/proc.py"),
+            ("gate/zz/spawn.py:12", "gate/zz/proc.py:12"),
+            ("gate/zz/spawn.py#run", "gate/zz/proc.py#run"),
+            ("gate.zz.spawn", "gate.zz.proc"),
+            ("gate.zz.spawn.run", "gate.zz.proc.run"),
             ("gate.old", "gate.fresh"),
             ("gate.old.helper", "gate.fresh.helper"),
             ("internal/plan/row.go:40", "internal/plan/rows.go:40"),
             # Not substituted: prose holding the path, a longer name, a Go file's dotted form.
-            ("see gate/bench/gorun.py for the driver", "see gate/bench/gorun.py for the driver"),
-            ("gate/bench/gorun.pyc", "gate/bench/gorun.pyc"),
-            ("gate.bench.gorunner", "gate.bench.gorunner"),
+            ("see gate/zz/spawn.py for the driver", "see gate/zz/spawn.py for the driver"),
+            ("gate/zz/spawn.pyc", "gate/zz/spawn.pyc"),
+            ("gate.zz.spawnner", "gate.zz.spawnner"),
             ("internal.plan.row", "internal.plan.row"),
         )
         for value, want in rows:
@@ -308,12 +308,12 @@ class PathFormsTwinsTest(unittest.TestCase):
             for obj, to in (("Row.name", "label"), ("Col.name", "title"), ("Cell.name", "label"))
         )
         files = (
-            renamecheck.PathMove("gate/bench/gorun.py", "gate/bench/proc.py"),
+            renamecheck.PathMove("gate/zz/spawn.py", "gate/zz/proc.py"),
             renamecheck.PathMove("internal/plan/row.go", "internal/plan/rows.go"),
         )
         packages = (renamecheck.PathMove("io/inmemory", "cepio/inmemory"),)
         rmap = renamecheck.RenameMap(schema=1, commit="refactor: test", go=go, files=files, packages=packages)
-        want = {"name": ["label", "title"], "gorun": ["proc"], "io": ["cepio"]}
+        want = {"name": ["label", "title"], "spawn": ["proc"], "io": ["cepio"]}
         self.assertEqual(rename_pairing.rename_pairs(rmap), want)
         py = loaded_map(
             py=[
