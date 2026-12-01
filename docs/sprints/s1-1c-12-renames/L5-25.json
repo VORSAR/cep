@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): the unit row's go_test_argv (G5-84)",
+  "py": [
+    {
+      "module": "gate.runner.rows.unit",
+      "object": "main#argv_go",
+      "to": "go_test_argv"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}

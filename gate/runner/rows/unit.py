@@ -20,8 +20,8 @@ def main(argv: list[str]) -> int:
     row_dir = rows.start()
     out, err = os.path.join(row_dir, "test.json"), os.path.join(row_dir, "test.stderr")
     profile = os.path.join(row_dir, "cover.prof")
-    argv_go = ["go", "test", "-json", "-count=1", f"-coverprofile={profile}", *(argv[1:] or ["./..."])]
-    code = rows.run_tool(argv_go, out, err)
+    go_test_argv = ["go", "test", "-json", "-count=1", f"-coverprofile={profile}", *(argv[1:] or ["./..."])]
+    code = rows.run_tool(go_test_argv, out, err)
     failures, packages = judge(out, code)
     rows.covered(len(packages))
     return rows.finish(sorted(failures))
