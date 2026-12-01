@@ -1806,3 +1806,12 @@ Six answers on the rest of the fix round and on PR 1; the first is not the one r
    - Rejected: leaving it with consent; not counting test files.
 3. **The sidecar's `gate/nets.json` entries are fixed, and a guard is added**, as recommended (the question was asked again, ordered by technical debt): the 77 entries the code settles are converted, the 29 that keep nothing are removed (27, and G5-126's two), and a test, red first, loads every row through the proof's loader. A row that still does not load is listed.
    - Rejected: no guard; keying a kept string by its content instead of a line; leaving it to the W2 lanes.
+
+### Owner decisions, 2026-12-01 — S1.1c-12's W1, the fourth batch
+
+Two answers after measuring them, both as recommended.
+
+1. **The Python proof refuses a renamed function or class while any untyped `x.<old>` exists in the tracked Python code** (gap P2 of the Python audit: `m = work` then `m.run_row()` left on the old name proved equal). Measured: 15 more of the 80 planned Python rows are refused, many because an unrelated object shares the spelling; each is reworked in W2 or forwarded, the owner's call per row. Planned row G5-33 has the shape today (`self.sort.unmeasured`).
+   - Rejected: full accept-only (strings, docstrings and lookup facilities too: about 48–56 more rows); only in modules that refer to the object (4 rows; misses a module passed as a parameter); keep listing shapes.
+2. **Design note §2.8's kept-string rule for `mock.patch.object` and computed lookups (NR-3) is the Python proof's alone:** a Python lookup cannot name a Go object, and the Go audit could not make a wrong Go rename pass through it. The note is annotated; the Go proof gets no such rule.
+   - Rejected: building it in the Go proof too.
