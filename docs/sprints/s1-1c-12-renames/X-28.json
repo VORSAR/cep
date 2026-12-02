@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "commit": "refactor(cep): ErrInactive -> ErrNotStarted (G6-6)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep",
+      "object": "ErrInactive",
+      "to": "ErrNotStarted"
+    }
+  ],
+  "literals": [
+    {
+      "file": "lifecycle_test.go",
+      "line": 47,
+      "from": "\"SendRow before Start: %v; want ErrInactive\"",
+      "to": "\"SendRow before Start: %v; want ErrNotStarted\""
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}

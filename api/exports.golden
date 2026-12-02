@@ -39,10 +39,10 @@ cep Diagnostic type type Diagnostic struct {
 }
 cep ErrClosed var var ErrClosed = errors.New("cep: the runtime is closed")
 cep ErrConnectorNotBuilt var var ErrConnectorNotBuilt = errors.New("cep: the connector named in the program is not built yet")
-cep ErrInactive var var ErrInactive = errors.New("cep: the app is deployed but not started")
 cep ErrNotADerivedStream var var ErrNotADerivedStream = errors.New("cep: not a derived stream")
 cep ErrNotAKeyColumn var var ErrNotAKeyColumn = errors.New("cep: a delete key may set primary-key columns only")
 cep ErrNotASourceStream var var ErrNotASourceStream = errors.New("cep: not a source stream")
+cep ErrNotStarted var var ErrNotStarted = errors.New("cep: the app is deployed but not started")
 cep ErrRepeatedOption var var ErrRepeatedOption = errors.New("cep: a deploy option was given twice")
 cep ErrRowUsedAfterFill var var ErrRowUsedAfterFill = errors.New("cep: the RowWriter was used after its fill returned")
 cep ErrSinkMode var var ErrSinkMode = errors.New("cep: the sink does not accept the stream's output mode")

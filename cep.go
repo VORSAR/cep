@@ -27,7 +27,7 @@ func ReadBuildInfo() BuildInfo {
 // works against the facade's values; archcheck's globals rule allows error sentinels only.
 var (
 	ErrClosed            = errors.New("cep: the runtime is closed")
-	ErrInactive          = errors.New("cep: the app is deployed but not started")
+	ErrNotStarted        = errors.New("cep: the app is deployed but not started")
 	ErrStarted           = errors.New("cep: the app is already started")
 	ErrStopped           = errors.New("cep: the app is stopped")
 	ErrUndeployed        = errors.New("cep: the app is undeployed")
@@ -52,7 +52,7 @@ func mapErr(err error) error {
 	case errors.Is(err, runtime.ErrClosed):
 		return fmt.Errorf("%w: %v", ErrClosed, err)
 	case errors.Is(err, runtime.ErrInactive):
-		return fmt.Errorf("%w: %v", ErrInactive, err)
+		return fmt.Errorf("%w: %v", ErrNotStarted, err)
 	case errors.Is(err, runtime.ErrStarted):
 		return fmt.Errorf("%w: %v", ErrStarted, err)
 	case errors.Is(err, runtime.ErrDrained):
