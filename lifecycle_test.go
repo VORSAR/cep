@@ -43,8 +43,8 @@ func TestLifecycleErrors(t *testing.T) {
 	sink, bind := fcSink("RiskAlerts")
 	h := fcDeploy(t, ctx, r, "09", fcExample(t, "09-params-and-quoting.cep"), bind)
 	in := fcInput(t, h, "agent-events")
-	if err := in.SendRow(ctx, "", fc09("a1", 0.9, "prod", fcAt(1))); !errors.Is(err, cep.ErrInactive) {
-		t.Errorf("SendRow before Start: %v; want ErrInactive", err)
+	if err := in.SendRow(ctx, "", fc09("a1", 0.9, "prod", fcAt(1))); !errors.Is(err, cep.ErrNotStarted) {
+		t.Errorf("SendRow before Start: %v; want ErrNotStarted", err)
 	}
 	fcStart(t, ctx, h)
 	if err := h.Start(ctx); !errors.Is(err, cep.ErrStarted) {
@@ -115,7 +115,7 @@ func TestLifecycleTable(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
-	want := map[fcState]error{fcDeployed: cep.ErrInactive, fcStopped: cep.ErrStopped, fcUndeployed: cep.ErrUndeployed}
+	want := map[fcState]error{fcDeployed: cep.ErrNotStarted, fcStopped: cep.ErrStopped, fcUndeployed: cep.ErrUndeployed}
 	for _, s := range []fcState{fcDeployed, fcStarted, fcStopped, fcUndeployed} {
 		t.Run(string(s), func(t *testing.T) {
 			h := fcIn(t, ctx, r, s)
