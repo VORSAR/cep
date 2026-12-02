@@ -57,6 +57,7 @@ These follow from decided objectives; each names its source.
 - **A rule lives in one pure package** (no I/O, no goroutines it does not own). Adapters (connectors, the CLI, the binary runner) stay thin and are tested against the real package, never a mirror of it.
 - **Deploy-time errors carry line and column**; an unsupported construct is rejected at deploy time, never at match time (O2).
 - **gofmt is not optional**: unformatted code fails T0.
+- **Comments describe the code itself**: what it does and why, in plain words. No dates and no sprint, review, lane or decision ids in a comment; those belong in commit messages, the sprint records and [decisions.md](../sprints/decisions.md). This holds for every comment written or rewritten from 2026-12-02 ([owner](../sprints/decisions.md#owner-decisions-2026-12-02--w3s-common-word-names-comments-in-new-code), answer 2); a rename that only respells a name inside an older comment leaves the rest of it as it is.
 
 *Go idiom beyond these (naming, error wrapping, generics, iterators) follows the linter's configuration, settled when the gate is built.* *(Annotated 2026-11-29: names follow [naming.md](naming.md), the owner's naming rules — [S1.1c-12's G1](../sprints/decisions.md#owner-decisions-2026-11-29--s11c-12s-design-g1), decision 2.)*
 
@@ -124,7 +125,7 @@ A local Hindsight bank (`coding-agent::cep`) holds knowledge pages distilled fro
 - [ ] **Each new rule in its owning package**, tested there; adapters stay thin
 - [ ] **Conformance cases** for every construct added or changed; the counter-examples from the plan check are among them
 - [ ] **Tests follow [testing.md](testing.md)**: no sleeps, own world, a ceiling
-- [ ] **Comments explain why, not what**
+- [ ] **Comments explain why, not what**, and describe the code itself: no dates, no sprint, review or decision ids
 - [ ] **No Claude attribution** in code, comments, commits or PR text
 
 ---

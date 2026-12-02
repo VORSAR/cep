@@ -3,12 +3,12 @@
  "rows": [
   {
    "id": "G5-1",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "split"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -72,17 +72,17 @@
     "docs/sprints/s1-1c-12-renames.json",
     "docs/sprints/s1-1c-12-renames.md"
    ],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 1 of W3's common words): `what` is a common English word; X-1's proof found 7 leftovers in prose and 11 qualified `row.what` in the proof's own fixtures"
   },
   {
    "id": "G5-2",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -186,17 +186,17 @@
     "docs/sprints/s1-1c-12-renames.md",
     "docs/sprints/s3-3-1-design.md"
    ],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 1 of W3's common words): `engine` is a common English word; X-1's proof found 11 leftovers in prose"
   },
   {
    "id": "G5-3",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -293,17 +293,17 @@
     "docs/sprints/s1-1c-7-design-e2.md",
     "docs/sprints/s1-1c-7-plants/E2-1.json"
    ],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5 of W2): the pinned proof refused edits[5], net G7a-1-revert's patch line \"title(kind)\" → \"upperFirst(kind)\", as not a rename (run inside a format directive {…}); the directive is a Go block in a Go patch, so S1.1c-15 checks whether the refusal is false"
   },
   {
    "id": "G5-4",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -356,14 +356,15 @@
     "docs/sprints/s1-1c-12-renames.json",
     "docs/sprints/s1-1c-12-renames.md"
    ],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 1 of W3's common words): `names` is a common English word; X-1's proof found 28 leftovers in prose"
   },
   {
    "id": "G5-5",
-   "disposition": "rename",
+   "disposition": "split",
    "parts": [
-    "rename"
+    "rename",
+    "forwarded"
    ],
    "wave": "W3",
    "lane": "X",
@@ -379,12 +380,6 @@
      "pkg": "github.com/vorsar/cep",
      "object": "reader",
      "to": "rowReader"
-    },
-    {
-     "lang": "go",
-     "pkg": "github.com/vorsar/cep",
-     "object": "row",
-     "to": "rowWriter"
     }
    ],
    "files": [],
@@ -394,148 +389,7 @@
    ],
    "edits": [],
    "literals": [],
-   "kept": [
-    {
-     "file": "gate/nets.json",
-     "net": "G10-1-deploy-wording",
-     "field": "file",
-     "index": 0,
-     "context": "row.go"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G10-1-revert",
-     "field": "patch",
-     "index": 0,
-     "context": "the engine's own checks, so a row TableWrite would refuse fails"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-2-null",
-     "field": "file",
-     "index": 0,
-     "context": "row.go"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-2-time",
-     "field": "file",
-     "index": 0,
-     "context": "row.go"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-2-type",
-     "field": "file",
-     "index": 0,
-     "context": "row.go"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-2-unset",
-     "field": "file",
-     "index": 0,
-     "context": "row.go"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-4-deploy",
-     "field": "file",
-     "index": 0,
-     "context": "row.go"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-4-table",
-     "field": "file",
-     "index": 0,
-     "context": "row.go"
-    },
-    {
-     "file": "gate/proofs/drivers/test_api_planted.py",
-     "line": 1,
-     "index": 0,
-     "text": "\"\"\"The API gate's planted defects (design s3-3-1 §6.5; QA's T34 and T35): an unlisted export turns apipartition\nred with the delta naming it; one parameter more on a clock function turns clockgolden red naming it twice (one\nentry removed, one added); a signature change without api/exports.golden changing turns apidiff red at T4; the same\nchange with the golden regenerated passes, the report printed in the row's output.\n\nThe world holds the gate, go.mod, go.sum, api/, the root package's files, io/, internal/ and tools/: the rows run\nthe world's own apipartition. The apidiff proofs give the world a `main` ref at the copied tree and one commit on\nanother branch after it, so the row's merge base is the copied tree.\n\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_api_planted.py",
-     "line": 58,
-     "index": 0,
-     "text": "\"\"\"Red, with the record's reason (the row's first failed: line) holding every needle, and the summary's FAIL.\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_api_planted.py",
-     "line": 81,
-     "index": 0,
-     "text": "\"\"\"The copied tree as `main`; on a branch after it, Start with one parameter more, the golden rewritten by\n        the tool when asked; the apidiff row at T4.\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_doclinks_red.py",
-     "line": 1,
-     "index": 0,
-     "text": "\"\"\"The doclinks row's proof (owner, 2026-11-06): a planted broken link and a planted broken anchor turn the row red.\n\nThe world holds a copy of every file the repository tracks, so the real docs' links resolve there as they do here.\nIts clean run covers every Markdown file the row's real scope lists; a link to a file that does not exist, planted in\ndocs/README.md, turns the row red naming it, and so does a link to an anchor no heading makes.\n\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_doclinks_red.py",
-     "line": 25,
-     "index": 0,
-     "text": "\"\"\"Append `link` to the README as its own line; give the failure the row must report for it.\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_expect_planted.py",
-     "line": 1,
-     "index": 0,
-     "text": "\"\"\"The conformance row's proofs (exit 2; design s3-3-2 §7, §5.4; QA T45, T46): a planted wrong expect is red, naming it.\n\nThe world holds the gate, the module (go.mod, go.sum and every package `go list -deps -test ./conformance` names in\nthe main module, each with the files directly in its directory) and the corpus, docs/language/examples/. Its clean\nrun passes; each plant is one anchored edit of example 09 or 07, its anchor found exactly once, and turns the row red\nwith E-EXP-001 and §5.4's text for its case in the row's test.json. Values in a text are AppendValue's: a float 1.0\nis `1`, a string `\"t1\"`, a timestamp `\"2026-01-01T10:00:00.000Z\"`. A record's `{…}` is not pinned here, only the\ntext around it (the internal/playback tests own its form).\n\nEvery case below is worked out by hand from §5.4's rules:\n- wrong value, 09 block 1: math:round(0.9) is 1.0; the then-record now says 2.0. n = m = 1, nothing matches, so not\n  case 2; the alignment's first edit is then-record 1 with output 1 left (i < n), and `scaled` is the first\n  attribute in written order that differs.\n- missing output, 07 block 2: `crm` is registered, so nothing fires; the then-list now expects an alert. n = 0,\n  m = 1: then-record 1 is the first edit with i == n.\n- extra output, 07 block 5: the third grant is now tenant t3's, a new partition, so it fires: outputs t1@10:00,\n  t2@10:02, t3@10:03 against then-records t1@10:00, t2@10:02. The first two pair; output 3 is the first edit.\n- wrong order, 07 block 5: the two then-records swapped. n = m = 2; in order, then-record 1 takes output 2 and\n  then-record 2 output 1, so case 2 with j = 1, k = 2. No one-line edit of 09 or 07 can do this: every block with\n  two outputs has its then-list on two lines, and a watermark of 1 or 2 minutes keeps the outputs in `ts` order, so\n  this one anchor spans the two then-record lines.\n- an output under an empty then, 09 block 3: a risk of 0.76 crosses the 0.75 threshold under `then RiskAlerts [ ]`.\n  n = 1, m = 0: output 1 is the first edit.\n- wrong timestamp, 07 block 1: the alert is at 10:00:00; the then-record now says 10:00:01. As wrong value, with\n  `ts` the first attribute that differs.\n\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_expect_planted.py",
-     "line": 93,
-     "index": 0,
-     "text": "\"\"\"The row red; only the planted file's sub-test failed; its E-EXP-001 line holds §5.4's text.\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_proofs_vacuity.py",
-     "line": 1,
-     "index": 0,
-     "text": "\"\"\"The proofs row's planted proofs (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: `proofs` gets a\nplanted proof of its own).\n\nThe world holds the gate, the real gate/proofs/row.py and a clean driver that passes. Planted, one per run: a driver\nthat runs no test; a driver whose one test is skipped; a driver whose one test fails. Each run's proofs row fails\nnaming the planted driver and the shim's cause, while the clean driver passes in the same run.\n\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_proofs_vacuity.py",
-     "line": 21,
-     "index": 0,
-     "text": "\"gate/proofs/row.py\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_regen_baseline.py",
-     "line": 1,
-     "index": 0,
-     "text": "\"\"\"The regen tool's proofs (exit 6; design s3-3-2 §8.3; QA T50): a refused class writes nothing, an addition records.\n\nThe world holds the gate, the module (go.mod, go.sum and every main-module package `go list -deps -test` names for\n./conformance and ./internal/playback), the corpus, SPEC.md, the semantics harness (Tier 1's second row) and the\ncommitted baselines, conformance/baseline/. The tool runs as a developer would run it, by path under the pinned\npython from the world's root, with the pinned go first on PATH.\n\nWhere the plants go. A block's key is its content (§8.1; the owner's decision 4 of 2026-11-09 in\ndocs/sprints/decisions.md: \"a new example is recorded as an addition; a removed one is recorded only when its corpus\nfile changed\"). Any edit of a block's given or then list in the corpus is therefore a new key and a gone key in a\nchanged file: additive-new-block and block-removed, both recorded, exit 0. So §8.3's three refused plants, written as\ncorpus edits, could never be refused. A refused class needs the same key with other outputs: what an engine change\nunder an unchanged corpus gives. Each refused plant below edits the stored baseline instead, the old side of the\ncomparison, so the corpus (and so Tier 1, and every key) is untouched and the fresh run differs from it in exactly\nthe named way. The addition is a corpus edit, as §8.3 has it.\n\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_vulns_planted.py",
-     "line": 1,
-     "index": 0,
-     "text": "\"\"\"The vulns row's planted proofs (S1.1c-4 design note v1.1 §2.4-§2.5, §5 W0b; plan check §6 \"The scan\"; owner\n2026-11-13, S1.1c-4's plan check, decisions 1 and 2): a known vulnerability in a module a package builds, the standard\nlibrary or the toolchain is red by its id; one in a module the register marks never built is green and named; the\ncopy's availability, age and integrity faults are red by name; the waivers silence exactly what §2.5 says.\n\nThe world is the real tree: every tracked file, copied, with two plants the row needs before the coordinator lands\nthem on integration (§1's law table): the registry row of §2.5, run from a world registry, and\ntools/allowlists/vulns.json, empty, rule `vulns`. Each case builds its own copy of the database, a zip of synthetic\nentries (ids GO-2099-NNNN, which no real entry holds) with the index files §2.4 requires, and its own stamp.json, in\na directory the world passes as VORSAR_CEP_VULNDB; nothing is fetched. The built modules and their versions are read\nfrom the world by the pinned go itself (`go list` over both platforms, the `tool` pattern in gate/proofs), an oracle\nindependent of the row's loader, so no module list or version is hard-coded.\n\nDates: every date is counted from today in UTC. A green copy is fetched 2 days ago and its database modified 25 days\nago, 5 days inside each limit (7 and 30), so a run across midnight UTC changes nothing. The red ages sit one day past\neach limit (8 and 31): time only moves forward, so a midnight crossing ages them further and they stay red. A\nwaiver expires 20 days ahead (allowlists.AHEAD_MAX is 90). The row runs at T4, its first tier (§2.5).\n\nUntil lane E1 lands, every red case is red on the W0 stub's `exit 1: vulns: not built yet (S1.1c-4 lane E1)`, which\nnames no planted id, and every green case is red on the same line.\n\nDeclared binaries (S1.1c-5 design note §6, §8 row 5.6; owner, 2026-11-14, during S1.1c-5's W1, decision 2): the\nworld's tools.json declares no Go-built tool unless a case says so, since the real golangci-lint's own build lists\nx/tools, x/mod and others at versions the world does not choose, and a planted module entry would hit it too; the row\ncounts tools.json once, whatever it declares, so every world is covered 7. A case that declares one sets\n`\"go_built\": true` on the real tools.json's golangci-lint entry; its home is the real tool cache's, which parity checks\nin the same run, and its build information is read by the pinned go itself (`go version`), the oracle for its Go\nversion. A binary without build information is the real ruff (a Rust executable) declared Go-built.\n\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_vulns_planted.py",
-     "line": 181,
-     "index": 0,
-     "text": "\"the vulns row's dated exemptions (planted)\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_vulns_planted.py",
-     "line": 357,
-     "index": 0,
-     "text": "\"\"\"Red; the row FAIL; each expected line among its `failed:` lines (all of them, with `exactly`); parity\n        passed in the same run.\"\"\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_vulns_planted.py",
-     "line": 379,
-     "index": 0,
-     "text": "\"\"\"Green at covered 7, the gate passed, and each needle in the row's own output (its reason, §2.5).\"\"\""
-    }
-   ],
+   "kept": [],
    "text": [],
    "checked": [
     "docs/architecture/adr/ADR-0008-connectivity.md",
@@ -557,8 +411,8 @@
     "docs/sprints/s1-1c-7-design-e2.md",
     "docs/sprints/s3-3-1-design.md"
    ],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "split in W3 (the owner's answer 1 of W3's common words): `row` → `rowWriter` forwarded, `row` being a common English word (X-1's proof found 137 leftovers in prose such as \"the deps row's proofs\"), with the kept strings only it needed"
   },
   {
    "id": "G5-6",
