@@ -636,7 +636,7 @@
     {
       "id": "G2-92",
       "from": "docs/sprints/s1-1c-7-plants/B-K2a.json#5",
-      "file": "internal/runtime/transitions.go",
+      "file": "internal/runtime/router_lifecycle.go",
       "find": "\tstart := rt.raiseStamp(r.cfg.Now())\n",
       "replace": "\tstart := rt.raiseStamp(rt.stamp)\n",
       "test": "TestLiveEqualsReplay",
@@ -1208,14 +1208,15 @@
     {
       "id": "g2-111",
       "from": "docs/sprints/s1-1c-7-plants/E1-C3.json#0",
-      "file": "internal/runtime/transitions.go",
+      "file": "internal/runtime/router_lifecycle.go",
       "find": "a.removing:\n\t\tit.reply <- reply{err: ErrRemoved}",
       "replace": "a.removing:\n\t\tit.reply <- reply{err: ErrStarted}",
       "test": "TestBreakitActivateRacesRemove",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "G2-111 K2a: Activate on a removing app refused with ErrStarted instead of ErrRemoved"
+      "guards": "G2-111 K2a: Activate on a removing app refused with ErrStarted instead of ErrRemoved",
+      "reanchored": true
     },
     {
       "id": "g2-114",
@@ -1232,12 +1233,13 @@
     {
       "id": "g2-115",
       "from": "docs/sprints/s1-1c-7-plants/E1-C3.json#4",
-      "patch": "--- a/internal/runtime/router_in.go\n+++ b/internal/runtime/router_in.go\n@@ -137,7 +137,7 @@\n \t\t\ta.keyErr[rr.rule]++ // a null or NaN part: this rule's key error only (SEMANTICS §9, §10)\n \t\t\tcontinue\n \t\t}\n-\t\tsid := rt.shardOf(a.id, rr.rule, rr.attrs != nil, key)\n+\t\tsid := rt.shardOf(a.id, rr.rule, rr.attrs != nil, rawKey(rr.attrs, e.Values, key))\n \t\trt.offers[sid] = append(rt.offers[sid], offer{rule: rr.rule, key: key})\n \t}\n \tfor sid := range rt.r.shards {\n--- a/internal/runtime/keys.go\n+++ b/internal/runtime/keys.go\n@@ -43,6 +43,13 @@\n \treturn key, true\n }\n \n+func rawKey(attrs []int, values []event.Value, key partition.Key) partition.Key {\n+\tif attrs == nil {\n+\t\treturn key\n+\t}\n+\treturn partition.Single(values[attrs[0]])\n+}\n+\n // shardOf is fnv-1a over (app, rule, the key's parts in order): a key-less rule hashes (app, rule). A single-part key\n // hashes as it did before multi-part keys.\n func (rt *router) shardOf(app AppID, rule int, keyed bool, key partition.Key) int {\n",
+      "patch": "--- a/internal/runtime/router_intake.go\n+++ b/internal/runtime/router_intake.go\n@@ -137,7 +137,7 @@\n \t\t\ta.keyErr[rr.rule]++ // a null or NaN part: this rule's key error only (SEMANTICS §9, §10)\n \t\t\tcontinue\n \t\t}\n-\t\tsid := rt.shardOf(a.id, rr.rule, rr.attrs != nil, key)\n+\t\tsid := rt.shardOf(a.id, rr.rule, rr.attrs != nil, rawKey(rr.attrs, e.Values, key))\n \t\trt.offers[sid] = append(rt.offers[sid], offer{rule: rr.rule, key: key})\n \t}\n \tfor sid := range rt.r.shards {\n--- a/internal/runtime/keys.go\n+++ b/internal/runtime/keys.go\n@@ -43,6 +43,13 @@\n \treturn key, true\n }\n \n+func rawKey(attrs []int, values []event.Value, key partition.Key) partition.Key {\n+\tif attrs == nil {\n+\t\treturn key\n+\t}\n+\treturn partition.Single(values[attrs[0]])\n+}\n+\n // shardOf is fnv-1a over (app, rule, the key's parts in order): a key-less rule hashes (app, rule). A single-part key\n // hashes as it did before multi-part keys.\n func (rt *router) shardOf(app AppID, rule int, keyed bool, key partition.Key) int {\n",
       "test": "TestKeyErrorsAndZeroKeys",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "G2-115 K2a: the router hashes the raw value and stores the normalised key"
+      "guards": "G2-115 K2a: the router hashes the raw value and stores the normalised key",
+      "reanchored": true
     },
     {
       "id": "g2-120",
@@ -1300,26 +1302,28 @@
     {
       "id": "g10-1-apply-revert",
       "from": "docs/sprints/s1-1c-7-plants/E1-C7-G10-1-reverts.json#0",
-      "file": "internal/runtime/transitions.go",
+      "file": "internal/runtime/router_lifecycle.go",
       "find": "\t\tif err := rt.applyLoads(a); err != nil { // checked at Add: only a broken invariant reaches here\n\t\t\tit.reply <- reply{err: err}\n\t\t\treturn\n\t\t}\n",
       "replace": "",
       "test": "TestActivateAppliesTheStartingRowsInItsStep",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "G10-1 K1h: the activation step no longer puts the starting rows (App.Loads, TableLoad, applyLoads, applyWrite and checkLoads kept)"
+      "guards": "G10-1 K1h: the activation step no longer puts the starting rows (App.Loads, TableLoad, applyLoads, applyWrite and checkLoads kept)",
+      "reanchored": true
     },
     {
       "id": "g10-1-apply-revert-recording",
       "from": "docs/sprints/s1-1c-7-plants/E1-C7-G10-1-reverts.json#1",
-      "file": "internal/runtime/transitions.go",
+      "file": "internal/runtime/router_lifecycle.go",
       "find": "\t\tif err := rt.applyLoads(a); err != nil { // checked at Add: only a broken invariant reaches here\n\t\t\tit.reply <- reply{err: err}\n\t\t\treturn\n\t\t}\n",
       "replace": "",
       "test": "TestStartingRowsBeyondRecordQueueRecordInFull",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "G10-1 K1h: the same plant as g10-1-apply-revert, read on the recording test"
+      "guards": "G10-1 K1h: the same plant as g10-1-apply-revert, read on the recording test",
+      "reanchored": true
     },
     {
       "id": "g10-1-size-revert",
@@ -2423,38 +2427,41 @@
     {
       "id": "PR2A-3-loads-revert",
       "from": "docs/sprints/s1-1c-7-plants/PR2A-3-recq.json#1",
-      "file": "internal/runtime/transitions.go",
+      "file": "internal/runtime/router_lifecycle.go",
       "find": "\ta.app.Loads = nil\n",
       "replace": "",
       "test": "TestARemovedAppsStartingRowsAreReleased",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "revert plant: the remove step keeps the starting rows"
+      "guards": "revert plant: the remove step keeps the starting rows",
+      "reanchored": true
     },
     {
       "id": "PR2A-3-loads-revert-never-activated",
       "from": "docs/sprints/s1-1c-7-plants/PR2A-3-recq.json#2",
-      "file": "internal/runtime/transitions.go",
+      "file": "internal/runtime/router_lifecycle.go",
       "find": "\ta.app.Loads = nil\n",
       "replace": "",
       "test": "TestRemovingANeverActivatedRecordedAppReturnsAndStatsAnswers",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "revert plant: the remove step keeps a never-activated app's starting rows"
+      "guards": "revert plant: the remove step keeps a never-activated app's starting rows",
+      "reanchored": true
     },
     {
       "id": "PR2A-3-queue-revert-never-activated",
       "from": "docs/sprints/s1-1c-7-plants/PR2A-3-recq.json#3",
-      "file": "internal/runtime/transitions.go",
+      "file": "internal/runtime/router_lifecycle.go",
       "find": "\t\ta.rec.q = nil\n",
       "replace": "",
       "test": "TestRemovingANeverActivatedRecordedAppReturnsAndStatsAnswers",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "revert plant: the remove step keeps a never-activated app's queue"
+      "guards": "revert plant: the remove step keeps a never-activated app's queue",
+      "reanchored": true
     },
     {
       "id": "PR2Q-11-check-before-lock",
@@ -2648,26 +2655,28 @@
     {
       "id": "PR3A-2-P1",
       "from": "docs/sprints/s1-1c-7-plants/PR3A-2-runtime.json#0",
-      "file": "internal/runtime/transitions.go",
+      "file": "internal/runtime/router_lifecycle.go",
       "find": "\t\ta.app.Tables.Release()\n",
       "replace": "\t\t_ = a.app.Tables\n",
       "test": "TestARemovedAppsTableRowsAreReleased",
       "pkg": "internal/runtime",
       "timeout": "180s",
       "expect": "caught",
-      "guards": "the remove step does not release the tables"
+      "guards": "the remove step does not release the tables",
+      "reanchored": true
     },
     {
       "id": "PR3A-2-P2",
       "from": "docs/sprints/s1-1c-7-plants/PR3A-2-runtime.json#1",
-      "file": "internal/runtime/transitions.go",
+      "file": "internal/runtime/router_lifecycle.go",
       "find": "\t\ta.app.Tables.Release()\n",
       "replace": "\t\ta.app.Tables = nil\n",
       "test": "TestARemovedAppsTableRowsAreReleased",
       "pkg": "internal/runtime",
       "timeout": "180s",
       "expect": "caught",
-      "guards": "the remove step drops the Set TableWrite's check reads past the gate"
+      "guards": "the remove step drops the Set TableWrite's check reads past the gate",
+      "reanchored": true
     },
     {
       "id": "PR3A-2-P3",
