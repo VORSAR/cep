@@ -154,7 +154,7 @@ def ps_listing() -> str:
     return done.stdout
 
 
-def _parse(listing: str) -> dict[int, tuple[int, list[str]]]:
+def _parse_ps_listing(listing: str) -> dict[int, tuple[int, list[str]]]:
     rows: dict[int, tuple[int, list[str]]] = {}
     for line in listing.splitlines():
         parts = line.split(None, 2)
@@ -170,7 +170,7 @@ def _is_server(words: list[str]) -> bool:
 def servers(listing: str) -> list[int]:
     """The pids of the `gitnexus mcp` servers in a ps listing whose parent is Claude Code (a word of its command
     names a program `claude`), in pid order."""
-    rows = _parse(listing)
+    rows = _parse_ps_listing(listing)
     chosen = []
     for pid, (ppid, words) in rows.items():
         parent = rows.get(ppid)
