@@ -1230,12 +1230,13 @@
   },
   {
    "id": "G5-20",
-   "disposition": "forwarded",
+   "disposition": "split",
    "parts": [
+    "rename",
     "forwarded"
    ],
-   "wave": null,
-   "lane": null,
+   "wave": "W3",
+   "lane": "X",
    "entries": [
     {
      "lang": "py",
@@ -1248,12 +1249,6 @@
      "module": "gate.bench.escapes",
      "object": "_named",
      "to": "_function_at"
-    },
-    {
-     "lang": "py",
-     "module": "gate.bench.escapes",
-     "object": "resolve",
-     "to": "resolve_function"
     },
     {
      "lang": "py",
@@ -1282,12 +1277,6 @@
     {
      "lang": "py",
      "module": "gate.bench.escapes",
-     "object": "_names",
-     "to": "_param_names"
-    },
-    {
-     "lang": "py",
-     "module": "gate.bench.escapes",
      "object": "_unbracket",
      "to": "_strip_type_args"
     },
@@ -1309,7 +1298,7 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.resolve at docs/language/review/probes/run_probes.py:6 and x._names at gate/bench/rename_scopes.py:933 have receivers the proof cannot type"
+   "reason": "split in W3 (the owner's answer 2 of W2's review): the pinned proof refused `resolve` → `resolve_function` (an untyped x.resolve at docs/language/review/probes/run_probes.py:6) and `_names` → `_param_names` (an untyped x._names at gate/bench/rename_scopes.py:933), §3.5; both forwarded"
   },
   {
    "id": "G5-21",
@@ -1555,19 +1544,14 @@
   },
   {
    "id": "G5-26",
-   "disposition": "forwarded",
+   "disposition": "split",
    "parts": [
+    "rename",
     "forwarded"
    ],
-   "wave": null,
-   "lane": null,
+   "wave": "W3",
+   "lane": "X",
    "entries": [
-    {
-     "lang": "py",
-     "module": "gate.bench.load",
-     "object": "load",
-     "to": "run_under_load"
-    },
     {
      "lang": "py",
      "module": "gate.bench.load",
@@ -1592,239 +1576,7 @@
    "scan": [],
    "edits": [],
    "literals": [],
-   "kept": [
-    {
-     "file": "gate/bench/load.py",
-     "line": 120,
-     "index": 0,
-     "text": "\"gate/bench/load.py\""
-    },
-    {
-     "file": "gate/bench/load.py",
-     "line": 158,
-     "index": 0,
-     "text": " under load (hogs "
-    },
-    {
-     "file": "gate/bench/load.py",
-     "line": 169,
-     "index": 0,
-     "text": "verdict: every test N/N under load ("
-    },
-    {
-     "file": "gate/bench/load.py",
-     "line": 185,
-     "index": 0,
-     "text": " under load (hogs "
-    },
-    {
-     "file": "gate/bench/load.py",
-     "line": 193,
-     "index": 0,
-     "text": " under load"
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 22,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 24,
-     "index": 0,
-     "text": "\"gate/bench/load.py\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 43,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 44,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 44,
-     "index": 1,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 44,
-     "index": 0,
-     "text": "\"exit 1: internal/clock TestOnce: 4/5 under load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 45,
-     "index": 0,
-     "text": "\"internal/clock TestOnce: 4/5 under load (hogs 0)\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 45,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 45,
-     "index": 1,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 50,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 51,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 51,
-     "index": 1,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 52,
-     "index": 0,
-     "text": "\"internal/clock TestOK: 5/5 under load (hogs 0)\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 52,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 52,
-     "index": 1,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 57,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 58,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 58,
-     "index": 1,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 59,
-     "index": 0,
-     "text": "\"internal/clock TestPanics: 2/3 under load (hogs 0)\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 59,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 59,
-     "index": 1,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 65,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 66,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 66,
-     "index": 1,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 68,
-     "index": 0,
-     "text": "\"internal/clock TestOK: 5/5 under load (hogs 0)\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 68,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 68,
-     "index": 1,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 69,
-     "index": 0,
-     "text": "\"internal/clock TestAlsoOK: 2/2 under load (hogs 0)\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 69,
-     "index": 0,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/proofs/drivers/test_load_planted.py",
-     "line": 69,
-     "index": 1,
-     "text": "\"load\""
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "W0-4-2",
-     "field": "guards",
-     "index": 0,
-     "context": "W0-4 G10-3 load.py: revert plant"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "W0-4-2",
-     "field": "file",
-     "index": 0,
-     "context": "gate/bench/load.py"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-7",
-     "field": "file",
-     "index": 0,
-     "context": "gate/bench/load.py"
-    }
-   ],
+   "kept": [],
    "checked": [
     ".claude/skills/the-fool/references/evidence-audit.md",
     "docs/architecture/review/fool-premortem.md",
@@ -1838,7 +1590,7 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.load at gate/bench/mutate.py:1061 has a receiver the proof cannot type; its planned kept texts at gate/bench/load.py:158, :169, :185, :193 are f-string fragments (the proof keeps whole tokens)"
+   "reason": "split in W3 (the owner's answer 2 of W2's review): the pinned proof refused `load` → `run_under_load` (an untyped x.load at gate/bench/mutate.py:1061, §3.5; its planned kept texts at gate/bench/load.py:158, :169, :185, :193 are f-string fragments, and the proof keeps whole tokens); forwarded"
   },
   {
    "id": "G5-27",
@@ -2315,12 +2067,13 @@
   },
   {
    "id": "G5-39",
-   "disposition": "forwarded",
+   "disposition": "split",
    "parts": [
+    "rename",
     "forwarded"
    ],
-   "wave": null,
-   "lane": null,
+   "wave": "W3",
+   "lane": "X",
    "entries": [
     {
      "lang": "py",
@@ -2343,12 +2096,6 @@
     {
      "lang": "py",
      "module": "gate.coverage.main",
-     "object": "packages",
-     "to": "list_scoped_packages"
-    },
-    {
-     "lang": "py",
-     "module": "gate.coverage.main",
      "object": "_say",
      "to": "_print_lines"
     }
@@ -2359,12 +2106,6 @@
    "edits": [],
    "literals": [],
    "kept": [
-    {
-     "file": "gate/coverage/main.py",
-     "line": 44,
-     "index": 0,
-     "text": "\"matched no packages\""
-    },
     {
      "file": "tools/astequal/main.go",
      "line": 96,
@@ -2440,7 +2181,7 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.packages at gate/bench/rename_lawfiles.py:49 has a receiver the proof cannot type"
+   "reason": "split in W3 (the owner's answer 2 of W2's review): the pinned proof refused `packages` → `list_scoped_packages` (an untyped x.packages at gate/bench/rename_lawfiles.py:49, §3.5); forwarded with `Failure` → `InputFailure` (an exception class, §3.6)"
   },
   {
    "id": "G5-40",
@@ -3100,25 +2841,14 @@
   },
   {
    "id": "G5-43",
-   "disposition": "forwarded",
+   "disposition": "split",
    "parts": [
+    "rename",
     "forwarded"
    ],
-   "wave": null,
-   "lane": null,
+   "wave": "W3",
+   "lane": "X",
    "entries": [
-    {
-     "lang": "py",
-     "module": "gate.hooks.gitnexus_reindex",
-     "object": "running",
-     "to": "is_follow_up_running"
-    },
-    {
-     "lang": "py",
-     "module": "gate.hooks.gitnexus_reindex",
-     "object": "start",
-     "to": "start_follow_up"
-    },
     {
      "lang": "py",
      "module": "gate.hooks.gitnexus_reindex",
@@ -3131,248 +2861,9 @@
    "scan": [
     "gate/hooks/tests/test_gitnexus_reindex.py"
    ],
-   "edits": [
-    {
-     "file": "gate/nets.json",
-     "net": "G10-5",
-     "field": "patch",
-     "from": "running(",
-     "to": "is_follow_up_running(",
-     "line": 24
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G10-5",
-     "field": "patch",
-     "from": "running(",
-     "to": "is_follow_up_running(",
-     "line": 34
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G10-5",
-     "field": "patch",
-     "from": "start(",
-     "to": "start_follow_up(",
-     "line": 35
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G10-5",
-     "field": "patch",
-     "from": "start(",
-     "to": "start_follow_up(",
-     "line": 36
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "PR2Q-11-check-before-lock",
-     "field": "patch",
-     "from": "running(",
-     "to": "is_follow_up_running(",
-     "line": 7
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "PR2Q-11-check-before-lock",
-     "field": "patch",
-     "from": "running(",
-     "to": "is_follow_up_running(",
-     "line": 13
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "PR2Q-11-check-before-lock",
-     "field": "patch",
-     "from": "start(",
-     "to": "start_follow_up(",
-     "line": 14
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "PR2Q-11-check-before-lock",
-     "field": "patch",
-     "from": "start(",
-     "to": "start_follow_up(",
-     "line": 15
-    }
-   ],
-   "literals": [
-    {
-     "file": "gate/hooks/tests/test_gitnexus_reindex.py",
-     "line": 343,
-     "from": "\"start\"",
-     "to": "\"start_follow_up\""
-    },
-    {
-     "file": "gate/hooks/tests/test_gitnexus_reindex.py",
-     "line": 384,
-     "from": "\"running\"",
-     "to": "\"is_follow_up_running\""
-    },
-    {
-     "file": "gate/hooks/tests/test_gitnexus_reindex.py",
-     "line": 385,
-     "from": "\"start\"",
-     "to": "\"start_follow_up\""
-    }
-   ],
-   "kept": [
-    {
-     "file": "gate/hooks/tests/test_gitnexus_reindex.py",
-     "line": 105,
-     "index": 0,
-     "text": "\"the fake gitnexus to record its start\""
-    },
-    {
-     "file": "gate/hooks/tests/test_gitnexus_reindex.py",
-     "line": 277,
-     "index": 0,
-     "text": "\"the planted server to start\""
-    },
-    {
-     "file": "gate/hooks/tests/test_gitnexus_reindex.py",
-     "line": 341,
-     "index": 0,
-     "text": "\"the test to release the first call's start\""
-    },
-    {
-     "file": "gate/hooks/tests/test_gitnexus_reindex.py",
-     "line": 350,
-     "index": 0,
-     "text": "\"the first call to reach its start\""
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G10-5",
-     "field": "patch",
-     "index": 0,
-     "context": "le's check to the follow-up's start: two calls start one run"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G10-5",
-     "field": "patch",
-     "index": 1,
-     "context": "follow-up's start: two calls start one run"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G10-5",
-     "field": "patch",
-     "index": 2,
-     "context": "all between its check and its start, it raises BlockingIOError: t"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "PR2Q-11-check-before-lock",
-     "field": "patch",
-     "index": 0,
-     "context": "all between its check and its start, it raises BlockingIOError: t"
-    },
-    {
-     "file": "gate/bench/tests/test_nets.py",
-     "line": 1415,
-     "index": 0,
-     "text": "left running: "
-    },
-    {
-     "file": "gate/canary/tests/test_breakit_s11c4.py",
-     "line": 28,
-     "index": 0,
-     "text": "\"left running processes: pid 4242 (python3.15)\""
-    },
-    {
-     "file": "gate/canary/tests/test_breakit_s11c4.py",
-     "line": 33,
-     "index": 0,
-     "text": "\"left running processes\""
-    },
-    {
-     "file": "gate/canary/tests/test_fix_s11c4.py",
-     "line": 71,
-     "index": 0,
-     "text": "\"left running processes: pid 4242 (python3.15)\""
-    },
-    {
-     "file": "gate/runner/tests/test_breakit_leak.py",
-     "line": 96,
-     "index": 0,
-     "text": ", started by the stopped pytests row, is still running "
-    },
-    {
-     "file": "gate/runner/tests/test_interrupts.py",
-     "line": 109,
-     "index": 0,
-     "text": "\"parity to be running\""
-    },
-    {
-     "file": "gate/runner/tests/test_parity_stop.py",
-     "line": 196,
-     "index": 0,
-     "text": "\"the parity group's probe named nothing left running\""
-    },
-    {
-     "file": "gate/runner/tests/test_step.py",
-     "line": 115,
-     "index": 0,
-     "text": "\"left running processes: the group still exists: \""
-    },
-    {
-     "file": "gate/runner/tests/test_step.py",
-     "line": 126,
-     "index": 0,
-     "text": "\"left running processes: \""
-    },
-    {
-     "file": "gate/runner/tests/test_stop_children.py",
-     "line": 86,
-     "index": 0,
-     "text": "the child started in its own session is still running "
-    },
-    {
-     "file": "gate/runner/tests/test_verdict.py",
-     "line": 33,
-     "index": 0,
-     "text": "\"left running processes\""
-    },
-    {
-     "file": "gate/runner/tests/test_verdict.py",
-     "line": 86,
-     "index": 0,
-     "text": "\"left running processes: the group still exists: 123 S python3.15 x.py\""
-    },
-    {
-     "file": "gate/runner/tests/test_verdict.py",
-     "line": 90,
-     "index": 0,
-     "text": "\"left running processes\""
-    },
-    {
-     "file": "gate/runner/verdict.py",
-     "line": 49,
-     "index": 0,
-     "text": "left running processes: "
-    },
-    {
-     "file": "gate/runner/verdict.py",
-     "line": 49,
-     "index": 0,
-     "text": "\"left running processes\""
-    },
-    {
-     "file": "internal/runtime/lifecycle_test.go",
-     "line": 381,
-     "index": 0,
-     "text": "\"%d goroutines still running after Remove; want none (the flushers and the recorder returned)\""
-    },
-    {
-     "file": "tools/importcheck/rules.json",
-     "line": 4,
-     "index": 0,
-     "text": "\"ARCHITECTURE §3's import rules, exhaustive (owner 2026-11-02): each package lists every module package it may import ('' is the root package cep). A package not listed here is red. 'fences' lists, per package and imported package, the only identifier prefixes it may use from it (Expr covers ExprKind and the ExprX constants; Literal covers Literal and LiteralKind; the eight literal-kind constants LitBool, LitDuration, LitFloat, LitInt, LitNull, LitParam, LitString and LitTimestamp are named one by one, so model.LitValue and model.LitType stay outside, owner 2026-11-19, CA-S1) (owner 2026-11-04: expr reads the model's expression node only; S3.1-2: expr reads table snapshots, never writes a table). 'test_imports' lists, per package, the extra module packages its _test.go files only may import (owner 2026-11-04, S2.2b: validate's tests read .cep programs through the parser; owner 2026-11-06, S3.2b-1: plan's tests through the parser and the validator, playback's through the parser; owner 2026-11-13, S1.1c-3's review and break-it 8: the parser's external tests through the validator, re-running the fragment register's validator-stage entries). 'test_fences' lists, per package and fenced import, the extra identifier prefixes its _test.go files only may use (owner 2026-11-04, S3.1-2: expr's tests build tables). 'test_external' lists, per package, the third-party packages its _test.go files only may import (owner 2026-11-06, S3.2b's plan check Q6: goleak is test-only; S3.3-1: the facade's and io/*'s tests too). S3.3-1 (design §3.2 MUST 12, owner L2): the root package cep never imports internal/model; its external tests (package cep_test) may use io/*.\""
-    }
-   ],
+   "edits": [],
+   "literals": [],
+   "kept": [],
    "checked": [
     ".claude/agents/go-engineer.md",
     ".claude/agents/python-engineer.md",
@@ -3494,7 +2985,7 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.start at .claude/skills/language-design/scripts/grammar_check.py:66 has a receiver the proof cannot type; running is used as a value at gate/hooks/tests/test_gitnexus_reindex.py:369"
+   "reason": "split in W3 (the owner's answer 2 of W2's review): the pinned proof refused `start` → `start_follow_up` (an untyped x.start at .claude/skills/language-design/scripts/grammar_check.py:66, §3.5) and `running` → `is_follow_up_running` (used as a value at gate/hooks/tests/test_gitnexus_reindex.py:369); both forwarded, with their net edits, literals and kept strings"
   },
   {
    "id": "G5-44",
