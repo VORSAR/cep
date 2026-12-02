@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // The leftover scan's kept entries (design note §2.8): which after-side occurrence each names, carried from the
@@ -134,40 +135,112 @@ func unmatchedKeptRefusals(m *renameMap, used map[int]bool) []string {
 	return refused
 }
 
-// keptFrameRefusals refuses each kept entry whose text holds the stack frame form (goFrameForms) of a function or
-// method the map renames: a test matching the string against goroutine stacks reads the old name at run time, which
-// no scan of the after side sees, so keeping it would leave the test matching a frame no goroutine prints.
+// keptFrameRefusals refuses each kept entry whose text holds a stack frame (stackFrameIn) of a function or method the
+// map renames, of a closure or wrapper inside one, or of any method of a type it renames, or of a closure or wrapper
+// inside one: a test matching the string against goroutine stacks reads the old name at run time, which no scan of
+// the after side sees, so keeping it would leave the test matching a frame no goroutine prints.
 func keptFrameRefusals(m *renameMap, targets []target) []string {
 	var refused []string
 	for i, k := range m.kept {
 		for _, tg := range targets {
 			g := m.goNames[tg.entry]
-			frames := goFrameForms(tg.obj, g.path)
-			if at := slices.IndexFunc(frames, func(frame string) bool { return strings.Contains(k.text, frame) }); at >= 0 {
-				refused = append(refused, fmt.Sprintf("kept[%d]: %s holds the stack frame %s of the renamed %s.%s; a "+
-					"goroutine stack read at run time prints the new name: list the string as a literal instead", i, k.text,
-					frames[at], g.pkg, g.object))
+			stems, anyMethod := goFrameStems(tg.obj, g.path)
+			for _, stem := range stems {
+				if frame := stackFrameIn(k.text, stem, anyMethod); frame != "" {
+					refused = append(refused, fmt.Sprintf("kept[%d]: %s holds the stack frame %s of the renamed %s.%s; "+
+						"a goroutine stack read at run time prints the new name: list the string as a literal instead", i,
+						k.text, frame, g.pkg, g.object))
+					break
+				}
 			}
 		}
 	}
 	return refused
 }
 
-// goFrameForms are the forms in which a goroutine stack prints a function's or method's frame: a method T.m's (*T).m(
-// and .T.m(, whatever its receiver; a package-level function f's <the last element of its package path>.f(, and
-// main.f( in a main package (a frame spells the package's whole path, or main); none for another object or a local.
-func goFrameForms(obj types.Object, p objectPath) []string {
-	fn, isFunc := obj.(*types.Func)
-	switch {
-	case !isFunc || p.hasLocal:
-		return nil
-	case len(p.scope) == 2:
-		typ, method := p.scope[0], p.scope[1]
-		return []string{"(*" + typ + ")." + method + "(", "." + typ + "." + method + "("}
-	case fn.Pkg().Name() == "main":
-		return []string{path.Base(fn.Pkg().Path()) + "." + fn.Name() + "(", "main." + fn.Name() + "("}
+// goFrameStems are the texts a goroutine stack prints before a frame's "(" for an object the map renames: a method
+// T.m's (*T).m and .T.m, whatever its receiver; a package-level function f's <the last element of its package
+// path>.f, and main.f in a main package (a frame spells the package's whole path, or main); a type T's (*T). and .T.,
+// each followed by any method's name (anyMethod); none for another object or a local.
+func goFrameStems(obj types.Object, p objectPath) (stems []string, anyMethod bool) {
+	if p.hasLocal {
+		return nil, false
 	}
-	return []string{path.Base(fn.Pkg().Path()) + "." + fn.Name() + "("}
+	switch o := obj.(type) {
+	case *types.TypeName:
+		return []string{"(*" + o.Name() + ").", "." + o.Name() + "."}, true
+	case *types.Func:
+		if len(p.scope) == 2 {
+			typ, method := p.scope[0], p.scope[1]
+			return []string{"(*" + typ + ")." + method, "." + typ + "." + method}, false
+		}
+		if o.Pkg().Name() == "main" {
+			return []string{path.Base(o.Pkg().Path()) + "." + o.Name(), "main." + o.Name()}, false
+		}
+		return []string{path.Base(o.Pkg().Path()) + "." + o.Name()}, false
+	}
+	return nil, false
+}
+
+// stackFrameIn is the first stack frame text holds for a stem (goFrameStems): the stem, a method's name after it when
+// anyMethod, the compiler's closure and wrapper suffixes (closureSuffixLen), and the call's "("; "" when it holds none.
+func stackFrameIn(text, stem string, anyMethod bool) string {
+	for from := 0; ; {
+		at := strings.Index(text[from:], stem)
+		if at < 0 {
+			return ""
+		}
+		start := from + at
+		end := start + len(stem)
+		name := 0
+		if anyMethod {
+			name = identifierLen(text[end:])
+		}
+		if !anyMethod || name > 0 {
+			end += name
+			end += closureSuffixLen(text[end:])
+			if strings.HasPrefix(text[end:], "(") {
+				return text[start:end] + "("
+			}
+		}
+		from = start + 1
+	}
+}
+
+// identifierLen is the length of the Go identifier at the start of s; 0 when s does not start with one.
+func identifierLen(s string) int {
+	for i, r := range s {
+		if !unicode.IsLetter(r) && r != '_' && (i == 0 || !unicode.IsDigit(r)) {
+			return i
+		}
+	}
+	return len(s)
+}
+
+// closureSuffixLen is the length of the suffixes at the start of s that the compiler gives the functions it generates
+// inside a function (cmd/compile/internal/ir/func.go, closureName): a closure's .func<N>, or .<N> inside a closure or
+// an inlined body; a go statement's wrapper .gowrap<N>; a defer statement's .deferwrap<N>; the body of a range over a
+// function -range<N>; and a method value's wrapper -fm (cmd/compile/internal/walk/closure.go, methodValueWrapper).
+func closureSuffixLen(s string) int {
+	n := 0
+	for {
+		if rest, ok := strings.CutPrefix(s[n:], "-fm"); ok {
+			return len(s) - len(rest)
+		}
+		element := 0
+		for _, prefix := range []string{".func", ".gowrap", ".deferwrap", "-range", "."} {
+			if rest, ok := strings.CutPrefix(s[n:], prefix); ok {
+				if digits := len(rest) - len(strings.TrimLeft(rest, "0123456789")); digits > 0 {
+					element = len(prefix) + digits
+					break
+				}
+			}
+		}
+		if element == 0 {
+			return n
+		}
+		n += element
+	}
 }
 
 // keptToken is the after-side span of the token a kept entry names: the index-th string token equal to its text on
