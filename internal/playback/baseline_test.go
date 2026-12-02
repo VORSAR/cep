@@ -132,7 +132,7 @@ func blRun(t *testing.T, name string) ([]string, int, bool) {
 		t.Fatalf("%s: %v", name, diags)
 	}
 	p, err := plan.Build(checked)
-	if errors.Is(err, plan.ErrNotBuilt) {
+	if errors.Is(err, plan.ErrUnsupported) {
 		return nil, 0, false
 	}
 	if err != nil {

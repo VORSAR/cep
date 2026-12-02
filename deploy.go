@@ -68,7 +68,7 @@ func (r *Runtime) Deploy(ctx context.Context, name, src string, opts ...DeployOp
 		return nil, &DeployError{Name: name, Diagnostics: bad}
 	}
 	p, err := plan.Build(checked)
-	if errors.Is(err, plan.ErrNotBuilt) { // owner, 2026-11-09, design 1: the standard "not supported" marker
+	if errors.Is(err, plan.ErrUnsupported) { // owner, 2026-11-09, design 1: the standard "not supported" marker
 		return nil, fmt.Errorf("cep: deploy %s: %w: %w", name, errors.ErrUnsupported, err)
 	}
 	if err != nil {

@@ -72,9 +72,9 @@ type Stats struct {
 // Counted is a body that reports its Stats.
 type Counted interface{ Stats() Stats }
 
-// ErrNotBuilt is a body kind, or an expression, this release cannot run yet: patterns (S4.1), windows (S8), text
+// ErrUnsupported is a body kind, or an expression, this release cannot run yet: patterns (S4.1), windows (S8), text
 // operators (S7), count (S8), chain (S4.1).
-var ErrNotBuilt = errors.New("plan: this body kind is not built yet")
+var ErrUnsupported = errors.New("plan: this body kind is not built yet")
 
 // Build describes app, which MUST be validate.Check's result (no findings but lints).
 func Build(app *model.App) (*App, error) {
@@ -192,7 +192,7 @@ func stream(s model.Stream) (Stream, error) {
 // rule describes one rule; only a plain body is built in this release.
 func rule(app *model.App, p *App, ids map[string]int, r *model.Rule) (Rule, error) {
 	if r.Body.Kind != model.BodyPlain {
-		return Rule{}, fmt.Errorf("a %s body: %w", r.Body.Kind, ErrNotBuilt)
+		return Rule{}, fmt.Errorf("a %s body: %w", r.Body.Kind, ErrUnsupported)
 	}
 	src, ok := ids[r.Body.Source.Stream]
 	if !ok {

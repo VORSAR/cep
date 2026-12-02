@@ -2,7 +2,7 @@ package plan_test
 
 // Design §8.1: plan.Build over examples 07 and 09 and one program of QA's — streams, schemas, delays, Derived,
 // tables; per rule Inputs, KeyAttr, KeyType, TTL, OnArrival; 09's interval from ${lookback} (1 h 30 min), shown by
-// the built body's behaviour; 01 (a pattern) → ErrNotBuilt (§7.11). Expected values are read off the program text
+// the built body's behaviour; 01 (a pattern) → ErrUnsupported (§7.11). Expected values are read off the program text
 // by hand (SPEC §4.2: a source stream's time clause; `time arrival` and `ascending` have no bound).
 
 import (
@@ -186,7 +186,7 @@ func TestBuildPartitionedAndTimeClauses(t *testing.T) {
 	}
 }
 
-// TestBuildRefusesNotBuilt: design §7.11, extended by the architecture review — Build refuses with ErrNotBuilt a
+// TestBuildRefusesNotBuilt: design §7.11, extended by the architecture review — Build refuses with ErrUnsupported a
 // body kind this release cannot run (01: a pattern, S4.1; 02: a cron window, S8) and a plain rule whose filter or
 // select uses an expression it cannot run yet (05: text operators, S7).
 func TestBuildRefusesNotBuilt(t *testing.T) {
@@ -194,8 +194,8 @@ func TestBuildRefusesNotBuilt(t *testing.T) {
 	for _, file := range []string{"01-agent-kill-switch.cep", "02-cron-digest.cep", "05-text-operators.cep"} {
 		app := pqChecked(t, file, pqExample(t, file))
 		p, err := pqTryBuild(t, app)
-		if !errors.Is(err, plan.ErrNotBuilt) || p != nil {
-			t.Errorf("Build(%s) = %v, %v; want nil and ErrNotBuilt", file, p, err)
+		if !errors.Is(err, plan.ErrUnsupported) || p != nil {
+			t.Errorf("Build(%s) = %v, %v; want nil and ErrUnsupported", file, p, err)
 		}
 	}
 }
