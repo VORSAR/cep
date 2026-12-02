@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"fmt"
-	goruntime "runtime"
 	"sync"
 	"time"
 
@@ -39,12 +38,12 @@ type recItem struct {
 	batch   string // rBatchEnd
 }
 
-// recQ is one app's recording (owner D2 of S3.2b-2's design; review F2; MUST 13): a bounded queue the router puts
-// records on without ever blocking (at a full queue it yields the processor at most recTurns times, whatever the
-// recorder goroutine is doing, and no more), drained in order by the app's recorder goroutine, the only caller of the
-// Recorder. A full queue or the Recorder's first error or panic ends the recording for good: the app goes on. After a
-// full queue the goroutine still writes every record already queued, then flushes, so the file holds whole lines
-// (review C3), and a drain waits for that through settled, so Stats after a drain counts them.
+// recQ is one app's recording (owner D2 of S3.2b-2's design as annotated 2026-12-02; review F2; MUST 13): a bounded
+// queue the router puts records on, waiting at a full queue at most recWait for the recorder goroutine to take one
+// (wait), drained in order by the app's recorder goroutine, the only caller of the Recorder. A full queue the recorder
+// does not empty within recWait, or the Recorder's first error or panic ends the recording for good: the app goes on.
+// After a full queue the goroutine still writes every record already queued, then flushes, so the file holds whole
+// lines (review C3), and a drain waits for that through settled, so Stats after a drain counts them.
 type recQ struct {
 	q        chan recItem
 	rec      Recorder
@@ -58,9 +57,10 @@ type recQ struct {
 	timer  recTimer        // the router's: arms a full queue's deadline (wallTimer; a test's own)
 	halted <-chan struct{} // the runtime's stopped, closed by Close: a waiting router gives up at once
 
-	ended  bool  // the router's: the recording has ended (a full queue, or it saw the goroutine fail); put nothing more
+	// the router's: the recording has ended (a full queue the recorder did not empty within recWait, Close during that
+	// wait, or it saw the goroutine fail); put nothing more
+	ended  bool
 	queued int64 // the router's: records put
-	turns  int64 // the router's: the yields it made at a full queue
 
 	broken    bool // the goroutine's: the Recorder failed or panicked; it is never called again
 	isSettled bool // the goroutine's: settled is closed
@@ -72,15 +72,12 @@ type recQ struct {
 	cutOff  bool // a drain's deadline cut the recording off while it still had writes to make (cut, once)
 }
 
-// recTurns is how many times the router gives the processor away at one full queue for one record, whatever the
-// recorder goroutine is doing (design s1-1c-7-design-starvation §1.3; owner, 2026-11-22, the starvation fix under
-// load): one yield can be handed straight back by the scheduler's fairness check, the second reaches the run queue.
-// The bound is two yields per record (owner D2 of S3.2b-2's design), not per call: a TableWrite of k rows puts k
-// records (applyWrite), so it can yield up to 2k times. A yield is not brief under load: it lets every runnable
-// goroutine run, not only the recorder, and a runnable CPU-bound recorder can keep the processor up to the
-// scheduler's time slice. A Recorder blocked on disk or network is not runnable, so a yield frees nothing for it and
-// the recording ends after the two yields.
-const recTurns = 2
+// recWait is the longest the router waits at a full recording queue for one record (owner, 2026-12-02: D2 of S3.2b-2's
+// design as annotated; design s1-1c-12-design-recorder-wait): it parks on the queue until the recorder goroutine takes
+// a record, which queues this one, or until recWait has passed, when the recording ends. A Recorder blocked on disk or
+// network costs one recWait, once: the recording has then ended and every later put returns at once. A Recorder that
+// keeps taking records, however slowly, is waited for record by record: the router then runs at its pace.
+const recWait = 100 * time.Millisecond
 
 // recTimer arms one wait's deadline at a full recording queue (owner, 2026-12-02; design
 // s1-1c-12-design-recorder-wait §3.2): expired receives once d has passed; release frees the timer early and reports
@@ -115,8 +112,9 @@ func (q *recQ) drainStop() chan struct{} {
 	return q.settled
 }
 
-// put is the router's non-blocking hand-over; it reports whether the record was queued. A full queue ends the
-// recording, with the record it could not take named, once turn's at most recTurns yields have not made room.
+// put is the router's hand-over; it reports whether the record was queued. At a full queue it waits (wait) at most
+// recWait for the recorder goroutine to take a record; if none is taken, the recording ends, with the record it could
+// not take named.
 func (q *recQ) put(it recItem) bool {
 	if q == nil || q.ended {
 		return false
@@ -130,7 +128,7 @@ func (q *recQ) put(it recItem) bool {
 		q.queued++
 		return true
 	default:
-		if q.turn(it) {
+		if q.wait(it) {
 			return true
 		}
 		q.ended = true
@@ -141,23 +139,22 @@ func (q *recQ) put(it recItem) bool {
 	}
 }
 
-// turn is put's step at a full queue: the router yields the processor and offers the record again, at most recTurns
-// times for this record, whatever the recorder goroutine is doing (owner D2 of S3.2b-2's design). Each yield lets
-// every runnable goroutine run, so under load it can last up to the scheduler's time slice: a runnable recorder
-// (preempted, or slow because it computes) gets at most two turns to make room for this record. A Recorder blocked on
-// disk or network is not runnable, so no room is made, and the recording ends after the two yields.
-func (q *recQ) turn(it recItem) bool {
-	for range recTurns {
-		q.turns++
-		goruntime.Gosched()
-		select {
-		case q.q <- it:
-			q.queued++
-			return true
-		default:
-		}
+// wait is put's step at a full queue (owner, 2026-12-02; design s1-1c-12-design-recorder-wait): the router parks on
+// the send until the recorder goroutine takes a record — that receive moves this record into the freed slot and wakes
+// the router — or until recWait has passed, or until Close stops the runtime. While it waits the router is not
+// runnable, so a runnable recorder gets the processor whatever the scheduler picks. False: the record was not queued.
+func (q *recQ) wait(it recItem) bool {
+	expired, release := q.timer(recWait)
+	defer release()
+	select {
+	case q.q <- it:
+		q.queued++
+		return true
+	case <-expired:
+		return false
+	case <-q.halted:
+		return false
 	}
-	return false
 }
 
 func (q *recQ) fail(msg string) {
@@ -204,8 +201,8 @@ func (q *recQ) stats() RecordingStats {
 
 // run is the recorder goroutine: it waits only on its queue and its own Recorder. After a failure it calls the
 // Recorder no more but still closes markers, so a drain never waits on a dead recording. At stop it writes what is
-// queued, then flushes a Recorder that can. It tells the router nothing about its state: at a full queue the router
-// yields to it at most recTurns times whatever it is doing.
+// queued, then flushes a Recorder that can. It tells the router nothing: a router waiting at a full queue is parked
+// on the queue's send, so this goroutine's next receive queues its record and wakes it (wait).
 func (q *recQ) run(r *Runtime) {
 	defer r.wg.Done()
 	defer close(q.returned)

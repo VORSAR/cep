@@ -159,7 +159,7 @@ func rdOverflowed(t *testing.T, ctx context.Context) (*rdGated, *Runtime, AppID)
 	case <-ctx.Done():
 		t.Fatal("the recorder never reached its first write: the ceiling")
 	}
-	for i := range 2 * 64 { // 64 fill the queue; the 65th ends the recording
+	for i := range 2 * 64 { // 64 fill the queue; the 65th waits one deadline (100 ms), then ends the recording
 		if err := r.Send(ctx, id, cgEv(i)); err != nil {
 			t.Fatalf("Send %d: %v", i, err)
 		}

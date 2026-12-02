@@ -88,10 +88,12 @@ type Config struct {
 	TickEvery time.Duration // live idle ticks from an internal ticker; 0: none
 	Now       func() int64  // wall ms; nil: time.Now
 	// RecordQueue is each recording's queue, in records, plus one slot per starting row of the app (App.Loads); 0:
-	// 65,536. At a full queue the router first gives up the processor, at most twice, and offers the record again; if
-	// the queue is still full, the recording ends (owner D2 of S3.2b-2's design). The queue must be large enough to
-	// cover the recorder's wake-up, and values far below the default can end a recording under bursts at any CPU count.
-	// The queue is allocated at Add and released when the app is removed (Remove), once its recorder has returned.
+	// 65,536. At a full queue the router waits for the recorder to take a record, at most 100 ms per record; if it
+	// takes none in that time (a Recorder blocked on disk or network), the recording ends (owner D2 of S3.2b-2's
+	// design, as annotated 2026-12-02). A blocked Recorder costs that wait once; one that keeps taking records more
+	// slowly than the input arrives paces the input. The queue must be large enough to cover the recorder's wake-up,
+	// and values far below the default can end a recording under bursts at any CPU count. The queue is allocated at
+	// Add and released when the app is removed (Remove), once its recorder has returned.
 	RecordQueue int
 }
 

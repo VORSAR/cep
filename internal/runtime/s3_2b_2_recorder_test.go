@@ -127,9 +127,9 @@ func TestRecorderErrorEndsTheRecording(t *testing.T) {
 }
 
 // TestRecorderQueueFullEndsTheRecording (owner D2 of S3.2b-2's design; MUST 13): a recorder that does not keep up
-// never holds the router: a full queue ends the recording at once, named; the records already queued are still
-// written and flushed (review C3), and Close stops the goroutine once the recorder returns; Close flushes a recorder
-// that has Flush.
+// holds the router at most 100 ms at a full queue (owner, 2026-12-02), then ends the recording, named; the records
+// already queued are still written and flushed (review C3), and Close stops the goroutine once the recorder returns;
+// Close flushes a recorder that has Flush.
 func TestRecorderQueueFullEndsTheRecording(t *testing.T) {
 	t.Parallel()
 	d := &rrDouble{hold: make(chan struct{})}
