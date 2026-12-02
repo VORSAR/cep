@@ -142,7 +142,8 @@ def in_scope(path: str) -> bool:
 def _blank(src: str) -> str:
     """`src` with every comment and string, rune and raw string literal turned to spaces, its newlines kept.
 
-    The algorithm of gate/bench/escapes.py's `_blank`, copied so this module imports nothing from the gate."""
+    The algorithm of gate/bench/escapes.py's `_blank_comments_and_literals`, copied so this module imports nothing
+    from the gate."""
     out: list[str] = []
     i, n = 0, len(src)
     while i < n:

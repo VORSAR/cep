@@ -77,11 +77,11 @@ class CompilerReport:
     inlined: set[str]
 
 
-def _own(file: str, pkg: str) -> bool:
+def _is_in_package(file: str, pkg: str) -> bool:
     return (os.path.dirname(os.path.normpath(file)) or ".") == os.path.normpath(pkg)
 
 
-def _named(at: dict[str, str], pos: str, raw: str) -> str:
+def _function_at(at: dict[str, str], pos: str, raw: str) -> str:
     """The function of the latest detail line printed at `pos`; none before this line is exit 2."""
     fn = at.get(pos)
     if fn is None:
@@ -96,7 +96,7 @@ def parse(text: str, pkg: str) -> CompilerReport:
     leak_at: dict[str, str] = {}
     for raw in text.splitlines():
         m = _DIAGNOSTIC_LINE.match(raw)
-        if m is None or not _own(m["file"], pkg):
+        if m is None or not _is_in_package(m["file"], pkg):
             continue
         pos, msg = f"{os.path.normpath(m['file'])}:{m['line']}:{m['col']}", m["msg"]
         if c := _INLINE_DECISION.match(msg):
@@ -107,11 +107,11 @@ def parse(text: str, pkg: str) -> CompilerReport:
             heap_at[pos] = h["fn"]
             parsed.heap.append((h["fn"], pos, h["what"]))
         elif _HEAP_LINE.match(msg):
-            parsed.heap.append((_named(heap_at, pos, raw), pos, msg))
+            parsed.heap.append((_function_at(heap_at, pos, raw), pos, msg))
         elif lf := _LEAK_FOR.match(msg):
             leak_at[pos] = lf["fn"]
         elif _LEAK_LINE.match(msg):
-            parsed.leaks.append((_named(leak_at, pos, raw), pos, msg))
+            parsed.leaks.append((_function_at(leak_at, pos, raw), pos, msg))
     return parsed
 
 
@@ -135,7 +135,7 @@ def leaked_param_name(text: str) -> str:
     return m["name"]
 
 
-def _blank(src: str) -> str:
+def _blank_comments_and_literals(src: str) -> str:
     """`src` with every comment and string, rune and raw string literal turned to spaces, its newlines kept."""
     out: list[str] = []
     i, n = 0, len(src)
@@ -164,7 +164,7 @@ def _blank(src: str) -> str:
     return "".join(out)
 
 
-def _closing(text: str, at: int) -> int | None:
+def _closing_bracket_end(text: str, at: int) -> int | None:
     """The index just past the bracket that closes the one at `at`; None if it never closes."""
     depth = 0
     for j in range(at, len(text)):
@@ -177,7 +177,7 @@ def _closing(text: str, at: int) -> int | None:
     return None
 
 
-def _skip(text: str, at: int) -> int:
+def _skip_space(text: str, at: int) -> int:
     m = _SPACE.match(text, at)
     return m.end() if m else at
 
@@ -186,25 +186,25 @@ def _declarations(text: str) -> list[tuple[str | None, str, str]]:
     """Each top-level `func` declaration of blanked Go text: (receiver list or None, name, parameter list)."""
     found: list[tuple[str | None, str, str]] = []
     for m in _FUNC.finditer(text):
-        i, receiver = _skip(text, m.end()), None
+        i, receiver = _skip_space(text, m.end()), None
         if text.startswith("(", i):
-            if (end := _closing(text, i)) is None:
+            if (end := _closing_bracket_end(text, i)) is None:
                 continue
-            receiver, i = text[i + 1 : end - 1], _skip(text, end)
+            receiver, i = text[i + 1 : end - 1], _skip_space(text, end)
         if (ident := _IDENT.match(text, i)) is None:
             continue
-        name, i = ident[0], _skip(text, ident.end())
+        name, i = ident[0], _skip_space(text, ident.end())
         if text.startswith("[", i):  # type parameters
-            if (end := _closing(text, i)) is None:
+            if (end := _closing_bracket_end(text, i)) is None:
                 continue
-            i = _skip(text, end)
-        if not text.startswith("(", i) or (end := _closing(text, i)) is None:
+            i = _skip_space(text, end)
+        if not text.startswith("(", i) or (end := _closing_bracket_end(text, i)) is None:
             continue
         found.append((receiver, name, text[i + 1 : end - 1]))
     return found
 
 
-def _split(params: str) -> list[str]:
+def _split_params(params: str) -> list[str]:
     """A parameter list's items: split at its top-level commas, stripped, an empty trailing item dropped."""
     items, depth, start = [], 0, 0
     for j, c in enumerate(params):
@@ -221,7 +221,7 @@ def _split(params: str) -> list[str]:
 
 def _names(params: str) -> list[str] | None:
     """A parameter list's names in order (a grouped `a, b T` gives both); [] if unnamed; None if unreadable."""
-    items = _split(params)
+    items = _split_params(params)
     named = [m if (m := _NAMED_PARAM.match(item)) and m["name"] not in _TYPE_WORDS else None for item in items]
     if not any(named):
         return []  # every item is a type: the parameters have no names
@@ -236,7 +236,7 @@ def _names(params: str) -> list[str] | None:
     return names
 
 
-def _unbracket(name: str) -> str:
+def _strip_type_args(name: str) -> str:
     """`name` without its bracketed type arguments: (*List[go.shape.int]).Push is (*List).Push."""
     out, depth = [], 0
     for c in name:
@@ -256,20 +256,20 @@ def declared_param_names(sources: dict[str, str], name: str, rev: str) -> list[s
     two per name, so the star is not compared); a function f is `func f(`. Not found, found with different
     parameters in two files, or a list that cannot be read is an error: the names are never guessed.
     """
-    target = _PRINTED_FUNCTION_NAME.match(_unbracket(name))
+    target = _PRINTED_FUNCTION_NAME.match(_strip_type_args(name))
     if target is None:
         raise Error(f"cannot read {name!r} as a function or method name")
     owner, fn = target["paren"] or target["bare"], target["name"]
     found: dict[tuple[str, ...], list[str]] = {}
     for file in sorted(sources):
-        for receiver, decl, params in _declarations(_blank(sources[file])):
+        for receiver, decl, params in _declarations(_blank_comments_and_literals(sources[file])):
             if decl != fn or (receiver is None) != (owner is None):
                 continue
             names: list[str] = []
             if receiver is not None:
                 m = _NAMED_PARAM.match(receiver.strip())
                 recv_type = m["type"] if m and m["name"] not in _TYPE_WORDS else receiver
-                if re.sub(r"[\s()*]", "", _unbracket(recv_type)) != owner:
+                if re.sub(r"[\s()*]", "", _strip_type_args(recv_type)) != owner:
                     continue
                 names = [m["name"]] if m and m["name"] not in _TYPE_WORDS else []
             listed = _names(params)
@@ -294,7 +294,7 @@ class PackageBuild:
     sources: dict[str, str]  # the package's built .go files (no _test.go, none starting "_" or "."), by name
 
 
-def _sources(pkg_dir: str) -> dict[str, str]:
+def _package_sources(pkg_dir: str) -> dict[str, str]:
     sources = {}
     for name in sorted(os.listdir(pkg_dir)):
         if name.endswith(".go") and not name.endswith("_test.go") and not name.startswith(("_", ".")):
@@ -318,7 +318,7 @@ def build(rev: str, pkg: str, repo: str) -> PackageBuild:
         if done.exit != 0 or done.timed_out:
             tail = " | ".join(done.stderr.splitlines()[-STDERR_TAIL:])
             raise Error(f"go build {pkg} at {rev} failed (exit {done.exit}): {tail}")
-        return PackageBuild(done.stderr, _sources(os.path.join(tree, pkg)))
+        return PackageBuild(done.stderr, _package_sources(os.path.join(tree, pkg)))
 
 
 def _group_heap_texts(parsed: CompilerReport, members: set[str]) -> collections.Counter[str]:

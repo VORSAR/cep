@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): escapes _own, _named, _blank, _closing, _skip, _split, _unbracket, _sources -> _is_in_package, _function_at, _blank_comments_and_literals, _closing_bracket_end, _skip_space, _split_params, _strip_type_args, _package_sources (G5-20)",
+  "py": [
+    {
+      "module": "gate.bench.escapes",
+      "object": "_own",
+      "to": "_is_in_package"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_named",
+      "to": "_function_at"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_blank",
+      "to": "_blank_comments_and_literals"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_closing",
+      "to": "_closing_bracket_end"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_skip",
+      "to": "_skip_space"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_split",
+      "to": "_split_params"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_unbracket",
+      "to": "_strip_type_args"
+    },
+    {
+      "module": "gate.bench.escapes",
+      "object": "_sources",
+      "to": "_package_sources"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
