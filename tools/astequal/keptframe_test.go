@@ -106,3 +106,136 @@ func TestKeptNonFrameStringEqual(t *testing.T) {
 		t.Errorf("refused: got %q, want none", got)
 	}
 }
+
+// TestKeptFrameFunctionClosureRefused: a closure inside a renamed function prints the function's frame name and
+// .func<N>; the wrappers of its go and defer statements .gowrap<N> and .deferwrap<N>; the body of a range over a
+// function -range<N> (cmd/compile/internal/ir/func.go, closureName).
+func TestKeptFrameFunctionClosureRefused(t *testing.T) {
+	t.Parallel()
+	const before = "package p\n\nfunc newQueue() int { return 1 }\n\n" +
+		"var Closure = \"example.com/m/p.newQueue.func1(\"\n" +
+		"var Go = \"example.com/m/p.newQueue.gowrap2(\"\n" +
+		"var Defer = \"example.com/m/p.newQueue.deferwrap1(\"\n" +
+		"var Range = \"example.com/m/p.newQueue-range3(\"\n"
+	after := strings.Replace(before, "func newQueue()", "func newWaitQueue()", 1)
+	got := keptFrameRefused(t, "p", "newQueue", "newWaitQueue", []string{"p/p.go", before}, []string{"p/p.go", after},
+		keptEntry("p/p.go", 5, 0, `"example.com/m/p.newQueue.func1("`),
+		keptEntry("p/p.go", 6, 0, `"example.com/m/p.newQueue.gowrap2("`),
+		keptEntry("p/p.go", 7, 0, `"example.com/m/p.newQueue.deferwrap1("`),
+		keptEntry("p/p.go", 8, 0, `"example.com/m/p.newQueue-range3("`))
+	const object = "example.com/m/p.newQueue"
+	want := []string{
+		frameRefusal(0, `"example.com/m/p.newQueue.func1("`, "p.newQueue.func1(", object),
+		frameRefusal(1, `"example.com/m/p.newQueue.gowrap2("`, "p.newQueue.gowrap2(", object),
+		frameRefusal(2, `"example.com/m/p.newQueue.deferwrap1("`, "p.newQueue.deferwrap1(", object),
+		frameRefusal(3, `"example.com/m/p.newQueue-range3("`, "p.newQueue-range3(", object),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused: got %q, want %q", got, want)
+	}
+}
+
+// TestKeptFramePointerMethodClosureRefused: a closure inside a renamed pointer method prints (*T).m.func<N>(; the
+// method's method value wrapper (*T).m-fm( (cmd/compile/internal/walk/closure.go, methodValueWrapper).
+func TestKeptFramePointerMethodClosureRefused(t *testing.T) {
+	t.Parallel()
+	const frames = "var Closure = \"internal/runtime.(*Runtime).requestQueued.func2(\"\n\n" +
+		"var Value = \"internal/runtime.(*Runtime).requestQueued-fm(\"\n"
+	got := keptFrameRefused(t, "p", "Runtime.requestQueued", "requestWaiting",
+		[]string{"p/p.go", runtimeMethod + frames}, []string{"p/p.go", runtimeRenamed + frames},
+		keptEntry("p/p.go", 7, 0, `"internal/runtime.(*Runtime).requestQueued.func2("`),
+		keptEntry("p/p.go", 9, 0, `"internal/runtime.(*Runtime).requestQueued-fm("`))
+	const object = "example.com/m/p.Runtime.requestQueued"
+	want := []string{
+		frameRefusal(0, `"internal/runtime.(*Runtime).requestQueued.func2("`, "(*Runtime).requestQueued.func2(", object),
+		frameRefusal(1, `"internal/runtime.(*Runtime).requestQueued-fm("`, "(*Runtime).requestQueued-fm(", object),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused: got %q, want %q", got, want)
+	}
+}
+
+// TestKeptFrameNestedClosureRefused: a closure inside a closure prints the outer closure's name and .<N>; a go
+// statement's wrapper inside a closure .gowrap<N> after it.
+func TestKeptFrameNestedClosureRefused(t *testing.T) {
+	t.Parallel()
+	const before = "package p\n\nfunc newQueue() int { return 1 }\n\n" +
+		"var Nested = \"example.com/m/p.newQueue.func1.2(\"\n" +
+		"var Deep = \"example.com/m/p.newQueue.func3.1.gowrap1(\"\n"
+	after := strings.Replace(before, "func newQueue()", "func newWaitQueue()", 1)
+	got := keptFrameRefused(t, "p", "newQueue", "newWaitQueue", []string{"p/p.go", before}, []string{"p/p.go", after},
+		keptEntry("p/p.go", 5, 0, `"example.com/m/p.newQueue.func1.2("`),
+		keptEntry("p/p.go", 6, 0, `"example.com/m/p.newQueue.func3.1.gowrap1("`))
+	const object = "example.com/m/p.newQueue"
+	want := []string{
+		frameRefusal(0, `"example.com/m/p.newQueue.func1.2("`, "p.newQueue.func1.2(", object),
+		frameRefusal(1, `"example.com/m/p.newQueue.func3.1.gowrap1("`, "p.newQueue.func3.1.gowrap1(", object),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused: got %q, want %q", got, want)
+	}
+}
+
+const (
+	// recQTypes is the G5-145 shape: a type with a pointer and a value method, and an unrenamed type Runtime with a
+	// method of its own; recQTypesRenamed renames recQ to recordQueue.
+	recQTypes = "package p\n\ntype recQ struct{ q []int }\n\nfunc (r *recQ) run() {}\n\n" +
+		"func (r recQ) size() int { return len(r.q) }\n\ntype Runtime struct{}\n\nfunc (r *Runtime) run() {}\n\n"
+	recQTypesRenamed = "package p\n\ntype recordQueue struct{ q []int }\n\nfunc (r *recordQueue) run() {}\n\n" +
+		"func (r recordQueue) size() int { return len(r.q) }\n\ntype Runtime struct{}\n\nfunc (r *Runtime) run() {}\n\n"
+)
+
+// TestKeptFrameTypeMethodRefused is G5-145's planned kept entry: a renamed type's method frames print the type's new
+// name, through a pointer receiver ((*T).m() and a value receiver (.T.m().
+func TestKeptFrameTypeMethodRefused(t *testing.T) {
+	t.Parallel()
+	const frames = "var Pointer = \"internal/runtime.(*recQ).run(\"\n\nvar Value = \"example.com/m/p.recQ.size(\"\n"
+	got := keptFrameRefused(t, "p", "recQ", "recordQueue", []string{"p/p.go", recQTypes + frames},
+		[]string{"p/p.go", recQTypesRenamed + frames},
+		keptEntry("p/p.go", 13, 0, `"internal/runtime.(*recQ).run("`),
+		keptEntry("p/p.go", 15, 0, `"example.com/m/p.recQ.size("`))
+	want := []string{
+		frameRefusal(0, `"internal/runtime.(*recQ).run("`, "(*recQ).run(", "example.com/m/p.recQ"),
+		frameRefusal(1, `"example.com/m/p.recQ.size("`, ".recQ.size(", "example.com/m/p.recQ"),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused: got %q, want %q", got, want)
+	}
+}
+
+// TestKeptFrameTypeMethodClosureRefused: a closure inside a renamed type's method prints the method's frame name and
+// .func<N>.
+func TestKeptFrameTypeMethodClosureRefused(t *testing.T) {
+	t.Parallel()
+	const frames = "var Closure = \"internal/runtime.(*recQ).run.func1(\"\n\n" +
+		"var Value = \"example.com/m/p.recQ.size.func2.gowrap1(\"\n"
+	got := keptFrameRefused(t, "p", "recQ", "recordQueue", []string{"p/p.go", recQTypes + frames},
+		[]string{"p/p.go", recQTypesRenamed + frames},
+		keptEntry("p/p.go", 13, 0, `"internal/runtime.(*recQ).run.func1("`),
+		keptEntry("p/p.go", 15, 0, `"example.com/m/p.recQ.size.func2.gowrap1("`))
+	want := []string{
+		frameRefusal(0, `"internal/runtime.(*recQ).run.func1("`, "(*recQ).run.func1(", "example.com/m/p.recQ"),
+		frameRefusal(1, `"example.com/m/p.recQ.size.func2.gowrap1("`, ".recQ.size.func2.gowrap1(",
+			"example.com/m/p.recQ"),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused: got %q, want %q", got, want)
+	}
+}
+
+// TestKeptNonFrameTypeEqual: under a type rename, kept strings that are no frame of the type's methods are not
+// refused by the frame rule: an unrenamed type's method frame, a fmt message naming the type, and a field selector
+// after the type's name without a call's parenthesis.
+func TestKeptNonFrameTypeEqual(t *testing.T) {
+	t.Parallel()
+	const strs = "var Other = \"internal/runtime.(*Runtime).run(\"\n\nvar Message = \"recQ = %v\"\n\n" +
+		"var Field = \".recQ.q\"\n"
+	got := keptFrameRefused(t, "p", "recQ", "recordQueue", []string{"p/p.go", recQTypes + strs},
+		[]string{"p/p.go", recQTypesRenamed + strs},
+		keptEntry("p/p.go", 13, 0, `"internal/runtime.(*Runtime).run("`),
+		keptEntry("p/p.go", 15, 0, `"recQ = %v"`),
+		keptEntry("p/p.go", 17, 0, `".recQ.q"`))
+	if len(got) != 0 {
+		t.Errorf("refused: got %q, want none", got)
+	}
+}
