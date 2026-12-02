@@ -239,3 +239,115 @@ func TestKeptNonFrameTypeEqual(t *testing.T) {
 		t.Errorf("refused: got %q, want none", got)
 	}
 }
+
+// creatorQueue is a package whose function newQueue is renamed to newWaitQueue; the kept creator lines follow it from
+// line 7.
+const creatorQueue = "package p\n\nfunc newQueue() int { return 1 }\n\nfunc drain() {}\n\n"
+
+// TestKeptFrameCreatorFunctionRefused: a goroutine stack's creator line prints "created by", the creating function's
+// frame name with the whole package path and no "(", then " in goroutine <N>" (runtime/traceback.go,
+// printcreatedby1); main.<name> in a main package.
+func TestKeptFrameCreatorFunctionRefused(t *testing.T) {
+	t.Parallel()
+	const lines = "var Creator = \"created by example.com/m/p.newQueue in goroutine %s\"\n\n" +
+		"var Short = \"created by p.newQueue\"\n"
+	after := strings.Replace(creatorQueue, "func newQueue()", "func newWaitQueue()", 1)
+	got := keptFrameRefused(t, "p", "newQueue", "newWaitQueue", []string{"p/p.go", creatorQueue + lines},
+		[]string{"p/p.go", after + lines},
+		keptEntry("p/p.go", 7, 0, `"created by example.com/m/p.newQueue in goroutine %s"`),
+		keptEntry("p/p.go", 9, 0, `"created by p.newQueue"`))
+	const object = "example.com/m/p.newQueue"
+	want := []string{
+		frameRefusal(0, `"created by example.com/m/p.newQueue in goroutine %s"`, "p.newQueue", object),
+		frameRefusal(1, `"created by p.newQueue"`, "p.newQueue", object),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused: got %q, want %q", got, want)
+	}
+	const mainBefore = "package main\n\nfunc drain() {}\n\nfunc main() { go drain() }\n\n" +
+		"var Creator = \"created by main.drain in goroutine 9\"\n"
+	mainAfter := strings.ReplaceAll(strings.Replace(mainBefore, "func drain()", "func flush()", 1), "go drain()",
+		"go flush()")
+	got = keptFrameRefused(t, "cmd/tool", "drain", "flush", []string{"cmd/tool/main.go", mainBefore},
+		[]string{"cmd/tool/main.go", mainAfter}, keptEntry("cmd/tool/main.go", 7, 0,
+			`"created by main.drain in goroutine 9"`))
+	want = []string{frameRefusal(0, `"created by main.drain in goroutine 9"`, "main.drain",
+		"example.com/m/cmd/tool.drain")}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused (main): got %q, want %q", got, want)
+	}
+}
+
+// TestKeptFrameCreatorPointerMethodRefused: a renamed pointer method's creator line prints the package path,
+// (*T).m and no "(".
+func TestKeptFrameCreatorPointerMethodRefused(t *testing.T) {
+	t.Parallel()
+	const line = "var Creator = \"created by internal/runtime.(*Runtime).requestQueued in goroutine 7\"\n"
+	got := keptFrameRefused(t, "p", "Runtime.requestQueued", "requestWaiting",
+		[]string{"p/p.go", runtimeMethod + line}, []string{"p/p.go", runtimeRenamed + line},
+		keptEntry("p/p.go", 7, 0, `"created by internal/runtime.(*Runtime).requestQueued in goroutine 7"`))
+	want := []string{frameRefusal(0, `"created by internal/runtime.(*Runtime).requestQueued in goroutine 7"`,
+		"(*Runtime).requestQueued", "example.com/m/p.Runtime.requestQueued")}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused: got %q, want %q", got, want)
+	}
+}
+
+// fWorld is a package with a function f, renamed to g, and an unrenamed function fx.
+const fWorld = "package p\n\nfunc f() {}\n\nfunc fx() {}\n\n"
+
+// TestKeptFrameCreatorClosureRefused: a goroutine started inside a closure of a renamed function names the closure
+// as its creator: the function's frame name and the closure's suffixes.
+func TestKeptFrameCreatorClosureRefused(t *testing.T) {
+	t.Parallel()
+	const lines = "var Closure = \"created by p.f.func1 in goroutine 7\"\n\n" +
+		"var Nested = \"created by example.com/m/p.f.func3.1\"\n"
+	after := strings.Replace(fWorld, "func f()", "func g()", 1)
+	got := keptFrameRefused(t, "p", "f", "g", []string{"p/p.go", fWorld + lines}, []string{"p/p.go", after + lines},
+		keptEntry("p/p.go", 7, 0, `"created by p.f.func1 in goroutine 7"`),
+		keptEntry("p/p.go", 9, 0, `"created by example.com/m/p.f.func3.1"`))
+	want := []string{
+		frameRefusal(0, `"created by p.f.func1 in goroutine 7"`, "p.f.func1", "example.com/m/p.f"),
+		frameRefusal(1, `"created by example.com/m/p.f.func3.1"`, "p.f.func3.1", "example.com/m/p.f"),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused: got %q, want %q", got, want)
+	}
+}
+
+// TestKeptFrameCreatorTypeMethodRefused: a renamed type's method, or a closure inside one, names the type in its
+// creator line through a pointer receiver ((*T).m) and a value receiver (.T.m).
+func TestKeptFrameCreatorTypeMethodRefused(t *testing.T) {
+	t.Parallel()
+	const lines = "var Pointer = \"created by internal/runtime.(*recQ).run in goroutine 7\"\n\n" +
+		"var Value = \"created by example.com/m/p.recQ.size.func1 in goroutine 3\"\n"
+	got := keptFrameRefused(t, "p", "recQ", "recordQueue", []string{"p/p.go", recQTypes + lines},
+		[]string{"p/p.go", recQTypesRenamed + lines},
+		keptEntry("p/p.go", 13, 0, `"created by internal/runtime.(*recQ).run in goroutine 7"`),
+		keptEntry("p/p.go", 15, 0, `"created by example.com/m/p.recQ.size.func1 in goroutine 3"`))
+	want := []string{
+		frameRefusal(0, `"created by internal/runtime.(*recQ).run in goroutine 7"`, "(*recQ).run",
+			"example.com/m/p.recQ"),
+		frameRefusal(1, `"created by example.com/m/p.recQ.size.func1 in goroutine 3"`, ".recQ.size.func1",
+			"example.com/m/p.recQ"),
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("refused: got %q, want %q", got, want)
+	}
+}
+
+// TestKeptNonFrameCreatorEqual: under f's rename, creator lines naming no frame of f are not refused: an unrenamed
+// function, a longer name (p.fx), and a name going on after a "." (p.f.x).
+func TestKeptNonFrameCreatorEqual(t *testing.T) {
+	t.Parallel()
+	const lines = "var Other = \"created by example.com/m/p.drain in goroutine 7\"\n\n" +
+		"var Longer = \"created by p.fx in goroutine 7\"\n\nvar Member = \"created by p.f.x in goroutine 7\"\n"
+	after := strings.Replace(fWorld, "func f()", "func g()", 1)
+	got := keptFrameRefused(t, "p", "f", "g", []string{"p/p.go", fWorld + lines}, []string{"p/p.go", after + lines},
+		keptEntry("p/p.go", 7, 0, `"created by example.com/m/p.drain in goroutine 7"`),
+		keptEntry("p/p.go", 9, 0, `"created by p.fx in goroutine 7"`),
+		keptEntry("p/p.go", 11, 0, `"created by p.f.x in goroutine 7"`))
+	if len(got) != 0 {
+		t.Errorf("refused: got %q, want none", got)
+	}
+}
