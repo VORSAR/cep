@@ -63,7 +63,7 @@ func TestOnArrivalPurgesOnItsStreamsAdmission(t *testing.T) {
 	}
 }
 
-// TestPlanDriverReplaysByteIdentically re-runs S3.2a's exit 1 through NewPlanDriver: the same log replayed twice
+// TestPlanDriverReplaysByteIdentically re-runs S3.2a's exit 1 through NewDriverWithOutputs: the same log replayed twice
 // gives byte-identical canonical output (example 07, per tenant, with a table record and suppressions).
 func TestPlanDriverReplaysByteIdentically(t *testing.T) {
 	t.Parallel()

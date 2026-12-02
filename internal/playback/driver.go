@@ -25,12 +25,14 @@ type Driver struct {
 }
 
 // NewDriver makes a driver with fresh, empty tables: a replay is a sandbox (SPEC §6.8). An app's rules, if it has
-// any, run, and their outputs are dropped; NewPlanDriver keeps them.
+// any, run, and their outputs are dropped; NewDriverWithOutputs keeps them.
 func NewDriver(app *App) (*Driver, error) { return newDriver(app, nil) }
 
-// NewPlanDriver makes a driver that replays p's rules through the runtime on one shard; out receives every output in
-// emission order, during the step that emits it, and MUST NOT call back into the driver.
-func NewPlanDriver(p *plan.App, out func(e event.Event)) (*Driver, error) { return newDriver(p, out) }
+// NewDriverWithOutputs makes a driver that replays p's rules through the runtime on one shard; out receives every
+// output in emission order, during the step that emits it, and MUST NOT call back into the driver.
+func NewDriverWithOutputs(p *plan.App, out func(e event.Event)) (*Driver, error) {
+	return newDriver(p, out)
+}
 
 func newDriver(app *App, out func(e event.Event)) (*Driver, error) {
 	if err := validateApp(app); err != nil {

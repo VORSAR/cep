@@ -25,7 +25,7 @@ func TestRunExpectsReportsAPanicOutsideTheRule(t *testing.T) {
 	}
 }
 
-// TestRunExpectsReportsASandboxThatCannotBeBuilt: a sandbox NewPlanDriver refuses is runBlock's error, named by rule
+// TestRunExpectsReportsASandboxThatCannotBeBuilt: a sandbox NewDriverWithOutputs refuses is runBlock's error, named by rule
 // and block, with the driver's own error (expect.go:61-64).
 func TestRunExpectsReportsASandboxThatCannotBeBuilt(t *testing.T) {
 	t.Parallel()

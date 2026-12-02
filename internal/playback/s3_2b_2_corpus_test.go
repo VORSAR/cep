@@ -291,7 +291,7 @@ func TestDeterminismGolden(t *testing.T) {
 	for _, prog := range cgCorpus(t) {
 		for seed := uint64(1); seed <= cgSeeds; seed++ {
 			var lines []string
-			d, err := playback.NewPlanDriver(prog.p, func(e event.Event) {
+			d, err := playback.NewDriverWithOutputs(prog.p, func(e event.Event) {
 				line, err := playback.AppendEvent(nil, prog.p.Streams[e.StreamID].Schema, e)
 				if err != nil {
 					t.Fatalf("%s seed %d: %v", prog.name, seed, err)

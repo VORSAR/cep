@@ -1,7 +1,7 @@
 package playback_test
 
 // S3.2b-2's exit 9 (design note docs/sprints/s3-2b-2-design.md v1, §1.1, §2.5, §2.6, §10 MUST 3 and 4, §11): multi-part
-// partition keys through program text — live (runtime.Start, several shard counts) and in replay (NewPlanDriver,
+// partition keys through program text — live (runtime.Start, several shard counts) and in replay (NewDriverWithOutputs,
 // whose Stats are runtime.Sync's). Owner, S3.2b-1's review and break-it: "Each combination of key parts is its own
 // key: its own rate limit, state and expiry; a null in any part drops the event for that rule, counted; parts may
 // differ in type, matched position by position across streams." On the stub the parser accepts only `k of S`, so
@@ -214,7 +214,7 @@ func mkCheck(t *testing.T, p *plan.App, c mkCase, res *q2Run, how string) {
 }
 
 // TestMultiPartKeysWorkedExamples is exit 9's first three clauses: design §1.1's worked examples 1 and 2 and the
-// identity rules of §1.1 and MUST 3, 4 — in replay (a fixture through NewPlanDriver) and live on 1, 2, 4 and 7
+// identity rules of §1.1 and MUST 3, 4 — in replay (a fixture through NewDriverWithOutputs) and live on 1, 2, 4 and 7
 // shards — each against outputs derived by hand.
 func TestMultiPartKeysWorkedExamples(t *testing.T) {
 	t.Parallel()

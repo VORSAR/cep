@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "commit": "refactor(playback): NewPlanDriver -> NewDriverWithOutputs (G6-26)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "NewPlanDriver",
+      "to": "NewDriverWithOutputs"
+    }
+  ],
+  "literals": [
+    {
+      "file": "breakit_s3_3_1_test.go",
+      "line": 462,
+      "from": "\"NewPlanDriver: %v\"",
+      "to": "\"NewDriverWithOutputs: %v\""
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 374,
+      "from": "\"live vs NewPlanDriver: \"",
+      "to": "\"live vs NewDriverWithOutputs: \""
+    },
+    {
+      "file": "internal/playback/fixround_s3_2b_1_test.go",
+      "line": 42,
+      "from": "\"NewPlanDriver: %v\"",
+      "to": "\"NewDriverWithOutputs: %v\""
+    },
+    {
+      "file": "internal/playback/helpers_s3_2b_2_test.go",
+      "line": 161,
+      "from": "\"NewPlanDriver: %v\"",
+      "to": "\"NewDriverWithOutputs: %v\""
+    },
+    {
+      "file": "internal/playback/plandriver_test.go",
+      "line": 94,
+      "from": "\"playback.NewPlanDriver panicked: %v\"",
+      "to": "\"playback.NewDriverWithOutputs panicked: %v\""
+    },
+    {
+      "file": "internal/playback/plandriver_test.go",
+      "line": 100,
+      "from": "\"NewPlanDriver: %v\"",
+      "to": "\"NewDriverWithOutputs: %v\""
+    },
+    {
+      "file": "recording_test.go",
+      "line": 104,
+      "from": "\"NewPlanDriver: %v\"",
+      "to": "\"NewDriverWithOutputs: %v\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-breakit-qa.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/reviews/s3-3-2-design-architecture.md",
+    "docs/reviews/s3-3-2-design-breaker.md",
+    "docs/reviews/s3-3-2-design-challenger.md",
+    "docs/sprints/history.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-record.md",
+    "docs/sprints/s3-2b-1-design.md",
+    "docs/sprints/s3-3-1-design.md",
+    "docs/sprints/s3-3-2-design.md"
+  ]
+}

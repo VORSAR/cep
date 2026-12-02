@@ -451,7 +451,7 @@ func TestBreakitRecordingWithBatchesTablesAndASourceReplays(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReader: %v", err)
 	}
-	d, err := playback.NewPlanDriver(p, func(e event.Event) {
+	d, err := playback.NewDriverWithOutputs(p, func(e event.Event) {
 		b, err := playback.AppendEvent(nil, p.Streams[e.StreamID].Schema, e)
 		if err != nil {
 			t.Errorf("AppendEvent: %v", err)
@@ -459,7 +459,7 @@ func TestBreakitRecordingWithBatchesTablesAndASourceReplays(t *testing.T) {
 		replayed = append(replayed, b)
 	})
 	if err != nil {
-		t.Fatalf("NewPlanDriver: %v", err)
+		t.Fatalf("NewDriverWithOutputs: %v", err)
 	}
 	if err := playback.Replay(rd, d, func(*playback.Step) error { return nil }); err != nil {
 		t.Fatalf("Replay: %v", err)

@@ -58,7 +58,7 @@ var ovEvents = []struct {
 }{{"a", 6}, {"b", 9300000}, {"c", 7}, {"d", -9300000}}
 
 // TestOverflowDropsTheEventForThatRuleOnly: the four events live on one shard, recorded, then replayed through
-// NewPlanDriver. Scale and Wrapped each drop b and d and count them (Errored 2), and no output of theirs carries b or
+// NewDriverWithOutputs. Scale and Wrapped each drop b and d and count them (Errored 2), and no output of theirs carries b or
 // d; Plain emits all four; live and replay give the same outputs byte for byte and the same counters.
 func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	t.Parallel()

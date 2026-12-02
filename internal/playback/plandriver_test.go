@@ -1,6 +1,6 @@
 package playback_test
 
-// Design note docs/sprints/s3-2b-1-design.md v1, §4 and §8.4–§8.6, §8.8, through playback.NewPlanDriver (replay
+// Design note docs/sprints/s3-2b-1-design.md v1, §4 and §8.4–§8.6, §8.8, through playback.NewDriverWithOutputs (replay
 // through the runtime on one shard) and runtime.Sync: owner Q1's lone event, S3.1's exit 4 and S3.2a's exit 2 with
 // example 07's table, the per-rule error, a purge's fresh anchor, no allocation on a non-matching event. Programs
 // are read through the parser and the validator (test_imports, owner 2026-11-06). Prefix: pb.
@@ -81,7 +81,7 @@ func (o pbOut) String() string {
 	return fmt.Sprintf("line %d: s%d @%s %v", o.Line, o.Ev.StreamID, ldRFC(o.Ev.Ts), o.Ev.Values)
 }
 
-// pbReplay replays log through NewPlanDriver step by step (End included), recording each output with its step's
+// pbReplay replays log through NewDriverWithOutputs step by step (End included), recording each output with its step's
 // line, and every step.
 func pbReplay(t testing.TB, p *plan.App, log string) ([]pbOut, []playback.Step) {
 	t.Helper()
@@ -91,13 +91,13 @@ func pbReplay(t testing.TB, p *plan.App, log string) ([]pbOut, []playback.Step) 
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
-				t.Fatalf("playback.NewPlanDriver panicked: %v", r)
+				t.Fatalf("playback.NewDriverWithOutputs panicked: %v", r)
 			}
 		}()
 		var err error
-		d, err = playback.NewPlanDriver(p, func(e event.Event) { outs = append(outs, pbOut{Line: line, Ev: e}) })
+		d, err = playback.NewDriverWithOutputs(p, func(e event.Event) { outs = append(outs, pbOut{Line: line, Ev: e}) })
 		if err != nil {
-			t.Fatalf("NewPlanDriver: %v", err)
+			t.Fatalf("NewDriverWithOutputs: %v", err)
 		}
 	}()
 	r := ldReader(t, pbApp(p), log)
@@ -147,7 +147,7 @@ func TestPlanDriverLoneEventOutputAtItsStep(t *testing.T) {
 
 // TestPlanDriverTableFromNextEvent re-runs S3.1's exit 4 (a table write is visible to the next evaluation, never
 // the current one) and S3.2a's exit 2 (a table record takes effect from the next event; SEMANTICS §4, §10) with
-// example 07's RegisteredApps, through NewPlanDriver. Grants 10 min apart (07's `first every 5 min` suppresses
+// example 07's RegisteredApps, through NewDriverWithOutputs. Grants 10 min apart (07's `first every 5 min` suppresses
 // none):
 //
 //	L1 grant rogue @0      → alert (not registered)       L2 put rogue
@@ -200,7 +200,7 @@ func pbS(at int64, k string, n, d int64) string {
 
 // TestPlanDriverErrorIsPerRule: S3.2b's exit 2's first half, in this sprint's scope (design §7.9) — one event with
 // d = 0: Divide drops it (division by zero) and counts it in its Errored; Plain still fires on it. Through
-// NewPlanDriver for the outputs, and through runtime.Sync for the counters.
+// NewDriverWithOutputs for the outputs, and through runtime.Sync for the counters.
 func TestPlanDriverErrorIsPerRule(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "qa-err.cep", qaPBErrSrc)
