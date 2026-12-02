@@ -52,8 +52,8 @@ func TestLifecycleErrors(t *testing.T) {
 	}
 	fcSend(t, ctx, in, fc09("a1", 0.9, "prod", fcAt(1)))
 	rep := fcStop(t, ctx, h)
-	if rep.DrainedPending != 0 || len(rep.SourceErrors) != 0 {
-		t.Errorf("StopReport %+v; want DrainedPending 0 and no source errors", rep)
+	if rep.UnfiredTimers != 0 || len(rep.SourceErrors) != 0 {
+		t.Errorf("StopReport %+v; want UnfiredTimers 0 and no source errors", rep)
 	}
 	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs after Stop; want 1", n)
@@ -64,7 +64,7 @@ func TestLifecycleErrors(t *testing.T) {
 	if err := h.Start(ctx); !errors.Is(err, cep.ErrStopped) {
 		t.Errorf("Start after Stop: %v; want ErrStopped (owner, design 1)", err)
 	}
-	if rep2, err := h.Stop(ctx); err != nil || rep2.DrainedPending != rep.DrainedPending {
+	if rep2, err := h.Stop(ctx); err != nil || rep2.UnfiredTimers != rep.UnfiredTimers {
 		t.Errorf("Stop twice: %+v, %v; want the same report, nil", rep2, err)
 	}
 	if err := h.Undeploy(ctx); err != nil {
@@ -188,7 +188,7 @@ func TestLifecycleTable(t *testing.T) {
 	t.Run("deployed/Stop", func(t *testing.T) {
 		h := fcIn(t, ctx, r, fcDeployed)
 		rep, err := h.Stop(ctx)
-		if err != nil || rep.DrainedPending != 0 || len(rep.SourceErrors) != 0 {
+		if err != nil || rep.UnfiredTimers != 0 || len(rep.SourceErrors) != 0 {
 			t.Errorf("Stop in deployed: %+v, %v; want StopReport{}, nil", rep, err)
 		}
 		if err := h.Start(ctx); !errors.Is(err, cep.ErrStopped) {

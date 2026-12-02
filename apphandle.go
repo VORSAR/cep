@@ -26,7 +26,7 @@ type AppHandle struct {
 
 // StopReport is what Stop found.
 type StopReport struct {
-	DrainedPending int64 // body timers left unfired by the barrier (drained_pending)
+	UnfiredTimers int64 // body timers left unfired by the barrier (drained_pending)
 	// per bound source stream: Open's non-nil return, context.Canceled excluded; nil when none
 	SourceErrors map[string]error
 }
@@ -47,7 +47,7 @@ func (a *AppHandle) Start(ctx context.Context) error {
 	}
 	runs := make([]func(context.Context) error, len(a.sources))
 	for i, bs := range a.sources {
-		h := newInputHandler(a.rt, a.id, bs.id, a.plan.Streams[bs.id].Schema)
+		h := newStreamInput(a.rt, a.id, bs.id, a.plan.Streams[bs.id].Schema)
 		src := bs.src
 		runs[i] = func(ctx context.Context) error { return src.Open(ctx, &emitter{h: h}) }
 	}
@@ -63,7 +63,7 @@ func (a *AppHandle) Start(ctx context.Context) error {
 // a new Deploy. Stop on a stopped app returns the same report.
 func (a *AppHandle) Stop(ctx context.Context) (StopReport, error) {
 	res, err := a.rt.Drain(ctx, a.id)
-	rep := StopReport{DrainedPending: res.Pending}
+	rep := StopReport{UnfiredTimers: res.Pending}
 	for i, e := range res.Runs {
 		if e != nil && i < len(a.sources) {
 			if rep.SourceErrors == nil {
@@ -90,7 +90,7 @@ func (a *AppHandle) Undeploy(ctx context.Context) error {
 }
 
 // Input is the programmatic feed for a source stream.
-func (a *AppHandle) Input(stream string) (*InputHandler, error) {
+func (a *AppHandle) Input(stream string) (*StreamInput, error) {
 	sid, ok := a.streams[stream]
 	if !ok {
 		return nil, fmt.Errorf("%w: %q", ErrUnknownStream, stream)
@@ -98,7 +98,7 @@ func (a *AppHandle) Input(stream string) (*InputHandler, error) {
 	if a.plan.Streams[sid].Derived {
 		return nil, fmt.Errorf("%w: %q", ErrNotASourceStream, stream)
 	}
-	return newInputHandler(a.rt, a.id, sid, a.plan.Streams[sid].Schema), nil
+	return newStreamInput(a.rt, a.id, sid, a.plan.Streams[sid].Schema), nil
 }
 
 // Table is the write API for a declared table.
