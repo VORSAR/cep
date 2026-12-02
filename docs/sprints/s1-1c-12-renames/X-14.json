@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "commit": "refactor(runtime): router_in.go -> router_intake.go, router_out.go -> router_handoff.go, transitions.go -> router_lifecycle.go (G5-149)",
+  "files": [
+    {
+      "from": "internal/runtime/router_in.go",
+      "to": "internal/runtime/router_intake.go"
+    },
+    {
+      "from": "internal/runtime/router_out.go",
+      "to": "internal/runtime/router_handoff.go"
+    },
+    {
+      "from": "internal/runtime/transitions.go",
+      "to": "internal/runtime/router_lifecycle.go"
+    }
+  ],
+  "scan": [
+    "docs/product/known-issues.md",
+    "gate/bench/tests/test_nets.py"
+  ],
+  "checked": [
+    "docs/product/known-issues.md",
+    "docs/reviews/s1-1c-6-combined-architecture.md",
+    "docs/reviews/s1-1c-7-pr2-architecture.md",
+    "docs/reviews/s1-1c-7-pr2-qa.md",
+    "docs/reviews/s1-1c-7-pr3-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-11-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-design-e1.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-design-tables-release.md",
+    "docs/sprints/s1-1c-7-plants/B-K2a.json",
+    "docs/sprints/s1-1c-7-plants/E1-C3.json",
+    "docs/sprints/s1-1c-7-plants/E1-C7-G10-1-reverts.json",
+    "docs/sprints/s1-1c-7-plants/PR2A-3-recq.json",
+    "docs/sprints/s1-1c-7-plants/PR3A-2-runtime.json",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ]
+}
