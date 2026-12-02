@@ -101,17 +101,6 @@ cep defaultFactory.Sink func func (defaultFactory) Sink(typ string, keys map[str
 cep defaultFactory.Source func func (defaultFactory) Source(typ string, keys map[string]string) (cepio.Source, error)
 cep emitter.Emit func func (e *emitter) Emit(ctx context.Context, batchID string, fill func(cepio.RowWriter) error) error
 cep emitter.EndBatch func func (e *emitter) EndBatch(ctx context.Context, batchID string) error
-cep reader.AttrIndex func func (r *reader) AttrIndex(name string) int
-cep reader.AttrType func func (r *reader) AttrType(attr int) cepio.Type
-cep reader.Bool func func (r *reader) Bool(attr int) (bool, bool)
-cep reader.Duration func func (r *reader) Duration(attr int) (int64, bool)
-cep reader.Float func func (r *reader) Float(attr int) (float64, bool)
-cep reader.Int func func (r *reader) Int(attr int) (int64, bool)
-cep reader.IsNull func func (r *reader) IsNull(attr int) bool
-cep reader.Len func func (r *reader) Len() int
-cep reader.Object func func (r *reader) Object(attr int) (string, bool)
-cep reader.String func func (r *reader) String(attr int) (string, bool)
-cep reader.Timestamp func func (r *reader) Timestamp(attr int) (int64, bool)
 cep row.AttrIndex func func (w *row) AttrIndex(name string) int
 cep row.AttrType func func (w *row) AttrType(attr int) cepio.Type
 cep row.SetBool func func (w *row) SetBool(attr int, v bool)
@@ -122,6 +111,17 @@ cep row.SetNull func func (w *row) SetNull(attr int)
 cep row.SetObject func func (w *row) SetObject(attr int, jsonText string)
 cep row.SetString func func (w *row) SetString(attr int, v string)
 cep row.SetTimestamp func func (w *row) SetTimestamp(attr int, ms int64)
+cep rowReader.AttrIndex func func (r *rowReader) AttrIndex(name string) int
+cep rowReader.AttrType func func (r *rowReader) AttrType(attr int) cepio.Type
+cep rowReader.Bool func func (r *rowReader) Bool(attr int) (bool, bool)
+cep rowReader.Duration func func (r *rowReader) Duration(attr int) (int64, bool)
+cep rowReader.Float func func (r *rowReader) Float(attr int) (float64, bool)
+cep rowReader.Int func func (r *rowReader) Int(attr int) (int64, bool)
+cep rowReader.IsNull func func (r *rowReader) IsNull(attr int) bool
+cep rowReader.Len func func (r *rowReader) Len() int
+cep rowReader.Object func func (r *rowReader) Object(attr int) (string, bool)
+cep rowReader.String func func (r *rowReader) String(attr int) (string, bool)
+cep rowReader.Timestamp func func (r *rowReader) Timestamp(attr int) (int64, bool)
 cepio Append const const Append Mode = iota + 1 // iota 0
 cepio Bool const const Bool Type = iota // iota 4
 cepio Changelog const const Changelog Mode = iota + 1 // iota 1
