@@ -135,10 +135,11 @@ func unmatchedKeptRefusals(m *renameMap, used map[int]bool) []string {
 	return refused
 }
 
-// keptFrameRefusals refuses each kept entry whose text holds a stack frame (stackFrameIn) of a function or method the
-// map renames, of a closure or wrapper inside one, or of any method of a type it renames, or of a closure or wrapper
-// inside one: a test matching the string against goroutine stacks reads the old name at run time, which no scan of
-// the after side sees, so keeping it would leave the test matching a frame no goroutine prints.
+// keptFrameRefusals refuses each kept entry whose text holds a stack frame (stackFrameIn), a call's or a creator
+// line's, of a function or method the map renames, of a closure or wrapper inside one, or of any method of a type it
+// renames, or of a closure or wrapper inside one: a test matching the string against goroutine stacks reads the old
+// name at run time, which no scan of the after side sees, so keeping it would leave the test matching a frame no
+// goroutine prints.
 func keptFrameRefusals(m *renameMap, targets []target) []string {
 	var refused []string
 	for i, k := range m.kept {
@@ -182,29 +183,64 @@ func goFrameStems(obj types.Object, p objectPath) (stems []string, anyMethod boo
 	return nil, false
 }
 
-// stackFrameIn is the first stack frame text holds for a stem (goFrameStems): the stem, a method's name after it when
-// anyMethod, the compiler's closure and wrapper suffixes (closureSuffixLen), and the call's "("; "" when it holds none.
+// stackFrameIn is the first stack frame text holds for a stem (goFrameStems), its text from the stem's start
+// (frameAt); "" when it holds none.
 func stackFrameIn(text, stem string, anyMethod bool) string {
 	for from := 0; ; {
 		at := strings.Index(text[from:], stem)
 		if at < 0 {
 			return ""
 		}
-		start := from + at
-		end := start + len(stem)
-		name := 0
-		if anyMethod {
-			name = identifierLen(text[end:])
+		if frame := frameAt(text, from+at, len(stem), anyMethod); frame != "" {
+			return frame
 		}
-		if !anyMethod || name > 0 {
-			end += name
-			end += closureSuffixLen(text[end:])
-			if strings.HasPrefix(text[end:], "(") {
-				return text[start:end] + "("
-			}
-		}
-		from = start + 1
+		from += at + 1
 	}
+}
+
+// creatorLine is what a goroutine stack prints before the frame name of the function that created the goroutine, the
+// whole package path first, then " in goroutine <N>" (runtime/traceback.go, printcreatedby1).
+const creatorLine = "created by "
+
+// frameAt is the stack frame at start in text, a stem of stemLen bytes there: the stem, a method's name after it when
+// anyMethod, the compiler's closure and wrapper suffixes (closureSuffixLen), then either the call's "(" (returned
+// with it) or, after a creator line and a package path (packagePathRune), the name's end (frameNameEnds); "" when
+// neither.
+func frameAt(text string, start, stemLen int, anyMethod bool) string {
+	end := start + stemLen
+	if anyMethod {
+		name := identifierLen(text[end:])
+		if name == 0 {
+			return ""
+		}
+		end += name
+	}
+	end += closureSuffixLen(text[end:])
+	switch {
+	case strings.HasPrefix(text[end:], "("):
+		return text[start:end] + "("
+	case strings.HasSuffix(strings.TrimRightFunc(text[:start], packagePathRune), creatorLine) &&
+		frameNameEnds(text[end:]):
+		return text[start:end]
+	}
+	return ""
+}
+
+// packagePathRune reports whether r can be part of a package path as a frame prints it: a letter, a digit, or one of
+// "_./-~+%" (an escaped byte prints as %xx).
+func packagePathRune(r rune) bool {
+	return identifierRune(r) || strings.ContainsRune("./-~+%", r)
+}
+
+// frameNameEnds reports whether a frame name ends where rest starts: rest is empty or starts with a byte that cannot
+// go on with the name, an identifier's or a "." before one (p.fx and p.f.x are other names than p.f).
+func frameNameEnds(rest string) bool {
+	return strings.IndexFunc(strings.TrimPrefix(rest, "."), identifierRune) != 0
+}
+
+// identifierRune reports whether r can be part of a Go identifier: a letter, a digit or "_".
+func identifierRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
 }
 
 // identifierLen is the length of the Go identifier at the start of s; 0 when s does not start with one.
