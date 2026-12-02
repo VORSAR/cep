@@ -20529,87 +20529,24 @@
      "pkg": "github.com/vorsar/cep",
      "object": "ErrInactive",
      "to": "ErrNotStarted"
-    },
-    {
-     "lang": "go",
-     "pkg": "github.com/vorsar/cep",
-     "object": "ErrConnectorNotBuilt",
-     "to": "ErrConnectorUnsupported"
     }
    ],
    "files": [],
    "packages": [],
    "scan": [],
-   "edits": [
-    {
-     "file": "gate/nets.json",
-     "net": "G7a-1-revert",
-     "field": "patch",
-     "from": "ErrConnectorNotBuilt",
-     "to": "ErrConnectorUnsupported",
-     "line": 22
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G7a-1-revert",
-     "field": "patch",
-     "from": "ErrConnectorNotBuilt",
-     "to": "ErrConnectorUnsupported",
-     "line": 26
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G7a-1-revert",
-     "field": "patch",
-     "from": "ErrConnectorNotBuilt",
-     "to": "ErrConnectorUnsupported",
-     "line": 31
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "PR3Q-2",
-     "field": "find",
-     "from": "ErrConnectorNotBuilt",
-     "to": "ErrConnectorUnsupported"
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "PR3Q-2",
-     "field": "replace",
-     "from": "ErrConnectorNotBuilt",
-     "to": "ErrConnectorUnsupported"
-    }
-   ],
+   "edits": [],
    "literals": [
     {
      "file": "lifecycle_test.go",
      "line": 47,
      "from": "\"SendRow before Start: %v; want ErrInactive\"",
      "to": "\"SendRow before Start: %v; want ErrNotStarted\""
-    },
-    {
-     "file": "coverage_s3_3_1_test.go",
-     "line": 87,
-     "from": "\"default factory: %v; want ErrConnectorNotBuilt with %q\"",
-     "to": "\"default factory: %v; want ErrConnectorUnsupported with %q\""
-    },
-    {
-     "file": "coverage_s3_3_1_test.go",
-     "line": 101,
-     "from": "\"an inmemory annotation: %v; want ErrConnectorNotBuilt pointing at WithSource\"",
-     "to": "\"an inmemory annotation: %v; want ErrConnectorUnsupported pointing at WithSource\""
-    },
-    {
-     "file": "deploy_test.go",
-     "line": 248,
-     "from": "\"an @sink(type = 'http') program without a Go sink: %v; want ErrConnectorNotBuilt with %q\"",
-     "to": "\"an @sink(type = 'http') program without a Go sink: %v; want ErrConnectorUnsupported with %q\""
     }
    ],
    "kept": [],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "the message rewording (\"is not built yet\") fails the token rule (v4 §2.8); message changes go to S1.1c-15 (DA-16)",
+   "reason": "split in W3: `ErrConnectorNotBuilt` → `ErrConnectorUnsupported` forwarded, its longer name pushing connectors.go:24 to 122 columns inside net G7a-1-revert's patch context, so a wrap would leave the net stale (G5-9's case, the owner's answer 6 of W2's review); the message rewording (\"is not built yet\") fails the token rule (v4 §2.8); message changes go to S1.1c-15 (DA-16)",
    "checked": []
   },
   {
