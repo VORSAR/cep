@@ -166,6 +166,7 @@
 | 2026-12-02 | [W3 starts; the plan kept](#owner-decisions-2026-12-02--w3-starts-the-plan-kept) |
 | 2026-12-02 | [W3's common-word names; comments in new code](#owner-decisions-2026-12-02--w3s-common-word-names-comments-in-new-code) |
 | 2026-12-02 | [W3's proof bug](#owner-decisions-2026-12-02--w3s-proof-bug) |
+| 2026-12-02 | [W3's io package](#owner-decisions-2026-12-02--w3s-io-package) |
 
 ## The decisions
 
@@ -1957,4 +1958,11 @@ Three answers while W3 ran: the first two the owner's own words, the third as re
 2. **The proofs and the tests run on CI, in discardable jobs** (the owner: "offload testing and proof etc to CI (with discardable CI jobs)"): the lanes rename, build, lint and commit; the coordinator pushes each batch of picked commits as a throwaway branch whose tip adds a temporary workflow (one job per commit: the pinned proof, `testlist.py`, nets-anchors and the changed packages' tests; one job T2 at the batch's head), reads the results and deletes the branch. A refused commit leaves `s1-1c-12/w3` and its rows follow the owner's earlier answers.
 3. **G6-4 (`AppHandle` → `App`) and G5-3 are forwarded to S1.1c-15**: the pinned proof refuses a rename inside a Go code patch that a net stores, reading a Go composite literal's braces (`map[string]int{}`) as a Python format field. The refusal is false but safe (it blocks, it never passes a wrong rename); S1.1c-15 fixes the proof and renames both.
    - Rejected: a proof-fix PR before the rest of W3 (more tooling mid-wave).
+
+### Owner decisions, 2026-12-02 — W3's io package
+
+One answer, as recommended.
+
+1. **G6-38 (the package move `io/` → `cepio/`) is forwarded to S1.1c-15**: a coverage test lists sample packages in sorted order, and `cepio` sorts before `internal`, so the move reorders the test's expected list — a change, not a rename, which the proof refuses. The three other leftovers the W1 probe found stay as they are (two subtest names; Go's own `io` package in archcheck's boundary rule). The public package keeps the name `io` until S1.1c-15, still before `v0.1.0`.
+   - Rejected: one test-only commit in PR 3 first (an exception to its renames-and-docs-only rule), then the move.
 
