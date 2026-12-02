@@ -231,7 +231,7 @@ def _restore_write(root: str) -> None:
                 os.chmod(path, stat.S_IMODE(mode) | (0o700 if stat.S_ISDIR(mode) else 0o200))
 
 
-def _stamped(home: str, digest: str) -> bool:
+def _has_finished_stamp(home: str, digest: str) -> bool:
     """Does this directory hold a finished install of this archive?"""
     try:
         with open(os.path.join(home, _STAMP), "rb") as f:
@@ -240,7 +240,7 @@ def _stamped(home: str, digest: str) -> bool:
         return False
 
 
-def _unfinished(home: str) -> InstallError:
+def _unfinished_install_error(home: str) -> InstallError:
     return InstallError(f"{home}: {_STAMP} is missing or wrong, so this is no finished install: {REINSTALL}")
 
 
@@ -251,8 +251,8 @@ def _publish(tmp: str, home: str, digest: str, rename: Rename) -> bool:
     except OSError:
         if not os.path.lexists(home):
             raise
-        if not _stamped(home, digest):
-            raise _unfinished(home) from None
+        if not _has_finished_stamp(home, digest):
+            raise _unfinished_install_error(home) from None
         return False
     return True
 
@@ -324,7 +324,7 @@ def archive_pins(archive: str, strip: str, executables: Sequence[str]) -> Archiv
         shutil.rmtree(tmp)
 
 
-def _load(tools_json: str, platform: str) -> list[manifest.Tool]:
+def _load_tools(tools_json: str, platform: str) -> list[manifest.Tool]:
     try:
         return manifest.load(tools_json, platform)
     except manifest.ManifestError as e:
@@ -335,13 +335,13 @@ def install(
     tools_json: str, cache: str, platform: str, out: TextIO, *, fetch: Fetch = _fetch, rename: Rename = os.rename
 ) -> int:
     """Install every pinned tool for this platform that is not installed yet (design note §3 steps 1-6)."""
-    tools = _load(tools_json, platform)
+    tools = _load_tools(tools_json, platform)
     os.makedirs(cache, exist_ok=True)
     for tool in tools:
         home = manifest.tool_home(cache, tool)
         if os.path.lexists(home):
-            if not _stamped(home, tool.archive_sha256):
-                raise _unfinished(home)
+            if not _has_finished_stamp(home, tool.archive_sha256):
+                raise _unfinished_install_error(home)
             state = "present"
         else:
             state = "installed" if _install_tool(tool, cache, home, fetch, rename) else "present"
@@ -349,14 +349,16 @@ def install(
     return 0
 
 
-def exec(repo: str, cache: str, platform: str, args: Sequence[str], out: TextIO, *, execv: Execv = os.execv) -> int:
+def exec_gate(
+    repo: str, cache: str, platform: str, args: Sequence[str], out: TextIO, *, execv: Execv = os.execv
+) -> int:
     """Verify the pinned interpreter, then become it, running gate/run.py (design note §3).
 
     The absolute path is also argv[0], so that run.py's guard sees the real executable on Linux too.
     """
     if sys.version_info < FLOOR:
         raise InstallError(FLOOR_FIX)
-    python = next((t for t in _load(os.path.join(repo, "tools.json"), platform) if t.name == GATE_PYTHON), None)
+    python = next((t for t in _load_tools(os.path.join(repo, "tools.json"), platform) if t.name == GATE_PYTHON), None)
     if python is None:
         raise InstallError(f"tools.json has no tool named {GATE_PYTHON!r}: fix tools.json")
     home = os.path.abspath(manifest.tool_home(cache, python))
@@ -419,7 +421,7 @@ def _dispatch(
             os.path.join(repo, "tools.json"), cache, manifest.platform_key(), out, fetch=fetch, rename=rename
         )
     if list(argv[:2]) == ["exec", "--"]:
-        return exec(repo, cache, manifest.platform_key(), argv[2:], out, execv=execv)
+        return exec_gate(repo, cache, manifest.platform_key(), argv[2:], out, execv=execv)
     raise InstallError(USAGE)
 
 
