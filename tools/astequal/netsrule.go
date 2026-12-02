@@ -26,8 +26,9 @@ func (s netsSources) afterLine(path string, line int) (int, bool) {
 }
 
 // netsMutantComparer is tie 2 (DQ-10): the rename compare of a net's before and after mutants (the sources its
-// mutation names, mutated, by path at each side): difference the differing key, or refusal the exit-2 message.
-type netsMutantComparer func(netID string, before, after map[string][]byte) (difference, refusal string)
+// mutation names, mutated, by path at each side): difference the differing key, or refused the exit-2 messages,
+// one line each.
+type netsMutantComparer func(netID string, before, after map[string][]byte) (difference string, refused []string)
 
 // netsHunkHeader is a hunk header as gate/bench/mutate.py reads it, at the start of any line.
 var netsHunkHeader = regexp.MustCompile(`(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
@@ -77,8 +78,8 @@ func compareRuleN(before, after []byte, m *renameMap, sources netsSources,
 		return nil, refused
 	}
 	for _, pair := range file.pairs {
-		pairDiffer, refusal := file.comparePair(pair, mutants)
-		differ, refused = append(differ, pairDiffer...), append(refused, refusal)
+		pairDiffer, pairRefused := file.comparePair(pair, mutants)
+		differ, refused = append(differ, pairDiffer...), append(refused, pairRefused...)
 	}
 	if refused = slices.DeleteFunc(refused, isNoNetsMessage); len(refused) > 0 {
 		return nil, refused
@@ -210,7 +211,7 @@ func (f *netsRuleFile) applyEdit(i int, edit lawEdit) string {
 }
 
 // comparePair compares one net's fields, then for a changed mutation its reanchored mark and the ties.
-func (f *netsRuleFile) comparePair(pair *netsRulePair, mutants netsMutantComparer) (differ []string, refusal string) {
+func (f *netsRuleFile) comparePair(pair *netsRulePair, mutants netsMutantComparer) (differ, refused []string) {
 	prefix := "net " + pair.id + ": "
 	for _, key := range unionNetsKeys(pair.before, pair.after) {
 		switch {
@@ -222,17 +223,17 @@ func (f *netsRuleFile) comparePair(pair *netsRulePair, mutants netsMutantCompare
 		}
 	}
 	if len(differ) > 0 {
-		return differ, ""
+		return differ, nil
 	}
 	before, after := netsValueJSON(pair.before, "reanchored"), netsValueJSON(pair.after, "reanchored")
 	if before != after && (before != "absent" || after != "true") {
-		return []string{fmt.Sprintf("%sreanchored: %s → %s, want %s", prefix, before, after, before)}, ""
+		return []string{fmt.Sprintf("%sreanchored: %s → %s, want %s", prefix, before, after, before)}, nil
 	}
 	if !isNetsMutationChanged(pair) {
-		return nil, ""
+		return nil, nil
 	}
 	if after != "true" {
-		return []string{prefix + "a mutation field changed and reanchored is not set"}, ""
+		return []string{prefix + "a mutation field changed and reanchored is not set"}, nil
 	}
 	return f.compareTies(pair, mutants)
 }
@@ -263,7 +264,7 @@ func isNetsMutationChanged(pair *netsRulePair) bool {
 }
 
 // compareTies is DA-9's hunk rule and the ties 1 and 2 for one net whose mutation changed.
-func (f *netsRuleFile) compareTies(pair *netsRulePair, mutants netsMutantComparer) (differ []string, refusal string) {
+func (f *netsRuleFile) compareTies(pair *netsRulePair, mutants netsMutantComparer) (differ, refused []string) {
 	prefix := "net " + pair.id + ": "
 	differ = f.compareHunkHeaders(pair)
 	beforeMutant, beforeWhy := buildNetsMutant(pair.before, f.sources.before)
@@ -276,15 +277,15 @@ func (f *netsRuleFile) compareTies(pair *netsRulePair, mutants netsMutantCompare
 		differ = append(differ, prefix+"the anchor is not the renamed source ("+why+")")
 	}
 	if len(differ) > 0 {
-		return differ, ""
+		return differ, nil
 	}
-	switch difference, refusal := mutants(pair.id, beforeMutant, afterMutant); {
-	case refusal != "":
-		return nil, refusal
+	switch difference, mutantRefused := mutants(pair.id, beforeMutant, afterMutant); {
+	case len(mutantRefused) > 0:
+		return nil, mutantRefused
 	case difference != "":
-		return []string{prefix + "the after mutant is not the before mutant renamed (" + difference + ")"}, ""
+		return []string{prefix + "the after mutant is not the before mutant renamed (" + difference + ")"}, nil
 	}
-	return nil, ""
+	return nil, nil
 }
 
 // compareHunkHeaders is DA-9's hunk rule: a header's counts change exactly as the source changes the old block's.

@@ -67,8 +67,8 @@ func drainSources(after string, lineMaps map[string]map[int]int) netsSources {
 	}
 }
 
-func sameMutantsRenamed(string, map[string][]byte, map[string][]byte) (difference, refusal string) {
-	return "", ""
+func sameMutantsRenamed(string, map[string][]byte, map[string][]byte) (difference string, refused []string) {
+	return "", nil
 }
 
 func checkRuleN(t *testing.T, before, after string, m *renameMap, sources netsSources, wantDiffer,
@@ -280,24 +280,27 @@ func TestRenamedNetMutantComparerConsulted(t *testing.T) {
 	wantBefore := strings.Replace(drainSourceBefore, "admStream = 0", "admStream = 1", 1)
 	wantAfter := strings.Replace(drainSourceAfter, "admitStream = 0", "admitStream = 1", 1)
 	refusal := "net G5-58: the mutant does not type-check at before; prove it by nets-anchors and list it for the reviewers"
+	compareRefused := []string{"net G5-58: the mutant compare refused: go[0]: example.com/m/p has no object base",
+		"net G5-58: the mutant compare refused: go[1]: example.com/m/p has no object step"}
 	for _, tc := range []struct {
-		name, difference, refusal string
-		wantDiffer, wantRefused   []string
+		name, difference                 string
+		refused, wantDiffer, wantRefused []string
 	}{
 		{name: "same", wantDiffer: nil},
 		{name: "not the same", difference: "state.admitStream",
 			wantDiffer: []string{"net G5-58: the after mutant is not the before mutant renamed (state.admitStream)"}},
-		{name: "refused", refusal: refusal, wantRefused: []string{refusal}},
+		{name: "refused", refused: []string{refusal}, wantRefused: []string{refusal}},
+		{name: "refused line by line", refused: compareRefused, wantRefused: compareRefused},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var consulted []string
-			comparer := func(id string, beforeMutant, afterMutant map[string][]byte) (string, string) {
+			comparer := func(id string, beforeMutant, afterMutant map[string][]byte) (string, []string) {
 				consulted = append(consulted, id)
 				if string(beforeMutant[drainSourcePath]) != wantBefore || string(afterMutant[drainSourcePath]) != wantAfter {
 					t.Errorf("mutants %q, %q; want %q, %q", beforeMutant, afterMutant, wantBefore, wantAfter)
 				}
-				return tc.difference, tc.refusal
+				return tc.difference, tc.refused
 			}
 			differ, refused := compareRuleN([]byte(before), []byte(after), admStreamMap(drainEdits()...),
 				drainSources(drainSourceAfter, nil), comparer)
