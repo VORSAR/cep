@@ -29,7 +29,7 @@ class PinTestsError(CanaryError):
 
 
 @dataclass(frozen=True)
-class Sorted:
+class Result:
     pins: tuple[str, ...]  # `<test id> (<file>)` or a non-test red's name, each once, sorted
     breaks: tuple[str, ...]  # the structural faults sorted, then `<row>: <test id>: <text>` lines sorted
 
@@ -40,7 +40,7 @@ def sort(
     structural: Sequence[str],
     *,
     unmeasured: Collection[str] = (),
-) -> Sorted:
+) -> Result:
     """A red record is pins only when every failure in it is a test of `pin_tests` whose text its pattern finds
     (re.search), its reason is the exit-code kind and `structural` is empty; otherwise each failure no pattern found
     is a break, or, when all were found and `structural` is not empty, each failure of the record (a structural fault
@@ -66,7 +66,7 @@ def sort(
             breaks.update(_break_line(row, test, text, unmeasured) for test, text in failures)
         elif not by_reason:
             pins.update(_pin_line(test, unmeasured) for test, _ in failures)
-    return Sorted(tuple(sorted(pins)), tuple(sorted(set(structural))) + tuple(sorted(breaks)))
+    return Result(tuple(sorted(pins)), tuple(sorted(set(structural))) + tuple(sorted(breaks)))
 
 
 def load_pin_tests(text: str) -> dict[str, str]:

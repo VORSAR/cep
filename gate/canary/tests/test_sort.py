@@ -4,7 +4,7 @@ at W0c: every test here is red by ModuleNotFoundError until lane F1 adds it.
 The shapes as these tests read them (the design leaves them to F1's measured run — W0c report, ambiguity 3): a record
 is the runner's record (`id`, `job`, `verdict`, `reason`) with `failures`, a list of `[test id, failure text]` pairs
 (a non-test red, such as census.md or a go.mod toolchain line, is a pair whose id names it); `pin_tests` maps a test id
-to a regular-expression string its failure text must match (re.search); `Sorted.pins` and `Sorted.breaks` are
+to a regular-expression string its failure text must match (re.search); `Result.pins` and `Result.breaks` are
 sequences whose items name the test id or the row and failure. Assertions read their str().
 """
 
