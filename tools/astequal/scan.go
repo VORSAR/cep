@@ -11,7 +11,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -189,10 +188,13 @@ func originOf(obj types.Object) types.Object {
 // constant or the text between two, a line's code before a '#' comment or that comment, or a whole Markdown file.
 type leftoverSegment struct {
 	text   string
-	offset int  // the segment's byte offset in the file
+	offset int  // the segment's byte offset in the file; a JSON string's line start
 	bare   bool // the bare (string) needle may match here: a string value, a text line's code; no key, no import path
 	net    string
 	field  string // the gate/nets.json net and field a value belongs to
+	// jsonToken is a JSON string's token in the file, quotes included; zero for any other segment. The text is the
+	// decoded value, whose offsets are not file offsets: a kept entry names an occurrence there by this token.
+	jsonToken byteRange
 }
 
 // scanLeftovers searches every after-side file for the needles (design note §2.10). fixedSet holds the repo paths
@@ -233,8 +235,8 @@ type leftoverFile struct {
 	before   []byte
 	fixedSet map[string]bool
 	m        *renameMap
-	exempt   func(offset int) int // the source kept entry naming the token at this after-side offset; -1 when none
-	used     map[int]bool         // the kept entries that named an occurrence
+	exempt   func(byteRange) int // the source kept entry whose token holds this after-side range; -1 when none
+	used     map[int]bool        // the kept entries that named an occurrence
 }
 
 // hits are the needles' occurrences in one segment of the file that no kept entry names; an occurrence of any needle
@@ -246,7 +248,7 @@ func (f leftoverFile) hits(seg leftoverSegment, needles []leftoverNeedle) []left
 		for _, span := range f.spans(seg.text, nd) {
 			kept := keptNetOccurrence(seg, nd, span.start, f.before, f.m)
 			if kept < 0 {
-				kept = f.exempt(seg.offset + span.start)
+				kept = f.exempt(seg.keptSpan(span))
 			}
 			switch {
 			case kept >= 0:
@@ -356,6 +358,7 @@ func jsonSegments(name string, body []byte) []leftoverSegment {
 	var segs []leftoverSegment
 	dec := jsontext.NewDecoder(bytes.NewReader(body), jsontext.AllowDuplicateNames(true))
 	for {
+		previous := int(dec.InputOffset())
 		tok, err := dec.ReadToken()
 		if err != nil {
 			return segs
@@ -364,28 +367,18 @@ func jsonSegments(name string, body []byte) []leftoverSegment {
 			continue
 		}
 		kind, length := dec.StackIndex(dec.StackDepth())
-		seg := leftoverSegment{text: tok.String(), offset: int(dec.InputOffset()), bare: kind != '{' || length%2 == 0}
+		// only white space, ':' and ',' lie between the previous token and this one's opening quote
+		end := int(dec.InputOffset())
+		token := byteRange{previous + bytes.IndexByte(body[previous:end], '"'), end}
+		seg := leftoverSegment{text: strings.ReplaceAll(tok.String(), "\n", " "), jsonToken: token,
+			bare: kind != '{' || length%2 == 0}
 		if seg.bare {
 			seg.net, seg.field = netField(string(dec.StackPointer()), nets)
 		}
-		// a JSON string holds no raw line break: the token ends on the line it starts on, so the offset of its end
-		// gives its line; the occurrence offsets inside a decoded value are not file offsets
-		seg.offset = bytes.LastIndexByte(body[:seg.offset], '\n') + 1
-		seg.text = strings.ReplaceAll(seg.text, "\n", " ")
+		// a JSON string holds no raw line break: the token lies on one line, which the segment's offset starts
+		seg.offset = bytes.LastIndexByte(body[:token.start], '\n') + 1
 		segs = append(segs, seg)
 	}
-}
-
-// netField is the net id and field a JSON pointer /nets/<i>/<field> names among nets; "" for any other pointer.
-func netField(pointer string, nets []*jsonObject) (net, field string) {
-	parts := strings.Split(pointer, "/")
-	if len(parts) != 4 || parts[1] != "nets" {
-		return "", ""
-	}
-	if i, err := strconv.Atoi(parts[2]); err == nil && i < len(nets) {
-		return nets[i].stringAt("id"), parts[3]
-	}
-	return "", ""
 }
 
 // leftoverToken is a token with its byte offset in its file.
