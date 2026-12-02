@@ -1481,7 +1481,6 @@
    "id": "G5-28",
    "disposition": "split",
    "parts": [
-    "file",
     "rename",
     "forwarded"
    ],
@@ -1495,12 +1494,7 @@
      "to": "Result"
     }
    ],
-   "files": [
-    {
-     "from": "gate/canary/sort.py",
-     "to": "gate/canary/triage.py"
-    }
-   ],
+   "files": [],
    "packages": [],
    "scan": [],
    "edits": [],
@@ -1511,7 +1505,7 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "split in W3 (the owner's answer 5): sort → classify forwarded: the pinned proof refused it on CI (used as a value; x.sort at .claude/skills/language-design/scripts/ref_executor.py:239 has a receiver the proof cannot type)"
+   "reason": "split in W3: sort → classify forwarded (the pinned proof refused it on CI: used as a value; x.sort at .claude/skills/language-design/scripts/ref_executor.py:239 untyped), and the file move sort.py → triage.py forwarded (the proof's moved-file pattern rule reads r\"\\s*\" in 14 unrelated places as a glob the move changes; the owner's answer on W3's proof bug, applied)"
   },
   {
    "id": "G5-29",
@@ -1853,12 +1847,12 @@
   },
   {
    "id": "G5-38",
-   "disposition": "file",
+   "disposition": "forwarded",
    "parts": [
-    "file"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [],
    "files": [
     {
@@ -1922,8 +1916,8 @@
    ],
    "checked": [],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): it needs a literal the row does not list: gate/coverage/tests/test_world.py:34 checks the copied gate holds coverage/main.py"
   },
   {
    "id": "G5-39",
@@ -3226,13 +3220,12 @@
   },
   {
    "id": "G5-49",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "file",
     "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [],
    "files": [
     {
@@ -3249,7 +3242,7 @@
    "literals": [],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "Forwarded part: parts.forwards -> size_exclusions.forward_faults. gate/runner/tests/test_aging.py's run_row patches parts by a keyword name (forwards= at :484, :500, :510 becomes mock.patch.object(parts, name, value) at :476); the proof cannot bind a keyword that becomes an attribute name, so the consistent change is a difference and the unchanged test breaks at run time. Provable once run_row names its patches as strings (a test change, S1.1c-13).",
+   "reason": "forwarded whole in W3 (the owner's answer on W3's proof bug, applied): the pinned proof's moved-file pattern rule (G-29) reads the regular expression r\"\\s*\" in 14 unrelated places (gate/bench/escapes.py:57, gate/runner/rows/doclinks.py:27, …) as a glob whose match the move changes; a false refusal",
    "checked": []
   },
   {
@@ -4352,13 +4345,12 @@
   },
   {
    "id": "G5-71",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
     "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -4635,7 +4627,7 @@
    "literals": [],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "Forwarded (the owner's strict rules): rows.show -> decode_path: needs a kept string in gate/bench/mutate.py (:496 \"show\"), a module with a non-literal lookup (:699); refused (proof note v4 §2.8, NR-3).",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the pinned proof refused it on CI: x.covered at gate/runner/scheduler.py:323 has a receiver the proof cannot type",
    "checked": []
   },
   {
@@ -16121,7 +16113,29 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "moving Tick/tick into tick.go and TableWrite beside boundary.go (declaration moves)",
-   "checked": []
+   "checked": [
+    "docs/product/known-issues.md",
+    "docs/reviews/s1-1c-6-combined-architecture.md",
+    "docs/reviews/s1-1c-7-pr2-architecture.md",
+    "docs/reviews/s1-1c-7-pr2-qa.md",
+    "docs/reviews/s1-1c-7-pr3-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-11-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-design-e1.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-design-tables-release.md",
+    "docs/sprints/s1-1c-7-plants/B-K2a.json",
+    "docs/sprints/s1-1c-7-plants/E1-C3.json",
+    "docs/sprints/s1-1c-7-plants/E1-C7-G10-1-reverts.json",
+    "docs/sprints/s1-1c-7-plants/PR2A-3-recq.json",
+    "docs/sprints/s1-1c-7-plants/PR3A-2-runtime.json",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+   ]
   },
   {
    "id": "G5-150",
@@ -21296,12 +21310,12 @@
   },
   {
    "id": "G6-21",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -21414,8 +21428,8 @@
    ],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the pinned proof refused it on CI: partition.NoTimers, TimerFree and the fields that embed them are read by name by fmt",
    "checked": []
   },
   {
@@ -21898,13 +21912,12 @@
   },
   {
    "id": "G6-30",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
-    "file"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -22078,8 +22091,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the pinned proof refused it on CI: runtime.Sync and playback.Driver.sync are read by name by fmt; the file move sync.go → stepper.go goes with the type it names",
    "checked": []
   },
   {
@@ -22719,12 +22732,12 @@
   },
   {
    "id": "G6-38",
-   "disposition": "package",
+   "disposition": "forwarded",
    "parts": [
-    "package"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [],
    "files": [],
    "packages": [
@@ -23036,8 +23049,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer on W3's io package): a coverage test lists sample packages in sorted order, and cepio sorts before internal, so the move reorders its expected list, which is not a rename; the three other leftovers (two subtest names, Go's own io) stay",
    "checked": []
   },
   {
