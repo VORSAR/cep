@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): install.exec, _unfinished, _stamped, _load -> exec_gate, _unfinished_install_error, _has_finished_stamp, _load_tools (G5-88, G5-92)",
+  "py": [
+    {
+      "module": "gate.toolchain.install",
+      "object": "exec",
+      "to": "exec_gate"
+    },
+    {
+      "module": "gate.toolchain.install",
+      "object": "_unfinished",
+      "to": "_unfinished_install_error"
+    },
+    {
+      "module": "gate.toolchain.install",
+      "object": "_stamped",
+      "to": "_has_finished_stamp"
+    },
+    {
+      "module": "gate.toolchain.install",
+      "object": "_load",
+      "to": "_load_tools"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/toolchain/install.py",
+      "line": 33,
+      "index": 0,
+      "text": "\"usage: bootstrap.py install | exec -- <args> | clean-tools\""
+    },
+    {
+      "file": "gate/toolchain/install.py",
+      "line": 421,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_breakit_fifo.py",
+      "line": 74,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_breakit_fifo.py",
+      "line": 82,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 612,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 622,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 633,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 642,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 651,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 662,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 674,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 683,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 691,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 701,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 707,
+      "index": 0,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 707,
+      "index": 1,
+      "text": "\"exec\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 710,
+      "index": 0,
+      "text": "\"exec --\""
+    },
+    {
+      "file": "gate/toolchain/tests/test_install.py",
+      "line": 715,
+      "index": 0,
+      "text": "\"exec\""
+    }
+  ],
+  "scan": [
+    "gate/toolchain/tests/test_breakit_fifo.py"
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s1-1c-4-design-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
