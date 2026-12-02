@@ -7,22 +7,22 @@
       "path_dir": "bin",
       "platforms": {
         "darwin-arm64": {
-          "archive_sha256": "ca5a25ce351817d7c6fcc7c2f2c327ec28c540f728d2a5c8b4e380ed92c68936",
+          "archive_sha256": "f29fe3f13c4f939806e1c28bf3da86068b91c93f5dc9c27811cda8371d43f354",
           "exec_sha256": {
-            "bin/python3.15": "d2836585a8fb8ae6a4f89f2fcaf64431d5e332b6bfd4b4b87b72b5646d34bb35"
+            "bin/python3.15": "f8161179a6ac1e3c1250358d84dae0ee6ad2962d41f9795ccbce1e51f2bf524b"
           },
           "strip": "python/",
-          "tree_sha256": "8da1ff0cff2a4310fe4daaf44cead7e13a6f2a8c4da935f548ffeb76890d983f",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.15.2%2B20261124-aarch64-apple-darwin-install_only.tar.gz"
+          "tree_sha256": "3b73aa30270dc584e4b8064c4dc4f9333176e0e7cb003db0f6bf550701615a52",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.15.2%2B20261201-aarch64-apple-darwin-install_only.tar.gz"
         },
         "linux-amd64": {
-          "archive_sha256": "9fbcb18c390909c3f30542d097a14443bee7a5c678d4b06b5b63cc7a9af624d3",
+          "archive_sha256": "cf892429024476896c5493734be893cef607b0e71b76dde28a84dbad83b1d574",
           "exec_sha256": {
-            "bin/python3.15": "e38457d14120afbb43e0142b87881f3f02eb224de54ccf3a7827de882f2d1913"
+            "bin/python3.15": "a06a0af6556f78272d9bc5aeffa85a4e829e8b5d021bdf8b91e6942494c6b194"
           },
           "strip": "python/",
-          "tree_sha256": "c4574c529cf208262591fed5ed3000b38d39aed3febcb2c9880d065ddfa2ff70",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.15.2%2B20261124-x86_64-unknown-linux-gnu-install_only.tar.gz"
+          "tree_sha256": "1dd6fa54a309ae0431364d63d1745479c8809582024b6143d7f7d5e17f3c4379",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.15.2%2B20261201-x86_64-unknown-linux-gnu-install_only.tar.gz"
         }
       },
       "version": "3.15.2",
@@ -38,22 +38,22 @@
       "path_dir": "bin",
       "platforms": {
         "darwin-arm64": {
-          "archive_sha256": "431b99a9c2cdd37ad9b06e425be0e520d2dbce0552abe454257abef592fe3634",
+          "archive_sha256": "0e261d16dc690890b864c7e4895dd353b2b90d53177822ad3c16c5949e1417c2",
           "exec_sha256": {
-            "bin/python3.12": "5bd5d3ba696e129b7bcbf4cd14ec7bb6a3ffb5f59fcfbbd0f3e3cae417abd436"
+            "bin/python3.12": "0d82770943e20143222842294acd2bce9d097134ca1a5e35c55d25395fd878fe"
           },
           "strip": "python/",
-          "tree_sha256": "641defb0f3aaf5572b079e076422a405db5350a334bd89a055f1c7fa051303a5",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16%2B20261124-aarch64-apple-darwin-install_only.tar.gz"
+          "tree_sha256": "007a0dd24047d9261833520cd81b8b565a75a4394bd17d5351a521eec26d8ac1",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-aarch64-apple-darwin-install_only.tar.gz"
         },
         "linux-amd64": {
-          "archive_sha256": "6774c7f49ee21c1723f7ac91961a5bf9f3ee3ae6e4d82ff58bd358958b546461",
+          "archive_sha256": "ed82eead6b80ced86c75b6c7ecaa204e2dc4cb5b780eea0475f68414595afe55",
           "exec_sha256": {
-            "bin/python3.12": "5d57be9687bd2c6612900d06ab99ec5f1237d866ddfea06bdcb856e4844ce638"
+            "bin/python3.12": "0813e4bc6c3c7b3456e20c3852cd0be6be17375997ed2e759e5e3eace9314ee0"
           },
           "strip": "python/",
-          "tree_sha256": "fab56573a1559cee04eab1c1ba7604f3c0d15beec8cd736e7acf51d8ad25a7fe",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16%2B20261124-x86_64-unknown-linux-gnu-install_only.tar.gz"
+          "tree_sha256": "db982b2d4c8dde8e3990287d3ee544e2b25479746b4f75b3e87c903b82456ddb",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-unknown-linux-gnu-install_only.tar.gz"
         }
       },
       "version": "3.12.16",
