@@ -76,7 +76,7 @@ func (r *Runtime) newAppState(id AppID, app App, start int64) *appState {
 		a.dec[sid] = event.NewDecoder(sch)
 	}
 	if app.Recorder != nil {
-		a.rec = newRecQ(app.Recorder, recordQueueFor(r.cfg.RecordQueue, app.Loads))
+		a.rec = newRecQ(app.Recorder, recordQueueFor(r.cfg.RecordQueue, app.Loads), r.recTimer, r.stopped)
 		a.rec.put(recItem{kind: rHeader, arrival: start}) // the header first (design s3-2b-2 §7)
 	}
 	for _, b := range app.Sinks {

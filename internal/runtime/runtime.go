@@ -189,6 +189,9 @@ type Runtime struct {
 	// recordingWait is for the package's tests only: Drain calls it as it begins to wait for the recording, so a test
 	// can release a held Recorder only once Drain waits for it (TestDrainWaitsForAStoppedRecordingsQueuedRecords).
 	recordingWait func()
+	// recTimer arms a full recording queue's deadline (recorder.go's wait): wallTimer, set by build. The package's tests
+	// replace it after New and before the Add whose recording it times; each recQ copies it at its Add.
+	recTimer recTimer
 }
 
 // Start is New, then Add and Activate for each app in order (design s3-3-1 §2.7): the apps validated, every shard's
