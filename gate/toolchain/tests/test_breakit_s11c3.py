@@ -50,7 +50,7 @@ class TreeChildFailureIsNotADamagedTool(unittest.TestCase):
         os.makedirs(self.scratch)
 
     def reason(self, spawn, argv) -> str | None:
-        tree = parity.Tree(spawn=spawn, env={"PATH": os.defpath}, scratch=self.scratch)
+        tree = parity.TreeHashContext(spawn=spawn, env={"PATH": os.defpath}, scratch=self.scratch)
         with mock.patch.object(parity, "TREE_CHILD", parity.TREE_CHILD if argv is None else tuple(argv)):
             return parity._tree_failure(a_tool(), self.home, tree)
 

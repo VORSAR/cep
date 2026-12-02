@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): parity.Tree, Entry, Timing, _taken, _differs, _run, _capped, _inside -> TreeHashContext, HandoffEntry, ProbeTiming, _taken_from_handoff, _exec_file_differs, _run_probe, _run_tree_child, _is_inside (G5-89, G5-94)",
+  "py": [
+    {
+      "module": "gate.toolchain.parity",
+      "object": "Tree",
+      "to": "TreeHashContext"
+    },
+    {
+      "module": "gate.toolchain.parity",
+      "object": "Entry",
+      "to": "HandoffEntry"
+    },
+    {
+      "module": "gate.toolchain.parity",
+      "object": "Timing",
+      "to": "ProbeTiming"
+    },
+    {
+      "module": "gate.toolchain.parity",
+      "object": "_taken",
+      "to": "_taken_from_handoff"
+    },
+    {
+      "module": "gate.toolchain.parity",
+      "object": "_differs",
+      "to": "_exec_file_differs"
+    },
+    {
+      "module": "gate.toolchain.parity",
+      "object": "_run",
+      "to": "_run_probe"
+    },
+    {
+      "module": "gate.toolchain.parity",
+      "object": "_capped",
+      "to": "_run_tree_child"
+    },
+    {
+      "module": "gate.toolchain.parity",
+      "object": "_inside",
+      "to": "_is_inside"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-63",
+      "field": "find",
+      "from": "Entry",
+      "to": "HandoffEntry"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-63",
+      "field": "replace",
+      "from": "Entry",
+      "to": "HandoffEntry"
+    }
+  ],
+  "scan": [
+    "gate/toolchain/tests/test_breakit_fifo.py"
+  ],
+  "checked": [
+    "docs/reviews/s1-1a-1-breakit-qa.md",
+    "docs/reviews/s1-1a-1-build-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
