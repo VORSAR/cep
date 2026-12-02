@@ -162,6 +162,7 @@
 | 2026-12-02 | [S1.1c-12's W2](#owner-decisions-2026-12-02--s11c-12s-w2) |
 | 2026-12-02 | [S1.1c-12's W2 review and fix round](#owner-decisions-2026-12-02--s11c-12s-w2-review-and-fix-round) |
 | 2026-12-02 | [the recorder's wait at a full queue](#owner-decisions-2026-12-02--the-recorders-wait-at-a-full-queue) |
+| 2026-12-02 | [the proof fixes before W3](#owner-decisions-2026-12-02--the-proof-fixes-before-w3) |
 
 ## The decisions
 
@@ -1917,3 +1918,13 @@ A stop-the-line fix (design: [s1-1c-12-design-recorder-wait.md](s1-1c-12-design-
 6. **The nets change as the design lists them** (`gate/nets.json`, a law path): 8 retired with the yields, 3 re-anchored, 4 new on the wait.
 7. **A replay (`Sync`) given a Recorder waits like a live run** (no caller gives it one).
    - Rejected: refusing a Recorder in `NewSync`.
+
+### Owner decisions, 2026-12-02 — the proof fixes before W3
+
+Three answers while the proof fixes were built, all as recommended (the fixes themselves: the owner's answer 3 of [W2's review and fix round](#owner-decisions-2026-12-02--s11c-12s-w2-review-and-fix-round)).
+
+1. **The kept-frame rule also refuses a closure frame of a renamed function or method, and every method frame of a renamed type** (`"(*T).m.func1("`; G5-145's `"(*recQ).run("` when `recQ` is renamed).
+   - Rejected: the type rename only; forwarding both to S1.1c-15.
+2. **It also refuses `created by <frame>`**, the stack's line for a goroutine's creator, which prints no `(`.
+   - Rejected: leaving it to S1.1c-15.
+3. **The proof-fix PR is pushed and opened once its commits pass locally; CI runs T4.**

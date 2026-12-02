@@ -972,3 +972,27 @@ gate/bench/tests/. ADD = new rule; TIGHTEN = refuses more; LOOSEN = refuses less
 #### Spec and code differ
 
 1. P-E9's parameter half ("a renamed parameter through call keywords only") is replaced by P-PARAM (#19), per the owner's second batch, answer 2; the code holds P-PARAM.
+
+## Annotation, 2026-12-02 — the proof fixes before W3
+
+*Annotated, not rewritten: the rules W2 found missing or wrong in the two proofs, fixed before W3 (the owner's answers: [W2's review and fix round](decisions.md#owner-decisions-2026-12-02--s11c-12s-w2-review-and-fix-round), item 3; [the proof fixes before W3](decisions.md#owner-decisions-2026-12-02--the-proof-fixes-before-w3)). Each has a test that was red first. The code wins where this and the code differ.*
+
+### The Go proof (tools/astequal -renames)
+
+| # | Kind | Rule | Where | Proving test | Closes |
+|---|---|---|---|---|---|
+| G-31 | TIGHTENS (§2.8, §2.10) | A `kept` entry in a JSON file other than `gate/nets.json` names one string token — its line, its index among identical tokens (keys counted), its text with the quotes — and exempts occurrences inside that token only. An occurrence of any file is kept only when the kept token holds all of it. Before, a JSON string's occurrences were placed by line start plus their offset in the decoded value, so a kept string far into a line never matched, and one could exempt an occurrence in another string on the same line. | scan.go `jsonSegments` (`jsonToken`), scankept.go `keptSpan` | `TestKeptJSONStringFarIntoLineEqual`, `TestKeptJSONOneOfTwoStringsOnLineRefused`, `TestKeptJSONEntryNamingNoTokenRefused` | W2's G5-148 |
+| G-32 | ADDS (§2.8, §2.12) | A map whose `kept` text holds the Go stack frame of an object it renames is refused: a method's `(*T).m(` or `.T.m(`, a package-level function's `<last path element>.f(` (and `main.f(`), every method frame of a renamed type; each with the closure and wrapper suffixes Go prints (`.funcN`, `.N`, `.gowrapN`, `.deferwrapN`, `-rangeN`, `-fm`); and the same frames after `created by `. A test that reads goroutine stacks would stop matching the old frame while it still passed. Text: `kept[<i>]: <text> holds the stack frame <frame> of the renamed <pkg>.<object>; a goroutine stack read at run time prints the new name: list the string as a literal instead`. | scankept.go `keptFrameRefusals`, `goFrameStems`, `stackFrameIn`, `closureSuffixLen`; renamed.go `compareRenamedSides` | keptframe_test.go | W2's G5-146 |
+| G-33 | TIGHTENS (§2.9 rule N) | Rule N's tie 2 keeps the mutant compare's refusals — the objects' resolution, the literals, and the order refusal when nothing differs — each as `net <id>: the mutant compare refused: <line>`, the Python proof's text. Before, they were dropped, and a net whose mutant compare should be refused passed as equal. | netswire.go `renamedMutantComparer`, `compareCheckedMutants`, `mutantCompareRefusal`; netsrule.go `netsMutantComparer` | `TestRenamedNetMutantCompareOrderRefused`, `…ResolutionRefused`, `…LiteralRefused`, `…OrderKeptEqual`, `TestRenamedNetMutantNotTypeCheckingAfterRefused` | found in W2 beside the Python fix |
+
+### The Python proof (gate/bench/renamecheck.py, rename_*.py)
+
+| # | Kind | Rule | Where | Test | Closes |
+|---|---|---|---|---|---|
+| 39 | TIGHTEN (§3.8 rule N) | A refused mutant compare reports each inner refusal as `net <id>: the mutant compare refused: <line>`; "the mutant does not parse at <side>" only for a real parse failure. Before, every refused compare read "does not parse at before and after" and its lines were dropped. | rename_nets.py `python_mutants`, `MUTANT_COMPARE_REFUSAL` | test_rename_nets `test_net_mutant_compare_refused_names_its_refusal`, `test_net_mutant_compare_refused_reports_each_line`, `test_net_mutant_that_does_not_parse_after_is_refused_at_after` | W2's G5-79 and G5-83 |
+
+#### Open (later)
+
+- The mutant compare runs fewer checks than the main compare (scope, link, reflective, directive and kept-frame refusals run on the real sides only); whether a mutation can raise one the real sides do not is unexamined.
+- A parity check of the two proofs when a mutant pair both differs and changes order.
+- G-32 does not read a generic function's or type's frame (`p.f[...](`, `(*T[...]).m(`); no kept text holds one today.
