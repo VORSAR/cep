@@ -33,7 +33,7 @@ from gate.coverage import classify, coverprofile
 from gate.runner import allowlists, jsonstream, suppressions
 
 SCOPE = ("./internal/...", ".", "./rule/...", "./io/...")
-NEEDED = "unit"
+UNIT_ROW = "unit"
 PROFILE_NAME = "cover.prof"
 EVENTS_NAME = "test.json"
 # ADR-0015 §2.1 as closed at S1.1c-2's fix round (BK-S6; owner, 2026-11-12, S1.1c-2's review and break-it 3): a file
@@ -42,7 +42,9 @@ EVENTS_NAME = "test.json"
 GENERATED_LIST = "tools/allowlists/generated.json"
 _FLOOR = re.compile(r"100|[1-9][0-9]?")
 _NOT_A_PACKAGE = ("no Go files", "matched no packages")  # the runner's `go` scope rule (design note §4)
-FIX = "fix: each FAIL package needs tests that build, run and cover at least {floor}% of its statements (ADR-0015 §2.2)"
+FIX_HINT = (
+    "fix: each FAIL package needs tests that build, run and cover at least {floor}% of its statements (ADR-0015 §2.2)"
+)
 
 
 class UsageError(Exception):
@@ -67,7 +69,7 @@ class _Parser(argparse.ArgumentParser):
         raise UsageError(f"{message}\n{self.format_usage().strip()}")
 
 
-def options(argv: Sequence[str], environ: Mapping[str, str]) -> Options:
+def parse_options(argv: Sequence[str], environ: Mapping[str, str]) -> Options:
     parser = _Parser(prog="gate/coverage/main.py", add_help=False, allow_abbrev=False)
     parser.add_argument("--profile")
     parser.add_argument("--events")
@@ -81,7 +83,7 @@ def options(argv: Sequence[str], environ: Mapping[str, str]) -> Options:
     row_dir = environ.get("GATE_ROW_DIR") or None
     if row_dir is None and (args.profile is None or args.events is None):
         raise UsageError("GATE_ROW_DIR is not set: pass --profile and --events, or run as a gate row")
-    unit = os.path.join(os.path.dirname(os.path.abspath(row_dir)), NEEDED) if row_dir else ""
+    unit = os.path.join(os.path.dirname(os.path.abspath(row_dir)), UNIT_ROW) if row_dir else ""
     return Options(
         profile=args.profile or os.path.join(unit, PROFILE_NAME),
         events=args.events or os.path.join(unit, EVENTS_NAME),
@@ -168,7 +170,7 @@ def judge_coverage(opts: Options, scratch: str) -> tuple[list[str], int, bool]:
     profile, events = _read_artifact(opts.profile), _read_artifact(opts.events)
     missing = [p for p, data in ((opts.profile, profile), (opts.events, events)) if data is None]
     if missing:
-        raise Failure(*(f"{path} is missing: the {NEEDED} row did not write it" for path in missing))
+        raise Failure(*(f"{path} is missing: the {UNIT_ROW} row did not write it" for path in missing))
     assert profile is not None and events is not None
     try:
         blocks = coverprofile.parse(profile)
@@ -179,17 +181,17 @@ def judge_coverage(opts: Options, scratch: str) -> tuple[list[str], int, bool]:
     except classify.EventsError as e:
         raise Failure(f"{opts.events}: {e}") from None
     if not stream:
-        raise Failure(f"{opts.events} holds no events: the {NEEDED} row did not finish")
+        raise Failure(f"{opts.events} holds no events: the {UNIT_ROW} row did not finish")
     found = packages(opts.module_dir, scratch)
     if not found:
         raise Failure("no package in scope: zero is a failure")
     verdicts = classify.evaluate(found, blocks, stream, opts.floor)
     ok = all(v.ok for v in verdicts)
-    lines = [v.line() for v in verdicts] + ([] if ok else [FIX.format(floor=opts.floor)])
+    lines = [v.line() for v in verdicts] + ([] if ok else [FIX_HINT.format(floor=opts.floor)])
     return lines, len(verdicts), ok
 
 
-def _say(*lines: str) -> None:
+def _print_lines(*lines: str) -> None:
     for line in lines:
         print(line)
     sys.stdout.flush()
@@ -198,17 +200,17 @@ def _say(*lines: str) -> None:
 def main(argv: Sequence[str], environ: Mapping[str, str] = os.environ) -> int:
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)  # an ignored SIGCHLD survives exec and turns a failed go into 0
     try:
-        opts = options(argv, environ)
+        opts = parse_options(argv, environ)
     except UsageError as e:
-        _say(str(e), "GATE FAILED", "exit: 2")
+        _print_lines(str(e), "GATE FAILED", "exit: 2")
         return 2
     with tempfile.TemporaryDirectory(prefix="gate-coverage-") as tmp:
         try:
             lines, evaluated, ok = judge_coverage(opts, opts.scratch or tmp)
         except Failure as e:
-            _say(*(f"FAIL {reason}" for reason in e.args), "GATE_COVERED 0")
+            _print_lines(*(f"FAIL {reason}" for reason in e.args), "GATE_COVERED 0")
             return 1
-    _say(*lines, f"GATE_COVERED {evaluated}")
+    _print_lines(*lines, f"GATE_COVERED {evaluated}")
     return 0 if ok else 1
 
 
@@ -217,6 +219,6 @@ if __name__ == "__main__":
         code = main(sys.argv[1:])
     except BaseException as e:
         # Exit 1 means "coverage failed"; a crash must never pass for it. SystemExit carries the 2 out.
-        _say(f"internal error: {type(e).__name__}: {e}", "GATE FAILED", "exit: 2")
+        _print_lines(f"internal error: {type(e).__name__}: {e}", "GATE FAILED", "exit: 2")
         raise SystemExit(2) from e
     sys.exit(code)
