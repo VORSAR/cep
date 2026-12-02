@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "commit": "refactor(event): ExactObject, CleanLen -> IsRecordableObject, CleanObjectLen (G6-9, G6-13)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "ExactObject",
+      "to": "IsRecordableObject"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "CleanLen",
+      "to": "CleanObjectLen"
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/event/s3_2b_2_test.go",
+      "line": 51,
+      "from": "\"ExactObject(%.30q): %v, want %v\"",
+      "to": "\"IsRecordableObject(%.30q): %v, want %v\""
+    },
+    {
+      "file": "internal/event/leaf_allocs_test.go",
+      "line": 29,
+      "from": "\"CleanLen over the six objects\"",
+      "to": "\"CleanObjectLen over the six objects\""
+    },
+    {
+      "file": "internal/event/object_len_test.go",
+      "line": 38,
+      "from": "\"%s: CleanLen(%q) = %d; want %d\"",
+      "to": "\"%s: CleanObjectLen(%q) = %d; want %d\""
+    },
+    {
+      "file": "internal/event/object_len_test.go",
+      "line": 41,
+      "from": "\"%s: CleanLen(%q) = %d but len(CleanObject) = %d\"",
+      "to": "\"%s: CleanObjectLen(%q) = %d but len(CleanObject) = %d\""
+    },
+    {
+      "file": "internal/event/object_matches_reference_test.go",
+      "line": 50,
+      "from": "\"CleanLen(%q) = %d (panic %v), want %d (panic %v)\"",
+      "to": "\"CleanObjectLen(%q) = %d (panic %v), want %d (panic %v)\""
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/event/decode_shapes_bench_test.go",
+      "line": 85,
+      "index": 0,
+      "text": "\"CleanLen\""
+    }
+  ],
+  "checked": [
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-6-event-walkers-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-2-breakit-qa.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s3-2b-2-design.md",
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-6-plan-check-architecture.md",
+    "docs/reviews/s1-1c-6-plan-check-qa.md",
+    "docs/reviews/s1-1c-6-spike.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-6-plan-check.md",
+    "docs/sprints/s1-1c-6-record.md",
+    "docs/sprints/s3-2b-2-record.md"
+  ]
+}

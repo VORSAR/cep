@@ -107,13 +107,13 @@ func BenchmarkCleanObject(b *testing.B) {
 	}
 }
 
-// BenchmarkCleanLen: CleanLen over leafObjects.
+// BenchmarkCleanLen: CleanObjectLen over leafObjects.
 func BenchmarkCleanLen(b *testing.B) {
 	n := 0
 	b.ReportAllocs()
 	for b.Loop() {
 		for _, o := range leafObjects {
-			n += CleanLen(o)
+			n += CleanObjectLen(o)
 		}
 	}
 	_ = n

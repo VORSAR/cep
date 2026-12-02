@@ -6,7 +6,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// TestCleanLenIsTheStoredLength: CleanLen is len(CleanObject(raw)) without building it (decode.go:250). Each row
+// TestCleanLenIsTheStoredLength: CleanObjectLen is len(CleanObject(raw)) without building it (decode.go:250). Each row
 // pins the length counted by hand from CleanObject's form (whitespace outside strings removed, an escape kept as
 // written, malformed UTF-8 replaced by the 3-byte U+FFFD) and checks it against CleanObject. Rows: the compact fast
 // path; one whitespace byte of each kind outside a string (one per operand of decode.go:260); whitespace inside a
@@ -33,12 +33,12 @@ func TestCleanLenIsTheStoredLength(t *testing.T) {
 		{"an array with whitespace", "[1, 2,\n3]", 7},
 	}
 	for _, c := range cases {
-		got := event.CleanLen([]byte(c.raw))
+		got := event.CleanObjectLen([]byte(c.raw))
 		if got != c.want {
-			t.Errorf("%s: CleanLen(%q) = %d; want %d", c.name, c.raw, got, c.want)
+			t.Errorf("%s: CleanObjectLen(%q) = %d; want %d", c.name, c.raw, got, c.want)
 		}
 		if stored := len(event.CleanObject([]byte(c.raw))); got != stored {
-			t.Errorf("%s: CleanLen(%q) = %d but len(CleanObject) = %d", c.name, c.raw, got, stored)
+			t.Errorf("%s: CleanObjectLen(%q) = %d but len(CleanObject) = %d", c.name, c.raw, got, stored)
 		}
 	}
 }

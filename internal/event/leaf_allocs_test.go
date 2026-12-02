@@ -26,9 +26,9 @@ func TestDecodeLeafAllocations(t *testing.T) {
 				}
 			}
 		}},
-		{"CleanLen over the six objects", 0, "a count, nothing built", func() {
+		{"CleanObjectLen over the six objects", 0, "a count, nothing built", func() {
 			for _, o := range leafObjects {
-				n += CleanLen(o)
+				n += CleanObjectLen(o)
 			}
 		}},
 		// The three compact objects cost one each: the stored string, string(raw) (decode.go:209). The two spaced

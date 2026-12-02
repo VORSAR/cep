@@ -186,13 +186,13 @@ func (c *checker) blockValue(at, owner string, a *model.Attr, f *model.Field) {
 }
 
 // objectText says s is one JSON object or array an object value can hold: valid, an object or an array at the top,
-// nested within the log's limit once in its stored form (event.CleanObject, event.ExactObject).
+// nested within the log's limit once in its stored form (event.CleanObject, event.IsRecordableObject).
 func objectText(s string) bool {
 	t := strings.TrimSpace(s)
 	if t == "" || (t[0] != '{' && t[0] != '[') || !json.Valid([]byte(t)) {
 		return false
 	}
-	return event.ExactObject(event.CleanObject([]byte(t)))
+	return event.IsRecordableObject(event.CleanObject([]byte(t)))
 }
 
 // unknownText is "unknown <what> <name>" — or, with a prefix, "<prefix> <what> <name>" — with the nearest candidate.
