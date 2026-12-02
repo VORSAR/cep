@@ -651,7 +651,7 @@ func TestBreakitRecordingWriterErrors(t *testing.T) {
 	}
 	fcStop(t, ctx, h)
 	st := fcStats(t, ctx, h)
-	if !st.Recording.Failed || !strings.Contains(st.Recording.Err, "disk full") {
+	if !st.Recording.Failed || !strings.Contains(st.Recording.FailReason, "disk full") {
 		t.Errorf("Recording %+v; want Failed with the writer's error", st.Recording)
 	}
 	if n := len(sink.Received()); n != 3 {

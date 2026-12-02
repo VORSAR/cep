@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "commit": "refactor(cep): BuildInfo, Info, InputHandler, RecordingStats.Err, StopReport.DrainedPending -> ReadBuildInfo, BuildInfo, StreamInput, FailReason, UnfiredTimers (G6-1, G6-2, G6-3, G6-5)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep",
+      "object": "BuildInfo",
+      "to": "ReadBuildInfo"
+    },
+    {
+      "pkg": "github.com/vorsar/cep",
+      "object": "Info",
+      "to": "BuildInfo"
+    },
+    {
+      "pkg": "github.com/vorsar/cep",
+      "object": "InputHandler",
+      "to": "StreamInput"
+    },
+    {
+      "pkg": "github.com/vorsar/cep",
+      "object": "newInputHandler",
+      "to": "newStreamInput"
+    },
+    {
+      "pkg": "github.com/vorsar/cep",
+      "object": "RecordingStats.Err",
+      "to": "FailReason"
+    },
+    {
+      "pkg": "github.com/vorsar/cep",
+      "object": "StopReport.DrainedPending",
+      "to": "UnfiredTimers"
+    }
+  ],
+  "literals": [
+    {
+      "file": "lifecycle_test.go",
+      "line": 56,
+      "from": "\"StopReport %+v; want DrainedPending 0 and no source errors\"",
+      "to": "\"StopReport %+v; want UnfiredTimers 0 and no source errors\""
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G10-1-revert",
+      "field": "patch",
+      "from": "newInputHandler",
+      "to": "newStreamInput"
+    }
+  ],
+  "kept": [
+    {
+      "file": "coverage_s3_3_1_test.go",
+      "line": 34,
+      "index": 0,
+      "text": "\"BuildInfo %+v; want the module and the Go version\""
+    },
+    {
+      "file": "gate/runner/tests/test_law.py",
+      "line": 335,
+      "index": 0,
+      "text": "\"+2 exports (cep.A, cep.B); 1 signature changed (cep.BuildInfo)\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-1-revert",
+      "field": "patch",
+      "index": 0,
+      "context": "ck\"\n@@ -91,12 +92,11 @@\n \tif err := ctx.Err(); err != nil { // a cancelled deploy c"
+    }
+  ],
+  "checked": [
+    "docs/architecture/adr/ADR-0005-playback-first-gate-and-conformance.md",
+    "docs/architecture/adr/ADR-0007-text-subsystem.md",
+    "docs/architecture/review/fool-premortem.md",
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-1-2-design.md",
+    "docs/architecture/ARCHITECTURE.md",
+    "docs/architecture/adr/ADR-0001-module-and-package-layout.md",
+    "docs/architecture/adr/ADR-0012-streamnode-and-app-lifecycle.md",
+    "docs/architecture/research/siddhi-core-architecture.md",
+    "docs/architecture/review/arch-review-round2.md",
+    "docs/architecture/review/arch-review-round3.md",
+    "docs/reviews/phase1-decomposition-architecture.md",
+    "docs/reviews/s1-1c-12-plan-check-qa.md",
+    "docs/reviews/s3-3-1-design-architecture.md",
+    "docs/reviews/s3-3-1-design-breaker.md",
+    "docs/reviews/s3-3-1-design-challenger.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-plants/E2-1.json",
+    "docs/sprints/s3-3-1-design.md",
+    "docs/sprints/s1-1c-12-plan-check.md"
+  ]
+}

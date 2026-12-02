@@ -119,7 +119,7 @@ func fcStop(t testing.TB, ctx context.Context, h *cep.AppHandle) cep.StopReport 
 }
 
 // fcInput is h's input for stream, failing the test on an error.
-func fcInput(t testing.TB, h *cep.AppHandle, stream string) *cep.InputHandler {
+func fcInput(t testing.TB, h *cep.AppHandle, stream string) *cep.StreamInput {
 	t.Helper()
 	in, err := h.Input(stream)
 	if err != nil {
@@ -150,7 +150,7 @@ func fc09(agent string, risk float64, env string, ts int64) func(cepio.RowWriter
 }
 
 // fcSend sends one row, failing the test on an error.
-func fcSend(t testing.TB, ctx context.Context, in *cep.InputHandler, fill func(cepio.RowWriter) error) {
+func fcSend(t testing.TB, ctx context.Context, in *cep.StreamInput, fill func(cepio.RowWriter) error) {
 	t.Helper()
 	if err := in.SendRow(ctx, "", fill); err != nil {
 		t.Fatalf("SendRow: %v", err)

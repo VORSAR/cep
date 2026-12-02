@@ -30,7 +30,7 @@ rule Fwd
 // TestCvBuildInfoAndErrors: BuildInfo names the module and the Go version; DeployError prints one line per finding.
 func TestCvBuildInfoAndErrors(t *testing.T) {
 	t.Parallel()
-	if bi := cep.BuildInfo(); bi.GoVersion == "" || bi.Module == "" {
+	if bi := cep.ReadBuildInfo(); bi.GoVersion == "" || bi.Module == "" {
 		t.Errorf("BuildInfo %+v; want the module and the Go version", bi)
 	}
 	e := &cep.DeployError{Name: "x", Diagnostics: []cep.Diagnostic{{Code: "E-TIME-001", Line: 2, Col: 3, Message: "m"}}}

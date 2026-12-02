@@ -1,6 +1,6 @@
 cep AppHandle type type AppHandle struct {
 }
-cep AppHandle.Input func func (a *AppHandle) Input(stream string) (*InputHandler, error)
+cep AppHandle.Input func func (a *AppHandle) Input(stream string) (*StreamInput, error)
 cep AppHandle.Lints func func (a *AppHandle) Lints() []Diagnostic
 cep AppHandle.Name func func (a *AppHandle) Name() string
 cep AppHandle.Start func func (a *AppHandle) Start(ctx context.Context) error
@@ -8,7 +8,9 @@ cep AppHandle.Stats func func (a *AppHandle) Stats(ctx context.Context) (Stats, 
 cep AppHandle.Stop func func (a *AppHandle) Stop(ctx context.Context) (StopReport, error)
 cep AppHandle.Table func func (a *AppHandle) Table(name string) (*Table, error)
 cep AppHandle.Undeploy func func (a *AppHandle) Undeploy(ctx context.Context) error
-cep BuildInfo func func BuildInfo() Info
+cep BuildInfo type type BuildInfo struct {
+	Module, Version, GoVersion string
+}
 cep Config type type Config struct {
 	Shards      int
 	Mailbox     int
@@ -49,18 +51,12 @@ cep ErrStopped var var ErrStopped = errors.New("cep: the app is stopped")
 cep ErrUndeployed var var ErrUndeployed = errors.New("cep: the app is undeployed")
 cep ErrUnknownStream var var ErrUnknownStream = errors.New("cep: no such stream")
 cep ErrUnknownTable var var ErrUnknownTable = errors.New("cep: no such table")
-cep Info type type Info struct {
-	Module, Version, GoVersion string
-}
-cep InputHandler type type InputHandler struct {
-}
-cep InputHandler.EndBatch func func (h *InputHandler) EndBatch(ctx context.Context, batchID string) error
-cep InputHandler.SendRow func func (h *InputHandler) SendRow(ctx context.Context, batchID string, fill func(cepio.RowWriter) error) error
 cep New func func New(cfg Config) (*Runtime, error)
+cep ReadBuildInfo func func ReadBuildInfo() BuildInfo
 cep RecordingStats type type RecordingStats struct {
-	Records int64
-	Failed  bool
-	Err     string
+	Records    int64
+	Failed     bool
+	FailReason string
 }
 cep RuleStats type type RuleStats struct {
 	ConstructLate, Purged, KeyErrors, Panics, Suppressed, Errored, OutboxHigh int64
@@ -80,9 +76,13 @@ cep Stats type type Stats struct {
 	Recording RecordingStats
 }
 cep StopReport type type StopReport struct {
-	DrainedPending int64
-	SourceErrors   map[string]error
+	UnfiredTimers int64
+	SourceErrors  map[string]error
 }
+cep StreamInput type type StreamInput struct {
+}
+cep StreamInput.EndBatch func func (h *StreamInput) EndBatch(ctx context.Context, batchID string) error
+cep StreamInput.SendRow func func (h *StreamInput) SendRow(ctx context.Context, batchID string, fill func(cepio.RowWriter) error) error
 cep StreamStats type type StreamStats struct {
 	Late, AfterDrain, Rejected, Unknown, FlagOverrides, Batches int64
 }

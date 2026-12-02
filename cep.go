@@ -11,16 +11,16 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// Info is the build this binary embeds.
-type Info struct{ Module, Version, GoVersion string }
+// BuildInfo is the build this binary embeds.
+type BuildInfo struct{ Module, Version, GoVersion string }
 
-// BuildInfo reads runtime/debug.ReadBuildInfo; Version is "(devel)" outside a module build.
-func BuildInfo() Info {
+// ReadBuildInfo reads runtime/debug.ReadBuildInfo; Version is "(devel)" outside a module build.
+func ReadBuildInfo() BuildInfo {
 	bi, ok := debug.ReadBuildInfo()
 	if !ok {
-		return Info{}
+		return BuildInfo{}
 	}
-	return Info{Module: bi.Main.Path, Version: bi.Main.Version, GoVersion: bi.GoVersion}
+	return BuildInfo{Module: bi.Main.Path, Version: bi.Main.Version, GoVersion: bi.GoVersion}
 }
 
 // The errors a caller sees. The engine's own errors are mapped onto these at every call (mapErr), so errors.Is

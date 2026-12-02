@@ -24,9 +24,9 @@ type SinkStats struct {
 
 // RecordingStats is the app's recording.
 type RecordingStats struct {
-	Records int64
-	Failed  bool
-	Err     string
+	Records    int64
+	Failed     bool
+	FailReason string
 }
 
 // statsFrom is the app's slice of the engine's counters, by name; a removed app's rows are zero.
@@ -50,7 +50,7 @@ func (a *AppHandle) statsFrom(st runtime.Stats) Stats {
 	}
 	if id < len(st.Recording) {
 		rs := st.Recording[id]
-		out.Recording = RecordingStats{Records: rs.Records, Failed: rs.Failed, Err: rs.Err}
+		out.Recording = RecordingStats{Records: rs.Records, Failed: rs.Failed, FailReason: rs.Err}
 	}
 	for stream, idxs := range a.sinkRows {
 		rows := make([]SinkStats, len(idxs))
