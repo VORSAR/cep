@@ -75,7 +75,7 @@ func TestSendRowChecks(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), row.want) {
 				t.Errorf("SendRow: %v; want an error naming %q", err, row.want)
 			}
-			if n := len(sink.Drain()); n != 0 {
+			if n := len(sink.Received()); n != 0 {
 				t.Errorf("%d outputs; want none", n)
 			}
 			if after := fcStats(t, ctx, h).Streams["S"]; after != before {
@@ -85,7 +85,7 @@ func TestSendRowChecks(t *testing.T) {
 	}
 	fcSend(t, ctx, in, good)
 	fcStop(t, ctx, h)
-	if n := len(sink.Drain()); n != 1 {
+	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs from the good row; want 1", n)
 	}
 }
@@ -125,7 +125,7 @@ func TestSendRowValuesAreTheEnginesOnceSent(t *testing.T) {
 		fcSend(t, ctx, in, fcRow(fmt.Sprint(i), int64(i), fcAt(float64(i))))
 	}
 	fcStop(t, ctx, h)
-	recs := sink.Drain()
+	recs := sink.Received()
 	if len(recs) != n {
 		t.Fatalf("%d outputs; want %d", len(recs), n)
 	}

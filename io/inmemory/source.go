@@ -17,7 +17,7 @@ var ErrClosed = errors.New("inmemory: the source is closed")
 // ErrReopened is a second Open of one Source: one Source feeds one Open; a new Deploy takes a new Source.
 var ErrReopened = errors.New("inmemory: the source was already opened: make a new Source for a new Deploy")
 
-type item struct {
+type queuedEntry struct {
 	batch string
 	fill  func(cepio.RowWriter) error // nil: a batch-close signal
 }
@@ -27,7 +27,7 @@ type item struct {
 // without synchronisation. The channel is never closed: Close signals quit, so no send can panic and no Push holds
 // Close.
 type Source struct {
-	ch      chan item
+	ch      chan queuedEntry
 	quit    chan struct{} // closed by Close
 	once    sync.Once
 	opened  atomic.Bool   // Open was called (once: break-it B4)
@@ -37,10 +37,10 @@ type Source struct {
 
 // NewSource makes a source whose buffer rows may wait for the pump; 0 or less: unbuffered.
 func NewSource(buffer int) *Source {
-	return &Source{ch: make(chan item, max(buffer, 0)), quit: make(chan struct{}), done: make(chan struct{})}
+	return &Source{ch: make(chan queuedEntry, max(buffer, 0)), quit: make(chan struct{}), done: make(chan struct{})}
 }
 
-func (s *Source) push(ctx context.Context, it item) error {
+func (s *Source) push(ctx context.Context, it queuedEntry) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -64,7 +64,7 @@ func (s *Source) Push(ctx context.Context, batchID string, fill func(cepio.RowWr
 	if fill == nil {
 		return errors.New("inmemory: Push with a nil fill")
 	}
-	return s.push(ctx, item{batch: batchID, fill: fill})
+	return s.push(ctx, queuedEntry{batch: batchID, fill: fill})
 }
 
 // EndBatch is queued like a row, in order.
@@ -72,7 +72,7 @@ func (s *Source) EndBatch(ctx context.Context, batchID string) error {
 	if batchID == "" {
 		return errors.New("inmemory: EndBatch with an empty batch id")
 	}
-	return s.push(ctx, item{batch: batchID})
+	return s.push(ctx, queuedEntry{batch: batchID})
 }
 
 // Close ends the pushes (a parked Push returns ErrClosed) and, once Open is running, returns only when the pump has
@@ -98,7 +98,7 @@ func (s *Source) Open(ctx context.Context, emit cepio.Emitter) error {
 	for {
 		select {
 		case it := <-s.ch:
-			if err := s.emitItem(ctx, emit, it); err != nil {
+			if err := s.emitEntry(ctx, emit, it); err != nil {
 				return err
 			}
 		case <-s.quit: // closed: emit what is buffered, then end
@@ -115,7 +115,7 @@ func (s *Source) drainBuffered(ctx context.Context, emit cepio.Emitter) error {
 	for {
 		select {
 		case it := <-s.ch:
-			if err := s.emitItem(ctx, emit, it); err != nil {
+			if err := s.emitEntry(ctx, emit, it); err != nil {
 				return err
 			}
 		default:
@@ -124,8 +124,8 @@ func (s *Source) drainBuffered(ctx context.Context, emit cepio.Emitter) error {
 	}
 }
 
-// emitItem hands one item to emit, a row or a batch end; an error counts it and everything still buffered in Dropped.
-func (s *Source) emitItem(ctx context.Context, emit cepio.Emitter, it item) error {
+// emitEntry hands one item to emit, a row or a batch end; an error counts it and everything still buffered in Dropped.
+func (s *Source) emitEntry(ctx context.Context, emit cepio.Emitter, it queuedEntry) error {
 	var err error
 	if it.fill != nil {
 		err = emit.Emit(ctx, it.batch, it.fill)

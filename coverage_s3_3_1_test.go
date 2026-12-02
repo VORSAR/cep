@@ -134,7 +134,7 @@ func TestCvEveryTypeCrossesTheBoundary(t *testing.T) {
 		t.Fatalf("EndBatch: %v", err)
 	}
 	fcStop(t, ctx, h)
-	recs := sink.Drain()
+	recs := sink.Received()
 	if len(recs) != 1 || recs[0].Values[0] != true || recs[0].Values[1] != int64(1500) || recs[0].Values[2] != `{"a":1}` {
 		t.Fatalf("records %+v; want b true, d 1500, o {\"a\":1}", recs)
 	}

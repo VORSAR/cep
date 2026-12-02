@@ -49,7 +49,7 @@ func TestCviSinkCopiesEveryType(t *testing.T) {
 	if err := s.Write(context.Background(), cepio.OutEvent{Stream: "O", Timestamp: 1, Row: cviRow{}, Canonical: []byte("x")}); err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	recs := s.Drain()
+	recs := s.Received()
 	want := []any{nil, "s", int64(1), 1.5, true, int64(1000), int64(2000), nil}
 	if len(recs) != 1 || len(recs[0].Values) != len(want) {
 		t.Fatalf("records %+v", recs)
@@ -60,7 +60,7 @@ func TestCviSinkCopiesEveryType(t *testing.T) {
 		}
 	}
 	s.Reset()
-	if n := len(s.Drain()); n != 0 {
+	if n := len(s.Received()); n != 0 {
 		t.Errorf("%d records after Reset; want 0", n)
 	}
 }

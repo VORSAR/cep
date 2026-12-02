@@ -122,7 +122,7 @@ func TestWithParamIsTheLanguagesLiteral(t *testing.T) {
 	fcStart(t, ctx, h)
 	fcSend(t, ctx, fcInput(t, h, "agent-events"), fc09("a1", 0.6, "prod", fcAt(1)))
 	fcStop(t, ctx, h)
-	if n := len(sink.Drain()); n != 1 {
+	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs with threshold 0.5 and risk 0.6; want 1", n)
 	}
 	var de *cep.DeployError
@@ -183,7 +183,7 @@ func TestSourceAndInputOnOneStream(t *testing.T) {
 	}
 	src.Close()
 	fcStop(t, ctx, h)
-	if n := len(sink.Drain()); n != 6 {
+	if n := len(sink.Received()); n != 6 {
 		t.Errorf("%d outputs; want 6", n)
 	}
 }
@@ -308,7 +308,7 @@ func TestWithTableRowsAreVisibleToTheFirstEvent(t *testing.T) {
 		t.Fatalf("ceiling hit waiting for the source's emits: %v", ctx.Err())
 	}
 	fcStop(t, ctx, h)
-	recs := sink.Drain()
+	recs := sink.Received()
 	if len(recs) != 1 || recs[0].Values[0] != "b" {
 		t.Errorf("outputs %+v; want exactly b (a was in T before the first event)", recs)
 	}
@@ -339,7 +339,7 @@ func TestEveryStartingRowOfATableIsVisibleToTheFirstEvent(t *testing.T) {
 		fcSend(t, ctx, in, fcKey(k, fcAt(float64(i+1))))
 	}
 	fcStop(t, ctx, h)
-	if recs := sink.Drain(); len(recs) != 1 || recs[0].Values[0] != "c" {
+	if recs := sink.Received(); len(recs) != 1 || recs[0].Values[0] != "c" {
 		t.Errorf("outputs %+v; want exactly c (a and b, both starting rows of T, were in T before the first event)", recs)
 	}
 }

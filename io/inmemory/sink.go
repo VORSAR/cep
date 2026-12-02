@@ -56,8 +56,8 @@ func (s *Sink) Write(ctx context.Context, e cepio.OutEvent) error {
 	return nil
 }
 
-// Drain returns a copy of the records; the sink keeps them.
-func (s *Sink) Drain() []Record {
+// Received returns a copy of the records; the sink keeps them.
+func (s *Sink) Received() []Record {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]Record, len(s.recs))

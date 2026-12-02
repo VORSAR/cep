@@ -63,7 +63,7 @@ func TestEmitIsSafeForConcurrentUse(t *testing.T) {
 	if len(rep.SourceErrors) != 0 {
 		t.Errorf("SourceErrors %v; want none", rep.SourceErrors)
 	}
-	if n := len(sink.Drain()); n != 8000 {
+	if n := len(sink.Received()); n != 8000 {
 		t.Errorf("%d outputs; want 8000", n)
 	}
 }
@@ -82,7 +82,7 @@ func TestEmitRespectsCtx(t *testing.T) {
 		t.Errorf("SendRow with an expired ctx: %v; want DeadlineExceeded", err)
 	}
 	fcStop(t, ctx, h)
-	if n := len(sink.Drain()); n != 0 {
+	if n := len(sink.Received()); n != 0 {
 		t.Errorf("%d outputs; want 0", n)
 	}
 }
@@ -135,7 +135,7 @@ func TestWriteIsSerialInOrderAndCounted(t *testing.T) {
 		}
 	}
 	mu.Unlock()
-	if m := len(good.Drain()); m != n {
+	if m := len(good.Received()); m != n {
 		t.Errorf("the good sink has %d; want %d", m, n)
 	}
 	st := fcStats(t, ctx, h)
@@ -154,7 +154,7 @@ func TestCanonicalIsTheRecordingsText(t *testing.T) {
 	fcStart(t, ctx, h)
 	fcSend(t, ctx, fcInput(t, h, "S"), fcRow("a", 7, fcAt(1)))
 	fcStop(t, ctx, h)
-	recs := sink.Drain()
+	recs := sink.Received()
 	if len(recs) != 1 {
 		t.Fatalf("%d outputs; want 1", len(recs))
 	}
@@ -218,7 +218,7 @@ func TestInmemorySinkCopiesCanonical(t *testing.T) {
 		fcSend(t, ctx, in, fcRow(fmt.Sprint(i), int64(i), fcAt(float64(i))))
 	}
 	fcStop(t, ctx, h)
-	recs := sink.Drain()
+	recs := sink.Received()
 	if len(recs) != 1000 {
 		t.Fatalf("%d records; want 1000", len(recs))
 	}

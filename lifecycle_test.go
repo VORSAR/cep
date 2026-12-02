@@ -55,7 +55,7 @@ func TestLifecycleErrors(t *testing.T) {
 	if rep.DrainedPending != 0 || len(rep.SourceErrors) != 0 {
 		t.Errorf("StopReport %+v; want DrainedPending 0 and no source errors", rep)
 	}
-	if n := len(sink.Drain()); n != 1 {
+	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs after Stop; want 1", n)
 	}
 	if err := in.SendRow(ctx, "", fc09("a1", 0.9, "prod", fcAt(2))); !errors.Is(err, cep.ErrStopped) {
@@ -280,7 +280,7 @@ func TestStopClosesSourcesBeforeTheDrain(t *testing.T) {
 	if err, _ := last.Load().(error); !errors.Is(err, cep.ErrStopped) {
 		t.Errorf("the Emit after ctx ended: %v; want ErrStopped (MUST 3: draining)", err)
 	}
-	if n := len(sink.Drain()); n != 1 {
+	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs; want 1", n)
 	}
 	if st := fcStats(t, ctx, h); st.Streams["agent-events"].AfterDrain != 0 {
@@ -393,7 +393,7 @@ func TestCloseStopsAppsInReverseDeployOrder(t *testing.T) {
 	// alert per lookback), so each app emits one output for its three events; and an on-arrival rule's outputs go out
 	// as the events arrive, so the reverse order of Close is read from the sources' cancellation, not the writes.
 	for i, a := range apps {
-		if n := len(a.sink.Drain()); n != 1 {
+		if n := len(a.sink.Received()); n != 1 {
 			t.Errorf("app %d: %d outputs; want its own 1 (example 09 rate-limits)", i, n)
 		}
 	}
@@ -455,7 +455,7 @@ func TestAStartWithAnEndedContextLeavesTheAppStartable(t *testing.T) {
 	fcSend(t, ctx, in, fcKey("a", fcAt(1)))
 	fcSend(t, ctx, in, fcKey("b", fcAt(2)))
 	fcStop(t, ctx, h)
-	if recs := sink.Drain(); len(recs) != 1 || recs[0].Values[0] != "b" {
+	if recs := sink.Received(); len(recs) != 1 || recs[0].Values[0] != "b" {
 		t.Errorf("outputs %+v; want exactly b (a was in T before the first event)", recs)
 	}
 }
@@ -483,7 +483,7 @@ func TestAStartWhoseContextEndsMidwayLeavesTheAppStartable(t *testing.T) {
 	fcSend(t, ctx, in, fcKey("a", fcAt(1)))
 	fcSend(t, ctx, in, fcKey("b", fcAt(2)))
 	fcStop(t, ctx, h)
-	if recs := sink.Drain(); len(recs) != 1 || recs[0].Values[0] != "b" {
+	if recs := sink.Received(); len(recs) != 1 || recs[0].Values[0] != "b" {
 		t.Errorf("outputs %+v; want exactly b (a was in T before the first event)", recs)
 	}
 }

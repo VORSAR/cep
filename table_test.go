@@ -64,7 +64,7 @@ func TestTableRowsAreCheckedAsTableWriteChecksThem(t *testing.T) {
 	}
 	fcSend(t, ctx, in, fcKey("k1", fcAt(5)))
 	fcStop(t, ctx, h)
-	recs := sink.Drain()
+	recs := sink.Received()
 	var got []string
 	for _, rec := range recs {
 		got = append(got, rec.Values[0].(string))
