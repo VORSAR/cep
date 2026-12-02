@@ -1,0 +1,38 @@
+[
+ {
+  "id": "rwait-no-take",
+  "note": "wait never takes the recorder's receive: its send case removed, so a router at a full queue leaves only at the deadline or at Close (red at the 60 s ceiling: the test's clock never moves)",
+  "file": "internal/runtime/recorder.go",
+  "find": "\tselect {\n\tcase q.q <- it:\n\t\tq.queued++\n\t\treturn true\n\tcase <-expired:",
+  "replace": "\tselect {\n\tcase <-expired:",
+  "test": "TestARecorderThatIsBehindIsWaitedFor",
+  "pkg": "./internal/runtime"
+ },
+ {
+  "id": "rwait-no-halt",
+  "note": "wait ignores Close: its halted case removed, so Close cannot end a router's wait at a full queue (red at the 60 s ceiling: the test's clock never moves)",
+  "file": "internal/runtime/recorder.go",
+  "find": "\tcase <-q.halted:\n\t\treturn false\n",
+  "replace": "",
+  "test": "TestCloseEndsARoutersWaitAtAFullQueue",
+  "pkg": "./internal/runtime"
+ },
+ {
+  "id": "rwait-d",
+  "note": "the wait at a full queue is 200 ms, not the owner's 100 ms (2026-12-02)",
+  "file": "internal/runtime/recorder.go",
+  "find": "const recWait = 100 * time.Millisecond\n",
+  "replace": "const recWait = 200 * time.Millisecond\n",
+  "test": "TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline",
+  "pkg": "./internal/runtime"
+ },
+ {
+  "id": "rwait-gives-up",
+  "note": "wait gives up at once with any real clock (a non-nil deadline channel): the recording ends at the first full queue, as if the recorder never got a turn",
+  "file": "internal/runtime/recorder.go",
+  "find": "\texpired, release := q.timer(recWait)\n\tdefer release()\n",
+  "replace": "\texpired, release := q.timer(recWait)\n\tdefer release()\n\tif expired != nil {\n\t\treturn false\n\t}\n",
+  "test": "TestARecorderThatIsBehindIsWaitedFor",
+  "pkg": "./internal/runtime"
+ }
+]

@@ -138,7 +138,7 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 	got := outs
 	mu.Unlock()
 	if got != 20 {
-		t.Errorf("Keyed gave %d alerts; want 20 (detection never waits for the recording)", got)
+		t.Errorf("Keyed gave %d alerts; want 20 (detection waits at most 100 ms for a stalled recording, once)", got)
 	}
 	if len(st.Recording) != 1 || !st.Recording[0].Failed || !strings.Contains(st.Recording[0].Err, "queue full") {
 		t.Errorf("Recording %+v; want Failed with a queue-full message", st.Recording)

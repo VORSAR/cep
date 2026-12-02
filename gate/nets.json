@@ -1593,13 +1593,14 @@
       "id": "recheck-P4",
       "from": "docs/sprints/s1-1c-7-plants/E1-recheck-plants.json#3",
       "file": "internal/runtime/recorder.go",
-      "find": "\t\tcase q.q <- it:\n\t\t\tq.queued++\n\t\t\treturn true\n\t\tdefault:\n\t\t}\n\t}\n\treturn false\n",
-      "replace": "\t\tcase q.q <- it:\n\t\t\treturn true\n\t\tdefault:\n\t\t}\n\t}\n\treturn false\n",
-      "test": "TestATurnThatQueuesTheRecordCountsIt",
+      "find": "\tcase q.q <- it:\n\t\tq.queued++\n\t\treturn true\n\tcase <-expired:",
+      "replace": "\tcase q.q <- it:\n\t\treturn true\n\tcase <-expired:",
+      "test": "TestAWaitThatQueuesTheRecordCountsIt",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "P4: a record turn queues is not counted (turn's q.queued++ dropped)"
+      "guards": "P4: a record wait queues is not counted (wait's q.queued++ dropped)",
+      "reanchored": true
     },
     {
       "id": "recheck-P5",
@@ -1617,13 +1618,14 @@
       "id": "recheck-P6",
       "from": "docs/sprints/s1-1c-7-plants/E1-recheck-plants.json#5",
       "file": "internal/runtime/recorder.go",
-      "find": "\t\tdefault:\n\t\t}\n\t}\n\treturn false\n}\n",
-      "replace": "\t\tdefault:\n\t\t}\n\t}\n\treturn true\n}\n",
-      "test": "TestARecorderBlockedInItsRecorderEndsTheRecordingAfterTwoTurns",
+      "find": "\tcase <-expired:\n\t\treturn false\n",
+      "replace": "\tcase <-expired:\n\t\treturn true\n",
+      "test": "TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "P6: turn reports the record queued when it was not (its final return false made true): the two-turns test red at once; its cleanup's Close can still wait out the 60 s ceiling, on the drain marker this plant drops, not on the held Recorder"
+      "guards": "P6: wait reports the record queued at the deadline when it was not",
+      "reanchored": true
     },
     {
       "id": "recheck-P6b",
@@ -1631,111 +1633,11 @@
       "file": "internal/runtime/app.go",
       "find": "\tn := configured\n",
       "replace": "\tn := configured + 1\n",
-      "test": "TestARecorderBlockedInItsRecorderEndsTheRecordingAfterTwoTurns",
+      "test": "TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "P6b: each recording queue one slot larger: the two-turns test fails before its success path releases the held Recorder, and its cleanup releases it, so Close does not wait the 60 s ceiling"
-    },
-    {
-      "id": "starve2-a",
-      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants-2.json#0",
-      "file": "internal/runtime/recorder.go",
-      "find": "\t\tgoruntime.Gosched()\n",
-      "replace": "\t\t_ = goruntime.Gosched\n",
-      "test": "TestRecorderGetsATurnAtOneCPU",
-      "pkg": "internal/runtime",
-      "timeout": "120s",
-      "expect": "caught",
-      "guards": "(a) turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)"
-    },
-    {
-      "id": "starve2-b",
-      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants-2.json#1",
-      "file": "internal/runtime/recorder.go",
-      "find": "const recTurns = 2\n",
-      "replace": "const recTurns = 3\n",
-      "test": "TestARecorderBlockedInItsRecorderEndsTheRecordingAfterTwoTurns",
-      "pkg": "internal/runtime",
-      "timeout": "120s",
-      "expect": "caught",
-      "guards": "(b) three yields at a full queue, not two"
-    },
-    {
-      "id": "starve2-c",
-      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants-2.json#2",
-      "file": "internal/runtime/recorder.go",
-      "find": "const recTurns = 2\n",
-      "replace": "const recTurns = 1\n",
-      "test": "TestARecorderBlockedInItsRecorderEndsTheRecordingAfterTwoTurns",
-      "pkg": "internal/runtime",
-      "timeout": "120s",
-      "expect": "caught",
-      "guards": "(c) one yield at a full queue, not two"
-    },
-    {
-      "id": "starve2-d",
-      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants-2.json#3",
-      "file": "internal/runtime/recorder.go",
-      "find": "\t\tselect {\n\t\tcase q.q <- it:\n\t\t\tq.queued++\n\t\t\treturn true\n\t\tdefault:\n\t\t}\n",
-      "replace": "",
-      "test": "TestRecorderGetsATurnAtOneCPU",
-      "pkg": "internal/runtime",
-      "timeout": "120s",
-      "expect": "caught",
-      "guards": "(d) turn yields but never offers the record again (its select removed; it still compiles)"
-    },
-    {
-      "id": "starve-1-TableWrite",
-      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants.json#1",
-      "file": "internal/runtime/recorder.go",
-      "find": "\t\tgoruntime.Gosched()\n",
-      "replace": "\t\t_ = goruntime.Gosched\n",
-      "test": "TestRecorderGetsATurnAtOneCPU",
-      "subtest": "TableWrite",
-      "pkg": "internal/runtime",
-      "timeout": "120s",
-      "expect": "caught",
-      "guards": "plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)"
-    },
-    {
-      "id": "starve-1-BatchEnd",
-      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants.json#2",
-      "file": "internal/runtime/recorder.go",
-      "find": "\t\tgoruntime.Gosched()\n",
-      "replace": "\t\t_ = goruntime.Gosched\n",
-      "test": "TestRecorderGetsATurnAtOneCPU",
-      "subtest": "BatchEnd",
-      "pkg": "internal/runtime",
-      "timeout": "120s",
-      "expect": "caught",
-      "guards": "plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)"
-    },
-    {
-      "id": "starve-1-Tick",
-      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants.json#3",
-      "file": "internal/runtime/recorder.go",
-      "find": "\t\tgoruntime.Gosched()\n",
-      "replace": "\t\t_ = goruntime.Gosched\n",
-      "test": "TestRecorderGetsATurnAtOneCPU",
-      "subtest": "Tick",
-      "pkg": "internal/runtime",
-      "timeout": "120s",
-      "expect": "caught",
-      "guards": "plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)"
-    },
-    {
-      "id": "starve-1-late_Send",
-      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants.json#4",
-      "file": "internal/runtime/recorder.go",
-      "find": "\t\tgoruntime.Gosched()\n",
-      "replace": "\t\t_ = goruntime.Gosched\n",
-      "test": "TestRecorderGetsATurnAtOneCPU",
-      "subtest": "late Send",
-      "pkg": "internal/runtime",
-      "timeout": "120s",
-      "expect": "caught",
-      "guards": "plant 1: turn makes no yield (the Gosched call replaced by a reference, so the runtime import still compiles)"
+      "guards": "P6b: each recording queue one slot larger: the fifth write fits and no wait begins"
     },
     {
       "id": "G10-1-deploy-wording",
@@ -3257,6 +3159,54 @@
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/W0-go.json#11"
+    },
+    {
+      "id": "rwait-no-take",
+      "from": "docs/sprints/s1-1c-12-plants/recorder-wait.json#0",
+      "file": "internal/runtime/recorder.go",
+      "find": "\tselect {\n\tcase q.q <- it:\n\t\tq.queued++\n\t\treturn true\n\tcase <-expired:",
+      "replace": "\tselect {\n\tcase <-expired:",
+      "test": "TestARecorderThatIsBehindIsWaitedFor",
+      "pkg": "internal/runtime",
+      "timeout": "180s",
+      "expect": "caught",
+      "guards": "wait never takes the recorder's receive: its send case removed, so a router at a full queue leaves only at the deadline or at Close (red at the 60 s ceiling: the test's clock never moves)"
+    },
+    {
+      "id": "rwait-no-halt",
+      "from": "docs/sprints/s1-1c-12-plants/recorder-wait.json#1",
+      "file": "internal/runtime/recorder.go",
+      "find": "\tcase <-q.halted:\n\t\treturn false\n",
+      "replace": "",
+      "test": "TestCloseEndsARoutersWaitAtAFullQueue",
+      "pkg": "internal/runtime",
+      "timeout": "180s",
+      "expect": "caught",
+      "guards": "wait ignores Close: its halted case removed, so Close cannot end a router's wait at a full queue (red at the 60 s ceiling: the test's clock never moves)"
+    },
+    {
+      "id": "rwait-d",
+      "from": "docs/sprints/s1-1c-12-plants/recorder-wait.json#2",
+      "file": "internal/runtime/recorder.go",
+      "find": "const recWait = 100 * time.Millisecond\n",
+      "replace": "const recWait = 200 * time.Millisecond\n",
+      "test": "TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline",
+      "pkg": "internal/runtime",
+      "timeout": "120s",
+      "expect": "caught",
+      "guards": "the wait at a full queue is 200 ms, not the owner's 100 ms (2026-12-02)"
+    },
+    {
+      "id": "rwait-gives-up",
+      "from": "docs/sprints/s1-1c-12-plants/recorder-wait.json#3",
+      "file": "internal/runtime/recorder.go",
+      "find": "\texpired, release := q.timer(recWait)\n\tdefer release()\n",
+      "replace": "\texpired, release := q.timer(recWait)\n\tdefer release()\n\tif expired != nil {\n\t\treturn false\n\t}\n",
+      "test": "TestARecorderThatIsBehindIsWaitedFor",
+      "pkg": "internal/runtime",
+      "timeout": "120s",
+      "expect": "caught",
+      "guards": "wait gives up at once with any real clock (a non-nil deadline channel): the recording ends at the first full queue, as if the recorder never got a turn"
     }
   ],
   "retired": [
@@ -3791,6 +3741,38 @@
     {
       "from": "docs/sprints/s1-1c-7-plants/W0-go.json#12",
       "reason": "a control: folded into the judge"
+    },
+    {
+      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants-2.json#0",
+      "reason": "the yield is gone: the router waits on the queue (design s1-1c-12-design-recorder-wait)"
+    },
+    {
+      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants-2.json#1",
+      "reason": "the yield is gone: the router waits on the queue (design s1-1c-12-design-recorder-wait)"
+    },
+    {
+      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants-2.json#2",
+      "reason": "the yield is gone: the router waits on the queue (design s1-1c-12-design-recorder-wait)"
+    },
+    {
+      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants-2.json#3",
+      "reason": "the yield is gone: the router waits on the queue (design s1-1c-12-design-recorder-wait)"
+    },
+    {
+      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants.json#1",
+      "reason": "the yield is gone: the router waits on the queue (design s1-1c-12-design-recorder-wait)"
+    },
+    {
+      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants.json#2",
+      "reason": "the yield is gone: the router waits on the queue (design s1-1c-12-design-recorder-wait)"
+    },
+    {
+      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants.json#3",
+      "reason": "the yield is gone: the router waits on the queue (design s1-1c-12-design-recorder-wait)"
+    },
+    {
+      "from": "docs/sprints/s1-1c-7-plants/E1-starvation-plants.json#4",
+      "reason": "the yield is gone: the router waits on the queue (design s1-1c-12-design-recorder-wait)"
     }
   ]
 }
