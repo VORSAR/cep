@@ -153,6 +153,15 @@
 | 2026-11-29 | [S1.1c-12's design (G1)](#owner-decisions-2026-11-29--s11c-12s-design-g1) |
 | 2026-11-30 | [During S1.1c-12's W1](#owner-decisions-2026-11-30--during-s11c-12s-w1) |
 | 2026-12-01 | [S1.1c-12's PR 1 size](#owner-decisions-2026-12-01--s11c-12s-pr-1-size) |
+| 2026-12-01 | [S1.1c-12's break-it fixes](#owner-decisions-2026-12-01--s11c-12s-break-it-fixes) |
+| 2026-12-01 | [S1.1c-12's W1, the second batch](#owner-decisions-2026-12-01--s11c-12s-w1-the-second-batch) |
+| 2026-12-01 | [S1.1c-12's W1, the third batch](#owner-decisions-2026-12-01--s11c-12s-w1-the-third-batch) |
+| 2026-12-01 | [S1.1c-12's W1, the fourth batch](#owner-decisions-2026-12-01--s11c-12s-w1-the-fourth-batch) |
+| 2026-12-01 | [S1.1c-12's W1, the fifth batch](#owner-decisions-2026-12-01--s11c-12s-w1-the-fifth-batch) |
+| 2026-12-01 | [S1.1c-12's PR 1 review](#owner-decisions-2026-12-01--s11c-12s-pr-1-review) |
+| 2026-12-02 | [S1.1c-12's W2](#owner-decisions-2026-12-02--s11c-12s-w2) |
+| 2026-12-02 | [S1.1c-12's W2 review and fix round](#owner-decisions-2026-12-02--s11c-12s-w2-review-and-fix-round) |
+| 2026-12-02 | [the recorder's wait at a full queue](#owner-decisions-2026-12-02--the-recorders-wait-at-a-full-queue) |
 
 ## The decisions
 
@@ -541,7 +550,7 @@ The owner released the sprint the same day ("lets resume the work in current spr
 The review ([s3-2b-2-design-architecture.md](../reviews/s3-2b-2-design-architecture.md): 2 blockers, 10 should-fix, 8 later, each behaviour claim proven by a scratch program; the coordinator re-ran the proofs on a fresh copy) raised three questions, and the answers raised two more. Asked in plain language with the options ranked by accuracy. [s3-2b-2-design.md](s3-2b-2-design.md) v2 places every finding.
 
 1. **The Go entry points refuse every value a recording cannot copy exactly** (review F1; ≠ R: the recommendation refused broken values and tidied harmless ones). A typed event is refused with an error to its caller when its time field differs from its timestamp attribute, a string holds malformed UTF-8, an object's text is not valid JSON already in its compact form, or a timestamp is outside the years 0000–9999. Nothing is changed silently; a recording always replays to the live run's alerts.
-2. **When the recording falls behind, it stops; detection never waits** (review F2, as recommended). The recorder writes on its own goroutine behind a bounded queue; a full queue ends the recording, counted and reported with the record where it stopped, as a write error does (S3.2b-2's Q2). **The owner added: a product setting turns recording off entirely.**
+2. **When the recording falls behind, it stops; detection never waits** (review F2, as recommended). The recorder writes on its own goroutine behind a bounded queue; a full queue ends the recording, counted and reported with the record where it stopped, as a write error does (S3.2b-2's Q2). **The owner added: a product setting turns recording off entirely.** *(annotated 2026-12-02: at a full queue the router now waits at most 100 ms per record for the recorder goroutine to take one; a recorder that takes none in that time ends the recording as before, and one that keeps taking records paces detection; [the recorder's wait at a full queue](#owner-decisions-2026-12-02--the-recorders-wait-at-a-full-queue).)*
 3. **A recording keeps each payload as sent**, its whitespace removed, undeclared fields included (review question C, note open point 4; ≠ R: the recommendation recorded declared fields plus counts). Replay decodes the same bytes and so counts unknown fields and flag overrides exactly. Recordings can hold fields no rule reads.
 4. **Recording is off unless turned on** (≠ R: the recommendation was on unless turned off). A deployment that says nothing records nothing; the setting is the deployment's (S3.3's `Deploy`, then `cepd`).
 5. **S3.2b-2 stays one sprint** (as recommended): about 12.5 points after the review's fixes and these answers, under the 13-point cap. The gate checks land with the code they guard.
@@ -1432,7 +1441,7 @@ Found while timing E1's C7, and already on main: with one CPU (`GOMAXPROCS=1`), 
 1. **The starvation is fixed in S1.1c-7, in PR 2,** before PR 2's review.
    - The full loop applies: a design note that confirms the cause on one CPU, blind reviews, a test that fails first on one CPU, the fix, timings on the per-event path, and load runs.
    - Rejected: the fix in PR 3, which ships PR 2 with the weakness; a known issue for a later sprint, the default for new work under ground rule 7.
-2. **C7's table-write path is timed with no recorder.** `BenchmarkTableWritePath` runs on an app without a recording, so compare.py judges it at one CPU like every other benchmark. A recorded variant comes with the starvation fix.
+2. **C7's table-write path is timed with no recorder.** `BenchmarkTableWritePath` runs on an app without a recording, so compare.py judges it at one CPU like every other benchmark. A recorded variant comes with the starvation fix. *(annotated 2026-12-02: [the recorder's wait at a full queue](#owner-decisions-2026-12-02--the-recorders-wait-at-a-full-queue).)*
    - Rejected: keeping the recorder and timing on all CPUs, outside compare.py's one-CPU method (S1.1c-6), for a noisier verdict.
 
 ### Owner decisions, 2026-11-22 — PR 2's remaining steps
@@ -1509,11 +1518,11 @@ The fix as approved yields only when the recorder goroutine's `waiting` flag say
 
 Two answers, one as recommended.
 
-1. **The flag is dropped: at a full queue the router yields at most twice and offers the record again, whatever the recorder is doing.**
+1. **The flag is dropped: at a full queue the router yields at most twice and offers the record again, whatever the recorder is doing.** *(annotated 2026-12-02: the yields are gone; the router waits on the queue up to 100 ms, [the recorder's wait at a full queue](#owner-decisions-2026-12-02--the-recorders-wait-at-a-full-queue).)*
    - A Recorder blocked on disk or network is not runnable, so the two yields return at once and the recording ends, as before.
    - A runnable recorder, paused or slow because it computes, gets at most two turns per full queue. On one CPU detection then shares the processor with it instead of the recording ending; on two or more, the router's extra wait is at most two brief yields per record.
    - Rejected: taking the fix out of PR 2 and recording the weakness as a known issue. Keeping the flag was not offered: its test fails under load, which ground rule 11 does not allow.
-2. **The bound stays at 2 (≠ R).**
+2. **The bound stays at 2 (≠ R).** *(annotated 2026-12-02: the yields are gone; the router waits on the queue up to 100 ms, [the recorder's wait at a full queue](#owner-decisions-2026-12-02--the-recorders-wait-at-a-full-queue).)*
    - The load runs of the one-CPU test with 28 hog processes:
      - at 2, built as committed in 86aea25: one failure in about 850 runs. It came in a run of 50 on battery (49 of 50), then 50 of 50 under `-race`, 150 of 150 and 600 of 600.
      - at 8: none in about 800.
@@ -1891,3 +1900,20 @@ Eleven answers on W2's findings, its blind reviews and main's red nightly: ten a
    - Rejected: re-running the failed jobs before the fix.
 11. **The re-proof of W2's rename commits where they sit runs on CI, one job per commit, from a temporary workflow on a throwaway branch that is deleted once it has run** (the owner's own answer: locally the 56 checks take about two hours, each compiling the tree again in fresh paths; `-trimpath` cannot reach the proofs, which set `GOFLAGS` empty on purpose).
    - Rejected: the full local run alone; re-proving only the commits judged able to change.
+
+### Owner decisions, 2026-12-02 — the recorder's wait at a full queue
+
+A stop-the-line fix (design: [s1-1c-12-design-recorder-wait.md](s1-1c-12-design-recorder-wait.md)). `TestRecorderGetsATurnAtOneCPU` failed under `-race` on an overloaded machine (local T4 on 2026-12-02; a spike measured 2 of 70 runs under a CPU hog, 0 of 1,274 idle). A trace showed why: at a full queue the router's two yields went to other goroutines while the recorder sat ready — Go does not choose who runs next, and the race build shuffles the run queue. Seven answers, all as recommended.
+
+1. **At a full queue the router waits for the recorder to take a record, up to a deadline D** (option A). While it waits it is not runnable, so a ready recorder always runs first, whatever the scheduler picks. D2 of S3.2b-2's design changes from "never blocks, at most two yields per record" to "waits at most D at a full queue". A Recorder that keeps taking records, however slowly, now paces detection; one that takes none ends the recording after D, once.
+   - Rejected: B (more yields: a lower failure rate, not a fix); C (a scheduled-since counter: still a count of scheduler chances; S1.1c-7's waiting flag failed 34–37 of 50 under load); D (keep two yields and narrow the test: removes the red, not the lost recordings).
+2. **D = 100 ms.**
+   - Rejected: 20 ms (a ready recorder starved by the OS can still miss it); 1 s (a stuck Recorder pauses all detection for a second).
+3. **The deadline is read from an injected timer handle**, so both proofs are deterministic: with a clock that never moves the starvation test cannot fail; a Recorder held inside its call plus one clock advance ends the recording exactly once.
+4. **The signal is the queue's own send:** the router parks on its send to the full queue; the recorder's next take moves the record into the freed slot and wakes it. No extra channel, no added work per record.
+   - Rejected: a separate one-slot "took one" channel.
+5. **Close during a wait ends the recording with today's queue-full text.**
+   - Rejected: a new text for this case.
+6. **The nets change as the design lists them** (`gate/nets.json`, a law path): 8 retired with the yields, 3 re-anchored, 4 new on the wait.
+7. **A replay (`Sync`) given a Recorder waits like a live run** (no caller gives it one).
+   - Rejected: refusing a Recorder in `NewSync`.
