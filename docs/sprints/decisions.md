@@ -164,6 +164,7 @@
 | 2026-12-02 | [the recorder's wait at a full queue](#owner-decisions-2026-12-02--the-recorders-wait-at-a-full-queue) |
 | 2026-12-02 | [the proof fixes before W3](#owner-decisions-2026-12-02--the-proof-fixes-before-w3) |
 | 2026-12-02 | [W3 starts; the plan kept](#owner-decisions-2026-12-02--w3-starts-the-plan-kept) |
+| 2026-12-02 | [W3's common-word names; comments in new code](#owner-decisions-2026-12-02--w3s-common-word-names-comments-in-new-code) |
 
 ## The decisions
 
@@ -1937,3 +1938,13 @@ Two answers after a review of the code's quality the owner asked for (the coordi
 1. **The plan stands: W3 now, then S1.1c-13 whole, then S4.1** (the owner: "lets stick to the plan as of now. start W3").
    - Rejected: taking only S1.1c-13's test-placement parts (the public-API scenario package, the naming check) before S4.1 and its bulk renames after S4.2 (the coordinator's recommendation).
 2. **Later, when the owner places them: a smaller toolset, and comments that describe the code itself, not dates, sprints or reviews** (the owner: "eventually I want to trim down on tooling and improve the code comments (so that it talks naturally about the code it self not about dates/time/sprints"). Both are in the [backlog](../product/backlog.md) with the measurements at main 99f282e5.
+
+### Owner decisions, 2026-12-02 — W3's common-word names; comments in new code
+
+Two answers, both as recommended.
+
+1. **In W3, a name whose leftovers are the plain English word is forwarded to S1.1c-15, whatever their count; the rest of its row is renamed now** (W2's answer 4 applied to all of W3). X-1's first proof found them in prose such as "the deps row's proofs": `row` 137 leftovers, `names` 28, `engine` 11, `what` 7; so G5-1, G5-2 and G5-4 go forward whole and G5-5's `row` as a part. Every hand-written exemption is a place a real leftover could hide.
+   - Rejected: forwarding only names with more than about 20 leftovers and hand-listing exemptions for the rest; hand-listing every exemption (about 190 for X-1 alone).
+2. **New and rewritten comments describe the code itself from now on**: what it does and why, in plain words, with no dates and no sprint, review, lane or decision ids (those belong in commit messages, the records and this file). A code rule in [DEVELOPMENT.md](../development/DEVELOPMENT.md#code-rules) and a line in every agent brief. The older comments wait for the [backlog](../product/backlog.md) item. A rename that only respells a name inside an old comment leaves the rest of that comment as it is.
+   - Rejected: waiting for the backlog item.
+
