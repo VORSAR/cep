@@ -11,6 +11,7 @@ from fractions import Fraction
 
 from gate import wait
 from gate.bench import gorun
+from gate.runner.tests.support import SIGNAL_HANDLER_WAIT_CODE, thread_taking_signal_code
 
 CAP_S = 20.0  # a killed process is gone within milliseconds
 
@@ -108,6 +109,40 @@ class Run(unittest.TestCase):
         child, grandchild = read_pids(pids)
         proc.send_signal(signal.SIGTERM)
         self.assertNotEqual(proc.wait(timeout=CAP_S), 0)
+        wait.until("the stopped run's child and grandchild gone", lambda: gone(child) and gone(grandchild), cap_s=CAP_S)
+
+    def test_a_parent_whose_term_is_handled_outside_its_wait_still_kills_the_child_group(self):
+        # CPython runs a Python handler only when the main thread next checks for one: a TERM handled at the C level
+        # just before run's wait, one long poll of up to timeout_s, left the parent asleep until its child ended.
+        # Forced here, not left to timing: a thread of the parent takes every TERM, so its main thread's wait never
+        # sees one delivered. The child unblocks TERM itself once its pids are written (PARENT).
+        pids = os.path.join(self.dir, "pids")
+        self.addCleanup(self.kill_all, pids)
+        driver = (
+            "import os, signal, sys, threading\n"
+            f"sys.path.insert(0, {REPO!r})\n"
+            "from gate import term\n"
+            "from gate.bench import gorun\n"
+            "term.install()\n"
+            "hold, _ = os.pipe()\n"
+            "threading.Thread(target=os.read, args=(hold, 1), daemon=True).start()  # TERM unblocked here only\n"
+            "signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})\n"
+            f"gorun.run([sys.executable, '-I', '-c', {PARENT!r}, {pids!r}], cwd={self.dir!r}, timeout_s=600)\n"
+        )
+        with open(os.path.join(self.dir, "driver.stderr"), "wb") as err:
+            proc = subprocess.Popen(
+                [sys.executable, "-I", "-B", "-c", driver], stdin=subprocess.DEVNULL, stdout=err, stderr=err
+            )
+        self.addCleanup(proc.wait)
+        self.addCleanup(lambda: proc.poll() is None and proc.kill())
+        wait.until("the child's pid file", lambda: os.path.exists(pids), cap_s=CAP_S)
+        child, grandchild = read_pids(pids)
+        proc.send_signal(signal.SIGTERM)
+        try:
+            code = proc.wait(timeout=CAP_S)
+        except subprocess.TimeoutExpired:
+            self.fail(f"the parent had not acted on its stop {CAP_S}s after it: its wait slept through it")
+        self.assertNotEqual(code, 0)
         wait.until("the stopped run's child and grandchild gone", lambda: gone(child) and gone(grandchild), cap_s=CAP_S)
 
     def test_a_stop_while_the_child_starts_kills_the_child_group_first(self):
@@ -227,8 +262,10 @@ class StopAfterTheLeaderExits(Ceiling):
 
 
 # A child that notes a TERM in <pids>.term and lives on, with a grandchild that ignores TERM: only the group's KILL at
-# the grace's end stops them.
-DEAF = """\
+# the grace's end stops them. The note is its Python-level handler's, so it waits on the wakeup pipe, never in pause().
+DEAF = (
+    SIGNAL_HANDLER_WAIT_CODE
+    + """\
 import os, signal, subprocess, sys
 signal.signal(signal.SIGTERM, lambda *_: open(sys.argv[1] + ".term", "w").close())
 code = "import signal\\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\\nwhile True:\\n    signal.pause()"
@@ -236,9 +273,9 @@ g = subprocess.Popen([sys.executable, "-I", "-c", code])
 with open(sys.argv[1] + ".tmp", "w") as f:
     f.write(f"{os.getpid()} {g.pid}")
 os.rename(sys.argv[1] + ".tmp", sys.argv[1])
-while True:
-    signal.pause()
+wait_for_signal_handlers()
 """
+)
 
 
 class SecondInterruptInTheGrace(Ceiling):
@@ -249,6 +286,17 @@ class SecondInterruptInTheGrace(Ceiling):
         # on." The first SIGINT reaches run's handler, which TERMs the group and waits the grace (2 s) for the
         # leader; a second SIGINT once the child has seen that TERM (a second Ctrl-C) raises out of that wait, so the
         # group's KILL is never sent. Control: one SIGINT alone ends both processes once the grace is over.
+        self.check_a_second_interrupt_during_the_grace_still_kills_the_group(DEAF)
+
+    def test_a_group_term_a_thread_of_the_child_takes_still_reaches_its_handler(self):
+        # The witness above, the child's note of the group's TERM, comes from its Python-level handler; a wait in
+        # pause() sleeps through a TERM its C-level handler takes just before pause(), and the note never comes.
+        # Forced, not left to timing: a thread of the child takes every TERM.
+        self.check_a_second_interrupt_during_the_grace_still_kills_the_group(
+            thread_taking_signal_code("SIGTERM") + DEAF
+        )
+
+    def check_a_second_interrupt_during_the_grace_still_kills_the_group(self, child_code: str) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             pids = os.path.join(tmp, "pids")
             driver = (
@@ -258,16 +306,18 @@ class SecondInterruptInTheGrace(Ceiling):
                 "from gate.bench import gorun\n"
                 "signal.signal(signal.SIGINT, signal.default_int_handler)  # even when started with SIGINT ignored\n"
                 "term.install()\n"
-                f"argv = [sys.executable, '-I', '-c', {DEAF!r}, {pids!r}]\n"
+                f"argv = [sys.executable, '-I', '-c', {child_code!r}, {pids!r}]\n"
                 f"gorun.run(argv, cwd={tmp!r}, timeout_s=600, grace_s=2.0)\n"
             )
             proc = subprocess.Popen(
                 [sys.executable, "-I", "-B", "-c", driver], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
+            started: list[int] = []  # the child and grandchild, killed whatever the verdict: neither dies of a TERM
             try:
                 wait.until("the child's pid file", lambda: os.path.exists(pids), cap_s=CAP_S)
                 with open(pids, encoding="ascii") as f:
                     child, grandchild = (int(p) for p in f.read().split())
+                started += [child, grandchild]
                 proc.send_signal(signal.SIGINT)
                 wait.until(
                     "the group's TERM (the grace has begun)", lambda: os.path.exists(pids + ".term"), cap_s=CAP_S
@@ -288,6 +338,9 @@ class SecondInterruptInTheGrace(Ceiling):
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
+                for pid in started:
+                    if not gone(pid):
+                        os.kill(pid, signal.SIGKILL)
 
 
 # Real `go test -bench` output (Go 1.27, darwin/arm64), hand-copied in its exact layout: tabs between fields.

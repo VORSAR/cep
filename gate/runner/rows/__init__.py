@@ -139,7 +139,9 @@ def run_modules(python: str, paths: Sequence[str], row_dir: str) -> tuple[int, l
     os.makedirs(out_dir, exist_ok=True)
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers.parse(os.environ))
     try:
-        problems = list(pool.map(lambda p: _run_module(python, p, out_dir), paths))
+        futures = [pool.submit(_run_module, python, path, out_dir) for path in paths]
+        term.wait_for_futures(futures)  # in slices: one long wait slept through a stop, and modules kept starting
+        problems = [future.result() for future in futures]
     finally:
         pool.shutdown(wait=True, cancel_futures=True)  # stopped: the running modules finish, no other starts
     failed = [f"{path}: {problem}" for path, problem in zip(paths, problems, strict=True) if problem]

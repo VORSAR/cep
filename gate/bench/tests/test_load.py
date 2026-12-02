@@ -13,6 +13,7 @@ import unittest
 from gate import wait
 from gate.bench.tests import support
 from gate.runner import registry, timing
+from gate.runner.tests.support import SIGNAL_HANDLER_WAIT_CODE, thread_taking_signal_code
 
 # The load row's slowest recorded CI time, in seconds: its record's duration_ms in W2's burn-in, the dispatched
 # nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (92.0, 63.4 and 101.0 s), and the confirming
@@ -355,16 +356,20 @@ class Timing(Base):
         go_timeout: tuple[str, ...] = (),
         exit_code: int = 0,
         slow_start_s: float = 0,
+        alarm_taken_by_a_thread: bool = False,
     ) -> dict[str, str]:
         """A fake go that logs its argv, then prints the -json text for the test its `-run ^<Test>$` names; a test in
         `hang` blocks until stopped; a test in `go_timeout` blocks until its -timeout, then panics as go test does.
-        With slow_start_s it first spends that long starting, as a go on a loaded machine does."""
+        With slow_start_s it first spends that long starting, as a go on a loaded machine does. With
+        alarm_taken_by_a_thread a thread of the fake takes its -timeout alarm, never its main thread."""
         panics = {
             test: event("run", test) + event("output", None, "panic: test timed out\n") + event("fail")
             for test in go_timeout
         }
         body = (
-            "import os, signal, sys, time\n"
+            (thread_taking_signal_code("SIGALRM") if alarm_taken_by_a_thread else "")
+            + SIGNAL_HANDLER_WAIT_CODE
+            + "import os, signal, sys, time\n"
             f"time.sleep({slow_start_s!r})\n"
             "args = sys.argv[1:]\n"
             "test = args[args.index('-run') + 1].strip('^$')\n"
@@ -376,8 +381,7 @@ class Timing(Base):
             f"    out = {panics!r}[test]\n"
             "    signal.signal(signal.SIGALRM, lambda *_: (sys.stdout.write(out), sys.stdout.flush(), os._exit(1)))\n"
             "    signal.alarm(int(args[args.index('-timeout') + 1].rstrip('s')))\n"
-            "    while True:\n"
-            "        signal.pause()\n"
+            "    wait_for_signal_handlers()  # the alarm's handler ends it; pause() could sleep through the alarm\n"
             f"while test in {hang!r}:\n"
             "    signal.pause()\n"
             f"sys.exit({exit_code})\n"
@@ -459,6 +463,21 @@ class Timing(Base):
         at = lines.index("p TestA: 0/1 under load (hogs 0)")
         self.assertEqual(lines[at + 2], "  panic: test timed out", out)  # go's own panic came first in TestA's tail
         self.assertIn("p TestB: 1/1 under load (hogs 0)\n", out)  # the witness: the entry after the hang ran
+        self.assertEqual(self.running_fakes(), [], out)
+
+    def test_a_go_timeout_alarm_a_thread_takes_still_panics(self):
+        # The fake's -timeout panic is its SIGALRM handler's; a wait in pause() sleeps through an alarm the C-level
+        # handler takes just before pause(), and the fake then hangs until the wall clock kills it. Forced, not left
+        # to timing: a thread of the fake takes the alarm. --wall 70 as above: the 2 s cap decides, not the wall.
+        path = self.timing_file([("p", "TestA", 1)], {"TestA": 2})
+        env = self.fake_per_test({}, go_timeout=("TestA",), alarm_taken_by_a_thread=True)
+        code, out = self.load(["--hogs", "0", "--wall", "70", "--timing", path], env)
+        self.assertEqual(code, 1, out)
+        self.assertIn(" -run ^TestA$ -timeout 2s ", self.logged()[0])
+        self.assertEqual(self.failed(out), ["failed: p TestA: 0/1 under load"], out)
+        lines = out.splitlines()
+        at = lines.index("p TestA: 0/1 under load (hogs 0)")
+        self.assertEqual(lines[at + 2], "  panic: test timed out", out)  # the witness: the alarm's handler ran
         self.assertEqual(self.running_fakes(), [], out)
 
     def test_each_entry_prints_its_wall(self):

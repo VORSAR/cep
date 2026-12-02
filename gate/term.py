@@ -8,11 +8,13 @@ the program's own `finally` blocks and cleanups run within the grace. A later TE
 never cut short by a second one. gate/runner/pyshim.py, standalone by design, carries its own copy of this rule.
 """
 
+import concurrent.futures
 import contextlib
 import os
 import signal
 import subprocess
-from collections.abc import Callable, Iterator
+import time
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 
@@ -21,6 +23,9 @@ class Terminated(BaseException):
 
 
 _STOP = "stopped by SIGTERM"
+# The longest wait_for_exit sleeps before a stop that is already pending raises: 2 % of the runner's 5 s grace, so a
+# stopped program still passes the TERM on and cleans up inside it; ten wakeups a second cost nothing measurable.
+STOP_CHECK_SLICE_S = 0.1
 # Inside critical(): a first TERM is held here, raised when the block ends (S1.1c-5's T4, 2026-11-15).
 _held = {"inside": 0, "pending": False}
 
@@ -60,6 +65,37 @@ def critical() -> Iterator[None]:
         if not _held["inside"] and _held["pending"]:
             _held["pending"] = False
             raise Terminated(_STOP)
+
+
+def wait_for_exit(
+    proc: subprocess.Popen[bytes], timeout_s: float | None = None, *, now_ns: Callable[[], int] = time.monotonic_ns
+) -> int:
+    """`proc.wait(timeout_s)`, in slices of at most STOP_CHECK_SLICE_S, so a stop is acted on within one slice.
+
+    CPython runs a Python handler only when the main thread next checks for one; the C-level handler only sets a
+    flag. A TERM handled just before a blocking call begins (or by another thread) leaves the call asleep with the
+    handler pending, and on CPython 3.15 `Popen.wait` is one pidfd poll (Linux) or one kqueue wait (macOS) for the
+    whole timeout, a blocking waitpid without one: the stop would wait for the child to end. Between slices the
+    pending handler runs and raises Terminated. Past `timeout_s` it raises TimeoutExpired naming `timeout_s`.
+    """
+    deadline_ns = None if timeout_s is None else now_ns() + round(timeout_s * 1e9)
+    while True:
+        slice_s = STOP_CHECK_SLICE_S
+        if deadline_ns is not None:
+            slice_s = min(slice_s, max(deadline_ns - now_ns(), 0) / 1e9)
+        try:
+            return proc.wait(timeout=slice_s)
+        except subprocess.TimeoutExpired:
+            if deadline_ns is not None and now_ns() >= deadline_ns:
+                raise subprocess.TimeoutExpired(proc.args, timeout_s) from None
+
+
+def wait_for_futures(futures: Iterable[concurrent.futures.Future[Any]]) -> None:
+    """`concurrent.futures.wait(futures)`, in slices of at most STOP_CHECK_SLICE_S, for wait_for_exit's reason: a lock
+    wait with no timeout sleeps through a stop handled just before it began, until a future ends."""
+    pending = set(futures)
+    while pending:
+        _, pending = concurrent.futures.wait(pending, timeout=STOP_CHECK_SLICE_S)
 
 
 def popen(argv: list[str], **kwargs: Any) -> subprocess.Popen[bytes]:

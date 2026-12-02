@@ -24,7 +24,9 @@ from gate.runner.tests import support
 from gate.runner.tests.test_rows_py import TESTS, Base, wrapper
 
 CAP_S = 20  # a killed process is gone within milliseconds
-HOLD = """\
+HOLD = (
+    support.SIGNAL_HANDLER_WAIT_CODE
+    + """\
 import os
 import signal
 import subprocess
@@ -54,17 +56,18 @@ class T(unittest.TestCase):
         # so a stop the witness lets the test send can never land before the kill is registered.
         helper.stdin.write(b"g")
         helper.stdin.flush()
-        signal.pause()
+        wait_for_signal_handlers()  # the shim's TERM handler ends it, raising Terminated so the cleanups run
 """
+)
 
 
 class QB4StoppedRowLeavesNothing(Base):
-    def plant(self, *, new_session: bool):
-        """Track the holding module; return the witness whose one start byte says the helper is running."""
+    def plant(self, *, new_session: bool, prelude: str = ""):
+        """Track the holding module, `prelude` first; return the witness whose one start byte says the helper runs."""
         w = self.witness("start")
         self.pidfile = os.path.join(self.root, "helper.pid")
         self.addCleanup(self.kill_helper)
-        text = HOLD.replace("PIDFILE", repr(self.pidfile)).replace("WITNESS", repr(w.path))
+        text = prelude + HOLD.replace("PIDFILE", repr(self.pidfile)).replace("WITNESS", repr(w.path))
         self.track("gate/x/test_hold.py", text.replace("NEW_SESSION", repr(new_session)))
         return w
 
@@ -112,6 +115,15 @@ class QB4StoppedRowLeavesNothing(Base):
 
     def test_qb4_a_helper_in_its_own_session_is_gone_after_a_timeout(self):
         w = self.plant(new_session=True)
+        h = self.start_pytests()
+        w.started(1)
+        self.stop_by_watchdog(h, w)
+
+    def test_qb4_a_helper_in_its_own_session_is_gone_after_a_timeout_whose_term_a_thread_takes(self):
+        # The shim's TERM handler runs the cleanup that kills the helper; a wait in pause() sleeps through a TERM
+        # taken just before it, and the helper outlives the row. Forced, not left to timing: a thread of the module
+        # takes every TERM.
+        w = self.plant(new_session=True, prelude=support.thread_taking_signal_code("SIGTERM"))
         h = self.start_pytests()
         w.started(1)
         self.stop_by_watchdog(h, w)

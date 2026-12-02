@@ -149,12 +149,14 @@ def run_process(argv: list[str], *, cwd: str, env: dict[str, str], out: str, err
     Stopped while waiting (the shim's TERM, or Ctrl-C), it passes a TERM on first: a nested gate then stops its own
     rows, each in a session of its own, which a KILL of its group would leave running (review BA1). It waits
     NESTED_GRACE_S for that, inside the runner's own grace, so this driver's cleanups still run before the KILL.
+    Its waits that a stop must cut short are term.wait_for_exit's slices: one long wait slept through a TERM handled
+    just before it began, until the nested gate ended. The grace waits stay one wait: the group has its TERM then.
     """
     proc = None
     try:
         with term.critical(), open(out, "wb") as o, open(err, "wb") as e:  # a stop waits until proc is held
             proc = term.popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=o, stderr=e)
-        return proc.wait(timeout=cap_s)
+        return term.wait_for_exit(proc, cap_s)
     except subprocess.TimeoutExpired:
         _stop_group(proc.pid, signal.SIGTERM)
         with contextlib.suppress(subprocess.TimeoutExpired):
