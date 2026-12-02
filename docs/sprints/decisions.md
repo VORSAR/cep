@@ -1865,3 +1865,29 @@ Six answers before W2 starts, all as recommended.
    - Rejected: asking the owner per row while the rows wait.
 6. **A package of more than six W2 rows is split into rename commits of at most six rows** (`internal/runtime` 19, `internal/parser` 15, `internal/playback` 11, `tools/archcheck` 11, `internal/validate` 10, `gate.bench.escapes` 7): 69 rename commits in all, under PR 2's cap, so each lane job stays inside the agents' 10-minute box; each commit is still proven by its own map.
    - Rejected: one commit per package with a longer box for those six jobs.
+
+### Owner decisions, 2026-12-02 — S1.1c-12's W2 review and fix round
+
+Eleven answers on W2's findings, its blind reviews and main's red nightly: ten as recommended, the last the owner's own.
+
+1. **Test failure messages that name a renamed function are renamed now, as literals** (G5-126's four `"diverge = %q …"` messages; G5-117 and G5-179 had already done so; the reviews' WQ3-1 and WA2-9).
+   - Rejected: leaving every test message to S1.1c-13.
+2. **A refused row's provable names land in W3 as a split row, its refused name forwarded as a part** (G5-39, G5-43, G5-20, G5-26; answer 5 says "the refused row or part"; WA2-2).
+   - Rejected: confirming whole-row forwarding.
+3. **The proof's three defects found in W2 are fixed test-first in one small PR before W3:** the Go proof cannot match a `kept` entry in a JSON file other than `gate/nets.json` (line-relative offsets against file offsets); nothing refuses a `kept` string that names a Go stack frame tests read; a refused mutant compare is reported as "the mutant does not parse", hiding its lines.
+   - Rejected: fixing only the first two; forwarding all three to S1.1c-15.
+4. **Rows whose old name is a common word are forwarded to S1.1c-15** (G5-68 `JSON`: 378 leftovers; G5-148 `ingest`: 325; G5-91 `install`: 42; G5-41 `restart`, also the grammar's rule name, unquoted in live law files).
+   - Rejected: proving them now with hundreds of hand-listed kept and checked entries.
+5. **G5-146 comes back in W2's fix round with its stack-frame string moved as a literal** (`"(*Runtime).requestQueued("`, which ldInWait matches against goroutine stacks: kept while the method was renamed, it would have silently weakened the lifecycle deadline tests).
+   - Rejected: leaving it forwarded.
+6. **G5-9 is forwarded to S1.1c-15** (`change_class` re-wraps a line that net G2-5's hunk anchors).
+   - Rejected: a shorter name now.
+7. **Main's red nightly (46740867390) stops the line, and its stress flake's cause is fixed in production too:** a TERM taken just before a blocking wait is slept through; `run_process`, `gorun.run` and the rows' `run_modules` now wait in 0.1 s slices (#68).
+   - Rejected: a second PR for the production waits; forwarding them.
+8. **Every test fixture that waited in `signal.pause()` for a Python handler is fixed in the same PR** (seven, by one shared wakeup-pipe wait).
+   - Rejected: forwarding them to S1.1c-13.
+9. **The fix PR is pushed and opened once its tests, the nightly stress row, T2 and T4 exit 0**, squashed to one test-plus-fix commit.
+10. **Main's nightly is run by `workflow_dispatch` after the fix merges, and the owner reports it.**
+   - Rejected: re-running the failed jobs before the fix.
+11. **The re-proof of W2's rename commits where they sit runs on CI, one job per commit, from a temporary workflow on a throwaway branch that is deleted once it has run** (the owner's own answer: locally the 56 checks take about two hours, each compiling the tree again in fresh paths; `-trimpath` cannot reach the proofs, which set `GOFLAGS` empty on purpose).
+   - Rejected: the full local run alone; re-proving only the commits judged able to change.
