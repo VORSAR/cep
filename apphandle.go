@@ -116,5 +116,5 @@ func (a *AppHandle) Stats(ctx context.Context) (Stats, error) {
 	if err != nil {
 		return Stats{}, mapErr(err)
 	}
-	return a.convert(st), nil
+	return a.statsFrom(st), nil
 }

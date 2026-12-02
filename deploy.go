@@ -138,7 +138,7 @@ func (r *Runtime) bind(name string, p *plan.App, o *deployOptions) (*AppHandle, 
 		}
 		h.sinkRows[stream] = append(h.sinkRows[stream], len(bindings))
 		bindings = append(bindings, runtime.SinkBinding{Stream: sid})
-		h.adapters = append(h.adapters, adapter(stream, p.Streams[sid].Schema, s))
+		h.adapters = append(h.adapters, adaptSink(stream, p.Streams[sid].Schema, s))
 		return nil
 	}
 	// The program's annotations: a Go binding for the stream replaces each (owner, 2026-11-07, design 5).

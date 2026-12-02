@@ -29,8 +29,8 @@ type RecordingStats struct {
 	Err     string
 }
 
-// convert is the app's slice of the engine's counters, by name; a removed app's rows are zero.
-func (a *AppHandle) convert(st runtime.Stats) Stats {
+// statsFrom is the app's slice of the engine's counters, by name; a removed app's rows are zero.
+func (a *AppHandle) statsFrom(st runtime.Stats) Stats {
 	out := Stats{Streams: map[string]StreamStats{}, Rules: map[string]RuleStats{}, Sinks: map[string][]SinkStats{}}
 	id := int(a.id)
 	if id < len(st.Streams) {
