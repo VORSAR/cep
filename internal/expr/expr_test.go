@@ -84,7 +84,7 @@ var testTables = sync.OnceValue(func() []*table.Version {
 	if err := ports.Upsert([][]event.Value{{{Kind: event.TInt, I: 7}}, {{Kind: event.TInt, I: 443}}}); err != nil {
 		panic(err) //nolint:forbidigo // PERMANENT reason="a test fixture's own invariant: a wrong fixture, never the code under test" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 	}
-	return []*table.Version{hosts.Snapshot(), ports.Snapshot()}
+	return []*table.Version{hosts.CurrentVersion(), ports.CurrentVersion()}
 })
 
 // The event: n int, f float, s string, b bool, ts timestamp, d duration, o object, x nullable int, nb nullable bool.

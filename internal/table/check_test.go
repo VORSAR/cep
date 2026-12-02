@@ -84,9 +84,9 @@ func TestCheckRefusesWhatUpsertRefusesAndChangesNothing(t *testing.T) {
 					t.Fatalf("%s: got %v, want %q", w.name, err, c.want)
 				}
 			}
-			before := tb.Snapshot()
+			before := tb.CurrentVersion()
 			err := tb.Check(in)
-			if after := tb.Snapshot(); after != before {
+			if after := tb.CurrentVersion(); after != before {
 				t.Errorf("Check published a new Version")
 			}
 			if err == nil || err.Error() != c.want {
@@ -103,16 +103,16 @@ func TestCheckRefusesWhatUpsertRefusesAndChangesNothing(t *testing.T) {
 			row(s("b"), i(2), f(1.5), event.Value{Kind: event.TObject, Obj: []byte(`[1]`)}),
 			row(s("c"), i(3), null(event.TFloat), null(event.TObject)),
 		)
-		before := tb.Snapshot()
+		before := tb.CurrentVersion()
 		if err := tb.Check(in); err != nil {
 			t.Fatalf("Check refused a clean batch: %v", err)
 		}
-		if after := tb.Snapshot(); after != before {
+		if after := tb.CurrentVersion(); after != before {
 			t.Fatalf("Check of a clean batch published a new Version")
 		}
 		// The witness that the batch could change the table: Upsert of the same rows publishes them.
 		ok(t, tb.Upsert(in))
-		if v := tb.Snapshot(); v == before || v.Len() != 4 {
+		if v := tb.CurrentVersion(); v == before || v.Len() != 4 {
 			t.Fatalf("Upsert of the clean batch: same Version %v, %d rows; want a new Version with 4 rows",
 				v == before, v.Len())
 		}

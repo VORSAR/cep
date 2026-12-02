@@ -49,18 +49,18 @@ func TestActivateAppliesTheStartingRowsInItsStep(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if n := tb.Snapshot().Len(); n != 0 {
+	if n := tb.CurrentVersion().Len(); n != 0 {
 		t.Fatalf("rows in T after Add: %d; want 0 (nothing is put before the activation step)", n)
 	}
 	answered := -1
-	r.activateHold = func() { answered = tb.Snapshot().Len() }
+	r.activateHold = func() { answered = tb.CurrentVersion().Len() }
 	if err := r.Activate(ctx, id); err != nil {
 		t.Fatalf("Activate: %v", err)
 	}
 	if answered != 2 {
 		t.Errorf("rows in T when the activation was answered: %d; want 2 (put in the activation step)", answered)
 	}
-	if row, ok := tb.Snapshot().Get([]event.Value{{Kind: event.TString, Str: "k1"}}); !ok || row[1].I != 1 {
+	if row, ok := tb.CurrentVersion().Get([]event.Value{{Kind: event.TString, Str: "k1"}}); !ok || row[1].I != 1 {
 		t.Errorf("T's row k1 after Activate: %v, %v; want [k1 1]", row, ok)
 	}
 }
@@ -138,7 +138,7 @@ func TestStartingRowsBeyondRecordQueueRecordInFull(t *testing.T) {
 	if rs := st.Recording[id]; rs.Failed || rs.Records != 8 {
 		t.Errorf("recording %+v; want not Failed and 8 records (the header, 6 starting rows, the stop)", rs)
 	}
-	if na, nb := ta.Snapshot().Len(), tb.Snapshot().Len(); na != 3 || nb != 3 {
+	if na, nb := ta.CurrentVersion().Len(), tb.CurrentVersion().Len(); na != 3 || nb != 3 {
 		t.Errorf("rows in A %d, B %d; want 3 and 3", na, nb)
 	}
 }
@@ -216,7 +216,7 @@ func TestStartingRowsAreAppliedAndRecordedInLoadOrder(t *testing.T) {
 		{Table: 0, Rows: [][]event.Value{{k, {Kind: event.TInt, I: 2}}}},
 	}
 	id := ldStarted(t, ctx, r, app)
-	if row, ok := tb.Snapshot().Get([]event.Value{k}); !ok || row[1].I != 2 {
+	if row, ok := tb.CurrentVersion().Get([]event.Value{k}); !ok || row[1].I != 2 {
 		t.Errorf("T's row k after Activate: %v, %v; want [k 2] (the later load's row)", row, ok)
 	}
 	if _, err := r.Drain(ctx, id); err != nil { // waits for the recording: the stop and all before it are given
