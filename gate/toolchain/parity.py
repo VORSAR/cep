@@ -163,7 +163,7 @@ class Outcome:
 
 
 @dataclass(frozen=True)
-class Entry:
+class HandoffEntry:
     """One tool of a hand-off: the tree an earlier check hashed, as its child resolved and read it before the hash,
     and the run that wrote it."""
 
@@ -227,12 +227,12 @@ def tree_digest(
             scratch = stack.enter_context(tempfile.TemporaryDirectory(prefix="gate-tree-"))
         out = os.path.join(scratch, f"tree-{name}.out")
         err = os.path.join(scratch, f"tree-{name}.err")
-        text = _capped(command, spawn=spawn, env=env, out=out, err=err, cap=cap, name=name)
+        text = _run_tree_child(command, spawn=spawn, env=env, out=out, err=err, cap=cap, name=name)
     lines = text.removesuffix("\n").rsplit("\n", 2)
     return TreeResult(*lines) if len(lines) == 3 else NO_RESULT
 
 
-def _capped(
+def _run_tree_child(
     command: Sequence[str], *, spawn: Spawn, env: Mapping[str, str] | None, out: str, err: str, cap: float, name: str
 ) -> str:
     """Start one tree child through `spawn`, wait at most `cap`, and return its stdout; raise as tree_digest says."""
@@ -270,7 +270,7 @@ def tree_details_of(
     command = [*TREE_CHILD, DETAILS, *homes]
     out = os.path.join(scratch, "details.out")
     err = os.path.join(scratch, "details.err")
-    text = _capped(command, spawn=spawn, env=env, out=out, err=err, cap=TREE_CAP_S, name="details")
+    text = _run_tree_child(command, spawn=spawn, env=env, out=out, err=err, cap=TREE_CAP_S, name="details")
     lines = text.removesuffix("\n").split("\n")
     if len(lines) != 2 * len(homes):
         return [("", "")] * len(homes)
@@ -278,7 +278,7 @@ def tree_details_of(
 
 
 @dataclass(frozen=True)
-class Timing:
+class ProbeTiming:
     """How long a version probe may run. Time only breaks a hang: a version line takes milliseconds.
 
     `wait` is the one place a probe waits, injected by tests so that a cap fires only after a witness.
@@ -290,7 +290,7 @@ class Timing:
 
 
 @dataclass(frozen=True)
-class Tree:
+class TreeHashContext:
     """Where the tree children start and write: the spawner, the run's clean env and the scratch directory; and
     `listed`, each tree hashed for real that matched its pin, as the hand-off lists it (design note §3.4)."""
 
@@ -335,7 +335,7 @@ def check(
         cache,
         env,
         full_tree=full_tree,
-        timing=Timing(),
+        timing=ProbeTiming(),
         spawn=spawn,
         scratch=scratch,
         run_id=run_id,
@@ -349,13 +349,13 @@ def _check(
     env: Mapping[str, str],
     *,
     full_tree: bool,
-    timing: Timing,
+    timing: ProbeTiming,
     spawn: Spawn,
     scratch: str,
     run_id: str,
     handoff_in: str | None,
 ) -> Outcome:
-    entries: dict[str, Entry] = {}
+    entries: dict[str, HandoffEntry] = {}
     if full_tree and handoff_in is not None:
         try:
             entries = _read_handoff(handoff_in)
@@ -369,7 +369,7 @@ def _check(
             _first_failure(tool, home, goos, goarch, python, cache, env, probes, timing)
             for tool, home in zip(tools, homes, strict=True)
         ]
-    tree = Tree(spawn=spawn, env=env, scratch=scratch)
+    tree = TreeHashContext(spawn=spawn, env=env, scratch=scratch)
     taken: set[int] = set()
     if full_tree:
         candidates = [
@@ -377,7 +377,9 @@ def _check(
             for i, (tool, home) in enumerate(zip(tools, homes, strict=True))
             if firsts[i] is None and _matches(entries.get(tool.name), tool, os.path.realpath(home))
         ]
-        taken = _taken(candidates, [homes[i] for i in candidates], [entries[tools[i].name] for i in candidates], tree)
+        taken = _taken_from_handoff(
+            candidates, [homes[i] for i in candidates], [entries[tools[i].name] for i in candidates], tree
+        )
     reasons = []
     for i, (tool, home) in enumerate(zip(tools, homes, strict=True)):
         reason = firsts[i]
@@ -400,7 +402,7 @@ def _first_failure(
     cache: str,
     env: Mapping[str, str],
     probes: str,
-    timing: Timing,
+    timing: ProbeTiming,
 ) -> str | None:
     """Every check before the tree hash, short-circuit in order: installed, path, version, exec_sha256."""
     if not os.path.isdir(home):
@@ -415,12 +417,14 @@ def _first_failure(
     return first or _hash_failure(tool, home)
 
 
-def _matches(entry: Entry | None, tool: Tool, real: str) -> bool:
+def _matches(entry: HandoffEntry | None, tool: Tool, real: str) -> bool:
     """A candidate to take: an entry for this tool, at this run's own pin, for the tree its home resolves to now."""
     return entry is not None and entry.tree_sha256 == tool.tree_sha256 and entry.home == real
 
 
-def _taken(candidates: list[int], homes: list[str], entries: list[Entry], tree: Tree) -> set[int]:
+def _taken_from_handoff(
+    candidates: list[int], homes: list[str], entries: list[HandoffEntry], tree: TreeHashContext
+) -> set[int]:
     """The candidates whose fresh details, from one capped child, match their entries; none if that child failed."""
     if not candidates:
         return set()
@@ -435,7 +439,7 @@ def _taken(candidates: list[int], homes: list[str], entries: list[Entry], tree: 
     }
 
 
-def _read_handoff(path: str) -> dict[str, Entry]:
+def _read_handoff(path: str) -> dict[str, HandoffEntry]:
     """The hand-off's entries by tool name, read once (design note §3.5); HandoffFault names what is wrong.
 
     Opened without blocking and without following a link, as manifest.sha256_file does, and refused unless it is a
@@ -474,7 +478,7 @@ def _read_handoff(path: str) -> dict[str, Entry]:
     return _entries(doc)
 
 
-def _entries(doc: object) -> dict[str, Entry]:
+def _entries(doc: object) -> dict[str, HandoffEntry]:
     if type(doc) is not dict or doc.keys() != _HANDOFF_KEYS:
         raise HandoffFault(f"keys must be {', '.join(sorted(_HANDOFF_KEYS))}")
     for key, want in (("schema", HANDOFF_SCHEMA), ("details_format", DETAILS_FORMAT)):
@@ -485,7 +489,7 @@ def _entries(doc: object) -> dict[str, Entry]:
         raise HandoffFault(f"run_id {run_id!r} is not a run id")
     if type(doc["tools"]) is not list:
         raise HandoffFault("tools must be a list")
-    entries: dict[str, Entry] = {}
+    entries: dict[str, HandoffEntry] = {}
     for i, item in enumerate(doc["tools"]):
         where = f"tools[{i}]"
         if type(item) is not dict or item.keys() != _ENTRY_KEYS:
@@ -500,7 +504,7 @@ def _entries(doc: object) -> dict[str, Entry]:
         for key in ("tree_sha256", "details"):
             if type(item[key]) is not str or not manifest._DIGEST.fullmatch(item[key]):
                 raise HandoffFault(f"{where} {key} must be 64 lowercase hex digits")
-        entries[name] = Entry(name, home, item["tree_sha256"], item["details"], run_id)
+        entries[name] = HandoffEntry(name, home, item["tree_sha256"], item["details"], run_id)
     return entries
 
 
@@ -516,7 +520,7 @@ def _write_handoff(scratch: str, run_id: str, listed: Sequence[Mapping[str, str]
     os.rename(tmp, path)
 
 
-def _inside(resolved: str, home: str) -> bool:
+def _is_inside(resolved: str, home: str) -> bool:
     """Is this realpath inside the tool's directory? Both sides are resolved: on macOS, /tmp is a symlink."""
     return resolved.startswith(os.path.realpath(home) + os.sep)
 
@@ -527,7 +531,7 @@ def _path_failure(tool: Tool, home: str, env: Mapping[str, str]) -> str | None:
         return f"{tool.name}: path: {tool.command} is not on PATH: {RECOVER}"
     for candidate in (found, os.path.join(home, tool.version_argv[0])):
         resolved = os.path.realpath(candidate)
-        if not _inside(resolved, home):
+        if not _is_inside(resolved, home):
             return f"{tool.name}: path: {resolved} is outside the cache: {RECOVER}"
     return None
 
@@ -537,7 +541,9 @@ def _signal_group(pgid: int, sig: signal.Signals) -> None:
         os.killpg(pgid, sig)
 
 
-def _run(argv: list[str], cwd: str, env: Mapping[str, str], scratch: str, timing: Timing) -> tuple[int | None, bytes]:
+def _run_probe(
+    argv: list[str], cwd: str, env: Mapping[str, str], scratch: str, timing: ProbeTiming
+) -> tuple[int | None, bytes]:
     """Run one command in its own process group, output to files; return (exit code or None if hung, stdout)."""
     stdout = os.path.join(scratch, "stdout")
     with open(stdout, "wb") as out, open(os.path.join(scratch, "stderr"), "wb") as err:
@@ -559,7 +565,7 @@ def _run(argv: list[str], cwd: str, env: Mapping[str, str], scratch: str, timing
 
 def _package_path_failure(tool: Tool, home: str) -> str | None:
     resolved = os.path.realpath(os.path.join(home, tool.path_dir))
-    if resolved != os.path.realpath(home) and not _inside(resolved, home):
+    if resolved != os.path.realpath(home) and not _is_inside(resolved, home):
         return f"{tool.name}: path: {resolved} is outside the cache: {RECOVER}"
     return None
 
@@ -572,14 +578,14 @@ def _import_failure(
     cache: str,
     env: Mapping[str, str],
     scratch: str,
-    timing: Timing,
+    timing: ProbeTiming,
 ) -> str | None:
     if python is None:
         gate_python = manifest.GATE_PYTHON
         return f"{tool.name}: version: tools.json has no tool named {gate_python!r} to import it: fix tools.json"
     python_home = manifest.tool_home(cache, python)
     interpreter = os.path.join(python_home, python.path_dir, python.command)
-    if not _inside(os.path.realpath(interpreter), python_home):
+    if not _is_inside(os.path.realpath(interpreter), python_home):
         return f"{tool.name}: version: {interpreter} is outside the cache: {RECOVER}"
     path = os.path.normpath(os.path.join(home, tool.path_dir))
     argv = [interpreter, "-I", "-B", "-X", "utf8", "-c", PROBE, path, tool.module]
@@ -587,17 +593,17 @@ def _import_failure(
 
 
 def _version_failure(
-    tool: Tool, home: str, want: str, env: Mapping[str, str], scratch: str, timing: Timing
+    tool: Tool, home: str, want: str, env: Mapping[str, str], scratch: str, timing: ProbeTiming
 ) -> str | None:
     argv = [os.path.join(home, tool.version_argv[0]), *tool.version_argv[1:]]
     return _probe(tool, argv, home, want, env, scratch, timing)
 
 
 def _probe(
-    tool: Tool, argv: list[str], home: str, want: str, env: Mapping[str, str], scratch: str, timing: Timing
+    tool: Tool, argv: list[str], home: str, want: str, env: Mapping[str, str], scratch: str, timing: ProbeTiming
 ) -> str | None:
     try:
-        code, stdout = _run(argv, home, env, scratch, timing)
+        code, stdout = _run_probe(argv, home, env, scratch, timing)
     except OSError as e:
         return f"{tool.name}: version: could not run {argv[0]}: {e.strerror}: {RECOVER}"
     if code is None:
@@ -609,11 +615,11 @@ def _probe(
     return f"{tool.name}: version: want {want!r}, got {got!r}{status}: {RECOVER}"
 
 
-def _differs(home: str, rel: str, want: str) -> bool:
+def _exec_file_differs(home: str, rel: str, want: str) -> bool:
     """A listed file must be a real file in the tool's directory: a link could lead the tools outside it."""
     path = os.path.join(home, rel)
     try:
-        if os.path.islink(path) or not _inside(os.path.realpath(path), home):
+        if os.path.islink(path) or not _is_inside(os.path.realpath(path), home):
             return True
         return manifest.sha256_file(path) != want
     except OSError:
@@ -622,12 +628,12 @@ def _differs(home: str, rel: str, want: str) -> bool:
 
 def _hash_failure(tool: Tool, home: str) -> str | None:
     for rel, want in sorted(tool.exec_sha256.items()):
-        if _differs(home, rel, want):
+        if _exec_file_differs(home, rel, want):
             return f"{tool.name}: sha256 of {rel} differs: {RECOVER}"
     return None
 
 
-def _tree_failure(tool: Tool, home: str, tree: Tree) -> str | None:
+def _tree_failure(tool: Tool, home: str, tree: TreeHashContext) -> str | None:
     try:
         result = tree_digest(home, spawn=tree.spawn, env=tree.env, scratch=tree.scratch, name=tool.name)
     except TreeStopped:

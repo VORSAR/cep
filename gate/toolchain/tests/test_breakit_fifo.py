@@ -1,7 +1,7 @@
 """Break-it of S1.1a-1's combined build (QA), QB3: a FIFO at a hashed path hangs parity and the bootstrap.
 
-parity._differs and install.exec_gate open every exec_sha256 entry with a plain open() to hash it. If the entry is a
-FIFO (a tampered or damaged cache), open() for reading blocks until some process opens it for writing, which
+parity._exec_file_differs and install.exec_gate open every exec_sha256 entry with a plain open() to hash it. If the
+entry is a FIFO (a tampered or damaged cache), open() for reading blocks until some process opens it for writing, which
 nothing ever does: parity never returns, so a real run waits for the run ceiling (about 39 minutes at T2) and then
 reports the ceiling instead of the tool; `bootstrap.py exec` has no ceiling at all and hangs `make check` forever.
 The witness: the same path holding a regular file of other bytes is named at once.

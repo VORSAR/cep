@@ -363,7 +363,7 @@ class VersionCheck(ParityTest):
 
     def test_a_hung_version_is_killed_and_named(self):
         tool = self.tool(source=script("import signal\nsignal.pause()"))
-        timing = parity.Timing(cap_s=0.2, grace_s=support.CHILD_CAP_S)
+        timing = parity.ProbeTiming(cap_s=0.2, grace_s=support.CHILD_CAP_S)
         reasons = reasons_of(
             parity._check(
                 [tool],
@@ -407,7 +407,7 @@ class VersionCheck(ParityTest):
             waits.append(timeout)
             raise subprocess.TimeoutExpired(proc.args, timeout)
 
-        timing = parity.Timing(cap_s=7, grace_s=11, wait=wait)
+        timing = parity.ProbeTiming(cap_s=7, grace_s=11, wait=wait)
         reasons = reasons_of(
             parity._check(
                 [tool],

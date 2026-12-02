@@ -265,7 +265,7 @@ class TreeFailure(ParityTest):
         # default would let a caller drop the run's own id or a hand-off without a word. The witness: given all
         # four, an empty tool list passes.
         given = {"spawn": Spawner(self), "scratch": self.scratch, "run_id": RUN_ID, "handoff_in": None}
-        timing = parity.Timing()
+        timing = parity.ProbeTiming()
         passed = parity.Outcome(reasons=(), covered=0, taken=0, taken_from="")
         self.assertEqual(parity.check([], self.cache, self.env, full_tree=True, **given), passed)
         self.assertEqual(parity._check([], self.cache, self.env, full_tree=True, timing=timing, **given), passed)

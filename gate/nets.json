@@ -456,12 +456,13 @@
       "id": "G2-63",
       "from": "docs/sprints/s1-1c-7-plants/A2-C2.json#16",
       "file": "gate/toolchain/parity.py",
-      "find": "    entries: dict[str, Entry] = {}\n    if full_tree and handoff_in is not None:\n",
-      "replace": "    entries: dict[str, Entry] = {}\n    if full_tree:\n        return Outcome(reasons=(\"parity: planted failure\",), covered=0, taken=0, taken_from=\"\")\n    if full_tree and handoff_in is not None:\n",
+      "find": "    entries: dict[str, HandoffEntry] = {}\n    if full_tree and handoff_in is not None:\n",
+      "replace": "    entries: dict[str, HandoffEntry] = {}\n    if full_tree:\n        return Outcome(reasons=(\"parity: planted failure\",), covered=0, taken=0, taken_from=\"\")\n    if full_tree and handoff_in is not None:\n",
       "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_below_t2_the_hand_off_is_never_read",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "the plant from docs/sprints/s1-1c-7-plants/A2-C2.json#16"
+      "guards": "the plant from docs/sprints/s1-1c-7-plants/A2-C2.json#16",
+      "reanchored": true
     },
     {
       "id": "G2-64",
