@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): vulndb_fetch._validated, _kept, _Capped -> _validated_modified_time, _keep_earlier_zip, _CappedSink (G5-90, G5-95)",
+  "py": [
+    {
+      "module": "gate.toolchain.vulndb_fetch",
+      "object": "_validated",
+      "to": "_validated_modified_time"
+    },
+    {
+      "module": "gate.toolchain.vulndb_fetch",
+      "object": "_kept",
+      "to": "_keep_earlier_zip"
+    },
+    {
+      "module": "gate.toolchain.vulndb_fetch",
+      "object": "_Capped",
+      "to": "_CappedSink"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-4-breakit-qa.md",
+    "docs/reviews/s1-1c-4-combined-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
