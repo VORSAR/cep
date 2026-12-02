@@ -69,7 +69,7 @@ func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 		fcSend(t, ctx, in, fc09(e[0].(string), e[1].(float64), e[2].(string), e[3].(int64)))
 	}
 	fcStop(t, ctx, h)
-	live := sink.Drain()
+	live := sink.Received()
 	if len(live) != 2 {
 		t.Fatalf("%d live outputs; want 2 (example 09's second expect)", len(live))
 	}

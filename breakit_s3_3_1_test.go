@@ -440,7 +440,7 @@ func TestBreakitRecordingWithBatchesTablesAndASourceReplays(t *testing.T) {
 		t.Fatalf("EndBatch: %v", err)
 	}
 	fcStop(t, ctx, h)
-	live := sink.Drain()
+	live := sink.Received()
 	st := fcStats(t, ctx, h)
 	if st.Recording.Failed {
 		t.Fatalf("recording failed: %+v", st.Recording)
@@ -550,7 +550,7 @@ func TestBreakitNullTimeAttribute(t *testing.T) {
 	})
 	fcStop(t, ctx, h)
 	if err == nil {
-		t.Errorf("SendRow with the time attribute SetNull was accepted (outputs %d); want an error naming t", len(sink.Drain()))
+		t.Errorf("SendRow with the time attribute SetNull was accepted (outputs %d); want an error naming t", len(sink.Received()))
 	}
 }
 
@@ -568,7 +568,7 @@ func TestBreakitExtremeValuesCross(t *testing.T) {
 	fcSend(t, ctx, in, fcRow("lo", math.MinInt64, year0))
 	fcSend(t, ctx, in, fcRow("hi", math.MaxInt64, year9999))
 	fcStop(t, ctx, h)
-	out := sink.Drain()
+	out := sink.Received()
 	if len(out) != 2 {
 		t.Fatalf("%d outputs; want 2", len(out))
 	}
@@ -654,7 +654,7 @@ func TestBreakitRecordingWriterErrors(t *testing.T) {
 	if !st.Recording.Failed || !strings.Contains(st.Recording.Err, "disk full") {
 		t.Errorf("Recording %+v; want Failed with the writer's error", st.Recording)
 	}
-	if n := len(sink.Drain()); n != 3 {
+	if n := len(sink.Received()); n != 3 {
 		t.Errorf("%d outputs; want 3 (a failed recording drops no output)", n)
 	}
 	if err := h.Undeploy(ctx); err != nil {
@@ -698,7 +698,7 @@ func TestBreakitAddWhileAnotherAppDrains(t *testing.T) {
 	fcStart(t, ctx, b)
 	fcSend(t, ctx, fcInput(t, b, "S"), fcRow("b", 1, fcAt(1)))
 	fcStop(t, ctx, b)
-	if n := len(sink.Drain()); n != 1 {
+	if n := len(sink.Received()); n != 1 {
 		t.Errorf("B delivered %d outputs while A drained; want 1", n)
 	}
 	cancel()

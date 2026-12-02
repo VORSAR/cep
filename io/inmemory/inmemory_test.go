@@ -91,7 +91,7 @@ func TestSourcePumpsUntilClosed(t *testing.T) {
 	if len(rep.SourceErrors) != 0 {
 		t.Errorf("SourceErrors %v; want none (Open returned nil when closed and drained)", rep.SourceErrors)
 	}
-	if n := len(sink.Drain()); n != 3 {
+	if n := len(sink.Received()); n != 3 {
 		t.Errorf("%d records; want 3", n)
 	}
 	if src.Dropped() != 0 {
@@ -114,7 +114,7 @@ func TestCloseThenStopDeliversEverything(t *testing.T) {
 	if _, err := h.Stop(ctx); err != nil {
 		t.Fatalf("Stop: %v", err)
 	}
-	if n := len(sink.Drain()); n != 1000 || src.Dropped() != 0 {
+	if n := len(sink.Received()); n != 1000 || src.Dropped() != 0 {
 		t.Errorf("%d records, Dropped %d; want 1000 and 0", n, src.Dropped())
 	}
 }
@@ -133,7 +133,7 @@ func TestStopWithoutCloseCounts(t *testing.T) {
 	if _, err := h.Stop(ctx); err != nil {
 		t.Fatalf("Stop: %v", err)
 	}
-	if n := len(sink.Drain()); int64(n)+src.Dropped() != 1000 {
+	if n := len(sink.Received()); int64(n)+src.Dropped() != 1000 {
 		t.Errorf("%d records + Dropped %d; want 1000", n, src.Dropped())
 	}
 }
@@ -173,12 +173,12 @@ func TestEndBatchIsQueuedInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Streams["S"].Batches != 1 || len(sink.Drain()) != 1 {
-		t.Errorf("Batches %d, %d records; want 1 and 1", st.Streams["S"].Batches, len(sink.Drain()))
+	if st.Streams["S"].Batches != 1 || len(sink.Received()) != 1 {
+		t.Errorf("Batches %d, %d records; want 1 and 1", st.Streams["S"].Batches, len(sink.Received()))
 	}
 }
 
-// TestSinkCollectsCopies: Drain returns a copy (mutating it leaves the next Drain unchanged); concurrent Drain is
+// TestSinkCollectsCopies: Received returns a copy (mutating it leaves the next Received unchanged); concurrent Received is
 // safe under -race; Reset forgets.
 func TestSinkCollectsCopies(t *testing.T) {
 	t.Parallel()
@@ -194,7 +194,7 @@ func TestSinkCollectsCopies(t *testing.T) {
 	if _, err := h.Stop(ctx); err != nil {
 		t.Fatalf("Stop: %v", err)
 	}
-	first := sink.Drain()
+	first := sink.Received()
 	if len(first) != 3 {
 		t.Fatalf("%d records; want 3", len(first))
 	}
@@ -204,15 +204,15 @@ func TestSinkCollectsCopies(t *testing.T) {
 	var wg sync.WaitGroup
 	for g := 0; g < 4; g++ {
 		wg.Add(1)
-		go func() { defer wg.Done(); _ = sink.Drain() }()
+		go func() { defer wg.Done(); _ = sink.Received() }()
 	}
 	wg.Wait()
-	second := sink.Drain()
+	second := sink.Received()
 	if second[0].Stream != "O" || second[0].Canonical[0] != '{' || second[0].Values[0] != "a" {
-		t.Errorf("the second Drain saw the mutation: %+v", second[0])
+		t.Errorf("the second Received saw the mutation: %+v", second[0])
 	}
 	sink.Reset()
-	if n := len(sink.Drain()); n != 0 {
+	if n := len(sink.Received()); n != 0 {
 		t.Errorf("%d records after Reset; want 0", n)
 	}
 }

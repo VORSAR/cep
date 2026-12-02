@@ -55,7 +55,7 @@ func Example_embed() {
 		fmt.Println("error:", err)
 		return
 	}
-	for _, rec := range sink.Drain() {
+	for _, rec := range sink.Received() {
 		fmt.Println(string(rec.Canonical))
 	}
 	// Output:

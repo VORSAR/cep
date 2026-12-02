@@ -40,7 +40,7 @@ func TestEndBatchIsRecordedAndCounted(t *testing.T) {
 	if err := in.EndBatch(ctx, "b3"); !errors.Is(err, cep.ErrStopped) {
 		t.Errorf("EndBatch after Stop: %v; want ErrStopped", err)
 	}
-	if n := len(sink.Drain()); n != 3 {
+	if n := len(sink.Received()); n != 3 {
 		t.Errorf("%d outputs; want 3 (the signal changes no output)", n)
 	}
 	st := fcStats(t, ctx, h)

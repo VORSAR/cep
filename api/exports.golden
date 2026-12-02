@@ -194,7 +194,7 @@ inmemory Record type type Record struct {
 inmemory Sink type type Sink struct {
 }
 inmemory Sink.Accepts func func (s *Sink) Accepts() cepio.Mode
-inmemory Sink.Drain func func (s *Sink) Drain() []Record
+inmemory Sink.Received func func (s *Sink) Received() []Record
 inmemory Sink.Reset func func (s *Sink) Reset()
 inmemory Sink.Write func func (s *Sink) Write(ctx context.Context, e cepio.OutEvent) error
 inmemory Source type type Source struct {

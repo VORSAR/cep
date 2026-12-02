@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "commit": "refactor(inmemory): item, Source.emitItem, Sink.Drain -> queuedEntry, emitEntry, Received (G5-165, G6-39)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory",
+      "object": "item",
+      "to": "queuedEntry"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory",
+      "object": "Source.emitItem",
+      "to": "emitEntry"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory",
+      "object": "Sink.Drain",
+      "to": "Received"
+    }
+  ],
+  "literals": [
+    {
+      "file": "io/inmemory/inmemory_test.go",
+      "line": 212,
+      "from": "\"the second Drain saw the mutation: %+v\"",
+      "to": "\"the second Received saw the mutation: %+v\""
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-3-1-design.md",
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s1-1c-7-survey.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-recut-plan-check.md"
+  ]
+}

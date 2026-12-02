@@ -136,7 +136,7 @@ func TestTwoInPredicatesAgreeUnderUpserts(t *testing.T) {
 	fcSend(t, ctx, in, fcAB(k, fcAt(n/1000+2)))
 	fcStop(t, ctx, h)
 
-	mixed1, mixed2, sawIn, sawNotIn := len(m1.Drain()), len(m2.Drain()), len(w1.Drain()), len(w2.Drain())
+	mixed1, mixed2, sawIn, sawNotIn := len(m1.Received()), len(m2.Received()), len(w1.Received()), len(w2.Received())
 	t.Logf("toggles %d; witnesses in T %d, not in T %d; mixed %d/%d", toggles, sawIn, sawNotIn, mixed1, mixed2)
 	if mixed1 != 0 || mixed2 != 0 {
 		t.Errorf("the mixed rules emitted %d and %d; want 0 and 0 (an event's two reads of T disagreed: two snapshots served one event)", mixed1, mixed2)

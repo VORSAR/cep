@@ -514,7 +514,7 @@ func TestExpectSandboxTouchesNothingLive(t *testing.T) {
 		fcStart(t, ctx, h)
 		fcSend(t, ctx, fcInput(t, h, "ConsentGrants"), exGrant("t1", "crm", fcAt(1)))
 		fcStop(t, ctx, h)
-		recs := sink.Drain()
+		recs := sink.Received()
 		if len(recs) != 1 || !strings.Contains(string(recs[0].Canonical), `"crm"`) {
 			t.Errorf("live outputs %v; want one alert for crm (a block's `given table` row is not in the deployed app)", recs)
 		}
