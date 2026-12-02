@@ -103,8 +103,8 @@ def drain_sources(after: str, line_maps: dict[str, dict[int, int]] | None = None
     )
 
 
-def same_mutants_renamed(net_id: str, before: dict[str, str], after: dict[str, str]) -> tuple[str, str]:
-    return "", ""
+def same_mutants_renamed(net_id: str, before: dict[str, str], after: dict[str, str]) -> tuple[str, list[str]]:
+    return "", []
 
 
 # The rewrap world: renaming admStream rewraps drain's call over two lines (line 8 becomes 8-9; 9 becomes 10).
@@ -140,14 +140,14 @@ def patch_net(patch: str, reanchored: bool) -> str:
 class RecordingComparer:
     """A mutant comparer that records each consultation and answers as told."""
 
-    def __init__(self, difference: str, refusal: str) -> None:
+    def __init__(self, difference: str, refused: list[str]) -> None:
         self.difference = difference
-        self.refusal = refusal
+        self.refused = refused
         self.consulted: list[tuple[str, dict[str, str], dict[str, str]]] = []
 
-    def __call__(self, net_id: str, before: dict[str, str], after: dict[str, str]) -> tuple[str, str]:
+    def __call__(self, net_id: str, before: dict[str, str], after: dict[str, str]) -> tuple[str, list[str]]:
         self.consulted.append((net_id, before, after))
-        return self.difference, self.refusal
+        return self.difference, self.refused
 
 
 class RuleNTwinsTest(unittest.TestCase):
@@ -386,19 +386,19 @@ class RuleNTwinsTest(unittest.TestCase):
             "prove it by nets-anchors and list it for the reviewers"
         )
         cases = (
-            ("same", "", "", [], []),
+            ("same", "", [], [], []),
             (
                 "not the same",
                 "state.admitStream",
-                "",
+                [],
                 ["net G5-58: the after mutant is not the before mutant renamed (state.admitStream)"],
                 [],
             ),
-            ("refused", "", refusal, [], [refusal]),
+            ("refused", "", [refusal], [], [refusal]),
         )
-        for name, difference, refused_line, want_differ, want_refused in cases:
+        for name, difference, refused_lines, want_differ, want_refused in cases:
             with self.subTest(name):
-                comparer = RecordingComparer(difference, refused_line)
+                comparer = RecordingComparer(difference, refused_lines)
                 differ, refused = rename_nets.compare_rule_n(
                     before, after, adm_stream_map(*drain_edits()), drain_sources(DRAIN_SOURCE_AFTER), comparer
                 )
@@ -443,12 +443,22 @@ def py_edit(field: str, from_: str, to: str) -> LawEdit:
     return LawEdit(rename_nets.NETS_FILE, from_, to, net="G5-9", field=field, has_net=True, has_field=True)
 
 
-def py_compare(before_net: str, after_net: str, rmap: RenameMap) -> tuple[list[str], list[str]]:
+def py_compare(
+    before_net: str,
+    after_net: str,
+    rmap: RenameMap,
+    compare_python: rename_nets.PythonCompare = renamecheck.compare_mutant_sides,
+) -> tuple[list[str], list[str]]:
     sources = NetsSources(before={PY_PATH: PY_SOURCE_BEFORE}, after={PY_PATH: PY_SOURCE_AFTER})
-    mutants = rename_nets.python_mutants(
-        rmap, {PY_PATH: PY_SOURCE_BEFORE}, {PY_PATH: PY_SOURCE_AFTER}, renamecheck.compare_mutant_sides
-    )
+    mutants = rename_nets.python_mutants(rmap, {PY_PATH: PY_SOURCE_BEFORE}, {PY_PATH: PY_SOURCE_AFTER}, compare_python)
     return rename_nets.compare_rule_n(nets_text("[]", before_net), nets_text("[]", after_net), rmap, sources, mutants)
+
+
+def refusing_python_compare(
+    before: dict[str, str], after: dict[str, str], rmap: RenameMap, changed: frozenset[str]
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """A tie-2 core that refuses with two lines (and a difference the refusals outrank)."""
+    return ("first inner refusal", "second inner refusal"), ("a difference",)
 
 
 # The header-context world (F-NETS): internal/plan/registry.go declares Registry, renamed to Catalog; the net plants
@@ -573,11 +583,60 @@ class PythonMutantsTest(unittest.TestCase):
             ),
         )
 
+    def test_net_mutant_that_does_not_parse_after_is_refused_at_after(self) -> None:
+        """The before mutant parses, the after one does not: refused at the after side, the compare not run."""
+        mutants = rename_nets.python_mutants(py_map(), {}, {}, refusing_python_compare)
+        self.assertEqual(
+            mutants("G5-9", {PY_PATH: PY_SOURCE_BEFORE}, {PY_PATH: "def waiting(items:\n"}),
+            (
+                "",
+                [
+                    "net G5-9: the mutant does not parse at after; prove it by nets-anchors and list it for the "
+                    "reviewers"
+                ],
+            ),
+        )
+
+    def test_net_mutant_compare_refused_names_its_refusal(self) -> None:
+        """Both mutants parse, and the compare refuses under the untyped x.old rule (the before mutant reads
+        items.pending, a receiver the proof cannot type): the rule's own line under the net's id, not "does not
+        parse" (W2's G5-83 and G5-79)."""
+        before = py_net("    return pending(items)\n", "    return items.pending(items)\n", False)
+        after = py_net("    return waiting(items)\n", "    return items.waiting(items)\n", True)
+        rmap = py_map(py_edit("find", "pending", "waiting"), py_edit("replace", "pending", "waiting"))
+        self.assertEqual(
+            py_compare(before, after, rmap),
+            (
+                [],
+                [
+                    "net G5-9: the mutant compare refused: py[0]: gate.plan.drain:pending: x.pending at "
+                    "gate/plan/drain.py:6 has a receiver the proof cannot type; it may be this object"
+                ],
+            ),
+        )
+
+    def test_net_mutant_compare_refused_reports_each_line(self) -> None:
+        """Every refusal line of the compare, in its order, each under the net's id; a difference beside them is
+        not reported."""
+        before = py_net("    return pending(items)\n", "    return pending(items[1:])\n", False)
+        after = py_net("    return waiting(items)\n", "    return waiting(items[1:])\n", True)
+        rmap = py_map(py_edit("find", "pending", "waiting"), py_edit("replace", "pending", "waiting"))
+        self.assertEqual(
+            py_compare(before, after, rmap, refusing_python_compare),
+            (
+                [],
+                [
+                    "net G5-9: the mutant compare refused: first inner refusal",
+                    "net G5-9: the mutant compare refused: second inner refusal",
+                ],
+            ),
+        )
+
     def test_go_net_under_python_map_is_refused(self) -> None:
         mutants = rename_nets.python_mutants(py_map(), {}, {}, renamecheck.compare_mutant_sides)
         self.assertEqual(
             mutants("G5-58", {DRAIN_SOURCE_PATH: DRAIN_SOURCE_BEFORE}, {DRAIN_SOURCE_PATH: DRAIN_SOURCE_AFTER}),
-            ("", "net G5-58: a Go net under a Python map; the Go proof judges it"),
+            ("", ["net G5-58: a Go net under a Python map; the Go proof judges it"]),
         )
 
 
