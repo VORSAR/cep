@@ -294,7 +294,7 @@
     "docs/sprints/s1-1c-7-plants/E2-1.json"
    ],
    "forward": "S1.1c-15",
-   "reason": "forwarded whole in W3 (the owner's answer 5 of W2): the pinned proof refused edits[5], net G7a-1-revert's patch line \"title(kind)\" → \"upperFirst(kind)\", as not a rename (run inside a format directive {…}); the directive is a Go block in a Go patch, so S1.1c-15 checks whether the refusal is false"
+   "reason": "forwarded whole in W3 (the owner's answer 5 of W2): the pinned proof refused edits[5], net G7a-1-revert's patch line \"title(kind)\" → \"upperFirst(kind)\", as not a rename (run inside a format directive {…}); the directive is a Go block in a Go patch, so S1.1c-15 checks whether the refusal is false; confirmed by the owner's answer on W3's proof bug (G6-4 refused the same way)"
   },
   {
    "id": "G5-4",
@@ -706,13 +706,12 @@
   },
   {
    "id": "G5-11",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "file",
     "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [],
    "files": [
     {
@@ -799,7 +798,7 @@
    "checked": [],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "forwarded part: moving parse_bench, Bench, ParseError and _bench into their own module (with G8-12) moves definitions between modules; K4p renames a whole module only"
+   "reason": "forwarded whole in W3 (the owner's answer 5): its literal lines went stale with #68 (13 literals at moved lines, two unlisted), and the longer module name pushes two f-strings in gate/bench/tests/test_gorun.py (:172, :242) past 120 columns, where the only wrap splits a string literal (G5-9's case)"
   },
   {
    "id": "G5-12",
@@ -1148,7 +1147,9 @@
    "literals": [],
    "kept": [],
    "checked": [
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": "S1.1c-15",
@@ -1440,7 +1441,17 @@
     "docs/reviews/s1-1c-6-decoder-value-review.md",
     "docs/reviews/s1-1c-7-survey-findings.md",
     "docs/reviews/s3-1-1-decisions-architecture.md",
-    "docs/reviews/s3-2b-1-combined-architecture.md"
+    "docs/reviews/s3-2b-1-combined-architecture.md",
+    "docs/architecture/review/arch-review-round2.md",
+    "docs/reviews/phase1-decomposition-qa.md",
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-7-design-architecture.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/sprint-plan.md"
    ],
    "text": [],
    "forward": "S1.1c-15",
@@ -1471,17 +1482,12 @@
    "disposition": "split",
    "parts": [
     "file",
-    "rename"
+    "rename",
+    "forwarded"
    ],
    "wave": "W3",
    "lane": "X",
    "entries": [
-    {
-     "lang": "py",
-     "module": "gate.canary.sort",
-     "object": "sort",
-     "to": "classify"
-    },
     {
      "lang": "py",
      "module": "gate.canary.sort",
@@ -1504,8 +1510,8 @@
     "docs/reviews/s1-1c-7-survey-findings.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "split in W3 (the owner's answer 5): sort → classify forwarded: the pinned proof refused it on CI (used as a value; x.sort at .claude/skills/language-design/scripts/ref_executor.py:239 has a receiver the proof cannot type)"
   },
   {
    "id": "G5-29",
@@ -1627,12 +1633,12 @@
   },
   {
    "id": "G5-33",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -1676,8 +1682,8 @@
     "docs/reviews/s1-1c-7-survey-findings.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the pinned proof refused it on CI: x.unmeasured at gate/canary/tests/test_f1b_pin_tests.py:143 has a receiver the proof cannot type, and \"unmeasured\" is spelled in strings at gate/canary/sort.py:104 and five test lines"
   },
   {
    "id": "G5-34",
@@ -1718,12 +1724,12 @@
   },
   {
    "id": "G5-35",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -1745,8 +1751,8 @@
     "docs/sprints/s1-1c-4-plan-check.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the pinned proof refused it on CI: x.targets at docs/sprints/s1-1c-7-plants/nameproto.py:93 has a receiver the proof cannot type"
   },
   {
    "id": "G5-36",
@@ -1962,7 +1968,7 @@
    "kept": [
     {
      "file": "tools/astequal/main.go",
-     "line": 96,
+     "line": 115,
      "index": 0,
      "text": "\"--end-of-options\""
     }
@@ -2031,7 +2037,10 @@
     "docs/sprints/s3-3-1-design.md",
     "docs/sprints/s3-3-1-record.md",
     "docs/sprints/s3-3-2-design.md",
-    "docs/sprints/templates/record.md"
+    "docs/sprints/templates/record.md",
+    "docs/sprints/s1-1c-12-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": "S1.1c-15",
@@ -5932,12 +5941,12 @@
   },
   {
    "id": "G5-93",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -6003,8 +6012,8 @@
     "docs/sprints/s1-1c-5-design.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): it needs a literal the row does not list: gate/runner/tests/test_main.py:339 mock.patch.object(main.manifest, \"path_dirs\", ...) names the function by string"
   },
   {
    "id": "G5-94",
@@ -17688,7 +17697,8 @@
    "text": [],
    "checked": [
     "docs/sprints/s1-1c-12-renames.json",
-    "docs/sprints/s1-1c-12-renames.md"
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-3-1-design.md"
    ],
    "forward": null,
    "reason": null
@@ -20292,12 +20302,26 @@
      "line": 34,
      "index": 0,
      "text": "\"BuildInfo %+v; want the module and the Go version\""
+    },
+    {
+     "file": "gate/runner/tests/test_law.py",
+     "line": 335,
+     "index": 0,
+     "text": "\"+2 exports (cep.A, cep.B); 1 signature changed (cep.BuildInfo)\""
     }
    ],
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/architecture/adr/ADR-0005-playback-first-gate-and-conformance.md",
+    "docs/architecture/adr/ADR-0007-text-subsystem.md",
+    "docs/architecture/review/fool-premortem.md",
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-1-2-design.md"
+   ]
   },
   {
    "id": "G6-2",
@@ -20338,7 +20362,27 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/architecture/ARCHITECTURE.md",
+    "docs/architecture/adr/ADR-0001-module-and-package-layout.md",
+    "docs/architecture/adr/ADR-0012-streamnode-and-app-lifecycle.md",
+    "docs/architecture/research/siddhi-core-architecture.md",
+    "docs/architecture/review/arch-review-round2.md",
+    "docs/architecture/review/arch-review-round3.md",
+    "docs/reviews/phase1-decomposition-architecture.md",
+    "docs/reviews/s1-1c-12-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-1-design-architecture.md",
+    "docs/reviews/s3-3-1-design-breaker.md",
+    "docs/reviews/s3-3-1-design-challenger.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-plants/E2-1.json",
+    "docs/sprints/s3-3-1-design.md"
+   ]
   },
   {
    "id": "G6-3",
@@ -20373,16 +20417,22 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G6-4",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20476,8 +20526,8 @@
    ],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer on W3's proof bug): the pinned proof refused net G10-1-revert's patch edit \"AppHandle\" → \"App\" (patch line 84) as inside a format directive, reading a Go composite literal's braces as a Python format field; the same false refusal as G5-3; S1.1c-15 fixes the proof and renames both",
    "checked": []
   },
   {
@@ -20512,7 +20562,17 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-1-design-challenger.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-3-1-design.md"
+   ]
   },
   {
    "id": "G6-6",
@@ -20547,7 +20607,9 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "split in W3: `ErrConnectorNotBuilt` → `ErrConnectorUnsupported` forwarded, its longer name pushing connectors.go:24 to 122 columns inside net G7a-1-revert's patch context, so a wrap would leave the net stale (G5-9's case, the owner's answer 6 of W2's review); the message rewording (\"is not built yet\") fails the token rule (v4 §2.8); message changes go to S1.1c-15 (DA-16)",
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G6-7",
@@ -20571,12 +20633,12 @@
   },
   {
    "id": "G6-8",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20605,8 +20667,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the pinned proof refused it on CI: event.Decoded.Reserved is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51, reader.go:251) and by reflect (internal/event/decode_test.go:646, :661)",
    "checked": []
   },
   {
@@ -20665,12 +20727,12 @@
   },
   {
    "id": "G6-11",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20737,8 +20799,8 @@
    ],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the pinned proof refused it on CI: event.Decoded is read by name by fmt (internal/runtime/boundary.go:33, build.go:117, internal/playback/encode.go:80, expect.go:51, reader.go:251)",
    "checked": []
   },
   {
@@ -21460,12 +21522,12 @@
   },
   {
    "id": "G6-25",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -21488,8 +21550,8 @@
    ],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the pinned proof refused it on CI: plan.Counted is read by name by fmt (internal/runtime/boundary.go:33, build.go:117)",
    "checked": []
   },
   {
@@ -21561,7 +21623,24 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "merging NewDriver and NewPlanDriver into one constructor is a signature change",
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-breakit-qa.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/reviews/s3-3-2-design-architecture.md",
+    "docs/reviews/s3-3-2-design-breaker.md",
+    "docs/reviews/s3-3-2-design-challenger.md",
+    "docs/sprints/history.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-record.md",
+    "docs/sprints/s3-2b-1-design.md",
+    "docs/sprints/s3-3-1-design.md",
+    "docs/sprints/s3-3-2-design.md"
+   ]
   },
   {
    "id": "G6-27",
@@ -22025,12 +22104,12 @@
   },
   {
    "id": "G6-32",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -22099,18 +22178,18 @@
    ],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the longer names make gofmt re-align internal/runtime/runtime.go's error var block, so net E1-G7a-5-revert's runtime.go hunk no longer applies (nets-anchors: a hunk occurs 0 times); G5-9's case (the owner's answer 6 of W2's review)",
    "checked": []
   },
   {
    "id": "G6-33",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -22254,8 +22333,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5): the pinned proof refused it on CI: runtime.Stats.Recording is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51, reader.go:251)",
    "checked": []
   },
   {
@@ -22458,7 +22537,17 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-12-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-record.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-tables-release.md",
+    "docs/sprints/s3-1-2-design.md"
+   ]
   },
   {
    "id": "G6-35",
@@ -22514,12 +22603,12 @@
   },
   {
    "id": "G6-36",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -22596,8 +22685,8 @@
    ],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W3 (the owner's answer 5 by default; the owner may pull it back): the pinned proof listed about 110 leftovers of IngestFlags in the proof's own fixtures (tools/astequal/rmap_test.go, testdata/renamemap/**: the sample name of its map tests), each a hand-listed kept entry",
    "checked": []
   },
   {
@@ -22983,23 +23072,25 @@
    "text": [],
    "forward": null,
    "reason": "note (guide rule 2, one public vocabulary): Received, not Records, which would clash with the public cep.RecordingStats.Records (a count)",
-   "checked": []
+   "checked": [
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s1-1c-7-survey.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-recut-plan-check.md"
+   ]
   },
   {
    "id": "G6-40",
-   "disposition": "rename",
+   "disposition": "split",
    "parts": [
-    "rename"
+    "rename",
+    "forwarded"
    ],
    "wave": "W3",
    "lane": "X",
    "entries": [
-    {
-     "lang": "go",
-     "pkg": "github.com/vorsar/cep/io",
-     "object": "Invalid",
-     "to": "TypeInvalid"
-    },
     {
      "lang": "go",
      "pkg": "github.com/vorsar/cep/io",
@@ -23045,12 +23136,6 @@
     {
      "lang": "go",
      "pkg": "github.com/vorsar/cep/io",
-     "object": "Append",
-     "to": "ModeAppend"
-    },
-    {
-     "lang": "go",
-     "pkg": "github.com/vorsar/cep/io",
      "object": "Changelog",
      "to": "ModeChangelog"
     }
@@ -23064,13 +23149,7 @@
      "file": "io/cepio_test.go",
      "line": 10,
      "from": "\"Append %d, Changelog %d; want 1, 2\"",
-     "to": "\"ModeAppend %d, ModeChangelog %d; want 1, 2\""
-    },
-    {
-     "file": "io/inmemory/inmemory_test.go",
-     "line": 224,
-     "from": "\"Accepts() %v; want Append\"",
-     "to": "\"Accepts() %v; want ModeAppend\""
+     "to": "\"Append %d, ModeChangelog %d; want 1, 2\""
     }
    ],
    "kept": [
@@ -23091,11 +23170,35 @@
      "line": 199,
      "index": 0,
      "text": "\"a Changelog sink on RiskAlerts: %v; want ErrSinkMode naming the stream\""
+    },
+    {
+     "file": "boundary_test.go",
+     "line": 169,
+     "index": 0,
+     "text": "\"Object(o) = %q, IsNull %v; want the JSON text, false\""
+    },
+    {
+     "file": "boundary_test.go",
+     "line": 195,
+     "index": 0,
+     "text": "\"Int(s) = %v, %v; want 0, false (wrong type)\""
+    },
+    {
+     "file": "boundary_test.go",
+     "line": 201,
+     "index": 0,
+     "text": "\"Int(i) = %v, %v; want 7, true\""
+    },
+    {
+     "file": "boundary_test.go",
+     "line": 216,
+     "index": 0,
+     "text": "\"Timestamp(ts) = %v, %v; want %d, true\""
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "split in W3 (the owner's answer 1 of W3's common words): Invalid → TypeInvalid and Append → ModeAppend forwarded, their leftovers being English words in prose (internal/validate/catalog.go:87 \"Invalid cron expression…\", gate/proofs/drivers/test_doclinks_red.py:25 \"Append `link` …\"); kept: four boundary_test.go messages naming RowReader's methods Object, Int and Timestamp",
    "checked": []
   },
   {

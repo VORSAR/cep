@@ -165,6 +165,7 @@
 | 2026-12-02 | [the proof fixes before W3](#owner-decisions-2026-12-02--the-proof-fixes-before-w3) |
 | 2026-12-02 | [W3 starts; the plan kept](#owner-decisions-2026-12-02--w3-starts-the-plan-kept) |
 | 2026-12-02 | [W3's common-word names; comments in new code](#owner-decisions-2026-12-02--w3s-common-word-names-comments-in-new-code) |
+| 2026-12-02 | [W3's proof bug](#owner-decisions-2026-12-02--w3s-proof-bug) |
 
 ## The decisions
 
@@ -1947,4 +1948,13 @@ Two answers, both as recommended.
    - Rejected: forwarding only names with more than about 20 leftovers and hand-listing exemptions for the rest; hand-listing every exemption (about 190 for X-1 alone).
 2. **New and rewritten comments describe the code itself from now on**: what it does and why, in plain words, with no dates and no sprint, review, lane or decision ids (those belong in commit messages, the records and this file). A code rule in [DEVELOPMENT.md](../development/DEVELOPMENT.md#code-rules) and a line in every agent brief. The older comments wait for the [backlog](../product/backlog.md) item. A rename that only respells a name inside an old comment leaves the rest of that comment as it is.
    - Rejected: waiting for the backlog item.
+
+### Owner decisions, 2026-12-02 — W3's proof bug
+
+Three answers while W3 ran: the first two the owner's own words, the third as recommended.
+
+1. **W3 runs in parallel lanes** (the owner: "can you go parallel?"), not as the plan check's one serial lane X: six lane worktrees, each commit made on its lane and cherry-picked onto `s1-1c-12/w3` in order, rows that depend on each other kept in one lane. The proof checks every commit where it sits.
+2. **The proofs and the tests run on CI, in discardable jobs** (the owner: "offload testing and proof etc to CI (with discardable CI jobs)"): the lanes rename, build, lint and commit; the coordinator pushes each batch of picked commits as a throwaway branch whose tip adds a temporary workflow (one job per commit: the pinned proof, `testlist.py`, nets-anchors and the changed packages' tests; one job T2 at the batch's head), reads the results and deletes the branch. A refused commit leaves `s1-1c-12/w3` and its rows follow the owner's earlier answers.
+3. **G6-4 (`AppHandle` → `App`) and G5-3 are forwarded to S1.1c-15**: the pinned proof refuses a rename inside a Go code patch that a net stores, reading a Go composite literal's braces (`map[string]int{}`) as a Python format field. The refusal is false but safe (it blocks, it never passes a wrong rename); S1.1c-15 fixes the proof and renames both.
+   - Rejected: a proof-fix PR before the rest of W3 (more tooling mid-wave).
 
