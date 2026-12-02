@@ -175,7 +175,7 @@ func TestARecorderBlockedInItsRecorderEndsTheRecordingAfterTwoTurns(t *testing.T
 // one-slot queue is empty for the first offer and stays full for the second, whose overflow signal has its one slot.
 func TestATurnThatQueuesTheRecordCountsIt(t *testing.T) {
 	t.Parallel()
-	q := newRecQ(igRec{}, 1)
+	q := newRecQ(igRec{}, 1, wallTimer, make(chan struct{}))
 	if !q.turn(recItem{}) {
 		t.Fatal("turn at an empty one-slot queue: false; want true")
 	}

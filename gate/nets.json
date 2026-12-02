@@ -1325,13 +1325,14 @@
       "id": "g10-1-size-revert",
       "from": "docs/sprints/s1-1c-7-plants/E1-C7-G10-1-reverts.json#2",
       "file": "internal/runtime/app.go",
-      "find": "newRecQ(app.Recorder, recordQueueFor(r.cfg.RecordQueue, app.Loads))",
-      "replace": "newRecQ(app.Recorder, r.cfg.RecordQueue)",
+      "find": "recordQueueFor(r.cfg.RecordQueue, app.Loads)",
+      "replace": "r.cfg.RecordQueue",
       "test": "TestStartingRowsBeyondRecordQueueRecordInFull",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "G10-1 K1h (DA-S1): the recording queue is the configured size again, with no slot per starting row"
+      "guards": "G10-1 K1h (DA-S1): the recording queue is the configured size again, with no slot per starting row",
+      "reanchored": true
     },
     {
       "id": "g10-1-check-revert",

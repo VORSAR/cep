@@ -4,6 +4,7 @@ import (
 	"fmt"
 	goruntime "runtime"
 	"sync"
+	"time"
 
 	"github.com/vorsar/cep/internal/event"
 )
@@ -54,6 +55,9 @@ type recQ struct {
 	// and flushed, or the Recorder's failure
 	settled chan struct{}
 
+	timer  recTimer        // the router's: arms a full queue's deadline (wallTimer; a test's own)
+	halted <-chan struct{} // the runtime's stopped, closed by Close: a waiting router gives up at once
+
 	ended  bool  // the router's: the recording has ended (a full queue, or it saw the goroutine fail); put nothing more
 	queued int64 // the router's: records put
 	turns  int64 // the router's: the yields it made at a full queue
@@ -78,9 +82,21 @@ type recQ struct {
 // the recording ends after the two yields.
 const recTurns = 2
 
-func newRecQ(rec Recorder, capacity int) *recQ {
+// recTimer arms one wait's deadline at a full recording queue (owner, 2026-12-02; design
+// s1-1c-12-design-recorder-wait §3.2): expired receives once d has passed; release frees the timer early and reports
+// whether it stopped it. The runtime's is wallTimer; the package's tests set Runtime.recTimer to their own.
+type recTimer func(d time.Duration) (expired <-chan time.Time, release func() bool)
+
+// wallTimer is the runtime's recTimer: a wall-clock timer. time.NewTimer, not time.After, which the package does not
+// use (TestNoSleepOrPollingInRuntime); release stops it, so a wait that ends early leaves no timer behind.
+func wallTimer(d time.Duration) (<-chan time.Time, func() bool) {
+	t := time.NewTimer(d)
+	return t.C, t.Stop
+}
+
+func newRecQ(rec Recorder, capacity int, timer recTimer, halted <-chan struct{}) *recQ {
 	return &recQ{q: make(chan recItem, capacity), rec: rec, overflow: make(chan int64, 1), stop: make(chan struct{}),
-		returned: make(chan struct{}), settled: make(chan struct{})}
+		returned: make(chan struct{}), settled: make(chan struct{}), timer: timer, halted: halted}
 }
 
 // drainStop is the router's drain step: it queues the recording's stop and a marker closed once the stop is written,
