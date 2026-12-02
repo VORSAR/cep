@@ -301,10 +301,10 @@ const nothingComparedRefusal = "the map renames Go objects but no .go file diffe
 	"nothing was compared"
 
 // compareRenamed is design note §2.3's core: both sides type-checked with one file set; the refusals in order
-// (resolution, scope, link, reflective, nothing compared, the Go literals, every other changed file), any of which
-// stops it; then the listed Go literals applied to the before side, the compared files' identifiers rewritten to
-// their symbolic keys, the before side's under the map, and the two canonical forms compared (§2.4 item 4), the
-// other files' differing lines and read lines joining the verdict. A type error is the error.
+// (resolution, scope, link, reflective, directives, a kept stack frame, nothing compared, the Go literals, every other
+// changed file), any of which stops it; then the listed Go literals applied to the before side, the compared files'
+// identifiers rewritten to their symbolic keys, the before side's under the map, and the two canonical forms compared
+// (§2.4 item 4), the other files' differing lines and read lines joining the verdict. A type error is the error.
 func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verdict, error) {
 	v, _, err := compareRenamedSides(before, after, m, fset)
 	return v, err
@@ -345,6 +345,7 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	refused = append(refused, linkRefused...)
 	refused = append(refused, reflectiveRefusals(bc, before.module, m, targets)...)
 	refused = append(refused, directiveRefusals(bc, before, m, targets)...)
+	refused = append(refused, keptFrameRefusals(m, targets)...)
 	if len(m.goNames) > 0 && !goFileDiffers(before, after) {
 		refused = append(refused, nothingComparedRefusal)
 	}

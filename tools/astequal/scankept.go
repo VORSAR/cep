@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"go/token"
+	"go/types"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -130,6 +132,42 @@ func unmatchedKeptRefusals(m *renameMap, used map[int]bool) []string {
 		}
 	}
 	return refused
+}
+
+// keptFrameRefusals refuses each kept entry whose text holds the stack frame form (goFrameForms) of a function or
+// method the map renames: a test matching the string against goroutine stacks reads the old name at run time, which
+// no scan of the after side sees, so keeping it would leave the test matching a frame no goroutine prints.
+func keptFrameRefusals(m *renameMap, targets []target) []string {
+	var refused []string
+	for i, k := range m.kept {
+		for _, tg := range targets {
+			g := m.goNames[tg.entry]
+			frames := goFrameForms(tg.obj, g.path)
+			if at := slices.IndexFunc(frames, func(frame string) bool { return strings.Contains(k.text, frame) }); at >= 0 {
+				refused = append(refused, fmt.Sprintf("kept[%d]: %s holds the stack frame %s of the renamed %s.%s; a "+
+					"goroutine stack read at run time prints the new name: list the string as a literal instead", i, k.text,
+					frames[at], g.pkg, g.object))
+			}
+		}
+	}
+	return refused
+}
+
+// goFrameForms are the forms in which a goroutine stack prints a function's or method's frame: a method T.m's (*T).m(
+// and .T.m(, whatever its receiver; a package-level function f's <the last element of its package path>.f(, and
+// main.f( in a main package (a frame spells the package's whole path, or main); none for another object or a local.
+func goFrameForms(obj types.Object, p objectPath) []string {
+	fn, isFunc := obj.(*types.Func)
+	switch {
+	case !isFunc || p.hasLocal:
+		return nil
+	case len(p.scope) == 2:
+		typ, method := p.scope[0], p.scope[1]
+		return []string{"(*" + typ + ")." + method + "(", "." + typ + "." + method + "("}
+	case fn.Pkg().Name() == "main":
+		return []string{path.Base(fn.Pkg().Path()) + "." + fn.Name() + "(", "main." + fn.Name() + "("}
+	}
+	return []string{path.Base(fn.Pkg().Path()) + "." + fn.Name() + "("}
 }
 
 // keptToken is the after-side span of the token a kept entry names: the index-th string token equal to its text on
