@@ -70,7 +70,7 @@ def _get(url: str, sink: BinaryIO) -> None:
         shutil.copyfileobj(response, sink, install._CHUNK)
 
 
-class _Capped:
+class _CappedSink:
     """A sink that refuses the write that would take it past FETCH_CAP bytes."""
 
     def __init__(self, sink: BinaryIO) -> None:
@@ -110,7 +110,7 @@ def _write_json(root: str, name: str, value: object) -> None:
         raise
 
 
-def _validated(path: str) -> str:
+def _validated_modified_time(path: str) -> str:
     """index/db.json's `modified` from the downloaded zip; FetchError when the body is not the database: not a zip,
     a member that cannot be read, or a fault of the row's own format check (reviews CA-B1, CA-S2)."""
     if not zipfile.is_zipfile(path):
@@ -137,7 +137,7 @@ def _first_line(error: BaseException) -> str:
     return lines[0] if lines else type(error).__name__
 
 
-def _kept(zip_path: str) -> str | None:
+def _keep_earlier_zip(zip_path: str) -> str | None:
     """A hard link to the earlier zip beside it, None when there is none: put back if the stamp is not written."""
     if not os.path.exists(zip_path):
         return None
@@ -158,16 +158,16 @@ def fetch(root: str, *, get: Get, now: Callable[[], datetime]) -> str:
     try:
         try:
             with os.fdopen(fd, "wb") as f:
-                get(vulndb.CANONICAL_URL, _Capped(f))
+                get(vulndb.CANONICAL_URL, _CappedSink(f))
         except Redirected as e:
             raise FetchError(str(e)) from e
         except _FAILURES as e:
             raise FetchError(f"{vulndb.CANONICAL_URL}: {_first_line(e)}") from e
-        modified = _validated(tmp)
+        modified = _validated_modified_time(tmp)
         with open(tmp, "rb") as f:
             body = f.read()
         digest = hashlib.sha256(body).hexdigest()
-        kept = _kept(zip_path)
+        kept = _keep_earlier_zip(zip_path)
         os.replace(tmp, zip_path)
         replaced = True
         _write_json(root, STAMP, {"fetched": _utc(now()), "sha256": digest, "url": vulndb.CANONICAL_URL})
