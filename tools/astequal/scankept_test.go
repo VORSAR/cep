@@ -120,3 +120,47 @@ func TestPythonStringTokens(t *testing.T) {
 		t.Errorf("pythonStringTokens of a carriage return: got %+v, want none", got)
 	}
 }
+
+// keptJSON is a JSON text file in the fixed set; its kept entries name a string token by its line, index and quoted
+// text, as for any other text file.
+const keptJSON = "gate/queue.json"
+
+// TestKeptJSONStringFarIntoLineEqual keeps a string far into a one-line JSON text (G5-148's 4.5 KB golden line): the
+// occurrence lies inside the token the entry names, whatever its offset in the decoded value. The second line's
+// token holds escapes before the occurrence, so its decoded offset is not its offset in the token either.
+func TestKeptJSONStringFarIntoLineEqual(t *testing.T) {
+	t.Parallel()
+	const before = `{"id": "q-1", "note": "a note long enough to push the state well along the line", ` +
+		`"state": "the Pending state"}` + "\n" + `{"say": "\"x\" and \"Pending\""}` + "\n"
+	w := keptFileWorld(keptJSON, before, "", keptEntry(keptJSON, 1, 0, `"the Pending state"`),
+		keptEntry(keptJSON, 2, 0, `"\"x\" and \"Pending\""`))
+	expectScan(t, w, []string{scopedPending}, nil, nil)
+}
+
+// TestKeptJSONOneOfTwoStringsOnLineRefused: two strings on one line each hold the old spelling; an entry keeping one
+// exempts that token only. The second string's occurrence lies 3 bytes into its value, inside the first token when
+// counted from the line's start: keeping the first must still leave the second a leftover.
+func TestKeptJSONOneOfTwoStringsOnLineRefused(t *testing.T) {
+	t.Parallel()
+	const before = "[\n\"Pending\", \"ab Pending\"\n]\n"
+	leftover := []string{`leftover ` + keptJSON + `:2: "Pending" (string)`}
+	for _, text := range []string{`"ab Pending"`, `"Pending"`} {
+		w := keptFileWorld(keptJSON, before, "", keptEntry(keptJSON, 2, 0, text))
+		expectScan(t, w, []string{scopedPending}, leftover, nil)
+	}
+	both := keptFileWorld(keptJSON, before, "", keptEntry(keptJSON, 2, 0, `"Pending"`),
+		keptEntry(keptJSON, 2, 0, `"ab Pending"`))
+	expectScan(t, both, []string{scopedPending}, nil, nil)
+}
+
+// TestKeptJSONEntryNamingNoTokenRefused holds entries naming no string token on their line: a text that is only part
+// of a token, a key holding no occurrence, a wrong index.
+func TestKeptJSONEntryNamingNoTokenRefused(t *testing.T) {
+	t.Parallel()
+	const before = `{"note": "a note long enough to push the state along", "state": "the Pending state"}` + "\n"
+	for _, kept := range []string{keptEntry(keptJSON, 1, 0, `"Pending"`), keptEntry(keptJSON, 1, 0, `"state"`),
+		keptEntry(keptJSON, 1, 1, `"the Pending state"`)} {
+		expectScan(t, keptFileWorld(keptJSON, before, "", kept), []string{scopedPending},
+			[]string{`leftover ` + keptJSON + `:1: "Pending" (string)`, unmatchedKept(0, keptJSON, 1)}, nil)
+	}
+}

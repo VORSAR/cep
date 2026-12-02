@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/token"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -57,10 +58,31 @@ func netFieldValue(body []byte, net, field string) string {
 	return ""
 }
 
-// keptRanges returns, for an after-side file offset, the index of the source kept entry naming the string token
-// there (-1 when none does), each entry's before line carried to the after side by keptLineMap and its token by
+// netField is the net id and field a JSON pointer /nets/<i>/<field> names among nets; "" for any other pointer.
+func netField(pointer string, nets []*jsonObject) (net, field string) {
+	parts := strings.Split(pointer, "/")
+	if len(parts) != 4 || parts[1] != "nets" {
+		return "", ""
+	}
+	if i, err := strconv.Atoi(parts[2]); err == nil && i < len(nets) {
+		return nets[i].stringAt("id"), parts[3]
+	}
+	return "", ""
+}
+
+// keptSpan is the after-side byte range a kept entry's token must hold for the occurrence at span in the segment to
+// be the entry's: the occurrence itself, or for a JSON string its whole token.
+func (seg leftoverSegment) keptSpan(span byteRange) byteRange {
+	if seg.jsonToken.end > 0 {
+		return seg.jsonToken
+	}
+	return byteRange{seg.offset + span.start, seg.offset + span.end}
+}
+
+// keptRanges returns, for an after-side byte range, the index of the source kept entry naming the string token that
+// holds it (-1 when none does), each entry's before line carried to the after side by keptLineMap and its token by
 // keptToken.
-func keptRanges(name string, before, after []byte, m *renameMap) func(int) int {
+func keptRanges(name string, before, after []byte, m *renameMap) func(byteRange) int {
 	type keptRange struct {
 		byteRange
 		entry int
@@ -83,9 +105,9 @@ func keptRanges(name string, before, after []byte, m *renameMap) func(int) int {
 			ranges = append(ranges, keptRange{r, i})
 		}
 	}
-	return func(offset int) int {
+	return func(span byteRange) int {
 		for _, r := range ranges {
-			if r.start <= offset && offset < r.end {
+			if r.start <= span.start && span.end <= r.end {
 				return r.entry
 			}
 		}
