@@ -4,6 +4,8 @@
 
 *(annotated 2026-11-22: candidate 2 was built in the end. Under CPU load candidate 1's waiting flag read a recorder paused mid-record as busy and its test failed 34–37 of 50 runs, while candidate 2 passed 50 of 50, with and without `-race`; [the owner's decision](decisions.md#owner-decisions-2026-11-22--the-starvation-fix-under-load). §3.1's `waiting` field and its two stores per record are gone, and §3.4's second test asserts exactly two turns for a blocked Recorder.)*
 
+*(annotated 2026-12-02: the yields are replaced by a bounded wait on the queue, [s1-1c-12-design-recorder-wait.md](s1-1c-12-design-recorder-wait.md); its §3 describes code that no longer exists.)*
+
 Status: design only, nothing built. Base `730fa8e3` (`s1-1c-7/integration`), pinned Go 1.27.4.
 
 **Read this first**
