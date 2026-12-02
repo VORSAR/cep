@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): bench load tally -> pass_fail_counts, causes -> failure_lines, _tail -> _output_tail (G5-26)",
+  "py": [
+    {
+      "module": "gate.bench.load",
+      "object": "tally",
+      "to": "pass_fail_counts"
+    },
+    {
+      "module": "gate.bench.load",
+      "object": "causes",
+      "to": "failure_lines"
+    },
+    {
+      "module": "gate.bench.load",
+      "object": "_tail",
+      "to": "_output_tail"
+    }
+  ],
+  "checked": [
+    ".claude/skills/the-fool/references/evidence-audit.md",
+    "docs/architecture/review/fool-premortem.md",
+    "docs/language/DESIGN.md",
+    "docs/language/review/attack-validation.md",
+    "docs/reviews/s1-1c-6-combined-architecture.md",
+    "docs/reviews/s1-1c-6-decoder-value-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-1-1-decisions-architecture.md",
+    "docs/reviews/s3-2b-1-combined-architecture.md",
+    "docs/architecture/review/arch-review-round2.md",
+    "docs/reviews/phase1-decomposition-qa.md",
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-7-design-architecture.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/sprint-plan.md"
+  ]
+}

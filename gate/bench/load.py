@@ -77,7 +77,7 @@ def _events(text: str) -> Iterator[dict[str, object]]:
             yield record
 
 
-def tally(text: str) -> dict[str, tuple[int, int]]:
+def pass_fail_counts(text: str) -> dict[str, tuple[int, int]]:
     """Per top-level test (a Test with no `/`): its pass actions, and its fail actions plus its runs that never ended.
 
     A run that never ended is a run action with no pass, fail or skip for it: the binary died while the test ran
@@ -100,7 +100,7 @@ def tally(text: str) -> dict[str, tuple[int, int]]:
     return {test: (passes[test], fails[test] + max(runs[test] - ends[test], 0)) for test in sorted(seen)}
 
 
-def causes(text: str) -> list[str]:
+def failure_lines(text: str) -> list[str]:
     """The `panic:` and FAIL lines (`FAIL`, `--- FAIL`) of go test -json's output events, in order: where a red run
     says why, since under -json the binary's own output, a panic's included, is on stdout (owner, 2026-11-19, BK-S1).
     """
@@ -112,8 +112,8 @@ def causes(text: str) -> list[str]:
     return [line for line in lines if line.startswith(("panic:", "FAIL")) or line.lstrip().startswith("--- FAIL")]
 
 
-def _tail(result: gorun.Result) -> list[str]:
-    return [f"  {line}" for line in [*causes(result.stdout)[-TAIL:], *result.stderr.splitlines()[-TAIL:]]]
+def _output_tail(result: gorun.Result) -> list[str]:
+    return [f"  {line}" for line in [*failure_lines(result.stdout)[-TAIL:], *result.stderr.splitlines()[-TAIL:]]]
 
 
 def _parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -154,18 +154,18 @@ def load(args: argparse.Namespace) -> tuple[int, list[str]]:
     with stress.hogs(count, sys.executable) as procs:
         _print([f"hogs: {count}, pids {' '.join(str(p) for p in sorted(p.pid for p in procs))}"])
         result = gorun.run(argv, cwd=os.getcwd(), timeout_s=args.wall)
-    counts = tally(result.stdout)
+    counts = pass_fail_counts(result.stdout)
     lines = [f"{test}: {k}/{k + f} under load (hogs {count})" for test, (k, f) in counts.items()]
     if args.coverprofile:
         lines.append(f"coverprofile: {args.coverprofile}")
     if result.timed_out:
         return 2, [*lines, f"error: go test killed by the wall clock after {args.wall:g}s"]
     if not any(k + f for k, f in counts.values()):
-        return 2, [*lines, *_tail(result), f"error: no test ran (go test exit {result.exit})"]
+        return 2, [*lines, *_output_tail(result), f"error: no test ran (go test exit {result.exit})"]
     below = sorted(test for test, (k, f) in counts.items() if f or not k)
     if below or result.exit != 0:
         verdict = f"verdict: below N/N: {', '.join(below) or 'none'}; go test exit {result.exit}"
-        return 1, [*lines, *_tail(result), verdict]
+        return 1, [*lines, *_output_tail(result), verdict]
     return 0, [*lines, f"verdict: every test N/N under load ({len(counts)} tests)"]
 
 
@@ -180,7 +180,7 @@ def _entry(entry: timing.GoTest, left: float, count: int) -> tuple[int, list[str
     start = CLOCK()
     result = gorun.run(argv, cwd=os.getcwd(), timeout_s=wall)
     took = CLOCK() - start
-    k, f = tally(result.stdout).get(entry.test, (0, 0))
+    k, f = pass_fail_counts(result.stdout).get(entry.test, (0, 0))
     n = k + f
     lines = [f"{name}: {k}/{n} under load (hogs {count})", f"{name}: wall {took:.1f} s"]
     if result.timed_out:
@@ -195,7 +195,7 @@ def _entry(entry: timing.GoTest, left: float, count: int) -> tuple[int, list[str
         failure = f"{name}: go test exit {result.exit}"
     else:
         return 1, lines, None, False
-    return int(n >= 1), [*lines, *_tail(result)], failure, False
+    return int(n >= 1), [*lines, *_output_tail(result)], failure, False
 
 
 def load_timing(args: argparse.Namespace) -> int:
