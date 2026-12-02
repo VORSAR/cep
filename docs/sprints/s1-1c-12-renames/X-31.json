@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "commit": "refactor(gate): canary sort's Sorted -> Result (G5-28)",
+  "py": [
+    {
+      "module": "gate.canary.sort",
+      "object": "Sorted",
+      "to": "Result"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}

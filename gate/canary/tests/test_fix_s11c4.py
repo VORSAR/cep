@@ -61,7 +61,7 @@ class ReasonBreaks(unittest.TestCase):
     def test_a_record_red_by_its_exit_code_with_only_pins_is_pins(self):
         # The positive witness for the next test: the same failure under the exit-code kind is a pin.
         got = sort.sort([red("pytests", "exit 1: failed: x", (MANIFEST_PIN, MANIFEST_TEXT))], self.PIN_TESTS, [])
-        self.assertEqual(got, sort.Sorted((f"{MANIFEST_PIN} ({MANIFEST_FILE})",), ()))
+        self.assertEqual(got, sort.Result((f"{MANIFEST_PIN} ({MANIFEST_FILE})",), ()))
 
     def test_a_record_red_for_another_reason_is_a_break_by_its_reason_and_lists_no_pin(self):
         # Red at 4695fe3: sort judged a record with failures by its failures only (pins (the manifest pin), no break).
@@ -73,7 +73,7 @@ class ReasonBreaks(unittest.TestCase):
         ):
             with self.subTest(reason=reason):
                 got = sort.sort([red("pytests", reason, (MANIFEST_PIN, MANIFEST_TEXT))], self.PIN_TESTS, [])
-                self.assertEqual(got, sort.Sorted((), (f"pytests: {reason}",)))
+                self.assertEqual(got, sort.Result((), (f"pytests: {reason}",)))
 
     def test_a_record_red_for_another_reason_still_names_its_other_failures(self):
         # Red at 4695fe3: the timeout went unnamed beside the failure no pattern found.
@@ -83,7 +83,7 @@ class ReasonBreaks(unittest.TestCase):
         )
         self.assertEqual(
             got,
-            sort.Sorted(
+            sort.Result(
                 (),
                 (
                     "pytests: gate.runner.tests.test_rows.Ruff.test_format: AssertionError: E501 moved",
@@ -127,7 +127,7 @@ class GoPatchCandidate(unittest.TestCase):
             f"{MANIFEST_PIN} ({MANIFEST_FILE})",
             *(f"{LINES}{name} ({LINES_FILE}; unmeasured pin)" for name in LINE_NAMES),
         )
-        self.assertEqual(got, sort.Sorted(want_pins, ()))
+        self.assertEqual(got, sort.Result(want_pins, ()))
 
     def test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern(self):
         # Red at 4695fe3: the tests read the repository itself and hard-coded go1.27.4, so a candidate's tools.json
