@@ -47,8 +47,8 @@ func TestExactObject(t *testing.T) {
 		strings.Repeat("[", 9998) + strings.Repeat("]", 9998): true,
 		strings.Repeat("[", 9999) + strings.Repeat("]", 9999): false,
 	} {
-		if got := event.ExactObject(text); got != want {
-			t.Errorf("ExactObject(%.30q): %v, want %v", text, got, want)
+		if got := event.IsRecordableObject(text); got != want {
+			t.Errorf("IsRecordableObject(%.30q): %v, want %v", text, got, want)
 		}
 	}
 }

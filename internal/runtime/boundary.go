@@ -16,8 +16,8 @@ import (
 // format's limits instead (review F4), recording or not, so detection never depends on the recording setting.
 
 // recordable says v can be written to a log line and read back as itself: a string of well-formed UTF-8, an object
-// as its exact JSON text (event.ExactObject; never bytes), a timestamp RFC 3339 can write. Kind, null and NaN are
-// Send's own checks.
+// as its exact JSON text (event.IsRecordableObject; never bytes), a timestamp RFC 3339 can write. Kind, null and NaN
+// are Send's own checks.
 func recordable(v event.Value) error {
 	if v.Null {
 		return nil
@@ -32,7 +32,7 @@ func recordable(v event.Value) error {
 		if !ok {
 			return fmt.Errorf("is an object given as %T; give its JSON text", v.Obj)
 		}
-		if !event.ExactObject(text) {
+		if !event.IsRecordableObject(text) {
 			return errors.New("is not one valid JSON object or array in compact form, nested within the log's limit")
 		}
 	case event.TTimestamp:
@@ -135,7 +135,7 @@ func asDecodeError(err error) *event.DecodeError {
 
 // recordedFault is a decoded payload's fault in its recorded form, the cleaned length first, then the depth; nil: none.
 func recordedFault(name string, payload []byte, info event.Decoded) *event.DecodeError {
-	if n := event.CleanLen(payload); n > payloadLimit(name) { // the recorded form: malformed UTF-8 grows (review C1)
+	if n := event.CleanObjectLen(payload); n > payloadLimit(name) { // the recorded form: malformed UTF-8 grows (review C1)
 		return &event.DecodeError{Reason: event.DecodeSyntax, Msg: fmt.Sprintf(
 			"the payload is %d bytes as a recording keeps it; a recording line holds %d", n, payloadLimit(name))}
 	}

@@ -32,7 +32,7 @@ func walkerTryInt(f func() int) (v int, panicked bool) {
 var walkerAlphabet = []string{"{", "}", "[", "]", ":", ",", "\"", "\"", "\\", " ", "\t", "\n", "\r", "a", "1", "u",
 	"\x00", "\x1f", "\xff", "\xc3", "\xa9", "é", "\xef\xbf\xbd", "😀", "\xe2\x82", "\xed\xa0\x80", "\x7f"}
 
-// walkerMatchesOne holds compactAndValid, cleanObject and CleanLen to their references on in: an equal bool, an
+// walkerMatchesOne holds compactAndValid, cleanObject and CleanObjectLen to their references on in: an equal bool, an
 // equal string, an equal count, and a panic exactly where the reference panics.
 func walkerMatchesOne(t *testing.T, in []byte) {
 	t.Helper()
@@ -44,10 +44,10 @@ func walkerMatchesOne(t *testing.T, in []byte) {
 	if g != w || gp != wp {
 		t.Fatalf("cleanObject(%q) = %q (panic %v), want %q (panic %v)", in, g, gp, w, wp)
 	}
-	n, np := walkerTryInt(func() int { return CleanLen(in) })
+	n, np := walkerTryInt(func() int { return CleanObjectLen(in) })
 	m, mp := walkerTryInt(func() int { return cleanLenReference(in) })
 	if n != m || np != mp {
-		t.Fatalf("CleanLen(%q) = %d (panic %v), want %d (panic %v)", in, n, np, m, mp)
+		t.Fatalf("CleanObjectLen(%q) = %d (panic %v), want %d (panic %v)", in, n, np, m, mp)
 	}
 }
 

@@ -73,7 +73,7 @@ func manyMembers(tb testing.TB) (Schema, []byte) {
 	return s, b
 }
 
-// BenchmarkCleanIndentedObject: cleanObject, CleanLen and compactAndValid over indentedObject.
+// BenchmarkCleanIndentedObject: cleanObject, CleanObjectLen and compactAndValid over indentedObject.
 func BenchmarkCleanIndentedObject(b *testing.B) {
 	in := indentedObject()
 	b.Run("cleanObject", func(b *testing.B) {
@@ -86,7 +86,7 @@ func BenchmarkCleanIndentedObject(b *testing.B) {
 		n := 0
 		b.ReportAllocs()
 		for b.Loop() {
-			n += CleanLen(in)
+			n += CleanObjectLen(in)
 		}
 		_ = n
 	})

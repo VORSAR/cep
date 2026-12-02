@@ -272,8 +272,8 @@ func bcDeep(d int) string { return `,"x":` + strings.Repeat("[", d-1) + strings.
 func TestSendPayloadRejectsAPayloadThatGrowsPastOneLineWhenCleaned(t *testing.T) {
 	t.Parallel()
 	p := bcGrows("")
-	if len(p) > payloadLimit("s") || event.CleanLen(p) <= payloadLimit("s") {
-		t.Fatalf("the fixture: %d bytes, %d cleaned; want within %d raw, past it cleaned", len(p), event.CleanLen(p),
+	if len(p) > payloadLimit("s") || event.CleanObjectLen(p) <= payloadLimit("s") {
+		t.Fatalf("the fixture: %d bytes, %d cleaned; want within %d raw, past it cleaned", len(p), event.CleanObjectLen(p),
 			payloadLimit("s"))
 	}
 	bcRejected(t, bcPayload(t, bcBuild(t, 3, nil), 0, p), "as a recording keeps it")

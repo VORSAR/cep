@@ -2,7 +2,7 @@ package event
 
 import "unicode/utf8"
 
-// cleanObjectReference, cleanLenReference and compactAndValidReference are frozen copies of cleanObject, CleanLen and
+// cleanObjectReference, cleanLenReference and compactAndValidReference are frozen copies of cleanObject, CleanObjectLen and
 // compactAndValid as they stood before the run walker replaced them (object.go at 2b86876), with isSpace written out
 // in compactAndValidReference, so no change to object.go can change the reference. TestWalkersMatchTheReference holds
 // the live walkers to them (owner, 2026-11-18, the architecture review of lane E's walkers and scanner, decision 4).

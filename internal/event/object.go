@@ -29,8 +29,8 @@ func cleanObject(raw []byte) string {
 // S3.2a-1). A recording keeps a live payload in this form (owner D3 of S3.2b-2's design).
 func CleanObject(raw []byte) string { return cleanObject(raw) }
 
-// CleanLen is len(CleanObject(raw)) without building it: what a recording line holds of a payload (review C1).
-func CleanLen(raw []byte) int {
+// CleanObjectLen is len(CleanObject(raw)) without building it: what a recording line holds of a payload (review C1).
+func CleanObjectLen(raw []byte) int {
 	end, inStr := cleanRun(raw, 0, false)
 	if end >= len(raw) {
 		return len(raw) // compact and valid: stored as it is
@@ -48,10 +48,10 @@ func CleanLen(raw []byte) int {
 	return n
 }
 
-// ExactObject says text is an object value a log line holds as it is (owner D1 of S3.2b-2's design): one JSON object
-// or array, valid, already in CleanObject's form, nested no deeper than an event line allows (the line and its attrs
-// are two levels).
-func ExactObject(text string) bool {
+// IsRecordableObject says text is an object value a log line holds as it is (owner D1 of S3.2b-2's design): one JSON
+// object or array, valid, already in CleanObject's form, nested no deeper than an event line allows (the line and its
+// attrs are two levels).
+func IsRecordableObject(text string) bool {
 	if text == "" || (text[0] != '{' && text[0] != '[') || !compactAndValid([]byte(text)) {
 		return false
 	}
