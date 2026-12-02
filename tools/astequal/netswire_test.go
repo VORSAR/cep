@@ -70,6 +70,113 @@ func TestRenamedNetMutantNotTypeCheckingRefused(t *testing.T) {
 		"net G5-58: the mutant does not type-check at before; prove it by nets-anchors and list it for the reviewers")
 }
 
+// TestRenamedNetMutantNotTypeCheckingAfterRefused: the replace declares a package variable total, which the after
+// source's renamed function total collides with, so only the after mutant fails to type-check; the refusal names
+// that side.
+func TestRenamedNetMutantNotTypeCheckingAfterRefused(t *testing.T) {
+	t.Parallel()
+	source := func(count string) string {
+		return "package p\n\nfunc " + count + "() int { return 1 }\n\nvar sum = " + count + "()\n"
+	}
+	net := func(count, reanchored string) string {
+		return wiredNet(map[string]string{"find": "var sum = " + count + "()\n",
+			"replace":    "var total = 1\n\nvar sum = " + count + "() + total\n",
+			"reanchored": reanchored})
+	}
+	before := []string{"p/a.go", source("count"), netsFile, netsText(drainRetired, net("count", ""))}
+	after := []string{"p/a.go", source("total"), netsFile, netsText(drainRetired, net("total", "true"))}
+	m := goRenamesOfP("count", "total")
+	m.edits = []lawEdit{netsEdit("find", "count", "total"), netsEdit("replace", "count", "total")}
+	wantMapVerdict(t, m, before, after, 2,
+		"net G5-58: the mutant does not type-check at after; prove it by nets-anchors and list it for the reviewers")
+}
+
+// drainNetCompareRefusal is one line of a refused rename compare of G5-58's mutants, as the proof writes it.
+func drainNetCompareRefusal(line string) string {
+	return "net G5-58: the mutant compare refused: " + line
+}
+
+// sumSource is p/a.go declaring base and total, which reads base: base first, or total (under its "// sum" line)
+// first. Unmutated, types.Info.InitOrder is base, total either way: total depends on base.
+func sumSource(base string, totalFirst bool) string {
+	baseDecl, totalDecl := "var "+base+" = 1\n", "// sum\nvar total = "+base+" + 2\n"
+	if totalFirst {
+		return "package p\n\n" + totalDecl + "\n" + baseDecl
+	}
+	return "package p\n\n" + baseDecl + "\n" + totalDecl
+}
+
+// sumNet is G5-58 planted at the "// sum" line: the planted total no longer reads base, so a mutant's initialisation
+// order is its declaration order.
+func sumNet(base, reanchored string) string {
+	return wiredNet(map[string]string{"find": "// sum\nvar total = " + base + " + 2\n",
+		"replace": "// sum\nvar total = 2\n", "reanchored": reanchored})
+}
+
+// TestRenamedNetMutantCompareOrderRefused: the after source declares total first, which changes no initialisation
+// order (total depends on origin), but the mutants, where total depends on nothing, initialise base, total at before
+// and total, origin at after. Nothing differs; the mutant compare refuses the order, and so does the proof.
+func TestRenamedNetMutantCompareOrderRefused(t *testing.T) {
+	t.Parallel()
+	before := []string{"p/a.go", sumSource("base", false), netsFile, netsText(drainRetired, sumNet("base", ""))}
+	after := []string{"p/a.go", sumSource("origin", true), netsFile, netsText(drainRetired, sumNet("origin", "true"))}
+	m := goRenamesOfP("base", "origin")
+	m.edits = []lawEdit{netsEdit("find", "base", "origin")}
+	wantMapVerdict(t, m, before, after, 2,
+		drainNetCompareRefusal("package example.com/m/p: variable initialisation order differs"))
+}
+
+// TestRenamedNetMutantCompareOrderKeptEqual is the order test's control: the after source keeps base first, so both
+// mutants initialise base, total and the net proves.
+func TestRenamedNetMutantCompareOrderKeptEqual(t *testing.T) {
+	t.Parallel()
+	before := []string{"p/a.go", sumSource("base", false), netsFile, netsText(drainRetired, sumNet("base", ""))}
+	after := []string{"p/a.go", sumSource("origin", false), netsFile,
+		netsText(drainRetired, sumNet("origin", "true"))}
+	m := goRenamesOfP("base", "origin")
+	m.edits = []lawEdit{netsEdit("find", "base", "origin")}
+	wantMapVerdict(t, m, before, after, 0)
+}
+
+// TestRenamedNetMutantCompareResolutionRefused: the replace drops the declaration of both renamed objects, so the
+// before mutant resolves neither entry; each of the compare's lines is refused under the net's id, in its order.
+func TestRenamedNetMutantCompareResolutionRefused(t *testing.T) {
+	t.Parallel()
+	source := func(base, step string) string { return "package p\n\nvar " + base + ", " + step + " = 1, 2\n" }
+	net := func(base, step, reanchored string) string {
+		return wiredNet(map[string]string{"find": "var " + base + ", " + step + " = 1, 2\n",
+			"replace": "var other = 1\n", "reanchored": reanchored})
+	}
+	before := []string{"p/a.go", source("base", "step"), netsFile, netsText(drainRetired, net("base", "step", ""))}
+	after := []string{"p/a.go", source("origin", "stride"), netsFile,
+		netsText(drainRetired, net("origin", "stride", "true"))}
+	m := goRenamesOfP("base", "origin", "step", "stride")
+	m.edits = []lawEdit{netsEdit("find", "base", "origin"), netsEdit("find", "step", "stride")}
+	wantMapVerdict(t, m, before, after, 2,
+		drainNetCompareRefusal("go[0]: example.com/m/p has no object base"),
+		drainNetCompareRefusal("go[1]: example.com/m/p has no object step"))
+}
+
+// TestRenamedNetMutantCompareLiteralRefused: the replace adds two lines above the listed literal of line 5, so the
+// before mutant holds no "base" on line 5; the literal's refusal is refused under the net's id.
+func TestRenamedNetMutantCompareLiteralRefused(t *testing.T) {
+	t.Parallel()
+	source := func(base string) string {
+		return "package p\n\nvar " + base + " = 1\n\nvar label = \"" + base + "\"\n"
+	}
+	net := func(base, reanchored string) string {
+		return wiredNet(map[string]string{"find": "var " + base + " = 1\n",
+			"replace": "var " + base + " = 1\n\nvar extra = 2\n", "reanchored": reanchored})
+	}
+	before := []string{"p/a.go", source("base"), netsFile, netsText(drainRetired, net("base", ""))}
+	after := []string{"p/a.go", source("origin"), netsFile, netsText(drainRetired, net("origin", "true"))}
+	m := goRenamesOfP("base", "origin")
+	m.edits = []lawEdit{netsEdit("find", "base", "origin"), netsEdit("replace", "base", "origin")}
+	m.literals = []literalEdit{{file: "p/a.go", line: 5, from: "base", to: "origin"}}
+	wantMapVerdict(t, m, before, after, 2,
+		drainNetCompareRefusal(`literals[0]: "base" not found in p/a.go:5`))
+}
+
 // TestRenamedNetEditListedThroughCompareEqual: a guards edit listed, the mutation unchanged, judged through
 // compareRenamed; unlisted, the same commit differs.
 func TestRenamedNetEditListedThroughCompareEqual(t *testing.T) {
@@ -131,9 +238,9 @@ func TestRuleNAcceptsTheCommittedNetsFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the committed %s: %v", netsFile, err)
 	}
-	neverCompared := func(netID string, _, _ map[string][]byte) (difference, refusal string) {
+	neverCompared := func(netID string, _, _ map[string][]byte) (difference string, refused []string) {
 		t.Errorf("net %s: the mutant comparer was called for an unchanged file", netID)
-		return "", ""
+		return "", nil
 	}
 	sources := netsSources{anchor: pathFormsAnchor{module: "github.com/vorsar/cep"}}
 	differ, refused := compareRuleN(nets, nets, &renameMap{}, sources, neverCompared)

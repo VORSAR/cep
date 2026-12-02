@@ -97,7 +97,8 @@ func netMutation(net *jsonObject) string {
 	return strings.Join(fields, "\x00")
 }
 
-// pythonNetRefusal and mutantTypeCheckRefusal are tie 2's refusals (design note §2.9 rule N).
+// pythonNetRefusal, mutantTypeCheckRefusal and mutantCompareRefusal are tie 2's refusals (design note §2.9 rule N);
+// mutantCompareRefusal is one line of a refused rename compare of two mutants that type-check, under the net's id.
 func pythonNetRefusal(netID string) string {
 	return "net " + netID + ": a Python net under a Go map; the Python proof judges it"
 }
@@ -107,17 +108,20 @@ func mutantTypeCheckRefusal(netID, sideName string) string {
 		"; prove it by nets-anchors and list it for the reviewers"
 }
 
+func mutantCompareRefusal(netID, line string) string {
+	return "net " + netID + ": the mutant compare refused: " + line
+}
+
 // renamedMutantComparer is tie 2 for one commit: each side with the net's mutated files swapped in, both
 // type-checked on the compare's file set (side.fileSet: the external importer's positions are in it, and on a new
 // one an imported object's position can fall in a module file and read as a module object), then the rename
-// compare (§2.3) under the same map, the listed Go literals applied, the before side read as movedSide names it;
-// the first differing key is the difference. A Python net (one language per map) or a mutant that does not
+// compare of the two (compareCheckedMutants). A Python net (one language per map) or a mutant that does not
 // type-check at a side is refused.
 func renamedMutantComparer(before, after side, m *renameMap) netsMutantComparer {
-	return func(netID string, beforeMutant, afterMutant map[string][]byte) (difference, refusal string) {
+	return func(netID string, beforeMutant, afterMutant map[string][]byte) (difference string, refused []string) {
 		mutated := slices.Concat(slices.Collect(maps.Keys(beforeMutant)), slices.Collect(maps.Keys(afterMutant)))
 		if slices.ContainsFunc(mutated, func(p string) bool { return strings.HasSuffix(p, ".py") }) {
-			return "", pythonNetRefusal(netID)
+			return "", []string{pythonNetRefusal(netID)}
 		}
 		mutantBefore, mutantAfter := movedSide(withMutant(before, beforeMutant), m), withMutant(after, afterMutant)
 		fset := before.fileSet
@@ -126,22 +130,40 @@ func renamedMutantComparer(before, after side, m *renameMap) netsMutantComparer 
 		}
 		bc, err := checkSide(mutantBefore, fset)
 		if err != nil {
-			return "", mutantTypeCheckRefusal(netID, "before")
+			return "", []string{mutantTypeCheckRefusal(netID, "before")}
 		}
 		ac, err := checkSide(mutantAfter, fset)
 		if err != nil {
-			return "", mutantTypeCheckRefusal(netID, "after")
+			return "", []string{mutantTypeCheckRefusal(netID, "after")}
 		}
-		moved := movedMap(before, m)
-		targets, _ := bc.resolveTargets(moved)
-		literals, _ := locateGoLiterals(bc, mutantBefore, mutantAfter, moved)
-		applyGoLiterals(literals)
-		v := compareRewritten(typedSides{mutantBefore, mutantAfter, bc, ac}, targets, newSpellings(targets, moved))
-		if len(v.differ) == 0 {
-			return "", ""
-		}
-		return strings.TrimSuffix(v.differ[0], " differs"), ""
+		return compareCheckedMutants(netID, typedSides{mutantBefore, mutantAfter, bc, ac}, movedMap(before, m))
 	}
+}
+
+// compareCheckedMutants is the rename compare (§2.3) of two type-checked mutants under the map as movedMap names it:
+// the go[] entries resolved and the listed Go literals located at the before mutant, then, those refusing nothing,
+// the literals applied and the canonical forms compared (compareRewritten, whose refusal is a differing order when
+// nothing else differs). Each refusal line is refused under the net's id (mutantCompareRefusal), in its order;
+// else the first differing key is the difference.
+func compareCheckedMutants(netID string, mutants typedSides, moved *renameMap) (difference string, refused []string) {
+	bc := mutants.beforeTypeChecked
+	targets, compareRefused := bc.resolveTargets(moved)
+	literals, literalRefused := locateGoLiterals(bc, mutants.before, mutants.after, moved)
+	if compareRefused = append(compareRefused, literalRefused...); len(compareRefused) == 0 {
+		applyGoLiterals(literals)
+		v := compareRewritten(mutants, targets, newSpellings(targets, moved))
+		compareRefused = v.refused
+		if len(v.differ) > 0 {
+			difference = strings.TrimSuffix(v.differ[0], " differs")
+		}
+	}
+	if len(compareRefused) == 0 {
+		return difference, nil
+	}
+	for _, line := range compareRefused {
+		refused = append(refused, mutantCompareRefusal(netID, line))
+	}
+	return "", refused
 }
 
 // withMutant is s with the mutated files in place of its own, each also in its changed list.
