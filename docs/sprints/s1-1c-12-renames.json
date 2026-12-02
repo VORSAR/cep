@@ -772,12 +772,12 @@
   },
   {
    "id": "G5-9",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -827,8 +827,8 @@
     "docs/reviews/s1-1c-7-survey-findings.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5 by default; an owner question): change_class pushes gate/baseline/regen.py:320 past 120 columns, and ruff's re-wrap breaks net G2-5's hunk, which the row does not rewrite"
   },
   {
    "id": "G5-10",
@@ -949,12 +949,12 @@
   },
   {
    "id": "G5-12",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -974,8 +974,8 @@
     "docs/sprints/s1-1c-11-design.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.record at gate/coverage/tests/test_proofs_row.py:44 has a receiver the proof cannot type"
   },
   {
    "id": "G5-13",
@@ -1020,7 +1020,9 @@
    "literals": [],
    "kept": [],
    "checked": [
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -1049,7 +1051,9 @@
    "literals": [],
    "kept": [],
    "checked": [
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -1057,13 +1061,12 @@
   },
   {
    "id": "G5-16",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
-    "rejected"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -1082,8 +1085,8 @@
     "docs/reviews/s1-1c-7-survey-findings.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": "rejected part: Allocs.count -> allocs_per_op; the attribute spelling count has other owners (list.count, str.count, other repo members), refused by section 3.4 under v2's rule as well, not by the strict carve-out"
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: Allocs.stable: the tree builds members at run time at gate/bench/tests/test_renamecheck_fixround.py:525 and :658"
   },
   {
    "id": "G5-17",
@@ -1125,7 +1128,9 @@
     "docs/sprints/s1-1a-2-plan-check.md",
     "docs/sprints/s1-1c-6-record.md",
     "docs/sprints/s3-2a-2-design.md",
-    "docs/sprints/s3-2b-2-design.md"
+    "docs/sprints/s3-2b-2-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -1157,10 +1162,14 @@
      "file": "gate/bench/escapes.py",
      "line": 283,
      "index": 0,
-     "text": " is declared with different parameters at "
+     "text": "f\"{name} is declared with different parameters at {rev}: {seen}\""
     }
    ],
-   "checked": [],
+   "checked": [
+    "docs/sprints/s1-1c-12-record.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ],
    "text": [],
    "forward": null,
    "reason": null
@@ -1211,7 +1220,9 @@
    "checked": [
     "docs/reviews/s1-1c-7-survey-findings.md",
     "docs/sprints/s1-1c-7-design-w0.md",
-    "docs/sprints/s1-1c-7-plants/W0-4.json"
+    "docs/sprints/s1-1c-7-plants/W0-4.json",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -1219,12 +1230,12 @@
   },
   {
    "id": "G5-20",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -1297,8 +1308,8 @@
     "docs/reviews/s1-1c-7-survey-findings.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.resolve at docs/language/review/probes/run_probes.py:6 and x._names at gate/bench/rename_scopes.py:933 have receivers the proof cannot type"
   },
   {
    "id": "G5-21",
@@ -1365,7 +1376,9 @@
    "literals": [],
    "kept": [],
    "checked": [
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -1422,7 +1435,10 @@
     "docs/sprints/s1-1c-7-design-cd1.md",
     "docs/sprints/s1-1c-7-design-cd2.md",
     "docs/sprints/s1-1c-7-design-e2.md",
-    "docs/sprints/s1-1c-7-record.md"
+    "docs/sprints/s1-1c-7-record.md",
+    "docs/sprints/s1-1c-12-record.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -1430,12 +1446,12 @@
   },
   {
    "id": "G5-23",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -1483,8 +1499,8 @@
    ],
    "checked": [],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: the f-string at gate/bench/escapes.py:348 holds both the kept text \"new: \" and the renamed {new[...]}; the proof reads it as one token, which cannot stay unchanged"
   },
   {
    "id": "G5-24",
@@ -1529,7 +1545,9 @@
    "literals": [],
    "kept": [],
    "checked": [
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -1537,12 +1555,12 @@
   },
   {
    "id": "G5-26",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -1819,8 +1837,8 @@
     "docs/reviews/s3-2b-1-combined-architecture.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.load at gate/bench/mutate.py:1061 has a receiver the proof cannot type; its planned kept texts at gate/bench/load.py:158, :169, :185, :193 are f-string fragments (the proof keeps whole tokens)"
   },
   {
    "id": "G5-27",
@@ -1912,7 +1930,10 @@
    "edits": [],
    "literals": [],
    "kept": [],
-   "checked": [],
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ],
    "text": [],
    "forward": "S1.1c-15",
    "reason": "forwarded part: a StrEnum for the four feed kinds changes a type, not a name"
@@ -1959,7 +1980,10 @@
    "edits": [],
    "literals": [],
    "kept": [],
-   "checked": [],
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ],
    "text": [],
    "forward": null,
    "reason": null
@@ -1987,7 +2011,9 @@
    "literals": [],
    "kept": [],
    "checked": [
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -2076,7 +2102,9 @@
    "literals": [],
    "kept": [],
    "checked": [
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -2174,7 +2202,11 @@
     "docs/sprints/s1-1c-11-plan-check.md",
     "docs/sprints/s1-1c-11-record.md",
     "docs/sprints/s1-1c-4-design.md",
-    "docs/sprints/s3-2b-2-design.md"
+    "docs/sprints/s3-2b-2-design.md",
+    "docs/reviews/s1-1c-12-design-architecture.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": "S1.1c-15",
@@ -2283,13 +2315,12 @@
   },
   {
    "id": "G5-39",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
     "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -2409,7 +2440,7 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "forwarded part (the strict rule, section 3.6): Failure -> InputFailure is an exception class, not renamed this sprint"
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.packages at gate/bench/rename_lawfiles.py:49 has a receiver the proof cannot type"
   },
   {
    "id": "G5-40",
@@ -2453,7 +2484,9 @@
    "kept": [],
    "checked": [
     "docs/reviews/s1-1c-7-survey-findings.md",
-    "docs/reviews/s3-2b-2-design-architecture.md"
+    "docs/reviews/s3-2b-2-design-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -2461,12 +2494,12 @@
   },
   {
    "id": "G5-41",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -3021,8 +3054,8 @@
     "docs/sprints/sprint-plan.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (an owner question): the bare 'restart' is distinctive and is the CEP grammar's rule name, unquoted in live docs/language/grammar.ebnf:45, :47 and grammar.lark:66, :70, :72, which can be neither kept nor checked"
   },
   {
    "id": "G5-42",
@@ -3067,12 +3100,12 @@
   },
   {
    "id": "G5-43",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -3460,8 +3493,8 @@
     "docs/sprints/templates/sprint-card.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.start at .claude/skills/language-design/scripts/grammar_check.py:66 has a receiver the proof cannot type; running is used as a value at gate/hooks/tests/test_gitnexus_reindex.py:369"
   },
   {
    "id": "G5-44",
@@ -3522,16 +3555,30 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1a-design-qa.md",
+    "docs/reviews/s1-1c-2-combined-architecture.md",
+    "docs/reviews/s1-1c-2-research-vuln-canary.md",
+    "docs/reviews/s1-1c-6-decoder-value-review.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/history.md",
+    "docs/sprints/s1-1a-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-2-design.md",
+    "docs/sprints/s3-2b-2-design.md",
+    "docs/sprints/s3-3-1-design.md"
+   ]
   },
   {
    "id": "G5-46",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -3547,19 +3594,18 @@
    "kept": [],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: anchors.anchors is used as a value at gate/runner/tests/test_anchors.py:65",
    "checked": []
   },
   {
    "id": "G5-47",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
     "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -3769,18 +3815,17 @@
    "literals": [],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "Forwarded part: the history docstring of git.git (gate/runner/git.py:20) is a comment fix.",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.git at gate/bench/tests/test_renameledger.py:718 has a receiver the proof cannot type",
    "checked": []
   },
   {
    "id": "G5-48",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
     "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -3822,7 +3867,7 @@
    "literals": [],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "Forwarded (the owner's strict rules): knownissues.names -> mentions_id: needs kept strings in gate/runner/tests/test_aging.py (:48, :273), a module with a non-literal lookup (:476); refused (proof note v4 §2.8, NR-3).",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.names at gate/bench/nets.py:469 has a receiver the proof cannot type",
    "checked": []
   },
   {
@@ -3859,8 +3904,8 @@
    "parts": [
     "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [],
    "files": [],
    "packages": [],
@@ -3898,16 +3943,19 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-52",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -4062,8 +4110,8 @@
    ],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.listed at gate/toolchain/parity.py:388 has a receiver the proof cannot type",
    "checked": []
   },
   {
@@ -4134,16 +4182,20 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-54",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -4172,8 +4224,8 @@
    ],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: the f-string at gate/runner/rows/smells.py:342 holds both the kept \"counted as data\" and the renamed {data}; it cannot stay unchanged",
    "checked": []
   },
   {
@@ -4219,16 +4271,19 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-56",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -4257,8 +4312,8 @@
    ],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: Platform.silenced is also spelled by smells.silenced (nothing types them apart); members built at run time at gate/bench/tests/test_renamecheck_fixround.py:525, :658; x.silenced at gate/runner/rows/smells.py:148 is untyped",
    "checked": []
   },
   {
@@ -4286,16 +4341,19 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-58",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -4440,8 +4498,8 @@
    ],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.generated at gate/coverage/classify.py:112 has a receiver the proof cannot type",
    "checked": []
   },
   {
@@ -4475,16 +4533,19 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-60",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -4507,8 +4568,8 @@
    ],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.covered at gate/runner/scheduler.py:323 has a receiver the proof cannot type",
    "checked": []
   },
   {
@@ -4536,16 +4597,19 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-62",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -4568,8 +4632,8 @@
    ],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.read at docs/sprints/s1-1c-7-plants/a1_3_checks.py:71 has a receiver the proof cannot type",
    "checked": []
   },
   {
@@ -4597,7 +4661,11 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-2-design.md"
+   ]
   },
   {
    "id": "G5-64",
@@ -4671,12 +4739,74 @@
    "packages": [],
    "scan": [],
    "edits": [],
-   "kept": [],
+   "kept": [
+    {
+     "file": "gate/nets.json",
+     "net": "G2-21a",
+     "field": "patch",
+     "index": 0,
+     "context": " ruff.toml alone; write every setting there\"⏎     for key in (*RUFF"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-21b",
+     "field": "patch",
+     "index": 0,
+     "context": " ruff.toml alone; write every setting there\"⏎     for key in (*RUFF"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-21c",
+     "field": "patch",
+     "index": 0,
+     "context": " ruff.toml alone; write every setting there\"⏎     for key in (*RUFF"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-21d",
+     "field": "patch",
+     "index": 0,
+     "context": " ruff.toml alone; write every setting there\"⏎     for key in (*RUFF"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "G2-44",
+     "field": "patch",
+     "index": 0,
+     "context": "nt between the reap and Popen setting its returncode.\"\"\"⏎         l"
+    }
+   ],
    "literals": [],
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    ".claude/agents/product-manager.md",
+    "docs/reviews/s1-1a-design-qa.md",
+    "docs/reviews/s1-1a-design-recheck.md",
+    "docs/reviews/s1-1c-2-combined-architecture.md",
+    "docs/reviews/s1-1c-2-plan-check-architecture.md",
+    "docs/reviews/s1-1c-2-plan-check-product.md",
+    "docs/reviews/s1-1c-2-research-vuln-canary.md",
+    "docs/reviews/s1-1c-5-plan-check-qa.md",
+    "docs/reviews/s1-1c-6-decoder-value-review.md",
+    "docs/reviews/s3-2b-2-breakit-qa.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/history.md",
+    "docs/sprints/s1-1a-plan-check.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-2-design.md",
+    "docs/sprints/s1-1c-5-plan-check.md",
+    "docs/sprints/s1-1c-7-design-a1a.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-plants/A1-4a.json",
+    "docs/sprints/s3-2b-2-design.md",
+    "docs/sprints/s3-2b-2-record.md",
+    "docs/sprints/s3-3-1-design.md"
+   ]
   },
   {
    "id": "G5-66",
@@ -4704,7 +4834,10 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "Forwarded part: ALLOWED_TEXT derived from ALLOWED (a code change, not a rename).",
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-67",
@@ -4741,12 +4874,12 @@
   },
   {
    "id": "G5-68",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -4774,8 +4907,8 @@
    "kept": [],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (an owner question): the bare 'JSON' is distinctive, so renaming knownissues.JSON leaves 378 leftovers in 145 files (Go strings, gate/nets.json, ADRs, .claude skills, a .cep testdata); no strict-rule refusal",
    "checked": []
   },
   {
@@ -4823,7 +4956,15 @@
    "text": [],
    "forward": null,
    "reason": "Rejected part: main.main#deps -> host (proof note v2 §3.5 DA-12: main.main is passed as a value at gate/canary/tests/test_commands.py:189, run(main.main, [...]), so a deps= keyword call through it cannot be bound). The keyword-only parameter keeps the name deps.",
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-1-design-qa.md",
+    "docs/reviews/s1-1c-12-design-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-record.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-2-design.md"
+   ]
   },
   {
    "id": "G5-70",
@@ -4850,7 +4991,10 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-71",
@@ -5204,7 +5348,18 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-1-breakit-qa.md",
+    "docs/reviews/s1-1c-4-design-architecture.md",
+    "docs/reviews/s1-1c-4-design-qa.md",
+    "docs/reviews/s1-1c-4-plan-check-architecture.md",
+    "docs/reviews/s1-1c-4-plan-check-qa.md",
+    "docs/sprints/s1-1c-1-record.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-4-design.md",
+    "docs/sprints/s1-1c-4-plan-check.md"
+   ]
   },
   {
    "id": "G5-74",
@@ -5238,7 +5393,15 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "Forwarded (the owner's strict rules): Checker.why -> broken_reason: the attribute spelling why is shared (gate/runner/deps.py Entry.why; gate/runner/stress.py; gate/runner/vulndb.py); no class-private extension (proof note v4 §3.4); Checker.cache -> anchor_cache: the attribute spelling cache is shared (gate/proofs/drivers/test_smells_planted.py SmellsPlanted.cache; gate/runner/vulndb.py; gate/toolchain/**); no class-private extension (proof note v4 §3.4).",
-   "checked": []
+   "checked": [
+    ".claude/skills/language-design/phases/5-spec-artifacts.md",
+    "docs/sprints/s1-1c-12-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-2-design.md",
+    "docs/sprints/s1-1c-3-design.md",
+    "docs/sprints/s1-1c-4-design.md"
+   ]
   },
   {
    "id": "G5-75",
@@ -5272,7 +5435,10 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "Forwarded part: the element type of gomods.load's deps_errors list (an annotation, not a rename).",
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-76",
@@ -5299,7 +5465,10 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-77",
@@ -5350,7 +5519,11 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-78",
@@ -5382,12 +5555,12 @@
   },
   {
    "id": "G5-79",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -5445,8 +5618,8 @@
    ],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: net G10-9: \"the mutant does not parse at before and after\" — the proof's message for any refused mutant compare (rename_nets.py:535); its patch's first hunk shifts the kept f-strings' lines",
    "checked": []
   },
   {
@@ -5486,7 +5659,10 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-81",
@@ -5520,16 +5696,19 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "Forwarded part: a missing GATE_TIER raises KeyError at gate/runner/rows/smells.py:348; make it a named fault (behaviour, test first).",
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-82",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -5552,18 +5731,18 @@
    ],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: x.key at .claude/skills/language-design/scripts/ref_executor.py:189 has a receiver the proof cannot type",
    "checked": []
   },
   {
    "id": "G5-83",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L5",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -5664,8 +5843,8 @@
    ],
    "literals": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: net G10-7 (four nets) and G10-11: \"the mutant does not parse at before and after\" — the proof's message for any refused mutant compare (rename_nets.py:535), so the inner cause is not shown",
    "checked": []
   },
   {
@@ -5693,7 +5872,10 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-85",
@@ -5733,7 +5915,11 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "Forwarded part: type Copy.stamp (now object: a dict, the text 'not JSON' or None) - an annotation, not a rename.",
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-a1a.md"
+   ]
   },
   {
    "id": "G5-86",
@@ -5972,7 +6158,19 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "Forwarded part: stress.stopping is a public mutable module global that a test sets (gate/runner/tests/test_stress.py:214-215); making it private or injected is a design change.",
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-1-design-architecture.md",
+    "docs/reviews/s1-1c-1-plan-check-architecture.md",
+    "docs/reviews/s1-1c-1-plan-check-qa.md",
+    "docs/reviews/s1-1c-12-design-qa.md",
+    "docs/reviews/s1-1c-2-plan-check-architecture.md",
+    "docs/sprints/s1-1c-1-design.md",
+    "docs/sprints/s1-1c-1-plan-check.md",
+    "docs/sprints/s1-1c-12-design.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-87",
@@ -6048,10 +6246,96 @@
      "line": 82,
      "index": 0,
      "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 612,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 622,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 633,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 642,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 651,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 662,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 674,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 683,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 691,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 701,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 707,
+     "index": 0,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 707,
+     "index": 1,
+     "text": "\"exec\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 710,
+     "index": 0,
+     "text": "\"exec --\""
+    },
+    {
+     "file": "gate/toolchain/tests/test_install.py",
+     "line": 715,
+     "index": 0,
+     "text": "\"exec\""
     }
    ],
    "checked": [
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -6079,7 +6363,10 @@
    "edits": [],
    "literals": [],
    "kept": [],
-   "checked": [],
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ],
    "text": [],
    "forward": null,
    "reason": null
@@ -6109,7 +6396,9 @@
    "checked": [
     "docs/reviews/s1-1c-4-breakit-qa.md",
     "docs/reviews/s1-1c-4-combined-architecture.md",
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -6117,12 +6406,12 @@
   },
   {
    "id": "G5-91",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L6",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "py",
@@ -6249,8 +6538,8 @@
     "docs/reviews/s1-1c-7-survey-findings.md"
    ],
    "text": [],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (an owner question): the bare 'install' is spelled in 40 strings (gate/bootstrap.py:22, gate/toolchain/install.py:244, :395, 37 in gate/toolchain/tests/test_install.py, mostly the CLI subcommand) and two planned kept texts are f-string fragments (install.py:244, :395); its G2-61 nets edits go with it"
   },
   {
    "id": "G5-92",
@@ -6288,7 +6577,9 @@
    "kept": [],
    "checked": [
     "docs/reviews/s1-1c-4-design-architecture.md",
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -6448,7 +6739,9 @@
    "checked": [
     "docs/reviews/s1-1a-1-breakit-qa.md",
     "docs/reviews/s1-1a-1-build-architecture.md",
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": null,
@@ -6484,7 +6777,9 @@
    "literals": [],
    "kept": [],
    "checked": [
-    "docs/reviews/s1-1c-7-survey-findings.md"
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
    ],
    "text": [],
    "forward": "S1.1c-15",
@@ -6531,16 +6826,22 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2c-breakit-qa.md",
+    "docs/reviews/s3-2c-combined-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-97",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -6562,18 +6863,18 @@
    "literals": [],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, timerKey is read by name by fmt (internal/runtime/boundary.go:33, build.go:117, internal/playback/encode.go:80, expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
    "id": "G5-98",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -6644,8 +6945,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, adm, vfloor, punct, ordinals and births is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -6679,7 +6980,11 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-100",
@@ -6712,7 +7017,12 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-6-decoder-value-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-101",
@@ -6759,20 +7069,112 @@
    "scan": [],
    "edits": [],
    "literals": [],
-   "kept": [],
+   "kept": [
+    {
+     "file": "tools/astequal/renamed_test.go",
+     "line": 426,
+     "index": 0,
+     "text": "\"package p\\n\\nvar nullErr = 1\\n\\nvar nullFault = 2\\n\\nvar s = nullErr + nullFault\\n\""
+    },
+    {
+     "file": "tools/astequal/renamed_test.go",
+     "line": 427,
+     "index": 0,
+     "text": "\"nullErr\""
+    },
+    {
+     "file": "tools/astequal/renamed_test.go",
+     "line": 427,
+     "index": 0,
+     "text": "\"nullFault\""
+    },
+    {
+     "file": "tools/astequal/renamed_test.go",
+     "line": 427,
+     "index": 1,
+     "text": "\"nullFault\""
+    },
+    {
+     "file": "tools/astequal/renamed_test.go",
+     "line": 428,
+     "index": 0,
+     "text": "\"nullErr\""
+    },
+    {
+     "file": "tools/astequal/renamed_test.go",
+     "line": 428,
+     "index": 0,
+     "text": "\"nullFault\""
+    },
+    {
+     "file": "tools/astequal/renamed_test.go",
+     "line": 428,
+     "index": 1,
+     "text": "\"nullFault\""
+    },
+    {
+     "file": "tools/astequal/scope_test.go",
+     "line": 170,
+     "index": 0,
+     "text": "\"package p\\n\\nvar nullErr = 1\\n\\nvar nullFault = 2\\n\""
+    },
+    {
+     "file": "tools/astequal/scope_test.go",
+     "line": 171,
+     "index": 0,
+     "text": "\"nullErr\""
+    },
+    {
+     "file": "tools/astequal/scope_test.go",
+     "line": 171,
+     "index": 0,
+     "text": "\"nullFault\""
+    },
+    {
+     "file": "tools/astequal/scope_test.go",
+     "line": 171,
+     "index": 1,
+     "text": "\"nullFault\""
+    },
+    {
+     "file": "tools/astequal/scope_test.go",
+     "line": 172,
+     "index": 0,
+     "text": "\"nullErr\""
+    },
+    {
+     "file": "tools/astequal/scope_test.go",
+     "line": 172,
+     "index": 0,
+     "text": "\"nullFault\""
+    },
+    {
+     "file": "tools/astequal/scope_test.go",
+     "line": 173,
+     "index": 0,
+     "text": "`go[0]: \"nullFault\" is declared at p/a.go:5 in the same scope as example.com/m/p.nullErr`"
+    }
+   ],
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-6-decoder-value-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-design.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-102",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -6885,8 +7287,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: scanner.syntax is read by name by reflect (internal/playback/reader_test.go:47)",
    "checked": []
   },
   {
@@ -6920,16 +7322,24 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-6-combined-architecture.md",
+    "docs/reviews/s1-1c-6-event-walkers-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-104",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -7070,8 +7480,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/expr/expr.go:71, :75, :90, internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251, internal/validate/validate.go:132) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -7099,7 +7509,9 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-106",
@@ -7256,6 +7668,20 @@
      "line": 153,
      "index": 0,
      "text": "\"-(-i) at MinInt64\""
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "g7a-3-revert-runnable",
+     "field": "patch",
+     "index": 3,
+     "context": ")\"}, nil⏎ }⏎ ⏎ // at places err at line:col.⏎diff --git a/intern"
+    },
+    {
+     "file": "gate/nets.json",
+     "net": "g7a-3-revert-corpus",
+     "field": "patch",
+     "index": 3,
+     "context": ")\"}, nil⏎ }⏎ ⏎ // at places err at line:col.⏎diff --git a/intern"
     }
    ],
    "text": [],
@@ -7265,12 +7691,12 @@
   },
   {
    "id": "G5-107",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -7433,8 +7859,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/expr/expr.go:71, :75, :90, internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251, internal/validate/validate.go:132) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -7494,11 +7920,71 @@
    "scan": [],
    "edits": [],
    "literals": [],
-   "kept": [],
+   "kept": [
+    {
+     "file": "internal/parser/breakit_s11c3_test.go",
+     "line": 75,
+     "index": 0,
+     "text": "\"indented code block\""
+    },
+    {
+     "file": "internal/parser/breakit_s11c3_test.go",
+     "line": 76,
+     "index": 0,
+     "text": "\"BK-S2: an indented code block %s is not refused (a wrong rule in it passes): %q -> %q\""
+    },
+    {
+     "file": "internal/parser/fixtext_test.go",
+     "line": 66,
+     "index": 0,
+     "text": "\"no [parse] code with a Fix line found in errors.md\""
+    },
+    {
+     "file": "internal/parser/fixtext_test.go",
+     "line": 75,
+     "index": 0,
+     "text": "\"%s has a fix here but is neither a [parse] code nor a lowering [static] code in the catalogue\""
+    },
+    {
+     "file": "internal/parser/fragment_rules_test.go",
+     "line": 121,
+     "index": 0,
+     "text": "\"(13) indented code block\""
+    },
+    {
+     "file": "internal/parser/fragment_test.go",
+     "line": 599,
+     "index": 0,
+     "text": "\"HTML block: a code span inside it is not read; write the span outside the block\""
+    },
+    {
+     "file": "internal/parser/fragment_test.go",
+     "line": 660,
+     "index": 0,
+     "text": "\"indented code block: fence it with a tag\""
+    },
+    {
+     "file": "internal/parser/fragment_test.go",
+     "line": 1072,
+     "index": 0,
+     "text": "\"%s: %s: reason %q is not validator: <code> <pkg>.<Test>/<case>\""
+    },
+    {
+     "file": "internal/parser/fuzz_test.go",
+     "line": 40,
+     "index": 0,
+     "text": "\"an error without a code or position: %+v\""
+    }
+   ],
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-109",
@@ -7867,7 +8353,12 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-110",
@@ -7995,7 +8486,12 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-112",
@@ -8022,7 +8518,12 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-113",
@@ -8050,7 +8551,12 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "the move of isMinInt64Magnitude next to lowerer.atom in lower.go (a declaration move, not a rename)",
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-114",
@@ -8097,7 +8603,12 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "merging units and unitRank into one ordered table (a restructure)",
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-115",
@@ -8131,16 +8642,24 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-3-breakit-qa.md",
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-6-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-116",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -8211,8 +8730,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/parser/lower.go:26) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -8247,7 +8766,16 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-3-breakit-qa.md",
+    "docs/reviews/s1-1c-3-combined-architecture.md",
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-6-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-118",
@@ -8274,16 +8802,21 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-119",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "split"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -8397,18 +8930,18 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, the partition fields is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251) — the §2.11 non-constant-format row; keyT also by reflect (coverage_s3_3_1_test.go:36)",
    "checked": []
   },
   {
    "id": "G5-120",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -8430,8 +8963,8 @@
    "literals": [],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, the partition fields is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -8508,16 +9041,21 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-combined-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-122",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -8550,18 +9088,18 @@
    "literals": [],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: edits \"fieldIndex(\" → \"attrIndex(\" (net G2-86:fields-before-null-time, find and replace) are not a rename under the map: they run inside a format directive",
    "checked": []
   },
   {
    "id": "G5-123",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -8664,8 +9202,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: edits \"value(f.Value\" → \"literalValue(f.Value\" and \"values(\" → \"recordValues(\" are not a rename under the map: they run inside a format directive",
    "checked": []
   },
   {
@@ -8694,16 +9232,20 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "one shared binding helper in model (SelectItem.BoundName) replacing validate.itemName",
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-125",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -9224,8 +9766,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, the Reader fields is read by name by fmt (internal/playback/expect.go:51 and reader.go:251) — the §2.11 non-constant-format row; Reader.env, header and rejected also by reflect (example_test.go:44 and other tests)",
    "checked": []
   },
   {
@@ -9392,32 +9934,33 @@
    "packages": [],
    "scan": [],
    "edits": [],
-   "literals": [],
-   "kept": [
+   "literals": [
     {
      "file": "internal/playback/diverge_choices_internal_test.go",
      "line": 36,
-     "index": 0,
-     "text": "\"diverge = %q at %d:%d; want %q at 50:2\""
+     "from": "\"diverge = %q at %d:%d; want %q at 50:2\"",
+     "to": "\"firstDivergence = %q at %d:%d; want %q at 50:2\""
     },
     {
      "file": "internal/playback/diverge_choices_internal_test.go",
      "line": 51,
-     "index": 0,
-     "text": "\"diverge = %q at %d:%d; want %q at 50:2\""
+     "from": "\"diverge = %q at %d:%d; want %q at 50:2\"",
+     "to": "\"firstDivergence = %q at %d:%d; want %q at 50:2\""
     },
     {
      "file": "internal/playback/expect_verdict_internal_test.go",
      "line": 31,
-     "index": 0,
-     "text": "\"diverge = %q at %d:%d; want %q at 100:5\""
+     "from": "\"diverge = %q at %d:%d; want %q at 100:5\"",
+     "to": "\"firstDivergence = %q at %d:%d; want %q at 100:5\""
     },
     {
      "file": "internal/playback/expect_verdict_internal_test.go",
      "line": 121,
-     "index": 0,
-     "text": "\"%s: diverge = %q at %d:%d; want %q at %d:%d\""
-    },
+     "from": "\"%s: diverge = %q at %d:%d; want %q at %d:%d\"",
+     "to": "\"%s: firstDivergence = %q at %d:%d; want %q at %d:%d\""
+    }
+   ],
+   "kept": [
     {
      "file": "gate/nets.json",
      "net": "G2-97",
@@ -9494,21 +10037,906 @@
      "field": "replace",
      "index": 1,
      "context": "streams[:0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 40,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 44,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 44,
+     "index": 1,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 45,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 45,
+     "index": 1,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 155,
+     "index": 0,
+     "text": "\"\\n \\n\\t\\n\""
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 170,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":null,\"n\":1}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 172,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"delete\",\"row\":{\"x\":null}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 173,
+     "index": 0,
+     "text": "`{\"table\":\"U\",\"op\":\"delete\",\"row\":{\"x\":\"a\",\"n\":1}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 176,
+     "index": 0,
+     "text": "`{\"recording\":{\"start\":\"2026-01-01T10:00:00Z\",\"x\":1}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 177,
+     "index": 0,
+     "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"a\"},\"stream\":\"R\"}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 207,
+     "index": 0,
+     "text": "`{\"stream\":\"A\",\"attrs\":{\"ts\":\"2026-01-01T10:00:00Z\",\"k\":\"a\",\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 208,
+     "index": 0,
+     "text": "`{\"stream\":\"A\",\"attrs\":{\"ts\":\"2026-01-01T10:00:01Z\",\"k\":\"b\",\"x\":\"q\"}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 209,
+     "index": 0,
+     "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"r\",\"n\":1}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 209,
+     "index": 0,
+     "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"s\",\"n\":2}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 225,
+     "index": 0,
+     "text": "`{\"table\":\"U\",\"op\":\"delete\",\"row\":{\"x\":\"nobody\"}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 225,
+     "index": 0,
+     "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"a\"}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 226,
+     "index": 0,
+     "text": "`{\"table\":\"U\",\"op\":\"put\",\"row\":{\"x\":\"a\",\"n\":2}}`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 293,
+     "index": 0,
+     "text": "\"t\""
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 324,
+     "index": 0,
+     "text": "`{ \"a\" : [ 1 , 2.5e3 , { } ] , \"b\" : \"x  y`"
+    },
+    {
+     "file": "internal/playback/breakit2_test.go",
+     "line": 324,
+     "index": 0,
+     "text": "`\"\\t\" }`"
+    },
+    {
+     "file": "internal/playback/breakit_s3_2b_2_test.go",
+     "line": 118,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/breakit_s3_2b_2_test.go",
+     "line": 136,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/breakit_s3_2b_2_test.go",
+     "line": 191,
+     "index": 0,
+     "text": "`{\"k\":\"u\",\"x\":%s,\"ts\":%q}`"
+    },
+    {
+     "file": "internal/playback/breakit_s3_2b_2_test.go",
+     "line": 192,
+     "index": 0,
+     "text": "`{\"k\":\"o\",\"o\":%s,\"ts\":%q}`"
+    },
+    {
+     "file": "internal/playback/breakit_s3_2b_2_test.go",
+     "line": 194,
+     "index": 0,
+     "text": "\"t\""
+    },
+    {
+     "file": "internal/playback/breakit_s3_2b_2_test.go",
+     "line": 269,
+     "index": 0,
+     "text": "`{\"a\":\"g%d\",\"b\":%d,\"note\":\"x%sy\",\"text_invisibles\":true,\"ts\":%q}`"
+    },
+    {
+     "file": "internal/playback/d1_test.go",
+     "line": 48,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/d1_test.go",
+     "line": 51,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/d1_test.go",
+     "line": 74,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/driver_test.go",
+     "line": 52,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 41,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 45,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 46,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 58,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 63,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 64,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 78,
+     "index": 0,
+     "text": "\"x%02d\""
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 88,
+     "index": 0,
+     "text": "`\"x%02d\":%d`"
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 111,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 114,
+     "index": 0,
+     "text": "`{\"attrs\":{\"a\":1,\"b\":2,\"c\":3},\"stream\":\"S\",\"ts\":\"1970-01-01T00:00:00.000Z\"}`"
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 115,
+     "index": 0,
+     "text": "`{\"attrs\":{\"a\":1,\"c\":3},\"stream\":\"S\",\"ts\":\"1970-01-01T00:00:00.000Z\"}`"
+    },
+    {
+     "file": "internal/playback/encode_refusals_internal_test.go",
+     "line": 116,
+     "index": 0,
+     "text": "`{\"attrs\":{\"a\":1,\"b\":2,\"c\":3},\"stream\":\"S\",\"ts\":\"1970-01-01T00:00:00.000Z\"}`"
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 22,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 44,
+     "index": 0,
+     "text": "\"\\b\\f\\n\\r\\t\""
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 44,
+     "index": 0,
+     "text": "`\"\\b\\f\\n\\r\\t\"`"
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 183,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 195,
+     "index": 0,
+     "text": "\"x=\""
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 196,
+     "index": 0,
+     "text": "`x=\"a\\nb\"`"
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 197,
+     "index": 0,
+     "text": "`AppendValue(\"x=\", \"a\\nb\") = %q, %v; want \"x=\\\"a\\\\nb\\\"\", nil`"
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 206,
+     "index": 0,
+     "text": "\"o\""
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 221,
+     "index": 0,
+     "text": "`{\"attrs\":{\"Qty\":3,\"_x\":true,\"amount\":0.75,\"b2\":90000,\"o\":{\"a\":[1]},\"ts\":\"2026-11-04T10:00:00.000Z\",`"
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 231,
+     "index": 0,
+     "text": "\"o\""
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 233,
+     "index": 0,
+     "text": "`{\"attrs\":{\"f\":null,\"o\":null,\"s\":null},\"stream\":\"N\",\"ts\":\"1970-01-01T00:00:00.000Z\"}`"
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 258,
+     "index": 0,
+     "text": "`{\"attrs\":{\"Qty\":3,\"_x\":true,\"amount\":0.75,\"b2\":90000,\"o\":{\"a\":[1]},\"ts\":\"2026-11-04T10:00:00.000Z\",`"
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 362,
+     "index": 0,
+     "text": "\"i\""
+    },
+    {
+     "file": "internal/playback/encode_test.go",
+     "line": 363,
+     "index": 0,
+     "text": "\"o\""
+    },
+    {
+     "file": "internal/playback/equivalence_test.go",
+     "line": 145,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/exits_test.go",
+     "line": 108,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/exits_test.go",
+     "line": 109,
+     "index": 0,
+     "text": "\"construct-late %v, want exactly R2/c at line 9%s\""
+    },
+    {
+     "file": "internal/playback/exits_test.go",
+     "line": 177,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"x1\"}}`"
+    },
+    {
+     "file": "internal/playback/exits_test.go",
+     "line": 178,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"delete\",\"row\":{\"x\":\"x1\"}}`"
+    },
+    {
+     "file": "internal/playback/expect_engine_faults_test.go",
+     "line": 47,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/expect_engine_faults_test.go",
+     "line": 50,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/expect_engine_faults_test.go",
+     "line": 51,
+     "index": 0,
+     "text": "\"outputs %v; want [a b c]\""
+    },
+    {
+     "file": "internal/playback/expect_test.go",
+     "line": 190,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/expect_test.go",
+     "line": 191,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/expect_test.go",
+     "line": 227,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/expect_test.go",
+     "line": 230,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/expect_test.go",
+     "line": 231,
+     "index": 0,
+     "text": "\"one list, a later event with a smaller ts: %v; want [x y] (the list was sorted)\""
+    },
+    {
+     "file": "internal/playback/fixround_s3_2b_1_test.go",
+     "line": 26,
+     "index": 0,
+     "text": "`{\"stream\":\"T\",\"attrs\":{\"k\":\"x\",\"ts\":%q},\"arrival\":%q}`"
+    },
+    {
+     "file": "internal/playback/helpers_enc_test.go",
+     "line": 92,
+     "index": 0,
+     "text": "\"\\t\""
+    },
+    {
+     "file": "internal/playback/helpers_enc_test.go",
+     "line": 113,
+     "index": 0,
+     "text": "`{\"é\":\"😀 x\"}`"
+    },
+    {
+     "file": "internal/playback/helpers_log_test.go",
+     "line": 73,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/helpers_log_test.go",
+     "line": 80,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/helpers_log_test.go",
+     "line": 85,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/helpers_log_test.go",
+     "line": 85,
+     "index": 1,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/helpers_log_test.go",
+     "line": 93,
+     "index": 0,
+     "text": "`,\"x\":%q`"
+    },
+    {
+     "file": "internal/playback/helpers_log_test.go",
+     "line": 102,
+     "index": 0,
+     "text": "`,\"x\":%q`"
+    },
+    {
+     "file": "internal/playback/helpers_log_test.go",
+     "line": 432,
+     "index": 0,
+     "text": "\"\\n\\t\""
+    },
+    {
+     "file": "internal/playback/ingest_test.go",
+     "line": 54,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/ingest_test.go",
+     "line": 57,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/ingest_test.go",
+     "line": 58,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"delete\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/ingest_test.go",
+     "line": 64,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/ingest_test.go",
+     "line": 68,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/ingest_test.go",
+     "line": 341,
+     "index": 0,
+     "text": "\"%s: live\\n\\t%s\\nwant (the recording's replay)\\n\\t%s\""
+    },
+    {
+     "file": "internal/playback/ingest_test.go",
+     "line": 341,
+     "index": 0,
+     "text": "\"\\n\\t\""
+    },
+    {
+     "file": "internal/playback/ingest_test.go",
+     "line": 341,
+     "index": 1,
+     "text": "\"\\n\\t\""
+    },
+    {
+     "file": "internal/playback/oracle_test.go",
+     "line": 116,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/reader_refusals_internal_test.go",
+     "line": 244,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/reader_refusals_internal_test.go",
+     "line": 244,
+     "index": 1,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/reader_refusals_internal_test.go",
+     "line": 246,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/reader_refusals_internal_test.go",
+     "line": 313,
+     "index": 0,
+     "text": "`{\"reason\":\"syntax\",\"x\":1}`"
+    },
+    {
+     "file": "internal/playback/reader_refusals_internal_test.go",
+     "line": 356,
+     "index": 0,
+     "text": "`{\"reason\":1,\"x\":1}`"
+    },
+    {
+     "file": "internal/playback/reader_refusals_internal_test.go",
+     "line": 358,
+     "index": 0,
+     "text": "`{\"reason\":\"bogus\",\"x\":1}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 23,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 23,
+     "index": 1,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 24,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 24,
+     "index": 1,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 54,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"},\"stream\":\"S\"}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 55,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"},\"batch\":\"b\"}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 58,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 63,
+     "index": 0,
+     "text": "`{\"table\":\"Nope\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 86,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"upsert\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 87,
+     "index": 0,
+     "text": "`{\"table\":\"M\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 88,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\",\"n\":\"one\"}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 89,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":null,\"n\":1}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 89,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 90,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"delete\",\"row\":{\"x\":\"p\",\"n\":1}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 91,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 92,
+     "index": 0,
+     "text": "`{\"table\":\"K\",\"op\":\"delete\",\"row\":{\"x\":null}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 92,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 161,
+     "index": 0,
+     "text": "\" \\t \""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 163,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"n\":2,\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 165,
+     "index": 0,
+     "text": "`{\"table\":\"K\",\"op\":\"delete\",\"row\":{\"x\":\"q\"}}`"
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 168,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 199,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 228,
+     "index": 0,
+     "text": "`{\"table\":\"T\",\"op\":\"put\",\"row\":{\"x\":\"p\"}}`"
+    },
+    {
+     "file": "internal/playback/recorder_table_internal_test.go",
+     "line": 21,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/recorder_table_internal_test.go",
+     "line": 22,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/recorder_table_internal_test.go",
+     "line": 53,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/recorder_table_internal_test.go",
+     "line": 56,
+     "index": 0,
+     "text": "`{\"op\":\"delete\",\"row\":{\"c\":3,\"a\":\"x\"},\"table\":\"U\"}`"
+    },
+    {
+     "file": "internal/playback/recorder_table_internal_test.go",
+     "line": 140,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2b_2_build_test.go",
+     "line": 43,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2b_2_corpus_test.go",
+     "line": 51,
+     "index": 0,
+     "text": "\"x\\u200by\""
+    },
+    {
+     "file": "internal/playback/s3_2b_2_errors_test.go",
+     "line": 93,
+     "index": 0,
+     "text": "`\"more\":\"x\"`"
+    },
+    {
+     "file": "internal/playback/s3_2b_2_fixround_test.go",
+     "line": 61,
+     "index": 0,
+     "text": "\"x\""
+    },
+    {
+     "file": "internal/playback/s3_2b_2_keys_test.go",
+     "line": 160,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2b_2_keys_test.go",
+     "line": 161,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2b_2_recorder_test.go",
+     "line": 56,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2b_2_recorder_test.go",
+     "line": 133,
+     "index": 0,
+     "text": "`{\"k\":\"b\",\"x\":\"y\"}`"
+    },
+    {
+     "file": "internal/playback/s3_2b_2_recorder_test.go",
+     "line": 134,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2b_2_recorder_test.go",
+     "line": 199,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2c_breakit_test.go",
+     "line": 58,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2c_breakit_test.go",
+     "line": 85,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2c_breakit_test.go",
+     "line": 86,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2c_overflow_test.go",
+     "line": 58,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2c_overflow_test.go",
+     "line": 82,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/s3_2c_overflow_test.go",
+     "line": 84,
+     "index": 0,
+     "text": "\"c\""
+    },
+    {
+     "file": "internal/playback/trace_test.go",
+     "line": 88,
+     "index": 0,
+     "text": "\"r\\\"x\""
+    },
+    {
+     "file": "internal/playback/trace_test.go",
+     "line": 89,
+     "index": 0,
+     "text": "`{\"at\":2,\"k\":\"note\",\"key\":-1,\"name\":\"w\\u2028\",\"rule\":\"r\\\"x\",\"value\":\"0000-01-01T00:00:00.000Z\"}`"
+    },
+    {
+     "file": "internal/playback/breakit_s3_2b_1_test.go",
+     "line": 63,
+     "index": 0,
+     "text": "`language cep/0.1;\n\nstream S (k string, j string, ts timestamp)\n  time ts watermark bounded 1 min;\n\nstream O (k string, j string, ts timestamp);\n\nrule Pair\n  intent 'Alert per (k, j) at most once per 5 min.'\n  partition by k of S, j of S ttl 10 min\n  from S\n  select k, j\n  output first every 5 min\n  insert into O;\n`"
+    },
+    {
+     "file": "internal/playback/breakit_s3_2b_2_test.go",
+     "line": 168,
+     "index": 0,
+     "text": "`language cep/0.1;\n\nstream S (k string, o object optional, ts timestamp)\n  time ts watermark bounded 1 min;\n\nstream O (k string, o object optional, ts timestamp);\n\nrule Fwd\n  intent 'Every event with its object.'\n  from S\n  select k, o\n  insert into O;\n`"
+    },
+    {
+     "file": "internal/playback/s3_2b_2_recorder_test.go",
+     "line": 27,
+     "index": 0,
+     "text": "`language cep/0.1;\n\nstream R (k string, x string optional)\n  time arrival;\n\nstream O (k string, ts timestamp);\n\nrule Fwd\n  intent 'Every arrival, as it arrives.'\n  from R\n  select k\n  insert into O;\n`"
     }
    ],
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/development/DEVELOPMENT.md",
+    "docs/language/EVAL.md",
+    "docs/language/PRIOR-ART.md",
+    "docs/language/research/text-operators-litreview.md",
+    "docs/reviews/s1-1a-design-qa.md",
+    "docs/reviews/s1-1c-3-plan-check-architecture.md",
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-6-combined-architecture.md",
+    "docs/reviews/s1-1c-6-design-qa.md",
+    "docs/reviews/s1-1c-6-plan-check-architecture.md",
+    "docs/reviews/s1-1c-6-playback-review.md",
+    "docs/reviews/s1-1c-7-pr2-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-1-2-design-architecture.md",
+    "docs/reviews/s3-2a-1-design-architecture.md",
+    "docs/reviews/s3-3-2-breakit-qa.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-127",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -10306,18 +11734,18 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: Driver.event is read by name by reflect (internal/playback/driver_test.go:172 and 16 other test sites)",
    "checked": []
   },
   {
    "id": "G5-128",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -10352,8 +11780,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, Driver.set is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251, internal/playback/encode.go:80) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -10419,66 +11847,108 @@
      "context": "\tif err := r.awaitGoroutines(ctx, first, fa"
     },
     {
-     "file": "gate/nets.json",
-     "net": "G2-104a",
-     "field": "find",
+     "file": "internal/playback/breakit2_test.go",
+     "line": 149,
      "index": 0,
-     "context": "\tfor i := range r.streams {⏎\t\ts := &r.streams[i]"
+     "text": "\"\\r\""
     },
     {
-     "file": "gate/nets.json",
-     "net": "G2-104a",
-     "field": "find",
-     "index": 1,
-     "context": " i := range r.streams {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-104a",
-     "field": "replace",
+     "file": "internal/playback/breakit2_test.go",
+     "line": 150,
      "index": 0,
-     "context": "\tfor i := range r.streams[:0] {⏎\t\ts := &r.stream"
+     "text": "\"\\r\\r\\n\""
     },
     {
-     "file": "gate/nets.json",
-     "net": "G2-104a",
-     "field": "replace",
-     "index": 1,
-     "context": "= range r.streams[:0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-104b",
-     "field": "find",
+     "file": "internal/playback/breakit2_test.go",
+     "line": 151,
      "index": 0,
-     "context": "\tfor i := range r.streams {⏎\t\ts := &r.streams[i]"
+     "text": "\"\\r\""
     },
     {
-     "file": "gate/nets.json",
-     "net": "G2-104b",
-     "field": "find",
-     "index": 1,
-     "context": " i := range r.streams {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
-    },
-    {
-     "file": "gate/nets.json",
-     "net": "G2-104b",
-     "field": "replace",
+     "file": "internal/playback/breakit2_test.go",
+     "line": 190,
      "index": 0,
-     "context": "\tfor i := range r.streams[:0] {⏎\t\ts := &r.stream"
+     "text": "\"\\r\\n\""
     },
     {
-     "file": "gate/nets.json",
-     "net": "G2-104b",
-     "field": "replace",
+     "file": "internal/playback/helpers_enc_test.go",
+     "line": 92,
+     "index": 0,
+     "text": "\"\\r\""
+    },
+    {
+     "file": "internal/playback/ingest_test.go",
+     "line": 197,
+     "index": 0,
+     "text": "\"tm k%d @%d r%d\""
+    },
+    {
+     "file": "internal/playback/reader_refusals_internal_test.go",
+     "line": 246,
+     "index": 0,
+     "text": "\"a\\n\\nb\\r\\n\\r\\nc\\r\""
+    },
+    {
+     "file": "internal/playback/reader_refusals_internal_test.go",
+     "line": 247,
+     "index": 0,
+     "text": "\"d\\r\\n\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 169,
+     "index": 0,
+     "text": "\"\\r\\n\""
+    },
+    {
+     "file": "internal/playback/reader_test.go",
+     "line": 169,
      "index": 1,
-     "context": "= range r.streams[:0] {⏎\t\ts := &r.streams[i]⏎\t\tfn(\"stream\""
+     "text": "\"\\r\\n\""
+    },
+    {
+     "file": "internal/playback/trace_test.go",
+     "line": 117,
+     "index": 0,
+     "text": "\"r\""
+    },
+    {
+     "file": "internal/playback/trace_test.go",
+     "line": 118,
+     "index": 0,
+     "text": "`\",\"ref\":1,\"rule\":\"r\"}`"
+    },
+    {
+     "file": "internal/playback/trace_test.go",
+     "line": 184,
+     "index": 0,
+     "text": "\"r\""
+    },
+    {
+     "file": "internal/playback/trace_test.go",
+     "line": 185,
+     "index": 0,
+     "text": "\"r\""
+    },
+    {
+     "file": "internal/playback/trace_test.go",
+     "line": 186,
+     "index": 0,
+     "text": "\"r\""
+    },
+    {
+     "file": "internal/playback/trace_test.go",
+     "line": 205,
+     "index": 0,
+     "text": "\"r\""
     }
    ],
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/sprints/s1-1c-12-plan-check.md"
+   ]
   },
   {
    "id": "G5-130",
@@ -10511,7 +11981,14 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-131",
@@ -11008,17 +12485,20 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s3-2b-2-breakit-qa.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-132",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
     "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -12427,17 +13907,17 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "one-line docs for the seven undocumented record methods",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: Reader.stream is read by name by reflect (internal/playback/reader_test.go:49, :54, :59)",
    "checked": []
   },
   {
    "id": "G5-133",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -12478,8 +13958,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/runtime/boundary.go:33, build.go:117, internal/playback/encode.go:80, expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -12526,16 +14006,29 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s1-1c-7-survey.md",
+    "docs/reviews/s3-3-1-combined-architecture.md",
+    "docs/reviews/s3-3-1-design-breaker.md",
+    "docs/reviews/s3-3-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-plants/E1-G7a-5-revert.diff",
+    "docs/sprints/s3-3-2-design.md"
+   ]
   },
   {
    "id": "G5-135",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -12643,18 +14136,18 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: Runtime.gate is read by name by reflect (internal/playback/s3_2b_2_corpus_test.go:203)",
    "checked": []
   },
   {
    "id": "G5-136",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "split"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -12689,8 +14182,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/runtime/boundary.go:33, build.go:117, internal/playback/encode.go:80, expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -12790,16 +14283,30 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s1-1c-7-survey.md",
+    "docs/reviews/s3-2b-1-design-architecture.md",
+    "docs/reviews/s3-3-1-combined-architecture.md",
+    "docs/reviews/s3-3-1-design-breaker.md",
+    "docs/reviews/s3-3-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-plants/E1-G7a-5-revert.diff",
+    "docs/sprints/s3-2b-1-design.md",
+    "docs/sprints/s3-3-2-design.md"
+   ]
   },
   {
    "id": "G5-138",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -13513,19 +15020,18 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it: router.event is read by name by reflect at 17 internal/playback test sites (driver_test.go:172, :173, :175, :239, :272, :275, exits_test.go:121, helpers_log_test.go:165, :229, ingest_test.go:95, :102, :257, s3_2b_2_recorder_test.go:337, :388, trace_test.go:69, :156, :213)",
    "checked": []
   },
   {
    "id": "G5-139",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
     "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -14507,7 +16013,7 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "the empty // comment on appState.cancelSrc",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/runtime/boundary.go:33, build.go:117, internal/playback/encode.go:80, expect.go:51 and reader.go:251) — the §2.11 non-constant-format row; appState.rec also by reflect (breakit_s3_3_1_test.go:418, recording_test.go:35); its g2-120 edits are not a rename inside a format directive",
    "checked": []
   },
   {
@@ -14690,12 +16196,12 @@
   },
   {
    "id": "G5-143",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -14799,18 +16305,18 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/runtime/boundary.go:33, build.go:117, internal/playback/encode.go:80, expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
    "id": "G5-144",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -14856,18 +16362,18 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/runtime/boundary.go:33, build.go:117, internal/playback/encode.go:80, expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
    "id": "G5-145",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -15043,8 +16549,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/runtime/boundary.go:33, build.go:117, internal/playback/encode.go:80, expect.go:51 and reader.go:251) — the §2.11 non-constant-format row; recQ.rec also by reflect (breakit_s3_3_1_test.go:418, recording_test.go:35); its planned kept \"internal/runtime.(*recQ).run(\" (recorder_stop_internal_test.go:19) is a stack-frame name tests match, so it must move with the rename, not stay",
    "checked": []
   },
   {
@@ -15084,28 +16590,41 @@
      "to": "r.requestCommitted("
     }
    ],
-   "literals": [],
-   "kept": [
+   "literals": [
     {
      "file": "internal/runtime/lifecycle_deadlines_internal_test.go",
      "line": 150,
-     "index": 0,
-     "text": "\"(*Runtime).requestQueued(\""
+     "from": "\"(*Runtime).requestQueued(\"",
+     "to": "\"(*Runtime).requestCommitted(\""
     }
    ],
+   "kept": [],
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-2-breakit-qa.md",
+    "docs/reviews/s3-3-2-design-architecture.md",
+    "docs/reviews/s3-3-2-design-breaker.md",
+    "docs/reviews/s3-3-2-design-qa.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-e1.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-plants/E1-C2.json",
+    "docs/sprints/s3-3-2-design.md"
+   ]
   },
   {
    "id": "G5-147",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -15121,18 +16640,18 @@
    "literals": [],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, installWait is read by name by fmt (internal/runtime/boundary.go:33, build.go:117, internal/playback/encode.go:80, expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
    "id": "G5-148",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -15209,8 +16728,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5; an owner question): the Go proof cannot match a kept entry in a JSON file other than gate/nets.json (internal/parser/testdata/golden/04-delay-and-batch.json:1, the proof's jsonSegments offsets), and the bare 'ingest' is distinctive: 325 leftovers, 80 documents",
    "checked": []
   },
   {
@@ -15289,16 +16808,35 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-5-plan-check-architecture.md",
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-6-combined-architecture.md",
+    "docs/reviews/s1-1c-6-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-breakit-qa.md",
+    "docs/reviews/s3-2b-1-combined-architecture.md",
+    "docs/reviews/s3-3-2-breakit-qa.md",
+    "docs/reviews/s3-3-2-design-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-6-plan-check.md",
+    "docs/sprints/s1-1c-6-record.md",
+    "docs/sprints/s1-1c-7-design-e1.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-design-tables-release.md",
+    "docs/sprints/s3-2b-1-design.md"
+   ]
   },
   {
    "id": "G5-151",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -15455,18 +16993,18 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, shard.arrival and shard.reads is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251) — the §2.11 non-constant-format row; shard.arrival also by reflect (internal/playback/reader_test.go:70, :75, :76, config_test.go:29)",
    "checked": []
   },
   {
    "id": "G5-152",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L1",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -15831,8 +17369,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, sinkQ.errors is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -15892,7 +17430,11 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-154",
@@ -15925,7 +17467,11 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-155",
@@ -15952,7 +17498,11 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G5-156",
@@ -16024,12 +17574,87 @@
      "field": "subtest",
      "index": 0,
      "context": "H3 count() in a filter: no type fin"
+    },
+    {
+     "file": "internal/validate/hiding_test.go",
+     "line": 60,
+     "index": 0,
+     "text": "\"H3 count() in a filter: no type finding for its comparison\""
+    },
+    {
+     "file": "internal/validate/hiding_test.go",
+     "line": 61,
+     "index": 0,
+     "text": "\"rule P intent 'x' from S[count() > 'a'] select k insert into Out;\\n\""
+    },
+    {
+     "file": "internal/validate/hiding_test.go",
+     "line": 62,
+     "index": 0,
+     "text": "\"count\""
+    },
+    {
+     "file": "internal/validate/hiding_test.go",
+     "line": 64,
+     "index": 0,
+     "text": "\"rule P intent 'x' from S[k has_any_ci(Pair) or count() > 1] select k insert into Out;\\n\""
+    },
+    {
+     "file": "internal/validate/hiding_test.go",
+     "line": 66,
+     "index": 0,
+     "text": "\"H6 chain() outside a pattern select: no finding for its argument\""
+    },
+    {
+     "file": "internal/validate/hiding_test.go",
+     "line": 68,
+     "index": 0,
+     "text": "\"chain\""
+    },
+    {
+     "file": "internal/validate/operands_test.go",
+     "line": 254,
+     "index": 0,
+     "text": "\"rule P intent 'x' from S[nope:count() > 1] select k insert into Out;\\n\""
+    },
+    {
+     "file": "internal/validate/operands_test.go",
+     "line": 255,
+     "index": 0,
+     "text": "\"unknown function nope:count\""
+    },
+    {
+     "file": "internal/validate/s3_2b_2_test.go",
+     "line": 72,
+     "index": 0,
+     "text": "\"part counts differ and types differ: only the count\""
+    },
+    {
+     "file": "internal/validate/units_test.go",
+     "line": 123,
+     "index": 0,
+     "text": "\"an unknown capture in chain\""
+    },
+    {
+     "file": "internal/validate/units_test.go",
+     "line": 356,
+     "index": 0,
+     "text": "\"count\""
     }
    ],
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-6-design-architecture.md",
+    "docs/reviews/s1-1c-6-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-6-plan-check.md",
+    "docs/sprints/s3-3-2-design.md"
+   ]
   },
   {
    "id": "G5-157",
@@ -16442,7 +18067,16 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-6-design-architecture.md",
+    "docs/reviews/s1-1c-6-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-6-plan-check.md",
+    "docs/sprints/s3-3-2-design.md"
+   ]
   },
   {
    "id": "G5-159",
@@ -16475,16 +18109,22 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s3-3-2-design.md"
+   ]
   },
   {
    "id": "G5-160",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -16507,8 +18147,8 @@
    ],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the bare 'human' is distinctive and is a leftover in 90+ live places (internal/parser/testdata/golden/01-agent-kill-switch.json:1, where the Go proof cannot match a kept entry; docs/language/examples/01-agent-kill-switch.cep:26; docs/language/grammar.ebnf:1; docs/language/review/experiments/exp_redteam.py:71; .claude/skills, README.md, docs)",
    "checked": []
   },
   {
@@ -16537,7 +18177,12 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "document typeOf second result",
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-162",
@@ -16564,7 +18209,12 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-163",
@@ -16592,17 +18242,21 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "the move of selectItemText to selects.go",
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md"
+   ]
   },
   {
    "id": "G5-164",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
     "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -16655,7 +18309,7 @@
    "kept": [],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "the history comments on the seven fields (owner D3 of S3.2b-1)",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, the seven checker fields is read by name by fmt (internal/expr/expr.go:71, :75, :90 and internal/validate/validate.go:132) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -16827,16 +18481,16 @@
    "literals": [],
    "kept": [
     {
-     "file": "gate/proofs/drivers/support.py",
-     "line": 302,
-     "index": 0,
-     "text": "\"\"\"gate/proofs's go.mod and the named planted packages, at this repository's root: the coverage rows then\n        run exactly as registered, and their real default scope (./internal/...) sees the plants (QA Q16).\"\"\""
-    },
-    {
      "file": "gate/proofs/drivers/test_archcheck_planted.py",
      "line": 1,
      "index": 0,
      "text": "\"\"\"The archcheck row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: every row\nwithout a planted proof gets one).\n\nPlanted: internal/event, which tools/importcheck/rules.json lets import no module package, importing internal/model.\nThe world holds the real tools/archcheck, its rules and the allowlists, the root go.mod, and a clean internal/model\nthat imports internal/event as the rules allow. The archcheck row fails naming the planted file, its line and the\nimports check; the clean file adds nothing to the reason.\n\"\"\""
+    },
+    {
+     "file": "gate/proofs/drivers/support.py",
+     "line": 304,
+     "index": 0,
+     "text": "\"\"\"gate/proofs's go.mod and the named planted packages, at this repository's root: the coverage rows then\n        run exactly as registered, and their real default scope (./internal/...) sees the plants (QA Q16).\"\"\""
     }
    ],
    "text": [],
@@ -17625,12 +19279,6 @@
      "text": "\"name\""
     },
     {
-     "file": "gate/proofs/drivers/support.py",
-     "line": 199,
-     "index": 0,
-     "text": "\"\"\"The lines of the tool's tree child output, `<run_dir>/parity/tree-<name>.out` (its realpath, its details\n        digest, its tree digest), or None when no tree child ran for it.\"\"\""
-    },
-    {
      "file": "tools/archcheck/archcheck_test.go",
      "line": 611,
      "index": 0,
@@ -17707,6 +19355,12 @@
      "line": 1468,
      "index": 0,
      "text": "\"-tests: a testhygiene target whose file calls no banned name\""
+    },
+    {
+     "file": "gate/proofs/drivers/support.py",
+     "line": 201,
+     "index": 0,
+     "text": "\"\"\"The lines of the tool's tree child output, `<run_dir>/parity/tree-<name>.out` (its realpath, its details\n        digest, its tree digest), or None when no tree child ran for it.\"\"\""
     }
    ],
    "text": [],
@@ -17741,7 +19395,7 @@
    "kept": [
     {
      "file": "gate/proofs/drivers/support.py",
-     "line": 499,
+     "line": 501,
      "index": 0,
      "text": "\"\"\"The tracked .githooks/ launchers, gate/hooks/ (no tests) and the Makefile, byte for byte with their modes, so\n    the hook proofs run the real hooks (QA Q2). Also what the registry's T0 rows run: go.mod and tools/archcheck with\n    its rules (S1.1b added archcheck at T0; without them its row fails in the world), and tools/allowlists/, which\n    archcheck reads from S1.1c-2 on (design §3, DQ-S5). Gives the copied paths.\"\"\""
     }
@@ -17787,12 +19441,12 @@
   },
   {
    "id": "G5-175",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L4",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -17856,8 +19510,8 @@
     "docs/sprints/s1-1c-12-renames.json",
     "docs/sprints/s1-1c-12-renames.md"
    ],
-   "forward": null,
-   "reason": null
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, caseReader.helpers is read by name by fmt (tools/archcheck/main.go:423 and :1744) — the §2.11 non-constant-format row"
   },
   {
    "id": "G5-176",
@@ -18045,7 +19699,7 @@
    "kept": [
     {
      "file": "gate/proofs/drivers/support.py",
-     "line": 522,
+     "line": 524,
      "index": 0,
      "text": "\"\"\"An empty directory for each package tools/allowlists/purity.json names, so archcheck's stale-target check sees\n    the lists as live in a world that holds only some packages (S1.1c-2 lane C's open item 1; design §3). Stale reads\n    the file system, so an empty directory is enough, and it adds no file to any row's scope.\"\"\""
     }
@@ -18193,7 +19847,7 @@
     },
     {
      "file": "tools/archcheck/main.go",
-     "line": 1713,
+     "line": 1716,
      "index": 0,
      "text": "\"generated\""
     }
@@ -18939,11 +20593,29 @@
    "scan": [],
    "edits": [],
    "literals": [],
-   "kept": [],
+   "kept": [
+    {
+     "file": "internal/plan/body_bench_test.go",
+     "line": 18,
+     "index": 0,
+     "text": "\"filtered-out\""
+    }
+   ],
    "text": [],
    "checked": [
     "docs/sprints/s1-1c-12-renames.json",
-    "docs/sprints/s1-1c-12-renames.md"
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/language/research/text-operators-litreview.md",
+    "docs/reviews/s1-1c-2-plan-check-architecture.md",
+    "docs/reviews/s1-1c-4-plan-check-qa.md",
+    "docs/reviews/s1-1c-6-design-architecture.md",
+    "docs/reviews/s1-1c-7-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-breakit-qa.md",
+    "docs/reviews/s3-3-2-combined-architecture.md",
+    "docs/reviews/s3-3-2-design-breaker.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-w0.md"
    ],
    "forward": null,
    "reason": null
@@ -18973,7 +20645,9 @@
    "text": [],
    "checked": [
     "docs/sprints/s1-1c-12-renames.json",
-    "docs/sprints/s1-1c-12-renames.md"
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-6-design.md"
    ],
    "forward": null,
    "reason": null
@@ -19003,7 +20677,10 @@
    "text": [],
    "checked": [
     "docs/sprints/s1-1c-12-renames.json",
-    "docs/sprints/s1-1c-12-renames.md"
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-w0.md"
    ],
    "forward": null,
    "reason": null
@@ -19033,7 +20710,14 @@
    "text": [],
    "checked": [
     "docs/sprints/s1-1c-12-renames.json",
-    "docs/sprints/s1-1c-12-renames.md"
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/reviews/s1-1c-2-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-2-combined-architecture.md",
+    "docs/reviews/s3-3-2-design-breaker.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-w0.md"
    ],
    "forward": null,
    "reason": null
@@ -19856,12 +21540,12 @@
   },
   {
    "id": "G6-14",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -19912,8 +21596,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/expr/expr.go:71, :75, :90, internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251, internal/validate/validate.go:132) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -19938,12 +21622,12 @@
   },
   {
    "id": "G6-16",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -19991,18 +21675,18 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/parser/lower.go:26) — the §2.11 non-constant-format row; its literal sits at internal/parser/parseerror.go:197, not :196 as planned",
    "checked": []
   },
   {
    "id": "G6-17",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20049,18 +21733,18 @@
    ],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/parser/lower.go:26) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
    "id": "G6-18",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "split"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20082,18 +21766,18 @@
    "literals": [],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/parser/lower.go:26) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
    "id": "G6-19",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20242,8 +21926,8 @@
     }
    ],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, its names is read by name by fmt (internal/parser/lower.go:26) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -20415,7 +22099,11 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md"
+   ]
   },
   {
    "id": "G6-23",
@@ -20462,12 +22150,12 @@
   },
   {
    "id": "G6-24",
-   "disposition": "unexport",
+   "disposition": "forwarded",
    "parts": [
-    "unexport"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20484,8 +22172,8 @@
    "literals": [],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, Anchor is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
@@ -20595,12 +22283,12 @@
   },
   {
    "id": "G6-27",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20635,18 +22323,18 @@
    ],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, Counts and BlockResult.Counts is read by name by fmt (internal/playback/encode.go:80, expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
    "id": "G6-28",
-   "disposition": "rename",
+   "disposition": "forwarded",
    "parts": [
-    "rename"
+    "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20662,19 +22350,18 @@
    "literals": [],
    "kept": [],
    "text": [],
-   "forward": null,
-   "reason": null,
+   "forward": "S1.1c-15",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, Record.Info is read by name by fmt (internal/playback/expect.go:51 and reader.go:251) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
    "id": "G6-29",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
     "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L3",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -20845,7 +22532,7 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "the Stream field comment (it says RecBatchEnd; RecRejected uses it too) is a comment fix, not a rename",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, the Record and Step Table, Stream and Batch fields is read by name by fmt (internal/runtime/build.go:117, internal/playback/expect.go:51 and reader.go:251) — the §2.11 non-constant-format row; Record.Table and Step.Table also by reflect (internal/playback/recorder_test.go:46)",
    "checked": []
   },
   {
@@ -21525,11 +23212,23 @@
      "to": "\"the Unicode tables disagree: text.UnicodeVersion (unicode.Version) = %q, text.NormVersion (norm.Version) = %q\""
     }
    ],
-   "kept": [],
+   "kept": [
+    {
+     "file": "internal/text/testdata/gen_invisibles.py",
+     "line": 1,
+     "index": 0,
+     "text": "\"\"\"Writes invisibles.txt: the code points SEMANTICS §5.1 stage 1 flags, as the reference executor decides them.\n\nThe oracle is docs/language/checks/executor.py's own _strip_invisibles, imported, never re-implemented: a code point\nis listed when _strip_invisibles(chr(cp)) flags it. The fixture records the Unicode version of the interpreter's\nunicodedata, which internal/text's cross-check asserts equals text.UnicodeTables.\n\nRun from anywhere with the pinned interpreter (CPython 3.15.2, Unicode 17.0.0):\n\n    python3.15 -I internal/text/testdata/gen_invisibles.py\n\"\"\""
+    }
+   ],
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-1-2-design.md"
+   ]
   },
   {
    "id": "G6-36",
@@ -21621,13 +23320,12 @@
   },
   {
    "id": "G6-37",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "unexport",
     "forwarded"
    ],
-   "wave": "W2",
-   "lane": "L2",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -21645,7 +23343,7 @@
    "kept": [],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "Entry.Later → PlannedIn: the strict json rule (v4 §2.11) refuses it — Entry is an untagged-field struct referenced by the production unit internal/validate, which imports encoding/json (expects.go:192, json.Valid only); also the doc rewording is not a rename",
+   "reason": "forwarded whole in W2 (the owner's answer 5): the pinned proof refused it, Entry is read by name by fmt (internal/validate/validate.go:132) — the §2.11 non-constant-format row",
    "checked": []
   },
   {
