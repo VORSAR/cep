@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "commit": "refactor(plan): ErrNotBuilt -> ErrUnsupported (G6-23)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan",
+      "object": "ErrNotBuilt",
+      "to": "ErrUnsupported"
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/plan/plan_test.go",
+      "line": 198,
+      "from": "\"Build(%s) = %v, %v; want nil and ErrNotBuilt\"",
+      "to": "\"Build(%s) = %v, %v; want nil and ErrUnsupported\""
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-88",
+      "field": "guards",
+      "from": "ErrNotBuilt",
+      "to": "ErrUnsupported"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-design-architecture.md",
+    "docs/reviews/s3-3-2-combined-architecture.md",
+    "docs/reviews/s3-3-2-design-architecture.md",
+    "docs/reviews/s3-3-2-design-breaker.md",
+    "docs/reviews/s3-3-2-design-challenger.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/history.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-design-cd2.md",
+    "docs/sprints/s1-1c-7-plants/CD2-C4.json",
+    "docs/sprints/s1-1c-7-plants/cd2_make_c4_batch.py",
+    "docs/sprints/s3-2b-1-design.md",
+    "docs/sprints/s3-3-2-design.md"
+  ]
+}

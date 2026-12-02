@@ -1059,7 +1059,7 @@
       "pkg": "internal/plan",
       "timeout": "180s",
       "expect": "caught",
-      "guards": "G2-88 K2a: Build returns the partial plan with ErrNotBuilt"
+      "guards": "G2-88 K2a: Build returns the partial plan with ErrUnsupported"
     },
     {
       "id": "g10-22-revert",

@@ -84,13 +84,13 @@ func (s *bodySpec) project(out event.Schema, items []model.SelectItem) error {
 	return nil
 }
 
-// compile builds a body with its own expression trees; a construct this release cannot run is ErrNotBuilt.
+// compile builds a body with its own expression trees; a construct this release cannot run is ErrUnsupported.
 func (s *bodySpec) compile() (*body, error) {
 	b := &body{target: s.target, nattrs: s.nattrs, tsIdx: s.tsIdx, every: s.every}
 	build := func(n model.Expr) (expr.Expr, error) {
 		e, err := expr.BuildRunnable(n, s.scope)
 		if nr, ok := errors.AsType[*expr.NotRunnableError](err); ok {
-			return nil, fmt.Errorf("%s: %w", nr.What, ErrNotBuilt)
+			return nil, fmt.Errorf("%s: %w", nr.What, ErrUnsupported)
 		}
 		return e, err
 	}
