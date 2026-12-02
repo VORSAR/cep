@@ -10,16 +10,29 @@ from unittest import mock
 from gate import term
 
 
+def wakeup_pipe(test: unittest.TestCase) -> int:
+    """The read end of a pipe the C-level signal handler writes a byte to, wherever it takes a signal; restored and
+    closed when `test` ends. Reading it waits for a handler that has not run yet: pause() would sleep through a signal
+    taken just before it (or on another thread), its Python-level handler never run."""
+    read_end, write_end = os.pipe()
+    test.addCleanup(os.close, read_end)
+    test.addCleanup(os.close, write_end)
+    os.set_blocking(write_end, False)
+    test.addCleanup(signal.set_wakeup_fd, signal.set_wakeup_fd(write_end))
+    return read_end
+
+
 class Install(unittest.TestCase):
     def setUp(self):
         self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
 
     def test_the_first_term_runs_the_hook_then_raises_and_a_second_changes_nothing(self):
         calls = []
+        wakeup = wakeup_pipe(self)
         term.install(lambda: calls.append("hook"))
         with self.assertRaises(term.Terminated):
             os.kill(os.getpid(), signal.SIGTERM)
-            signal.pause()  # reached only if the signal were not yet handled; the handler's raise ends it
+            os.read(wakeup, 1)  # reached only if the signal were not yet handled; the handler's raise ends it
         self.assertEqual(calls, ["hook"])
         os.kill(os.getpid(), signal.SIGTERM)  # a cleanup in progress is never cut short by a second TERM
         self.assertEqual(calls, ["hook"])
@@ -50,12 +63,13 @@ class Critical(unittest.TestCase):
             pass
 
     def test_a_term_after_a_critical_block_is_raised_at_once(self):
+        wakeup = wakeup_pipe(self)
         term.install()
         with term.critical():
             pass
         with self.assertRaises(term.Terminated):
             os.kill(os.getpid(), signal.SIGTERM)
-            signal.pause()  # reached only if the signal were not yet handled
+            os.read(wakeup, 1)  # reached only if the signal were not yet handled
 
 
 class Popen(unittest.TestCase):
@@ -82,6 +96,54 @@ class Popen(unittest.TestCase):
         proc = term.popen([sys.executable, "-I", "-c", "import os; print(os.getsid(0))"], stdout=subprocess.PIPE)
         out, _ = proc.communicate()
         self.assertEqual(int(out), proc.pid)
+
+
+class SlicedChild:
+    """A child that ends in its `ends_in`th wait (never, if None); each wait moves the clock on by its timeout."""
+
+    def __init__(self, ends_in: int | None, code: int = 3):
+        self.args, self.waits, self.clock_ns = ["planted"], [], 0
+        self.ends_in, self.code = ends_in, code
+
+    def now_ns(self) -> int:
+        return self.clock_ns
+
+    def wait(self, timeout: float) -> int:
+        self.waits.append(timeout)
+        self.clock_ns += round(timeout * 1e9)
+        if len(self.waits) == self.ends_in:
+            return self.code
+        raise subprocess.TimeoutExpired(self.args, timeout)
+
+
+class WaitForExit(unittest.TestCase):
+    """A wait for a child sleeps at most STOP_CHECK_SLICE_S at a time, so a stop already pending (its TERM handled
+    at the C level just before the wait began, or by another thread) raises within a slice, not when the child ends."""
+
+    def test_the_slice_is_a_tenth_of_a_second(self):
+        self.assertEqual(term.STOP_CHECK_SLICE_S, 0.1)
+
+    def test_a_child_that_ends_is_waited_for_in_slices_and_its_code_returned(self):
+        child = SlicedChild(ends_in=3)
+        self.assertEqual(term.wait_for_exit(child, now_ns=child.now_ns), 3)
+        self.assertEqual(child.waits, [0.1, 0.1, 0.1])
+
+    def test_the_last_slice_ends_at_the_timeout_and_the_timeout_named_is_the_whole_one(self):
+        child = SlicedChild(ends_in=None)
+        with self.assertRaises(subprocess.TimeoutExpired) as raised:
+            term.wait_for_exit(child, 0.25, now_ns=child.now_ns)
+        self.assertEqual(child.waits, [0.1, 0.1, 0.05])
+        self.assertEqual((raised.exception.cmd, raised.exception.timeout), (["planted"], 0.25))
+
+    def test_a_child_that_ends_in_the_last_slice_is_not_a_timeout(self):
+        child = SlicedChild(ends_in=2)
+        self.assertEqual(term.wait_for_exit(child, 0.15, now_ns=child.now_ns), 3)
+        self.assertEqual(child.waits, [0.1, 0.05])
+
+    def test_a_child_that_has_ended_is_returned_on_the_first_wait(self):
+        child = SlicedChild(ends_in=1, code=0)
+        self.assertEqual(term.wait_for_exit(child, 600, now_ns=child.now_ns), 0)
+        self.assertEqual(child.waits, [0.1])
 
 
 if __name__ == "__main__":

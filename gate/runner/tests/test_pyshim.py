@@ -44,16 +44,26 @@ class Shim(support.GateTest):
 
     def test_a_stopped_module_runs_its_cleanups_and_starts_no_later_test(self):
         # review BA1, break-it QB4: TERM ends the test where it is, its cleanups run, and no later test starts.
+        self.check_a_stopped_module_runs_its_cleanups("")
+
+    def test_a_stopped_module_whose_term_a_thread_takes_still_runs_its_cleanups(self):
+        # The race a wait in pause() loses: a TERM the C-level handler takes just before pause() leaves it asleep and
+        # the shim's handler never run. Forced, not left to timing: a thread of the module takes every TERM.
+        self.check_a_stopped_module_runs_its_cleanups(support.thread_taking_signal_code("SIGTERM"))
+
+    def check_a_stopped_module_runs_its_cleanups(self, prelude: str) -> None:
         w = self.witness("start")
         cleaned, later = os.path.join(self.root, "cleaned"), os.path.join(self.root, "later")
         body = (
-            "import os\nimport signal\n"
+            "import os\n"
+            + prelude
+            + support.SIGNAL_HANDLER_WAIT_CODE
             + HEAD
             + (
                 "    def test_a_holds(self):\n"
                 f"        self.addCleanup(lambda: open({cleaned!r}, 'w').close())\n"
                 f"        os.write(os.open({w.path!r}, os.O_WRONLY), b's')\n"
-                "        signal.pause()\n"
+                "        wait_for_signal_handlers()\n"
                 "\n"
                 "    def test_b_later(self):\n"
                 f"        open({later!r}, 'w').close()\n"

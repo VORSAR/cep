@@ -77,6 +77,34 @@ def run_tool(argv: list[str], cwd: str, env: dict[str, str] | None = None) -> tu
         return code, out.read(), err.read()
 
 
+# Child code, run at module level before anything can send the signal, that defines `wait_for_signal_handlers()`: a
+# wait for ever that never sleeps through a Python-level signal handler. signal.pause() can: CPython runs a handler
+# only at a bytecode boundary of the main thread, so a signal its C-level handler takes after the last such check and
+# before pause() (or on another thread) leaves pause() asleep and the handler never run. The C-level handler writes a
+# byte to the wakeup pipe wherever it takes the signal, so this read returns and the handler runs before the next one.
+SIGNAL_HANDLER_WAIT_CODE = (
+    "import os, signal\n"
+    "signal_wakeup_read, signal_wakeup_write = os.pipe()\n"
+    "os.set_blocking(signal_wakeup_write, False)\n"
+    "signal.set_wakeup_fd(signal_wakeup_write)\n"
+    "def wait_for_signal_handlers():\n"
+    "    while True:\n"
+    "        os.read(signal_wakeup_read, 1)\n"
+)
+
+
+def thread_taking_signal_code(signal_name: str) -> str:
+    """Child code that forces the race SIGNAL_HANDLER_WAIT_CODE closes, not left to timing: a thread takes every
+    `signal_name` the process gets (the main thread blocks it), so a wait for its delivery to the main thread never
+    ends, and the handler runs only if the main thread's wait wakes for a signal handled elsewhere."""
+    return (
+        "import os, signal, threading\n"
+        "taker_hold, _ = os.pipe()\n"
+        f"threading.Thread(target=os.read, args=(taker_hold, 1), daemon=True).start()  # {signal_name} taken here\n"
+        f"signal.pthread_sigmask(signal.SIG_BLOCK, {{signal.{signal_name}}})\n"
+    )
+
+
 def release(path: str) -> None:
     """Let a row held on `wait PATH` go. Opening needs a reader, so this also witnesses that the row is holding."""
 

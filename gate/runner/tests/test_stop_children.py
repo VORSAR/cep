@@ -51,14 +51,19 @@ class StopTest(support.GateTest):
             self.fail(f"the program did not exit within {wait.DEFAULT_CAP_S}s; its output:\n{self.output()}")
 
     def child(self, witness: str, on_term: str = "pass") -> str:
-        """A child's code: write the pid, hold the witness, wait for ever; on TERM run `on_term`, then exit."""
-        return (
+        """A child's code: write the pid, hold the witness, wait for ever; on TERM run `on_term`, then exit.
+
+        It waits on the signal wakeup pipe (support.SIGNAL_HANDLER_WAIT_CODE), never in pause(): pause() returns only
+        when a signal is delivered during it, so a TERM handled at the C level just before it (or by another thread)
+        leaves it asleep with the handler never run.
+        """
+        return support.SIGNAL_HANDLER_WAIT_CODE + (
             "import os, signal\n"
             f"def stop(s, f):\n    {on_term}\n    os._exit(0)\n"
             "signal.signal(signal.SIGTERM, stop)\n"
             f"open({self.pidfile!r}, 'w').write(str(os.getpid()))\n"
             f"os.write(os.open({witness!r}, os.O_WRONLY), b's')\n"
-            "while True:\n    signal.pause()\n"
+            "wait_for_signal_handlers()\n"
         )
 
     def kill_child(self) -> None:
@@ -85,6 +90,40 @@ class StopTest(support.GateTest):
         except wait.WaitTimeout:
             self.fail(f"the child started in its own session is still running {CAP_S}s after its parent was stopped")
         self.proven_gone()
+
+
+class Child(StopTest):
+    def test_a_term_handled_outside_its_wait_still_runs_its_term_action(self):
+        # The stress row's 19/20 (nightly 46740867390, run 6): a TERM whose C-level handling lands after the child's
+        # last check for pending handlers and before its wait begins leaves a wait for a delivery (pause()) asleep,
+        # its handler never run, so run_process's KILL lands after the grace. Forced here, not left to timing: a
+        # thread of the child takes every TERM, so the main thread's wait never sees one delivered.
+        w = self.witness("start")
+        termed = os.path.join(self.root, "termed")
+        path = os.path.join(self.root, "child.py")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(
+                support.thread_taking_signal_code("SIGTERM")
+                + self.child(w.path, on_term=f"open({termed!r}, 'w').close()")
+            )
+        with open(os.path.join(self.root, "child.out"), "wb") as out:
+            proc = subprocess.Popen(
+                [sys.executable, "-I", "-B", path],
+                cwd=self.root,
+                env=support.base_env(),
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+            )
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        w.started(1)
+        proc.send_signal(signal.SIGTERM)
+        try:
+            wait.until("the child to run its TERM action", lambda: os.path.exists(termed), cap_s=CAP_S)
+        except wait.WaitTimeout:
+            self.fail(f"the child's TERM action never ran {CAP_S}s after the TERM: its wait missed the handler")
+        self.assertGone(w)
 
 
 class DriverRunProcess(StopTest):
@@ -135,6 +174,78 @@ class DriverRunProcess(StopTest):
         self.assertNotEqual(self.exit_code(proc), 0)
         self.assertGone(w)
         self.assertTrue(os.path.exists(termed), "the nested group was killed without the TERM that lets it clean up")
+
+    def test_a_driver_whose_term_is_handled_outside_its_wait_still_passes_it_on(self):
+        # CPython runs a Python handler only when the main thread next checks for one: a TERM handled at the C level
+        # just before run_process's wait, one long poll of up to cap_s, left the driver asleep until its nested gate
+        # ended, so the runner's KILL came first and the nested gate, in a session of its own, ran on (review BA1).
+        # Forced here, not left to timing: a thread of the driver takes every TERM, so its main thread's wait never
+        # sees one delivered. The child unblocks TERM first: it inherits the blocked mask of the thread that forks it.
+        w = self.witness("start")
+        termed = os.path.join(self.root, "termed")
+        unblock = "import signal\nsignal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})\n"
+        child = unblock + self.child(w.path, on_term=f"open({termed!r}, 'w').close()")
+        proc = self.program(
+            "import threading\n"
+            "from gate import term\n"
+            "from gate.proofs.drivers import support\n"
+            "term.install()\n"
+            "hold, _ = os.pipe()\n"
+            "threading.Thread(target=os.read, args=(hold, 1), daemon=True).start()  # TERM unblocked here only\n"
+            "signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})\n"
+            f"support.run_process([sys.executable, '-I', '-c', {child!r}], cwd=ROOT, env=dict(os.environ),\n"
+            "                     out=os.path.join(ROOT, 'c.out'), err=os.path.join(ROOT, 'c.err'), cap_s=600)\n"
+        )
+        w.started(1)
+        proc.send_signal(signal.SIGTERM)
+        try:
+            wait.until("the driver to pass the TERM on to its child", lambda: os.path.exists(termed), cap_s=CAP_S)
+        except wait.WaitTimeout:
+            self.fail(f"the driver had not passed the TERM on {CAP_S}s after its stop: its wait slept through it")
+        self.assertNotEqual(self.exit_code(proc), 0)
+        self.assertGone(w)
+
+
+class RowModules(StopTest):
+    def test_a_row_whose_term_is_handled_outside_its_wait_starts_no_further_module(self):
+        # run_modules waits for its pool's modules in the main thread. Asleep there with its stop pending, a row went on
+        # starting modules the runner's TERM never reached, so its KILL cut them short with no cleanup: a proofs
+        # driver's nested gate, in a session of its own, ran on. Forced here: a thread of the row takes every TERM.
+        w = self.witness("start")
+        got, started = os.path.join(self.root, "got"), os.path.join(self.root, "started")
+        stand_in = self.script(
+            "python",
+            os.path.join(self.root, "bin"),
+            "import os, signal, sys\n"
+            "signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})\n"
+            f"open({started!r}, 'a').write(sys.argv[-2] + '\\n')\n"
+            "if sys.argv[-2].endswith('first'):\n"
+            f"    open({self.pidfile!r}, 'w').write(str(os.getpid()))\n"
+            f"    os.write(os.open({w.path!r}, os.O_WRONLY), b's')\n"
+            "    os.read(os.pipe()[0], 1)  # held until the test kills it\n",
+        )
+        proc = self.program(
+            "import threading\n"
+            "from gate import term\n"
+            "from gate.runner import rows\n"
+            f"term.install(lambda: open({got!r}, 'w').close())\n"
+            "hold, _ = os.pipe()\n"
+            "threading.Thread(target=os.read, args=(hold, 1), daemon=True).start()  # TERM unblocked here only\n"
+            "signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})\n"
+            "os.environ['VORSAR_CEP_WORKERS'] = '1'\n"
+            f"rows.run_modules({stand_in!r}, ['gate/x/tests/test_first.py', 'gate/x/tests/test_second.py'], ROOT)\n"
+        )
+        w.started(1)
+        proc.send_signal(signal.SIGTERM)
+        try:
+            wait.until("the row to act on its stop", lambda: os.path.exists(got), cap_s=CAP_S)
+        except wait.WaitTimeout:
+            self.fail(f"the row had not acted on its stop {CAP_S}s after it: its wait slept through it")
+        self.kill_child()  # the module in progress ends; the stop must keep the second from starting
+        self.assertNotEqual(self.exit_code(proc), 0)
+        self.assertGone(w)
+        with open(started, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "gate.x.tests.test_first\n", self.output())
 
 
 class StressHarness(StopTest):

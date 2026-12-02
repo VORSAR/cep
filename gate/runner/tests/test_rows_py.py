@@ -170,11 +170,19 @@ class Pytests(Base):
 class Wrappers(Base):
     def test_the_watchdog_reaches_a_module_the_wrapper_started(self):
         # A wrapper's children stay in its process group: in a session of their own they would outlive the row.
+        self.check_the_watchdog_reaches_a_module_the_wrapper_started("")
+
+    def test_the_watchdog_reaches_a_module_whose_term_a_thread_takes(self):
+        # Only the watchdog's timer fires here, never the grace's: the row ends only if the module ends on the TERM,
+        # by the shim's handler. A wait in pause() sleeps through a TERM taken just before it, and the row never
+        # ends. Forced, not left to timing: a thread of the module takes every TERM.
+        self.check_the_watchdog_reaches_a_module_the_wrapper_started(support.thread_taking_signal_code("SIGTERM"))
+
+    def check_the_watchdog_reaches_a_module_the_wrapper_started(self, prelude: str) -> None:
         w = self.witness("start")
-        hold = (
-            f"__import__('os').write(__import__('os').open({w.path!r}, 1), b's')\n        __import__('signal').pause()"
-        )
-        self.track("gate/x/test_a.py", GOOD.replace("self.assertTrue(True)", hold))
+        hold = f"__import__('os').write(__import__('os').open({w.path!r}, 1), b's')\n        wait_for_signal_handlers()"
+        module = prelude + support.SIGNAL_HANDLER_WAIT_CODE + GOOD.replace("self.assertTrue(True)", hold)
+        self.track("gate/x/test_a.py", module)
         h = self.start([self.row("pytests", command=wrapper("pytests"), expected_scope=TESTS, job="test")])
         w.started(1)
         self.timers.expect("watchdog:test/pytests").fire()

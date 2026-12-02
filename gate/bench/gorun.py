@@ -6,6 +6,7 @@ TERM, a grace, then KILL, and is reaped; a group left behind by a leader that ex
 interrupt of the caller kills the child's group before the stop goes on. The group's KILL is sent from a `finally`
 with SIGINT and SIGTERM held, so neither a stop after the leader exits nor a second interrupt in the grace leaves
 the group running; a stop held meanwhile is raised once the KILL is sent (owner, 2026-11-19, BK-L1, BK-L2).
+Its wait for the child is term.wait_for_exit's slices, so a stop handled just before it began is acted on within one.
 """
 
 import contextlib
@@ -96,7 +97,7 @@ def run(
                             stdout=out,
                             stderr=err,
                         )
-                    proc.wait(timeout=timeout_s)
+                    term.wait_for_exit(proc, timeout_s)  # in slices: one long wait slept through a stop
                 except subprocess.TimeoutExpired:
                     timed_out = True
                     _stop(proc, grace_s)
