@@ -120,8 +120,8 @@ func (t *Table) Name() string { return t.name }
 // Attrs is the table's columns, in declaration order; the caller MUST NOT change them.
 func (t *Table) Attrs() []event.Attr { return t.attrs }
 
-// Snapshot is the current Version: never nil, one atomic load, no allocation.
-func (t *Table) Snapshot() *Version { return t.cur.Load() }
+// CurrentVersion is the current Version: never nil, one atomic load, no allocation.
+func (t *Table) CurrentVersion() *Version { return t.cur.Load() }
 
 // Upsert inserts or replaces rows by key, all or nothing: every row is checked before anything changes. A row
 // whose key exists replaces it; within one call a later row wins over an earlier one with the same key. The table

@@ -174,8 +174,8 @@ func TestARemovedAppsTableRowsAreReleased(t *testing.T) {
 		t.Fatalf("the tables after Remove: %v; want the Set kept with its 1 table (TableWrite's check reads it)",
 			a.app.Tables)
 	}
-	if tb := a.app.Tables.Table(0); tb.Name() != "T" || tb.Snapshot().Len() != 0 {
-		t.Errorf("table 0 after Remove: %s with %d rows; want T with 0", tb.Name(), tb.Snapshot().Len())
+	if tb := a.app.Tables.Table(0); tb.Name() != "T" || tb.CurrentVersion().Len() != 0 {
+		t.Errorf("table 0 after Remove: %s with %d rows; want T with 0", tb.Name(), tb.CurrentVersion().Len())
 	}
 }
 
@@ -183,7 +183,7 @@ func TestARemovedAppsTableRowsAreReleased(t *testing.T) {
 // no slot of the test's own frame keeps the row alive.
 func trWeakRow(t *testing.T, a *appState, k string) weak.Pointer[event.Value] {
 	t.Helper()
-	row, ok := a.app.Tables.Table(0).Snapshot().Get([]event.Value{{Kind: event.TString, Str: k}})
+	row, ok := a.app.Tables.Table(0).CurrentVersion().Get([]event.Value{{Kind: event.TString, Str: k}})
 	if !ok {
 		t.Fatalf("row %s: not stored", k)
 	}

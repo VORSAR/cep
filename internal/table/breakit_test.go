@@ -26,7 +26,7 @@ func TestBreakitObjAliasingChangesPublishedVersion(t *testing.T) {
 			tb := hosts(t)
 			meta := []byte(`{"v":1}`)
 			ok(t, write(tb, rows(row(s("a"), s("o"), null(event.TInt), event.Value{Kind: event.TObject, Obj: meta}))))
-			v := tb.Snapshot()
+			v := tb.CurrentVersion()
 			before, _ := v.Get(row(s("a")))
 			was := fmt.Sprint(before[3].Obj)
 			copy(meta, `{"v":2}`) // the caller reuses its buffer after the call returned
@@ -77,7 +77,7 @@ func TestBreakitCompositeKeysNeverCollide(t *testing.T) {
 		kept = append(kept, r)
 		stored = kept
 	}
-	v := tb.Snapshot()
+	v := tb.CurrentVersion()
 	if v.Len() != len(stored) {
 		t.Fatalf("Len = %d, the reference holds %d distinct keys", v.Len(), len(stored))
 	}
@@ -101,7 +101,7 @@ func TestBreakitHasAllocatesNothingForEveryKeyType(t *testing.T) {
 		tb := keyed(t, c.typ)
 		ok(t, tb.Upsert(rows(row(c.v, s("x")))))
 		var got bool
-		if allocs := testing.AllocsPerRun(500, func() { got = tb.Snapshot().Has(c.v) }); allocs != 0 || !got {
+		if allocs := testing.AllocsPerRun(500, func() { got = tb.CurrentVersion().Has(c.v) }); allocs != 0 || !got {
 			t.Errorf("%s: Has = %v, %v allocations per run", c.typ, got, allocs)
 		}
 	}

@@ -121,12 +121,12 @@ func mSnapshots(t *testing.T) []*table.Version {
 	t.Helper()
 	str := func(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
 	return []*table.Version{
-		mTable(t, "Hosts", event.TString, str("db1"), str("abc")).Snapshot(),
-		mTable(t, "Ports", event.TInt, event.Value{Kind: event.TInt, I: 7}, event.Value{Kind: event.TInt, I: 443}).Snapshot(),
-		mTable(t, "Scores", event.TFloat, event.Value{Kind: event.TFloat, F: 0}, event.Value{Kind: event.TFloat, F: 1.5}).Snapshot(),
-		mTable(t, "Flags", event.TBool, event.Value{Kind: event.TBool, B: true}).Snapshot(),
-		mTable(t, "Times", event.TTimestamp, event.Value{Kind: event.TTimestamp, T: 1000}).Snapshot(),
-		mTable(t, "Spans", event.TDuration, event.Value{Kind: event.TDuration, D: 60_000}).Snapshot(),
+		mTable(t, "Hosts", event.TString, str("db1"), str("abc")).CurrentVersion(),
+		mTable(t, "Ports", event.TInt, event.Value{Kind: event.TInt, I: 7}, event.Value{Kind: event.TInt, I: 443}).CurrentVersion(),
+		mTable(t, "Scores", event.TFloat, event.Value{Kind: event.TFloat, F: 0}, event.Value{Kind: event.TFloat, F: 1.5}).CurrentVersion(),
+		mTable(t, "Flags", event.TBool, event.Value{Kind: event.TBool, B: true}).CurrentVersion(),
+		mTable(t, "Times", event.TTimestamp, event.Value{Kind: event.TTimestamp, T: 1000}).CurrentVersion(),
+		mTable(t, "Spans", event.TDuration, event.Value{Kind: event.TDuration, D: 60_000}).CurrentVersion(),
 	}
 }
 
@@ -215,11 +215,11 @@ func TestMembershipOperandError(t *testing.T) {
 // pinned to a Version keeps that Version's answers for `in` and `not in` while the table moves on: when the write
 // happens inside the row's own Value call in the middle of one evaluation, and when it happens between two
 // evaluations. Each write starts while the pinned Version is the table's current one, so a table that changed its
-// current Version in place would show it. A row pinned to the new Snapshot() reads the new state.
+// current Version in place would show it. A row pinned to the new CurrentVersion() reads the new state.
 func TestMembershipSnapshot(t *testing.T) {
 	str := func(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
 	hosts := mTable(t, "Hosts", event.TString, str("a"))
-	v1 := hosts.Snapshot()
+	v1 := hosts.CurrentVersion()
 	pin := func(v *table.Version) []*table.Version {
 		snaps := mSnapshots(t)
 		snaps[0] = v
@@ -247,7 +247,7 @@ func TestMembershipSnapshot(t *testing.T) {
 		wantBool(t, either, r, false, when+": (h in Hosts) or (g not in Hosts)")
 	}
 	v1Answers(r1, "v1, before any write")
-	if hosts.Snapshot() != v1 {
+	if hosts.CurrentVersion() != v1 {
 		t.Fatal("evaluating published a Version")
 	}
 
@@ -278,7 +278,7 @@ func TestMembershipSnapshot(t *testing.T) {
 	}
 
 	// Between evaluations: pin a row to the current Version v2 (b in, a out), then write a back and remove b.
-	v2 := hosts.Snapshot()
+	v2 := hosts.CurrentVersion()
 	if v2 == v1 || !v2.Has(str("b")) || v2.Has(str("a")) {
 		t.Fatal("the table's current snapshot does not hold the mid-evaluation writes")
 	}
@@ -303,7 +303,7 @@ func TestMembershipSnapshot(t *testing.T) {
 	v1Answers(r1, "the row pinned to v1, after every write")
 
 	// The next evaluation, pinned to the table's new snapshot v3 (a and c in, b out), sees the writes.
-	v3 := hosts.Snapshot()
+	v3 := hosts.CurrentVersion()
 	if v3 == v2 || v3.Len() != 2 {
 		t.Fatalf("v3: Len %d", v3.Len())
 	}

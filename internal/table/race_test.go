@@ -106,9 +106,9 @@ func TestConcurrentWritersAndReaders(t *testing.T) {
 		go func() {
 			defer rg.Done()
 			for !done.Load() {
-				v := tb.Snapshot()
+				v := tb.CurrentVersion()
 				if v == nil {
-					errs <- "Snapshot returned nil"
+					errs <- "CurrentVersion returned nil"
 					return
 				}
 				if why := consistent(v); why != "" {
@@ -121,7 +121,7 @@ func TestConcurrentWritersAndReaders(t *testing.T) {
 				if first != nil {
 					g = first[1].I
 				}
-				_ = tb.Snapshot().Len() // let writers move on, then re-read v
+				_ = tb.CurrentVersion().Len() // let writers move on, then re-read v
 				if v.Len() != n {
 					errs <- fmt.Sprintf("a loaded Version changed: Len %d then %d", n, v.Len())
 					return
@@ -141,8 +141,8 @@ func TestConcurrentWritersAndReaders(t *testing.T) {
 	for e := range errs {
 		t.Error(e)
 	}
-	if why := consistent(tb.Snapshot()); why != "" || tb.Snapshot().Len() == 0 {
-		t.Fatalf("the final Version: %q, Len %d", why, tb.Snapshot().Len())
+	if why := consistent(tb.CurrentVersion()); why != "" || tb.CurrentVersion().Len() == 0 {
+		t.Fatalf("the final Version: %q, Len %d", why, tb.CurrentVersion().Len())
 	}
 	if seen.Load() == 0 {
 		t.Log("the readers loaded no Version while the writers ran") // not a failure: the scheduler decides

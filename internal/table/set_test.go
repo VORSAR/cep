@@ -46,7 +46,7 @@ func TestSetSnapshotReuseAndRenewal(t *testing.T) {
 	if s1 == nil || s1.Len() != 2 {
 		t.Fatalf("Snapshot: %v, want 2 tables", s1)
 	}
-	if s1.Table(0) != t0.Snapshot() || s1.Table(1) != t1.Snapshot() {
+	if s1.Table(0) != t0.CurrentVersion() || s1.Table(1) != t1.CurrentVersion() {
 		t.Fatal("Snapshot's Versions are not the tables' current ones")
 	}
 	if s2 := set.Snapshot(); s2 != s1 {
@@ -59,7 +59,7 @@ func TestSetSnapshotReuseAndRenewal(t *testing.T) {
 	if s := set.Snapshot(); s != s1 {
 		t.Fatal("Snapshot after a refused write: want the same pointer")
 	}
-	old1 := t1.Snapshot()
+	old1 := t1.CurrentVersion()
 	if err := t1.Upsert(keyRow("x")); err != nil {
 		t.Fatalf("Upsert: %v", err)
 	}
@@ -67,7 +67,7 @@ func TestSetSnapshotReuseAndRenewal(t *testing.T) {
 	if s3 == s1 {
 		t.Fatal("Snapshot after T1 published a write: want a new pointer")
 	}
-	if s3.Table(1) != t1.Snapshot() || s3.Table(1) == old1 || s3.Table(0) != s1.Table(0) {
+	if s3.Table(1) != t1.CurrentVersion() || s3.Table(1) == old1 || s3.Table(0) != s1.Table(0) {
 		t.Error("new Snapshot: want T1's new Version and T0's unchanged one")
 	}
 	// s1 is immutable: it still reads T1 as it was.
@@ -85,7 +85,7 @@ func TestSetSnapshotReuseAndRenewal(t *testing.T) {
 		t.Fatal(err)
 	}
 	s5 := set.Snapshot()
-	if s5 == s3 || s5.Table(0) != t0.Snapshot() || s5.Table(1) != s3.Table(1) {
+	if s5 == s3 || s5.Table(0) != t0.CurrentVersion() || s5.Table(1) != s3.Table(1) {
 		t.Error("after T0's write: want a new Snapshot with T0's new Version and T1's kept")
 	}
 	if err := t1.Delete(keyRow("x")); err != nil {

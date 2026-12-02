@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "commit": "refactor(table): Table.Snapshot -> CurrentVersion (G6-34)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/table",
+      "object": "Table.Snapshot",
+      "to": "CurrentVersion"
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/table/race_test.go",
+      "line": 111,
+      "from": "\"Snapshot returned nil\"",
+      "to": "\"CurrentVersion returned nil\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 135,
+      "from": "\"a new table's Snapshot is %v, want an empty Version\"",
+      "to": "\"a new table's CurrentVersion is %v, want an empty Version\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 498,
+      "from": "\"a failed write changed Snapshot()\"",
+      "to": "\"a failed write changed CurrentVersion()\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 612,
+      "from": "\"Snapshot\"",
+      "to": "\"CurrentVersion\""
+    }
+  ],
+  "kept": [
+    {
+      "file": "internal/table/breakit2_test.go",
+      "line": 49,
+      "index": 0,
+      "text": "\"a steady-state Snapshot allocates %v\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 47,
+      "index": 0,
+      "text": "\"Snapshot: %v, want 2 tables\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 50,
+      "index": 0,
+      "text": "\"Snapshot's Versions are not the tables' current ones\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 53,
+      "index": 0,
+      "text": "\"Snapshot with no write since the last: want the same pointer\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 60,
+      "index": 0,
+      "text": "\"Snapshot after a refused write: want the same pointer\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 68,
+      "index": 0,
+      "text": "\"Snapshot after T1 published a write: want a new pointer\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 71,
+      "index": 0,
+      "text": "\"new Snapshot: want T1's new Version and T0's unchanged one\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 75,
+      "index": 0,
+      "text": "\"the earlier Snapshot changed after a later write\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 78,
+      "index": 0,
+      "text": "\"the new Snapshot does not see the write\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 81,
+      "index": 0,
+      "text": "\"Snapshot after no further write: want the same pointer as the last\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 89,
+      "index": 0,
+      "text": "\"after T0's write: want a new Snapshot with T0's new Version and T1's kept\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 95,
+      "index": 0,
+      "text": "\"after T1's delete: want a new Snapshot without x\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 109,
+      "index": 0,
+      "text": "\"Snapshot with nothing changed: %v allocations, want 0\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 125,
+      "index": 0,
+      "text": "\"Snapshot.Table(%d) of 1 table: want a panic\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 133,
+      "index": 0,
+      "text": "\"an empty Set: want a non-nil Snapshot of 0 tables\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 159,
+      "index": 0,
+      "text": "\"T0's row k1 after Release: held; want freed (no Snapshot taken before Release is held)\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 204,
+      "index": 0,
+      "text": "\"Snapshot after Release: the earlier pointer; want a new one\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 213,
+      "index": 0,
+      "text": "\"the Snapshot taken before Release: %d rows in table %d; want %d\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 218,
+      "index": 0,
+      "text": "\"the Snapshot taken before Release: table %d Get(%s) = %v, %v; want the row %s\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-133",
+      "field": "find",
+      "index": 0,
+      "context": "\ts.last = &Snapshot{versions: versions}\n\treturn s.last\n}\n"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-133",
+      "field": "replace",
+      "index": 0,
+      "context": "\ts.last = &Snapshot{versions: versions}\n\tif plantOld == nil"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-133",
+      "field": "replace",
+      "index": 1,
+      "context": "d\n\t}\n\treturn s.last\n}\n\nvar (\n\tplantOld *Snapshot\n\tplantN   int\n)\n"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-133",
+      "field": "guards",
+      "index": 0,
+      "context": "G2-133 K2a: every second fresh Set.Snapshot returns the first snapshot ever taken"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "PR3A-2-P3",
+      "field": "guards",
+      "index": 0,
+      "context": "the Set keeps its cached Snapshot: it alone holds every row"
+    }
+  ],
+  "checked": [
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-12-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-record.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-tables-release.md",
+    "docs/sprints/s3-1-2-design.md"
+  ]
+}
