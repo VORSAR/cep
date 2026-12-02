@@ -99,9 +99,9 @@ func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewReader: %v", err)
 	}
-	d, err := playback.NewPlanDriver(p, out)
+	d, err := playback.NewDriverWithOutputs(p, out)
 	if err != nil {
-		t.Fatalf("NewPlanDriver: %v", err)
+		t.Fatalf("NewDriverWithOutputs: %v", err)
 	}
 	if err := playback.Replay(rd, d, func(*playback.Step) error { return nil }); err != nil {
 		t.Fatalf("Replay: %v", err)

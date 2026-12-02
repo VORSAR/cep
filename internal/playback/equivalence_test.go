@@ -2,7 +2,7 @@ package playback_test
 
 // S3.2b's exit 1 (design note docs/sprints/s3-2b-1-design.md v1, §5, with the architecture review's changes): the
 // same recording run live (runtime.Start, N shards, Config.Now popping the recording's arrival stamps, TickEvery 0)
-// and in replay (NewPlanDriver; and runtime.Sync directly, for the counters the driver does not expose) gives, per
+// and in replay (NewDriverWithOutputs; and runtime.Sync directly, for the counters the driver does not expose) gives, per
 // rule and key, the identical output sequence, and equal stream-late, construct-late, suppressed, purged, errored
 // and key-error counts. The construct-late count is compared but not exercised: no seed drops an event
 // construct-late, and TestLiveEqualsReplay's coverage guard does not ask for one. Each rule has its own derived
@@ -308,7 +308,7 @@ func eqSync(t testing.TB, p *plan.App, recs []playback.Record) *eqResult {
 	return res
 }
 
-// eqDriver replays log through NewPlanDriver: the outputs and the stream-late steps per stream.
+// eqDriver replays log through NewDriverWithOutputs: the outputs and the stream-late steps per stream.
 func eqDriver(t testing.TB, p *plan.App, log string) *eqResult {
 	t.Helper()
 	res := &eqResult{out: map[string][]string{}, streamLate: make([]int64, len(p.Streams))}
@@ -371,7 +371,7 @@ func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) 
 		return "live vs Sync: " + d, log
 	}
 	if d := eqDiff(live, eqDriver(t, eqPlan(t, plant), log), false); d != "" {
-		return "live vs NewPlanDriver: " + d, log
+		return "live vs NewDriverWithOutputs: " + d, log
 	}
 	return "", log
 }

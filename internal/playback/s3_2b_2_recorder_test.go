@@ -2,7 +2,7 @@ package playback_test
 
 // S3.2b-2's exits 4 and 11 (design note docs/sprints/s3-2b-2-design.md v1, §4, §6, §7, §10 MUST 6, 8, 9, 10, §11):
 // `time arrival` stamping in the live intake, and the recorder — a live run recorded through playback.NewRecorder
-// and replayed through NewPlanDriver gives the same outputs byte for byte (AppendEvent form) and the same counters.
+// and replayed through NewDriverWithOutputs gives the same outputs byte for byte (AppendEvent form) and the same counters.
 // Owner, S3.2b-2's plan check: Q1 "a recording keeps a rejected live event as a 'rejected' line ... replay counts it
 // and skips it, so replaying a recording gives the live run's alerts and its error counts"; Q2 "when the recording
 // cannot be written, detection goes on. The recording stops at the failure; the engine counts the failure". On the
@@ -119,7 +119,7 @@ func (w *rcRec) text() string {
 }
 
 // TestArrivalRecordingReplaysByteForByte is exit 4's second half: the arrival run recorded through
-// playback.NewRecorder and replayed through NewPlanDriver gives the live outputs byte for byte (one shard, one sink:
+// playback.NewRecorder and replayed through NewDriverWithOutputs gives the live outputs byte for byte (one shard, one sink:
 // one order), a typed Send and a SendPayload alike; a `time arrival` event's line carries its stamp as ts (S3.2a-1's
 // D2). The recording's Records count equals its lines.
 func TestArrivalRecordingReplaysByteForByte(t *testing.T) {

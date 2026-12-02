@@ -57,7 +57,7 @@ func runBlock(p *plan.App, x *plan.Expect) (res BlockResult, err error) {
 	}()
 	sub := &plan.App{Streams: p.Streams, Tables: p.Tables, Rules: []plan.Rule{rule}}
 	var outs []event.Event
-	d, err := NewPlanDriver(sub, func(e event.Event) { outs = append(outs, e) })
+	d, err := NewDriverWithOutputs(sub, func(e event.Event) { outs = append(outs, e) })
 	if err != nil {
 		return BlockResult{}, fault("%w", inPlayback{err})
 	}

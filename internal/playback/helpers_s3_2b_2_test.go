@@ -3,7 +3,7 @@ package playback_test
 // The shared harness of S3.2b-2's acceptance tests (design note docs/sprints/s3-2b-2-design.md v1, §11), written
 // against the stub (eba78a9) before the build. A program's text goes parse → validate.Check → plan.Build (pbBuild),
 // then runs live (runtime.Start with a fake Config.Now and a sink on every derived stream, fed through Send and
-// SendPayload) or replayed (a log through NewPlanDriver). Each output is rendered in its AppendEvent form, so two
+// SendPayload) or replayed (a log through NewDriverWithOutputs). Each output is rendered in its AppendEvent form, so two
 // runs compare byte for byte. Multi-part keys are written only as program text: plan.Rule's and partition's key
 // fields change at the build (the brief), so no test here builds them by hand. Prefix: q2.
 
@@ -152,13 +152,13 @@ func (l *q2Live) finish() *q2Run {
 	return out
 }
 
-// q2Replay replays log through NewPlanDriver (End included): its outputs, and the driver's counters.
+// q2Replay replays log through NewDriverWithOutputs (End included): its outputs, and the driver's counters.
 func q2Replay(t testing.TB, p *plan.App, log string) *q2Run {
 	t.Helper()
 	res := &q2Run{outs: map[int][]string{}}
-	d, err := playback.NewPlanDriver(p, func(e event.Event) { res.outs[e.StreamID] = append(res.outs[e.StreamID], q2Render(t, p, e)) })
+	d, err := playback.NewDriverWithOutputs(p, func(e event.Event) { res.outs[e.StreamID] = append(res.outs[e.StreamID], q2Render(t, p, e)) })
 	if err != nil {
-		t.Fatalf("NewPlanDriver: %v", err)
+		t.Fatalf("NewDriverWithOutputs: %v", err)
 	}
 	r := ldReader(t, pbApp(p), log)
 	for {

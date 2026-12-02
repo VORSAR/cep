@@ -123,7 +123,7 @@ func TestDivergeNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput(t *testin
 	}
 }
 
-// TestASandboxFaultKeepsTheDriversErrorInTheChain: runBlock's fault for a sandbox NewPlanDriver refuses drops the
+// TestASandboxFaultKeepsTheDriversErrorInTheChain: runBlock's fault for a sandbox NewDriverWithOutputs refuses drops the
 // driver's own "playback: " from its text, and the driver's error stays in the chain (inPlayback), so errors.Is and
 // errors.As still reach it.
 func TestASandboxFaultKeepsTheDriversErrorInTheChain(t *testing.T) {

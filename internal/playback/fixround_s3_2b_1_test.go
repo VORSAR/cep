@@ -34,12 +34,12 @@ func TestOnArrivalKeysPurgeAtDrainAndEnd(t *testing.T) {
 	}
 }
 
-// pbDriver is a NewPlanDriver for p whose outputs are dropped.
+// pbDriver is a NewDriverWithOutputs for p whose outputs are dropped.
 func pbDriver(t testing.TB, p *plan.App) *playback.Driver {
 	t.Helper()
-	d, err := playback.NewPlanDriver(p, func(event.Event) {})
+	d, err := playback.NewDriverWithOutputs(p, func(event.Event) {})
 	if err != nil {
-		t.Fatalf("NewPlanDriver: %v", err)
+		t.Fatalf("NewDriverWithOutputs: %v", err)
 	}
 	return d
 }
