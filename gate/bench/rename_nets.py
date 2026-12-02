@@ -23,10 +23,12 @@ GO_NET_REFUSAL = "net {net}: a Go net under a Python map; the Go proof judges it
 MUTANT_REFUSAL = (
     "net {net}: the mutant does not parse at {side}; prove it by nets-anchors and list it for the reviewers"
 )
+# One refusal line of the rename compare of two mutants that parse, under the net's id.
+MUTANT_COMPARE_REFUSAL = "net {net}: the mutant compare refused: {line}"
 
 # Tie 2 (DQ-10): the rename compare of a net's before and after mutants (the files its mutation names, mutated, by
-# path at each side) → (the difference, or ""; the exit-2 refusal, or "").
-type MutantComparer = Callable[[str, dict[str, str], dict[str, str]], tuple[str, str]]
+# path at each side) → (the difference, or ""; the exit-2 refusals, one line each, or none).
+type MutantComparer = Callable[[str, dict[str, str], dict[str, str]], tuple[str, list[str]]]
 
 # Tie 2's core, passed in by renamecheck (its compare_mutant_sides) so that no rule module imports it: the rename
 # compare of two sides under the map, the leftover scan off; (before, after, map, changed paths) → (the refusals,
@@ -267,9 +269,9 @@ def compare_rule_n(
     if refused := [message for message in refused if message]:
         return [], refused
     for pair in rule.pairs:
-        pair_differ, refusal = rule.compare_pair(pair, mutants)
+        pair_differ, pair_refused = rule.compare_pair(pair, mutants)
         differ += pair_differ
-        refused += [refusal] if refusal else []
+        refused += pair_refused
     if refused:
         return [], refused
     return differ, []
@@ -371,7 +373,7 @@ class _NetsRule:
         pair.edited.add(edit.field)
         return ""
 
-    def compare_pair(self, pair: NetPair, mutants: MutantComparer) -> tuple[list[str], str]:
+    def compare_pair(self, pair: NetPair, mutants: MutantComparer) -> tuple[list[str], list[str]]:
         """One net's fields, then for a changed mutation its reanchored mark and the ties."""
         prefix = f"net {pair.id}: "
         differ: list[str] = []
@@ -383,17 +385,17 @@ class _NetsRule:
             else:
                 differ += _exact_value(prefix + key, pair.before, pair.after, key)
         if differ:
-            return differ, ""
+            return differ, []
         before, after = _value_json(pair.before, "reanchored"), _value_json(pair.after, "reanchored")
         if before != after and (before != "absent" or after != "true"):
-            return [f"{prefix}reanchored: {before} → {after}, want {before}"], ""
+            return [f"{prefix}reanchored: {before} → {after}, want {before}"], []
         if not pair.is_mutation_changed():
-            return [], ""
+            return [], []
         if after != "true":
-            return [prefix + "a mutation field changed and reanchored is not set"], ""
+            return [prefix + "a mutation field changed and reanchored is not set"], []
         return self._compare_ties(pair, mutants)
 
-    def _compare_ties(self, pair: NetPair, mutants: MutantComparer) -> tuple[list[str], str]:
+    def _compare_ties(self, pair: NetPair, mutants: MutantComparer) -> tuple[list[str], list[str]]:
         """DA-9's hunk rule and the ties 1 and 2 for one net whose mutation changed."""
         prefix = f"net {pair.id}: "
         differ = self._hunk_header_differences(pair)
@@ -402,13 +404,13 @@ class _NetsRule:
         whys = self._anchor_differences(pair) or [why for why in (before_why, after_why) if why]
         differ += [f"{prefix}the anchor is not the renamed source ({why})" for why in whys]
         if differ:
-            return differ, ""
-        difference, refusal = mutants(pair.id, before_mutant, after_mutant)
-        if refusal:
-            return [], refusal
+            return differ, []
+        difference, refused = mutants(pair.id, before_mutant, after_mutant)
+        if refused:
+            return [], refused
         if difference:
-            return [f"{prefix}the after mutant is not the before mutant renamed ({difference})"], ""
-        return [], ""
+            return [f"{prefix}the after mutant is not the before mutant renamed ({difference})"], []
+        return [], []
 
     def _hunk_header_differences(self, pair: NetPair) -> list[str]:
         """DA-9's hunk rule: a header's counts change exactly as the source changes the old block's."""
@@ -516,24 +518,27 @@ def python_mutants(
 ) -> MutantComparer:
     """Tie 2 for a Python map (§3.8, DQ-10): each side's mutant laid over that side's Python files, then renamecheck's
     compare on the two with the same map (the leftover scan left to the commit's own compare: the mutant sides hold
-    Python files only); a Go net is the Go proof's, a mutant that does not parse is refused."""
+    Python files only); a Go net is the Go proof's, a mutant that does not parse is refused, and a refused compare
+    of two mutants that parse is refused with each of its own lines under the net's id."""
 
-    def compare_mutants(net_id: str, before_mutant: dict[str, str], after_mutant: dict[str, str]) -> tuple[str, str]:
+    def compare_mutants(
+        net_id: str, before_mutant: dict[str, str], after_mutant: dict[str, str]
+    ) -> tuple[str, list[str]]:
         if any(path.endswith(".go") for path in (*before_mutant, *after_mutant)):
-            return "", GO_NET_REFUSAL.format(net=net_id)
+            return "", [GO_NET_REFUSAL.format(net=net_id)]
         for side, mutant in (("before", before_mutant), ("after", after_mutant)):
             for path in sorted(mutant):
                 try:
                     ast.parse(mutant[path], filename=path)
                 except SyntaxError, ValueError:
-                    return "", MUTANT_REFUSAL.format(net=net_id, side=side)
+                    return "", [MUTANT_REFUSAL.format(net=net_id, side=side)]
         before = {**before_files, **before_mutant}
         after = {**after_files, **after_mutant}
         changed = frozenset(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
         refused, differ = compare_python(before, after, rmap, changed)
         if refused:
-            return "", MUTANT_REFUSAL.format(net=net_id, side="before and after")
-        return "; ".join(differ), ""
+            return "", [MUTANT_COMPARE_REFUSAL.format(net=net_id, line=line) for line in refused]
+        return "; ".join(differ), []
 
     return compare_mutants
 
