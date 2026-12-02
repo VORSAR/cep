@@ -163,6 +163,7 @@
 | 2026-12-02 | [S1.1c-12's W2 review and fix round](#owner-decisions-2026-12-02--s11c-12s-w2-review-and-fix-round) |
 | 2026-12-02 | [the recorder's wait at a full queue](#owner-decisions-2026-12-02--the-recorders-wait-at-a-full-queue) |
 | 2026-12-02 | [the proof fixes before W3](#owner-decisions-2026-12-02--the-proof-fixes-before-w3) |
+| 2026-12-02 | [W3 starts; the plan kept](#owner-decisions-2026-12-02--w3-starts-the-plan-kept) |
 
 ## The decisions
 
@@ -1928,3 +1929,11 @@ Three answers while the proof fixes were built, all as recommended (the fixes th
 2. **It also refuses `created by <frame>`**, the stack's line for a goroutine's creator, which prints no `(`.
    - Rejected: leaving it to S1.1c-15.
 3. **The proof-fix PR is pushed and opened once its commits pass locally; CI runs T4.**
+
+### Owner decisions, 2026-12-02 — W3 starts; the plan kept
+
+Two answers after a review of the code's quality the owner asked for (the coordinator's view: the engine's code is sound and well tested; the risks are comments that tell the project's history instead of the code, a toolset larger than the engine, and polish ahead of the pattern engine).
+
+1. **The plan stands: W3 now, then S1.1c-13 whole, then S4.1** (the owner: "lets stick to the plan as of now. start W3").
+   - Rejected: taking only S1.1c-13's test-placement parts (the public-API scenario package, the naming check) before S4.1 and its bulk renames after S4.2 (the coordinator's recommendation).
+2. **Later, when the owner places them: a smaller toolset, and comments that describe the code itself, not dates, sprints or reviews** (the owner: "eventually I want to trim down on tooling and improve the code comments (so that it talks naturally about the code it self not about dates/time/sprints"). Both are in the [backlog](../product/backlog.md) with the measurements at main 99f282e5.
