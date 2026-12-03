@@ -311,13 +311,17 @@ class RaceStressBudget(unittest.TestCase):
                 )
 
     def test_the_pytests_watchdog_is_at_least_3_x_its_slowest_macos_nightly_run(self):
-        row = self.real_row("pytests")
-        self.assertIn("nightly", row.tiers)  # witness: the row runs in the nightly test job, on macOS
-        self.assertGreaterEqual(
-            row.timeout_s,
-            3 * SLOWEST_MACOS_PYTESTS_S,
-            f"pytests: timeout_s {row.timeout_s} < 3 x slowest macOS nightly {SLOWEST_MACOS_PYTESTS_S} s",
-        )
+        # Each row that runs part of the gate's test modules keeps the watchdog measured for all of them in one row.
+        for row_id in ("pytests", "pytests-bench"):
+            with self.subTest(row=row_id):
+                row = self.real_row(row_id)
+                self.assertIn("gate/runner/rows/pytests.py", row.command)
+                self.assertIn("nightly", row.tiers)  # witness: the row runs at night, on macOS
+                self.assertGreaterEqual(
+                    row.timeout_s,
+                    3 * SLOWEST_MACOS_PYTESTS_S,
+                    f"{row_id}: timeout_s {row.timeout_s} < 3 x slowest macOS nightly {SLOWEST_MACOS_PYTESTS_S} s",
+                )
 
     def test_a_race_stress_row_naming_two_packages_is_refused(self):
         row = types.SimpleNamespace(

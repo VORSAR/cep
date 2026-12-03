@@ -1,22 +1,57 @@
 """The real pytests and pyfloor wrappers (design note §5; plan check C10; design-QA counter-example 14)."""
 
+import dataclasses
+import json
 import os
 import shutil
 import signal
 import sys
+import unittest
 from unittest import mock
 
-from gate.runner import rows
+from gate.runner import registry, rows
 from gate.runner.tests import support
 
 ROWS = os.path.join(support.GATE, "runner", "rows")
 GOOD = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(True)\n"
 SKIP = "import unittest\n\n\n@unittest.skip('x')\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n"
 TESTS = ("git", ":(glob)gate/**/test_*.py", ":(glob,exclude)gate/proofs/**")
+REGISTRY = "gate/registry.json"
+# How the registry names the pytests wrapper: the argument that marks a row as one that runs test modules.
+REGISTERED_COMMAND = ("python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/pytests.py", "{files}")
+Y_TESTS = ("git", ":(glob)gate/y/**/test_*.py")
+NOT_Y_TESTS = (*TESTS, ":(glob,exclude)gate/y/**")
 
 
 def wrapper(name):
     return (sys.executable, "-I", "-B", "-X", "utf8", os.path.join(ROWS, f"{name}.py"), "{files}")
+
+
+def registered(row_id, expected_scope, command=REGISTERED_COMMAND):
+    """One row of a world's gate/registry.json, in the shape `registry.load` reads."""
+    fields = {"id": row_id, "job": row_id, "tiers": ["T2"], "blocking": True, "timeout_s": 60, "needs": []}
+    fields.update(scope=["tools"], expected_scope=list(expected_scope), min_wants=0, lands_in="S1.1a-1")
+    return {**fields, "exclusive": False, "command": list(command)}
+
+
+def wrapper_rows(registered_rows):
+    """The rows whose command runs the pytests wrapper, in registry order."""
+    return [row for row in registered_rows if REGISTERED_COMMAND[5] in row.command]
+
+
+def uneven(registered_rows):
+    """One line for each row running the pytests wrapper that is not blocking, or whose tiers are not the first such
+    row's: at such a tier, or on such a verdict, part of the test modules would not count."""
+    found = []
+    together = wrapper_rows(registered_rows)
+    for row in together:
+        if not row.blocking:
+            found.append(f"{row.id}: not blocking")
+        if set(row.tiers) != set(together[0].tiers):
+            found.append(
+                f"{row.id}: tiers {', '.join(row.tiers)}, but {together[0].id} runs at {', '.join(together[0].tiers)}"
+            )
+    return found
 
 
 class Base(support.GateTest):
@@ -25,9 +60,14 @@ class Base(support.GateTest):
         self.toolchain.dirs = [os.path.dirname(sys.executable), support.tool_bin("python-floor")]
         self.track("gate/__init__.py", "")
         self.track("gate/x/__init__.py", "")
+        self.register(registered("pytests", TESTS))
 
-    def pytests(self):
-        self.run_rows([self.row("pytests", command=wrapper("pytests"), expected_scope=TESTS, job="test")])
+    def register(self, *rows):
+        """The world's tracked gate/registry.json: the rows the pytests wrapper reads the other rows' scopes from."""
+        self.track(REGISTRY, json.dumps({"schema": 1, "rows": list(rows)}))
+
+    def pytests(self, expected_scope=TESTS):
+        self.run_rows([self.row("pytests", command=wrapper("pytests"), expected_scope=expected_scope, job="test")])
         return self.reason("pytests", "test")
 
     def out(self):
@@ -165,6 +205,89 @@ class Pytests(Base):
         body = GOOD.replace("assertTrue(True)", "assertIn('error', __import__('sys').warnoptions)")
         self.track("gate/x/test_a.py", body)
         self.assertEqual(self.pytests(), "covered 1")
+
+
+class PytestsRowsTogether(Base):
+    """Several rows run the pytests wrapper, each over its own scope: a tracked test module belongs to exactly one."""
+
+    def setUp(self):
+        super().setUp()
+        self.track("gate/x/test_a.py", GOOD)
+        self.track("gate/y/__init__.py", "")
+        self.track("gate/y/test_b.py", GOOD.replace("assertTrue(True)", "fail('the other row runs this one')"))
+
+    def test_a_module_in_another_rows_scope_is_left_to_that_row(self):
+        self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", Y_TESTS))
+        self.assertEqual(self.pytests(NOT_Y_TESTS), "covered 1")
+
+    def test_a_module_in_no_rows_scope_is_named(self):
+        self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", ("git", "gate/y/test_none.py")))
+        why = "no row runs it: move it into the pytests scope or directly into gate/proofs/drivers/"
+        self.assertEqual(self.pytests(NOT_Y_TESTS), f"exit 1: gate/y/test_b.py: {why}")
+
+    def test_a_module_in_two_rows_scopes_is_named_with_both_rows(self):
+        self.register(registered("pytests", TESTS), registered("pytests-y", Y_TESTS))
+        self.assertEqual(self.pytests(NOT_Y_TESTS), "covered 1")  # the witness: this row alone runs gate/x only
+        shutil.rmtree(self.run_dir)  # the second run's own run directory
+        reason = self.pytests(TESTS)
+        why = "rows pytests and pytests-y each run it: leave it in one row's expected_scope"
+        self.assertTrue(reason.startswith("exit 1: gate/y/test_b.py: "), reason)
+        self.assertIn(f"failed: gate/y/test_b.py: {why}\n", self.out())
+        self.assertNotIn("failed: gate/x/test_a.py", self.out())
+
+    def test_a_row_with_another_command_runs_no_module_here(self):
+        other = registered("floor", Y_TESTS, command=("python3.12", "gate/runner/rows/pyfloor.py", "{files}"))
+        self.register(registered("pytests", NOT_Y_TESTS), other)
+        why = "no row runs it: move it into the pytests scope or directly into gate/proofs/drivers/"
+        self.assertEqual(self.pytests(NOT_Y_TESTS), f"exit 1: gate/y/test_b.py: {why}")
+
+    def test_the_other_rows_scope_without_this_rows_own_entry_is_still_read(self):
+        # The row's own scope is the one the runner expanded; only the other rows' come from the registry.
+        self.register(registered("pytests-y", Y_TESTS))
+        self.assertEqual(self.pytests(NOT_Y_TESTS), "covered 1")
+
+    def test_a_registry_that_is_not_json_is_a_failed_line(self):
+        self.track(REGISTRY, "{")
+        reason = self.pytests(NOT_Y_TESTS)
+        self.assertTrue(reason.startswith(f"exit 1: {REGISTRY}: not JSON: "), reason)
+
+    def test_a_missing_registry_is_a_failed_line(self):
+        self.git("rm", "-q", "-f", "--", REGISTRY)
+        reason = self.pytests(NOT_Y_TESTS)
+        self.assertTrue(reason.startswith(f"exit 1: cannot read {REGISTRY}: "), reason)
+
+    def test_another_rows_scope_that_is_not_a_git_scope_is_a_failed_line(self):
+        self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", ("go", "./gate/y/...")))
+        want = f"{REGISTRY}: row pytests-y: a row of test modules needs a git expected_scope, not go"
+        self.pytests(NOT_Y_TESTS)
+        self.assertIn(f"failed: {want}\n", self.out())
+
+    def test_another_rows_pathspec_git_refuses_is_a_failed_line(self):
+        self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", ("git", ":(nosuchmagic)gate/y")))
+        self.pytests(NOT_Y_TESTS)
+        self.assertRegex(
+            self.out(), rf"(?m)^failed: {REGISTRY}: row pytests-y: git ls-files: exit [1-9][0-9]*: fatal: "
+        )
+
+
+class PytestsRowsPin(unittest.TestCase):
+    """The real registry's rows that run the pytests wrapper share their tiers and all block: there is no tier at
+    which only part of the gate's test modules runs, and no part whose failure does not count."""
+
+    def setUp(self):
+        self.rows = registry.load(os.path.join(support.GATE, "registry.json"))
+
+    def test_the_rows_running_the_pytests_wrapper_share_their_tiers_and_block(self):
+        self.assertEqual([row.id for row in wrapper_rows(self.rows)], ["pytests", "pytests-bench"])
+        self.assertEqual(uneven(self.rows), [])
+
+    def test_a_row_dropped_from_one_tier_is_named(self):
+        rows_ = [dataclasses.replace(r, tiers=("T2", "T3", "T4")) if r.id == "pytests-bench" else r for r in self.rows]
+        self.assertEqual(uneven(rows_), ["pytests-bench: tiers T2, T3, T4, but pytests runs at T2, T3, T4, nightly"])
+
+    def test_a_row_made_non_blocking_is_named(self):
+        rows_ = [dataclasses.replace(r, blocking=False) if r.id == "pytests" else r for r in self.rows]
+        self.assertEqual(uneven(rows_), ["pytests: not blocking"])
 
 
 class Wrappers(Base):
