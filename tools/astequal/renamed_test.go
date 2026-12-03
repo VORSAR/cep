@@ -2,7 +2,6 @@ package main
 
 import (
 	"go/ast"
-	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
@@ -21,15 +20,16 @@ const modulePath = "example.com/m"
 // with in-package _test.go files, the variant "example.com/m/d [example.com/m/d.test]" (plain and in-package test
 // files); with package n_test files, the unit "example.com/m/d_test [example.com/m/d.test]", whose importMap steers
 // example.com/m/d to the in-package test variant (to the plain unit when there is none). Files are sorted by name;
-// external is the source importer over fset, the file set the caller hands to checkSide; changed and tracked are every
-// path. A path not ending .go is a file of the side and no unit's.
+// external is exportImporter over fset, the file set the caller hands to checkSide, so an imported object's position
+// is in that file set and in no file of the side; changed and tracked are every path. A path not ending .go is a file
+// of the side and no unit's.
 func module(t *testing.T, fset *token.FileSet, pairs ...string) side {
 	t.Helper()
 	if len(pairs)%2 != 0 {
 		t.Fatalf("module: %d arguments, want path, source pairs", len(pairs))
 	}
 	s := side{
-		files: map[string][]byte{}, tracked: map[string]bool{}, external: importer.ForCompiler(fset, "source", nil),
+		files: map[string][]byte{}, tracked: map[string]bool{}, external: exportImporter(fset),
 		module: modulePath,
 	}
 	type dirFiles struct{ plain, inTest, extTest []string }
@@ -184,7 +184,7 @@ func TestCheckSideImportCycleReturned(t *testing.T) {
 			{path: "example.com/m/a", variant: "example.com/m/a", files: []string{"a/a.go"}},
 			{path: "example.com/m/b", variant: "example.com/m/b", files: []string{"b/b.go"}},
 		},
-		external: importer.ForCompiler(fset, "source", nil),
+		external: exportImporter(fset),
 		module:   modulePath,
 	}
 	_, err := checkSide(s, fset)
