@@ -76,8 +76,11 @@ def _cache(restore_only: bool) -> str:
 NEEDS_HISTORY = frozenset({"aging", "apidiff", "lawdelta"})
 # Rows that read the module cache offline: their job downloads every module of both tracked go.mod files at setup
 # (owner, 2026-11-11, S1.1c-1's design, decision 1), so a cold cache is never a verdict.
-# proofs: the deps driver fingerprints the real modules from the cache; vulns: the scan loads both modules' builds.
-NEEDS_MODULES = frozenset({"deps", "proofs", "vulns"})
+# vulns: the scan loads both modules' builds.
+NEEDS_MODULES = frozenset({"deps", "vulns"})
+# So does every row that runs the proofs wrapper, whatever its id: the drivers are divided over several rows, and
+# the deps driver, which fingerprints the real modules from the cache, may be in any of them.
+PROOFS_WRAPPER = "gate/proofs/row.py"
 MODULE_DOWNLOAD = "      - run: go mod download all"
 # `go mod download all` writes go.sum lines for modules no build needs; no other form measured both leaves go.sum
 # unchanged and lets every offline go read run, so the download is followed by restoring both files (owner,
@@ -93,6 +96,10 @@ VULNDB_FETCH = ["      - run: make vulndb", "        continue-on-error: true"]
 MODULE_FILES = "hashFiles('go.mod', 'go.sum', 'gate/proofs/go.mod', 'gate/proofs/go.sum')"
 GO_CACHE_PATHS = ["          path: |", "            ~/.cache/go-build", "            ~/go/pkg/mod"]
 NOT_YET_SAVED_ON_MAIN = "        if: github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'"
+
+
+def _needs_modules(row: Row) -> bool:
+    return row.id in NEEDS_MODULES or PROOFS_WRAPPER in row.command
 
 
 def _go_cache_prefix(job: str) -> str:
@@ -268,7 +275,7 @@ def _jobs(chosen: Sequence[Row], tier: str, canary: bool = False) -> list[str]:
         # A job's cap: its rows' watchdogs summed, plus a margin for setup (ADR-0015 §1.2: + 20%, at least 60 s).
         seconds = sum(r.timeout_s for r in job_rows)
         history = any(r.id in NEEDS_HISTORY for r in job_rows)
-        modules = any(r.id in NEEDS_MODULES for r in job_rows)
+        modules = any(_needs_modules(r) for r in job_rows)
         vulndb = any(r.id in NEEDS_VULNDB for r in job_rows)
         timeout_min = max(10, -(-(seconds * 6 // 5 + 60) // 60) + 10)
         lines += _job(job, timeout_min, tier, history, modules, vulndb, canary)
