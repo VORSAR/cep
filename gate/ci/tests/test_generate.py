@@ -12,13 +12,22 @@ from gate.runner import registry
 from gate.runner.registry import Row
 
 
-def row(row_id, job, tiers=("T2", "T3", "T4")):
+def row(row_id, job, tiers=("T2", "T3", "T4"), command=("true",)):
     fields = {"blocking": True, "timeout_s": 60, "needs": (), "scope": ("tools",), "expected_scope": ("git", "x")}
-    fields.update(min_wants=0, lands_in="S1.1a-2", exclusive=False, command=("true",))
+    fields.update(min_wants=0, lands_in="S1.1a-2", exclusive=False, command=command)
     return Row(id=row_id, job=job, tiers=tiers, **fields)
 
 
-ROWS = [row("gofmt", "lint"), row("unit", "test"), row("proofs", "proofs", ("T4",)), row("t0only", "early", ("T0",))]
+# How the registry names the proofs wrapper: every row running it reads the real modules from the module cache.
+PROOFS_COMMAND = ("python3.15", "-I", "-B", "-X", "utf8", "gate/proofs/row.py", "{files}")
+
+
+def proofs_row(row_id):
+    """A row running the proofs wrapper at T4, in a job of its own named as the row."""
+    return row(row_id, row_id, ("T4",), PROOFS_COMMAND)
+
+
+ROWS = [row("gofmt", "lint"), row("unit", "test"), proofs_row("proofs"), row("t0only", "early", ("T0",))]
 NIGHTLY = [*ROWS, row("fuzz-parser", "nightly", ("nightly",))]
 RESTORE = "      - run: git checkout -- go.sum gate/proofs/go.sum\n"
 CANARY = ".github/workflows/canary.yml"
@@ -26,7 +35,7 @@ CANARY = ".github/workflows/canary.yml"
 
 def jobs_of(text: str) -> dict[str, str]:
     """The rendered workflow's job blocks by name: the text from each `  <job>:` header to the next."""
-    marks = [m for m in re.finditer(r"^  ([a-z-]+):\n    runs-on", text, re.M)]
+    marks = [m for m in re.finditer(r"^  ([a-z][a-z0-9-]*):\n    runs-on", text, re.M)]
     return {
         m.group(1): text[m.start() : (marks[i + 1].start() if i + 1 < len(marks) else len(text))]
         for i, m in enumerate(marks)
@@ -117,7 +126,7 @@ class Render(unittest.TestCase):
     def test_the_job_running_deps_downloads_modules(self):
         # owner, 2026-11-11 (design 1): CI warms the module cache by a generated setup step in the deps row's job,
         # in the repository and in gate/proofs, so the offline deps row never fails on a cold cache.
-        self.assertEqual(generate.NEEDS_MODULES, frozenset({"deps", "proofs", "vulns"}))
+        self.assertEqual(generate.NEEDS_MODULES, frozenset({"deps", "vulns"}))
         text = generate.render([*ROWS, row("deps", "lint", ("T4",))])
         lint = text[text.index("  lint:") : text.index("  test:")]
         self.assertEqual(lint.count("      - run: go mod download all\n"), 2, lint)
@@ -135,6 +144,38 @@ class Render(unittest.TestCase):
         default = jobs_of(self.text)  # no deps row: only the proofs job warms (the driver reads the real modules)
         self.assertNotIn("go mod download", default["lint"])
         self.assertEqual(default["proofs"].count("      - run: go mod download all\n"), 2)
+
+    def test_every_job_of_a_row_running_the_proofs_wrapper_downloads_modules(self):
+        # The drivers are divided over several rows, each in a job of its own, and any of them may hold a driver
+        # that reads the real modules: the job is marked by the wrapper its row runs, whatever the row is called.
+        text = generate.render([*ROWS, proofs_row("proofs-2"), proofs_row("proofs-3")])
+        jobs = jobs_of(text)
+        self.assertEqual(list(jobs), ["lint", "test", "proofs", "proofs-2", "proofs-3", "strict-gate"])
+        for job, body in jobs.items():
+            with self.subTest(job):
+                warms = job in ("proofs", "proofs-2", "proofs-3")
+                self.assertEqual(body.count("      - run: go mod download all\n"), 2 if warms else 0, body)
+                self.assertEqual(
+                    body.count(generate.MODULE_DOWNLOAD + "\n        working-directory: gate/proofs\n" + RESTORE),
+                    1 if warms else 0,
+                    body,
+                )
+        self.assertIn("needs: [lint, test, proofs, proofs-2, proofs-3]", jobs["strict-gate"])
+
+    def test_a_row_named_proofs_that_runs_another_command_downloads_nothing(self):
+        text = generate.render([row("gofmt", "lint"), row("proofs", "proofs", ("T4",))])
+        self.assertIn("  proofs:\n", text)  # the witness: the job is rendered
+        self.assertNotIn("go mod download", text)
+
+    def test_the_real_proofs_rows_run_the_wrapper_that_marks_them(self):
+        rows = registry.load(os.path.join(generate.REPO, generate.REGISTRY))
+        marked = [r.id for r in rows if generate.PROOFS_WRAPPER in r.command]
+        self.assertIn("proofs", marked)
+        self.assertEqual(marked, [r.id for r in rows if r.id == "proofs" or r.id.startswith("proofs-")])
+        jobs = jobs_of(generate.render(rows))
+        for job in dict.fromkeys(r.job for r in rows if r.id in marked):
+            with self.subTest(job):
+                self.assertEqual(jobs[job].count("      - run: go mod download all\n"), 2, jobs[job])
 
     def test_the_tool_cache_is_where_a_developer_has_it(self):
         # First CI run (2026-11-04): a cache inside the checkout put the project's go.mod above every tool, so go
