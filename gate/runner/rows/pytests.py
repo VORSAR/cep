@@ -6,10 +6,13 @@ tests directory, an untracked module, a module in a directory without __init__.p
 row runs (break-it QB1). Each one fails, naming the file. GATE_COVERED counts the modules that passed.
 
 Several registry rows may run this wrapper, each over its own scope, so the modules can run in more than one job.
-Every tracked test module under gate/ must be in the scope of exactly one of them, or directly in
+Every tracked test module under gate/ must be in the scope of exactly one of them, or else directly in
 gate/proofs/drivers/, whose modules the proofs row runs. Each row checks that for all of them together: it takes
 its own scope as the runner expanded it and reads the other rows' scopes from gate/registry.json, so a row that is
-removed or narrowed is red in the rows that remain, and a module in two rows' scopes is red in both.
+removed or narrowed is red in the rows that remain, and a module that two rows run is red in each of them.
+
+The other rows' scopes are the tracked registry's, whatever registry the run itself was given: a run under another
+registry is checked against the tracked one's rows, not its own.
 """
 
 import os
@@ -34,6 +37,7 @@ def tracked_under_gate(row_dir: str) -> set[str]:
 
 
 PROOF_DRIVERS = ("gate", "proofs", "drivers")
+PROOFS_ROW = "proofs"
 
 
 def run_by_proofs_row(path: str) -> bool:
@@ -70,11 +74,13 @@ def other_scopes(own: str, row_dir: str) -> tuple[dict[str, set[str]], list[str]
     return found, failures
 
 
-def wrongly_run(path: str, runners: list[str]) -> list[str]:
-    """The failure of a tracked test module that `runners`, the rows whose scope holds it, do not run exactly once."""
+def wrongly_run(path: str, scoped: list[str]) -> list[str]:
+    """The failure of a tracked test module that is not run exactly once: by one of `scoped`, the rows running this
+    wrapper whose scope holds it, or by the proofs row."""
+    runners = sorted([*scoped, PROOFS_ROW]) if run_by_proofs_row(path) else scoped
     if len(runners) > 1:
         return [f"{path}: rows {' and '.join(runners)} each run it: leave it in one row's expected_scope"]
-    if not runners and not run_by_proofs_row(path):
+    if not runners:
         return [f"{path}: no row runs it: move it into the pytests scope or directly into gate/proofs/drivers/"]
     return []
 
