@@ -42,9 +42,12 @@ ACTIONS = {
 RUN_ID = "${{ github.run_id }}-${{ github.run_attempt }}"
 # A job's runner when it is not ubuntu-latest, by (tier, job): the determinism proof's second OS at T4 (S3.2b's item
 # 8; owner Q5: macOS) and the test job at the nightly tier (owner, 2026-11-27, S1.1c-11's plan check, decision 3).
+# The gate's own test modules run in jobs of their own, which go to macOS at night as the test job does.
 RUNNER_OVERRIDES: dict[tuple[str, str], str] = {
     ("T4", "determinism-macos"): "macos-latest",
     ("nightly", "test"): "macos-latest",
+    ("nightly", "pytests"): "macos-latest",
+    ("nightly", "pytests-bench"): "macos-latest",
 }
 # The tool cache stays where a developer has it, outside the checkout: inside it, the project's go.mod would sit
 # above every tool and change what go does (the first CI run, 2026-11-04).

@@ -195,19 +195,32 @@ class Render(unittest.TestCase):
         self.assertEqual(nightly["strict-gate"], "ubuntu-latest")
 
     def test_the_nightly_test_job_runs_on_macos_and_the_t4_test_job_on_linux(self):
-        # S1.1c-11 N6.2, N6.3 case 1, over the real registry: the nine test rows run at T4 on Linux and at night on
-        # macOS, one job each; the nightly cap is the generator's rule over their 3,060 s: ceil((3060*1.2+60)/60)+10.
-        nine = ["unit", "coverage-inclusion", "pytests", "differential", "semantics", "conformance", "baseline"]
-        nine += ["notbuilt", "tripwire"]
+        # S1.1c-11 N6.2, N6.3 case 1, over the real registry: the test job's rows run at T4 on Linux and at night on
+        # macOS, one job each; the nightly cap is the generator's rule over their 1,740 s: ceil((1740*1.2+60)/60)+10.
+        eight = ["unit", "coverage-inclusion", "differential", "semantics", "conformance", "baseline"]
+        eight += ["notbuilt", "tripwire"]
         rows = registry.load(os.path.join(generate.REPO, generate.REGISTRY))
         for tier, runs_on in (("nightly", "macos-latest"), ("T4", "ubuntu-latest")):
             with self.subTest(tier):
-                self.assertEqual([r.id for r in registry.select(rows, tier, None) if r.job == "test"], nine)
+                self.assertEqual([r.id for r in registry.select(rows, tier, None) if r.job == "test"], eight)
                 text = generate.render(rows, tier)
                 self.assertEqual(runners_of(text)["test"], runs_on)
                 self.assertIn(f"--tier {tier} --job test ", jobs_of(text)["test"])
         nightly = jobs_of(generate.render(rows, "nightly"))["test"]
-        self.assertIn("    timeout-minutes: 73\n", nightly)
+        self.assertIn("    timeout-minutes: 46\n", nightly)
+
+    def test_each_pytests_job_runs_on_macos_at_night_and_on_linux_at_t4(self):
+        # Over the real registry: each row of the gate's test modules is a job of its own, so the two run on separate
+        # runners; each cap is the generator's rule over the row's 1,320 s: ceil((1320*1.2+60)/60)+10.
+        rows = registry.load(os.path.join(generate.REPO, generate.REGISTRY))
+        for job in ("pytests", "pytests-bench"):
+            for tier, runs_on in (("nightly", "macos-latest"), ("T4", "ubuntu-latest")):
+                with self.subTest(job=job, tier=tier):
+                    self.assertEqual([r.id for r in registry.select(rows, tier, None) if r.job == job], [job])
+                    text = generate.render(rows, tier)
+                    self.assertEqual(runners_of(text)[job], runs_on)
+                    self.assertIn(f"--tier {tier} --job {job} ", jobs_of(text)[job])
+                    self.assertIn("    timeout-minutes: 38\n", jobs_of(text)[job])
 
     def test_the_nightly_concurrency_group_carries_the_ref(self):
         # S1.1c-11 N6.3 case 4: a dispatched branch run neither waits for nor replaces main's scheduled run (RA-9).
