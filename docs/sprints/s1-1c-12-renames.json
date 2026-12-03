@@ -20717,7 +20717,19 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/development/naming.md",
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-6-event-walkers-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-2-breakit-qa.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s3-2b-2-design.md"
+   ]
   },
   {
    "id": "G6-10",
@@ -20894,7 +20906,24 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-6-event-walkers-review.md",
+    "docs/reviews/s1-1c-6-plan-check-architecture.md",
+    "docs/reviews/s1-1c-6-plan-check-qa.md",
+    "docs/reviews/s1-1c-6-spike.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-6-plan-check.md",
+    "docs/sprints/s1-1c-6-record.md",
+    "docs/sprints/s3-2b-2-design.md",
+    "docs/sprints/s3-2b-2-record.md"
+   ]
   },
   {
    "id": "G6-14",
@@ -21504,7 +21533,25 @@
    "text": [],
    "forward": "S1.1c-15",
    "reason": "the message rewording (\"plan: this body kind is not built yet\") fails v2 §2.8's token rule; forwarded by default (DA-16)",
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-design-architecture.md",
+    "docs/reviews/s3-3-2-combined-architecture.md",
+    "docs/reviews/s3-3-2-design-architecture.md",
+    "docs/reviews/s3-3-2-design-breaker.md",
+    "docs/reviews/s3-3-2-design-challenger.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/history.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-design-cd2.md",
+    "docs/sprints/s1-1c-7-plants/CD2-C4.json",
+    "docs/sprints/s1-1c-7-plants/cd2_make_c4_batch.py",
+    "docs/sprints/s3-2b-1-design.md",
+    "docs/sprints/s3-3-2-design.md"
+   ]
   },
   {
    "id": "G6-24",
@@ -22388,6 +22435,12 @@
      "line": 498,
      "from": "\"a failed write changed Snapshot()\"",
      "to": "\"a failed write changed CurrentVersion()\""
+    },
+    {
+     "file": "internal/table/table_test.go",
+     "line": 612,
+     "from": "\"Snapshot\"",
+     "to": "\"CurrentVersion\""
     }
    ],
    "kept": [
@@ -22504,12 +22557,6 @@
      "line": 218,
      "index": 0,
      "text": "\"the Snapshot taken before Release: table %d Get(%s) = %v, %v; want the row %s\""
-    },
-    {
-     "file": "internal/table/table_test.go",
-     "line": 612,
-     "index": 0,
-     "text": "\"Snapshot\""
     },
     {
      "file": "gate/nets.json",
@@ -23073,15 +23120,15 @@
    "packages": [],
    "scan": [],
    "edits": [],
-   "literals": [],
-   "kept": [
+   "literals": [
     {
      "file": "io/inmemory/inmemory_test.go",
      "line": 212,
-     "index": 0,
-     "text": "\"the second Drain saw the mutation: %+v\""
+     "from": "\"the second Drain saw the mutation: %+v\"",
+     "to": "\"the second Received saw the mutation: %+v\""
     }
    ],
+   "kept": [],
    "text": [],
    "forward": null,
    "reason": "note (guide rule 2, one public vocabulary): Received, not Records, which would clash with the public cep.RecordingStats.Records (a count)",
@@ -23096,13 +23143,12 @@
   },
   {
    "id": "G6-40",
-   "disposition": "split",
+   "disposition": "forwarded",
    "parts": [
-    "rename",
     "forwarded"
    ],
-   "wave": "W3",
-   "lane": "X",
+   "wave": null,
+   "lane": null,
    "entries": [
     {
      "lang": "go",
@@ -23211,8 +23257,14 @@
    ],
    "text": [],
    "forward": "S1.1c-15",
-   "reason": "split in W3 (the owner's answer 1 of W3's common words): Invalid → TypeInvalid and Append → ModeAppend forwarded, their leftovers being English words in prose (internal/validate/catalog.go:87 \"Invalid cron expression…\", gate/proofs/drivers/test_doclinks_red.py:25 \"Append `link` …\"); kept: four boundary_test.go messages naming RowReader's methods Object, Int and Timestamp",
-   "checked": []
+   "reason": "forwarded whole in W3 (the owner's answer on PR 3's review, WA3-3): `Invalid` and `Append` were forwarded as common English words (internal/validate/catalog.go:87, gate/proofs/drivers/test_doclinks_red.py:25), so all ten constants rename together in S1.1c-15 and main never shows a half-renamed public enumeration",
+   "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-1-breakit-qa.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-3-1-design.md"
+   ]
   },
   {
    "id": "G6-41",
@@ -23239,7 +23291,14 @@
    "text": [],
    "forward": null,
    "reason": null,
-   "checked": []
+   "checked": [
+    "docs/reviews/s1-1c-12-plan-check-qa.md",
+    "docs/reviews/s3-3-1-combined-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-3-1-design.md",
+    "docs/sprints/s3-3-1-record.md"
+   ]
   }
  ]
 }

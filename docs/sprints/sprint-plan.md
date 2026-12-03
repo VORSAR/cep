@@ -368,7 +368,7 @@ The roadmap's MVP strategy (owner, 2026-10-31): one real use case, **the Agent K
 
 ### Status
 
-**Phase 1 in progress: S1.1a-1 to S3.3-2, S1.1c-1 to S1.1c-7 and S1.1c-11 merged (PRs #1–#65), S1.1c-12's PR 1 and PR 2 merged (#66, #69; the fixes between them #67, #68, #71, #72), with the re-cut of 2026-11-27 (#62): every name and every test's home before the pattern engine. S1.1c-12, the production names ([the design note](s1-1c-12-design.md), [the table](s1-1c-12-renames.md)): W1 done (the two rename proofs; PR 1), W2 done (110 lane-local rows renamed, 62 forwarded whole with the proof's refusal; PR 2) → W3 running ([owner](decisions.md#owner-decisions-2026-12-02--w3-starts-the-plan-kept)): 43 cross-lane, file, package and public rows, `io/` → `cepio/`, one lane, Go then Python; PR 3; then S1.1c-13, the tests' level, home and name; then S4.1.**
+**Phase 1 in progress: S1.1a-1 to S3.3-2, S1.1c-1 to S1.1c-7 and S1.1c-11 merged (PRs #1–#65), S1.1c-12's PR 1 and PR 2 merged (#66, #69; the fixes between them #67, #68, #71, #72), with the re-cut of 2026-11-27 (#62): every name and every test's home before the pattern engine. S1.1c-12, the production names ([the design note](s1-1c-12-design.md), [the table](s1-1c-12-renames.md)): W1 done (the two rename proofs; PR 1), W2 done (110 lane-local rows renamed; PR 2), W3 built (21 cross-lane, public and file rows renamed in six parallel lanes, each commit proven where it sits on CI; 22 forwarded to S1.1c-15 with the proof's reasons, `io/` → `cepio/` and `AppHandle` → `App` among them; T4 green; the blind reviews done) → next: PR 3 ([owner](decisions.md#owner-decisions-2026-12-03--pr-3s-review)), the sprint's close-out; then S1.1c-13, the tests' level, home and name; then S4.1.**
 
 
 
