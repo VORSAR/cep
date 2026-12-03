@@ -363,6 +363,11 @@ class ProofsRowsTogether(Base):
         self.register_proofs(("proofs", NOT_D2), ("proofs-2", ONLY_D2))
         self.assertEqual(self.proofs(ONLY_D2, "proofs-2"), "covered 1")
 
+    def test_another_rows_scope_naming_drivers_this_tree_does_not_hold_lists_nothing(self):
+        # A world that holds stand-in drivers and the real registry: the rows of named drivers name none of them.
+        self.register_proofs(("proofs", DRIVERS), ("proofs-2", ("git", ":(glob)gate/proofs/drivers/test_none.py")))
+        self.assertEqual(self.proofs(DRIVERS), "covered 2")
+
     def test_a_driver_in_no_rows_scope_is_named(self):
         self.register_proofs(("proofs", NOT_D2), ("proofs-2", ("git", "gate/proofs/drivers/test_none.py")))
         self.assertEqual(self.proofs(NOT_D2), f"exit 1: {D2}: {NO_PROOFS_ROW}")
