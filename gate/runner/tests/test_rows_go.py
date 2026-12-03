@@ -19,6 +19,7 @@ from gate.runner import records, registry
 from gate.runner.rows import cpu as cpu_row
 from gate.runner.rows import race as race_row
 from gate.runner.tests import support
+from gate.runner.tests.test_rows_py import unsound
 
 ROWS = os.path.join(support.GATE, "runner", "rows")
 MOD = "module ex.com/m\n\ngo 1.27.0\n"
@@ -389,6 +390,54 @@ class RaceRowsScope(unittest.TestCase):
     def test_a_row_naming_no_package_expects_the_whole_tree(self):
         row = types.SimpleNamespace(id="whole", command=("python3.15", RACE_WRAPPER), expected_scope=("go", "./..."))
         self.assertScopeIsTheCommandsPackages(row)
+
+
+def plain_race_rows(rows):
+    """The rows running the race wrapper without --repeat, in registry order: the ones that divide the tree's
+    packages between them, and whose packages the wrapper checks."""
+    return [r for r in rows if RACE_WRAPPER in r.command and not any(a.startswith("--repeat=") for a in r.command)]
+
+
+class PlainRaceRowsPin(unittest.TestCase):
+    """The real registry's race rows without --repeat are `race` and `race-event`, both blocking and at one set of
+    tiers that holds T4: every package is raced for the strict gate's verdict. A --repeat on each of them would
+    leave no row that checks the packages, so the two ids are pinned."""
+
+    WHAT = "the race wrapper without --repeat"
+
+    def setUp(self):
+        self.rows = registry.load(os.path.join(support.GATE, "registry.json"))
+
+    def faults(self, rows):
+        return unsound(plain_race_rows(rows), self.WHAT, "T4")
+
+    def replaced(self, row_ids, **fields):
+        return [dataclasses.replace(r, **fields) if r.id in row_ids else r for r in self.rows]
+
+    def test_the_plain_race_rows_are_these_two_share_their_tiers_block_and_run_at_t4(self):
+        self.assertEqual([r.id for r in plain_race_rows(self.rows)], ["race", "race-event"])
+        self.assertEqual(self.faults(self.rows), [])
+
+    def test_a_row_dropped_to_the_nightly_tier_is_named(self):
+        rows = self.replaced(("race-event",), tiers=("nightly",))
+        self.assertEqual(self.faults(rows), ["race-event: tiers nightly, but race runs at T4"])
+
+    def test_both_rows_at_the_nightly_tier_alone_are_named(self):
+        rows = self.replaced(("race", "race-event"), tiers=("nightly",))
+        self.assertEqual(self.faults(rows), ["race: tiers nightly, none of them T4"])
+
+    def test_a_row_made_non_blocking_is_named(self):
+        self.assertEqual(self.faults(self.replaced(("race",), blocking=False)), ["race: not blocking"])
+
+    def test_a_repeat_on_every_race_row_leaves_no_plain_row_and_is_named(self):
+        rows = []
+        for r in self.rows:
+            if RACE_WRAPPER in r.command and r in plain_race_rows(self.rows):
+                at = r.command.index(RACE_WRAPPER) + 1
+                r = dataclasses.replace(r, command=(*r.command[:at], "--repeat=1", *r.command[at:]))
+            rows.append(r)
+        self.assertEqual([r.id for r in plain_race_rows(rows)], [])
+        self.assertEqual(self.faults(rows), ["no row runs the race wrapper without --repeat"])
 
 
 # No test of its own. The Race classes of test_rows_go_race and test_rows_go_race_timeout extend it; its GOOD is

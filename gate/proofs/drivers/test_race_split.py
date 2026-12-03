@@ -27,7 +27,10 @@ MODULE = "github.com/vorsar/cep/gate/proofs"
 EVENT_PACKAGE = "./internal/event"
 CONTROL_PACKAGE = "./internal/control"
 RACY_TEST = f"{MODULE}/internal/event: TestCount"
-NO_ROW = "no race row runs it: add it to one race row's packages"
+NO_ROW = (
+    "no race row runs it: add it to one race row's command and expected_scope in gate/registry.json, "
+    "and to that row's instrument in gate/law.json"
+)
 BOTH_ROWS = f"rows {RACE} and {EVENT} each run it: leave it in one row's packages"
 
 

@@ -21,7 +21,8 @@ test starts, that every package of `./...` is in the patterns of exactly one of 
 package that none of them runs or that two of them run. The rows are the tracked registry's (gate/registry.json),
 whatever registry the run itself was given, and their patterns are expanded by `go list` as the runner expands a
 `go` scope. A registry that cannot be read and a `go list` that fails are failures too. A row with --repeat runs
-its packages again on top of that and is neither checked nor counted.
+its packages again on top of that and is neither checked nor counted. So at least one row without --repeat must
+exist, or no run would make the check: test_rows_go pins the registry's rows without --repeat by id.
 """
 
 import os
@@ -42,6 +43,12 @@ WRAPPER = "gate/runner/rows/race.py"  # the command argument that marks a regist
 REPEAT = "--repeat="
 WHOLE_TREE = ("./...",)
 NOT_A_PACKAGE = ("no Go files", "matched no packages")  # the runner's rule for a `go` scope (gate/runner/scope.py)
+# A package joins a race row in three places: go test runs the command's packages, the runner counts the
+# expected_scope's, and the row's instrument pins that scope.
+UNRACED = (
+    "no race row runs it: add it to one race row's command and expected_scope in gate/registry.json, "
+    "and to that row's instrument in gate/law.json"
+)
 
 
 class ListFailed(Exception):
@@ -107,7 +114,7 @@ def wrongly_raced(row_dir: str) -> list[str]:
     for package in sorted(listings[WHOLE_TREE]):
         runners = sorted(row for row, patterns in plain.items() if package in listings[patterns])
         if not runners:
-            found.append(f"{package}: no race row runs it: add it to one race row's packages")
+            found.append(f"{package}: {UNRACED}")
         elif len(runners) > 1:
             found.append(f"{package}: rows {' and '.join(runners)} each run it: leave it in one row's packages")
     return found

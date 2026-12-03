@@ -10,6 +10,7 @@ one of the tracked registry's race rows that have no --repeat.
 """
 
 import os
+from unittest import mock
 
 from gate.runner import scope as runner_scope
 from gate.runner.rows import race as race_row
@@ -125,7 +126,10 @@ class RacePackages(RaceRow):
     fails for each package of `./...` that none of them runs, or that two of them run. One row over the whole tree,
     which RaceRow registers, is the passing shape that Race's tests run under."""
 
-    NO_ROW = "no race row runs it: add it to one race row's packages"
+    NO_ROW = (
+        "no race row runs it: add it to one race row's command and expected_scope in gate/registry.json, "
+        "and to that row's instrument in gate/law.json"
+    )
     A_ONLY = ("go", "./a")
 
     def failed_lines(self):
@@ -223,3 +227,9 @@ class RacePackages(RaceRow):
         real = [e.get("ImportPath") for e in entries if runner_scope._is_real(e)]
         self.assertEqual(real, ["ex.com/m/a", "ex.com/m/broken", None])  # positive witness: the rule sorts these
         self.assertEqual([e.get("ImportPath") for e in entries if race_row.is_real(e)], real)
+
+    def test_what_is_not_a_package_is_the_runners_own_list(self):
+        # The wrapper keeps a copy of the runner's list: the two are one rule only while they are equal.
+        self.assertEqual(race_row.NOT_A_PACKAGE, runner_scope._NOT_A_PACKAGE)
+        with mock.patch.object(race_row, "NOT_A_PACKAGE", runner_scope._NOT_A_PACKAGE[:1]):
+            self.assertNotEqual(race_row.NOT_A_PACKAGE, runner_scope._NOT_A_PACKAGE)
