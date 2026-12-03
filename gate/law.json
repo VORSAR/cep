@@ -903,6 +903,7 @@
       "row": "pytests",
       "lands_in": "S1.1a-1",
       "code": [
+        "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
         "gate/runner/rows/pytests.py",
         "gate/runner/workers.py",
@@ -928,7 +929,37 @@
       "expected_scope": [
         "git",
         ":(glob)gate/**/test_*.py",
-        ":(glob,exclude)gate/proofs/drivers/**"
+        ":(glob,exclude)gate/proofs/drivers/**",
+        ":(glob,exclude)gate/bench/**"
+      ]
+    },
+    {
+      "id": "pytests-bench",
+      "row": "pytests-bench",
+      "lands_in": "S1.1a-1",
+      "code": [
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/pytests.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_pytests_split.py",
+          "cases": 5
+        }
+      ],
+      "tiers": [
+        "T2",
+        "T3",
+        "T4",
+        "nightly"
+      ],
+      "min_wants": 27,
+      "expected_scope": [
+        "git",
+        ":(glob)gate/bench/**/test_*.py"
       ]
     },
     {

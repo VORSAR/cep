@@ -31,14 +31,14 @@ class PytestsVacuity(support.DriverTest):
     def assertNamesOnly(self, rel: str, text: str, *, tracked: bool, cause: str) -> None:
         (self.world.track if tracked else self.world.write)(rel, text)
         run = self.run_pytests()
-        self.assertParityPassed(run, "test")
-        out = run.row_stdout("test", "pytests")
+        self.assertParityPassed(run, "pytests")
+        out = run.row_stdout("pytests", "pytests")
         failed = [line for line in out.split("\n") if line.startswith("failed: ")]
         self.assertEqual(len(failed), 1, out)
         self.assertTrue(failed[0].startswith(f"failed: {rel}: "), failed)
         self.assertIn(cause, failed[0])
-        self.assertRed(run, "test", "pytests", f"exit 1: {failed[0].removeprefix('failed: ')}")
-        clean = run.row_file("test", "pytests", "py", f"{CLEAN}.stdout")
+        self.assertRed(run, "pytests", "pytests", f"exit 1: {failed[0].removeprefix('failed: ')}")
+        clean = run.row_file("pytests", "pytests", "py", f"{CLEAN}.stdout")
         self.assertIn(f"pyshim: {CLEAN}: passed 1 tests", clean)
 
     def test_a_module_that_fails_to_import(self):
@@ -58,6 +58,6 @@ class PytestsVacuity(support.DriverTest):
 
     def test_the_clean_control_passes(self):
         run = self.run_pytests()
-        self.assertParityPassed(run, "test")
-        self.assertRow(run, "test", "pytests", True, "covered 1")
+        self.assertParityPassed(run, "pytests")
+        self.assertRow(run, "pytests", "pytests", True, "covered 1")
         self.assertEqual((run.tail(), run.code), (["GATE PASSED", "exit: 0"], 0))
