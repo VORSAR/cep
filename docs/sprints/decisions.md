@@ -169,6 +169,7 @@
 | 2026-12-02 | [W3's io package](#owner-decisions-2026-12-02--w3s-io-package) |
 | 2026-12-03 | [PR 3's review](#owner-decisions-2026-12-03--pr-3s-review) |
 | 2026-12-03 | [S1.1c-12's close-out](#owner-decisions-2026-12-03--s11c-12s-close-out) |
+| 2026-12-03 | [the gate's wall time](#owner-decisions-2026-12-03--the-gates-wall-time) |
 
 ## The decisions
 
@@ -1665,7 +1666,7 @@ After [the plan check](s1-1c-11-plan-check.md) v1 and its blind reviews ([archit
    - A fast T2 check, with no builds, reds the pull request that leaves a net stale; that pull request re-anchors the net or retires it with a reason. Rename pull requests also run the whole nets row before merge.
    - Every committed plant is a net or a retirement (a T2 check), and each later sprint's plants join at its close.
    - Rejected: a per-plant runner over the committed batches in place; each batch pinned to its recorded commit and mapped to HEAD through the ledger.
-3. **The macOS test job is the test job's rows at the nightly tier, run on a macOS runner;** the generator keys its runners by tier and job. No duplicated rows.
+3. **The macOS test job is the test job's rows at the nightly tier, run on a macOS runner;** the generator keys its runners by tier and job. No duplicated rows. *(Annotated 2026-12-03: the gate's Python tests left the test job for two jobs of their own, `pytests` and `pytests-bench`, and both also run on macOS at night; see [the gate's wall time](#owner-decisions-2026-12-03--the-gates-wall-time).)*
    - Rejected: nine duplicated `*-macos` rows.
 4. **PR CI accepts the small growth:** the T2 anchor check and the new proof drivers, each measured, with no CPU hogs in the proofs world; nothing moves out of PR CI.
    - Rejected: also moving `determinism-macos` to the nightly.
@@ -1985,4 +1986,18 @@ Four answers, all as recommended.
    - Rejected: recording them in the record only.
 3. **Main's CI is green on PR 2's and PR 3's merge commits, and the owner's check is done** (the owner's report).
 4. **The close-out is pushed as its own pull request; after it merges, the sprint's leftover branches are deleted** (the merged remote `s1-1c-12/w3`; the local lane, integration and backup branches, whose work is on main).
+
+### Owner decisions, 2026-12-03 — the gate's wall time
+
+The pull-request gate had grown from about 2.5 minutes (early November) to about 7 (CI run 47035393773: `pytests` 378 s, `race` 381 s, `proofs` 271 s, `unit` 186 s on 4-vCPU runners), nearly all of it between 2026-11-28 and 2026-12-03 with the rename tooling (`tools/astequal`, `gate/bench`). Six answers, the last word on each; the earlier answers of the same day they replace are named under Rejected.
+
+1. **The speed-up is an exception pull request, like a fix, before any other work; the planned order then resumes with S1.1c-13** (the owner: "this CI work is only a exception to the planned work. so keep the original plan and prceed after this work."). No sprint row, plan check or design note: a brief per lane, tests first, T2 and T4 green, one blind architecture and QA review of the finished diff, the owner merges.
+   - Rejected: a sprint of its own, S1.1c-16, with the full loop (the first answer, withdrawn when the owner said "most of the time we spent is on boiler-plate work than actual product building/ coding").
+2. **Scope, the small version, with no test removed:** the `tools/astequal` tests read the standard library from export data listed once per test binary; every CI job has its own Go cache key; the gate's Python tests run in two rows and two jobs, `pytests` and `pytests-bench` (`gate/bench`), each checking that every tracked test module is in exactly one such row's scope; `gate/bench/tests/test_mutate.py` is split in four modules and its 67 nets name the tests' new modules.
+   - Rejected: the five-part version (also `race` and `proofs` in two jobs each, a guard row with a planted proof for the splits, each slow row's watchdog capped at three times its measured wall, a target of "typical under 3 minutes" on free runners); dropping `astequal` from the race row, path-filtered runs and Go's test-result cache, which trade coverage.
+3. **`test_rows_go.py` and `test_rows_smells.py` are split too** (the owner: "add test_rows_go and test_rows_smells split too"), so a local T2 is not held by one slow module: the `pytests` rows run one process per module and cannot finish before their slowest one.
+4. **The two rows are the same at every tier, and both jobs run on macOS in the nightly**, as the test job does (the 2026-11-27 answer on the macOS test job, annotated there).
+5. **Free runners only.**
+6. **Planned sprints keep all three review stages and their paperwork as they are.**
+   - Rejected: fewer review stages; lighter records.
 
