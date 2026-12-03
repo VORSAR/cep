@@ -34,7 +34,7 @@ type side struct {
 	// units are the module units only (the main module; gate/proofs is a second module, see §2.10).
 	units []unit
 	// external imports standard library and third-party packages (participle): the adapter's gc importer over go
-	// list's export data; tests use importer.ForCompiler(fset, "source", nil).
+	// list's export data; tests use the same kind over the export data of the fixtures' imports (exportImporter).
 	external types.Importer
 	// module is the module path, "github.com/vorsar/cep".
 	module string
