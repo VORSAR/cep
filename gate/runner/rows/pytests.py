@@ -6,10 +6,12 @@ tests directory, an untracked module, a module in a directory without __init__.p
 row runs (break-it QB1). Each one fails, naming the file. GATE_COVERED counts the modules that passed.
 
 Several registry rows may run this wrapper, each over its own scope, so the modules can run in more than one job.
-Every tracked test module under gate/ must be in the scope of exactly one of them, or else directly in
-gate/proofs/drivers/, whose modules the proofs row runs. Each row checks that for all of them together: it takes
-its own scope as the runner expanded it and reads the other rows' scopes from gate/registry.json, so a row that is
-removed or narrowed is red in the rows that remain, and a module that two rows run is red in each of them.
+Every tracked test module under gate/ must be in the scope of exactly one row: one running this wrapper, or, for a
+module directly in gate/proofs/drivers/, one running the proofs wrapper. Each row checks that for all of them
+together: it takes its own scope as the runner expanded it and reads the other rows' scopes from gate/registry.json
+(gate/runner/rows/scopes.py), so a row that is removed or narrowed is red in the rows that remain, and a module that
+two rows run is red in each of them, naming the rows. The proofs rows run at fewer tiers than these, so a driver
+that no proofs row lists is red here as well.
 
 The other rows' scopes are the tracked registry's, whatever registry the run itself was given: a run under another
 registry is checked against the tracked one's rows, not its own.
@@ -20,11 +22,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 
-from gate.runner import registry, rows
+from gate.runner import rows
+from gate.runner.rows import scopes
 
 PYTHON = "python3.15"
 ALLOWED_IN_TESTS = frozenset({"__init__.py", "support.py"})
-REGISTRY = "gate/registry.json"
 WRAPPER = "gate/runner/rows/pytests.py"  # the command argument that marks a registry row as one running this wrapper
 
 
@@ -36,50 +38,15 @@ def tracked_under_gate(row_dir: str) -> set[str]:
     return {rows.show(path) for path in rows.read_list(out)}
 
 
-PROOF_DRIVERS = ("gate", "proofs", "drivers")
-PROOFS_ROW = "proofs"
-
-
-def run_by_proofs_row(path: str) -> bool:
-    """The proofs row runs the test modules directly in gate/proofs/drivers/, and nothing deeper."""
-    parts = path.split("/")
-    return len(parts) == len(PROOF_DRIVERS) + 1 and tuple(parts[:-1]) == PROOF_DRIVERS
-
-
-def other_rows(own: str) -> tuple[list[registry.Row], list[str]]:
-    """The registry's other rows that run this wrapper, and a failure line if the registry cannot be read: without
-    it nothing says which modules another row runs."""
-    try:
-        return [row for row in registry.load(REGISTRY) if WRAPPER in row.command and row.id != own], []
-    except registry.RegistryError as e:
-        return [], [str(e) if REGISTRY in str(e) else f"{REGISTRY}: {e}"]
-
-
-def other_scopes(own: str, row_dir: str) -> tuple[dict[str, set[str]], list[str]]:
-    """What each other row running this wrapper runs, by row id, and a failure line for each scope that could not
-    be listed. A scope is listed as the runner expands a git scope: its pathspecs, whole, to `git ls-files`."""
-    others, failures = other_rows(own)
-    found: dict[str, set[str]] = {}
-    for row in others:
-        kind, *pathspecs = row.expected_scope
-        if kind != "git":
-            failures.append(f"{REGISTRY}: row {row.id}: a row of test modules needs a git expected_scope, not {kind}")
-            continue
-        out, err = os.path.join(row_dir, f"scope.{row.id}.stdout"), os.path.join(row_dir, f"scope.{row.id}.stderr")
-        status = rows.run_tool(["git", "ls-files", "-z", "--", *pathspecs], out, err)
-        if status == 0:
-            found[row.id] = {rows.show(path) for path in rows.read_list(out)}
-        else:
-            failures.append(f"{REGISTRY}: row {row.id}: git ls-files: exit {status}: {rows.read_text(err).strip()}")
-    return found, failures
-
-
-def wrongly_run(path: str, scoped: list[str]) -> list[str]:
+def wrongly_run(path: str, scoped: list[str], proofs: list[str]) -> list[str]:
     """The failure of a tracked test module that is not run exactly once: by one of `scoped`, the rows running this
-    wrapper whose scope holds it, or by the proofs row."""
-    runners = sorted([*scoped, PROOFS_ROW]) if run_by_proofs_row(path) else scoped
+    wrapper whose scope holds it, or by one of `proofs`, the rows running the proofs wrapper whose scope holds it.
+    A proof driver is a proofs row's to run, so one that none of them lists is named as theirs to add."""
+    if scopes.is_driver(path) and not proofs:
+        return [scopes.run_by_no_proofs_row(path)]
+    runners = [*scoped, *proofs]
     if len(runners) > 1:
-        return [f"{path}: rows {' and '.join(runners)} each run it: leave it in one row's expected_scope"]
+        return [scopes.run_by_several(path, runners)]
     if not runners:
         return [f"{path}: no row runs it: move it into the pytests scope or directly into gate/proofs/drivers/"]
     return []
@@ -89,11 +56,14 @@ def misplaced(tracked: set[str], runs: set[str]) -> list[str]:
     """Every Python file under gate/, tracked or not, that could hold tests nobody runs or two rows run, and every
     way one of them would be imported in another's place (QB10, `rows.collisions`).
 
-    `runs` is this row's own scope: the modules it is about to run. The other rows' scopes come from the registry.
+    `runs` is this row's own scope: the modules it is about to run. The other rows' scopes come from the registry:
+    those of the rows running this wrapper, and those of the rows running the proofs wrapper.
     """
-    own = os.environ["GATE_ROW"]
-    scopes, unlisted = other_scopes(own, os.environ["GATE_ROW_DIR"])
-    scopes[own] = runs
+    own, row_dir = os.environ["GATE_ROW"], os.environ["GATE_ROW_DIR"]
+    scoped, unlisted = scopes.other_scopes(WRAPPER, own, row_dir)
+    scoped[own] = runs
+    proofs, unread = scopes.other_scopes(scopes.PROOFS_WRAPPER, own, row_dir)
+    unlisted += [line for line in unread if line not in unlisted]  # an unreadable registry is one line, not two
     found: list[str] = []
     walked: list[str] = []
     for directory, _, names in os.walk("gate"):
@@ -111,7 +81,11 @@ def misplaced(tracked: set[str], runs: set[str]) -> list[str]:
             elif name.startswith("test_") and path not in tracked:
                 found.append(f"{path}: untracked, so it never runs: git add it")
             elif name.startswith("test_"):
-                found += wrongly_run(path, sorted(row for row, scope in scopes.items() if path in scope))
+                found += wrongly_run(
+                    path,
+                    [row for row, scope in scoped.items() if path in scope],
+                    [row for row, scope in proofs.items() if path in scope],
+                )
     return found + unlisted + rows.collisions(walked)
 
 
@@ -129,10 +103,8 @@ def missing_init(paths: list[str]) -> list[str]:
 
 
 def row_scope(row_dir: str, paths: list[str]) -> set[str]:
-    """The row's whole scope as the runner expanded it ($GATE_ROW_DIR/files.nul), not the list handed to this
-    command: a command narrowed by mistake must still be caught by its count, not mistaken for a stray module."""
-    scope = os.path.join(row_dir, "files.nul")
-    return {rows.show(path) for path in rows.read_list(scope)} if os.path.exists(scope) else set(paths)
+    """The row's whole scope as the runner expanded it, not the list handed to this command."""
+    return scopes.own_scope(row_dir, paths)
 
 
 def main(argv: list[str]) -> int:
