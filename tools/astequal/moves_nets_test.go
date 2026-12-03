@@ -106,7 +106,7 @@ func TestRenamedNetMutantBesideAnExternalTestPackageEqual(t *testing.T) {
 	const external = "package p_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/p\"\n)\n\n" +
 		"func TestA(t *testing.T) { _ = p.Kept }\n"
 	// kept's comment is longer than the standard library's files "testing" reads, so the after side's copy, checked
-	// second on a new file set, spans every position the source importer gave them on the compare's own file set.
+	// second on a new file set, spans every position the external importer gave them on the compare's own file set.
 	kept := "package p\n\nvar Kept = 1\n\n/*" + strings.Repeat("x", 8<<20) + "*/\n"
 	changes := drainReanchored("admStream 0 holds after a drain")
 	changes["file"] = "p/z.go"
