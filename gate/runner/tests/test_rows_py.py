@@ -3,6 +3,7 @@
 import dataclasses
 import json
 import os
+import re
 import shutil
 import signal
 import sys
@@ -46,23 +47,69 @@ def registered(row_id, expected_scope, command=REGISTERED_COMMAND):
     return {**fields, "exclusive": False, "command": list(command)}
 
 
-def wrapper_rows(registered_rows):
-    """The rows whose command runs the pytests wrapper, in registry order."""
-    return [row for row in registered_rows if REGISTERED_COMMAND[5] in row.command]
+def wrapper_rows(registered_rows, marker=REGISTERED_COMMAND[5]):
+    """The rows whose command names `marker`, in registry order: the pytests wrapper unless another is named."""
+    return [row for row in registered_rows if marker in row.command]
+
+
+def unsound(family, what, tier=""):
+    """One line for each way the rows that divide one kind of work between them would leave part of it out of a
+    verdict: no row at all, a row that is not blocking, a row whose tiers are not the first row's, and, when `tier`
+    is named, a family that does not run at it. `what` says what the family runs, for the line of an empty one."""
+    if not family:
+        return [f"no row runs {what}"]
+    found = []
+    first = family[0]
+    for row in family:
+        if not row.blocking:
+            found.append(f"{row.id}: not blocking")
+        if set(row.tiers) != set(first.tiers):
+            found.append(f"{row.id}: tiers {', '.join(row.tiers)}, but {first.id} runs at {', '.join(first.tiers)}")
+    if tier and tier not in first.tiers:
+        found.append(f"{first.id}: tiers {', '.join(first.tiers)}, none of them {tier}")
+    return found
 
 
 def uneven(registered_rows):
     """One line for each row running the pytests wrapper that is not blocking, or whose tiers are not the first such
     row's: at such a tier, or on such a verdict, part of the test modules would not count."""
+    return unsound(wrapper_rows(registered_rows), "the pytests wrapper")
+
+
+PROOFS_FAMILY = "the proofs wrapper"
+DRIVER_NAMED = re.compile(r":\(glob\)(gate/proofs/drivers/test_[a-z0-9_]+\.py)")
+DRIVER_EXCLUDED = re.compile(r":\(glob,exclude\)(gate/proofs/drivers/test_[a-z0-9_]+\.py)")
+
+
+def proofs_rows(registered_rows):
+    """The rows whose command runs the proofs wrapper, in registry order."""
+    return wrapper_rows(registered_rows, PROOFS_COMMAND[5])
+
+
+def wrong_floors(family, tracked):
+    """One line for each way a proofs row would let a driver go unrun unseen. A row other than `proofs` runs the
+    drivers its scope names one by one: each pathspec names one tracked driver, and the row's min_wants is their
+    number, so a pathspec that stops matching is red. The `proofs` row runs every other driver: its exclusions are
+    the drivers the other rows name, no more and no fewer."""
     found = []
-    together = wrapper_rows(registered_rows)
-    for row in together:
-        if not row.blocking:
-            found.append(f"{row.id}: not blocking")
-        if set(row.tiers) != set(together[0].tiers):
-            found.append(
-                f"{row.id}: tiers {', '.join(row.tiers)}, but {together[0].id} runs at {', '.join(together[0].tiers)}"
-            )
+    named = []
+    for row in family:
+        if row.id == "proofs":
+            continue
+        pathspecs = row.expected_scope[1:]
+        drivers = [m.group(1) for m in map(DRIVER_NAMED.fullmatch, pathspecs) if m]
+        if len(drivers) != len(pathspecs):
+            found.append(f"{row.id}: {len(pathspecs) - len(drivers)} of its pathspecs do not name one driver")
+        if row.min_wants != len(drivers):
+            found.append(f"{row.id}: min_wants {row.min_wants}, but its scope names {len(drivers)} drivers")
+        found += [f"{row.id}: {driver} is not tracked" for driver in drivers if driver not in tracked]
+        named += drivers
+    for row in family:
+        if row.id == "proofs":
+            excluded = [m.group(1) for m in map(DRIVER_EXCLUDED.fullmatch, row.expected_scope[1:]) if m]
+            if sorted(excluded) != sorted(named):
+                apart = sorted(set(excluded) ^ set(named)) or ["a driver named twice"]
+                found.append(f"proofs: its exclusions are not the drivers the other rows name: {', '.join(apart)}")
     return found
 
 
@@ -320,6 +367,27 @@ class PytestsRowsTogether(Base):
         self.pytests(NOT_Y_TESTS)
         self.assertIn(f"failed: {want}\n", self.out())
 
+    def test_an_unreadable_registry_is_the_reason_and_no_module_is_named_for_it(self):
+        # Without the other rows' scopes, which row runs a module is not known: the registry is named, no module.
+        self.track("gate/proofs/__init__.py", "")
+        self.track("gate/proofs/drivers/__init__.py", "")
+        self.track(D1, GOOD)
+        self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", Y_TESTS))
+        # The witness: with the registry read, the driver that no proofs row lists is the row's reason.
+        self.assertEqual(self.pytests(NOT_Y_TESTS), f"exit 1: {D1}: {NO_PROOFS_ROW}")
+        shutil.rmtree(self.run_dir)  # the second run's own run directory
+        self.track(REGISTRY, "{")
+        reason = self.pytests(NOT_Y_TESTS)
+        self.assertTrue(reason.startswith(f"exit 1: {REGISTRY}: not JSON: "), reason)
+        self.assertEqual(self.out().count("failed: "), 1, self.out())
+
+    def test_another_rows_unreadable_scope_names_no_module_for_it(self):
+        self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", ("go", "./gate/y/...")))
+        want = f"{REGISTRY}: row pytests-y: a row of test modules needs a git expected_scope, not go"
+        self.assertEqual(self.pytests(NOT_Y_TESTS), f"exit 1: {want}")
+        self.assertIn("GATE_COVERED 1\n", self.out())  # the witness: the row ran its own module
+        self.assertNotIn("row runs it", self.out())
+
     def test_another_rows_pathspec_git_refuses_is_a_failed_line(self):
         self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", ("git", ":(nosuchmagic)gate/y")))
         self.pytests(NOT_Y_TESTS)
@@ -418,6 +486,23 @@ class ProofsRowsTogether(Base):
         self.proofs(NOT_D2)
         self.assertIn(f"failed: {want}\n", self.out())
 
+    def test_an_unreadable_registry_is_the_reason_and_no_driver_is_named_for_it(self):
+        # Without the other rows' scopes, which row runs a driver is not known: the registry is named, no driver.
+        self.register_proofs(("proofs", NOT_D2))
+        # The witness: with the registry read, the driver that no row lists is the row's reason.
+        self.assertEqual(self.proofs(NOT_D2), f"exit 1: {D2}: {NO_PROOFS_ROW}")
+        shutil.rmtree(self.run_dir)  # the second run's own run directory
+        self.track(REGISTRY, "{")
+        reason = self.proofs(NOT_D2)
+        self.assertTrue(reason.startswith(f"exit 1: {REGISTRY}: not JSON: "), reason)
+        self.assertEqual(self.out().count("failed: "), 1, self.out())
+
+    def test_another_rows_unreadable_scope_names_no_driver_for_it(self):
+        self.register_proofs(("proofs", NOT_D2), ("proofs-2", ("go", "./gate/proofs/...")))
+        want = f"{REGISTRY}: row proofs-2: a row of test modules needs a git expected_scope, not go"
+        self.assertEqual(self.proofs(NOT_D2), f"exit 1: {want}")
+        self.assertNotIn("row runs it", self.out())
+
     def test_another_rows_pathspec_git_refuses_is_a_failed_line(self):
         self.register_proofs(("proofs", NOT_D2), ("proofs-2", ("git", ":(nosuchmagic)gate/proofs")))
         self.proofs(NOT_D2)
@@ -442,6 +527,86 @@ class PytestsRowsPin(unittest.TestCase):
     def test_a_row_made_non_blocking_is_named(self):
         rows_ = [dataclasses.replace(r, blocking=False) if r.id == "pytests" else r for r in self.rows]
         self.assertEqual(uneven(rows_), ["pytests: not blocking"])
+
+
+class ProofsRowsPin(unittest.TestCase):
+    """The real registry's rows that run the proofs wrapper: `proofs` and rows named after it, all blocking and at
+    one set of tiers that holds T4, so no proof driver is left out of the strict gate's verdict; and each row of
+    named drivers with a floor that is the number it names."""
+
+    def setUp(self):
+        self.rows = registry.load(os.path.join(support.GATE, "registry.json"))
+        self.family = proofs_rows(self.rows)
+        self.named = [row for row in self.family if row.id != "proofs"]
+        code, out, err = support.run_tool(["git", "ls-files", "-z", "--", "gate/proofs/drivers"], support.REPO)
+        self.assertEqual(code, 0, err)
+        self.tracked = set(out.decode("utf-8", errors="replace").split("\0"))
+
+    def replaced(self, row_id, **fields):
+        """The proofs rows, the one named `row_id` with `fields` replaced."""
+        return [dataclasses.replace(row, **fields) if row.id == row_id else row for row in self.family]
+
+    def test_the_rows_running_the_proofs_wrapper_share_their_tiers_block_and_run_at_t4(self):
+        ids = [row.id for row in self.family]
+        self.assertIn("proofs", ids)
+        self.assertEqual([row_id for row_id in ids if row_id != "proofs" and not row_id.startswith("proofs-")], [])
+        self.assertEqual(unsound(self.family, PROOFS_FAMILY, "T4"), [])
+
+    def test_a_row_dropped_to_the_nightly_tier_is_named(self):
+        self.assertTrue(self.named, "the witness: a proofs row beside `proofs` to move")
+        moved = self.named[-1].id
+        want = [f"{moved}: tiers nightly, but proofs runs at T4"]
+        self.assertEqual(unsound(self.replaced(moved, tiers=("nightly",)), PROOFS_FAMILY, "T4"), want)
+
+    def test_every_row_at_the_nightly_tier_alone_is_named(self):
+        rows_ = [dataclasses.replace(row, tiers=("nightly",)) for row in self.family]
+        self.assertEqual(unsound(rows_, PROOFS_FAMILY, "T4"), ["proofs: tiers nightly, none of them T4"])
+
+    def test_a_row_made_non_blocking_is_named(self):
+        moved = self.named[-1].id
+        self.assertEqual(unsound(self.replaced(moved, blocking=False), PROOFS_FAMILY, "T4"), [f"{moved}: not blocking"])
+
+    def test_a_registry_with_no_proofs_row_is_named(self):
+        rows_ = [row for row in self.rows if row not in self.family]
+        self.assertEqual(unsound(proofs_rows(rows_), PROOFS_FAMILY, "T4"), ["no row runs the proofs wrapper"])
+
+    def test_each_row_of_named_drivers_has_their_number_as_its_floor_and_proofs_excludes_them(self):
+        self.assertTrue(self.named, "the witness: a row of named drivers to check")
+        for row in self.named:
+            self.assertGreater(len(row.expected_scope), 1, row.id)
+        self.assertEqual(wrong_floors(self.family, self.tracked), [])
+
+    def test_a_floor_below_the_number_of_named_drivers_is_named(self):
+        row = self.named[0]
+        count = len(row.expected_scope) - 1
+        want = [f"{row.id}: min_wants {count - 1}, but its scope names {count} drivers"]
+        self.assertEqual(wrong_floors(self.replaced(row.id, min_wants=count - 1), self.tracked), want)
+
+    def test_a_named_driver_that_is_not_tracked_is_named(self):
+        row = self.named[0]
+        gone = row.expected_scope[1].removeprefix(":(glob)")
+        self.assertIn(gone, self.tracked)
+        self.assertEqual(wrong_floors(self.family, self.tracked - {gone}), [f"{row.id}: {gone} is not tracked"])
+
+    def test_a_pathspec_that_names_more_than_one_driver_is_named(self):
+        row = self.named[0]
+        scope = (*row.expected_scope[:-1], ":(glob)gate/proofs/drivers/test_*.py")
+        count = len(row.expected_scope) - 2
+        gone = row.expected_scope[-1].removeprefix(":(glob)")
+        want = [
+            f"{row.id}: 1 of its pathspecs do not name one driver",
+            f"{row.id}: min_wants {count + 1}, but its scope names {count} drivers",
+            f"proofs: its exclusions are not the drivers the other rows name: {gone}",
+        ]
+        self.assertEqual(wrong_floors(self.replaced(row.id, expected_scope=scope), self.tracked), want)
+
+    def test_a_named_driver_that_proofs_does_not_exclude_is_named(self):
+        (whole,) = [row for row in self.family if row.id == "proofs"]
+        kept = whole.expected_scope[-1].removeprefix(":(glob,exclude)")
+        self.assertIn(kept, self.tracked)
+        want = [f"proofs: its exclusions are not the drivers the other rows name: {kept}"]
+        rows_ = self.replaced("proofs", expected_scope=whole.expected_scope[:-1])
+        self.assertEqual(wrong_floors(rows_, self.tracked), want)
 
 
 class Wrappers(Base):

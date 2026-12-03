@@ -7,7 +7,8 @@ is red in every row that remains.
 
 The other rows are the tracked registry's, whatever registry the run itself was given: a run under another registry
 is checked against the tracked one's rows, not its own. A registry that cannot be read, a scope that is not a git
-scope and a `git ls-files` that fails are each a failure line: without the other rows' scopes nothing is known.
+scope and a `git ls-files` that fails are each a failure line: without the other rows' scopes nothing is known, so
+those lines are then the whole answer, and no module is named as one that no row runs.
 """
 
 import os
@@ -73,7 +74,9 @@ def run_by_no_proofs_row(path: str) -> str:
 
 def unassigned_drivers(own: str, runs: set[str], row_dir: str) -> list[str]:
     """One failure line for each tracked proof driver that is not in the scope of exactly one row running the
-    proofs wrapper, and for each thing that kept the check from knowing.
+    proofs wrapper; or, when a scope or the tracked drivers could not be read, a line for each thing that kept the
+    check from knowing, and no driver's: a driver named then as one that no row runs would be a guess, and would
+    stand before the real fault in the row's sorted lines.
 
     `own` is the proofs row asking and `runs` its own scope; the other proofs rows' scopes come from the registry.
     """
@@ -82,7 +85,9 @@ def unassigned_drivers(own: str, runs: set[str], row_dir: str) -> list[str]:
     out, err = os.path.join(row_dir, "drivers.stdout"), os.path.join(row_dir, "drivers.stderr")
     status = rows.run_tool(["git", "ls-files", "-z", "--", TRACKED_DRIVERS], out, err)
     if status != 0:
-        return [*failures, f"git ls-files: exit {status}: {rows.read_text(err).strip()}"]
+        failures.append(f"git ls-files: exit {status}: {rows.read_text(err).strip()}")
+    if failures:
+        return failures
     found: list[str] = []
     for path in sorted(rows.show(tracked) for tracked in rows.read_list(out)):
         runners = [row for row, scope in scopes.items() if path in scope]
@@ -90,4 +95,4 @@ def unassigned_drivers(own: str, runs: set[str], row_dir: str) -> list[str]:
             found.append(run_by_several(path, runners))
         elif not runners:
             found.append(run_by_no_proofs_row(path))
-    return found + failures
+    return found

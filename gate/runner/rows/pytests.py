@@ -14,7 +14,8 @@ two rows run is red in each of them, naming the rows. The proofs rows run at few
 that no proofs row lists is red here as well.
 
 The other rows' scopes are the tracked registry's, whatever registry the run itself was given: a run under another
-registry is checked against the tracked one's rows, not its own.
+registry is checked against the tracked one's rows, not its own. When the registry or one of those scopes cannot
+be read, that is the failure, and no module is named as run by no row or by two: which row runs it is not known.
 """
 
 import os
@@ -57,7 +58,8 @@ def misplaced(tracked: set[str], runs: set[str]) -> list[str]:
     way one of them would be imported in another's place (QB10, `rows.collisions`).
 
     `runs` is this row's own scope: the modules it is about to run. The other rows' scopes come from the registry:
-    those of the rows running this wrapper, and those of the rows running the proofs wrapper.
+    those of the rows running this wrapper, and those of the rows running the proofs wrapper. If one of them cannot
+    be read, its failure line stands for every module it might have held.
     """
     own, row_dir = os.environ["GATE_ROW"], os.environ["GATE_ROW_DIR"]
     scoped, unlisted = scopes.other_scopes(WRAPPER, own, row_dir)
@@ -80,7 +82,7 @@ def misplaced(tracked: set[str], runs: set[str]) -> list[str]:
                 )
             elif name.startswith("test_") and path not in tracked:
                 found.append(f"{path}: untracked, so it never runs: git add it")
-            elif name.startswith("test_"):
+            elif name.startswith("test_") and not unlisted:
                 found += wrongly_run(
                     path,
                     [row for row, scope in scoped.items() if path in scope],
