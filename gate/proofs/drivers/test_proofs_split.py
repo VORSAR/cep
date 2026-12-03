@@ -1,12 +1,13 @@
 """The proof that the proof drivers, run by several rows, are each run by exactly one of them.
 
-The `proofs` row runs every driver that no other proofs row names, and `proofs-2` and `proofs-3` the drivers their
+The `proofs` row runs every driver that no other proofs row names, and `proofs-2` to `proofs-5` the drivers their
 scopes name, each row in a job of its own. The world holds the gate, the real gate/proofs/row.py and stand-in
 drivers that start no runner; its registry is the world's tracked gate/registry.json, which the runner is given and
 every row reads, so a plant here is an edit of that file. Five runs: a failing driver in the scope of `proofs-2` is
-red in that row alone, naming only its file, and so is one in the scope of `proofs-3`; a driver that a narrowed
-scope leaves in no row is red in each row; a driver in two rows' scopes is red in both, naming the two rows; and two
-rows over clean drivers pass, each covering its own, a driver that no scope names among them.
+red in that row alone, naming only its file; one in the scope of each of `proofs-3`, `proofs-4` and `proofs-5` is
+red in its own row alone, naming only its file; a driver that a narrowed scope leaves in no row is red in each row;
+a driver in two rows' scopes is red in both, naming the two rows; and the five rows over clean drivers pass, each
+covering its own, a driver that no scope names among them.
 """
 
 import json
@@ -20,6 +21,8 @@ FAILING = GOOD.replace("assertTrue(True)", "fail('planted')")
 FIRST = f"{DRIVERS}/test_first.py"
 SECOND = f"{DRIVERS}/test_second.py"
 THIRD = f"{DRIVERS}/test_third.py"
+FOURTH = f"{DRIVERS}/test_fourth.py"
+FIFTH = f"{DRIVERS}/test_fifth.py"
 UNNAMED = f"{DRIVERS}/test_unnamed.py"
 EVERY_DRIVER = f":(glob){DRIVERS}/test_*.py"
 NO_ROW = "no proofs row runs it: add it to one proofs row's expected_scope"
@@ -75,16 +78,22 @@ class ProofsSplit(support.DriverTest):
         self.assertRed(run, "proofs-2", "proofs-2", f"exit 1: {failed(SECOND)}")
         self.assertRow(run, "proofs", "proofs", True, "covered 1")
 
-    def test_a_failing_driver_of_the_third_row_is_red_in_that_row_alone(self):
-        self.world.track(THIRD, FAILING)
+    def test_a_failing_driver_of_each_later_row_is_red_in_that_row_alone(self):
+        for path in (THIRD, FOURTH, FIFTH):
+            self.world.track(path, FAILING)
         run = self.run_rows(
-            proofs_row("proofs", every_driver_but(SECOND, THIRD), 1),
+            proofs_row("proofs", every_driver_but(SECOND, THIRD, FOURTH, FIFTH), 1),
             proofs_row("proofs-2", only(SECOND), 1),
             proofs_row("proofs-3", only(THIRD), 1),
+            proofs_row("proofs-4", only(FOURTH), 1),
+            proofs_row("proofs-5", only(FIFTH), 1),
         )
-        self.assertParityPassed(run, "proofs-3")
-        self.assertEqual(self.failed_lines(run, "proofs-3"), [f"failed: {failed(THIRD)}"])
+        for row_id, path in (("proofs-3", THIRD), ("proofs-4", FOURTH), ("proofs-5", FIFTH)):
+            self.assertParityPassed(run, row_id)
+            self.assertEqual(self.failed_lines(run, row_id), [f"failed: {failed(path)}"])
         self.assertRed(run, "proofs-3", "proofs-3", f"exit 1: {failed(THIRD)}")
+        self.assertRed(run, "proofs-4", "proofs-4", f"exit 1: {failed(FOURTH)}")
+        self.assertRed(run, "proofs-5", "proofs-5", f"exit 1: {failed(FIFTH)}")
         self.assertRow(run, "proofs", "proofs", True, "covered 1")
         self.assertRow(run, "proofs-2", "proofs-2", True, "covered 1")
 
@@ -109,8 +118,20 @@ class ProofsSplit(support.DriverTest):
 
     def test_the_clean_control_passes_each_row_over_its_own_drivers(self):
         self.world.track(UNNAMED, GOOD)  # no scope names it: the row of every other driver picks it up
-        run = self.run_rows(proofs_row("proofs", every_driver_but(SECOND), 2), proofs_row("proofs-2", only(SECOND), 1))
+        for path in (THIRD, FOURTH, FIFTH):
+            self.world.track(path, GOOD)
+        run = self.run_rows(
+            proofs_row("proofs", every_driver_but(SECOND, THIRD, FOURTH, FIFTH), 2),
+            proofs_row("proofs-2", only(SECOND), 1),
+            proofs_row("proofs-3", only(THIRD), 1),
+            proofs_row("proofs-4", only(FOURTH), 1),
+            proofs_row("proofs-5", only(FIFTH), 1),
+        )
         self.assertParityPassed(run, "proofs-2")
+        self.assertParityPassed(run, "proofs-5")
         self.assertRow(run, "proofs", "proofs", True, "covered 2")
         self.assertRow(run, "proofs-2", "proofs-2", True, "covered 1")
+        self.assertRow(run, "proofs-3", "proofs-3", True, "covered 1")
+        self.assertRow(run, "proofs-4", "proofs-4", True, "covered 1")
+        self.assertRow(run, "proofs-5", "proofs-5", True, "covered 1")
         self.assertEqual((run.tail(), run.code), (["GATE PASSED", "exit: 0"], 0))
