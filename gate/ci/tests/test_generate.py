@@ -224,6 +224,18 @@ class Render(unittest.TestCase):
                     self.assertIn(f"--tier {tier} --job {job} ", jobs_of(text)[job])
                     self.assertIn("    timeout-minutes: 38\n", jobs_of(text)[job])
 
+    def test_every_job_of_a_row_of_test_modules_runs_on_macos_at_night(self):
+        # Whatever rows run the pytests wrapper, and however many: none of their jobs is left on Linux at night.
+        rows = registry.load(os.path.join(generate.REPO, generate.REGISTRY))
+        jobs = sorted({r.job for r in rows if "gate/runner/rows/pytests.py" in r.command})
+        self.assertGreaterEqual(len(jobs), 2, jobs)
+        for job in jobs:
+            with self.subTest(job=job):
+                self.assertEqual(generate.runner("nightly", job), "macos-latest")
+        with mock.patch.dict(generate.RUNNER_OVERRIDES, clear=False) as overrides:
+            del overrides[("nightly", jobs[-1])]
+            self.assertEqual(generate.runner("nightly", jobs[-1]), "ubuntu-latest")  # the witness: the pin can fail
+
     def test_the_nightly_concurrency_group_carries_the_ref(self):
         # S1.1c-11 N6.3 case 4: a dispatched branch run neither waits for nor replaces main's scheduled run (RA-9).
         nightly = generate.render(NIGHTLY, "nightly")
@@ -300,7 +312,7 @@ class Scans(unittest.TestCase):
 
 
 GO_CACHE_PATHS = "          path: |\n            ~/.cache/go-build\n            ~/go/pkg/mod\n"
-ON_MAIN = "        if: github.ref == 'refs/heads/main'\n"
+NOT_YET_SAVED_ON_MAIN = "        if: github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true'\n"
 
 
 def go_cache_key(job: str) -> str:
@@ -309,14 +321,31 @@ def go_cache_key(job: str) -> str:
 
 
 class GoCache(unittest.TestCase):
-    """Each job has its own Go build and module cache: restored in every run, saved by a run on main only."""
+    """Each job that runs rows has its own Go build and module cache: restored in every run, saved by a run on main
+    that did not restore this commit's own. A job that runs no row builds nothing with go and has no such cache."""
 
     def rendered(self) -> list[tuple[str, dict[str, str]]]:
-        return [(tier, jobs_of(generate.render(NIGHTLY, tier))) for tier in ("T4", "nightly")]
+        """The jobs that run rows, by tier."""
+        found = []
+        for tier in ("T4", "nightly"):
+            jobs = jobs_of(generate.render(NIGHTLY, tier))
+            self.assertIn("strict-gate", jobs)
+            found.append((tier, {job: body for job, body in jobs.items() if job != "strict-gate"}))
+            self.assertTrue(found[-1][1])
+        return found
+
+    def test_a_job_that_runs_no_row_has_no_go_cache(self):
+        canary = jobs_of(generate.render_canary([*ROWS, row("deps", "lint", ("T4",))]))
+        summaries = [jobs_of(generate.render(NIGHTLY, tier))["strict-gate"] for tier in ("T4", "nightly")]
+        for body in (*summaries, canary["candidate"], canary["summary"]):
+            with self.subTest(body.split("\n", 1)[0]):
+                self.assertNotIn("go-build", body)
+                self.assertNotIn("key: go-", body)
+                self.assertNotIn("actions/cache/save", body)
+                self.assertIn("          path: ~/.cache/vorsar/cep/tools\n", body)
 
     def test_each_jobs_go_cache_is_keyed_by_its_own_job(self):
         for tier, jobs in self.rendered():
-            self.assertIn("strict-gate", jobs)
             for job, body in jobs.items():
                 with self.subTest(tier=tier, job=job):
                     key = go_cache_key(job)
@@ -332,10 +361,13 @@ class GoCache(unittest.TestCase):
                     restore = f"      - uses: actions/cache/restore@{sha}"
                     self.assertEqual(body.count(restore), 1, body)
                     step = body[body.index(restore) :]
-                    self.assertTrue(step.split("\n", 2)[2].startswith(GO_CACHE_PATHS), step[:300])
+                    self.assertTrue(
+                        step.split("\n", 1)[1].startswith("        id: go-cache\n        with:\n"), step[:300]
+                    )
+                    self.assertTrue(step.split("\n", 3)[3].startswith(GO_CACHE_PATHS), step[:300])
                     self.assertLess(body.index(restore), body.index("make setup tools"))
 
-    def test_the_go_cache_is_saved_after_the_run_and_on_main_only(self):
+    def test_the_go_cache_is_saved_after_the_run_on_main_and_not_over_this_commits_own(self):
         _, sha, _ = generate.ACTIONS["cache"]
         for tier, jobs in self.rendered():
             for job, body in jobs.items():
@@ -344,7 +376,7 @@ class GoCache(unittest.TestCase):
                     self.assertEqual(body.count(save), 1, body)
                     step = body[body.index(save) :].split("\n      - ")[0]
                     lines = step.split("\n", 1)[1]
-                    self.assertTrue(lines.startswith(ON_MAIN + "        with:\n" + GO_CACHE_PATHS), step)
+                    self.assertTrue(lines.startswith(NOT_YET_SAVED_ON_MAIN + "        with:\n" + GO_CACHE_PATHS), step)
                     self.assertIn(f"          key: {go_cache_key(job)}${{{{ github.sha }}}}", step)
                     self.assertNotIn("restore-keys", step)
                     self.assertGreater(body.index(save), body.index("bootstrap.py exec"), body)
@@ -361,9 +393,10 @@ class GoCache(unittest.TestCase):
     def test_the_canary_restores_each_jobs_go_cache_and_saves_none(self):
         rows = [*ROWS, row("deps", "lint", ("T4",))]
         jobs = jobs_of(generate.render_canary(rows))
-        self.assertIn("candidate", jobs)
-        self.assertIn("summary", jobs)
+        self.assertEqual(sorted(jobs), ["candidate", "lint", "proofs", "summary", "test"])
         for job, body in jobs.items():
+            if job in ("candidate", "summary"):
+                continue
             with self.subTest(job=job):
                 self.assertNotIn("actions/cache/save", body)
                 self.assertEqual(body.count(f"          restore-keys: {go_cache_key(job)}\n"), 1, body)
