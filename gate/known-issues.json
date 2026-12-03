@@ -97,6 +97,30 @@
       "decision": "docs/sprints/decisions.md#owner-decisions-2026-11-27--the-names-before-the-pattern-engine",
       "correctness": false,
       "opened": "2026-11-22"
+    },
+    {
+      "id": "S1.1c-12-1",
+      "first_seen": "S1.1c-12",
+      "forward": "S1.1c-15",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2026-12-03--s11c-12s-close-out",
+      "correctness": false,
+      "opened": "2026-12-03"
+    },
+    {
+      "id": "S1.1c-12-2",
+      "first_seen": "S1.1c-12",
+      "forward": "S1.1c-15",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2026-12-03--s11c-12s-close-out",
+      "correctness": false,
+      "opened": "2026-12-03"
+    },
+    {
+      "id": "S1.1c-12-3",
+      "first_seen": "S1.1c-12",
+      "forward": "S1.1c-15",
+      "decision": "docs/sprints/decisions.md#owner-decisions-2026-12-03--s11c-12s-close-out",
+      "correctness": false,
+      "opened": "2026-12-03"
     }
   ]
 }

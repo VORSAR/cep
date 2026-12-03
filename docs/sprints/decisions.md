@@ -168,6 +168,7 @@
 | 2026-12-02 | [W3's proof bug](#owner-decisions-2026-12-02--w3s-proof-bug) |
 | 2026-12-02 | [W3's io package](#owner-decisions-2026-12-02--w3s-io-package) |
 | 2026-12-03 | [PR 3's review](#owner-decisions-2026-12-03--pr-3s-review) |
+| 2026-12-03 | [S1.1c-12's close-out](#owner-decisions-2026-12-03--s11c-12s-close-out) |
 
 ## The decisions
 
@@ -1973,4 +1974,15 @@ One answer on the blind architecture review's WA3-3, as recommended; every other
 
 1. **G6-40 is forwarded whole to S1.1c-15**: its `Invalid` and `Append` were forwarded as common English words, which left the public `cepio` constants half renamed (`Invalid` beside `TypeString`, `Append` beside `ModeChangelog`); all ten now rename together in S1.1c-15, so main never shows a mixed public enumeration. `Writer` → `RecordingWriter` (G6-41) stays in PR 3.
    - Rejected: keeping the split until S1.1c-15.
+
+### Owner decisions, 2026-12-03 — S1.1c-12's close-out
+
+Four answers, all as recommended.
+
+1. **Two standing rules from the retro join the sprint model's quality bar** (§10): before a refactoring wave starts, its proof (or a dry run of it) runs over every planned row and the plan holds only the provable ones; the card's acceptance rigs are a checklist the coordinator ticks, each with its run's id, before asking the owner to push a pull request.
+   - Rejected: only the checklist; neither.
+2. **The rename proof's three defects are known issues forwarded to S1.1c-15**, none a correctness bug (the first two only refuse, the third can only switch off a check): **S1.1c-12-1**, a Go composite literal's braces in a Go patch a net stores are read as a Python format field (the false refusal of G5-3 and G6-4); **S1.1c-12-2**, a regular expression such as `r"\s*"` is read as a glob whose match a file move changes (the false refusal of G5-49's and G5-28's moves); **S1.1c-12-3**, a new `"reanchored": true` is accepted on a net whose mutation fields did not change (PR 3's QA review, WQ3-1).
+   - Rejected: recording them in the record only.
+3. **Main's CI is green on PR 2's and PR 3's merge commits, and the owner's check is done** (the owner's report).
+4. **The close-out is pushed as its own pull request; after it merges, the sprint's leftover branches are deleted** (the merged remote `s1-1c-12/w3`; the local lane, integration and backup branches, whose work is on main).
 

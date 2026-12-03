@@ -48,13 +48,13 @@ Review (G3)  ☑ architecture review of each PR's combined build: no drift (docs
 Verify (G4)  ☑ T4 strict-gate / CI exit 0, run complete (PR 1 20261201T192407Z-414fcc; PR 2 20261202T131030Z-cb0c1a; PR 3 CI 47032939533)
              ☑ the pinned proofs over every commit of each PR (PR 1 in W1's record; PR 2 CI 46886686047; PR 3 the runs listed in W3's section)
              ☐ `make nets` exit 0 on each rename PR — not on each PR's head before its merge (a miss); exit 0 once on main after all three (47038606562)
-             ☐ owner's check passed (the owner)
+             ☑ owner's check passed (the owner's report, 2026-12-03)
              ☑ every acceptance line met by its named proof — 1 (ids), 2 (pure renames), 3 (catches what it must), 4 (public names and paths), 5 (maps against the table) and 7 (the guide) as listed; 6 (no net escapes) only after the merges, as above
 Exit (G5)    ☑ three PRs, ≤ 100 commits each, merged by the owner (#66: 83, #69: 59, #73: 22)
-             ☐ main CI green on the merge commits (PR 1: green, the owner's report; PR 2 and PR 3: the owner's report)
-             ☑ sprint record + five-line retro ☐ known issues (the proof's three defects: the owner's answer)
+             ☑ main CI green on the merge commits (PR 1, PR 2 and PR 3: the owner's reports of 2026-12-01 and 2026-12-03)
+             ☑ sprint record + five-line retro ☑ known issues (S1.1c-12-1, -2, -3, forwarded to S1.1c-15)
              ☑ sprint-plan §Status line ☑ documents reconciled (plan + reasons only) ☑ memory updated
-             ☑ worktrees removed (the lane worktrees; the lane branches: the owner's answer) ☑ points and duration recorded (≈ 25 SP inferred; 2026-11-29 to 2026-12-03, five days; PRs #66, #69, #73 and the fixes #67, #68, #71, #72)
+             ☑ worktrees removed (the lane worktrees; the branches after the close-out merges, the owner's answer 4) ☑ points and duration recorded (≈ 25 SP inferred; 2026-11-29 to 2026-12-03, five days; PRs #66, #69, #73 and the fixes #67, #68, #71, #72)
              ☑ the row closed in gate/sprints.json as in the plan table (the T2 pin; S1.1c-1)
 ```
 
@@ -189,4 +189,6 @@ Found by a dry run of the proofs' own loaders and token readers over every row. 
 5. **Change next sprint** *(proposals for the owner, ground rule 22)* **—**
    - before a refactoring wave starts, its proof (or a dry run of it) runs over every planned row, and the plan holds only the provable ones;
    - the card's acceptance rigs become a checklist the coordinator ticks, with each run's id, before asking the owner to push a PR.
+
+   *The owner took both ([decisions](decisions.md#owner-decisions-2026-12-03--s11c-12s-close-out), 1); they are in the sprint model's quality bar (§10).*
 
