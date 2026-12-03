@@ -1989,7 +1989,7 @@ Four answers, all as recommended.
 
 ### Owner decisions, 2026-12-03 — the gate's wall time
 
-The pull-request gate had grown from about 2.5 minutes (early November) to about 7 (CI run 47035393773: `pytests` 378 s, `race` 381 s, `proofs` 271 s, `unit` 186 s on 4-vCPU runners), nearly all of it between 2026-11-28 and 2026-12-03 with the rename tooling (`tools/astequal`, `gate/bench`). Six answers, the last word on each; the earlier answers of the same day they replace are named under Rejected.
+The pull-request gate had grown from about 2.5 minutes (early November) to about 7 (CI run 47035393773: `pytests` 378 s, `race` 381 s, `proofs` 271 s, `unit` 186 s on 4-vCPU runners), nearly all of it between 2026-11-28 and 2026-12-03 with the rename tooling (`tools/astequal`, `gate/bench`). Ten answers, the last word on each; the earlier answers of the same day they replace are named under Rejected. Answers 7 to 10 followed the blind reviews of the finished diff, each as recommended.
 
 1. **The speed-up is an exception pull request, like a fix, before any other work; the planned order then resumes with S1.1c-13** (the owner: "this CI work is only a exception to the planned work. so keep the original plan and prceed after this work."). No sprint row, plan check or design note: a brief per lane, tests first, T2 and T4 green, one blind architecture and QA review of the finished diff, the owner merges.
    - Rejected: a sprint of its own, S1.1c-16, with the full loop (the first answer, withdrawn when the owner said "most of the time we spent is on boiler-plate work than actual product building/ coding").
@@ -2000,4 +2000,12 @@ The pull-request gate had grown from about 2.5 minutes (early November) to about
 5. **Free runners only.**
 6. **Planned sprints keep all three review stages and their paperwork as they are.**
    - Rejected: fewer review stages; lighter records.
+7. **A job's Go cache is saved by runs on main only; pull requests restore main's and save none** (the architecture review's A1). The store stays under its 10 GB limit and main's caches are never pushed out by a pull request's; the cost is that a long pull request rebuilds what it changed on every push. The coordinator compares the second push of the next real pull request with run 47035393773 and reports.
+   - Rejected: every push saving (about eight caches a push fill the store in a few pushes).
+8. **The `pytests` row's floor is exact, 132, as the other two floors of this change are** (30 and 49; the reviews' A5 and L2): a test module that stops running in the row needs a visible edit in the registry and its instrument.
+   - Rejected: keeping 82, the count measured when the floor was set.
+9. **Two findings this change did not cause go forward:** the `test_parity` failure seen once in one lane's T2 (the system refused to start a fixture interpreter; not repeated in 800 tries) gets its own small fix pull request next, so the probe's failure names its cause; a mutant in `tools/astequal`'s `objectID` that no test catches, on main as well, goes to the [backlog](../product/backlog.md).
+   - Rejected: the parity fix in this pull request; both to the backlog.
+10. **No code change for a local run's speed:** on the owner's machine T2 took 231 s with each row using every CPU and 193 s with `VORSAR_CEP_WORKERS=7` (one run each); the owner sets it.
+   - Rejected: the gate sharing the CPU count between rows that run together, in this pull request or as a change after it; a backlog note.
 
