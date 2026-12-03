@@ -235,6 +235,19 @@ class PytestsRowsTogether(Base):
         self.assertIn(f"failed: gate/y/test_b.py: {why}\n", self.out())
         self.assertNotIn("failed: gate/x/test_a.py", self.out())
 
+    def test_a_driver_in_a_rows_scope_too_is_named_with_the_proofs_row(self):
+        # The proofs row runs the modules directly in gate/proofs/drivers/: one of them in a wrapper row's scope too
+        # would run in both rows.
+        self.track("gate/proofs/__init__.py", "")
+        self.track("gate/proofs/drivers/__init__.py", "")
+        self.track("gate/proofs/drivers/test_d.py", GOOD)
+        with_drivers = ("git", ":(glob)gate/**/test_*.py", ":(glob,exclude)gate/y/**")
+        self.register(registered("pytests", with_drivers), registered("pytests-y", Y_TESTS))
+        self.pytests(with_drivers)
+        why = "rows proofs and pytests each run it: leave it in one row's expected_scope"
+        self.assertIn(f"failed: gate/proofs/drivers/test_d.py: {why}\n", self.out())
+        self.assertNotIn("failed: gate/x/test_a.py", self.out())
+
     def test_a_row_with_another_command_runs_no_module_here(self):
         other = registered("floor", Y_TESTS, command=("python3.12", "gate/runner/rows/pyfloor.py", "{files}"))
         self.register(registered("pytests", NOT_Y_TESTS), other)
