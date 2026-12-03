@@ -6,6 +6,12 @@ The drivers run as the pytests row runs its modules: under the pinned 3.15.2 wit
 gate/runner/pyshim.py, which fails a skip, an expected failure, an unexpected success, zero tests, an import error
 and a leak. GATE_COVERED counts the drivers that passed; the row's min_wants pins how many there must be, so a
 deleted driver is red even though the live scope shrinks with it (QA DQ4, C38).
+
+Several registry rows may run this wrapper, each over its own scope, so the drivers can run in more than one job.
+Every tracked driver must be in the scope of exactly one of them. Each row checks that for all of them together
+before it runs a driver: it takes its own scope as the runner expanded it and reads the other rows' scopes from the
+tracked gate/registry.json (gate/runner/rows/scopes.py), so a driver that no row lists, or that two rows list, is
+red in each row, naming the driver and the rows.
 """
 
 import os
@@ -14,15 +20,18 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate.runner import rows
+from gate.runner.rows import scopes
 
 PYTHON = "python3.15"
 
 
 def main(argv: list[str]) -> int:
     row_dir = rows.start()
-    passed, problems = rows.run_modules(PYTHON, [rows.show(p) for p in rows.read_list(argv[1])], row_dir)
+    paths = [rows.show(p) for p in rows.read_list(argv[1])]
+    unassigned = scopes.unassigned_drivers(os.environ["GATE_ROW"], scopes.own_scope(row_dir, paths), row_dir)
+    passed, problems = rows.run_modules(PYTHON, paths, row_dir)
     rows.covered(passed)
-    return rows.finish(problems)
+    return rows.finish(sorted(set(unassigned + problems)))
 
 
 if __name__ == "__main__":
