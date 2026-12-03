@@ -47,6 +47,7 @@ RUNNER_OVERRIDES: dict[tuple[str, str], str] = {
     ("T4", "determinism-macos"): "macos-latest",
     ("nightly", "test"): "macos-latest",
     ("nightly", "pytests"): "macos-latest",
+    ("nightly", "pytests-runner"): "macos-latest",
     ("nightly", "pytests-bench"): "macos-latest",
 }
 # The tool cache stays where a developer has it, outside the checkout: inside it, the project's go.mod would sit
