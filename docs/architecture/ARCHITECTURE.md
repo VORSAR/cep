@@ -162,7 +162,7 @@ api/exports.golden                        the hand-written public-export law fil
    | `expr → model` | *(added 2026-11-04, owner decision at S2.2a after an adversarial review)* `expr.Build` compiles the IR's expression node (ADR-0011 §2); fenced in `rules.json` to the model's expression types only, enforced by `archcheck` |
    | `cep → parser` (L4 same-layer) | the Deploy pipeline's front end (§2a; consistency review S4 — the edge was named in §2a but missing here) |
    | `cep → playback` (L4 same-layer) | the Deploy pipeline's expect sandbox (ADR-0005 §4) |
-   | `cep → io` (L4 same-layer) | the facade's API (`Table.Upsert`, `InputHandler.SendRow`, source/sink registration) is written in the connector contracts' types; `io` is a leaf, so no cycle (owner decision 2026-11-02 — replaces the former `io → cep` row, which with this edge formed an import cycle) |
+   | `cep → io` (L4 same-layer) | the facade's API (`Table.Upsert`, `InputHandler.SendRow` *(`StreamInput.SendRow` since 2026-12-02, S1.1c-12)*, source/sink registration) is written in the connector contracts' types; `io` is a leaf, so no cycle (owner decision 2026-11-02 — replaces the former `io → cep` row, which with this edge formed an import cycle) |
    | `io/* → cep`, `io/* → io` (L4 same-layer) | each built-in connector sub-package consumes only the public facade and the contracts (round-3 R4's intent, kept) |
 6. `internal/runtime` imports `clock`, `partition`, `plan` and the operator packages; it is the only package that owns goroutines besides `io` and `playback`. *(Corrected 2026-11-06 per §6 and `archcheck`'s purity check: besides `io/*` and `cmd/*`; `internal/playback` owns none.)*
 7. Public packages (`cep`, `rule`, `io`) never appear in an `internal/*` import list — the engine never imports its own facade.
@@ -364,3 +364,5 @@ No snapshots/restore (Phase 2 — but `internal/runtime` state lives behind inte
 - **Rule instance** — one rule × one partition-key value; the unit of isolation and TTL.
 - **The gate** — the check registry of DEVELOPMENT.md; T0–T4 tiers; exit code is the verdict.
 - **Playback** — the deterministic mode: merged log in, virtual clock, byte-identical outputs; the conformance substrate.
+- **applyMessage** — a shard applies one message from the router (`internal/runtime`). *(Added 2026-12-02, S1.1c-12.)*
+- **UnfiredTimers** — on `cep.StopReport`: the count of rule-body timers the stop's drain left unfired. *(Added 2026-12-02, S1.1c-12.)*
