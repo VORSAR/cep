@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "commit": "refactor(io): cepio's Writer -> RecordingWriter (G6-41)",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/io",
+      "object": "Writer",
+      "to": "RecordingWriter"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-12-plan-check-qa.md",
+    "docs/reviews/s3-3-1-combined-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s3-3-1-design.md",
+    "docs/sprints/s3-3-1-record.md"
+  ]
+}

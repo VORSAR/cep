@@ -16,7 +16,7 @@ type deployOptions struct {
 	sinks      map[string][]cepio.Sink
 	sinkOrder  []string // the streams WithSink named, first call first
 	tableRows  map[string][]func(cepio.RowWriter) error
-	recording  cepio.Writer
+	recording  cepio.RecordingWriter
 	recorded   bool
 	connectors ConnectorFactory
 }
@@ -77,7 +77,7 @@ func WithTableRows(table string, rows ...func(cepio.RowWriter) error) DeployOpti
 }
 
 // WithRecording turns the app's recording on, written to w. Recording is off unless this option is given.
-func WithRecording(w cepio.Writer) DeployOption {
+func WithRecording(w cepio.RecordingWriter) DeployOption {
 	return func(o *deployOptions) error {
 		if o.recorded {
 			return fmt.Errorf("%w: WithRecording", ErrRepeatedOption)
