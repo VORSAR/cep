@@ -765,7 +765,7 @@
         ":(glob,exclude)gate/proofs/drivers/**",
         ":(glob,exclude)gate/bench/**"
       ],
-      "min_wants": 82,
+      "min_wants": 132,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
