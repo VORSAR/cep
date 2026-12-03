@@ -93,7 +93,7 @@ cep Table.Load func func (t *Table) Load(ctx context.Context, fills []func(cepio
 cep Table.Upsert func func (t *Table) Upsert(ctx context.Context, fills ...func(cepio.RowWriter) error) error
 cep WithConnectors func func WithConnectors(f ConnectorFactory) DeployOption
 cep WithParam func func WithParam(name, literal string) DeployOption
-cep WithRecording func func WithRecording(w cepio.Writer) DeployOption
+cep WithRecording func func WithRecording(w cepio.RecordingWriter) DeployOption
 cep WithSink func func WithSink(stream string, s cepio.Sink) DeployOption
 cep WithSource func func WithSource(stream string, s cepio.Source) DeployOption
 cep WithTableRows func func WithTableRows(table string, rows ...func(cepio.RowWriter) error) DeployOption
@@ -144,6 +144,9 @@ cepio OutEvent type type OutEvent struct {
 	Row       RowReader
 	Canonical []byte
 }
+cepio RecordingWriter type type RecordingWriter interface {
+	Write(p []byte) (int, error)
+}
 cepio RowReader type type RowReader interface {
 	String(attr int) (string, bool)
 	Int(attr int) (int64, bool)
@@ -179,9 +182,6 @@ cepio Source type type Source interface {
 cepio String const const String Type = iota // iota 1
 cepio Timestamp const const Timestamp Type = iota // iota 5
 cepio Type type type Type uint8
-cepio Writer type type Writer interface {
-	Write(p []byte) (int, error)
-}
 inmemory ErrClosed var var ErrClosed = errors.New("inmemory: the source is closed")
 inmemory ErrReopened var var ErrReopened = errors.New("inmemory: the source was already opened: make a new Source for a new Deploy")
 inmemory NewSource func func NewSource(buffer int) *Source

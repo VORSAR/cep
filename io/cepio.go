@@ -84,8 +84,8 @@ type Sink interface {
 	Write(ctx context.Context, e OutEvent) error
 }
 
-// Writer is where a recording goes: any io.Writer satisfies it (the facade may not import io, ADR-0015 §2.2).
-type Writer interface {
+// RecordingWriter is where a recording goes: any io.Writer satisfies it (the facade may not import io, ADR-0015 §2.2).
+type RecordingWriter interface {
 	Write(p []byte) (int, error)
 }
 
