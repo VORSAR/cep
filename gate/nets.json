@@ -1982,7 +1982,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return run_go(e, side, args, trees.at(rev, changes))",
       "replace": "    return run_go(e, side, args, os.getcwd())",
-      "py": "gate.bench.tests.test_mutate.OneTree.test_an_uncommitted_edit_never_reaches_a_go_run",
+      "py": "gate.bench.tests.test_mutate_runs.OneTree.test_an_uncommitted_edit_never_reaches_a_go_run",
       "timeout": "120s",
       "expect": "caught",
       "guards": "counter-example a: Go runs in the working tree (the feature off)"
@@ -1993,7 +1993,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return run_go(e, side, args, trees.at(rev, changes))",
       "replace": "    return run_go(e, side, args, os.getcwd())",
-      "py": "gate.bench.tests.test_mutate.OneTree.test_a_plant_in_a_data_file_the_test_reads_is_red",
+      "py": "gate.bench.tests.test_mutate_runs.OneTree.test_a_plant_in_a_data_file_the_test_reads_is_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "counter-example b: Go runs in the working tree, the data file unplanted"
@@ -2004,7 +2004,7 @@
       "file": "gate/bench/mutate.py",
       "find": "                if change.file not in listed[rev, e.pkg]:",
       "replace": "                if False:",
-      "py": "gate.bench.tests.test_mutate.Compiled.test_a_plant_in_a_go_build_ignore_file_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_runs.Compiled.test_a_plant_in_a_go_build_ignore_file_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "counter-example c: the compiled-file refusal off"
@@ -2015,7 +2015,7 @@
       "file": "gate/bench/mutate.py",
       "find": "keys = (\"GoFiles\", \"CgoFiles\", *(() if package.get(\"DepOnly\") else (\"TestGoFiles\", \"XTestGoFiles\")))",
       "replace": "keys = (\"GoFiles\", \"CgoFiles\", \"TestGoFiles\", \"XTestGoFiles\")",
-      "py": "gate.bench.tests.test_mutate.Compiled.test_a_plant_in_a_package_or_a_test_file_the_test_build_never_compiles_is_refused",
+      "py": "gate.bench.tests.test_mutate_runs.Compiled.test_a_plant_in_a_package_or_a_test_file_the_test_build_never_compiles_is_refused",
       "timeout": "120s",
       "expect": "caught",
       "guards": "counter-example c, a dependency's test file: every listed package's TestGoFiles counted"
@@ -2026,7 +2026,7 @@
       "file": "gate/bench/mutate.py",
       "find": "*([\"-race\"] if race else [])",
       "replace": "*([])",
-      "py": "gate.bench.tests.test_mutate.Compiled.test_a_plant_in_a_race_only_file_is_compiled_under_race",
+      "py": "gate.bench.tests.test_mutate_runs.Compiled.test_a_plant_in_a_race_only_file_is_compiled_under_race",
       "timeout": "120s",
       "expect": "caught",
       "guards": "counter-example c under --race: go list without -race"
@@ -2037,7 +2037,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return run_go(e, side, args, trees.at(rev, changes))",
       "replace": "    return run_go(e, side, args, os.getcwd())",
-      "py": "gate.bench.tests.test_mutate.OneTree.test_a_plain_batch_of_go_and_py_entries_prints_one_head_and_runs_both_at_it",
+      "py": "gate.bench.tests.test_mutate_runs.OneTree.test_a_plain_batch_of_go_and_py_entries_prints_one_head_and_runs_both_at_it",
       "timeout": "120s",
       "expect": "caught",
       "guards": "counter-example d: the batch's Go entry runs in the working tree"
@@ -2048,7 +2048,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        if not line.endswith(\"\\n\"):",
       "replace": "        if False:",
-      "py": "gate.bench.tests.test_mutate.Patch.test_a_hunk_line_without_its_newline_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Patch.test_a_hunk_line_without_its_newline_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-1: a hunk line without its newline accepted"
@@ -2059,7 +2059,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if \"\\r\\n\" in text:",
       "replace": "    if False:",
-      "py": "gate.bench.tests.test_mutate.Patch.test_a_crlf_patch_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Patch.test_a_crlf_patch_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-13: a CRLF patch accepted"
@@ -2070,7 +2070,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    lines = _lines(text)",
       "replace": "    lines = text.splitlines(keepends=True)",
-      "py": "gate.bench.tests.test_mutate.Patch.test_a_context_line_holding_a_form_feed_or_a_line_separator_applies",
+      "py": "gate.bench.tests.test_mutate_inputs.Patch.test_a_context_line_holding_a_form_feed_or_a_line_separator_applies",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-13: the patch split by str.splitlines"
@@ -2081,7 +2081,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        if at == 0 or text[at - 1] == \"\\n\":",
       "replace": "        if True:",
-      "py": "gate.bench.tests.test_mutate.Patch.test_a_hunk_matching_only_inside_a_line_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Patch.test_a_hunk_matching_only_inside_a_line_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-2: a hunk placed by substring"
@@ -2092,7 +2092,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        if at == 0 or text[at - 1] == \"\\n\":",
       "replace": "        if True:",
-      "py": "gate.bench.tests.test_mutate.Patch.test_a_git_diff_hunk_whose_old_line_also_ends_another_line_applies",
+      "py": "gate.bench.tests.test_mutate_inputs.Patch.test_a_git_diff_hunk_whose_old_line_also_ends_another_line_applies",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-2: a hunk placed by substring (the git diff -U0 case)"
@@ -2103,7 +2103,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if find == str(spec[\"replace\"]):",
       "replace": "    if False:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_a_plant_that_changes_nothing_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_a_plant_that_changes_nothing_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1A-3 (a): find equals replace accepted"
@@ -2114,7 +2114,7 @@
       "file": "gate/bench/mutate.py",
       "find": "            if any(old == new for old, new in found):",
       "replace": "            if False:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_a_plant_that_changes_nothing_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_a_plant_that_changes_nothing_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1A-3 (a): a context-only hunk accepted"
@@ -2125,7 +2125,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        seconds(value, \"timeout\")",
       "replace": "        seconds(value)",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_an_entry_timeout_go_cannot_read_is_refused_naming_the_batch_key",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_an_entry_timeout_go_cannot_read_is_refused_naming_the_batch_key",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1A-3 (b): the refusal names --timeout"
@@ -2136,7 +2136,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if ns is None or ns > GO_LONGEST_NS:",
       "replace": "    if False:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_an_entry_timeout_go_cannot_read_is_refused_naming_the_batch_key",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_an_entry_timeout_go_cannot_read_is_refused_naming_the_batch_key",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-3: no longest duration (at F5: the check reads Go's overflow too)"
@@ -2147,7 +2147,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if number and (isinstance(value, int) or math.isfinite(value)) and value > 0:",
       "replace": "    if number and value > 0:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_an_entry_timeout_go_cannot_read_is_refused_naming_the_batch_key",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_an_entry_timeout_go_cannot_read_is_refused_naming_the_batch_key",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-3: a number not checked finite"
@@ -2158,7 +2158,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        duration = format(decimal.Decimal(repr(value)), \"f\") + \"s\"",
       "replace": "        duration = f\"{value}s\"",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_a_numeric_entry_timeout_is_written_as_a_go_duration_without_an_exponent",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_a_numeric_entry_timeout_is_written_as_a_go_duration_without_an_exponent",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-3: a number written with an exponent"
@@ -2169,7 +2169,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        elif key == \"id\" and (not value or not value.isprintable() or any(c.isspace() for c in value)):",
       "replace": "        elif False:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_an_id_that_is_not_one_token_or_a_note_holding_a_line_break_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_an_id_that_is_not_one_token_or_a_note_holding_a_line_break_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-5: any id accepted"
@@ -2180,7 +2180,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        elif key == \"note\" and any(unicodedata.category(c) in BREAKS for c in value):",
       "replace": "        elif False:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_an_id_that_is_not_one_token_or_a_note_holding_a_line_break_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_an_id_that_is_not_one_token_or_a_note_holding_a_line_break_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-5: any note accepted"
@@ -2191,7 +2191,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if args.cpu is not None and len(args.cpu.split(\",\")) > 1 and any(e.old.levels or e.new.levels for e in entries):",
       "replace": "    if False:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_a_subtest_with_a_cpu_list_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_a_subtest_with_a_cpu_list_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-6: a subtest with a --cpu list accepted"
@@ -2200,7 +2200,7 @@
       "id": "Q13-NN",
       "from": "docs/sprints/s1-1c-7-plants/PR1-F2.json#14",
       "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1 +1 @@\n-        parts.append(f\"^{quote_meta(level)}{'(#[0-9]{2,})?' if probe else ''}$\")\n+        parts.append(f\"^{quote_meta(level)}{'(#[0-9]+)?' if probe else ''}$\")\n@@ -1 +1 @@\n-    rx = re.escape(t.test) + \"\".join(\"/\" + re.escape(level) + r\"(?:#[0-9]{2,})?\" for level in t.levels)\n+    rx = re.escape(t.test) + \"\".join(\"/\" + re.escape(level) + r\"(?:#[0-9]+)?\" for level in t.levels)\n",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_sibling_named_with_a_one_digit_suffix_is_not_counted_as_a_repeat",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_sibling_named_with_a_one_digit_suffix_is_not_counted_as_a_repeat",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-13: the probe allows #N, one digit (at F4: runs over run events)"
@@ -2211,7 +2211,7 @@
       "file": "gate/bench/mutate.py",
       "find": "                if not change.file.endswith(\".go\") or _data(change.file):",
       "replace": "                if not change.file.endswith(\".go\"):",
-      "py": "gate.bench.tests.test_mutate.Compiled.test_a_go_file_under_testdata_or_an_underscore_directory_is_data_and_planted",
+      "py": "gate.bench.tests.test_mutate_runs.Compiled.test_a_go_file_under_testdata_or_an_underscore_directory_is_data_and_planted",
       "timeout": "120s",
       "expect": "caught",
       "guards": "coordinator ruling 2: a .go file under testdata or _ is checked as compiled"
@@ -2222,7 +2222,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    while pkg is not None and pkg.startswith(\"./\") and len(pkg) > 2:  # printed as ./<pkg>: never ././",
       "replace": "    while False:",
-      "py": "gate.bench.tests.test_mutate.OtherPackage.test_a_pkg_with_a_leading_dot_slash_is_printed_once",
+      "py": "gate.bench.tests.test_mutate_runs.OtherPackage.test_a_pkg_with_a_leading_dot_slash_is_printed_once",
       "timeout": "120s",
       "expect": "caught",
       "guards": "E1's report: a leading ./ in pkg kept"
@@ -2233,7 +2233,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if result.exit == 1 and said == head + \"failed: 1 failures, 0 errors\" and counts[-1:] == [\"1\"]:",
       "replace": "    if result.exit == 1 and said == head + \"failed: 1 failures, 0 errors\" and \"1\" in counts:",
-      "py": "gate.bench.tests.test_mutate.PyMode.test_a_test_writing_a_ran_1_line_never_forges_a_red",
+      "py": "gate.bench.tests.test_mutate_modes.PyMode.test_a_test_writing_a_ran_1_line_never_forges_a_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1A-5: any `Ran 1 test in` line, not the last"
@@ -2244,7 +2244,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if result.exit == 1 and said == head + \"failed: 1 failures, 0 errors\" and counts[-1:] == [\"1\"]:",
       "replace": "    if result.exit == 1 and said == head + \"failed: 1 failures, 0 errors\":",
-      "py": "gate.bench.tests.test_mutate.PyMode.test_a_class_id_running_two_tests_with_one_failure_is_invalid_never_red",
+      "py": "gate.bench.tests.test_mutate_modes.PyMode.test_a_class_id_running_two_tests_with_one_failure_is_invalid_never_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-4, design-W0 item 8: no Ran count checked"
@@ -2255,7 +2255,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    plant = [\"control: the real code\"] if e.control else new if old == new else both",
       "replace": "    plant = [\"control: the real code\"] if e.control else new",
-      "py": "gate.bench.tests.test_mutate.Expect.test_the_old_sides_plant_is_printed_when_it_differs_from_the_new_sides",
+      "py": "gate.bench.tests.test_mutate_modes.Expect.test_the_old_sides_plant_is_printed_when_it_differs_from_the_new_sides",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1A-6: only the new side's plant printed"
@@ -2266,7 +2266,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}",
       "replace": "    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full} | ({\"fail\"} if f\"--- FAIL: {t.full} (\" in result.stdout else set())",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_depth_2_log_line_forging_its_own_fail_line_never_reads_red",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_depth_2_log_line_forging_its_own_fail_line_never_reads_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "output text decides a fail (the depth-2 forge)"
@@ -2277,7 +2277,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}",
       "replace": "    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full} | ({\"fail\"} if f\"--- FAIL: {t.full} (\" in result.stdout else set())",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_log_line_continued_as_a_fail_line_never_forges_a_red",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_log_line_continued_as_a_fail_line_never_forges_a_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "output text decides a fail (the depth-1 forge)"
@@ -2286,7 +2286,7 @@
       "id": "F4-shape",
       "from": "docs/sprints/s1-1c-7-plants/PR1-F4.json#2",
       "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1 +1 @@\n-    return package_failed and any(\n+    return any(\n@@ -1,2 +1 @@\n         and str(e.get(\"Output\", \"\")).startswith(\"panic: test timed out after \")\n-        and e.get(\"Test\") in unended\n",
-      "py": "gate.bench.tests.test_mutate.Outcomes.test_a_test_printing_a_timeout_panic_at_a_line_start_and_passing_is_green",
+      "py": "gate.bench.tests.test_mutate_runs.Outcomes.test_a_test_printing_a_timeout_panic_at_a_line_start_and_passing_is_green",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the measured timeout shape off: any test's panic line, package passed or not"
@@ -2297,7 +2297,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if _timed_out(evs):",
       "replace": "    if \"panic: test timed out after\" in result.stdout:",
-      "py": "gate.bench.tests.test_mutate.Outcomes.test_a_log_line_continued_as_a_timeout_panic_never_reads_timeout",
+      "py": "gate.bench.tests.test_mutate_runs.Outcomes.test_a_log_line_continued_as_a_timeout_panic_never_reads_timeout",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the timeout read from output text"
@@ -2308,7 +2308,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    package_failed = any(e.get(\"Action\") == \"fail\" and not e.get(\"Test\") for e in evs)",
       "replace": "    package_failed = False",
-      "py": "gate.bench.tests.test_mutate.Outcomes.test_a_test_hanging_past_the_timeout_is_timeout",
+      "py": "gate.bench.tests.test_mutate_runs.Outcomes.test_a_test_hanging_past_the_timeout_is_timeout",
       "timeout": "120s",
       "expect": "caught",
       "guards": "no timeout at all"
@@ -2319,7 +2319,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if \"fail\" in mine:",
       "replace": "    if False:",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_depth_2_log_line_forging_its_own_pass_line_never_hides_a_red",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_depth_2_log_line_forging_its_own_pass_line_never_hides_a_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the fail action not read"
@@ -2330,7 +2330,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return [name for name in _started(evs) if re.fullmatch(rx, name)]",
       "replace": "    return _started(evs)",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_subtest_failing_against_the_plant_is_red_while_its_sibling_passes",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_failing_against_the_plant_is_red_while_its_sibling_passes",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the probe counts every run event"
@@ -2341,7 +2341,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return [name for name in _started(evs) if re.fullmatch(parent + r\"/[^/]+\", name)]",
       "replace": "    return _started(evs)",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_f3_never_runs_its_sibling_f30",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30",
       "timeout": "120s",
       "expect": "caught",
       "guards": "ran: every run event"
@@ -2352,7 +2352,7 @@
       "file": "gate/bench/mutate.py",
       "find": "            if mutant == original:",
       "replace": "            if False:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_hunks_that_cancel_out_are_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_hunks_that_cancel_out_are_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1A2-1: hunks that cancel out accepted"
@@ -2363,7 +2363,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if not os.path.isfile(path):",
       "replace": "    if False:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_a_file_that_is_a_directory_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_a_file_that_is_a_directory_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-13: a directory accepted as --file (the working tree)"
@@ -2374,7 +2374,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        if _git(\"cat-file\", \"-t\", f\"{rev}:{path}\").stdout.strip() != \"blob\":",
       "replace": "        if False:",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_a_file_that_is_a_directory_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_a_file_that_is_a_directory_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q-13: a tree accepted as --file at a revision"
@@ -2385,7 +2385,7 @@
       "file": "gate/bench/mutate.py",
       "find": "            v += int(float(f) * (float(u) / scale))",
       "replace": "            v += float(f) * (float(u) / scale)",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_a_timeout_is_read_as_time_parseduration_reads_it",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_a_timeout_is_read_as_time_parseduration_reads_it",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR1Q2-3: each part's fraction kept, not truncated to whole nanoseconds"
@@ -2396,7 +2396,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return {**os.environ, \"PWD\": wt, **({\"CGO_ENABLED\": \"1\"} if race else {})}",
       "replace": "    return {**os.environ, \"PWD\": wt}",
-      "py": "gate.bench.tests.test_mutate.Compiled.test_under_race_go_list_and_go_test_run_with_cgo_on",
+      "py": "gate.bench.tests.test_mutate_runs.Compiled.test_under_race_go_list_and_go_test_run_with_cgo_on",
       "timeout": "120s",
       "expect": "caught",
       "guards": "PR #52 CI: --race's go commands keep the environment's CGO_ENABLED"
@@ -2407,7 +2407,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return {**os.environ, \"PWD\": wt, **({\"CGO_ENABLED\": \"1\"} if race else {})}",
       "replace": "    return {**os.environ, \"PWD\": wt, \"CGO_ENABLED\": \"1\"}",
-      "py": "gate.bench.tests.test_mutate.Compiled.test_without_race_cgo_enabled_passes_through",
+      "py": "gate.bench.tests.test_mutate_runs.Compiled.test_without_race_cgo_enabled_passes_through",
       "timeout": "120s",
       "expect": "caught",
       "guards": "cgo forced on without --race too"
@@ -2720,7 +2720,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    for old, new in hunks:\n",
       "replace": "    for old, new in hunks[:1]:\n",
-      "py": "gate.bench.tests.test_mutate.Patch.test_a_two_hunk_patch_applies_each_hunk_once",
+      "py": "gate.bench.tests.test_mutate_inputs.Patch.test_a_two_hunk_patch_applies_each_hunk_once",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #9: feature-off plant"
@@ -2731,7 +2731,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if old.startswith(\"a/\") and new.startswith(\"b/\"):\n",
       "replace": "    if False:\n",
-      "py": "gate.bench.tests.test_mutate.Patch.test_a_patch_from_git_diff_output_applies",
+      "py": "gate.bench.tests.test_mutate_inputs.Patch.test_a_patch_from_git_diff_output_applies",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #9b: feature-off plant"
@@ -2742,7 +2742,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        if len(found) != 1:\n            raise Stale(f\"a hunk of",
       "replace": "        if len(found) > 1:\n            raise Stale(f\"a hunk of",
-      "py": "gate.bench.tests.test_mutate.Patch.test_a_hunk_matching_twice_or_never_or_a_dirty_file_or_a_bad_header_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Patch.test_a_hunk_matching_twice_or_never_or_a_dirty_file_or_a_bad_header_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #10 never: feature-off plant",
@@ -2754,7 +2754,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        if len(found) != 1:\n            raise Stale(f\"a hunk of",
       "replace": "        if len(found) == 0:\n            raise Stale(f\"a hunk of",
-      "py": "gate.bench.tests.test_mutate.Patch.test_a_hunk_matching_twice_or_never_or_a_dirty_file_or_a_bad_header_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Patch.test_a_hunk_matching_twice_or_never_or_a_dirty_file_or_a_bad_header_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #10 twice: feature-off plant",
@@ -2766,7 +2766,7 @@
       "file": "gate/bench/mutate.py",
       "find": "result.exit == 1 and said == head + \"failed: 1 failures, 0 errors\" and",
       "replace": "result.exit == 1 and said == head + \"failed: 0 failures, 1 errors\" and",
-      "py": "gate.bench.tests.test_mutate.PyMode.test_a_caught_python_mutation_is_red_and_a_missed_one_green",
+      "py": "gate.bench.tests.test_mutate_modes.PyMode.test_a_caught_python_mutation_is_red_and_a_missed_one_green",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #11: feature-off plant",
@@ -2778,7 +2778,7 @@
       "file": "gate/bench/mutate.py",
       "find": "result.exit == 1 and said == head + \"failed: 1 failures, 0 errors\" and",
       "replace": "result.exit == 1 or said == head + \"failed: 1 failures, 0 errors\" and",
-      "py": "gate.bench.tests.test_mutate.PyMode.test_a_broken_import_a_skip_or_zero_tests_is_invalid",
+      "py": "gate.bench.tests.test_mutate_modes.PyMode.test_a_broken_import_a_skip_or_zero_tests_is_invalid",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #12: feature-off plant",
@@ -2790,7 +2790,7 @@
       "file": "gate/bench/mutate.py",
       "find": "            _git_ok(*NO_HOOKS, \"worktree\", \"add\", \"--detach\", path, rev)\n",
       "replace": "            _git_ok(*NO_HOOKS, \"worktree\", \"add\", \"--detach\", path, rev)\n            os.remove(os.path.join(path, \".git\"))\n",
-      "py": "gate.bench.tests.test_mutate.PyMode.test_a_test_running_git_ls_files_reads_as_in_the_tree",
+      "py": "gate.bench.tests.test_mutate_modes.PyMode.test_a_test_running_git_ls_files_reads_as_in_the_tree",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #13: feature-off plant"
@@ -2801,7 +2801,7 @@
       "file": "gate/bench/mutate.py",
       "find": "            _git_ok(\"-C\", path, *NO_HOOKS, \"commit\", \"-q\", \"-m\", \"mutate.py plant\", env=THROWAWAY)\n",
       "replace": "            pass\n",
-      "py": "gate.bench.tests.test_mutate.PyMode.test_a_plant_elsewhere_leaves_git_diff_and_status_clean",
+      "py": "gate.bench.tests.test_mutate_modes.PyMode.test_a_plant_elsewhere_leaves_git_diff_and_status_clean",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #13a: feature-off plant"
@@ -2812,7 +2812,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if result.timed_out:\n        return \"timeout\"\n    head = ",
       "replace": "    if False:\n        return \"timeout\"\n    head = ",
-      "py": "gate.bench.tests.test_mutate.PyMode.test_a_test_waiting_past_the_timeout_is_timeout",
+      "py": "gate.bench.tests.test_mutate_modes.PyMode.test_a_test_waiting_past_the_timeout_is_timeout",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #14: feature-off plant"
@@ -2823,7 +2823,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        for change in changes:\n            with open(os.path.join(path, change.file), \"wb\") as f:\n",
       "replace": "        for change in changes[:0]:\n            with open(os.path.join(path, change.file), \"wb\") as f:\n",
-      "py": "gate.bench.tests.test_mutate.PyMode.test_a_python_patch_is_applied_in_the_copy",
+      "py": "gate.bench.tests.test_mutate_modes.PyMode.test_a_python_patch_is_applied_in_the_copy",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #15: feature-off plant",
@@ -2835,7 +2835,7 @@
       "file": "gate/bench/mutate.py",
       "find": "            if _git(\"worktree\", \"remove\", \"--force\", path).exit != 0:\n",
       "replace": "            if False:\n",
-      "py": "gate.bench.tests.test_mutate.PyMode.test_a_py_run_leaves_the_tree_and_the_worktree_list_as_they_were",
+      "py": "gate.bench.tests.test_mutate_modes.PyMode.test_a_py_run_leaves_the_tree_and_the_worktree_list_as_they_were",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-1 #16: feature-off plant"
@@ -2846,7 +2846,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if \"fail\" in mine:\n",
       "replace": "    if \"fail\" in mine and not t.levels:\n",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_subtest_failing_against_the_plant_is_red_while_its_sibling_passes",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_failing_against_the_plant_is_red_while_its_sibling_passes",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #1: feature-off plant",
@@ -2858,7 +2858,7 @@
       "file": "gate/bench/mutate.py",
       "find": " and \"pass\" in mine and not failed:\n",
       "replace": " and \"pass\" in mine and not failed and not t.levels:\n",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_subtest_passing_while_its_sibling_fails_is_green",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_passing_while_its_sibling_fails_is_green",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #2: feature-off plant",
@@ -2868,7 +2868,7 @@
       "id": "W0-2-2",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#2",
       "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", shown(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_subtest_that_does_not_exist_is_invalid",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_that_does_not_exist_is_invalid",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #3: feature-off plant",
@@ -2880,7 +2880,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return \"\".join(\"\\\\\" + c if c in GO_META else c for c in text)\n",
       "replace": "    return text\n",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_name_with_a_slash_spaces_or_metacharacters_runs_exactly_itself",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_name_with_a_slash_spaces_or_metacharacters_runs_exactly_itself",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #4: feature-off plant"
@@ -2891,7 +2891,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]{2,})?' if probe else ''}$\")\n",
       "replace": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]{2,})?' if probe else ''}\")\n",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_f3_never_runs_its_sibling_f30",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #5: feature-off plant",
@@ -2903,7 +2903,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        if n != 1:\n",
       "replace": "        if n == 0:\n",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_two_subtests_rewritten_to_one_name_are_invalid",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_two_subtests_rewritten_to_one_name_are_invalid",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #6: feature-off plant"
@@ -2912,7 +2912,7 @@
       "id": "W0-2-6",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#6",
       "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", shown(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_parent_failing_before_t_run_is_invalid_never_red",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_parent_failing_before_t_run_is_invalid_never_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #7: feature-off plant",
@@ -2922,7 +2922,7 @@
       "id": "W0-2-7",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#7",
       "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", shown(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_a_skipped_subtest_is_invalid",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_skipped_subtest_is_invalid",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #8: feature-off plant",
@@ -2934,7 +2934,7 @@
       "file": "gate/bench/mutate.py",
       "find": "            0xA0,\n",
       "replace": "",
-      "py": "gate.bench.tests.test_mutate.Subtests.test_go_spaces_in_a_subtest_name_are_rewritten_as_go_test_names_them",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_go_spaces_in_a_subtest_name_are_rewritten_as_go_test_names_them",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 item 37: feature-off plant"
@@ -2945,7 +2945,7 @@
       "file": "gate/bench/mutate.py",
       "find": "_entry_timeout(spec.get(\"timeout\"), default_timeout)",
       "replace": "default_timeout",
-      "py": "gate.bench.tests.test_mutate.Batch.test_an_entry_timeout_replaces_the_runs_timeout_for_that_entry",
+      "py": "gate.bench.tests.test_mutate_inputs.Batch.test_an_entry_timeout_replaces_the_runs_timeout_for_that_entry",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-3 #14b: feature-off plant"
@@ -2956,7 +2956,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if isinstance(value, str):\n        seconds(value, \"timeout\")\n",
       "replace": "    if isinstance(value, str):\n        pass\n",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_a_bad_entry_timeout_is_refused_before_any_build",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_a_bad_entry_timeout_is_refused_before_any_build",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-3 #14c: feature-off plant",
@@ -2968,7 +2968,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    differing = [e.id for e in entries if outcomes[e.id] != e.expect]\n",
       "replace": "    differing = []\n",
-      "py": "gate.bench.tests.test_mutate.Expect.test_an_entry_off_its_expectation_exits_1_naming_it_and_the_control_reads_the_real_code",
+      "py": "gate.bench.tests.test_mutate_modes.Expect.test_an_entry_off_its_expectation_exits_1_naming_it_and_the_control_reads_the_real_code",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-3 #17 (a): feature-off plant"
@@ -2979,7 +2979,7 @@
       "file": "gate/bench/mutate.py",
       "find": "            _git_ok(\"-C\", path, *NO_HOOKS, \"checkout\", \"-q\", \"--force\", \"--detach\", rev)\n",
       "replace": "            pass\n",
-      "py": "gate.bench.tests.test_mutate.Expect.test_an_entry_off_its_expectation_exits_1_naming_it_and_the_control_reads_the_real_code",
+      "py": "gate.bench.tests.test_mutate_modes.Expect.test_an_entry_off_its_expectation_exits_1_naming_it_and_the_control_reads_the_real_code",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-3 #17 (b): feature-off plant"
@@ -2990,7 +2990,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    if _git(\"rev-parse\", \"--verify\", \"--quiet\", f\"{rev}^{{commit}}\").stdout.strip() != rev:\n",
       "replace": "    if False:\n",
-      "py": "gate.bench.tests.test_mutate.Expect.test_an_entry_without_a_revision_or_naming_an_absent_one_is_refused",
+      "py": "gate.bench.tests.test_mutate_modes.Expect.test_an_entry_without_a_revision_or_naming_an_absent_one_is_refused",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-3 #17a: feature-off plant"
@@ -3001,7 +3001,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        unknown = sorted(set(spec) - EXPECT_KEYS)\n",
       "replace": "        unknown = sorted(set())\n",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_an_unknown_key_or_an_expect_key_in_a_plain_batch_is_refused",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_an_unknown_key_or_an_expect_key_in_a_plain_batch_is_refused",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-3 #18: feature-off plant"
@@ -3024,7 +3024,7 @@
       "file": "gate/bench/mutate.py",
       "find": "\n    def exit(self, status: int = 0, message: str | None = None) -> NoReturn:\n        \"\"\"Reached only from --help, after the usage is printed (error is overridden above).\"\"\"\n        raise Helped\n",
       "replace": "",
-      "py": "gate.bench.tests.test_mutate.Refusals.test_help_prints_the_usage_and_exits_0_before_any_go_command",
+      "py": "gate.bench.tests.test_mutate_inputs.Refusals.test_help_prints_the_usage_and_exits_0_before_any_go_command",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-4 G10-3 mutate.py: revert plant"
