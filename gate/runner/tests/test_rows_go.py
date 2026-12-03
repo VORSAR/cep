@@ -8,13 +8,14 @@ The race wrapper's tests are in test_rows_go_race and test_rows_go_race_timeout,
 runs each test module in a process of its own, so three modules finish sooner than one holding them all.
 """
 
+import dataclasses
 import json
 import os
 import sys
 import types
 import unittest
 
-from gate.runner import registry
+from gate.runner import records, registry
 from gate.runner.rows import cpu as cpu_row
 from gate.runner.rows import race as race_row
 from gate.runner.tests import support
@@ -28,6 +29,7 @@ with open(LOG, "a", encoding="utf-8") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
 os.execv(REAL, [REAL, *sys.argv[1:]])
 """
+RACE_WRAPPER = "gate/runner/rows/race.py"  # how a registry row's command names the race wrapper
 GO_KILL_MARGIN_S = 60  # cmd/go kills a test binary a minute after its -timeout (cmd/go/internal/test, testKillTimeout)
 # Chosen, not measured on CI: building the race-instrumented test binary comes before both of go's clocks start, and
 # the row judges test.json and writes its record after go exits; two minutes covers a cold build of one package.
@@ -50,6 +52,13 @@ SLOWEST_MACOS_PYTESTS_S = 418.6
 
 def wrapper(name, *args):
     return (sys.executable, "-I", "-B", "-X", "utf8", os.path.join(ROWS, f"{name}.py"), *args)
+
+
+def race_patterns(command):
+    """The package patterns of a registry command that runs the race wrapper: its arguments after the wrapper that
+    start with no dash, and `./...` when there is none."""
+    after = command[list(command).index(RACE_WRAPPER) + 1 :]
+    return [arg for arg in after if not arg.startswith("-")] or ["./..."]
 
 
 class GoRows(support.GateTest):
@@ -339,6 +348,49 @@ class RaceStressBudget(unittest.TestCase):
         self.assertIn("./a", str(caught.exception))
 
 
+class RaceRowsScope(unittest.TestCase):
+    """Every real row that runs the race wrapper expects exactly the packages its command names: its expected_scope
+    is `go` and the command's package patterns, or `./...` for a command that names none. The runner counts the
+    expected packages from one and go test runs the other, and the wrapper reads the command's patterns to find the
+    packages no race row runs."""
+
+    def assertScopeIsTheCommandsPackages(self, row):
+        self.assertEqual(
+            tuple(row.expected_scope),
+            ("go", *race_patterns(row.command)),
+            f"{row.id}: expected_scope is not `go` and the command's package patterns",
+        )
+
+    def test_every_race_rows_expected_scope_is_its_commands_package_patterns(self):
+        rows = [r for r in registry.load(os.path.join(support.GATE, "registry.json")) if RACE_WRAPPER in r.command]
+        # Positive witness: the plain race row and the nightly stress rows are all there to be checked.
+        self.assertIn("race", [r.id for r in rows])
+        self.assertGreaterEqual(len(rows), 6, [r.id for r in rows])
+        for row in sorted(rows, key=lambda r: r.id):
+            with self.subTest(row=row.id):
+                self.assertScopeIsTheCommandsPackages(row)
+
+    def test_a_row_whose_scope_misses_one_of_its_commands_packages_is_refused(self):
+        row = types.SimpleNamespace(
+            id="narrowed", command=("python3.15", RACE_WRAPPER, "./a", "./b"), expected_scope=("go", "./a")
+        )
+        with self.assertRaises(AssertionError) as caught:
+            self.assertScopeIsTheCommandsPackages(row)
+        self.assertIn("narrowed", str(caught.exception))
+
+    def test_a_row_whose_scope_holds_a_package_its_command_does_not_name_is_refused(self):
+        row = types.SimpleNamespace(
+            id="widened", command=("python3.15", RACE_WRAPPER, "--timeout=5m", "./a"), expected_scope=("go", "./...")
+        )
+        with self.assertRaises(AssertionError) as caught:
+            self.assertScopeIsTheCommandsPackages(row)
+        self.assertIn("widened", str(caught.exception))
+
+    def test_a_row_naming_no_package_expects_the_whole_tree(self):
+        row = types.SimpleNamespace(id="whole", command=("python3.15", RACE_WRAPPER), expected_scope=("go", "./..."))
+        self.assertScopeIsTheCommandsPackages(row)
+
+
 # No test of its own. The Race classes of test_rows_go_race and test_rows_go_race_timeout extend it; its GOOD is
 # Unit's, so it is defined beside Unit.
 class RaceRow(GoRows):
@@ -348,8 +400,23 @@ class RaceRow(GoRows):
     SCOPE = ("go", "./...")
     GOOD = Unit.GOOD
 
-    def race(self, *args):
-        rows = [self.row("race", command=wrapper("race", *args), expected_scope=self.SCOPE, job="race")]
+    def setUp(self):
+        super().setUp()
+        self.register(self.registered("race"))
+
+    def registered(self, row_id, *args):
+        """A race row as a registry holds it: the wrapper named by its repository path, then `args`."""
+        command = ("python3.15", "-I", "-B", "-X", "utf8", RACE_WRAPPER, *args)
+        return self.row(row_id, command=command, expected_scope=("go", *race_patterns(command)), job=row_id)
+
+    def register(self, *rows):
+        """The world's tracked gate/registry.json, which the wrapper reads the race rows from. The row a test runs
+        is handed to the runner apart from it, so a test may run a row the tracked registry does not hold."""
+        doc = {"schema": 1, "rows": [dataclasses.asdict(row) for row in rows]}
+        self.track("gate/registry.json", records.json_bytes(doc).decode("utf-8"))
+
+    def race(self, *args, scope=SCOPE):
+        rows = [self.row("race", command=wrapper("race", *args), expected_scope=scope, job="race")]
         self.run_rows(rows)
         return self.reason("race", "race")
 
@@ -357,18 +424,19 @@ class RaceRow(GoRows):
         self.track(f"{name}/a.go", "package p\n\nfunc F() int { return 1 }\n")
         self.track(f"{name}/a_test.go", test)
 
-    def go_calls(self, *args):
+    def go_calls(self, *args, scope=SCOPE, go=LOGGED_GO):
         """The row's reason and every go call it made, logged by a `go` ahead of the pinned one that then becomes it.
-        The log exists, empty, before the row starts, so a row that never runs go reads as no calls."""
+        The log exists, empty, before the row starts, so a row that never runs go reads as no calls. `go` is that
+        logging script's text, given LOG and REAL."""
         log = os.path.join(self.root, "go.argv")
         with open(log, "x", encoding="utf-8"):
             pass
         real = os.path.join(support.tool_bin("go"), "go")
         logbin = os.path.join(self.root, "logbin")
-        self.script("go", logbin, f"LOG, REAL = {log!r}, {real!r}\n{LOGGED_GO}")
+        self.script("go", logbin, f"LOG, REAL = {log!r}, {real!r}\n{go}")
         self.toolchain.dirs = [logbin, *self.toolchain.dirs]
         self.package("a")
-        reason = self.race(*args)
+        reason = self.race(*args, scope=scope)
         with open(log, encoding="utf-8") as f:
             return reason, [json.loads(line) for line in f]
 
