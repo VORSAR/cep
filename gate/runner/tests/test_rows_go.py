@@ -1,7 +1,11 @@
-"""The real gofmt, vet, unit and race wrappers over temporary Go modules, with the pinned go (design note §5).
+"""The real gofmt, vet, unit and cpu wrappers over temporary Go modules, with the pinned go (design note §5), and
+the pins of the nightly go rows' timeouts.
 
 Teeth (QA DQ22, design-QA counter-example 33): each wrapper's count comes from the tool's own work, so a narrowed
 run is red, naming both numbers. Each narrowed case has a full control that passes.
+
+The race wrapper's tests are in test_rows_go_race and test_rows_go_race_timeout, over RaceRow from here: the gate
+runs each test module in a process of its own, so three modules finish sooner than one holding them all.
 """
 
 import json
@@ -335,17 +339,14 @@ class RaceStressBudget(unittest.TestCase):
         self.assertIn("./a", str(caught.exception))
 
 
-class Race(GoRows):
+# No test of its own. The Race classes of test_rows_go_race and test_rows_go_race_timeout extend it; its GOOD is
+# Unit's, so it is defined beside Unit.
+class RaceRow(GoRows):
     """The race row (owner, 2026-11-05: pulled forward from S3.2b): `go test -race -json -count=1`, with cgo on for
     that row alone (ADR-0015 §3.6, residue item 9). A data race fails the test it happened in, naming it."""
 
     SCOPE = ("go", "./...")
     GOOD = Unit.GOOD
-    RACY = (
-        'package p\n\nimport (\n\t"sync"\n\t"testing"\n)\n\n'
-        "func TestRacy(t *testing.T) {\n\tn := 0\n\tvar wg sync.WaitGroup\n\tfor range 2 {\n\t\twg.Add(1)\n"
-        "\t\tgo func() { defer wg.Done(); n++ }()\n\t}\n\twg.Wait()\n\t_ = n\n}\n"
-    )
 
     def race(self, *args):
         rows = [self.row("race", command=wrapper("race", *args), expected_scope=self.SCOPE, job="race")]
@@ -355,22 +356,6 @@ class Race(GoRows):
     def package(self, name, test=GOOD):
         self.track(f"{name}/a.go", "package p\n\nfunc F() int { return 1 }\n")
         self.track(f"{name}/a_test.go", test)
-
-    def test_passing_packages(self):
-        self.package("a")
-        self.package("b")
-        self.assertEqual(self.race(), "covered 2")
-
-    def test_narrowed_to_one_of_two_packages_is_red(self):
-        self.package("a")
-        self.package("b")
-        self.assertEqual(self.race("./a"), "covered 1 ≠ expected 2")
-
-    def test_a_data_race_fails_naming_its_test(self):
-        self.package("a")
-        self.package("b", self.RACY)
-        self.assertEqual(self.race(), "exit 1: ex.com/m/b: TestRacy")
-        self.assertIn("ex.com/m/b: TestRacy", self.stdout("race", "race"))
 
     def go_calls(self, *args):
         """The row's reason and every go call it made, logged by a `go` ahead of the pinned one that then becomes it.
@@ -404,143 +389,7 @@ class Race(GoRows):
         self.assertEqual([c for c in calls if c[:1] == ["test"]], [], calls)
         self.assertFalse(os.path.exists(os.path.join(self.run_dir, "rows", "race", "race", "test.json")))
 
-    def test_a_repeat_gives_go_test_the_stress_timeout(self):
-        # The nightly race-stress row: go test's default -timeout 10m covers all N runs in one test binary, and 20
-        # runs of ./internal/runtime took 519.8 s on CI one night and 601 s (timed out) the next.
-        self.assertEqual(
-            self.go_test_argv("--repeat=20", "./..."),
-            ["test", "-race", "-json", "-count=20", "-timeout", race_row.STRESS_TIMEOUT, "./..."],
-        )
-
-    def test_a_repeat_of_one_still_gives_go_test_the_stress_timeout(self):
-        # The rule is any --repeat, not a repeat above one.
-        self.assertEqual(
-            self.go_test_argv("--repeat=1", "./..."),
-            ["test", "-race", "-json", "-count=1", "-timeout", race_row.STRESS_TIMEOUT, "./..."],
-        )
-
-    def test_the_race_stress_inmemory_rows_own_repeat_and_timeout_reach_go_test(self):
-        # WQ-7: the real row's flags, read from the registry, reach go test as -count=20 and -timeout 5m. Its one
-        # package, ./io/inmemory, is not in this module, so the row's flags run over ./... here.
-        row = {r.id: r for r in registry.load(os.path.join(support.GATE, "registry.json"))}["race-stress-inmemory"]
-        after = list(row.command[row.command.index("gate/runner/rows/race.py") + 1 :])
-        self.assertEqual(after[-1], "./io/inmemory", row.command)
-        self.assertEqual(
-            self.go_test_argv(*after[:-1], "./..."),
-            ["test", "-race", "-json", "-count=20", "-timeout", "5m", "./..."],
-        )
-
-    def test_no_repeat_leaves_go_tests_default_timeout(self):
-        self.assertEqual(self.go_test_argv("./..."), ["test", "-race", "-json", "-count=1", "./..."])
-
-    def test_a_repeat_runs_every_test_that_many_times(self):
-        # The nightly race-stress row: --repeat=N is go test's -count=N; a pass needs every run to pass.
-        self.package("a")
-        self.assertEqual(self.race("--repeat=3", "./..."), "covered 1")
-        passes = b'"Action":"pass","Package":"ex.com/m/a","Test":"TestOk"'
-        self.assertEqual(self.row_file("race", "race", "test.json").count(passes), 3)
-
-    # One grammar for N, covered.py's for a count: a whole number from 1 to 999999999, ASCII digits, no sign, space,
-    # underscore or leading zero. Anything else is refused before go runs, with one message.
-    USAGE_N = "exit 1: usage: --repeat=N with N a whole number from 1 to 999999999, not "
-
-    def test_a_repeat_that_is_not_a_number_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_N + "'x'", "--repeat=x", "./...")
-
-    def test_a_repeat_of_zero_is_a_usage_failure(self):
-        # go test's -count=0 runs no test, which the row would read as "no test ran": a weak reason for a bad flag.
-        self.assertRefusedBeforeGo(self.USAGE_N + "'0'", "--repeat=0", "./...")
-
-    def test_a_negative_repeat_is_a_usage_failure(self):
-        # go test refuses -count=-1, which the row would read as a failed package: a weak reason for a bad flag.
-        self.assertRefusedBeforeGo(self.USAGE_N + "'-1'", "--repeat=-1", "./...")
-
-    def test_a_repeat_with_a_plus_sign_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_N + "'+3'", "--repeat=+3", "./...")
-
-    def test_a_repeat_with_a_leading_space_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_N + "' 3'", "--repeat= 3", "./...")
-
-    def test_a_repeat_with_an_underscore_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_N + "'1_0'", "--repeat=1_0", "./...")
-
-    def test_a_repeat_with_a_leading_zero_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_N + "'03'", "--repeat=03", "./...")
-
-    def test_a_repeat_in_non_ascii_digits_is_a_usage_failure(self):
-        # ARABIC-INDIC DIGIT THREE, which int() reads as 3; written as an escape, never as the raw character.
-        self.assertRefusedBeforeGo(self.USAGE_N + "'\u0663'", "--repeat=\u0663", "./...")
-
-    def test_a_repeat_past_go_tests_count_is_a_usage_failure(self):
-        # 2^63: go test's -count cannot hold it and exits 2, which the row would read as a bare "go test exit 2".
-        self.assertRefusedBeforeGo(self.USAGE_N + "'9223372036854775808'", "--repeat=9223372036854775808", "./...")
-
     USAGE_ARG = "exit 1: usage: {!r} is not a package pattern, --repeat=N or --timeout=Nm"
-
-    def test_a_repeat_with_its_value_as_the_next_argument_is_a_usage_failure(self):
-        # The other arguments are package patterns, and no package pattern starts with a dash.
-        self.assertRefusedBeforeGo(self.USAGE_ARG.format("--repeat"), "--repeat", "20", "./...")
-
-    def test_a_dash_argument_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_ARG.format("-x"), "-x", "./...")
-
-    # --timeout=Nm (S1.1c-11, lane C): a row's own go test -timeout, N whole minutes from 1 to 999 in the count's
-    # grammar (ASCII digits, no sign, space, underscore or leading zero) and the unit `m` alone; go's duration would
-    # overflow at 999999999m, and the registry's longest row is an hour.
-    USAGE_T = "exit 1: usage: --timeout=Nm with N a whole number of minutes from 1 to 999, not "
-
-    def test_a_timeout_gives_go_test_that_timeout_in_place_of_the_stress_timeout(self):
-        self.assertEqual(
-            self.go_test_argv("--repeat=3", "--timeout=40m", "./..."),
-            ["test", "-race", "-json", "-count=3", "-timeout", "40m", "./..."],
-        )
-
-    def test_a_timeout_before_the_repeat_still_wins(self):
-        self.assertEqual(
-            self.go_test_argv("--timeout=7m", "--repeat=3", "./..."),
-            ["test", "-race", "-json", "-count=3", "-timeout", "7m", "./..."],
-        )
-
-    def test_a_timeout_without_a_repeat_gives_go_test_that_timeout(self):
-        self.assertEqual(
-            self.go_test_argv("--timeout=7m", "./..."),
-            ["test", "-race", "-json", "-count=1", "-timeout", "7m", "./..."],
-        )
-
-    def test_the_longest_timeout_reaches_go_test(self):
-        self.assertEqual(
-            self.go_test_argv("--timeout=999m", "./..."),
-            ["test", "-race", "-json", "-count=1", "-timeout", "999m", "./..."],
-        )
-
-    def test_a_timeout_without_its_unit_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_T + "'10'", "--timeout=10", "./...")
-
-    def test_a_timeout_in_seconds_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_T + "'600s'", "--timeout=600s", "./...")
-
-    def test_a_timeout_that_is_not_a_number_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_T + "'xm'", "--timeout=xm", "./...")
-
-    def test_a_timeout_of_zero_is_a_usage_failure(self):
-        # go test's -timeout 0 disables the timeout: the opposite of what the flag is for.
-        self.assertRefusedBeforeGo(self.USAGE_T + "'0m'", "--timeout=0m", "./...")
-
-    def test_a_timeout_with_a_leading_zero_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_T + "'05m'", "--timeout=05m", "./...")
-
-    def test_a_timeout_with_a_sign_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_T + "'+5m'", "--timeout=+5m", "./...")
-
-    def test_a_timeout_past_999_minutes_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_T + "'1000m'", "--timeout=1000m", "./...")
-
-    def test_a_timeout_in_non_ascii_digits_is_a_usage_failure(self):
-        # ARABIC-INDIC DIGIT FIVE, written as an escape, never as the raw character.
-        self.assertRefusedBeforeGo(self.USAGE_T + "'\u0665m'", "--timeout=\u0665m", "./...")
-
-    def test_a_timeout_with_its_value_as_the_next_argument_is_a_usage_failure(self):
-        self.assertRefusedBeforeGo(self.USAGE_ARG.format("--timeout"), "--timeout", "7m", "./...")
 
 
 class Cpu(GoRows):
