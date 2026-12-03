@@ -253,10 +253,10 @@ class Render(unittest.TestCase):
         self.assertIn("    timeout-minutes: 46\n", nightly)
 
     def test_each_pytests_job_runs_on_macos_at_night_and_on_linux_at_t4(self):
-        # Over the real registry: each row of the gate's test modules is a job of its own, so the two run on separate
+        # Over the real registry: each row of the gate's test modules is a job of its own, so they run on separate
         # runners; each cap is the generator's rule over the row's 1,320 s: ceil((1320*1.2+60)/60)+10.
         rows = registry.load(os.path.join(generate.REPO, generate.REGISTRY))
-        for job in ("pytests", "pytests-bench"):
+        for job in ("pytests", "pytests-runner", "pytests-bench"):
             for tier, runs_on in (("nightly", "macos-latest"), ("T4", "ubuntu-latest")):
                 with self.subTest(job=job, tier=tier):
                     self.assertEqual([r.id for r in registry.select(rows, tier, None) if r.job == job], [job])

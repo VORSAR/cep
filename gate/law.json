@@ -926,12 +926,43 @@
         "T4",
         "nightly"
       ],
-      "min_wants": 132,
+      "min_wants": 46,
       "expected_scope": [
         "git",
         ":(glob)gate/**/test_*.py",
         ":(glob,exclude)gate/proofs/drivers/**",
-        ":(glob,exclude)gate/bench/**"
+        ":(glob,exclude)gate/bench/**",
+        ":(glob,exclude)gate/runner/**"
+      ]
+    },
+    {
+      "id": "pytests-runner",
+      "row": "pytests-runner",
+      "lands_in": "S1.1a-1",
+      "code": [
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/pytests.py",
+        "gate/runner/rows/scopes.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_pytests_split.py",
+          "cases": 6
+        }
+      ],
+      "tiers": [
+        "T2",
+        "T3",
+        "T4",
+        "nightly"
+      ],
+      "min_wants": 86,
+      "expected_scope": [
+        "git",
+        ":(glob)gate/runner/**/test_*.py"
       ]
     },
     {
@@ -949,7 +980,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_pytests_split.py",
-          "cases": 5
+          "cases": 6
         }
       ],
       "tiers": [
@@ -1047,7 +1078,54 @@
       "min_wants": 0,
       "expected_scope": [
         "go",
-        "./..."
+        ".",
+        "./conformance",
+        "./internal/clock",
+        "./internal/expr",
+        "./internal/metrics",
+        "./internal/model",
+        "./internal/parser",
+        "./internal/partition",
+        "./internal/plan",
+        "./internal/playback",
+        "./internal/runtime",
+        "./internal/table",
+        "./internal/text",
+        "./internal/validate",
+        "./io",
+        "./io/inmemory",
+        "./tools/apipartition",
+        "./tools/archcheck",
+        "./tools/astequal",
+        "./tools/shape"
+      ]
+    },
+    {
+      "id": "race-event",
+      "row": "race-event",
+      "lands_in": "S3.2a-2",
+      "code": [
+        "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/race.py",
+        "gate/runner/rows/unit.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_race_split.py",
+          "cases": 4
+        }
+      ],
+      "tiers": [
+        "T4"
+      ],
+      "min_wants": 0,
+      "expected_scope": [
+        "go",
+        "./internal/event"
       ]
     },
     {
@@ -1241,10 +1319,96 @@
       "tiers": [
         "T4"
       ],
-      "min_wants": 49,
+      "min_wants": 34,
       "expected_scope": [
         "git",
-        ":(glob)gate/proofs/drivers/test_*.py"
+        ":(glob)gate/proofs/drivers/test_*.py",
+        ":(glob,exclude)gate/proofs/drivers/test_deps_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_expect_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_fuzz_decoder_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_lawdelta_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_load_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_nets_anchors_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_race_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_suppressions_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_vulns_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_aging_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_api_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_fuzz_parser_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_hook_commit.py",
+        ":(glob,exclude)gate/proofs/drivers/test_nets_planted.py",
+        ":(glob,exclude)gate/proofs/drivers/test_pytests_vacuity.py",
+        ":(glob,exclude)gate/proofs/drivers/test_regen_baseline.py",
+        ":(glob,exclude)gate/proofs/drivers/test_smells_planted.py"
+      ]
+    },
+    {
+      "id": "proofs-2",
+      "row": "proofs-2",
+      "lands_in": "S1.1a-1",
+      "code": [
+        "gate/proofs/row.py",
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/scopes.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_proofs_split.py",
+          "cases": 5
+        }
+      ],
+      "tiers": [
+        "T4"
+      ],
+      "min_wants": 9,
+      "expected_scope": [
+        "git",
+        ":(glob)gate/proofs/drivers/test_deps_planted.py",
+        ":(glob)gate/proofs/drivers/test_expect_planted.py",
+        ":(glob)gate/proofs/drivers/test_fuzz_decoder_planted.py",
+        ":(glob)gate/proofs/drivers/test_lawdelta_planted.py",
+        ":(glob)gate/proofs/drivers/test_load_planted.py",
+        ":(glob)gate/proofs/drivers/test_nets_anchors_planted.py",
+        ":(glob)gate/proofs/drivers/test_race_planted.py",
+        ":(glob)gate/proofs/drivers/test_suppressions_planted.py",
+        ":(glob)gate/proofs/drivers/test_vulns_planted.py"
+      ]
+    },
+    {
+      "id": "proofs-3",
+      "row": "proofs-3",
+      "lands_in": "S1.1a-1",
+      "code": [
+        "gate/proofs/row.py",
+        "gate/runner/registry.py",
+        "gate/runner/rows/__init__.py",
+        "gate/runner/rows/scopes.py",
+        "gate/runner/workers.py",
+        "gate/term.py"
+      ],
+      "proofs": [
+        {
+          "path": "gate/proofs/drivers/test_proofs_split.py",
+          "cases": 5
+        }
+      ],
+      "tiers": [
+        "T4"
+      ],
+      "min_wants": 8,
+      "expected_scope": [
+        "git",
+        ":(glob)gate/proofs/drivers/test_aging_planted.py",
+        ":(glob)gate/proofs/drivers/test_api_planted.py",
+        ":(glob)gate/proofs/drivers/test_fuzz_parser_planted.py",
+        ":(glob)gate/proofs/drivers/test_hook_commit.py",
+        ":(glob)gate/proofs/drivers/test_nets_planted.py",
+        ":(glob)gate/proofs/drivers/test_pytests_vacuity.py",
+        ":(glob)gate/proofs/drivers/test_regen_baseline.py",
+        ":(glob)gate/proofs/drivers/test_smells_planted.py"
       ]
     },
     {

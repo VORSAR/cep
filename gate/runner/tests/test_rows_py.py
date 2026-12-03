@@ -432,7 +432,7 @@ class PytestsRowsPin(unittest.TestCase):
         self.rows = registry.load(os.path.join(support.GATE, "registry.json"))
 
     def test_the_rows_running_the_pytests_wrapper_share_their_tiers_and_block(self):
-        self.assertEqual([row.id for row in wrapper_rows(self.rows)], ["pytests", "pytests-bench"])
+        self.assertEqual([row.id for row in wrapper_rows(self.rows)], ["pytests", "pytests-runner", "pytests-bench"])
         self.assertEqual(uneven(self.rows), [])
 
     def test_a_row_dropped_from_one_tier_is_named(self):
