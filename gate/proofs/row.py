@@ -11,7 +11,8 @@ Several registry rows may run this wrapper, each over its own scope, so the driv
 Every tracked driver must be in the scope of exactly one of them. Each row checks that for all of them together
 before it runs a driver: it takes its own scope as the runner expanded it and reads the other rows' scopes from the
 tracked gate/registry.json (gate/runner/rows/scopes.py), so a driver that no row lists, or that two rows list, is
-red in each row, naming the driver and the rows.
+red in each row, naming the driver and the rows. A registry or a scope that cannot be read is red too, naming that
+and no driver.
 """
 
 import os
