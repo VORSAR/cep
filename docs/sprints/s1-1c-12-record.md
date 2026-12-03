@@ -38,20 +38,24 @@ Entry (G0)   ☑ card complete and approved (the plan check §12; the owner's an
              ☑ `gate/current-sprint` set, the first commit (cfa2fca5; the record opened after it)
 Design (G1)  ☑ architecture + the-fool findings resolved ☑ QA testability findings resolved (DA-1..23, DQ-1..16, NR-1..6, NR2-1..2: each in the design note's tables, v2 to v4)
              ☑ owner decisions recorded (the guide, the public list, nine answers) ☑ ADRs written for lasting decisions — none new; ADR-0001 and ADR-0008 annotated for `cepio/`
-Build (G2)   ☐ every lane at T2 ☐ T3 combine-check exit 0 (before each integration push for a PR)
-             ☐ conformance cases for every construct shipped or changed — n/a (no construct)
-             ☐ tests on the real code ☐ every breaker's red test committed
-             ☐ the break-it of the proof on PR 1's combined build, every planted change exit 1 or 2
-Review (G3)  ☐ architecture review of each PR's combined build: no drift
-             ☐ QA break-it run ☐ every finding fixed, forwarded (owner consent for blockers) or rejected with reason
-Verify (G4)  ☐ T4 strict-gate / CI exit 0, run complete ☐ the pinned proofs over every commit of each PR ☐ `make nets` exit 0 on each rename PR
-             ☐ owner's check passed ☐ every acceptance line met by its named proof
-Exit (G5)    ☐ three PRs, ≤ 100 commits each, merged by the owner
-             ☐ main CI green on the merge commits
-             ☐ sprint record + five-line retro ☐ known issues ☐ sprint-plan §Status line
-             ☐ documents reconciled (plan + reasons only) ☐ memory updated
-             ☐ worktrees removed ☐ points and duration recorded
-             ☐ the row closed in gate/sprints.json as in the plan table (the T2 pin; S1.1c-1)
+Build (G2)   ☑ every lane at T2 (W1 per batch on a quiet machine; W2 per round; W3 at each CI batch's head and at the final head)
+             ☑ T3 combine-check exit 0 before each integration push for a PR — PR 1: 20261130T182613Z-b9f545; PR 2 and PR 3: T4 before the push (it runs every T3 row: PR 2 locally 20261202T131030Z-cb0c1a, PR 3 on CI 47032939533), T3 itself on main after PR 3 (47038483788)
+             ☑ conformance cases for every construct shipped or changed — n/a (no construct)
+             ☑ tests on the real code ☑ every breaker's red test committed (W1's three break-its)
+             ☑ the break-it of the proof on PR 1's combined build, every planted change exit 1 or 2
+Review (G3)  ☑ architecture review of each PR's combined build: no drift (docs/reviews/s1-1c-12-pr1/pr2/pr3-architecture.md)
+             ☑ QA break-it run (W1) and each PR's QA review ☑ every finding fixed, forwarded (owner consent for blockers) or rejected with reason
+Verify (G4)  ☑ T4 strict-gate / CI exit 0, run complete (PR 1 20261201T192407Z-414fcc; PR 2 20261202T131030Z-cb0c1a; PR 3 CI 47032939533)
+             ☑ the pinned proofs over every commit of each PR (PR 1 in W1's record; PR 2 CI 46886686047; PR 3 the runs listed in W3's section)
+             ☐ `make nets` exit 0 on each rename PR — not on each PR's head before its merge (a miss); exit 0 once on main after all three (47038606562)
+             ☐ owner's check passed (the owner)
+             ☑ every acceptance line met by its named proof — 1 (ids), 2 (pure renames), 3 (catches what it must), 4 (public names and paths), 5 (maps against the table) and 7 (the guide) as listed; 6 (no net escapes) only after the merges, as above
+Exit (G5)    ☑ three PRs, ≤ 100 commits each, merged by the owner (#66: 83, #69: 59, #73: 22)
+             ☐ main CI green on the merge commits (PR 1: green, the owner's report; PR 2 and PR 3: the owner's report)
+             ☑ sprint record + five-line retro ☐ known issues (the proof's three defects: the owner's answer)
+             ☑ sprint-plan §Status line ☑ documents reconciled (plan + reasons only) ☑ memory updated
+             ☑ worktrees removed (the lane worktrees; the lane branches: the owner's answer) ☑ points and duration recorded (≈ 25 SP inferred; 2026-11-29 to 2026-12-03, five days; PRs #66, #69, #73 and the fixes #67, #68, #71, #72)
+             ☑ the row closed in gate/sprints.json as in the plan table (the T2 pin; S1.1c-1)
 ```
 
 ## Proofs as made
@@ -169,4 +173,20 @@ Found by a dry run of the proofs' own loaders and token readers over every row. 
 - **The third CI round** (all 14 W3 rename commits re-proven where they sit, T2 at the head exit 0): 11 commits green; X-29, X-30 and X-32, rebuilt after the first round, listed only documents (closed designs, records, reviews and this sprint's own files), added to their rows' `checked` and folded into their maps. The ledger over W3 (`renameledger.py 99f282e5 HEAD --through W3`, the pinned proof): exit 0, no finding.
 - **T4 on CI** at 8af5fcad (gate.yml's seven jobs from a throwaway branch, each checking out the W3 head itself): every job's own log ends `GATE PASSED`, `exit: 0` — lint, test, race, determinism, determinism-macos, proofs and the strict gate.
 - **The blind reviews** ([architecture](../reviews/s1-1c-12-pr3-architecture.md), [QA](../reviews/s1-1c-12-pr3-qa.md)): no blocker. The fix round: G2-88's needless `reanchored` mark removed (X-30; the coordinator's brief had asked for it); two test messages naming the renamed method itself turned into literals (X-10, X-12); a stale comment respelled (X-10); G6-40 forwarded whole by [the owner's answer](decisions.md#owner-decisions-2026-12-03--pr-3s-review), its commit dropped and `RecordingWriter` rebuilt alone (X-33); the status line, the table's plain-words section and ADR-0008's annotation brought to what was built. The later items are forwarded with each review.
+
+- **PR 3 merged** (#73, rebase, 2026-12-03; main f3f304cc): 22 commits, each with a tree equal to its proven branch commit's. Main's CI on it: the owner's report.
+- **PR 3's rename commits on main and their proofs** (the pinned proof, `testlist.py`, nets-anchors and the changed packages' tests, exit 0 each, on the branch commit with the same tree): X-1 2e6067ae (run 46934431214); X-16 a8b8dbe5 and X-7 d76a40fc (47020128297); X-12 71371f90, X-2 f4b9fb04, X-17 c0a3c25d, X-18 bc3a3a3e, X-28 b79cd6cb, X-10 6a59838b, X-19 11c5a0fd, X-14 99bb385c, X-29 312b0789, X-30 062008dc and X-31 5f277133 (47032639796); X-33 88fb2428 (47032929224). The other seven commits are docs commits.
+- **After the merge, on main f3f304cc:** T3 `make combine-check` exit 0 (CI run 47038483788, wall 317.6 s); `make nets` exit 0 (CI run 47038606562, wall 875.0 s). The card's rig asked for `make nets` on each rename PR's head before its merge; it ran on none of the three (nets-anchors ran on every commit), so no net escape could have been caught before a merge — the retro's line 3.
+
+## Retro
+
+### Mini-retro — S1.1c-12
+
+1. **Worked —** the proof first, then the renames: the type-resolved proof (Go and Python), built and broken three times before any rename, refused every rename it could not prove pure; 131 rows renamed across W2 and W3, each commit proven where it sits, and no blind review of the three PRs found a rename that changed behaviour.
+2. **Worked —** W3 in six parallel lanes with its proofs and tests on discardable CI jobs (the owner's answers): agents only renamed, built and linted; one job per commit on GitHub, T2 and T4 at each head; the local machine stayed free, and GitHub's outage cost one switch to local and back.
+3. **Missed —** `make nets` on each rename PR's head before its merge (the card's rig for exit criterion 6) ran on none of the three; it passed on main afterwards. And W3's rows were not measured against the proof's strict rules before W3 began (W2's were), so 22 of its 43 rows went forward mid-wave, each costing a CI round and a rebase.
+4. **Friction —** the coordinator's own tooling slips each cost a round: a map id with a letter suffix the proof reads as a stray file; a docs commit changing the sidecar without the table (ledger check 6); shell quoting (zsh word-splitting, an unquoted heredoc); a brief that asked for a `reanchored` mark on a net with no mutation change (QA's WQ3-1). Two false refusals of the proof (a Go composite literal's braces read as a format directive; a regular expression read as a glob) forwarded rows that were sound.
+5. **Change next sprint** *(proposals for the owner, ground rule 22)* **—**
+   - before a refactoring wave starts, its proof (or a dry run of it) runs over every planned row, and the plan holds only the provable ones;
+   - the card's acceptance rigs become a checklist the coordinator ticks, with each run's id, before asking the owner to push a PR.
 
