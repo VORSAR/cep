@@ -91,6 +91,38 @@ NEEDS_VULNDB = frozenset({"vulns"})
 VULNDB_FETCH = ["      - run: make vulndb", "        continue-on-error: true"]
 # The module cache's key: both tracked modules, so a change to gate/proofs' requirements is a new key too.
 MODULE_FILES = "hashFiles('go.mod', 'go.sum', 'gate/proofs/go.mod', 'gate/proofs/go.sum')"
+GO_CACHE_PATHS = ["          path: |", "            ~/.cache/go-build", "            ~/go/pkg/mod"]
+ON_MAIN = "        if: github.ref == 'refs/heads/main'"
+
+
+def _go_cache_prefix(job: str) -> str:
+    """The key of a job's Go build and module cache up to the commit. Each job has its own: under one shared key
+    only the first job to finish saved, and the shortest job's cache holds the least of what the long jobs build."""
+    return f"go-${{{{ runner.os }}}}-{job}-${{{{ {MODULE_FILES} }}}}-"
+
+
+def _go_cache_restore(job: str) -> list[str]:
+    """Every run restores the job's newest cache: this commit's, else the latest one main saved for the job."""
+    prefix = _go_cache_prefix(job)
+    return [
+        f"      - {_uses('cache', '/restore')}",
+        "        with:",
+        *GO_CACHE_PATHS,
+        f"          key: {prefix}${{{{ github.sha }}}}",
+        f"          restore-keys: {prefix}",
+    ]
+
+
+def _go_cache_save(job: str) -> list[str]:
+    """Only a run on main that got this far saves, so the cache store holds one set of caches per commit of main
+    and a pull request's pushes add none; a pull request builds on main's caches and rebuilds what it changed."""
+    return [
+        f"      - {_uses('cache', '/save')}",
+        ON_MAIN,
+        "        with:",
+        *GO_CACHE_PATHS,
+        f"          key: {_go_cache_prefix(job)}${{{{ github.sha }}}}",
+    ]
 
 
 def _candidate_download(continue_on_error: bool = False) -> list[str]:
@@ -104,6 +136,7 @@ def _candidate_download(continue_on_error: bool = False) -> list[str]:
 
 
 def _setup_steps(
+    job: str,
     history: bool = False,
     modules: bool = False,
     vulndb: bool = False,
@@ -111,7 +144,8 @@ def _setup_steps(
     restore_only: bool = False,
     swap: bool = False,
 ) -> list[str]:
-    """`swap`: the canary's T4 job puts the candidate tools.json in place before anything reads tools.json."""
+    """`job` keys the Go cache. `restore_only`: the tool cache is restored and not saved. `swap`: the canary's T4
+    job puts the candidate tools.json in place before anything reads tools.json."""
     return [
         f"      - {_uses('checkout')}",
         "        with:",
@@ -122,13 +156,7 @@ def _setup_steps(
         "        with:",
         f"          path: {TOOLS_CACHE}",
         "          key: tools-${{ runner.os }}-${{ hashFiles('tools.json') }}",
-        f"      - {_cache(restore_only)}",
-        "        with:",
-        "          path: |",
-        "            ~/.cache/go-build",
-        "            ~/go/pkg/mod",
-        f"          key: go-${{{{ runner.os }}}}-${{{{ {MODULE_FILES} }}}}-${{{{ github.sha }}}}",
-        f"          restore-keys: go-${{{{ runner.os }}}}-${{{{ {MODULE_FILES} }}}}-",
+        *_go_cache_restore(job),
         "      - run: make setup tools",
         *(MODULE_STEPS if modules else []),
         *(VULNDB_FETCH if vulndb else []),
@@ -151,9 +179,10 @@ def _job(
         f"    timeout-minutes: {timeout_min}",
         *([f"    needs: {CANDIDATE_JOB}"] if canary else []),
         "    steps:",
-        *_setup_steps(history, modules, vulndb, restore_only=canary, swap=canary),
+        *_setup_steps(job, history, modules, vulndb, restore_only=canary, swap=canary),
         f"      - run: python3 -I -B gate/bootstrap.py exec -- --tier {tier} --job {job} "
         f"--run-id {RUN_ID} --commit ${{{{ github.sha }}}} --run-dir {run_dir}",
+        *([] if canary else _go_cache_save(job)),
         f"      - {_uses('upload')}",
         "        if: always()",
         "        with:",
@@ -188,12 +217,13 @@ def _strict_gate(jobs: Sequence[str], tier: str) -> list[str]:
         f"    needs: [{', '.join(jobs)}]",
         "    if: always()",
         "    steps:",
-        *_setup_steps(),
+        *_setup_steps("strict-gate"),
         *_downloads(jobs),
         "      - if: always()",
         f"        run: python3 -I -B gate/bootstrap.py exec -- summarize --registry {REGISTRY} --tier {tier} "
         f"--artifacts .gate/artifacts --run-id {RUN_ID} --commit ${{{{ github.sha }}}} "
         '--attempt ${{ github.run_attempt }} --image "$ImageOS $ImageVersion"',
+        *_go_cache_save("strict-gate"),
     ]
 
 
@@ -255,7 +285,7 @@ def _candidate_job() -> list[str]:
         "    runs-on: ubuntu-latest",
         "    timeout-minutes: 30",
         "    steps:",
-        *_setup_steps(restore_only=True),
+        *_setup_steps(CANDIDATE_JOB, restore_only=True),
         "      - name: feeds",
         "        env:",
         "          GITHUB_TOKEN: ${{ github.token }}",
@@ -286,7 +316,7 @@ def _canary_summary(jobs: Sequence[str]) -> list[str]:
         f"    needs: [{', '.join([CANDIDATE_JOB, *jobs])}]",
         "    if: always()",
         "    steps:",
-        *_setup_steps(restore_only=True),
+        *_setup_steps("summary", restore_only=True),
         *_downloads(jobs),
         *_candidate_download(continue_on_error=True),
         "      - if: always()",
