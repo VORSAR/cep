@@ -167,6 +167,7 @@
 | 2026-12-02 | [W3's common-word names; comments in new code](#owner-decisions-2026-12-02--w3s-common-word-names-comments-in-new-code) |
 | 2026-12-02 | [W3's proof bug](#owner-decisions-2026-12-02--w3s-proof-bug) |
 | 2026-12-02 | [W3's io package](#owner-decisions-2026-12-02--w3s-io-package) |
+| 2026-12-03 | [PR 3's review](#owner-decisions-2026-12-03--pr-3s-review) |
 
 ## The decisions
 
@@ -1965,4 +1966,11 @@ One answer, as recommended.
 
 1. **G6-38 (the package move `io/` → `cepio/`) is forwarded to S1.1c-15**: a coverage test lists sample packages in sorted order, and `cepio` sorts before `internal`, so the move reorders the test's expected list — a change, not a rename, which the proof refuses. The three other leftovers the W1 probe found stay as they are (two subtest names; Go's own `io` package in archcheck's boundary rule). The public package keeps the name `io` until S1.1c-15, still before `v0.1.0`.
    - Rejected: one test-only commit in PR 3 first (an exception to its renames-and-docs-only rule), then the move.
+
+### Owner decisions, 2026-12-03 — PR 3's review
+
+One answer on the blind architecture review's WA3-3, as recommended; every other finding is fixed or forwarded under earlier answers ([the architecture review](../reviews/s1-1c-12-pr3-architecture.md), [the QA review](../reviews/s1-1c-12-pr3-qa.md)).
+
+1. **G6-40 is forwarded whole to S1.1c-15**: its `Invalid` and `Append` were forwarded as common English words, which left the public `cepio` constants half renamed (`Invalid` beside `TypeString`, `Append` beside `ModeChangelog`); all ten now rename together in S1.1c-15, so main never shows a mixed public enumeration. `Writer` → `RecordingWriter` (G6-41) stays in PR 3.
+   - Rejected: keeping the split until S1.1c-15.
 

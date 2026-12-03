@@ -1,0 +1,11 @@
+# S1.1c-12 PR 3 (W3) — QA review
+
+*The blind QA review of W3's combined build (`99f282e5..s1-1c-12/w3` at 8af5fcad), by a fresh `qa-expert` agent with a 15-minute box, blind to the architecture review and to the coordinator's conclusions. Each finding ends fixed (with its commit) or forwarded.*
+
+**Verdict:** no blockers; one should-fix, two later.
+
+- **WQ3-1 — should-fix.** Net G2-88 was marked `"reanchored": true` in X-30 though only its `guards` changed, not a mutation field (`file`, `find`, `replace`, `patch`); the mark switches off the nets check that holds a net's mutation to its source plant. **Fixed** in X-30: the mark removed (the net's mutation still equals its plant, CD2-C4). **Forwarded** to S1.1c-15: a rule in the rename proof that refuses a new `reanchored` mark when no mutation field changed, red first.
+- **WQ3-2 — later.** Two `kept` test messages named the renamed method itself: `internal/table/table_test.go:612`'s AllocsPerRun label `"Snapshot"` (now labels `CurrentVersion`) and `io/inmemory/inmemory_test.go:212`'s "the second Drain saw the mutation". **Fixed** in X-10 and X-12 as literals (the owner's answer 1 of [W2's review](../sprints/decisions.md#owner-decisions-2026-12-02--s11c-12s-w2-review-and-fix-round): test messages naming a renamed function are renamed now).
+- **WQ3-3 — later.** Table row G6-40 disagreed with its map (literal and kept counts; its plain-words call site named the forwarded `ModeAppend`). **Fixed:** G6-40 is forwarded whole (the owner's answer on WA3-3), and the plain-words section is annotated.
+
+**Found sound:** 14 commits' diffs against their maps (Go and Python): every test-file change is an identifier rename, a comment or a listed literal; no assertion weakened, no test, subtest or benchmark renamed; error values keep their messages; the `BuildInfo`/`Info` swap consistent with the golden; the file moves at 100 % similarity with no live string naming an old file; no `mock.patch`, `getattr` or string lookup reaches a renamed Python name; every other `kept` entry another object's spelling, a recorded text or a test's name; every `checked` entry a document or a recorded plant. The pinned proof re-run on X-32, X-2, X-18 and X-31 where they sit: exit 0 each; the touched packages' tests at the head: exit 0.
