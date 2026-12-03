@@ -15,8 +15,8 @@ from gate.proofs.drivers import support
 
 ROW = "pytests"
 JOB = "pytests"
-PLANT = "gate/runner/tests/test_planted_forge.py"
-NAME = "gate.runner.tests.test_planted_forge"
+PLANT = "gate/plants/test_planted_forge.py"  # in the `pytests` row's scope: outside gate/bench/ and gate/runner/
+NAME = "gate.plants.test_planted_forge"
 PASS_LINE = f"pyshim: {NAME}: passed 1 tests"
 STDOUT_FORGE = f"import os\nimport sys\n\nprint({PASS_LINE!r})\nsys.stdout.flush()\nos._exit(0)\n"
 FILE_FORGE = (
@@ -32,7 +32,7 @@ class ShimForgedPass(support.DriverTest):
     def setUp(self) -> None:
         super().setUp()
         self.world.copy_gate()
-        self.world.copy("gate/runner/tests/__init__.py")
+        self.world.track("gate/plants/__init__.py", "")
 
     def run_row(self, module: str) -> support.Run:
         self.world.write(PLANT, module)
