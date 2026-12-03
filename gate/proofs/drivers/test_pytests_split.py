@@ -7,7 +7,7 @@ runner is given and every row reads, so a plant here is an edit of that file. Si
 gate/bench/ is red in `pytests-bench` alone, naming only its file; a failing module under gate/runner/ is red in
 `pytests-runner` alone, naming only its file; a module that a narrowed scope leaves in neither row is red in both; a
 registry without the `pytests-bench` row is red in `pytests`, naming the module nobody runs; a module in both rows'
-scopes is red in both, naming the two rows; and the two real rows over the clean modules pass.
+scopes is red in both, naming the two rows; and the three real rows, each over one clean module of its own, pass.
 """
 
 import json
@@ -102,9 +102,13 @@ class PytestsSplit(support.DriverTest):
         self.assertRed(run, BENCH, BENCH, f"exit 1: {BENCH_CLEAN}: {BOTH_ROWS}")
         self.assertRed(run, PYTESTS, PYTESTS, f"exit 1: {BENCH_CLEAN}: {BOTH_ROWS}")
 
-    def test_the_clean_control_passes_both_rows(self):
-        run = self.run_rows(real_row(PYTESTS), real_row(BENCH))
+    def test_the_clean_control_passes_each_of_the_three_rows(self):
+        self.world.track("gate/runner/plants/__init__.py", "")
+        self.world.track(RUNNER_CLEAN, GOOD)
+        run = self.run_rows(real_row(PYTESTS), real_row(BENCH), real_row(RUNNER))
         self.assertParityPassed(run, BENCH)
+        self.assertParityPassed(run, RUNNER)
         self.assertRow(run, "pytests", "pytests", True, "covered 1")
         self.assertRow(run, "pytests-bench", "pytests-bench", True, "covered 1")
+        self.assertRow(run, "pytests-runner", "pytests-runner", True, "covered 1")
         self.assertEqual((run.tail(), run.code), (["GATE PASSED", "exit: 0"], 0))
