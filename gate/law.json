@@ -906,6 +906,7 @@
         "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
         "gate/runner/rows/pytests.py",
+        "gate/runner/rows/scopes.py",
         "gate/runner/workers.py",
         "gate/term.py"
       ],
@@ -941,6 +942,7 @@
         "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
         "gate/runner/rows/pytests.py",
+        "gate/runner/rows/scopes.py",
         "gate/runner/workers.py",
         "gate/term.py"
       ],
@@ -1026,6 +1028,7 @@
       "lands_in": "S3.2a-2",
       "code": [
         "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
         "gate/runner/rows/race.py",
         "gate/runner/rows/unit.py",
@@ -1223,7 +1226,9 @@
       "lands_in": "S1.1a-1",
       "code": [
         "gate/proofs/row.py",
+        "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
+        "gate/runner/rows/scopes.py",
         "gate/runner/workers.py",
         "gate/term.py"
       ],
@@ -1298,6 +1303,7 @@
       "lands_in": "S3.2a-2",
       "code": [
         "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
         "gate/runner/rows/race.py",
         "gate/runner/rows/unit.py",
@@ -1352,6 +1358,7 @@
       "lands_in": "S1.1c-11",
       "code": [
         "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
         "gate/runner/rows/race.py",
         "gate/runner/rows/unit.py",
@@ -1379,6 +1386,7 @@
       "lands_in": "S1.1c-11",
       "code": [
         "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
         "gate/runner/rows/race.py",
         "gate/runner/rows/unit.py",
@@ -1406,6 +1414,7 @@
       "lands_in": "S1.1c-11",
       "code": [
         "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
         "gate/runner/rows/race.py",
         "gate/runner/rows/unit.py",
@@ -1433,6 +1442,7 @@
       "lands_in": "S1.1c-11",
       "code": [
         "gate/runner/jsonstream.py",
+        "gate/runner/registry.py",
         "gate/runner/rows/__init__.py",
         "gate/runner/rows/race.py",
         "gate/runner/rows/unit.py",
