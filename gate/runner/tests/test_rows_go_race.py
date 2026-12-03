@@ -4,10 +4,32 @@ stress timeout a repeat brings, and the arguments it refuses.
 Teeth: the wrapper's count comes from go test's own work, so a narrowed run is red, naming both numbers, and the
 full control passes. The row's --timeout flag and go test's default timeout are in test_rows_go_race_timeout; both
 modules' Race classes share RaceRow, which is in test_rows_go.
+
+RacePackages holds the check a plain race row makes before go test starts: every package of the tree is in exactly
+one of the tracked registry's race rows that have no --repeat.
 """
 
+import os
+
+from gate.runner import scope as runner_scope
 from gate.runner.rows import race as race_row
 from gate.runner.tests.test_rows_go import RaceRow
+
+# A `go` that logs its arguments as LOGGED_GO does, then answers every `go list` after the first in the planted way
+# and becomes the pinned go for any other call. The first `go list` is the runner's, expanding the row's scope; the
+# next is the wrapper's own.
+SECOND_LIST = """\
+import json, os, sys
+with open(LOG, "a", encoding="utf-8") as log:
+    log.write(json.dumps(sys.argv[1:]) + "\\n")
+with open(LOG, encoding="utf-8") as log:
+    lists = sum(1 for line in log if json.loads(line)[:1] == ["list"])
+if sys.argv[1:2] == ["list"] and lists > 1:
+    PLANT
+os.execv(REAL, [REAL, *sys.argv[1:]])
+"""
+LIST_EXITS_3 = SECOND_LIST.replace("PLANT", 'sys.stderr.write("go: planted\\nfailure\\n")\n    sys.exit(3)')
+LIST_PRINTS_NO_JSON = SECOND_LIST.replace("PLANT", 'print("not json")\n    sys.exit(0)')
 
 
 class Race(RaceRow):
@@ -96,3 +118,108 @@ class Race(RaceRow):
 
     def test_a_dash_argument_is_a_usage_failure(self):
         self.assertRefusedBeforeGo(self.USAGE_ARG.format("-x"), "-x", "./...")
+
+
+class RacePackages(RaceRow):
+    """A plain race row, before go test starts, reads the tracked registry's race rows that have no --repeat and
+    fails for each package of `./...` that none of them runs, or that two of them run. One row over the whole tree,
+    which RaceRow registers, is the passing shape that Race's tests run under."""
+
+    NO_ROW = "no race row runs it: add it to one race row's packages"
+    A_ONLY = ("go", "./a")
+
+    def failed_lines(self):
+        return [line for line in self.stdout("race", "race").split("\n") if line.startswith("failed: ")]
+
+    def assertStoppedBeforeGoTest(self, calls):
+        """The wrapper listed the whole tree through the logged go, so the check had its chance, and never ran go
+        test."""
+        self.assertIn(["list", "-e", "-json", "./..."], calls)
+        self.assertEqual([c for c in calls if c[:1] == ["test"]], [], calls)
+        self.assertFalse(os.path.exists(os.path.join(self.run_dir, "rows", "race", "race", "test.json")))
+        self.assertIn("GATE_COVERED 0\n", self.stdout("race", "race"))
+
+    def test_a_package_in_no_race_row_fails_naming_it_before_go_test(self):
+        self.package("b")
+        self.package("c")
+        self.register(self.registered("race", "./a"))
+        reason, calls = self.go_calls("./a", scope=self.A_ONLY)
+        self.assertEqual(reason, f"exit 1: ex.com/m/b: {self.NO_ROW}")
+        self.assertEqual(
+            self.failed_lines(), [f"failed: ex.com/m/b: {self.NO_ROW}", f"failed: ex.com/m/c: {self.NO_ROW}"]
+        )
+        self.assertStoppedBeforeGoTest(calls)
+
+    def test_a_package_in_two_race_rows_fails_naming_both_rows_before_go_test(self):
+        self.package("b")
+        self.register(self.registered("race-a", "./a"), self.registered("race", "./..."))
+        reason, calls = self.go_calls("./a", scope=self.A_ONLY)
+        why = "rows race and race-a each run it: leave it in one row's packages"
+        self.assertEqual(reason, f"exit 1: ex.com/m/a: {why}")
+        self.assertEqual(self.failed_lines(), [f"failed: ex.com/m/a: {why}"])
+        self.assertStoppedBeforeGoTest(calls)
+
+    def test_every_package_in_exactly_one_of_two_rows_passes(self):
+        self.package("b")
+        self.register(self.registered("race-a", "./a"), self.registered("race-b", "--timeout=7m", "./b"))
+        reason, calls = self.go_calls("./a", scope=self.A_ONLY)
+        self.assertEqual(reason, "covered 1")
+        self.assertEqual([c for c in calls if c[:1] == ["test"]], [["test", "-race", "-json", "-count=1", "./a"]])
+
+    def test_a_row_with_a_repeat_does_not_count_as_running_a_package(self):
+        self.package("b")
+        self.register(self.registered("race", "./a"), self.registered("race-stress", "--repeat=20", "./b"))
+        reason, calls = self.go_calls("./a", scope=self.A_ONLY)
+        self.assertEqual(reason, f"exit 1: ex.com/m/b: {self.NO_ROW}")
+        self.assertStoppedBeforeGoTest(calls)
+
+    def test_a_run_with_a_repeat_makes_no_check(self):
+        # The same registry fails a run without --repeat (test_a_package_in_no_race_row_...): b is in no race row.
+        self.package("b")
+        self.register(self.registered("race", "./a"))
+        reason, calls = self.go_calls("--repeat=1", "./a", scope=self.A_ONLY)
+        self.assertEqual(reason, "covered 1")
+        self.assertEqual([c for c in calls if c[:1] == ["list"]], [["list", "-e", "-json", "./a"]])
+
+    def test_a_missing_registry_fails_before_go_test(self):
+        self.git("rm", "-q", "-f", "--", "gate/registry.json")
+        reason, calls = self.go_calls()
+        self.assertEqual(
+            reason,
+            "exit 1: cannot read gate/registry.json: [Errno 2] No such file or directory: 'gate/registry.json'",
+        )
+        self.assertEqual([c for c in calls if c[:1] == ["test"]], [], calls)
+        self.assertIn("GATE_COVERED 0\n", self.stdout("race", "race"))
+
+    def test_a_registry_that_is_not_json_fails_before_go_test(self):
+        self.track("gate/registry.json", "{")
+        reason, calls = self.go_calls()
+        self.assertTrue(reason.startswith("exit 1: gate/registry.json: not JSON: "), reason)
+        self.assertEqual([c for c in calls if c[:1] == ["test"]], [], calls)
+        self.assertIn("GATE_COVERED 0\n", self.stdout("race", "race"))
+
+    def test_a_failing_go_list_fails_before_go_test(self):
+        reason, calls = self.go_calls(go=LIST_EXITS_3)
+        self.assertEqual(reason, "exit 1: go list ./...: exit 3: go: planted failure")
+        self.assertStoppedBeforeGoTest(calls)
+
+    def test_a_go_list_that_prints_no_json_fails_before_go_test(self):
+        reason, calls = self.go_calls(go=LIST_PRINTS_NO_JSON)
+        self.assertTrue(reason.startswith("exit 1: go list ./...: unreadable output: "), reason)
+        self.assertStoppedBeforeGoTest(calls)
+
+    def test_a_package_is_what_the_runners_go_scope_counts(self):
+        # The wrapper's rule for a real package is the runner's (gate/runner/scope.py), entry by entry.
+        entries = [
+            {"ImportPath": "ex.com/m/a"},
+            {"ImportPath": "./a"},
+            {"ImportPath": "."},
+            {"ImportPath": "../a"},
+            {"ImportPath": "ex.com/m/empty", "Error": {"Err": "no Go files in /m/empty"}},
+            {"ImportPath": "ex.com/m/x", "Error": {"Err": "pattern ./x: matched no packages"}},
+            {"ImportPath": "ex.com/m/broken", "Error": {"Err": "expected 'package', found 'EOF'"}},
+            {},
+        ]
+        real = [e.get("ImportPath") for e in entries if runner_scope._is_real(e)]
+        self.assertEqual(real, ["ex.com/m/a", "ex.com/m/broken", None])  # positive witness: the rule sorts these
+        self.assertEqual([e.get("ImportPath") for e in entries if race_row.is_real(e)], real)
