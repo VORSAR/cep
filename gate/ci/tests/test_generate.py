@@ -58,7 +58,9 @@ class Render(unittest.TestCase):
         uses = re.findall(r"uses: (\S+)", self.text)
         self.assertTrue(uses)
         for ref in uses:
-            self.assertRegex(ref, r"^actions/(checkout|cache|upload-artifact|download-artifact)@[0-9a-f]{40}$")
+            self.assertRegex(
+                ref, r"^actions/(checkout|cache(/restore|/save)?|upload-artifact|download-artifact)@[0-9a-f]{40}$"
+            )
 
     def test_the_job_running_apidiff_checks_out_mains_history(self):
         # S3.3-1: the apidiff row compares against the merge base with main; a shallow checkout has no main, so the
@@ -274,8 +276,8 @@ class Scans(unittest.TestCase):
     def test_the_module_cache_key_hashes_both_modules(self):
         files = "hashFiles('go.mod', 'go.sum', 'gate/proofs/go.mod', 'gate/proofs/go.sum')"
         lint = self.lint()
-        self.assertIn(f"          key: go-${{{{ runner.os }}}}-${{{{ {files} }}}}-", lint)
-        self.assertIn(f"          restore-keys: go-${{{{ runner.os }}}}-${{{{ {files} }}}}-", lint)
+        self.assertIn(f"          key: go-${{{{ runner.os }}}}-lint-${{{{ {files} }}}}-", lint)
+        self.assertIn(f"          restore-keys: go-${{{{ runner.os }}}}-lint-${{{{ {files} }}}}-", lint)
 
     def test_the_download_step_is_not_the_form_that_writes_go_sum(self):
         # `go mod download all` writes 14 lines into the root go.sum in CI (plan check §0.7, R-V2 §1); lane E2a
@@ -295,6 +297,76 @@ class Scans(unittest.TestCase):
                 self.assertLess(restore, body.index("bootstrap.py exec"), body)
                 self.assertNotIn("working-directory", body[restore : body.index("bootstrap.py exec")], body)
         self.assertEqual(checked, ["lint", "proofs"])  # the witness: the jobs that download were checked
+
+
+GO_CACHE_PATHS = "          path: |\n            ~/.cache/go-build\n            ~/go/pkg/mod\n"
+ON_MAIN = "        if: github.ref == 'refs/heads/main'\n"
+
+
+def go_cache_key(job: str) -> str:
+    files = "hashFiles('go.mod', 'go.sum', 'gate/proofs/go.mod', 'gate/proofs/go.sum')"
+    return f"go-${{{{ runner.os }}}}-{job}-${{{{ {files} }}}}-"
+
+
+class GoCache(unittest.TestCase):
+    """Each job has its own Go build and module cache: restored in every run, saved by a run on main only."""
+
+    def rendered(self) -> list[tuple[str, dict[str, str]]]:
+        return [(tier, jobs_of(generate.render(NIGHTLY, tier))) for tier in ("T4", "nightly")]
+
+    def test_each_jobs_go_cache_is_keyed_by_its_own_job(self):
+        for tier, jobs in self.rendered():
+            self.assertIn("strict-gate", jobs)
+            for job, body in jobs.items():
+                with self.subTest(tier=tier, job=job):
+                    key = go_cache_key(job)
+                    self.assertEqual(body.count(f"          key: {key}${{{{ github.sha }}}}\n"), 2, body)
+                    self.assertEqual(body.count(f"          restore-keys: {key}\n"), 1, body)
+                    self.assertEqual(len(re.findall(r"(?:key|restore-keys): go-", body)), 3, body)
+
+    def test_the_go_cache_is_restored_before_setup_and_never_saved_by_that_step(self):
+        _, sha, _ = generate.ACTIONS["cache"]
+        for tier, jobs in self.rendered():
+            for job, body in jobs.items():
+                with self.subTest(tier=tier, job=job):
+                    restore = f"      - uses: actions/cache/restore@{sha}"
+                    self.assertEqual(body.count(restore), 1, body)
+                    step = body[body.index(restore) :]
+                    self.assertTrue(step.split("\n", 2)[2].startswith(GO_CACHE_PATHS), step[:300])
+                    self.assertLess(body.index(restore), body.index("make setup tools"))
+
+    def test_the_go_cache_is_saved_after_the_run_and_on_main_only(self):
+        _, sha, _ = generate.ACTIONS["cache"]
+        for tier, jobs in self.rendered():
+            for job, body in jobs.items():
+                with self.subTest(tier=tier, job=job):
+                    save = f"      - uses: actions/cache/save@{sha}"
+                    self.assertEqual(body.count(save), 1, body)
+                    step = body[body.index(save) :].split("\n      - ")[0]
+                    lines = step.split("\n", 1)[1]
+                    self.assertTrue(lines.startswith(ON_MAIN + "        with:\n" + GO_CACHE_PATHS), step)
+                    self.assertIn(f"          key: {go_cache_key(job)}${{{{ github.sha }}}}", step)
+                    self.assertNotIn("restore-keys", step)
+                    self.assertGreater(body.index(save), body.index("bootstrap.py exec"), body)
+
+    def test_the_tool_cache_is_still_saved_by_any_run(self):
+        _, sha, _ = generate.ACTIONS["cache"]
+        for tier, jobs in self.rendered():
+            for job, body in jobs.items():
+                with self.subTest(tier=tier, job=job):
+                    tools = f"      - uses: actions/cache@{sha}"
+                    self.assertEqual(body.count(tools), 1, body)
+                    self.assertIn("          path: ~/.cache/vorsar/cep/tools\n", body[body.index(tools) :][:200])
+
+    def test_the_canary_restores_each_jobs_go_cache_and_saves_none(self):
+        rows = [*ROWS, row("deps", "lint", ("T4",))]
+        jobs = jobs_of(generate.render_canary(rows))
+        self.assertIn("candidate", jobs)
+        self.assertIn("summary", jobs)
+        for job, body in jobs.items():
+            with self.subTest(job=job):
+                self.assertNotIn("actions/cache/save", body)
+                self.assertEqual(body.count(f"          restore-keys: {go_cache_key(job)}\n"), 1, body)
 
 
 class Canary(unittest.TestCase):
