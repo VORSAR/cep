@@ -15,8 +15,8 @@ import (
 
 func str(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
 
-// TestUnicodeTablesAgree is the owner's P5/P6 check (design note §3): the category tables (the Go toolchain's) and
-// the normalization tables (x/text's) carry one Unicode version, so the text pipeline reads one standard.
+// TestUnicodeTablesAgree: the category tables (the Go toolchain's) and the normalization tables (x/text's) carry one
+// Unicode version, so the text pipeline reads one standard.
 func TestUnicodeTablesAgree(t *testing.T) {
 	t.Parallel()
 	if text.UnicodeVersion != text.NormVersion {
@@ -94,7 +94,7 @@ func TestIngestFlagsClasses(t *testing.T) {
 	}
 }
 
-// TestIngestFlagsReadsOnlyNonNullStrings: the flag reads non-null TString values only (design note §3); a null keeps
+// TestIngestFlagsReadsOnlyNonNullStrings: the flag reads non-null TString values only (SEMANTICS §5.1); a null keeps
 // whatever its Str holds unread, and an object's text is not a string attribute.
 func TestIngestFlagsReadsOnlyNonNullStrings(t *testing.T) {
 	t.Parallel()
@@ -129,8 +129,8 @@ func TestIngestFlagsReadsOnlyNonNullStrings(t *testing.T) {
 	}
 }
 
-// TestIngestFlagsInvalidUTF8: a malformed byte reads as U+FFFD (So), never as the code point it seems to encode
-// (owner P8; design note §3), and the scan goes on past it.
+// TestIngestFlagsInvalidUTF8: a malformed byte reads as U+FFFD (So), never as the code point it seems to encode, and
+// the scan goes on past it.
 func TestIngestFlagsInvalidUTF8(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -158,7 +158,7 @@ func TestIngestFlagsInvalidUTF8(t *testing.T) {
 	}
 }
 
-// TestIngestFlagsAllocatesNothing: design note §3, "allocates nothing", on a clean event and a flagged one.
+// TestIngestFlagsAllocatesNothing: IngestFlags allocates nothing, on a clean event and a flagged one.
 // Not parallel: testing.AllocsPerRun counts the whole process's allocations.
 func TestIngestFlagsAllocatesNothing(t *testing.T) {
 	clean := []event.Value{
@@ -226,7 +226,7 @@ func fixture(t *testing.T) (version string, invisible []bool) {
 	return version, invisible
 }
 
-// TestIngestFlagsMatchesOracle is the exhaustive cross-check of design note §3: IngestFlags on every code point
+// TestIngestFlagsMatchesOracle is the exhaustive cross-check: IngestFlags on every code point
 // (surrogates excluded: they have no UTF-8 form) agrees with the reference executor, and the fixture was generated
 // under the Unicode version the Go tables carry.
 func TestIngestFlagsMatchesOracle(t *testing.T) {
