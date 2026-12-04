@@ -9,7 +9,7 @@ import (
 	"github.com/vorsar/cep/internal/parser"
 )
 
-// The [static] codes the lowering raises (S2.2b): facts about a token's text that the model cannot hold. Each
+// The [static] codes the lowering raises: facts about a token's text that the model cannot hold. Each
 // trigger gives its code at the token named, with the catalogue's fix text.
 func TestLoweringCodes(t *testing.T) {
 	t.Parallel()
@@ -71,8 +71,8 @@ func TestLoweringCodes(t *testing.T) {
 }
 
 // TestTripleQuotedStringsWhereTheGrammarTakesThem: grammar.lark's STRING includes the triple-quoted form in every
-// string slot; the engine took only a quoted string in todo, cron and timestamp (found in S2.2b: the differential's
-// corpus has no such program). Each is now accepted, and raw.
+// string slot, so todo, cron and timestamp take it too, its content read raw; the differential's corpus holds no
+// such program.
 func TestTripleQuotedStringsWhereTheGrammarTakesThem(t *testing.T) {
 	t.Parallel()
 	const head = "language cep/0.1;\nstream S (k string, ts timestamp) time ts watermark bounded 1 min idle after 1 min;\n" +
@@ -106,7 +106,7 @@ func TestTripleQuotedStringsWhereTheGrammarTakesThem(t *testing.T) {
 	}
 }
 
-// TestPositionsReachTheModel: the lowering copies each node's first token into the model (S2.2b, ADR-0003 §1 as
+// TestPositionsReachTheModel: the lowering copies each node's first token into the model (ADR-0003 §1 as
 // annotated); a few anchors spot-checked.
 func TestPositionsReachTheModel(t *testing.T) {
 	t.Parallel()

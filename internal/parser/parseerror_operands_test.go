@@ -1,9 +1,8 @@
 package parser
 
-// parseError's operand nets (S1.1c-6 design Q.3): one whole-program row per operand of each compound condition
-// (parse.go:129, :135, :148, :160, :172, :177, :179, :182, :184, :188, :191, :193, :197, :199, :201, :203, :205, :207,
-// :219), the row on which that operand alone decides the answer; and the first-match order across the groups lane Q
-// cuts the switch into (start, arrow, name, operator, missing part, bound, then the clause loop and F3), one input
+// parseError's operand nets: one whole-program row per operand of each compound condition in parseError and its
+// helpers, the row on which that operand alone decides the answer; and the first-match order across parseError's
+// groups (start, arrow, name, operator, missing part, bound, then the clause loop and the bare-duration check), one input
 // with two faults per boundary the groups do not keep apart by the refused token alone. The programs edit
 // parseerror_contract_test.go's pecPattern, pecWindow and pecIncident; a row's E-SYN-001 fallback message is
 // participle's expected notation in rule words (ruleWords).
@@ -22,7 +21,7 @@ func peoOperandRows(t testing.TB) []pecRow {
 		// :135 tok's range past the end: participle stops at the end of input.
 		{":135 the end of input", pecEdit(t, pecPattern, "  insert into T;\n", "  insert into T\n"),
 			"E-SYN-001", 13, 16, `unexpected token "<EOF>"; expected ;`},
-		// :148 the filter's error: an end of input becomes its `]` (F7); another token stays.
+		// :148 the filter's error: an end of input becomes its `]`; another token stays.
 		{":148 a filter that ends early", pecEdit(t, pecPattern, "a == 'x'", "a == "),
 			"E-SYN-001", 7, 26, `unexpected token "]"; expected a name`},
 		{":148/:191 a filter refused inside", pecEdit(t, pecPattern, "a == 'x'", "a has 'x'"),
@@ -119,7 +118,7 @@ func peoOperandRows(t testing.TB) []pecRow {
 			"E-PAT-004", 8, 3, "the absence has no bound"},
 		{":207 a missing clause", pecEdit(t, pecPattern, "  intent 'x'\n", ""),
 			"E-INT-001", 5, 3, "the intent clause is missing"},
-		// :219 F3: a bare number found, and a unit after it gets the parse past it.
+		// :219 the bare-duration check: a bare number found, and a unit after it gets the parse past it.
 		{":219 bounded 1", pecEdit(t, pecPattern, "bounded 1 min", "bounded 1"),
 			"E-DUR-001", 2, 61, "1 has no unit"},
 		{":219 an abandoned clause with no bare number", pecEdit(t, pecWindow, "cron('0 0 * * *', 'UTC') emit on close", "delay(x) emit on due"),

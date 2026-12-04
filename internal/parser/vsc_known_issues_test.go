@@ -1,7 +1,10 @@
 package parser
 
-// Known issues VSC-F1 to VSC-F4 (docs/product/known-issues.md), found by cep-vscode's sprint S1 and fixed out of
-// sprint at the owner's word (docs/sprints/decisions.md, 2026-11-09). Each test names its issue.
+// Edges of the lexer and grammar.lark, each test named by the id of the known issue it fixed (fixed issues leave
+// docs/product/known-issues.md): a name before a slash-decimal divides and the pragma id joins only after language
+// (VSC-F1), backticked names in every name form (VSC-F2), a late fix offers only drop (VSC-F3), an unclosed string
+// names its quote (VSC-F4), keywords end at a word boundary (VSC-R2), and a BOM is ignored only at the start
+// (VSC-R1). Each test names its issue.
 
 import (
 	"os"
@@ -110,7 +113,7 @@ func TestVSCF1PragmaUnchanged(t *testing.T) {
 		{"language CEP/0.1;\n", "E-SYN-001", 1, 10, `"CEP"`},
 		{"language cep/1;\n", "E-SYN-001", 1, 10, `"cep"`},
 		{"language cep/0.1e5;\n", "E-SYN-001", 1, 17, `"e5"`},
-		// a name written straight after the exponent stays one token with the exponent's rest (review, 2026-11-09)
+		// a name written straight after the exponent stays one token with the exponent's rest
 		{"language cep/0.1e5x;\n", "E-SYN-001", 1, 17, `"e5x"`},
 		{"language cep/0.1e5_;\n", "E-SYN-001", 1, 17, `"e5_"`},
 		{"language cep/0.1E5abc;\n", "E-SYN-001", 1, 17, `"E5abc"`},
@@ -129,7 +132,7 @@ func TestVSCF1PragmaUnchanged(t *testing.T) {
 }
 
 // TestVSCF2BacktickedNameForm: a backticked name starts with an ASCII letter or `_`, then ASCII letters, digits,
-// `_ - .` and spaces (owner, 2026-11-09: grammar.lark's form). Anything else is E-SYN-001 at the backtick, with a message that
+// `_ - .` and spaces (grammar.lark's form). Anything else is E-SYN-001 at the backtick, with a message that
 // names the form.
 func TestVSCF2BacktickedNameForm(t *testing.T) {
 	src := func(name string) string {
@@ -154,8 +157,8 @@ func TestVSCF2BacktickedNameForm(t *testing.T) {
 }
 
 // TestVSCF2MalformedOverrideIsNotALiteral: a deployment override is one literal, so text the lexer refuses there is
-// "not a literal", whatever character stopped it (break-it S5 of S3.3-1). A backtick no longer lexes as a name
-// unless it is one, which must not bring back a file's message (review, 2026-11-09). An unclosed string keeps its
+// "not a literal", whatever character stopped it. A backtick lexes as a name only when it is one, and a refused one
+// must not bring back a file's message. An unclosed string keeps its
 // own code.
 func TestVSCF2MalformedOverrideIsNotALiteral(t *testing.T) {
 	for _, text := range []string{"`1`", "`abc", "`1` "} {

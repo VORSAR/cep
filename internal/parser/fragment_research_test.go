@@ -1,18 +1,18 @@
 package parser
 
-// TestTheDetectorClassifiesTheResearchSpans (S1.1c-3 plan check §2 S1, the third test): R-F3's classified spans
-// (docs/reviews/s1-1c-3-research-fragments-angle.md, on c87942d) as data — the 224 spans its rule R found
-// rule-like in SPEC.md, SEMANTICS.md and errors.md. Each becomes a one-span document through checkMarkdown:
+// TestTheDetectorClassifiesTheResearchSpans: the spans the fragment research classified
+// (docs/reviews/s1-1c-3-research-fragments-angle.md) as data — the 224 spans its detection rule found rule-like in
+// SPEC.md, SEMANTICS.md and errors.md. Each becomes a one-span document through checkMarkdown:
 //   - unmarked, every span but a keyword-only mention is found ("mark its kind");
 //   - with the marker its class implies, cep / cep-meta / text / exempt / a listed cep-invalid give no fault, and
-//     the 62 red spans, marked at the kind R-F3 got furthest with, give one.
+//     the 60 red spans, marked at the kind the research got furthest with, give one.
 // SPEC.md:38's `timestamp '<ISO-8601>'` is cep-meta at expr, not red: a string literal whose whole content is <…>
-// binds without a table check (design note v2 §2.3; DQ-S1; decision 1 of "S1.1c-3's design, after the reviews").
-// SEMANTICS.md:124's `→ not B for D` keeps R-F3's class, text, and is red marked text (the incident's shape); the
-// same decision lists it as a wrong example at stage grammar, which the data says with a kind and a stage on a row
+// binds without a table check.
+// SEMANTICS.md:124's `→ not B for D` keeps the research's class, text, and is red marked text (the incident's
+// shape); it is also a wrong example listed at stage grammar, which the data says with a kind and a stage on a row
 // whose class is not cep-invalid: marked <!--cep-invalid:<kind>--> with its register entry, it gives no fault.
-// errors.md:103's `k of S, j of S` is listed at keylist, stage validator (design note v2 §7 W0-10): it parses at
-// keylist, and the validator, not this test, refuses it.
+// errors.md:103's `k of S, j of S` is listed at keylist, stage validator: it parses at keylist, and the validator,
+// not this test, refuses it.
 
 import (
 	"bufio"
@@ -29,7 +29,7 @@ type researchSpan struct {
 	Span   string `json:"span"`
 	Class  string `json:"class"` // cep, cep-meta, text, exempt, cep-invalid, red
 	Kind   string `json:"kind"`  // the kind it parses at (cep, cep-meta, cep-invalid's validator) or got furthest with
-	Stage  string `json:"stage"` // the stage a listed span fails at: grammar, lowering or validator (cep-invalid, or listed at G1)
+	Stage  string `json:"stage"` // the stage a listed span fails at: grammar, lowering or validator (cep-invalid, or listed)
 	KWOnly bool   `json:"kwonly"`
 }
 
@@ -59,9 +59,8 @@ func readResearchSpans(t *testing.T) []researchSpan {
 	return rows
 }
 
-// incidentRe is the incident's shape as the design note v2 §2.3 defines it, word-bounded (DQ-L8): an arrow, then
-// `not` or `and not`. Lane B's helper and this test must share one definition: when fragment_test.go declares it,
-// this variable is a reference to that one (§10 C3).
+// incidentRe is the incident's shape, word-bounded: an arrow, then `not` or `and not`. The checker and this test
+// share one definition: this variable is fragment_test.go's incidentPattern.
 var incidentRe = incidentPattern
 
 func incidentShape(s string) bool { return incidentRe.MatchString(s) }
@@ -130,8 +129,8 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 		if r.Stage == "" || r.Class == "cep-invalid" {
 			continue
 		}
-		// Listed at G1 (decision 1 of "S1.1c-3's design, after the reviews"): marked cep-invalid at its kind with
-		// its register entry, the span fails at its stage and gives no fault, the incident's shape included.
+		// A row with a stage is a listed wrong example: marked cep-invalid at its kind with its register entry, the
+		// span fails at its stage and gives no fault, the incident's shape included.
 		t.Run(name+"/listed", func(t *testing.T) {
 			marker := "<!--cep-invalid:" + r.Kind + "-->"
 			invalid := []invalidExample{{File: r.File, Span: r.Span, Stage: r.Stage}}
@@ -143,7 +142,7 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 }
 
 // hasFault: some fault begins with at — "file:line:" (the colon, so line 1 is not line 12), or "file:" for any
-// line — and holds sub ("" for any); sub may list alternatives split by " | ". Faults are "file:line: text" (§2.3).
+// line — and holds sub ("" for any); sub may list alternatives split by " | ". Faults are "file:line: text".
 func hasFault(faults []string, at, sub string) bool {
 	for _, f := range faults {
 		if !strings.HasPrefix(f, at) {

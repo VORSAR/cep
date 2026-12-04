@@ -1,6 +1,6 @@
 package parser
 
-// bareDurationIndex's net (S1.1c-6 design Q.3): the first number standing alone in a duration slot — after bounded,
+// bareDurationIndex's net: the first number standing alone in a duration slot — after bounded,
 // after idle after, inside delay( — from the given index to the statement's end, or -1.
 
 import "testing"

@@ -1,6 +1,6 @@
 package parser
 
-// The contract's helpers (S1.1c-3 design §2.2; DQ-S6, DQ-S7, DA-S5): expectsName matches whole names only, every
+// The contract's helpers: expectsName matches whole names only, every
 // grammar.go type participle can name has rule words, and ruleWords rewrites only the expected part of a message.
 
 import (
@@ -12,8 +12,8 @@ import (
 	"github.com/alecthomas/participle/v2/lexer"
 )
 
-// TestExpectsName: what must be a whole name, the first thing participle expected (DQ-S7; QA W0 F1: a prefix match
-// took DurationOrParam for Duration, and would take a renamed DurationBound for it too).
+// TestExpectsName: what must be a whole name, the first thing participle expected (a prefix match would
+// take DurationOrParam for Duration, and a renamed DurationBound for it too).
 func TestExpectsName(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -48,7 +48,7 @@ var neverNamed = []string{
 }
 
 // TestProductionWordsCoversEveryGrammarType: every type grammar.go declares has rule words, or is on the pinned
-// never-named list — not both (DQ-S6). A new production joins one or the other, or this is red.
+// never-named list — not both. A new production joins one or the other, or this is red.
 func TestProductionWordsCoversEveryGrammarType(t *testing.T) {
 	t.Parallel()
 	types := pecGrammarTypes(t)
@@ -85,8 +85,7 @@ func ute(found string, typ lexer.TokenType, expect string) error {
 // TestRuleWords: the token found is kept as written, even when it is spelled like a type; what is expected is named
 // by its first item only, in rule words — a production by its productionWords entry, a literal as written without
 // its quotes, a token type by its words, a group by its own first item — with no grammar operator, quote or
-// quantifier (DA-S5, DQ-S6, DQ-S8; decision 2 of "S1.1c-3's review and break-it": `unexpected token "x"; expected a
-// duration`).
+// quantifier: `unexpected token "x"; expected a duration`.
 func TestRuleWords(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

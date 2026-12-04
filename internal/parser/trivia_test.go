@@ -14,7 +14,7 @@ var corpus = []string{
 	filepath.Join("..", "..", "docs", "language", "examples", "torture", "*.cep"),
 	filepath.Join("..", "..", "docs", "language", "eval", "generated", "*.cep"),
 	filepath.Join("..", "..", "docs", "language", "eval", "generated", "torture", "*.cep"),
-	filepath.Join("..", "..", "docs", "language", "eval", "generated", "rev5", "*.cep"), // SPEC rev 5's grouped-key evaluation (S3.2b-2)
+	filepath.Join("..", "..", "docs", "language", "eval", "generated", "rev5", "*.cep"), // SPEC rev 5's grouped-key evaluation
 }
 
 func corpusFiles(t *testing.T) []string {
@@ -33,7 +33,7 @@ func corpusFiles(t *testing.T) []string {
 	return files
 }
 
-// TestTokensAndTriviaReproduceEveryCorpusFile is exit line 3: lexing and re-assembling every corpus file from its
+// TestTokensAndTriviaReproduceEveryCorpusFile: lexing and re-assembling every corpus file from its
 // tokens plus trivia gives the file back byte for byte, comments and all.
 func TestTokensAndTriviaReproduceEveryCorpusFile(t *testing.T) {
 	for _, path := range corpusFiles(t) {

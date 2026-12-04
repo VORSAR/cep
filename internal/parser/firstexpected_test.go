@@ -1,7 +1,6 @@
 package parser
 
-// firstExpected's net (S1.1c-6 design Q.3): each notation participle writes for what it expected, read to its
-// first item in words. An all-whitespace notation other than spaces is left out (parse.go:363, a known defect).
+// firstExpected reads each notation participle writes for what it expected to its first item, in words.
 
 import "testing"
 

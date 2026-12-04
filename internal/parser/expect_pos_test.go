@@ -1,9 +1,9 @@
 package parser_test
 
-// Design note docs/sprints/s3-3-2-design.md v2, §2: positions on expect blocks, in the model — Expect.Pos (`expect`),
-// Given.Pos and NamePos, Then.Pos and NamePos, Record.Pos (`{`), Field.Pos (its name) and ValuePos (the value's first
-// token: `-`, the literal, or `null`). Example 07's first block, and a hand-written block with a null and a negative
-// number. Red until the lowering fills them (zero today).
+// Positions on expect blocks, in the model — Expect.Pos (`expect`), Given.Pos and NamePos, Then.Pos and NamePos,
+// Record.Pos (`{`), Field.Pos (its name) and ValuePos (the value's first token: `-`, the literal, or `null`): the
+// lowering fills each. Checked on example 07's first block, and on a hand-written block with a null and a negative
+// number.
 
 import (
 	"os"

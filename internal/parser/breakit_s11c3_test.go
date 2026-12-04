@@ -1,7 +1,10 @@
 package parser
 
-// S1.1c-3's break-it (QA, blind): each test is a finding, red until its fix lands. The faults are read through
-// checkMarkdown, the function TestEveryQuotedRuleFragmentParses judges the real documents with.
+// Cases the rule-fragment checker must refuse however the Markdown is written: the incident's shape hidden by
+// rendering, HTML blocks, indented code blocks, a line that is not a fence, misspelt placeholders, repeated listed
+// spans, a cep-invalid marker at a wrong kind, capital keywords and doubled commas; and two parse messages, a bare
+// number past an earlier mistake and a grammar quantifier. The faults are read through checkMarkdown, the function
+// TestEveryQuotedRuleFragmentParses judges the real documents with.
 
 import (
 	"errors"
@@ -24,11 +27,9 @@ func breakitHas(faults []string, sub string) bool {
 	return false
 }
 
-// BK-B1: the incident's shape (`-> and not`, `-> not`) passes silently when the prose that renders it is written
-// across a soft line break, with emphasis between its words, or with a no-break space; the design checks the shape on
-// "every prose line" and every span (design v2 §2.3, DA-B1; ADR-0015 §3.6 residue (c) keeps that check), but the
-// regexp reads one source line at a time and its \s is ASCII-only, so each of these renders `-> and not` / `-> not`
-// to a reader and gives no fault.
+// TestBreakitIncidentShapeEvadedByRendering: the incident's shape (`-> and not`, `-> not`) is checked on every prose
+// text and every span (ADR-0015 §3.6, residue (c), keeps that check) as a reader sees it rendered: written across a
+// soft line break, with emphasis between its words, or with a no-break space, it still gives a fault.
 func TestBreakitIncidentShapeEvadedByRendering(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, md string }{
@@ -48,9 +49,8 @@ func TestBreakitIncidentShapeEvadedByRendering(t *testing.T) {
 	}
 }
 
-// BK-S1: an HTML block's rule text is never read: a <pre> block (rendered as code) holding a wrong rule gives no
-// fault. The design refuses HTML blocks by name (v2 §2.3 "indented code blocks and HTML blocks are refused by name");
-// the build refuses only a backticked span inside one (QA row (13) "span inside an HTML block").
+// TestBreakitHTMLBlockRuleTextUnread: an HTML block's rule text is never read, so the block is refused by name, not
+// only a backticked span inside it: a <pre> block (rendered as code) holding a wrong rule gives a fault.
 func TestBreakitHTMLBlockRuleTextUnread(t *testing.T) {
 	t.Parallel()
 	md := "Example:\n\n<pre>\nfrom every a = A -> b = B within\nselect a.x insert into Out;\n</pre>\n\nEnd.\n"
@@ -60,9 +60,9 @@ func TestBreakitHTMLBlockRuleTextUnread(t *testing.T) {
 	}
 }
 
-// BK-S2: an indented code block that does not follow a blank line is read as prose, so a wrong rule in it gives no
-// fault. CommonMark starts an indented code block after a heading, a thematic break or a closed fence with no blank
-// line (it only cannot interrupt a paragraph); readBlocks refuses one only when the line before is blank.
+// TestBreakitIndentedCodeBlockWithoutBlankLine: CommonMark starts an indented code block after a heading, a thematic
+// break or a closed fence with no blank line between (it only cannot interrupt a paragraph); readBlocks refuses such a
+// block as it refuses one after a blank line, so a wrong rule in it is not read as prose.
 func TestBreakitIndentedCodeBlockWithoutBlankLine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, md string }{
@@ -79,10 +79,9 @@ func TestBreakitIndentedCodeBlockWithoutBlankLine(t *testing.T) {
 	}
 }
 
-// BK-B2 (acceptance line 1: "an unknown angle placeholder ... red"): a misspelt angle placeholder makes a span "text-able": under <!--text--> (or in a text fence) a rule-like
-// span of grammar tokens is refused (`text marker on grammar tokens`), but the same span with one placeholder misspelt
-// passes, and the misspelling is never named. The design's rule is that an angle name outside the table gives
-// `unknown placeholder <name>` (v2 §2.3); detect() counts it as a notation token instead.
+// TestBreakitUnknownPlaceholderHiddenByTextMarker: under <!--text--> (or in a text fence) a rule-like span of grammar
+// tokens is refused (`text marker on grammar tokens`); an angle name outside the table is never a notation token, so a
+// misspelt placeholder does not make the span text-able, and the misspelling is named (`unknown placeholder <name>`).
 func TestBreakitUnknownPlaceholderHiddenByTextMarker(t *testing.T) {
 	t.Parallel()
 	control := "Form: `partition by <key> of <Stream> ttl <duration>`<!--text-->.\n"
@@ -102,9 +101,9 @@ func TestBreakitUnknownPlaceholderHiddenByTextMarker(t *testing.T) {
 	}
 }
 
-// BK-S3: a line that CommonMark does not read as a fence (a backtick fence whose info string holds a backtick) opens
-// a fence in readBlocks, which then swallows every later line unjudged until a closing run or the end of the file.
-// A wrong rule span written after it renders as an inline span and gives no fault; the census does not count it.
+// TestBreakitBacktickInfoStringIsNotAFence: a backtick fence whose info string holds a backtick is not a fence to
+// CommonMark, so readBlocks opens none there: a fence would swallow every later line unjudged. A wrong rule span
+// written after such a line renders as an inline span and is judged.
 func TestBreakitBacktickInfoStringIsNotAFence(t *testing.T) {
 	t.Parallel()
 	md := "```go `x` is how a Go fence opens.\n\nThe clause `from every a = A -> b = B within`<!--cep:patternbody--> closes it.\n"
@@ -117,11 +116,10 @@ func TestBreakitBacktickInfoStringIsNotAFence(t *testing.T) {
 	}
 }
 
-// BK-S4: F3's forward scan (bareDurationIndex) reports a later bare number in the statement in place of the error
-// participle actually stopped at. A stream with a missing comma is E-SYN-001 at the attribute after it; the same
-// stream with a bare `bounded 1` later in the statement is E-DUR-001 at the 1, so the first mistake is never named
-// and the position jumps past it (decision 3 of "S1.1c-3's design, after the reviews" fixed the bare number where
-// participle backs out of its clause; the scan runs from any stop).
+// TestBreakitBareDurationScanMasksEarlierError: the bare-number check (bareDurationIndex) applies only where
+// participle backed out of the number's clause, so a later bare number never replaces the error participle stopped
+// at. A stream with a missing comma is E-SYN-001 at the attribute after it, with or without a bare `bounded 1` or
+// `idle after 5` later in the statement.
 func TestBreakitBareDurationScanMasksEarlierError(t *testing.T) {
 	t.Parallel()
 	const head = "language cep/0.1;\n"
@@ -146,8 +144,8 @@ func TestBreakitBareDurationScanMasksEarlierError(t *testing.T) {
 	}
 }
 
-// BK-L1: ruleWords rewrites a production name into words but keeps participle's grammar quantifier after it, so a
-// user reads `watermark …? ";"` — grammar notation in a message the design says names no grammar type (v2 §2.2).
+// TestBreakitMessageKeepsGrammarQuantifier: ruleWords puts what participle expected into words and keeps none of its
+// grammar notation: the message holds no quantifier (`?`, `*`, `+`, `|`) outside its quoted tokens.
 func TestBreakitMessageKeepsGrammarQuantifier(t *testing.T) {
 	t.Parallel()
 	_, err := Parse("p.cep", "language cep/0.1;\nstream S (a string ts timestamp) time ts;\n")
@@ -161,10 +159,10 @@ func TestBreakitMessageKeepsGrammarQuantifier(t *testing.T) {
 	}
 }
 
-// BK-S6: a register entry covers every occurrence of its span in the file, so a listed wrong form can be written again
-// anywhere in that document, presented as the right one: its marker is invisible when rendered, the incident's shape
-// stands inside a listed span (§10 C1), and no register line changes. SEMANTICS.md lists `→ not B for D` (the
-// 2026-11-07 correction note quotes it); a second sentence recommending it passes.
+// TestBreakitListedSpanCoversEveryOccurrence: a register entry covers one occurrence of its span in its file. A
+// listed span stands, the incident's shape included, and its marker is invisible when rendered, so an entry covering
+// every occurrence would let a listed wrong form be written again in that document as the right one. One listed
+// `→ not B for D`, as a correction note quotes it, is clean; a second sentence recommending it gives a fault.
 func TestBreakitListedSpanCoversEveryOccurrence(t *testing.T) {
 	t.Parallel()
 	listed := []invalidExample{{File: "doc.md", Span: "→ not B for D", Stage: stageGrammar}}
@@ -178,9 +176,9 @@ func TestBreakitListedSpanCoversEveryOccurrence(t *testing.T) {
 	}
 }
 
-// BK-L3: a cep-invalid span is judged only at its marker's kind, so valid rule text marked invalid at a kind it cannot
-// parse at, and listed at grammar, passes as a documented-invalid example. `within 5 min` parses at within; marked
-// cep-invalid:expr and listed, it is accepted, and the document then shows a valid clause as refused.
+// TestBreakitInvalidMarkerAtAWrongKind: a cep-invalid span listed at grammar must fail at every kind, not only at
+// its marker's, so a document cannot show a valid clause as refused: `within 5 min` parses at within, so marked
+// cep-invalid:expr and listed, it gives a fault.
 func TestBreakitInvalidMarkerAtAWrongKind(t *testing.T) {
 	t.Parallel()
 	if err := parseFragment(kindWithin, "within 5 min"); err != nil {
@@ -193,10 +191,9 @@ func TestBreakitInvalidMarkerAtAWrongKind(t *testing.T) {
 	}
 }
 
-// BK-S7: a span whose keywords are written in capitals is not rule-like (the detector counts lowercase keywords
-// only), so it needs no marker and is never parsed, though the language refuses it (E-KW-002, "keywords are
-// lowercase"); and the incident's shape is matched in lowercase only, so `-> AND NOT` passes everywhere. A doc
-// quoting SQL-style capitals shows a reader a rule that does not parse, and the incident in capitals.
+// TestBreakitCapitalKeywordsEscapeTheDetector: keywords written in capitals still make a span rule-like (the
+// language refuses them, E-KW-002, "keywords are lowercase"), so a span of SQL-style capitals needs a marker; and the
+// incident's shape is matched in any case, so `-> AND NOT` gives a fault in a span and in prose.
 func TestBreakitCapitalKeywordsEscapeTheDetector(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, md, want string }{
@@ -213,9 +210,9 @@ func TestBreakitCapitalKeywordsEscapeTheDetector(t *testing.T) {
 	}
 }
 
-// BK-L4: the leading-comma binding (added 2026-11-13 for E-PART-002's pinned fix) is applied until nothing changes,
-// so a doubled comma — a typo the language refuses — binds away and the span passes at its kind. One leading comma is
-// the notation; the second is a mistake.
+// TestBreakitDoubledLeadingCommaBindsAway: the leading-comma binding (the notation E-PART-002's pinned fix uses)
+// applies once: one leading comma is the notation; a second is a typo the language refuses, so a doubled comma does
+// not bind away and the span gives a fault.
 func TestBreakitDoubledLeadingCommaBindsAway(t *testing.T) {
 	t.Parallel()
 	if f := breakitFaults("Fix: `, k of S`<!--cep-meta:partkey-->.\n"); len(f) != 0 {

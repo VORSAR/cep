@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// docsync (b) (ADR-0002 §3 as amended; S2.2a): the keyword table is pinned to grammar.lark's NAME exclusion
+// ADR-0002 §3 as amended: the keyword table is pinned to grammar.lark's NAME exclusion
 // list, the normative reserved-word list, by a test rather than a generator.
 
 var nameExclusion = regexp.MustCompile(`NAME: /\(\?!\(\?i:([a-z_|]+)\)\\b\)`)
@@ -57,7 +57,7 @@ func TestKeywordsEqualGrammarLark(t *testing.T) {
 	}
 }
 
-// TestKeywordDriftIsSeen is exit line 5 of S2.2a for (b): a planted drift in either direction is named.
+// TestKeywordDriftIsSeen: a planted drift in either direction is named.
 func TestKeywordDriftIsSeen(t *testing.T) {
 	planted := []byte(`NAME: /(?!(?i:language|param|extra)\b)[A-Za-z_][A-Za-z0-9_]*/`)
 	words, err := grammarKeywords(planted)
@@ -83,9 +83,8 @@ func TestKeywordDriftIsSeen(t *testing.T) {
 	}
 }
 
-// specReserved reads the reserved words SPEC Appendix B lists: the words of the first fenced block after its heading
-// (S3.2c: a spec-only reader, an LLM generating rules, has the list without grammar.lark; the grouped-key evaluation's
-// note).
+// specReserved reads the reserved words SPEC Appendix B lists: the words of the first fenced block after its heading,
+// so a reader of SPEC alone, an LLM generating rules among them, has the list without grammar.lark.
 func specReserved(spec string) ([]string, error) {
 	i := strings.Index(spec, "## Appendix B.")
 	if i < 0 {
@@ -108,7 +107,7 @@ func specReserved(spec string) ([]string, error) {
 	return strings.Fields(body[:end]), nil
 }
 
-// reservedDrift says how SPEC's list and the grammar's differ as sets, or "" when they are equal.
+// reservedDrift says how SPEC's list and the keyword table (keywords.go) differ as sets, or "" when they are equal.
 func reservedDrift(spec, grammar []string) string {
 	in := func(xs []string) map[string]bool {
 		m := map[string]bool{}
@@ -135,7 +134,7 @@ func reservedDrift(spec, grammar []string) string {
 	return fmt.Sprintf("SPEC Appendix B lacks %v, has extra %v, lists %d words for %d distinct", missing, extra, len(spec), len(s))
 }
 
-// TestSpecAppendixBListsEveryReservedWord (S3.2c, exit 2): SPEC Appendix B lists exactly grammar.lark's reserved words.
+// TestSpecAppendixBListsEveryReservedWord: SPEC Appendix B lists exactly grammar.lark's reserved words.
 func TestSpecAppendixBListsEveryReservedWord(t *testing.T) {
 	spec, err := os.ReadFile(filepath.Join("..", "..", "docs", "language", "SPEC.md"))
 	if err != nil {

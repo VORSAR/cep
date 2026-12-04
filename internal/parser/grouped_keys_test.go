@@ -1,10 +1,9 @@
 package parser_test
 
-// S3.2b-2's exit 10, the parser's half (design note docs/sprints/s3-2b-2-design.md v1, §1.2, §2.1, §2.2): a grouped
-// partition key `(k, j, …) of S` lowers to its attributes in written order, each with its own position, the key's
-// Pos at `(` and Grouped set; a single key keeps one attribute, Grouped false, Pos at the attribute. The grammar
+// A grouped partition key `(k, j, …) of S` lowers to its attributes in written order, each with its own position, the
+// key's Pos at `(` and Grouped set; a single key keeps one attribute, Grouped false, Pos at the attribute. The grammar
 // accepts a one-attribute group on purpose (the validator answers it with E-PART-005), and a backticked name inside a
-// group. Red on the stub: the parser accepts only `k of S`.
+// group.
 
 import (
 	"testing"

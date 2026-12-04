@@ -12,7 +12,7 @@ import (
 
 // TestErrorCountsMatchTheCatalogue pins SPEC.md Appendix C's four counts (codes, parse-level, counter-example
 // files, static) to docs/language/errors.md's headings and docs/language/invalid/, and every E- code SPEC mentions
-// to a heading of the catalogue (S1.1c-1 plan check, section 6 "The counts"). It reads the first non-blank line
+// to a heading of the catalogue. It reads the first non-blank line
 // after the `## Appendix C` heading, so a later revision of the appendix moves one line.
 func TestErrorCountsMatchTheCatalogue(t *testing.T) {
 	docs := filepath.Join("..", "..", "docs", "language")

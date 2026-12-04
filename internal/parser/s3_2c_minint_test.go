@@ -1,8 +1,7 @@
 package parser_test
 
-// S3.2c's fix round (owner, 2026-11-07, S3.2c's review and break-it, decision 3; docs/sprints/decisions.md): "A minus
-// sign written directly before an integer literal belongs to it where the number fits only with its sign — a param
-// default and an expression alike; the grammar is unchanged." These are the guards around QA's
+// A minus sign written directly before an integer literal belongs to it where the number fits only with its sign, in
+// a param default and in an expression alike; the grammar is unchanged. These are the guards around
 // TestBreakitTheSmallestIntIsAWritableLiteral: nothing else the lowering refused becomes writable, and a negated
 // literal that fits on its own keeps its form. Prefix: mi.
 

@@ -20,15 +20,16 @@ import (
 	"github.com/alecthomas/participle/v2/lexer"
 )
 
-// The rule-fragment test (S1.1c-3 design note v2 §2.3, §10 C1-C3, C5): every rule-like span and fence quoted in
-// SPEC.md, SEMANTICS.md and errors.md parses at the kind its marker names, through the real grammar's production
-// for it, or is listed in tools/allowlists/fragments.json as a documented-invalid example at the stage it fails at.
+// The rule-fragment test: every rule-like span and fence quoted in SPEC.md, SEMANTICS.md and errors.md parses at
+// the kind its marker names, through the real grammar's production for it, or is listed in
+// tools/allowlists/fragments.json as a documented-invalid example at the stage it fails at.
 
 // fragmentKind names the production of the real grammar a quoted fragment parses at. A marker carries it:
 // <!--cep:<kind>-->, <!--cep-meta:<kind>-->, <!--cep-invalid:<kind>-->, or a fence tag cep-<kind>.
 type fragmentKind string
 
-// The kinds: the research harness's twenty-eight (R-F2) and one per clause R-F3 found with no production.
+// The kinds: one per grammar production a quoted span can stand for, and one per clause with no production of its
+// own.
 const (
 	kindProgram    fragmentKind = "program"
 	kindTrivia     fragmentKind = "trivia"
@@ -83,15 +84,15 @@ const (
 	stageValidator = "validator"
 )
 
-// incidentPattern is the incident's shape (design note v2 §2.3, DQ-L8; §10 C3), declared once: an arrow, then
-// `not` or `and not`, word-bounded, in any case, with any white space between — ASCII, every Unicode space
-// separator, the zero-width space (break-it BK-B1, BK-S7). fragment_research_test.go's incidentRe is this one.
+// incidentPattern is the incident's shape, declared once: an arrow, then `not` or `and not`, word-bounded, in any
+// case, with any white space between — ASCII, every Unicode space separator, the zero-width space — as a reader
+// sees it rendered. fragment_research_test.go's incidentRe is this one.
 var incidentPattern = regexp.MustCompile(`(?i)(->|→)[\s\p{Zs}\x{200B}]*(and[\s\p{Zs}\x{200B}]+)?not\b`)
 
 // entityAt is an HTML entity at the head of a text: named, decimal or hexadecimal.
 var entityAt = regexp.MustCompile(`^&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`)
 
-// rendered is s as a reader sees it, for the incident's shape (break-it BK-B1): emphasis markers (`*`, `_`, `~~`)
+// rendered is s as a reader sees it, for the incident's shape: emphasis markers (`*`, `_`, `~~`)
 // dropped, HTML entities decoded, every Unicode space (and the zero-width space) a plain space. at[i] is the byte
 // of s that gave byte i of the result.
 func rendered(s string) (string, []int) {
@@ -283,10 +284,10 @@ func stageOf(err error) string {
 
 // ---- the placeholders ----
 
-// anglePattern is a placeholder written in angle brackets, as R-F3 read it.
+// anglePattern is a placeholder written in angle brackets.
 const anglePattern = `<[A-Za-z][A-Za-z0-9_ '-]*>`
 
-// angleNames is the closed table of angle placeholders and their stand-ins (design note v2 §2.3).
+// angleNames is the closed table of angle placeholders and their stand-ins.
 var angleNames = map[string]string{
 	"<duration>": "5 min", "<Name>": "Nm", "<name>": "nm", "<Stream>": "Src", "<ThatStream>": "Src2",
 	"<Table>": "Tbl", "<type>": "string", "<literal>": "1", "<expr>": "x == 1", "<pred>": "x == 1",
@@ -363,7 +364,7 @@ func bindPlaceholders(src string) (string, error) {
 			for _, f := range bareForms {
 				switch {
 				case f.lead && i != 0:
-				case f.lead: // once: a second leading comma is a mistake, not notation (break-it BK-L4)
+				case f.lead: // once: a second leading comma is a mistake, not notation
 					t = f.re.ReplaceAllString(t, f.with)
 				default:
 					for next := f.re.ReplaceAllString(t, f.with); next != t; next = f.re.ReplaceAllString(t, f.with) {
@@ -460,12 +461,12 @@ func fragTokens(s string) []fragTok {
 type spanTraits struct {
 	ruleLike bool  // ≥ 2 tokens, a keyword, not path-like
 	exempt   bool  // rule-like, keyword-only, no ->: a mention
-	notation bool  // a notation token after binding; an angle name is never one (break-it BK-B2)
+	notation bool  // a notation token after binding; an angle name is never one
 	unbound  error // the binding's error: an angle name outside the table
 }
 
 // keywordTok reports whether t is a reserved word in any case: a keyword written in capitals is still one to a
-// reader (break-it BK-S7), and the language refuses it (E-KW-002).
+// reader, and the language refuses it (E-KW-002).
 func keywordTok(t fragTok) bool { return t.typ == tokKeyword || t.typ == tokMixedKeyword }
 
 // minMixedKeywords is how many reserved words in another case make a span rule-like on their own: one capitalised
@@ -478,10 +479,9 @@ var (
 	fileLike = regexp.MustCompile(`^[\w\-]+(\.[\w\-]+)*\.(go|md|py|json|jsonl|cep|lark|ebnf|txt|yaml|yml|toml)$`)
 )
 
-// detect reads a span (design note v2 §2.3): rule-like when it holds ≥ 2 tokens, one a keyword (or
-// minMixedKeywords in another case: BK-S7), and is not path-like; an exempt mention when its bound tokens are
-// keywords, in any case, only and it holds no ->; text-able when a notation token survives binding. A placeholder
-// that does not bind is unbound, never notation (BK-B2).
+// detect reads a span: rule-like when it holds ≥ 2 tokens, one a keyword (or minMixedKeywords in another case),
+// and is not path-like; an exempt mention when its bound tokens are keywords, in any case, only and it holds no ->;
+// text-able when a notation token survives binding. A placeholder that does not bind is unbound, never notation.
 func detect(span string) spanTraits {
 	raw := fragTokens(span)
 	kw, mixed := 0, 0
@@ -517,8 +517,8 @@ func detect(span string) spanTraits {
 
 // ---- the Markdown reader ----
 
-// fault is one finding before formatting: its line (0 for the file), its precedence (§10 C2: the incident 0, a
-// parse or stage fault 1, a marker fault 2) and its text.
+// fault is one finding before formatting: its line (0 for the file), its precedence (the incident 0, a parse or
+// stage fault 1, a marker fault 2) and its text.
 type fault struct {
 	line, prec int
 	text       string
@@ -542,18 +542,18 @@ var (
 	commentAny = regexp.MustCompile(`<!--[\s\S]*?-->`)
 	markerForm = regexp.MustCompile(`^(cep|cep-meta|cep-invalid):([a-z]+)$`)
 	htmlOpen   = regexp.MustCompile(`^ {0,3}</?[A-Za-z][A-Za-z0-9-]*(\s|>|/>|$)`)
-	// the lines after which CommonMark may start an indented code block, besides a blank line and a closed fence
-	// (break-it BK-S2): an ATX heading, a thematic break, a setext underline
+	// the lines after which CommonMark may start an indented code block, besides a blank line and a closed fence:
+	// an ATX heading, a thematic break, a setext underline
 	headingLine = regexp.MustCompile(`^ {0,3}#{1,6}([ \t]|$)`)
 	breakLine   = regexp.MustCompile(`^ {0,3}((-[ \t]*){3,}|(\*[ \t]*){3,}|(_[ \t]*){3,}|=+[ \t]*|-+[ \t]*)$`)
-	// the prose lines that begin a text of their own (break-it BK-B1): a list item; and the one-line texts, a table
-	// row and a heading
+	// the prose lines that begin a text of their own: a list item; and the one-line texts, a table row and a
+	// heading
 	listItem    = regexp.MustCompile(`^[ \t]*([-+*]|[0-9]{1,9}[.)])([ \t]|$)`)
 	oneLineText = regexp.MustCompile(`^[ \t]*(\||#{1,6}([ \t]|$))`)
 )
 
 // openFence reads a fence's opening line (CommonMark 4.5): its run and its tag, the info string's first word. A
-// backtick fence's info string holds no backtick, or the line is not a fence (break-it BK-S3).
+// backtick fence's info string holds no backtick, or the line is not a fence.
 func openFence(l string) (mark, tag string, ok bool) {
 	m := fenceRun.FindStringSubmatch(l)
 	if m == nil || m[1][0] == '`' && strings.Contains(m[2], "`") {
@@ -578,7 +578,7 @@ func checkMarkdown(file, markdown string, invalid []invalidExample) []string {
 	add := func(line, prec int, format string, args ...any) {
 		faults = append(faults, fault{line, prec, fmt.Sprintf(format, args...)})
 	}
-	listed := map[string][]string{} // a span's stages, one per entry: each entry covers one occurrence (BK-S6)
+	listed := map[string][]string{} // a span's stages, one per entry: each entry covers one occurrence
 	for _, e := range invalid {
 		if e.File != file {
 			continue
@@ -603,7 +603,6 @@ func checkMarkdown(file, markdown string, invalid []invalidExample) []string {
 	}
 	// a comment not written straight after a span is a malformed marker; then the incident's shape on every prose
 	// text — a paragraph, a list item, a table row, a heading, its lines joined — with its code spans removed
-	// (§10 C1; break-it BK-B1)
 	for _, m := range commentAny.FindAllIndex(text, -1) {
 		add(lineAt[m[0]], 2, "malformed marker %s: write it straight after its span", text[m[0]:m[1]])
 		blankOut(text, m[0], m[1]-m[0])
@@ -625,9 +624,8 @@ func checkMarkdown(file, markdown string, invalid []invalidExample) []string {
 // readBlocks reads the block structure: it judges each fence, refuses each indented code block and each HTML block
 // by name, and gives the prose (fences and indented blocks blanked, blockquote markers spaced out, byte offsets
 // kept), each byte's line, and the lines of an HTML block. An indented block starts where CommonMark starts one:
-// after a blank line, a heading, a thematic break or a closed fence, never inside a paragraph (BK-S2); an HTML
-// block where one may start, on its first line (BK-S1); a fence still open at the end of the file is a fault
-// (BK-S3).
+// after a blank line, a heading, a thematic break or a closed fence, never inside a paragraph; an HTML block where
+// one may start, on its first line; a fence still open at the end of the file is a fault.
 func readBlocks(markdown string, add addFault) (string, []int, map[int]bool) {
 	masked := []byte(markdown)
 	lineAt := make([]int, 0, len(markdown)+1)
@@ -693,7 +691,7 @@ type proseText struct {
 	text  string
 }
 
-// proseTexts splits the prose into its texts (break-it BK-B1): a paragraph or a list item, its lines joined; a
+// proseTexts splits the prose into its texts as a reader reads them: a paragraph or a list item, its lines joined; a
 // table row; a heading. A blank line ends each.
 func proseTexts(prose string) []proseText {
 	var out []proseText
@@ -829,7 +827,7 @@ func checkIncident(text string, ln int, add addFault) {
 	}
 }
 
-// parsesAt is the first kind, in name order, src parses at; "" when it fails at every kind.
+// parsesAt is the first kind, in name order with trivia last, at which src parses; "" when none takes it.
 func parsesAt(src string) fragmentKind {
 	for _, k := range append(slices.Sorted(maps.Keys(fragEntries)), kindTrivia) {
 		if parseFragment(k, src) == nil {
@@ -840,7 +838,7 @@ func parsesAt(src string) fragmentKind {
 }
 
 // judgeSpan judges one inline span: the incident's shape, its marker, its parse and its listing. A listed span's
-// k-th cep-invalid occurrence takes the span's k-th entry; one more occurrence than entries is not listed (BK-S6).
+// k-th cep-invalid occurrence takes the span's k-th entry; one more occurrence than entries is not listed.
 func judgeSpan(s codeSpan, listed map[string][]string, found map[string]int, add addFault) {
 	tr := detect(s.text)
 	quoted := "`" + s.text + "`"
@@ -852,7 +850,7 @@ func judgeSpan(s codeSpan, listed map[string][]string, found map[string]int, add
 		if !tr.ruleLike || tr.exempt {
 			return
 		}
-		if tr.unbound != nil { // bound and judged on the bound tokens, as the marked forms are (BK-B2)
+		if tr.unbound != nil { // bound and judged on the bound tokens, as the marked forms are
 			add(s.line, 2, "%v: %s", tr.unbound, quoted)
 		}
 		switch {
@@ -917,18 +915,18 @@ func judgeSpan(s codeSpan, listed map[string][]string, found map[string]int, add
 	case err != nil && stageOf(err) != stage:
 		add(s.line, 1, "fails at %s, listed at %s: %s (%v)", stageOf(err), stage, quoted, err)
 	case stage == stageValidator:
-		// §10 C1: a listed span stands, the incident's shape included
+		// a listed span stands, the incident's shape included
 	default:
-		if k := parsesAt(src); k != "" { // invalid at every kind, not only its marker's (BK-L3)
+		if k := parsesAt(src); k != "" { // invalid at every kind, not only its marker's
 			add(s.line, 1, "documented as invalid, but parses at %s: %s", k, quoted)
 		}
 	}
 }
 
-// judgeFence judges one fence by its tag (DA-B1): cep is a program, cep-<kind> a kind, text line by line under the
+// judgeFence judges one fence by its tag: cep is a program, cep-<kind> a kind, text line by line under the
 // inline text rule, go not read; any other tag is refused. The incident's shape is checked on the whole body.
 func judgeFence(tag string, at int, body []string, add addFault) {
-	checkIncident(strings.Join(body, "\n"), at+1, add) // the body as one text (BK-B1)
+	checkIncident(strings.Join(body, "\n"), at+1, add) // the body as one text
 	switch {
 	case tag == "":
 		add(at, 2, "untagged fence: tag it cep, cep-<kind>, text or go")
@@ -939,7 +937,7 @@ func judgeFence(tag string, at int, body []string, add addFault) {
 			if !tr.ruleLike || tr.exempt {
 				continue
 			}
-			if tr.unbound != nil { // bound and judged on the bound tokens (BK-B2)
+			if tr.unbound != nil { // bound and judged on the bound tokens
 				add(at+1+i, 2, "%v: `%s`", tr.unbound, strings.TrimSpace(l))
 			}
 			if _, _, incident := incidentIn(l); !tr.notation && !incident {
@@ -967,8 +965,8 @@ func judgeFence(tag string, at int, body []string, add addFault) {
 	}
 }
 
-// formatFaults gives one fault per line — file:line: and its findings in precedence order (§10 C2) — and each
-// file-level finding as file: and its text (§10 C5).
+// formatFaults gives one fault per line — file:line: and its findings in precedence order — and each file-level
+// finding as file: and its text.
 func formatFaults(file string, faults []fault) []string {
 	slices.SortStableFunc(faults, func(a, b fault) int {
 		if a.line != b.line {
@@ -1062,7 +1060,7 @@ func FragmentValidatorCases(root, registerFile string) ([]FragmentValidatorCase,
 		return nil, err
 	}
 	var out []FragmentValidatorCase
-	taken := map[invalidExample]int{} // the occurrences earlier entries for the same span took (BK-S6)
+	taken := map[invalidExample]int{} // the occurrences earlier entries for the same span took
 	for _, e := range entries {
 		if e.Stage != stageValidator {
 			continue
@@ -1097,7 +1095,7 @@ func FragmentValidatorCases(root, registerFile string) ([]FragmentValidatorCase,
 
 // ---- the real documents ----
 
-// fragmentDocs are the three documents whose quoted rule fragments the test judges (design note v2 §2.3).
+// fragmentDocs are the three documents whose quoted rule fragments the test judges.
 var fragmentDocs = []string{"docs/language/SPEC.md", "docs/language/SEMANTICS.md", "docs/language/errors.md"}
 
 // docCensus is one document's count: its rule-like spans (exempt mentions included) and its markers by form, a
@@ -1141,7 +1139,7 @@ func TestEveryQuotedRuleFragmentParses(t *testing.T) {
 		invalid = append(invalid, e.invalidExample)
 	}
 	pins := map[string]docCensus{
-		// The corrections and markers commits (S1.1c-3) moved these, as the corpus pin moves (design §2.3).
+		// A document commit that adds, removes or marks a span moves its pin, as the corpus pin moves.
 		"docs/language/SPEC.md": {ruleLike: 84, markers: map[string]int{
 			"cep": 15, "cep-meta": 22, "cep-invalid": 4, "text": 13,
 			"fence go": 1, "fence cep": 2, "fence cep-body": 1, "fence cep-patternbody": 1, "fence cep-rule": 1,

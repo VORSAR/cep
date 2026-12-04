@@ -14,7 +14,7 @@ import (
 // update rewrites the goldens: go test ./internal/parser -run TestEveryExampleParsesToItsGoldenModel -args -update.
 var update = flag.Bool("update", false, "rewrite testdata/golden/ from the corpus")
 
-// TestEveryExampleParsesToItsGoldenModel is exit line 1: each example's model, as canonical JSON, is locked under
+// TestEveryExampleParsesToItsGoldenModel: each example's model, as canonical JSON, is locked under
 // testdata/golden/. A golden is written only when the -update flag is passed by hand; the gate never passes it.
 func TestEveryExampleParsesToItsGoldenModel(t *testing.T) {
 	for _, path := range corpusFiles(t) {

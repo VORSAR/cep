@@ -1,6 +1,6 @@
 package parser_test
 
-// The register's validator stage, re-run (S1.1c-3 design note v2 §2.3; DA-S7, DQ-S9): each entry of
+// The register's validator stage, re-run: each entry of
 // tools/allowlists/fragments.json whose reason begins `validator: <code> <pkg>.<Test>/<case>` is wrapped in a fixed
 // program for its kind, parsed, and validated; the validator must give the listed code. A validator entry is never
 // looked up by its test's name alone.

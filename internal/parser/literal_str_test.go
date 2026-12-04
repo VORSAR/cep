@@ -1,6 +1,6 @@
 package parser
 
-// (*lowerer).str's operands (S1.1c-6 design Q.3), called directly. Two rows give str a token the lexer never yields,
+// (*lowerer).str's operands, called directly. Two rows give str a token the lexer never yields,
 // so they exist only as direct calls: ''' of length 3 (the RawString rule takes six characters at least, so a token
 // starting ''' is always six long, and len(quoted) >= 6 is decided only here), and a string ending in a lone
 // backslash (the String rule reads \ and the next character as one escape, so a backslash never precedes the closing
