@@ -2,8 +2,8 @@ package cepio
 
 import "testing"
 
-// TestModeAndTypeValues (design s3-3-1 §5): the contract's constants are the values the spec writes down (the
-// coverage row needs one passing test in a package with no statements).
+// TestModeAndTypeValues: the contract's constants are the values the spec writes down (the coverage row needs one
+// passing test in a package with no statements).
 func TestModeAndTypeValues(t *testing.T) {
 	t.Parallel()
 	if Append != 1 || Changelog != 2 {
