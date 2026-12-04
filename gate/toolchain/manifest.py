@@ -1,4 +1,4 @@
-"""tools.json: load, validate and locate the pinned tools, and compute the digests it pins (design note §3).
+"""tools.json: load, validate and locate the pinned tools, and compute the digests it pins.
 
 Runs under Python 3.12+: the installer imports it before the pinned interpreter exists.
 """
@@ -20,10 +20,10 @@ from typing import Any
 SUPPORTED_PLATFORMS = ("darwin-arm64", "linux-amd64")
 GATE_PYTHON = "python"  # the tools.json entry the gate itself runs under
 
-# The kinds of entry (owner, 2026-11-04, S2.2a). An executable goes on PATH and answers `version_argv`. A
-# python-package is a pure-Python library the gate's Python side imports: it has a `module` in place of
-# `command` and `version_argv`, its `path_dir` goes on sys.path, never on PATH, and parity checks its version
-# by importing it under the pinned interpreter (`<module>.__version__` must equal `version_line`).
+# The kinds of entry. An executable goes on PATH and answers `version_argv`. A python-package is a pure-Python library
+# the gate's Python side imports: it has a `module` in place of `command` and `version_argv`, its `path_dir` goes on
+# sys.path, never on PATH, and parity checks its version by importing it under the pinned interpreter
+# (`<module>.__version__` must equal `version_line`).
 EXECUTABLE = "executable"
 PYTHON_PACKAGE = "python-package"
 KINDS = (EXECUTABLE, PYTHON_PACKAGE)
@@ -58,7 +58,7 @@ class Tool:
     tree_sha256: str
     kind: str = EXECUTABLE
     module: str = ""  # python-package only: the import name
-    go_built: bool = False  # an executable built by Go whose build information the vulns row scans (S1.1c-5 §6)
+    go_built: bool = False  # an executable built by Go whose build information the vulns row scans
 
 
 def _platform_key(sys_platform: str, machine: str) -> str:
@@ -182,7 +182,7 @@ def _kind(value: Any, where: str) -> str:
 
 
 def _go_built(fields: dict[str, Any], where: str) -> bool:
-    """Absent is False; only `true` may be written (S1.1c-5 design note §6)."""
+    """Absent is False; only `true` may be written."""
     if "go_built" not in fields:
         return False
     value = fields["go_built"]
@@ -225,7 +225,7 @@ def _tool(value: Any, platform: str, where: str) -> Tool:
 
 
 def load(path: str, platform: str) -> list[Tool]:
-    """Load and validate tools.json for one platform, in file order (design note §3, load validation)."""
+    """Load and validate tools.json for one platform, in file order."""
     try:
         with open(path, "rb") as f:
             doc = json.loads(f.read().decode("utf-8"), object_pairs_hook=_refuse_duplicates)
@@ -267,7 +267,7 @@ def sha256_file(path: str | bytes) -> str:
     """The hex sha256 of one regular file's content.
 
     Opened without blocking and without following a link, then refused unless it is a regular file: a plain open()
-    of a FIFO planted at a hashed path would block for ever, hanging parity and `bootstrap.py exec` (break-it QB3).
+    of a FIFO planted at a hashed path would block for ever, hanging parity and `bootstrap.py exec`.
     """
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
     try:
@@ -288,13 +288,13 @@ def _default_workers() -> int:
 
 
 def tree_sha256(root: str, *, workers: int | None = None) -> str:
-    """The digest tools.json pins for an installed tree (design note §3, whole-tree digests).
+    """The digest tools.json pins for an installed tree.
 
     The sha256 of the lines `<kind> <path> <payload>\\n` for every entry below root except the root's
     `.complete`, sorted bytewise by the whole path. Kind is d, f, x (a file with any execute bit) or l;
     the payload is `-`, the content's sha256 or the link target. Nothing is followed. Paths stay bytes, so
-    every name hashes as stored. File contents are hashed on `workers` threads (owner, 2026-11-02); the
-    digest and any error are those of the serial walk.
+    every name hashes as stored. File contents are hashed on `workers` threads; the digest and any error are
+    those a serial walk would give.
     """
     return _tree_sha256(root, _default_workers() if workers is None else workers, sha256_file)
 
@@ -305,11 +305,10 @@ def tree_details(root: str) -> str:
     (nothing followed), `.complete` included, the lines sorted bytewise. `root` must already be resolved (the caller
     passes a realpath). Raises OSError as the walk meets it.
 
-    The proof-world speed-up's details digest (design note §3.1; owner, 2026-11-14, the speed-up's measurement,
-    decision 2): a tree whose every entry's details match what an earlier check read before hashing it is the tree
-    that check hashed. The change time is the anchor: a write, chmod, rename, link or unlink moves it, and a user
-    cannot set it back; the device and inode catch a tree swapped for a copy, or a mount over it. Below the root the
-    paths are relative, as in tree_sha256 (`bin/go`).
+    The details digest parity's tree hand-off compares: a tree whose every entry's details match what an earlier check
+    read before hashing it is the tree that check hashed. The change time is the anchor: a write, chmod, rename, link or
+    unlink moves it, and a user cannot set it back; the device and inode catch a tree swapped for a copy, or a mount
+    over it. Below the root the paths are relative, as in tree_sha256 (`bin/go`).
     """
     top = os.fsencode(root)
     lines = [_details_line(b".", os.lstat(top))]
@@ -338,9 +337,9 @@ def _details_line(rel: bytes, st: os.stat_result) -> bytes:
 def _tree_sha256(root: str, workers: int, hash_file: Callable[[bytes], str]) -> str:
     """Walk serially, hash in parallel, then assemble the lines in walk order and sort them.
 
-    The serial code hashed each file as the walk met it, so its first error was whichever came first in
-    walk order. Here the walk stops at its first error and only the files met before it are hashed; the
-    results come back in walk order, so a hash error, being earlier, still wins over the walk's error.
+    The error raised is the first in walk order, as if each file were hashed when the walk met it: the walk stops
+    at its first error and only the files met before it are hashed; the results come back in walk order, so a hash
+    error, being earlier, wins over the walk's error.
     """
     lines: list[tuple[bytes, bytes, bytes | None]] = []  # path, kind, payload (None: a file to hash)
     files: list[bytes] = []

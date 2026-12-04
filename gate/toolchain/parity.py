@@ -1,4 +1,4 @@
-"""Parity: the gate's first step in every job, and its one hard stop (design note §3).
+"""Parity: the gate's first step in every job, and its one hard stop.
 
 The runner calls `check` and records its result as the per-job parity record. Nothing here writes to the
 cache, and nothing here runs a binary that resolves outside its own tool directory.
@@ -30,19 +30,19 @@ PROBE = (
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# BA10 (S1.1c-3 design §3.6; owner, S1.1c-3's plan check, decision 10): the tree hash runs in a child of its own, so a
-# stop can end it and a cap bounds it. Both names are read when tree_digest is called, never bound at import (DA-S12).
+# The tree hash runs in a child of its own, so a stop can end it and a cap bounds it. Both names are read when
+# tree_digest is called, never bound at import.
 TREE_CHILD: tuple[str, ...] = (sys.executable, "-I", "-B", os.path.join(REPO, "gate", "toolchain", "treehash.py"))
-# Parity's measured durations in seconds (S1.1c-4 design note §3.4; owner, 2026-11-13, S1.1c-4's plan check, decision
-# 3). `ci-<run>/<job>`: parity's whole duration (every tool's probe and tree hash; records/<job>/parity.json,
-# started_ms to ended_ms) in the 24 jobs of runs 43415818780 and 43417233168 (PR #38) and 43416445889 and 43417289965
-# (main), the trees just restored by actions/cache. `local-<round>/<n>`: gate/toolchain/treehash.py over go's tree
-# alone (the slowest tool, 15,660 files; 2.51-2.64 s on a quiet machine, 2026-11-12), each a fresh process, on an
-# M-series Mac (macOS, APFS SSD), 2026-11-13, ten rounds each, all with four agents' full gates loading the machine
-# (load average 12-19 on 14 cores): `idle` with nothing more of ours; `during-proofs` beside a local
-# `--tier T4 --job proofs` run; `load` beside fourteen `yes` processes, one per core, as that proofs run went on.
-# `local-T4-proofs/parity`: that proofs run's own parity record. A slower CI figure from a later run raises
-# SLOWEST_PARITY_S and the cap (decision 3; design note §3.4, after the push).
+# Parity's measured durations in seconds. `ci-<run>/<job>`: parity's whole duration (every tool's probe and tree hash;
+# records/<job>/parity.json, started_ms to ended_ms) in the 24 jobs of CI runs 43415818780 and 43417233168 (a pull
+# request) and 43416445889 and 43417289965 (main), the trees just restored by actions/cache. `local-<round>/<n>`:
+# gate/toolchain/treehash.py over go's tree alone (the slowest tool, 15,660 files; 2.51-2.64 s on a quiet machine),
+# each a fresh process, on an M-series Mac (macOS, APFS SSD), ten rounds each, all with four agents' full gates
+# loading the machine (load average 12-19 on 14 cores): `idle` with nothing more of ours; `during-proofs` beside a
+# local `--tier T4 --job proofs` run; `load` beside fourteen `yes` processes, one per core, as that proofs run went
+# on. `local-T4-proofs/parity`: that proofs run's own parity record. A slower CI figure from a later run is added
+# here: it raises SLOWEST_PARITY_S, and TREE_CAP_S below is raised by hand to stay at least ten times it
+# (test_parity.TreeCap).
 PARITY_MEASURED_S: dict[str, float] = {
     "ci-43415818780/determinism": 4.125,
     "ci-43415818780/determinism-macos": 10.357,
@@ -101,17 +101,16 @@ PARITY_MEASURED_S: dict[str, float] = {
     "local-load/10": 3.13,
 }
 SLOWEST_PARITY_S: float = max(PARITY_MEASURED_S.values())
-# At least ten times the slowest measured parity (decision 3; test_parity.TreeCap guards both the ratio and that the
-# slowest is read from the table): ceil(10 x 10.357 / 60) x 60 = ceil(1.726) x 60 = 120 s.
+# At least ten times the slowest measured parity (test_parity.TreeCap guards both the ratio and that the slowest is
+# read from the table): ceil(10 x 10.357 / 60) x 60 = ceil(1.726) x 60 = 120 s.
 TREE_CAP_S: float = 120
 TREE_GRACE_S = 5  # after the cap's KILL, how long to wait for the child to be reaped before giving up on it
 TREE_UNREADABLE = 3  # treehash.UNREADABLE: the child could not read the tree (an OSError), the one damaged-tool exit
 DETAILS = "--details"  # treehash.DETAILS: the child's second form, each root's realpath and details
 
-# The tree hand-off (proof-world speed-up design note §3.4-§3.5; owner, 2026-11-14, the speed-up's measurement,
-# decision 2, and its design reviews, decisions 2-3): a full-tree check whose every tool passed lists the trees it
-# hashed in its scratch (the run's parity/), and a nested run given that file with --parity-handoff takes a tree
-# without hashing it only when its name, realpath, this run's own pin and a fresh details digest all match.
+# The tree hand-off: a full-tree check whose every tool passed lists the trees it hashed in its scratch (the run's
+# parity/), and a nested run given that file with --parity-handoff takes a tree without hashing it only when its name,
+# realpath, this run's own pin and a fresh details digest all match.
 HANDOFF = "handoff.json"
 HANDOFF_MAX = 64 * 1024  # bytes: six tools take about 1 KiB
 HANDOFF_SCHEMA = 1
@@ -133,12 +132,12 @@ class TreeStopped(Exception):
 
 
 class TreeStartFailed(OSError):
-    """The spawner raised while starting the tree child (EMFILE, ENOMEM, a missing interpreter): no hash ran (BK-S5)."""
+    """The spawner raised while starting the tree child (EMFILE, ENOMEM, a missing interpreter): no hash ran."""
 
 
 class TreeChildFailed(OSError):
     """The tree child ran and exited non-zero or died by a signal (`code` as Popen gives it, negative for a signal);
-    `first_line` is the first line of its stderr, "" when it wrote none (BK-S5, CA-L4)."""
+    `first_line` is the first line of its stderr, "" when it wrote none."""
 
     def __init__(self, code: int, first_line: str) -> None:
         super().__init__(f"the tree child exited {code}" + (f": {first_line}" if first_line else ""))
@@ -148,16 +147,16 @@ class TreeChildFailed(OSError):
 
 class HandoffFault(Exception):
     """The hand-off given is not one parity reads: unopenable, not a regular file, too large, not canonical JSON, or
-    outside its grammar. Parity fails naming it, before any tool is checked (design note §3.5, QB-S10)."""
+    outside its grammar. Parity fails naming it, before any tool is checked."""
 
 
 @dataclass(frozen=True)
 class Outcome:
-    """A check's result (design note §3.3). The runner's parity reason is the reasons joined, or `covered <n>` and,
+    """A check's result. The runner's parity reason is the reasons joined, or `covered <n>` and,
     when trees were taken, `; <taken> trees taken from run <taken_from>`."""
 
     reasons: tuple[str, ...]  # one per failing tool or a single hand-off fault; () means pass
-    covered: int  # tools that passed (a hand-off fault: 0) — CA-L4
+    covered: int  # tools that passed (a hand-off fault: 0)
     taken: int  # trees taken from the hand-off (0 when none was given or none matched)
     taken_from: str  # the hand-off's run id when taken > 0, else ""
 
@@ -180,7 +179,7 @@ type Spawn = Callable[..., subprocess.Popen[bytes] | None]
 def popen(
     argv: Sequence[str], *, cwd: str, env: Mapping[str, str], stdout: str, stderr: str
 ) -> subprocess.Popen[bytes]:
-    """A spawner outside the runner: a plain Popen in a new session, with Group.spawn's shape (DA-S13a)."""
+    """A spawner outside the runner: a plain Popen in a new session, with Group.spawn's shape."""
     with open(stdout, "wb") as out, open(stderr, "wb") as err:
         return subprocess.Popen(
             list(argv), cwd=cwd, env=dict(env), stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True
@@ -190,7 +189,7 @@ def popen(
 @dataclass(frozen=True)
 class TreeResult:
     """What the tree child prints for one home: the realpath it resolved once, that tree's details digest (read
-    before the hash) and its tree hash (proof-world speed-up design note §3.2)."""
+    before the hash) and its tree hash."""
 
     real: str
     details: str
@@ -218,7 +217,7 @@ def tree_digest(
     Raises TreeStopped when `spawn` returns None, TreeStartFailed when it raises OSError, TreeCapExceeded past the cap
     (after killing the child's own process group, never through the runner's Group, which would refuse every later
     spawn), and TreeChildFailed when the child exits non-zero or by a signal. The runner's Group forgets a leader once
-    anyone has reaped it, so the capped wait here leaves it no live group to signal (BK-L2).
+    anyone has reaped it, so the capped wait here leaves it no live group to signal.
     """
     cap = TREE_CAP_S if cap_s is None else cap_s
     command = [*(TREE_CHILD if argv is None else argv), home]
@@ -263,7 +262,7 @@ def _run_tree_child(
 def tree_details_of(
     homes: Sequence[str], *, spawn: Spawn, env: Mapping[str, str], scratch: str
 ) -> list[tuple[str, str]]:
-    """Each home's realpath and details digest, in order, from one capped child (CA-L2, QB-S9):
+    """Each home's realpath and details digest, in order, from one capped child:
     `[*TREE_CHILD, "--details", *homes]` started through `spawn` with TREE_CAP_S as its cap (both read now), its
     output in `<scratch>/details.out` and `.err`. Raises as tree_digest does. A child that printed other than two
     lines per home gives ("", "") for every home, which matches no entry: each is then hashed for real."""
@@ -292,7 +291,7 @@ class ProbeTiming:
 @dataclass(frozen=True)
 class TreeHashContext:
     """Where the tree children start and write: the spawner, the run's clean env and the scratch directory; and
-    `listed`, each tree hashed for real that matched its pin, as the hand-off lists it (design note §3.4)."""
+    `listed`, each tree hashed for real that matched its pin, as the hand-off lists it."""
 
     spawn: Spawn
     env: Mapping[str, str]
@@ -320,15 +319,15 @@ def check(
     inside its home, and its version is `<module>.__version__` imported by the pinned interpreter.
 
     The tree hash runs in a child per tool started through `spawn` (the runner passes its parity group's spawn,
-    so a stop ends it), its output in `scratch` (the runner's run directory's parity/). Both are required (design
-    §10 C8; CA-L1): a default would let a caller run the tree child outside the parity group, where no stop reaches it.
+    so a stop ends it), its output in `scratch` (the runner's run directory's parity/). Both are required: a default
+    would let a caller run the tree child outside the parity group, where no stop reaches it.
 
-    At full tree (proof-world speed-up design note §3.4-§3.5): `handoff_in`, when given, is read first, and a fault
-    in it fails parity alone, naming it. A tool whose entry matches its name, this run's own pin and its home's
-    realpath is a candidate; one capped details child reads every candidate, and each whose realpath and details
-    match its entry is taken, with no tree child. Every other tool is hashed for real. When every tool passed and at
-    least one tree was hashed, `<scratch>/handoff.json` lists those, naming `run_id`. Below full tree the hand-off is
-    never read and none is written. Both are required too: a default would drop the run's id or a hand-off silently.
+    At full tree, `handoff_in`, when given, is read first, and a fault in it fails parity alone, naming it. A tool whose
+    entry matches its name, this run's own pin and its home's realpath is a candidate; one capped details child reads
+    every candidate, and each whose realpath and details match its entry is taken, with no tree child. Every other tool
+    is hashed for real. When every tool passed and at least one tree was hashed, `<scratch>/handoff.json` lists those,
+    naming `run_id`. Below full tree the hand-off is never read and none is written. Both are required too: a default
+    would drop the run's id or a hand-off silently.
     """
     return _check(
         tools,
@@ -440,7 +439,7 @@ def _taken_from_handoff(
 
 
 def _read_handoff(path: str) -> dict[str, HandoffEntry]:
-    """The hand-off's entries by tool name, read once (design note §3.5); HandoffFault names what is wrong.
+    """The hand-off's entries by tool name, read once; HandoffFault names what is wrong.
 
     Opened without blocking and without following a link, as manifest.sha256_file does, and refused unless it is a
     regular file of at most HANDOFF_MAX bytes: a FIFO planted at the path would otherwise block parity for ever.
@@ -509,7 +508,7 @@ def _entries(doc: object) -> dict[str, HandoffEntry]:
 
 
 def _write_handoff(scratch: str, run_id: str, listed: Sequence[Mapping[str, str]]) -> None:
-    """`<scratch>/handoff.json`, canonical, read-only before it takes its name (QB-L3): a reader sees it whole or
+    """`<scratch>/handoff.json`, canonical, read-only before it takes its name: a reader sees it whole or
     not at all. Exclusive creation: nothing planted at the temporary name is followed or reused."""
     doc = {"details_format": DETAILS_FORMAT, "run_id": run_id, "schema": HANDOFF_SCHEMA, "tools": list(listed)}
     path = os.path.join(scratch, HANDOFF)
@@ -639,11 +638,11 @@ def _tree_failure(tool: Tool, home: str, tree: TreeHashContext) -> str | None:
         result = tree_digest(home, spawn=tree.spawn, env=tree.env, scratch=tree.scratch, name=tool.name)
     except TreeStopped:
         return f"{tool.name}: stopped before the tree hash"
-    except TreeCapExceeded as e:  # a slow disk is not a damaged tool: clean-tools would not help (DA-S13e)
+    except TreeCapExceeded as e:  # a slow disk is not a damaged tool: clean-tools would not help
         return f"{tool.name}: tree hash exceeded its cap of {e.cap_s} s"
-    except TreeStartFailed as e:  # no hash ran: clean-tools would not help either (BK-S5)
+    except TreeStartFailed as e:  # no hash ran: clean-tools would not help either
         return f"{tool.name}: tree hash could not start: {e}"
-    except TreeChildFailed as e:  # only an unreadable tree is a damaged tool; a crash or a signal is not (CA-L4)
+    except TreeChildFailed as e:  # only an unreadable tree is a damaged tool; a crash or a signal is not
         if e.code != TREE_UNREADABLE:
             line = f": {e.first_line}" if e.first_line else ""
             return f"{tool.name}: tree hash failed (exit {e.code}){line}"
@@ -652,7 +651,7 @@ def _tree_failure(tool: Tool, home: str, tree: TreeHashContext) -> str | None:
         result = NO_RESULT
     if result.digest != tool.tree_sha256:
         return f"{tool.name}: tree differs: {RECOVER}"
-    # The home is the realpath the child resolved and hashed, never what the link names now (QB-S9).
+    # The home is the realpath the child resolved and hashed, never what the link names now.
     tree.listed.append(
         {"details": result.details, "home": result.real, "name": tool.name, "tree_sha256": result.digest}
     )

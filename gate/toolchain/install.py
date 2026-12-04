@@ -1,11 +1,11 @@
-"""The installer: download, verify, extract and publish the pinned tools (design note §3).
+"""The installer: download, verify, extract and publish the pinned tools.
 
 Imported by gate/bootstrap.py once it has checked the floor, so this runs under any python3 >= 3.12, and
 ruff holds it to that target. It never gives a gate verdict: its only exits are 0 and 2, and every refusal
 prints its fix, then `GATE FAILED` and `exit: 2`.
 
 An archive is verified by its sha256 before it is opened, and is still treated as hostile: tarfile keeps
-absolute paths and `..` in member names, so every rule of §3 step 4 is checked here, member by member.
+absolute paths and `..` in member names, so every hostile-archive rule is checked here, member by member.
 """
 
 import contextlib
@@ -51,7 +51,7 @@ class InstallError(Exception):
 
 
 class _Rejected(Exception):
-    """An archive member that §3 step 4 refuses."""
+    """An archive member that the hostile-archive rules refuse."""
 
     def __init__(self, name: str, why: str) -> None:
         super().__init__(f"archive member {name!r} refused: {why}")
@@ -82,8 +82,8 @@ def _name_problem(name: str) -> str | None:
 
 def _check_ends_whole(tf: tarfile.TarFile) -> None:
     """A tar stream ends with zero-filled end-of-archive blocks. tarfile stops without a word at a header cut short
-    after the first member, treating it as the end (break-it QB5), so whatever follows the last member read must
-    be those blocks and nothing else; otherwise the archive was truncated and only part of the tool came out."""
+    after the first member, treating it as the end, so whatever follows the last member read must be those blocks and
+    nothing else; otherwise the archive was truncated and only part of the tool came out."""
     tf.fileobj.seek(tf.offset)
     rest = tf.fileobj.read()
     if len(rest) < 2 * tarfile.BLOCKSIZE or rest.strip(b"\0"):
@@ -111,7 +111,7 @@ class _Extraction:
                     except FileExistsError as e:  # a case-insensitive filesystem folds two names into one
                         raise _Rejected(member.name, "it collides with an earlier member on this filesystem") from e
                 _check_ends_whole(tf)
-        except (EOFError, zlib.error, tarfile.ReadError, gzip.BadGzipFile) as e:  # a cut or corrupt stream (QB9)
+        except (EOFError, zlib.error, tarfile.ReadError, gzip.BadGzipFile) as e:  # a cut or corrupt stream
             raise _Rejected("<archive>", f"the archive is truncated or corrupt ({type(e).__name__})") from e
         self._check_resolved_links()
 
@@ -206,8 +206,8 @@ class _Extraction:
 
 
 def _extract(archive: str, strip: str, dest: str) -> dict[str, int]:
-    """Extract `archive` into the empty directory `dest` under §3 step 4's rules and return the modes to seal with
-    (S1.1c-4 design §4.1). It never seals: the installer writes its stamp inside `dest` first (review DA-B2)."""
+    """Extract `archive` into the empty directory `dest` under the hostile-archive rules and return the modes to seal
+    with. It never seals: the installer writes its stamp inside `dest` first."""
     extraction = _Extraction(strip, dest)
     extraction.extract(archive)
     return extraction.modes
@@ -297,8 +297,8 @@ def _install_tool(tool: manifest.Tool, cache: str, home: str, fetch: Fetch, rena
 
 
 class ArchivePins(typing.NamedTuple):
-    """What tools.json pins from an archive's tree (S1.1c-4 plan check §2 S4): the sealed tree's hash and each
-    listed executable's hash, by its path relative to the tree."""
+    """What tools.json pins from an archive's tree: the sealed tree's hash and each listed executable's hash, by its
+    path relative to the tree."""
 
     tree_sha256: str
     exec_sha256: Mapping[str, str]
@@ -306,12 +306,12 @@ class ArchivePins(typing.NamedTuple):
 
 def archive_pins(archive: str, strip: str, executables: Sequence[str]) -> ArchivePins:
     """The pins the installer would publish for `archive` (already checked against its sha256): extracted with the
-    installer's own hostile-archive rules, sealed, then hashed (S1.1c-4 plan check §2 S4; review A-L1: one helper
-    shared with _install_tool, so the canary's hashes cannot drift from the installer's).
+    installer's own hostile-archive rules, sealed, then hashed (the extract and seal helpers are _install_tool's, so
+    the canary's hashes cannot drift from the installer's).
 
     The tree is extracted into a directory of its own, sealed without the installer's stamp (tree_sha256 skips the
-    root's .complete by name, so both hash the same tree), hashed, and removed whatever happens (review DQ-L5). A
-    refused member raises _Rejected, naming it; a listed executable that is not a regular file raises OSError."""
+    root's .complete by name, so both hash the same tree), hashed, and removed whatever happens. A refused member raises
+    _Rejected, naming it; a listed executable that is not a regular file raises OSError."""
     tmp = tempfile.mkdtemp(prefix="archive-pins.")
     try:
         _seal(tmp, _extract(archive, strip, tmp))
@@ -334,7 +334,7 @@ def _load_tools(tools_json: str, platform: str) -> list[manifest.Tool]:
 def install(
     tools_json: str, cache: str, platform: str, out: TextIO, *, fetch: Fetch = _fetch, rename: Rename = os.rename
 ) -> int:
-    """Install every pinned tool for this platform that is not installed yet (design note §3 steps 1-6)."""
+    """Install every pinned tool for this platform that is not installed yet."""
     tools = _load_tools(tools_json, platform)
     os.makedirs(cache, exist_ok=True)
     for tool in tools:
@@ -352,7 +352,7 @@ def install(
 def exec_gate(
     repo: str, cache: str, platform: str, args: Sequence[str], out: TextIO, *, execv: Execv = os.execv
 ) -> int:
-    """Verify the pinned interpreter, then become it, running gate/run.py (design note §3).
+    """Verify the pinned interpreter, then become it, running gate/run.py.
 
     The absolute path is also argv[0], so that run.py's guard sees the real executable on Linux too.
     """
@@ -385,7 +385,7 @@ def exec_gate(
 
 
 def clean_tools(cache: str, out: TextIO) -> int:
-    """Remove the cache, restoring owner write first: the installed trees are read-only (design note §3)."""
+    """Remove the cache, restoring owner write first: the installed trees are read-only."""
     if not os.path.lexists(cache):
         print(f"{cache}: nothing to remove", file=out, flush=True)
         return 0
