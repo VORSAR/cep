@@ -50,6 +50,9 @@
     "": ["go.uber.org/goleak"],
     "io/*": ["go.uber.org/goleak"],
     "conformance": ["go.uber.org/goleak"],
-    "conformance/scenario": ["go.uber.org/goleak"]
+    "conformance/scenario": ["go.uber.org/goleak"],
+    "internal/validate": ["go.uber.org/goleak"],
+    "internal/event": ["go.uber.org/goleak"],
+    "internal/plan": ["go.uber.org/goleak"]
   }
 }
