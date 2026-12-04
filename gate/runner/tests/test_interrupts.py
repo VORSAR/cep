@@ -187,7 +187,7 @@ class RealSignals(support.GateTest):
     def test_a_signal_caught_by_another_thread_still_interrupts(self):
         # The kernel may hand a process's signal to any thread. The C-level handler then runs there, and the
         # scheduler, blocked on its queue, would not run the Python-level one until something else woke it: an
-        # interrupt lost until a row ends (architect DA5). Directing the signal at the driver makes that certain.
+        # interrupt lost until a row ends. Directing the signal at the driver makes that certain.
         w = self.witness("start")
         runner = self.runner([self.row("x", "start", w.path, "block")], install_signals=True)
         lost = []
@@ -217,5 +217,5 @@ class RealSignals(support.GateTest):
         self.run_on_main_thread(signal.SIGTERM)
 
     def test_sighup(self):
-        # DA22: SIGHUP is treated like SIGTERM.
+        # SIGHUP is treated like SIGTERM.
         self.run_on_main_thread(signal.SIGHUP)
