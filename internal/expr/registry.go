@@ -19,7 +19,7 @@ const (
 )
 
 // NullRule says when a call can give null (SEMANTICS §1.1: functions propagate null unless defined on it). The
-// validator reads it for E-NULL-003 (owner D4 of S3.2b-1), so the rule lives with the function, never in a second list.
+// validator reads it for E-NULL-003, so the rule lives with the function, never in a second list.
 type NullRule uint8
 
 // The null rules; the zero value is the default, NullIfAny.
