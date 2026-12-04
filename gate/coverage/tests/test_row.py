@@ -38,7 +38,7 @@ class Row(support.DriverTest):
         self.assertLess(trace.index(("end", "unit")), trace.index(("start", "coverage-inclusion")))
 
     def test_a_new_package_under_rule_joins_the_scope_with_no_edit(self):
-        # C30, design-QA counter-example 3: `.`, ./rule/... and ./io/... matched nothing; now ./rule/... matches.
+        # `.`, ./rule/... and ./io/... match nothing in this world; once rule/x is written, ./rule/... matches it.
         self.world.write("rule/x/x.go", "package x\n\n// One is 1.\nfunc One() int { return 1 }\n")
         self.world.write(
             "rule/x/x_test.go",
@@ -49,7 +49,7 @@ class Row(support.DriverTest):
         self.assertEqual(run.row_stdout("test", "coverage-inclusion").split("\n")[:2], [CONTROL, RULE_X])
 
     def test_a_unit_row_that_wrote_nothing_still_lets_this_row_run_and_it_names_unit(self):
-        # design-QA counter-example 34: unit dies before writing cover.prof.
+        # unit dies before writing cover.prof.
         unit = {**support.UNIT_ROW, "command": ["python3.15", "-I", "-B", "-c", "raise SystemExit(1)"]}
         run = self.run_rows(unit, support.COVERAGE_ROW)
         self.assertParityPassed(run, "test")

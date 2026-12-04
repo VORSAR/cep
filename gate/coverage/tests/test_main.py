@@ -120,7 +120,7 @@ class Defaults(Command):
         self.assertEqual(out[-2:], ["GATE FAILED", "exit: 2"])
 
     def test_a_missing_artifact_fails_naming_unit(self):
-        # design-QA counter-example 34: unit died before writing cover.prof; this row still runs, and names unit.
+        # unit died before writing cover.prof; this row still runs, and names unit.
         unit, mine = self.row_dirs()
         os.makedirs(mine)
         self.package("internal/a")
@@ -164,7 +164,7 @@ class Defaults(Command):
 
 class Scope(Command):
     def test_patterns_that_match_nothing_are_not_an_error(self):
-        # C30: no root package, no rule/, no io/; the expansion is internal/a alone.
+        # No root package, no rule/, no io/: the expansion is internal/a alone.
         self.package("internal/a")
         self.assertEqual(
             self.main(*self.artifacts()), (0, ["PASS ex.com/m/internal/a 100.00% (1/1) >= 90%", "GATE_COVERED 1"])

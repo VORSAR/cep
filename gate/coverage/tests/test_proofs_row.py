@@ -36,7 +36,7 @@ class ProofsRow(support.DriverTest):
         self.assertEqual((run.tail(), run.code), (["GATE PASSED", "exit: 0"], 0))
 
     def test_deleting_one_driver_is_red(self):
-        # C38 and QA DQ4: expected and covered both fall by one, so only the pinned minimum can see it.
+        # Expected and covered both fall by one, so only the pinned minimum can see it.
         self.world.git("rm", "-q", "--", "gate/proofs/drivers/test_d07.py")
         run = self.run_proofs()
         self.assertParityPassed(run, "proofs")
