@@ -1,6 +1,6 @@
-"""Lane F1's own candidate tests (S1.1c-4 design §4.3, as clarified on integration at ac146bd from QA's W0c point 8):
-python-floor's minor is the bootstrap's floor on purpose, so a newer CPython minor is never its candidate and never
-listed in newer_lines; its patch and build-tag moves within 3.12 are upgrades as for python. Never the network."""
+"""python-floor's candidate: its minor is the bootstrap's floor on purpose, so a newer CPython minor is never its
+candidate and never listed in newer_lines; its patch and build-tag moves within 3.12 are upgrades as for python.
+Never the network."""
 
 import copy
 import unittest

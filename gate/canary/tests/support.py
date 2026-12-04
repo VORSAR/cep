@@ -1,5 +1,5 @@
-"""The canary tests' shared fixtures (S1.1c-4 W0c): the recorded feeds, the pins they were recorded against, and a
-fake `archive` seam that writes a small archive shaped as each upstream ships it. Never the network."""
+"""The canary tests' shared fixtures: the recorded feeds, the pins they were recorded against, and a fake `archive`
+seam that writes a small archive shaped as each upstream ships it. Never the network."""
 
 import copy
 import hashlib
@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TESTDATA = os.path.join(os.path.dirname(HERE), "testdata")
 FEEDS = os.path.join(TESTDATA, "feeds")
 PLATFORMS = ("darwin-arm64", "linux-amd64")
-# The feed each tool reads (design §4.2): python and python-floor share python-build-standalone's.
+# The feed each tool reads: python and python-floor share python-build-standalone's.
 FEED_FILE = {
     "python": "python-build-standalone.json",
     "python-floor": "python-build-standalone.json",
@@ -27,7 +27,7 @@ FEED_FILE = {
 
 
 def pinned() -> dict:
-    """tools.json as it stood when the feeds were recorded (2026-11-13; a copy, so a later pin move keeps these)."""
+    """tools.json as it stood when the feeds were recorded: a copy, so a later pin move keeps these."""
     with open(os.path.join(TESTDATA, "pinned-tools.json"), encoding="utf-8") as f:
         return json.load(f)
 

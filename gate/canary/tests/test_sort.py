@@ -1,11 +1,10 @@
-"""sort.sort (S1.1c-4 design §4.5; plan check §6 canary (10), (13); review DQ-S8). gate/canary/sort.py does not exist
-at W0c: every test here is red by ModuleNotFoundError until lane F1 adds it.
+"""sort.sort: which red records are pins to update and which are breaks.
 
-The shapes as these tests read them (the design leaves them to F1's measured run — W0c report, ambiguity 3): a record
-is the runner's record (`id`, `job`, `verdict`, `reason`) with `failures`, a list of `[test id, failure text]` pairs
-(a non-test red, such as census.md or a go.mod toolchain line, is a pair whose id names it); `pin_tests` maps a test id
-to a regular-expression string its failure text must match (re.search); `Result.pins` and `Result.breaks` are
-sequences whose items name the test id or the row and failure. Assertions read their str().
+The shapes as these tests read them: a record is the runner's record (`id`, `job`, `verdict`, `reason`) with
+`failures`, a list of `[test id, failure text]` pairs (a non-test red, such as census.md or a go.mod toolchain line,
+is a pair whose id names it); `pin_tests` maps a test id to a regular-expression string its failure text must match
+(re.search); `Result.pins` and `Result.breaks` are sequences whose items name the test id or the row and failure.
+Assertions read their str().
 """
 
 import unittest
@@ -17,7 +16,7 @@ STRUCTURAL = ["canary: ruff.path_dir changed: . → bin"]
 
 def record(row: str, failures: list[list[str]], verdict: str = "fail") -> dict:
     # A red record's reason is verdict.decide's for a row red by its own exit code (`exit N: …`): any other reason
-    # makes the record a break whatever its failures (break-it BK-S3; test_fix_s11c4.ReasonBreaks).
+    # makes the record a break whatever its failures (the ReasonBreaks tests pin that rule).
     said = "; ".join(f"{test}: {text}" for test, text in failures)
     reason = "ok" if verdict == "pass" else f"exit 1: {said}" if said else "exit 1"
     return {"id": row, "job": "lint", "verdict": verdict, "reason": reason, "failures": failures}
@@ -29,7 +28,7 @@ def text(items) -> str:
 
 class Sort(unittest.TestCase):
     def setUp(self) -> None:
-        from gate.canary import sort  # red by ModuleNotFoundError until F1 adds it
+        from gate.canary import sort  # imported per test: a missing module fails each test by name
 
         self.sort = sort.sort
 
@@ -39,13 +38,13 @@ class Sort(unittest.TestCase):
         self.assertEqual(list(got.breaks), [])
 
     def test_pin_test_failing_on_a_hash_is_a_break(self):
-        # Case (10): the same test, red on something its pattern does not name.
+        # The same test, red on something its pattern does not name.
         got = self.sort([record("unit", [[PIN, "AssertionError: tree_sha256 4bda7c != 9079ac"]])], PIN_TESTS, [])
         self.assertEqual(list(got.pins), [])
         self.assertIn("tree_sha256 4bda7c", text(got.breaks))
 
     def test_record_with_pin_and_other_failure_is_a_break(self):
-        # Review DQ-S8: every failure in a record must be a pin for the record to be one.
+        # Every failure in a record must be a pin for the record to be one.
         other = "gate.runner.tests.test_rows.Ruff.test_format"
         got = self.sort(
             [record("unit", [[PIN, "AssertionError: '0.17.5' != '0.17.3'"], [other, "AssertionError: E501 moved"]])],
@@ -70,7 +69,7 @@ class Sort(unittest.TestCase):
         self.assertEqual(list(got.breaks), [])
 
     def test_a_structural_fault_makes_every_pin_a_break(self):
-        # Case (13): a moved path_dir is a named break, never "pins to update".
+        # A moved path_dir is a named break, never "pins to update".
         got = self.sort([record("unit", [[PIN, "AssertionError: '0.17.5' != '0.17.3'"]])], PIN_TESTS, STRUCTURAL)
         self.assertEqual(list(got.pins), [])
         self.assertIn("canary: ruff.path_dir changed: . → bin", text(got.breaks))

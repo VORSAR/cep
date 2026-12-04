@@ -1,7 +1,4 @@
-"""S1.1c-4 break-it (QA with the-fool, step 7): the canary's sort on a red record that is more than its pins.
-
-Red on the build at 1b06251 for the reason in its comment; the fix makes it green.
-"""
+"""The canary's sort on a red record that is more than its pins: its reason makes it a break."""
 
 import unittest
 
@@ -14,13 +11,12 @@ PIN_TEXT = "AssertionError: Lists differ: [('python', 'linux/amd64'), ...] != [.
 
 class BreakIt(unittest.TestCase):
     def test_bk_6_a_record_red_for_left_running_processes_is_a_break_even_when_its_failed_lines_are_pins(self):
-        # Red today: sort reads a red record only through its `failures` (main._failures: the row's `failed:` lines,
-        # printed by rows.finish as the row ends, and the unittest blocks behind them) and ignores its reason. The
-        # runner's verdict.decide ranks "left running processes" (and a timeout, a stop, a kill by signal) above
-        # the row's own exit code, so a candidate under which pytests prints its pin red, exits 1 and leaves a
-        # child behind gives a record whose reason is the leak and whose failures are the pin: sorted "Pins to
-        # update" with no break, the canary exits 0 and the leak is never named (design §4.5: a red record is pins
-        # only when every failure in it is a pin; the leak is not one).
+        # A record's `failures` (main._failures: the row's `failed:` lines, printed by rows.finish as the row ends,
+        # and the unittest blocks behind them) are not its whole story. The runner's verdict.decide ranks "left
+        # running processes" (and a timeout, a stop, a kill by signal) above the row's own exit code, so a candidate
+        # under which pytests prints its pin red, exits 1 and leaves a child behind gives a record whose reason is
+        # the leak and whose failures are the pin. A red record is pins only when every failure in it is a pin; the
+        # leak is not one, so sort names it as a break, and the canary does not exit 0 on "Pins to update" alone.
         record = {
             "id": "pytests",
             "job": "lint",

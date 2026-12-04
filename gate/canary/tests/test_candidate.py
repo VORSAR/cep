@@ -1,10 +1,9 @@
-"""candidate.build and candidate.structural_faults over the recorded feeds (S1.1c-4 design §4.3, §4.4; plan check §6
-canary (1)-(8), (13); S1.1c-3 plan check §6 [4] (1)-(8)). The feeds are today's real responses, trimmed to the
-fields the design reads (gate/canary/testdata/feeds/, fetched 2026-11-13); the pins are tools.json as it stood then
-(testdata/pinned-tools.json). `archive` is the fake in support: never the network.
+"""candidate.build and candidate.structural_faults over the recorded feeds. The feeds are real upstream responses,
+recorded once and trimmed to the fields the candidate reads (gate/canary/testdata/feeds/); the pins are tools.json as
+it stood when they were recorded (testdata/pinned-tools.json). `archive` is the fake in support: never the network.
 
-The line rule (owner, 2026-11-13, G1-Q1): only patch releases on each pinned line are tried; a newer line is listed in
-Candidate.newer_lines and never downloaded.
+The line rule: only patch releases on each pinned line are tried; a newer line is listed in Candidate.newer_lines and
+never downloaded.
 """
 
 import copy
@@ -98,7 +97,7 @@ class CandidateTest(unittest.TestCase):
 
 
 class TodaysFeeds(CandidateTest):
-    """Case (1): the recorded feeds give ruff 0.17.5 and both Pythons' build 20261110 (plan check §0.12)."""
+    """The recorded feeds give ruff 0.17.5 and both Pythons' build 20261110."""
 
     def test_todays_upgrades_in_tools_json_order(self):
         self.assertEqual(
@@ -137,7 +136,7 @@ class TodaysFeeds(CandidateTest):
         self.assertIn((RUFF_LINUX, RUFF_LINUX_DIGEST), self.archive.calls)
 
     def test_pbs_build_tag_upgrade_url_and_name(self):
-        # Review DQ-S7: the build tag sits twice in the url; 20261110 shipping the same 3.15.2 is an upgrade.
+        # The build tag sits twice in the url; 20261110 shipping the same 3.15.2 is an upgrade.
         cand = self.build()
         self.assertIn(Upgrade("python", "3.15.2", "3.15.2", BUILD), cand.upgrades)
         python = fs.tool(cand.tools, "python")
@@ -158,15 +157,15 @@ class TodaysFeeds(CandidateTest):
         self.assertNotIn("20261026", json.dumps(python))
 
     def test_no_newer_line_on_todays_feeds_for_tools_at_their_latest_line(self):
-        # go 1.27, golangci-lint v2.15, ruff 0.17, lark 1.3 are each upstream's newest line today; python's 3.16 is a
-        # pre-release (3.16.0a2) and so is no line yet.
+        # go 1.27, golangci-lint v2.15, ruff 0.17, lark 1.3 are each upstream's newest line in the recorded feeds;
+        # python's 3.16 is a pre-release (3.16.0a2) and so is no line yet.
         for line in self.build().newer_lines:
             with self.subTest(line=line):
                 self.assertFalse(line.split(" ")[0] in ("go", "golangci-lint", "ruff", "lark", "python"), line)
 
 
 class LineRule(CandidateTest):
-    """Patch releases on the pinned line only; a newer line listed, never tried (G1-Q1)."""
+    """Patch releases on the pinned line only; a newer line listed, never tried."""
 
     def add_golangci(self, *tags: str) -> None:
         feed = self.feeds["golangci-lint"]
@@ -189,7 +188,7 @@ class LineRule(CandidateTest):
         self.assertFalse([u for u in self.archive.urls() if "golangci" in u])
 
     def test_golangci_upgrade_strip_has_no_structural_fault(self):
-        # Review DQ-S7: the version is v2.15.1, the strip and file name carry 2.15.1 without the v.
+        # The version is v2.15.1, the strip and file name carry 2.15.1 without the v.
         self.add_golangci("v2.15.1")
         cand = self.build()
         lint = fs.tool(cand.tools, "golangci-lint")
@@ -204,7 +203,7 @@ class LineRule(CandidateTest):
         self.assert_loads(cand)
 
     def test_the_candidate_carries_go_built(self):
-        # S1.1c-5 design §6, §8 row 5.2: the field is copied, upgraded or not, and the candidate still loads.
+        # The go_built field is copied, upgraded or not, and the candidate still loads.
         for tool in self.pins["tools"]:
             if tool["name"] == "golangci-lint":
                 tool["go_built"] = True
@@ -239,7 +238,7 @@ class LineRule(CandidateTest):
 
 
 class Stability(CandidateTest):
-    """Case (2): never a pre-release, a draft, an unstable go, a CPython rc or a yanked package."""
+    """Never a pre-release, a draft, an unstable go, a CPython rc or a yanked package."""
 
     def test_prerelease_first_in_feed_takes_the_stable_on_the_line(self):
         self.feeds["ruff"] = [
@@ -271,7 +270,7 @@ class Stability(CandidateTest):
         self.assertFalse([u for u in self.archive.urls() if "rc1" in u])
 
     def test_pbs_cpython_patch_move_is_named(self):
-        # Case (7): a CPython patch move on the line is the upgrade's latest, the build tag moving with it.
+        # A CPython patch move on the line is the upgrade's latest, the build tag moving with it.
         self.pbs_prepend(self.pbs_release("20261117", ["3.12.16", "3.15.3"]))
         cand = self.build()
         python = next(u for u in cand.upgrades if u.name == "python")
@@ -287,7 +286,7 @@ class Stability(CandidateTest):
         self.assert_loads(cand)
 
     def test_lark_url_from_feed(self):
-        # Review DQ-S7: lark's url is a hash path no substitution can make; it and its digest come from the feed by
+        # lark's url is a hash path no substitution can make; it and its digest come from the feed by
         # its file name, and a python package's version is its version_line.
         url = self.lark_release("1.3.2")
         cand = self.build()
@@ -309,7 +308,8 @@ class Stability(CandidateTest):
 
 
 class Refusals(CandidateTest):
-    """Cases (3), (4), (6), each a named CanaryError; (8) the pins already latest."""
+    """A missing digest, a missing go digest and a line whose newest is older than the pin, each a named CanaryError;
+    and the pins already latest."""
 
     def test_missing_digest_is_named(self):
         release = next(r for r in self.feeds["ruff"] if r["tag_name"] == "0.17.5")
@@ -344,8 +344,8 @@ class Refusals(CandidateTest):
 
 
 class Structural(unittest.TestCase):
-    """structural_faults (design §4.4; review QA-S9): every difference but an upgraded tool's version, version_line,
-    url, digests and substituted strip is named."""
+    """structural_faults: every difference but an upgraded tool's version, version_line, url, digests and substituted
+    strip is named."""
 
     def setUp(self) -> None:
         self.pins = fs.pinned()
@@ -368,7 +368,7 @@ class Structural(unittest.TestCase):
         self.assertEqual(self.faults(), [])
 
     def test_moved_path_dir_is_named(self):
-        # Case (13): a moved path_dir is a break, never "pins to update" (the sort reads this list).
+        # A moved path_dir is a break, never "pins to update" (the sort reads this list).
         fs.tool(self.cand, "ruff")["path_dir"] = "bin"
         self.cand_upgrade_ruff()
         faults = self.faults("ruff")

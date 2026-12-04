@@ -1,7 +1,7 @@
-"""pin_tests.json's loader and its unmeasured pins (S1.1c-4 design §4.5; review DQ-S8; lane F1b's brief): the file lane
-F1 writes is `{"schema": 1, "note": …, "entries": [{"id", "row", "pattern", "measured"}, …]}`; `load_pin_tests`
-gives id → pattern and refuses a malformed file by name; `unmeasured` gives the ids marked "unmeasured", which the
-sort names as an unmeasured pin wherever one of them fails. Expected values written by hand from the brief."""
+"""pin_tests.json's loader and its unmeasured pins: the file is
+`{"schema": 1, "note": …, "entries": [{"id", "row", "pattern", "measured"}, …]}`; `load_pin_tests` gives id → pattern
+and refuses a malformed file by name; `unmeasured` gives the ids marked "unmeasured", which the sort names as an
+unmeasured pin wherever one of them fails. Expected values written by hand."""
 
 import json
 import unittest
@@ -34,7 +34,7 @@ def text(obj: object) -> str:
 
 
 def record(row: str, failures: list[list[str]]) -> dict:
-    # verdict.decide's reason for a row red by its own exit code; any other reason is a break (break-it BK-S3).
+    # verdict.decide's reason for a row red by its own exit code; any other reason is a break.
     return {"id": row, "job": "test", "verdict": "fail", "reason": "exit 1: x", "failures": failures}
 
 
@@ -113,9 +113,9 @@ class LoadPinTests(unittest.TestCase):
     def test_a_duplicate_id_is_refused(self):
         self.refused(text(doc(entry(PIN, "a"), entry(PIN, "b"))), PIN, "twice")
 
-    # The W2 combine (2026-11-13): one test runs in two rows (pytests under 3.15, pyfloor under 3.12), so lane F1
-    # measured the same pin red in both and wrote one entry per row; the sort keys pins by test id, so one id may sit
-    # under several rows when its pattern is the same in each, and a pattern that differs is refused.
+    # One test can run in two rows (pytests under 3.15, pyfloor under 3.12), so the same pin red is measured in both
+    # and written as one entry per row; the sort keys pins by test id, so one id may sit under several rows when its
+    # pattern is the same in each, and a pattern that differs is refused.
     def test_one_id_under_two_rows_with_one_pattern_loads_once(self):
         two_rows = doc(entry(PIN, "a"), {**entry(PIN, "a"), "row": "pyfloor"})
         self.assertEqual(self.sort.load_pin_tests(text(two_rows)), {PIN: "a"})
@@ -165,7 +165,7 @@ class Unmeasured(unittest.TestCase):
 
 
 class PinAndBreakLines(unittest.TestCase):
-    """The lines' text, as the summary prints them (design §4.6: `<test id> (<file>)`, `<row>: <reason>`)."""
+    """The lines' text, as the summary prints them: `<test id> (<file>)`, `<row>: <reason>`."""
 
     def setUp(self) -> None:
         from gate.canary import sort
