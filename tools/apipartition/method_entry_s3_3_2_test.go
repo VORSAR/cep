@@ -1,6 +1,6 @@
 package main
 
-// Known issue S3.3-1-1, fixed in S3.3-2: a method's entry is named `<Type>.<Method>`, the receiver's type without
+// A method's entry is named `<Type>.<Method>`, the receiver's type without
 // its `*`, so an API Δ line says which type's method changed (`cep reader.AttrIndex func …`, not `cep AttrIndex
 // func …`). The entry's signature text is unchanged.
 
