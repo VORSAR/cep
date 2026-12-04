@@ -1,6 +1,6 @@
 package plan_test
 
-// The build's own coverage test for design s3-3-2 §4 (the coverage row's floor): Build's refusals for a block a
+// The build's own coverage test of expect blocks, for the coverage row's floor: Build's refusals for a block a
 // checked model never holds — reached here by building a parsed model the validator never saw — and the value kinds
 // no corpus block writes (bool, duration) and an int literal for an int field.
 
@@ -102,7 +102,7 @@ rule R
 	}
 }
 
-// The owner, 2026-11-10 (S3.3-2's break-it decision 1): an object field in a block is a string holding its JSON text,
+// TestBuildCarriesAnObjectAsItsJSONText: an object field in a block is a string holding its JSON text,
 // carried in the form the live boundary requires (event.CleanObject: whitespace outside strings removed).
 func TestBuildCarriesAnObjectAsItsJSONText(t *testing.T) {
 	t.Parallel()

@@ -11,8 +11,7 @@ import (
 // defect it guards: an unknown key attribute must keep its "not found" index wherever it is written; one that read
 // index 0 instead would pass when nothing before it is index 0 and Build would accept a key the source does not have
 // (TestBuildRefusesAnUncheckedPartition's row writes it after k, index 0, where it is refused as named twice with the
-// same message). Added under the owner's decision of 2026-11-19 (one test-only commit, an exception to the frozen
-// nets).
+// same message).
 func TestBuildRefusesAnUnknownKeyAttributeInAnyPosition(t *testing.T) {
 	t.Parallel()
 	const want = "plan: rule R: stream S: key attribute nope is unknown or named twice (a checked model has neither)"

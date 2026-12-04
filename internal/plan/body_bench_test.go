@@ -7,7 +7,7 @@ import (
 )
 
 // BenchmarkBodyOnEvent is a built body's OnEvent called directly, as partition calls it, one path per sub-benchmark
-// (design S1.1c-6 Q.3, DA-S7; the runtime's Send benchmark never reaches OnEvent): filtered-out stops at the filter
+// (the runtime's Send benchmark never reaches OnEvent): filtered-out stops at the filter
 // (x 3 > 5 is false), projected emits an int into an int attribute, widened emits an int widened into a float one.
 // The emit function drops the output.
 func BenchmarkBodyOnEvent(b *testing.B) {

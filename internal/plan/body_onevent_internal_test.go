@@ -82,7 +82,7 @@ func boBody(tb testing.TB, name string, emit func(event.Event)) (partition.Body,
 	return nil, nil
 }
 
-// TestProjectionWidensOnlyAnIntIntoAFloat: design s3-2b-1 v2 §2 step 3 — a select item's int into a float attribute
+// TestProjectionWidensOnlyAnIntIntoAFloat: a select item's int into a float attribute
 // widens (a null int to a float null); an int into an int attribute stays an int, and a float into a float
 // attribute is copied as it is. The target's ts holds the event time.
 func TestProjectionWidensOnlyAnIntIntoAFloat(t *testing.T) {
@@ -135,7 +135,7 @@ func TestFilterNullDropsTheEvent(t *testing.T) {
 }
 
 // TestEmittedMatchAllocatesOnce: an event that passes the filter and is emitted allocates exactly once, the copy
-// of the projection buffer the output gets (out's slices.Clone; review F7): the buffer itself is reused, the row is
+// of the projection buffer the output gets (out's slices.Clone): the buffer itself is reused, the row is
 // a long-lived struct passed by pointer, and the defers are open-coded. Not parallel: AllocsPerRun measures the
 // whole process.
 func TestEmittedMatchAllocatesOnce(t *testing.T) {

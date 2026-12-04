@@ -1,10 +1,10 @@
 package plan_test
 
-// QA's harness for internal/plan (design note docs/sprints/s3-2b-1-design.md v1, §8), written before the build.
-// A program is read the way the facade will: parser.Parse, then validate.Check (no finding but lints), then
-// plan.Build — the two imports test_imports allows this package's tests (owner, 2026-11-06, S3.2b-1).
+// The test harness for internal/plan, written before the build. A program is read the way the facade will:
+// parser.Parse, then validate.Check (no finding but lints), then plan.Build — the two imports test_imports allows
+// this package's tests.
 //
-// A built rule is driven through partition.Rule with OnArrival set (design §3: the body sees each event at Offer),
+// A built rule is driven through partition.Rule with OnArrival set (the body sees each event at Offer),
 // never through the runtime (plan's tests may not import it). Times are int64 ms; 10:00 is pqT0.
 
 import (
@@ -45,7 +45,7 @@ func pqEv(sid int, ts int64, vals ...event.Value) event.Event {
 }
 
 // pqChecked is parse + validate.Check: the checked *model.App Build consumes. A finding that is not a lint fails the
-// test (Build MUST NOT be given a model with findings, design §7.11).
+// test (Build MUST NOT be given a model with findings).
 func pqChecked(t testing.TB, name, src string) *model.App {
 	t.Helper()
 	res, err := parser.Parse(name, src)
