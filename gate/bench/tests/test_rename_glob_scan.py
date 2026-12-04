@@ -35,7 +35,8 @@ class MovedFilePatternAndFragment(unittest.TestCase):
         self.assertEqual(got, ['leftover conf/x.json:1: "*_out.py" (pattern)'])
 
     def test_pattern_the_before_side_holds_entering_is_refused(self) -> None:
-        # deviation 1 (GLOB-GO): a token matching the new base name only is a leftover when the before side holds it
+        # as the Go proof's writtenForNewName: a token matching the new base name only is a leftover when the before
+        # side holds it
         self.assertEqual(refused('glob: "*_handoff.py"\n'), ['leftover conf/x.yml:1: "*_handoff.py" (pattern)'])
 
     def test_pattern_written_for_the_new_name_is_equal(self) -> None:

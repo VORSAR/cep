@@ -140,7 +140,7 @@ def stamp(path: str) -> tuple[bytes, int]:
 
 
 def tool(name: str, argv: list[str], cwd: str, env: dict[str, str], out_path: str) -> tuple[int, str]:
-    """Run gate/bench/<name>.py as a lane does; its exit code and combined output."""
+    """Run gate/bench/<name>.py in its own process with -I -B; its exit code and combined output."""
     script = os.path.join(REPO, "gate", "bench", f"{name}.py")
     with open(out_path, "w+b") as out:
         code = subprocess.run(
