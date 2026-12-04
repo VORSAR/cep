@@ -1,10 +1,10 @@
 package validate_test
 
-// S3.2c break-it (QA, short): a bound slot's duration must be positive (E-DUR-003 refuses zero: "use a positive
-// duration"), and a duration the source can write is never negative — but a deployment override is a model.Literal
-// the caller builds (Options.Overrides), and a negative one passes. `output first every ${D}` with D = -5 sec deploys
-// with no diagnostic; plan's rate limit only runs for every > 0, so it is silently off and every output is emitted, and
-// partition's addSat (a + b "for b >= 0") computes math.MaxInt64 - b, which wraps for a negative b. Prefix: ox.
+// A bound slot's duration must be positive (E-DUR-003 refuses zero: "use a positive duration"), and a duration the
+// source can write is never negative — but a deployment override is a model.Literal the caller builds
+// (Options.Overrides), so a negative one must be refused too. Deployed, `output first every ${D}` with D = -5 sec
+// would turn the rate limit off (plan runs it only for every > 0) and overflow partition's addSat (a + b, for
+// b >= 0).
 
 import (
 	"testing"

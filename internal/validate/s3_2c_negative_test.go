@@ -1,9 +1,9 @@
 package validate_test
 
-// S3.2c's fix round, around QA's break-it K1 (TestBreakitANegativeDurationOverrideInABoundSlotIsRefused): a bound
-// slot takes a duration > 0 (errors.md E-DUR-003; SPEC §2.4). Source cannot write a negative duration, but a
-// deployment override or a model built in Go can. A negative ttl is E-DUR-003's alone (not also below every bound,
-// E-TTL-002), and a negative `idle after` is E-DUR-003 too. Prefix: ng.
+// A bound slot takes a duration > 0 (errors.md E-DUR-003; SPEC §2.4), as
+// TestBreakitANegativeDurationOverrideInABoundSlotIsRefused shows for an override. Source cannot write a negative
+// duration, but a deployment override or a model built in Go can. A negative ttl is E-DUR-003's alone (not also below
+// every bound, E-TTL-002), and a negative `idle after` is E-DUR-003 too. Helpers here are prefixed ng.
 
 import (
 	"slices"

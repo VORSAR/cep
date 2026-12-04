@@ -1,11 +1,9 @@
 package validate
 
-// S3.2b-2's exit 10 (design note docs/sprints/s3-2b-2-design.md v1, §1.1, §1.3, §5; owner, S3.2b-2's plan check Q3:
-// "grouped partition keys have one spelling ... `(k) of S`, an attribute named twice in one group, and a
-// part-count mismatch between streams are each a deploy error whose message shows the valid form"). The counter-files
-// in testdata/ prove each code at its position with errors.md's fix (TestStatic); these pin the messages of design
-// §1.3's "exact shape" column, the order of the checks, worked examples 3 and 4, and the valid forms. Red on the stub:
-// the parser accepts only `k of S`.
+// Grouped partition keys have one spelling, so a one-attribute group `(k) of S`, an attribute named twice in one
+// group, and a part-count mismatch between streams are each a deploy error whose message shows the valid form. The
+// counter-files in testdata/ prove each code at its position with errors.md's fix (TestStatic); these pin the exact
+// messages, the order of the checks, the request/response and position-typed examples, and the valid forms.
 
 import (
 	"strings"
@@ -46,7 +44,7 @@ func gkCol(t *testing.T, src string, line int, tok string, n int) int {
 }
 
 // TestGroupedKeyFindings: each wrong spelling and mismatch gives exactly one finding — its code at its position with
-// design §1.3's message and fix, the fix showing the valid form.
+// its exact message and fix, the fix showing the valid form.
 func TestGroupedKeyFindings(t *testing.T) {
 	t.Parallel()
 	ex4A, ex4B := "agentId string, attempt int", "agent string, n int"
@@ -79,7 +77,7 @@ func TestGroupedKeyFindings(t *testing.T) {
 		{"worked example 4, crossed types", gkTwo(ex4A, ex4B, "(agentId, attempt) of A, (n, agent) of B"), "E-PART-003", 5, "n, agent", 1,
 			"part 1 of the partition key: n of B is int, but agentId of A is string",
 			"key each position with attributes of one type, or declare them with one type."},
-		// v2 (review F12): the part count before the bracket spelling — one finding, E-PART-007, whose fix settles both.
+		// The part count is checked before the bracket spelling — one finding, E-PART-007, whose fix settles both.
 		{"a single key in brackets beside a two-part key", gkTwo("u string, s string", "u string, s string", "(u, s) of A, (u) of B"), "E-PART-007", 5, "partition", 1,
 			"the partition keys of rule R have different numbers of parts: A 2, B 1: give every stream the same number of parts",
 			"give every stream's key the same number of parts, matched by position: `(k, j) of S, (k2, j2) of T`."},
@@ -108,11 +106,10 @@ func TestGroupedKeyFindings(t *testing.T) {
 	}
 }
 
-// TestGroupedKeysCheckClean: the valid forms raise nothing, lints included — two- and three-part keys; worked
-// example 3 (request/response with crossed names: §1.5 adds no rule against it); worked example 4's valid half
-// (names differ, types match by position); E-NULL-003's exemption on every part (an optional key part selected into
-// a non-optional attribute, design §1.3); and a read of an undeclared text_invisibles (S3.2b's plan check Q3:
-// "text_invisibles can be read on every stream").
+// TestGroupedKeysCheckClean: the valid forms raise nothing, lints included — two- and three-part keys; a
+// request/response key with crossed names (no rule forbids it); the valid half of the position-typed example (names
+// differ, types match by position); E-NULL-003's exemption on every part (an optional key part selected into a
+// non-optional attribute); and a read of an undeclared text_invisibles, which can be read on every stream.
 func TestGroupedKeysCheckClean(t *testing.T) {
 	t.Parallel()
 	src := `language cep/0.1;

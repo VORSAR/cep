@@ -10,7 +10,7 @@ import (
 
 // TestABuildErrorWithoutACodeIsETYPE001: an error from the builder that is not an *expr.Error carries no code, so
 // build reports it as E-TYPE-001 at the root with the error's text. Every builtin returns an *expr.Error, so the
-// error comes from a callable registered here (design s1-1c-6 §5 §3.1).
+// error comes from a callable registered here.
 func TestABuildErrorWithoutACodeIsETYPE001(t *testing.T) {
 	t.Parallel()
 	reg := expr.Builtins()

@@ -15,11 +15,11 @@ import (
 )
 
 // The tests here read .cep programs through internal/parser: the one import test_imports allows this package's
-// tests (owner, 2026-11-04, S2.2b A4).
+// tests.
 
 const languageDocs = "../../docs/language"
 
-// expectLine is the first line of a test program: `-- expect: <CODE> (<reason>) @ <line>:<col>` (S2.1's format).
+// expectLine is the first line of a test program: `-- expect: <CODE> (<reason>) @ <line>:<col>`.
 var expectLine = regexp.MustCompile(`^-- expect: (E-[A-Z]+-\d{3}) \(.*\) @ (\d+):(\d+)$`)
 
 // finding is one diagnostic as the tests compare it, from either the parser (a lowering code) or Check.
@@ -68,8 +68,8 @@ func programs(t *testing.T) []string {
 	return files
 }
 
-// TestStatic is S2.2b exit line 1's first half: each of QA's programs, written from the spec before this package,
-// yields exactly its one finding — that code, at that line and column, with errors.md's fix text.
+// TestStatic: each test program in testdata/, written from the spec before this package, yields exactly its one
+// finding — that code, at that line and column, with errors.md's fix text.
 func TestStatic(t *testing.T) {
 	t.Parallel()
 	for _, path := range programs(t) {
@@ -87,7 +87,7 @@ func TestStatic(t *testing.T) {
 				t.Fatalf("want exactly one finding, %s at %d:%d; got %d: %v", m[1], line, col, len(got), got)
 			}
 			f := got[0]
-			t.Logf("%s", f) // the owner's check: go test ./internal/validate -run 'TestStatic/<file>' -v
+			t.Logf("%s", f) // to read one program's finding: go test ./internal/validate -run 'TestStatic/<file>' -v
 			if f.Code != m[1] || f.Line != line || f.Col != col {
 				t.Fatalf("want %s at %d:%d; got %s", m[1], line, col, f)
 			}
@@ -111,13 +111,13 @@ func glob(t *testing.T, patterns ...string) []string {
 	return files
 }
 
-// TestCorpusClean is exit line 1's second half: no corpus example raises any code, lints included. The examples
-// are the language's reference programs. (eval/generated is a dated evaluation record, pinned below; its torture
+// TestCorpusClean: no corpus example raises any code, lints included. The examples are the language's reference
+// programs. (eval/generated is a dated evaluation record, pinned below; its torture
 // subdirectory is grammar material for the differential, not valid programs.)
 func TestCorpusClean(t *testing.T) {
 	t.Parallel()
 	files := glob(t, "examples/*.cep", "examples/torture/*.cep")
-	if len(files) != 12 { // example 10 (grouped keys) joins at S3.2b-2
+	if len(files) != 12 { // examples 01-10 and the two torture programs
 		t.Fatalf("found %d example programs, want 12", len(files))
 	}
 	for _, path := range files {
@@ -130,8 +130,8 @@ func TestCorpusClean(t *testing.T) {
 	}
 }
 
-// TestGeneratedEvalFindings pins what the twelve programs of the 2026-11-01 language evaluation raise now. The
-// evaluation audited them clean against the rules of that day; two later rules make four of them invalid: SPEC
+// TestGeneratedEvalFindings pins what the twelve programs of the language evaluation record (eval/generated) raise
+// now. The evaluation audited them clean against the rules of its day; two later rules make four of them invalid: SPEC
 // §4.2 asks every stream a window rule reads for `idle after`, and rev 3 removed `late events allow`. The record
 // is not rewritten; this test keeps the difference visible and fixed.
 func TestGeneratedEvalFindings(t *testing.T) {
@@ -157,8 +157,8 @@ func TestGeneratedEvalFindings(t *testing.T) {
 	}
 }
 
-// TestRev5EvalProgramsCheckClean: the five programs of SPEC rev 5's grouped-key evaluation (2026-11-06, S3.2b-2's
-// design §1.6; docs/language/eval/rev5-grouped-keys.md) were audited clean by hand against errors.md before the
+// TestRev5EvalProgramsCheckClean: the five programs of SPEC rev 5's grouped-key evaluation
+// (docs/language/eval/rev5-grouped-keys.md) were audited clean by hand against errors.md before the
 // validator knew grouped keys; the validator agrees.
 func TestRev5EvalProgramsCheckClean(t *testing.T) {
 	t.Parallel()

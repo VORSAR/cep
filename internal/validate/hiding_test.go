@@ -33,8 +33,8 @@ func codesAt(diags []Diagnostic) []string {
 	return out
 }
 
-// TestOneFindingHidesAnother: in each program one finding suppresses, or stands before, a second fault's (design s1-1c-6
-// §5 §0, §3.3). check sorts every finding, so each row is the exact sorted list of code@line:col.
+// TestOneFindingHidesAnother: in each program one finding suppresses, or stands before, a second fault's. check sorts
+// every finding, so each row is the exact sorted list of code@line:col.
 func TestOneFindingHidesAnother(t *testing.T) {
 	t.Parallel()
 	type at struct {
