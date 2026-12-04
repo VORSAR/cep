@@ -1,15 +1,15 @@
-"""The coverage-inclusion instrument (plan check S6 as amended by design note §5; ADR-0015 §2.1, §2.2).
+"""The coverage-inclusion instrument (ADR-0015 §2.1, §2.2).
 
     python3.15 -I -B -X utf8 gate/coverage/main.py --floor 90 [--profile P] [--events E] [--module-dir .]
 
---floor is required (S1.1c-2 design §4.4): the registry passes it, so the floor is a LAW Δ line, never a default.
+--floor is required: the registry passes it, so the floor is a LAW Δ line, never a default.
 
 --profile and --events default to the `unit` row's artifacts beside this row's own directory:
-dirname($GATE_ROW_DIR)/unit/cover.prof and dirname($GATE_ROW_DIR)/unit/test.json (plan check S3d).
+dirname($GATE_ROW_DIR)/unit/cover.prof and dirname($GATE_ROW_DIR)/unit/test.json.
 
-The scope is fixed: `go list` of ./internal/... . ./rule/... ./io/... in --module-dir. A pattern that matches
-nothing is not an error, so a later rule/x enters scope with no flag or registry edit (QA C30); gate/, cmd/ and the
-rest can never match. Each real package gets one line, PASS or FAIL, from gate/coverage/classify.py; then one
+The scope is fixed: `go list` of ./internal/... . ./rule/... ./io/... in --module-dir. A pattern that matches nothing is
+not an error, so a later rule/x enters scope with no flag or registry edit; gate/, cmd/ and the rest can never match.
+Each real package gets one line, PASS or FAIL, from gate/coverage/classify.py; then one
 `GATE_COVERED <packages evaluated>`, which the runner compares with its own live expansion of the same patterns.
 
 Exit 0: every package passed. Exit 1: any FAIL, including an artifact the unit row did not write and zero packages
@@ -36,12 +36,12 @@ SCOPE = ("./internal/...", ".", "./rule/...", "./io/...")
 UNIT_ROW = "unit"
 PROFILE_NAME = "cover.prof"
 EVENTS_NAME = "test.json"
-# ADR-0015 §2.1 as closed at S1.1c-2's fix round (BK-S6; owner, 2026-11-12, S1.1c-2's review and break-it 3): a file
-# is generated only if Go's own rule marks it (suppressions.go_generated: before the package clause) and this list
-# names it by its module-relative path. No list excludes nothing; an unreadable one is a FAIL.
+# ADR-0015 §2.1: a file is generated only if Go's own rule marks it (suppressions.go_generated: before the package
+# clause) and this list names it by its module-relative path. Without a list, no file is excluded; a list that does
+# not load is a FAIL, and one that cannot be opened an internal error (exit 2).
 GENERATED_LIST = "tools/allowlists/generated.json"
 _FLOOR = re.compile(r"100|[1-9][0-9]?")
-_NOT_A_PACKAGE = ("no Go files", "matched no packages")  # the runner's `go` scope rule (design note §4)
+_NOT_A_PACKAGE = ("no Go files", "matched no packages")  # the runner's rule for a `go` scope (gate/runner/scope.py)
 FIX_HINT = (
     "fix: each FAIL package needs tests that build, run and cover at least {floor}% of its statements (ADR-0015 §2.2)"
 )
