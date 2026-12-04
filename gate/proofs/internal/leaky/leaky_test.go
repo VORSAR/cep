@@ -6,8 +6,8 @@ import (
 	"go.uber.org/goleak"
 )
 
-// TestMain is the leak step as the engine's packages run it (S3.2b's item 7, owner Q6): a goroutine that outlives the
-// package's tests fails the package.
+// TestMain is the leak step as the engine's packages run it: a goroutine that outlives the package's tests fails the
+// package.
 func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m)
 }
