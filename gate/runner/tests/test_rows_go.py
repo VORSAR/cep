@@ -8,12 +8,14 @@ The race wrapper's tests are in test_rows_go_race and test_rows_go_race_timeout,
 runs each test module in a process of its own, so three modules finish sooner than one holding them all.
 """
 
+import contextlib
 import dataclasses
 import json
 import os
 import sys
 import types
 import unittest
+from unittest import mock
 
 from gate.runner import records, registry
 from gate.runner.rows import cpu as cpu_row
@@ -438,6 +440,30 @@ class PlainRaceRowsPin(unittest.TestCase):
             rows.append(r)
         self.assertEqual([r.id for r in plain_race_rows(rows)], [])
         self.assertEqual(self.faults(rows), ["no row runs the race wrapper without --repeat"])
+
+    def wrapper_ids(self):
+        """The ids of the rows the race wrapper itself takes as running it without --repeat, in its order. The
+        wrapper reads the registry by a path relative to the repository's root, so it is called from there."""
+        with contextlib.chdir(support.REPO):
+            found, failures = race_row.plain_rows()
+        self.assertEqual(failures, [])
+        return list(found)
+
+    def test_the_wrapper_selects_the_same_rows(self):
+        # plain_race_rows repeats the wrapper's rule: the pin holds the wrapper only while the two select alike.
+        self.assertEqual(self.wrapper_ids(), ["race", "race-event"])
+
+    def test_the_wrapper_with_another_repeat_flag_selects_the_repeating_rows_too(self):
+        # The witness that the wrapper's own rule decides the test above: with a flag no row uses in the place of
+        # --repeat=, the rows that repeat count as plain ones.
+        repeating = [r.id for r in self.rows if RACE_WRAPPER in r.command and r not in plain_race_rows(self.rows)]
+        self.assertTrue(repeating, "the witness: a race row with --repeat= for the wrapper to let in")
+        unused = "--a-flag-no-row-uses="
+        self.assertEqual([r.id for r in self.rows if any(a.startswith(unused) for a in r.command)], [])
+        every = ["race", "race-event", "race-stress", "race-stress-inmemory", "race-stress-partition"]
+        every += ["race-stress-root", "race-stress-playback"]
+        with mock.patch.object(race_row, "REPEAT", unused):
+            self.assertEqual(self.wrapper_ids(), every)
 
 
 # No test of its own. The Race classes of test_rows_go_race and test_rows_go_race_timeout extend it; its GOOD is
