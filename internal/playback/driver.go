@@ -13,9 +13,9 @@ import (
 )
 
 // Driver replays a log in file order (ADR-0005 §3, SEMANTICS §2.1): a fixture under the virtual clock, a recording
-// as live ingest applied it (owner D3 of S3.2a-1). It owns a runtime.Sync — the live router's and shard's own steps
+// as live ingest applied it. It owns a runtime.Sync — the live router's and shard's own steps
 // on one shard, on the caller's goroutine — so a replay has exactly one ingest step, which alone writes the replay's
-// stream registry (ADR-0004 §1; design s3-2b-1 v2 §4).
+// stream registry (ADR-0004 §1).
 type Driver struct {
 	app       *App
 	set       *table.Set
@@ -80,7 +80,7 @@ func (d *Driver) Step(rec Record) Step {
 		st.Kind, st.Table, st.Op = StepTable, rec.Table, rec.Op
 	case RecBatchEnd:
 		st.Kind, st.Stream, st.Batch = StepBatchEnd, rec.Stream, rec.Batch
-		d.sync.BatchEnd(rec.Stream, rec.Batch) // counted as live ingest counts it (design s3-3-1 §2.8)
+		d.sync.BatchEnd(rec.Stream, rec.Batch) // counted as live ingest counts it
 	case RecTick:
 		st.Kind, st.Time, st.Advances = StepTick, rec.Time, d.sync.Tick(rec.Time)
 	case RecStop:
@@ -96,7 +96,7 @@ func (d *Driver) Step(rec Record) Step {
 	return st
 }
 
-// event is an event record's step (design note §5.3), through the runtime's event step: Seq, the snapshot, the
+// event is an event record's step, through the runtime's event step: Seq, the snapshot, the
 // registry, then (a fixture) the virtual clock; the rules' offers and walks.
 func (d *Driver) event(rec Record) Step {
 	e := rec.Event
@@ -125,18 +125,18 @@ func (d *Driver) End() Step {
 // Tables is the replay's own tables.
 func (d *Driver) Tables() *table.Set { return d.set }
 
-// Registry is the replay's stream registry: the one ingest step's (MUST 7 of design s3-2b-1 v2).
+// Registry is the replay's stream registry: the one ingest step's.
 func (d *Driver) Registry() *clock.StreamRegistry { return d.sync.Registry() }
 
 // Walk yields the driver's Seq counters (component "seq", key the stream name), in declaration order: a state holder
 // (ADR-0006 §2(b)).
 func (d *Driver) Walk(fn func(component, key string, state any)) { d.sync.Walk(fn) }
 
-// Stats is the replay's counters, in the live runtime's shape (design s3-2b-1 v2 §4, QA G4).
+// Stats is the replay's counters, in the live runtime's shape.
 func (d *Driver) Stats() runtime.Stats { return d.sync.Stats() }
 
 // Replay streams r through d line by line, calling fn on each step, then End; it stops at the first error (a fault or
-// fn's), and the steps already delivered stand (owner D6 of S3.2a-1).
+// fn's), and the steps already delivered stand.
 func Replay(r *Reader, d *Driver, fn func(*Step) error) error {
 	for {
 		rec, err := r.Next()

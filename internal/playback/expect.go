@@ -10,7 +10,7 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// Counts are a block's drops, read from the sandbox's Stats after the end (SEMANTICS §10; design s3-3-2 §5.1).
+// Counts are a block's drops, read from the sandbox's Stats after the end (SEMANTICS §10).
 type Counts struct {
 	Late      int64 // given events dropped as stream-late
 	Errored   int64 // events an expression error dropped
@@ -24,8 +24,8 @@ type BlockResult struct {
 	Block      int           // 1-based within the rule
 	Outputs    []event.Event // the rule's outputs, in emission order
 	Counts     Counts
-	Divergence string // "" when the block passed; otherwise design s3-3-2 §5.4's text
-	Line, Col  int    // where E-EXP-001 points (§5.4); 0, 0 when the block passed
+	Divergence string // "" when the block passed; otherwise the first divergence's text
+	Line, Col  int    // where E-EXP-001 points; 0, 0 when the block passed
 }
 
 // RunExpects runs every block of p, in p.Expects' order, each in a fresh sandbox: the owning rule alone, its own
@@ -44,7 +44,7 @@ func RunExpects(p *plan.App) ([]BlockResult, error) {
 	return out, nil
 }
 
-// runBlock is one block in a fresh sandbox (design s3-3-2 §5.2).
+// runBlock is one block in a fresh sandbox.
 func runBlock(p *plan.App, x *plan.Expect) (res BlockResult, err error) {
 	rule := p.Rules[x.Rule]
 	fault := func(format string, args ...any) error {
@@ -94,7 +94,7 @@ func seedGivenTables(d *Driver, x *plan.Expect) (table int, err error) {
 
 // feedGivenLists steps every given list's events into the sandbox, merged by time.
 func feedGivenLists(d *Driver, x *plan.Expect) {
-	// The lists merged by time, each in its written order, ties to the list written first (owner, 2026-11-07, 4).
+	// The lists merged by time, each in its written order, ties to the list written first (SPEC §6.8).
 	next := make([]int, len(x.Lists))
 	for {
 		best := nextGiven(x, next)

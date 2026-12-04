@@ -10,10 +10,10 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// Recorder writes one app's recording as log lines (S3.2a-1's D3; owner Q1 and Q2 of S3.2b-2; design s3-2b-2 §7):
-// the header, each event with its arrival, each rejected live event, every idle tick, table writes and the stop. One
-// line per call, one Write per line, so a line is whole or absent; Stop and Flush flush a writer that has Flush. The
-// runtime calls it from the app's recorder goroutine only.
+// Recorder writes one app's recording as log lines: the header, each event with its arrival, each rejected live
+// event, every idle tick, table writes, batch ends and the stop. One line per call, one Write per line, so a line is
+// whole or absent; Stop and Flush flush a writer that has Flush. The runtime calls it from the app's recorder
+// goroutine only.
 type Recorder struct {
 	w   io.Writer
 	app *plan.App
@@ -22,14 +22,14 @@ type Recorder struct {
 
 var _ runtime.Recorder = (*Recorder)(nil)
 
-// errRecordingLineTooLong: a line the reader could not read back is a recording failure, never written (review F4).
+// errRecordingLineTooLong: a line the reader could not read back is a recording failure, never written.
 var errRecordingLineTooLong = fmt.Errorf("playback: a recording line longer than %d bytes", event.MaxLogLine)
 
 // NewRecorder is the recorder of app's recording into w.
 func NewRecorder(w io.Writer, app *plan.App) *Recorder { return &Recorder{w: w, app: app} }
 
 // checkRecordableTime checks a time the recording writes: outside RFC 3339's years the line would not read back, so
-// the recording fails instead (owner Q2 of S3.2b-2; break-it S2).
+// the recording fails instead.
 func checkRecordableTime(ms int64) error {
 	if !event.TimestampInRange(ms) {
 		return errTimeRange
@@ -58,9 +58,9 @@ func (r *Recorder) Header(start int64) error {
 	return r.writeLine(append(b, `}}`...))
 }
 
-// Event writes an event line with its arrival — none on a `time arrival` stream, whose ts is its arrival (S3.2a-1's
-// D2). payload is SendPayload's payload as sent, cleaned (owner D3): written as the attrs, so replay decodes the same
-// bytes; nil for a typed Send, whose attributes are written canonically without text_invisibles (review F3).
+// Event writes an event line with its arrival — none on a `time arrival` stream, whose ts is its arrival.
+// payload is SendPayload's payload as sent, cleaned: written as the attrs, so replay decodes the same
+// bytes; nil for a typed Send, whose attributes are written canonically without text_invisibles.
 func (r *Recorder) Event(e *event.Event, arrival int64, payload []byte) error {
 	if e.StreamID < 0 || e.StreamID >= len(r.app.Streams) {
 		return fmt.Errorf("playback: recorder: stream %d of %d", e.StreamID, len(r.app.Streams))
@@ -103,7 +103,7 @@ var reasonNames = map[event.DecodeReason]string{
 	event.DecodeSyntax: "syntax", event.DecodeType: "type", event.DecodeMissing: "missing", event.DecodeNull: "null",
 }
 
-// Rejected writes {"arrival":…,"rejected":{"attr":…,"reason":…},"stream":…} (owner Q1 of S3.2b-2): arrival on every
+// Rejected writes {"arrival":…,"rejected":{"attr":…,"reason":…},"stream":…}: arrival on every
 // stream, a rejected record being no event; attr absent for a syntax fault.
 func (r *Recorder) Rejected(stream int, arrival int64, fault *event.DecodeError) error {
 	if stream < 0 || stream >= len(r.app.Streams) {
@@ -198,9 +198,8 @@ func (r *Recorder) tableRows(name, opName string, cols []event.Attr, rows [][]ev
 	return nil
 }
 
-// Stop writes {"stop":true} and flushes.
-// BatchEnd writes {"batch_end":…,"stream":…} — a source's batch-close signal at its intake position (owner,
-// 2026-11-07, S3.3-1 design 6); the reader has read the record since S3.2a-1 (reader.go's batchEndRecord).
+// BatchEnd writes {"batch_end":…,"stream":…} — a source's batch-close signal at its intake position; the reader
+// reads it back (records.go's batchEndRecord).
 func (r *Recorder) BatchEnd(stream int, batch string) error {
 	if stream < 0 || stream >= len(r.app.Streams) {
 		return fmt.Errorf("playback: recorder: stream %d of %d", stream, len(r.app.Streams))
@@ -216,6 +215,7 @@ func (r *Recorder) BatchEnd(stream int, batch string) error {
 	return r.writeLine(append(b, '}'))
 }
 
+// Stop writes {"stop":true} and flushes.
 func (r *Recorder) Stop() error {
 	if err := r.writeLine(append(r.buf[:0], `{"stop":true}`...)); err != nil {
 		return err
@@ -223,7 +223,8 @@ func (r *Recorder) Stop() error {
 	return r.Flush()
 }
 
-// Flush flushes the writer if it has Flush: the runtime calls it at Close without a drain (design s3-2b-2 §7).
+// Flush flushes the writer if it has Flush. Stop calls it; so does the runtime, unless a call failed, each time the
+// app's recorder goroutine stops writing: at the app's removal, after a full queue, and when Close stops the runtime.
 func (r *Recorder) Flush() error {
 	if f, ok := r.w.(interface{ Flush() error }); ok {
 		return f.Flush()

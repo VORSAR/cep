@@ -1,7 +1,6 @@
 // Package playback is the replay format layer (ADR-0005 §3): the log format and its reader, the virtual-clock
 // driver, the canonical output encoder and the canonical trace. The driver replays through the real runtime: it owns a
-// runtime.Sync, one shard stepped on its caller's goroutine (ADR-0005 §3). Designs: docs/sprints/s3-2a-1-design.md §5,
-// docs/sprints/s3-2b-1-design.md §4.
+// runtime.Sync, one shard stepped on its caller's goroutine (ADR-0005 §3).
 package playback
 
 import (
@@ -14,7 +13,7 @@ import (
 )
 
 // Stream is one declared stream; its index in App.Streams is its stream id (SEMANTICS §2.2's declaration order). It is
-// the planner's: one description of an app (design s3-2b-1 v2 §1, review F6). A derived stream is never in a log
+// the planner's: one description of an app. A derived stream is never in a log
 // (v0.1).
 type Stream = plan.Stream
 
@@ -27,7 +26,7 @@ type App = plan.App
 // RecordKind is a log line's kind.
 type RecordKind uint8
 
-// The record kinds (design note §5.2).
+// The record kinds.
 const (
 	RecEvent RecordKind = iota + 1
 	RecTable
@@ -35,7 +34,7 @@ const (
 	RecHeader // a recording's first record: {"recording":{"start":…}}
 	RecTick   // a recording's idle tick
 	RecStop   // a recording's last record: the session ended by Stop
-	// RecRejected is a recording's rejected live event (owner Q1 of S3.2b-2; design s3-2b-2 §7):
+	// RecRejected is a recording's rejected live event:
 	// {"arrival":…,"rejected":{"attr":…,"reason":…},"stream":…}.
 	RecRejected
 )
@@ -62,15 +61,14 @@ type Record struct {
 	Stream  int           // RecBatchEnd
 	Batch   string
 	Time    int64 // RecHeader: the deployment's start; RecTick: the tick's wall time
-	// Info is RecEvent's decode report: unknown payload keys and a payload's own text_invisibles, counted per stream
-	// (design s3-2b-2 §6).
+	// Info is RecEvent's decode report: unknown payload keys and a payload's own text_invisibles, counted per stream.
 	Info event.Decoded
 	// Reason and Attr are RecRejected's fault (Stream and Arrival hold its stream and stamp).
 	Reason event.DecodeReason
 	Attr   string
 }
 
-// LoadError is the first fault in a log (owner D6 of S3.2a-1): the reader stops at its line; steps already delivered
+// LoadError is the first fault in a log: the reader stops at its line; steps already delivered
 // stand. A payload that fails its stream's schema is a fault too, with its cause in Decode.
 type LoadError struct {
 	Line   int
@@ -83,9 +81,9 @@ func (e *LoadError) Error() string { return fmt.Sprintf("playback: line %d: %s",
 // StepKind is a replay step's kind.
 type StepKind uint8
 
-// The step kinds (design note §5.3).
+// The step kinds.
 const (
-	StepEvent      StepKind = iota + 1 // admitted: the step contract (design note §1) with Advances
+	StepEvent      StepKind = iota + 1 // admitted: the ingest step's event (Seq, Tables) with Advances
 	StepHeader                         // a recording's header: the driver switches to recording mode
 	StepStreamLate                     // behind its stream's admission watermark: counted; nothing moves (not a fault)
 	StepTable                          // a table record, applied
