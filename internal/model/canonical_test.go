@@ -15,8 +15,8 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// Every expected byte string in this file is hand-derived from MarshalCanonical's doc comment (model.go) and
-// written before the encoder exists. None of it was produced by running an encoder.
+// Every expected byte string in this file is hand-derived from MarshalCanonical's doc comment (canonical.go); none of
+// it was produced by running the encoder.
 
 // Hand-written fragments: the canonical form of zero values, keys in bytewise order.
 const (
@@ -78,12 +78,12 @@ func assertBytes(t *testing.T, got []byte, want string) {
 //	param threshold float = 0.75;
 //	@source(type = 'stdin')
 //	stream Logins (user string, score float, agent string optional, ts timestamp)
-//	    time ts watermark bounded 5s idle after 30s;
+//	    time ts watermark bounded 5 sec idle after 30 sec;
 //	stream Alerts (user string, s float);
 //	table Blocked (user string) primary key (user);
 //	rule RiskyLogin intent 'flag a risky login & its score'
 //	  from Logins[score > ${threshold} and agent contains_ci 'curl' and user in Blocked]
-//	  select user, score as s output first every 1m insert into Alerts;
+//	  select user, score as s output first every 1 min insert into Alerts;
 func smallApp() model.App {
 	filter := model.Expr{Kind: model.ExprAnd, Args: []model.Expr{
 		{Kind: model.ExprAnd, Args: []model.Expr{
@@ -492,8 +492,8 @@ func TestMarshalCanonicalDeterminism(t *testing.T) {
 	})
 }
 
-// TestMarshalCanonicalNoPositions pins that the canonical JSON carries no source position (ADR-0003 §1 as annotated
-// at S2.2b): positions live only in fields of type model.Pos or []model.Pos named "…Pos"; no other field reachable
+// TestMarshalCanonicalNoPositions pins that the canonical JSON carries no source position (ADR-0003 §1, as
+// annotated): positions live only in fields of type model.Pos or []model.Pos named "…Pos"; no other field reachable
 // from App is position-like; no key in the encoded JSON of three full Apps is position-like; and an App whose every
 // position is set encodes byte for byte as the same App with none.
 func TestMarshalCanonicalNoPositions(t *testing.T) {
@@ -586,8 +586,8 @@ func stampPositions(v reflect.Value) int {
 
 // patternApp holds one pattern rule:
 //
-//	rule Brute partition by user of Fails, user of Logins ttl 1h
-//	  from every f = Fails -> and not Logins[user == f.user] for 5m
+//	rule Brute partition by user of Fails, user of Logins ttl 1 hour
+//	  from every f = Fails and not Logins[user == f.user] for 5 min
 //	  within ${win} after match skip past last late events drop
 //	  select f.user insert into Out;
 func patternApp() model.App {
@@ -621,8 +621,8 @@ func patternApp() model.App {
 
 // windowApp holds one window rule with an expect block and a todo:
 //
-//	rule Top from Logins window sort(10, score desc) emit on close late events drop
-//	  expect { given Logins [{user: 'u1', ts: 2026-01-01T10:00:00Z}] then Top [{agent: null}] }
+//	rule Top from Logins window sort(10, score, desc) emit on close late events drop
+//	  expect { given Logins [{user: 'u1', ts: timestamp '2026-01-01T10:00:00Z'}] then Top [{agent: null}] }
 //	  todo 'tune N' select user insert into Top;
 func windowApp() model.App {
 	return model.App{Rules: []model.Rule{{
