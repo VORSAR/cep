@@ -165,7 +165,7 @@ func TestInstanceEventsInCompareOrder(t *testing.T) {
 	}
 }
 
-// Birth (§4.2): unborn before the first released event or timer; a key's birth places it in the walk's order across
+// Birth: unborn before the first released event or timer; a key's birth places it in the walk's order across
 // keys; CancelAll unbears it, and its next timer bears it again, after every key born before.
 //   - K0, K1 fresh: both unborn.
 //   - K1 schedules first, then K0: K1 born before K0 (birth K1 < birth K0).
@@ -207,7 +207,7 @@ func TestInstanceBirth(t *testing.T) {
 	}
 }
 
-// RuleState (§4.2) is the rule clock's own state, copied. Inputs [2, 0]: contributions start at −∞, the clock at −∞.
+// RuleState is the rule clock's own state, copied. Inputs [2, 0]: contributions start at −∞, the clock at −∞.
 // Stream 0 → 500: [−∞, 500], clock min = −∞. Stream 2 → 300: [300, 500], clock 300. Stream 2 → 200: unchanged (a
 // contribution never falls). Changing the returned slices changes nothing.
 func TestRuleClockState(t *testing.T) {
@@ -234,7 +234,7 @@ func TestRuleClockState(t *testing.T) {
 }
 
 // A replacing Schedule — the TTL re-arm on every released event (ADR-0004 §5 as annotated) — MUST NOT allocate
-// (§4.3; ADR-0010 §1). The heap stays right: afterwards the key holds one timer per (kind, ref) at the last due.
+// (ADR-0010 §1). The heap stays right: afterwards the key holds one timer per (kind, ref) at the last due.
 func TestScheduleReplacementAllocatesNothing(t *testing.T) {
 	rc := clock.NewRuleClock([]int{0})
 	k := rc.NewInstance()
@@ -285,7 +285,7 @@ func TestScheduleReplacementKeepsWalkOrder(t *testing.T) {
 	}
 }
 
-// StreamRegistry.Walk yields each stream as ("stream", its name), in declaration order (§4.2).
+// StreamRegistry.Walk yields each stream as ("stream", its name), in declaration order.
 func TestStreamRegistryWalk(t *testing.T) {
 	t.Parallel()
 	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "Zeta"}, {Name: "Alpha", Delay: 60_000}, {Name: "Mid"}}, 0)
@@ -296,7 +296,7 @@ func TestStreamRegistryWalk(t *testing.T) {
 	}
 }
 
-// Drain (§4.3): every stream's contribution rises to one past the largest event time admitted on any stream.
+// Drain: every stream's contribution rises to one past the largest event time admitted on any stream.
 // Streams A (d 1 min), B (d 0), C (d 0, no event). A admits 10:00 (600,000): A's contribution 600,000 − 60,000 =
 // 540,000. B admits 9:00 (540,000): 540,000. B's 8:00 (480,000) is stream-late (< 540,000): not admitted. The max
 // admitted is 600,000 → target 600,001: A, B and C each advance to 600,001, in stream order, appended after buf.
