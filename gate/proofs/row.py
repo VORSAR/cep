@@ -1,11 +1,11 @@
-"""The proofs row: every planted-defect driver, each in its own process (design note §5, §8; ADR-0015 §3.4).
+"""The proofs row: every planted-defect driver, each in its own process (ADR-0015 §3.4).
 
     python3.15 -I -B -X utf8 gate/proofs/row.py {files}
 
 The drivers run as the pytests row runs its modules: under the pinned 3.15.2 with -I -B -X dev -W error, through
 gate/runner/pyshim.py, which fails a skip, an expected failure, an unexpected success, zero tests, an import error
 and a leak. GATE_COVERED counts the drivers that passed; the row's min_wants pins how many there must be, so a
-deleted driver is red even though the live scope shrinks with it (QA DQ4, C38).
+deleted driver is red even though the live scope shrinks with it.
 
 Several registry rows may run this wrapper, each over its own scope, so the drivers can run in more than one job.
 Every tracked driver must be in the scope of exactly one of them. Each row checks that for all of them together
