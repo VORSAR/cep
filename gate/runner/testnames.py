@@ -8,11 +8,11 @@ matches a whole run of tokens. The names are those of test files: the file's own
 methods and the types, vars and consts of top-level declarations (grouped and multi-name included); Python classes
 and their methods, top-level functions and module-level names. Subtest strings stay manual.
 
-With no paths, `main` reads every tracked `*_test.go` and `test_*.py` outside `testdata` (from the working
-directory's git index). It prints one line per hit, sorted, then a count line, and exits 1 when there is a hit and 0
-when there is none. `--report` lists the same lines and exits 0 with hits too, its count line ending `(report only)`,
-for a survey of the tree. A file or word list it cannot read, a Python file that does not parse and a git failure
-exit 2, with `error: ...` as the last line.
+With no paths, `main` reads every tracked `*_test.go`, `test_*.py`, `support.py` and `support_<topic>.py` outside
+`testdata` (from the working directory's git index). It prints one line per hit, sorted, then a count line, and exits 1
+when there is a hit and 0 when there is none. `--report` lists the same lines and exits 0 with hits too, its count line
+ending `(report only)`, for a survey of the tree. A file or word list it cannot read, a Python file that does not parse
+and a git failure exit 2, with `error: ...` as the last line.
 
 Standard library only and no `gate` import, so it stays a leaf.
 """
@@ -132,12 +132,16 @@ def match(rules: Sequence[Rule], name: str) -> tuple[str, ...]:
     return tuple(sorted(r.id for r in rules if re.search(_anchored(r.rx.pattern), tok)))
 
 
+PY_SCOPE = ("test_*.py", "support.py", "support_*.py")
+
+
 def in_scope(path: str) -> bool:
-    """A test file the rule reads: a `*_test.go` or a `test_*.py`, with no `testdata` directory on its path."""
+    """A file the rule reads: a `*_test.go`, a `test_*.py` or a support module (`support.py`, `support_<topic>.py`),
+    with no `testdata` directory on its path."""
     parts = path.split("/")
     if "testdata" in parts[:-1]:
         return False
-    return parts[-1].endswith("_test.go") or fnmatch.fnmatchcase(parts[-1], "test_*.py")
+    return parts[-1].endswith("_test.go") or any(fnmatch.fnmatchcase(parts[-1], glob) for glob in PY_SCOPE)
 
 
 def _blank(src: str) -> str:
