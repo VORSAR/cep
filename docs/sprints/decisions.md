@@ -175,6 +175,7 @@
 | 2026-12-04 | [sharing the machine's CPUs between rows](#owner-decisions-2026-12-04--sharing-the-machines-cpus-between-rows) |
 | 2026-12-04 | [the rest of the wall-time work](#owner-decisions-2026-12-04--the-rest-of-the-wall-time-work) |
 | 2026-12-04 | [S1.1c-13's plan check](#owner-decisions-2026-12-04--s11c-13s-plan-check) |
+| 2026-12-04 | [S1.1c-13's W0 table](#owner-decisions-2026-12-04--s11c-13s-w0-table) |
 
 ## The decisions
 
@@ -2114,3 +2115,14 @@ After [the plan check](s1-1c-13-plan-check.md) v1 and its blind reviews ([archit
     - Rejected: concurrency stories kept in the root package.
 
 Outside the sprint, the same day: **the 15 `golangci-lint` entries of `tools/allowlists/vulns.json`, which expire on 2026-12-14, are not renewed now** (the owner: "nope. lets stick to our sprint."). Upstream's latest release is still v2.15.0 (2026-10-16), built with go1.27.0. The `vulns` row (T4, nightly) turns red on that date unless a fixed release appears first; it comes back to the owner then.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's W0 table
+
+While the classification table was being built (W0), its lanes found three scope points the plan check had not settled: about 20 findings that change a test's body, the checks of `conformance/` once root tests move into it, and about 845 comment lines in test files that carry history ids (a rough scan; the survey listed 169). Asked as multiple-choice questions, the recommendation first. Three answers; two as recommended.
+
+1. **The findings that change a test's body are done in this sprint, each with a plant proof** (not the recommendation, which forwarded them to S1.1c-15): a split, a merge of near-copies, dropped cases, inline code replaced by a helper. Each lands in its own commit, never inside a rename or move commit, with one plant per assertion it touches, red against the test before and against the changed test after ([2026-11-20's decision 4](#owner-decisions-2026-11-20--s11c-7s-plan-check)'s form); the rename map lists it as a `changed` entry.
+   - Rejected: forwarding them to S1.1c-15.
+2. **`conformance/` gets the root package's checks** (as recommended): a goleak `TestMain` with its `test_external` entry, and a nightly `--repeat=20` race row over `./conformance` and `./conformance/scenario`, landed in the coordinator's first W1 commit, so the root tests that move there lose nothing.
+   - Rejected: the expect-block tests kept in the root; moving them without those checks.
+3. **Every history id in a test comment is fixed in this sprint** (as recommended), lane by lane, beyond the survey's 169 (this widens [the plan check's answer 6](#owner-decisions-2026-12-04--s11c-13s-plan-check)). Comment-only edits are outside both rename proofs' comparison, so review checks them; a scan at the combine lists any left.
+   - Rejected: a gate check banning history ids in test comments; the survey's 169 only.
