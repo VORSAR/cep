@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// The payload shapes the architecture review of lane E's walkers and scanner named as the redesigns' risks (owner,
-// 2026-11-18, decision 4): a heavily indented object for the walkers, and an escape-dense string, a \u-dense string
-// and a document with many members for the scanner. Each input is built once, before its benchmark's loop.
+// The payload shapes that stress the object walkers and the scanner: a heavily indented object for the walkers, and an
+// escape-dense string, a \u-dense string and a document with many members for the scanner. Each input is built once,
+// before its benchmark's loop.
 
 // indentedObject is a pretty-printed object indented 8 spaces per level, four levels deep, six members a level (one
 // of them the next level's object), its values short strings, numbers and literals: about half its bytes are

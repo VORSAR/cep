@@ -2,7 +2,7 @@ package event
 
 import "testing"
 
-// The leaf benchmarks of the decoder (S1.1c-6 design §6 E.3): each reaches one function and the helpers a split
+// The leaf benchmarks of the decoder: each reaches one function and the helpers a split
 // gives it, makes one pass over a fixed list per iteration, and keeps its name, so a split commit's measure is
 // comparable with the original's. BenchmarkParseRFC3339 lives in rfc3339_operands_test.go.
 

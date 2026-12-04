@@ -10,7 +10,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// rfc3339Ms is the oracle's timestamp step: design note s3-1-2 v2 §4.2's strict RFC 3339 reader (owner D4),
+// rfc3339Ms is the oracle's timestamp step: a strict RFC 3339 reader,
 // written here independently of package time and of the decoder. It returns the instant in ms since
 // 1970-01-01T00:00:00Z, or false.
 //
@@ -119,7 +119,7 @@ func daysFromCivil(y, m, d int64) int64 {
 }
 
 // rfc3339Disagreements documents every class of form on which the strict reference and
-// time.Parse(time.RFC3339Nano, s) disagree (§4.2: checked against time.Parse where both accept, against the
+// time.Parse(time.RFC3339Nano, s) disagree (the strict reader: checked against time.Parse where both accept, against the
 // grammar where they do not). refOnly: the reference accepts and time.Parse refuses; otherwise the reverse.
 var rfc3339Disagreements = []struct {
 	name    string

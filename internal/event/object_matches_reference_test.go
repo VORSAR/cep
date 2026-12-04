@@ -53,8 +53,7 @@ func walkerMatchesOne(t *testing.T, in []byte) {
 
 // TestWalkersMatchTheReference holds the object walkers to verbatim copies of the code before the run walker
 // (object_reference_test.go) on 1,500,000 seeded random strings of up to 23 alphabet pieces, each also with spare
-// capacity past its length, every string of up to three pieces, the walkers' six objects and the indented object
-// (owner, 2026-11-18, the architecture review of lane E's walkers and scanner, decision 4).
+// capacity past its length, every string of up to three pieces, the walkers' six objects and the indented object.
 func TestWalkersMatchTheReference(t *testing.T) {
 	t.Parallel()
 	r := rand.New(rand.NewPCG(1, 2))

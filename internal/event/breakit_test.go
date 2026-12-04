@@ -10,8 +10,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// The S3.1-2 break-it pass over the decoder (design note docs/sprints/s3-1-2-design.md §4). Red tests name their
-// finding; the rest are guards for what held.
+// Edge cases of the decoder: payloads and offsets the differential and the fuzz seeds do not spell out.
 
 // breakitPayloads are edge payloads the differential and the fuzz seeds do not spell out.
 func breakitPayloads() []string {
@@ -67,8 +66,7 @@ func breakitPayloads() []string {
 	return out
 }
 
-// Guard (held): every edge payload agrees with design note §4.1's oracle on every test schema, and every
-// rejection has §4.3's shape.
+// Every edge payload agrees with the oracle (oracle_test.go) on every test schema.
 func TestBreakitDecodeEdgesAgreeWithOracle(t *testing.T) {
 	t.Parallel()
 	schemas := testSchemas(t)
@@ -90,7 +88,7 @@ func TestBreakitDecodeEdgesAgreeWithOracle(t *testing.T) {
 	}
 }
 
-// Guard (held): a syntax fault's Offset is the offending byte, or len(b) for empty or cut-off input (§4.3). The
+// A syntax fault's Offset is the offending byte, or len(b) for empty or cut-off input (the error contract). The
 // differential checks only bounds for DecodeSyntax, so each is written out here.
 func TestBreakitSyntaxOffsets(t *testing.T) {
 	t.Parallel()
@@ -109,7 +107,8 @@ func TestBreakitSyntaxOffsets(t *testing.T) {
 	}
 }
 
-// Guard (held): one Decoder shared by many goroutines under -race agrees with a serial run (§4.4).
+// One Decoder shared by many goroutines under -race agrees with a serial run (Decoder's doc: safe for concurrent
+// use).
 func TestBreakitDecoderSharedConcurrently(t *testing.T) {
 	t.Parallel()
 	s := testSchemas(t)["timed"]

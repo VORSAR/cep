@@ -1,7 +1,7 @@
 package event_test
 
-// S3.2a-1 break-it (QA): attacks on owner D4 (an object value is stored compact, malformed UTF-8 as U+FFFD) that
-// held (guards). A JSON escape is written as bkBS+"…" so none is typed into this file.
+// Edge cases of the object rule (an object value is stored compact, malformed UTF-8 as U+FFFD). A JSON escape is
+// written as bkBS+"…" so none is typed into this file.
 
 import (
 	"bytes"
@@ -16,7 +16,7 @@ import (
 
 const bkBS = "\\"
 
-// bkFix is the D4 oracle: malformed UTF-8 replaced byte by byte with U+FFFD (P8's rule), then json.Compact.
+// bkFix is the object rule's oracle: malformed UTF-8 replaced byte by byte with U+FFFD (the U+FFFD rule), then json.Compact.
 func bkFix(t *testing.T, raw string) string {
 	t.Helper()
 	var fixed []byte
@@ -38,7 +38,7 @@ func bkFix(t *testing.T, raw string) string {
 
 // TestBreakitGuardObjectCompactRandom: generated objects with deep nesting, whitespace everywhere, escapes (an escaped
 // quote and backslash next to the closing quote included) and malformed bytes at a string's very end, at an object's
-// end and inside keys: the stored text equals the oracle, and the same string attribute read through P8 agrees on
+// end and inside keys: the stored text equals the oracle, and the same string attribute read through the U+FFFD rule agrees on
 // every replacement.
 func TestBreakitGuardObjectCompactRandom(t *testing.T) {
 	t.Parallel()

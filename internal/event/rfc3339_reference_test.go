@@ -2,13 +2,12 @@ package event
 
 import "testing"
 
-// parseRFC3339Reference is a frozen copy of parseRFC3339 as it stood before S1.1c-6 split it (decode.go:817-888 at
-// 22af094), with every package function and constant it uses copied beside it under a Reference suffix, so no change
+// parseRFC3339Reference is a frozen copy of parseRFC3339 as it stood before it was split into helpers, with every
+// package function and constant it uses copied beside it under a Reference suffix, so no change
 // to decode.go can change the reference. TestParseRFC3339MatchesItsReference holds the live function to it.
 //
-//	date-time = 4DIGIT "-" 2DIGIT "-" 2DIGIT ("T"/"t") 2DIGIT ":" 2DIGIT ":" 2DIGIT ["." 1*DIGIT] ("Z"/"z"/("+"/"-")
-//
-// 2DIGIT ":" 2DIGIT)
+//	date-time = 4DIGIT "-" 2DIGIT "-" 2DIGIT ("T"/"t") 2DIGIT ":" 2DIGIT ":" 2DIGIT ["." 1*DIGIT]
+//	            ("Z"/"z"/("+"/"-") 2DIGIT ":" 2DIGIT)
 func parseRFC3339Reference(t []byte) (int64, bool) {
 	if len(t) < len("2006-01-02T15:04:05Z") || t[4] != '-' || t[7] != '-' || (t[10] != 'T' && t[10] != 't') ||
 		t[13] != ':' || t[16] != ':' {
@@ -82,7 +81,7 @@ func parseRFC3339Reference(t []byte) (int64, bool) {
 	return v, true
 }
 
-// The bounds parseRFC3339Reference keeps an instant inside (decode.go:893-896 at 22af094).
+// The bounds parseRFC3339Reference keeps an instant inside.
 const (
 	minRFC3339Reference int64 = -62167219200000
 	maxRFC3339Reference int64 = 253402300799999
@@ -131,7 +130,7 @@ func daysFromCivilReference(y, m, d int64) int64 {
 func isDigitReference(c byte) bool { return c >= '0' && c <= '9' }
 
 // rfc3339ReferenceSeeds are the 20 timestamps the generator mutates: accepted and refused forms across every branch
-// of parseRFC3339 (the S1.1c-6 scratch differential's seeds).
+// of parseRFC3339.
 var rfc3339ReferenceSeeds = []string{"1970-01-01T00:00:00Z", "1970-01-01t00:00:00z", "1972-02-29T00:00:00Z",
 	"1970-01-01T00:00:60.5Z", "1970-01-01T00:00:00.1239Z", "1970-01-01T01:00:00.5+01:00", "1969-12-31T23:00:00-01:00",
 	"1970-01-01T23:59:00+23:59", "0000-01-01T00:00:00Z", "0000-01-01T00:00:00+00:01", "9999-12-31T23:59:59.999Z",

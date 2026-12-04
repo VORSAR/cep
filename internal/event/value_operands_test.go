@@ -42,7 +42,7 @@ func checkValueRows(t *testing.T, rows []valueRow) {
 }
 
 // TestDecodeAbsentAndNullByOptionality: an absent or null attribute is a null value only when it is optional and
-// not the time attribute (decode.go:137 and :146, a.Optional && !isTime; SEMANTICS §1.1: a null event time is an
+// not the time attribute (missingFaultUnlessOptional and nullFaultUnlessOptional, a.Optional && !isTime; SEMANTICS §1.1: a null event time is an
 // event-level error). Each operand decides a row: optional non-time (null value), required (the fault), optional
 // time (the fault with the time note).
 func TestDecodeAbsentAndNullByOptionality(t *testing.T) {
@@ -72,9 +72,9 @@ func TestDecodeAbsentAndNullByOptionality(t *testing.T) {
 	})
 }
 
-// TestDecodeValueEachOperand: a float attribute reads a JSON number only, by its first byte (decode.go:168:
+// TestDecodeValueEachOperand: a float attribute reads a JSON number only, by its first byte (floatOf's check:
 // '-', then '0' and '9' at both ends of the digit range, '"' below it and 't' above it) and in float64's range
-// (:169, 1e999 overflows); an object attribute reads a JSON object or array only (:195).
+// (floatOf's strconv.ParseFloat, where 1e999 overflows); an object attribute reads a JSON object or array only (objectOf).
 func TestDecodeValueEachOperand(t *testing.T) {
 	t.Parallel()
 	f := Attr{Name: "x", Type: TFloat}

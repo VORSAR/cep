@@ -2,9 +2,9 @@ package event
 
 import "testing"
 
-// TestNewSchemaEachOperand: NewSchema refuses an attribute type below TString or above TObject (event.go:120, the
-// bounds accepted) and a timeAttr below 0 other than ArrivalTime or at len(attrs) and past (:127, the last index
-// accepted), each with its exact message (design §1 r5, r6).
+// TestNewSchemaEachOperand: NewSchema refuses an attribute type below TString or above TObject (checkAttrs' type
+// check, the bounds accepted) and a timeAttr below 0 other than ArrivalTime or at len(attrs) and past
+// (checkTimeAttr's index check, the last index accepted), each with its exact message.
 func TestNewSchemaEachOperand(t *testing.T) {
 	t.Parallel()
 	const types = "want one of string, int, float, bool, timestamp, duration, object"
@@ -42,7 +42,7 @@ func TestNewSchemaEachOperand(t *testing.T) {
 }
 
 // TestNewSchemaNamesTheFirstFault: with several rules broken, NewSchema reports the first in its documented order
-// (event.go:89-92: each attribute's name, then its type, before timeAttr): a duplicate attribute is named, not the
+// (NewSchema's doc: each attribute's name, then its type, before timeAttr): a duplicate attribute is named, not the
 // time attribute that is no timestamp or out of range.
 func TestNewSchemaNamesTheFirstFault(t *testing.T) {
 	t.Parallel()

@@ -121,10 +121,10 @@ func BenchmarkParseRFC3339(b *testing.B) {
 	_ = sum
 }
 
-// TestParseRFC3339RefusesEveryInputShorterThanTwentyBytes guards a defensive operand (E-Q1, owner G1 decision 3):
-// decode.go:834's i < len(t) can never decide alone, because the length check at decode.go:818 refuses every input
-// shorter than len("2006-01-02T15:04:05Z") = 20 bytes and i is 19 there. Every prefix of a valid timestamp shorter
-// than 20 bytes is refused; if that contract changes, this test fails and the operand needs its own case.
+// TestParseRFC3339RefusesEveryInputShorterThanTwentyBytes: rfc3339Head's length check refuses every input shorter
+// than len("2006-01-02T15:04:05Z") = 20 bytes, so rfc3339Fraction's len(t) <= 19 never decides alone (a defensive
+// operand). Every prefix of a valid timestamp shorter than 20 bytes is refused; if that contract changes, this test
+// fails and the operand needs its own case.
 func TestParseRFC3339RefusesEveryInputShorterThanTwentyBytes(t *testing.T) {
 	t.Parallel()
 	const valid = "1970-01-01T00:00:00.5Z"

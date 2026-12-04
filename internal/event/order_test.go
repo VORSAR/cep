@@ -10,10 +10,8 @@ import (
 // Sources cited below:
 //   SEMANTICS §2.2  - the total order (event_time, stream id, per-stream ingestion sequence)
 //   ARCH §4         - ARCHITECTURE.md §4: "events are ordered by (Ts, StreamID, Seq)"
-//   design §1       - s1-1a-gate-design.md §1: Compare uses cmp.Compare per key, returns exactly
-//                     -1, 0 or +1, and payload fields never affect it
-//   PC §6 n         - s1-1a-plan-check.md §6 case n (v1's cases 31-37 stand in v2)
-//   C36, C37        - s1-1a-plan-check-qa.md counter-examples C36 (comparator mutants), C37 (reflexivity)
+//   Compare's doc   - event.go's Compare comment: cmp.Compare per key, exactly -1, 0 or +1, never a
+//                     subtraction, and payload fields never affect it
 
 // key builds an event that carries only its ordering key.
 func key(ts int64, streamID int, seq uint64) *Event {
@@ -34,43 +32,43 @@ func TestComparePairs(t *testing.T) {
 		a, b *Event
 		want int
 	}{
-		// PC §6 31; SEMANTICS §2.2: Ts dominates StreamID and Seq.
+		// SEMANTICS §2.2: Ts dominates StreamID and Seq.
 		{"case31/ts dominates", key(1, 5, 9), key(2, 0, 0), -1},
-		// PC §6 32; SEMANTICS §2.2: StreamID (declaration order) breaks a Ts tie.
+		// SEMANTICS §2.2: StreamID (declaration order) breaks a Ts tie.
 		{"case32/stream id breaks a ts tie", key(5, 0, 9), key(5, 1, 0), -1},
-		// PC §6 33; SEMANTICS §2.2: Seq breaks the rest.
+		// SEMANTICS §2.2: Seq breaks the rest.
 		{"case33/seq breaks the rest", key(5, 1, 3), key(5, 1, 4), -1},
 
-		// PC §6 34: Ts at both int64 extremes; MinInt64-MaxInt64 overflows to +1.
+		// The int64 extremes: Ts at both ends; MinInt64-MaxInt64 overflows to +1.
 		{"case34/ts min vs max", key(math.MinInt64, 0, 0), key(math.MaxInt64, 0, 0), -1},
-		// PC §6 34: MinInt64-1 overflows to MaxInt64, a subtraction gets the sign wrong.
+		// The int64 extremes: MinInt64-1 overflows to MaxInt64, a subtraction gets the sign wrong.
 		{"case34/ts min vs 1", key(math.MinInt64, 0, 0), key(1, 0, 0), -1},
-		// PC §6 34: MaxInt64-(-1) overflows to MinInt64 in the reverse direction.
+		// The int64 extremes: MaxInt64-(-1) overflows to MinInt64 in the reverse direction.
 		{"case34/ts -1 vs max", key(-1, 0, 0), key(math.MaxInt64, 0, 0), -1},
-		// PC §6 34: Seq 0 vs MaxUint64; int(0-MaxUint64) is +1, and int64(MaxUint64) is -1.
+		// The uint64 extremes: Seq 0 vs MaxUint64; int(0-MaxUint64) is +1, and int64(MaxUint64) is -1.
 		{"case34/seq 0 vs max", key(0, 0, 0), key(0, 0, math.MaxUint64), -1},
-		// PC §6 34: Seq across 2^63; a signed view of Seq flips this pair.
+		// The uint64 extremes: Seq across 2^63; a signed view of Seq flips this pair.
 		{"case34/seq across 2^63", key(0, 0, 1<<63-1), key(0, 0, 1<<63), -1},
-		// design §1: cmp.Compare on StreamID covers int's whole range.
+		// Compare's doc: cmp.Compare on StreamID covers int's whole range.
 		{"design/stream id min vs max", key(0, math.MinInt, 0), key(0, math.MaxInt, 0), -1},
 
-		// PC §6 35; SEMANTICS §1 (UTC ms instants): a Ts before 1970 sorts before one after it.
+		// SEMANTICS §1 (UTC ms instants): a Ts before 1970 sorts before one after it.
 		{"case35/negative ts first", key(-1, 0, 0), key(1, 0, 0), -1},
-		// PC §6 35: one day before the epoch vs the epoch; the larger keys elsewhere must not matter.
+		// Pre-epoch: one day before the epoch vs the epoch; the larger keys elsewhere must not matter.
 		{"case35/pre-epoch day", key(-86_400_000, 9, 9), key(0, 0, 0), -1},
 
-		// design §1: exactly -1/+1, not a difference (C36's int(a.Ts-b.Ts) gives -990 here).
+		// Compare's doc: exactly -1/+1, not a difference (a subtracting int(a.Ts-b.Ts) gives -990 here).
 		{"design/exact sign on a large ts gap", key(10, 0, 0), key(1000, 0, 0), -1},
-		// design §1: exactly -1/+1 on a large StreamID gap.
+		// Compare's doc: exactly -1/+1 on a large StreamID gap.
 		{"design/exact sign on a large stream id gap", key(7, 2, 0), key(7, 40, 0), -1},
-		// design §1: exactly -1/+1 on a large Seq gap.
+		// Compare's doc: exactly -1/+1 on a large Seq gap.
 		{"design/exact sign on a large seq gap", key(7, 2, 5), key(7, 2, 500), -1},
 
-		// C37: equal keys held in two distinct events compare 0.
+		// Reflexivity: equal keys held in two distinct events compare 0.
 		{"c37/equal keys", key(5, 1, 3), key(5, 1, 3), 0},
-		// C37: equal keys at the low extremes compare 0.
+		// Reflexivity: equal keys at the low extremes compare 0.
 		{"c37/equal keys at minimums", key(math.MinInt64, math.MinInt, 0), key(math.MinInt64, math.MinInt, 0), 0},
-		// C37: equal keys at the high extremes compare 0.
+		// Reflexivity: equal keys at the high extremes compare 0.
 		{"c37/equal keys at maximums", key(math.MaxInt64, math.MaxInt, math.MaxUint64), key(math.MaxInt64, math.MaxInt, math.MaxUint64), 0},
 	}
 	for _, c := range cases {
@@ -86,7 +84,7 @@ func TestComparePairs(t *testing.T) {
 	}
 }
 
-// TestCompareIgnoresPayload is PC §6 36: Values, BatchID and Invisibles never affect the order.
+// TestCompareIgnoresPayload: Values, BatchID and Invisibles never affect the order.
 func TestCompareIgnoresPayload(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -94,28 +92,28 @@ func TestCompareIgnoresPayload(t *testing.T) {
 		a, b *Event
 		want int
 	}{
-		// PC §6 36; design §1: equal (Ts, StreamID, Seq) with every payload field different compares 0.
+		// Compare's doc: equal (Ts, StreamID, Seq) with every payload field different compares 0.
 		{
 			"case36/equal keys, different payload",
 			&Event{Ts: 7, StreamID: 2, Seq: 3, Values: []Value{{Kind: TInt, I: 1}}, Invisibles: true, BatchID: "b1"},
 			&Event{Ts: 7, StreamID: 2, Seq: 3, Values: nil, Invisibles: false, BatchID: "zzz"},
 			0,
 		},
-		// PC §6 36; design §1: BatchID ordered against the key cannot reorder a Seq difference.
+		// Compare's doc: BatchID ordered against the key cannot reorder a Seq difference.
 		{
 			"case36/batch id decoy against seq",
 			&Event{Ts: 7, StreamID: 2, Seq: 3, BatchID: "z"},
 			&Event{Ts: 7, StreamID: 2, Seq: 4, BatchID: "a"},
 			-1,
 		},
-		// PC §6 36; design §1: Invisibles and Values ordered against the key cannot reorder a StreamID difference.
+		// Compare's doc: Invisibles and Values ordered against the key cannot reorder a StreamID difference.
 		{
 			"case36/invisibles and values decoy against stream id",
 			&Event{Ts: 7, StreamID: 1, Seq: 9, Invisibles: true, Values: []Value{{Kind: TString, Str: "zz"}, {Kind: TInt, I: 2}}},
 			&Event{Ts: 7, StreamID: 2, Seq: 0, Invisibles: false},
 			-1,
 		},
-		// PC §6 36; design §1: a payload decoy cannot reorder a Ts difference.
+		// Compare's doc: a payload decoy cannot reorder a Ts difference.
 		{
 			"case36/payload decoy against ts",
 			&Event{Ts: 6, StreamID: 9, Seq: 9, BatchID: "zzz", Invisibles: true},
@@ -136,7 +134,7 @@ func TestCompareIgnoresPayload(t *testing.T) {
 	}
 }
 
-// sevenInOrder returns PC §6 37's seven events in the order SEMANTICS §2.2 gives them, written by
+// sevenInOrder returns seven events in the order SEMANTICS §2.2 gives them, written by
 // hand. Every key is distinct, so the sorted order is unique. Each neighbouring pair is decided by
 // a different part of the key, and the payload runs the other way (BatchID "g" down to "a"), so a
 // comparator that reads payload, drops a key part, or subtracts cannot reproduce the order.
@@ -169,13 +167,13 @@ func sign(i, j int) int {
 	}
 }
 
-// TestCompareMatchesHandOrder checks Compare exactly on all 49 ordered pairs of PC §6 37's set.
+// TestCompareMatchesHandOrder checks Compare exactly on all 49 ordered pairs of sevenInOrder's set.
 func TestCompareMatchesHandOrder(t *testing.T) {
 	t.Parallel()
 	order := sevenInOrder()
 	for i, a := range order {
 		for j, b := range order {
-			// PC §6 37; SEMANTICS §2.2: position in the hand-written order decides; design §1: exactly -1/0/+1.
+			// SEMANTICS §2.2: position in the hand-written order decides; Compare's doc: exactly -1/0/+1.
 			if got, want := Compare(a, b), sign(i, j); got != want {
 				t.Errorf("Compare(%s, %s) = %d; want %d (positions %d, %d)", keyString(a), keyString(b), got, want, i, j)
 			}
@@ -209,7 +207,7 @@ func permutations(n int, visit func(p []int)) {
 	rec(n)
 }
 
-// TestCompareSortsEveryPermutation is PC §6 37: each of the 7! = 5040 orderings of the set, sorted
+// TestCompareSortsEveryPermutation: each of the 7! = 5040 orderings of the set, sorted
 // with Compare, gives the one hand-written order. It is exhaustive, so it is deterministic.
 func TestCompareSortsEveryPermutation(t *testing.T) {
 	t.Parallel()
@@ -249,13 +247,13 @@ func TestCompareSortsEveryPermutation(t *testing.T) {
 	}
 }
 
-// TestCompareIsATotalOrder checks C37 (reflexivity), antisymmetry and transitivity over every
-// ordered triple of PC §6 37's seven events plus one payload twin (an event whose key equals the
+// TestCompareIsATotalOrder checks reflexivity, antisymmetry and transitivity over every
+// ordered triple of sevenInOrder's seven events plus one payload twin (an event whose key equals the
 // fourth event's), so that ties take part in the triples.
 func TestCompareIsATotalOrder(t *testing.T) {
 	t.Parallel()
 	set := sevenInOrder()
-	// PC §6 36: a twin of set[3]'s key with a different payload; it compares 0 with set[3].
+	// A twin of set[3]'s key with a different payload; it compares 0 with set[3].
 	twin := &Event{Ts: 0, StreamID: 1, Seq: 0, BatchID: "zz", Values: []Value{{Kind: TFloat, F: 1.5}}}
 	set = append(set, twin)
 
@@ -268,13 +266,13 @@ func TestCompareIsATotalOrder(t *testing.T) {
 		}
 	}
 	for _, a := range set {
-		// C37: Compare(a, a) == 0, the same pointer on both sides.
+		// Reflexivity: Compare(a, a) == 0, the same pointer on both sides.
 		if got := Compare(a, a); got != 0 {
 			report("Compare(a, a) = %d for a = %s; want 0", got, keyString(a))
 		}
 		for _, b := range set {
 			ab, ba := Compare(a, b), Compare(b, a)
-			// design §1: exactly -1, 0 or +1.
+			// Compare's doc: exactly -1, 0 or +1.
 			if ab < -1 || ab > 1 {
 				report("Compare(%s, %s) = %d; want -1, 0 or +1", keyString(a), keyString(b), ab)
 			}

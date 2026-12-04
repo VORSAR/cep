@@ -7,7 +7,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// TestDecodeReportsTheDeepestNesting (design s3-2b-2 §6, review F4): Decoded.Depth is the payload's deepest nesting,
+// TestDecodeReportsTheDeepestNesting: Decoded.Depth is the payload's deepest nesting,
 // the top-level object counted 1, so live intake can refuse what a recording line, one level deeper, cannot hold.
 func TestDecodeReportsTheDeepestNesting(t *testing.T) {
 	t.Parallel()
@@ -31,7 +31,7 @@ func TestDecodeReportsTheDeepestNesting(t *testing.T) {
 	}
 }
 
-// TestExactObject (owner D1 of S3.2b-2's design): an object value a log line holds as it is — valid, compact, its
+// TestExactObject: an object value a log line holds as it is — valid, compact, its
 // UTF-8 well formed, nested within the line's limit — and nothing else.
 func TestExactObject(t *testing.T) {
 	t.Parallel()

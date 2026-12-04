@@ -7,16 +7,16 @@ import (
 )
 
 // Sources cited below:
-//   design §1    - s1-1a-gate-design.md §1: the exact surface (Type uint8, TInvalid = 0 ... TObject = 7,
-//                  String's names and "Type(<n>)", ArrivalTime = -1, Value and Event fields)
-//   ARCH §4      - ARCHITECTURE.md §4 and its 2026-11-02 amendment: TInvalid is the zero Type; a null
-//                  keeps its declared Kind; there is no null Kind; Value's nine fields in order
+//   ARCH §4      - ARCHITECTURE.md §4 and the note at its head (note 1: TInvalid is the zero Type, so
+//                  TString = 1 ... TObject = 7; note 2: ArrivalTime = -1); type Type uint8; a null keeps
+//                  its declared Kind; there is no null Kind; Value's nine fields in order
+//   String's doc - event.go's Type.String comment: "invalid", "string", ..., "object"; otherwise "Type(<n>)"
 //   SEM §1       - SEMANTICS.md §1: the seven attribute types and their names
-//   PC §6 38/39  - s1-1a-plan-check.md §6 cases 38 (null int) and 39 (the zero Value)
-//   Q4, C35      - s1-1a-plan-check-qa.md: pin the declaration so planted drift turns red
-//   DQA 38       - s1-1a-design-qa.md counter-example 38 (the String() rows, ArrivalTime)
+//
+// The tests pin the declarations, so a planted drift (a TNull at iota 0, a reordered Type, an added, removed or
+// retyped field) fails.
 
-// TestTypeConstantsArePinned fails on C35's drifts: a TNull at iota 0, or a reordered Type.
+// TestTypeConstantsArePinned fails on a drift of the Type constants: a TNull at iota 0, or a reordered Type.
 func TestTypeConstantsArePinned(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -24,25 +24,25 @@ func TestTypeConstantsArePinned(t *testing.T) {
 		got  Type
 		want uint8
 	}{
-		{"TInvalid", TInvalid, 0},     // design §1; ARCH §4 amendment 1: the zero Type, an unset slot
-		{"TString", TString, 1},       // design §1; ARCH §4 amendment 1: "TString = 1"
-		{"TInt", TInt, 2},             // design §1
-		{"TFloat", TFloat, 3},         // design §1
-		{"TBool", TBool, 4},           // design §1
-		{"TTimestamp", TTimestamp, 5}, // design §1
-		{"TDuration", TDuration, 6},   // design §1
-		{"TObject", TObject, 7},       // design §1; ARCH §4 amendment 1: "TObject = 7"
+		{"TInvalid", TInvalid, 0},     // ARCH §4 note 1: the zero Type, an unset slot
+		{"TString", TString, 1},       // ARCH §4 note 1: "TString = 1"
+		{"TInt", TInt, 2},             // ARCH §4 note 1
+		{"TFloat", TFloat, 3},         // ARCH §4 note 1
+		{"TBool", TBool, 4},           // ARCH §4 note 1
+		{"TTimestamp", TTimestamp, 5}, // ARCH §4 note 1
+		{"TDuration", TDuration, 6},   // ARCH §4 note 1
+		{"TObject", TObject, 7},       // ARCH §4 note 1: "TObject = 7"
 	}
 	for _, c := range cases {
 		if uint8(c.got) != c.want {
 			t.Errorf("%s = %d; want %d", c.name, uint8(c.got), c.want)
 		}
 	}
-	// design §1: type Type uint8.
+	// ARCH §4: type Type uint8.
 	if k := reflect.TypeFor[Type]().Kind(); k != reflect.Uint8 {
 		t.Errorf("Type's underlying kind is %v; want uint8", k)
 	}
-	// ARCH §4 amendment 1: TInvalid is the zero Type.
+	// ARCH §4 note 1: TInvalid is the zero Type.
 	var zero Type
 	if zero != TInvalid {
 		t.Errorf("the zero Type is %d; want TInvalid", uint8(zero))
@@ -56,18 +56,18 @@ func TestTypeString(t *testing.T) {
 		in   Type
 		want string
 	}{
-		{TInvalid, "invalid"},     // design §1; DQA 38
-		{TString, "string"},       // design §1; SEM §1 type name
-		{TInt, "int"},             // design §1; SEM §1
-		{TFloat, "float"},         // design §1; SEM §1
-		{TBool, "bool"},           // design §1; SEM §1
-		{TTimestamp, "timestamp"}, // design §1; SEM §1
-		{TDuration, "duration"},   // design §1; SEM §1
-		{TObject, "object"},       // design §1; SEM §1
-		{Type(8), "Type(8)"},      // design §1; DQA 38: the first number past TObject
-		{Type(9), "Type(9)"},      // design §1: "otherwise Type(<n>)"
-		{Type(128), "Type(128)"},  // design §1: the high bit of uint8 set, still decimal and unsigned
-		{Type(255), "Type(255)"},  // design §1; DQA 38: the largest uint8
+		{TInvalid, "invalid"},     // String's doc
+		{TString, "string"},       // SEM §1 type name
+		{TInt, "int"},             // SEM §1
+		{TFloat, "float"},         // SEM §1
+		{TBool, "bool"},           // SEM §1
+		{TTimestamp, "timestamp"}, // SEM §1
+		{TDuration, "duration"},   // SEM §1
+		{TObject, "object"},       // SEM §1
+		{Type(8), "Type(8)"},      // String's doc: the first number past TObject
+		{Type(9), "Type(9)"},      // String's doc: "otherwise Type(<n>)"
+		{Type(128), "Type(128)"},  // String's doc: the high bit of uint8 set, still decimal and unsigned
+		{Type(255), "Type(255)"},  // String's doc: the largest uint8
 	}
 	for _, c := range cases {
 		if got := c.in.String(); got != c.want {
@@ -76,13 +76,13 @@ func TestTypeString(t *testing.T) {
 	}
 }
 
-// TestTypeStringOutOfRange checks the rule "otherwise Type(<n>)" (design §1) over every uint8
-// past TObject. ARCH §4 says there is no null Kind, so no number may be named "null" (C35's TNull
+// TestTypeStringOutOfRange checks the rule "otherwise Type(<n>)" (String's doc) over every uint8
+// past TObject. ARCH §4 says there is no null Kind, so no number may be named "null" (a TNull
 // planted past TObject is caught here, and at iota 0 by TestTypeConstantsArePinned).
 func TestTypeStringOutOfRange(t *testing.T) {
 	t.Parallel()
 	for n := 8; n <= 255; n++ {
-		want := fmt.Sprintf("Type(%d)", n) // design §1's rule, transcribed
+		want := fmt.Sprintf("Type(%d)", n) // String's rule, transcribed
 		if got := Type(n).String(); got != want {
 			t.Errorf("Type(%d).String() = %q; want %q", n, got, want)
 		}
@@ -97,17 +97,18 @@ func TestTypeStringOutOfRange(t *testing.T) {
 // TestArrivalTime pins the TimeAttr value of a stream declared `time arrival`.
 func TestArrivalTime(t *testing.T) {
 	t.Parallel()
-	// design §1; ARCH §4 amendment 2; DQA 38: ArrivalTime == -1.
+	// ARCH §4 note 2: ArrivalTime == -1.
 	if ArrivalTime != -1 {
 		t.Errorf("ArrivalTime = %d; want -1", ArrivalTime)
 	}
 }
 
-// TestZeroValueIsInvalid is PC §6 39 as the owner's (b+) settled it (design §1, ARCH §4 amendment).
+// TestZeroValueIsInvalid: the zero Value is detectably invalid, is not a null, and is not a non-null empty
+// string (ARCH §4 note 1).
 func TestZeroValueIsInvalid(t *testing.T) {
 	t.Parallel()
 	var v Value
-	// design §1 residue: "Value{} is detectably invalid (Kind == TInvalid)".
+	// Value{} is detectably invalid: its Kind is TInvalid.
 	if v.Kind != TInvalid {
 		t.Errorf("Value{}.Kind = %d (%v); want TInvalid (0)", uint8(v.Kind), v.Kind)
 	}
@@ -115,17 +116,17 @@ func TestZeroValueIsInvalid(t *testing.T) {
 	if v.Null {
 		t.Errorf("Value{}.Null = true; want false")
 	}
-	// ARCH §4 amendment 1: the zero Value no longer passes for a non-null empty string.
+	// ARCH §4 note 1: the zero Value does not pass for a non-null empty string.
 	if v == (Value{Kind: TString}) {
 		t.Errorf("Value{} == Value{Kind: TString}; want them different")
 	}
 }
 
-// TestNullKeepsDeclaredKind is PC §6 38: a null keeps its declared Kind and differs from that
+// TestNullKeepsDeclaredKind: a null keeps its declared Kind and differs from that
 // type's non-null zero value.
 func TestNullKeepsDeclaredKind(t *testing.T) {
 	t.Parallel()
-	// PC §6 38; ARCH §4: null int = Value{Kind: TInt, Null: true}; the non-null zero int = Value{Kind: TInt}.
+	// ARCH §4: null int = Value{Kind: TInt, Null: true}; the non-null zero int = Value{Kind: TInt}.
 	null := Value{Kind: TInt, Null: true}
 	zero := Value{Kind: TInt}
 	if null == zero {
@@ -153,7 +154,7 @@ func TestNullKeepsDeclaredKind(t *testing.T) {
 // objMark is a comparable payload for Value.Obj, of a type no other Value field can hold.
 type objMark struct{ n int }
 
-// TestValueDeclarationOrder is Q4 and C35: keyed and unkeyed literals of all nine fields in ARCH
+// TestValueDeclarationOrder pins Value's declaration: keyed and unkeyed literals of all nine fields in ARCH
 // §4's order (Kind, Str, I, F, B, T, D, Obj, Null). Fields sharing a type hold different values
 // (I 11, T 22, D 33; B true, Null false), so a reorder fails this assertion. An added field fails
 // the unkeyed literal at compile time; a removed or renamed field fails the keyed one.
@@ -171,7 +172,7 @@ func TestValueDeclarationOrder(t *testing.T) {
 		t.Errorf("unkeyed literal read back as %+v; want Kind timestamp, Str str, I 11, F 2.5, B true, T 22, D 33, Obj {7}, Null false", unkeyed)
 	}
 
-	// PC §6 38; ARCH §4: the null int, unkeyed, is exactly Value{Kind: TInt, Null: true}.
+	// ARCH §4: the null int, unkeyed, is exactly Value{Kind: TInt, Null: true}.
 	nullUnkeyed := Value{TInt, "", 0, 0, false, 0, 0, nil, true}
 	if nullUnkeyed != (Value{Kind: TInt, Null: true}) {
 		t.Errorf("unkeyed null int %+v != Value{Kind: TInt, Null: true}", nullUnkeyed)
@@ -198,8 +199,8 @@ func checkFields(t *testing.T, typ reflect.Type, want []field) {
 	}
 }
 
-// TestDeclarationsMatchTheSurface pins the exported structs field by field (design §1; C35's
-// "an added field"): a type change that a literal would still accept fails here.
+// TestDeclarationsMatchTheSurface pins the exported structs field by field (ARCH §4; an added
+// field fails too): a type change that a literal would still accept fails here.
 func TestDeclarationsMatchTheSurface(t *testing.T) {
 	t.Parallel()
 	typeT := reflect.TypeFor[Type]()
@@ -207,7 +208,7 @@ func TestDeclarationsMatchTheSurface(t *testing.T) {
 	boolT := reflect.TypeFor[bool]()
 	str := reflect.TypeFor[string]()
 
-	// design §1; ARCH §4: type Value struct { Kind Type; Str string; I int64; F float64; B bool; T int64; D int64; Obj any; Null bool }
+	// ARCH §4: type Value struct { Kind Type; Str string; I int64; F float64; B bool; T int64; D int64; Obj any; Null bool }
 	checkFields(t, reflect.TypeFor[Value](), []field{
 		{"Kind", typeT},
 		{"Str", str},
@@ -219,14 +220,14 @@ func TestDeclarationsMatchTheSurface(t *testing.T) {
 		{"Obj", reflect.TypeFor[any]()},
 		{"Null", boolT},
 	})
-	// design §1; ARCH §4: type Attr struct { Name string; Type Type; Optional bool }
+	// ARCH §4: type Attr struct { Name string; Type Type; Optional bool }
 	checkFields(t, reflect.TypeFor[Attr](), []field{
 		{"Name", str},
 		{"Type", typeT},
 		{"Optional", boolT},
 	})
-	// design §1; ARCH §4: type Event struct { StreamID int; Ts int64; Seq uint64; Values []Value; Invisibles bool; BatchID string }
-	// + Tables any, the per-event table snapshot (s3-2a-1 design §2; owner D1 of S3.1-2)
+	// ARCH §4: type Event struct { StreamID int; Ts int64; Seq uint64; Values []Value; Invisibles bool; BatchID string }
+	// + Tables any, the per-event table snapshot
 	checkFields(t, reflect.TypeFor[Event](), []field{
 		{"StreamID", reflect.TypeFor[int]()},
 		{"Ts", i64},

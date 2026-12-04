@@ -7,9 +7,9 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// FuzzDecode is the decoder's fuzz target (design note s3-1-2 §4.3; its nightly row is fuzz-decoder, P7). Any
+// FuzzDecode is the decoder's fuzz target (its nightly row is fuzz-decoder). Any
 // bytes, over every schema the decoder's tests use: the decoder never panics, a rejection is a well-formed
-// *DecodeError, and it agrees with §4.1's oracle as the differential does. The seeds are the hand-written cases
+// *DecodeError, and it agrees with the decode rule's oracle as the differential does. The seeds are the hand-written cases
 // and the generator's fixed edge forms.
 func FuzzDecode(f *testing.F) {
 	for _, c := range handCases {

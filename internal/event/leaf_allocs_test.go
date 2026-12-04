@@ -2,8 +2,8 @@ package event
 
 import "testing"
 
-// TestDecodeLeafAllocations pins each leaf's allocations per pass over its benchmark's list (S1.1c-6 design §6 E.3;
-// decode_bench_test.go holds the inputs), each an equality, so a split that adds or removes one shows. Each pin
+// TestDecodeLeafAllocations pins each leaf's allocations per pass over its benchmark's list (decode_bench_test.go
+// holds the inputs), each an equality, so a split that adds or removes one shows. Each pin
 // names where its allocations come from. The numbers are the same under -race. Not parallel: testing.AllocsPerRun
 // counts the whole process's allocations.
 func TestDecodeLeafAllocations(t *testing.T) {
@@ -31,9 +31,9 @@ func TestDecodeLeafAllocations(t *testing.T) {
 				n += CleanObjectLen(o)
 			}
 		}},
-		// The three compact objects cost one each: the stored string, string(raw) (decode.go:209). The two spaced
-		// ones cost one each: the stored string, string(out) (:242); out's buffer of cap len(raw) stays on the stack
-		// (:211 does not escape, and raw is at most 32 bytes). The malformed \xff costs two: its U+FFFD is two bytes
+		// The three compact objects cost one each: the stored string, cleanObject's string(raw). The two spaced
+		// ones cost one each: the stored string, cleanObject's string(out); out's buffer of cap len(raw) stays on
+		// the stack (cleanObject's make does not escape, and raw is at most 32 bytes). The malformed \xff costs two: its U+FFFD is two bytes
 		// longer than the byte it replaces, so append grows out past len(raw) onto the heap, then the string.
 		{"cleanObject over the six objects", 7, "3 compact x 1 + 2 spaced x 1 + the malformed byte's 2", func() {
 			for _, o := range leafObjects {
@@ -65,8 +65,8 @@ func TestDecodeLeafAllocations(t *testing.T) {
 				}
 			}
 		}},
-		// "alpha" is the stored string (decodeString's string(text), decode.go:405); the object is its stored string
-		// (cleanObject's string(raw), :209) and that string boxed into Value.Obj, an any (:196). The spans fit
+		// "alpha" is the stored string (decodeString's string(text)); the object is its stored string
+		// (cleanObject's string(raw)) and that string boxed into Value.Obj, an any (objectOf's result). The spans fit
 		// Decode's [16]span on the stack and the values fit dst.
 		{"Decode of leafPayload into make([]Value, 0, 16)", 3, `"alpha", the object's string, its box in Obj`, func() {
 			if _, _, err := d.Decode(payload, dst); err != nil {

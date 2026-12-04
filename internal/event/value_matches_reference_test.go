@@ -9,10 +9,10 @@ import (
 	"testing"
 )
 
-// valueReference is a frozen copy of (*Decoder).value as it stood before its readers of plain values (decode.go at
-// 4d85258), verbatim but for its name, so no change to decode.go can change the reference.
-// TestValueMatchesTheReferenceOnEveryHandPickedCase and TestValueMatchesTheReferenceOnRandomCases hold the live value
-// to it (owner, 2026-11-18, the review of (*Decoder).value, decision 1).
+// valueReference is a frozen copy of (*Decoder).value as it stood before its readers of plain values, verbatim but
+// for its name, so no change to (*Decoder).value can change the reference; the leaf readers it calls are the live
+// ones. TestValueMatchesTheReferenceOnEveryHandPickedCase and TestValueMatchesTheReferenceOnRandomCases hold the live
+// value to it.
 func (d *Decoder) valueReference(b []byte, i int, sp span, closing int) (Value, error) {
 	a := d.schema.attrs[i]
 	if i == d.reserved {
@@ -163,7 +163,7 @@ func valueRefCheck(t *testing.T, d *Decoder, b []byte, i int, sp span, closing i
 
 // TestValueMatchesTheReferenceOnEveryHandPickedCase holds value to valueReference on every hand-picked raw x type
 // (Type(0) and Type(99) included) x optional or not x plain, time or reserved slot x seen or not, at two offsets:
-// 13,608 cases (owner, 2026-11-18, the review of (*Decoder).value, decision 1).
+// 13,608 cases.
 func TestValueMatchesTheReferenceOnEveryHandPickedCase(t *testing.T) {
 	t.Parallel()
 	n := 0
@@ -240,8 +240,7 @@ func valueRefGenRaw(r *rand.Rand) string {
 }
 
 // TestValueMatchesTheReferenceOnRandomCases holds value to valueReference on 300,000 cases from a fixed seed: random
-// raws, types, optionality, time and reserved slots, offsets, and one in six absent (owner, 2026-11-18, the review
-// of (*Decoder).value, decision 1).
+// raws, types, optionality, time and reserved slots, offsets, and one in six absent.
 func TestValueMatchesTheReferenceOnRandomCases(t *testing.T) {
 	t.Parallel()
 	r := rand.New(rand.NewPCG(2026, 1118))

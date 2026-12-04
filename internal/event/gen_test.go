@@ -13,7 +13,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// gen builds the differential's payloads for one schema (§4.3): a valid payload, then at most one mutation.
+// gen builds the differential's payloads for one schema: a valid payload, then at most one mutation.
 type gen struct {
 	r *rand.Rand
 	s event.Schema
@@ -42,7 +42,7 @@ var validFor = map[event.Type][]string{
 		"{\"k\":\"\xff\"}", `{"a":1,"a":2}`, `[[[]]]`, `{"text_invisibles":true}`, "{\n\t\"x\" : [ ]\n}"},
 }
 
-// Syntactically valid JSON values that are wrong for each attribute type (§4.1: no coercion; out of range).
+// Syntactically valid JSON values that are wrong for each attribute type (the decode rule: no coercion; out of range).
 var invalidFor = map[event.Type][]string{
 	event.TString: {`5`, `-1.5`, `true`, `false`, `{}`, `[]`, `{"a":"b"}`, `["x"]`},
 	event.TInt: {`1.0`, `-0.0`, `1e3`, `1E+2`, `9223372036854775808`, `-9223372036854775809`,
@@ -59,8 +59,8 @@ var syntaxBad = []string{`01`, `+1`, `.5`, `1.`, `-`, `1e`, `NaN`, `Infinity`, `
 	`"abc`, `"\x"`, `"\u12"`, `[1,]`, `{"a":1,}`, `{"a"}`, `{1:2}`, `[1 2]`, `0x10`, `1_000`, ``, `-01`, `1.e3`,
 	`1e+`, `"\uD83D\u"`, `tRue`, "\"a\tb\"", `"\U0041"`, `"\'"`}
 
-// RFC 3339 edge forms (P1, owner D4): valid, invalid, and the ones time.Parse reads differently from the strict
-// reader of design §4.2. The oracle (rfc3339Ms) decides.
+// RFC 3339 edge forms (input forms, the strict reader): valid, invalid, and the ones time.Parse reads differently
+// from the strict reader. The oracle (rfc3339Ms) decides.
 var tsForms = []string{`"2026-11-04T10:00:00Z"`, `"2026-11-04t10:00:00Z"`, `"2026-11-04T10:00:00z"`,
 	`"2026-11-04T10:00Z"`, `"2026-02-30T00:00:00Z"`, `"2026-11-04T10:00:00"`, `"2026-11-04 10:00:00Z"`,
 	`"2026-11-04T10:00:00.Z"`, `"2026-11-04T10:00:00.1234567891Z"`, `"2026-11-04T10:00:00,123Z"`,
@@ -124,7 +124,7 @@ var validWS = []string{"", "", "", "", "", " ", "\n", "\t", "\r\n", "  "}
 // stringPieces are the pieces gen.value builds a random string value from: raw runes, and escapes written as text.
 var stringPieces = []string{"a", "Z", "0", " ", "é", "中", "😀", `\n`, `\"`, `\\`, `\u00e9`, `\ud83d\ude00`, `​`, "\x7f", `\/`}
 
-// The mutation classes (§4.3), each applied at most once to a valid payload.
+// The mutation classes, each applied at most once to a valid payload.
 var classes = []string{"valid", "valid", "typeswap", "null", "absent", "repeat-valid-then-invalid",
 	"repeat-invalid-then-valid", "repeat-valid-valid", "repeat-syntax", "unknown", "invisibles", "escapes", "utf8",
 	"control", "int-extreme", "float-extreme", "rfc3339", "nesting", "trailing", "leading", "toplevel", "truncate",
@@ -172,7 +172,7 @@ func (g *gen) value(t event.Type) string {
 		layout := g.pick([]string{time.RFC3339, time.RFC3339Nano, "2006-01-02T15:04:05.000Z07:00", "2006-01-02T15:04:05.000000Z07:00",
 			"2006-01-02T15:04:05.000000000Z07:00"})
 		s := tm.In(zone).Format(layout)
-		// The strict reader's own forms (owner D4): lowercase t and z, and a leap second in any minute.
+		// The strict reader's own forms: lowercase t and z, and a leap second in any minute.
 		if g.chance(0.15) {
 			s = s[:10] + "t" + s[11:]
 		}

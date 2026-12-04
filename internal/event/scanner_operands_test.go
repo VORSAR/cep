@@ -7,14 +7,15 @@ import (
 )
 
 // TestScannerFaultsEachOperand: each operand of the scanner's compound conditions decides a row, and each fault
-// names its exact offset and text (design note s3-1-2 §4: "invalid JSON at offset N: <what>", then up to 16 bytes
+// names its exact offset and text ("invalid JSON at offset N: <what>", then up to 16 bytes
 // from there or "at the end of the payload"). The schema declares two optional attributes, a (int) and o (object),
 // so an accepted object decodes; a payload that is a number scans whole and is then refused as no object at offset
-// 0, which shows where the number ended. Rows by decode.go line: :550/:637 an object closed at once, open at the
-// end, with a member; :556/:644 a member name wanted at the end and at another byte; :610 '-', '0' and the bytes
-// either side of the digits; :715 an escape at the end; :723-727 a \u escape cut short or with a non-hex digit;
-// :760 a digit run at the end and before another byte; :766 a fraction absent, empty, present; :772 an exponent
-// absent, 'e', 'E', another byte; :774 an exponent's sign absent at the end, '+', '-'.
+// 0, which shows where the number ended. Rows by the scanner method that decides them: top and object, an object
+// closed at once, open at the end, with a member; name, a member name wanted at the end and at another byte;
+// number, '-', '0' and the bytes either side of the digits; str, an escape at the end; isHex4 and unicodeFault, a
+// \u escape cut short or with a non-hex digit; digits, a digit run at the end and before another byte; number, a
+// fraction absent, empty, present; exponent, absent, 'e', 'E', another byte, and its sign absent at the end, '+',
+// '-'.
 func TestScannerFaultsEachOperand(t *testing.T) {
 	t.Parallel()
 	s, err := NewSchema("S", []Attr{{Name: "a", Type: TInt, Optional: true}, {Name: "o", Type: TObject, Optional: true}},
