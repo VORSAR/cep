@@ -4,7 +4,7 @@ go 1.27.0
 
 toolchain go1.27.4
 
-// The gate's API-diff tool, declared here so an embedder's module graph never carries it (owner, 2026-11-11, S1.1c-1's design, 7).
+// The gate's API-diff tool, declared here so an embedder's module graph never carries it.
 tool golang.org/x/exp/cmd/apidiff
 
 require go.uber.org/goleak v1.3.0

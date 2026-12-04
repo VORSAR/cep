@@ -11,7 +11,7 @@ require (
 )
 
 // The gate's apidiff tool (declared in gate/proofs/go.mod) builds with these two at these versions: one version of a
-// module across the repository's modules (owner, 2026-11-11, S1.1c-1's design, 7). x/text requires both at older
+// module across the repository's modules. x/text requires both at older
 // versions, so they are in every embedder's graph either way. `go mod tidy` drops these lines; the deps row then
 // turns red on the two versions, which is the signal to put them back.
 require (
