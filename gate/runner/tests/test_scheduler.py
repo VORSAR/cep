@@ -17,8 +17,9 @@ class Rendezvous(support.GateTest):
         f1, f2 = self.fifo("f1"), self.fifo("f2")
         return [self.good("x", "openw", f1, "openr", f2), self.good("y", "openr", f1, "openw", f2)]
 
-    def test_two_workers_finish_together(self):
-        result = self.run_rows(self.rows(), workers=2)
+    def test_two_rows_at_once_finish_together(self):
+        # 4 CPUs and two rows: both run at once, 2 CPUs each.
+        result = self.run_rows(self.rows(), workers=4)
         self.assertEqual(result.exit_code, 0)
 
     def test_one_worker_times_out_both(self):
@@ -86,7 +87,7 @@ class Exclusive(support.GateTest):
             self.row("gate-open"),
             self.good("e", "wait", holds["e"], exclusive=True, needs=("gate-open",)),
         ]
-        h = self.start(rows, workers=8)
+        h = self.start(rows, workers=16)  # 4 rows at once: three run side by side
         h.saw("end", "gate-open")  # E is now ready, with A and B running
         self.assertNotIn("e", h.events("start"))
         support.release(holds["a"])
@@ -109,7 +110,7 @@ class Exclusive(support.GateTest):
             self.row("c", needs=("w2",)),
             self.good("e", "wait", holds["e"], exclusive=True, needs=("w",)),
         ]
-        h = self.start(rows, workers=8)
+        h = self.start(rows, workers=16)  # 4 rows at once: three run side by side
         support.release(holds["w"])
         h.saw("end", "w")  # E is ready and waiting on w2 and a
         support.release(holds["w2"])
@@ -159,17 +160,31 @@ class Exclusive(support.GateTest):
 
 
 class Workers(support.GateTest):
-    def test_never_more_rows_than_workers(self):
+    def test_never_more_rows_at_once_than_the_split_allows(self):
+        # By hand: 4 CPUs and three rows give 2 rows at once (isqrt 4), so the third waits for one of the first two.
         holds = [self.fifo(f"h{i}") for i in range(3)]
         rows = [self.good(f"r{i}", "wait", holds[i]) for i in range(3)]
-        h = self.start(rows, workers=2)
+        h = self.start(rows, workers=4)
         h.saw("start", "r1")
-        self.assertEqual(h.events("start"), ["parity", "r0", "r1"])
-        support.release(holds[0])
+        support.release(holds[0])  # r0 is holding: release opens its FIFO only once r0 reads it
         h.saw("start", "r2")
         support.release(holds[1])
         support.release(holds[2])
         self.assertEqual(h.join().exit_code, 0)
+        self.assertLess(h.seq("start", "r1"), h.seq("end", "r0"))  # the witness: two rows did run side by side
+        self.assertLess(h.seq("end", "r0"), h.seq("start", "r2"))
+
+    def test_two_cpus_run_one_row_at_a_time(self):
+        # By hand: isqrt 2 is 1, so the two CPUs go to one row and the second row starts only after the first ends.
+        holds = [self.fifo(f"h{i}") for i in range(2)]
+        rows = [self.good(f"r{i}", "wait", holds[i]) for i in range(2)]
+        h = self.start(rows, workers=2)
+        h.saw("start", "r0")
+        support.release(holds[0])
+        h.saw("start", "r1")
+        support.release(holds[1])
+        self.assertEqual(h.join().exit_code, 0)
+        self.assertLess(h.seq("end", "r0"), h.seq("start", "r1"))
 
     def test_c1_one_worker_and_four_give_the_same_summary(self):
         # ADR-0015 §1.1: parallelism never changes a verdict. Frozen clock, so the bytes match in full.

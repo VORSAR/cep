@@ -286,6 +286,24 @@ class Environment(support.GateTest):
         self.assertEqual(self.reason("x"), "covered 1")
         self.assertFalse(os.path.exists(marker))
 
+    def test_a_row_beside_others_gets_the_share_and_a_row_alone_every_cpu(self):
+        # By hand: 14 CPUs and three rows that may run beside others: 3 at once (isqrt 14), 14 // 3 = 4 CPUs each.
+        # The exclusive row runs alone, so it gets all 14.
+        code = (
+            "import os\n"
+            "print('workers', os.environ.get('VORSAR_CEP_WORKERS', '<unset>'))\n"
+            "print('gomaxprocs', os.environ.get('GOMAXPROCS', '<unset>'))\n"
+            "print('GATE_COVERED 1')\n"
+        )
+        command = (sys.executable, "-I", "-c", code)
+        rows = [self.row(name, command=command) for name in ("x", "y", "z")]
+        rows.append(self.row("e", command=command, exclusive=True))
+        environ = dict(support.base_env(), VORSAR_CEP_WORKERS="64", GOMAXPROCS="64")
+        self.assertEqual(self.run_rows(rows, workers=14, environ=environ).exit_code, 0)
+        want = {"x": b"workers 4\ngomaxprocs 4\n", "e": b"workers 14\ngomaxprocs 14\n"}
+        got = {name: self.row_file("lint", name, "stdout").removesuffix(b"GATE_COVERED 1\n") for name in want}
+        self.assertEqual(got, want)
+
     def test_a_row_runs_in_the_repository(self):
         code = "import os; print(f'GATE_COVERED {len(os.listdir(\".git\")) > 0:d}')"
         self.run_rows([self.row("x", command=(sys.executable, "-I", "-c", code))])
