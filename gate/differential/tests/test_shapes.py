@@ -99,7 +99,7 @@ class Shapes(unittest.TestCase):
         )
 
     def test_partition_keys_lead_their_rule(self):
-        # S3.2b-2 (review F8): a rule's keys come first, in written order — `(key S a)` for `a of S`, `(group S a b)`
+        # A rule's keys come first, in written order — `(key S a)` for `a of S`, `(group S a b)`
         # for `(a, b) of S`, a one-attribute group included — then its filters and select items.
         src = (
             HEAD + "rule K intent 'x' partition by (a, `b`) of S ttl 1 min from S[a > 1] select a "
