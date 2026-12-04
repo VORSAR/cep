@@ -1,8 +1,8 @@
 package runtime_test
 
-// Design note docs/sprints/s3-2b-1-design.md v1, §3 (the shard step: apply → walk → offers → walk; the on-arrival
-// path), §4 (Sync, FromPlan, RuleStats.Suppressed/Errored from plan.Counted) and §7.5, §7.6, §8.6. Helpers are
-// helpers_test.go's (rt*); Sync's stub panics, so syncNew recovers it into a failure naming the call.
+// The shard step (apply → walk → offers → walk; the on-arrival path), Sync (the live runtime's steps on one shard, on
+// the caller's goroutine), RuleStats.Suppressed and Errored summed from each body's plan.Counted, and FromPlan.
+// Helpers are helpers_test.go's (rt*); syncNew turns a panic in NewSync into a failure naming the call.
 
 import (
 	"reflect"
@@ -34,13 +34,12 @@ func syncNew(t testing.TB, app runtime.App, start int64, virtual bool, out func(
 	return s
 }
 
-// syncEvent is one Sync event step. The architecture review changes Sync.Event to take *event.Event (stamping Seq
-// and Tables in place, as Ingest.Event does): this one line becomes `return s.Event(&e, arrival)`.
+// syncEvent is one Sync event step on a copy of e, stamped with arrival.
 func syncEvent(s *runtime.Sync, e event.Event, arrival int64) (bool, []clock.WMAdvance) {
 	return s.Event(&e, arrival, event.Decoded{})
 }
 
-// syncApp: S (source, `time arrival` schema with k; delay d), then the derived streams OA (an on-arrival rule's
+// syncApp: S (source, an event-time schema with k and ts; delay d), then the derived streams OA (an on-arrival rule's
 // outputs) and OB (a buffered rule's timer outputs). Rule A: on arrival, keyed by k, TTL ttl, emits one OA event
 // per event (k, its Seq). Rule B: buffered, keyed by k, TTL ttl, a Completion at Ts + 10 s per release, emitting
 // one OB event (k, the timer's Ref) when it fires.
@@ -68,11 +67,11 @@ func syncApp(t testing.TB, d, ttl int64, log, births *rtLog) runtime.App {
 	}
 }
 
-// TestShardStepWalksBeforeOffers: design §3 and §7.5 — the shard step is apply → walk → offers → walk. Rule A (on
-// arrival, TTL 1 min, S's delay 0): a@0 reaches the body at its own step; then a@2 min arrives: its advance moves the
-// clock to 2 min, past a's TTL due (1 min), so the first walk purges a BEFORE the offer, and a@2 min starts a fresh
-// instance (a second birth, Purged 1). With the old order (offers, then one walk) a@2 min would land in the old
-// instance and re-arm its TTL: no purge. Live, with 1 and 3 shards; Stats is the barrier (it passes every shard).
+// TestShardStepWalksBeforeOffers: the shard step is apply → walk → offers → walk. Rule A (on arrival, TTL 1 min, S's
+// delay 0): a@0 reaches the body at its own step; then a@2 min arrives: its advance moves the clock to 2 min, past a's
+// TTL due (1 min), so the first walk purges a BEFORE the offer, and a@2 min starts a fresh instance (a second birth,
+// Purged 1). Were the offers made before a single walk, a@2 min would land in the old instance and re-arm its TTL: no
+// purge. Live, with 1 and 3 shards; Stats is the barrier (it passes every shard).
 func TestShardStepWalksBeforeOffers(t *testing.T) {
 	t.Parallel()
 	for _, shards := range []int{1, 3} {
@@ -100,10 +99,10 @@ func TestShardStepWalksBeforeOffers(t *testing.T) {
 	}
 }
 
-// TestSyncStartsNoGoroutine: design §7.6 — Sync runs every step on the caller's goroutine and starts none; an
-// output reaches out during the step that emits it (§4). Not parallel: the goroutine count is the process's, and
-// the paused parallel tests hold theirs still. A goroutine Sync started would be counted at once; the bounded
-// loop only lets goroutines of earlier tests finish exiting (time breaks the hang only).
+// TestSyncStartsNoGoroutine: Sync runs every step on the caller's goroutine and starts none; an output reaches out
+// during the step that emits it. Not parallel: the goroutine count is the process's, and the paused parallel tests hold
+// theirs still. A goroutine Sync started would be counted at once; the bounded loop only lets goroutines of earlier
+// tests finish exiting (time breaks the hang only).
 func TestSyncStartsNoGoroutine(t *testing.T) {
 	before := goruntime.NumGoroutine()
 	var outs []event.Event
@@ -130,9 +129,9 @@ type syncIn struct {
 	arrival int64
 }
 
-// TestSyncMatchesLiveOneShard: design §4 — Sync is the live runtime's steps on one shard, so the same input gives
-// the same outputs, per derived stream in order, and the same counters as runtime.Start with Shards 1. The input
-// has out-of-order and stream-late events (S's delay 10 s), two keys, and purges (TTL 30 s).
+// TestSyncMatchesLiveOneShard: Sync is the live runtime's steps on one shard, so the same input gives the same outputs,
+// per derived stream in order, and the same counters as runtime.Start with Shards 1. The input has out-of-order and
+// stream-late events (S's delay 10 s), two keys, and purges (TTL 30 s).
 func TestSyncMatchesLiveOneShard(t *testing.T) {
 	t.Parallel()
 	in := []syncIn{
@@ -210,13 +209,13 @@ func syncSameOut(a, b event.Event) bool {
 	return a.StreamID == b.StreamID && a.Ts == b.Ts && slices.Equal(a.Values, b.Values)
 }
 
-// qaCounted is a body that reports fixed plan.Stats: RuleStats sums them over the shards (design §4).
+// qaCounted is a body that reports fixed plan.Stats: RuleStats sums them over the shards.
 type qaCounted struct{ rtBody }
 
 func (qaCounted) Stats() plan.Stats { return plan.Stats{Suppressed: 3, Errored: 2} }
 
-// TestRuleStatsSumCounted: design §4 — RuleStats gains Suppressed and Errored, summed from each body's
-// plan.Counted: one body per shard, so with 2 shards 6 and 4; Sync (one shard) 3 and 2.
+// TestRuleStatsSumCounted: RuleStats' Suppressed and Errored are summed from each body's plan.Counted: one body per
+// shard, so with 2 shards 6 and 4; Sync (one shard) 3 and 2.
 func TestRuleStatsSumCounted(t *testing.T) {
 	t.Parallel()
 	app := syncApp(t, 0, 60*rtSec, nil, nil)
@@ -233,8 +232,8 @@ func TestRuleStatsSumCounted(t *testing.T) {
 	}
 }
 
-// TestFromPlan: design §4 — FromPlan maps plan.App onto runtime.App: per stream its spec (name, bound, idleness,
-// derived) and schema; per rule its routing, TTL, OnArrival and body; the tables and sinks as given.
+// TestFromPlan: FromPlan maps plan.App onto runtime.App: per stream its spec (name, bound, idleness, derived) and
+// schema; per rule its routing, TTL, OnArrival and body; the tables and sinks as given.
 func TestFromPlan(t *testing.T) {
 	t.Parallel()
 	sch := rtSchema(t, "S", rtA("k", event.TString))

@@ -11,13 +11,12 @@ import (
 )
 
 // BenchmarkTableWritePath times one TableWrite of one row (the same key each time, so the table keeps one row) on a
-// live app with no recording (owner, 2026-11-22): the caller's checks, the intake, the router's write step and the
-// reply.
+// live app with no recording: the caller's checks, the intake, the router's write step and the reply.
 func BenchmarkTableWritePath(b *testing.B) { benchTableWrite(b, nil) }
 
 // BenchmarkTableWritePathRecorded is the same write with a recording that discards (igRec): the record per row is
 // timed too. A recording that fell behind and failed would measure another path, so the run fails then; at one CPU
-// it passes only because the router gives the recorder its turn (design s1-1c-7-design-starvation).
+// it passes only because the router gives the recorder its turn.
 func BenchmarkTableWritePathRecorded(b *testing.B) { benchTableWrite(b, igRec{}) }
 
 func benchTableWrite(b *testing.B, rec Recorder) {

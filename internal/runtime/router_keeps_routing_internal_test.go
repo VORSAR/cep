@@ -12,8 +12,9 @@ const rkShards = 4
 
 // The router keeps routing after a head send: two Adds on a runtime of rkShards shards, each answered with its id. A
 // router that returned after its first head would never answer, and Add's wait for that answer ignores its context
-// by design (review S2), so each Add runs on its own goroutine and the test fails at its own deadline, naming the
-// stuck router, not at go test's timeout (owner, 2026-11-18, decision 1 during S1.1c-6's lane R, sub-lane R2b).
+// by design (once its item is queued, Add returns the router's answer, so an installed app always has an id its
+// caller holds), so each Add runs on its own goroutine and the test fails at its own deadline, naming the stuck
+// router, not at go test's timeout.
 func TestRouterKeepsRoutingAfterAHeadSend(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)

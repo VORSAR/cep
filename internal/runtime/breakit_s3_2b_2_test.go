@@ -1,7 +1,6 @@
 package runtime_test
 
-// S3.2b-2's QA break-it (design note docs/sprints/s3-2b-2-design.md v2): the runtime's recorder, the Go boundary
-// and the per-stream counters under inputs and timings the acceptance tests did not try. Prefix: bk2.
+// The runtime's recorder, the Go boundary and the per-stream counters under hostile inputs and timings. Prefix: bk2.
 
 import (
 	"fmt"
@@ -23,10 +22,9 @@ func (d *bk2Panicker) Event(*event.Event, int64, []byte) error {
 	panic("bk2Panicker: the writer broke") //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 }
 
-// TestBreakitRecorderPanicLeavesDetectionRunning (owner Q2 of S3.2b-2: "when the recording cannot be written,
-// detection goes on"; MUST 9): a live run whose recorder panics on its first event keeps every alert and reports the
-// recording failed. Red first in a child process (the panic ended the process); in-process since the fix round, which
-// recovers it.
+// TestBreakitRecorderPanicLeavesDetectionRunning: when the recording cannot be written, detection goes on. A live run
+// whose recorder panics on its first event keeps every alert and reports the recording failed; the runtime recovers
+// the panic, so the test runs in-process.
 func TestBreakitRecorderPanicLeavesDetectionRunning(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -64,13 +62,12 @@ func bk2TimerApp(t *testing.T, sink runtime.Sink) runtime.App {
 	}
 }
 
-// TestBreakitOutboxHighReplaysAcrossShards (MUST 10: "Replaying a recording MUST give the live run's ... RuleStats";
-// design §16.1: OutboxHigh is a RuleStats field, "the most outputs one rule emitted from one message on one shard"):
-// eight keys' timers fire on one watermark advance. Live on four shards the advance is one message per shard, each
+// TestBreakitOutboxHighReplaysAcrossShards (replaying a recording gives the live run's RuleStats; OutboxHigh is a
+// RuleStats field, the most outputs one rule emitted from one message on one shard): eight keys' timers fire on one watermark advance. Live on four shards the advance is one message per shard, each
 // emitting its own keys' outputs; replay runs one shard, where the same advance is one message emitting all eight. The
 // outputs agree, the RuleStats do not: OutboxHigh depends on the shard count, so the property cannot hold for it (and
-// the tripwire's ceiling means different things live and in replay). No program body schedules timers before S4.1,
-// so this is latent today; the test double shows it.
+// the tripwire's ceiling means different things live and in replay). No built program body schedules timers yet, so
+// the test double shows it.
 func TestBreakitOutboxHighReplaysAcrossShards(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -99,8 +96,8 @@ func TestBreakitOutboxHighReplaysAcrossShards(t *testing.T) {
 	if liveOuts.Load() != replayOuts {
 		t.Fatalf("outputs: live %d, replay %d", liveOuts.Load(), replayOuts)
 	}
-	// Owner, 2026-11-06 (S3.2b-2's review and break-it, 2): OutboxHigh is a capacity mark, per worker, left out of the
-	// live-equals-replay check; every detection counter must still match. A guard from here on.
+	// OutboxHigh is a capacity mark, per worker, left out of the live-equals-replay check; every detection counter
+	// must still match.
 	live.OutboxHigh, replay.OutboxHigh = 0, 0
 	if live != replay {
 		t.Errorf("RuleStats live (4 shards) %+v vs replay (1 shard) %+v: the detection counters must match (MUST 10)", live, replay)

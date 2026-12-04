@@ -11,11 +11,10 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestCvFailedRedrainKeepsTheInputEnded (QA finding, coverage pass): after an app's drain has completed, a second
-// Drain whose context has already passed returns DeadlineExceeded, and MUST NOT reopen the app's input: design v2 §2
-// says that after an app's drain, Send returns ErrDrained (owner F5). Today the QA Q15 fix resets the draining flag
-// whenever Drain's enqueue fails, even though the app was already drained, so the next Send returns nil. The router
-// still refuses that event and counts it in AfterDrain, but the caller is never told.
+// TestCvFailedRedrainKeepsTheInputEnded: after an app's drain has completed, a second Drain whose context has already
+// passed returns DeadlineExceeded and leaves the app's input closed: Send returns ErrDrained to its caller and nothing
+// reaches the router. The failed Drain queued nothing; the first Drain already queued the quiet item, so
+// releaseDraining leaves the app draining.
 // Stream "in" ([k string]); rule R keyed by k. Steps: a@1 s; Drain (completes); Drain under a passed deadline →
 // DeadlineExceeded; then Send a@2 s → ErrDrained; Stats: AfterDrain [0] (nothing reached the router).
 func TestCvFailedRedrainKeepsTheInputEnded(t *testing.T) {

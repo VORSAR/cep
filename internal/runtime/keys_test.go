@@ -12,17 +12,17 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestKeyErrorsAndZeroKeys (design v2 §4.3, §7): a null or NaN key is a per-rule key error, never offered; −0.0 and
-// +0.0 reach one instance on one shard.
+// TestKeyErrorsAndZeroKeys: a null or NaN key is a per-rule key error, never offered; −0.0 and +0.0 reach one instance
+// on one shard.
 //
 // Stream "in" (Delay 0; schema [f optional float, s string]). Rules f0..f3 keyed by f (TFloat), TTL 1 h; rule "s"
 // keyed by s, TTL 1 h. Shards 3: a router that hashed the raw −0.0 and +0.0 would put them on shards 0 and 1 for each
 // of the four float rules, so the one-birth check catches it. At a power-of-two shard count up to 128, FNV-1a keeps the
 // two zeros on one shard and the check could not.
 // Events: 1 s f = −0.0; 2 s f = null; 3 s f = NaN; 4 s f = +0.0; 5 s f = 1.5; all s = "a". Drain (5.001 s).
-// The NaN event is refused by Send itself (fix round, 2026-11-05: NaN and infinities are never values, S3.1-2's D2),
-// so it takes no Seq: the others are #1 @1 s, #2 @2 s, #3 @4 s, #4 @5 s.
-// Expected: each f rule: key 0 (stored +0.0, break-it K1) released [s0#1 @1 s, s0#3 @4 s] with ONE birth; key 1.5
+// The NaN event is refused by Send itself (NaN and infinities are never values), so it takes no Seq: the others are
+// #1 @1 s, #2 @2 s, #3 @4 s, #4 @5 s.
+// Expected: each f rule: key 0 (stored +0.0) released [s0#1 @1 s, s0#3 @4 s] with ONE birth; key 1.5
 // [s0#4 @5 s]; nothing else; KeyErrors 1 (null). Rule s: key a gets all four; KeyErrors 0.
 func TestKeyErrorsAndZeroKeys(t *testing.T) {
 	ctx := rtCeiling(t)
@@ -87,7 +87,7 @@ func TestKeyErrorsAndZeroKeys(t *testing.T) {
 	}
 }
 
-// TestKeylessRuleOneInstance (design v2 §2, §4.3): a key-less rule (KeyAttr nil, KeyType TString, TTL 0) runs as one
+// TestKeylessRuleOneInstance: a key-less rule (KeyAttrs nil, KeyTypes [TString], TTL 0) runs as one
 // instance under the pseudo-key "", on one shard, never purged. Shards 4. Stream "in" (Delay 0; schema [v int]).
 // Events at 1, 2, 3, 4, 5 s and 10000 s (a gap no TTL would survive), v = their index. Drain (10000.001 s).
 // Expected: key "" released all six, s0#1..#6, in order; one birth; Purged 0; no other key.
@@ -120,13 +120,13 @@ func TestKeylessRuleOneInstance(t *testing.T) {
 	}
 }
 
-// TestPanicResetsTheKey (owner F10; design v2 §1b, §4): a body that panics on one key is counted, that key is reset,
-// and other keys and rules are unaffected IN THE SAME WALK.
+// TestPanicResetsTheKey: a body that panics on one key is counted, that key is reset, and other keys and rules are
+// unaffected IN THE SAME WALK.
 //
 // Stream "in" (Delay 10 s, so nothing releases before the drain; schema [k string]). Rules p and q keyed by k, TTL 1 h;
 // p's body records, then panics when the key is "boom"; q records. Events: ok1 @1 s, boom @2 s, ok2 @3 s, boom @4 s,
 // ok3 @5 s. Drain (5.001 s) walks once per rule: p releases ok1, boom@2 (panic: boom reset), ok2, boom@4 (a fresh
-// state: a second birth; panic again), ok3 — all in that one walk (F1).
+// state: a second birth; panic again), ok3 — all in that one walk.
 // Expected: p/ok1 [s0#1], p/ok2 [s0#3], p/ok3 [s0#5], p/boom [s0#2, s0#4] with two births; q gets every event
 // under its key; Stats: p Panics 2, Purged 0; q Panics 0.
 func TestPanicResetsTheKey(t *testing.T) {

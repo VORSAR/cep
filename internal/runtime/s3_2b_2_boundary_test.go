@@ -35,8 +35,8 @@ func bdEv(k string, o event.Value, ts, attrTs int64) event.Event {
 
 var bdNoObj = event.Value{Kind: event.TObject, Null: true}
 
-// TestSendRefusesWhatARecordingCannotCopy (owner D1 of S3.2b-2's design, ≠ R; review F1; MUST 14): Send refuses, with
-// an error to its caller, every value a recording cannot copy exactly — and accepts the same event made exact.
+// TestSendRefusesWhatARecordingCannotCopy: Send refuses, with an error to its caller, every value a recording cannot
+// copy exactly — and accepts the same event made exact.
 func TestSendRefusesWhatARecordingCannotCopy(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -61,8 +61,8 @@ func TestSendRefusesWhatARecordingCannotCopy(t *testing.T) {
 	}
 }
 
-// TestTableWriteRefusesWhatARecordingCannotCopy (owner D1; review F6): a table write is recorded too, so the same
-// refusals hold for its rows; an object given as bytes is refused — the Go API takes an object as its JSON text.
+// TestTableWriteRefusesWhatARecordingCannotCopy: a table write is recorded too, so the same refusals hold for its rows;
+// an object given as bytes is refused — the Go API takes an object as its JSON text.
 func TestTableWriteRefusesWhatARecordingCannotCopy(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -81,10 +81,10 @@ func TestTableWriteRefusesWhatARecordingCannotCopy(t *testing.T) {
 	}
 }
 
-// TestSendPayloadLimitsAndTargets (design s3-2b-2 §6; review F4, F18): a payload nested deeper than the recording
-// format reads back (9,999 levels: the envelope adds one) or longer than a log line less the envelope is rejected —
-// counted, not an error — whether or not the app records, so detection never depends on the recording setting; a
-// derived or unknown stream is an error; after the drain SendPayload is ErrDrained.
+// TestSendPayloadLimitsAndTargets: a payload nested deeper than the recording format reads back (9,999 levels: the
+// envelope adds one) or longer than a log line less the envelope is rejected — counted, not an error — whether or not
+// the app records, so detection never depends on the recording setting; a derived or unknown stream is an error; after
+// the drain SendPayload is ErrDrained.
 func TestSendPayloadLimitsAndTargets(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)

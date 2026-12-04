@@ -42,8 +42,8 @@ func twApp(t *testing.T, n int, sink runtime.Sink) runtime.App {
 }
 
 // TestOutboxHighIsOneAdvancesEmissions (ADR-0006 §5: the tripwire fails a single Advance emitting more than the
-// ceiling; S3.2b's exit 6; design s3-2b-2 §8): RuleStats.OutboxHigh is the most outputs one rule emitted from one
-// message — 65,537 from one event, one over the default ceiling — not their sum over messages.
+// ceiling): RuleStats.OutboxHigh is the most outputs one rule emitted from one message — 65,537 from one event, one
+// over the default ceiling — not their sum over messages.
 func TestOutboxHighIsOneAdvancesEmissions(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -58,9 +58,9 @@ func TestOutboxHighIsOneAdvancesEmissions(t *testing.T) {
 	}
 }
 
-// TestSinkHighIsTheLongestQueue (design s3-2b-2 §8; review F10: sink-depth needs a source): Stats.SinkHigh is the
-// longest a binding's queue has been — a held sink lets it fill to its capacity, and twice as many outputs as the
-// capacity still leave it at the capacity.
+// TestSinkHighIsTheLongestQueue: Stats.SinkHigh, the source of the sink-depth measure, is the longest a binding's queue
+// has been — a held sink lets it fill to its capacity, and twice as many outputs as the capacity still leave it at the
+// capacity.
 func TestSinkHighIsTheLongestQueue(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -70,7 +70,7 @@ func TestSinkHighIsTheLongestQueue(t *testing.T) {
 		holdFirst()
 		return nil
 	}))
-	// The key-less rule releases an event once the clock is past it (S3.2a-1's D1): the second event releases the first.
+	// The key-less rule releases an event once the clock is past it: the second event releases the first.
 	rtSend(t, ctx, r, 0, rtEv(0, rtAt(1), rtStr("a")))
 	rtSend(t, ctx, r, 0, rtEv(0, rtAt(2), rtStr("a")))
 	rtWait(t, ctx, entered, "the held sink's first call")

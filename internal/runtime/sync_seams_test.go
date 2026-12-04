@@ -7,9 +7,9 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// TestSyncWalksBeforeOffers: the seam QA's live test pins (design s3-2b-1 v2 §3, §5's teeth), through Sync: rule A
-// (on arrival, TTL 1 min, delay 0) sees a@0; a@2 min's advance passes a's TTL due, so the first walk purges a before
-// the offer and a@2 min starts a fresh instance.
+// TestSyncWalksBeforeOffers: through Sync, the shard step walks before it offers an event, as it does live: rule A (on
+// arrival, TTL 1 min, delay 0) sees a@0; a@2 min's advance passes a's TTL due, so the first walk purges a before the
+// offer and a@2 min starts a fresh instance.
 func TestSyncWalksBeforeOffers(t *testing.T) {
 	t.Parallel()
 	log, births := newRTLog(), newRTLog()
@@ -29,8 +29,8 @@ func TestSyncWalksBeforeOffers(t *testing.T) {
 	}
 }
 
-// TestSyncClampsTheStamp: a direct Sync caller's arrival stamps are made monotone, as the router's are (design
-// s3-2b-1 v2 §4, review F7): an event stamped before the last arrival is taken at the last arrival.
+// TestSyncClampsTheStamp: a direct Sync caller's arrival stamps are made monotone, as the router's are: an event
+// stamped before the last arrival is taken at the last arrival.
 func TestSyncClampsTheStamp(t *testing.T) {
 	t.Parallel()
 	app := syncApp(t, 0, 60*rtSec, newRTLog(), newRTLog())

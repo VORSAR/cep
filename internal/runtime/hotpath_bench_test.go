@@ -1,9 +1,9 @@
 package runtime
 
-// The hot path's performance nets (S1.1c-6 design §4.3, "Performance"; owner decision 1 of the plan check,
-// 2026-11-15): the path benchmarks the comparer (gate/bench/compare.py) runs at each hot-path split commit, and
-// routeKey's leaf benchmark. Their names and their worlds are never edited after this commit (design §6, commit 3);
-// each reaches only its own path. Prefix: hp.
+// The hot path's performance nets: the path benchmarks gate/bench/compare.py runs in a test binary built before a
+// change and one built after, and routeKey's leaf benchmark. Their names and their worlds stay fixed: compare.py
+// matches the two binaries' benchmarks by name, so a renamed benchmark or a changed world leaves nothing to compare.
+// Each reaches only its own path. Prefix: hp.
 //
 // The world: stream s (k string, ts timestamp, event time) and cgApp's derived stream out; one on-arrival rule keyed
 // by k (KeyAttrs [[0]], TTL 60 s) whose body emits nothing (emitting: one output per event, to out's one sink); five
@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	hpTTL  = 60_000 // the rule's TTL, ms: longer than any benchmark's span of event time, so no key is purged
+	hpTTL  = 60_000 // the rule's TTL, ms: each key sees an event every 5 ms, which re-arms its TTL, so no key is purged
 	hpKeys = 5      // resident keys
 	hpWarm = 2_000  // warm events, before the timer starts
 )
@@ -50,7 +50,8 @@ func (b *hpEcho) OnEvent(_ *partition.Instance, e event.Event) {
 	b.emit(event.Event{StreamID: 1, Ts: e.Ts, Values: e.Values})
 }
 
-// hpApp is cgApp with its rule keyed by k (TTL 60 s) and body new as its body; sink is bound to out.
+// hpApp is cgApp with its rule keyed by k (TTL 60 s); emitting picks hpEcho as its body, otherwise hpQuiet; sink is
+// bound to out.
 func hpApp(tb testing.TB, emitting bool, sink Sink) App {
 	tb.Helper()
 	app := cgApp(tb, sink)

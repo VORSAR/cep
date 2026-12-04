@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// TestNoSleepOrPollingInRuntime (design s3-3-1 §2.5 MUST NOT; QA's T8): the package's non-test files use no
-// time.Sleep, time.After, time.Tick or time.AfterFunc anywhere, under whatever name they import "time" (a dot import
-// is refused); tick() may use time.NewTicker. go/parser over the sources.
+// TestNoSleepOrPollingInRuntime: the package's non-test files use no time.Sleep, time.After, time.Tick or
+// time.AfterFunc anywhere, under whatever name they import "time" (a dot import is refused); tick() may use
+// time.NewTicker. go/parser over the sources.
 func TestNoSleepOrPollingInRuntime(t *testing.T) {
 	t.Parallel()
 	entries, err := os.ReadDir(".")

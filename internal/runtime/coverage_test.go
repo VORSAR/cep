@@ -1,6 +1,6 @@
 package runtime_test
 
-// Coverage of behaviour already in design v2 and the build (the gate's ≥ 90 % row for internal/runtime): the
+// Coverage of built behaviour the other tests leave uncovered (the gate's ≥ 90 % row for internal/runtime): the
 // replay-only ingest paths, key hashing per key type, the internal ticker, the callers' context and Close paths, and
 // Start's remaining refusals. Each test asserts a hand-derived outcome. Helpers are prefixed cv.
 
@@ -22,8 +22,7 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-// TestCvIngestVirtualAndEnd: the shared ingest step in playback's fixture mode (design v2 §1; S3.2a-1 design v2
-// §5.3), driven directly. Streams A (Delay 5 s) and B (Delay 10 s), start 0, no tables (nil set), virtual.
+// TestCvIngestVirtualAndEnd: the shared ingest step in playback's fixture mode, driven directly. Streams A (Delay 5 s) and B (Delay 10 s), start 0, no tables (nil set), virtual.
 //   - A@100 s: Seq 1, not late. Own advance: A's admission 95 s → [A 95 s]. Virtual floor at 100 s: A − 5 = 95 s (no
 //     rise), B − 10 = 90 s → [B 90 s]. Advances [A 95 s, B 90 s]. Tables: a non-nil snapshot.
 //   - A@80 s: Seq 2, stream-late (80 < 95): no advances.
@@ -84,7 +83,7 @@ func cvKey(v event.Value) string {
 	return "s" + v.Str
 }
 
-// TestCvKeyTypesIndependentOfShards (design v2 §4.3, §7): for each scalar key type, the same events give the same
+// TestCvKeyTypesIndependentOfShards: for each scalar key type, the same events give the same
 // per-key releases with 1 and with 4 shards, and float −0.0 and +0.0 are one key. Stream "in" (Delay 0; [key T]);
 // rule R keyed by key (KeyType T), TTL 1 h. Six events at 1..6 s with keys k[i mod 3]; Drain releases all.
 // Expected per type (Seq = i + 1, ts = i + 1 s): k0 gets #1, #4; k1 #2, #5; k2 #3, #6 — except float, whose k0 = −0.0
@@ -148,7 +147,7 @@ func TestCvKeyTypesIndependentOfShards(t *testing.T) {
 	}
 }
 
-// TestCvInternalTicker (design v2 §2 Config.TickEvery, §3, §4): with TickEvery set, a quiet stream's floor moves
+// TestCvInternalTicker (Config.TickEvery): with TickEvery set, a quiet stream's floor moves
 // through the runtime's own ticker. Stream q (Delay 0, IdleAfter 5 s; [k string]); rule Q keyed by k, TTL 1 h,
 // schedules Completion at ts + 1 s and emits "tm@<s>" on a fire. Now reads a value the test sets.
 //   - Now = T0; Send b@0 s; Stats (an intake barrier: b's arrival is stamped T0 when the router dequeues it).
@@ -203,7 +202,7 @@ func TestCvInternalTicker(t *testing.T) {
 	}
 }
 
-// TestCvDefaults (design v2 §2: Shards 0 is GOMAXPROCS; Now nil is the wall clock). Shards 0 and Now nil; one event
+// TestCvDefaults (Shards 0 is GOMAXPROCS; Now nil is the wall clock). Shards 0 and Now nil; one event
 // a@1 s and a Drain release it (the wall clock only stamps its arrival: nothing here reads it). Expected: MailboxHigh
 // and SaturatedParks have GOMAXPROCS entries; R released a once.
 func TestCvDefaults(t *testing.T) {
@@ -234,7 +233,7 @@ func TestCvDefaults(t *testing.T) {
 	}
 }
 
-// TestCvStreamLateAndRedrain (design v2 §4.2, §5): a stream-late event is counted and offered to nothing; a second
+// TestCvStreamLateAndRedrain: a stream-late event is counted and offered to nothing; a second
 // Drain of a drained app returns ErrDrained. Stream "in" (Delay 5 s; [k string]); rule R keyed by k. a@20 s (admission
 // 15 s), a@10 s (10 < 15: stream-late), a@16 s (≥ 15: admitted); Drain (20.001 s). Expected: R/a released in
 // event-time order s0#3 @16 s, then s0#1 @20 s, and never the late s0#2; StreamLate [1]; a second Drain returns
@@ -258,14 +257,13 @@ func TestCvStreamLateAndRedrain(t *testing.T) {
 	if n := rtStats(t, ctx, r).Streams[0][0].Late; n != 1 {
 		t.Errorf("stream_late %d, want 1", n)
 	}
-	// A second Drain waits for the same flush and returns its result (owner, 2026-11-05, the break-it's question; it
-	// returned ErrDrained before).
+	// A second Drain waits for the same flush and returns its result.
 	if res, err := r.Drain(ctx, 0); err != nil || res.Pending != 0 {
 		t.Errorf("a second Drain: (%+v, %v), want ({Pending:0}, nil): the first drain's result", res, err)
 	}
 }
 
-// TestCvStartRefusesMore (design v2 §2): the refusals TestStartValidation does not reach. Base: "in" ([k string]),
+// TestCvStartRefusesMore: the refusals TestStartValidation does not reach. Base: "in" ([k string]),
 // rule R keyed by k, TTL 1 h. Refused: Schemas shorter than Streams; a rule with no inputs; a key type of TObject;
 // a NewBody that returns a nil body (partition refuses it when a shard builds the rule).
 func TestCvStartRefusesMore(t *testing.T) {
@@ -299,8 +297,8 @@ func TestCvStartRefusesMore(t *testing.T) {
 	}
 }
 
-// TestCvCallerContextsAndClose (design v2 §3: a caller waits on the intake send, then on its reply, each under
-// select { …, stopped, ctx.Done }; §6: Close returns ctx's error while a Sink has not returned).
+// TestCvCallerContextsAndClose (a caller waits on the intake send, then on its reply, each under
+// select { …, stopped, ctx.Done }; Close returns ctx's error while a Sink has not returned).
 //
 // App 0: "in" (Delay 0; [k string]), derived "out" ([n int]); rule R keyed by k emits 3 outputs per release. App 1:
 // "in1" ([k string]); rule R1 keyed by k. Config: Shards 2, Intake 2, SinkQueue 1. The sink is armed to hold.

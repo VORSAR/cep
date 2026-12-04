@@ -1,6 +1,6 @@
 package runtime
 
-// QA break-it of S3.3-2 on the in-flight gate (design s3-3-2 §9.1). Prefix: bk.
+// The in-flight gate under hostile timings. Prefix: bk.
 
 import (
 	"context"

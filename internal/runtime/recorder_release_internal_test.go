@@ -1,10 +1,10 @@
 package runtime
 
-// A removed app's recording queue and starting rows are released at Remove (owner, 2026-11-25, PR 2's review PR2A-3
-// and PR2Q-10): the queue, sized at Add for the starting rows and kept for the app's life, is dropped by the recorder
-// goroutine on its way out, and Remove returns only after it has; the rows the router kept for the activation step
-// are dropped in its remove step. The recording's counts stay, so Stats still answers for the removed app. And the
-// tables' rows (owner, 2026-11-27, PR3A-2): the remove step empties the app's tables and keeps their declarations.
+// A removed app's recording queue and starting rows are released at Remove: the queue, sized at Add for the starting
+// rows and kept for the app's life, is dropped by the recorder goroutine on its way out, and Remove returns only after
+// it has; the rows the router kept for the activation step are dropped in its remove step. The recording's counts stay,
+// so Stats still answers for the removed app. And the tables' rows: the remove step empties the app's tables and keeps
+// their declarations.
 
 import (
 	"context"
@@ -107,7 +107,7 @@ func TestARemovedAppsStartingRowsAreReleased(t *testing.T) {
 // A recorded app removed before it was activated: no recorder goroutine ever ran, so the router's remove step closes
 // no stop and Remove waits on nothing; it returns, the remove step itself has released the queue and the rows, and
 // Stats answers for the app with the recording not failed and nothing recorded (the queued header is never written:
-// design s3-3-1 §2.4, MUST 8).
+// a never-activated app records nothing).
 func TestRemovingANeverActivatedRecordedAppReturnsAndStatsAnswers(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)

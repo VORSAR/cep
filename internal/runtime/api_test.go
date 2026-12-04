@@ -28,7 +28,7 @@ func rtHasBody(log *rtLog) func(runtime.Emit) partition.Body {
 	}})
 }
 
-// TestTableWriteInIntakeOrder (owner F14; design v2 §2, §4): a TableWrite is an intake item, applied by the router in
+// TestTableWriteInIntakeOrder: a TableWrite is an intake item, applied by the router in
 // intake order, so an event sent before it reads the old table and one sent after reads the new, with no barrier.
 // Table T(x string) keyed x; stream "in" (Delay 0; [k string]); rule R keyed by k records has=<"p" in T> from the
 // event's own Tables. Sequence: a@1 s, put p, b@2 s, delete p, c@3 s, Drain. Expected: R/a [has=false], R/b
@@ -72,7 +72,7 @@ func TestTableWriteInIntakeOrder(t *testing.T) {
 	}
 }
 
-// TestSendValidation (design v2 §2, F9): Send checks in the caller's goroutine and returns an error, never panicking
+// TestSendValidation: Send checks in the caller's goroutine and returns an error, never panicking
 // the router. Stream "in" (Delay 0; [k string, n int]), derived "out" ([k string]); rule R keyed by k. Refused: app 7
 // (out of range); stream 1 (derived); stream 5 (out of range); one value (want 2); n given as a string. Then a valid
 // a@1 s and Drain: the runtime is alive, and R released only a (s0#1: the refused Sends took no Seq).
@@ -107,7 +107,7 @@ func TestSendValidation(t *testing.T) {
 	}
 }
 
-// TestSinkPanicCounted (design v2 §3, F8; §6, F12): a flusher recovers its sink's panic, counts it as a sink error,
+// TestSinkPanicCounted: a flusher recovers its sink's panic, counts it as a sink error,
 // and continues. Stream "in" (Delay 0; [k string]), derived "out" ([n int]); rule R keyed by k emits one output per
 // release, n = its Seq. Events 1..4 s; Drain releases all four. The sink panics on n = 1 and 3, returns an error on
 // n = 4, and accepts n = 2. Expected after Drain: the sink was called for 1, 2, 3, 4 in order; SinkErrors 3.
@@ -146,10 +146,10 @@ func TestSinkPanicCounted(t *testing.T) {
 	}
 }
 
-// TestCloseStopsEverything (design v2 §2, §6; F7, F17). The goroutine count is taken before Start; a runtime with 4
+// TestCloseStopsEverything: the goroutine count is taken before Start; a runtime with 4
 // shards, a sink, and TickEvery 1 h (the ticker goroutine exists, never fires) gets a@1 s and a@2 s (a's release
 // schedules Completion at ts + 1 h, emitted on fire). Close returns nil; the count is then polled (runtime.Gosched, no
-// sleep) until it is back to the baseline or the ceiling passes (F17). After Close every method returns ErrClosed,
+// sleep) until it is back to the baseline or the ceiling passes. After Close every method returns ErrClosed,
 // and a second Close returns nil. No timer output ever reached the sink (Close fires nothing). Not parallel: it
 // counts the process's goroutines.
 func TestCloseStopsEverything(t *testing.T) {
@@ -209,7 +209,7 @@ func TestCloseStopsEverything(t *testing.T) {
 	}
 }
 
-// TestStartValidation (design v2 §2, F9, F21; QA Q4): Start refuses each bad app with an error (never a panic) and
+// TestStartValidation: Start refuses each bad app with an error (never a panic) and
 // starts a valid one. The base app: "in" (Delay 0; [k string, n int]), derived "out" ([k string]); rule R reads in,
 // keyed by k (attr 0, TString), TTL 1 h, a body; a sink on out.
 func TestStartValidation(t *testing.T) {

@@ -10,12 +10,12 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestAdmissionOnlyMessageReachesEveryShard: owner D1 of S3.2b-1, the half the combined review found untested (C1):
-// when an event moves its stream's admission watermark but not its contribution (an idle floor already above it),
-// every shard still gets a message, so an on-arrival rule's due keys purge on every shard, not only the event's.
-// Live, 4 shards; S (delay 0, idle after 1 min); rule A on arrival, keyed by k, TTL 1 min. 16 keys arrive at 0; a
-// tick at 1 h lifts S's floor (contribution) to 1 h; then z@10 min raises S's admission to 10 min — past every key's
-// TTL due (1 min) — with no advance. All 16 keys purge.
+// TestAdmissionOnlyMessageReachesEveryShard: an on-arrival rule forgets a key by its own stream's admission; when an
+// event moves its stream's admission watermark but not its contribution (an idle floor already above it), every shard
+// still gets a message, so an on-arrival rule's due keys purge on every shard, not only the event's. Live, 4 shards; S
+// (delay 0, idle after 1 min); rule A on arrival, keyed by k, TTL 1 min. 16 keys arrive at 0; a tick at 1 h lifts S's
+// floor (contribution) to 1 h; then z@10 min raises S's admission to 10 min — past every key's TTL due (1 min) — with
+// no advance. All 16 keys purge.
 func TestAdmissionOnlyMessageReachesEveryShard(t *testing.T) {
 	t.Parallel()
 	k := rtA("k", event.TString)

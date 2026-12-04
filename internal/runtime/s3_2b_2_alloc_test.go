@@ -8,12 +8,11 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestHandoffAllocationBudget is the live hand-off's measured per-event budget, a tripwire (S3.2b's Q4; design
-// s3-2b-2 §8; ADR-0010 §1 as annotated 2026-11-06): events of five resident keys, built before the count, sent
-// through the live router to a rule that emits nothing. Measured 2026-11-06: 3.00 allocations per event on one shard
-// (the router's copy of a message's views, about 2; the pending FIFO's growth, about 1) and 8.1 on four (an event's
-// clock advance reaches every shard). The zero-allocation budget holds on the one-thread replay path (allocgate's
-// other tests); this pins the live path so a regression is seen.
+// TestHandoffAllocationBudget is the live hand-off's measured per-event budget, a tripwire (ADR-0010 §1, as annotated):
+// events of five resident keys, built before the count, sent through the live router to a rule that emits nothing.
+// Measured: 3.00 allocations per event on one shard (the router's copy of a message's views, about 2; the pending
+// FIFO's growth, about 1) and 8.1 on four (an event's clock advance reaches every shard). The zero-allocation budget
+// holds on the one-thread replay path (allocgate's other tests); this pins the live path so a regression is seen.
 func TestHandoffAllocationBudget(t *testing.T) {
 	ctx := rtCeiling(t)
 	for _, c := range []struct {
