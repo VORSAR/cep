@@ -176,6 +176,7 @@
 | 2026-12-04 | [the rest of the wall-time work](#owner-decisions-2026-12-04--the-rest-of-the-wall-time-work) |
 | 2026-12-04 | [S1.1c-13's plan check](#owner-decisions-2026-12-04--s11c-13s-plan-check) |
 | 2026-12-04 | [S1.1c-13's W0 table](#owner-decisions-2026-12-04--s11c-13s-w0-table) |
+| 2026-12-04 | [S1.1c-13's W0 table, the second batch](#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch) |
 
 ## The decisions
 
@@ -2126,3 +2127,22 @@ While the classification table was being built (W0), its lanes found three scope
    - Rejected: the expect-block tests kept in the root; moving them without those checks.
 3. **Every history id in a test comment is fixed in this sprint** (as recommended), lane by lane, beyond the survey's 169 (this widens [the plan check's answer 6](#owner-decisions-2026-12-04--s11c-13s-plan-check)). Comment-only edits are outside both rename proofs' comparison, so review checks them; a scan at the combine lists any left.
    - Rejected: a gate check banning history ids in test comments; the survey's 169 only.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's W0 table, the second batch
+
+The table's lanes, its open-row and cross-lane passes and [the design note](s1-1c-13-design.md) left seven points for the owner. Asked as multiple-choice questions, the recommendation first. Seven answers, all as recommended.
+
+1. **The rename map's `edits` may change an integer `min_wants`,** so a pytests row's exact floor moves in the same commit as the merge or move that changes its module count and every commit stays green (the design note's settlement 8).
+   - Rejected: adjacent coordinator commits with one red at the exact-floor test between.
+2. **`TestRatePurgeStartsFreshAnchor` moves to `internal/plan`'s `body_test.go`, beside its sibling,** and plan's tests may import `internal/clock` (`tools/importcheck/rules.json`'s `test_imports`; one line, like [the plan check's answer 9](#owner-decisions-2026-12-04--s11c-13s-plan-check)).
+   - Rejected: moving it to `internal/runtime`, whose code it does not call; keeping it in playback.
+3. **History ids in test failure messages and table labels are fixed in this sprint,** as string-only edits in their own commits, proven by the rename map's `literals` entries, lane by lane.
+   - Rejected: leaving them until S1.1c-15.
+4. **If the commit plan puts PR 3 past 85 commits, it is cut in two before its wave** — PR 3a (validate, plan, partition, clock, expr, table, text, model, metrics) and PR 3b (parser, event, conformance, the tools), stacked — and the owner is told.
+   - Rejected: asking before the cut.
+5. **The weaker of the two race tests is removed: the internal `TestActivateRacingRemoveOfAnInactiveApp`,** with its K2-del proof; `TestBreakitActivateRacesRemove`, which holds all its checks and three more, is kept and renamed. The survey's carried-G2-111 had the two the other way round.
+   - Rejected: keeping both.
+6. **The comment-only commit on `docs/language/checks/test_semantics.py` is kept;** it lands with the Python pull request and shows in its LAW Δ block.
+   - Rejected: leaving `docs/language/**` untouched this sprint.
+7. **The proofs wrapper's tests from `gate/runner/tests` and `gate/coverage/tests` land in one `gate/proofs/tests/test_row.py`,** beside `gate/proofs/row.py`, with the clashing names renamed; the pytests rows' floors end at `pytests` 38, `pytests-runner` 78 and `pytests-bench` 31.
+   - Rejected: the runner's tests kept as `test_proofs_row.py`; two modules in `gate/proofs/tests/`.

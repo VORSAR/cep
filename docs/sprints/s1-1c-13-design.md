@@ -11,7 +11,7 @@
 5. **A moved test does not take testdata with it** (half A's A3): such a move is refused, and the table holds none; if one is needed later, `files` may move byte-equal files between `testdata/` folders.
 6. **An assertion a body change adds is proven red after only** (half A's A7): the self-run check of `internal/runtime/breakit_test.go:89` adds an assertion, so its plant (the stale `-test.run` literal) is red against the changed test; there is no "before" to be red against. §5.4 accepts a `changed` entry's plant for an added assertion on that condition alone.
 7. **The ledger's every-commit proof splits across CI jobs** (B-7): `testledger.py --prove --commits i:j`, so one pull request's commits are proven in parallel jobs.
-8. **The pytests rows' floors as modules merge and move** (B-6) go to the owner at G1, with two options: the map's `edits` may change an integer `min_wants`, so every commit stays green (recommended); or adjacent coordinator commits, with one red at the exact-floor test between.
+8. **The pytests rows' floors move in the same commit as the merge or move that changes them** (B-6; [owner, 2026-12-04](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch), answer 1): the map's `edits` may change an integer `min_wants` (both loaders; a fixture each for an integer edit and for a non-integer value refused), so every commit stays green. The final floors: `pytests` 38, `pytests-runner` 78, `pytests-bench` 31 (answer 7).
 9. **The `testnames` row's `min_wants` at T0** is at most 1, since the verdict applies it at every tier and T0 sees only the staged files (`gate/runner/verdict.py:64`).
 
 ## 1. The map, version 2
