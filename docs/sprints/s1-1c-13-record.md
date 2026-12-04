@@ -28,6 +28,8 @@ The full plan is [s1-1c-13-plan-check.md](s1-1c-13-plan-check.md) (v2), drafted 
 
 **Design re-review and the sprint's size — the owner, 2026-12-04** ([decisions](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size); four answers, all as recommended): one sprint, with TG split into TG-a and TG-b and TP into TP and TL; every body change carries a plant; `executor.py` and `test_semantics.py` lose their history ids; the merged comments branch is deleted.
 
+**G1 questions, the first batch — the owner, 2026-12-04** ([decisions](decisions.md#owner-decisions-2026-12-04--s11c-13s-g1-questions-the-first-batch); eight answers, seven as recommended): every kept assertion beside changed code planted; **G3-164 rewritten with 23 plants (≠ R)**; the dry run a sample plus negative rows, its branches pushed; naming rules 11–14 and the level rule approved; five name forms and 124 topics; the four W1 test modules renamed; about 50 data-named constants renamed.
+
 **Outside the sprint, the same day:** the 15 `golangci-lint` entries of `tools/allowlists/vulns.json` (expiry 2026-12-14) are not renewed now; upstream's latest release is still v2.15.0.
 
 **At G0 — 2026-12-04:** the marker commit 579511a3; main's CI green on #81's merge 6072b817 (the owner's report).

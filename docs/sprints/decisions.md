@@ -182,6 +182,7 @@
 | 2026-12-04 | [S1.1c-13's early W1](#owner-decisions-2026-12-04--s11c-13s-early-w1) |
 | 2026-12-04 | [S1.1c-13's W3 floors and the wider early W1](#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1) |
 | 2026-12-04 | [S1.1c-13's design re-review and the sprint's size](#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size) |
+| 2026-12-04 | [S1.1c-13's G1 questions, the first batch](#owner-decisions-2026-12-04--s11c-13s-g1-questions-the-first-batch) |
 
 ## The decisions
 
@@ -2209,3 +2210,24 @@ After the blind re-reviews of [the design note](s1-1c-13-design.md) v2 (architec
 *Agent count, the owner, 2026-12-04 (later the same day): "go parallel up to 15 agents" — up to 15 agents at once for S1.1c-13, replacing the six-agent allowance; ground rule 17's other parts (a fresh agent per job, one owner per file) stand.*
 
 *TP's first steps start before G1, the owner, 2026-12-04 (asked as a multiple-choice question, answered as recommended): the shared map fixtures and the v2 map loaders (Go and Python), test-first; the other W1 lanes wait for G1. Rejected: also starting TG-a and TR; waiting for G1.*
+
+### Owner decisions, 2026-12-04 — S1.1c-13's G1 questions, the first batch
+
+With [the design note](s1-1c-13-design.md) v3 complete and its blind re-reviews running. Asked as multiple-choice questions, the recommendation first. Eight answers, seven as recommended.
+
+1. **Every assertion kept beside changed non-assertion code carries its own plant,** red before and after, so no kept assertion is weakened unseen.
+   - Rejected: planting only the assertions a changed variable feeds (effects through the engine, a fake or a channel leave no variable link).
+2. **G3-164 is done: the 23 `bkFault`/`bkClean` calls become a table, proven with 23 plants (≠ R).**
+   - Rejected: keeping the 23 calls as they are (recommended).
+3. **The dry run proves a sample — one row per kind and package — plus one negative row per kind that must go red;** every real commit is still proven by the ledger in CI before it merges. This replaces the plan check's "every planned row" (D14).
+   - Rejected: every planned row.
+4. **The dry-run scratch branches may be pushed to GitHub,** so CI runs the ledger on them; they are never merged and are deleted afterwards.
+   - Rejected: a local-only dry run.
+5. **The test naming rules 11–14 (`docs/development/naming.md`) and the level rule (`docs/development/testing.md`, "Where a test lives") are approved as written.**
+   - Rejected: holding G1 for comments.
+6. **The file-name check gains five name forms** (Python `test_<module>_<topic>.py`, `test_<sub>_<mod>.py`, `test_support[_<topic>].py`, a driver named for its registry row, Go `helpers_internal_test.go` and `example_test.go`), **with a word index of 124 topics.**
+   - Rejected: no new forms and 183 words.
+7. **The four W1 test modules that fail the file-name rule are renamed now,** each for its module and a listed topic.
+   - Rejected: listing their words as topics.
+8. **About 50 constants named for ids used as data are renamed for what they hold.**
+   - Rejected: narrowing the word list.
