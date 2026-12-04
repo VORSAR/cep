@@ -13,7 +13,7 @@ import (
 // one) by the nine types (the eight named and an out-of-range one), 81 pairs, each with its value and its error
 // text. Each expected row is written by hand from value's doc comment: a null is t's null whatever t is; a literal
 // of t's own type copies the one payload field t reads (a string as is, untrimmed); an int literal for a float
-// widens; a string for an object is its trimmed JSON text in the boundary's stored form (owner, 2026-11-10); every
+// widens; a string for an object is its trimmed JSON text in the boundary's stored form; every
 // other pair is the zero value and "a literal of kind <kind> is not of type <type>". The base literal sets every payload field to
 // a distinct non-zero value, so each value row shows which field it read.
 func TestValueEveryKindAndType(t *testing.T) {

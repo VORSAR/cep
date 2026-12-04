@@ -1,9 +1,8 @@
 package plan_test
 
-// Design note docs/sprints/s3-3-2-design.md v2, §4: plan.Build carries every rule's expect blocks as values on the
-// App — tables, lists, then attributes by index, the int-to-float widening, typed nulls, the text_invisibles slot,
-// Ts, every position. (TestFromPlanCarriesNoBlocks is in internal/playback: this package's tests may not import
-// internal/runtime.) Prefix: pe.
+// plan.Build carries every rule's expect blocks as values on the App — tables, lists, then attributes by index, the
+// int-to-float widening, typed nulls, the text_invisibles slot, Ts, every position. (TestFromPlanCarriesNoBlocks is
+// in internal/playback: this package's tests may not import internal/runtime.) Helpers here are prefixed pe.
 
 import (
 	"reflect"
@@ -148,7 +147,7 @@ func peWant(msg string) string {
 }
 
 // TestBuildNamesABlocksFirstFault: a block with two faults (a model the validator never saw) is refused for the one
-// met first in the block's order (design s3-3-2 §4, S1.1c-6 Q.2): every given in written order (a table's name, then
+// met first in the block's order: every given in written order (a table's name, then
 // its rows; a stream's name, its time attribute, then its records), then the then's target, then its records, each
 // record's fields in written order, then a given stream record's time value. One row per adjacent pair of that
 // order, each wanting the earlier fault.
@@ -193,7 +192,7 @@ func TestBuildRefusesAThenOffTheRuleTarget(t *testing.T) {
 	}
 }
 
-// TestBuildFillsInvisiblesAndChecksTimeOnlyForAStream: values (design s3-3-2 §4) — the text_invisibles slot is false
+// TestBuildFillsInvisiblesAndChecksTimeOnlyForAStream: values — the text_invisibles slot is false
 // in a given stream's event (the ingest step computes it) but a table's text_invisibles column omitted from a row
 // is null like any other; a row of a table, which has no time attribute, is never refused for one, while a
 // stream's event with its time attribute omitted is.

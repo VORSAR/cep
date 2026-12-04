@@ -46,7 +46,7 @@ func TestExpectsRefusesAThenTargetNoStreamHas(t *testing.T) {
 }
 
 // TestExpectsKeepsTheLastTimeAttribute: in a model the validator never saw, a stream naming its time attribute twice
-// gives its events' time from the last of them (the search keeps the last match, design S1.1c-6 Q.2), and the
+// gives its events' time from the last of them (the search keeps the last match), and the
 // given field fills that same last slot; the first stays null. Called as Build calls it: Build itself refuses the
 // stream (event.NewSchema refuses a duplicate name).
 func TestExpectsKeepsTheLastTimeAttribute(t *testing.T) {
@@ -73,7 +73,7 @@ func TestExpectsKeepsTheLastTimeAttribute(t *testing.T) {
 
 // TestBuildFillsTheLastFieldOfADuplicatedName: a table naming an attribute twice (a model the validator never saw;
 // Build does not refuse a table's names) takes a given row's field into the last attribute of that name, the
-// first staying null (values' search keeps the last match, design S1.1c-6 Q.2).
+// first staying null (values' search keeps the last match).
 func TestBuildFillsTheLastFieldOfADuplicatedName(t *testing.T) {
 	t.Parallel()
 	b := model.Expect{Givens: []model.Given{{Table: true, Name: "D", Records: []model.Record{{Fields: []model.Field{

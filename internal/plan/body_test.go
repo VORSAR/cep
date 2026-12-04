@@ -1,9 +1,9 @@
 package plan_test
 
-// Design §8.2 (the filter body), §8.3 (the three SEMANTICS §8 ports), §8.4–§8.5 at the body (Q1's arrival order,
-// per key, the anchor on partition.Instance; a purge's fresh anchor is in playback's tests: plan's may not import
-// clock) and §8.8's MUST 10 (no allocation on a non-matching event). Each rule
-// runs alone on one partition.Rule with OnArrival (helpers_test.go): an emission happens inside Offer.
+// The built plain body: the filter, the three SEMANTICS §8 rate-limit checks of the semantics harness, the rate
+// limit at the body (arrival order, per key, the anchor in the body's OpState; a purge's fresh anchor is in
+// playback's tests: plan's may not import clock) and no allocation on a non-matching event. Each rule runs alone on
+// one partition.Rule with OnArrival (helpers_test.go): an emission happens inside Offer.
 
 import (
 	"slices"
@@ -99,7 +99,7 @@ func TestFilterTrueFalseNull(t *testing.T) {
 	}
 }
 
-// TestProjectionWidensAndFillsTs: design §2 step 3 — `n as f` into a float attribute widens int → float (validate
+// TestProjectionWidensAndFillsTs: `n as f` into a float attribute widens int → float (validate
 // exprs.go: assignable); the target's `ts` holds the output timestamp = the event time; the output is on the
 // target stream, at the event's time, its values in the target's attribute order.
 func TestProjectionWidensAndFillsTs(t *testing.T) {
@@ -141,7 +141,7 @@ func TestExample09Projection(t *testing.T) {
 // TestDivisionByZeroDropsForThatRule: SEMANTICS §10 — a division by zero makes the event erroneous for that rule
 // only: dropped, counted (Errored); the same event reaches another rule unharmed. Each rule here has its own body,
 // so "the other rule" is the Plain rule offered the same event (the runtime-level version is in playback's tests).
-// In the filter (Divide) and in the projection (DivideInSelect) alike (design §2 steps 2 and 3).
+// In the filter (Divide) and in the projection (DivideInSelect) alike.
 func TestDivisionByZeroDropsForThatRule(t *testing.T) {
 	t.Parallel()
 	p := pqBuild(t, "qa-body.cep", qaBodySrc)
@@ -253,8 +253,8 @@ func TestRatePortGlobalAnchor(t *testing.T) {
 	}
 }
 
-// TestRateArrivalOrder is owner Q1's accepted cost (sprint-plan §5, 2026-11-06): outputs reach the rate limit in
-// arrival order, so 10:11 then 10:00 arriving (one key, `first every 10 min`; S's bound 15 min admits both) give
+// TestRateArrivalOrder: outputs reach the rate limit in arrival order (an accepted cost of the body seeing each event
+// on arrival), so 10:11 then 10:00 arriving (one key, `first every 10 min`; S's bound 15 min admits both) give
 // one alert, at 10:11; the 10:00 output is inside the interval (10:00 <= 10:11 + 10 min) and suppressed.
 func TestRateArrivalOrder(t *testing.T) {
 	t.Parallel()
@@ -288,7 +288,7 @@ func TestRatePerKey(t *testing.T) {
 }
 
 // TestRatePanicResetStartsFresh: the anchor is per-key state and dies with the key's reset (SEMANTICS §8, §9;
-// design §7.4 as changed by the architecture review: the anchor lives in the body's OpState). The planted emit
+// the anchor lives in the body's OpState). The planted emit
 // panics on its first call, so the body panics inside a@0's emission; partition recovers it and resets the key
 // (Panics 1). a@1 min, inside 10 min of a@0, must then alert: no stale suppression survives the reset.
 func TestRatePanicResetStartsFresh(t *testing.T) {
@@ -318,9 +318,9 @@ func TestRatePanicResetStartsFresh(t *testing.T) {
 	}
 }
 
-// TestExample07Material: design §6's cases for 07 at the body — an unregistered app (alert), a registered app (no
+// TestExample07Material: example 07's cases at the body — an unregistered app (alert), a registered app (no
 // alert), a null appId (alert with 'missing', SEMANTICS §1.1 + coalesce), another tenant's grant inside those 5 min
-// (its own alert: UnknownAppConsent is limited per tenant, owner D2), and a same-tenant grant inside them (suppressed).
+// (its own alert: UnknownAppConsent is limited per tenant), and a same-tenant grant inside them (suppressed).
 func TestExample07Material(t *testing.T) {
 	t.Parallel()
 	p := pqBuild(t, "07-consent-gate.cep", pqExample(t, "07-consent-gate.cep"))
@@ -341,7 +341,7 @@ func TestExample07Material(t *testing.T) {
 	x.offer(grant(0, "t1", pqStr("rogue")))        // alert
 	x.offer(grant(10*pqMin, "t1", pqStr("known"))) // registered: no alert
 	x.offer(grant(20*pqMin, "t2", pqNullStr()))    // alert, appId 'missing'
-	x.offer(grant(22*pqMin, "t3", pqStr("other"))) // another tenant inside 5 min of 20: its own alert (D2)
+	x.offer(grant(22*pqMin, "t3", pqStr("other"))) // another tenant inside 5 min of 20: its own alert (limited per tenant)
 	x.offer(grant(23*pqMin, "t2", pqStr("other"))) // t2 again inside 5 min of its alert: suppressed
 	want := [][]event.Value{
 		{pqStr("t1"), pqStr("rogue"), pqTs(pqT0)},
@@ -361,8 +361,8 @@ func TestExample07Material(t *testing.T) {
 	}
 }
 
-// TestFilterNoMatchAllocatesNothing: design §7.10 — evaluating the filter on an event that does not match MUST NOT
-// allocate (the body's row is a long-lived struct passed by pointer, §0.7). The body's OnEvent is called directly,
+// TestFilterNoMatchAllocatesNothing: evaluating the filter on an event that does not match MUST NOT allocate (the
+// body's row is a long-lived struct passed by pointer). The body's OnEvent is called directly,
 // as partition calls it, on a born instance.
 func TestFilterNoMatchAllocatesNothing(t *testing.T) {
 	p := pqBuild(t, "qa-body.cep", qaBodySrc) // not parallel: AllocsPerRun measures the whole process

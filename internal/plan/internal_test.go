@@ -10,7 +10,7 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// TestScopeKnowsOnlyTheSourceAndOneColumnTables: a plain body's scope (design s3-2b-1 v2 §1 step 4) — slot 0 is the
+// TestScopeKnowsOnlyTheSourceAndOneColumnTables: a plain body's scope — slot 0 is the
 // source event, no qualifier and no capture resolves, and a table resolves only with a one-column key.
 func TestScopeKnowsOnlyTheSourceAndOneColumnTables(t *testing.T) {
 	t.Parallel()
@@ -44,7 +44,7 @@ func TestScopeKnowsOnlyTheSourceAndOneColumnTables(t *testing.T) {
 	}
 }
 
-// TestStateWalksItsAnchor: the anchor is per-key state, so the body's OpState yields it when set (QA G6; ADR-0006
+// TestStateWalksItsAnchor: the anchor is per-key state, so the body's OpState yields it when set (ADR-0006
 // §2's snapshot seam) and nothing before.
 func TestStateWalksItsAnchor(t *testing.T) {
 	t.Parallel()
@@ -64,7 +64,7 @@ func TestStateWalksItsAnchor(t *testing.T) {
 	}
 }
 
-// TestAddSatSaturates: anchor + D never wraps (review F11): a huge interval suppresses to the end of time.
+// TestAddSatSaturates: anchor + D never wraps: a huge interval suppresses to the end of time.
 func TestAddSatSaturates(t *testing.T) {
 	t.Parallel()
 	if got := addSat(math.MaxInt64-5, 10); got != math.MaxInt64 {

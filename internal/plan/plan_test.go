@@ -1,9 +1,9 @@
 package plan_test
 
-// Design §8.1: plan.Build over examples 07 and 09 and one program of QA's — streams, schemas, delays, Derived,
-// tables; per rule Inputs, KeyAttr, KeyType, TTL, OnArrival; 09's interval from ${lookback} (1 h 30 min), shown by
-// the built body's behaviour; 01 (a pattern) → ErrUnsupported (§7.11). Expected values are read off the program text
-// by hand (SPEC §4.2: a source stream's time clause; `time arrival` and `ascending` have no bound).
+// plan.Build over examples 07 and 09 and a partitioned, timed program — streams, schemas, delays, Derived, tables;
+// per rule Inputs, KeyAttr, KeyType, TTL, OnArrival; 09's interval from ${lookback} (1 h 30 min), shown by the built
+// body's behaviour; examples 01, 02 and 05 are refused with ErrUnsupported. Expected values are read off the program
+// text by hand (SPEC §4.2: a source stream's time clause; `time arrival` and `ascending` have no bound).
 
 import (
 	"errors"
@@ -57,7 +57,7 @@ func pqOpt(name string, ty event.Type) event.Attr {
 }
 
 // TestBuildExample07: one source stream (bound 1 min), one derived stream, one table, one rule keyed by tenant
-// (owner D2 of S3.2b-1: `partition by tenantId of ConsentGrants ttl 10 min`).
+// (`partition by tenantId of ConsentGrants ttl 10 min`).
 func TestBuildExample07(t *testing.T) {
 	t.Parallel()
 	p := pqBuild(t, "07-consent-gate.cep", pqExample(t, "07-consent-gate.cep"))
@@ -186,9 +186,9 @@ func TestBuildPartitionedAndTimeClauses(t *testing.T) {
 	}
 }
 
-// TestBuildRefusesNotBuilt: design §7.11, extended by the architecture review — Build refuses with ErrUnsupported a
-// body kind this release cannot run (01: a pattern, S4.1; 02: a cron window, S8) and a plain rule whose filter or
-// select uses an expression it cannot run yet (05: text operators, S7).
+// TestBuildRefusesNotBuilt: Build refuses with ErrUnsupported a body kind this release cannot run (01: a pattern;
+// 02: a cron window) and a plain rule whose filter or select uses an expression it cannot run yet (05: text
+// operators).
 func TestBuildRefusesNotBuilt(t *testing.T) {
 	t.Parallel()
 	for _, file := range []string{"01-agent-kill-switch.cep", "02-cron-digest.cep", "05-text-operators.cep"} {
