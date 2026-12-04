@@ -1,11 +1,11 @@
-"""The weekly canary's sort (S1.1c-4 design §4.5; review DQ-S8): each red record of the T4 jobs run on the candidate
-tools.json is either "pins to update" — every failure in it is a known pin test failing on its pin, the row is red by
-its own exit code (not a timeout, a kill or a leak; break-it BK-S3), and the candidate has no structural fault — or a
-break, named. Pure: the workflow's command reads the files and calls these.
+"""The weekly canary's sort: each red record of the T4 jobs run on the candidate tools.json is either "pins to
+update" — every failure in it is a known pin test failing on its pin, the row is red by its own exit code (not a
+timeout, a kill or a leak), and the candidate has no structural fault — or a break, named. Pure: the workflow's
+command reads the files and calls these.
 
-pin_tests.json (lane F1 writes it): {"schema": 1, "note": "…", "entries": [{"id": "<test id or a non-test red's
-name>", "row": "<registry row id>", "pattern": "<Python regex searched in the failure text>", "measured": "<date,
-candidate>" | "unmeasured"}, …]}.
+pin_tests.json: {"schema": 1, "note": "…", "entries": [{"id": "<test id or a non-test red's name>",
+"row": "<registry row id>", "pattern": "<Python regex searched in the failure text>",
+"measured": "<date, candidate>" | "unmeasured"}, …]}.
 """
 
 import json
@@ -55,7 +55,7 @@ def sort(
         failures = [_pair(row, failure) for failure in record.get("failures") or ()]
         reason = str(record["reason"])
         # verdict.decide ranks a stop, a timeout, left-running processes, a kill by signal and a coverage fault above
-        # the row's exit code, so the failed lines such a row printed are not all that went wrong (break-it BK-S3).
+        # the row's exit code, so the failed lines such a row printed are not all that went wrong.
         by_reason = record["verdict"] != "pass" and (not failures or not reason.startswith(EXIT_REASON))
         if by_reason:
             breaks.add(f"{row}: {_flat(reason)}")
@@ -75,7 +75,7 @@ def load_pin_tests(text: str) -> dict[str, str]:
 
 
 def unmeasured(text: str) -> list[str]:
-    """The ids pin_tests.json marks "unmeasured" (design §4.5: reds today's feeds cannot produce), sorted."""
+    """The ids pin_tests.json marks "unmeasured" (reds today's feeds cannot produce), sorted."""
     return sorted(entry["id"] for entry in _entries(text) if entry["measured"] == UNMEASURED)
 
 
@@ -136,7 +136,7 @@ def _entries(text: str) -> list[dict[str, str]]:
     if not isinstance(doc["entries"], list):
         raise PinTestsError(f"{FILE}: entries is not a list")
     # One test may run in several rows (pytests under 3.15, pyfloor under 3.12), so one id may sit under several rows
-    # with one pattern; the sort keys pins by id, so a second pattern for an id is refused (the W2 combine).
+    # with one pattern; the sort keys pins by id, so a second pattern for an id is refused.
     seen: set[tuple[str, str]] = set()
     patterns: dict[str, str] = {}
     out = []

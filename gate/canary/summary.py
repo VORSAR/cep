@@ -1,6 +1,6 @@
-"""The weekly canary's summary (S1.1c-4 design §4.6; reviews DA-S8, DQ-S9, QA-S10): Markdown for the job summary, its
-first line always `Upgrades: …`, and the exit code — 0 with no breaks, 1 with any (the canary is a report, never a
-required check). Pure: the workflow's command reads the artifacts and `toJSON(needs)` and calls `render`.
+"""The weekly canary's summary: Markdown for the job summary, its first line always `Upgrades: …`, and the exit code
+— 0 with no breaks, 1 with any (the canary is a report, never a required check). Pure: the workflow's command reads
+the artifacts and `toJSON(needs)` and calls `render`.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -9,7 +9,7 @@ from gate.canary.candidate import Candidate, Upgrade
 
 CANDIDATE_JOB = "candidate"
 SUCCESS = "success"
-# A ruff or golangci-lint upgrade moves the findings test_suppressions.py holds as data (review QA-S10).
+# A ruff or golangci-lint upgrade moves the findings test_suppressions.py holds as data.
 SUPPRESSED_TOOLS = frozenset({"ruff", "golangci-lint"})
 SUPPRESSION_NOTE = "Suppression tables not re-measured (test_suppressions.py holds them as data)"
 
