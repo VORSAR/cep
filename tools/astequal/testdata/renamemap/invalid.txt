@@ -14,6 +14,7 @@ changed-no-proof.json	changed[0]: missing "proof"
 changed-plant-outside-dir.json	changed[0]: plant "docs/sprints/x.json" is not under docs/sprints/s1-1c-13-plants/
 changed-plant-twice.json	changed[0]: plant "docs/sprints/s1-1c-13-plants/G5-7.json" listed twice
 changed-plants-not-array.json	changed[0]: plants must be a non-empty array of plant files
+changed-py-id-space.json	changed[0]: py:gate.bench.tests.test_nets.NetsTest.test_a net names no test method
 changed-twice.json	changed[1]: go:github.com/vorsar/cep/internal/expr.TestCompareNulls listed twice
 checked-live-doc.json	checked[0]: docs/development/testing.md is live; fix the leftover or keep it
 checked-nets.json	checked[0]: gate/nets.json is live; fix the leftover or keep it
@@ -56,6 +57,7 @@ literal-line-float.json	literals[0]: line must be a positive integer
 literal-line-zero.json	literals[0]: line must be a positive integer
 literal-same.json	literals[0]: from and to are the same
 literal-test-empty.json	literals[0]: test must be a non-empty array of test ids
+literal-test-go-id-parens.json	literals[0]: test[0]: go:github.com/vorsar/cep/internal/runtime.TestDrainBarrier(order) names no test function
 literal-test-not-a-test.json	literals[0]: test[0]: go:github.com/vorsar/cep/internal/runtime.helper names no test function
 literal-test-not-id.json	literals[0]: test[0]: id must start go: or py:
 literal-test-string.json	literals[0]: test must be a non-empty array of test ids
@@ -122,6 +124,10 @@ reanchor-with-literals.json	a re-anchor map holds gate/nets.json edits only
 removed-bad-prefix.json	removed[0]: id must start go: or py:
 removed-covered-word.json	removed[0]: covered must be "unchanged"
 removed-entry-not-object.json	removed[0]: not an object
+removed-go-id-space.json	removed[0]: go:github.com/vorsar/cep/internal/parser.TestParseErrorOperands peoOperandRows names no test function
+removed-go-path-space.json	removed[0]: go:github.com/vorsar/cep/internal/my parser.TestParseErrorOperands names no package of github.com/vorsar/cep
+removed-go-repo-dir.json	removed[0]: go:internal/validate.TestValidCorpus names no package of github.com/vorsar/cep
+removed-go-subtest.json	removed[0]: go:github.com/vorsar/cep/internal/validate.TestValidCorpus/clean names no test function
 removed-inherited-go.json	removed[0]: an inherited run is Python's
 removed-not-a-test.json	removed[0]: go:github.com/vorsar/cep/internal/plan.helper names no test function
 removed-plant-outside-dir.json	removed[0]: plant "docs/sprints/x.json" is not under docs/sprints/s1-1c-13-plants/
@@ -130,6 +136,7 @@ removed-plants-empty.json	removed[0]: plants must be a non-empty array of plant 
 removed-proof-both.json	removed[0]: proof names plants or covered
 removed-proof-not-object.json	removed[0]: proof must be an object
 removed-py-not-test.json	removed[0]: py:a.B.setUp names no test method
+removed-py-two-parts.json	removed[0]: py:test_nets.test_a_net names no test method
 removed-testmain.json	removed[0]: go:github.com/vorsar/cep/internal/plan.TestMain names no test function
 removed-twice.json	removed[1]: go:github.com/vorsar/cep/internal/validate.TestValidCorpus listed twice
 removed-what.json	removed[0]: what must be test or inherited-run

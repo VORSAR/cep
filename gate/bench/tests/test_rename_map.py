@@ -531,6 +531,51 @@ class SchemaTwoRulesTest(unittest.TestCase):
             ]
         )
 
+    def test_rule_17_test_ids_hold_the_canonical_form(self) -> None:
+        """go:<import path>.<Name> with the import path the module's or a package's under it, each element a Go import
+        path element, and Name a test function; py:<dotted module>.<Class>.<method>, identifiers only. Anything else is
+        refused, naming the id."""
+        no_test = " names no test function"
+        no_package = f" names no package of {CEP}"
+        no_method = " names no test method"
+        ids = {
+            f"go:{CEP}.TestRoot": "",
+            f"go:{CEP}/internal/plan.TestX": "",
+            f"go:{CEP}/gate/proofs/drivers.TestX": "",
+            f"go:{CEP}/a-b/c_d/e.f/g~h/i+j/.k.TestX": "",
+            f"go:{CEP}/internal/plan.TestX y": no_test,
+            f"go:{CEP}/internal/plan.TestX(y)": no_test,
+            f"go:{CEP}/internal/plan.TestX/y": no_test,
+            f"go:{CEP}/internal/plan.TestX-y": no_test,
+            f"go:{CEP}/internal/plan.TestX ": no_test,
+            "go:internal/plan.TestX": no_package,
+            "go:example.com/x.TestX": no_package,
+            f"go:{CEP}x/plan.TestX": no_package,
+            f"go:{CEP}/.TestX": no_package,
+            f"go:{CEP}//plan.TestX": no_package,
+            f"go:{CEP}/./plan.TestX": no_package,
+            f"go:{CEP}/../plan.TestX": no_package,
+            f"go:{CEP}/plan./x.TestX": no_package,
+            f"go:{CEP}/my plan.TestX": no_package,
+            f"go:{CEP}/internal/plan(x).TestX": no_package,
+            f"go: {CEP}/internal/plan.TestX": no_package,
+            "py:a.B.test_c": "",
+            "py:gate.bench.tests.test_x.T.test_y": "",
+            "py:a.test_c": no_method,
+            "py:test_c": no_method,
+            "py:a.B.test c": no_method,
+            "py:a.B.test_c()": no_method,
+            "py:a .B.test_c": no_method,
+            "py:a.B.test_c ": no_method,
+            "py:a..B.test_c": no_method,
+        }
+        self.assertRefused(
+            [
+                (_bytes(removed=[{**REMOVED, "id": tid}]), f"removed[0]: {tid}{want}" if want else "loads")
+                for tid, want in ids.items()
+            ]
+        )
+
     def test_rule_17_removed(self) -> None:
         def removed(**entry: object) -> bytes:
             return _bytes(removed=[{**REMOVED, **entry}])

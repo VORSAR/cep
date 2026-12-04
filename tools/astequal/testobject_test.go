@@ -52,6 +52,55 @@ func TestTestIDParses(t *testing.T) {
 	}
 }
 
+// TestTestIDRefusalHoldsTheCanonicalForm feeds rule 17.1's check every form of a test id: go:<import path>.<Name>
+// with the import path the module's or a package's under it, each element a Go import path element, and Name a test
+// function; py:<dotted module>.<Class>.<method>, identifiers only. Anything else is refused, naming the id.
+func TestTestIDRefusalHoldsTheCanonicalForm(t *testing.T) {
+	t.Parallel()
+	const cep = "github.com/vorsar/cep"
+	noTest := " names no test function"
+	noPackage := " names no package of github.com/vorsar/cep"
+	noMethod := " names no test method"
+	for id, want := range map[string]string{
+		"go:" + cep + ".TestRoot":                     "",
+		"go:" + cep + "/internal/plan.TestX":          "",
+		"go:" + cep + "/gate/proofs/drivers.TestX":    "",
+		"go:" + cep + "/a-b/c_d/e.f/g~h/i+j/.k.TestX": "",
+		"go:" + cep + "/internal/plan.TestX y":        noTest,
+		"go:" + cep + "/internal/plan.TestX(y)":       noTest,
+		"go:" + cep + "/internal/plan.TestX/y":        noTest,
+		"go:" + cep + "/internal/plan.TestX-y":        noTest,
+		"go:" + cep + "/internal/plan.TestX ":         noTest,
+		"go:internal/plan.TestX":                      noPackage,
+		"go:example.com/x.TestX":                      noPackage,
+		"go:" + cep + "x/plan.TestX":                  noPackage,
+		"go:" + cep + "/.TestX":                       noPackage,
+		"go:" + cep + "//plan.TestX":                  noPackage,
+		"go:" + cep + "/./plan.TestX":                 noPackage,
+		"go:" + cep + "/../plan.TestX":                noPackage,
+		"go:" + cep + "/plan./x.TestX":                noPackage,
+		"go:" + cep + "/my plan.TestX":                noPackage,
+		"go:" + cep + "/internal/plan(x).TestX":       noPackage,
+		"go: " + cep + "/internal/plan.TestX":         noPackage,
+		"py:a.B.test_c":                               "",
+		"py:gate.bench.tests.test_x.T.test_y":         "",
+		"py:a.test_c":                                 noMethod,
+		"py:test_c":                                   noMethod,
+		"py:a.B.test c":                               noMethod,
+		"py:a.B.test_c()":                             noMethod,
+		"py:a .B.test_c":                              noMethod,
+		"py:a.B.test_c ":                              noMethod,
+		"py:a..B.test_c":                              noMethod,
+	} {
+		if want != "" {
+			want = id + want
+		}
+		if got := testIDRefusal(id); got != want {
+			t.Errorf("testIDRefusal(%q) = %q; want %q", id, got, want)
+		}
+	}
+}
+
 func TestPyModuleFormIsTellable(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]bool{
