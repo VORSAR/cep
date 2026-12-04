@@ -45,7 +45,7 @@ rule Plain
 `
 
 // qeS is an S payload at T0 + at; fields overrides or adds members verbatim (a member written twice keeps its
-// last value, P4): qeS(0, `"d":0`) divides by zero.
+// last value): qeS(0, `"d":0`) divides by zero.
 func qeS(at int64, fields ...string) string {
 	base := fmt.Sprintf(`{"k":"a","n":6,"d":2,"tag":"7","ts":%q`, ldRFC(ldT0+at))
 	for _, f := range fields {
