@@ -1,15 +1,14 @@
 package event
 
-// TimestampInRange says ms is an instant RFC 3339 can write: the years 0000 to 9999, in UTC (S3.2a-1's K2).
+// TimestampInRange says ms is an instant RFC 3339 can write: the years 0000 to 9999, in UTC.
 func TimestampInRange(ms int64) bool { return ms >= minRFC3339 && ms <= maxRFC3339 }
 
-// parseRFC3339 reads a timestamp strictly by RFC 3339 §5.6 (owner D4; design note §4.2) and returns milliseconds
-// since 1970-01-01T00:00:00Z. Fraction digits past the third are dropped (rounding down, since the fraction is
-// added); a leap second reads as that minute's :59.999.
+// parseRFC3339 reads a timestamp strictly by RFC 3339 §5.6, with a hand-written reader rather than time.Parse, and
+// returns milliseconds since 1970-01-01T00:00:00Z. Fraction digits past the third are dropped (rounding down, since
+// the fraction is added); a leap second reads as that minute's :59.999.
 //
-//	date-time = 4DIGIT "-" 2DIGIT "-" 2DIGIT ("T"/"t") 2DIGIT ":" 2DIGIT ":" 2DIGIT ["." 1*DIGIT] ("Z"/"z"/("+"/"-")
-//
-// 2DIGIT ":" 2DIGIT)
+//	date-time = 4DIGIT "-" 2DIGIT "-" 2DIGIT ("T"/"t") 2DIGIT ":" 2DIGIT ":" 2DIGIT ["." 1*DIGIT]
+//	            ("Z"/"z"/("+"/"-") 2DIGIT ":" 2DIGIT)
 func parseRFC3339(t []byte) (int64, bool) {
 	h, ok := rfc3339Head(t)
 	if !ok || !dateDigits(h) || !clockDigits(h) {
@@ -34,7 +33,7 @@ func parseRFC3339(t []byte) (int64, bool) {
 	}
 	secs := ((daysFromCivil(year, month, day)*24+hour)*60+minute-offset)*60 + sec
 	v := secs*1000 + ms
-	if !TimestampInRange(v) { // an offset carried the instant out of RFC 3339's years (break-it K2, owner)
+	if !TimestampInRange(v) { // an offset carried the instant out of RFC 3339's years
 		return 0, false
 	}
 	return v, true
@@ -136,8 +135,7 @@ func signedOffset(sign byte, minutes int64) int64 {
 }
 
 // The UTC instants RFC 3339 can write, in Unix milliseconds: 0000-01-01T00:00:00.000Z to 9999-12-31T23:59:59.999Z.
-// A timestamp is read by its UTC instant (owner, 2026-11-05, S3.2a-1 break-it K2), so every accepted one can be
-// written back.
+// A timestamp is read by its UTC instant and refused outside this range, so every accepted one can be written back.
 const (
 	minRFC3339 int64 = -62167219200000
 	maxRFC3339 int64 = 253402300799999

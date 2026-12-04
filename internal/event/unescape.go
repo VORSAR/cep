@@ -6,7 +6,7 @@ import (
 )
 
 // decodeString is a JSON string token's text: escapes resolved, each malformed UTF-8 byte and each lone surrogate
-// escape replaced by U+FFFD, as encoding/json does (P8). A string with neither costs one allocation.
+// escape replaced by U+FFFD, as encoding/json does. A string with neither costs one allocation.
 func decodeString(raw []byte) string {
 	text := raw[1 : len(raw)-1]
 	if !needsUnescape(text) {

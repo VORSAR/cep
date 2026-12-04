@@ -67,8 +67,8 @@ type Schema struct {
 	timeAttr int
 }
 
-// The rule each NewSchema error wraps, one per rule of design note §1, r1 to r7. They stay
-// unexported: the surface is fixed, and a caller needs the message, not the rule's identity.
+// The rule each NewSchema error wraps, r1 to r7: one per rule its doc lists, in the order the doc lists them. They
+// stay unexported: the surface is fixed, and a caller needs the message, not the rule's identity.
 var (
 	errEmptyStream       = errors.New("empty stream name")
 	errNoAttrs           = errors.New("no attributes declared")
@@ -79,7 +79,7 @@ var (
 	errTimeAttrType      = errors.New("time attribute is not a timestamp")
 )
 
-// NewSchema validates and copies a stream declaration (design note §1). It rejects an empty
+// NewSchema validates and copies a stream declaration. It rejects an empty
 // stream name; zero attributes; an empty attribute name; a duplicate attribute name, compared
 // case-sensitively; an attribute Type of TInvalid or above TObject; a timeAttr that is neither
 // ArrivalTime nor an attribute index; and a timeAttr naming an attribute that is not a
@@ -186,8 +186,9 @@ type Event struct {
 	Values     []Value
 	Invisibles bool
 	BatchID    string
-	// Tables is the app's table snapshot at this event's ingest position (a *table.Snapshot; SEMANTICS §4 as
-	// annotated, owner D1 of S3.1-2). Set by ingest only, before the event is routed, and never written after.
+	// Tables is the app's table snapshot at this event's ingest position (a *table.Snapshot; SEMANTICS §4: every rule
+	// that evaluates the event reads the tables as they stood when it arrived). Set by ingest only, before the event
+	// is routed, and never written after.
 	// Opaque here, since event imports nothing; the runtime's expr.Row reads it.
 	Tables any
 }
