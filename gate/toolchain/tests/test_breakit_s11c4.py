@@ -1,7 +1,4 @@
-"""S1.1c-4 break-it (QA with the-fool, step 7): `make vulndb` interrupted after it replaced the zip.
-
-Red on the build at 1b06251 for the reason in its comment; the fix makes it green.
-"""
+"""`make vulndb` interrupted after it replaced the zip: the earlier zip and stamp stay as they were."""
 
 import os
 import tempfile
@@ -30,12 +27,11 @@ class BreakIt(unittest.TestCase):
             return None
 
     def test_bk_5_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were(self):
-        # Red today: fetch os.replace()s vulndb.zip and only then writes stamp.json, outside its failure handler.
-        # A stamp write that fails (a full disk, ENOSPC; or Ctrl-C in that window) leaves the NEW zip beside the
-        # OLD stamp, writes no fetch-error.txt, and the OSError escapes main as a traceback, not `vulndb: <error>`
-        # and exit 2. Design §2.3: "On any failure: ... the old copy and stamp left as they were, fetch-error.txt
-        # written". The row then reds with an integrity fault ("the zip's sha256 is not the stamp's") that the
-        # `vulndb` waiver may not silence, until a later fetch succeeds.
+        # fetch writes stamp.json after it has replaced vulndb.zip. A stamp write that fails there (a full disk, ENOSPC)
+        # restores the earlier zip and stamp, writes fetch-error.txt and raises FetchError, so main reports
+        # `vulndb: <error>` with exit 2; an interrupt in that window restores them too and propagates. A new zip left
+        # beside the old stamp would red the row with an integrity fault ("the zip's sha256 is not the stamp's") that
+        # the `vulndb` waiver may not silence, until a later fetch succeeded.
         get, _ = serving(GOOD)
         real = vulndb_fetch._write_json
 
@@ -44,7 +40,6 @@ class BreakIt(unittest.TestCase):
                 raise OSError(28, "No space left on device")
             real(root, name, value)
 
-        # today: OSError, so main crashes
         with mock.patch.object(vulndb_fetch, "_write_json", write_json), self.assertRaises(vulndb_fetch.FetchError):
             vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertEqual((self.read(vulndb_fetch.ZIP), self.read(vulndb_fetch.STAMP)), (OLD_ZIP, OLD_STAMP))

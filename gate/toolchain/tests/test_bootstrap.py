@@ -1,8 +1,9 @@
-"""The launcher, run for real: gate/bootstrap.py in a child process (design note §3; QA counter-examples 36, 37).
+"""The launcher, run for real: gate/bootstrap.py in a child process.
 
 Each test copies the real bootstrap and installer into a fixture repository, so no child can reach the
-shared cache or the real tools.json. Plan check case 18, cases 16 (two installs at once), C25. Runs under
-the pinned 3.15.2 and the pinned 3.12.16.
+shared cache or the real tools.json. The tests cover the interpreter floor, an unsupported platform, two installs
+at once, isolation from the user's environment and the exec into the pinned interpreter. Runs under the pinned
+3.15.2 and the pinned 3.12.16.
 """
 
 import ast
@@ -79,7 +80,7 @@ class BootstrapTest(support.ToolchainTest):
 
 class Floor(BootstrapTest):
     def test_an_old_python_gets_the_fix_text_and_never_loads_the_installer(self):
-        # QA counter-example 36, amended to the 3.12 floor. The 3.12.0 case below is the witness.
+        # Pythons below the 3.12 floor. The 3.12.0 case below is the witness.
         marker = os.path.join(self.world, "marker")
         self.marker_install(marker)
         for version in ("3.9.6", "3.11.9"):
@@ -151,13 +152,13 @@ class Commands(BootstrapTest):
         self.assertEqual(child.code, 0, child)
 
     def test_an_unsupported_platform_names_the_two_supported_ones(self):
-        # Plan check case 18, through the real entry.
+        # An unsupported platform, through the real entry.
         self.pin_demo()
         child = self.child("-I", "-B", "-c", PATCHED_MACHINE, self.bootstrap, "install")
         self.assert_refused(child, "riscv64", "darwin-arm64", "linux-amd64")
 
     def test_two_installs_at_once_both_succeed_and_leave_one_tree(self):
-        # Plan check case 16: real processes, no order forced; the outcome holds for every interleaving.
+        # Real processes, no order forced; the outcome holds for every interleaving.
         home = self.pin_demo()
         os.makedirs(self.logs)
         argv = [sys.executable, "-I", "-B", self.bootstrap, "install"]
@@ -177,7 +178,7 @@ class Commands(BootstrapTest):
                 )
                 for log in (first, second)
             ]
-        for proc in procs:  # also when the shim's TERM stops this test (review BA1)
+        for proc in procs:  # also when the shim's TERM stops this test
             self.addCleanup(proc.wait)
             self.addCleanup(support.kill_group, proc.pid)
         codes = [proc.wait(timeout=support.CHILD_CAP_S) for proc in procs]
@@ -187,7 +188,7 @@ class Commands(BootstrapTest):
 
 
 class Isolation(BootstrapTest):
-    """C25, the Python half: nothing the user's environment plants changes what the launcher does."""
+    """The Python half of isolation: nothing the user's environment plants changes what the launcher does."""
 
     def plant(self) -> tuple[str, dict[str, str]]:
         """A PYTHONPATH holding a json.py and a sitecustomize.py that each leave a marker when imported."""
@@ -232,7 +233,7 @@ class Isolation(BootstrapTest):
 
 
 class ExecForReal(BootstrapTest):
-    """Design note §3 `exec`: the process really becomes the pinned interpreter (QA counter-example 37)."""
+    """`exec`: the process really becomes the pinned interpreter."""
 
     def pin_interpreter(self) -> tuple[str, str]:
         """A cache holding a stand-in python3.15 that records how it was started and ran.
@@ -275,7 +276,7 @@ class ExecForReal(BootstrapTest):
         self.assertEqual(started, [python, "-I", "-B", "-X", "utf8", run_py, "--tier", "T2", "a b"])
 
     def test_one_flipped_byte_stops_the_process_before_it_becomes_the_interpreter(self):
-        # QA counter-example 37; the test above is the witness that the record appears when it runs.
+        # The test above is the witness that the record appears when it runs.
         python, record = self.pin_interpreter()
         os.chmod(python, 0o755)
         with open(python, "r+b") as f:

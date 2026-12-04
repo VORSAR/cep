@@ -1,7 +1,7 @@
-"""install.archive_pins: the canary's hashes are the installer's (S1.1c-4 design §4.1; reviews A-L1, DA-B2, DQ-L5).
+"""install.archive_pins: the canary's hashes are the installer's.
 
-Lane F1's own tests, written before QA's equivalence test was on the branch. Each expected digest is derived by hand
-from the archive's bytes, or from the tree the real installer published, never from archive_pins itself.
+Each expected digest is derived by hand from the archive's bytes, or from the tree the real installer published,
+never from archive_pins itself.
 """
 
 import errno

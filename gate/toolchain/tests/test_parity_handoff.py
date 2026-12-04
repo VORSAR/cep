@@ -1,5 +1,4 @@
-"""The parity hand-off (proof-world speed-up design note §3.3-§3.5, tests 6-14; owner, 2026-11-14, the speed-up's
-measurement, decision 2, and its design reviews, decisions 2-3).
+"""The parity hand-off.
 
 A full-tree check whose every tool passed, at least one tree hashed for real, writes `<scratch>/handoff.json`: each
 hashed tool's name, the realpath its tree child resolved, that tree's details and its pin. A later check given that
@@ -7,8 +6,9 @@ file takes a tool's tree without hashing it only on an exact match (the name, th
 a fresh details digest from one capped child); anything else gets a real hash. The spawn here runs the real child and
 records every child it starts, so the tests count tree children and details children.
 
-Expected values are written out here: the hand-off's bytes from the design note's canonical form, each tree's details
-from `manifest.tree_details` (pinned field by field in test_tree_details), each pin by hand (test_parity).
+Expected values are written out here: the hand-off's bytes as canonical JSON (sorted keys, compact separators, a
+trailing newline), each tree's details from `manifest.tree_details` (pinned field by field in test_tree_details), each
+pin by hand (test_parity).
 """
 
 import dataclasses
@@ -159,7 +159,7 @@ class Writer(HandoffTest):
 
 class Reader(HandoffTest):
     def test_a_hand_off_written_by_one_check_is_taken_by_the_next(self):
-        # QB-S7: the writer and the reader together, over the same untouched trees.
+        # The writer and the reader together, over the same untouched trees.
         tools = self.tools()
         _, _, scratch_a = self.run_check(tools, "a", run_id=RUN_A)
         outcome, children, _ = self.run_check(tools, "b", run_id=RUN_B, handoff_in=self.written(scratch_a))
@@ -267,7 +267,7 @@ class Reader(HandoffTest):
         self.assertEqual(children.trees, [self.home("go")])
 
     def details_child_fails(self) -> None:
-        """One capped child reads every candidate's details (CA-L2), so when it fails, each of them is hashed."""
+        """One capped child reads every candidate's details, so when it fails, each of them is hashed."""
         tools = self.fresh("details")
         _, _, scratch_a = self.run_check(tools, "details-a", run_id=RUN_A)
 
@@ -282,7 +282,7 @@ class Reader(HandoffTest):
         self.assertEqual(outcome, parity.Outcome(reasons=(), covered=2, taken=0, taken_from=""))
 
     def test_a_home_retargeted_during_the_hash_is_not_listed(self):
-        # QB-S9: the entry's home is the realpath the child resolved and hashed, so a later check of the restored
+        # The entry's home is the realpath the child resolved and hashed, so a later check of the restored
         # link resolves elsewhere and hashes for real.
         (go,) = [tool for tool in self.tools() if tool.name == "go"]
         home = self.home("go")
@@ -343,7 +343,8 @@ def tool_with(**fields) -> dict:
 
 
 class Faults(HandoffTest):
-    """Each §3.5 fault fails parity before any tool is checked, naming the path and the fault (QB-S10)."""
+    """Each hand-off fault (unopenable, not a regular file, too large, not canonical JSON, outside the grammar) fails
+    parity before any tool is checked, naming the path and the fault."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -431,7 +432,7 @@ class Faults(HandoffTest):
                 self.assertFault(path, fault)
 
     def test_a_fifo_hand_off_is_refused_without_blocking(self):
-        # QB-S10: a plain open() of a FIFO with no writer would block for ever; the test's ceiling would catch it.
+        # A plain open() of a FIFO with no writer would block for ever; the test's ceiling would catch it.
         fifo = os.path.join(self.world, "handoff.fifo")
         os.mkfifo(fifo)
         self.assertFault(fifo, "not a regular file")

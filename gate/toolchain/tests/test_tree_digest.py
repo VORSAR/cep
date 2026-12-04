@@ -1,14 +1,12 @@
-"""BA10: the tree hash in a child process (S1.1c-3 design §3.6; owner, S1.1c-3's plan check, decision 10; DA-S12,
-DA-S13, DQ-S11, DQ-S12).
+"""The tree hash in a child process.
 
 The seam: `parity.TREE_CHILD` (the argv of the child that hashes one tool's tree), `parity.TREE_CAP_S` (how long it
-may run), both read when called; `parity.tree_digest(home, *, spawn, cap_s=None, argv=None) -> TreeResult` starts
-`[*argv, home]` through `spawn` and reads the digest the child prints; `parity.TreeCapExceeded(OSError)` past the
-cap, after the child's own process group is killed. `spawn` has the shape of the runner's `Group.spawn` (argv, then
-cwd, env, stdout and stderr by keyword; a Popen, or None once the group was signalled): the fake here accepts any
-keywords and opens a path given for stdout or stderr, so it does not pin which of them `tree_digest` passes.
-
-Red today by existence: none of the four names is in gate/toolchain/parity.py, and `parity.check` takes no spawn.
+may run), both read when called; `parity.tree_digest(home, *, spawn, cap_s=None, argv=None, ...) -> TreeResult`
+starts `[*argv, home]` through `spawn` and reads three lines from the end of the child's output: the realpath it
+hashed, the tree's details and its digest; `parity.TreeCapExceeded(OSError)` past the cap, after the child's own
+process group is killed. `spawn` has the shape of the runner's `Group.spawn` (argv, then cwd, env, stdout and
+stderr by keyword; a Popen, or None once the group was signalled): the fake here accepts any keywords and opens a
+path given for stdout or stderr, so it does not pin which of them `tree_digest` passes.
 """
 
 import contextlib
@@ -25,8 +23,8 @@ from gate.toolchain import parity
 from gate.toolchain.tests import support
 from gate.toolchain.tests.test_parity import RECOVER, RUN_ID, ParityTest, reasons_of, write_file
 
-# A child that prints fixed lines, as the hashing child prints the realpath it hashed, its details and its digest
-# (proof-world speed-up design note §3.2); one whose realpath holds a newline, read from the end.
+# A child that prints fixed lines, as the hashing child prints the realpath it hashed, its details and its digest;
+# one whose realpath holds a newline, read from the end.
 REAL = "/the/real/home"
 DETAILS = "d0" * 32
 DIGEST = "c0" * 32
@@ -92,7 +90,7 @@ def child(path: str, body: str) -> tuple[str, ...]:
 
 class TreeDigest(ParityTest):
     def test_the_child_spawned_is_tree_child_read_when_called(self):
-        # DA-S12: a default argument bound at import would never see this reassignment.
+        # A default argument bound at import would never see this reassignment.
         planted = child(os.path.join(self.world, "prints.py"), PRINTS)
         home = self.home("go")
         os.makedirs(home)
@@ -125,7 +123,7 @@ class TreeDigest(ParityTest):
         self.assertEqual(parity.tree_digest(home, spawn=Spawner(self), argv=planted), parity.TreeResult("", "", ""))
 
     def test_a_child_past_its_cap_is_killed_with_its_group_and_the_cap_named(self):
-        # DQ-S12: the cap fires, the child's own process group is killed (never Group.signal), the error names it.
+        # The cap fires, the child's own process group is killed (never Group.signal), the error names it.
         marker = os.path.join(self.world, "pids")
         planted = (*child(os.path.join(self.world, "blocks.py"), BLOCKS), marker)
         home = self.home("go")
@@ -148,7 +146,7 @@ class TreeFailure(ParityTest):
     """`_tree_failure`, reached through `parity.check` at full tree with a spawn."""
 
     def test_a_hash_past_its_cap_is_its_own_reason_not_a_differing_tree(self):
-        # DA-S13e: a slow disk is not a damaged tool; `make clean-tools tools` would not help.
+        # A slow disk is not a damaged tool; `make clean-tools tools` would not help.
         marker = os.path.join(self.world, "pids")
         planted = (*child(os.path.join(self.world, "blocks.py"), BLOCKS), marker)
         tool = self.tool("go")
@@ -215,7 +213,7 @@ class TreeFailure(ParityTest):
             return self.failure(Spawner(self))
 
     def test_a_tree_the_child_could_not_read_is_a_differing_tree(self):
-        # BK-S5 / CA-L4: treehash's exit 3 (an OSError while reading the tree) is the one child failure that is a
+        # treehash's exit 3 (an OSError while reading the tree) is the one child failure that is a
         # damaged or unreadable tree, so it alone keeps the damaged-tool reason and its advice.
         reasons = self.planted_failure("import sys\nprint('Permission denied', file=sys.stderr)\nsys.exit(3)\n")
         self.assertEqual(reasons, [f"go: tree differs: {RECOVER}"])
@@ -242,7 +240,7 @@ class TreeFailure(ParityTest):
         self.assertEqual(reasons, [f"go: tree differs: {RECOVER}"])
 
     def test_a_child_that_exits_otherwise_is_named_with_its_exit_and_first_stderr_line(self):
-        # BK-S5 / CA-L4: a crash (exit 1, a traceback, an import failure) is not a damaged tool.
+        # A crash (exit 1, a traceback, an import failure) is not a damaged tool.
         reasons = self.planted_failure("import sys\nsys.stderr.write('the hasher broke\\nand more\\n')\nsys.exit(1)\n")
         self.assertEqual(reasons, ["go: tree hash failed (exit 1): the hasher broke"])
 
@@ -252,18 +250,17 @@ class TreeFailure(ParityTest):
         self.assertEqual(reasons, ["go: tree hash failed (exit -9)"])
 
     def test_a_child_that_could_not_start_is_named_with_the_error(self):
-        # BK-S5: the spawner's own OSError (EMFILE, ENOMEM, a missing interpreter): no hash ran.
+        # The spawner's own OSError (EMFILE, ENOMEM, a missing interpreter): no hash ran.
         def refuses(argv, **_kw):
             raise OSError(errno.EMFILE, "Too many open files")
 
         self.assertEqual(self.failure(refuses), ["go: tree hash could not start: [Errno 24] Too many open files"])
 
     def test_check_takes_spawn_and_scratch_as_required_keywords(self):
-        # CA-L1 (design §10 C8): a caller that left spawn out would run the tree child outside the run's parity
-        # group, where no stop reaches it (BA10). The proof-world speed-up (design note §3.3) adds run_id, the run a
-        # hand-off it writes names, and handoff_in, the hand-off it may read (None: none), both required too: a
-        # default would let a caller drop the run's own id or a hand-off without a word. The witness: given all
-        # four, an empty tool list passes.
+        # A caller that left spawn out would run the tree child outside the run's parity group, where no stop
+        # reaches it. run_id, the run a hand-off it writes names, and handoff_in, the hand-off it may read (None:
+        # none), are required too: a default would let a caller drop the run's own id or a hand-off without a word.
+        # The witness: given all four, an empty tool list passes.
         given = {"spawn": Spawner(self), "scratch": self.scratch, "run_id": RUN_ID, "handoff_in": None}
         timing = parity.ProbeTiming()
         passed = parity.Outcome(reasons=(), covered=0, taken=0, taken_from="")

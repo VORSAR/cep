@@ -1,4 +1,4 @@
-"""S1.1c-3's break-it (QA, blind) on BA10, the tree hash in a child. Each test is a finding, red until fixed."""
+"""The tree hash in a child: how a failed child is reported, and that a finished hash leaves no live group."""
 
 import errno
 import os
@@ -34,12 +34,10 @@ def refusing_spawn(argv, **_kw):
 
 
 class TreeChildFailureIsNotADamagedTool(unittest.TestCase):
-    """BK-S5: a tree child that cannot start, or that dies without hashing (a crash, a signal), is reported as
-    `go: tree differs: run make clean-tools tools` — the damaged-tool reason, whose advice (re-download every tool)
-    cannot help. `_tree_failure` turns every OSError from `tree_digest` (spawn's, and "the tree child exited <n>")
-    into an empty digest. The design gives the cap its own reason for this very reason (§3.6, DA-S13e: "a slow disk is
-    not a damaged tool: clean-tools would not help"); a child that never ran is not a damaged tool either, and the
-    child's stderr (written to the scratch file) never reaches the reason."""
+    """A tree child that cannot start, crashes or is killed is not a damaged tool: `_tree_failure` names how the
+    child failed (with the first line of its stderr when it wrote one), never `go: tree differs: run make clean-tools
+    tools`, whose advice (re-download every tool) cannot help. The cap has its own reason for the same cause: a slow
+    disk is not a damaged tool either."""
 
     def setUp(self) -> None:
         self.dir = tempfile.TemporaryDirectory(prefix="bk-s11c3-")
@@ -70,11 +68,10 @@ class TreeChildFailureIsNotADamagedTool(unittest.TestCase):
 
 
 class FinishedTreeHashLeavesNoLiveGroup(unittest.TestCase):
-    """BK-L2: after a tree hash finishes, the runner's parity Group still holds the reaped child's pid as its live
-    process group. `tree_digest` reaps with `proc.wait` (rightly never `Group.reap`, which has no cap), but nothing
-    clears `Group._pgid`, which `Group.reap` clears under its lock; so a stop that arrives after a hash and before the
-    next spawn TERMs, and `kill_left` probes and KILLs, a pid group the kernel may have handed to another process. The
-    residue accepts the pid-reuse window of reap's probe (an instant); this window lasts until the next spawn."""
+    """After a tree hash finishes, the parity Group no longer names the reaped child's process group, so a later stop
+    cannot TERM, probe or KILL a group the kernel may have handed to another process. `tree_digest` reaps with a capped
+    `proc.wait` (never `Group.reap`, which has no cap); the Group forgets a leader once any wait has reaped it, so the
+    pid-reuse window is the instant of reap's probe, not the time until the next spawn."""
 
     def test_the_group_forgets_a_reaped_tree_child(self):
         with tempfile.TemporaryDirectory(prefix="bk-s11c3-") as d:

@@ -1,10 +1,9 @@
-"""A tree's details digest (proof-world speed-up design note §3.1; owner, 2026-11-14, the speed-up's measurement,
-decision 2: a tree is unchanged when every entry's name, type, mode, size, inode, modification and change times are
-what the outer run saw when it hashed it).
+"""A tree's details digest: a tree is unchanged when every entry's name, type, mode, size, inode, modification and
+change times are what the outer run saw when it hashed it.
 
 `manifest.tree_details(root)` is the sha256 of one line per entry, root itself as `.`, from os.lstat, `.complete`
 included, the lines sorted bytewise. The expected digest here is written out from os.lstat in the documented line
-format, never taken from the code under test (QB-S6).
+format, never taken from the code under test.
 """
 
 import hashlib
@@ -18,7 +17,7 @@ ENTRIES = (".", ".complete", "README", "bin", "bin/tool", "link")
 
 
 def line(root: str, rel: str) -> bytes:
-    """One entry's line, in the design note's format: path, mode, size, dev, inode, mtime and ctime in ns."""
+    """One entry's line, in tree_details's documented format: path, mode, size, dev, inode, mtime and ctime in ns."""
     st = os.lstat(root if rel == "." else os.path.join(root, rel))
     fields = (st.st_mode, st.st_size, st.st_dev, st.st_ino, st.st_mtime_ns, st.st_ctime_ns)
     return os.fsencode(rel) + b"".join(b"\0%d" % value for value in fields) + b"\n"
@@ -65,7 +64,7 @@ class TreeDetails(support.ToolchainTest):
                 f.write(b"READ ME\n")
             os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns), follow_symlinks=False)
             after = os.lstat(path)
-            # Only the change time is left to tell (the anchor, design note §3.1).
+            # utime put the modification time back: only the change time is left to tell.
             self.assertEqual(
                 (after.st_mode, after.st_size, after.st_ino, after.st_mtime_ns),
                 (st.st_mode, st.st_size, st.st_ino, st.st_mtime_ns),

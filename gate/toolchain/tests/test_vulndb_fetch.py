@@ -1,4 +1,4 @@
-"""`make vulndb`'s fetch (S1.1c-4 design note §2.3, §5 W0c; review DQ-S5): validated before it replaces anything.
+"""`make vulndb`'s fetch: validated before it replaces anything.
 
 Driven through the `fetch` seam with `get` and `now` injected, and `main` with its https-only `_get` patched: no
 test reads the network or the real ~/.cache. Every body is built in the test; expected digests come from the body's
@@ -34,8 +34,8 @@ def database(members: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
-# A consistent one-entry database: the fetch runs the row's format check before it replaces anything (review CA-S2),
-# so the indexes are non-empty and agree with the entry, as vuln.go.dev's do.
+# A consistent one-entry database: the fetch runs the row's format check before it replaces anything, so the
+# indexes are non-empty and agree with the entry, as vuln.go.dev's do.
 GOOD = database(
     {
         "index/db.json": b'{"modified": "2026-11-11T02:51:11Z"}',
@@ -54,7 +54,7 @@ NO_DB_JSON = database({"index/modules.json": b"[]", "ID/GO-2099-0001.json": b"{}
 
 
 def serving(body: bytes, *, chunk: int = 1 << 20):
-    """A `get` that streams `body` into the sink, chunk by chunk, after checking the URL."""
+    """A `get` that records each URL asked and streams `body` into the sink, chunk by chunk."""
     asked: list[str] = []
 
     def get(url: str, sink) -> None:
@@ -166,7 +166,7 @@ class Main(unittest.TestCase):
     def main(self, body: bytes) -> tuple[int, str]:
         get, _ = serving(body)
         out = io.StringIO()
-        with mock.patch.object(vulndb_fetch, "_get", get), contextlib.redirect_stdout(out):  # decision 3's getter
+        with mock.patch.object(vulndb_fetch, "_get", get), contextlib.redirect_stdout(out):  # the https-only getter
             code = vulndb_fetch.main([], self.environ)
         return code, out.getvalue()
 
