@@ -6,8 +6,8 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// checkValueWorld is one table with a column of each checked kind and a valid row for it (design s1-1c-5 §7.5,
-// DQ-S12: checkValue is on the runtime's table-write path, appState.write -> Table.Upsert/Delete -> prepare/checkKey).
+// checkValueWorld is one table with a column of each checked kind and a valid row for it. checkValue is on the
+// runtime's table-write path: appState.write -> Table.Upsert/Delete -> prepare/checkKey.
 func checkValueWorld(tb testing.TB) (*Table, []event.Value) {
 	tb.Helper()
 	tab, err := New("t", []event.Attr{
@@ -34,7 +34,7 @@ func checkValueWorld(tb testing.TB) (*Table, []event.Value) {
 func TestCheckValueAllocs(t *testing.T) {
 	tab, row := checkValueWorld(t)
 	var failed error
-	// Pinned at today's value: a value that passes builds no error, so the check allocates nothing.
+	// A value that passes builds no error, so the check allocates nothing.
 	got := testing.AllocsPerRun(100, func() {
 		for j, v := range row {
 			if err := tab.checkValue(j, v); err != nil {

@@ -53,7 +53,7 @@ func consistent(v *table.Version) string {
 	return ""
 }
 
-// TestConcurrentWritersAndReaders (design note §1 and §2; run under -race): readers load Versions while writers
+// TestConcurrentWritersAndReaders (run under -race): readers load Versions while writers
 // Load, Upsert and fail; every Version a reader sees is one write's whole result, it never changes after the reader
 // loaded it, and a failed write is never seen.
 func TestConcurrentWritersAndReaders(t *testing.T) {

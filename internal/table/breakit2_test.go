@@ -1,6 +1,7 @@
 package table_test
 
-// S3.2a-1 break-it (QA): attacks on table.Set and Snapshot that held (guards).
+// Guards on table.Set and Snapshot: a refused write publishes nothing, and snapshots stay stable under concurrent
+// writers.
 
 import (
 	"sync"

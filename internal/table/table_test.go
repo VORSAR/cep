@@ -60,7 +60,7 @@ func ok(t *testing.T, err error) {
 	}
 }
 
-// ---- New (design note §1) ----
+// ---- New ----
 
 func TestNewRejects(t *testing.T) {
 	str := event.Attr{Name: "a", Type: event.TString}
@@ -153,7 +153,7 @@ func TestNewCopiesItsInputs(t *testing.T) {
 	}
 }
 
-// ---- writes: every rule, all or nothing (design note §1) ----
+// ---- writes: every rule, all or nothing ----
 
 // wantWriteErr checks that err names the table, the row's index and (when attr != "") the attribute, and that the
 // table published nothing.
@@ -222,7 +222,7 @@ func TestWriteRejects(t *testing.T) {
 // TestNullOnlyWhereOptional: a null is refused in a non-optional column and in a key column, optional or not.
 func TestNullOnlyWhereOptional(t *testing.T) {
 	attrs := []event.Attr{
-		{Name: "id", Type: event.TInt, Optional: true}, // an optional key column: New accepts it, writes refuse its null (D3)
+		{Name: "id", Type: event.TInt, Optional: true}, // an optional key column: New accepts it, writes refuse its null
 		{Name: "need", Type: event.TString},
 		{Name: "maybe", Type: event.TString, Optional: true},
 	}
@@ -237,7 +237,7 @@ func TestNullOnlyWhereOptional(t *testing.T) {
 	}
 }
 
-// TestNonFiniteFloatsRefused: NaN and ±Inf are never stored, in a key column or any other (design note §1, §6).
+// TestNonFiniteFloatsRefused: NaN and ±Inf are never stored, in a key column or any other.
 func TestNonFiniteFloatsRefused(t *testing.T) {
 	attrs := []event.Attr{{Name: "k", Type: event.TFloat}, {Name: "score", Type: event.TFloat, Optional: true}}
 	for _, bad := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
@@ -258,7 +258,7 @@ func TestNonFiniteFloatsRefused(t *testing.T) {
 	}
 }
 
-// TestDeleteKeyRules: a key passed to Delete follows the write rules for the key columns (design note §1).
+// TestDeleteKeyRules: a key passed to Delete follows the write rules for the key columns.
 func TestDeleteKeyRules(t *testing.T) {
 	comp := newTable(t, "Pairs", []event.Attr{
 		{Name: "tenant", Type: event.TString}, {Name: "port", Type: event.TInt}, {Name: "note", Type: event.TString, Optional: true},
@@ -287,7 +287,7 @@ func TestDeleteKeyRules(t *testing.T) {
 	}
 }
 
-// ---- key equality (design note §1): per type, on the type's own field ----
+// ---- key equality: per type, on the type's own field ----
 
 func TestKeyEquality(t *testing.T) {
 	t.Run("strings are byte-exact", func(t *testing.T) {
@@ -373,7 +373,7 @@ func TestKeyEquality(t *testing.T) {
 	})
 }
 
-// ---- Upsert, Delete, Load (design note §1) ----
+// ---- Upsert, Delete, Load ----
 
 func TestUpsert(t *testing.T) {
 	tb := hosts(t)
@@ -419,7 +419,7 @@ func TestDelete(t *testing.T) {
 		t.Fatalf("Delete of an absent key changed the content: Len %d", v.Len())
 	}
 	if tb.CurrentVersion() == before {
-		// design note §1: any success with keys publishes exactly one new Version, even when nothing matched
+		// Any success with keys publishes exactly one new Version, even when nothing matched.
 		t.Fatal("Delete of an absent key published no new Version")
 	}
 
@@ -448,7 +448,7 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-// TestLoadNothingEmpties is QA's A2, ruled at the build: Load's new content is exactly its rows, so loading none
+// TestLoadNothingEmpties: Load's new content is exactly its rows, so loading none
 // empties the table and publishes a new Version; the "publishes nothing" rule is Upsert's and Delete's.
 func TestLoadNothingEmpties(t *testing.T) {
 	tb := hosts(t)
@@ -463,7 +463,7 @@ func TestLoadNothingEmpties(t *testing.T) {
 	}
 }
 
-// ---- publishing (design note §1) ----
+// ---- publishing ----
 
 func TestPublishing(t *testing.T) {
 	tb := hosts(t)
@@ -503,7 +503,7 @@ func TestPublishing(t *testing.T) {
 	}
 }
 
-// TestCopiesRows: the table copies every row it stores; a caller may reuse its slices (design note §1).
+// TestCopiesRows: the table copies every row it stores; a caller may reuse its slices.
 func TestCopiesRows(t *testing.T) {
 	for name, write := range map[string]func(*table.Table, [][]event.Value) error{
 		"Upsert": (*table.Table).Upsert,
@@ -537,7 +537,7 @@ func TestCopiesRows(t *testing.T) {
 	})
 }
 
-// TestOldSnapshotNeverChanges: a published Version is immutable whatever is written later (design note §1, F10).
+// TestOldSnapshotNeverChanges: a published Version is immutable whatever is written later.
 func TestOldSnapshotNeverChanges(t *testing.T) {
 	tb := hosts(t)
 	ok(t, tb.Upsert(rows(host("a", "1"), host("b", "2"))))
@@ -595,7 +595,7 @@ func TestHasEdges(t *testing.T) {
 	}
 }
 
-// TestReadsAllocateNothing: Snapshot, Has and Len are allocation-free (design note §1).
+// TestReadsAllocateNothing: Snapshot, Has and Len are allocation-free.
 func TestReadsAllocateNothing(t *testing.T) {
 	str := keyed(t, event.TString)
 	flt := keyed(t, event.TFloat)
@@ -624,8 +624,8 @@ func TestReadsAllocateNothing(t *testing.T) {
 	_, _ = got, n
 }
 
-// TestObjectValuesAreJSONText is the build's ruling on break-it B5 (P3: an object is its JSON text): a non-null object
-// value is a string or a []byte, stored as the table's own string; any other dynamic type is refused.
+// TestObjectValuesAreJSONText: an object is its JSON text, so a non-null object value is a string or a []byte, stored
+// as the table's own string; any other dynamic type is refused.
 func TestObjectValuesAreJSONText(t *testing.T) {
 	for name, o := range map[string]any{"a map": map[string]any{"a": 1}, "nil": nil, "an int": 7, "a pointer": new(string)} {
 		t.Run(name, func(t *testing.T) {

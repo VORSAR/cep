@@ -1,9 +1,8 @@
 package table_test
 
-// table.Set and table.Snapshot (design note s3-2a-1 §2; owner D1 of S3.1-2): the per-event snapshot carrier. The same
-// *Snapshot until a table publishes a Version, then a new one; no allocation when nothing changed; a Snapshot is
-// immutable — it keeps the Versions it was taken with. Release empties the tables and keeps their declarations, so the
-// rows go once no earlier Snapshot is held (owner, 2026-11-27; PR 3's review PR3A-2).
+// table.Set and table.Snapshot: the per-event snapshot carrier. The same *Snapshot until a table publishes a Version,
+// then a new one; no allocation when nothing changed; a Snapshot is immutable — it keeps the Versions it was taken
+// with. Release empties the tables and keeps their declarations, so the rows go once no earlier Snapshot is held.
 
 import (
 	"runtime"
@@ -96,7 +95,7 @@ func TestSetSnapshotReuseAndRenewal(t *testing.T) {
 	}
 }
 
-// Snapshot allocates nothing when no table has published since the last call (design §2: a steady-state ingest step).
+// Snapshot allocates nothing when no table has published since the last call (a steady-state ingest step).
 func TestSetSnapshotAllocatesNothingWhenUnchanged(t *testing.T) {
 	t0, t1 := newKeyTable(t, "T0"), newKeyTable(t, "T1")
 	set := table.NewSet([]*table.Table{t0, t1})
