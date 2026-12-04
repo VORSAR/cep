@@ -13,8 +13,9 @@ import (
 	"unicode/utf8"
 )
 
-// renameMap is one commit's rename map, docs/sprints/s1-1c-12-renames/<id>-<n>.json (renameMapName), loaded and
-// validated by loadMap. An absent list is nil.
+// renameMap is one commit's rename map, a file of a mapDirs directory (schema 1 under docs/sprints/s1-1c-12-renames/,
+// 2 under docs/sprints/s1-1c-13-renames/), loaded and validated by loadMap. An absent list is nil; moves, merges,
+// removed and changed are schema 2's.
 type renameMap struct {
 	schema   int
 	commit   string
@@ -28,6 +29,10 @@ type renameMap struct {
 	scan     []string
 	text     []textFile
 	checked  []string
+	moves    []testMove
+	merges   []testMerge
+	removed  []removedTest
+	changed  []changedTest
 }
 
 // objectPath is a parsed object, <scope>[#<local>[@<ordinal>][.<member>…]]: row.put#what has the scope [row put] and
@@ -60,19 +65,24 @@ type pyRename struct {
 // pathMove is one files[] or packages[] entry.
 type pathMove struct{ from, to string }
 
-// literalEdit is one literals[] entry; line is 0 when absent.
+// literalEdit is one literals[] entry; line is 0 when absent; tests (schema 2) are the test ids that run it, nil
+// when absent.
 type literalEdit struct {
 	file     string
 	line     int
 	from, to string
+	tests    []string
 }
 
-// lawEdit is one edits[] entry; line is 0 when absent.
+// lawEdit is one edits[] entry; line is 0 when absent. An integer edit (schema 2, a min_wants floor) has isInt set
+// and its values in fromInt and toInt, from and to empty.
 type lawEdit struct {
 	file, net, field, pointer    string
 	hasNet, hasField, hasPointer bool
 	line                         int
 	from, to                     string
+	fromInt, toInt               int
+	isInt                        bool
 }
 
 // keptString is one kept[] entry: a source form {file, line, index, text} or a gate/nets.json form {file, net,
@@ -89,8 +99,10 @@ type textFile struct{ file, test, flag, why string }
 
 const netsFile = "gate/nets.json"
 
-// mapLists are the map's list keys in schema order; checked and scan are lists of strings.
-var mapLists = []string{"go", "py", "files", "packages", "literals", "edits", "kept", "scan", "text", "checked"}
+// mapLists are the map's list keys in schema order, schema 1's then schema 2's (v2Lists); checked and scan are lists
+// of strings.
+var mapLists = []string{"go", "py", "files", "packages", "literals", "edits", "kept", "scan", "text", "checked",
+	"moves", "merges", "removed", "changed"}
 
 // jsonObject is a decoded JSON object with its keys in source order.
 type jsonObject struct {
@@ -108,20 +120,22 @@ func (d duplicateKey) Error() string { return fmt.Sprintf("duplicate key %q", st
 
 // loadMap parses and validates a rename map; every error is "map <name>: <message>".
 func loadMap(name string, data []byte) (*renameMap, error) {
-	m, msg := parseMap(data)
+	m, msg := parseMap(name, data)
 	if msg != "" {
 		return nil, fmt.Errorf("map %s: %s", name, msg)
 	}
 	return m, nil
 }
 
-// parseMap applies the map's validation rules 1–13 in order; the first failing rule's message is returned.
-func parseMap(data []byte) (*renameMap, string) {
+// parseMap applies the map's validation rules 1–13 in order, then a schema-2 map's rules 14–20; the first failing
+// rule's message is returned. name places the map: under a mapDirs directory it must carry that directory's schema.
+func parseMap(name string, data []byte) (*renameMap, string) {
 	top, msg := decodeMap(data)
 	if msg != "" {
 		return nil, msg
 	}
-	for _, rule := range []func(*jsonObject) string{topKeysRefusal, commitRefusal, listsRefusal} {
+	placed := func(top *jsonObject) string { return mapDirRefusal(name, top) }
+	for _, rule := range []func(*jsonObject) string{topKeysRefusal, placed, commitRefusal, listsRefusal} {
 		if msg := rule(top); msg != "" {
 			return nil, msg
 		}
@@ -129,6 +143,10 @@ func parseMap(data []byte) (*renameMap, string) {
 	m := convertMap(top)
 	rules := []func(*renameMap) string{nothingToRenameRefusal, languageRefusal, identifiersRefusal, noOpRefusal,
 		oneToOneRefusal, exportednessRefusal, pathsRefusal, literalsRefusal, editsRefusal, textRefusal}
+	if m.schema == 2 {
+		rules = append(rules, testObjectsRefusal, goMovesRefusal, mergesRefusal, pyMovesRefusal, removedRefusal,
+			changedRefusal, kindsRefusal, literalTestsRefusal)
+	}
 	for _, rule := range rules {
 		if msg := rule(m); msg != "" {
 			return nil, msg
@@ -217,15 +235,22 @@ func decodeArray(dec *jsontext.Decoder) ([]any, error) {
 	return arr, err
 }
 
-// topKeysRefusal is rule 2.
+// topKeysRefusal is rule 2's keys and schema: no unknown key, the schema 1 or 2, and schema 2's lists only under
+// schema 2.
 func topKeysRefusal(top *jsonObject) string {
 	for _, k := range top.keys {
 		if k != "schema" && k != "commit" && !slices.Contains(mapLists, k) {
 			return fmt.Sprintf("unknown key %q", k)
 		}
 	}
-	if n, ok := top.vals["schema"].(jsonNumber); !ok || n != "1" {
-		return "schema must be 1"
+	schema := schemaOf(top)
+	if schema == 0 {
+		return "schema must be 1 or 2"
+	}
+	for _, k := range top.keys {
+		if schema == 1 && slices.Contains(v2Lists, k) {
+			return k + " needs schema 2"
+		}
 	}
 	return ""
 }
@@ -240,6 +265,7 @@ func commitRefusal(top *jsonObject) string {
 
 // listsRefusal is rule 4: each list an array of objects (of strings for scan and checked) with exactly its keys.
 func listsRefusal(top *jsonObject) string {
+	schema := schemaOf(top)
 	for _, list := range mapLists {
 		v, ok := top.vals[list]
 		if !ok {
@@ -250,7 +276,7 @@ func listsRefusal(top *jsonObject) string {
 			return list + " must be an array"
 		}
 		for i, e := range arr {
-			if msg := entryRefusal(list, e); msg != "" {
+			if msg := entryRefusal(list, e, schema); msg != "" {
 				return fmt.Sprintf("%s[%d]: %s", list, i, msg)
 			}
 		}
@@ -258,7 +284,7 @@ func listsRefusal(top *jsonObject) string {
 	return ""
 }
 
-func entryRefusal(list string, v any) string {
+func entryRefusal(list string, v any, schema int) string {
 	if list == "scan" || list == "checked" {
 		if _, ok := v.(string); !ok {
 			return "not a string"
@@ -269,16 +295,16 @@ func entryRefusal(list string, v any) string {
 	if !ok {
 		return "not an object"
 	}
-	required, optional := entrySchema(list, e)
+	required, optional := entrySchema(list, e, schema)
 	if list == "kept" && required[1] == "net" && e.has("line") {
 		return "a nets.json kept names net, field and index, not a line"
 	}
-	return entryKeysRefusal(e, required, optional)
+	return entryKeysRefusal(list, e, required, optional, schema)
 }
 
 // entryKeysRefusal refuses, in turn, an entry's unknown key (in source order), its missing required key (in schema
 // order), then its value of the wrong type (in source order).
-func entryKeysRefusal(e *jsonObject, required, optional []string) string {
+func entryKeysRefusal(list string, e *jsonObject, required, optional []string, schema int) string {
 	for _, k := range e.keys {
 		if !slices.Contains(required, k) && !slices.Contains(optional, k) {
 			return fmt.Sprintf("unknown key %q", k)
@@ -290,49 +316,42 @@ func entryKeysRefusal(e *jsonObject, required, optional []string) string {
 		}
 	}
 	for _, k := range e.keys {
-		if msg := valueTypeRefusal(k, e.vals[k]); msg != "" {
+		if msg := valueTypeRefusal(list, k, e, schema); msg != "" {
 			return msg
 		}
 	}
 	return ""
 }
 
-// entrySchema returns a list entry's required and optional keys; kept has a source and a nets.json form.
-func entrySchema(list string, e *jsonObject) (required, optional []string) {
-	switch list {
-	case "go":
-		return []string{"pkg", "object", "to"}, []string{"unexport"}
-	case "py":
-		return []string{"module", "object", "to"}, nil
-	case "files", "packages":
-		return []string{"from", "to"}, nil
-	case "literals":
-		return []string{"file", "from", "to"}, []string{"line"}
-	case "edits":
-		return []string{"file", "from", "to"}, []string{"net", "field", "pointer", "line"}
-	case "text":
-		return []string{"file", "test", "why"}, []string{"flag"}
-	}
-	if e.stringAt("file") == netsFile {
-		return []string{"file", "net", "field", "index", "context"}, nil
-	}
-	return []string{"file", "line", "index", "text"}, nil
+// entryKeys are each list entry's required and optional keys; kept's are entrySchema's.
+var entryKeys = map[string][2][]string{
+	"go":       {{"pkg", "object", "to"}, {"unexport"}},
+	"py":       {{"module", "object", "to"}, nil},
+	"files":    {{"from", "to"}, nil},
+	"packages": {{"from", "to"}, nil},
+	"literals": {{"file", "from", "to"}, {"line"}},
+	"edits":    {{"file", "from", "to"}, {"net", "field", "pointer", "line"}},
+	"text":     {{"file", "test", "why"}, {"flag"}},
+	"moves":    {{"from", "to", "decls"}, {"qualifiers", "copies", "split"}},
+	"copies":   {{"from", "to"}, nil},
+	"merges":   {{"keep", "drop"}, nil},
+	"removed":  {{"id", "what", "proof"}, nil},
+	"changed":  {{"id", "finding", "proof"}, {"into"}},
 }
 
-// valueTypeRefusal refuses one entry value of the wrong JSON type; line and index are refused by rules 11 and 12.
-func valueTypeRefusal(k string, v any) string {
-	switch k {
-	case "unexport":
-		if v != true {
-			return "unexport must be true when present"
-		}
-	case "line", "index":
-	default:
-		if _, ok := v.(string); !ok {
-			return k + " must be a string"
-		}
+// entrySchema returns a list entry's required and optional keys; kept has a source and a nets.json form, and a
+// schema-2 literals entry may name its tests.
+func entrySchema(list string, e *jsonObject, schema int) (required, optional []string) {
+	switch {
+	case list == "literals" && schema == 2:
+		return []string{"file", "from", "to"}, []string{"line", "test"}
+	case list == "kept" && e.stringAt("file") == netsFile:
+		return []string{"file", "net", "field", "index", "context"}, nil
+	case list == "kept":
+		return []string{"file", "line", "index", "text"}, nil
 	}
-	return ""
+	keys := entryKeys[list]
+	return keys[0], keys[1]
 }
 
 func (o *jsonObject) has(k string) bool {
@@ -375,7 +394,7 @@ func (o *jsonObject) stringListAt(k string) []string {
 // convertMap builds the typed map from a top level that passed rules 1 to 4.
 func convertMap(top *jsonObject) *renameMap {
 	m := &renameMap{
-		schema: 1, commit: top.stringAt("commit"), scan: top.stringListAt("scan"),
+		schema: schemaOf(top), commit: top.stringAt("commit"), scan: top.stringListAt("scan"),
 		checked: top.stringListAt("checked"),
 	}
 	for _, v := range top.listAt("go") {
@@ -391,6 +410,7 @@ func convertMap(top *jsonObject) *renameMap {
 	m.files = convertMoves(top.listAt("files"))
 	m.packages = convertMoves(top.listAt("packages"))
 	convertEdits(m, top)
+	convertV2Lists(m, top)
 	return m
 }
 
@@ -408,13 +428,18 @@ func convertEdits(m *renameMap, top *jsonObject) {
 		e := v.(*jsonObject)
 		m.literals = append(m.literals, literalEdit{
 			file: e.stringAt("file"), line: e.intAt("line", 1), from: e.stringAt("from"), to: e.stringAt("to"),
+			tests: e.stringListAt("test"),
 		})
 	}
 	for _, v := range top.listAt("edits") {
 		e := v.(*jsonObject)
-		m.edits = append(m.edits, lawEdit{file: e.stringAt("file"), net: e.stringAt("net"), field: e.stringAt("field"),
+		edit := lawEdit{file: e.stringAt("file"), net: e.stringAt("net"), field: e.stringAt("field"),
 			pointer: e.stringAt("pointer"), hasNet: e.has("net"), hasField: e.has("field"), hasPointer: e.has("pointer"),
-			line: e.intAt("line", 1), from: e.stringAt("from"), to: e.stringAt("to")})
+			line: e.intAt("line", 1), from: e.stringAt("from"), to: e.stringAt("to")}
+		if _, ok := e.vals["from"].(jsonNumber); ok {
+			edit.isInt, edit.fromInt, edit.toInt = true, e.intAt("from", 0), e.intAt("to", 0)
+		}
+		m.edits = append(m.edits, edit)
 	}
 	for _, v := range top.listAt("kept") {
 		e := v.(*jsonObject)

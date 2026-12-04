@@ -11,24 +11,32 @@ import (
 	"unicode/utf8"
 )
 
-// nothingToRenameRefusal is rule 5.
+// nothingToRenameRefusal is rule 5: something to prove. Schema 2 also proves moves, merges, removals and body
+// changes, a string-only commit (literals alone) and a re-anchor (gate/nets.json edits alone).
 func nothingToRenameRefusal(m *renameMap) string {
-	if len(m.goNames)+len(m.pyNames)+len(m.files)+len(m.packages) == 0 {
+	n := len(m.goNames) + len(m.pyNames) + len(m.files) + len(m.packages)
+	if m.schema == 2 {
+		n += len(m.moves) + len(m.merges) + len(m.removed) + len(m.changed) + len(m.literals)
+		if m.isReanchor() {
+			n++
+		}
+	}
+	if n == 0 {
 		return "nothing to rename"
 	}
 	return ""
 }
 
-// languageRefusal is rule 6; a files entry's language is its from path's.
+// languageRefusal is rule 6: one language per map, then each moves entry's sides in one language, then each files
+// entry a .go or .py file.
 func languageRefusal(m *renameMap) string {
-	isGo := len(m.goNames) > 0 || len(m.packages) > 0
-	isPy := len(m.pyNames) > 0
-	for _, f := range m.files {
-		isGo = isGo || strings.HasSuffix(f.from, ".go")
-		isPy = isPy || strings.HasSuffix(f.from, ".py")
-	}
-	if isGo && isPy {
+	if isGo, isPy := m.languages(); isGo && isPy {
 		return "a map renames in one language; split the commit"
+	}
+	for i, mv := range m.moves {
+		if !mv.isGoMove() && !mv.isPyMove() {
+			return fmt.Sprintf("moves[%d]: from and to must both be Go directories or both Python modules", i)
+		}
 	}
 	for i, f := range m.files {
 		if !strings.HasSuffix(f.from, ".go") && !strings.HasSuffix(f.from, ".py") {
@@ -36,6 +44,22 @@ func languageRefusal(m *renameMap) string {
 		}
 	}
 	return ""
+}
+
+// languages reports whether the map renames Go and whether it renames Python: a files entry's language is its from
+// path's, a moves entry's its sides', a test id's its prefix.
+func (m *renameMap) languages() (isGo, isPy bool) {
+	isGo = len(m.goNames) > 0 || len(m.packages) > 0 || len(m.merges) > 0 ||
+		slices.ContainsFunc(m.files, func(f pathMove) bool { return strings.HasSuffix(f.from, ".go") }) ||
+		slices.ContainsFunc(m.moves, testMove.isGoMove)
+	isPy = len(m.pyNames) > 0 ||
+		slices.ContainsFunc(m.files, func(f pathMove) bool { return strings.HasSuffix(f.from, ".py") }) ||
+		slices.ContainsFunc(m.moves, testMove.isPyMove)
+	for _, id := range m.testIDs() {
+		isGo = isGo || strings.HasPrefix(id, "go:")
+		isPy = isPy || strings.HasPrefix(id, "py:")
+	}
+	return isGo, isPy
 }
 
 // identifiersRefusal is rule 7.
@@ -213,8 +237,8 @@ func notCleanRefusal(at, p string) string {
 
 // pathsRefusal is rule 11.
 func pathsRefusal(m *renameMap) string {
-	return cmp.Or(filesRefusal(m.files), packagesRefusal(m.packages), filePathsRefusal(m), checkedRefusal(m.checked),
-		scanRefusal(m.scan), keptRefusal(m.kept))
+	return cmp.Or(filesRefusal(m.files), packagesRefusal(m.packages), filePathsRefusal(m),
+		checkedRefusal(m.checked, m.schema), scanRefusal(m.scan), keptRefusal(m.kept))
 }
 
 func filesRefusal(files []pathMove) string {
@@ -268,17 +292,23 @@ func filePathsRefusal(m *renameMap) string {
 	return ""
 }
 
-func checkedRefusal(checked []string) string {
+// checkedRefusal is rule 11's checked part: a schema-2 map's checked path is in the history set; a schema-1 map's is
+// a .md file or under docs/sprints/ or docs/reviews/.
+func checkedRefusal(checked []string, schema int) string {
 	seen := map[string]bool{}
 	for i, p := range checked {
 		at := fmt.Sprintf("checked[%d]", i)
+		history := isHistoryPath(p)
+		if schema == 1 {
+			history = strings.HasSuffix(p, ".md") || strings.HasPrefix(p, "docs/sprints/") ||
+				strings.HasPrefix(p, "docs/reviews/")
+		}
 		switch {
 		case !isCleanPath(p):
 			return notCleanRefusal(at, p)
 		case seen[p]:
 			return fmt.Sprintf("checked: %q listed twice", p)
-		case !strings.HasSuffix(p, ".md") && !strings.HasPrefix(p, "docs/sprints/") &&
-			!strings.HasPrefix(p, "docs/reviews/"):
+		case !history:
 			return fmt.Sprintf("%s: %s is live; fix the leftover or keep it", at, p)
 		}
 		seen[p] = true
@@ -357,12 +387,56 @@ var lawFiles = []string{netsFile, "gate/law.json", "gate/registry.json", "tools/
 // editableFields are the gate/nets.json fields a rename may edit.
 var editableFields = []string{"find", "replace", "patch", "file", "pkg", "guards"}
 
-// editsRefusal is rule 12's edits part.
+// v2EditableFields are the gate/nets.json fields a schema-2 re-anchor map may edit: editableFields, and a net's test
+// id fields.
+var v2EditableFields = slices.Concat(editableFields, []string{"test", "subtest", "py"})
+
+// floorFiles are the files an integer (min_wants) edit may name.
+var floorFiles = []string{"gate/registry.json", "gate/law.json"}
+
+// editsRefusal is rule 12's edits part; schema 2 adds integer min_wants edits and confines gate/nets.json edits to a
+// re-anchor map.
 func editsRefusal(m *renameMap) string {
 	for i, e := range m.edits {
-		if msg := editRefusal(e); msg != "" {
+		msg := editRefusal(e, editableFields)
+		if m.schema == 2 {
+			msg = v2EditRefusal(e, m.isReanchor())
+		}
+		if msg != "" {
 			return fmt.Sprintf("edits[%d]: %s", i, msg)
 		}
+	}
+	return ""
+}
+
+// v2EditRefusal is one schema-2 edit's refusal. An integer edit: the min_wants form (a registry or law pointer
+// ending min_wants), the edit's target, no line, then from = to. A string edit: the target (a nets.json edit may also
+// re-anchor test, subtest and py), a nets.json edit in a re-anchor map only, then from = to and the line.
+func v2EditRefusal(e lawEdit, reanchor bool) string {
+	if e.isInt {
+		return integerEditRefusal(e)
+	}
+	if msg := editTargetRefusal(e, v2EditableFields); msg != "" {
+		return msg
+	}
+	if e.file == netsFile && !reanchor {
+		return netsFile + " is edited only in the coordinator's re-anchor map"
+	}
+	return editRefusal(e, v2EditableFields)
+}
+
+// integerEditRefusal is v2EditRefusal for an integer edit.
+func integerEditRefusal(e lawEdit) string {
+	_, last, _ := strings.CutLast(e.pointer, "/")
+	switch {
+	case !slices.Contains(floorFiles, e.file) || !e.hasPointer || last != "min_wants":
+		return "an integer edit changes a min_wants"
+	case editTargetRefusal(e, v2EditableFields) != "":
+		return editTargetRefusal(e, v2EditableFields)
+	case e.line != 0:
+		return "an integer edit has no line"
+	case e.fromInt == e.toInt:
+		return "from and to are the same"
 	}
 	return ""
 }
@@ -371,8 +445,9 @@ func (e lawEdit) namesNetField() bool { return e.hasNet && e.hasField && !e.hasP
 
 func (e lawEdit) namesPointer() bool { return e.hasPointer && !e.hasNet && !e.hasField }
 
-// editTargetRefusal is the refusal of an edit's file and of the keys that locate the edited string in it.
-func editTargetRefusal(e lawEdit) string {
+// editTargetRefusal is the refusal of an edit's file and of the keys that locate the edited string in it; fields are
+// the gate/nets.json fields the map may edit.
+func editTargetRefusal(e lawEdit, fields []string) string {
 	nets := e.file == netsFile
 	switch {
 	case !slices.Contains(lawFiles, e.file):
@@ -381,14 +456,14 @@ func editTargetRefusal(e lawEdit) string {
 		return "a nets.json edit names net and field"
 	case !nets && !e.namesPointer():
 		return e.file + " edits name a pointer"
-	case nets && !slices.Contains(editableFields, e.field):
+	case nets && !slices.Contains(fields, e.field):
 		return fmt.Sprintf("field %s is not editable in a rename", e.field)
 	}
 	return ""
 }
 
-func editRefusal(e lawEdit) string {
-	if msg := editTargetRefusal(e); msg != "" {
+func editRefusal(e lawEdit, fields []string) string {
+	if msg := editTargetRefusal(e, fields); msg != "" {
 		return msg
 	}
 	switch {
