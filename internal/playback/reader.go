@@ -9,13 +9,12 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// maxLine is the longest line a log may hold (design note §5.2): event.MaxLogLine, which live intake honours too.
+// maxLine is the longest line a log may hold: event.MaxLogLine, which live intake honours too.
 const maxLine = event.MaxLogLine
 
 var errReadLineTooLong = errors.New("line too long")
 
-// Reader reads a log one record at a time. Its first fault stops it: Next returns the same *LoadError from then on
-// (owner D6 of S3.2a-1).
+// Reader reads a log one record at a time. Its first fault stops it: Next returns the same *LoadError from then on.
 type Reader struct {
 	br        *bufio.Reader
 	app       *App

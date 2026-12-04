@@ -9,7 +9,9 @@ import (
 	"github.com/vorsar/cep/internal/plan"
 )
 
-// firstDivergence is §5.3's verdict and §5.4's first divergence with its position; "" and 0, 0 when the block passed.
+// firstDivergence is a block's verdict (SPEC §6.8: the outputs match the then-list in number and order, and the rule
+// never panicked) and, when it fails, its first divergence with its position: a panic, then another order, then the
+// alignment's first edit, each but the panic ending with the drops; "" and 0, 0 when the block passed.
 func firstDivergence(target event.Schema, block *plan.Expect, outputs []event.Event, counts Counts) (string, int, int) {
 	thenRecords := block.Then
 	n, m := len(outputs), len(thenRecords)
@@ -26,8 +28,8 @@ func firstDivergence(target event.Schema, block *plan.Expect, outputs []event.Ev
 	}
 	// The alignment: a longest common subsequence under match; its first edit is the divergence. A matched prefix is
 	// always paired (pairing a match never shortens the subsequence), so the walk starts where the prefix ends; the
-	// first edit then needs only two subsequence lengths, computed in rows of the then-list's width (linear memory,
-	// the break-it's Q-S1). Past alignCap comparisons the positional reading stands in for them.
+	// first edit then needs only two subsequence lengths, computed in rows of the then-list's width (linear memory).
+	// Past alignCap comparisons the positional reading stands in for them.
 	i := matchedPrefix(outputs, thenRecords)
 	if thenRecordFirst(outputs, thenRecords, i) {
 		return missingThen(target, outputs, thenRecords, i, reason)
@@ -35,7 +37,7 @@ func firstDivergence(target event.Schema, block *plan.Expect, outputs []event.Ev
 	return unexpectedOutput(target, block, outputs, i, reason)
 }
 
-// matches reports whether output i holds every value then-record j names, under §5.3's equality.
+// matches reports whether output i holds every value then-record j names, under sameValue's equality.
 func matches(outputs []event.Event, thenRecords []plan.ThenRecord, outIdx, thenIdx int) bool {
 	for k, a := range thenRecords[thenIdx].Attrs {
 		if !sameValue(outputs[outIdx].Values[a], thenRecords[thenIdx].Values[k]) {
@@ -174,7 +176,7 @@ func nearest(target event.Schema, outputs []event.Event, i int, r plan.ThenRecor
 	return ""
 }
 
-// drops is the reason a divergence ends with (§5.4 case 4): each non-zero count, in a fixed order.
+// drops is the reason a divergence ends with: each non-zero count, in a fixed order.
 func drops(counts Counts) string {
 	var b strings.Builder
 	if counts.Late > 0 {
@@ -189,7 +191,8 @@ func drops(counts Counts) string {
 	return b.String()
 }
 
-// sameValue is §5.3's equality: both null, or the same kind and value; a float also by its sign (−0.0 ≠ +0.0).
+// sameValue is the equality a then-record is matched under: both null, or the same kind and value; a float also by its
+// sign (−0.0 ≠ +0.0).
 func sameValue(a, b event.Value) bool {
 	if a.Null || b.Null {
 		return a.Null && b.Null
@@ -221,8 +224,7 @@ func samePayload(a, b event.Value) bool {
 	return false
 }
 
-// sameObject is the equality of two objects, both in event.CleanObject's form: the same text is the same object
-// (owner, 2026-11-10).
+// sameObject is the equality of two objects, both in event.CleanObject's form: the same text is the same object.
 func sameObject(a, b event.Value) bool {
 	sa, oka := a.Obj.(string)
 	sb, okb := b.Obj.(string)
@@ -230,7 +232,7 @@ func sameObject(a, b event.Value) bool {
 }
 
 // canon is a value's canonical text; a value AppendValue refuses is printed for what it is: a non-finite float with
-// %v, a timestamp outside the years 0000-9999 by its milliseconds (the combined review's R-L4).
+// %v, a timestamp outside the years 0000-9999 by its milliseconds.
 func canon(v event.Value) string {
 	b, err := AppendValue(nil, v)
 	if err == nil {

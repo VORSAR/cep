@@ -7,7 +7,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// The envelope's keys, in the envelope schema's attribute order (design note §5.2).
+// The envelope's keys, in the envelope schema's attribute order.
 const (
 	eAttrs = iota
 	eArrival
@@ -42,7 +42,7 @@ var envelopeAttrs = [eCount]event.Attr{
 	eRejected:  {Name: "rejected", Type: event.TObject, Optional: true},
 }
 
-// recordKinds names each kind's choosing key, in the order the kind is chosen (design note §5.2), and the keys it
+// recordKinds names each kind's choosing key, in the order the kind is chosen, and the keys it
 // allows.
 var recordKinds = [...]struct {
 	key     int
@@ -59,7 +59,7 @@ var recordKinds = [...]struct {
 	{eStream, RecEvent, "event", [eCount]bool{eStream: true, eAttrs: true, eBatch: true, eTs: true, eArrival: true}},
 }
 
-// record decodes one non-blank line (design note §5.2).
+// record decodes one non-blank line.
 func (r *Reader) record(line []byte) (Record, error) {
 	vals, err := r.envelope(line)
 	if err != nil {
@@ -130,7 +130,7 @@ func (r *Reader) recordKind(vals []event.Value) (RecordKind, error) {
 	return rk.kind, nil
 }
 
-// rejectedRecord is a recording's rejected live event (owner Q1 of S3.2b-2; design s3-2b-2 §7): its stream, its
+// rejectedRecord is a recording's rejected live event: its stream, its
 // arrival (on every stream: a rejected record is no event) and its fault's reason, with the attribute unless the
 // fault is syntax. Legal only in a recording.
 func (r *Reader) rejectedRecord(vals []event.Value, present func(int) bool) (Record, error) {

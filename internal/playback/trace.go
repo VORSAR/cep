@@ -7,7 +7,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// Trace records a replay's canonical trace (design note §5.5): one canonical JSON line per entry, in the order
+// Trace records a replay's canonical trace: one canonical JSON line per entry, in the order
 // recorded, keys sorted bytewise, every entry with "at" (the line of the step that produced it) and "k" (its kind).
 type Trace struct {
 	app *App

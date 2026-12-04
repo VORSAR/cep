@@ -26,7 +26,7 @@ var (
 	errTimeRange = errors.New("a timestamp outside the years 0000-9999 is not encodable in RFC 3339")
 )
 
-// AppendValue appends v's canonical JSON (design note §5.4). Error: a NaN or ±Inf float; a timestamp outside the
+// AppendValue appends v's canonical JSON. Error: a NaN or ±Inf float; a timestamp outside the
 // years 0000–9999; a value of no type.
 func AppendValue(dst []byte, v event.Value) ([]byte, error) {
 	if v.Null && v.Kind != event.TInvalid {
@@ -89,7 +89,7 @@ func appendTime(dst []byte, ms int64) []byte {
 
 const hexDigits = "0123456789abcdef"
 
-// appendString writes s as a JSON string, escaped as encoding/json does with HTML escaping off (design note §5.4):
+// appendString writes s as a JSON string, escaped as encoding/json does with HTML escaping off:
 // `"` and `\`; \b \f \n \r \t short; every other byte below 0x20 as \u00XX; U+2028 and U+2029 escaped; DEL and every
 // other rune raw; malformed UTF-8 as U+FFFD.
 func appendString(dst []byte, s string) []byte {
@@ -150,14 +150,14 @@ func appendEscape(dst []byte, c byte) []byte {
 }
 
 // AppendEvent appends e as one log line without a newline: {"attrs":{…},"batch":"…","stream":"…","ts":"…"}; batch
-// only when set, ts only when s has no time attribute (owner D2 of S3.2a-1). Keys are sorted bytewise; every declared
+// only when set, ts only when s has no time attribute. Keys are sorted bytewise; every declared
 // attribute appears, a null as null. It allocates nothing into a buffer with room, for up to 64 attributes.
 func AppendEvent(dst []byte, s event.Schema, e event.Event) ([]byte, error) {
 	return appendEvent(dst, s, e, "")
 }
 
 // appendEvent is AppendEvent leaving out the attribute named skip ("" for none): a recording leaves out the
-// engine-owned text_invisibles, which the engine computes and a payload never sets (design s3-2b-2 §5, review F3).
+// engine-owned text_invisibles, which the engine computes and a payload never sets.
 func appendEvent(dst []byte, s event.Schema, e event.Event, skip string) ([]byte, error) {
 	n := s.NumAttrs()
 	if len(e.Values) != n {
