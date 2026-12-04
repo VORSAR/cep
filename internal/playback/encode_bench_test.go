@@ -18,7 +18,7 @@ type hpValueCase struct {
 	v    event.Value
 }
 
-// hpValueCases are AppendValue's fixed inputs, one per kind and a null (design s1-1c-6 P.3's table): the string holds
+// hpValueCases are AppendValue's fixed inputs, one per kind and a null: the string holds
 // quotes, U+2028 and a malformed byte, so each of appendString's slow branches runs.
 func hpValueCases() []hpValueCase {
 	return []hpValueCase{

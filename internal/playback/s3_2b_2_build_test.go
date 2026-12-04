@@ -1,8 +1,5 @@
 package playback_test
 
-// The build's own tests for S3.2b-2 (design v2 §15): what QA's tests leave to the review's fixes — the stamp floor
-// (F5), a recording that falls behind (F2, owner D2) and the suppressed match's zero allocations (F7, S3.2b's Q4).
-
 import (
 	"context"
 	"strings"
@@ -28,7 +25,7 @@ func bdSteps(stamps ...int64) func() int64 {
 	}
 }
 
-// TestRecordingStampsNeverFallBelowTheStart (review F5; MUST 15): the deployment's start floors every stamp, so a
+// TestRecordingStampsNeverFallBelowTheStart: the deployment's start floors every stamp, so a
 // tick below it and a wall clock that steps back after Start record no line the reader refuses; the replay of the
 // recording gives the live outputs.
 func TestRecordingStampsNeverFallBelowTheStart(t *testing.T) {
@@ -71,10 +68,10 @@ func (w *bdStuck) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// TestARecordingThatFallsBehindStops (owner D2 of S3.2b-2's design; review F2; MUST 13): a writer that blocks never
+// TestARecordingThatFallsBehindStops: a writer that blocks never
 // slows detection — the recorder writes on its own goroutine behind a bounded queue, a full queue ends the recording,
 // counted and reported, and every alert still goes out. The drain waits for the stalled recording's queued records
-// only until its own deadline (owner, 2026-11-06, decision 1), then succeeds.
+// only until its own deadline, then succeeds.
 func TestARecordingThatFallsBehindStops(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "qa-recorder.cep", rcSrc)
@@ -145,7 +142,7 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 	}
 }
 
-// TestSuppressedMatchAllocatesNothing (S3.2b's Q4: zero allocations per event through the rate limit; review F7): a
+// TestSuppressedMatchAllocatesNothing (zero allocations per event through the rate limit): a
 // matching event the rate limit suppresses allocates nothing on the one-thread replay path.
 func TestSuppressedMatchAllocatesNothing(t *testing.T) {
 	p := pbBuild(t, "bk-keyed.cep", bkKeyedSrc) // partition by k of S ttl 10 min; from S[n > 100]; output first every 5 min

@@ -1,6 +1,6 @@
 package playback_test
 
-// S3.2b-2's fix round (owner decisions of 2026-11-06, "S3.2b-2's review and break-it"; review C3).
+// A recording whose queue overflows: the file the recorder leaves holds whole lines and replays.
 
 import (
 	"bufio"
@@ -30,7 +30,7 @@ func (w *frGated) Write(b []byte) (int, error) {
 	return w.buf.Write(b)
 }
 
-// TestARecordingThatOverflowsStaysReadable (review C3; owner D2 of S3.2b-2's design): when the queue fills, the
+// TestARecordingThatOverflowsStaysReadable: when the queue fills, the
 // recording ends after the records already queued — the recorder writes every one of them and flushes, so the file
 // holds whole lines only, Records counts them, the message names the last record queued, and the file replays.
 func TestARecordingThatOverflowsStaysReadable(t *testing.T) {

@@ -12,12 +12,12 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-// Sources cited in the encoder and trace tests:
-//   §5.4 - docs/sprints/s3-2a-1-design.md (v2) §5.4: the canonical output encoder and its escape table
-//   §5.5 - the same note §5.5: the canonical trace, its entry kinds and keys
-//   D2   - sprint-plan §5, "S3.2a-1's design": an event line carries ts only when its stream has no time attribute
-//   D4   - the same: an object value is stored compact and valid UTF-8, so the encoder writes it as stored
-//   ADR-0010 §1 - canonical encode into a reused buffer is in the zero-allocation budget
+// The rules the encoder and trace tests check:
+//   - the canonical output encoder (AppendValue, AppendEvent) and its escape table;
+//   - the canonical trace (Trace): its entry kinds and keys;
+//   - an event line carries ts only when its stream has no time attribute;
+//   - an object value is stored compact and valid UTF-8, so the encoder writes it as stored;
+//   - ADR-0010 §1: canonical encode into a reused buffer is in the zero-allocation budget.
 
 // Epoch milliseconds, derived by hand (and matching internal/event's decode_test constants):
 const (
@@ -72,8 +72,8 @@ func enEvent(t testing.TB, s event.Schema, e event.Event) string {
 	return string(b)
 }
 
-// enJSONString is §5.4's named oracle for a string (review F11): encoding/json's Encoder with HTML escaping off on
-// the pinned Go 1.27.3, without the newline Encode appends.
+// enJSONString is the encoder's named oracle for a string: encoding/json's Encoder with HTML escaping off on the
+// pinned toolchain, without the newline Encode appends.
 func enJSONString(t testing.TB, s string) string {
 	t.Helper()
 	var buf bytes.Buffer
@@ -85,7 +85,7 @@ func enJSONString(t testing.TB, s string) string {
 	return strings.TrimSuffix(buf.String(), "\n")
 }
 
-// enValidPieces are valid UTF-8 fragments that exercise every row of §5.4's string table: plain ASCII, the two
+// enValidPieces are valid UTF-8 fragments that exercise every row of the encoder's string table: plain ASCII, the two
 // escaped printables, the short-form controls, other C0 controls, DEL, HTML-sensitive bytes, multi-byte runes, an
 // astral rune, U+2028, U+2029 and U+FFFD itself.
 var enValidPieces = []string{"a", "Z", "0", " ", "\"", "\\", "/", "<", ">", "&", "'", "\x00", "\x01", "\x1f", "\x0b",
@@ -108,7 +108,7 @@ func enRandString(r *rand.Rand, bad bool) string {
 	return b.String()
 }
 
-// enObjects are compact, valid-UTF-8 object texts, as D4 stores them: escapes kept as written, numbers as written.
+// enObjects are compact, valid-UTF-8 object texts, as an object value is stored: escapes kept as written, numbers as written.
 var enObjects = []string{`{}`, `[]`, `{"a":[1,{"b":null}]}`, `{"k":"\u00e9\n\"\\"}`, `[1.50,1E+2,-0]`,
 	`{"é":"😀 x"}`, `[[[]]]`, `{"a":1,"a":2}`, `[true,false,null,""]`, `{"<":"&"}`}
 

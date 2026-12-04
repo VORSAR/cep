@@ -1,6 +1,7 @@
 package playback_test
 
-// The virtual-clock driver (design note v2 §5.3) and the recording records (owner D3; design §5.2, §4.3).
+// The virtual-clock driver and the recording records: Driver.Step's sequence numbers, tables and advances, lateness,
+// an empty stream's floor, ticks, the stop's drain and `time arrival` streams.
 
 import (
 	"fmt"
@@ -28,16 +29,16 @@ func ldAdv(sid int, c int64) clock.WMAdvance {
 	return clock.WMAdvance{StreamID: sid, Contribution: c, Moved: true}
 }
 
-// §5.3: Seq per stream from 1 in file order, a stream-late event included; Tables on every event; the advances in
+// Driver.Step: Seq per stream from 1 in file order, a stream-late event included; Tables on every event; the advances in
 // the order ObserveEvent → the virtual floor; a stream-late event moves nothing; the end raises everything to +∞.
 //
 // App: A (d 1 min), B (d 0). Seconds after 10:00:
 //
 //	L1 A@0    A seq 1. ObserveEvent: A's admission 0 − 60 = −60, moved. vnow 0: A's virtual floor −60 (no move),
-//	          B's 0 − 0 = 0 (moved) → Advances [A −60, B 0], in that order (own advance first, design §5.3 step 5).
+//	          B's 0 − 0 = 0 (moved) → Advances [A −60, B 0], in that order (own advance first, then the virtual floor).
 //	L2 B@-30  B seq 1. Admission −30 (B had none: not late); B's contribution max(−30, 0) = 0: no move; vnow stays 0
 //	          → Advances []. A StepEvent (not stream-late).
-//	L3 A@-61  A seq 2. A's admission −60 > −61: STREAM-LATE; Seq and Tables still set (steps 1, 2 come first).
+//	L3 A@-61  A seq 2. A's admission −60 > −61: STREAM-LATE; Seq and Tables still set (both come before the lateness check).
 //	L4 put T{p}
 //	L5 A@30   A seq 3 (the late one counted). Admission −30, moved; vnow 30: A's floor −30 (no move), B's 30 (moved).
 //	L6 B@40   B seq 2. Admission 40, moved; vnow 40: A's floor −20 (moved) → [B 40, A −20].
@@ -121,7 +122,7 @@ func TestDriverSeqTablesAndAdvances(t *testing.T) {
 	}
 }
 
-// §5.3 step 4: a stream-late event moves nothing — the registry is exactly as before it, bar the stream's last
+// A stream-late event moves nothing — the registry is exactly as before it, bar the stream's last
 // arrival (clock.StreamRegistry.ObserveEvent records it even for a late event, as the oracle does).
 func TestDriverStreamLateMovesNothing(t *testing.T) {
 	t.Parallel()
@@ -156,10 +157,11 @@ func TestDriverStreamLateMovesNothing(t *testing.T) {
 	}
 }
 
-// RT-01 (SEMANTICS §2.1; design §5.3 step 5): an empty stream never stalls a rule reading it — the virtual floor
+// SEMANTICS §2.1: an empty stream never stalls a rule reading it — the virtual floor
 // raises its contribution. A (d 0) carries events, B (d 0) none; the rule reads both.
 //
-//	L1 A@0  A 0; vnow 0 → B's floor 0 → the clock min(0, 0) = 0: E1 (0) not released (D1: 0 < 0 is false).
+//	L1 A@0  A 0; vnow 0 → B's floor 0 → the clock min(0, 0) = 0: E1 (0) not released (an instant is released
+//	        only once the clock is past it: 0 < 0 is false).
 //	L2 A@60 A 60, B 60 → the clock 60 > 0: E1 released in line 2's walk — before the end of input.
 //
 // Without the virtual floor B stays −∞, the clock never moves, and E1 waits for the end (line 3).
@@ -177,7 +179,7 @@ func TestDriverEmptyStreamNeverStalls(t *testing.T) {
 	}
 }
 
-// A hand-written recording gives the live clock's arithmetic (owner D3; design §5.2, §5.3): the case of
+// A hand-written recording gives the live clock's arithmetic: the case of
 // internal/clock's TestQuiet_NeverSeenStreamStartsFromStart_IdleAfterZeroNeverQuiet, replayed from a log.
 // S0 (d 1 min, idle after 30 s), S1 (d 1 min, no idleness); start = ldT0 (seconds below are after it).
 //
@@ -241,11 +243,11 @@ func TestRecordingTicksGiveTheLiveArithmetic(t *testing.T) {
 	}
 }
 
-// A stop record drains to one past the largest admitted event time (design §4.3, §5.2; ADR-0012 §3 as annotated):
+// A stop record drains to one past the largest admitted event time (ADR-0012 §3):
 // a deadline at that time fires, a later one does not. And a recording without stop adds nothing at its end.
 //
 // S0 (d 1 min, no idleness). L1 header start 10:00; L2 a@10:00 (arrival 10:00); L3 b@10:01 (arrival 10:01).
-// After L3 the clock is 10:01 − 60 s = 10:00: nothing released (D1: 10:00 < 10:00 is false). The body schedules, per
+// After L3 the clock is 10:01 − 60 s = 10:00: nothing released (an instant is released only once the clock is past it: 10:00 < 10:00 is false). The body schedules, per
 // released event e, Completion ref 1 at e.Ts and ref 2 at e.Ts + 1 ms; TTL 1 h (no purge before +∞).
 //
 //	L4 stop: Drain → max admitted 10:01 → the clock 10:01:00.001. The walk: a@10:00 released, its timers at 10:00
@@ -301,7 +303,7 @@ func TestRecordingStopDrainsPastTheMaxEventTime(t *testing.T) {
 	})
 }
 
-// A `time arrival` stream's ts is its arrival (design §5.2): a log line on a time-arrival stream carries "ts" and no
+// A `time arrival` stream's ts is its arrival: a log line on a time-arrival stream carries "ts" and no
 // "arrival", and the record's Arrival equals its Event.Ts; the registry's last arrival is that time.
 func TestRecordingArrivalStreamTsIsItsArrival(t *testing.T) {
 	t.Parallel()

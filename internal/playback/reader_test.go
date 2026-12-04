@@ -1,6 +1,6 @@
 package playback_test
 
-// The log reader (design note v2 §5.1, §5.2; owner D2, D3, D6). Messages are not specified word for word: a fault
+// The log reader. Messages are not specified word for word: a fault
 // case asserts its line, that Decode is set exactly for a payload fault, and — where the line has one — that the
 // message names the offending name (a stream, a table, a key, an op).
 
@@ -14,7 +14,7 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-// ldReaderApp: S (event time; d 1 min), R (`time arrival`), Out (derived); T(x, n) keyed by x; K(x) key-only.
+// ldReaderApp: S (event time; d 1 min), R (`time arrival`), Out (derived); T(x, n) keyed by x; K(x) key-only; M(x, n) keyed by x.
 func ldReaderApp(t *testing.T) *playback.App {
 	out := ldStd(t, "Out", 0, 0)
 	out.Derived = true
@@ -33,7 +33,7 @@ var (
 	ldRecGood = ldE("S", ldAt(0), "a", "", ldArrS(0))
 )
 
-// One case per fault of design §5.2. Each log is good up to the faulty line.
+// TestReaderFaults: one case per reader fault. Each log is good up to the faulty line.
 func TestReaderFaults(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -63,10 +63,10 @@ func TestReaderFaults(t *testing.T) {
 		{"unknown table", ldLog(`{"table":"Nope","op":"put","row":{"x":"p"}}`), 1, "Nope", false},
 		{"derived stream", ldLog(ldE("Out", ldAt(0), "a", "", "")), 1, "Out", false},
 		{"batch end on an unknown stream", ldLog(`{"batch_end":"b1","stream":"Nope"}`), 1, "Nope", false},
-		// in time (owner D2)
+		// in time: ts only when the stream has no time attribute
 		{"ts on an event-time stream (D2)", ldLog(ldGood, `{"stream":"S","ts":"2026-01-01T10:00:00Z","attrs":{"ts":"2026-01-01T10:00:00Z","k":"a"}}`), 2, "ts", false},
 		{"no ts on a time-arrival stream (D2)", ldLog(`{"stream":"R","attrs":{"k":"a"}}`), 1, "ts", false},
-		// a fixture with recording records (D3)
+		// a fixture with recording records
 		{"arrival in a fixture", ldLog(ldGood, ldE("S", ldAt(1), "a", "", ldArrS(1))), 2, "arrival", false},
 		{"tick in a fixture", ldLog(ldGood, ldTickAt(1)), 2, "tick", false},
 		{"stop in a fixture", ldLog(ldGood, `{"stop":true}`), 2, "stop", false},
@@ -90,7 +90,7 @@ func TestReaderFaults(t *testing.T) {
 		{"delete with a non-key column", ldLog(`{"table":"T","op":"delete","row":{"x":"p","n":1}}`), 1, "", false},
 		{"delete missing its key", ldLog(`{"table":"K","op":"delete","row":{}}`), 1, "x", false},
 		{"delete null key (review F5)", ldLog(`{"table":"K","op":"delete","row":{"x":null}}`), 1, "x", false},
-		// in the payload (owner D6): the cause rides in Decode
+		// in the payload: the cause rides in Decode
 		{"payload wrong type", ldLog(ldGood, `{"stream":"S","attrs":{"ts":"2026-01-01T10:00:01Z","k":5}}`), 2, "", true},
 		{"payload missing its time", ldLog(`{"stream":"S","attrs":{"k":"a"}}`), 1, "", true},
 		{"payload not an object", ldLog(`{"stream":"S","attrs":[1]}`), 1, "", true},
@@ -142,7 +142,7 @@ func TestReaderFaults(t *testing.T) {
 	}
 }
 
-// A payload fault's Decode is the decoder's own error: the reason and the attribute (owner D6).
+// A payload fault's Decode is the decoder's own error: the reason and the attribute.
 func TestReaderPayloadFaultCarriesDecode(t *testing.T) {
 	t.Parallel()
 	_, err := ldRecords(t, ldReaderApp(t), ldLog(`{"stream":"S","attrs":{"ts":"2026-01-01T10:00:00Z","k":5}}`))
@@ -152,7 +152,7 @@ func TestReaderPayloadFaultCarriesDecode(t *testing.T) {
 	}
 }
 
-// What a good log reads to (design §5.2): kinds, ids, fields; whitespace-only lines skipped and counted; CRLF;
+// TestReaderRecords: what a good log reads to: kinds, ids, fields; whitespace-only lines skipped and counted; CRLF;
 // an explicit null reads as absent; io.EOF at the end; fresh Values slices (ADR-0010 §4).
 func TestReaderRecords(t *testing.T) {
 	t.Parallel()
@@ -220,7 +220,7 @@ func TestReaderFaultLineCountsBlankLines(t *testing.T) {
 	}
 }
 
-// D6: Replay delivers every step before a fault, then returns the fault; End is not delivered. fn's own error
+// TestReplayStopsAtTheFirstFault: Replay delivers every step before a fault, then returns the fault; End is not delivered. fn's own error
 // stops it the same way.
 func TestReplayStopsAtTheFirstFault(t *testing.T) {
 	t.Parallel()
@@ -257,7 +257,7 @@ func TestReplayStopsAtTheFirstFault(t *testing.T) {
 	}
 }
 
-// §5.1: an invalid App is an error, not a panic: duplicate stream names, duplicate table names, a negative delay.
+// TestNewReaderRejectsAnInvalidApp: an invalid App is an error, not a panic: duplicate stream names, duplicate table names, a negative delay.
 func TestNewReaderRejectsAnInvalidApp(t *testing.T) {
 	t.Parallel()
 	s := ldStd(t, "S", 0, 0)

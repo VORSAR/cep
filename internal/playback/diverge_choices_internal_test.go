@@ -25,7 +25,7 @@ func dcThen(vs ...int64) []plan.ThenRecord {
 }
 
 // TestDivergeBreaksATieTowardTheThenRecord: when the subsequence without then-record i is as long as the one without
-// output i, then-record i is the first edit (expect.go:204, `>=`). Output [1] against then [2]: both subsequences are
+// output i, then-record i is the first edit (thenRecordFirst's `>=`). Output [1] against then [2]: both subsequences are
 // empty, so then-record 1 is named, with the nearest output.
 func TestDivergeBreaksATieTowardTheThenRecord(t *testing.T) {
 	t.Parallel()
@@ -38,7 +38,7 @@ func TestDivergeBreaksATieTowardTheThenRecord(t *testing.T) {
 }
 
 // TestDivergeTakesTheFirstUnusedOutputForEachThenRecord: in "another order" each then-record takes the first unused
-// output it matches and stops there (expect.go:138-141, the `break`). Outputs [1, 2, 1] against then [2, 1, 1]: the
+// output it matches and stops there (firstMisplaced's `break`). Outputs [1, 2, 1] against then [2, 1, 1]: the
 // records take outputs 2, 1 and 3, so then-record 1 is named as matching output 2; a record that took every output it
 // matches would leave the third with none.
 func TestDivergeTakesTheFirstUnusedOutputForEachThenRecord(t *testing.T) {

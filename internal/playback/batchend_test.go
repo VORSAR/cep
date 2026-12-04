@@ -1,6 +1,6 @@
 package playback_test
 
-// TestBatchEndRoundTrip (design s3-3-1 §2.9, MUST 11): the recorder's BatchEnd writes the batch_end record the reader
+// TestBatchEndRoundTrip: the recorder's BatchEnd writes the batch_end record the reader
 // already defines; a recording with one BatchEnd(0, "b1") reads back as Record{Kind: RecBatchEnd, Stream: 0, Batch: "b1"}.
 
 import (

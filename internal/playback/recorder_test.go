@@ -10,11 +10,11 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestRecordsDoNotAlias (S1.1c-5 design §7.1, R-4): the Recorder reuses one buffer for every line, so each record
+// TestRecordsDoNotAlias: the Recorder reuses one buffer for every line, so each record
 // must start from the buffer emptied, whatever it holds. Between records the test changes the reused buffer (its
 // length and its bytes); every record after the change is exactly its own line, and the records before it are
 // unchanged. Each of the six sites that start a line from the reused buffer (Header, Event, Rejected, Tick, Table,
-// BatchEnd) writes one record after a change. The expected lines are the recording format (design s3-2b-2 §7),
+// BatchEnd) writes one record after a change. The expected lines are the recording format,
 // written out by hand.
 func TestRecordsDoNotAlias(t *testing.T) {
 	t.Parallel()

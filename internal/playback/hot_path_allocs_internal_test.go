@@ -1,10 +1,9 @@
 package playback
 
-// The hot paths' exact allocation pins (S1.1c-6 design §2.4 and P.3's "Performance nets"; owner decision 1 of the
-// plan check: "allocations equal (AllocsPerRun pins and -benchmem)"): the encoder, the recorder's table and event
+// The hot paths' exact allocation pins: the encoder, the recorder's table and event
 // lines, the trace's steps, and the reader's Next and readLine per record kind, each pinned exactly and each
 // allocation named where it comes from. TestAppendEventZeroAllocs (encode_test.go) and breakit2_test.go's
-// TestBreakitGuardAppendEventAllocatesNothing stay as they are. Prefix: hp (the bench files' world).
+// TestBreakitGuardAppendEventAllocatesNothing pin AppendEvent's allocations too. Prefix: hp (the bench files' world).
 //
 // Not parallel: testing.AllocsPerRun counts every goroutine's allocations (runtime.MemStats.Mallocs), so a parallel
 // test running beside a pin would add its own. Each pin runs while the package's sequential tests run, before any
@@ -84,9 +83,9 @@ func hpRaceBuild(t *testing.T) bool {
 }
 
 // TestRecorderTableAllocatesNothingPerRow: a put and a delete of T(k string, v int) keyed by k write into the
-// recorder's reused buffer; a delete's key columns are appended to a nil slice (recorder.go:161) whose 24-byte
-// backing array the compiler places on the stack (design E4). Under -race the race detector's instrumentation keeps
-// it off the stack: that append is then the delete's one allocation (measured, recorder.go:161, 24 B).
+// recorder's reused buffer; a delete's key columns are appended to a nil slice (Recorder.Table's delete branch)
+// whose 24-byte backing array the compiler places on the stack. Under -race the race detector's instrumentation
+// keeps it off the stack: that append is then the delete's one allocation (measured, 24 B).
 func TestRecorderTableAllocatesNothingPerRow(t *testing.T) {
 	var deleteWant float64
 	if hpRaceBuild(t) {
@@ -113,7 +112,7 @@ func TestRecorderTableAllocatesNothingPerRow(t *testing.T) {
 }
 
 // TestRecorderEventAllocatesFourForATypedEventAndNoneForAPayload: a typed event's line is encoded by appendEvent into
-// a nil buffer (recorder.go:80) that grows four times for its 82-byte line (backing arrays of 16, 32, 64 and 128
+// a nil buffer (Recorder.Event's typed branch) that grows four times for its 82-byte line (backing arrays of 16, 32, 64 and 128
 // bytes); a payload is copied into the recorder's reused buffer, allocating nothing.
 func TestRecorderEventAllocatesFourForATypedEventAndNoneForAPayload(t *testing.T) {
 	cases := []struct {
@@ -150,7 +149,7 @@ func (w *hpLastLine) Write(p []byte) (int, error) {
 }
 
 // TestTraceStepAllocatesNothing: every step kind writes into the trace's reused buffer, allocating nothing; a table
-// step's "#<id>" fallback name is built on the stack (design E5). StepEvent and StepRejected write no entry.
+// step's "#<id>" fallback name is built on the stack. StepEvent and StepRejected write no entry.
 func TestTraceStepAllocatesNothing(t *testing.T) {
 	steps := []Step{
 		{Kind: StepEvent, Line: 1},
@@ -178,13 +177,13 @@ func TestTraceStepAllocatesNothing(t *testing.T) {
 // TestReaderNextAllocatesAFixedCountPerKind: Next over a line repeated forever (after the header for a recording
 // kind). The envelope decodes into the reader's reused envBuf, and a one-byte string (stream "S", table "T", batch
 // "b", the row key "a") comes from the runtime's static one-byte strings, costing nothing. What allocates
-// (internal/event/decode.go):
-//   - an object key's text (attrs, row, rejected): cleanObject's string(raw) (:209) and its boxing into Value.Obj
-//     (:196), 2;
-//   - that text converted back to bytes for its own decoder (reader.go:488, :394, :326), 1;
-//   - the inner decode's values, appended to a nil dst (:103): one growth per value (a Value is 88 bytes), 2 for two
+// (internal/event's decoder):
+//   - an object key's text (attrs, row, rejected): cleanObject's string(raw) and its boxing into Value.Obj, 2;
+//   - that text converted back to bytes for its own decoder (records.go's Decode([]byte(...)) calls in eventPayload,
+//     tableRow and rejectedFault), 1;
+//   - the inner decode's values, appended to a nil dst: one growth per value (a Value is 88 bytes), 2 for two
 //     values, 1 for one;
-//   - a string of two bytes or more: decodeString's string(text) (:405), 1 each — the event key "ab", the op "put" or
+//   - a string of two bytes or more: decodeString's string(text), 1 each — the event key "ab", the op "put" or
 //     "delete", the reason "type".
 //
 // So: fixture event 2+1+2+1 = 6; `time arrival` event (one value) 2+1+1+1 = 5; recording event 6 (the arrival is a

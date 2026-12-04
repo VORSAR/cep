@@ -7,12 +7,11 @@ package playback_test
 //   1. apply its Advances to every rule that reads the advanced stream;
 //   2. offer a StepEvent's event to every rule that reads its stream, under the attribute the test names as its key;
 //   3. then Advance(step.Tables) every rule and check the derivability invariant (Rule.CheckTimers).
-// Everything is recorded twice: into a playback.Trace (exit 1 compares its bytes) and into a plain Go log of
-// ldEntry values that the tests assert on, so these tests do not depend on the trace encoder's exact bytes (the
-// encoder and trace tests are another QA agent's, prefix-free of "ld").
+// Everything is recorded twice: into a playback.Trace (TestTraceDeterministic compares its bytes) and into a plain Go
+// log of ldEntry values that the tests assert on, so these tests do not depend on the trace encoder's exact bytes.
 //
 // Times: int64 ms since the Unix epoch, written in logs as RFC 3339 UTC. ldT0 is 2026-01-01T10:00:00Z.
-// Owner D1: an instant is finalized only once the clock is past it — a walk releases an event when Ts < clock and
+// An instant is finalized only once the clock is past it — a walk releases an event when Ts < clock and
 // fires a timer of any kind when due < clock; at +∞ everything. An event is construct-late iff Ts < clock.
 
 import (
@@ -73,7 +72,7 @@ func ldStd(t testing.TB, name string, delay, idle int64) playback.Stream {
 		ldOpt("x", event.TString), ldOpt("v", event.TInt)), Delay: delay, IdleAfter: idle}
 }
 
-// ldArrival is a `time arrival` stream: k (the key), x (optional string); its lines carry "ts" (owner D2).
+// ldArrival is a `time arrival` stream: k (the key), x (optional string); its lines carry "ts".
 func ldArrival(t testing.TB, name string, delay, idle int64) playback.Stream {
 	t.Helper()
 	return playback.Stream{Schema: ldSchema(t, name, event.ArrivalTime, ldAttr("k", event.TString),
@@ -95,7 +94,7 @@ func ldE(stream string, ts int64, k, x, extra string) string {
 	return fmt.Sprintf(`{"stream":%q,"attrs":{%s}%s}`, stream, attrs, extra)
 }
 
-// ldEA is an event line on a `time arrival` stream: "ts" carries its time (owner D2).
+// ldEA is an event line on a `time arrival` stream: "ts" carries its time.
 func ldEA(stream string, ts int64, k, x, extra string) string {
 	attrs := fmt.Sprintf(`"k":%q`, k)
 	if x != "" {
@@ -143,7 +142,7 @@ func ldLoadErr(t testing.TB, err error) *playback.LoadError {
 	return le
 }
 
-// ldEntry is one thing the harness saw, in order. K is a trace kind of design §5.5: "event" (released),
+// ldEntry is one thing the harness saw, in order. K is a trace kind (trace.go): "event" (released),
 // "construct_late", "timer", "discard", "purge", "note", or "stream_late" (a driver step).
 type ldEntry struct {
 	At     int
@@ -266,7 +265,7 @@ func (b *ldBody) OnDiscard(in *partition.Instance, refs []uint64) {
 
 func (b *ldBody) OnPurge(in *partition.Instance) {
 	w := b.w
-	due := in.LastActivity + b.spec.TTL // design §3: OnPurge sees LastActivity unchanged; due = LastActivity + TTL
+	due := in.LastActivity + b.spec.TTL // OnPurge sees LastActivity unchanged; due = LastActivity + TTL
 	if in.LastActivity > ldPosInf-b.spec.TTL {
 		due = ldPosInf
 	}
@@ -326,7 +325,7 @@ func ldNewWorld(t *testing.T, app *playback.App, specs ...ldRuleSpec) *ldWorld {
 	return w
 }
 
-// step is the router double (design §1).
+// step is the router double.
 func (w *ldWorld) step(s *playback.Step) error {
 	w.at = s.Line
 	cp := *s
@@ -359,7 +358,7 @@ func (w *ldWorld) step(s *playback.Step) error {
 			}
 		}
 	}
-	// 3. Advance every rule with this step's snapshot (owner D5), then the derivability invariant.
+	// 3. Advance every rule with this step's snapshot, then the derivability invariant.
 	for _, r := range w.rules {
 		r.r.Advance(s.Tables)
 		if n := r.r.Stats().Panics; n != 0 {
@@ -415,7 +414,7 @@ func ldVal(v event.Value) string {
 }
 
 // ldHasX reads `x in T` (table 0, keyed by x) through a snapshot carried as any: an event's Tables or a timer's
-// tables argument (design §2).
+// tables argument.
 func ldHasX(t testing.TB, tables any, x string) bool {
 	t.Helper()
 	snap, ok := tables.(*table.Snapshot)

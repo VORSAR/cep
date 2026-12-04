@@ -11,7 +11,7 @@ import (
 
 // qaD1Src: S lags far behind T in a fixture (S bounded 60 min, T ascending), and one plain rule on S, keyed by k,
 // TTL 10 min, `output first every 5 min`. T running ahead lifts S's contribution (the virtual floor) far above S's
-// admission watermark, so S accepts events behind the rule clock (review F2 of S3.2b-1's design).
+// admission watermark, so S accepts events behind the rule clock.
 const qaD1Src = `language cep/0.1;
 
 stream S (k string, ts timestamp)
@@ -35,10 +35,10 @@ func d1Line(stream string, at int64, k string) string {
 	return fmt.Sprintf(`{"stream":%q,"attrs":{"k":%q,"ts":%q}}`, stream, k, ldRFC(ldT0+at))
 }
 
-// TestOnArrivalPurgesOnItsStreamsAdmission: owner D1 of S3.2b-1 — a plain rule forgets a key on its own stream's
+// TestOnArrivalPurgesOnItsStreamsAdmission: a plain rule forgets a key on its own stream's
 // admission watermark, never on the floors the virtual clock or idleness raise, so a purge never re-opens a
-// suppression. The review's scenario (10:00 is 0): T@10:00, then S{a}@08:30 → alert; S{a}@08:32 → suppressed (inside
-// 5 min). On the rule clock (the virtual floor, 09:00 here) the key was purged at once and 08:32 alerted again. Then
+// suppression. The scenario (10:00 is 0): T@10:00, then S{a}@08:30 → alert; S{a}@08:32 → suppressed (inside 5 min).
+// On the rule clock (the virtual floor, 09:00 here) the key would be purged at once and 08:32 would alert again. Then
 // T@10:20 and S{a}@08:33 → still suppressed; S{a}@10:00 → alert (S's admission 09:00 is past 08:33 + 10 min: purged,
 // and 10:00 is past the interval anyway). Exactly the written rule's alerts: 08:30 and 10:00.
 func TestOnArrivalPurgesOnItsStreamsAdmission(t *testing.T) {
@@ -63,8 +63,7 @@ func TestOnArrivalPurgesOnItsStreamsAdmission(t *testing.T) {
 	}
 }
 
-// TestPlanDriverReplaysByteIdentically re-runs S3.2a's exit 1 through NewDriverWithOutputs: the same log replayed twice
-// gives byte-identical canonical output (example 07, per tenant, with a table record and suppressions).
+// TestPlanDriverReplaysByteIdentically: the same log replayed twice through NewDriverWithOutputs gives byte-identical canonical output (example 07, per tenant, with a table record and suppressions).
 func TestPlanDriverReplaysByteIdentically(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "07", pbExample(t, "07-consent-gate.cep"))

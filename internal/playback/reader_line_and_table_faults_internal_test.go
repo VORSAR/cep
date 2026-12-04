@@ -6,8 +6,8 @@ import (
 )
 
 // TestReaderNamesAMalformedLineByItsDecodeFault: a line the envelope cannot decode is "not a log record: " and the
-// decode fault's own message (reader.go:265-267), never the error's text with event's "event: decode: " prefix
-// (decode.go:70).
+// decode fault's own message (envelope's decode-fault branch), never the error's text with event's "event: decode: "
+// prefix.
 func TestReaderNamesAMalformedLineByItsDecodeFault(t *testing.T) {
 	t.Parallel()
 	le := cnFault(t, cnReaderApp(t), `{"stream":}`+"\n")
@@ -17,9 +17,9 @@ func TestReaderNamesAMalformedLineByItsDecodeFault(t *testing.T) {
 	}
 }
 
-// TestReaderNamesEachTableRecordFault: a table record's op that is neither put nor delete (reader.go:387-388), a row
-// its decoder refuses (:395-396, the decode fault's message after "the row: "), and a delete row holding a column
-// other than the key (:399-400), each at its line.
+// TestReaderNamesEachTableRecordFault: a table record's op that is neither put nor delete (tableOp), a row its
+// decoder refuses (tableRow, the decode fault's message after "the row: "), and a delete row holding a column other
+// than the key (tableRow), each at its line.
 func TestReaderNamesEachTableRecordFault(t *testing.T) {
 	t.Parallel()
 	cnCheckFaults(t, []cnFaultCase{

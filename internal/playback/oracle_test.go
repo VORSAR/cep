@@ -1,10 +1,10 @@
 package playback_test
 
-// The oracle fixtures (review F8; design note v2 §6, "Oracle fixtures"): testdata/log/gen_oracle.py runs
-// docs/language/checks/executor.py's run_pattern_multi (playback mode, owner D1's drain) over fixed-seed corpora
+// The oracle fixtures: testdata/log/gen_oracle.py runs
+// docs/language/checks/executor.py's run_pattern_multi (playback mode, the drain) over fixed-seed corpora
 // and commits what it saw; these tests replay the same logs through the router double and compare. Everything is
-// compared by file line (the oracle's arrival index + 1), never by Seq: the oracle numbers only buffered events
-// (review R5), the driver every event (design §5.3 step 1).
+// compared by file line (the oracle's arrival index + 1), never by Seq: the oracle numbers only buffered events,
+// the driver every event.
 
 import (
 	"encoding/json"
@@ -80,7 +80,7 @@ func ldLateLines(w *ldWorld) (sl, cl []int) {
 }
 
 // ldAbsence is the Go side of `A, not X for D` with X never occurring (SEMANTICS §6.4): every released A opens a
-// match whose deadline t_first + D completes it once the clock is past it (owner D1). The body schedules one
+// match whose deadline t_first + D completes it once the clock is past it. The body schedules one
 // Completion at e.Ts + D per released A; ref = the key's release count, so equal dues on a key fire in §2.2 order
 // as the oracle's first_ord tie-break does. TTL 0: the oracle spec has no TTL.
 func ldAbsence(d int64) ldRuleSpec {
@@ -101,7 +101,7 @@ func ldCompletions(w *ldWorld) []ldOracleCompletion {
 }
 
 // The tiny cases, by hand, before the corpora (the generator asserts the oracle gives the same).
-// Streams A and B, d = 0; seconds after 10:00 (design §5.3; SEMANTICS §2.1; owner D1).
+// Streams A and B, d = 0; seconds after 10:00 (SEMANTICS §2.1).
 //
 // Lateness: L1 A@0 → the clock min(0, B's virtual floor 0) = 0, buffered. L2 B@5 → the clock 5. L3 A@-2: A's
 // admission 0 > -2 → stream-late. L4 A@2: A's admission 0 ≤ 2 (admitted by A); the clock 5 > 2 → construct-late.

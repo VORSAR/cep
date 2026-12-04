@@ -1,10 +1,10 @@
 package playback_test
 
-// S3.2a-2's tests that need the playback side (design note docs/sprints/s3-2a-2-design.md v1, §1, §8):
+// The tests of runtime's ingest step that need the playback side:
 //   - TestIngestMatchesDriver: runtime.Ingest driven by hand over a log equals playback.Driver's steps;
 //   - TestLiveOrderPerKeyEqualsReplay: the live runtime equals a replay per key. It lives here, not in
 //     internal/runtime, because tools/importcheck/rules.json lets playback import runtime and never the reverse
-//     (runtime's test files included), and the replay side is this package's ld trace harness (gap Q1).
+//     (runtime's test files included), and the replay side is this package's ld trace harness.
 
 import (
 	"context"
@@ -34,7 +34,7 @@ type igStep struct {
 	adv    []clock.WMAdvance
 }
 
-// TestIngestMatchesDriver: the shared ingest step (design §1) equals the driver's arithmetic on one log, in a fixture
+// TestIngestMatchesDriver: the shared ingest step equals the driver's arithmetic on one log, in a fixture
 // (virtual) and in a recording (non-virtual, header start, arrival stamps, ticks, stop).
 //
 // The reference is playback.Driver.Step over the Reader's records. The subject is runtime.NewIngest over the SAME
@@ -198,11 +198,11 @@ func lvTm(tm clock.Timer) string {
 }
 func lvPurge(due int64) string { return fmt.Sprintf("purge @%d", due-ldT0) }
 
-// TestLiveOrderPerKeyEqualsReplay (design v2 §7: per key, events reach the body in the order the clock releases them,
-// which equals replay's for the same admitted events; SEMANTICS §2.1, §2.2; review F15).
+// TestLiveOrderPerKeyEqualsReplay: per key, events reach the body in the order the clock releases them, which equals
+// replay's for the same admitted events (SEMANTICS §2.1, §2.2).
 //
 // One RECORDING log: a header (start = T0), event lines with arrival stamps, no ticks, and a stop record. A recording
-// replays non-virtually with the header's start (owner D3 of S3.2a-1), and its stop is the registry's Drain (max
+// replays non-virtually with the header's start, and its stop is the registry's Drain (max
 // admitted ts + 1 ms) — the same arithmetic as a live run with no ticks ended by Drain. So every key's sequence must be
 // equal, with nothing filtered. Streams A and B (Delay 5 s, no idleness; schema ts, k, x, v). Rules: R1 reads A and B
 // by k, TTL 20 s, schedules Completion at ts + 3 s (ref = the key's release count since birth); R2 reads A by k, TTL

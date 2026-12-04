@@ -1,7 +1,7 @@
 package playback_test
 
-// S3.2b-2's QA break-it (design note docs/sprints/s3-2b-2-design.md v2): inputs where the build does the wrong
-// thing, each a red test naming the defect, or a guard where a suspected break held. Prefix: bk2.
+// The limits of a live recording: every value the Go entry points or SendPayload accept is one a recording line can
+// hold and the reader can read back, live and replay agree, and the recording's counts match its lines. Prefix: bk2.
 
 import (
 	"fmt"
@@ -16,9 +16,9 @@ import (
 )
 
 // bk2InvisKeySrc keys a rate-limited rule on a part that is the stream's declared text_invisibles slot. Every read of
-// the name is the engine's flag (S3.2b's Q3; design §5: "a caller's Invisibles is overwritten"), but the router
-// builds a key from e.Values[slot] directly, which is the caller's value on a typed Send and always false on a
-// payload or a replayed line (the decoder fills the reserved slot with false; the typed line leaves it out, F3).
+// the name, the key part included, is the engine's flag (a caller's Invisibles is overwritten). The caller's slot
+// value differs by path: a typed Send carries it, a payload or a replayed line holds false (the decoder fills the
+// reserved slot with false; the typed line leaves it out), so a key built from that value would split live from replay.
 const bk2InvisKeySrc = `language cep/0.1;
 
 stream S (k string, text_invisibles bool, ts timestamp)
@@ -36,8 +36,8 @@ rule R
 `
 
 // TestBreakitInvisiblesSlotAsKeyPartReplays: two typed Sends of key "a", the caller's text_invisibles slot true then
-// false, both over clean text (the flag is false for both). Live and replay MUST agree (MUST 10), and both events
-// share one instance: the key part named text_invisibles is the flag, false for both, so the second is suppressed.
+// false, both over clean text (the flag is false for both). Live and replay agree, and both events share one
+// instance: the key part named text_invisibles is the flag, false for both, so the second is suppressed.
 func TestBreakitInvisiblesSlotAsKeyPartReplays(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "bk2-invis-key.cep", bk2InvisKeySrc)
@@ -80,10 +80,9 @@ rule Fwd
 `
 
 // TestBreakitMalformedUTF8PayloadStaysRecordable: a payload well under SendPayload's length limit whose string holds
-// 6 MiB of malformed UTF-8 bytes. CleanObject replaces each byte by U+FFFD (three bytes), so the recorded line is
-// about 18 MiB, past the reader's 16 MiB limit: the recorder refuses the line and the recording ends. Design §6
-// (review F4, MUST 14): "every payload the intake accepts is one the reader can read back" — the payload MUST be
-// rejected (syntax) or recorded so that it replays; it may not end the recording.
+// 6 MiB of malformed UTF-8 bytes. CleanObject replaces each byte by U+FFFD (three bytes), so the cleaned line would
+// be about 18 MiB, past the reader's 16 MiB limit. Every payload the intake accepts is one the reader can read back:
+// the payload is rejected (syntax) or recorded so that it replays; it never ends the recording.
 func TestBreakitMalformedUTF8PayloadStaysRecordable(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
@@ -106,10 +105,9 @@ func TestBreakitMalformedUTF8PayloadStaysRecordable(t *testing.T) {
 	}
 }
 
-// TestBreakitTableWriteBeyondTheLineIsRefused: TableWrite accepts a row whose string is longer than a recording line
-// holds; the recorder refuses the table line and the recording ends. Send refuses such an event (lineBound; design
-// §16.7), so the Go boundary (owner D1, MUST 14: "Send and TableWrite MUST refuse every value a recording cannot copy
-// exactly") is uneven: TableWrite MUST refuse the row, or the recording MUST hold it.
+// TestBreakitTableWriteBeyondTheLineIsRefused: a row whose string is longer than a recording line holds is refused by
+// TableWrite, or the recording holds it; an accepted row never ends the recording. Send refuses such an event
+// (lineBound): the Go entry points refuse every value a recording cannot copy exactly.
 func TestBreakitTableWriteBeyondTheLineIsRefused(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
@@ -124,10 +122,10 @@ func TestBreakitTableWriteBeyondTheLineIsRefused(t *testing.T) {
 	}
 }
 
-// TestBreakitRecordsCountsEveryLine (QA G5; design §7: "Records int64: the records written — every line, the header
-// and the stop included"): a table write of two rows is two table lines (one per row, rev 2's table records), and a
-// write of no rows is none; Records counts one per Recorder call instead, so it disagrees with the recording. (Three
-// rows and an empty write: two rows would cancel the empty write's extra count.)
+// TestBreakitRecordsCountsEveryLine: Recording.Records counts the records written — every line, the header and the
+// stop included. A table write is one table line per row, and a write of no rows is none, so Records equals the
+// recording's lines. (Three rows and an empty write: were Records one per Recorder call, two rows would cancel the
+// empty write's extra count.)
 func TestBreakitRecordsCountsEveryLine(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
@@ -148,9 +146,9 @@ func TestBreakitRecordsCountsEveryLine(t *testing.T) {
 	}
 }
 
-// TestBreakitSendBatchIDBeyondTheLine: Send's line bound (design §16.7: "Send also refuses an event whose recording
-// line could exceed the log-line limit") leaves out e.BatchID, which the typed line writes as "batch": a typed Send
-// with a BatchID longer than a line is accepted and ends the recording (owner D1, MUST 14).
+// TestBreakitSendBatchIDBeyondTheLine: Send's line bound ("Send also refuses an event whose recording line could
+// exceed the log-line limit") counts e.BatchID, which the typed line writes as "batch": a typed Send with a BatchID
+// longer than a line is refused, or the recording holds it; it never ends the recording.
 func TestBreakitSendBatchIDBeyondTheLine(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
@@ -179,7 +177,7 @@ rule Fwd
   insert into O;
 `
 
-// TestBreakitDepthLimitsRoundTrip (guard; design §6, review F4, owner D1): the deepest payload SendPayload accepts
+// TestBreakitDepthLimitsRoundTrip: the deepest payload SendPayload accepts
 // (9,999 levels, here inside an undeclared member and inside the object attribute) and the deepest object value Send
 // accepts are recorded and replayed to the live run's outputs and counters; one level more is refused by Send.
 func TestBreakitDepthLimitsRoundTrip(t *testing.T) {
@@ -239,7 +237,7 @@ rule All
   insert into F;
 `
 
-// TestBreakitConcurrentPayloadsReplay (guard; MUST 10, design §6 "event.Decoder is safe for concurrent use"): eight
+// TestBreakitConcurrentPayloadsReplay (event.Decoder is safe for concurrent use): eight
 // goroutines SendPayload at once on four shards — good payloads, rejected ones, unknown keys, payload
 // text_invisibles, invisible characters — and the recording, which is the intake's order, replays to the live run's
 // per-key outputs and exact counters. Run with -race.
@@ -275,7 +273,7 @@ func TestBreakitConcurrentPayloadsReplay(t *testing.T) {
 					errs <- err
 					return
 				}
-				for j := range buf { // the caller may reuse payload once SendPayload returns (design §6)
+				for j := range buf { // the caller may reuse payload once SendPayload returns
 					buf[j] = 'X'
 				}
 			}
@@ -301,11 +299,10 @@ func TestBreakitConcurrentPayloadsReplay(t *testing.T) {
 	}
 }
 
-// TestBreakitTickBeyondYear9999StaysReadable (owner D1: the Go entry points refuse every value a recording cannot
-// copy exactly; owner Q2: a recording that cannot be written stops): Runtime.Tick takes any int64. A tick past the
-// year 9999 raises the stamp there; the recorder writes the tick, and every later arrival, in a form RFC 3339 cannot
-// hold, without failing — so Stats says the recording is sound while the reader faults on it. Tick MUST refuse such
-// a time, or the recording MUST end at it.
+// TestBreakitTickBeyondYear9999StaysReadable: Runtime.Tick takes any int64. A tick past the year 9999 would raise the
+// stamp to a time RFC 3339 cannot hold, so Tick refuses it or the recording ends at it (the Go entry points refuse
+// every value a recording cannot copy exactly; a recording that cannot be written stops): a recording whose Stats
+// say it is sound always reads back.
 func TestBreakitTickBeyondYear9999StaysReadable(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
@@ -317,7 +314,7 @@ func TestBreakitTickBeyondYear9999StaysReadable(t *testing.T) {
 	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, ldRFC(ldT0+ldSec)))
 	res := live.finish()
 	if tickErr != nil || res.stats.Recording[0].Failed {
-		return // refused, or the recording ended at it: both honour D1 / Q2
+		return // refused, or the recording ended at it: both keep the recording readable
 	}
 	log := w.text()
 	r := ldReader(t, pbApp(p), log)

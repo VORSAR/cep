@@ -1,11 +1,10 @@
 package playback_test
 
-// The shared harness of S3.2b-2's acceptance tests (design note docs/sprints/s3-2b-2-design.md v1, §11), written
-// against the stub (eba78a9) before the build. A program's text goes parse → validate.Check → plan.Build (pbBuild),
+// The live-run and replay harness: a program's text goes parse → validate.Check → plan.Build (pbBuild),
 // then runs live (runtime.Start with a fake Config.Now and a sink on every derived stream, fed through Send and
 // SendPayload) or replayed (a log through NewDriverWithOutputs). Each output is rendered in its AppendEvent form, so two
-// runs compare byte for byte. Multi-part keys are written only as program text: plan.Rule's and partition's key
-// fields change at the build (the brief), so no test here builds them by hand. Prefix: q2.
+// runs compare byte for byte. Multi-part keys are written only as program text: no test here builds plan.Rule's or
+// partition's key fields by hand. Prefix: q2.
 
 import (
 	"context"
@@ -125,7 +124,7 @@ func q2Start(t testing.TB, p *plan.App, shards int, now func() int64, rec runtim
 }
 
 // payload hands one JSON payload of stream to SendPayload; an error to the caller fails the test (a payload that
-// fails its schema is not one: design §6).
+// fails its schema is not one).
 func (l *q2Live) payload(stream int, js string) {
 	l.t.Helper()
 	if err := l.r.SendPayload(l.ctx, 0, stream, []byte(js)); err != nil {
@@ -192,7 +191,7 @@ func q2RuleStats(t testing.TB, st runtime.Stats, rule int) runtime.RuleStats {
 		t.Fatalf("Stats.Rules %v has no app 0 rule %d", st.Rules, rule)
 	}
 	rs := st.Rules[0][rule]
-	rs.OutboxHigh = 0 // a capacity mark, per worker: left out of live-equals-replay (owner, 2026-11-06, S3.2b-2's review)
+	rs.OutboxHigh = 0 // a capacity mark, per worker: left out of live-equals-replay
 	return rs
 }
 

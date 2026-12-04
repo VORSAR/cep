@@ -1,6 +1,6 @@
 package playback_test
 
-// Tier 2 (qa-strategy §3; design s3-3-2 §8.1–§8.2): the full outputs and drop counts of every expect block of every
+// Tier 2 (qa-strategy §3): the full outputs and drop counts of every expect block of every
 // built corpus file, locked in conformance/baseline/. TestBaseline compares a fresh run with the stored files; with
 // -args -baseline-write=<dir> it writes the fresh run there instead (gate/baseline/regen.py's step 2; the gate's
 // rows never pass it). Prefix: bl.
@@ -35,7 +35,7 @@ const (
 	blSpec     = "../../docs/language/SPEC.md"
 	blFormat   = 1
 	// blWantFiles and blWantBlocks are the corpus's files and the blocks of its built files (07: 6, 09: 4, 10: 5). A
-	// corpus change moves them (design s3-3-2 §8.2; the breaker's S6: the public API cannot count blocks).
+	// corpus change moves them; the public API cannot count blocks, so this package pins them.
 	blWantFiles  = 12
 	blWantBlocks = 15
 )
@@ -173,7 +173,7 @@ func blRun(t *testing.T, name string) ([]string, int, bool) {
 	return lines, len(results), true
 }
 
-// blKeys is each block's content key, in RunExpects' order (design s3-3-2 §8.1 as built): the SHA-256 of the canonical
+// blKeys is each block's content key, in RunExpects' order: the SHA-256 of the canonical
 // form of the file's params, the declarations the owning rule uses — the streams it reads, its target, the tables it
 // reads — and the rule holding only this block; equal keys in one rule take #2, #3, …. A declaration the rule does not
 // use (a new rule's own stream) moves no key, so an engine drift in the other blocks is still judged by the classes.

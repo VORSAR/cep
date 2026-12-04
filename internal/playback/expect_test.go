@@ -1,8 +1,8 @@
 package playback_test
 
-// Design note docs/sprints/s3-3-2-design.md v2, §5.5: the expect sandbox RunExpects — a fresh sandbox per block, the
-// owning rule alone, tables first, lists merged by time, the end at +∞, determinism, a panic failing the block, a
-// fault an error, the divergence texts and positions of §5.4, the drop counts, −0.0, the weight. Plans are built by
+// The expect sandbox RunExpects: a fresh sandbox per block, the owning rule alone, tables first, lists merged by time,
+// the end at +∞, determinism, a panic failing the block, a fault an error, the divergence texts and their positions,
+// the drop counts, −0.0, the weight. Plans are built by
 // hand (xpSrc through plan.Build, with Expects filled here) or from a corpus file through plan.Build. Prefix: xp.
 
 import (
@@ -139,7 +139,7 @@ func xpKeys(out []event.Event) []string {
 	return ks
 }
 
-// MUST 1: block 1 seeds T with a (nothing fires) and gives a at 10:00; block 2 gives a at 09:59 with no table, and
+// TestBlocksDoNotShareState: block 1 seeds T with a (nothing fires) and gives a at 10:00; block 2 gives a at 09:59 with no table, and
 // expects its alert — T empty again, and the release state fresh (09:59 is not stream-late in a fresh sandbox).
 func TestBlocksDoNotShareState(t *testing.T) {
 	p := xpPlan(t,
@@ -164,7 +164,7 @@ func TestBlocksDoNotShareState(t *testing.T) {
 	}
 }
 
-// MUST 2: a block of R runs R alone — Div's filter, an expression error on v = 0, never runs; a block of Div runs
+// TestOtherRulesDoNotRun: a block of R runs R alone — Div's filter, an expression error on v = 0, never runs; a block of Div runs
 // Div alone and counts its error.
 func TestOtherRulesDoNotRun(t *testing.T) {
 	list := []plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 0, xpAt(0))}}}
@@ -184,7 +184,7 @@ func TestOtherRulesDoNotRun(t *testing.T) {
 	}
 }
 
-// MUST 3: every table row is in place before the first event.
+// TestTablesSeedFirst: every table row is in place before the first event.
 func TestTablesSeedFirst(t *testing.T) {
 	p := xpPlan(t, xpBlock(xpR, 1,
 		[]plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{xpStr("a")}, {xpStr("c")}}}},
@@ -196,7 +196,7 @@ func TestTablesSeedFirst(t *testing.T) {
 	}
 }
 
-// MUST 4: lists merge by time, each in its written order, ties to the list written first. R is a plain rule (it sees
+// TestListsInterleaveByTime: lists merge by time, each in its written order, ties to the list written first. R is a plain rule (it sees
 // each event as it arrives), so its outputs are the merge order. Two lists of one stream are refused by the validator
 // (X9) but are the one shape whose merge order a body can see: a buffered body of two streams releases in
 // event.Compare order (ts, stream, seq), whatever the arrival order. Three ties (10:00, 10:03, 10:04); b5 at 10:00:30,
@@ -232,7 +232,7 @@ func TestListsInterleaveByTime(t *testing.T) {
 	}
 }
 
-// MUST 4 on the corpus: example 07's block 6 gives app-b at 10:00:30 before app-a at 10:00:00; the rate limit
+// TestListOrderIsArrivalOrder, on the corpus: example 07's block 6 gives app-b at 10:00:30 before app-a at 10:00:00; the rate limit
 // alerts app-b only.
 func TestListOrderIsArrivalOrder(t *testing.T) {
 	p := xpCorpus(t, "07-consent-gate.cep", pbExample(t, "07-consent-gate.cep"), 6)
@@ -258,7 +258,7 @@ func (b *xpTimerBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ an
 func (b *xpTimerBody) OnDiscard(*partition.Instance, []uint64) {}
 func (b *xpTimerBody) OnPurge(*partition.Instance)             {}
 
-// MUST 5: a block ends as playback ends — every clock to +∞, so a timer a day after the last event fires (a Drain,
+// TestBlockEndsAtPlaybackEnd: a block ends as playback ends — every clock to +∞, so a timer a day after the last event fires (a Drain,
 // one past the max, would leave it pending).
 func TestBlockEndsAtPlaybackEnd(t *testing.T) {
 	p := xpPlan(t)
@@ -274,7 +274,7 @@ func TestBlockEndsAtPlaybackEnd(t *testing.T) {
 	}
 }
 
-// MUST 7: 07, 09, 10 twice each, deep-equal.
+// TestRunExpectsIsDeterministic: 07, 09, 10 twice each, deep-equal.
 func TestRunExpectsIsDeterministic(t *testing.T) {
 	for _, c := range []struct {
 		file string
@@ -300,7 +300,7 @@ type xpBoom struct{ partition.TimerFree }
 func (xpBoom) NewState(*partition.Instance) partition.OpState { return &eqState{} }
 func (xpBoom) OnEvent(*partition.Instance, event.Event)       { panic("xp: boom") } //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 
-// MUST 8: a body that panics on its event, under an empty then-list, fails the block at `expect`.
+// TestPanicFailsADefeatPath: a body that panics on its event, under an empty then-list, fails the block at `expect`.
 func TestPanicFailsADefeatPath(t *testing.T) {
 	p := xpPlan(t)
 	p.Rules[xpR] = plan.Rule{Name: "Boom", Inputs: []int{xpS}, KeyTypes: []event.Type{event.TString}, OnArrival: true,
@@ -313,7 +313,7 @@ func TestPanicFailsADefeatPath(t *testing.T) {
 	}
 }
 
-// MUST 8: a table that refuses a given row (a null key) is RunExpects' error, never a panic.
+// TestSandboxFaultIsAnError: a table that refuses a given row (a null key) is RunExpects' error, never a panic.
 func TestSandboxFaultIsAnError(t *testing.T) {
 	p := xpPlan(t, xpBlock(xpR, 1, []plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{xpNull(event.TString)}}}}, nil))
 	var res []playback.BlockResult
@@ -331,7 +331,7 @@ func TestSandboxFaultIsAnError(t *testing.T) {
 	}
 }
 
-// §5.4: the six cases of exit 2, each its text and its position.
+// TestDivergenceTexts: the six divergence cases, each its text and its position.
 func TestDivergenceTexts(t *testing.T) {
 	a0 := xpEv("a", 1, xpAt(0))
 	b1 := xpEv("b", 1, xpAt(time.Minute))
@@ -371,8 +371,8 @@ func TestDivergenceTexts(t *testing.T) {
 	}
 }
 
-// §5.4 case 3 over the corpus: example 10 without its rate limit — the suppressed alerts read as extra outputs, at
-// `then`, never as wrong values (the challenger's measurement).
+// TestAlignedReportOnRateLimitTraps, the extra-output case over the corpus: example 10 without its rate limit — the
+// suppressed alerts read as extra outputs, at `then`, never as wrong values.
 func TestAlignedReportOnRateLimitTraps(t *testing.T) {
 	src := pbExample(t, "10-grouped-keys.cep")
 	cut := strings.Replace(src, "  output first every 5 min\n", "", 1)
@@ -392,7 +392,7 @@ func TestAlignedReportOnRateLimitTraps(t *testing.T) {
 	}
 }
 
-// §5.4 case 4: a missing output names the drop that explains it.
+// TestMissingOutputNamesTheDrop: a missing output names the drop that explains it.
 func TestMissingOutputNamesTheDrop(t *testing.T) {
 	t.Run("a key error (10's block 4 expecting one alert)", func(t *testing.T) {
 		p := xpCorpus(t, "10-grouped-keys.cep", pbExample(t, "10-grouped-keys.cep"), 5)
@@ -424,7 +424,7 @@ func TestMissingOutputNamesTheDrop(t *testing.T) {
 	})
 }
 
-// §5.3: −0.0 and +0.0 differ (the canonical encoding writes them differently).
+// TestNegativeZeroIsNotZero: −0.0 and +0.0 differ (the canonical encoding writes them differently).
 func TestNegativeZeroIsNotZero(t *testing.T) {
 	neg := math.Copysign(0, -1)
 	ev := plan.GivenEvent{Ts: xpAt(0), Values: []event.Value{xpStr("a"), xpInt(1), xpFlt(neg), xpTs(xpAt(0))}}
@@ -441,7 +441,7 @@ func TestNegativeZeroIsNotZero(t *testing.T) {
 	}
 }
 
-// MUST 10: a block is light — NewSync's queues of one slot (C5): under 200 KB a run of 07's six blocks.
+// TestRunExpectsBytes: a block is light — NewSync's queues of one slot: under 200 KB a run of 07's six blocks.
 func TestRunExpectsBytes(t *testing.T) {
 	p := xpCorpus(t, "07-consent-gate.cep", pbExample(t, "07-consent-gate.cep"), 6)
 	xpRun(t, p)
@@ -462,9 +462,9 @@ func TestRunExpectsBytes(t *testing.T) {
 	}
 }
 
-// §4 (A10): the blocks live on plan.App, never on plan.Rule, so runtime.FromPlan carries none into a running app. A
+// TestFromPlanCarriesNoBlocks: the blocks live on plan.App, never on plan.Rule, so runtime.FromPlan carries none into a running app. A
 // walk of runtime.App's type reaches no plan.Expect (the type, so an empty field counts too). In internal/playback,
-// not internal/plan: plan's tests may not import internal/runtime. A guard: red once plan.Rule gains an Expects field.
+// not internal/plan: plan's tests may not import internal/runtime. It fails once plan.Rule gains an Expects field.
 func TestFromPlanCarriesNoBlocks(t *testing.T) {
 	p := pbBuild(t, "07-consent-gate.cep", pbExample(t, "07-consent-gate.cep"))
 	app := runtime.FromPlan(p, pbTables(t, p), nil)

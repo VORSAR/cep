@@ -12,7 +12,7 @@ import (
 )
 
 // enTraceApp: stream 0 "S" (event time), stream 1 "A" (`time arrival`), table 0 "T". The trace names streams and
-// tables by name (gap E3), resolved through the App given to NewTrace.
+// tables by name, resolved through the App given to NewTrace.
 func enTraceApp(t testing.TB) *playback.App {
 	return &playback.App{
 		Streams: []playback.Stream{
@@ -32,8 +32,8 @@ func enTraceBytes(t testing.TB, tr *playback.Trace) string {
 	return string(b)
 }
 
-// enEntry is one entry written alone and the exact line §5.5 gives it: canonical JSON, keys sorted bytewise, "at" and
-// "k" on every entry, times as canonical timestamps (§5.4), one line ending in "\n" (gap E4).
+// enEntry is one entry written alone and the exact line the trace format gives it: canonical JSON, keys sorted
+// bytewise, "at" and "k" on every entry, times as canonical timestamps, one line ending in "\n".
 type enEntry struct {
 	name  string
 	write func(tr *playback.Trace)
@@ -102,8 +102,8 @@ func TestTraceEntries(t *testing.T) {
 	}
 }
 
-// TestTraceTimerKinds: a timer kind is its lowercase name (§5.5). For the multi-word kinds this reads "lowercase
-// name" as the Go name lowercased, with no separator (gap E1).
+// TestTraceTimerKinds: a timer kind is its lowercase name. For the multi-word kinds this reads "lowercase name" as
+// the Go name lowercased, with no separator.
 func TestTraceTimerKinds(t *testing.T) {
 	kinds := []struct {
 		k    clock.TimerKind
@@ -123,7 +123,7 @@ func TestTraceTimerKinds(t *testing.T) {
 }
 
 // TestTraceStepEventWritesNothing: Trace.Step records the driver's own entries only; an admitted event's line is
-// the rules' (Released), so a StepEvent adds no entry (gap E5).
+// the rules' (Released), so a StepEvent adds no entry.
 func TestTraceStepEventWritesNothing(t *testing.T) {
 	tr := playback.NewTrace(enTraceApp(t))
 	tr.Step(&playback.Step{Kind: playback.StepEvent, Line: 2, Event: event.Event{StreamID: 0, Ts: enMs20261104T10, Seq: 1}})
@@ -207,7 +207,7 @@ func TestTraceBytesFirstError(t *testing.T) {
 	}
 }
 
-// TestTraceLateCounters: the late counters are the stream_late and construct_late entries' counts (§5.5).
+// TestTraceLateCounters: the late counters are the stream_late and construct_late entries' counts.
 func TestTraceLateCounters(t *testing.T) {
 	tr := playback.NewTrace(enTraceApp(t))
 	for _, name := range []string{"recording", "stream_late", "construct_late", "event", "stream_late", "construct_late",

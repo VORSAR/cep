@@ -37,7 +37,7 @@ type hpLine struct {
 	line      string
 }
 
-// hpLines are the eight kinds of P.3's table, each a line Next can read again and again: a repeated arrival or tick
+// hpLines are eight record kinds, each a line Next can read again and again: a repeated arrival or tick
 // is not earlier than the previous one.
 func hpLines() []hpLine {
 	return []hpLine{

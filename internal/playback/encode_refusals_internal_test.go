@@ -21,9 +21,9 @@ func cnSchema(t testing.TB, stream string, timeAttr int, attrs ...event.Attr) ev
 
 func cnInt(i int64) event.Value { return event.Value{Kind: event.TInt, I: i} }
 
-// TestAppendValueRefusesAValueOfNoType: AppendValue writes null only for a null of a real type (encode.go:32's
+// TestAppendValueRefusesAValueOfNoType: AppendValue writes null only for a null of a real type (AppendValue's
 // `v.Kind != event.TInvalid` operand); a value of no type, null or not, and a type outside the seven, are refused with
-// "a value of type <type> is not encodable" (encode.go:61), dst returned as it was.
+// "a value of type <type> is not encodable", dst returned as it was.
 func TestAppendValueRefusesAValueOfNoType(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -50,7 +50,7 @@ func TestAppendValueRefusesAValueOfNoType(t *testing.T) {
 }
 
 // TestAppendEventRefusesAWrongValueCount: an event whose value count is not its schema's attribute count is refused
-// before anything is written (encode.go:137-139).
+// before anything is written (appendEvent's value-count check).
 func TestAppendEventRefusesAWrongValueCount(t *testing.T) {
 	t.Parallel()
 	s := cnSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt})
@@ -67,8 +67,8 @@ func TestAppendEventRefusesAWrongValueCount(t *testing.T) {
 }
 
 // TestAppendEventOrdersMoreThan64Attributes: past the 64-slot stack array the order slice comes from make
-// (encode.go:142-144); 65 attributes declared in reverse name order are still written with their keys sorted, and the
-// one allocation is that slice (design s1-1c-6 P.3: expected 1).
+// (appendEvent's order slice); 65 attributes declared in reverse name order are still written with their keys sorted,
+// and the one allocation is that slice.
 // Not parallel: testing.AllocsPerRun refuses to run in a parallel test.
 func TestAppendEventOrdersMoreThan64Attributes(t *testing.T) {
 	const n = 65
@@ -102,7 +102,7 @@ func TestAppendEventOrdersMoreThan64Attributes(t *testing.T) {
 	}
 }
 
-// TestAppendEventLeavesOutTheSkippedAttribute: the operands of encode.go:155's `skip != "" && a.Name == skip` — no
+// TestAppendEventLeavesOutTheSkippedAttribute: the operands of appendAttrs' `skip != "" && a.Name == skip` — no
 // skip writes every attribute; a skip naming an attribute leaves out exactly that one; a skip naming none of them
 // leaves out nothing.
 func TestAppendEventLeavesOutTheSkippedAttribute(t *testing.T) {
@@ -124,7 +124,7 @@ func TestAppendEventLeavesOutTheSkippedAttribute(t *testing.T) {
 }
 
 // TestAppendEventRefusesAnArrivalTsOutOfRange: on a `time arrival` stream the event's ts is written, so a ts outside
-// the years 0000-9999 is refused, on either side (encode.go:181-184).
+// the years 0000-9999 is refused, on either side (appendEventTail's range check).
 func TestAppendEventRefusesAnArrivalTsOutOfRange(t *testing.T) {
 	t.Parallel()
 	s := cnSchema(t, "A", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
@@ -142,8 +142,8 @@ func TestAppendEventRefusesAnArrivalTsOutOfRange(t *testing.T) {
 	}
 }
 
-// TestEveryEnvelopeSchemaIsValid guards three blocks no test can reach (owner G1 decision 3, "defensive: guaranteed
-// by <the named contract>"): envelopeSchemas' error returns after event.NewSchema on its three constant schemas (the
+// TestEveryEnvelopeSchemaIsValid guards three blocks no test can reach, each "defensive: guaranteed by <the named
+// contract>": envelopeSchemas' error returns after event.NewSchema on its three constant schemas (the
 // envelope, the header, the rejected record). Contract: each of those constant schemas is valid. This test calls
 // envelopeSchemas itself and fails if one stops being valid.
 func TestEveryEnvelopeSchemaIsValid(t *testing.T) {
@@ -153,9 +153,9 @@ func TestEveryEnvelopeSchemaIsValid(t *testing.T) {
 	}
 }
 
-// TestNewSchemaRefusesAStreamWithNoAttributes guards the redundant operand at reader.go:159
+// TestNewSchemaRefusesAStreamWithNoAttributes guards the redundant operand in validateStreams
 // (`s.Schema.NumAttrs() == 0`, which never decides alone): a schema with a stream name always has attributes, since
-// event.NewSchema refuses an empty attribute list (event.go:100), and the zero Schema has neither. Contract: NewSchema
+// event.NewSchema refuses an empty attribute list, and the zero Schema has neither. Contract: NewSchema
 // refuses zero attributes. It fails if that refusal goes.
 func TestNewSchemaRefusesAStreamWithNoAttributes(t *testing.T) {
 	t.Parallel()

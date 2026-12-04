@@ -9,8 +9,7 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-// TestOnArrivalKeysPurgeAtDrainAndEnd: owner D1 of S3.2b-1, the half the combined review found untested (C1): an
-// on-arrival rule's clock takes a drain's and a fixture end's advances, so its due keys purge there too. qaD1Src: S
+// TestOnArrivalKeysPurgeAtDrainAndEnd: an on-arrival rule's clock takes a drain's and a fixture end's advances, so its due keys purge there too. qaD1Src: S
 // (bounded 60 min), T (ascending), PerKey on S keyed by k, TTL 10 min. S{a}@10:00 leaves S's admission at 09:00, so
 // a's TTL (due 10:10) never falls due on S alone.
 //   - Fixture: End raises everything to +∞: a purges (Purged 1).

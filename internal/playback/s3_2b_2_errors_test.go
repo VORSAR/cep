@@ -1,10 +1,8 @@
 package playback_test
 
-// S3.2b-2's exits 2 and 3 (design note docs/sprints/s3-2b-2-design.md v1, §5, §6 and §11; SEMANTICS §10; S3.2b's
-// plan check Q3), live: the program's text through the real runtime, its payloads through SendPayload. Written
-// against the stub, where SendPayload answers "not built", Stats.Streams holds only Late and AfterDrain, and the
-// invisible-character flag is computed nowhere. (Design §11 places exit 2 in runtime; runtime's tests may not read
-// program text — tools/importcheck/rules.json — so the table lives here, over the same runtime.)
+// The runtime's error semantics (SEMANTICS §10) and the invisible-character flag, live: the program's text through
+// the real runtime, its payloads through SendPayload. Runtime's tests may not read program text
+// (tools/importcheck/rules.json), so the error-semantics table lives here, over the same runtime.
 
 import (
 	"fmt"
@@ -56,7 +54,7 @@ func qeS(at int64, fields ...string) string {
 	return base + "}"
 }
 
-// TestErrorSemanticsTable is exit 2's proof: one row per line of design §6's error-semantics table, each in its own
+// TestErrorSemanticsTable: one row per line of the error-semantics table, each in its own
 // runtime, through SendPayload (and Send for the last line). Each row names exactly the counters it moves —
 // StreamStats of S and Divide's, Cast's and Plain's RuleStats — and how many outputs each rule gives; every other
 // counter stays zero.
@@ -149,7 +147,7 @@ func TestErrorSemanticsTable(t *testing.T) {
 	}
 }
 
-// TestSendPayloadRefusesAWrongTarget: design §6 — a wrong app, a derived stream or an unknown stream id is an error
+// TestSendPayloadRefusesAWrongTarget: a wrong app, a derived stream or an unknown stream id is an error
 // to the caller, as Send's is; a well-formed payload on a source stream is not.
 func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 	t.Parallel()
@@ -178,8 +176,8 @@ func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 	}
 }
 
-// qeFlagSrc: S does not declare text_invisibles, SD declares it as a non-optional bool (S3.2b's plan check Q3: "can
-// be read on every stream"); each rule projects the flag, so every output carries the value the rule read.
+// qeFlagSrc: S does not declare text_invisibles, SD declares it as a non-optional bool (text_invisibles "can be
+// read on every stream"); each rule projects the flag, so every output carries the value the rule read.
 const qeFlagSrc = `language cep/0.1;
 
 stream S (k string, note string, ts timestamp)
@@ -204,8 +202,8 @@ rule FlagDeclared
   insert into OD;
 `
 
-// qeFlagSrcDeclaredOnly is qeFlagSrc's declared half alone: it checks clean today, so its test's red line is the
-// flag, not the validator.
+// qeFlagSrcDeclaredOnly is qeFlagSrc's declared half alone: the validator accepts it, so its test can fail only on
+// the flag.
 const qeFlagSrcDeclaredOnly = `language cep/0.1;
 
 stream SD (k string, note string, text_invisibles bool, ts timestamp)
@@ -220,7 +218,7 @@ rule FlagDeclared
   insert into OD;
 `
 
-// zwsp is U+200B ZERO WIDTH SPACE, a format character (SEMANTICS §5.1 stage 1's class): its payload form is the
+// qeZWSP is U+200B ZERO WIDTH SPACE, a format character (SEMANTICS §5.1 stage 1's class): its payload form is the
 // JSON escape, so the source holds no invisible byte.
 const qeZWSP = `\u200b`
 
@@ -230,7 +228,7 @@ type qeFlagCase struct {
 	want       bool
 }
 
-// qeFlagCases are exit 3's events on stream name, each with a distinct key, 1 s apart.
+// qeFlagCases are the invisible-flag events on stream name, each with a distinct key, 1 s apart.
 func qeFlagCases(name string) []qeFlagCase {
 	pl := func(at int64, k, note, extra string) string {
 		return fmt.Sprintf(`{"k":%q,"note":"%s","ts":%q%s}`, k, note, ldRFC(ldT0+at), extra)
@@ -238,7 +236,7 @@ func qeFlagCases(name string) []qeFlagCase {
 	return []qeFlagCase{
 		{"clean", pl(0, "clean", "plain text", ""), false},
 		{"computed", pl(ldSec, "computed", "a"+qeZWSP+"b", ""), true},                                           // no text_invisibles: computed
-		{"overridden-false", pl(2*ldSec, "overridden-false", "a"+qeZWSP+"b", `,"text_invisibles":false`), true}, // exit 3: false over a ZWSP → true
+		{"overridden-false", pl(2*ldSec, "overridden-false", "a"+qeZWSP+"b", `,"text_invisibles":false`), true}, // a payload's false over a ZWSP → true
 		{"overridden-true", pl(3*ldSec, "overridden-true", "plain", `,"text_invisibles":true`), false},          // a payload's true over clean text → false
 		{"typed", "", false}, // a typed Send with Invisibles: true over clean text → false
 	}
@@ -307,8 +305,8 @@ func qeAttr(line, name string) string {
 	return "<absent>"
 }
 
-// qeCheckFlags asserts exit 3's flags and the override count (2: the two payloads carrying text_invisibles; the
-// typed Send counts nothing — design §5).
+// qeCheckFlags asserts the cases' flags and the override count (2: the two payloads carrying text_invisibles; the
+// typed Send counts nothing).
 func qeCheckFlags(t *testing.T, flags map[string]string, overrides int64) {
 	t.Helper()
 	for _, c := range qeFlagCases("") {
@@ -321,8 +319,8 @@ func qeCheckFlags(t *testing.T, flags map[string]string, overrides int64) {
 	}
 }
 
-// TestIngestFlagDeclaredStream is exit 3 on a stream declaring text_invisibles as bool (S3.2b's plan check Q3):
-// design §5 — computed once in the ingest step, a payload's own value ignored and counted, a caller's Invisibles
+// TestIngestFlagDeclaredStream: the flag on a stream declaring text_invisibles as bool — computed once in the ingest
+// step, a payload's own value ignored and counted, a caller's Invisibles
 // and declared slot overwritten.
 func TestIngestFlagDeclaredStream(t *testing.T) {
 	t.Parallel()
@@ -330,9 +328,8 @@ func TestIngestFlagDeclaredStream(t *testing.T) {
 	qeCheckFlags(t, flags, overrides)
 }
 
-// TestIngestFlagUndeclaredStream is exit 3 on a stream that does not declare text_invisibles: the name resolves on
-// every source stream (S3.2b's plan check Q3: "text_invisibles can be read on every stream"; design §5's expression
-// node reads Row.Invisibles()), and both rules read the same engine flag.
+// TestIngestFlagUndeclaredStream: the flag on a stream that does not declare text_invisibles: the name resolves on
+// every source stream ("text_invisibles can be read on every stream"; the expression node reads Row.Invisibles()), and both rules read the same engine flag.
 func TestIngestFlagUndeclaredStream(t *testing.T) {
 	t.Parallel()
 	flags, overrides := qeFlagRun(t, qeFlagSrc, "S", "O")

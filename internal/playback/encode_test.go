@@ -12,8 +12,8 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-// TestAppendValueStringOracle is §5.4's string row against its named oracle (encoding/json, HTML escaping off, Go
-// 1.27.3; review F11): every single byte 0x00-0xFF (0x80-0xFF alone are malformed UTF-8), and 3000 fixed-seed
+// TestAppendValueStringOracle is the encoder's string row against its named oracle (the pinned toolchain's
+// encoding/json, HTML escaping off): every single byte 0x00-0xFF (0x80-0xFF alone are malformed UTF-8), and 3000 fixed-seed
 // generated strings mixing every table row with malformed UTF-8.
 func TestAppendValueStringOracle(t *testing.T) {
 	t.Parallel()
@@ -33,7 +33,7 @@ func TestAppendValueStringOracle(t *testing.T) {
 	}
 }
 
-// TestAppendValueStringTable is §5.4's escape table, written out literally.
+// TestAppendValueStringTable is the encoder's escape table, written out literally.
 func TestAppendValueStringTable(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ in, want string }{
@@ -83,7 +83,7 @@ func TestAppendValueScalars(t *testing.T) {
 	}
 }
 
-// TestAppendValueFloats: strconv.FormatFloat(f, 'g', -1, 64), -0 kept (§5.4, as model.MarshalCanonical). The
+// TestAppendValueFloats: strconv.FormatFloat(f, 'g', -1, 64), -0 kept (as model.MarshalCanonical). The
 // shortest 'g' form uses an exponent when the decimal exponent is below -4 or at least 6 (strconv's rule), so 1e20
 // is "1e+20" and 123456 is "123456"; every output below was checked on the pinned toolchain.
 func TestAppendValueFloats(t *testing.T) {
@@ -114,7 +114,7 @@ func TestAppendValueFloats(t *testing.T) {
 	}
 }
 
-// TestAppendValueFloatNonFinite: NaN and ±Inf are errors (§5.4).
+// TestAppendValueFloatNonFinite: NaN and ±Inf are errors.
 func TestAppendValueFloatNonFinite(t *testing.T) {
 	t.Parallel()
 	for _, f := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
@@ -157,7 +157,7 @@ func TestAppendValueTimestampOutOfRange(t *testing.T) {
 	}
 }
 
-// TestAppendValueObject: an object is its stored text (D4: already compact and valid UTF-8), escapes as written.
+// TestAppendValueObject: an object is its stored text (stored compact and valid UTF-8), escapes as written.
 func TestAppendValueObject(t *testing.T) {
 	t.Parallel()
 	for _, s := range enObjects {
@@ -213,7 +213,7 @@ func enTradesEvent() event.Event {
 }
 
 // TestAppendEventSortedKeys: the envelope's keys and the attributes' are sorted bytewise; every declared attribute
-// is present, a null as null; batch is present when set; no ts, since Trades has a time attribute (D2). The order of
+// is present, a null as null; batch is present when set; no ts, since Trades has a time attribute. The order of
 // the attribute names, by their bytes: "Qty" (0x51) < "_x" (0x5f) < "amount" (0x61) < "b2" (0x62) < "o" (0x6f) <
 // "ts" (0x74) < "user" (0x75) < "é" (0xc3 0xa9).
 func TestAppendEventSortedKeys(t *testing.T) {
@@ -236,7 +236,7 @@ func TestAppendEventAllNull(t *testing.T) {
 	}
 }
 
-// TestAppendEventOptionalKeys: batch only when set; ts exactly when the schema has no time attribute (D2), the
+// TestAppendEventOptionalKeys: batch only when set; ts exactly when the schema has no time attribute, the
 // event's Ts as a canonical timestamp; an event-time stream never carries ts, even when e.Ts were to differ.
 func TestAppendEventOptionalKeys(t *testing.T) {
 	t.Parallel()
@@ -306,7 +306,7 @@ func TestAppendEventErrors(t *testing.T) {
 
 // TestAppendEventEscapedNames: stream and attribute names are escaped like any string. The three attribute names
 // sort the same raw and escaped (q" 0x22 < q\ 0x5c < q U+2028 0xe2, escaped \" < \\ < \u), so this case does not
-// depend on which of the two is sorted (gap E2).
+// depend on which of the two is sorted.
 func TestAppendEventEscapedNames(t *testing.T) {
 	t.Parallel()
 	s := enSchema(t, "S\"1", event.ArrivalTime,
@@ -353,7 +353,7 @@ func TestAppendEventZeroAllocs(t *testing.T) {
 	}
 }
 
-// TestAppendEventRoundTrip is §5.4's round trip: for 400 fixed-seed generated events, as a Reader would produce
+// TestAppendEventRoundTrip is the encoder's round trip: for 400 fixed-seed generated events, as a Reader would produce
 // them (valid UTF-8 strings, finite floats, times in 0000-9999, compact objects, nulls on optional attributes),
 // AppendEvent's line, read back by playback.NewReader as a one-line fixture, gives equal Values, Ts and BatchID.
 func TestAppendEventRoundTrip(t *testing.T) {

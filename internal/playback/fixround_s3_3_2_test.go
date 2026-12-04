@@ -1,7 +1,7 @@
 package playback_test
 
-// The fix round of S3.3-2 (the combined review's R-L4): a timestamp a divergence text cannot write canonically is
-// printed with its milliseconds, never as the unused float field.
+// A timestamp a divergence text cannot write canonically is printed with its milliseconds, never as the unused float
+// field.
 
 import (
 	"math"

@@ -1,7 +1,8 @@
 package playback_test
 
-// Exit lines 1 and 2 of S3.2a-1 (design note v2 §6: Exit 1, Exit 2), through the router double of
-// helpers_log_test.go.
+// Replay's determinism and a table record's visibility, through the router double of helpers_log_test.go: one
+// fixture replayed twice gives byte-identical traces, a body that ranges over a map makes them differ, and a table
+// record is visible from the next event.
 
 import (
 	"fmt"
@@ -58,10 +59,10 @@ func ldExit1Log(t *testing.T) string {
 	return string(b)
 }
 
-// Exit 1: the fixture testdata/log/exit1.jsonl — three streams, keys a, b, c, out-of-order and late events, table
+// TestTraceDeterministic: the fixture testdata/log/exit1.jsonl — three streams, keys a, b, c, out-of-order and late events, table
 // records and batch ends — replayed twice gives byte-identical traces.
 //
-// Hand derivation of the lateness (design §5.3; SEMANTICS §2.1; times as seconds after 10:00:00; vnow = the
+// Hand derivation of the lateness (SEMANTICS §2.1; times as seconds after 10:00:00; vnow = the
 // largest ts so far; a stream's contribution = max(own admission maxTs − d, vnow − d)):
 //
 //	L1 A@0    A −60, B 0, C −30             L5 A@20  A −40, B 20, C −10
@@ -73,7 +74,7 @@ func ldExit1Log(t *testing.T) string {
 //	L14 A@180 A 120, B 180, C 150           L16 B@180 admitted everywhere
 //
 // So stream-late = lines {7, 13}; construct-late = [(R2, c, line 9)]. The end (line 17) raises everything to +∞:
-// every resident key of R1 and R2 (TTL > 0) purges there (QA A9); R3 (TTL 0) never purges.
+// every resident key of R1 and R2 (TTL > 0) purges there; R3 (TTL 0) never purges.
 func TestTraceDeterministic(t *testing.T) {
 	t.Parallel()
 	log := ldExit1Log(t)
@@ -96,7 +97,8 @@ func TestTraceDeterministic(t *testing.T) {
 	if string(traces[0]) != string(traces[1]) {
 		t.Fatalf("two replays of one fixture gave different traces (exit 1):\n%s\n---\n%s", traces[0], traces[1])
 	}
-	// The fixture exercises what exit 1 names.
+	// The fixture exercises the cases derived above: stream-late and construct-late events, every step kind and every
+	// entry kind, and purges.
 	var sl []int
 	for _, e := range ldFilter(first.log, "stream_late") {
 		sl = append(sl, e.At)
@@ -130,7 +132,7 @@ func TestTraceDeterministic(t *testing.T) {
 	}
 }
 
-// Exit 1's proof: the same harness, with a body that writes its notes by ranging over a Go map of 16 entries,
+// TestTracePlantedMapOrderIsRed: the same harness, with a body that writes its notes by ranging over a Go map of 16 entries,
 // gives at least two different traces within 20 replays. So TestTraceDeterministic can fail.
 func TestTracePlantedMapOrderIsRed(t *testing.T) {
 	t.Parallel()
@@ -159,11 +161,12 @@ func TestTracePlantedMapOrderIsRed(t *testing.T) {
 	}
 }
 
-// Exit 2 (design §2; owner D1 of S3.1-2, D5): a table record becomes visible from the next event, and a timer reads
+// TestTableRecordFromNextEvent: a table record becomes visible from the next event, and a timer reads
 // the snapshot of the step whose walk fired it.
 //
 // Put: L1 E1 (S, d 1 min) at 10:00; L2 put T{x1}; L3 E2 at 10:02.
-//   - L1: S's admission 9:59 → the clock 9:59; E1 (10:00) is buffered, not released (D1: needs 10:00 < clock).
+//   - L1: S's admission 9:59 → the clock 9:59; E1 (10:00) is buffered, not released (released only once the clock is
+//     past it: needs 10:00 < clock).
 //   - L3: the clock 10:01 > 10:00 → E1 is released in L3's walk. E1.Tables is L1's snapshot (before the put):
 //     x1 in T = false. Its Completion (10:00:30 < 10:01) fires in the same walk and reads Advance's tables = L3's
 //     Step.Tables (after the put): true.
@@ -224,7 +227,7 @@ func TestTableRecordFromNextEvent(t *testing.T) {
 				t.Fatalf("notes:%s\nwant:%s\nall:%s", ldEntries(got), ldEntries(c.want), ldEntries(w.log))
 			}
 			// The carriers by identity: E1 holds its own step's snapshot; the timer of the walk at E2's line got that
-			// step's Step.Tables (D5).
+			// step's Step.Tables.
 			byLine := map[int]playback.Step{}
 			for _, s := range w.steps {
 				byLine[s.Line] = s

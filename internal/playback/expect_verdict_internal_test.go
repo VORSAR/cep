@@ -10,7 +10,7 @@ import (
 )
 
 // TestDivergeReadsByPositionPastTheAlignmentCap: past alignCap comparisons the first divergence is read by position
-// (expect.go:183-184). o = [X, t0 … t1999] against t = [t0 … t1999] makes 2001 × 2000 > alignCap comparisons, so
+// (thenRecordFirst's alignCap case). o = [X, t0 … t1999] against t = [t0 … t1999] makes 2001 × 2000 > alignCap comparisons, so
 // then-record 1 is named; the alignment would have chosen output 1 (the subsequence without then-record 1 is 1999
 // long, the one without output 1 is 2000).
 func TestDivergeReadsByPositionPastTheAlignmentCap(t *testing.T) {
@@ -32,7 +32,7 @@ func TestDivergeReadsByPositionPastTheAlignmentCap(t *testing.T) {
 	}
 }
 
-// TestSameValueIsTheExpectEquality: §5.3's equality (expect.go:244-270) — both null, or the same kind and value; a
+// TestSameValueIsTheExpectEquality: the expect sandbox's equality (verdict.go's sameValue) — both null, or the same kind and value; a
 // float also by its sign; an object by its text; a value of no type never equal — with every operand of its `||` and
 // `&&` chains.
 func TestSameValueIsTheExpectEquality(t *testing.T) {
@@ -82,7 +82,7 @@ func TestSameValueIsTheExpectEquality(t *testing.T) {
 	}
 }
 
-// TestDivergeNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput: "another order" (expect.go:131-152) needs every
+// TestDivergeNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput: "another order" (verdict.go's firstMisplaced) needs every
 // then-record to take an output no earlier record took (`!used[i]`) and every record to take one (`all`). Outputs
 // [1, 2] against then [1, 1]: the second record finds no unused output, so the alignment names it. Outputs [1, 2]
 // against then [3, 2]: the first record matches nothing, so the alignment names it, though the last one matches.

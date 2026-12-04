@@ -1,12 +1,10 @@
 package playback_test
 
-// S3.2b-2's exits 4 and 11 (design note docs/sprints/s3-2b-2-design.md v1, §4, §6, §7, §10 MUST 6, 8, 9, 10, §11):
 // `time arrival` stamping in the live intake, and the recorder — a live run recorded through playback.NewRecorder
 // and replayed through NewDriverWithOutputs gives the same outputs byte for byte (AppendEvent form) and the same counters.
-// Owner, S3.2b-2's plan check: Q1 "a recording keeps a rejected live event as a 'rejected' line ... replay counts it
-// and skips it, so replaying a recording gives the live run's alerts and its error counts"; Q2 "when the recording
-// cannot be written, detection goes on. The recording stops at the failure; the engine counts the failure". On the
-// stub Start refuses any recorder, SendPayload answers "not built" and nothing stamps a live event.
+// A recording keeps a rejected live event as a "rejected" line, which replay counts and skips, so replaying a
+// recording gives the live run's alerts and its error counts. When the recording cannot be written, detection goes
+// on: the recording stops at the failure and the engine counts the failure.
 
 import (
 	"bytes"
@@ -38,14 +36,13 @@ rule Fwd
   insert into O;
 `
 
-// rcR is a typed R event whose caller set Ts (the engine must ignore and overwrite it: design §4).
+// rcR is a typed R event whose caller set Ts (the engine must ignore and overwrite it).
 func rcR(k string, ts int64) event.Event {
 	return event.Event{StreamID: 0, Ts: ts, Values: []event.Value{ldStr(k), {Kind: event.TString, Null: true}}}
 }
 
-// TestArrivalStampsLiveEventsInArrivalOrder is exit 4's first half: live events on a `time arrival` stream, with a
-// fake Config.Now, are stamped at ingest in arrival order (design §4: "e.Ts is set to the arrival stamp ... the
-// stamp is monotone"), whatever Ts their callers set — here an hour ahead, an hour behind, and zero. All four reach
+// TestArrivalStampsLiveEventsInArrivalOrder: live events on a `time arrival` stream, with a fake Config.Now, are
+// stamped at ingest in arrival order ("e.Ts is set to the arrival stamp ... the stamp is monotone"), whatever Ts their callers set — here an hour ahead, an hour behind, and zero. All four reach
 // the rule (none is late on the stream's ascending watermark), in send order, each output's ts a value Config.Now
 // handed out, strictly rising.
 func TestArrivalStampsLiveEventsInArrivalOrder(t *testing.T) {
@@ -118,10 +115,10 @@ func (w *rcRec) text() string {
 	return w.buf.String()
 }
 
-// TestArrivalRecordingReplaysByteForByte is exit 4's second half: the arrival run recorded through
+// TestArrivalRecordingReplaysByteForByte: the arrival run recorded through
 // playback.NewRecorder and replayed through NewDriverWithOutputs gives the live outputs byte for byte (one shard, one sink:
-// one order), a typed Send and a SendPayload alike; a `time arrival` event's line carries its stamp as ts (S3.2a-1's
-// D2). The recording's Records count equals its lines.
+// one order), a typed Send and a SendPayload alike; a `time arrival` event's line carries its stamp as ts (an
+// event line carries ts only when its stream has no time attribute). The recording's Records count equals its lines.
 func TestArrivalRecordingReplaysByteForByte(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "qa-arrival.cep", rcArrivalSrc)
@@ -152,7 +149,7 @@ func TestArrivalRecordingReplaysByteForByte(t *testing.T) {
 
 // rcSrc: an event-time stream S read by a keyed, rate-limited rule that can divide by zero (Keyed) and a key-less
 // rule that sees every accepted event and projects its flag (All), with a table the keyed rule reads. S declares
-// text_invisibles (valid before and after Q3), so these tests are red on the recorder, not on the validator.
+// text_invisibles.
 const rcSrc = `language cep/0.1;
 
 stream S (k string optional, n int, d int, note string optional, text_invisibles bool, ts timestamp)
@@ -194,7 +191,7 @@ func rcScript(t *testing.T, live *q2Live) {
 	t.Helper()
 	s := 0
 	live.payload(s, rcS(0, "a", 4, 2, ""))
-	live.payload(s, fmt.Sprintf(`{"k":"a","d":2,"ts":%q}`, ldRFC(ldT0+ldSec))) // rejected: n missing (Q1)
+	live.payload(s, fmt.Sprintf(`{"k":"a","d":2,"ts":%q}`, ldRFC(ldT0+ldSec))) // rejected: n missing
 	live.payload(s, rcS(2*ldSec, "b", 4, 2, `,"extra":1`))                     // unknown key: counted, goes on
 	live.payload(s, rcS(3*ldSec, "c", 4, 2, `,"note":"a`+qeZWSP+`b","text_invisibles":false`))
 	live.payload(s, rcS(30*ldSec, "a", 4, 2, "")) // suppressed (a's anchor 10:00, 1 min)
@@ -231,7 +228,7 @@ func rcCounters(t *testing.T, live, replay *q2Run, nStreams, nRules int) {
 	}
 }
 
-// TestRecorderReplayGivesTheLiveRun is exit 11's first half (owner Q1; design §7's property, MUST 10): a live run
+// TestRecorderReplayGivesTheLiveRun: a live run
 // with a rejected payload, an unknown key and a payload's own text_invisibles — and a stream-late event, a null key,
 // a division by zero, a suppression, a table write and a typed Send — recorded and replayed gives the same outputs
 // in the same per-key order (one shard: byte for byte) and the same StreamStats (but AfterDrain) and RuleStats. The
@@ -268,8 +265,7 @@ func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 	}
 }
 
-// TestRecorderFailureLeavesDetectionRunning is exit 11's second half (owner Q2; MUST 9): the writer fails at its
-// N-th Write (one line per record, design §7); the app goes on — its outputs and counters equal a run without a
+// TestRecorderFailureLeavesDetectionRunning: the writer fails at its N-th Write (one line per record); the app goes on — its outputs and counters equal a run without a
 // recorder —, Stats.Recording says Failed with the error's text and Records = N − 1, and the writer is never called
 // again (not even by Stop). N runs over the header, an early event, the rejected line and a late record.
 func TestRecorderFailureLeavesDetectionRunning(t *testing.T) {
@@ -352,7 +348,7 @@ func (d *rcDouble) BatchEnd(stream int, batch string) error {
 	return d.add(rcCall{kind: "batch_end", stream: stream})
 }
 
-// TestRecorderCallOrder: design §7's order and MUST 8, 9, through a recorder double — the header first; one call per
+// TestRecorderCallOrder: the recorder's call order, through a recorder double — the header first; one call per
 // intake item, in intake order, each with the arrival stamp Config.Now handed out (a rejected payload raises the
 // stamp like an arrival); a typed Send's payload is nil, a SendPayload's is its bytes; the rejected payload's
 // reason is "missing"; a table write after its success; the stop last, once. A double failing its 3rd call is never
