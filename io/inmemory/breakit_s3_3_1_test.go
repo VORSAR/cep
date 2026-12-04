@@ -1,6 +1,6 @@
 package inmemory_test
 
-// QA's break-it on S3.3-1's combined build (step 7): the channel-fed source's Close and Open.
+// The channel-fed Source's Close and Open: a Close with a Push parked and no pump, and a second Open.
 
 import (
 	"context"
@@ -19,8 +19,8 @@ type bkNopEmitter struct{}
 func (bkNopEmitter) Emit(context.Context, string, func(cepio.RowWriter) error) error { return nil }
 func (bkNopEmitter) EndBatch(context.Context, string) error                          { return nil }
 
-// bkParkCtx is a context that never ends and signals parked the first time Done is read: Source.push reads Done in
-// its select, after it took the source's mutex, so parked means the pusher holds the mutex and is waiting to send.
+// bkParkCtx is a context that never ends and closes parked the first time Done is read: Source.push reads Done only
+// in its blocking select, so parked means the Push waits to hand its row to a pump.
 type bkParkCtx struct {
 	context.Context
 	once   sync.Once
@@ -34,8 +34,7 @@ func (c *bkParkCtx) Done() <-chan struct{} {
 
 // TestBreakitCloseUnblocksAParkedPush (Source.Close's doc: "Before Open it returns at once"; Push's doc: "ErrClosed
 // after Close"): a Push parked on an unbuffered source with no pump, then Close; Close returns at once and the Push
-// returns ErrClosed. Today push holds s.mu while it waits to send (source.go:48-56), and Close takes s.mu
-// (source.go:83), so Close waits until a pump takes the row: with no Open, forever.
+// returns ErrClosed.
 func TestBreakitCloseUnblocksAParkedPush(t *testing.T) {
 	t.Parallel()
 	src := inmemory.NewSource(0)
@@ -79,10 +78,9 @@ func TestBreakitCloseUnblocksAParkedPush(t *testing.T) {
 	}
 }
 
-// TestBreakitOpenTwice: a Source given to a second Deploy (a restart is a new Deploy, owner design 1) is opened a
-// second time. Today Open's `defer close(s.done)` (source.go:101) closes the channel twice: the second Open to
-// return panics, and on the engine's run goroutine nothing recovers it, so the process dies. Want: the second Open
-// returns (an error or nil), it does not panic.
+// TestBreakitOpenTwice: a Source given to a second Deploy (a restart is a new Deploy) is opened a second time. The
+// second Open returns ErrReopened and does not panic: a panic on the engine's run goroutine has nothing to recover
+// it, so the process would die.
 func TestBreakitOpenTwice(t *testing.T) {
 	t.Parallel()
 	src := inmemory.NewSource(1)

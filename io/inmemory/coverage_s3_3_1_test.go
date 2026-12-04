@@ -1,7 +1,7 @@
 package inmemory_test
 
-// S3.3-1's build: the lines QA's tests-first lane left uncovered in io/inmemory (the coverage row's 90% floor; design
-// v2 §9: "the build adds a test only where QA's leave a line uncovered"). Prefix: cvi.
+// The lines of io/inmemory the other tests leave uncovered (the coverage row's 90% floor): the sink's per-type
+// copies and the source's refusals and context ends. Prefix: cvi.
 
 import (
 	"context"

@@ -1,7 +1,6 @@
 package inmemory_test
 
-// The programmatic connector (design s3-3-1 §5.5; QA's T31 as §9 amends it), through the facade only (the import law:
-// cep and io, never internal/*).
+// The programmatic connector, through the facade only (the import law: cep and io, never internal/*).
 
 import (
 	"context"
