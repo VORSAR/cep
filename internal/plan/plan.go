@@ -1,6 +1,6 @@
 // Package plan turns a checked model (validate.Check's result) into an app's executable description (ARCHITECTURE §5
 // step 1): the streams, the tables, and per rule its routing and its operator chain. It is pure: no goroutines, no
-// I/O, no clock reads. Design: docs/sprints/s3-2b-1-design.md (v2).
+// I/O, no clock reads.
 package plan
 
 import (
@@ -20,7 +20,7 @@ type App struct {
 	Tables  []Table  // declaration order: the index is the table id
 	Rules   []Rule   // declaration order
 	// Expects is every rule's expect blocks as values, rule by rule in declaration order, block by block in written
-	// order (design s3-3-2 §4). On the app, not on Rule, so runtime.FromPlan never carries them into a running app.
+	// order. On the app, not on Rule, so runtime.FromPlan never carries them into a running app.
 	Expects []Expect
 }
 
@@ -30,7 +30,7 @@ type Stream struct {
 	Delay     int64        // d, ms: the bound; 0 for ascending and arrival
 	IdleAfter int64        // ms; 0: none
 	Derived   bool         // no time clause, produced by a rule
-	// the stream's @source annotation, if any (design s3-3-1 §3.4; the facade never reads the model)
+	// the stream's @source annotation, if any (the facade never reads the model)
 	Source *Connector
 	Sink   *Connector // its @sink annotation, if any
 }
@@ -54,12 +54,12 @@ type Table struct {
 // Rule is one rule: its routing (the runtime's routing table) and its body.
 type Rule struct {
 	Name      string
-	Target    int          // the stream id it inserts into (design s3-3-2 §5.4: the sandbox prints then-records by it)
+	Target    int          // the stream id it inserts into (the sandbox prints then-records by it)
 	Inputs    []int        // the stream ids it reads; exactly one when OnArrival
 	KeyAttrs  [][]int      // per input, the key attributes' indexes in part order; nil: key-less (the pseudo-key "")
 	KeyTypes  []event.Type // per part, the one type of that position; a key-less rule: {TString}
 	TTL       int64        // ms; 0 for a key-less rule
-	OnArrival bool         // a plain body: sees each event as its stream accepts it (owner Q1 of S3.2b)
+	OnArrival bool         // a plain body: sees each event as its stream accepts it
 	NewBody   func(emit func(event.Event)) partition.Body
 }
 
@@ -72,8 +72,8 @@ type Stats struct {
 // Counted is a body that reports its Stats.
 type Counted interface{ Stats() Stats }
 
-// ErrUnsupported is a body kind, or an expression, this release cannot run yet: patterns (S4.1), windows (S8), text
-// operators (S7), count (S8), chain (S4.1).
+// ErrUnsupported is a body kind, or an expression, this release cannot run yet: patterns, windows, text operators,
+// count and chain.
 var ErrUnsupported = errors.New("plan: this body kind is not built yet")
 
 // Build describes app, which MUST be validate.Check's result (no findings but lints).
@@ -158,7 +158,7 @@ func litText(l model.Literal) string {
 }
 
 // stream is a stream's schema and clock facts; a derived stream's schema has no time attribute (its log line
-// carries a top-level ts, D2 of S3.2a-1).
+// carries a top-level ts).
 func stream(s model.Stream) (Stream, error) {
 	timeAttr := event.ArrivalTime
 	st := Stream{IdleAfter: s.Time.IdleAfter, Derived: s.Time.Kind == model.TimeNone}
@@ -210,7 +210,7 @@ func rule(app *model.App, p *App, ids map[string]int, r *model.Rule) (Rule, erro
 	if err := spec.project(p.Streams[target].Schema, r.Select); err != nil {
 		return Rule{}, err
 	}
-	if _, err := spec.compile(); err != nil { // fail at deploy, not per event (review F1)
+	if _, err := spec.compile(); err != nil { // fail at deploy, not per event
 		return Rule{}, err
 	}
 	pr := Rule{Name: r.Name, Target: target, Inputs: []int{src}, KeyTypes: []event.Type{event.TString}, OnArrival: true}
@@ -228,7 +228,7 @@ func (pr *Rule) key(r *model.Rule, sc *scope) error {
 		if k.Stream != r.Body.Source.Stream {
 			continue
 		}
-		if pr.KeyAttrs != nil { // a second key of one stream is E-PART-004: never drop a declared key (break-it B1)
+		if pr.KeyAttrs != nil { // a second key of one stream is E-PART-004: never drop a declared key
 			return fmt.Errorf("stream %s is keyed twice (E-PART-004; Build is given only a checked model)", k.Stream)
 		}
 		attrs, types, err := keyAttrs(k, sc)

@@ -136,7 +136,7 @@ type proj struct {
 	widen bool
 }
 
-// row is the body's one long-lived expr.Row, passed by pointer so evaluation boxes nothing (design v2 §2).
+// row is the body's one long-lived expr.Row, passed by pointer so evaluation boxes nothing.
 type row struct {
 	ev     event.Event
 	tables *table.Snapshot
@@ -157,7 +157,7 @@ type body struct {
 	every  int64
 	emit   func(event.Event)
 	row    row
-	buf    []event.Value // the projection, reused: copied only when the output is emitted (review F7)
+	buf    []event.Value // the projection, reused: copied only when the output is emitted
 	stats  Stats
 }
 
@@ -165,8 +165,8 @@ func (b *body) Stats() Stats { return b.stats }
 
 func (b *body) NewState(*partition.Instance) partition.OpState { return &state{} }
 
-// OnEvent is design v2 §2: filter, project, emit through the rate limit; an expression error drops the event for
-// this rule only, counted.
+// OnEvent filters, projects and emits through the rate limit; an expression error drops the event for this rule
+// only, counted.
 func (b *body) OnEvent(in *partition.Instance, e event.Event) {
 	b.row.ev = e
 	b.row.tables, _ = e.Tables.(*table.Snapshot)
@@ -224,8 +224,7 @@ func (b *body) project(vals []event.Value) bool {
 
 // emitOrSuppress is the emission stage (SEMANTICS §8): with D > 0, an output with Ts <= At + D (saturating; ties
 // included) is suppressed and counted; otherwise it is emitted and the anchor moves to its Ts. e.Values is the body's
-// projection buffer: an emitted output gets its own copy, so a suppressed one allocates nothing (S3.2b's Q4; review
-// F7).
+// projection buffer: an emitted output gets its own copy, so a suppressed one allocates nothing.
 func (b *body) emitOrSuppress(a *Anchor, e event.Event) {
 	if b.every > 0 {
 		if a.Set && e.Ts <= addSat(a.At, b.every) {
