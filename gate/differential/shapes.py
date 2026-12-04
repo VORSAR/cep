@@ -16,8 +16,8 @@ GRAMMAR = os.path.join("docs", "language", "grammar.lark")
 
 # The tree nodes that are one expression in the grammar; each holds its expression as its first child.
 EXPRESSION_HOLDERS = frozenset({"filter", "sel_item"})
-# A partition key: `a of S` (part_key) and `(a, b, ...) of S` (part_group), shaped `(key S a)` and `(group S a b)`
-# (S3.2b-2, review F8: the differential compares keys, not only accept/reject).
+# A partition key: `a of S` (part_key) and `(a, b, ...) of S` (part_group), shaped `(key S a)` and `(group S a b)`,
+# so the differential compares keys, not only accept/reject.
 PARTITION_KEYS = frozenset({"part_key", "part_group"})
 # The literal rules (the ?literal alternatives that are not a bare STRING token).
 LITERALS = frozenset({"number", "duration", "true_lit", "false_lit", "ts_lit"})
