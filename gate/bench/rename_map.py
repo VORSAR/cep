@@ -1477,17 +1477,29 @@ def is_test_function_name(name: str) -> bool:
     return False
 
 
+# The module whose packages a go: test id names; the second module's packages lie under its path.
+_TEST_ID_MODULE = "github.com/vorsar/cep"
+# _TEST_ID_MODULE's import path or a package's under it: each element after the module's is one or more of Go's import
+# path runes (ASCII letters, digits and -._~+) and does not end in '.', so is neither . nor .. The Go loader's
+# modulePackagePattern is the same pattern.
+_MODULE_PACKAGE = re.compile(r"github\.com/vorsar/cep(/[A-Za-z0-9._~+-]*[A-Za-z0-9_~+-])*")
+
+
 def _test_id_problem(tid: str) -> str:
-    """Rule 17.1 on one test id: go:<import path>.<Name> naming a test function other than TestMain, or py: dotted
-    identifiers whose last element starts test."""
+    """Rule 17.1 on one test id. A go: id is go:<import path>.<Name>, the import path _TEST_ID_MODULE's or a package's
+    under it and Name an identifier go test runs as a test, other than TestMain; a py: id is
+    py:<dotted module>.<Class>.<method>, identifiers only, the method starting test, as unittest's TestCase.id() gives
+    it."""
     if tid.startswith("go:"):
         path, dot, name = tid.removeprefix("go:").rpartition(".")
-        if not dot or not path or not is_test_function_name(name) or name == "TestMain":
+        if not dot or not path or not _is_go_identifier(name) or not is_test_function_name(name) or name == "TestMain":
             return f"{tid} names no test function"
+        if not _MODULE_PACKAGE.fullmatch(path):
+            return f"{tid} names no package of {_TEST_ID_MODULE}"
         return ""
     if tid.startswith("py:"):
         parts = tid.removeprefix("py:").split(".")
-        if len(parts) < 2 or not all(_is_py_identifier(x) for x in parts) or not parts[-1].startswith("test"):
+        if len(parts) < 3 or not all(_is_py_identifier(x) for x in parts) or not parts[-1].startswith("test"):
             return f"{tid} names no test method"
         return ""
     return "id must start go: or py:"

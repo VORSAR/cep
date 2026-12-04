@@ -84,15 +84,29 @@ func parseTestID(id string) (testID, bool) {
 	return testID{lang: lang, pkg: pkg, name: name}, true
 }
 
-// testIDRefusal is rule 17.1's check of one id; the message has no "<at>: " prefix.
+// testIDModule is the module whose packages a go: test id names; the second module's packages lie under its path.
+const testIDModule = "github.com/vorsar/cep"
+
+// modulePackagePattern is testIDModule's import path or a package's under it: each element after the module's is one
+// or more of Go's import path runes (ASCII letters, digits and -._~+) and does not end in '.', so is neither . nor ..
+// The Python loader's _MODULE_PACKAGE is the same pattern.
+var modulePackagePattern = regexp.MustCompile(`^github\.com/vorsar/cep(/[A-Za-z0-9._~+-]*[A-Za-z0-9_~+-])*$`)
+
+// testIDRefusal is rule 17.1's check of one id; the message has no "<at>: " prefix. A go: id is
+// go:<import path>.<Name>, the import path testIDModule's or a package's under it and Name an identifier go test runs
+// as a test, other than TestMain; a py: id is py:<dotted module>.<Class>.<method>, identifiers only, the method
+// starting test, as unittest's TestCase.id() gives it.
 func testIDRefusal(id string) string {
 	t, ok := parseTestID(id)
 	switch {
 	case strings.HasPrefix(id, "go:"):
-		return refusedUnless(ok && isTestFunctionName(t.name) && t.name != "TestMain", id+" names no test function")
+		if !ok || !isGoIdentifier(t.name) || !isTestFunctionName(t.name) || t.name == "TestMain" {
+			return id + " names no test function"
+		}
+		return refusedUnless(modulePackagePattern.MatchString(t.pkg), id+" names no package of "+testIDModule)
 	case strings.HasPrefix(id, "py:"):
-		return refusedUnless(ok && strings.HasPrefix(t.name, "test") && isDottedPy(t.pkg+"."+t.name),
-			id+" names no test method")
+		return refusedUnless(ok && strings.Contains(t.pkg, ".") && strings.HasPrefix(t.name, "test") &&
+			isDottedPy(t.pkg+"."+t.name), id+" names no test method")
 	}
 	return "id must start go: or py:"
 }
