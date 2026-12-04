@@ -1,7 +1,7 @@
 package clock_test
 
-// Break-it tests for S3.1-1's clock (QA, after the build). Red tests are findings: each names the spec line it
-// violates. Green tests are properties that held and guard against regression.
+// Edge cases and properties of the clock: each test names the spec line it checks, and guards it against
+// regression.
 
 import (
 	"fmt"
@@ -94,7 +94,7 @@ func (o *bkOp) cancelAll(in *clock.Instance) {
 func (o *bkOp) callbacks() clock.Callbacks {
 	return clock.Callbacks{
 		OnEvent: func(in *clock.Instance, e event.Event) {
-			if e.Ts >= o.rc.Clock() && o.rc.Clock() != math.MaxInt64 { // owner D1 (2026-11-05): only once past it
+			if e.Ts >= o.rc.Clock() && o.rc.Clock() != math.MaxInt64 { // an instant is finalized only once the clock is past it
 				o.t.Errorf("event %+v released with Ts ≥ clock %d", keyOf(e), o.rc.Clock())
 			}
 			o.at(e.Ts, bkPhaseEvent, "event")
@@ -123,7 +123,7 @@ func (o *bkOp) callbacks() clock.Callbacks {
 				if tm.Kind == clock.TTLPurge {
 					ph = bkPhaseStrict
 				}
-				if tm.Due >= o.rc.Clock() && o.rc.Clock() != math.MaxInt64 { // owner D1: every kind needs clock > due
+				if tm.Due >= o.rc.Clock() && o.rc.Clock() != math.MaxInt64 { // every kind needs clock > due
 					o.t.Errorf("%+v fired with clock %d (needs clock > due, or +∞)", tm, o.rc.Clock())
 				}
 				if tm.Kind == clock.Discard {
@@ -135,7 +135,7 @@ func (o *bkOp) callbacks() clock.Callbacks {
 			for _, tm := range fires {
 				switch {
 				case tm.Kind == clock.TTLPurge:
-					o.cancelAll(in) // the purge's reset (D1); buffered events stay
+					o.cancelAll(in) // the purge's reset; buffered events stay
 				case tm.Kind == clock.Completion && tm.Ref == 0:
 					in.Schedule(tm.Due+1, clock.CronClose, 7) // a follow-up that joins the walk in order
 				case tm.Kind == clock.CronClose && tm.Ref == 1:
@@ -153,7 +153,7 @@ func (o *bkOp) callbacks() clock.Callbacks {
 				if due, ok := o.discards[key]; !ok {
 					o.t.Errorf("discard r%d of key %d: no pending Discard with that ref", r, in.Ordinal())
 				} else {
-					if due >= o.rc.Clock() && o.rc.Clock() != math.MaxInt64 { // owner D1: clock > due
+					if due >= o.rc.Clock() && o.rc.Clock() != math.MaxInt64 { // clock > due
 						o.t.Errorf("discard r%d due %d fired with clock %d (needs clock > due, or +∞)", r, due, o.rc.Clock())
 					}
 					o.at(due, bkPhaseStrict, "discard")
@@ -233,10 +233,10 @@ func bkRun(t *testing.T, sc bkScenario, targets []int64) ([]string, *bkOp, []*cl
 	return op.log, op, ins
 }
 
-// TestBreakit_D1_GranularityRandom: SEMANTICS §6.4 as annotated (D1) — "Results no longer depend on how far one
-// advance jumps." Over 3000 random scenarios (several keys, equal timestamps, equal dues, every kind, callbacks that
-// schedule, re-arm, cancel and purge), one advance, random splits and one-ms steps give the same callback log; the
-// same input twice gives the same log; every buffered event is released exactly once; every instance ends Empty.
+// TestBreakit_D1_GranularityRandom: SEMANTICS §6.4 — results do not depend on how far one advance jumps. Over 3000
+// random scenarios (several keys, equal timestamps, equal dues, every kind, callbacks that schedule, re-arm, cancel and
+// purge), one advance, random splits and one-ms steps give the same callback log; the same input twice gives the same
+// log; every buffered event is released exactly once; every instance ends Empty.
 func TestBreakit_D1_GranularityRandom(t *testing.T) {
 	const final = 40
 	for seed := uint64(0); seed < 3000; seed++ {
@@ -285,8 +285,8 @@ func TestBreakit_D1_GranularityRandom(t *testing.T) {
 	}
 }
 
-// TestBreakit_PartialAdvanceHoldsTheRest: an advance to x releases exactly the events with Ts < x (owner D1,
-// 2026-11-05: an instant is finalized only once the clock is past it) and leaves the rest buffered (Empty false
+// TestBreakit_PartialAdvanceHoldsTheRest: an advance to x releases exactly the events with Ts < x (an
+// instant is finalized only once the clock is past it) and leaves the rest buffered (Empty false
 // while one is held), whatever x.
 func TestBreakit_PartialAdvanceHoldsTheRest(t *testing.T) {
 	for seed := uint64(0); seed < 500; seed++ {
@@ -314,7 +314,7 @@ func TestBreakit_PartialAdvanceHoldsTheRest(t *testing.T) {
 	}
 }
 
-// TestBreakit_CancelAllInsidePurgeDropsSameInstantDiscard: the purge precedes the discard at one instant (§3) and its
+// TestBreakit_CancelAllInsidePurgeDropsSameInstantDiscard: the purge precedes the discard at one instant and its
 // CancelAll inside OnTimers removes the key's discard due at that very instant; another key's discard still fires.
 func TestBreakit_CancelAllInsidePurgeDropsSameInstantDiscard(t *testing.T) {
 	rc := clock.NewRuleClock([]int{0})
@@ -339,10 +339,9 @@ func TestBreakit_CancelAllInsidePurgeDropsSameInstantDiscard(t *testing.T) {
 }
 
 // TestBreakit_ScheduleForAnotherKeyFromACallback: OnEvent of key 1 schedules an inclusive timer for key 0 at the
-// same instant; it joins the walk in order. Keys go in BIRTH order (the oracle's, as the two findings below pin):
-// key 1 was born first, by its own timer; key 0 is born only when the callback schedules for it. (Coordinator,
-// 2026-11-04: this guard was written while the walk still ordered keys by creation; its expectation follows the
-// findings' birth order.) Owner D1 (2026-11-05): the instant 5 goes once the clock is past it, at 6.
+// same instant; it joins the walk in order. Keys go in BIRTH order (the oracle's, as the two tests below pin): key 1
+// was born first, by its own timer; key 0 is born only when the callback schedules for it. The instant 5 goes once
+// the clock is past it, at 6.
 func TestBreakit_ScheduleForAnotherKeyFromACallback(t *testing.T) {
 	rc := clock.NewRuleClock([]int{0})
 	k0, k1 := rc.NewInstance(), rc.NewInstance()
@@ -361,8 +360,8 @@ func TestBreakit_ScheduleForAnotherKeyFromACallback(t *testing.T) {
 	}
 }
 
-// TestBreakit_D1_SealRetired_EveryKeyKeepsItsEventAtTheTimersInstant (was TestBreakit_D7_SealIsPerKeyAndOnlyAfter
-// Inclusive): owner D1 (2026-11-05) retires S3.1-1's D7 seal. At clock 5 key c's Discard due 4 fires (4 < 5) and
+// TestBreakit_D1_SealRetired_EveryKeyKeepsItsEventAtTheTimersInstant: no key seals an instant; construct-late is
+// Ts < clock alone. At clock 5 key c's Discard due 4 fires (4 < 5) and
 // key a's Completion due 5 waits; then an event at 5 is kept for every key — a, whose timer is pending at 5, b,
 // which has none, and c, whose strict timer just fired. At clock 6 the instant 5 goes: the three events in
 // event.Compare order, then a's Completion. Then 5 < 6 makes an event at 5 construct-late for every key alike.
@@ -414,7 +413,7 @@ func TestBreakit_TTLOneTimerWhateverRef(t *testing.T) {
 }
 
 // TestBreakit_StrictAtTheClockWaitsAndASameInstantEventGoesFirst: a timer due at the clock does not fire, of any
-// kind (owner D1 of S3.2a-1: an instant is finalized only once the clock is past it), so an event at that instant is
+// kind (an instant is finalized only once the clock is past it), so an event at that instant is
 // kept, and on the next advance it is released before the timer (events, then inclusive, then strict at one instant).
 func TestBreakit_StrictAtTheClockWaitsAndASameInstantEventGoesFirst(t *testing.T) {
 	rc := clock.NewRuleClock([]int{0})
@@ -437,13 +436,12 @@ func TestBreakit_StrictAtTheClockWaitsAndASameInstantEventGoesFirst(t *testing.T
 	}
 }
 
-// ---- findings (red) ----
+// ---- freeing a key, birth order and the extreme instants ----
 
-// TestBreakit_D1_FreeingAnEmptyKeyLosesNothing (was TestBreakit_FreeingAnEmptyKeyForgetsItsSeal, a finding on the
-// D7 seal, which owner D1 of 2026-11-05 retires). A key's Completion due 5 waits at clock 5 (the key is not Empty:
-// its timer is pending), so its event at 5 is kept; at clock 6 the event, then the Completion, and the key is
-// Empty. The shard frees it; a fresh instance for the same key rejects an event at 5 by the clock alone (5 < 6) and
-// keeps one at 6 = clock — nothing the seal held is lost by freeing.
+// TestBreakit_D1_FreeingAnEmptyKeyLosesNothing: a key's Completion due 5 waits at clock 5 (the key is not Empty: its
+// timer is pending), so its event at 5 is kept; at clock 6 the event, then the Completion, and the key is Empty. The
+// shard frees it; a fresh instance for the same key rejects an event at 5 by the clock alone (5 < 6) and keeps one at
+// 6 = clock, so freeing an empty key loses nothing.
 func TestBreakit_D1_FreeingAnEmptyKeyLosesNothing(t *testing.T) {
 	rc := clock.NewRuleClock([]int{0})
 	a := rc.NewInstance()
@@ -476,13 +474,12 @@ func TestBreakit_D1_FreeingAnEmptyKeyLosesNothing(t *testing.T) {
 	}
 }
 
-// TestBreakit_KeysWalkInBirthOrder_BirthIsFirstRelease — FINDING. ADR-0004 as annotated: "RuleClock … walks its
-// instances (keys in birth order)"; SEMANTICS §9: "an instance for key k is born when the first event routes to k";
-// the oracle (executor.py `_next_timer`: `for order, k in enumerate(self.last_act)`, with last_act first written in
-// `_process`, i.e. when the key's first event is RELEASED in §2.2 order) orders keys by first release. The Go API
-// fixes the ordinal at NewInstance, which the shard must call before Buffer, i.e. at ARRIVAL. Key b's event (ts 10)
-// arrives before key a's (ts 5); both keys' completions are due at 20. The oracle fires a first (born at release 5);
-// the clock fires b first. Output order across keys at one instant differs from the oracle.
+// TestBreakit_KeysWalkInBirthOrder_BirthIsFirstRelease: ADR-0004: "RuleClock … walks its instances (keys in birth
+// order)"; SEMANTICS §9: "an instance for key k is born when the first event routes to k"; the oracle (executor.py
+// `_next_timer`: `for order, k in enumerate(self.last_act)`, with last_act first written in `_process`, i.e. when the
+// key's first event is RELEASED in §2.2 order) orders keys by first release, not by NewInstance, which the shard
+// calls at ARRIVAL. Key b's event (ts 10) arrives before key a's (ts 5); both keys' completions are due at 20, and
+// a's fires first because a's event was released first.
 func TestBreakit_KeysWalkInBirthOrder_BirthIsFirstRelease(t *testing.T) {
 	rc := clock.NewRuleClock([]int{0})
 	b := rc.NewInstance() // b's event arrives first: the shard needs b's instance to Buffer it
@@ -507,13 +504,12 @@ func TestBreakit_KeysWalkInBirthOrder_BirthIsFirstRelease(t *testing.T) {
 	}
 }
 
-// TestBreakit_PurgedKeyIsBornAgain — FINDING. SEMANTICS §9 as annotated (D1): "a purge falls at its instant in the
-// walk, before the key's later events, which are kept and start the key fresh"; §9: "after a purge, a returning key
-// starts a fresh instance"; executor.py `_walk` deletes last_act[k] on purge, so the key's next released event
-// re-inserts it LAST in birth order. In the clock, the purged key keeps its buffered events (correctly) but also its
-// old ordinal, so it still sorts before keys born after it. Key a (born first) is purged at 5 with an event at 8
-// still buffered; key b was born at 6. Both complete at 20: the oracle fires b first (a was reborn at 8); the clock
-// fires a first.
+// TestBreakit_PurgedKeyIsBornAgain: SEMANTICS §9: "a purge falls at its instant in the walk, before the key's later
+// events, which are kept and start the key fresh"; "after a purge, a returning key starts a fresh instance";
+// executor.py `_walk` deletes last_act[k] on purge, so the key's next released event re-inserts it LAST in birth
+// order. The purged key keeps its buffered events, and its next release gives it a new birth after every key born
+// since. Key a (born first) is purged at its TTL due 4 with an event at 8 still buffered; key b is born at 6. Both
+// complete at 20, and b fires first: a was born again at 8.
 func TestBreakit_PurgedKeyIsBornAgain(t *testing.T) {
 	rc := clock.NewRuleClock([]int{0})
 	a := rc.NewInstance()
@@ -551,10 +547,8 @@ func TestBreakit_PurgedKeyIsBornAgain(t *testing.T) {
 	}
 }
 
-// TestBreakit_EventAtMinInt64OnAFreshKey — FINDING (extreme value). Design §2: Buffer is construct-late "when
-// e.Ts < clock, or when e.Ts ≤ sealed, where sealed is the latest instant at which this key's timers fired". A key
-// none of whose timers fired has no sealed instant, but `sealed` starts at math.MinInt64, so an event at
-// Ts = math.MinInt64 is construct-late on a fresh key while the rule clock is still at −∞.
+// TestBreakit_EventAtMinInt64OnAFreshKey: Buffer is construct-late only when Ts < clock, so an event at
+// Ts = math.MinInt64 is kept on a fresh key while the rule clock is still at −∞.
 func TestBreakit_EventAtMinInt64OnAFreshKey(t *testing.T) {
 	rc := clock.NewRuleClock([]int{0})
 	a := rc.NewInstance()
@@ -564,11 +558,11 @@ func TestBreakit_EventAtMinInt64OnAFreshKey(t *testing.T) {
 	}
 }
 
-// TestBreakit_StrictTimerAtMaxInt64FiresAtEndOfInput — FINDING (extreme value). Design §1: "+∞ only after
-// EndOfInput"; §3: strict timers fire "only if clock > t"; the executor drains to math.inf at end of input, where
-// inf > every due. The clock represents +∞ as math.MaxInt64, so a strict timer whose due saturated to MaxInt64
-// (t_last + TTL or t_first + within near the top of the range; design §1: "additions [saturate] at MaxInt64")
-// never fires, and its key never becomes Empty.
+// TestBreakit_StrictTimerAtMaxInt64FiresAtEndOfInput: the clock is +∞ only after EndOfInput; a strict timer fires
+// only if clock > t; the executor drains to math.inf at end of input, where inf > every due. The clock represents +∞
+// as math.MaxInt64, so a strict timer whose due saturated to MaxInt64 (additions saturate at MaxInt64: t_last + TTL
+// or t_first + within near the top of the range) never fires on a finite clock, and fires once EndOfInput moves the
+// clock to +∞, leaving its key Empty.
 func TestBreakit_StrictTimerAtMaxInt64FiresAtEndOfInput(t *testing.T) {
 	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "s", Delay: 0}}, 0)
 	rc := clock.NewRuleClock([]int{0})
@@ -584,7 +578,7 @@ func TestBreakit_StrictTimerAtMaxInt64FiresAtEndOfInput(t *testing.T) {
 	}
 }
 
-// ---- the registry against a direct model of design §1 ----
+// ---- the registry against a direct model of its formulas ----
 
 type bkStreamModel struct {
 	spec                        clock.StreamSpec
@@ -606,7 +600,7 @@ func (m *bkStreamModel) contrib() int64 {
 }
 
 // TestBreakit_RegistryMatchesTheModel: random events (out of order, stream-late), ticks, virtual time,
-// punctuations and drains over random specs; after every operation each contribution equals design §1's formulas
+// punctuations and drains over random specs; after every operation each contribution equals the model's formulas
 // (admission, quiet floor from the largest event time at wall speed, virtual floor, punctuation, drain level), never falls,
 // Moved is set exactly when it rose, buffers are appended to and not reset; the rule clock is the clamped min.
 func TestBreakit_RegistryMatchesTheModel(t *testing.T) {

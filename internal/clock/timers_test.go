@@ -1,10 +1,8 @@
 package clock_test
 
-// Exit line 2 of S3.1: through the test-double operator (recorder, helpers_test.go), the walk (D1) delivers every
-// timer kind in order, discards arrive only through OnDiscard, every kind waits until the clock is past its due
-// (owner D1, 2026-11-05), and a match waiting out its absence is never discarded. Sources: SEMANTICS §6.3, §6.4 (as
-// annotated for D1); ADR-0004 §2, §5 (as annotated); s3-1-1-design.md v2 §2–§3; s3-2a-1-design.md v2 §4.1; owner
-// decisions D1, D4 of S3.1-1 and D1 of S3.2a-1.
+// Through the test-double operator (recorder, helpers_test.go), the walk delivers every timer kind in order,
+// discards arrive only through OnDiscard, every kind waits until the clock is past its due, and a match waiting out
+// its absence is never discarded. Sources: SEMANTICS §6.3, §6.4; ADR-0004 §2, §5.
 
 import (
 	"slices"
@@ -14,26 +12,26 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// kindTable — THE OWNER'S CHECK (S3.1 card, "by reading"): every kind, its place at its instant, its callback, its
-// rank. Owner D1 (2026-11-05): every kind fires at its instant t only once the clock is past t (clock > t); at +∞
-// (the end of input) every due. "Inclusive" and "strict" now name only the order within one instant.
+// kindTable: every kind, its place at its instant, its callback, its rank, checked by reading. Every kind fires at
+// its instant t only once the clock is past t (clock > t); at +∞ (the end of input) every due. "Inclusive" and
+// "strict" name only the order within one instant.
 //
 //	rank | kind       | order at t | fires at its instant t when | callback  | what it is
 //	-----+------------+------------+-----------------------------+-----------+------------------------------------------
-//	  1  | Completion | inclusive  | clock > t                   | OnTimers  | a match waiting out its absence (D4)
+//	  1  | Completion | inclusive  | clock > t                   | OnTimers  | a match waiting out its absence
 //	  2  | CronClose  | inclusive  | clock > t                   | OnTimers  | a cron bucket's end
 //	  3  | DelayDue   | inclusive  | clock > t                   | OnTimers  | a delayed event's due (t + D)
-//	  4  | BatchClose | inclusive  | clock > t                   | OnTimers  | a batch's close (S8 places it)
+//	  4  | BatchClose | inclusive  | clock > t                   | OnTimers  | a batch's close
 //	  –  | TTLPurge   | strict     | clock > t  (t = t_last+TTL) | OnTimers  | the key idled past its TTL
 //	  –  | Discard    | strict     | clock > t  (t = t_first+D)  | OnDiscard | a partial overran its `within`
 //
-// The walk (design §3; s3-2a-1-design.md §4.1): instant t ascending, only while clock > t (every t at +∞); within t:
+// The walk: instant t ascending, only while clock > t (every t at +∞); within t:
 // (1) events at t, event.Compare order across keys, one OnEvent each; (2) inclusive timers due at t by (key ordinal,
 // rank, ref, schedule order), one OnTimers call per key; (3) strict timers due at t by (key ordinal, kind, ref,
 // schedule order): TTLPurge, then Discard.
 var kindTable = []struct {
 	kind   clock.TimerKind
-	strict bool   // the order within an instant only (D1)
+	strict bool   // the order within an instant only
 	cb     string // the recorder's name for the callback it arrives through
 }{
 	{clock.Completion, false, "timer"},
@@ -44,7 +42,7 @@ var kindTable = []struct {
 	{clock.Discard, true, "discard"},
 }
 
-// Each row of the table (owner D1, 2026-11-05): due 100 at clock 100 fires for NO kind — the clock is on 100, not
+// Each row of the table: due 100 at clock 100 fires for NO kind — the clock is on 100, not
 // past it; at clock 101 every kind has fired, through its callback. And a due at +∞ fires at +∞ (the end of input is
 // past every instant).
 func TestTimerContract_KindTable_StrictnessAndCallback(t *testing.T) {
@@ -82,7 +80,7 @@ func TestTimerContract_KindTable_StrictnessAndCallback(t *testing.T) {
 }
 
 // One walk to clock 150 over two keys (K0 ordinal 0, K1 ordinal 1): every kind, ties on instant, kind, ref and key,
-// events out of order across keys. Owner D1 (2026-11-05): the instants 50 and 100 are past the clock and finalized
+// events out of order across keys. The instants 50 and 100 are past the clock and finalized
 // whole; the instant 150 (= the clock) waits whole — its event, its inclusive timer and its strict one.
 func TestTimerContract_WalkOrder(t *testing.T) {
 	t.Parallel()
@@ -106,7 +104,7 @@ func TestTimerContract_WalkOrder(t *testing.T) {
 	k1.Schedule(100, clock.Completion, 9)
 	k0.Schedule(50, clock.Completion, 11)
 	k1.Schedule(50, clock.Discard, 7)
-	k0.Schedule(150, clock.Completion, 12) // inclusive kind, due = clock: waits (D1)
+	k0.Schedule(150, clock.Completion, 12) // inclusive kind, due = clock: waits
 	k0.Schedule(150, clock.Discard, 62)    // strict kind, due = clock: waits
 	k1.Schedule(151, clock.DelayDue, 41)   // past the clock: waits
 	for _, b := range []struct {
@@ -168,9 +166,9 @@ func TestTimerContract_WalkOrder(t *testing.T) {
 	}
 }
 
-// Design §3 point 3: a timer scheduled by a callback with a due at or after the walk's position joins the walk in
-// order; one with a due before the position fires at the position — always within the same Advance. Owner D1
-// (2026-11-05): one scheduled at the clock's own instant waits for the clock to pass it.
+// A timer scheduled by a callback with a due at or after the walk's position joins the walk in
+// order; one with a due before the position fires at the position — always within the same Advance. One
+// scheduled at the clock's own instant waits for the clock to pass it.
 func TestTimerContract_CallbackScheduledTimersJoinTheWalk(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{0})
@@ -186,7 +184,7 @@ func TestTimerContract_CallbackScheduledTimersJoinTheWalk(t *testing.T) {
 	r.onTimer = func(in *clock.Instance, tm clock.Timer) {
 		if tm.Ref == 1 {
 			in.Schedule(120, clock.DelayDue, 4) // later instant < clock: joins, after the event at 120
-			in.Schedule(200, clock.DelayDue, 5) // due = the clock 200: waits (D1)
+			in.Schedule(200, clock.DelayDue, 5) // due = the clock 200: waits
 		}
 	}
 	k.Buffer(ev(0, 100, 1))
@@ -218,8 +216,8 @@ func TestTimerContract_CallbackScheduledTimersJoinTheWalk(t *testing.T) {
 	}
 }
 
-// RT-10 at the timer level: a Completion and a Discard due at the same instant 300000 (the Discard scheduled
-// first). Owner D1 (2026-11-05): at clock 300000 neither fires — the clock is on the instant, not past it. Whether
+// SEMANTICS §6.4's equal bounds at the timer level: a Completion and a Discard due at the same instant 300000 (the
+// Discard scheduled first). At clock 300000 neither fires — the clock is on the instant, not past it. Whether
 // the clock steps to 300001 or jumps to 360000, one walk delivers the Completion, then the Discard — the discard
 // never eats the alert.
 func TestTimerContract_RT10_CompletionBeforeDiscard(t *testing.T) {
@@ -248,7 +246,7 @@ func TestTimerContract_RT10_CompletionBeforeDiscard(t *testing.T) {
 	}
 }
 
-// Cancel, CancelAll and Empty (design §2): a cancelled timer never fires; Cancel reports whether one was pending;
+// Cancel, CancelAll and Empty: a cancelled timer never fires; Cancel reports whether one was pending;
 // identity is (kind, ref); CancelAll clears the key's timers but not its buffered events; Empty sees both.
 func TestTimerContract_CancelCancelAllEmpty(t *testing.T) {
 	t.Parallel()
@@ -299,7 +297,7 @@ func TestTimerContract_CancelCancelAllEmpty(t *testing.T) {
 	}
 }
 
-// Schedule replaces a repeated (kind, ref) (design §2; F16). ADR-0004 §5's one TTL timer per instance follows when
+// Schedule replaces a repeated (kind, ref). ADR-0004 §5's one TTL timer per instance follows when
 // the operator re-arms with one ref: ten re-arms leave exactly ONE (the anti-Siddhi-purge-bug case).
 func TestTimerContract_ScheduleReplacesKindRef_ExactlyOneTTL(t *testing.T) {
 	t.Parallel()
