@@ -347,14 +347,15 @@ var historySet = []string{
 }
 
 // pythonTupleItems reads the string items of the module-level tuple name = (...) from a Python source: the
-// assignment's line through its closing parenthesis, each item a double-quoted string literal with no escapes.
+// assignment's line through the closing parenthesis that starts a line (an item may hold a parenthesis, as
+// ":(glob)" does), each item a double-quoted string literal with no escapes.
 func pythonTupleItems(t *testing.T, src, name string) []string {
 	t.Helper()
 	start := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(name) + `(?:: [^=]+)? = \(`).FindStringIndex(src)
 	if start == nil {
 		t.Fatalf("no module-level tuple %s", name)
 	}
-	body, _, ok := strings.Cut(src[start[1]:], ")")
+	body, _, ok := strings.Cut(src[start[1]:], "\n)")
 	if !ok {
 		t.Fatalf("%s: no closing parenthesis", name)
 	}
