@@ -179,6 +179,7 @@
 | 2026-12-04 | [S1.1c-13's W0 table, the second batch](#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch) |
 | 2026-12-04 | [S1.1c-13's design note](#owner-decisions-2026-12-04--s11c-13s-design-note) |
 | 2026-12-04 | [S1.1c-13's comments PR and the table reviews](#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews) |
+| 2026-12-04 | [S1.1c-13's early W1](#owner-decisions-2026-12-04--s11c-13s-early-w1) |
 
 ## The decisions
 
@@ -2172,3 +2173,10 @@ With every history id in test comments fixed (54 comment-only commits, each prov
    - Rejected: a listed loss for single-goroutine tests; keeping the three in playback.
 5. **PR 4 is cut in two before its wave if its commit plan passes 85 commits** — PR 4a (the support modules and lanes P1, P2) and PR 4b (P3, P4, P5, the serial lane and the two rows turned on), stacked — and the owner is told.
    - Rejected: asking before the cut.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's early W1
+
+The design note's v2 and G1 were still ahead; the tools that do not depend on the move proof both design reviews flagged drew no objection. One answer, as recommended.
+
+1. **Four W1 tools are built now, before G1, test-first, each on its own branch:** the pytests rule that accepts `support_<topic>.py` (design §6.5), the fuzz seed check (§6.3, D12), the cross-import row's code and planted driver (§6.2, D8), and the naming row's failing exit with its word-list pin (§6.1, D7); their registry and law registration stays at the combine, as decided. Anything G1 changes in them is applied test-first afterwards. The map, K5 and ledger tools wait for G1. This lifts the sprint model's "no code for the parts the design covers before G1" for these four only.
+   - Rejected: waiting for G1.
