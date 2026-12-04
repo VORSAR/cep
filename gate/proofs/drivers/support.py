@@ -98,7 +98,7 @@ def registry_row(row_id: str) -> dict:
 
 
 # The rows the coverage and proofs-row proofs run, read from gate/registry.json itself, so a driver can never run
-# a stale copy of a row (forwarded item ii).
+# a stale copy of a row.
 UNIT_ROW = registry_row("unit")
 COVERAGE_ROW = registry_row("coverage-inclusion")
 PROOFS_ROW = registry_row("proofs")
