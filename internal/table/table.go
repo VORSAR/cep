@@ -3,7 +3,7 @@
 //
 // Writers serialize on one mutex and publish a new, immutable Version through an atomic pointer; readers load the
 // current Version once per event and never coordinate with writers. Which Version an event reads is the runtime's
-// business: the one current at the event's ingest position (owner, 2026-11-04, S3.1-2 D1). This package's sync and
+// business: the one current at the event's ingest position. This package's sync and
 // sync/atomic use is a named purity exception (ADR-0015 §2): one sync.Mutex and one atomic.Pointer, nothing else.
 package table
 
@@ -19,7 +19,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// Table is one declared table (design note s3-1-2 §1).
+// Table is one declared table.
 type Table struct {
 	name  string
 	attrs []event.Attr
@@ -240,8 +240,8 @@ func (t *Table) checkKey(i int, k []event.Value) error {
 }
 
 // checkValue holds one value to attribute j's declaration: its type, null only where optional and never in a key
-// column, a float finite (NaN and ±Inf never enter the engine — ADR-0005 §3), and an object its JSON text (P3; the
-// table stores it as a string, so no caller can change a published row — S3.1-2 break-it B5).
+// column, a float finite (NaN and ±Inf never enter the engine — ADR-0005 §3), and an object its JSON text (the
+// table stores it as a string, so no caller can change a published row).
 func (t *Table) checkValue(j int, v event.Value) error { //nolint:gocyclo,lll // PERMANENT reason="kept whole: split into a payload check it measured 12.1-12.6 to 16.4-17.7 ns per row (BenchmarkTableCheckValue, 5 runs each), 0 allocations both; the waiver cannot wrap" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 	a := t.attrs[j]
 	switch {
@@ -369,8 +369,7 @@ func (v *Version) Has(k event.Value) bool {
 	return ok
 }
 
-// Set is an app's tables in declaration order: a table's index is its id, the id expr.Scope.Table gives (design
-// note s3-2a-1 §2).
+// Set is an app's tables in declaration order: a table's index is its id, the id expr.Scope.Table gives.
 type Set struct {
 	tables []*Table
 	last   *Snapshot
@@ -385,7 +384,7 @@ func (s *Set) Len() int { return len(s.tables) }
 // Table is table id.
 func (s *Set) Table(id int) *Table { return s.tables[id] }
 
-// Snapshot is every table's current Version (SEMANTICS §4, owner D1 of S3.1-2). When no table has published a
+// Snapshot is every table's current Version (SEMANTICS §4). When no table has published a
 // Version since the last call it returns the same *Snapshot, so a steady-state ingest step allocates nothing. One
 // goroutine only — the router or the playback driver: it takes no lock.
 func (s *Set) Snapshot() *Snapshot {
@@ -413,7 +412,7 @@ func (s *Set) unchanged(snap *Snapshot) bool {
 // Release empties every table and drops the cached snapshot, so the rows go once no reader holds a Snapshot or
 // Version taken before it; one taken before it still reads its rows (Versions are immutable). The declarations stay:
 // Len, Table, Name and Attrs answer as before. Like Snapshot, one goroutine only: the tables' writer, which calls it
-// at an app's removal (owner, 2026-11-27; PR 3's review PR3A-2).
+// at an app's removal.
 func (s *Set) Release() {
 	for _, t := range s.tables {
 		t.clear()
