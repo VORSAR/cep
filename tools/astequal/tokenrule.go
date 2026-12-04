@@ -8,13 +8,14 @@ import (
 	"unicode/utf8"
 )
 
-// The format-directive grammars of design note §2.8 (NR-2).
+// The pieces of the format-directive grammars the token rule parses whole (Go's and Python's %-directives), and the
+// spacing bytes.
 const (
 	goFmtFlags               = "+-# 0"
 	pythonPercentFlags       = "#0- +"
 	pythonPercentLengths     = "hlL"
 	pythonPercentConversions = "diouxXeEfFgGcrsa"
-	spacingBytes             = " \t\r\n" // a maximal run compares as one space outside format directives (DA-9)
+	spacingBytes             = " \t\r\n" // a maximal run compares as one space outside format directives
 )
 
 // byteRange is a byte range [start, end) of a string.
@@ -27,7 +28,7 @@ type formatDirective struct {
 	identifierSlot byteRange
 }
 
-// applyTokenRule is the token rule of design note §2.8 (DA-3, NR-2, DA-9) on two decoded string
+// applyTokenRule is the token rule on two decoded string
 // values: after must be before with at least one identifier run renamed by pairs (old run → its
 // new runs) and nothing else changed but the amount of spacing between runs outside format
 // directives: there each maximal run of spaces, tabs and line breaks compares as one space, so
@@ -66,7 +67,7 @@ func applyTokenRule(before, after string, pairs map[string][]string) (reason str
 }
 
 // renamesARun reports whether some run position holds different runs in before and after
-// (fix round F-TOK rule 1: an edit that renames nothing is no rename).
+// (an edit that renames nothing is no rename).
 func renamesARun(before, after string, beforeRuns, afterRuns []byteRange) bool {
 	for i, b := range beforeRuns {
 		if a := afterRuns[i]; before[b.start:b.end] != after[a.start:a.end] {
@@ -164,7 +165,7 @@ func isIdentifierStartByte(c byte) bool {
 
 func isASCIIDigit(c byte) bool { return '0' <= c && c <= '9' }
 
-// collapseSpacing replaces each maximal run of spacing bytes in s with one space (DA-9, F-TOK rule 2).
+// collapseSpacing replaces each maximal run of spacing bytes in s with one space.
 func collapseSpacing(s string) string {
 	var collapsed strings.Builder
 	for i := 0; i < len(s); {

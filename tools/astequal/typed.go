@@ -31,12 +31,11 @@ type goListPackage struct {
 	}
 }
 
-// loadRevisionSide loads one side at rev from the repository at repo (design note §2.13): rev "" is the work tree at
-// repo itself, any other revision a throwaway worktree the returned cleanup removes. Its units are the main module's
-// packages and test variants as go list -export -deps -test names them, its files their Go files' bytes, and its
-// external importer reads the export data go list built for every other package. tree is the directory that holds
-// rev's files, where rules G and R run (design note §2.13 item 6). On an error nothing is left behind and the
-// cleanup does nothing.
+// loadRevisionSide loads one side at rev from the repository at repo: rev "" is the work tree at repo itself, any other
+// revision a throwaway worktree the returned cleanup removes. Its units are the main module's packages and test
+// variants as go list -export -deps -test names them, its files their Go files' bytes, and its external importer reads
+// the export data go list built for every other package. tree is the directory that holds rev's files, where rules G
+// and R run. On an error nothing is left behind and the cleanup does nothing.
 func loadRevisionSide(repo, rev string, fset *token.FileSet) (s side, tree string, cleanup func(), err error) {
 	tree, cleanup, err = revisionTree(repo, rev)
 	if err != nil {
@@ -186,8 +185,8 @@ func goListEntries(tree, revName string) ([]goListPackage, error) {
 	}
 }
 
-// changedPaths are the repo-relative paths git diff names between before and after with renames off, sorted and
-// unique (design note §2.13 item 4); after "" is the work tree, whose untracked files that are not ignored count too.
+// changedPaths are the repo-relative paths git diff names between before and after with renames off, sorted and unique;
+// after "" is the work tree, whose untracked files that are not ignored count too.
 func changedPaths(repo, before, after string) ([]string, error) {
 	diff := []string{"diff", "--name-only", "--no-renames", "-z", before}
 	if after != "" {

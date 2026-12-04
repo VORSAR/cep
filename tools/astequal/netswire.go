@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// judgeNets is rule N (design note §2.9) wired to one commit's sides: gate/nets.json's bytes at each side, the
-// sources of every net whose mutation changed, the line maps of their changed files, and the rename compare of each
-// such net's mutants (tie 2). A needed source a side does not hold is refused before rule N runs.
+// judgeNets is rule N wired to one commit's sides: gate/nets.json's bytes at each side, the sources of every net whose
+// mutation changed, the line maps of their changed files, and the rename compare of each such net's mutants (tie 2). A
+// needed source a side does not hold is refused before rule N runs.
 func judgeNets(beforeNets, afterNets []byte, before, after side, m *renameMap) (differ, refused []string) {
 	anchor := pathFormsAnchor{before.module, before.tracked}
 	sources := netsSources{before: map[string][]byte{}, after: map[string][]byte{}, lineMaps: map[string]map[int]int{},
@@ -97,7 +97,7 @@ func netMutation(net *jsonObject) string {
 	return strings.Join(fields, "\x00")
 }
 
-// pythonNetRefusal, mutantTypeCheckRefusal and mutantCompareRefusal are tie 2's refusals (design note §2.9 rule N);
+// pythonNetRefusal, mutantTypeCheckRefusal and mutantCompareRefusal are tie 2's refusals (rule N);
 // mutantCompareRefusal is one line of a refused rename compare of two mutants that type-check, under the net's id.
 func pythonNetRefusal(netID string) string {
 	return "net " + netID + ": a Python net under a Go map; the Python proof judges it"
@@ -140,7 +140,7 @@ func renamedMutantComparer(before, after side, m *renameMap) netsMutantComparer 
 	}
 }
 
-// compareCheckedMutants is the rename compare (§2.3) of two type-checked mutants under the map as movedMap names it:
+// compareCheckedMutants is the core's rename compare of two type-checked mutants under the map as movedMap names it:
 // the go[] entries resolved and the listed Go literals located at the before mutant, then, those refusing nothing,
 // the literals applied and the canonical forms compared (compareRewritten, whose refusal is a differing order when
 // nothing else differs). Each refusal line is refused under the net's id (mutantCompareRefusal), in its order;
@@ -174,7 +174,7 @@ func withMutant(s side, mutant map[string][]byte) side {
 	return s
 }
 
-// sourceLineMap is the line diff of a changed source file (design note §2.9 rule N, tie 1): each 1-based before line
+// sourceLineMap is the line diff of a changed source file (rule N, tie 1): each 1-based before line
 // a longest common subsequence of whole lines keeps maps to its after line; a changed block between kept lines maps
 // line by line when both sides of it have the same number of lines (a rename in place), else only its first line to
 // the after block's first line (a rewrap). The line after the last maps too, so a block's end is always known.

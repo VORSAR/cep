@@ -13,8 +13,8 @@ import (
 	"unicode/utf8"
 )
 
-// renameMap is one commit's rename map, docs/sprints/s1-1c-12-renames/<lane>-<n>.json (design note §1.2), loaded
-// and validated by loadMap (§1.3). An absent list is nil.
+// renameMap is one commit's rename map, docs/sprints/s1-1c-12-renames/<id>-<n>.json (renameMapName), loaded and
+// validated by loadMap. An absent list is nil.
 type renameMap struct {
 	schema   int
 	commit   string
@@ -89,7 +89,7 @@ type textFile struct{ file, test, flag, why string }
 
 const netsFile = "gate/nets.json"
 
-// mapLists are the map's list keys in the order of §1.2; checked and scan are lists of strings.
+// mapLists are the map's list keys in schema order; checked and scan are lists of strings.
 var mapLists = []string{"go", "py", "files", "packages", "literals", "edits", "kept", "scan", "text", "checked"}
 
 // jsonObject is a decoded JSON object with its keys in source order.
@@ -106,7 +106,7 @@ type duplicateKey string
 
 func (d duplicateKey) Error() string { return fmt.Sprintf("duplicate key %q", string(d)) }
 
-// loadMap parses and validates a rename map; every error is "map <name>: <message>" (§1.3).
+// loadMap parses and validates a rename map; every error is "map <name>: <message>".
 func loadMap(name string, data []byte) (*renameMap, error) {
 	m, msg := parseMap(data)
 	if msg != "" {
@@ -115,7 +115,7 @@ func loadMap(name string, data []byte) (*renameMap, error) {
 	return m, nil
 }
 
-// parseMap applies §1.3's rules in order; the first failing rule's message is returned.
+// parseMap applies the map's validation rules 1–13 in order; the first failing rule's message is returned.
 func parseMap(data []byte) (*renameMap, string) {
 	top, msg := decodeMap(data)
 	if msg != "" {
@@ -276,7 +276,7 @@ func entryRefusal(list string, v any) string {
 	return entryKeysRefusal(e, required, optional)
 }
 
-// entryKeysRefusal refuses, in turn, an entry's unknown key (in source order), its missing required key (in §1.2's
+// entryKeysRefusal refuses, in turn, an entry's unknown key (in source order), its missing required key (in schema
 // order), then its value of the wrong type (in source order).
 func entryKeysRefusal(e *jsonObject, required, optional []string) string {
 	for _, k := range e.keys {
@@ -297,7 +297,7 @@ func entryKeysRefusal(e *jsonObject, required, optional []string) string {
 	return ""
 }
 
-// entrySchema returns a list entry's required and optional keys (§1.2); kept has a source and a nets.json form.
+// entrySchema returns a list entry's required and optional keys; kept has a source and a nets.json form.
 func entrySchema(list string, e *jsonObject) (required, optional []string) {
 	switch list {
 	case "go":

@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// netsSources is what rule N reads beside gate/nets.json (design note §2.9): the text of every file a net's
-// mutation names, at each side by that side's path; per changed source file (by its before path) the map from
-// its 1-based before lines to its after lines, a file absent keeping its lines; and the path forms' anchor.
+// netsSources is what rule N reads beside gate/nets.json: the text of every file a net's mutation names, at each side
+// by that side's path; per changed source file (by its before path) the map from its 1-based before lines to its after
+// lines, a file absent keeping its lines; and the path forms' anchor.
 type netsSources struct {
 	before, after map[string][]byte
 	lineMaps      map[string]map[int]int
@@ -25,9 +25,9 @@ func (s netsSources) afterLine(path string, line int) (int, bool) {
 	return line, true
 }
 
-// netsMutantComparer is tie 2 (DQ-10): the rename compare of a net's before and after mutants (the sources its
-// mutation names, mutated, by path at each side): difference the differing key, or refused the exit-2 messages,
-// one line each.
+// netsMutantComparer is tie 2, the mutant compare: the rename compare of a net's before and after mutants (the sources
+// its mutation names, mutated, by path at each side): difference the differing key, or refused the exit-2 messages, one
+// line each.
 type netsMutantComparer func(netID string, before, after map[string][]byte) (difference string, refused []string)
 
 // netsHunkHeader is a hunk header as gate/bench/mutate.py reads it, at the start of any line.
@@ -57,9 +57,11 @@ type netsRuleFile struct {
 	pairs   []*netsRulePair
 }
 
-// compareRuleN is rule N of design note §2.9 (gate/nets.json): the nets paired by id in order, retired equal,
-// each net's fields equal to their projections, a changed mutation reanchored with its hunk headers following
-// the source (DA-9), and the three ties (mutants decides tie 2). Any refusal (exit 2) is returned alone.
+// compareRuleN is rule N (gate/nets.json): the nets paired by id in order, retired equal, each net's fields equal to
+// their projections, a changed mutation reanchored with its hunk headers following the source (the hunk rule), and the
+// three ties: 1 the anchor is the renamed source (anchorDifferences); 2 the mutant is the renamed mutant (mutants
+// decides it); 3 every change is listed and every listed field changed (applyEdit, compareNetsField). Any refusal
+// (exit 2) is returned alone.
 func compareRuleN(before, after []byte, m *renameMap, sources netsSources,
 	mutants netsMutantComparer) (differ, refused []string) {
 	beforeTop, beforeRefusal := decodeLawFile(netsFile, before)
@@ -170,7 +172,7 @@ func (f *netsRuleFile) fieldPathForms(field, value string) string {
 }
 
 // applyEdit applies edits[i] to its net's projection as rule J's applyEdit does at a pointer; a patch takes
-// the token rule on its frame and blocks (DA-9).
+// the token rule on its frame and blocks; its hunk numbers are the hunk rule's.
 func (f *netsRuleFile) applyEdit(i int, edit lawEdit) string {
 	notFound := fmt.Sprintf(`edits[%d]: "%s" not found in net %s %s`, i, edit.from, edit.net, edit.field)
 	k := slices.IndexFunc(f.pairs, func(pair *netsRulePair) bool { return pair.id == edit.net })
@@ -263,7 +265,7 @@ func isNetsMutationChanged(pair *netsRulePair) bool {
 	})
 }
 
-// compareTies is DA-9's hunk rule and the ties 1 and 2 for one net whose mutation changed.
+// compareTies is the hunk rule and the ties 1 and 2 for one net whose mutation changed.
 func (f *netsRuleFile) compareTies(pair *netsRulePair, mutants netsMutantComparer) (differ, refused []string) {
 	prefix := "net " + pair.id + ": "
 	differ = f.compareHunkHeaders(pair)
@@ -288,7 +290,7 @@ func (f *netsRuleFile) compareTies(pair *netsRulePair, mutants netsMutantCompare
 	return nil, nil
 }
 
-// compareHunkHeaders is DA-9's hunk rule: a header's counts change exactly as the source changes the old block's.
+// compareHunkHeaders is the hunk rule: a header's counts change exactly as the source changes the old block's.
 func (f *netsRuleFile) compareHunkHeaders(pair *netsRulePair) (differ []string) {
 	beforeHunks, _ := readNetsPatch(pair.before.stringAt("patch"))
 	afterHunks, _ := readNetsPatch(pair.after.stringAt("patch"))

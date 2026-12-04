@@ -19,10 +19,11 @@ type reflectiveRefusal struct {
 	line  string
 }
 
-// reflectiveRefusals returns design note §2.11's refusals (P7) for the resolved go[] entries over the before side's
-// production units (_test.go files exempt: S1.1c-12's G1 decision 4, but for the names a test reads by reflect), by
-// entry, then row (json, fmt, other imports, the canonical encoder, participle, reflect in a test), then unit. module
-// is the module path ("github.com/vorsar/cep").
+// reflectiveRefusals returns the reflective-consumer refusals for the resolved go[] entries over the before side's
+// production units, by entry, then reflective row (json, fmt, other imports, the canonical encoder, participle,
+// reflect in a test), then unit. module is the module path ("github.com/vorsar/cep"). _test.go files are exempt but
+// for the names a test reads by reflect: a name that reaches only test output changes no product behaviour, and a
+// test that compares such text fails when it runs.
 func reflectiveRefusals(before *typeCheckedSide, module string, m *renameMap, targets []target) []string {
 	byID := map[string][]target{}
 	for _, tg := range targets {
@@ -81,9 +82,9 @@ func encodingTagKey(importPath string) (key string, ok bool) {
 	return key, ok
 }
 
-// encodedFieldRefusals applies the strict json rule (§2.11, v4) to a production unit importing encoding/json, json/v2,
-// xml or gob: every exported field untagged for one of them, of every struct type the unit references, refuses the
-// entries naming it; an embedded interface field (keyed by its type name) also those naming the type. No flow.
+// encodedFieldRefusals applies the strict json rule to a production unit importing encoding/json, json/v2, xml or gob:
+// every exported field untagged for one of them, of every struct type the unit references, refuses the entries naming
+// it; an embedded interface field (keyed by its type name) also those naming the type. No flow.
 func (c *typeCheckedSide) encodedFieldRefusals(cu typeCheckedUnit, m *renameMap,
 	byID map[string][]target) []reflectiveRefusal {
 	encodings := unitEncodings(cu)
@@ -290,8 +291,8 @@ func sortedObjects(cu typeCheckedUnit) []types.Object {
 	return objs
 }
 
-// reflectiveImportRefusals applies §2.11's other-imports row: each listed import in a non-test file of the unit,
-// outside the consumer files §2.11's table names (repo-relative), refuses each entry whose object the unit refers to.
+// reflectiveImportRefusals applies the other-imports row: each listed import in a non-test file of the unit, outside
+// the consumer files the other rows judge (handled, repo-relative), refuses each entry whose object the unit refers to.
 func (c *typeCheckedSide) reflectiveImportRefusals(cu typeCheckedUnit, m *renameMap,
 	targets []target) []reflectiveRefusal {
 	handled := []string{"internal/model/canonical.go", "internal/validate/validate.go", "internal/validate/expects.go",
@@ -326,8 +327,7 @@ func (c *typeCheckedSide) reflectiveImportRefusals(cu typeCheckedUnit, m *rename
 	return found
 }
 
-// canonicalEncoderRefusals refuses a field of a type reachable from <module>/internal/model.App (§2.11,
-// walkTypeStructs).
+// canonicalEncoderRefusals refuses a field of a type reachable from <module>/internal/model.App (walkTypeStructs).
 func (c *typeCheckedSide) canonicalEncoderRefusals(production []typeCheckedUnit, module string, m *renameMap,
 	byID map[string][]target) []reflectiveRefusal {
 	app, ok := productionScope(production, module+"/internal/model").Lookup("App").(*types.TypeName)
@@ -343,7 +343,7 @@ func (c *typeCheckedSide) canonicalEncoderRefusals(production []typeCheckedUnit,
 	return found
 }
 
-// participleRefusals applies §2.11's participle row to the grammar types (the types of <module>/internal/parser with
+// participleRefusals applies the participle row to the grammar types (the types of <module>/internal/parser with
 // a struct field carrying a parser tag): a field rename onto or off Pos, EndPos or Tokens is refused.
 func (c *typeCheckedSide) participleRefusals(production []typeCheckedUnit, module string, m *renameMap,
 	targets []target) []reflectiveRefusal {
@@ -379,7 +379,7 @@ func hasParserTag(st *types.Struct) bool {
 	return false
 }
 
-// grammarTypeNamesLeft is §2.11's participle type-name row over the before side: for each renamed type of
+// grammarTypeNamesLeft is the participle type-name row over the before side: for each renamed type of
 // <module>/internal/parser, the difference (exit 1, whatever a kept entry says) for each string naming it that no
 // literals entry edits: a key of a package-level map variable keyed by strings (productionWords), an argument of an
 // expects call. A type no such string names (participle never prints an embedded production) gives none.

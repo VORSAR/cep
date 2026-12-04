@@ -11,17 +11,16 @@ import (
 	"strings"
 )
 
-// fmtRefusals applies §2.11's fmt row to a production unit's non-test files: %+v and %#v show the field names of every
+// fmtRefusals applies the fmt row to a production unit's non-test files: %+v and %#v show the field names of every
 // struct an argument's static type reaches, %T and %#v the type names. An argument whose static type is, or reaches
 // through pointer, slice, array, map, channel or struct-field elements, a non-empty interface I can hold at run time a
 // value of any type implementing I, made in any unit: read as every named non-interface type and struct literal R the
-// module's units reference for which R or *R implements I (types.Implements). The empty interface, or a type
-// parameter whose constraint is empty or carries type terms, may hold any type: read, as the design note does, as
-// every type the unit references. From each type it can hold the reach goes on through that type's own fields and
-// elements (%+v and %#v print a nested struct's field names too), transitively. %T spells the dynamic type: a named
-// type by its name (and its type arguments), not the types it contains; a type literal through its elements; a struct
-// literal with its fields' names; a type parameter as each type it can hold. implementers is shared by the side's
-// units.
+// module's units reference for which R or *R implements I (types.Implements). The empty interface, or a type parameter
+// whose constraint is empty or carries type terms, may hold any type: read as every type the unit references. From each
+// type it can hold the reach goes on through that type's own fields and elements (%+v and %#v print a nested struct's
+// field names too), transitively. %T spells the dynamic type: a named type by its name (and its type arguments), not
+// the types it contains; a type literal through its elements; a struct literal with its fields' names; a type parameter
+// as each type it can hold. implementers is shared by the side's units.
 func (c *typeCheckedSide) fmtRefusals(cu typeCheckedUnit, m *renameMap, byID map[string][]target,
 	implementers *moduleImplementers) []reflectiveRefusal {
 	var found []reflectiveRefusal
@@ -275,11 +274,11 @@ func fmtDirective(s string, next int) (fmtVerb, int) {
 	return fmtVerb{}, len(s)
 }
 
-// reflectNameRefusals applies §2.11's last row: once a test file of a package directory reads a name through reflect
-// (readsReflectName), each constant string of that directory's test files that spells a renamed type, field or method
-// (reflectSpellings) refuses its entry, unless a literals entry edits it: the proof does not follow the name to what
-// it is compared with, so a comparison may live in any of those files. Failure text that only prints a name holds no
-// such string.
+// reflectNameRefusals applies the reflect-in-a-test row: once a test file of a package directory reads a name through
+// reflect (readsReflectName), each constant string of that directory's test files that spells a renamed type, field or
+// method (reflectSpellings) refuses its entry, unless a literals entry edits it: the proof does not follow the name to
+// what it is compared with, so a comparison may live in any of those files. Failure text that only prints a name holds
+// no such string.
 func (c *typeCheckedSide) reflectNameRefusals(m *renameMap, targets []target) []reflectiveRefusal {
 	spelled := map[string][]target{}
 	for _, tg := range targets {

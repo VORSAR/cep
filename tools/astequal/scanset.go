@@ -12,17 +12,16 @@ import (
 )
 
 // driversDir holds the proof drivers; a driver naming a path in a package's directory, or its import path, is in
-// that package's objects' fixed sets (design note §2.10 (ii)).
+// that package's objects' fixed sets (leftoverFixedSet's (ii)).
 const driversDir = "gate/proofs/drivers/"
 
-// leftoverFixedSet is the fixed set of one mapped Go object (design note §2.10): the repo paths its bare old
-// spelling is searched in, a net keyed "gate/nets.json#<id>". (i) every net in nets (gate/nets.json at the before
-// side) whose mutation names a path in the declaring package's directory (its file, or each +++ path of its
-// patch), whose pkg is that directory, or any of whose named files holds a reference to the object; (ii) every
-// file of drivers under gate/proofs/drivers/ that spells, inside a string, a path in that directory or the
-// package's import path; the map's scan paths; and the files that reference the object at the before side with
-// the declaring package's files, or, for a #local, only its enclosing declaration's file. The before side is the one
-// movedSide names; the nets and drivers spell the unmoved paths.
+// leftoverFixedSet is the fixed set of one mapped Go object: the repo paths its bare old spelling is searched in, a net
+// keyed "gate/nets.json#<id>". (i) every net in nets (gate/nets.json at the before side) whose mutation names a path in
+// the declaring package's directory (its file, or each +++ path of its patch), whose pkg is that directory, or any of
+// whose named files holds a reference to the object; (ii) every file of drivers under gate/proofs/drivers/ that spells,
+// inside a string, a path in that directory or the package's import path; the map's scan paths; and the files that
+// reference the object at the before side with the declaring package's files, or, for a #local, only its enclosing
+// declaration's file. The before side is the one movedSide names; the nets and drivers spell the unmoved paths.
 func leftoverFixedSet(before *typeCheckedSide, tg target, nets []byte, drivers map[string][]byte,
 	m *renameMap) map[string]bool {
 	declared := before.fset.Position(tg.obj.Pos()).Filename

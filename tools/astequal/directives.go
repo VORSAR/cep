@@ -41,11 +41,10 @@ func sideDirectives(s side) []commandDirective {
 	return found
 }
 
-// directiveRefusals returns design note §2.7's refusals over the before side (beforeSide its files, before its type
-// check): for each files[] entry, then each go[]
-// entry, a //go:embed or //go:generate line that names the moved file (directive.namesFile), or that spells the
-// object's old name as a whole word in a package the map touches: one that declares a renamed object or holds an old
-// or new path of a moved file.
+// directiveRefusals returns the directive refusals over the before side (beforeSide its files, before its type check):
+// for each files[] entry, then each go[] entry, a //go:embed or //go:generate line that names the moved file
+// (directive.namesFile), or that spells the object's old name as a whole word in a package the map touches: one that
+// declares a renamed object or holds an old or new path of a moved file.
 func directiveRefusals(before *typeCheckedSide, beforeSide side, m *renameMap, targets []target) []string {
 	directives := sideDirectives(beforeSide)
 	if len(directives) == 0 {

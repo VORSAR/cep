@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// The leftover scan's Python segments (design note §2.10): the bare old spelling is searched in a Python file's string
-// constants only, the qualified and distinctive needles in its whole text.
+// The leftover scan's Python segments: the bare old spelling is searched in a Python file's string constants only, the
+// qualified and distinctive needles in its whole text.
 
 // pythonSegments splits a Python file into its string constants (bare) and the text between them, code and comments
 // (not bare). A file the string reader cannot read is searched as any other text file, by textLineSegments.

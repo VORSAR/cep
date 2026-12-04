@@ -8,8 +8,8 @@ import (
 
 // pythonStringsOutsideDocstrings is the body (the source text between the quotes) of each string token of the Python
 // source src that is not a docstring, in source order; comments are never strings. A docstring is what Python's ast
-// says (FIX-ROUND D-MD): the first statement of a module, def or class body, when it is one str constant; a string the
-// reader is not sure of counts as a string, so a path named in it is read by the code (FIX-ROUND F-MD-PY).
+// says: the first statement of a module, def or class body, when it is one str constant; a string the reader is not
+// sure of counts as a string, so a path named in it is read by the code.
 func pythonStringsOutsideDocstrings(src []byte) []string {
 	source := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(strings.TrimPrefix(string(src), byteOrderMark))
 	var bodies []string

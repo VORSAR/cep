@@ -31,7 +31,7 @@ type side struct {
 	// files maps a repo-relative path to its bytes: every Go file of every unit, every changed file, every file the
 	// leftover scan reads.
 	files map[string][]byte
-	// units are the module units only (the main module; gate/proofs is a second module, see §2.10).
+	// units are the module units only (the main module; gate/proofs is a second module, so none of its packages is one).
 	units []unit
 	// external imports standard library and third-party packages (participle): the adapter's gc importer over go
 	// list's export data; tests use the same kind over the export data of the fixtures' imports (exportImporter).
@@ -40,7 +40,7 @@ type side struct {
 	module string
 	// changed are the repo-relative paths git diff names between the two sides (renames off) that are files of this side.
 	changed []string
-	// tracked holds every path git tracks at this revision; the path forms anchor to the before side's (§2.9).
+	// tracked holds every path git tracks at this revision; the path forms anchor to the before side's.
 	tracked map[string]bool
 	// movedImport, set by movedSide alone, is a before-side import path's after-side one; movedFiles maps each moved
 	// file's after-side path to its before-side one.
@@ -53,15 +53,16 @@ type side struct {
 
 // verdict is the core's answer. Exit 2 when refused is non-empty, else 1 when differ is non-empty, else 0.
 type verdict struct {
-	// refused holds one line each, §2.12's texts.
+	// refused holds one line per refusal, each in its refusal's text.
 	refused []string
 	// differ holds one line each: a differing key, a differing line, or an identifier whose object changed.
 	differ []string
-	// linked holds "linked <before key> -> <to>": renames the core derived (P2, P3), printed with exit 0 too.
+	// linked holds "linked <before key> -> <to>": renames the core derived (linked methods, embedded fields), printed
+	// with exit 0 too.
 	linked []string
 	// checked holds "checked <path>:<line>: <old spelling>": leftover hits in checked files, printed, never refused.
 	checked []string
-	// read holds "read by the reviewers: <path>": changed .md files, listed and never compared (§2.9).
+	// read holds "read by the reviewers: <path>": changed .md files, listed and never compared.
 	read []string
 	// scanned holds the leftover scan's "distinctive: <old>" and "scoped: <old> (<n> other declarations)" lines.
 	scanned                       []string
@@ -83,7 +84,7 @@ type typeCheckedSide struct {
 	units []typeCheckedUnit
 	// clauses maps each object a unit's Implicits records for a type switch's *ast.CaseClause to that clause's
 	// position (its case or default keyword): go/types declares every clause's object at the switch's symbol, so
-	// objectID uses the clause's position to make each clause's object its own id (design note §2.4 item 2).
+	// objectID uses the clause's position to make each clause's object its own id.
 	clauses map[types.Object]token.Pos
 }
 
@@ -296,15 +297,15 @@ func structPath(st *types.Struct, field *types.Var) string {
 	return ""
 }
 
-// nothingComparedRefusal is §2.12 item 10's refusal: the map renames Go objects and no Go file differs.
+// nothingComparedRefusal is the refusal when the map renames Go objects and no Go file differs.
 const nothingComparedRefusal = "the map renames Go objects but no .go file differs between the sides; " +
 	"nothing was compared"
 
-// compareRenamed is design note §2.3's core: both sides type-checked with one file set; the refusals in order
-// (resolution, scope, link, reflective, directives, a kept stack frame, nothing compared, the Go literals, every other
-// changed file), any of which stops it; then the listed Go literals applied to the before side, the compared files'
-// identifiers rewritten to their symbolic keys, the before side's under the map, and the two canonical forms compared
-// (§2.4 item 4), the other files' differing lines and read lines joining the verdict. A type error is the error.
+// compareRenamed is the pure core: both sides type-checked with one file set; the refusals in order (resolution, scope,
+// link, reflective, directives, a kept stack frame, nothing compared, the Go literals, every other changed file), any
+// of which stops it; then the listed Go literals applied to the before side, the compared files' identifiers rewritten
+// to their symbolic keys, the before side's under the map, and the two canonical forms compared (compareRewritten), the
+// other files' differing lines and read lines joining the verdict. A type error is the error.
 func compareRenamed(before, after side, m *renameMap, fset *token.FileSet) (verdict, error) {
 	v, _, err := compareRenamedSides(before, after, m, fset)
 	return v, err
@@ -367,12 +368,13 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	return v, kept, nil
 }
 
-// renameMapDir is where the maps live (design note §1.1); renameMapName is §1.1's pattern for a map's file name.
+// renameMapDir is where the maps live; renameMapName is the pattern for a map's file name.
 const renameMapDir = "docs/sprints/s1-1c-12-renames/"
 
 var renameMapName = regexp.MustCompile(`^(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json$`)
 
-// otherFilesJudgement is §2.9 over every changed path that is not a compared Go file of the main module.
+// otherFilesJudgement is the changed-file table over every changed path that is not a compared Go file of the main
+// module.
 type otherFilesJudgement struct {
 	refused, differ, read []string
 }

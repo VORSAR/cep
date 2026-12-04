@@ -7,14 +7,14 @@ import (
 	"strings"
 )
 
-// editScopeRefusals holds every literals and edits entry to the leftover scan (fix round F-SCOPE): an entry may
-// rename an identifier run old → new only where the scan would report the unedited old spelling as a leftover. Each
-// renamed run must be covered by a needle of a mapped Go object spelled old whose new spelling is new: a qualified
-// spelling of it occurring in the entry's from text around the run, its bare spelling distinctive, or its bare
-// spelling applying at the entry's place as needleApplies applies it with the scan's own fixed set. A run a files or
-// packages move renames is also covered inside an old path form of the move that the edit turns into the move's new
-// form there (F-SCOPE-PATHS), a package's bare spelling only in the map's scan list (F-PKG). Each entry with an
-// uncovered run is refused once, naming its first; an entry the loader or the token rule refuses is left to them.
+// editScopeRefusals holds every literals and edits entry to the leftover scan: an entry may rename an identifier run
+// old → new only where the scan would report the unedited old spelling as a leftover. Each renamed run must be covered
+// by a needle of a mapped Go object spelled old whose new spelling is new: a qualified spelling of it occurring in the
+// entry's from text around the run, its bare spelling distinctive, or its bare spelling applying at the entry's place
+// as needleApplies applies it with the scan's own fixed set. A run a files or packages move renames is also covered
+// inside an old path form of the move that the edit turns into the move's new form there, a package's bare spelling
+// only in the map's scan list. Each entry with an uncovered run is refused once, naming its first; an entry the loader
+// or the token rule refuses is left to them.
 func editScopeRefusals(m *renameMap, targets []target, before side, needles []leftoverNeedle,
 	fixedSet map[string]bool) []string {
 	scope := editScope{m: m, targets: targets, needles: needles, fixedSet: fixedSet,

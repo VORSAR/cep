@@ -36,14 +36,14 @@ func goldenPackageName(entry string) string {
 	return name
 }
 
-// projectGolden is design note §2.9 rule G check 2: the before golden's entries projected per object. Each entry is
-// found as the before side's declaration that prints it (package name, ident, kind and signature, in apipartition's
-// form); its projection is that declaration printed again from a copy whose identifiers are respelled by object —
-// every identifier whose type-checked object's id is in spellings, and no other: the declared name, a type the
-// signature references, a receiver or parameter (only inside the function that declares it). A declaration whose
-// name the map unexports prints no entry, so its entry is dropped; a field the map unexports leaves its struct's
-// entry. The package column is the package name, which no packages move changes. The targets are the map's resolved
-// objects, whose new spellings spellings carries. An entry no declaration prints is the error.
+// projectGolden is rule G check 2: the before golden's entries projected per object. Each entry is found as the before
+// side's declaration that prints it (package name, ident, kind and signature, in apipartition's form); its projection
+// is that declaration printed again from a copy whose identifiers are respelled by object — every identifier whose
+// type-checked object's id is in spellings, and no other: the declared name, a type the signature references, a
+// receiver or parameter (only inside the function that declares it). A declaration whose name the map unexports prints
+// no entry, so its entry is dropped; a field the map unexports leaves its struct's entry. The package column is the
+// package name, which no packages move changes. The targets are the map's resolved objects, whose new spellings
+// spellings carries. An entry no declaration prints is the error.
 func projectGolden(before *typeCheckedSide, golden []byte, _ []target, spellings map[string]string) ([]string, error) {
 	entries := goldenEntryTexts(golden)
 	names := map[string]bool{}

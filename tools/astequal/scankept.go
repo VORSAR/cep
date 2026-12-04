@@ -11,8 +11,8 @@ import (
 	"unicode"
 )
 
-// The leftover scan's kept entries (design note §2.8): which after-side occurrence each names, carried from the
-// before side through the line diff, and the refusal of an entry that names none.
+// The leftover scan's kept entries: which after-side occurrence each names, carried from the before side through the
+// line diff, and the refusal of an entry that names none.
 
 // netObjects are gate/nets.json's nets in file order; none when the file does not decode.
 func netObjects(body []byte) []*jsonObject {
