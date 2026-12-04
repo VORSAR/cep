@@ -63,7 +63,7 @@ func TestAppendValueStringTable(t *testing.T) {
 	}
 }
 
-// TestAppendValueScalars: int and duration decimal (duration in integer ms, P2), bool true/false.
+// TestAppendValueScalars: int and duration decimal (duration in integer ms), bool true/false.
 func TestAppendValueScalars(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
