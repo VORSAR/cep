@@ -184,7 +184,7 @@ class RegenBaseline(support.DriverTest):
     def test_ordering_change_is_refused(self):
         # 10's block 3 emits (t1, alice) 10:00, (t1, bob) 10:01, (t2, alice) 10:03 (the third alice grant is
         # suppressed). The stored block holds its first two the other way round, as an engine emitting a 10:01
-        # alert before a 10:00 one would have recorded (the breaker's S7). Tier 1 green, the corpus untouched; same
+        # alert before a 10:00 one would have recorded. Tier 1 green, the corpus untouched; same
         # key, same number of outputs, the same outputs as a multiset in another order: ordering-change, which
         # comes before timestamp-drift (each moved output's ts differs from its position's too).
         def swapped(outputs, _):
