@@ -20,7 +20,7 @@ The full plan is [s1-1c-13-plan-check.md](s1-1c-13-plan-check.md) (v2), drafted 
 
 **Outside the sprint, the same day:** the 15 `golangci-lint` entries of `tools/allowlists/vulns.json` (expiry 2026-12-14) are not renewed now; upstream's latest release is still v2.15.0.
 
-**At G0 — 2026-12-04:** the marker commit 579511a3; main's CI on #81's merge 6072b817 is the owner's to report.
+**At G0 — 2026-12-04:** the marker commit 579511a3; main's CI green on #81's merge 6072b817 (the owner's report).
 
 ## How it runs
 
@@ -50,7 +50,7 @@ The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-pla
 ```
 Sprint S1.1c-13 — the tests' level, home and name · routine: full, no panel · SP ≈ 26 · cap 2 weeks
 Entry (G0)   ☑ card complete and approved (the plan check §12; decisions 2026-12-04)
-             ☐ dependencies merged, main green (S1.1c-12 merged #66, #69, #73, close-out #74; main's CI the owner's report)
+             ☑ dependencies merged, main green (S1.1c-12 merged #66, #69, #73, close-out #74; main green on 6072b817, the owner's report)
              ☑ fits the cap, lanes ≤ 8 days (≈ 26 SP; four pull requests)
              ☑ plan check reviewed (architect, QA) and answered by the owner
              ☑ test material exists, or making it is an item (the table and the tools are W0/W1 items)
