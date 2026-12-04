@@ -304,6 +304,22 @@ class Environment(support.GateTest):
         got = {name: self.row_file("lint", name, "stdout").removesuffix(b"GATE_COVERED 1\n") for name in want}
         self.assertEqual(got, want)
 
+    def test_an_exclusive_row_is_not_counted_in_the_share(self):
+        # By hand: 14 CPUs, one row that may run beside others and one exclusive row. Only the first is counted, so
+        # split(14, 1) gives it all 14; counting the exclusive row too would give split(14, 2), 7 each.
+        code = (
+            "import os\n"
+            "print('workers', os.environ.get('VORSAR_CEP_WORKERS', '<unset>'))\n"
+            "print('gomaxprocs', os.environ.get('GOMAXPROCS', '<unset>'))\n"
+            "print('GATE_COVERED 1')\n"
+        )
+        command = (sys.executable, "-I", "-c", code)
+        rows = [self.row("x", command=command), self.row("e", command=command, exclusive=True)]
+        self.assertEqual(self.run_rows(rows, workers=14).exit_code, 0)
+        want = {"x": b"workers 14\ngomaxprocs 14\n", "e": b"workers 14\ngomaxprocs 14\n"}
+        got = {name: self.row_file("lint", name, "stdout").removesuffix(b"GATE_COVERED 1\n") for name in want}
+        self.assertEqual(got, want)
+
     def test_a_row_runs_in_the_repository(self):
         code = "import os; print(f'GATE_COVERED {len(os.listdir(\".git\")) > 0:d}')"
         self.run_rows([self.row("x", command=(sys.executable, "-I", "-c", code))])

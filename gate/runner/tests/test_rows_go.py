@@ -573,12 +573,8 @@ class Cpu(GoRows):
             self.assertEqual(self.row_file("cpu", "cpu", f"test.cpu{value}.json").count(passes), 1, value)
 
     def test_a_test_failing_only_at_one_proc_fails_naming_cpu_1_and_the_unit_row_passes_it(self):
-        # Counter-example 20: the unit row runs at the machine's GOMAXPROCS and passes; the cpu row names -cpu 1.
-        self.assertGreater(
-            os.cpu_count() or 1,
-            1,
-            "the unit-row half needs more than one CPU: on one, GOMAXPROCS is 1 and the unit row fails TestProcs too",
-        )
+        # Counter-example 20: the unit row runs at its share of the run's CPUs (more than one) and passes; the cpu row
+        # names -cpu 1.
         self.package("a", self.ONE)
         unit_row = self.row("unit", command=wrapper("unit"), expected_scope=self.SCOPE, job="test")
         self.run_rows([unit_row, self.cpu_row()])

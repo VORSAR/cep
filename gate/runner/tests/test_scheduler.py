@@ -87,7 +87,7 @@ class Exclusive(support.GateTest):
             self.row("gate-open"),
             self.good("e", "wait", holds["e"], exclusive=True, needs=("gate-open",)),
         ]
-        h = self.start(rows, workers=16)  # 4 rows at once: three run side by side
+        h = self.start(rows, workers=16)  # three rows may run beside others, so all three run at once
         h.saw("end", "gate-open")  # E is now ready, with A and B running
         self.assertNotIn("e", h.events("start"))
         support.release(holds["a"])
