@@ -1,4 +1,4 @@
-"""The gate's one entry point; any python3 can start it (design note §3).
+"""The gate's one entry point; any python3 can start it.
 
 Held to Python 3.9 syntax by ruff's per-file target, so that Apple's 3.9.6 reaches the fix text instead
 of a SyntaxError. Everything newer lives in gate/toolchain/install.py, imported after the floor check.

@@ -1,4 +1,4 @@
-"""The one wait helper: wait for a named state, with a cap (testing.md rule 1; design note §5).
+"""The one wait helper: wait for a named state, with a cap (testing.md rule 1).
 
 The only file allowed `time.sleep`. A timeout raises WaitTimeout naming the state, so a hung test says what it
 was waiting for. Time is injected, so the helper's own tests never pass real time.

@@ -1,9 +1,9 @@
 """The gate's entry point: refuse any interpreter but the pinned one, then run the gate.
 
-Every verdict comes from the pinned CPython, started with -I -B -X utf8 (plan check S0, P3). This file must
-therefore reach its own guard under whatever interpreter started it, so it stays parseable by Python 3.12 and
-imports nothing from gate/ until the guard has passed. Under -I the script's directory is not on sys.path, so the
-repository is put there by hand.
+Every verdict comes from the pinned CPython, started with -I -B -X utf8. This file must therefore reach its own
+guard under whatever interpreter started it, so it stays parseable by Python 3.12 and imports nothing from gate/
+until the guard has passed. Under -I the script's directory is not on sys.path, so the repository is put there by
+hand.
 """
 
 import json
@@ -17,7 +17,8 @@ FIX = "run `make tools`, then start the gate through it: bootstrap.py exec"
 
 
 def pinned_python():
-    """The pinned interpreter's path, as the design note lays out the cache. Read directly: nothing else is safe yet."""
+    """The pinned interpreter's path in the tool cache, as manifest.tool_home lays it out. Read directly: nothing else
+    is safe yet."""
     with open(os.path.join(REPO, "tools.json"), "rb") as f:
         tool = next(t for t in json.load(f)["tools"] if t["name"] == "python")
     digest = tool["platforms"][PLATFORMS[(sys.platform, platform.machine())]]["archive_sha256"]

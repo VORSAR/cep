@@ -1,4 +1,4 @@
-"""SIGTERM as an exception, so a stopped process cleans up before it exits (review BA1; break-it QB4).
+"""SIGTERM as an exception, so a stopped process cleans up before it exits.
 
 The runner stops a row with SIGTERM to its process group, then SIGKILL after a grace. TERM's default action ends a
 Python process at once: no `finally` and no test cleanup runs, so a child it started in a session of its own (a
@@ -26,7 +26,7 @@ _STOP = "stopped by SIGTERM"
 # The longest wait_for_exit sleeps before a stop that is already pending raises: 2 % of the runner's 5 s grace, so a
 # stopped program still passes the TERM on and cleans up inside it; ten wakeups a second cost nothing measurable.
 STOP_CHECK_SLICE_S = 0.1
-# Inside critical(): a first TERM is held here, raised when the block ends (S1.1c-5's T4, 2026-11-15).
+# Inside critical(): a first TERM is held here, raised when the block ends.
 _held = {"inside": 0, "pending": False}
 
 
@@ -102,9 +102,9 @@ def popen(argv: list[str], **kwargs: Any) -> subprocess.Popen[bytes]:
     """subprocess.Popen in a session of its own, whose child is never lost to a TERM.
 
     The first TERM raises wherever the program is, and that can be inside Popen's own start-up after the fork,
-    before Popen returns: the caller then never holds the child, and nothing stops it (a race seen once under
-    load, 2026-11-04). So the start-up runs here, and if it is interrupted the child's group is killed and reaped
-    before the exception goes on.
+    before Popen returns: the caller then never holds the child, and nothing stops it (a race seen under load). So
+    the start-up runs here, and if it is interrupted the child's group is killed and reaped before the exception
+    goes on.
     """
     proc = subprocess.Popen.__new__(subprocess.Popen)
     try:
