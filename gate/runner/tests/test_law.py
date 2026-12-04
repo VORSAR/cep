@@ -1,6 +1,6 @@
-"""gate/runner/law.py (S1.1c-1 design §2.3): the manifest reader and the pure helpers.
+"""gate/runner/law.py: the manifest reader and the pure helpers.
 
-Every expected value is worked out by hand from the design's rules and texts, never from a run of the code.
+Every expected value is worked out by hand from the rules and texts, never from a run of the code.
 """
 
 import json
@@ -157,7 +157,7 @@ class Block(unittest.TestCase):
         )
 
 
-# The parsers, one per kind, on excerpt pairs of the real files (S1.1c-1 design §2.3; every item form).
+# The parsers, one per kind, on excerpt pairs of the real files (every item form).
 
 EDGES_OLD = (
     '{"schema": 1, "module": "github.com/vorsar/cep", "note": "n",\n'
@@ -572,7 +572,7 @@ class DocLine(unittest.TestCase):
         )
 
     def test_two_hunks_under_two_headings_name_both(self):
-        # S1.1c-2 design §4.5, §11.13: the first three distinct headings replace v1's "(first of <n> hunks)".
+        # the line names the first three distinct headings of the changed hunks, not only the first hunk's.
         new = self.SPEC.replace("text", "text changed").replace("more", "more changed")
         self.assertEqual(law.doc_line(self.SPEC, new, self.FLAG), "§8, §9 — " + self.FLAG)
 

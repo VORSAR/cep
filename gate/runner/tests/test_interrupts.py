@@ -1,4 +1,4 @@
-"""Interrupts and the run ceiling (design note §4; plan check case 9, C5, C6; design-QA 19-21)."""
+"""Interrupts and the run ceiling."""
 
 import json
 import os
@@ -19,7 +19,7 @@ def valid_files(test, run_dir, rows):
 
 class Signals(support.GateTest):
     def test_two_held_rows_die_and_are_recorded(self):
-        # design-QA counter-example 19: neither row ends on its own, and nothing is released but the signal.
+        # neither row ends on its own, and nothing is released but the signal.
         w = self.witness("start")
         h = self.start([self.row("x", "start", w.path, "block"), self.row("y", "start", w.path, "block")])
         w.started(2)
@@ -30,7 +30,7 @@ class Signals(support.GateTest):
         w.gone()
 
     def test_a_grandchild_dies_with_its_group(self):
-        # plan check case 9: nothing outlives the runner.
+        # nothing outlives the runner.
         w = self.witness("start")
         h = self.start([self.row("x", "spawn", 3, "start", w.path, "block", "start", w.path, "block")])
         w.started(2)
@@ -52,7 +52,7 @@ class Signals(support.GateTest):
         w.gone()
 
     def test_a_second_signal_kills_at_once(self):
-        # design-QA counter-example 20: the grace timer is never released.
+        # the grace timer is never released.
         w = self.witness("start")
         h = self.start([self.row("x", "term", w.path)])
         w.started(1)
@@ -100,7 +100,7 @@ class Signals(support.GateTest):
 
 
 class Points(support.GateTest):
-    """C6: an interrupt at each scheduler point leaves complete, valid files."""
+    """An interrupt at each scheduler point leaves complete, valid files."""
 
     def test_during_parity(self):
         self.toolchain.hold = threading.Event()
@@ -137,7 +137,7 @@ class Points(support.GateTest):
 
 class CeilingBreach(support.GateTest):
     def test_the_interrupt_path_with_its_own_reason(self):
-        # design-QA counter-example 21.
+        # the ceiling fires while x holds and y waits on it: both end with the ceiling's reason, x's process is gone.
         w = self.witness("start")
         rows = [self.row("x", "start", w.path, "block"), self.row("y", needs=("x",))]
         h = self.start(rows, workers=1)
@@ -213,7 +213,7 @@ class RealSignals(support.GateTest):
         self.run_on_main_thread(signal.SIGINT)
 
     def test_sigterm(self):
-        # C5: the same outcome as Ctrl-C.
+        # the same outcome as Ctrl-C.
         self.run_on_main_thread(signal.SIGTERM)
 
     def test_sighup(self):

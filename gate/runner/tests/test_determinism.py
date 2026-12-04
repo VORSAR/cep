@@ -1,4 +1,4 @@
-"""Output does not depend on hash seeds (plan check C7; design note §4), proven across real processes."""
+"""Output does not depend on hash seeds, proven across real processes."""
 
 import os
 import sys

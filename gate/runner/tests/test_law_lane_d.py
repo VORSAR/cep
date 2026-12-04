@@ -1,13 +1,12 @@
-"""law.py's lane D additions (S1.1c-2 design §4.2, §4.5, §5 lane D): the `gomod` kind, `doc_line`'s three headings
-and marker hunks, the `instruments` key of the manifest and its LAW Δ lines.
+"""law.py's `gomod` kind, `doc_line`'s three headings and marker hunks, the `instruments` key of the manifest and its
+LAW Δ lines.
 
-Every expected text is copied from the design (v2 §4.5; v1 §4.2, §4.6) by hand.
+Every expected text is written by hand.
 
-design ambiguity: where `(and <k> more)` and `+<n> markers` sit relative to the flag; the plan check's example is
-`§5.2, §6.1, §9 (and 1 more)`, so the headings part is asserted as the line's start and `+<n> markers` by inclusion.
-design ambiguity: numbered sub-headings (`5.2 x`) as `§5.2`; these fixtures use whole-number headings only.
-design ambiguity: whether `// indirect` shows in `+require`; asserted here without it.
-design ambiguity: an `instrument <id>: <field> <old> → <new>` line for a list field; asserted for scalar fields only.
+A doc line reads like `§5.2, §6.1, §9 (and 1 more)`: the headings part is asserted as the line's start and
+`+<n> markers` by inclusion, so where `(and <k> more)` and `+<n> markers` sit relative to the flag is not pinned.
+These fixtures use whole-number headings only, not numbered sub-headings (`5.2 x` as `§5.2`). `+require` is asserted
+without `// indirect`. An `instrument <id>: <field> <old> → <new>` line is asserted for scalar fields only.
 """
 
 import json

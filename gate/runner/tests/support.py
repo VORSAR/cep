@@ -33,7 +33,8 @@ def fix(*actions: object) -> list[str]:
 
 
 def tool_bin(name: str) -> str:
-    """The pinned tool's PATH directory, read from tools.json the way the design note lays out the cache."""
+    """The pinned tool's PATH directory, read from tools.json: <cache>/<name>-<version>-<first 12 hex of the archive's
+    sha256>/<path_dir>, under VORSAR_CEP_TOOLS_CACHE or ~/.cache/vorsar/cep/tools."""
     with open(os.path.join(REPO, "tools.json"), encoding="utf-8") as f:
         tools = json.load(f)["tools"]
     tool = next(t for t in tools if t["name"] == name)
@@ -55,7 +56,7 @@ def base_env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k not in HIDDEN and not k.startswith("GATE_")}
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
     # No background maintenance: git's commit would start a detached `git maintenance run` that outlives the
-    # command, escapes its process group and writes into .git while the world is being removed (forwarded item i).
+    # command, escapes its process group and writes into .git while the world is being removed.
     env.update(
         GIT_CONFIG_COUNT="2",
         GIT_CONFIG_KEY_0="maintenance.auto",
@@ -120,7 +121,7 @@ def release(path: str) -> None:
 
 
 class Witness:
-    """A FIFO's read end: one start byte per process, then end-of-file when all are gone (design note §9).
+    """A FIFO's read end: one start byte per process, then end-of-file when all are gone.
 
     End-of-file alone proves nothing: a FIFO reads as end-of-file before any writer opens it. So `gone` refuses
     to run until `started` has seen every start byte.
@@ -182,7 +183,7 @@ class FakeTimer:
 
 
 class FakeTimers:
-    """Timers that fire only when a test releases them, after a positive witness (plan check S3c)."""
+    """Timers that fire only when a test releases them, so a test fires a timeout only after its positive witness."""
 
     def __init__(self) -> None:
         self.armed: list[FakeTimer] = []
@@ -203,7 +204,7 @@ class FakeTimers:
 class FakeToolchain:
     """Stands in for gate.toolchain: its PATH prefix and a scripted parity result. `reasons` are the failing tools'
     (each of the five is covered unless it failed); `taken` and `taken_from` are the trees a hand-off gave, whatever
-    the reasons (proof-world speed-up design note §3.3). `handoffs` records each call's run id and hand-off."""
+    the reasons. `handoffs` records each call's run id and hand-off."""
 
     def __init__(self, dirs: list[str] | None = None, reasons: list[str] | None = None) -> None:
         self.dirs = [os.path.dirname(sys.executable)] if dirs is None else dirs

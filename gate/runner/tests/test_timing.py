@@ -1,4 +1,4 @@
-"""The timing list's loader: go tests with a count, python ids with runs (S1.1c-11 S5)."""
+"""The timing list's loader: go tests with a count, python ids with runs."""
 
 import importlib
 import json

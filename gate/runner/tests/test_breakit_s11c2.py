@@ -1,72 +1,7 @@
-"""QA's break-it of S1.1c-2's combined build (sprint model §6 step 7; decisions 2026-11-10, decision 7): plants the
-gate misses, each red today. Findings BK-* in QA's break-it report.
-
-BK-B1: ruff 0.17.3 honours `# fmt:` followed by any run of spaces or tabs before `skip`, `off` and `on` (and
-`# yapf:` likewise before `disable`/`enable`) — measured with the pinned binary: `x = [1,2,   3]  # fmt:  skip`
-stays unformatted under `ruff format --check --config ruff.toml`. `py_markers` reads none of these forms: no
-marker, no fault, so the waiver is silent in the suppressions row and in LAW Δ's exemption count (no PREFILTER
-pattern matches it either).
-
-BK-B2: the ruff pin reads only ruff.toml's [lint.per-file-ignores] and [lint.extend-per-file-ignores] (and refuses
-lint.ignore, lint.extend-ignore). Pinned ruff 0.17.3, run as the ruff row runs it (`check --ignore-noqa --no-cache
---config ruff.toml`), also honours the deprecated top-level `ignore`, `extend-ignore` and `[per-file-ignores]` (a
-warning on stderr, exit 0, "All checks passed!") and every table of a file named by `extend = "<path>"` — measured.
-Each waives a rule with no ruff.json entry and the pin stays green; a file named by `extend` outside a law path
-(docs/, say) then changes with no LAW Δ line at all.
-
-BK-B3: the instrument pin's strength rule (teeth.python_cases) counts a case as red when its live code calls a red
-helper by name; it does not see that the call's failure is swallowed (`with contextlib.suppress(AssertionError)`,
-`try: … except AssertionError: pass`), that the driver re-defines the helper as a no-op, or that the call is dead
-by any form but a literal `if False:` (`if 0:`, `for _ in ():`, an `if True: return` before it). Each keeps the
-driver's case count and passes the pin. Checked on the real tree: test_suppressions_planted.py's
-assertSuppressionsRed reduced to `with contextlib.suppress(AssertionError): self.assertRed(…)` (its three other
-assertions deleted) left test_instruments_pin.RealTree green.
-
-BK-S2: ADR-0015 §3.6 (annotated 2026-11-12) names BA13's deliberate forge as one route — a test module that writes
-the shim's report file itself and exits 0. A second route needs no file: a module that, at import, replaces
-unittest.TextTestRunner.run (or pyshim's own _Result, looked up after the import) makes the shim itself write
-`passed <n> tests` to the report for a module whose only test fails. Same residue class (every test module is a law
-path), but the ADR's sentence names one route of several.
-
-BK-S4: golangci-lint v2.15.0 honours gosec's own `#nosec` waiver — measured with the pinned binary (`run
---no-config --default=none --enable=gosec`): `"crypto/md5" // #nosec G501` and `md5.Sum(b) // #nosec G401` drop
-both findings, which reappear when the comments go. §0.3's table and go_directives know only `nolint`: a `#nosec`
-in a tracked .go file is no directive and no fault, and no PREFILTER pattern finds it. No linter is enabled until
-S1.1c-5, so today it waives nothing; the day gosec is enabled every `#nosec` already in the tree is a live waiver
-with no metadata and no LAW Δ line. Forwarded to S1.1c-5's plan check (owner, 2026-11-12, S1.1c-2's review and
-break-it 4; the lint set's id since S1.1c-3's plan check): its two red tests (`NosecIsAWaiver`, commit 96b76f4) left
-this module at the fix round, to be restored there.
-
-BK-B4 (Python side; the Go side is tools/archcheck/breakit_s11c2_test.go): the pin counts a driver's cases from its
-source, the proofs row runs what unittest loads. A module-level `load_tests` returning only the green control, a
-`del Planted.test_red` after the class, or a case moved into a class that is not a TestCase keeps the static count
-while the shim runs and reports less — measured: pyshim says `passed 1 tests` for a module of three cases, two of
-them failing.
-
-BK-S5: gate/known-issues.json may list one id twice. knownissues.check keys the entries by id, so the second hides
-the first: an id re-entered with a later first_seen (and its Found cell edited to match) passes the pin, and LAW
-Δ's known-issues line reads it as `S3.3-2-1: first seen S3.3 → S1.1c-2` on a file it counts as `(1 entries)` while
-it holds two. allowlists.load refuses a target listed twice; the known-issues file does not. S1.1c-3's aging reads
-first_seen.
-
-BK-S6: the canonical generated-code header (`// Code generated … DO NOT EDIT.` on the first line, ADR-0015 §2.1)
-takes a hand-written Go file out of the coverage floor's numerator and denominator (gate/coverage/main.py) and out
-of archcheck's globals check, and nothing checks it is real: `freshness`, its anti-forgery, is annotated moot. It is
-an in-code exemption the suppressions row neither reads nor counts.
-
-BK-L1: docsync (a) reads a §3 line naming a file as listing the file's directory (§11.7). §3's data-file lines
-therefore list directories as packages nobody described: `tools/deps-allowlist.json` lists `tools`,
-`api/exports.golden` lists `api`, `tools/importcheck/rules.json` lists `tools/importcheck`. A new Go package in any
-of them passes docsync.
-
-BK-L2: a PERMANENT entry's ref must name a heading of a tracked Markdown file (anchors.resolves). A heading inside
-an HTML comment — `<!--` … `## Gone` … `-->`, which renders as nothing and has no anchor on the rendered page —
-satisfies it, so a waiver may cite a section the reader cannot find.
-
-BK-S7: the pin never ties a proof to its instrument's row. An instrument may name another row's driver as its proof
-(the cases count matching), and the strength rule's "a pass on the row under test" accepts `assertRow(…, ok=True)`
-on any row id but "parity". So a row whose own driver is gone keeps a green pin by borrowing a neighbour's; LAW Δ
-names the law.json edit (`instrument docsync: proofs … → …`), the pin does not.
+"""Waivers and forges the gate must see: whitespace forms of ruff's fmt markers, ruff.toml waivers outside the pinned
+tables, hollowed or unloaded proof cases, a patched shim runner, a known issue listed twice, a generated-code header,
+docsync's data-file lines, a ref to a commented heading, a proof borrowed from another row, and gosec's #nosec. Each
+class says what it holds and why.
 """
 
 import contextlib
@@ -93,7 +28,13 @@ REGIONS_HONOURED_BY_RUFF = ("# fmt:  off", "# fmt:\toff", "# yapf:  disable", "#
 
 
 class FmtSkipWhitespace(unittest.TestCase):
-    """BK-B1."""
+    """Every `fmt: skip` form ruff honours is read as a waiver and found by the lawdelta prefilter.
+
+    The pinned ruff honours `# fmt:` followed by any run of spaces or tabs before `skip`, `off` and `on` (and
+    `# yapf:` likewise before `disable`/`enable`): `x = [1,2,   3]  # fmt:  skip` stays unformatted under
+    `ruff format --check --config ruff.toml`. A form py_markers missed would be a waiver silent in the suppressions
+    row and in LAW Δ's exemption count.
+    """
 
     def test_every_skip_ruff_honours_is_read(self):
         for comment in HONOURED_BY_RUFF:
@@ -114,8 +55,8 @@ class FmtSkipWhitespace(unittest.TestCase):
 
 
 def _pinned_ruff_toml() -> str:
-    """The committed ruff.toml up to its per-file waivers: since S1.1c-5 the ruff pin holds the whole document
-    (design §5), so each case adds its waiver to the pinned document rather than to a one-line one."""
+    """The committed ruff.toml up to its per-file waivers: the ruff pin holds the whole document, so each case adds
+    its waiver to the pinned document rather than to a one-line one."""
     with open(os.path.join(support.REPO, "ruff.toml"), encoding="utf-8") as f:
         text = f.read()
     return text[: text.index("[lint.per-file-ignores]")]
@@ -127,7 +68,13 @@ EXTEND = "ruff.toml sets extend: the ruff pin reads ruff.toml alone; write every
 
 
 class RuffPinReadsEveryWaiver(support.GateTest):
-    """BK-B2: every waiver pinned ruff honours from ruff.toml is either pinned in ruff.json or red."""
+    """Every waiver pinned ruff honours from ruff.toml is either pinned in ruff.json or red.
+
+    Run as the ruff row runs it (`check --ignore-noqa --no-cache --config ruff.toml`), ruff honours the lint tables
+    and also the deprecated top-level `ignore`, `extend-ignore` and `[per-file-ignores]` (a warning on stderr, exit
+    0) and every table of a file named by `extend = "<path>"`; such a file outside a law path could change with no
+    LAW Δ line at all.
+    """
 
     def pin(self, ruff_toml: str, base: str = "") -> list[str]:
         self.write("ruff.toml", ruff_toml)
@@ -195,7 +142,8 @@ HOLLOWED = {
 
 
 class TeethSeesAHollowedCase(unittest.TestCase):
-    """BK-B3: a case whose red assertion cannot fail is a fault, not a counted red case."""
+    """A case whose red assertion cannot fail is a fault, not a counted red case: teeth.python_cases sees a red
+    helper re-defined as a no-op, a failure swallowed, and a call made dead by any form, not only `if False:`."""
 
     def test_the_plain_case_is_counted_as_a_control(self):
         source = DRIVER.format(body="    def test_a(self):\n        run = self.gate()\n" + RED)
@@ -230,7 +178,12 @@ class T(unittest.TestCase):
 
 
 class ShimRunnerPatchForge(support.GateTest):
-    """BK-S2: a module that patches the runner the shim calls is not a pass."""
+    """A module that patches the runner the shim calls is not a pass.
+
+    Beside a module that writes the shim's report file itself (ADR-0015 §3.6), a module that at import replaces
+    unittest.TextTestRunner.run (or pyshim's own _Result) would make the shim itself write `passed <n> tests` for a
+    module whose only test fails.
+    """
 
     def test_a_module_patching_the_runner_is_red(self):
         self.write("pkg/__init__.py", "")
@@ -252,7 +205,9 @@ RUNS_LESS = {
 
 
 class TeethCountsWhatRuns(unittest.TestCase):
-    """BK-B4: a driver whose module keeps unittest from loading a counted case is a fault."""
+    """A driver whose module keeps unittest from loading a counted case is a fault: the pin counts a driver's cases
+    from its source while the proofs row runs what unittest loads. The Go side is
+    tools/archcheck/breakit_s11c2_test.go."""
 
     def test_each_module_that_runs_less_than_it_counts_is_a_fault(self):
         for why, tail in RUNS_LESS.items():
@@ -269,7 +224,7 @@ class TeethCountsWhatRuns(unittest.TestCase):
         self.assertTrue(faults, f"{cases} counted from a class unittest never loads")
 
 
-# S1.1c-3 (design §3.3): every entry carries correctness and opened, so the refusal seen is the id listed twice.
+# Every entry carries correctness and opened, so the refusal seen is the id listed twice.
 ISSUE = (
     '{{"id": "S3.3-2-1", "first_seen": "{first_seen}", "forward": "", "decision": "", '
     '"correctness": false, "opened": "2026-11-01"}}'
@@ -286,7 +241,8 @@ ISSUE_ORDER = sprintid.Order((sprintid.Row("S3.3", True), sprintid.Row("S1.1c", 
 
 
 class KnownIssueListedTwice(unittest.TestCase):
-    """BK-S5."""
+    """gate/known-issues.json lists each id once, as allowlists.load refuses a target listed twice: keyed by id, a
+    second entry would hide the first from the pin. LAW Δ counts every entry."""
 
     def test_the_pin_refuses_an_id_listed_twice(self):
         table = "| Id | Found |\n|---|---|\n| S3.3-2-1 | S1.1c-2 |\n"
@@ -298,7 +254,9 @@ class KnownIssueListedTwice(unittest.TestCase):
 
 
 class GeneratedHeaderIsAnExemption(unittest.TestCase):
-    """BK-S6."""
+    """The canonical generated-code header (`// Code generated … DO NOT EDIT.` on the first line, ADR-0015 §2.1) is an
+    in-code exemption the suppressions row reads: it takes a Go file out of the coverage floor (gate/coverage/main.py)
+    and out of archcheck's globals check."""
 
     def test_a_generated_header_is_read(self):
         source = "// Code generated by hand. DO NOT EDIT.\n\npackage x\n\nfunc F() int { return 1 }\n"
@@ -310,7 +268,8 @@ class GeneratedHeaderIsAnExemption(unittest.TestCase):
 
 
 class DocsyncDataFileLines(unittest.TestCase):
-    """BK-L1."""
+    """docsync (a) reads a tree line naming a data file as listing no package, so a Go package in that file's
+    directory that no line lists is still missing."""
 
     def test_a_data_file_line_lists_no_package(self):
         tree = [
@@ -325,7 +284,8 @@ class DocsyncDataFileLines(unittest.TestCase):
 
 
 class RefToACommentedHeading(unittest.TestCase):
-    """BK-L2."""
+    """A PERMANENT entry's ref never resolves to a heading inside an HTML comment, which renders as nothing and has no
+    anchor on the rendered page."""
 
     def test_a_heading_inside_an_html_comment_does_not_resolve(self):
         md = "# Title\n\n<!--\n## Gone\n-->\n"
@@ -341,7 +301,8 @@ def teeth_fixture(name: str) -> dict:
 
 
 class PinTiesAProofToItsRow(unittest.TestCase):
-    """BK-S7, on test_instruments_pin's own fixture."""
+    """The pin ties a proof to its instrument's row: an instrument naming another row's driver as its proof is red, on
+    test_instruments_pin's own fixture."""
 
     def test_an_instrument_borrowing_another_rows_driver_is_red(self):
         manifest, rows, world = teeth_fixture("law.json"), teeth_fixture("registry.json"), teeth_fixture("world.json")
@@ -365,8 +326,8 @@ NOSEC_FAULT = "{where}: gosec honours this form; the only waiver is //nolint:gos
 
 
 class NosecIsAWaiver(unittest.TestCase):
-    """BK-S4: a linter-native waiver golangci honours is read like //nolint. Restored from 96b76f4 for S1.1c-5
-    (design §4.2, §8 2.8): the reader is go_foreign, and each #nosec is a named fault."""
+    """A linter-native waiver golangci honours is read like //nolint: golangci-lint's gosec honours `#nosec`, so the
+    reader go_foreign names each #nosec as a fault."""
 
     def test_a_nosec_is_read(self):
         directives, faults = suppressions.go_foreign("x.go", NOSEC)

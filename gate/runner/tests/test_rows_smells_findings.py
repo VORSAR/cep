@@ -91,7 +91,7 @@ class Unsafe(World):
 
 
 class Covered(unittest.TestCase):
-    """§2.4: golangci.go_files and golangci.covered, pure."""
+    """golangci.go_files and golangci.covered, pure."""
 
     ROOT = "/w/repo"
 
@@ -164,7 +164,7 @@ def ignored(
 ) -> str:
     """One `GL_DEBUG=nolint_filter` line for an issue a //nolint silenced, as golangci-lint v2.15.0 writes it
     (recorded by hand from the pinned binary, pkg/result/processors/nolint_filter.go:128). `line_range` is the
-    issue's LineRange pointer: <nil>, or 0x… for an issue that sets one (revive's, QA break-it BK-S1 plant (b))."""
+    issue's LineRange pointer: <nil>, or 0x… for an issue that sets one (revive's)."""
     ptr = "0x6e04262e0b40" if expanded else "<nil>"
     return (
         f'level=debug msg="[nolint_filter] found ignored range for issue &{{{linter} use of `panic` forbidden because'
@@ -174,9 +174,9 @@ def ignored(
 
 
 class Silenced(World):
-    """Coordinator, during S1.1c-5's W1 (acceptance line 2): a waiver on the wrong line is red. golangci-lint widens a
-    trailing //nolint to the next line's node when that node starts at the comment's column; the row reads the
-    nolint filter's own record of each silenced issue and requires the issue's line to be the directive's line."""
+    """A waiver on the wrong line is red. golangci-lint widens a trailing //nolint to the next line's node when that
+    node starts at the comment's column; the row reads the nolint filter's own record of each silenced issue and
+    requires the issue's line to be the directive's line."""
 
     def test_an_issue_silenced_from_the_line_above_is_red(self):
         path = os.path.join(self.repo, "internal", "p", "p.go")
@@ -192,7 +192,7 @@ class Silenced(World):
         self.lint["linux"] = clean() | {"stderr": ignored(path, 4, 8, "nolintlint", 3, 3, False)}
         self.assert_green()
 
-    # CA-S2 / BK-S1 / BK-L1: the check fails closed.
+    # The check fails closed.
 
     def test_a_wrong_line_revive_waiver_is_red(self):
         path = os.path.join(self.repo, "internal", "p", "p.go")
@@ -223,7 +223,7 @@ class Silenced(World):
         return path
 
     def test_the_message_names_the_directives_own_line(self):
-        # BK-L1: the range starts at the comment group's first line (8, a doc comment); the directive is line 9.
+        # The range starts at the comment group's first line (8, a doc comment); the directive is line 9.
         source = (
             "package p\n" + "\n" * 6 + "// F is planted.\n//nolint:revive // planted\nfunc F(a, b, c, d, e, f int) {}\n"
         )
@@ -247,7 +247,7 @@ class Silenced(World):
 
 
 class SilencedUnderASpace(World):
-    """BK-S1 plant (a): the same check with the repository under a path that holds a space."""
+    """The same check with the repository under a path that holds a space."""
 
     REPO_DIR = "sp ace/repo"
 

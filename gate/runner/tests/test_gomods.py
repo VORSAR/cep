@@ -1,10 +1,8 @@
-"""The loader both scan rows read, and the register's `built` mark (S1.1c-4 design note v1.1 §2.1, §2.6, §2.7; plan
-check §2 S1-S2, §6 "The register"; reviews A-B1, A-S7, A-L7, QA-S3, DA-B1, DA-S3, DA-S4, DA-L5; owner 2026-11-13,
-S1.1c-4's plan check, decision 1).
+"""The loader both scan rows read, and the register's `built` mark.
 
-`gomods.load` is driven through its one `run(row_dir, env, cwd, name, argv, *, ok=(0,))` (design §2.1), patched here
-as test_breakit_s11c1.py's DepsGather patches the deps row's; the fake answers by argv, the module directory and the
-platform read from the env's GOOS/GOARCH, so it fixes no file name, and records each listing it answered. `run`
+`gomods.load` reads the `go list` output of each module root through its one `run(row_dir, env, cwd, name, argv, *,
+ok=(0,))`, patched here; the fake answers by argv, the module directory and the platform read from the env's
+GOOS/GOARCH, so it fixes no file name, and records each listing it answered. `run`
 itself is tested on a real child process.
 """
 
@@ -88,8 +86,8 @@ class Load(support.GateTest):
         return found[0]
 
     def test_every_tool_lines_modules_are_built_not_only_apidiffs(self):
-        # Plan check §6 "The register" (2): a second `tool` line whose module apidiff does not reach is built, so its
-        # licence is fingerprinted; today's rows/deps.py reads one TOOL constant and would leave it graph-only.
+        # A second `tool` line whose module apidiff does not reach is built, so its licence is fingerprinted: every
+        # tool line's modules are read, never only apidiff's, which would leave the second graph-only.
         tools = pkg("example.com/tool1/cmd/a", "example.com/tool1") + pkg(
             "example.com/tool2/cmd/b", "example.com/tool2"
         )
@@ -101,7 +99,7 @@ class Load(support.GateTest):
         self.assertEqual(loaded.errors, ())
 
     def test_a_package_built_only_for_linux_is_read_on_any_host(self):
-        # Plan check §6 "The scan" (1e), review A-S7: the compiled set is the union over both platforms.
+        # The compiled set is the union over both platforms.
         def proofs(goos: str) -> str:
             return pkg("example.com/linuxonly/sys", "example.com/linuxonly") if goos == "linux" else ""
 
@@ -109,7 +107,7 @@ class Load(support.GateTest):
         self.assertEqual(self.module(loaded, "example.com/linuxonly").built, True)
 
     def test_each_platform_lists_both_modules_and_the_tool_pattern(self):
-        # Design §2.1: per platform, -e -json -deps -test ./... in each module, and -e -json -deps tool in gate/proofs.
+        # Per platform, -e -json -deps -test ./... in each module, and -e -json -deps tool in gate/proofs.
         calls: list = []
         self.load(fake_go(calls=calls))
         want = {(".", goos, goarch, "./...", True, True) for goos, goarch in PLATFORMS}
@@ -118,8 +116,8 @@ class Load(support.GateTest):
         self.assertEqual(set(calls), want)
 
     def test_the_build_lists_fields_versions_graph_and_go_version(self):
-        # Review DA-B1: dir for deps' licence read; versions per module dir for the one-version check; DA-L6: the
-        # replacement as fields; DA-L5: GOVERSION read once.
+        # dir for deps' licence read; versions per module dir for the one-version check; the replacement as fields;
+        # GOVERSION read once.
         loaded = self.load(fake_go())
         self.assertEqual(
             self.module(loaded, "example.com/dep"),
@@ -145,7 +143,7 @@ class Load(support.GateTest):
         self.assertEqual(loaded.go_version, "go1.27.4")
 
     def test_an_error_is_named_before_no_module_once_for_both_platforms(self):
-        # Review DA-S3: Error.Err's first line, before "no module"; the same text on both platforms is one line.
+        # Error.Err's first line, before "no module"; the same text on both platforms is one line.
         broken = pkg("example.com/tool2/cmd/b", None, Error={"Err": "missing go.sum entry\nmore"})
         loaded = self.load(fake_go(tool_pkgs=broken))
         self.assertEqual(loaded.errors, ("gomods: example.com/tool2/cmd/b (gate/proofs): missing go.sum entry",))
@@ -172,7 +170,7 @@ class Load(support.GateTest):
         )
 
     def test_module_lookup_disabled_names_its_fix(self):
-        # Measured with the pinned go1.27.4 and a module absent from the cache under GOPROXY=off (W0b's driver, 1c).
+        # Measured with the pinned go1.27.4 and a module absent from the cache under GOPROXY=off.
         missing = pkg("golang.org/x/exp/cmd/apidiff", None, Error={"Err": "module lookup disabled by GOPROXY=off"})
         loaded = self.load(fake_go(tool_pkgs=missing))
         self.assertEqual(
@@ -184,7 +182,7 @@ class Load(support.GateTest):
         )
 
     def test_deps_errors_are_read_only_for_a_path_absent_from_the_stream(self):
-        # Design §2.1: a DepsErrors entry whose package is in the stream is that package's own Error, named once.
+        # A DepsErrors entry whose package is in the stream is that package's own Error, named once.
         stack = ["example.com/tool1/cmd/a", "example.com/tool1/inner"]
         present = pkg(
             "example.com/tool1/cmd/a", "example.com/tool1", DepsErrors=[{"Err": "boom", "ImportStack": stack}]
@@ -208,7 +206,7 @@ class Load(support.GateTest):
         self.assertEqual(loaded.errors, (f"gomods: {gone} (gate/proofs): cannot find module providing package {gone}",))
 
     def test_standard_packages_are_skipped_and_a_test_main_is_not(self):
-        # Design §2.1: Standard first; no skip list, so a generated <pkg>.test main is read like any package (§0.3).
+        # Standard first; no skip list, so a generated <pkg>.test main is read like any package.
         root = pkg("fmt", None, Standard=True) + pkg("example.com/main/x", "example.com/main")
         root += pkg("example.com/main/x.test", None)
         loaded = self.load(fake_go(root_pkgs=root))
@@ -231,7 +229,6 @@ class Load(support.GateTest):
         )
 
     def test_a_module_built_in_one_build_list_and_graph_only_in_the_other_counts_once_as_built(self):
-        # Plan check §6 "The scan" (20), review QA-L5.
         root = pkg("example.com/main/x", "example.com/main") + pkg("example.com/tool1/y", "example.com/tool1")
         loaded = self.load(fake_go(root_pkgs=root))
         self.assertEqual(self.module(loaded, "example.com/tool1").built, True)
@@ -246,7 +243,7 @@ CHILD = "import sys; print('out'); print('first\\nsecond', file=sys.stderr); sys
 
 
 class Run(support.GateTest):
-    """design §2.1: `run` keeps <name>.stdout/.stderr, returns stdout, and raises Failed outside `ok` (DA-S4)."""
+    """`run` keeps <name>.stdout/.stderr, returns stdout, and raises Failed outside `ok`."""
 
     def child(self, code: int, **kw: object) -> str:
         argv = [sys.executable, "-I", "-c", CHILD, str(code)]
@@ -272,7 +269,7 @@ class Run(support.GateTest):
 
 
 class BuiltMark(unittest.TestCase):
-    """The register's optional `"built": false` (design §2.6; decision 1)."""
+    """The register's optional `"built": false`."""
 
     def test_built_false_is_accepted(self):
         loaded = deps.load_allowlist(listing({**entry("golang.org/x/net"), "built": False}))

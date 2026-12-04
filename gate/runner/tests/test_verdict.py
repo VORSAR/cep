@@ -1,4 +1,4 @@
-"""Verdict precedence: the first match gives the reason (design note §4, slots 1-11)."""
+"""Verdict precedence: the first match gives the reason (slots 1-11)."""
 
 import dataclasses
 import unittest
@@ -51,7 +51,7 @@ class Precedence(unittest.TestCase):
         self.assertEqual(verdict.decide(facts).reason, "killed by signal 9")
 
     def test_an_exit_carries_the_rows_first_failure_line(self):
-        # owner, 2026-11-03 (review BA3): a red row's summary shows its first failure line, not a bare "exit 1".
+        # A red row's summary shows its first failure line, not a bare "exit 1".
         clear = dataclasses.replace(ALL_WRONG, parity_failed=False, stopped="", timed_out=False, spawn_error="",
                                     scope_error="", left_running=False)  # fmt: skip  # aligned keywords
         named = dataclasses.replace(clear, returncode=1, first_failure="internal/event 85.10% (40/47) < 90%")
@@ -61,7 +61,7 @@ class Precedence(unittest.TestCase):
         self.assertEqual(verdict.decide(dataclasses.replace(named, timed_out=True)).reason, "timeout after 60s")
 
     def test_a_t0_skip_comes_after_parity_and_before_everything_else(self):
-        # gate design §12.3: "skip: nothing staged in scope" sits between rules 1 and 2.
+        # "skip: nothing staged in scope" sits between rules 1 and 2.
         skipped = dataclasses.replace(ALL_WRONG, parity_failed=False, skipped=3)
         got = verdict.decide(skipped)
         self.assertEqual((got.ok, got.skip, got.reason), (True, True, "skip: nothing staged in scope (3 tracked)"))

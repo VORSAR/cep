@@ -1,8 +1,8 @@
-"""The deps rule (S1.1c-1 lane C; design note §5.2; plan check v2 §6 "deps"; ADR-0009 §1; ADR-0001 §1), pure, on
-fixtures: the allowlist's every fault, the SPDX parts, the five licence fingerprints, the `go list -m -json` stream,
-the module graph's nodes, and compare's every failure text in the design's order.
+"""The deps rule (ADR-0009 §1; ADR-0001 §1), pure, on fixtures: the allowlist's every fault, the SPDX parts, the five
+licence fingerprints, the `go list -m -json` stream, the module graph's nodes, and compare's every failure text in
+its order.
 
-Every expected text is copied from the design note by hand, never from a run of the code.
+Every expected text is written by hand, never from a run of the code.
 """
 
 import json
@@ -130,7 +130,7 @@ class LoadAllowlist(unittest.TestCase):
         )
 
     def test_an_optional_replace_key_is_accepted(self):
-        # Owner, 2026-11-11 (the fix round): an entry may approve exactly one replace target.
+        # An entry may approve exactly one replace target.
         entries = deps.load_allowlist(listing({**entry("example.com/a"), "replace": "../a"}))
         self.assertEqual(entries[0].replace, "../a")
         self.assertEqual(deps.load_allowlist(listing(entry("example.com/a")))[0].replace, "")
@@ -191,8 +191,7 @@ class ClassifyLicense(unittest.TestCase):
         self.assertIsNone(deps.classify_license(""))
 
     def test_gpl_citing_apache_is_none(self):
-        # A GPL text that mentions "the Apache License, Version 2.0" is not Apache-2.0: the negatives come first
-        # (S1.1c-1 break-it, probed weakness 1).
+        # A GPL text that mentions "the Apache License, Version 2.0" is not Apache-2.0: the negatives come first.
         self.assertIsNone(deps.classify_license(GPL3 + "\nSee also the Apache License, Version 2.0.\n"))
         self.assertIsNone(deps.classify_license("Mozilla Public License\n" + MIT))
 
@@ -293,7 +292,7 @@ class Compare(unittest.TestCase):
         )
 
     def test_a_graph_only_entry_is_live_by_the_graph_and_red_by_the_guard(self):
-        # S1.1c-2 design §4.5: a node neither build list selects is red; its entry is not stale.
+        # A node neither build list selects is red; its entry is not stale.
         self.assertEqual(
             self.compare([], ["example.com/g"], [E("example.com/g")]),
             ["deps: example.com/g is in the module graph and selected by neither module's build list"],
@@ -403,8 +402,7 @@ class Compare(unittest.TestCase):
 
 
 class ReplaceApproval(unittest.TestCase):
-    """A replace directive is red unless the allowlist entry approves exactly its target (owner, 2026-11-11, the fix
-    round, after the break-it's finding 3)."""
+    """A replace directive is red unless the allowlist entry approves exactly its target."""
 
     def module(self, replace: str = "") -> deps.Module:
         return deps.Module("example.com/a", "v1.0.0", "/cache/a", False, replace)

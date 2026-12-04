@@ -1,9 +1,8 @@
-"""The vulnerability matcher and the copy's checks (S1.1c-4 design note §2.2, §2.4, §5; plan check §2 S1, §6 "The
-scan"; owner 2026-11-13, S1.1c-4's plan check, decisions 1, 2 and 4): unit tables against gate/runner/vulndb.py, and
-the agreement table over real database entries.
+"""The vulnerability matcher and the copy's checks: unit tables against gate/runner/vulndb.py, and the agreement table
+over real database entries.
 
-The agreement table's verdicts were measured once, outside the repository, with govulncheck v1.9.0 built by the
-pinned go1.27.4, on 2026-11-13, in a scratch directory with its own GOPATH, GOMODCACHE and GOCACHE:
+The agreement table's verdicts were measured once, outside the repository, with govulncheck v1.9.0 built by the pinned
+go1.27.4, in a scratch directory with its own GOPATH, GOMODCACHE and GOCACHE:
 
     go install golang.org/x/vuln/cmd/govulncheck@v1.9.0          # GOBIN=<scratch>/gopath/bin
     # query mode (x/vuln internal/scan/query.go: -mode query, one module@version per query), one planted database
@@ -19,12 +18,11 @@ pinned go1.27.4, on 2026-11-13, in a scratch directory with its own GOPATH, GOMO
         govulncheck -db file://<db holding GO-2024-2730> -scan module -format json
     # verdict: affected when the output holds a {"finding": {"osv": <entry id>}} message
 
-The real database copy read: vulndb.zip sha256 3b16a8d3ee29af03d9e8f78650c4286b9630569eb0542a93c4207e714c27ef11,
-fetched 2026-11-13 (gate/runner/testdata/vulndb/NOTICE.md). No real entry has `introduced 0` for golang.org/x/exp or
-events out of order (0 of 8,427 introduced and 5,916 fixed events today), so those two rows use PLANTED entries,
-written below and measured the same way. Rows marked DIFFERS are query mode's three known differences (plan check
-§0.18): there the matcher is right and govulncheck's query mode is not, as source mode (or x/vuln's own matcher on
-the entry) shows.
+The real database copy read: vulndb.zip sha256 3b16a8d3ee29af03d9e8f78650c4286b9630569eb0542a93c4207e714c27ef11
+(gate/runner/testdata/vulndb/NOTICE.md). No real entry has `introduced 0` for golang.org/x/exp or events out of
+order (0 of the copy's 8,427 introduced and 5,916 fixed events), so those two rows use PLANTED entries, written below
+and measured the same way. Rows marked DIFFERS are query mode's three known differences: there the matcher is right
+and govulncheck's query mode is not, as source mode (or x/vuln's own matcher on the entry) shows.
 
 Fixtures are built in code; nothing here reads the network or the real ~/.cache.
 """
@@ -39,7 +37,7 @@ from gate.runner import vulndb
 TESTDATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "testdata", "vulndb")
 NOW = datetime(2026, 11, 13, 12, 0, 0, tzinfo=UTC)
 SHA = "ab" * 32
-ROOT = "/home/dev/.cache/vorsar/cep/vulndb"  # the copy's directory, for the texts (design §2.4)
+ROOT = "/home/dev/.cache/vorsar/cep/vulndb"  # the copy's directory, as the fault texts name it
 
 
 def real(entry_id: str) -> dict:
@@ -72,7 +70,7 @@ XEXP_PSEUDO = "v0.0.0-20261106192419-47ce03d25ef0"  # gate/proofs' pinned x/exp
 
 
 class Versions(unittest.TestCase):
-    """semver 2.0 order, which is x/mod's semver.Compare (design §2.2)."""
+    """semver 2.0 order, which is x/mod's semver.Compare."""
 
     ASCENDING = (
         "0.0.0-20190101000000-aaaaaaaaaaaa",
@@ -144,7 +142,7 @@ class Versions(unittest.TestCase):
 
 
 class GoVersion(unittest.TestCase):
-    """`go env GOVERSION` to the database's stdlib versions (design §2.2; x/vuln's GoTagToSemver, no `v`)."""
+    """`go env GOVERSION` to the database's stdlib versions (x/vuln's GoTagToSemver, no `v`)."""
 
     def test_go_tags_convert(self):
         for tag, want in (
@@ -158,15 +156,15 @@ class GoVersion(unittest.TestCase):
                 self.assertEqual(vulndb.go_version(tag), want)
 
     def test_anything_else_is_invalid(self):
-        # Stricter than GoTagToSemver, which keeps the first field of "go1.27.4 X:boringcrypto": the design names
-        # an experiment suffix as a red, never a silent strip (design §2.2).
+        # Stricter than GoTagToSemver, which keeps the first field of "go1.27.4 X:boringcrypto": an experiment
+        # suffix is a red, never a silent strip.
         for tag in ("devel go1.28-0123abcd Thu Nov 12 00:00:00 2026 +0000", "go1.27.4 X:boringcrypto", "", "1.27.4"):
             with self.subTest(tag), self.assertRaises(vulndb.InvalidVersion):
                 vulndb.go_version(tag)
 
 
 class Affected(unittest.TestCase):
-    """x/vuln v1.9.0 internal/semver/affects.go:13-90 (plan check §0.17; design §2.2)."""
+    """x/vuln v1.9.0 internal/semver/affects.go:13-90."""
 
     def test_no_ranges_affects_every_version(self):
         self.assertTrue(vulndb.affected("1.2.3", []))
@@ -242,7 +240,7 @@ def scan(modules: dict[str, str], go: str, entries: list[dict], never_built: fro
 
 
 class Findings(unittest.TestCase):
-    """design §2.2 findings(modules, never_built, go_version, entries) -> (findings, faults)."""
+    """findings(modules, never_built, go_version, entries) -> (findings, faults)."""
 
     def test_withdrawn_entries_are_skipped(self):
         withdrawn = entry(
@@ -351,7 +349,7 @@ class Findings(unittest.TestCase):
         )
 
     def test_a_bad_entry_between_two_good_ones_never_stops_the_walk(self):
-        # Review DA-S1: the walk goes on past a bad entry; both good entries give their findings, the bad one a fault.
+        # The walk goes on past a bad entry; both good entries give their findings, the bad one a fault.
         first = entry("GO-2099-0031", ("example.com/a", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
         bad = entry("GO-2099-0032", ("example.com/a", semver({"introduced": "0"}, {"limit": "3.0.0"})))
         last = entry("GO-2099-0033", ("example.com/b", semver({"introduced": "0"})))
@@ -383,8 +381,8 @@ class Findings(unittest.TestCase):
         )
 
     def test_an_invalid_go_version_is_a_fault_never_a_finding_or_a_crash(self):
-        # design §2.2: go_version() raises InvalidVersion for a tag it cannot convert; findings() converts it once,
-        # before the walk, and collects one fault (the tag as given), the walk going on (review CA-L9).
+        # go_version() raises InvalidVersion for a tag it cannot convert; findings() converts it once, before the
+        # walk, and collects one fault (the tag as given), the walk going on.
         e = entry("GO-2099-0029", ("stdlib", semver({"introduced": "0"}, {"fixed": "1.27.5"})))
         m = entry("GO-2099-0030", ("example.com/a", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
         found, faults = vulndb.findings({"example.com/a": "v1.0.0"}, frozenset(), "devel go1.28-0123abcd", [e, m])
@@ -401,7 +399,8 @@ class Findings(unittest.TestCase):
         )
 
     def test_the_cap_constants(self):
-        self.assertEqual((vulndb.FETCH_CAP, vulndb.MEMBER_CAP), (64 << 20, 4 << 20))  # design §2.3, §2.4
+        # the fetched zip's cap, and one member's decompressed cap
+        self.assertEqual((vulndb.FETCH_CAP, vulndb.MEMBER_CAP), (64 << 20, 4 << 20))
         self.assertTrue(issubclass(vulndb.UnknownEvent, ValueError) and issubclass(vulndb.MemberTooLarge, ValueError))
 
 
@@ -475,7 +474,7 @@ REAL = (
 PLANTED = {e["id"]: e for e in (PLANTED_XEXP, PLANTED_OOO, PLANTED_MUT)}
 
 
-BINARY = frozenset({"stdlib"})  # the binary scan's pseudo-modules (S1.1c-5 design §6)
+BINARY = frozenset({"stdlib"})  # the binary scan's pseudo-modules
 
 
 def both_pseudo(entry_id: str) -> dict:
@@ -487,8 +486,8 @@ def both_pseudo(entry_id: str) -> dict:
 
 
 class Pseudo(unittest.TestCase):
-    """findings(..., pseudo=) (S1.1c-5 design §6; §8 row 5.3): a declared binary is judged against stdlib only; the
-    engine scan's default keeps toolchain; the entry's shape check is never narrowed (DA-S7)."""
+    """findings(..., pseudo=): a declared binary is judged against stdlib only; the engine scan's default keeps
+    toolchain; the entry's shape check is never narrowed."""
 
     def test_a_binary_scan_never_judges_toolchain(self):
         e = entry("GO-2099-0101", ("toolchain", semver({"introduced": "0"}, {"fixed": "1.27.5"})))
@@ -516,13 +515,13 @@ class Pseudo(unittest.TestCase):
 
 
 class Agreement(unittest.TestCase):
-    """The matcher agrees with govulncheck v1.9.0 on every row (design §5; plan check §2 S1)."""
+    """The matcher agrees with govulncheck v1.9.0 on every row."""
 
     def test_the_testdata_holds_exactly_the_real_entries_and_their_notice(self):
         self.assertEqual(sorted(os.listdir(TESTDATA)), sorted([*(f"{i}.json" for i in REAL), "NOTICE.md"]))
         for entry_id in REAL:
             self.assertEqual(real(entry_id)["id"], entry_id)
-        self.assertEqual(len(AGREEMENT), 39)  # the row count the law model pins (design §1)
+        self.assertEqual(len(AGREEMENT), 39)  # the agreement table's row count, pinned
 
     def test_every_row_agrees(self):
         for module, version, entry_id, verdict, mode in AGREEMENT:
@@ -568,7 +567,7 @@ def stamp(**over: object) -> dict:
 
 
 class CheckDb(unittest.TestCase):
-    """design §2.4: every fault one line, all collected."""
+    """check_db: every fault one line, all collected."""
 
     def check(
         self,
@@ -716,15 +715,15 @@ class CheckDb(unittest.TestCase):
         )
 
     def test_a_member_past_4_mib_is_red(self):
-        # The row's read raises MemberTooLarge past MEMBER_CAP decompressed bytes (design §2.4, §2.5); check_db names
-        # the member and goes on.
+        # The row's read raises MemberTooLarge past MEMBER_CAP decompressed bytes; check_db names the member and
+        # goes on.
         for name in ("index/modules.json", "ID/GO-2099-0100.json"):
             with self.subTest(name):
                 faults = self.check(member_db(), stamp(), too_large=frozenset({name}))
                 self.assertIn(f"vulns: member {name} exceeds 4 MiB", faults)
 
     def test_the_layout_is_an_exact_list(self):
-        # Reviews DA-S10, DA-L3: index/db.json, index/modules.json, index/vulns.json and ID/<GO-YYYY-NNNN…>.json only.
+        # The copy holds index/db.json, index/modules.json, index/vulns.json and ID/<GO-YYYY-NNNN…>.json only.
         for name in (
             "README",
             "index/",
@@ -785,7 +784,8 @@ class CheckDb(unittest.TestCase):
             self.assertFault(faults, text)
 
     def test_the_limits_are_the_decided_ones(self):
-        self.assertEqual((vulndb.COPY_MAX_DAYS, vulndb.SOURCE_MAX_DAYS), (7, 30))  # decision 2
+        # UTC calendar days: the copy's age since its fetch, and the database's own modified age
+        self.assertEqual((vulndb.COPY_MAX_DAYS, vulndb.SOURCE_MAX_DAYS), (7, 30))
         self.assertEqual(vulndb.CANONICAL_URL, "https://vuln.go.dev/vulndb.zip")
 
 

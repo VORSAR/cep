@@ -1,8 +1,8 @@
-"""The lawdelta row (S1.1c-1 design §2.4): every `failed:` text, law.txt, GATE_COVERED after liveness, the sixth line.
+"""The lawdelta row: every `failed:` text, law.txt, GATE_COVERED after liveness, the sixth line.
 
 The world is a temporary repository holding the real gate/law.json and, under every listed path, one tracked
 file; the row script is the real one (gate/runner/rows/lawdelta.py), run under this interpreter. The two defensive
-texts are reached in-process with a patched parser and a patched numstat (review QA-S5).
+texts are reached in-process with a patched parser and a patched numstat.
 """
 
 import contextlib
@@ -21,7 +21,7 @@ LAW = os.path.join("gate", "law.json")
 IDENTITY = ("-c", "user.name=t", "-c", "user.email=t@example.com")
 NO_BASE = "lawdelta: no merge base with main (fetch-depth 0 or a local main is needed)"
 HEAD_IS_MAIN = "LAW Δ: HEAD is main — read the PR run"
-NO_EXEMPTIONS = "exemptions: 0 in code, 0 listed (+0 this diff)"  # always printed (S1.1c-2 design §2.6, §10.15)
+NO_EXEMPTIONS = "exemptions: 0 in code, 0 listed (+0 this diff)"  # always printed
 PLACEHOLDER = "placeholder.txt"
 
 
@@ -186,7 +186,7 @@ class LawDelta(support.GateTest):
         self.on_change()
         self.track("notes.txt", "not a law path\n")
         self.commit("change")
-        # Outside every listed path: gate/ itself is a law path since S1.1c-2's G0 (owner, 2026-11-12, carried).
+        # Outside every listed path: gate/ itself is a law path, so the unlisted file is placed outside it.
         with mock.patch("gate.runner.git.numstat", return_value=[("zzz/unlisted.txt", 1, 0)]):
             code, out = self.in_process()
         want = "failed: lawdelta: zzz/unlisted.txt changed under a listed prefix but matches no entry"

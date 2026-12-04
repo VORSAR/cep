@@ -1,17 +1,14 @@
-"""The instrument pin over fixtures (S1.1c-2 design §4.2, §5 lane D): each of the pin's six tests is red on its
-planted fixture and green on the correct one.
+"""The instrument pin over fixtures: each of the pin's checks is red on its planted fixture and green on the correct
+one.
 
 The fixtures under gate/runner/testdata/teeth/ are a small manifest with `instruments` (three row instruments for
 the registry fixture's three rows, the unit row exempt through teeth.json, and one Go-test instrument), the registry
 fixture (three real rows), the teeth list, and world.json: the tracked files and what python_cases / go_cases count
-per proof file. Each plant edits one fact of the correct fixture. The pin over the real files is lane D's to add once
-gate/law.json holds `instruments` (§4.2: counts are measured, never hard-coded).
+per proof file. Each plant edits one fact of the correct fixture. RealTree runs the pin over the real files.
 
-design ambiguity: §4.2 says the pin test does the I/O and teeth.py is pure, but names no pure entry point for the six
-checks; these tests call `teeth.pin(manifest, rows, tracked, counted, teeth_targets) -> list[str]`, `counted` mapping
-a proof path to the (cases, faults) pair python_cases or go_cases returns, `teeth_targets` the targets of
-tools/allowlists/teeth.json.
-design ambiguity: the pin's fault texts are not written in the design; each red asserts a fault naming the planted
+The pin test does the I/O and teeth.py is pure: these tests call `teeth.pin(manifest, rows, tracked, counted,
+teeth_targets) -> list[str]`, `counted` mapping a proof path to the (cases, faults) pair python_cases or go_cases
+returns, `teeth_targets` the targets of tools/allowlists/teeth.json. Each red asserts a fault naming the planted
 instrument or row id.
 """
 
@@ -140,7 +137,7 @@ class Pin(unittest.TestCase):
         self.teeth = frozenset()
         self.assertNames("unit")
 
-    # 7. a row instrument's Python proofs hold a red case on its own row (BK-S7, S1.1c-2's fix round)
+    # 7. a row instrument's Python proofs hold a red case on its own row
     def test_an_instrument_borrowing_another_rows_driver_is_red(self):
         self.instrument("docsync")["proofs"] = copy.deepcopy(self.instrument("lawdelta")["proofs"])
         self.assertEqual(self.pin(), ["teeth: instrument docsync: no Python proof holds a red case on row docsync"])
@@ -155,8 +152,8 @@ class Pin(unittest.TestCase):
 
 
 class UnnamedDrivers(unittest.TestCase):
-    """CA-S1: the drivers no instrument names (the four test_parity_* today) are found, so the real-tree pin can hold
-    them to the strength rule too."""
+    """The drivers no instrument names (the test_parity_* drivers) are found, so the real-tree pin can hold them to the
+    strength rule too."""
 
     def test_a_tracked_driver_no_instrument_names(self):
         manifest = law.load_manifest(json.dumps(read("law.json")))
@@ -186,7 +183,7 @@ def module_file(name: str) -> str | None:
 def imported(rel: str) -> set[str]:
     """The repository files one module imports by name (every import statement, at any depth). `from P import n`
     is P.n when that is a module, else P's own file; a parent package's __init__.py is included only when the
-    package itself is named (S1.1c-5 design §2.5's rule, "__init__.py files included where imported")."""
+    package itself is named ("__init__.py files included where imported")."""
     with open(os.path.join(REPO, rel), "rb") as f:
         tree = ast.parse(f.read(), rel)
     package = rel.removesuffix(".py").replace("/", ".").removesuffix(".__init__")
@@ -218,9 +215,8 @@ def closure(root: str) -> set[str]:
 
 
 class CodeClosure(unittest.TestCase):
-    """S1.1c-5 design §2.5 (DA-S5, DQ-L3), §8 row L.1: a row instrument's Python `code` is its row module plus the
-    transitive closure of its `gate.*` imports, compared both ways. Held for every instrument whose row runs a Python
-    module (owner, S1.1c-7 Q10, survey G2-24).
+    """A row instrument's Python `code` is its row module plus the transitive closure of its `gate.*` imports, compared
+    both ways. Held for every instrument whose row runs a Python module.
 
     Who is judged: every instrument NOT_JUDGED does not name. A judged instrument is keyed by its row, its row's
     command in gate/registry.json names a .py module, and the .py files of its `code` are that module's closure. So an
@@ -235,8 +231,8 @@ class CodeClosure(unittest.TestCase):
     or Go files; the closure follows imports written by name, from the first .py argument of the row's command; two
     instruments for one row are teeth.pin's to refuse (RealTree below), not this test's."""
 
-    # The instruments the import rule cannot judge, each named by id under its kind and the kind's reason (survey
-    # G2-24: list the known gaps by name).
+    # The instruments the import rule cannot judge, each named by id under its kind and the kind's reason, so the
+    # known gaps are listed by name.
     NOT_JUDGED = {
         "go_test": (
             "a Go-test instrument, keyed by its go_test under another row: its code is Go test files and their data",
@@ -262,7 +258,7 @@ class CodeClosure(unittest.TestCase):
             instruments = json.load(f)["instruments"]
         with open(os.path.join(REPO, "gate", "registry.json"), encoding="utf-8") as f:
             commands = {row["id"]: row["command"] for row in json.load(f)["rows"]}
-        with self.subTest("the smells instrument is staged"):  # §8 counts: the smells instrument is new
+        with self.subTest("the smells instrument is staged"):
             self.assertIn("smells", [i["id"] for i in instruments])
         listed = [(id, kind) for kind, (_, ids) in self.NOT_JUDGED.items() for id in ids]
         named = dict(listed)
@@ -298,9 +294,9 @@ class CodeClosure(unittest.TestCase):
 
 
 class RealTree(unittest.TestCase):
-    """The pin over the real files (design §4.2; the coordinator, once gate/law.json's instruments were written from
-    lane D1's measurement and lane D2's -cases): every registry row pinned, every proof counted, every case asserting a
-    verdict. A deleted proof case, a demoted row or a lowered min_wants is red here at T2."""
+    """The pin over the real files: every registry row pinned, every proof counted, every case asserting a verdict;
+    gate/law.json's counts are measured, never hard-coded. A deleted proof case, a demoted row or a lowered min_wants
+    is red here at T2."""
 
     def test_the_real_tree_holds_its_teeth(self):
         repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -336,7 +332,7 @@ class RealTree(unittest.TestCase):
                         red_rows[proof.path] = teeth.red_rows(f.read())
         self.assertEqual(teeth.pin(manifest, rows, tracked, counted, targets, red_rows_by_proof=red_rows), [])
         self.assertGreaterEqual(len(manifest.instruments), len(rows))
-        # CA-S1: every tracked driver no instrument names is held to the same strength rule.
+        # every tracked driver no instrument names is held to the same strength rule.
         unnamed = teeth.unnamed_drivers(manifest, tracked)
         self.assertTrue(
             unnamed, "no unnamed driver: the parity drivers are expected here until an instrument names them"

@@ -1,5 +1,4 @@
-"""S1.1c-4 second break-it (QA): the vulns row's copy under a hostile zip. Each test is red on the code it was written
-against, for the reason its comment states; never the network."""
+"""The vulns row's copy under a hostile zip, built in memory; never the network."""
 
 import io
 import json
@@ -30,11 +29,11 @@ def bomb() -> bytes:
 
 class BreakIt2(unittest.TestCase):
     def test_bk2_3_the_entries_read_never_hold_every_member_in_memory_at_once(self):
-        # Red today: rows/vulns.py VulndbCopy.read caches every member's decompressed bytes for the whole scan
-        # (VulndbCopy.cache), and nothing bounds their sum: MEMBER_CAP bounds one member, FETCH_CAP the compressed zip.
-        # Deflate packs 4 MiB of whitespace into about 4 KiB, so a 64 MiB zip can list some 16,000 such entries, tens of
-        # GiB held at once, and the row dies by the kernel's OOM kill with no named line. Here 24 entries: the peak is
-        # the sum (about 96 MiB), not one member.
+        # vulns.entries_of reads members one at a time: a zip of members each at vulndb.MEMBER_CAP never sits in
+        # memory at once. MEMBER_CAP bounds one member and FETCH_CAP the compressed zip, but nothing bounds their sum:
+        # deflate packs 4 MiB of whitespace into about 4 KiB, so a 64 MiB zip can list some 16,000 such entries, tens
+        # of GiB if held at once, and the row would die by the kernel's OOM kill with no named line. Here 24 entries:
+        # the peak stays under four members, far below their sum (about 96 MiB).
         data = bomb()
         self.assertLess(len(data), 1 << 20)
         copy = vulns.VulndbCopy("/nonexistent", zip=zipfile.ZipFile(io.BytesIO(data)))

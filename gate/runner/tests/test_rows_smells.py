@@ -1,14 +1,11 @@
-"""The smells row (S1.1c-5 design note §2.3, §2.4, §2.7, §3.1; §8 rows 1.7-1.12, 1.14, 1.15, 3.5, 3.6).
+"""The smells row.
 
 The row runs as the runner runs it: a child process of the pinned interpreter, cwd the world's repository, its
 `git`, `go` and `golangci-lint` found on PATH. Here those three are one fake (FAKE, a Python script) that logs its
 argv, cwd and Go environment to a JSON-lines file and answers from the world's scenario: `git ls-files` the tracked
 lists, `go list -e -json ./...` the platform's packages, `golangci-lint run` the platform's report, stderr and exit.
-Every expected line is §2.3's text, written by hand.
-
-design ambiguity: §2.3 does not say how the row finds its tools; these tests assume PATH (as every row does) and
-`git ls-files` for both tracked lists (§2.4). §2.3 step 6 does not give the format of "<sorted>": the tests check the
-line's start and its two halves only.
+Every expected line is written by hand. The row finds its tools on PATH, as every row does, and reads both tracked
+lists with `git ls-files`. A line holding a sorted list is checked by its start and its two halves only.
 
 This module holds the world every part runs in (World, the fake tools, the report builders) and the tests of the run
 itself: the lint's exit and report, its health, its environment, a staged run and the pinned command line. The
@@ -127,7 +124,7 @@ class World(unittest.TestCase):
         for d in (self.repo, self.bin, self.row_dir, os.path.join(self.repo, "tools", "allowlists")):
             os.makedirs(d, exist_ok=True)
         with open(os.path.join(self.repo, golangci.CONFIG), "w", encoding="utf-8") as f:
-            f.write(DESIGN_TOML)  # the design's §2.1 document, never the committed file under test
+            f.write(DESIGN_TOML)  # the pinned document DESIGN_TOML, never the committed file under test
         for tool in ("git", "go", "golangci-lint"):
             path = os.path.join(self.bin, tool)
             with open(path, "w", encoding="utf-8") as f:
@@ -355,7 +352,7 @@ class Staged(World):
 
 
 class Lock(World):
-    """Owner, during S1.1c-5's W1: the row runs golangci-lint with --allow-parallel-runners."""
+    """The row runs golangci-lint with --allow-parallel-runners."""
 
     def test_the_lint_argv_is_pinned(self):
         _, _, calls = self.run_row()

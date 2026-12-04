@@ -1,7 +1,4 @@
-"""S1.1c-4 break-it (QA with the-fool, step 7): the vulns row on hostile copies and edge build lists.
-
-Each case is red on the build at 1b06251 for the reason in its comment; the fix makes it green.
-"""
+"""The vulns row on hostile copies and edge build lists."""
 
 import hashlib
 import io
@@ -35,7 +32,7 @@ def osv(entry_id: str, module: str, fixed: str, **extra: object) -> dict:
 
 
 def db_members(*entries: dict, modified: str = MODIFIED) -> dict[str, object]:
-    """A database whose index files agree with `entries` (design §2.4)."""
+    """A database whose index files agree with `entries`."""
     by_module: dict[str, list[dict]] = {}
     for e in entries:
         for block in e["affected"]:
@@ -86,10 +83,10 @@ class BreakIt(support.GateTest):
             )
 
     def test_bk_1_a_member_whose_crc_fails_is_a_named_fault_not_a_crash(self):
-        # Red today: Copy.read catches only KeyError, so a member whose bytes fail the zip's CRC (a bit flipped in
-        # transit, or on disk before the stamp was written; make vulndb's validation reads only index/db.json)
-        # raises zipfile.BadZipFile out of check_db, open_copy and scan: the row dies with a traceback instead of
-        # the design's "every fault one line" (design §2.5; `vulns: ... is not a zip: run make vulndb`).
+        # A member whose CRC fails is a named fault, never a crash. Its bytes fail the zip's CRC (a bit flipped in
+        # transit, or on disk before the stamp was written; make vulndb's validation reads only index/db.json), and
+        # zipfile.BadZipFile out of check_db, open_copy or scan would end the row with a traceback instead of one
+        # line per fault.
         dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
         members = db_members(osv("GO-2099-0200", "example.com/dep", "1.0.1"))
         body = bytearray(zip_of(members, zipfile.ZIP_STORED))
@@ -105,11 +102,10 @@ class BreakIt(support.GateTest):
         self.assertTrue(faults, "a corrupt member must be a named fault")
 
     def test_bk_2_a_replacement_that_is_also_in_the_build_list_is_still_scanned(self):
-        # Red today: _module_map keys the scan by path, so `example.com/a => example.com/z v1.0.0` beside
+        # A replaced module also in the build list is still scanned: `example.com/a => example.com/z v1.0.0` beside
         # example.com/z v1.5.0 in the same build list (go accepts it: checkMultiplePaths keys by path AND version,
-        # cmd/go/internal/modload/load.go:2036) keeps only one version of example.com/z. Sorted by path, a's
-        # replacement is written first and z's own version overwrites it: z v1.0.0, which is built and vulnerable
-        # (fixed in 1.5.0), is never matched and the row is green.
+        # cmd/go/internal/modload/load.go:2036) holds two versions of example.com/z. A scan keyed by path alone would
+        # keep one, and z v1.0.0, which is built and vulnerable (fixed in 1.5.0), would never be matched.
         a = gomods.Module("example.com/a", "v1.0.0", "", "example.com/z", "v1.0.0", True)
         z = gomods.Module("example.com/z", "v1.5.0", "", "", "", True)
         self.install(zip_of(db_members(osv("GO-2099-0201", "example.com/z", "1.5.0"))))
@@ -117,10 +113,10 @@ class BreakIt(support.GateTest):
         self.assertIn("vulns: GO-2099-0201 example.com/z v1.0.0: fixed in 1.5.0", faults)
 
     def test_bk_3_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip(self):
-        # Red today: findings skips any entry whose `withdrawn` is truthy, so `"withdrawn": true` (or "no", or 1)
-        # silently drops an entry that affects a built module: no finding, no fault, green. OSV's withdrawn is an
-        # RFC 3339 time; x/vuln decodes it into a *time.Time and refuses anything else. The rule says an entry it
-        # cannot judge is a named fault, never a skip (review DA-S1).
+        # A withdrawn value that is not a time is a fault, not a skip: `"withdrawn": true` (or "no", or 1) on an
+        # entry that affects a built module must not drop it silently. OSV's withdrawn is an RFC 3339 time; x/vuln
+        # decodes it into a *time.Time and refuses anything else. An entry the row cannot judge is a named fault,
+        # never a skip.
         dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
         self.install(zip_of(db_members(osv("GO-2099-0202", "example.com/dep", "1.0.1", withdrawn=True))))
         faults, _ = self.scan(loaded(dep))
@@ -129,10 +125,10 @@ class BreakIt(support.GateTest):
         )
 
     def test_bk_4_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset(self):
-        # Red today: _stamp_faults takes fetched.date() in the stamp's own offset, not in UTC. Fetched
-        # 2026-11-06T01:00:00+05:00 is 2026-11-05T20:00Z, 8 UTC calendar days before NOW (2026-11-13), more than
-        # COPY_MAX_DAYS; the row reads 2026-11-06 (7 days) and stays green. Design §2.4: "(UTC calendar days)".
-        # The stamp's grammar accepts any offset (_RFC3339), so the age must be judged after astimezone(UTC).
+        # The copy's age counts UTC calendar days for a stamp with an offset. Fetched 2026-11-06T01:00:00+05:00 is
+        # 2026-11-05T20:00Z, 8 UTC calendar days before NOW (2026-11-13), more than COPY_MAX_DAYS; the stamp's own
+        # date, 2026-11-06, would give 7 days and a green row. The stamp's grammar accepts any offset (_RFC3339), so
+        # the age is judged after astimezone(UTC).
         dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
         body = zip_of(db_members(osv("GO-2099-0203", "example.com/other", "1.0.1"), modified="2026-11-04T00:00:00Z"))
         self.install(body, "2026-11-06T01:00:00+05:00")

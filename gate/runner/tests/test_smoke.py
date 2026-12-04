@@ -1,4 +1,4 @@
-"""The one real-clock test (design note §9, QA DQ28): the cap is small only on the row expected to time out."""
+"""The one real-clock test: the cap is small only on the row expected to time out."""
 
 from gate.runner import clock
 from gate.runner.tests import support

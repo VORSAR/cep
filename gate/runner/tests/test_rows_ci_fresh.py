@@ -1,4 +1,4 @@
-"""The `ci-fresh` row (gate design §12.6–12.7): the tracked workflow is exactly what the registry generates."""
+"""The `ci-fresh` row: the tracked workflow is exactly what the registry generates."""
 
 import os
 import sys
@@ -10,7 +10,7 @@ from gate.runner.tests import support
 ROWS = os.path.join(support.GATE, "runner", "rows")
 WORKFLOW = ".github/workflows/gate.yml"
 NIGHTLY = ".github/workflows/nightly.yml"
-CANARY = ".github/workflows/canary.yml"  # rendered beside the gate (S1.1c-4 design §4.7)
+CANARY = ".github/workflows/canary.yml"  # rendered beside the gate
 
 
 class CiFresh(support.GateTest):
@@ -42,7 +42,6 @@ class CiFresh(support.GateTest):
         )
 
     def test_a_hand_edit_fails_naming_the_regenerate_command(self):
-        # Plan check N6.
         path = os.path.join(self.repo, WORKFLOW)
         with open(path, "a", encoding="utf-8") as f:
             f.write("# edited\n")

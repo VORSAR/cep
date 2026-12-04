@@ -1,11 +1,10 @@
-"""The deps row's two S1.1c-4 lines (design note §3.1, §3.2; reviews DA-S4, DA-S5, DQ-B1, DQ-S1, DQ-S3; owner
-2026-11-13, the design's decision 3): the tidy line, read from `go mod tidy -diff` as sets per file, and the T4
+"""The deps row's tidy and `go.sum` lines: the tidy line, read from `go mod tidy -diff` as sets per file, and the T4
 `go.sum` line, from `git diff --name-only HEAD`.
 
 The tidy tests fake `gomods.run_status` (its exit code and stdout returned, its stderr file written, as the real
-one keeps them; review CA-L3); the `go.sum` tests run the real git in the test's own repository. Every expected text
-is written from the design note by hand; ROOT_DIFF is the real root's `go mod tidy -diff` output, captured once
-(pinned go1.27.4, GOPROXY=off, GOFLAGS=-mod=readonly, 2026-11-13 at 16f5bd3).
+one keeps them); the `go.sum` tests run the real git in the test's own repository. Every expected text is written
+by hand; ROOT_DIFF is the real root's `go mod tidy -diff` output, captured once (pinned go1.27.4, GOPROXY=off,
+GOFLAGS=-mod=readonly, at commit 16f5bd3).
 """
 
 import os
@@ -59,7 +58,7 @@ ROOT_DIFF = "\n".join(
         "",
     )
 )
-# QA's measured stderr of `go mod tidy -diff` offline in an empty module cache (design note §0.3).
+# The measured stderr of `go mod tidy -diff` offline in an empty module cache.
 OFFLINE_STDERR = (
     "go: downloading golang.org/x/exp v0.0.0-20261106192419-47ce03d25ef0\n"
     "go: golang.org/x/exp/cmd/apidiff: module lookup disabled by GOPROXY=off\n"
@@ -94,8 +93,8 @@ class FakeRun:
         return stdout
 
     def status(self, row_dir, env, cwd, name, argv, *, ok=(0,)):
-        """gomods.run_status: go's exit code for `go mod tidy -diff` (1 when it prints a diff, review DA-S4; 1 for
-        the offline failure QA measured, design note §0.3; else 0) and the stdout (review CA-L3)."""
+        """gomods.run_status: go's exit code for `go mod tidy -diff` (1 when it prints a diff; 1 for the measured
+        offline failure; else 0) and the stdout."""
         stdout = self(row_dir, env, cwd, name, argv, ok=ok)
         stderr = self.outputs[cwd][1]
         return (1 if "diff current/" in stdout or LOOKUP in stderr else 0), stdout

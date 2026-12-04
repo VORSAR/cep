@@ -1,10 +1,9 @@
-"""gate/runner/suppressions.py (S1.1c-2 design §2.3, §2.7, §2.8; measured tables §0.2, §0.3) and its row (§2.4).
+"""gate/runner/suppressions.py and its row.
 
-`go_comments` has one case per scanner state. §0.3's golangci-lint table and §0.2's ruff table are held here as data
+`go_comments` has one case per scanner state. The golangci-lint and ruff tables of measured forms are held here as data
 and every form's classification is asserted, so a recogniser that drifts from what the pinned tools do is red. Every
-Go-directive and Python-marker text of §2.8 is asserted verbatim. The policy's two examples (§2.7) are checked with
-§2.7's context and the linter injected as enabled; they are fixtures here until the coordinator writes them into
-DEVELOPMENT.md when lane A lands, after which this test should read DEVELOPMENT.md's fenced examples instead.
+Go-directive and Python-marker fault text is asserted verbatim. The policy's two examples are read from DEVELOPMENT.md's
+suppression policy and checked with their context and the linter injected as enabled.
 """
 
 import contextlib
@@ -33,7 +32,7 @@ META = (
     'PERMANENT reason="fixture generator; output is never security-relevant" ref=docs/sprints/decisions.md#title'
     " sprint=S1.1c-2"
 )
-# S1.1c-5 design §4.2: the non-canonical spellings' text names lower case and one list too.
+# The non-canonical spellings' text names lower case and one list too.
 WRITE = re.compile(
     r"^p\.go:(\d+): write //nolint:(<linter>|\S*) exactly \(two slashes, no space, lower case, one list\)$"
 )
@@ -45,8 +44,8 @@ NOQA = "ruff runs --ignore-noqa: this comment waives nothing; remove it"
 SPELLING = "ruff honours this spelling too; write # fmt: skip  # <reason>"
 
 
-# §2.7's examples, read from DEVELOPMENT.md's suppression policy itself, so the policy and the checker cannot drift
-# (DQ-S6, DA-S14): every line of the policy's ```go fence that starts //nolint.
+# The policy's examples, read from DEVELOPMENT.md's suppression policy itself, so the policy and the checker cannot
+# drift: every line of the policy's ```go fence that starts //nolint.
 def policy_examples() -> list[str]:
     with open(os.path.join(support.REPO, "docs", "development", "DEVELOPMENT.md"), encoding="utf-8") as f:
         text = f.read()
@@ -55,7 +54,7 @@ def policy_examples() -> list[str]:
     return [line for line in fence.splitlines() if line.startswith("//nolint")]
 
 
-# §0.3, as data: (comment as written, golangci honours it, canonical).
+# golangci-lint's measured forms, as data: (comment as written, golangci honours it, canonical).
 GOLANGCI = (
     (f"//nolint:errcheck // {META}", True, True),
     (f"// nolint:errcheck // {META}", True, False),
@@ -70,7 +69,7 @@ GOLANGCI = (
 )
 BLOCKS = ("/* nolint:errcheck */", "/*nolint:errcheck*/")
 
-# §0.2, as data: (comment on the line, the faults' texts in any order; () is a valid marker).
+# ruff's measured forms, as data: (comment on the line, the faults' texts in any order; () is a valid marker).
 REASON = "a reason that is long enough"
 RUFF = (
     (f"# fmt: skip  # {REASON}", ()),
@@ -81,8 +80,7 @@ RUFF = (
     ("# fmt:skip", (NO_REASON,)),
     ("# fmt: skip -- because of a long reason", (RUFF_IGNORES,)),
     ("# fmt: skip; because of a long reason", (RUFF_IGNORES,)),
-    # design ambiguity: §2.3 lists "case variants (FMT: SKIP)" between two texts; ruff ignores them (§0.2), so they
-    # take "ruff ignores this form".
+    # ruff ignores case variants (FMT: SKIP), so they take "ruff ignores this form".
     (f"# FMT: SKIP  # {REASON}", (RUFF_IGNORES,)),
     ("# fmt: off", (ON_STATEMENT,)),
     ("# fmt: on", (ON_STATEMENT,)),
@@ -93,14 +91,13 @@ RUFF = (
     ("# ruff: isort: skip_file", (ON_STATEMENT,)),
     ("# noqa", (NOQA,)),
     ("# noqa: E402", (NOQA,)),
-    # design ambiguity: a noqa segment is both a fault of its own and "not a reason", so the skip beside it is the
+    # A noqa segment is both a fault of its own and "not a reason", so the skip beside it is the
     # missing-reason fault too.
     ("# noqa # fmt: skip", (NOQA, NO_REASON)),
-    # BK-B1 (S1.1c-2's fix round), measured with the pinned ruff 0.17.3 (`ruff format --isolated`, stdin; the
-    # statement's layout kept or not): ruff strips the "#", trims the whitespace, and reads `fmt:` + any run of
-    # spaces, tabs or form feeds + `skip`/`off`/`on` (`yapf:` likewise + `disable`/`enable`). Each spelling below
-    # keeps the layout (`fmt: on`/`yapf: enable` close a region), so each is red; the two skips design §2.3 accepts
-    # (one space, or none) stay accepted.
+    # Measured with ruff 0.17.3 (`ruff format --isolated`, stdin; the statement's layout kept or not): ruff strips the
+    # "#", trims the whitespace, and reads `fmt:` + any run of spaces, tabs or form feeds + `skip`/`off`/`on` (`yapf:`
+    # likewise + `disable`/`enable`). Each spelling below keeps the layout (`fmt: on`/`yapf: enable` close a region), so
+    # each is red; the two skips the policy accepts (one space, or none) stay accepted.
     (f"# fmt:  skip  # {REASON}", (SPELLING,)),
     (f"# fmt:\tskip  # {REASON}", (SPELLING,)),
     (f"#  fmt:   skip  # {REASON}", (SPELLING,)),
@@ -118,8 +115,8 @@ RUFF = (
     ("# yapf:  enable", (ON_STATEMENT,)),
 )
 
-# W1-F3: the waivers the pinned tools honour, valid or not, each read as one exemption (the LAW Δ count); measured
-# with the pinned ruff 0.17.3: the skip and region forms above by `ruff format`, the isort forms by `ruff check
+# The waivers the pinned tools honour, valid or not, each read as one exemption (the LAW Δ count); measured with
+# ruff 0.17.3: the skip and region forms above by `ruff format`, the isort forms by `ruff check
 # --select I --ignore-noqa` (`isort: skip_file`, `ruff: isort: skip_file`, `isort: off` at the head of a file and a
 # trailing `isort: skip` waive I001; `isort: split` and `isort: on` waive nothing). (comment, waivers read)
 HONOURED = (
@@ -226,7 +223,7 @@ class GoDirectives(unittest.TestCase):
                     self.assertEqual(len(directives), 1)
                     self.assertEqual((directives[0].path, directives[0].line), ("p.go", 3))
                 else:
-                    # design ambiguity: "<linter>" in the text may be written literally or as the linter named.
+                    # "<linter>" in the text may be written literally or as the linter named.
                     self.assertEqual(len(faults), 1, faults)
                     self.assertRegex(faults[0], WRITE)
                     self.assertEqual(WRITE.match(faults[0]).group(1), "3")
@@ -284,7 +281,7 @@ class GoDirectives(unittest.TestCase):
         self.assertRegex(faults[0], WRITE)
 
     def test_missing_metadata(self):
-        # design ambiguity: a canonical //nolint:<l> with no " // " metadata takes the metadata text, not "write".
+        # A canonical //nolint:<l> with no " // " metadata takes the metadata text, not "write".
         self.assertFault("//nolint:errcheck", METADATA)
 
     def test_unterminated_quote(self):
@@ -307,7 +304,7 @@ class Check(unittest.TestCase):
         return directives
 
     def test_a_linter_outside_the_enabled_set_is_named(self):
-        # S1.1c-5 design §4.2: the enabled set is the config's, passed in; ENABLED is gone (Enabled below).
+        # The enabled set is the config's, passed in (Enabled below).
         got = suppressions.check(self.directives(f"//nolint:errcheck // {META}"), fixture_ctx(), frozenset())
         self.assertEqual(got, ["p.go:3: //nolint:errcheck: errcheck is not enabled in .golangci.toml"])
 
@@ -340,8 +337,9 @@ class Check(unittest.TestCase):
         self.assertEqual(suppressions.check(directives, t4, frozenset({"errcheck"})), ["p.go:3: expired 2026-11-11"])
 
     def test_the_policys_examples_are_valid(self):
-        # §2.7: EntryContext(today=2026-11-12, tier="T2", order=<fixture>, current=S1.1c-2, issues={"S3.3-2-1"}), the
-        # linter injected as enabled. Read from DEVELOPMENT.md (two examples today; none is a failure).
+        # The examples' context: EntryContext(today=2026-11-12, tier="T2", order=<fixture>, current=S1.1c-2,
+        # issues={"S3.3-2-1"}), the linter injected as enabled. Read from DEVELOPMENT.md: two examples, neither a
+        # failure.
         examples = policy_examples()
         self.assertEqual(len(examples), 2, examples)
         for example in examples:
@@ -384,7 +382,7 @@ class PyMarkers(unittest.TestCase):
 
 class Prefilter(unittest.TestCase):
     def test_every_recognised_form_contains_a_pattern(self):
-        # design ambiguity: a case variant (an upper-case FMT: SKIP) is recognised as red but no PREFILTER pattern
+        # A case variant (an upper-case FMT: SKIP) is recognised as red but no PREFILTER pattern
         # (git grep is case-sensitive) matches it; it never counts as an exemption, so it is left out here.
         forms = [c for c, honoured, _ in GOLANGCI if honoured] + [c for c, _ in RUFF if "FMT" not in c]
         for form in forms:
@@ -393,7 +391,7 @@ class Prefilter(unittest.TestCase):
 
 
 class EveryHonouredWaiverIsRead(unittest.TestCase):
-    """W1-F3: the readers return every waiver the pinned tools honour, valid or not, so the LAW Δ count holds a
+    """The readers return every waiver the pinned tools honour, valid or not, so the LAW Δ count holds a
     faulted one too; the fault is the reader's, and `check` adds nothing for it."""
 
     def test_the_python_waivers(self):
@@ -423,9 +421,9 @@ GENERATED_HEADER = "// Code generated by hand. DO NOT EDIT.\n"
 
 
 class GeneratedMarker(unittest.TestCase):
-    """BK-S6 (owner, 2026-11-12, S1.1c-2's review and break-it 3): the generated-code marker is Go's own rule
-    (`go/ast.IsGenerated`): a line `// Code generated <generator> DO NOT EDIT.` in a comment before the package
-    clause. It is read as an in-code exemption of kind GENERATED, line numbered; the row requires it listed."""
+    """The generated-code marker is Go's own rule (`go/ast.IsGenerated`): a line `// Code generated <generator> DO NOT
+    EDIT.` in a comment before the package clause. It is read as an in-code exemption of kind GENERATED, line numbered;
+    the row requires it listed."""
 
     def generated(self, source: str) -> list[suppressions.Directive]:
         return [d for d in suppressions.read("internal/x/x.go", source)[0] if d.kind == "GENERATED"]
@@ -462,7 +460,7 @@ class GeneratedMarker(unittest.TestCase):
 
 
 def pinned_ruff_toml() -> str:
-    """The committed ruff.toml without its per-file waivers: the whole ruff pin's green base (S1.1c-5 design §5), so
+    """The committed ruff.toml without its per-file waivers: the whole ruff pin's green base, so
     a case adds only the setting it is about."""
     with open(os.path.join(support.REPO, "ruff.toml"), encoding="utf-8") as f:
         text = f.read()
@@ -470,7 +468,8 @@ def pinned_ruff_toml() -> str:
 
 
 class RuffPinRefuses(support.GateTest):
-    """BK-B2: ruff.toml settings the pin does not read are red (the pin reads only [lint]'s per-file tables)."""
+    """ruff.toml's deny-listed keys (extend and the top-level waiver tables) keep their clearer texts on top of the
+    whole pin."""
 
     def pin(self, ruff_toml: str) -> list[str]:
         self.write("ruff.toml", ruff_toml)
@@ -553,7 +552,7 @@ KNOWN = (
 
 
 class Row(support.GateTest):
-    """The row in a world of its own: the files it reads, a files list, GATE_TIER (design §2.4)."""
+    """The row in a world of its own: the files it reads, a files list, GATE_TIER."""
 
     def world(self, purity_ref: str) -> None:
         self.track("gate/sprints.json", SPRINTS)
@@ -561,7 +560,7 @@ class Row(support.GateTest):
         self.track("gate/known-issues.json", KNOWN)
         self.track("ruff.toml", pinned_ruff_toml())
         with open(os.path.join(support.REPO, ".golangci.toml"), encoding="utf-8") as f:
-            self.track(".golangci.toml", f.read())  # the enabled set is the config's (S1.1c-5 design §4.2)
+            self.track(".golangci.toml", f.read())  # the enabled set is the config's
         self.track("docs/sprints/decisions.md", "# Title\n")
         self.write("docs/architecture/adr/untracked.md", "# Title\n")
         entry = (
@@ -590,7 +589,7 @@ class Row(support.GateTest):
         self.assertEqual(code, 0, out)
 
     def test_an_untracked_doc_never_satisfies_a_ref(self):
-        # DA-L5: `read` gives None for a file git does not track, though it is on the disk.
+        # `read` gives None for a file git does not track, though it is on the disk.
         self.world("docs/architecture/adr/untracked.md#title")
         code, out = self.run_row(["tools/allowlists/purity.json"])
         self.assertEqual(code, 1, out)
@@ -619,7 +618,7 @@ class Row(support.GateTest):
             out,
         )
 
-    # BK-S6: a generated file is listed by path in tools/allowlists/generated.json (rule `generated`).
+    # A generated file is listed by path in tools/allowlists/generated.json (rule `generated`).
 
     def generated_list(self, *targets: str) -> None:
         entries = ", ".join(
@@ -667,9 +666,9 @@ class Row(support.GateTest):
         self.assertIn("tools/allowlists/generated.json: internal/x/gone.go: does not exist (a stale target)", out)
 
 
-# S1.1c-5 design §4, §8 2.1-2.7: only //nolint waives. The census (gate/runner/testdata/directives.json, design §4.1)
-# is the data: every comment directive a linter golangci-lint v2.15.0 runs (or gosec, refused anyway, decision 7)
-# honours, with its source reference and its confirmation by the pinned binary.
+# Only //nolint waives. The census (gate/runner/testdata/directives.json) is the data: every comment directive a linter
+# golangci-lint v2.15.0 runs (or gosec, refused anyway) honours, with its source reference and its confirmation by the
+# pinned binary.
 CENSUS = os.path.join(support.REPO, "gate", "runner", "testdata", "directives.json")
 FOREIGN_FAULT = "{where}: {linter} honours this form; the only waiver is //nolint:{linter} // PERMANENT|TEMP …"
 LINE_FAULT = "{where}: a //line directive moves findings between files; not allowed"
@@ -680,7 +679,7 @@ STANDALONE = (
 EXACTLY = re.compile(
     r"^p\.go:3: write //nolint:(<linter>|\S*) exactly \(two slashes, no space, lower case, one list\)$"
 )
-# The policy's example the twins use (design §4.2), verbatim.
+# The policy's lll example, re-tagged sprint=S1.1c-5.
 ACCEPTED_LLL = (
     '//nolint:lll // PERMANENT reason="a URL that cannot wrap" ref=docs/architecture/adr/'
     "ADR-0015-build-enforcement-hostile-gate.md#2-architecture-constraints-as-analyzers-with-teeth-reference-a-in-go"
@@ -710,7 +709,7 @@ def placed(form: str, placement: str) -> tuple[str, int]:
 
 class Census(unittest.TestCase):
     def test_every_enabled_linter_has_a_row(self):
-        # Design §4.1 step 3: at least one row per enabled linter, "none in source" included.
+        # At least one row per enabled linter, "none in source" included.
         from gate.runner import golangci  # as the two later tests in this file import it
 
         linters = set(golangci.LINTERS)
@@ -822,7 +821,7 @@ class Nolint(unittest.TestCase):
         self.assertRefusedWith(f"//nolint:typecheck // {META}", "typecheck cannot be waived")
 
     def test_a_nolint_variant_golangci_honours_is_refused(self):
-        # M-9's seven honoured spellings (re-confirmed in the census); the first six with full metadata, so the
+        # The seven spellings golangci-lint honours (confirmed in the census); the first six with full metadata, so the
         # spelling is the only fault; the seventh is canonical and red through the metadata rule alone.
         for spelling in (
             "// nolint:lll",
@@ -841,8 +840,8 @@ class Nolint(unittest.TestCase):
             self.assertEqual(faults, [f"p.go:3: {METADATA}"])
 
     def test_an_accepted_lll_waiver_passes(self):
-        # Red until the row's enabled set is the config's (design §4.2): today ENABLED is empty and lll "not enabled".
-        from gate.runner import golangci  # lane A's reader
+        # The enabled set is the config's, which enables lll, so the accepted waiver passes.
+        from gate.runner import golangci
 
         with open(os.path.join(support.REPO, ".golangci.toml"), encoding="utf-8") as f:
             enabled = golangci.enabled(golangci.load(f.read()))
@@ -853,7 +852,7 @@ class Nolint(unittest.TestCase):
 
 class Enabled(unittest.TestCase):
     def test_enabled_equals_the_config_both_ways(self):
-        from gate.runner import golangci  # lane A's reader
+        from gate.runner import golangci
 
         with open(os.path.join(support.REPO, ".golangci.toml"), encoding="utf-8") as f:
             enabled = golangci.enabled(golangci.load(f.read()))

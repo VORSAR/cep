@@ -1,17 +1,15 @@
-"""docsync (a) (S1.1c-2 design §4.1, §0.7, §5 lane D): every Go package `go list` reports is listed in ARCHITECTURE
-§3's tree.
+"""docsync (a): every Go package `go list` reports is listed in ARCHITECTURE §3's tree.
 
 `gate/runner/docsync.py` is pure: `tree(md)` is the first fence after the `## 3.` heading (read through
 `anchors.prose`), `listed(lines)` the first column's directories (text before two spaces, split on ", "; `x/` -> `x`;
-a .go file names its directory, `cep.go` -> `.`, any other file nothing (BK-L1); a placeholder path such as `io/*`
+a .go file names its directory, `cep.go` -> `.`, any other file nothing; a placeholder path such as `io/*`
 is ignored), `missing(packages, listed)` the packages not listed, sorted. The row runs `go list -e -f '{{.Dir}}'
 ./...` with `GOFLAGS=-mod=readonly` and `GOPROXY=off`, reads its exit code and ignores its stderr (offline, `go:
-downloading ...` lands there, §0.7).
+downloading ...` lands there).
 
-design ambiguity: whether a package under a listed directory (internal/runtime/sub under internal/runtime/) is listed;
-read here as not (an exact directory, the §3 tree names packages one per line).
-design ambiguity: a `## 3.` heading whose section holds no fence, the first fence sitting under `## 4.`; read here as
-the ValueError ("the first fence after the heading" taken within §3).
+A package under a listed directory (internal/runtime/sub under internal/runtime/) is not listed: the §3 tree names
+packages one per line, each an exact directory. A `## 3.` heading whose section holds no fence, the first fence
+sitting under `## 4.`, is the ValueError: "the first fence after the heading" is taken within §3.
 """
 
 import json
@@ -102,7 +100,7 @@ class Listed(unittest.TestCase):
         self.assertEqual(docsync.listed(["io/*                    connectors"]), set())
 
     def test_only_a_go_file_names_its_directory(self):
-        # BK-L1 (S1.1c-2's fix round): a data file (rules.json, deps-allowlist.json, tools.json) names no package.
+        # A data file (rules.json, deps-allowlist.json, tools.json) names no package.
         lines = [
             "cep.go                         the API",
             "internal/x/x.go                a file of internal/x",

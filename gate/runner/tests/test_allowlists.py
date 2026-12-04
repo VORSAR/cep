@@ -1,8 +1,8 @@
-"""gate/runner/allowlists.py (S1.1c-2 design §2.2, §2.8): the list loader and the one set of field validators.
+"""gate/runner/allowlists.py: the list loader and the one set of field validators.
 
-Every text of §2.8's `load` and `fields` rows is asserted verbatim. The context is built from fixtures here — a small
+Every fault text of `load` and `fields` is asserted verbatim. The context is built from fixtures here — a small
 sprint order, a fixed day, a tier, a set of issue ids and a fake `resolve` — and never from gate/current-sprint,
-gate/sprints.json, gate/known-issues.json or the clock (design §2.2, DQ-S9).
+gate/sprints.json, gate/known-issues.json or the clock, so each case owns its world.
 """
 
 import json
@@ -92,8 +92,7 @@ class Load(unittest.TestCase):
         self.assertEqual(str(caught.exception), want)
 
     def test_rules(self):
-        # "vulns": S1.1c-4 (owner, 2026-11-13, S1.1c-4's design, after the reviews); "smells": S1.1c-5 (design §3.1,
-        # PA-S13: the rule lands with tools/allowlists/smells.json).
+        # "smells" is the rule of tools/allowlists/smells.json.
         self.assertEqual(
             allowlists.RULES,
             frozenset({"purity", "clock", "teeth", "ruff", "testhygiene", "generated", "fragments", "vulns", "smells"}),
@@ -134,8 +133,8 @@ class Load(unittest.TestCase):
         self.assertRefused(text, PREFIX + "duplicate key rule")
 
     def test_keys(self):
-        # design ambiguity: §2.8 writes `keys <got>, want schema, note, rule, entries` without saying how <got> is
-        # written; the test pins the frame and that every key present is named, not its separator.
+        # The fault reads `keys <got>, want schema, note, rule, entries`; the test pins the frame and that every key
+        # present is named, not the separator between the keys in <got>.
         for doc in ({"schema": 1, "note": "n", "rule": "purity"}, json.loads(list_text()) | {"extra": 1}):
             with self.subTest(keys=sorted(doc)):
                 with self.assertRaises(ValueError) as caught:
@@ -154,7 +153,7 @@ class Load(unittest.TestCase):
         self.assertRefused(list_text(note=5), PREFIX + "note is not a string")
 
     def test_rule_unknown(self):
-        # design ambiguity: <sorted RULES> is read as the sorted names joined by ", " (law.py's KINDS text).
+        # The rules are named sorted and joined by ", ", as law.py's KINDS text is.
         want = PREFIX + "rule nope is not one of " + ", ".join(sorted(allowlists.RULES))
         self.assertRefused(list_text(rule="nope"), want)
 
@@ -203,8 +202,7 @@ def smells_text(**over: object) -> str:
 
 
 class Cap(unittest.TestCase):
-    """Owner 2026-11-14, S1.1c-5's review and break-it, decision 2: each size exclusion carries the number of findings
-    it drops today, a positive integer `cap`, on rule smells only."""
+    """Each size exclusion carries the number of findings it drops, a positive integer `cap`, on rule smells only."""
 
     def assertRefused(self, text: str, want: str, name: str) -> None:
         with self.assertRaises(ValueError) as caught:
@@ -258,7 +256,7 @@ class Fields(unittest.TestCase):
         self.assertIn("PERMANENT takes no expiry or issue", fields(permanent(issue="BA9")))
 
     def test_permanent_ref_must_resolve(self):
-        # design ambiguity: a ref that does not resolve is reported with resolve's why verbatim (§2.8 resolves row).
+        # A ref that does not resolve is reported with resolve's why verbatim.
         self.assertEqual(fields(permanent(ref=BAD_REF)), [BAD_WHY])
 
     def test_temp_needs_expiry_and_issue(self):
@@ -317,7 +315,7 @@ class Faults(unittest.TestCase):
         self.assertEqual(allowlists.sprint_fault("S2.9", ctx()), "sprint S2.9 is not a row of gate/sprints.json")
 
     def test_a_sprint_that_does_not_parse_is_not_a_row(self):
-        # design ambiguity: §2.8 has no text for an unparseable sprint; "not a row" is the nearer of its two texts.
+        # An unparseable sprint gets the "not a row" text.
         self.assertEqual(allowlists.sprint_fault("next", ctx()), "sprint next is not a row of gate/sprints.json")
 
     def test_ref_fault_is_resolves_why(self):
@@ -326,8 +324,8 @@ class Faults(unittest.TestCase):
 
 
 class RefIsARecordedDecision(unittest.TestCase):
-    """CA-S3 (owner, 2026-11-12, S1.1c-2's review and break-it 2): "A PERMANENT exemption's `ref` resolves only into
-    `docs/architecture/adr/` or `docs/sprints/decisions.md`"; ref_fault is the one place both rows use."""
+    """A PERMANENT exemption's `ref` resolves only into `docs/architecture/adr/` or `docs/sprints/decisions.md`;
+    ref_fault is the one place both rows use."""
 
     WHY = "ref {} is not a recorded decision: cite docs/architecture/adr/… or docs/sprints/decisions.md#…"
 
@@ -396,9 +394,9 @@ class Expiring(unittest.TestCase):
 
 
 class LaneDPackages(unittest.TestCase):
-    """S1.1c-5 design §1, §8 3.9: lane D's four packages are cleaned for the whole set in S1.1c-5, so
-    tools/allowlists/smells.json never holds a size entry for them (G1 → T3). Green on an empty file; the mutation
-    proof (an entry planted for internal/table) is test_a_planted_entry_is_seen."""
+    """The four packages of LANE_D are clean for the whole smell set, so tools/allowlists/smells.json never holds a
+    size entry for them. Green on an empty file; the mutation proof (an entry planted for internal/table) is
+    test_a_planted_entry_is_seen."""
 
     LANE_D = ("internal/table", "internal/clock", "io/inmemory", "tools/shape")
     PATH = "tools/allowlists/smells.json"

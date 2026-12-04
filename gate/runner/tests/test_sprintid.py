@@ -1,5 +1,5 @@
-"""The sprint-id grammar, the printed order and the marker (S1.1c-1 lane D, plan check v2 section 2 S2 and
-section 6 "The grammar, the order, the marker"; sprint-plan.md section 3's grammar S<stage>[.<part>][<letter>][-<n>]).
+"""The sprint-id grammar, the printed order and the marker (sprint-plan.md's grammar
+S<stage>[.<part>][<letter>][-<n>]).
 
 Pure: strings in, values out. The order tests read gate/sprints.json and docs/sprints/sprint-plan.md as they are.
 """
@@ -72,7 +72,7 @@ class Grammar(unittest.TestCase):
                 self.assertEqual(sprintid.canonical(sprintid.parse(text)), text)
 
     def test_a_stage_with_a_part_number_and_no_part_is_valid(self):
-        # The grammar admits S3-1 (no part, a split); pinned as valid, its row S3 (section 6 grammar (3)).
+        # The grammar admits S3-1 (no part, a split); pinned as valid, its row S3.
         self.assertEqual(sprintid.parse("S3-1"), sprintid.ID(3, 0, "", 1))
         self.assertEqual(sprintid.row_of(sprintid.parse("S3-1")), "S3")
 
@@ -159,7 +159,7 @@ class ThePlanTable(unittest.TestCase):
         self.assertIn("S4.1", str(caught.exception))
 
     def test_a_tick_outside_the_id_cell_is_an_error_naming_the_line(self):
-        # Owner 2026-11-11 (the design, 6): a tick anywhere but a plan row's id cell is an error.
+        # A tick anywhere but a plan row's id cell is an error.
         text = read(PLAN)
         anchor = "| S4.1 | The pattern engine"
         self.assertEqual(text.count(anchor), 1, "the row anchor moved")
@@ -226,7 +226,7 @@ class TheOrdersFaults(unittest.TestCase):
 
 
 class ThePinHelpers(unittest.TestCase):
-    """compare_rows and first_open_mismatch on fixtures (design note section 3.5); the pins run them on the files."""
+    """compare_rows and first_open_mismatch on fixtures; the pins run them on the files."""
 
     def test_equal_tables_compare_empty(self):
         plan = [sprintid.Row("S3.3", True), sprintid.Row("S1.1c", False), sprintid.Row("S4.1", False)]
@@ -276,8 +276,7 @@ def not_first(marker: str, first: str) -> str:
 
 
 class TheMarkerRule(unittest.TestCase):
-    """first_open_mismatch's positions, the between-sprints state and its record guard (the re-cut plan check §2 G1;
-    owner 2026-11-27, the names before the pattern engine, decision 6; 2026-11-10, S1.1c's scope, decision 8)."""
+    """first_open_mismatch's positions, the between-sprints state and its record guard."""
 
     def test_a_marker_at_the_first_open_printed_part_row_matches(self):
         order = sprintid.load_order(table(("S1.1c", True), ("S1.1c-11", False), ("S4.1", False)))
@@ -302,7 +301,8 @@ class TheMarkerRule(unittest.TestCase):
                 self.assertEqual(mismatch("S4.1", order, (record,)), want)
 
     def test_a_printed_part_row_behind_an_open_umbrella_is_named(self):
-        # Green under the old row rule (row_of gave S1.1c); the umbrella must close when its parts are rows.
+        # The marker is judged at its printed part row, not at its umbrella S1.1c; the umbrella must close when its
+        # parts are rows.
         rows = (("S3.3", True), ("S1.1c", False), ("S1.1c-5", True), ("S1.1c-7", True), ("S1.1c-8", False))
         self.assertEqual(mismatch("S1.1c-7", sprintid.load_order(table(*rows))), not_first("S1.1c-7", "S1.1c"))
 

@@ -1,10 +1,11 @@
-"""Break-it of S1.1a-1's combined build (QA), QB6: equivalent spellings walk past ruff.toml's two false-green bans.
+"""ruff.toml bans every spelling that reaps any child or ignores a signal: os.wait, waitpid(-1), waitid(P_ALL), and
+SIG_IGN by its enum name.
 
-ruff.toml bans os.wait, os.wait3 and os.wait4 ("never reap children behind subprocess's back: it turns a failure
-into exit 0") and signal.SIG_IGN ("an ignored SIGCHLD reports a failed child as exit 0"). TID251 matches qualified
-names only, so os.waitpid(-1, 0) and os.waitid(os.P_ALL, ...), which reap any child exactly as os.wait does, and
-signal.Handlers.SIG_IGN, the same value as signal.SIG_IGN, pass `ruff check` under the real ruff.toml. The
-witnesses: the banned spellings are flagged in the same world, with the same flags as the ruff row.
+Reaping behind subprocess's back turns a failure into exit 0, and an ignored SIGCHLD reports a failed child as exit
+0. TID251 matches qualified names only, so os.waitpid(-1, 0) and os.waitid(os.P_ALL, ...), which reap any child
+exactly as os.wait does, and signal.Handlers.SIG_IGN, the same value as signal.SIG_IGN, each need a ban of their own.
+The witnesses: os.wait, os.wait4 and signal.SIG_IGN are flagged in the same world, with the same flags as the ruff
+row.
 """
 
 import os

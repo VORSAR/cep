@@ -1,8 +1,8 @@
-"""The smells row's config pin and report reader (S1.1c-5 design note §2.2; §8 card line 1, rows 1.1-1.6).
+"""The smells row's config pin and report reader.
 
-The expected document (DESIGN_TOML) is the design note's §2.1 text plus the owner's W2 decision 2 rule (the `_test.go`
-`[fmtprint]` exclusion), copied here by hand, never produced by the code under test. Every expected difference line is
-§2.2's format: "<name>: <path>: <got!r> ≠ pinned <want!r>", "<name>: <path>: not pinned (remove it)", "<name>: <path>:
+The expected document (DESIGN_TOML) is the pinned golangci-lint configuration, the `_test.go` `[fmtprint]` exclusion
+included, copied here by hand, never produced by the code under test. Every expected difference line has one of three
+forms: "<name>: <path>: <got!r> ≠ pinned <want!r>", "<name>: <path>: not pinned (remove it)", "<name>: <path>:
 missing (pinned <want!r>)".
 """
 
@@ -147,7 +147,7 @@ def at(doc: dict, *keys: str) -> dict:
 
 
 def edits() -> list[tuple[str, object, str]]:
-    """(subTest name, edit(doc) -> None, an expected line or a "<prefix>…" path prefix), each from §8 row 1.2."""
+    """(subTest name, edit(doc) -> None, an expected line or a "<prefix>…" path prefix)."""
 
     def put(*path, value):
         def edit(doc):
@@ -242,7 +242,7 @@ class PinnedDocument(unittest.TestCase):
         with open(os.path.join(REPO, golangci.CONFIG), "rb") as f:
             doc = golangci.load(f.read().decode("utf-8"))
         self.assertEqual(golangci.differences(doc), [])
-        self.assertEqual(doc, design())  # the committed file is the design's §2.1 document
+        self.assertEqual(doc, design())  # the committed file is DESIGN_TOML's document
 
     def test_each_hiding_edit_is_named(self):
         self.assertEqual(golangci.differences(design()), [])  # witness: the unedited document has no difference
@@ -279,7 +279,7 @@ class PinnedDocument(unittest.TestCase):
             with self.subTest(name):
                 doc = copy.deepcopy(design())
                 at(doc, *path[:-1])[path[-1]] = value
-                self.assertEqual(doc, design())  # M-11: Python's == calls the two equal
+                self.assertEqual(doc, design())  # Python's == calls the two equal
                 self.assertIn(f"{NAME}: {expected}", golangci.differences(doc))
 
     def test_a_duplicate_key_is_a_config_error(self):
@@ -304,7 +304,7 @@ class ReadReport(unittest.TestCase):
         return path
 
     def test_issues_error_and_warnings_are_read(self):
-        path = os.path.join(TESTDATA, "report-error-warning.json")  # recorded (qa-design-exp/m1, float.json)
+        path = os.path.join(TESTDATA, "report-error-warning.json")  # a recorded report
         report = golangci.read_report(path)
         self.assertEqual(
             report.issues,

@@ -1,9 +1,8 @@
-"""gate/runner/parts.py (S1.1c-5 design §3.5, §8 3.2-3.4; owner 2026-11-14, S1.1c-5's design after the reviews,
-decision 1; DQ-B1, DQ-B3): the part-level check on tools/allowlists/smells.json's size exclusions, run by the aging row.
+"""gate/runner/parts.py: the part-level check on tools/allowlists/smells.json's size exclusions, run by the aging row.
 
 `forwards` is pure: the order, the marker, the tier, the merge-base state and the decision reader are injected, so no
 case reads the real tree. ReadBase alone builds fixture git repositories (`git.merge_base`). Every expected text is
-§3.5's, written by hand; a fault and a line both carry the aging row's "aging: " prefix, as aging.aged's lines do
+written by hand; a fault and a line both carry the aging row's "aging: " prefix, as aging.aged's lines do
 (the row prints a fault "failed: aging: <text>").
 """
 
@@ -74,8 +73,7 @@ def at_base(entries, known) -> parts.Base:
 
 class FixtureBound(unittest.TestCase):
     """The move, cap and no-base rules are judged in ORDER's world, where S1.1c-7 and S1.1c-8 are printed: the bound
-    is the fixture's S1.1c-8, as it was before S1.1c-5's close re-cut the parts to one (owner 2026-11-15). Rules
-    tests the real bound."""
+    is the fixture's S1.1c-8. TheLiveBound tests the real bound."""
 
     def setUp(self) -> None:
         self.enterContext(mock.patch.object(parts, "LAST_PART", "S1.1c-8"))
@@ -86,8 +84,7 @@ class TheLiveBound(unittest.TestCase):
     only this class."""
 
     def test_the_bound_is_the_part_that_cleans_the_last_size_issue(self):
-        # S1.1c-14 cleans known issue S1.1c-5-3, the last size issue, after S4.2 (owner 2026-11-27, the names before
-        # the pattern engine, decision 5; S1.1c-9 until then, owner 2026-11-20, S1.1c-7's plan check, decision 1).
+        # S1.1c-14 is the part that cleans known issue S1.1c-5-3, the last size issue.
         self.assertEqual(parts.LAST_PART, "S1.1c-14")
 
     def test_the_bound_is_a_printed_part_of_the_real_order(self):
@@ -157,7 +154,7 @@ class Rules(unittest.TestCase):
 
 
 class Moves(FixtureBound):
-    """Rule 5, per exclusion target: a later forward needs a new decision naming the issue (DQ-B1)."""
+    """Rule 5, per exclusion target: a later forward needs a new decision naming the issue."""
 
     def moved(self, old: str, new: str, base_id: str, id: str) -> str:
         return (
@@ -218,8 +215,8 @@ class Moves(FixtureBound):
         self.assertEqual(faults, [])
 
 
-# Owner 2026-11-14, S1.1c-5's review and break-it, decision 1 (BK-B1): only a docs/sprints/decisions.md section counts
-# as a decision. The reader serves three tracked files whose heading names the id; only decisions.md's decides.
+# Only a docs/sprints/decisions.md section counts as a decision. The reader serves three tracked files whose heading
+# names the id; only decisions.md's decides.
 HEADING = "Owner decisions, 2026-12-01 — a later forward for S1.1c-5-1"
 SECTION = f"# T\n\n## {HEADING}\n\nS1.1c-5-1 moves to S1.1c-7.\n"
 RECORD = f"docs/sprints/s1-1c-5-record.md#{anchors.slug(HEADING)}"
@@ -253,8 +250,8 @@ class OnlyDecisionsMd(FixtureBound):
 
 
 class Caps(FixtureBound):
-    """Owner 2026-11-14, S1.1c-5's review and break-it, decision 2: a cap raised against the merge base needs a new
-    decision naming the entry's issue, as a forward moved later does; a cap lowered is green."""
+    """A cap raised against the merge base needs a new decision naming the entry's issue, as a forward moved later
+    does; a cap lowered is green."""
 
     def raised(self, old: int, new: int) -> str:
         return (
@@ -287,7 +284,7 @@ class Caps(FixtureBound):
 
 
 class Base(FixtureBound):
-    """Rule 6: no merge base (DQ-B3); a base file absent at a resolved base is not "no base"."""
+    """Rule 6: no merge base; a base file absent at a resolved base is not "no base"."""
 
     NO_BASE = "aging: smells.json: no merge base with origin/main or main: forward moves not checked (decision 1)"
     known = issues(issue("S1.1c-5-1", "S1.1c-7"))

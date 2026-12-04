@@ -1,4 +1,4 @@
-"""The vulns row's judgement without a planted world (S1.1c-4 design note §2.5): `scan` with `gomods.load` faked.
+"""The vulns row's judgement without a planted world: `scan` with `gomods.load` faked.
 
 Every world the driver can build imports x/mod, x/tools and x/exp, so the empty module set is proved here: the
 loader returns no module and no error, and the row is red by name, `vulns: no module read`, never green on a scan
@@ -31,7 +31,7 @@ def stamp_time(moment: datetime) -> str:
 
 
 def clean_db() -> bytes:
-    """One entry, affecting a module no fake build list selects; the index files agreeing with it (§2.4)."""
+    """One entry, affecting a module no fake build list selects; the index files agreeing with it."""
     modified = stamp_time(NOW - timedelta(days=3))
     osv = {
         "id": ENTRY_ID,
@@ -99,7 +99,7 @@ class Scan(support.GateTest):
         self.assertTrue(any("1 entries; 1 modules (1 built); stdlib and toolchain at go1.27.4" in x for x in lines))
 
     def test_an_empty_module_set_is_red_by_name(self):
-        # Design §2.5: an empty module set is `vulns: no module read`, never a clean scan of nothing.
+        # An empty module set is `vulns: no module read`, never a clean scan of nothing.
         faults, _ = self.scan(loaded())
         self.assertEqual(faults, ["vulns: no module read"])
 
@@ -120,9 +120,9 @@ class Scan(support.GateTest):
 
 
 class Exempt(Scan):
-    """S1.1c-5 design §6, §8 row 5.5 (DQ-S9): an exemption matching no finding is red on a complete scan. The rule is
-    today's (rows/vulns.py `scan`: `vulns: <target> matches nothing: remove it`, judged when `complete`); this test
-    pins it for the module pairs and for a declared tool's pair."""
+    """An exemption matching no finding is red on a complete scan (rows/vulns.py `scan`: `vulns: <target> matches
+    nothing: remove it`, judged when `complete`); this test pins it for the module pairs and for a declared tool's
+    pair."""
 
     def test_an_exemption_matching_no_finding_is_red(self):
         dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
@@ -187,7 +187,7 @@ DEP = "\tdep\texample.com/a\tv1.0.0\th1:AAAA="
 
 
 class BuildInfo(unittest.TestCase):
-    """S1.1c-5 design §6, §8 row 5.4: `go version -m <tool>` read; every refusal is named and gives no info."""
+    """`go version -m <tool>` read; every refusal is named and gives no info."""
 
     def assert_red(self, code: int, text: str, *needles: str, pinned: str = PIN) -> None:
         info, faults = vulns.build_info(TOOL, pinned, code, text)
@@ -234,7 +234,7 @@ class BuildInfo(unittest.TestCase):
         self.assert_red(0, minimal(MOD), "dep")
 
     def test_a_replacement_is_applied(self):
-        # The engine scan's precedent (rows/vulns.py `_module_map`, DA-S2): the replacement's path at its version.
+        # As the engine scan does (rows/vulns.py `_module_map`): the replacement's path at its version.
         text = minimal(MOD, DEP, "\tdep\texample.com/b\tv1.0.0\th1:BBBB=", "\t=>\texample.com/c\tv2.0.0\th1:CCCC=")
         info, faults = vulns.build_info(TOOL, PIN, 0, text)
         self.assertEqual(faults, [])
@@ -262,8 +262,8 @@ class BuildInfo(unittest.TestCase):
         self.assertEqual([f.module for _, f in found], ["example.com/a", "stdlib"])
 
     def test_covered_counts_tools_json_once_whatever_it_declares(self):
-        # Owner, 2026-11-14, during S1.1c-5's W1, decision 2: the six database and module files plus tools.json,
-        # against the scope's seven, however many binaries tools.json declares; tools.json unread is not counted.
+        # The six database and module files plus tools.json, against the scope's seven, however many binaries
+        # tools.json declares; tools.json unread is not counted.
         def tool(name: str, go_built: bool) -> manifest.Tool:
             return manifest.Tool(
                 name, "1", name, ".", (name,), name, "u", "a" * 64, "s/", {}, "t" * 64, go_built=go_built

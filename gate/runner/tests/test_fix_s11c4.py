@@ -1,9 +1,8 @@
-"""S1.1c-4's batched fix round, the vulns row and the deps row's tidy line (owner 2026-11-13, S1.1c-4's review and
-break-it, decision 2): a member that cannot be read (BK-B1, CA-B1), the build list's (path, version) pairs (BK-B2),
-a malformed `withdrawn` (BK-S1), the shared format check (CA-S2), UTC calendar days (BK-L1), "no stamp" beside a zip
-(CA-L5), one fault for an unparseable Go version (CA-L9), the tidy line keyed on the exit code (CA-L3).
+"""The vulns row and the deps row's tidy line: a member that cannot be read, the build list's (path, version) pairs,
+a malformed `withdrawn`, the shared format check, UTC calendar days, "no stamp" beside a zip, one fault for an
+unparseable Go version, the tidy line keyed on the exit code, and the bound on the bytes read across one copy.
 
-Every expected text is written from the review's or the break-it's text by hand, before the code.
+Every expected text is written by hand, before the code.
 """
 
 import hashlib
@@ -44,7 +43,7 @@ class _Raising:
 
 
 class MemberUnreadable(support.GateTest):
-    """BK-B1 / CA-B1: a member whose read fails is `vulns: member <name> cannot be read: <why>`, never a crash."""
+    """A member whose read fails is `vulns: member <name> cannot be read: <why>`, never a crash."""
 
     def test_copy_read_turns_every_read_failure_into_member_unreadable(self):
         for error in (
@@ -154,7 +153,7 @@ class Findings(support.GateTest):
 
 
 class Format(support.GateTest):
-    """CA-S2: one format check, shared by the fetch and the row; the db.json fault names what is wrong."""
+    """One format check, shared by the fetch and the row; the db.json fault names what is wrong."""
 
     def check(self, members: dict[str, bytes]) -> list[str]:
         return vulndb.check_format(members.get, sorted(members))
@@ -201,7 +200,7 @@ class Format(support.GateTest):
 
 
 class UtcDays(support.GateTest):
-    """BK-L1: fetched, modified and now each counted as UTC calendar days."""
+    """Fetched, modified and now each counted as UTC calendar days."""
 
     def check(self, db_modified: str, fetched: str, now: datetime) -> list[str]:
         members = member_db(**{"index/db.json": {"modified": db_modified}})
@@ -246,7 +245,7 @@ class _Row(support.GateTest):
 
 
 class NoStampBesideAZip(_Row):
-    """CA-L5: with a zip present "no stamp" is an integrity fault the `vulndb` waiver never silences."""
+    """With a zip present "no stamp" is an integrity fault the `vulndb` waiver never silences."""
 
     WAIVERS = (
         {
@@ -272,7 +271,8 @@ class NoStampBesideAZip(_Row):
 
 
 class CorruptMemberRow(_Row):
-    """BK-B1 through the row: a deflate stream broken inside a member is one named line and an incomplete scan."""
+    """A member that cannot be read, through the row: a deflate stream broken inside a member is one named line and an
+    incomplete scan."""
 
     def test_a_broken_deflate_stream_is_a_named_line(self):
         members = db_members(osv("GO-2099-0500", "example.com/dep", "1.0.1"))
@@ -298,7 +298,7 @@ class CorruptMemberRow(_Row):
 
 
 class TidyExitCode(support.GateTest):
-    """CA-L3: "could not run" keyed on the exit code, never on what stderr holds."""
+    """The tidy line's "could not run" is keyed on the exit code, never on what stderr holds."""
 
     def tidy(self, outputs: dict[str, tuple[str, str, int]]) -> list[str]:
         fake = FakeRun({mod: (out, err) for mod, (out, err, _) in outputs.items()})
@@ -361,7 +361,7 @@ def _bulky(entries: int, size: int) -> bytes:
 
 
 class TotalCap(support.GateTest):
-    """BK2-S3: the decompressed bytes read across one copy are bounded, a named fault past the bound."""
+    """The decompressed bytes read across one copy are bounded, a named fault past the bound."""
 
     STAMP = {"fetched": "2026-11-12T08:00:00Z", "sha256": SHA, "url": vulndb.CANONICAL_URL}
 
@@ -373,7 +373,7 @@ class TotalCap(support.GateTest):
         return vulndb.check_db(copy.read, names, self.STAMP, root=ROOT, zip_sha256=SHA, now=NOW)
 
     def test_the_total_cap_is_eight_fetch_caps(self):
-        self.assertEqual(vulndb.TOTAL_CAP, 8 * vulndb.FETCH_CAP)  # 512 MiB: the lane's choice, BK2-S3's example
+        self.assertEqual(vulndb.TOTAL_CAP, 8 * vulndb.FETCH_CAP)  # 512 MiB
 
     def test_a_copy_under_the_cap_is_clean_the_witness(self):
         copy = self.copy(_bulky(4, 1 << 19))  # 2 MiB of entries

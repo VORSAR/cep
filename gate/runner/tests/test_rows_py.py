@@ -1,4 +1,4 @@
-"""The real pytests and pyfloor wrappers (design note §5; plan check C10; design-QA counter-example 14)."""
+"""The real pytests and pyfloor wrappers."""
 
 import dataclasses
 import json
@@ -180,7 +180,7 @@ class Pytests(Base):
         self.assertEqual(self.pytests(), "covered 2")
 
     def test_a_top_level_gate_module_is_in_scope_and_runs(self):
-        # design-QA counter-example 14, as the `:(glob)` fix leaves it: this file now runs, so its failure is seen.
+        # A module directly under gate/ is in the `:(glob)gate/**/test_*.py` scope: it runs, so its failure is seen.
         self.track("gate/test_top.py", GOOD.replace("assertTrue(True)", "fail('x')"))
         self.track("gate/x/test_a.py", GOOD)
         self.assertEqual(
@@ -196,7 +196,6 @@ class Pytests(Base):
         self.assertEqual(self.pytests(), "covered 1")
 
     def test_a_module_that_fails_to_import_is_named(self):
-        # C10 (d).
         self.track("gate/x/test_a.py", GOOD)
         self.track("gate/x/test_bad.py", "import no_such_module_xyz\n")
         want = "exit 1: gate/x/test_bad.py: pyshim: gate.x.test_bad: import error; failed: 0 failures, 1 errors"
@@ -205,7 +204,6 @@ class Pytests(Base):
         self.assertIn("import error", self.out())
 
     def test_a_module_whose_tests_all_skip_is_named(self):
-        # C10 (c).
         self.track("gate/x/test_a.py", GOOD)
         self.track("gate/x/test_skip.py", SKIP)
         self.assertEqual(self.pytests(), "exit 1: gate/x/test_skip.py: pyshim: gate.x.test_skip: skipped: 1")
@@ -229,7 +227,8 @@ class Pytests(Base):
         self.assertIn("gate/x/test_hard.py", self.out())
 
     def test_a_module_in_a_directory_without_init_is_named(self):
-        # C10 (a): namespace packages would import it silently, and the layout rule would be gone.
+        # Without __init__.py, Python imports the directory as a namespace package silently, and the layout rule
+        # would be gone.
         self.track("gate/x/test_a.py", GOOD)
         self.track("gate/noinit/test_b.py", GOOD)
         self.assertEqual(self.pytests(), "exit 1: gate/noinit/test_b.py: gate/noinit/__init__.py is missing")
@@ -237,7 +236,6 @@ class Pytests(Base):
         self.assertIn("__init__.py", self.out())
 
     def test_a_tracked_misnamed_module_is_named(self):
-        # C10 (b), design-QA counter-example 14.
         self.track("gate/x/test_a.py", GOOD)
         self.track("gate/x/runner_test.py", GOOD)
         self.assertEqual(self.pytests(), "exit 1: gate/x/runner_test.py: misnamed: test modules are test_*.py")
@@ -264,8 +262,8 @@ class Pytests(Base):
         self.assertNotIn("gate/tests/support.py", out)
 
     def test_a_dotted_directory_under_gate_is_named_by_the_walk(self):
-        # QB10 (S1.1c-3 design §3.5; DQ-S13): the walk of gate/ judges every Python file, tracked or not, in or out
-        # of this row's scope; `gate/a.b/helper.py` is neither a test module nor in the scope, so only the walk sees it.
+        # The walk of gate/ judges every Python file, tracked or not, in or out of this row's scope;
+        # `gate/a.b/helper.py` is neither a test module nor in the scope, so only the walk sees it.
         self.track("gate/x/test_a.py", GOOD)
         self.track("gate/a.b/helper.py", "x = 1\n")
         self.assertEqual(self.pytests(), "exit 1: gate/a.b: a dotted directory under gate/ can never be imported")
@@ -278,7 +276,7 @@ class Pytests(Base):
         self.assertEqual(self.pytests(), "covered 1")
 
     def test_a_row_narrowed_by_one_module_is_red(self):
-        # plan check P5: the count is what ran, so a list one short is red, naming both numbers.
+        # The count is what ran, so a list one short is red, naming both numbers.
         self.track("gate/x/test_a.py", GOOD)
         self.track("gate/x/test_b.py", GOOD)
         short = os.path.join(self.root, "short.nul")
@@ -765,8 +763,9 @@ class Wrappers(Base):
         w.gone()
 
     def test_a_wrapper_starts_with_sigchld_at_its_default(self):
-        # An ignored SIGCHLD survives exec. A real signal handler stands in for it: only this file's sibling may
-        # name the ignore disposition, and any non-default value proves the reset ran.
+        # An ignored SIGCHLD survives exec. A real signal handler stands in for it: only test_sigchld.py may name the
+        # ignore disposition (ruff.toml's one TID251 waiver for SIG_IGN), and any non-default value proves the reset
+        # ran.
         self.addCleanup(signal.signal, signal.SIGCHLD, signal.getsignal(signal.SIGCHLD))
         signal.signal(signal.SIGCHLD, lambda signum, frame: None)
         with mock.patch.dict(os.environ, GATE_ROW_DIR=self.root):
@@ -791,7 +790,7 @@ class Pyfloor(Base):
         self.assertEqual(self.pyfloor("gate/x/test_a.py"), "covered 1")
 
     def test_syntax_newer_than_the_floor_is_red(self):
-        # 3.14's unparenthesised except, design note §8 test_pyfloor.
+        # An unparenthesised except is 3.14 syntax: the floor interpreter cannot import the module.
         body = GOOD.replace(
             "self.assertTrue(True)", "try:\n            pass\n        except ValueError, TypeError:\n            pass"
         )
@@ -801,16 +800,16 @@ class Pyfloor(Base):
         )
 
     def test_an_api_newer_than_the_floor_is_red(self):
-        # copy.replace is 3.13, design note §8 test_pyfloor.
+        # copy.replace is new in 3.13: under the floor interpreter the test errors.
         body = GOOD.replace("assertTrue(True)", "assertTrue(__import__('copy').replace)")
         self.track("gate/x/test_a.py", body)
         want = "exit 1: gate/x/test_a.py: pyshim: gate.x.test_a: failed: 0 failures, 1 errors"
         self.assertEqual(self.pyfloor("gate/x/test_a.py"), want)
 
     def test_two_modules_sharing_a_name_are_refused_before_any_runs(self):
-        # QB10 (S1.1c-3 design §3.5; DQ-S13, DA-L8): run_modules, which serves pyfloor, pytests and proofs, judges
-        # its own list first. `gate/x.b/test_c.py` and `gate/x/b/test_c.py` both name gate.x.b.test_c, so the dotted
-        # one would never run while its path counted as passed.
+        # run_modules, which serves pyfloor, pytests and proofs, judges its own list first. `gate/x.b/test_c.py` and
+        # `gate/x/b/test_c.py` both name gate.x.b.test_c, so the dotted one would never run while its path counted as
+        # passed.
         ran = os.path.join(self.root, "ran")
         body = f"with open({ran!r}, 'a') as f:\n    f.write(__file__ + '\\n')\n" + GOOD
         self.track("gate/x/b/__init__.py", "")
@@ -827,7 +826,8 @@ class Pyfloor(Base):
         self.assertFalse(os.path.exists(ran), "a module ran although the listing was refused")
 
     def test_the_real_guard_module_passes_under_the_floor(self):
-        # The one floor module on this branch: run for real, from the real repository, through the wrapper.
+        # One of the floor modules pyfloor's expected_scope lists, run for real from the real repository through the
+        # wrapper.
         scope = ("git", "gate/runner/tests/test_run_guard.py")
         self.run_rows([self.row("pyfloor", command=wrapper("pyfloor"), expected_scope=scope)], repo=support.REPO)
         self.assertEqual(self.reason("pyfloor"), "covered 1")

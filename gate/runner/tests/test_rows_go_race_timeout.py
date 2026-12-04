@@ -14,8 +14,8 @@ from gate.runner.tests.test_rows_go import RaceRow
 
 class Race(RaceRow):
     def test_the_race_stress_inmemory_rows_own_repeat_and_timeout_reach_go_test(self):
-        # WQ-7: the real row's flags, read from the registry, reach go test as -count=20 and -timeout 5m. Its one
-        # package, ./io/inmemory, is not in this module, so the row's flags run over ./... here.
+        # The real row's flags, read from the registry, reach go test as -count=20 and -timeout 5m. Its one package,
+        # ./io/inmemory, is not in this module, so the row's flags run over ./... here.
         row = {r.id: r for r in registry.load(os.path.join(support.GATE, "registry.json"))}["race-stress-inmemory"]
         after = list(row.command[row.command.index("gate/runner/rows/race.py") + 1 :])
         self.assertEqual(after[-1], "./io/inmemory", row.command)
@@ -27,9 +27,9 @@ class Race(RaceRow):
     def test_no_repeat_leaves_go_tests_default_timeout(self):
         self.assertEqual(self.go_test_argv("./..."), ["test", "-race", "-json", "-count=1", "./..."])
 
-    # --timeout=Nm (S1.1c-11, lane C): a row's own go test -timeout, N whole minutes from 1 to 999 in the count's
-    # grammar (ASCII digits, no sign, space, underscore or leading zero) and the unit `m` alone; go's duration would
-    # overflow at 999999999m, and the registry's longest row is an hour.
+    # --timeout=Nm: a row's own go test -timeout, N whole minutes from 1 to 999 in the count's grammar (ASCII digits, no
+    # sign, space, underscore or leading zero) and the unit `m` alone; go's duration would overflow at 999999999m, and
+    # the registry's longest row is an hour.
     USAGE_T = "exit 1: usage: --timeout=Nm with N a whole number of minutes from 1 to 999, not "
 
     def test_a_timeout_gives_go_test_that_timeout_in_place_of_the_stress_timeout(self):

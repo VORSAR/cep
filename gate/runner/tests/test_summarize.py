@@ -1,6 +1,6 @@
-"""`summarize`: CI's records to the one required check (exit line 1; design §12.5; plan check S3; QA C11-C17,
-N7, N30-N33). Each test builds its own artifact tree, `<dir>/records-<job>-<attempt>/records/<job>/<id>.json` plus
-`run.json`, from a small registry, and runs the real CLI: `gate/run.py summarize` under the pinned interpreter.
+"""`summarize`: CI's records to the one required check. Each test builds its own artifact tree,
+`<dir>/records-<job>-<attempt>/records/<job>/<id>.json` plus `run.json`, from a small registry, and runs the real
+CLI: `gate/run.py summarize` under the pinned interpreter.
 
 Contract read here: the record run_id is the string given as --run-id; --attempt names the current
 `records-<job>-<attempt>` directories; the record files are the records judged.
@@ -52,7 +52,7 @@ class Summarize(support.GateTest):
             art["registry_sha256"] = self.digest
 
     def with_lawdelta_row(self) -> None:
-        """S1.1c-1 design 2.6 (review QA-S13): the four fixture rows plus the lawdelta row in lint at T1-T4."""
+        """The four fixture rows plus the lawdelta row in lint at T1-T4."""
         self.law([*self.rows, self.row("lawdelta", tiers=("T1", "T2", "T3", "T4"))])
 
     def rec(self, job: str, row_id: str, **over: object) -> dict:
@@ -145,7 +145,7 @@ class Summarize(support.GateTest):
         self.assertEqual(rows, ["gofmt", "ruff", "unit"], out)
 
     def test_the_footer_formula_across_offset_clocks(self):
-        """N30: wall = latest ended_ms - earliest started_ms over every record; summed = the sum of duration_ms."""
+        """wall = latest ended_ms - earliest started_ms over every record; summed = the sum of duration_ms."""
         self.set("test", "parity", started_ms=50_000_000, ended_ms=50_000_300, duration_ms=300)
         self.set("test", "unit", started_ms=50_000_400, ended_ms=50_009_000, duration_ms=8600)
         recs = [r for art in self.tree.values() for r in art["records"].values()]
@@ -176,9 +176,9 @@ class Summarize(support.GateTest):
         self.assertRed("test", "unit", "missing")
 
     def test_a_nightly_test_job_that_uploaded_nothing_reads_missing_on_every_test_row(self):
-        # S1.1c-11 N6.4: the nightly test job runs on macOS; a runner that never started uploads no records-test-*
-        # directory, so each of its rows and its parity row reads missing and the summary is red. A green record of
-        # the same row id from another job is an unknown row, never a cover for (test, unit).
+        # The nightly test job runs on macOS; a runner that never started uploads no records-test-* directory, so each
+        # of its rows and its parity row reads missing and the summary is red. A green record of the same row id from
+        # another job is an unknown row, never a cover for (test, unit).
         self.tier = "nightly"
         self.law([
             self.row("gofmt", tiers=("T4", "nightly")),
@@ -228,7 +228,7 @@ class Summarize(support.GateTest):
         self.assertRed("lint", "gofmt", "stale")
 
     def test_a_job_only_from_an_earlier_attempt_is_stale(self):
-        """N32: re-run failed jobs: the lint job's records are attempt 1's."""
+        """Re-run failed jobs: the lint job's records are attempt 1's."""
         old = self.tree.pop(f"records-lint-{ATTEMPT}")
         old["records"] = {k: {**v, "run_id": "4242-1"} for k, v in old["records"].items()}
         self.tree["records-lint-1"] = old
@@ -236,8 +236,8 @@ class Summarize(support.GateTest):
         self.assertNotIn("missing", self.cells(out, "lint", "gofmt")[4].lower(), out)
 
     def test_two_attempts_judge_only_the_current(self):
-        """N33, as the coordinator settled QA's ambiguity 7: attempts 1 and 2 both downloaded ("re-run all jobs").
-        Only the current attempt is judged, so a complete re-run can pass; the older records are never duplicates."""
+        """Attempts 1 and 2 both downloaded ("re-run all jobs"). Only the current attempt is judged, so a complete
+        re-run can pass; the older records are never duplicates."""
         old = self.tree[f"records-lint-{ATTEMPT}"]
         self.tree["records-lint-1"] = {
             **old,
@@ -268,17 +268,15 @@ class Summarize(support.GateTest):
         self.assertRed("lint", "gofmt", "inconsistent")
 
     def test_blocking_not_the_registrys_is_inconsistent(self):
-        """N7."""
         self.set("lint", "gofmt", blocking=False)
         self.assertRed("lint", "gofmt", "inconsistent")
 
     def test_a_record_that_ends_before_it_starts_is_inconsistent(self):
-        """N30."""
         self.set("test", "unit", started_ms=9_000_000, ended_ms=8_999_000, duration_ms=1)
         self.assertRed("test", "unit", "inconsistent")
 
     def test_a_foreign_registry_is_red(self):
-        """N31: the lint job's run.json names another law."""
+        """The lint job's run.json names another law."""
         self.tree[f"records-lint-{ATTEMPT}"]["registry_sha256"] = "f" * 64
         code, out = self.summarize()
         self.assertEqual((code, self.tail(out)), (1, ["GATE FAILED", "exit: 1"]), out)
@@ -290,7 +288,7 @@ class Summarize(support.GateTest):
         self.set("lint", "gofmt", verdict="skip", reason="skip: nothing staged in scope (3 tracked)", exit_code=-1)
         self.assertRed("lint", "gofmt", "skip")
 
-    # The LAW delta block through the record (S1.1c-1 design 2.5; plan check section 6 LAW delta (10), (13)).
+    # The LAW delta block through the record.
 
     def test_a_registry_without_the_row_says_not_run(self):
         code, out = self.summarize()
@@ -340,7 +338,7 @@ class Summarize(support.GateTest):
         self.assertRed("lint", "gofmt", "malformed")
 
     def test_a_schema_1_record_names_the_schema(self):
-        # owner, 2026-11-11 (design 5): the record check names the schema it expected.
+        # The record check names the schema it expected.
         rec = self.rec("lint", "gofmt")
         rec["schema"] = 1
         self.tree[f"records-lint-{ATTEMPT}"]["records"][("lint", "gofmt")] = records.json_bytes(rec)

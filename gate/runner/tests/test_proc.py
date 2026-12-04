@@ -1,4 +1,4 @@
-"""Process groups: spawn rules, the group probe after the leader exits (design note §4 steps 2-4)."""
+"""Process groups: spawn rules, the group probe after the leader exits."""
 
 import contextlib
 import os
@@ -64,8 +64,8 @@ class Group(support.GateTest):
         w.gone()
 
     def test_a_survivor_is_named_with_the_answer_that_fired(self):
-        # Known issue S1.1c-1-1 (owner, 2026-11-11): a positive probe names which answer fired and what was in the
-        # group, so a rare "left running processes" explains itself; what counts as a failure is unchanged.
+        # A positive probe names which answer fired and what was in the group, so a rare "left running processes"
+        # explains itself; what counts as a failure is unchanged.
         w = self.witness("start")
         group = proc.Group()
         p = self.spawn(group, "spawn", 3, "start", w.path, "block")
@@ -133,7 +133,7 @@ class Group(support.GateTest):
 
 
 class Probe(support.GateTest):
-    """The group probe on its own (known issue S1.1c-1-1, owner 2026-11-12): a group whose members are all zombies,
+    """The group probe on its own: a group whose members are all zombies,
     or that has none by the time `ps` looks, is finished; a live member is left running; a failing `ps` stays red.
 
     macOS answers EPERM to `killpg(pgid, 0)` for a group whose only members are zombies, Linux answers that the group
@@ -243,7 +243,7 @@ class Probe(support.GateTest):
 
 class Witnesses(support.GateTest):
     def test_end_of_file_without_start_bytes_is_refused(self):
-        # design-QA counter-example 32: a fixture that never opens its FIFO must not pass on end-of-file.
+        # A fixture that never opens its FIFO must not pass on end-of-file.
         w = self.witness("start")
         with self.assertRaises(wait.WaitTimeout):
             w.started(1, cap_s=0)

@@ -1,4 +1,4 @@
-"""gate/runner/git.py (S1.1c-1 design §2.2): one temporary repository per test, isolated as §1 says.
+"""gate/runner/git.py: one temporary repository per test, isolated from the caller's git configuration.
 
 Expected values are worked out by hand from git's documented output: `--numstat -z` records are
 `added\\tremoved\\tpath\\0`; `--no-renames` reports a rename as a removal and an addition; a binary file's counts are
@@ -107,7 +107,7 @@ class ShowAndListing(GitTest):
 
 
 class ReadBlobs(GitTest):
-    """S1.1c-2's FX-4 (W1-F4 at T4): `read_blobs` reads every file at a revision through one `git cat-file --batch`
+    """`read_blobs` reads every file at a revision through one `git cat-file --batch`
     process, giving each path exactly what `show` gives — the text with undecodable bytes replaced, None when the
     path is absent there — so a row's git processes do not grow with the files it reads."""
 
@@ -175,7 +175,7 @@ class Dirty(GitTest):
 
 
 class GrepAndTree(GitTest):
-    """S1.1c-2 design §2.6 (DA-S3): exit 0 gives the paths without the `<rev>:` prefix, exit 1 gives [], any other
+    """Exit 0 gives the paths without the `<rev>:` prefix, exit 1 gives [], any other
     exit is a GitError naming the command."""
 
     def world(self) -> str:
@@ -224,7 +224,7 @@ class GrepAndTree(GitTest):
 
 class GitFailures(GitTest):
     """A git command that exits outside its contract is a GitError naming the command and its exit code, never an
-    empty answer that reads as "no files", "no changes" or a clean tree (DA-S3)."""
+    empty answer that reads as "no files", "no changes" or a clean tree."""
 
     def outside(self) -> str:
         """A directory in no repository."""

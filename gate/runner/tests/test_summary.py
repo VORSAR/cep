@@ -1,6 +1,6 @@
-"""The summary, byte-exact (design note §4; design-QA counter-examples 25-27).
+"""The summary, byte-exact.
 
-Every expected value here is worked out by hand from the design note's rules.
+Every expected value here is worked out by hand from the summary's rules.
 """
 
 import unittest
@@ -9,7 +9,7 @@ from gate.runner import summary
 from gate.runner.summary import Line
 
 LAW = ["LAW Δ: none"]
-PREFIX = "LAW Δ: none\n\n"  # the block, then a blank line, then the table (S1.1c-1 design 2.5)
+PREFIX = "LAW Δ: none\n\n"  # the block, then a blank line, then the table
 
 
 class Tenths(unittest.TestCase):
@@ -76,7 +76,7 @@ class Render(unittest.TestCase):
                 self.assertEqual(last, [word, f"exit: {code}"])
 
     def test_a_reason_is_one_bounded_line(self):
-        # review BA5: a crash text holding a newline would split one row over two table lines.
+        # A crash text holding a newline must not split one row over two table lines.
         crash = "internal error: Traceback\n  File x\r\n"
         lines = [Line("a", "b", "FAIL", 0, crash), Line("a", "c", "FAIL", 0, "y" * 400)]
         table = summary.render(lines, law=LAW, wall_ms=0, summed_ms=0, exit_code=2, run_dir="r").splitlines()[3:5]
@@ -84,13 +84,12 @@ class Render(unittest.TestCase):
         self.assertEqual(table[1], "a   | c    | FAIL    | 0.0s | " + "y" * 299 + "…")
 
     def test_a_registry_other_than_the_default_is_named_before_the_footer(self):
-        # review BA8.
         text = summary.render([], law=LAW, wall_ms=0, summed_ms=0, exit_code=0, run_dir="r", registry="fixtures/r.json")
         want = PREFIX + "job | step | verdict | time | reason\nregistry: fixtures/r.json\nrun: r\n"
         self.assertEqual(text, want + "wall 0.0s · summed 0.0s · saved 0%\nGATE PASSED\nexit: 0\n")
 
     def test_the_run_directory_is_named_before_the_footer(self):
-        # owner, 2026-11-03 (review BA3): the reader is told where each row's own output is.
+        # The reader is told where each row's own output is.
         text = summary.render(
             [], law=LAW, wall_ms=0, summed_ms=0, exit_code=1, run_dir=".gate/runs/20261103T000000Z-abc123"
         )
@@ -99,7 +98,7 @@ class Render(unittest.TestCase):
         )
 
     def test_render_without_law_is_a_type_error(self):
-        # plan check section 6 LAW delta (9): an omitting caller cannot print a summary without the block.
+        # An omitting caller cannot print a summary without the block.
         with self.assertRaises(TypeError):
             summary.render([], wall_ms=0, summed_ms=0, exit_code=0, run_dir="r")
 

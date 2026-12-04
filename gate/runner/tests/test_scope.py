@@ -1,4 +1,4 @@
-"""expected_scope: the three kinds, expanded live (design note §4; QA DQ3, DQ8, B1)."""
+"""expected_scope: the three kinds, expanded live."""
 
 import os
 
@@ -71,7 +71,7 @@ class Go(Base):
             self.track(rel.replace("__", "/") + ".go", text)
 
     def test_real_packages_only(self):
-        # design-QA counter-example 3: `.`, ./rule/... and ./io/... match nothing here.
+        # `.`, ./rule/... and ./io/... match nothing here.
         self.module(internal__event__e="package event\n")
         got = self.expand("go", "./internal/...", ".", "./rule/...", "./io/...")
         self.assertEqual((got.items, got.count), ((b"ex.com/m/internal/event",), 1))
@@ -105,7 +105,7 @@ class Go(Base):
 
 class VetUnits(Base):
     def test_the_formula_on_every_shape(self):
-        # By hand from design note §4: notests 1, intests 1, xtests 2, both 2, onlyx 1 = 7.
+        # By hand: notests 1, intests 1, xtests 2, both 2, onlyx 1 = 7.
         self.track("go.mod", "module ex.com/m\n\ngo 1.27.0\n")
         self.track("notests/a.go", "package notests\n")
         self.track("intests/a.go", "package intests\n")

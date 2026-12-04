@@ -1,5 +1,5 @@
-"""gotest.py's named-pattern check (the S3.3-2 combined review's R-L1): a row whose pattern is an anchored list of
-test names, `^(A|B)$`, fails when one of the names never ran, though the package count alone would read green."""
+"""gotest.py's named-pattern check: a row whose pattern is an anchored list of test names, `^(A|B)$`, fails when one
+of the names never ran, though the package count alone would read green."""
 
 import unittest
 

@@ -1,4 +1,4 @@
-"""Scheduling: parallelism, needs, exclusive, determinism (plan check §6, C1-C3; design-QA 25-27, 34, 35)."""
+"""Scheduling: parallelism, needs, exclusive rows and determinism."""
 
 import json
 import os
@@ -11,7 +11,7 @@ from gate.toolchain import parity
 
 
 class Rendezvous(support.GateTest):
-    """Plan check case 1: X opens write then read, Y read then write, so they finish only side by side."""
+    """X opens write then read, Y read then write, so they finish only side by side."""
 
     def rows(self):
         f1, f2 = self.fifo("f1"), self.fifo("f2")
@@ -38,7 +38,7 @@ class Rendezvous(support.GateTest):
 
 class Needs(support.GateTest):
     def test_y_starts_only_after_x_ends(self):
-        # C2: an independent row Z starts and ends while X is held: Y had its chance to start early.
+        # An independent row Z starts and ends while X is held: Y had its chance to start early.
         hold = self.fifo("hold")
         rows = [self.good("x", "wait", hold), self.row("y", needs=("x",)), self.row("z")]
         h = self.start(rows)
@@ -49,7 +49,7 @@ class Needs(support.GateTest):
         self.assertLess(h.seq("end", "x"), h.seq("start", "y"))
 
     def test_a_dependent_row_runs_after_its_need_failed_and_names_what_is_missing(self):
-        # design-QA counter-example 34: the need is killed before writing its artifact.
+        # The need is killed before writing its artifact.
         artifact = os.path.join(self.run_dir, "rows", "test", "unit", "cover.prof")
         rows = [
             self.good("unit", "killself", 9, job="test"),
@@ -61,7 +61,7 @@ class Needs(support.GateTest):
         self.assertIn(b"cover.prof", self.row_file("test", "coverage", "stdout"))
 
     def test_a_needed_row_shares_its_directory_with_the_row_that_needs_it(self):
-        # plan check S3d: the needed row's GATE_ROW_DIR is the sibling of this row's.
+        # The needed row's GATE_ROW_DIR is the sibling of this row's.
         code = (
             "import os\n"
             "open(os.path.join(os.environ['GATE_ROW_DIR'], 'artifact'), 'w').close()\n"
@@ -101,7 +101,7 @@ class Exclusive(support.GateTest):
         self.assertLess(h.seq("end", "b"), h.seq("start", "e"))
 
     def test_c3_a_row_ready_later_cannot_starve_a_waiting_exclusive_row(self):
-        # DQ27: C sits AHEAD of E in the registry and becomes ready while E waits. C must not jump the queue.
+        # C sits AHEAD of E in the registry and becomes ready while E waits. C must not jump the queue.
         holds = {name: self.fifo(name) for name in ("w", "w2", "a", "e")}
         rows = [
             self.good("w", "wait", holds["w"]),
@@ -211,7 +211,6 @@ class Deadlock(support.GateTest):
 
 class Warn(support.GateTest):
     def test_a_non_blocking_failure_warns_and_the_run_passes(self):
-        # design-QA counter-example 35.
         result = self.run_rows([self.row("a"), self.good("b", "status", 1, blocking=False)])
         self.assertEqual(result.exit_code, 0)
         line = next(x for x in result.summary.splitlines() if " b " in x)
@@ -220,7 +219,7 @@ class Warn(support.GateTest):
         self.assertEqual(self.record("lint", "b")["verdict"], "fail")
 
     def test_every_record_says_whether_its_row_blocks(self):
-        # review BA12 (owner, 2026-11-03): a WARN's record reads "fail", so the record must say it does not block.
+        # A WARN's record reads "fail", so the record must say it does not block.
         self.run_rows([self.row("a"), self.good("b", "status", 1, blocking=False)])
         self.assertEqual((self.record("lint", "a")["blocking"], self.record("lint", "b")["blocking"]), (True, False))
         self.assertTrue(self.record("lint", "parity")["blocking"])
@@ -253,7 +252,7 @@ class CompletionOrder(support.GateTest):
         return result, run_dir
 
     def test_frozen_clock_summaries_are_byte_identical_across_orders(self):
-        # design-QA counter-example 25; the frozen clock leaves nothing to mask but the run's own directory.
+        # The frozen clock leaves nothing to mask but the run's own directory.
         ab, ab_dir = self.run_in_order("a", "b")
         ba, ba_dir = self.run_in_order("b", "a")
         self.assertEqual(support.masked(ab.summary, ab_dir).encode(), support.masked(ba.summary, ba_dir).encode())
@@ -271,7 +270,7 @@ class CompletionOrder(support.GateTest):
         self.assertEqual(steps, ["parity", "a", "b"])
 
     def test_scripted_per_row_times_survive_either_order(self):
-        # design-QA counter-example 25: A 1500 ms and B 150 ms in both orders.
+        # A 1500 ms and B 150 ms in both orders.
         for first, second in (("a", "b"), ("b", "a")):
             with self.subTest(first=first):
                 script = ScriptedClock({"parity": (0, 0), "a": (0, 1500), "b": (0, 150)})
@@ -284,7 +283,7 @@ class CompletionOrder(support.GateTest):
 
 
 class ScriptedClock:
-    """A per-row clock: the scheduler's trace says which row is being stamped (design note §4)."""
+    """A per-row clock: the scheduler's trace says which row is being stamped."""
 
     def __init__(self, times):
         self.times = times  # row -> (start ms, duration ms)
@@ -306,7 +305,7 @@ class Footer(support.GateTest):
         return result.summary.splitlines()[-3], result
 
     def test_overlapping_rows_save_time(self):
-        # design-QA counter-example 26: 150 ms and 150 ms inside a 200 ms span.
+        # 150 ms and 150 ms inside a 200 ms span.
         script = ScriptedClock({"parity": (0, 0), "a": (0, 150), "b": (50, 150)})
         result = self.run_rows([self.row("a"), self.row("b")], clock=script.clock, observer=script.observe)
         lines = result.summary.splitlines()
@@ -315,7 +314,7 @@ class Footer(support.GateTest):
         self.assertEqual(lines[-3], "wall 0.2s · summed 0.3s · saved 33%")
 
     def test_a_gap_gives_a_negative_saving(self):
-        # design-QA counter-example 26: 1000 ms of work in a 1155 ms span. Floor division gives -16.
+        # 1000 ms of work in a 1155 ms span. Floor division gives -16.
         line, _ = self.footer_of({"parity": (0, 0), "a": (155, 1000)}, [self.row("a")])
         self.assertEqual(line, "wall 1.1s · summed 1.0s · saved -16%")
 
@@ -326,7 +325,7 @@ class Footer(support.GateTest):
         self.assertEqual((run["wall_ms"], run["summed_ms"]), (500, 500))
 
     def test_wall_and_started_times_come_from_their_own_clocks(self):
-        # Records carry the wall clock; durations carry the monotonic one (design note §4).
+        # Records carry the wall clock; durations carry the monotonic one.
         script = ScriptedClock({"parity": (0, 0), "a": (0, 250)})
         wall = iter(range(1000, 2000, 10))
         split = clock.Clock(wall_ms=lambda: next(wall), mono_ns=script.clock.mono_ns)
@@ -391,8 +390,7 @@ class Crash(support.GateTest):
 
 
 class ParityHandoff(support.GateTest):
-    """The runner's side of the parity hand-off (proof-world speed-up design note §3.3; owner, 2026-11-14, the
-    speed-up's design reviews, decisions 2-3): the reuse is named in the parity reason, never on a failure, and the
+    """The runner's side of the parity hand-off: the reuse is named in the parity reason, never on a failure, and the
     hand-off is given to parity only at the full-tree tiers."""
 
     OUTER = "20261114T000000Z-aaaaaa"
@@ -422,7 +420,7 @@ class ParityHandoff(support.GateTest):
         self.assertEqual(self.parity_record(), ("fail", reason, 4))
 
     def test_a_hand_off_fault_covers_nothing(self):
-        # CA-L4: the fault is parity's one reason, and no tool was checked, so the record covers none (not 4).
+        # The fault is parity's one reason, and no tool was checked, so the record covers none (not 4).
         reason = "parity: tree hand-off /h/handoff.json: not a regular file"
         self.toolchain.parity = lambda env, **kw: parity.Outcome(reasons=(reason,), covered=0, taken=0, taken_from="")
         self.run_rows([self.row("a")])
@@ -444,7 +442,7 @@ class ParityHandoff(support.GateTest):
 
 
 class LawDelta(support.GateTest):
-    """The record channel of the LAW delta block (S1.1c-1 design 2.5; review: architect S1)."""
+    """The record channel of the LAW delta block."""
 
     def test_lawdelta_pass_without_law_txt_is_a_failure(self):
         result = self.run_rows([self.row("lawdelta")])

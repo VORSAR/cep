@@ -1,15 +1,13 @@
-"""The part order (S1.1c-3 plan check §0.15, §2 S2, §6 [3] "Aging" (7); owner 2026-11-12, S1.1c-3's plan check,
-decision 8): `sprintid.Order.passed(part, marker)` says whether the sprint marker has passed a sprint part.
+"""The part order: `sprintid.Order.passed(part, marker)` says whether the sprint marker has passed a sprint part.
 
 A part is past when the marker sits in a later row of the printed order, or in a later part of the same row, the
 parts' numbers compared as integers (S1.1c-10 follows S1.1c-3; a string sort says the opposite). Aging's part rule
-and the allowlists' inline part check (`allowlists.py` `sprint_fault`) move onto it. The order here is a fixture in
-gate/sprints.json's shape, so no case depends on today's closed marks; nothing reads the real tree.
+and the allowlists' sprint check (`allowlists.py` `sprint_fault`) both use it. The order here is a fixture in
+gate/sprints.json's shape, so no case depends on the real file's closed marks; nothing reads the real tree.
 
-A part-less marker (design §3.1, §7 W0-3): `passed(part, "S1.1c")` is False (S1.1c read as n = 0, before every part
-of its row, as `allowlists.sprint_fault` reads a part-less current sprint today); test_aging.py pins the line aging
-then gives, "the marker names no part". A printed part-row (S1.1a-1, a row of its own in gate/sprints.json) is
-positioned by its printed id (DA-S10).
+A part-less marker: `passed(part, "S1.1c")` is False (S1.1c read as n = 0, before every part of its row);
+test_aging.py pins the line aging then gives, "the marker names no part". A printed part-row (S1.1a-1, a row of its
+own in gate/sprints.json) is positioned by its printed id.
 """
 
 import unittest
@@ -60,12 +58,12 @@ class Passed(unittest.TestCase):
         self.assertIs(ORDER.passed("S4.1-2", "S1.1c-3"), False)
 
     def test_a_part_less_marker_in_the_parts_row_has_not_passed_it(self):
-        """S1.1c is read as before S1.1c-1 (design §3.1, §7 W0-3)."""
+        """S1.1c is read as before S1.1c-1."""
         self.assertIs(ORDER.passed("S1.1c-1", "S1.1c"), False)
         self.assertIs(ORDER.passed("S1.1c-3", "S1.1c"), False)
 
     def test_a_printed_part_row_is_positioned_by_its_printed_id(self):
-        # DA-S10: S1.1a is not a row here; S1.1a-1 and S1.1a-2 are.
+        # S1.1a is not a row here; S1.1a-1 and S1.1a-2 are.
         self.assertIs(ORDER.passed("S1.1a-1", "S1.1a-2"), True)
         self.assertIs(ORDER.passed("S1.1a-2", "S1.1a-1"), False)
         self.assertIs(ORDER.passed("S1.1a-1", "S1.1c-3"), True)
@@ -90,7 +88,7 @@ class Passed(unittest.TestCase):
                 self.assertTrue(part in said or marker in said, said)
 
 
-# S1.1c-5 design §3.2, §8 3.1: `Order.reached_part(part, marker)`, the parts printed as rows after their open row.
+# `Order.reached_part(part, marker)`: the parts printed as rows after their open row.
 PRINTED = sprintid.Order(
     tuple(
         sprintid.Row(id, closed)

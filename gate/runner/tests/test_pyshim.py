@@ -1,6 +1,6 @@
-"""gate/runner/pyshim.py: a Python test module passes only by really running (design note §5; DQ17).
+"""gate/runner/pyshim.py: a Python test module passes only by really running.
 
-S1.1c-2 design §4.3 (BA13): the shim takes a third argument, the report file; it opens it before importing the
+The shim takes a third argument, the report file; it opens it before importing the
 module, writes its one final line there and still prints it; another argument count exits 2 with its usage line.
 `rows._run_module` reads only that file, so a module printing the pass line on stdout and leaving with os._exit(0)
 is red. Every call here passes the third argument.
@@ -43,7 +43,7 @@ class Shim(support.GateTest):
         self.assertEqual(out.decode().splitlines()[-1], "pyshim: pkg.test_m: passed 1 tests")
 
     def test_a_stopped_module_runs_its_cleanups_and_starts_no_later_test(self):
-        # review BA1, break-it QB4: TERM ends the test where it is, its cleanups run, and no later test starts.
+        # TERM ends the test where it is, its cleanups run, and no later test starts.
         self.check_a_stopped_module_runs_its_cleanups("")
 
     def test_a_stopped_module_whose_term_a_thread_takes_still_runs_its_cleanups(self):
@@ -152,7 +152,7 @@ class Shim(support.GateTest):
         self.assertBad(body, "skipped")
 
     def test_an_expected_failure(self):
-        # design-QA counter-example 28: a skip in disguise.
+        # A skip in disguise.
         body = HEAD + "    @unittest.expectedFailure\n    def test_a(self):\n        self.fail('x')\n"
         self.assertBad(body, "expected failure")
 
@@ -160,8 +160,8 @@ class Shim(support.GateTest):
         body = HEAD + "    @unittest.expectedFailure\n    def test_a(self):\n        pass\n"
         self.assertBad(body, "unexpected success")
 
-    # BK-S2 (owner, 2026-11-12, S1.1c-2's review and break-it 1): the shim binds its runner and result class before
-    # the import, and the tests it ran must be the tests the module's suite holds.
+    # The shim binds its runner and result class before the import, and the tests it ran must be the tests the
+    # module's suite holds.
 
     def test_a_case_that_runs_nothing_is_a_mismatch(self):
         body = HEAD + (
@@ -179,7 +179,7 @@ class Shim(support.GateTest):
         self.assertBad(HEAD + "    def test_a(self):\n        self.fail('x')\n", "failed")
 
     def test_a_leaked_file(self):
-        # design-QA counter-example 29: a ResourceWarning raised in a destructor reaches the unraisable hook.
+        # A ResourceWarning raised in a destructor reaches the unraisable hook.
         body = HEAD + f"    def test_a(self):\n        open({SHIM!r}).read()\n"
         self.assertBad(body, "leak")
 
@@ -212,7 +212,7 @@ class Shim(support.GateTest):
 
 
 class RunModule(support.GateTest):
-    """rows._run_module trusts only the report file (BA13)."""
+    """rows._run_module trusts only the report file."""
 
     def run_module(self, body):
         self.write("pkg/__init__.py", "")

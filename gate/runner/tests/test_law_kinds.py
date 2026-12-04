@@ -1,4 +1,4 @@
-"""The LAW Δ kinds `allowlist` and `known-issues` (S1.1c-2 design §2.5): one sub-line per changed entry.
+"""The LAW Δ kinds `allowlist` and `known-issues`: one sub-line per changed entry.
 
 `law.delta` returns a list for these two kinds; `law.block` renders the file's line, then the sub-lines indented by
 two spaces, at most 6, then `  (and <k> more)`. The rendering is asserted through the real lawdelta row in
@@ -42,7 +42,7 @@ def issue(id: str, **over: object) -> dict[str, object]:
 
 
 def subs(got: object) -> list[str]:
-    """The sub-lines of a list-returning kind. Design §10.13: `delta` returns [summary, *sub_lines], the summary
+    """The sub-lines of a list-returning kind. `delta` returns [summary, *sub_lines], the summary
     `(<n> entries)` or `file added: <n> entries`; it is checked for that form and set aside."""
     assert isinstance(got, list), got
     assert re.fullmatch(r"\(\d+ entries\)|file added: \d+ entries", got[0]), got
@@ -119,7 +119,7 @@ class KnownIssues(unittest.TestCase):
         return line
 
     def test_added(self):
-        # S1.1c-3 design §3.3 (DA-S11): an added entry's line names both fields, their values visible.
+        # an added entry's line names both fields, their values visible.
         line = self.added(first_seen="S1.1a-2")
         self.assertTrue(line.startswith("+QB10 first seen S1.1a-2"), line)
         self.assertIn("correctness", line)
@@ -146,7 +146,7 @@ class KnownIssues(unittest.TestCase):
                 self.assertEqual(subs(got), [f"BA9: decision {word}"])
 
     def test_correctness_changed_is_named(self):
-        # S1.1c-3 design §3.3 (DA-S11): a known issue becoming a correctness bug starts ground rule 10's clock.
+        # a known issue becoming a correctness bug starts ground rule 10's clock.
         for old, new in ((False, True), (True, False)):
             with self.subTest(old=old, new=new):
                 got = law.delta(

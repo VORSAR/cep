@@ -1,5 +1,5 @@
-"""The naming tool against its golden table and on a real git listing (plan check §3, §6 #20-31; S1.1c-7 design W0,
-Part B). Every expected verdict, name list and output line here was written by hand from the plan, before the matcher.
+"""The naming tool against its golden table and on a real git listing. Every expected verdict, name list and output
+line here was written by hand, before the matcher.
 """
 
 import json
@@ -38,7 +38,7 @@ def golden() -> dict:
 
 
 def run_tool(cwd: str, *args: str) -> tuple[int, str, str]:
-    """The tool as a process of its own, as S1.1c-13's row will start it; (exit code, stdout, stderr)."""
+    """The tool as a process of its own, as a gate row would start it; (exit code, stdout, stderr)."""
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         code = subprocess.run(
             [sys.executable, "-I", "-B", TOOL, *args],
@@ -92,7 +92,7 @@ class Golden(support.GateTest):
         present = {row["row"] for part in ("names", "sources", "scope") for row in table[part]}
         missing = sorted({str(n) for n in range(20, 32)} - present, key=int)
         self.assertEqual(missing, [])
-        # Every rule of the word list has a red row (plan check §3: the golden table is the spec).
+        # Every rule of the word list has a red row: the golden table is the spec.
         red = {rule for row in table["names"] for rule in row["rules"]}
         self.assertEqual(sorted(red), sorted(RULE_IDS))
 

@@ -1,4 +1,4 @@
-"""gate/runner/stress.py (design note §9; QA DQ18; design-QA counter-examples 30, 31)."""
+"""gate/runner/stress.py, the stress harness, and the stress row's time budget."""
 
 import json
 import os
@@ -12,10 +12,10 @@ from gate.runner.tests import support
 PLANTS = "gate.runner.testdata.stressplant"
 STRESS = os.path.join(support.GATE, "runner", "stress.py")
 ONCE = f"{PLANTS}.plant_once.Once"
-# The stress row's slowest recorded CI time, in seconds: its record's duration_ms in W2's burn-in, the dispatched
-# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (111.6, 138.1 and 139.1 s), and the confirming
-# nightly 46232497662 on 9e9fdf3c (150.9 s, the slowest). It has no wall flag of its own: its row watchdog
-# (timeout_s) must be at least 3 x this (StressBudget; PR 2 review, W2A-5).
+# The stress row's slowest recorded CI time, in seconds: its record's duration_ms in the dispatched nightlies
+# 46222786584, 46229102774 and 46230451356 on e501a248 (111.6, 138.1 and 139.1 s), and the confirming nightly
+# 46232497662 on 9e9fdf3c (150.9 s, the slowest). It has no wall flag of its own: its row watchdog (timeout_s) must be
+# at least 3 x this (StressBudget).
 SLOWEST_CI_STRESS_S = 150.9
 
 
@@ -34,8 +34,8 @@ class Harness(support.GateTest):
         return code, counts, out.decode(), out_dir
 
     def test_an_order_and_a_hash_dependent_test_score_below_50_of_50(self):
-        # design-QA counter-example 31, with a clean control beside them. Each planted test must also pass
-        # sometimes, or it would prove the harness broken rather than the test flaky.
+        # An order-dependent and a hash-dependent test, with a clean control beside them. Each planted test must also
+        # pass sometimes, or it would prove the harness broken rather than the test flaky.
         code, counts, out, _ = self.harness(f"{PLANTS}.plant_order", f"{PLANTS}.plant_hash", f"{PLANTS}.plant_clean")
         order = counts[f"{PLANTS}.plant_order.Order.test_needs_first"]
         seed = counts[f"{PLANTS}.plant_hash.Hash.test_even"]
@@ -178,7 +178,7 @@ class Child(support.GateTest):
             return json.loads(f.read())
 
     def test_the_same_seed_gives_the_same_hash(self):
-        # design-QA counter-example 30: under -I the seed is ignored and this differs.
+        # Under -I the seed is ignored and this differs.
         module = f"{PLANTS}.plant_clean"
         self.assertEqual(self.child(7, module)["hash_probe"], self.child(7, module)["hash_probe"])
 
@@ -209,7 +209,7 @@ class Child(support.GateTest):
 
 class Stopping(support.GateTest):
     def test_a_run_dequeued_after_the_stop_does_not_start(self):
-        # A worker can take the next run before the stop's shutdown cancels it (seen under T4's load, 2026-11-04):
+        # A worker can take the next run before the stop's shutdown cancels it (seen under T4's load):
         # a run that starts after the stop returns at once, running nothing.
         stress.stop_requested.set()
         self.addCleanup(stress.stop_requested.clear)

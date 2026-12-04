@@ -1,19 +1,18 @@
-"""The known-issues pin over fixtures (S1.1c-2 design §4.7, v1 §4.7, §5 lane D): gate/known-issues.json and the
-Markdown table of docs/product/known-issues.md agree.
+"""The known-issues pin over fixtures: gate/known-issues.json and the Markdown table of docs/product/known-issues.md
+agree.
 
 The ids are equal both ways; each table row's Found cell begins with its `first_seen` followed by a non-identifier
 character (`S1.1c-1's` counts, `S1.1c-10` does not match `S1.1c-1`); `first_seen` and a non-empty `forward` are
 rows or parts of gate/sprints.json's order; a non-empty `decision` resolves (`anchors.resolves`), and its section --
 the heading's text up to the next heading of the same level -- names the id as a whole word. The fixtures live in
-gate/runner/testdata/known_issues/; the order and the reader are injected, so nothing here reads the real law files.
-The pin over the real files is lane D's to add with the module.
+gate/runner/testdata/known_issues/; the order and the reader are injected, so nothing here but RealTree reads the
+real law files.
 
-design ambiguity: the design names the test file but no pure function for it to call; these tests call
-`knownissues.check(data, table, order, read) -> list[str]` in a new pure `gate/runner/knownissues.py`, `data` the
-JSON text, `table` the Markdown text, `read` the tracked-Markdown reader `anchors.resolves` takes.
-design ambiguity: the fault texts are not written; each red asserts a fault naming the planted id.
+These tests call the pure `knownissues.check(data, table, order, read, *, today) -> list[str]`, `data` the JSON text,
+`table` the Markdown text, `read` the tracked-Markdown reader `anchors.resolves` takes. Each red asserts a fault
+naming the planted id.
 
-RealTree (lane D) runs the pin over the real files: gate/known-issues.json, docs/product/known-issues.md, the order in
+RealTree runs the pin over the real files: gate/known-issues.json, docs/product/known-issues.md, the order in
 gate/sprints.json, and the Markdown git tracks, so a drift between the data and the table is red at T2.
 """
 
@@ -60,7 +59,7 @@ class Pin(unittest.TestCase):
     def test_the_correct_fixture_is_green(self):
         self.assertEqual(self.check(), [])
 
-    # BK-S5 / CA-S5: one entry per id, as allowlists.load refuses a target listed twice; S1.1c-3's aging keys on it.
+    # one entry per id, as allowlists.load refuses a target listed twice; aging keys on it.
 
     def test_an_id_listed_twice_is_red(self):
         first = self.data["entries"][0]
@@ -125,8 +124,8 @@ class Pin(unittest.TestCase):
         self.assertNames("QB10")
 
     def test_a_decision_section_that_does_not_name_the_id_is_red(self):
-        # the 2026-11-08 section says QB10X and "the id": not QB10 as a whole word (the fixture's sentence no longer
-        # ends in QB10, which names it once a sentence-final id counts, design §3.2, §7 W0-5).
+        # the 2026-11-08 section says QB10X and "the id": not QB10 as a whole word (the fixture's sentence does not end
+        # in QB10, which would name it, as a sentence-final id counts).
         self.entry("QB10")["decision"] = "docs/sprints/decisions.md#owner-decisions-2026-11-08--earlier"
         self.assertNames("QB10")
 
@@ -137,7 +136,7 @@ class Pin(unittest.TestCase):
 
 
 class TableSide(unittest.TestCase):
-    """The two fields' Markdown side (S1.1c-3 design §3.3, §7 W0-6; DQ-S5, DQ-S15): no new columns. A correctness
+    """The two fields' Markdown side: no new columns. A correctness
     issue's Issue cell begins `**Correctness.**`, and only a correctness issue's; a Found cell's `(YYYY-MM-DD)`, when
     present, is on or after `opened` (an issue can be found later than the commit that opened it)."""
 
@@ -204,7 +203,7 @@ class RealTree(unittest.TestCase):
         self.assertTrue(json.loads(data)["entries"], "the pin needs entries to compare")
         order = sprintid.load_order(self.read_repo(sprintid.SPRINTS))
         table = self.read_repo(knownissues.TABLE)
-        self.assertEqual(knownissues.check(data, table, order, read, today=rows.today()), [])  # design §3.4, W0-7
+        self.assertEqual(knownissues.check(data, table, order, read, today=rows.today()), [])
 
 
 if __name__ == "__main__":

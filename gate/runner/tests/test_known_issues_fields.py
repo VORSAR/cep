@@ -1,19 +1,17 @@
-"""The known issues' two new fields (S1.1c-3 plan check §2 S2 "Under Q9", §6 [3] aging (10); owner 2026-11-12,
-S1.1c-3's plan check, decision 9): each entry of gate/known-issues.json gains `correctness` (a JSON bool: is it a
+"""The known issues' two fields: each entry of gate/known-issues.json carries `correctness` (a JSON bool: is it a
 correctness bug - a wrong or missed detection, a wrong emitted value, lost state, or a replay that differs) and
 `opened` (the UTC day it was opened, `YYYY-MM-DD`), and the known-issues pin (`knownissues.check`) refuses a value it
 cannot trust, naming the field: a non-bool `correctness`; an `opened` that is malformed, in the future, or later than
 a date the entry's Found cell names (S3.3-1-3's cell reads "S3.3-2, the flaky-test fix (2026-11-09)").
 
-Red today on behaviour: `knownissues.ENTRY_KEYS` holds four keys, so every entry carrying the fields is refused with
-the generic "want the keys id, first_seen, forward, decision". Each refusal case asserts the field's own name and
-NOT that generic text, so a pin that only learns the two keys stays red here.
+knownissues accepts the two fields and refuses an entry missing either, naming it among the keys it wants. Each
+refusal of a value asserts the field's own name and NOT the generic "want the keys …" text, so a pin that only knows
+the two keys without checking their values is red here.
 
-The date (design §3.3; DQ-S14): `knownissues.check(..., *, today)` takes `today` as a required keyword, so every
-case here passes it; the real-tree pin and the row pass `rows.today()`.
-The table side (design §3.3, §7 W0-6; DQ-S15): no new columns; a correctness issue's Issue cell begins
-`**Correctness.**` (test_known_issues_pin.py's TableSide pins it both ways); `opened` is on or before a Found cell's
-`(YYYY-MM-DD)` (DQ-S5).
+The date: `knownissues.check(..., *, today)` takes `today` as a required keyword, so every case here passes it; the
+real-tree pin and the row pass `rows.today()`.
+The table side: no new columns; a correctness issue's Issue cell begins `**Correctness.**` (test_known_issues_pin.py's
+TableSide pins it both ways); `opened` is on or before a Found cell's `(YYYY-MM-DD)`.
 """
 
 import copy
@@ -92,7 +90,7 @@ class Fields(unittest.TestCase):
 
     def test_a_correctness_bug_passes(self):
         self.entry("QB10")["correctness"] = True
-        self.table = TABLE.replace("| Two contrived", "| **Correctness.** Two contrived")  # design §3.3
+        self.table = TABLE.replace("| Two contrived", "| **Correctness.** Two contrived")
         self.assertEqual(self.check(), [])
 
     def test_correctness_not_a_bool_is_refused_naming_the_field(self):

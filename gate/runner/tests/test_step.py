@@ -12,7 +12,7 @@ from gate.runner.tests import support
 
 
 class Slots(support.GateTest):
-    """Design note §4's precedence, one real row per slot. Slot 2 is in test_interrupts."""
+    """The verdict precedence (`verdict.decide`), one real row per slot. Slot 2 is in test_interrupts."""
 
     def test_slot_1_parity_failure_stops_every_row_from_starting(self):
         marker = os.path.join(self.root, "marker")
@@ -31,7 +31,7 @@ class Slots(support.GateTest):
         self.assertEqual(self.reason("parity"), "python: a; go: b; ruff: c")
 
     def test_slot_1_keeps_every_parity_reason_whole_in_the_record(self):
-        # review BA5: two version reasons came to 311 characters, and the record cut the second one short.
+        # Two version reasons together pass REASON_MAX; the parity record keeps both whole, never cut short.
         reasons = [f"{tool}: version: want {'a' * 70}, got {'b' * 70}: run make clean-tools" for tool in ("go", "ruff")]
         self.toolchain.reasons = reasons
         result = self.run_rows([self.row("x")])
@@ -95,7 +95,7 @@ class Slots(support.GateTest):
         self.assertFalse(os.path.exists(marker))
 
     def test_slot_5_zero_expected_is_a_failure(self):
-        # plan check case 12: at T2 an empty expansion fails, whatever the command would print.
+        # At T2 an empty expansion fails, whatever the command would print.
         self.run_rows([self.row("x", expected_scope=("git", "*.nothing"))])
         self.assertIn("zero is a failure", self.reason("x"))
         self.assertTrue(self.reason("x").startswith("scope error: "))
@@ -106,7 +106,7 @@ class Slots(support.GateTest):
         return self.good("x", *leader, "spawn", 5, "start", w.path, "start", ready, "block", "wait", ready)
 
     def test_slot_6_left_running_after_exit_0(self):
-        # design-QA counter-example 18, plan check C4: the count is right and the leader exits 0.
+        # The count is right and the leader exits 0.
         w = self.witness("start")
         h = self.start([self.leaver(w)])
         w.started(1)
@@ -115,7 +115,7 @@ class Slots(support.GateTest):
         self.assertTrue(reason.startswith("left running processes: the group still exists: "), reason)
         self.assertIn("rowfix.py", reason)
         with open(os.path.join(self.run_dir, "rows", "lint", "x", "left_running.txt"), encoding="utf-8") as f:
-            self.assertIn("rowfix.py", f.read())  # the whole listing, unbounded (known issue S1.1c-1-1)
+            self.assertIn("rowfix.py", f.read())  # the whole listing, unbounded
         w.gone()
 
     def test_slot_6_beats_the_leaders_exit_1(self):
@@ -133,7 +133,7 @@ class Slots(support.GateTest):
         self.assertEqual(self.record("lint", "x")["exit_code"], 3)
 
     def test_slot_7_names_the_rows_first_failure_line(self):
-        # owner, 2026-11-03 (review BA3): the wrappers' `failed: ` line, coverage's `FAIL ` line, a crash's own line.
+        # The wrappers' `failed: ` line, coverage's `FAIL ` line, a crash's own line.
         for i, (printed, want) in enumerate((
             (("note", "failed: a.go: run gofmt -w a.go", "failed: b.go: run gofmt -w b.go"), "a.go: run gofmt -w a.go"),
             (("PASS ex.com/m/a 100.00% (2/2)", "FAIL ex.com/m/b 50.00% (1/2) < 90%"), "ex.com/m/b 50.00% (1/2) < 90%"),
@@ -167,7 +167,7 @@ class Slots(support.GateTest):
                 self.assertEqual(self.reason(name), want)
 
     def test_slot_9_covered_differs_from_expected(self):
-        # plan check case 6: naming both numbers.
+        # The reason names both numbers.
         self.run_rows([self.row("x", "print", "GATE_COVERED 3")])
         self.assertEqual(self.reason("x"), "covered 3 ≠ expected 1")
         rec = self.record("lint", "x")
@@ -187,19 +187,18 @@ class Slots(support.GateTest):
 
 class CollectAll(support.GateTest):
     def test_one_failure_never_stops_the_run(self):
-        # plan check case 8.
         rows = [self.row("a"), self.good("b", "status", 1), self.row("c"), self.good("d", "status", 2)]
         result = self.run_rows(rows)
         self.assertEqual(result.exit_code, 1)
         self.assertEqual([self.reason(r) for r in "abcd"], ["covered 1", "exit 1", "covered 1", "exit 2"])
         lines = result.summary.splitlines()
-        self.assertIn("exit 1", lines[5])  # the table follows the LAW Δ block and a blank line (S1.1c-1)
+        self.assertIn("exit 1", lines[5])  # the table follows the LAW Δ block and a blank line
         self.assertIn("exit 2", lines[7])
 
 
 class RowOutput(support.GateTest):
     def test_ten_megabytes_of_invalid_utf8(self):
-        # plan check case 11: the record stays valid JSON and the reason stays one line.
+        # The record stays valid JSON and the reason stays one line.
         self.run_rows([self.row("x", "flood", 10_000_000, "status", 1)])
         self.assertEqual(self.reason("x"), "exit 1")
         self.assertPinnedJson(os.path.join(self.run_dir, "records", "lint", "x.json"))
@@ -275,7 +274,7 @@ class Environment(support.GateTest):
         self.assertEqual(self.seen("GIT_LITERAL_PATHSPECS", env), "<unset>")
 
     def test_the_cache_bin_wins_over_a_decoy_on_the_inherited_path(self):
-        # design-QA counter-example 40: a command resolves through the runner's PATH.
+        # A command resolves through the runner's PATH.
         cache, decoy = os.path.join(self.root, "cache"), os.path.join(self.root, "decoy")
         marker = os.path.join(self.root, "decoy-ran")
         self.script("tool", cache, "print('GATE_COVERED 1')\n")
@@ -336,7 +335,6 @@ class Environment(support.GateTest):
 
 class TreeDigest(support.GateTest):
     def test_full_tree_only_at_t2_and_above(self):
-        # design note §3, the owner's G1 decision.
         for tier, want in (("T0", False), ("T1", False), ("T2", True), ("T3", True), ("T4", True)):
             with self.subTest(tier):
                 self.toolchain.calls.clear()
@@ -358,7 +356,7 @@ class RunFiles(support.GateTest):
         self.assertEqual((run["schema"], run["run_id"], run["tier"]), (2, support.RUN_ID, "T2"))
 
     def test_parity_has_one_record_per_job_and_one_summary_line(self):
-        # design note §4: labelled `*` in an all-jobs run.
+        # Labelled `*` in an all-jobs run.
         result = self.run_rows([self.row("a", job="lint"), self.row("b", job="test"), self.row("c", job="lint")])
         self.assertEqual(self.record("lint", "parity")["job"], "lint")
         self.assertEqual(self.record("test", "parity")["job"], "test")

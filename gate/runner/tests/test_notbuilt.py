@@ -1,8 +1,8 @@
-"""The not-built rule (S1.1c-1 lane D; design note §3.3; plan check v2 §6 "The expiry"): a corpus file listed for a
-sprint row the marker has reached is expired, named with its construct and the marker; an entry must name a row.
+"""The not-built rule: a corpus file listed for a sprint row the marker has reached is expired, named with its
+construct and the marker; an entry must name a row.
 
-Pure, on fixtures: the order is a fixture table in the plan's printed order, the entries are today's nine as
-listed in conformance/notbuilt.json, copied by hand in file order; test_todays_nine_load_in_file_order holds the
+Pure, on fixtures: the order is a fixture table in the plan's printed order, the entries are the nine listed in
+conformance/notbuilt.json, copied by hand in file order; test_todays_nine_load_in_file_order holds the
 copy to the real file.
 """
 
@@ -118,7 +118,7 @@ class Expired(unittest.TestCase):
         self.assertEqual(self.expired("S9.2"), [line(f, c, s, "S9.2") for f, c, s in ENTRIES])
 
     def test_an_entry_for_the_markers_own_row_is_expired(self):
-        # By design: the red the expiry exists for (review: architect R5, QA L5).
+        # The red the expiry exists for.
         self.assertEqual(
             self.expired("S1.1c-1", [("x.cep", "a window body", "S1.1c")]),
             [line("x.cep", "a window body", "S1.1c", "S1.1c-1")],

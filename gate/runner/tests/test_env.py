@@ -1,4 +1,4 @@
-"""The row environment (design note §4 step 1; plan check S3a, C25)."""
+"""The row environment."""
 
 import unittest
 
@@ -34,7 +34,7 @@ class CleanEnv(unittest.TestCase):
             self.assertNotIn(key, got)
 
     def test_drops_every_ruff_variable(self):
-        # Review BA2: RUFF_OUTPUT_FORMAT=json turned a clean tree red, and RUFF_OUTPUT_FILE wrote outside the run.
+        # RUFF_OUTPUT_FORMAT=json would turn a clean tree red, and RUFF_OUTPUT_FILE would write outside the run.
         keys = ("RUFF_OUTPUT_FORMAT", "RUFF_OUTPUT_FILE", "RUFF_CACHE_DIR", "RUFF_NO_CACHE", "RUFF_TARGET_VERSION")
         got = env.clean_env(dict.fromkeys(keys, "1"), [])
         for key in keys:

@@ -1,5 +1,5 @@
-"""gate/runner/pin.py (S1.1c-5 design §2.2, §5, §8 4.4; DQ-S1, DQ-L1): the type-strict whole-document diff behind the
-.golangci.toml pin and the ruff pin. Every expected line is the design's text, written by hand."""
+"""gate/runner/pin.py: the type-strict whole-document diff behind the .golangci.toml pin and the ruff pin. Every
+expected line is written by hand."""
 
 import unittest
 
@@ -38,7 +38,7 @@ class Differences(unittest.TestCase):
         )
 
     def test_type_strict(self):
-        # Python's == says True == 1 and 5 == 5.0 (M-11); the pin must not.
+        # Python's == says True == 1 and 5 == 5.0; the pin must not.
         for got, want in ((1, True), (True, 1), (5.0, 5), (5, 5.0), (0, False)):
             with self.subTest(got=got, want=want):
                 self.assertEqual(
