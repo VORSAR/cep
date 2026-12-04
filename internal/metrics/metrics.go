@@ -1,6 +1,6 @@
 // Package metrics holds the engine's counters (ADR-0006): one set per shard, plain int64s with no atomics on the
-// hot path, summed on scrape. A live shard is scraped through its mailbox (the runtime, S3.2a); Sum is for a
-// quiesced runtime and tests. Design: docs/sprints/s3-1-1-design.md §4.
+// hot path, summed on scrape. A live shard is scraped through its mailbox (the runtime); Sum is for a quiesced
+// runtime and tests.
 package metrics
 
 import "fmt"
