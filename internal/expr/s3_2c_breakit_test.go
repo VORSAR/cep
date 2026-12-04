@@ -1,9 +1,8 @@
 package expr_test
 
-// S3.2c break-it (QA, short, as the owner asked): try to find any 64-bit arithmetic a rule can reach that still
-// yields a wrong number, or an in-range result that changed. The owner's decision (docs/sprints/decisions.md,
-// 2026-11-06): "Integer overflow is an expression error for that rule … No rule acts on a wrong number", over "every
-// 64-bit operation: ints, durations and timestamps alike". Reuses overflow_test.go's ovScope and ovVals. Prefix: ox.
+// Every 64-bit arithmetic a rule can reach gives math/big's exact result or an overflow error, through every node
+// kind: no rule acts on a wrong number, and no in-range result changes. Reuses overflow_test.go's ovScope and ovVals.
+// Helpers here are prefixed ox.
 
 import (
 	"errors"
@@ -57,7 +56,7 @@ func oxExact(op string, x, y int64) (int64, bool) {
 	return z.Int64(), true
 }
 
-// TestBreakitArithmeticAgreesWithBigInts: every 64-bit operation of the decision, through every node kind that
+// TestBreakitArithmeticAgreesWithBigInts: every 64-bit operation of the overflow rule, through every node kind that
 // performs it (int op int, duration ± duration, duration × int, int × duration, duration / int, timestamp ±
 // duration, unary - on an int and a duration, abs), on seeded random operands biased to the bounds, against
 // math/big. A result that fits must equal the exact one; a result that does not must be a *expr.RuntimeError and a

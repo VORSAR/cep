@@ -10,7 +10,7 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// ---- NaN and ±Inf are expression errors (design note §6; owner D2; ADR-0005 §3; review F3) ----
+// ---- NaN and ±Inf are expression errors (ADR-0005 §3) ----
 
 // TestNonFiniteFloatIsARuntimeError: every node that can produce a float returns a RuntimeError when its result is
 // NaN or ±Inf, so the event is dropped for the rule and counted (SEMANTICS §10).

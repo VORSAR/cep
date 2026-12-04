@@ -9,13 +9,13 @@ import (
 	"github.com/vorsar/cep/internal/expr"
 )
 
-// The S3.1-2 break-it pass over internal/expr (design note docs/sprints/s3-1-2-design.md §2 and §6). Red tests name
-// their finding; the rest are guards for what held.
+// Edge cases of internal/expr: casts of out-of-range floats, exact half-up rounding and membership's order of
+// checks.
 
-// B4 (blocker; pre-dates S3.1-2; SPEC Appendix F: "failed cast = runtime error"; ground rule 11, deterministic
-// replay): cast(x as int) of a whole float outside the int64 range is not an error. It reaches Go's int64(f), whose
-// result for an out-of-range value is implementation-defined (MaxInt64 on arm64, MinInt64 on amd64), so the same
-// event gives different values on two machines. 2^63 is whole, so the Trunc check lets it through.
+// TestBreakitCastOutOfRangeFloatToInt: cast(x as int) of a whole float outside the int64 range is a runtime error
+// (SPEC Appendix F: "failed cast = runtime error"). Go's int64(f) of an out-of-range value is implementation-defined
+// (MaxInt64 on arm64, MinInt64 on amd64), so converting it would give the same event different values on two
+// machines and break deterministic replay. 2^63 is whole, so a Trunc check alone would let it through.
 func TestBreakitCastOutOfRangeFloatToInt(t *testing.T) {
 	for name, f := range map[string]float64{
 		"1e19":          1e19,
@@ -42,8 +42,8 @@ func TestBreakitCastOutOfRangeFloatToInt(t *testing.T) {
 	})
 }
 
-// B6 (should-fix; pre-dates S3.1-2; SPEC Appendix F: math:round is half-up): round computes math.Floor(x + 0.5),
-// and the addition itself rounds. 0.49999999999999994 is below one half and must give 0, not 1; 2^52 + 1 is
+// TestBreakitRoundHalfUpExact: math:round is half-up (SPEC Appendix F) and exact: math.Floor(x + 0.5) would be wrong
+// because the addition itself rounds. 0.49999999999999994 is below one half and must give 0, not 1; 2^52 + 1 is
 // already whole and must stay itself, not become 2^52 + 2.
 func TestBreakitRoundHalfUpExact(t *testing.T) {
 	for _, c := range []struct {
@@ -60,7 +60,8 @@ func TestBreakitRoundHalfUpExact(t *testing.T) {
 	}
 }
 
-// Guard (held): design note §2's order. A null operand is false for in and not in even when the row has no
+// TestBreakitMembershipPrecedence: membership's order of checks. A null operand is false for in and not in even when
+// the row has no
 // snapshot of the table (null comes before the nil-snapshot check); an operand error beats a nil snapshot.
 func TestBreakitMembershipPrecedence(t *testing.T) {
 	noSnap := &pinned{vals: mValues()}
