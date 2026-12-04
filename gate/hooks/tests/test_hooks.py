@@ -1,4 +1,4 @@
-"""The hooks' own rules (gate design §12.1, §12.4): the commit guard and the push plan."""
+"""The hooks' own rules: the commit guard and the push plan."""
 
 import unittest
 
@@ -30,16 +30,13 @@ class PushPlan(unittest.TestCase):
         self.assertEqual(self.plan([f"refs/heads/m {A} refs/heads/m {B}"]), [("refs/heads/m", A, "check")])
 
     def test_a_deletion_is_skipped(self):
-        # Plan check N3.
         self.assertEqual(self.plan([f"(delete) {ZERO} refs/heads/m {B}"]), [])
 
     def test_two_refs_at_one_sha_check_once(self):
-        # Plan check N4.
         got = self.plan([f"refs/heads/m {A} refs/heads/m {B}", f"refs/heads/n {A} refs/heads/n {ZERO}"])
         self.assertEqual(got, [("refs/heads/m", A, "check")])
 
     def test_anything_but_a_clean_head_is_left_to_ci(self):
-        # Plan check N5 (v3).
         self.assertEqual(self.plan([f"refs/heads/o {C} refs/heads/o {B}"]), [("refs/heads/o", C, "ci")])
         self.assertEqual(self.plan([f"refs/heads/m {A} refs/heads/m {B}"], clean=False), [("refs/heads/m", A, "ci")])
 
