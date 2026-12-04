@@ -40,7 +40,7 @@ func literalNode(lit model.Literal) (Expr, error) {
 type attr struct {
 	slot, index int
 	typ         event.Type
-	raw         bool // raw(attr): the text pipeline is bypassed for this operand (S7)
+	raw         bool // raw(attr): the text pipeline is bypassed for this operand
 }
 
 func (a *attr) Eval(row Row) (event.Value, error) { return row.Value(a.slot, a.index), nil }
@@ -213,7 +213,7 @@ func cmpF(a, b float64) int {
 }
 
 // finite reports whether f is neither NaN nor ±Inf: a float result that is not finite is an expression error
-// (ADR-0005 §3; owner, 2026-11-04, S3.1-2 D2), so NaN never reaches a comparison, where it would equal everything.
+// (ADR-0005 §3), so NaN never reaches a comparison, where it would equal everything.
 func finite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) }
 
 func b2i(b bool) int64 {
@@ -232,14 +232,14 @@ func asFloat(v event.Value) float64 {
 
 // ---- arithmetic (SPEC §5.10) ----
 
-// arithKind is which specialised node an (op, left, right) resolves to.
+// arithKind is which branch of arith.Eval an (op, left, right) resolves to.
 type arithKind int
 
 const (
 	arithInt arithKind = iota
 	arithFloat
 	arithTsDur     // timestamp ± duration
-	arithTsTs      // timestamp − timestamp (rev 6)
+	arithTsTs      // timestamp − timestamp
 	arithDurDur    // duration ± duration
 	arithDurInt    // duration × int
 	arithIntDur    // int × duration
@@ -393,7 +393,7 @@ func (a *arith) Eval(row Row) (event.Value, error) {
 	return event.Value{Kind: event.TInt, I: i}, nil
 }
 
-// overflow is the expression error of a 64-bit result outside int64 (owner, 2026-11-06; SPEC rev 6 §5.6): the event
+// overflow is the expression error of a 64-bit result outside int64 (SPEC §5.6): the event
 // is dropped for this rule only and counted; no rule acts on a wrapped value. The message is built only here, off the
 // path that fits.
 func (a *arith) overflow(x, y int64) (event.Value, error) {
@@ -401,8 +401,8 @@ func (a *arith) overflow(x, y int64) (event.Value, error) {
 		a.op, y)
 }
 
-// addInt, subInt, mulInt, divInt and negInt are int64 arithmetic that reports overflow (ok false) instead of wrapping
-// (design s3-2c §2): ints, durations and timestamps share them, so the rule is written once.
+// addInt, subInt, mulInt, divInt and negInt are int64 arithmetic that reports overflow (ok false) instead of
+// wrapping: ints, durations and timestamps share them, so the rule is written once.
 func addInt(x, y int64) (int64, bool) {
 	r := x + y
 	return r, (x^r)&(y^r) >= 0
@@ -581,7 +581,7 @@ func (r *round) Eval(row Row) (event.Value, error) {
 		return v, err
 	}
 	// Half-up, exactly: x - floor(x) has no rounding error, where x + 0.5 does (0.49999999999999994 + 0.5 is 1,
-	// and above 2^52 the sum rounds to the next even float — S3.1-2 break-it B6).
+	// and above 2^52 the sum rounds to the next even float).
 	t := math.Floor(v.F)
 	if v.F-t >= 0.5 {
 		t++
@@ -627,7 +627,7 @@ func (c *cast) Eval(row Row) (event.Value, error) {
 				return event.Value{Kind: c.to, Null: true}, runtimeErr("cast: %v is not a whole number", v.F)
 			}
 			// Go's conversion of a float outside int64 is machine-dependent; an exact range check keeps replay the
-			// same on every machine (S3.1-2 break-it B4): -2^63 converts, 2^63 does not.
+			// same on every machine: -2^63 converts, 2^63 does not.
 			if v.F < -(1<<63) || v.F >= 1<<63 {
 				return event.Value{Kind: c.to, Null: true}, runtimeErr("cast: %v is outside the int range", v.F)
 			}
@@ -700,7 +700,7 @@ func (n *ifThenElse) Eval(row Row) (event.Value, error) {
 	return promote(v, n.typ), err
 }
 
-// invisibles reads the engine's invisible-character flag of its slot's event (design s3-2b-2 §5).
+// invisibles reads the engine's invisible-character flag of its slot's event.
 type invisibles struct{ slot int }
 
 func (n *invisibles) Eval(row Row) (event.Value, error) {

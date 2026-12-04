@@ -7,10 +7,9 @@
 // pure negation, and `is null` and coalesce are the only null-aware nodes. A runtime error (a failed cast, a
 // division by zero, a null condition) is returned from Eval for the caller to count per rule (SEMANTICS §10).
 //
-// Build reads only the model's expression node (the fenced edge expr → model, owner 2026-11-04): names resolve
+// Build reads only the model's expression node (the fenced edge expr → model, ARCHITECTURE §3): names resolve
 // through the planner's Scope, ${param} references are resolved before Build, and tables are handed in by the
-// planner. The text, chain and count nodes are typed here and become executable in their own sprints (S7, S4.1,
-// S8); until then their Eval reports that.
+// planner. The text, chain and count nodes are typed here but not executable yet; their Eval reports that.
 package expr
 
 import (
@@ -26,13 +25,12 @@ import (
 type Row interface {
 	Value(slot, attr int) event.Value
 	// Invisibles is the engine's invisible-character flag of the event in slot (SEMANTICS §5.1): computed once, at
-	// ingest, over every string attribute; the one value `text_invisibles` reads, declared or not (S3.1-2's F6;
-	// S3.2b's Q3).
+	// ingest, over every string attribute; the one value `text_invisibles` reads, declared or not.
 	Invisibles(slot int) bool
-	// Table is table id as it was at the ingest position of the event being evaluated (SEMANTICS §4, owner D1 of
-	// S3.1-2): the runtime takes one snapshot of every table of the app per event, when the event is ingested, and
-	// every rule and shard that evaluates the event reads that snapshot, however late the evaluation runs. Only the
-	// runtime layer takes snapshots; an operator's row embeds the runtime's Row.
+	// Table is table id as it was at the ingest position of the event being evaluated (SEMANTICS §4): the runtime
+	// takes one snapshot of every table of the app per event, when the event is ingested, and every rule and shard
+	// that evaluates the event reads that snapshot, however late the evaluation runs. Only the runtime layer takes
+	// snapshots; an operator's row embeds the runtime's Row.
 	Table(id int) *table.Version
 }
 
@@ -117,7 +115,7 @@ type NotRunnableError struct{ What string }
 func (e *NotRunnableError) Error() string { return "expr: " + e.What + " is not executable yet" }
 
 // BuildRunnable is Build for the planner: an expression holding a construct this release cannot evaluate yet is
-// refused with a *NotRunnableError, so a rule that could never fire is never built (S3.2b-1 design v2 §1, review F1).
+// refused with a *NotRunnableError, so a rule that could never fire is never built.
 // Build itself still accepts it, for the validator's typing.
 func BuildRunnable(node model.Expr, scope Scope) (Expr, error) {
 	b := &builder{reg: Builtins(), scope: scope}
@@ -152,8 +150,8 @@ func (b *builder) build(n model.Expr) (Expr, error) {
 }
 
 // invisibles compiles `text_invisibles` (or `c.text_invisibles`) to the engine's flag, whether or not the stream
-// declares it: the flag has one home, Row.Invisibles, so a declared slot is never read and cannot go stale (S3.1-2's
-// F6; S3.2b's Q3). A bare name reads slot 0, the plain event.
+// declares it: the flag has one home, Row.Invisibles, so a declared slot is never read and cannot go stale. A bare
+// name reads slot 0, the plain event.
 func (b *builder) invisibles(n model.Expr) (Expr, error) {
 	slot := 0
 	if n.Qualifier != "" {
@@ -317,7 +315,7 @@ func dotted(q, n string) string {
 	return q + "." + n
 }
 
-// later is a node typed now and executable in a later sprint.
+// later is a node that is typed but not executable yet: its Eval reports that.
 type later struct {
 	typ  event.Type
 	what string
