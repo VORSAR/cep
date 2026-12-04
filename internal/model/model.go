@@ -3,9 +3,8 @@
 // The DSL parser and the Go builder each build an App and nothing else; the validator and the planner read only an
 // App. The IR is plain data: no behaviour, no pointers to runtime objects, and no source position in its canonical
 // form: positions ride in fields of type Pos, filled by the DSL front-end for diagnostics and skipped by
-// MarshalCanonical (ADR-0003 §1 as annotated at S2.2b). Every field mirrors one SPEC clause by name, so a reviewer can
-// diff an App's
-// canonical JSON (MarshalCanonical) against the rule text by eye. Durations and timestamps are int64 milliseconds
+// MarshalCanonical (ADR-0003 §1 as annotated). Every field mirrors one SPEC clause by name, so a reviewer can diff an
+// App's canonical JSON (MarshalCanonical) against the rule text by eye. Durations and timestamps are int64 milliseconds
 // (SEMANTICS §1). A ${param} reference stays unresolved in its exact slot (ADR-0003 §5).
 package model
 
@@ -41,7 +40,7 @@ type Attr struct {
 	Name     string
 	Type     event.Type
 	Optional bool
-	Pos      Pos // the attribute's name (owner, S3.2b-1's review: D3's error points at it)
+	Pos      Pos // the attribute's name: a finding about the attribute points at it
 }
 
 // Stream is `stream Name (attrs) [time-clause];` with its annotations (SPEC §4.2). A derived stream has no
@@ -151,14 +150,14 @@ type Rule struct {
 	TodoPos          []Pos // each `todo`, in order
 }
 
-// Partition is `partition by k of S, … ttl D`, a key being `k` or `(k, j, …)` (SPEC §4.4, rev 5).
+// Partition is `partition by k of S, … ttl D`, a key being `k` or `(k, j, …)` (SPEC §4.4).
 type Partition struct {
 	Keys []PartitionKey
 	TTL  DurationOrParam
 	Pos  Pos // `partition`
 }
 
-// PartitionKey is `k of S` or `(k, j, …) of S` (SPEC §4.4, rev 5): one stream's key attributes, in written order.
+// PartitionKey is `k of S` or `(k, j, …) of S` (SPEC §4.4): one stream's key attributes, in written order.
 type PartitionKey struct {
 	Attrs     []KeyAttr // ≥ 1; one when written without brackets
 	Grouped   bool      // written in brackets, even with one attribute (E-PART-005)
@@ -290,7 +289,7 @@ type SelectItem struct {
 type Expect struct {
 	Givens []Given
 	Then   Then
-	Pos    Pos // `expect` (design s3-3-2 §2)
+	Pos    Pos // `expect`
 }
 
 // Given is `given [table] Name [records]`.
