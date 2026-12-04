@@ -1,5 +1,5 @@
 // Package inmemory is the programmatic connector: a channel-fed source and a collecting sink for Go programs and
-// tests. It imports the facade and the contracts only.
+// tests. It imports the connector contracts only.
 package inmemory
 
 import (
@@ -30,7 +30,7 @@ type Source struct {
 	ch      chan queuedEntry
 	quit    chan struct{} // closed by Close
 	once    sync.Once
-	opened  atomic.Bool   // Open was called (once: break-it B4)
+	opened  atomic.Bool   // Open was called; a second Open returns ErrReopened
 	done    chan struct{} // closed when Open returns
 	dropped atomic.Int64
 }
