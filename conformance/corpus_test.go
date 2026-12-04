@@ -26,7 +26,7 @@ const wantFiles = 12
 
 // notBuiltEntry is one entry of conformance/notbuilt.json (a law path): the construct a refusal names and the plan row
 // that turns the file green. The expiry — red at T4 once gate/current-sprint reaches the row — is the gate's notbuilt
-// row (S1.1c-1); this test only reads the list, and never loosely.
+// row; this test only reads the list, and never loosely.
 type notBuiltEntry struct {
 	File      string `json:"file"`
 	Construct string `json:"construct"`
@@ -52,7 +52,7 @@ func parseNotBuilt(data []byte) (map[string]notBuiltEntry, error) {
 	if err := dec.Decode(&f); err != nil {
 		return nil, err
 	}
-	var keys map[string]json.RawMessage // every top-level key must be present (design §1); unknown ones failed above
+	var keys map[string]json.RawMessage // every top-level key must be present; unknown ones failed above
 	if err := json.Unmarshal(data, &keys); err != nil {
 		return nil, err
 	}
@@ -94,9 +94,9 @@ func loadNotBuilt(t *testing.T) map[string]notBuiltEntry {
 	return m
 }
 
-// TestCorpus is the conformance runner (design s3-3-2 §7): every corpus file deploys through the public API with its
-// expect blocks passing (exit 1), or is refused as not built yet with the construct its entry names. It never skips:
-// the gate judges a skip red.
+// TestCorpus is the conformance runner: every corpus file deploys through the public API with its expect blocks
+// passing, or is refused as not built yet with the construct its entry names. It never skips: the gate judges a skip
+// red.
 func TestCorpus(t *testing.T) {
 	notBuilt := loadNotBuilt(t)
 	files := corpusFiles(t)

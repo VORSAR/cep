@@ -11,8 +11,8 @@ import (
 )
 
 // corpusFactory binds every @source and @sink annotation of a corpus file to an io/inmemory connector, whatever its
-// type, so a file is never refused for a connector this release does not build (S3.3-1's design decision 5: an
-// unbuilt connector deploys in tests through a Go binding; design s3-3-2 §7).
+// type, so a file is never refused for a connector this release does not build: an unbuilt connector deploys in tests
+// through a Go binding.
 type corpusFactory struct{}
 
 func (corpusFactory) Source(string, map[string]string) (cepio.Source, error) {
@@ -23,8 +23,8 @@ func (corpusFactory) Sink(string, map[string]string) (cepio.Sink, error) {
 	return &inmemory.Sink{}, nil
 }
 
-// TestCorpusFactoryBindsEveryAnnotation: a plain rule whose streams carry http annotations — refused by the default
-// factory until S5.1 — deploys through corpusFactory.
+// TestCorpusFactoryBindsEveryAnnotation: a plain rule whose streams carry http annotations, which the default factory
+// refuses, deploys through corpusFactory.
 func TestCorpusFactoryBindsEveryAnnotation(t *testing.T) {
 	const src = `language cep/0.1;
 
