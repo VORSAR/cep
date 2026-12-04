@@ -1,7 +1,7 @@
 package metrics_test
 
-// Design note s3-1-1-design.md v2 §4 (ADR-0006): counters declared once, in order, before the first shard; one
-// zeroed int64 set per shard; Inc per shard; Sum across shards in declaration order.
+// Counters (ADR-0006): declared once, in order, before the first shard; one zeroed int64 set per shard; Inc per
+// shard; Sum across shards in declaration order.
 
 import (
 	"slices"
