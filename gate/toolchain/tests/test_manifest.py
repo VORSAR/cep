@@ -1,4 +1,4 @@
-"""tools.json loading, validation and locating (design note §3; QA DQ21, DQ23, counter-example 8).
+"""tools.json loading, validation and locating, and the tree digests it pins.
 
 Runs under the pinned 3.15.2 and the pinned 3.12.16.
 """
@@ -119,7 +119,7 @@ class Load(support.ToolchainTest):
             self.assertIn(needle, str(caught.exception))
 
     def test_the_committed_tools_json_loads_in_file_order_for_both_platforms(self):
-        # The table is design note §3's, typed by hand.
+        # The expected table is typed by hand.
         want = [
             ("python", "3.15.2", "python3.15", "bin", "python-3.15.2"),
             ("python-floor", "3.12.16", "python3.12", "bin", "python-floor-3.12.16"),
@@ -310,7 +310,7 @@ class Load(support.ToolchainTest):
                 self.assert_refused(doc, field)
 
     def test_an_empty_exec_map_is_refused(self):
-        # QA counter-example 8: parity would verify nothing and pass.
+        # With no exec files listed, parity would verify nothing and pass.
         doc = good_doc()
         doc["tools"][0]["platforms"][PLATFORM]["exec_sha256"] = {}
         self.assert_refused(doc, "exec_sha256", "empty")
@@ -337,7 +337,7 @@ class Load(support.ToolchainTest):
         doc["tools"].append(good_tool())
         self.assert_refused(doc, "demo", "twice")
 
-    # The python-package kind (owner, 2026-11-04, S2.2a).
+    # The python-package kind.
 
     def test_a_package_has_a_module_and_neither_command_nor_probe(self):
         tool = self.load_doc({"schema": 1, "tools": [good_package()]})[0]
@@ -383,7 +383,7 @@ class Load(support.ToolchainTest):
 
 
 class GoBuilt(support.ToolchainTest):
-    """`go_built` (S1.1c-5 design note §6; §8 row 5.1): only `true` is legal, on an executable only."""
+    """`go_built`: only `true` is legal, on an executable only."""
 
     write = Load.write
     load_doc = Load.load_doc
@@ -469,7 +469,7 @@ class Digests(support.ToolchainTest):
             os.chmod(path, mode)
         os.symlink("a/b", os.path.join(tree, "link"))
         os.symlink("no such target", os.path.join(tree, "dangling"))
-        # Written out by hand from design note §3: `<kind> <path> <payload>\n`, sorted bytewise by the
+        # Written out by hand from tree_sha256's line format: `<kind> <path> <payload>\n`, sorted bytewise by the
         # whole path, so "a-b" (0x2d) and "a.txt" (0x2e) sort before "a/b" (0x2f), and `.complete` at the
         # root alone is left out.
         lines = [
@@ -513,10 +513,10 @@ class Digests(support.ToolchainTest):
 
 
 def serial_tree_sha256(root: str) -> str:
-    """Design note §3's digest, written straight from its text, one file at a time: the oracle.
+    """The tree digest written straight from manifest.tree_sha256's documented lines, one file at a time: the oracle.
 
-    It walks in the same order as the serial code the parallel one replaces (a stack of directories, each
-    listed by scandir), so for a broken tree it raises the same first error that code raised.
+    It walks a stack of directories, each listed by scandir, so for a broken tree it raises the first error that
+    walk meets: the error the threaded digest must raise too.
     """
     lines = []
     pending = [(os.fsencode(root), b"")]
@@ -543,7 +543,7 @@ def serial_tree_sha256(root: str) -> str:
 
 
 class ParallelTree(support.ToolchainTest):
-    """The whole-tree digest hashes across threads (owner, 2026-11-02) and must equal the serial definition."""
+    """The whole-tree digest hashes across threads and must equal the serial definition."""
 
     DIRECTORIES = 12
     FILES_PER_DIRECTORY = 40

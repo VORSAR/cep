@@ -1,7 +1,7 @@
-"""The installer (design note §3 steps 1-6, exec, clean-tools; plan check §6 cases 14, 16, 17; C24, C27).
+"""The installer: download, digest, extraction, publication by rename, exec and clean-tools.
 
-QA design counter-examples 15, 16, 17, 37. Runs under the pinned 3.15.2 and the pinned 3.12.16, in-process
-with the two seams a test cannot reach otherwise injected: the download and the rename.
+Runs under the pinned 3.15.2 and the pinned 3.12.16, in-process with the two seams a test cannot reach otherwise
+injected: the download and the rename.
 """
 
 import errno
@@ -65,7 +65,7 @@ class HappyPath(InstallTest):
     ]
 
     def test_the_tree_is_exactly_what_the_archive_says_with_write_bits_cleared(self):
-        # C27: this listing is written by hand, and both pinned interpreters must produce it.
+        # This listing is written by hand, and both pinned interpreters must produce it.
         home = self.pin(self.MEMBERS)
         code, lines = self.run_main("install")
         self.assertEqual(code, 0, lines)
@@ -96,7 +96,7 @@ class HappyPath(InstallTest):
         self.assertEqual(stat.S_IMODE(os.stat(home).st_mode) & 0o222, 0)
 
     def test_the_cache_holds_only_the_tool_afterwards(self):
-        # Design note §3 step 6: the download and the temporary directory are gone.
+        # After an install the download and the temporary directory are gone.
         home = self.pin(self.MEMBERS)
         code, lines = self.run_main("install")
         self.assertEqual(code, 0, lines)
@@ -135,7 +135,7 @@ class HappyPath(InstallTest):
         self.assertRegex(seen[0][0], rf"^dl\.{os.getpid()}\.[a-z0-9_]+$")
 
     def test_the_tree_moves_by_os_rename_from_a_sibling_temporary_directory(self):
-        # Design note §3 step 4: <cache>/tmp.<pid>.<rand>, a sibling of the final directory.
+        # The tree is extracted into <cache>/tmp.<pid>.<rand>, a sibling of the final directory.
         home = self.pin(self.MEMBERS)
         moves: list[tuple[str, str]] = []
 
@@ -154,7 +154,7 @@ class HappyPath(InstallTest):
 
 class Skip(InstallTest):
     def test_a_second_install_with_the_url_unreachable_downloads_nothing(self):
-        # QA counter-example 17; the first run's fetch is the witness that the seam sees downloads.
+        # The first run's fetch is the witness that the seam sees downloads.
         home = self.pin([Member("demo/bin/demo")])
         calls: list[str] = []
 
@@ -184,7 +184,7 @@ class Skip(InstallTest):
         }
 
     def test_a_present_directory_with_a_missing_or_wrong_stamp_is_refused_and_kept(self):
-        # QA counter-example 16 (and plan check case 14): never deleted, never downloaded over.
+        # Never deleted, never downloaded over.
         digest = "ab" * 32
         calls: list[str] = []
         for name, stamp in self.bad_stamps().items():
@@ -246,7 +246,7 @@ class Download(InstallTest):
                 self.assertEqual(os.listdir(self.cache), [])
 
     def test_a_wrong_digest_is_refused_before_extraction_naming_both_digests(self):
-        # Plan check case 17. The archive would extract cleanly: only the digest refuses it.
+        # The archive would extract cleanly: only the digest refuses it.
         pinned = "ab" * 32
         home = self.pin([Member("demo/bin/demo")], pinned=pinned)
         code, lines = self.run_main("install")
@@ -263,7 +263,7 @@ class Download(InstallTest):
 
 
 class Rejections(InstallTest):
-    """QA counter-example 15 and design note §3 step 4: one fixture per rejection rule."""
+    """Extraction refuses a hostile archive: one fixture per rejection rule."""
 
     def rejected_archives(self, outside: str) -> dict[str, tuple[list[Member], str, str]]:
         """Name -> (the hostile members, the member the refusal must name, the rule that must refuse it).
@@ -422,7 +422,7 @@ class Rejections(InstallTest):
 
 
 class Race(InstallTest):
-    """C24 and design note §3 step 5, made deterministic: the rival finishes during our download."""
+    """Two installs racing to publish the same tool, made deterministic: the rival finishes during our download."""
 
     def rival(self) -> int:
         return install.main(["install"], repo=self.repo, environ=self.environ, out=io.StringIO())
@@ -443,7 +443,7 @@ class Race(InstallTest):
         self.assertEqual(sorted(os.listdir(os.path.join(home, "bin"))), ["demo", "l"])
 
     def test_a_writable_winner_is_not_nested_into(self):
-        # C24. A read-only winner refuses a nesting move by itself, so this winner is writable: shutil.move
+        # A read-only winner refuses a nesting move by itself, so this winner is writable: shutil.move
         # would succeed here, putting the loser's tree inside the winner's.
         home = self.pin([Member("demo/bin/demo")])
         digest = support.sha256_of(self.archive)
@@ -500,7 +500,7 @@ class Race(InstallTest):
         self.assertEqual(os.listdir(home), ["half"])
 
     def test_an_interrupted_install_leaves_no_final_directory_and_is_recovered(self):
-        # Plan check case 16: a killed install leaves only its tmp.* and dl.*, which are not touched,
+        # A killed install leaves only its tmp.* and dl.*, which are not touched,
         # never mistaken for a tool, and cleared by make clean-tools.
         home = self.pin([Member("demo/bin/demo")])
         os.makedirs(os.path.join(self.cache, "tmp.1.abc123", "half"))
@@ -624,7 +624,7 @@ class Exec(InstallTest):
         self.assertEqual(calls[0][1][0], python)
 
     def test_one_flipped_byte_is_refused_and_the_runner_never_starts(self):
-        # QA counter-example 37; the test above is the witness that execv is called on a good file.
+        # The test above is the witness that execv is called on a good file.
         python = self.pin_python()
         os.chmod(python, 0o755)
         with open(python, "r+b") as f:
@@ -745,7 +745,7 @@ if __name__ == "__main__":
 
 
 class TruncatedGzip(InstallTest):
-    """Break-it QB9: a gzip stream cut short is refused with its fix, and nothing is published."""
+    """A gzip stream cut short is refused with its fix, and nothing is published."""
 
     def test_a_gzip_stream_cut_short_is_refused_with_a_fix(self):
         buffer = io.BytesIO()

@@ -42,7 +42,7 @@ def past_the_ctime_of(path: str, probe: str) -> int:
     """Wait until the clock that stamps change times has ticked past `path`'s own change time; return that time.
 
     On Linux without multigrain timestamps a change time moves once per clock tick (1-10 ms), and a test changes a
-    tree it built microseconds ago (design note §3.1, CA-S3). Each poll rewrites `probe`, a file outside the tree, so
+    tree it built microseconds ago. Each poll rewrites `probe`, a file outside the tree, so
     its change time is the clock's now: once it exceeds `path`'s, a change made next lands on a newer tick.
     """
     before = os.lstat(path).st_ctime_ns
@@ -222,7 +222,7 @@ def run_child(argv: list[str], *, env: dict[str, str], cwd: str, out_dir: str) -
         proc.wait()
         raise AssertionError(f"child did not exit within {CHILD_CAP_S}s: {argv}") from None
     finally:
-        kill_group(proc.pid)  # also when the shim's TERM stops this test (review BA1)
+        kill_group(proc.pid)  # also when the shim's TERM stops this test
     with open(out_path, "rb") as f:
         stdout = f.read().decode("utf-8", errors="replace")
     with open(err_path, "rb") as f:

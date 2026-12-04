@@ -1,8 +1,7 @@
-"""S1.1c-4's batched fix round, `make vulndb` (owner 2026-11-13, S1.1c-4's review and break-it, decisions 2 and 3):
-the shared format check and a CRC pass before anything is replaced (CA-B1, CA-S2), the earlier copy kept whatever
-fails (BK-S2, CA-L8), and any redirect off https refused (decision 3).
+"""`make vulndb`'s fetch: the shared format check and a CRC pass before anything is replaced, the earlier copy
+kept whatever fails, any redirect off https refused, and the decompressed total bounded.
 
-Every body is built in the test; every expected text is written from the review's text by hand, before the code.
+Every body is built in the test; every expected text is written by hand, before the code.
 """
 
 import contextlib
@@ -33,7 +32,7 @@ ENTRY = {
 
 
 def members(**over: object) -> dict[str, bytes]:
-    """A consistent one-entry database (design §2.4), each member's JSON text; `over` replaces or adds members."""
+    """A consistent one-entry database, each member's JSON text; `over` replaces or adds members."""
     out: dict[str, object] = {
         "index/db.json": {"modified": MODIFIED},
         "index/modules.json": [{"path": "example.com/a", "vulns": [{"id": "GO-2099-0001", "modified": MODIFIED}]}],
@@ -91,7 +90,7 @@ class Fix(unittest.TestCase):
         vulndb_fetch.fetch(self.root, get=get, now=lambda: NOW)
         self.assertEqual(sorted(os.listdir(self.root)), ["stamp.json", "vulndb.zip"])
 
-    # ------------------------------------------------------------------ CA-B1: every member read before replacing
+    # ------------------------------------------------------------------ every member read before replacing
 
     def test_a_member_failing_its_crc_replaces_nothing(self):
         body = bytearray(stored(members()))
@@ -111,7 +110,7 @@ class Fix(unittest.TestCase):
         get, _ = serving(bytes(body))
         self.assertRefused(get, "member ID/GO-2099-0001.json cannot be read: ")
 
-    # ------------------------------------------------------------------ CA-S2: an upstream format change refused
+    # ------------------------------------------------------------------ an upstream format change refused
 
     def test_an_extra_db_json_key_replaces_nothing_naming_it(self):
         get, _ = serving(database(members(**{"index/db.json": {"modified": MODIFIED, "schema": 2}})))
@@ -125,7 +124,7 @@ class Fix(unittest.TestCase):
         get, _ = serving(database(members(**{"index/vulns.json": []})))
         self.assertRefused(get, "index/vulns.json is missing, malformed or empty")
 
-    # ------------------------------------------------------------------ decision 3: no redirect off https
+    # ------------------------------------------------------------------ no redirect off https
 
     def test_a_redirect_off_https_replaces_nothing_naming_it(self):
         def get(url: str, sink) -> None:
@@ -156,7 +155,7 @@ class Fix(unittest.TestCase):
         self.assertTrue(any(isinstance(h, vulndb_fetch._HttpsOnly) for h in opener.handlers), opener.handlers)
         self.assertFalse(any(type(h) is urllib.request.HTTPRedirectHandler for h in opener.handlers), opener.handlers)
 
-    # ------------------------------------------------------------------ BK-S2 / CA-L8: whatever fails, nothing lost
+    # ------------------------------------------------------------------ whatever fails, nothing lost
 
     def test_a_stamp_write_that_fails_with_no_earlier_copy_leaves_no_zip(self):
         get, _ = serving(GOOD)
@@ -205,7 +204,7 @@ class Fix(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.root)), ["stamp.json", "vulndb.zip"])
         self.assertEqual(self.read("vulndb.zip"), GOOD)
 
-    # ------------------------------------------------------------------ BK2-S3: the decompressed total bounded
+    # ------------------------------------------------------------------ the decompressed total bounded
 
     def test_a_body_past_the_total_cap_replaces_nothing(self):
         padded = {**ENTRY, "note": " " * (2 << 20)}  # one 2 MiB entry

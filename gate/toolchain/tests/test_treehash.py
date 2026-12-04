@@ -1,4 +1,4 @@
-"""The tree child, `gate/toolchain/treehash.py` (proof-world speed-up design note §3.2).
+"""The tree child, `gate/toolchain/treehash.py`.
 
     treehash.py <root>                    realpath, its details digest, then its tree hash: three lines
     treehash.py --details <root> [...]    for each root in order, its realpath and its details digest

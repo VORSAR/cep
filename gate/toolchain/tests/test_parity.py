@@ -1,4 +1,4 @@
-"""Parity (design note §3; plan check cases 13, 15; C23, C25, C26; QA design counter-examples 4-7, 9).
+"""Parity: each pinned tool installed, its files and tree unchanged, first on PATH and reporting its version.
 
 Every test plants one defect in a fixture cache where only that check can fail, and asserts the exact
 reason list. Fake tools are small Python scripts run by this interpreter, so their bytes are hashed and
@@ -24,11 +24,11 @@ from gate.toolchain.tests import support
 ARCHIVE_DIGEST = "ab" * 32
 GOOS_GOARCH = {"darwin-arm64": "darwin/arm64", "linux-amd64": "linux/amd64"}
 RECOVER = "run make clean-tools tools"
-RUN_ID = "20261114T000000Z-000000"  # the run a check names in a hand-off it writes (proof-world speed-up §3.4)
+RUN_ID = "20261114T000000Z-000000"  # the run a check names in a hand-off it writes
 
 
 def reasons_of(outcome: parity.Outcome) -> list[str]:
-    """A check's reasons as the list it returned before the Outcome (proof-world speed-up design note §3.3)."""
+    """An Outcome's reasons as a list."""
     return list(outcome.reasons)
 
 
@@ -43,7 +43,7 @@ def prints(line: str, marker: str | None = None) -> bytes:
 
 
 def tree_by_hand(files: dict[str, bytes], kind: str = "x") -> str:
-    """The design note's digest, written out for a tree of read-only files, executable (x) or plain (f)."""
+    """The tree digest's lines written out for a tree of read-only files, executable (x) or plain (f)."""
     directories = {"/".join(path.split("/")[:i]) for path in files for i in range(1, path.count("/") + 1)}
     entries = {d: f"d {d} -\n".encode() for d in directories}
     entries |= {path: f"{kind} {path} {support.sha256(data)}\n".encode() for path, data in files.items()}
@@ -152,7 +152,7 @@ class Passing(ParityTest):
         self.assertEqual(self.check(tool), [])
 
     def test_a_cache_reached_through_a_symlink_passes_on_either_side(self):
-        # re-check S3: on macOS /tmp and /var/folders are symlinks, so realpath belongs on both sides.
+        # On macOS /tmp and /var/folders are symlinks, so realpath belongs on both sides.
         tool = self.tool()
         link = os.path.join(self.world, "cache-link")
         os.symlink(self.cache, link)
@@ -197,14 +197,14 @@ class Passing(ParityTest):
 
 class NotInstalled(ParityTest):
     def test_a_missing_directory_is_one_reason_naming_make_tools(self):
-        # QA counter-example 5, C23(b): the other tool is there and passes.
+        # The other tool is there and passes.
         present = self.tool("ruff")
         missing = self.tool("go")
         shutil.rmtree(self.home("go"))
         self.assertEqual(self.check(present, missing), ["go: not installed: run make tools"])
 
     def test_a_manifest_pinning_another_archive_finds_no_directory(self):
-        # Plan check case 13: the key holds the version and digest, so the old cache does not satisfy it.
+        # The key holds the version and digest, so the old cache does not satisfy it.
         tool = self.tool()
         self.assertEqual(self.check(tool), [])
         self.assertEqual(
@@ -212,7 +212,7 @@ class NotInstalled(ParityTest):
         )
 
     def test_a_fake_on_path_is_never_called_when_the_cache_is_empty(self):
-        # C26. The first half is the witness that the fake leaves a marker when something runs it.
+        # The first half is the witness that the fake leaves a marker when something runs it.
         marker = os.path.join(self.world, "fake-ran")
         fake = self.outside("go", prints("go 1.0", marker))
         child = support.run_child([fake], env={}, cwd=self.world, out_dir=os.path.join(self.world, "logs"))
@@ -228,7 +228,7 @@ class NotInstalled(ParityTest):
 
 class PathCheck(ParityTest):
     def test_a_tool_outside_the_cache_first_on_path_is_refused_and_never_run(self):
-        # C23(c), plan check case 15. The same bytes run from the cache are the witness of the marker.
+        # The same bytes run from the cache are the witness of the marker.
         marker = os.path.join(self.world, "ran")
         source = prints("go 1.0", marker)
         tool = self.tool(source=source)
@@ -241,7 +241,7 @@ class PathCheck(ParityTest):
         self.assertFalse(os.path.exists(marker))
 
     def test_a_symlink_to_a_byte_identical_copy_outside_is_refused_and_never_run(self):
-        # QA counter-example 6: every hash would match, and only the path check can see it.
+        # Every hash would match, and only the path check can see it.
         marker = os.path.join(self.world, "ran")
         source = prints("go 1.0", marker)
         tool = self.tool(source=source)
@@ -253,7 +253,7 @@ class PathCheck(ParityTest):
         self.assertFalse(os.path.exists(marker))
 
     def test_a_cache_directory_that_lacks_the_binary_falls_through_to_the_path_check(self):
-        # Design note §8 test_parity_path's shape.
+        # The cache's bin/ is first on PATH but lacks go, so the go found next, outside the cache, is refused.
         marker = os.path.join(self.world, "ran")
         tool = self.tool()
         os.unlink(os.path.join(self.home("go"), "bin", "go"))
@@ -299,7 +299,7 @@ class PathCheck(ParityTest):
 
 class VersionCheck(ParityTest):
     def test_a_binary_reporting_another_version_is_the_only_reason(self):
-        # QA counter-example 4, C23(a): the key, the path and every hash are right.
+        # The key, the path and every hash are right.
         tool = self.tool(source=prints("go version go1.27.2 x/y"), version_line="go version go1.27.3 x/y")
         self.assertEqual(
             self.check(tool, full_tree=True),
@@ -358,7 +358,7 @@ class VersionCheck(ParityTest):
         )
 
     def test_the_version_runs_only_in_the_environment_it_is_given(self):
-        # re-check S4 and C25: an inherited GOTOOLCHAIN makes the cached go fetch another toolchain.
+        # An inherited GOTOOLCHAIN would make the cached go fetch another toolchain.
         self.assertIn("HOME", os.environ)  # the witness that this process has a variable to leak
         tool = self.tool(
             source=script("import os\nprint(os.environ.get('GOTOOLCHAIN'), os.environ.get('HOME'))"),
@@ -481,7 +481,7 @@ class HashCheck(ParityTest):
         write_file(path, bytes(data))
 
     def test_a_flipped_byte_in_a_listed_file_is_named(self):
-        # Plan check "a tampered cached executable"; the first check is the witness on intact bytes.
+        # A tampered cached executable; the first check is the witness on intact bytes.
         tool = self.tool(files={"pkg/tool/compile": b"compiler bytes\n"})
         self.assertEqual(self.check(tool), [])
         self.flip(os.path.join(self.home("go"), "pkg/tool/compile"))
@@ -573,7 +573,7 @@ class Ordering(ParityTest):
         self.assertEqual(self.check(tool, full_tree=True), [f"go: version: want 'go 1.0', got 'go 2.0': {RECOVER}"])
 
     def test_every_failing_tool_is_listed_in_the_order_given(self):
-        # QA counter-example 7: go's version off and ruff missing, reported together.
+        # go's version off and ruff missing, reported together.
         go = self.tool("go", source=prints("go 0.9"), version_line="go 1.0")
         ruff = self.tool("ruff")
         python = self.tool("python")
@@ -588,7 +588,7 @@ class Ordering(ParityTest):
 
 
 class Packages(ParityTest):
-    """The python-package kind (owner, 2026-11-04, S2.2a): no command, version by import, files and tree as usual."""
+    """The python-package kind: no command, version by import, files and tree as usual."""
 
     def python(self) -> manifest.Tool:
         return self.tool("python", source=PROXY, version_line=f"Python {platform.python_version()}")
@@ -669,14 +669,14 @@ class RealCache(support.ToolchainTest):
             "HOME": self.world,
         }
         # Go's telemetry off in this HOME before any probe: it would write counters into the world (perhaps from a
-        # detached child) while the world is removed (S1.1c-5's T4, 2026-11-15). GOTELEMETRY=off is not honoured.
+        # detached child) while the world is removed. GOTELEMETRY=off is not honoured.
         go = shutil.which("go", path=self.env["PATH"])
         self.assertIsNotNone(go)
         subprocess.run([go, "telemetry", "off"], env=self.env, cwd=self.world, check=True, capture_output=True)
 
     def test_a_probe_of_the_real_go_leaves_no_telemetry_in_the_world(self):
         # The world is this test's HOME; go's telemetry (perhaps a detached child of its own) writes counters there,
-        # and under load the world's removal found the folder not empty (S1.1c-5's T4, 2026-11-15).
+        # and under load the world's removal could find the folder not empty.
         go = [tool for tool in self.tools if tool.name == "go"]
         outcome = parity.check(
             go,
@@ -712,7 +712,7 @@ class RealCache(support.ToolchainTest):
         )
 
     def test_a_users_go_env_file_changes_nothing_under_the_cleaned_environment(self):
-        # C25, the Go half, on the real go. GOPROXY=off keeps the witness off the network.
+        # The Go half of isolation, on the real go. GOPROXY=off keeps the witness off the network.
         go = [tool for tool in self.tools if tool.name == "go"]
         env_file = os.path.join(self.world, "go.env")
         with open(env_file, "w", encoding="utf-8") as f:
@@ -749,7 +749,7 @@ class RealCache(support.ToolchainTest):
         )
 
     def test_a_flip_in_a_real_copy_is_named_and_the_real_cache_is_unchanged(self):
-        # QA counter-example 9 and DQ24: a real copy, never a hard link, and the original re-hashed after.
+        # A real copy, never a hard link, and the original re-hashed after.
         go = next(tool for tool in self.tools if tool.name == "go")
         vet = next(rel for rel in go.exec_sha256 if rel.endswith("/vet"))
         real_home = manifest.tool_home(self.real_cache, go)
@@ -788,14 +788,13 @@ class RealCache(support.ToolchainTest):
 
 class TreeCap(unittest.TestCase):
     def test_the_tree_cap_is_at_least_ten_times_the_slowest_measured_parity(self):
-        # Owner, 2026-11-13 (S1.1c-4's plan check, decision 3): TREE_CAP_S >= 10 x the slowest measured run, its
-        # figures cited beside SLOWEST_PARITY_S in parity.py (design note §3.4).
+        # TREE_CAP_S >= 10 x the slowest measured run, its figures cited beside SLOWEST_PARITY_S in parity.py.
         self.assertGreater(parity.SLOWEST_PARITY_S, 0)
         self.assertGreaterEqual(parity.TREE_CAP_S, 10 * parity.SLOWEST_PARITY_S)
 
     def test_the_slowest_is_the_largest_measured_run(self):
-        # Design note §3.4 (review DQ-L1): the slowest figure is read from the measured runs, never written beside
-        # them, so lowering it together with the cap cannot pass the ratio guard; the table names CI and local runs.
+        # The slowest figure is read from the measured runs, never written beside them, so lowering it together with
+        # the cap cannot pass the ratio guard; the table names CI and local runs.
         self.assertTrue(any(key.startswith("ci-") for key in parity.PARITY_MEASURED_S), parity.PARITY_MEASURED_S)
         self.assertTrue(any(key.startswith("local-") for key in parity.PARITY_MEASURED_S), parity.PARITY_MEASURED_S)
         self.assertEqual(parity.SLOWEST_PARITY_S, max(parity.PARITY_MEASURED_S.values()))

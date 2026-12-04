@@ -1,11 +1,11 @@
-"""Break-it of S1.1a-1's combined build (QA), QB5: the installer publishes a truncated archive as a finished install.
+"""A truncated archive is refused, never published as a finished install.
 
 tarfile ends its iteration without a word when a header after the first is cut short (TruncatedHeaderError at a
 non-zero offset is treated as the end of the archive). So a .tar.gz whose gzip stream is whole but whose tar stream
-stops inside the second member's header installs the first member only, stamps .complete, prints "installed" and
-exits 0; every later run takes the partial tree as present. The archive's pinned digest makes this need a broken
-pin, so it is rare; but the design treats every archive as hostile, and this one is half a tool, silently.
-The witness: the same two members, whole, install both.
+stops inside the second member's header would install the first member only, stamp .complete and print "installed",
+and every later run would take the partial tree as present. The archive's pinned digest makes this need a broken
+pin, so it is rare; but every archive is treated as hostile, and this one is half a tool. The installer refuses it
+with exit 2 and publishes nothing. The witness: the same two members, whole, install both.
 """
 
 import gzip

@@ -1,4 +1,4 @@
-"""Both go.mod toolchain lines name tools.json's Go (owner, 2026-11-13, during S1.1c-4's build, decision 3).
+"""Both go.mod toolchain lines name tools.json's Go.
 
 No other check compares them, so a Go bump in tools.json could leave either line stale with nothing red. The pin is
 read with the manifest's own loader; the failure names the file and both versions. A scratch copy whose go.mod says
@@ -7,7 +7,7 @@ another toolchain is the witness that the check reads the line it names.
 No test here names a Go version: each reads the pin from SOURCE's tools.json, so a Go bump edits tools.json and the two
 go.mod lines only, and under the weekly canary's candidate (tools.json's go moved, the go.mod lines not) every test
 here fails only by the stale-line rule, its exception line naming each stale line in full ("tools.json pins go…"), the
-text the canary's pin pattern for these tests finds (gate/canary/pin_tests.json; review CA-S1).
+text the canary's pin pattern for these tests finds (gate/canary/pin_tests.json).
 """
 
 import os
@@ -36,7 +36,7 @@ def stale_lines(repo: str) -> list[str]:
 
 
 class ToolchainLines(support.ToolchainTest):
-    SOURCE = REPO  # the tree whose tools.json and go.mod files the tests read (a candidate's under test_fix_s11c4)
+    SOURCE = REPO  # the tree whose tools.json and go.mod files the tests read; a subclass points it at a candidate's
     STALE = "go1.0.0"  # a toolchain no pin can be: Go 1.0 predates go.mod
 
     def copy_repo(self) -> str:
