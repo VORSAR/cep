@@ -219,7 +219,7 @@ func TestCloseReturnsAtDeadlineBehindABlockedSink(t *testing.T) {
 	}
 }
 
-// A3a: Activate racing Close on one P, 200 times: whichever wins, Close returns nil and the app ends removed;
+// Activate racing Close on one P, 200 times: whichever wins, Close returns nil and the app ends removed;
 // Activate returns nil or ErrClosed.
 func TestCloseDrainsAnAppActivatedBeforeItBegan(t *testing.T) {
 	defer goruntime.GOMAXPROCS(goruntime.GOMAXPROCS(1))
