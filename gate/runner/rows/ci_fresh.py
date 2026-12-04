@@ -1,7 +1,7 @@
-"""The `ci-fresh` row (gate design §12.6–12.7): every tracked workflow is exactly what the registry generates.
+"""The `ci-fresh` row: every tracked workflow is exactly what the registry generates.
 
-The workflows are generated, never hand-written, so the registry is their one source (plan check P7; architect
-A11). The row's scope lists the tracked workflow files; each must be a current target of the generator.
+The workflows are generated, never hand-written, so the registry is their one source. The row's scope lists the
+tracked workflow files; each must be a current target of the generator.
 """
 
 import os

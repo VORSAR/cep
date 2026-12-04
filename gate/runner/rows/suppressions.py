@@ -1,13 +1,12 @@
-"""The suppressions row (S1.1c-2 design §2.4): every exemption in the one grammar (DEVELOPMENT.md's suppression
-policy; ADR-0015 §3.10).
+"""The suppressions row: every exemption in the one grammar (DEVELOPMENT.md's suppression policy; ADR-0015 §3.10).
 
 It reads the context once — gate/sprints.json, gate/current-sprint, gate/known-issues.json's ids, the run's date,
 GATE_TIER, and the tracked Markdown a ref may name — then loads and checks every tools/allowlists/*.json, and reads
 each listed file: a .go file's //nolint directives and generated-code marker (listed by path in
-tools/allowlists/generated.json, BK-S6), a gate/**/*.py or .githooks/* file's # fmt: skip markers.
+tools/allowlists/generated.json), a gate/**/*.py or .githooks/* file's # fmt: skip markers.
 ruff.toml's per-file waivers and tools/allowlists/ruff.json must name the same (file, code) pairs both ways; a
 ruff.json file or a teeth.json row id that no longer exists is a stale target. GATE_COVERED is the number of listed
-files processed, the ones without exemptions to read included; the side inputs are never counted (DA-S9). No
+files processed, the ones without exemptions to read included; the context's side inputs are never counted. No
 network; git only for `ls-files`.
 """
 
@@ -27,9 +26,9 @@ RUFF_WAIVERS = ("per-file-ignores", "extend-per-file-ignores")
 RUFF_GLOBAL = ("ignore", "extend-ignore")
 _REAP = "never reap children behind subprocess's back (it turns a failure into exit 0)"
 _IGNORE = "never ignore a signal: an ignored SIGCHLD reports a failed child as exit 0"
-# ruff.toml as tomllib parses it, minus lint.per-file-ignores (S1.1c-5 design §5): pinned whole and type-strict
-# through pin.differences, so a key that hides a finding (builtins, dummy-variable-rgx, a pycodestyle max-line-length,
-# an exclude, a narrowed select, M-5) is named by its path. per-file-ignores is ruff.json's, checked both ways below.
+# ruff.toml as tomllib parses it, minus lint.per-file-ignores: pinned whole and type-strict through pin.differences,
+# so a key that hides a finding (builtins, dummy-variable-rgx, a pycodestyle max-line-length, an exclude, a narrowed
+# select) is named by its path. per-file-ignores is ruff.json's, checked both ways below.
 # A file that needs per-file-target-version is edited here and in ruff.toml (both law paths).
 RUFF_PINNED: dict[str, object] = {
     "target-version": "py315",
@@ -90,7 +89,7 @@ def context(tracked: set[str]) -> allowlists.EntryContext:
 
     def read(path: str) -> str | None:
         if path not in tracked or not path.endswith(".md"):
-            return None  # an untracked local doc never satisfies a ref (DA-L5)
+            return None  # an untracked local doc never satisfies a ref
         try:
             return rows.read_text(path)
         except OSError:
@@ -142,12 +141,12 @@ def _waived(lint: dict) -> tuple[set[tuple[str, str]], list[str]]:
 
 
 def ruff_pin(lists: dict[str, allowlists.AllowList]) -> list[str]:
-    """ruff.toml pinned whole (S1.1c-5 design §5): the document minus lint.per-file-ignores equals RUFF_PINNED
-    type-strictly, each difference named by its path (`pin.differences`); then ruff.toml's per-file waivers and
-    ruff.json's targets, both ways. The deny-list texts below predate the whole pin (BK-B2, measured with ruff
-    0.17.3): `extend` (another file's settings, maybe outside every law path), the deprecated top-level `ignore`,
-    `extend-ignore`, `per-file-ignores` and `extend-per-file-ignores`, which ruff still honours, and a global
-    lint ignore. The pin already names each; they stay as the clearer texts."""
+    """ruff.toml pinned whole: the document minus lint.per-file-ignores equals RUFF_PINNED type-strictly, each
+    difference named by its path (`pin.differences`); then ruff.toml's per-file waivers and ruff.json's targets,
+    both ways. The deny-list texts below predate the whole pin (measured with ruff 0.17.3): `extend` (another
+    file's settings, maybe outside every law path), the deprecated top-level `ignore`, `extend-ignore`,
+    `per-file-ignores` and `extend-per-file-ignores`, which ruff still honours, and a global lint ignore. The pin
+    already names each; they stay as the clearer texts."""
     try:
         with open(RUFF_TOML, "rb") as f:
             top = tomllib.load(f)
@@ -192,7 +191,7 @@ def _marked(path: str) -> bool:
 
 
 def generated(directives: list[suppressions.Directive], lists: dict[str, allowlists.AllowList]) -> list[str]:
-    """A generated-code marker on a file tools/allowlists/generated.json does not list (BK-S6)."""
+    """A generated-code marker on a file tools/allowlists/generated.json does not list."""
     listed = {e.target for e in lists["generated"].entries} if "generated" in lists else set()
     return [
         f"{d.path}:{d.line}: a generated file is listed by path in {GENERATED_LIST}"
@@ -239,7 +238,7 @@ def read_exemptions(files: list[str]) -> tuple[list[suppressions.Directive], lis
     for path in files:
         processed += 1
         if not suppressions.language_of(path):
-            continue  # a side input (a list, ruff.toml): processed, its exemptions read below
+            continue  # a listed config file (a list, ruff.toml): processed, its exemptions read below
         try:
             source = rows.read_text(path)
         except OSError:

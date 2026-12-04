@@ -1,4 +1,4 @@
-"""The gofmt row: `gofmt -l` over files.nul in batches of at most 256 (design note §5).
+"""The gofmt row: `gofmt -l` over files.nul in batches of at most 256.
 
 GATE_COVERED counts the files in the batches gofmt completed.
 """

@@ -1,10 +1,10 @@
-"""A row that runs named Go tests: `go test -json -count=1 -run <pattern> <packages>` (S3.2b-2: the tripwire and
-determinism rows, design s3-2b-2 §8, §9).
+"""A row that runs named Go tests: `go test -json -count=1 -run <pattern> <packages>` (the tripwire and determinism
+rows, among others).
 
 It is judged as the unit row is: a failing or skipped test, a build failure or no test at all fails. GATE_COVERED
 counts the packages the run tested, as the unit row does, so it equals the row's `go` expected_scope however many
-tests and sub-tests the pattern matches (S3.3-2: the conformance runner's twelve sub-tests read 13 and turned a
-green row red); a pattern that matches nothing is red through the judge's "no test ran".
+tests and sub-tests the pattern matches (a count of tests and sub-tests would differ from it and turn a green row
+red); a pattern that matches nothing is red through the judge's "no test ran".
 Arguments: `-run <pattern>`, then package patterns.
 """
 
@@ -24,8 +24,7 @@ _NAMES = re.compile(r"^\^(?:\((\w+(?:\|\w+)*)\)|(\w+))\$$")
 
 def missing_names(pattern: str, events: list[dict]) -> list[str]:
     """For a pattern that names tests, ^A$ or ^(A|B)$, one failure per name that never ran as a top-level test (the
-    package count alone reads green when one of two names is misspelt: the S3.3-2 combined review's R-L1). Any other
-    pattern checks nothing here."""
+    package count alone reads green when one of two names is misspelt). Any other pattern checks nothing here."""
     m = _NAMES.match(pattern)
     if not m:
         return []

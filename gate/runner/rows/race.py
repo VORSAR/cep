@@ -1,16 +1,16 @@
-"""The race row (owner, 2026-11-05: pulled forward from S3.2b): `go test -race -json`, with cgo on for this row alone,
-because the race detector needs it on Linux (ADR-0015 §3.6, residue item 9: the C compiler is unpinned).
+"""The race row: `go test -race -json`, with cgo on for this row alone, because the race detector needs it on Linux
+(ADR-0015 §3.6, residue item 9: the C compiler is unpinned).
 
 It is judged as the unit row is: a data race fails the test it happened in, which is named; a skip, a build failure
 or no test at all fails too. --repeat=N runs every test N times (go test's -count): the nightly race-stress rows.
 N is a whole number from 1 to 999999999 in ASCII digits with no sign, space, underscore or leading zero (covered.py's
 grammar for a count). --timeout=Nm is go test's -timeout in whole minutes, N from 1 to 999 in the same grammar and
-the unit `m` alone (S1.1c-11): a race-stress row may name its own, chosen from a measured run of its package.
+the unit `m` alone: a race-stress row may name its own, chosen from a measured run of its package.
 With --repeat and no --timeout, go test gets -timeout 25m (its 10m default spans all N runs, so 20 overran); with
 neither, go's default stands. Any other value, and any other argument that starts with a dash, is a usage failure
 before go runs. go's -timeout bounds one test binary; test_rows_go pins each race-stress row's go timeout, with
 cmd/go's kill margin and a build-and-report headroom, inside its timeout_s. race-stress runs in a nightly job of its
-own (S1.1c-11), not beside the fuzz rows, so its run time depends only on --repeat and the runner: revisit 25m if
+own, not beside the fuzz rows, so its run time depends only on --repeat and the runner: revisit 25m if
 either changes.
 Arguments are package patterns, by default `./...`.
 

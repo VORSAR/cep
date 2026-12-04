@@ -1,4 +1,4 @@
-"""The aging row (S1.1c-3 design §3.4): a known issue past its clock is red, naming its id. The rule itself is
+"""The aging row: a known issue past its clock is red, naming its id. The rule itself is
 gate/runner/aging.py.
 
 It reads the files its expected_scope selects (the runner's files.nul: gate/known-issues.json, strictly through
@@ -7,8 +7,8 @@ tracked Markdown only, the section a decision names; the day is `rows.today()` (
 those files it read — the count the runner expects (`verdict.py`: covered must equal expected) — so a list emptied of
 entries stays green. A side input that is missing or unreadable is one named line.
 
-After its own rules it runs the part-level check on tools/allowlists/smells.json's size exclusions (S1.1c-5 design
-§3.5, `parts.forwards`) with the row's tier (GATE_TIER), the merge base's state (`parts.read_base`) and `aging.decided`
+After its own rules it runs the part-level check on tools/allowlists/smells.json's size exclusions
+(`parts.forwards`) with the row's tier (GATE_TIER), the merge base's state (`parts.read_base`) and `aging.decided`
 over the same tracked-Markdown reader; its faults print as the row's, its countdown lines plain. A merge base that
 cannot be read is one named fault.
 """

@@ -1,8 +1,8 @@
-"""The docsync row (S1.1c-2 design §4.1; ADR-0015 §2 docsync (a)): every Go package `go list` reports is listed in
+"""The docsync row (ADR-0015 §2 docsync (a)): every Go package `go list` reports is listed in
 ARCHITECTURE §3's tree.
 
 It runs `go list -e -f '{{.Dir}}' ./...` at the repository root with GOFLAGS=-mod=readonly and GOPROXY=off, reads
-its exit code and ignores its stderr (offline, `go: downloading …` lands there, design §0.7), makes each directory
+its exit code and ignores its stderr (offline, `go: downloading …` lands there), makes each directory
 repository-relative, and names each package §3 does not list. GATE_COVERED is the number of packages go list
 reported. The rule itself is gate/runner/docsync.py.
 """

@@ -1,8 +1,8 @@
-"""The vet row: `go vet -json` (design note §5; re-check claim 5, S5).
+"""The vet row: `go vet -json`.
 
-go1.27.3 exits 0 even with diagnostics, so any non-empty object fails, naming `posn`. A compile error prints no
-object and exits 1, so vet's own non-zero exit fails too. GATE_COVERED counts the objects parsed. Arguments are
-package patterns, by default `./...` (with none, go would vet only the current directory).
+`go vet -json` exits 0 even with diagnostics, so any non-empty object fails, naming `posn`. A compile error
+prints no object and exits 1, so vet's own non-zero exit fails too. GATE_COVERED counts the objects parsed.
+Arguments are package patterns, by default `./...` (with none, go would vet only the current directory).
 """
 
 import json

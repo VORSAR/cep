@@ -1,13 +1,14 @@
-"""The doclinks row (owner, 2026-11-06): every relative link and #anchor in the tracked Markdown resolves.
+"""The doclinks row: every relative link and #anchor in the tracked Markdown resolves.
 
 For each listed file, every inline link or image `[text](target)` and every reference definition `[label]: target`
 outside code spans and fenced blocks is read; a target with a scheme (https:, mailto:) is not ours to check. The file
-part must name a file or directory git tracks, resolved from the linking file's directory; a template under
-docs/sprints/templates/ resolves from docs/sprints/, where its copies land, and its <…> placeholders are skipped.
-A #fragment into a Markdown file must be an anchor GitHub makes there: a heading's slug (lower case, punctuation
-dropped, spaces as hyphens, a repeated heading numbered -1, -2, …) or an HTML id or name. Resolving against what git
-tracks, not the disk, makes a local run and CI agree. A broken link fails the row naming file:line, the target and
-why; GATE_COVERED counts the files read.
+part must name a file or directory git tracks that is also in the work tree, resolved from the linking file's
+directory; a template under docs/sprints/templates/ resolves from docs/sprints/, where its copies land, and its <…>
+placeholders are skipped. A #fragment into a Markdown file must be an anchor GitHub makes there: a heading's slug
+(lower case, punctuation dropped, spaces as hyphens, a repeated heading numbered -1, -2, …) or an HTML id or name.
+An untracked file never satisfies a link, so a local run cannot pass on a file CI lacks; a tracked file deleted
+from the work tree is missing too. A broken link fails the row naming file:line, the target and why; GATE_COVERED
+counts the files read.
 """
 
 import os

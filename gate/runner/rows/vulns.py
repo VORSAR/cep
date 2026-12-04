@@ -1,15 +1,14 @@
-"""The vulns row (S1.1c-4 plan check §2 S1; design note §2.5; owner 2026-11-13, S1.1c-4's plan check, decisions 1, 2
-and 5): a known vulnerability in a module the build lists select, the standard library or the toolchain at the pinned
-Go is red, naming its id, unless the dependency register marks the module never built (then named in the reason) or
-tools/allowlists/vulns.json holds a dated exemption for it.
+"""The vulns row: a known vulnerability in a module the build lists select, the standard library or the toolchain at
+the pinned Go is red, naming its id, unless the dependency register marks the module never built (then named in the
+reason) or tools/allowlists/vulns.json holds a dated exemption for it.
 
 The steps: the shared loader (gomods.load; each load error a fault); the register's never-built marks; the copy
 (vulndb.zip read once into memory, bounded by FETCH_CAP; its sha256 from those bytes; members read through the zip,
 each bounded by MEMBER_CAP); fetch-error.txt; vulndb.check_db; vulndb.findings over the entries index/vulns.json
 lists; the waivers. A `<id> <module>` waiver silences that pair's finding and faults; the `vulndb` waiver only the
-copy's availability and age faults, never an integrity fault or a finding (review DA-B3). An expired waiver is
-ignored (the suppressions row reds it). Staleness of `<id> <module>` waivers is judged only on a completed scan
-(review DQ-S4a). The rule itself is gate/runner/vulndb.py.
+copy's availability and age faults, never an integrity fault or a finding. An expired waiver is ignored (the
+suppressions row reds it). Staleness of `<id> <module>` waivers is judged only on a completed scan. The rule itself
+is gate/runner/vulndb.py.
 """
 
 import hashlib
@@ -30,12 +29,12 @@ from gate.runner.rows import gomods
 from gate.toolchain import manifest, vulndb_fetch
 
 WAIVERS = "tools/allowlists/vulns.json"
-COVERED = 6  # go.mod, go.sum, gate/proofs/go.mod, gate/proofs/go.sum, the register, the waivers (design §2.5)
+COVERED = 6  # go.mod, go.sum, gate/proofs/go.mod, gate/proofs/go.sum, the register, the waivers
 VULNDB_WAIVER_TARGET = "vulndb"
 ANY_EXIT = range(-255, 256)  # `go version -m`'s exit code is judged by build_info, never raised
 PAIR = re.compile(r"(GO-[0-9]{4}-[0-9]{4,}) (\S+)", re.ASCII)
-# The faults the `vulndb` waiver may silence: the copy's availability and age, never its integrity (review DA-B3).
-# "no stamp.json" is not one: it is named only beside a zip, whose origin it leaves unknown (review CA-L5).
+# The faults the `vulndb` waiver may silence: the copy's availability and age, never its integrity.
+# "no stamp.json" is not one: it is named only beside a zip, whose origin it leaves unknown.
 AVAILABILITY = (
     "vulns: no vulndb.zip at ",
     "vulns: the last make vulndb failed at ",
@@ -45,7 +44,7 @@ AVAILABILITY = (
 NOT_READ = (
     "not read: ruff, CPython (outside the Go database); build tags beyond linux/amd64 and darwin/arm64, CGO_ENABLED=1"
 )
-# a declared binary's pseudo-modules: its build never runs the go command (§6)
+# a declared binary's pseudo-modules: its build never runs the go command
 BINARY_PSEUDO_MODULES = frozenset({"stdlib"})
 
 
@@ -59,13 +58,13 @@ class VulndbCopy:
     zip: zipfile.ZipFile | None = None
     sha256: str = ""
     stamp: object = None
-    cache: dict[str, bytes | None] = field(default_factory=dict)  # the three index members only (review BK2-S3)
+    cache: dict[str, bytes | None] = field(default_factory=dict)  # the three index members only
     members: vulndb.Members | None = None
 
     def read(self, name: str) -> bytes | None:
         """A member's bytes, None when absent; MemberTooLarge past MEMBER_CAP decompressed bytes; MemberUnreadable
-        when its bytes cannot be read (reviews BK-B1, CA-B1); CopyTooLarge once the members read pass TOTAL_CAP,
-        each counted once (review BK2-S3). Only the indexes are kept; an entry's bytes are the caller's to drop."""
+        when its bytes cannot be read; CopyTooLarge once the members read pass TOTAL_CAP, each counted once. Only the
+        indexes are kept; an entry's bytes are the caller's to drop."""
         if self.zip is None:
             return None
         if self.members is None or self.members.zip is not self.zip:
@@ -140,7 +139,7 @@ def open_copy(root: str, now: datetime) -> VulndbCopy:
         elif fetched is None or at > fetched:
             if copy.zip is None:
                 copy.faults.append(f"vulns: the last make vulndb failed at {error['at']}: {error['error']}")
-            else:  # a usable copy: named, its age the red (decision 2; review DQ-S11)
+            else:  # a usable copy: the failed fetch is a note, never red; check_db judges the copy, its age included
                 copy.notes.append(f"last fetch failed at {error['at']}: {error['error']}")
     if copy.zip is not None:
         names = sorted(set(copy.zip.namelist()))
@@ -161,7 +160,7 @@ def entries_of(copy: VulndbCopy) -> tuple[list[dict], bool]:
     complete = isinstance(modules, list) and bool(modules)
     for item in index:
         entry_id = item.get("id") if isinstance(item, dict) else None
-        try:  # read, parsed and dropped: one entry's bytes held at a time (review BK2-S3)
+        try:  # read, parsed and dropped: one entry's bytes held at a time
             entry = _parsed(copy.read(f"ID/{entry_id}.json")) if isinstance(entry_id, str) else None
         except vulndb.MemberTooLarge, vulndb.MemberUnreadable:  # named by check_db; the scan incomplete
             entry = None
@@ -182,7 +181,7 @@ class Waiver:
 
 
 def waivers(lst: allowlists.AllowList, today: date) -> tuple[dict[str, Waiver], list[str]]:
-    """The live waivers by target, and the faults of the refused ones; an expired one is ignored (review DQ-S4c)."""
+    """The live waivers by target, and the faults of the refused ones; an expired one is ignored."""
     live: dict[str, Waiver] = {}
     faults: list[str] = []
     for e in lst.entries:
@@ -199,8 +198,8 @@ def waivers(lst: allowlists.AllowList, today: date) -> tuple[dict[str, Waiver], 
 
 
 def _module_map(loaded: gomods.Loaded, notes: list[str]) -> dict[str, set[str]]:
-    """path -> the versions govulncheck matches: at the replacement when it has a version (review DA-S2); a path
-    built both as a replacement and at its own version gives both (review BK-B2)."""
+    """path -> the versions govulncheck matches: at the replacement when it has a version; a path built both as a
+    replacement and at its own version gives both."""
     modules: dict[str, set[str]] = {}
     for m in loaded.modules:
         if m.replace_path and not m.replace_version:
@@ -214,7 +213,7 @@ def _module_map(loaded: gomods.Loaded, notes: list[str]) -> dict[str, set[str]]:
 
 @dataclass(frozen=True)
 class BuildInfo:
-    """A Go-built tool's `go version -m` text, read (S1.1c-5 design note §6)."""
+    """A Go-built tool's `go version -m` text, read."""
 
     go_version: str  # line 1's go<version>, e.g. go1.27.0
     main_version: str  # the `mod` line's version
@@ -222,7 +221,7 @@ class BuildInfo:
 
 
 def _module_fields(line: str) -> tuple[str, str] | None:
-    """A `\t<kind>\t<path>\t<version>[\t<sum>]` line's (path, version); the sum may be empty or absent (M-13)."""
+    """A `\t<kind>\t<path>\t<version>[\t<sum>]` line's (path, version); the sum may be empty or absent."""
     fields = line.split("\t")[2:]
     if len(fields) not in (2, 3) or not fields[0] or not fields[1]:
         return None
@@ -231,7 +230,7 @@ def _module_fields(line: str) -> tuple[str, str] | None:
 
 def build_info(tool: str, pinned: str, code: int, text: str) -> tuple[BuildInfo | None, list[str]]:
     """`go version -m`'s exit code and stdout for the declared tool `tool` pinned at `pinned`: the build info, or
-    None and the named faults (§6: exit, go line, mod line, mod version, zero deps)."""
+    None and the named faults (exit, go line, mod line, mod version, zero deps)."""
     where = f"vulns: {tool}: go version -m"
     if code != 0:
         return None, [f"{where}: exit {code}: no Go build information read"]
@@ -278,21 +277,21 @@ def build_info(tool: str, pinned: str, code: int, text: str) -> tuple[BuildInfo 
 def binary_findings(
     tool: str, info: BuildInfo, entries: list[dict]
 ) -> tuple[list[tuple[str, vulndb.Finding]], list[tuple[str, str, str]]]:
-    """The findings of one declared binary, each with its `<id> <tool>` pair, judged against stdlib only (§6)."""
+    """The findings of one declared binary, each with its `<id> <tool>` pair, judged against stdlib only."""
     found, faults = vulndb.findings(info.deps, frozenset(), info.go_version, entries, pseudo=BINARY_PSEUDO_MODULES)
     named = [(entry_id, tool, f"{text} (in {tool})") for entry_id, _, text in faults]
     return [(f"{f.id} {tool}", f) for f in found], sorted(set(named), key=lambda f: (f[0], f[2]))
 
 
 def covered(tools: list[manifest.Tool] | None) -> int:
-    """COVERED plus tools.json once, whatever it declares; None when tools.json could not be read (owner,
-    2026-11-14, during S1.1c-5's W1, decision 2: never one per declared binary)."""
+    """COVERED plus tools.json once, whatever it declares (never one per declared binary); `tools` is None when
+    tools.json could not be read, and then adds nothing."""
     return COVERED + (tools is not None)
 
 
 @dataclass(frozen=True)
 class Binary:
-    """A declared Go-built tool and its executable in the tool cache (§6)."""
+    """A declared Go-built tool and its executable in the tool cache."""
 
     tool: manifest.Tool
     path: str
@@ -323,7 +322,7 @@ def scan(
     declared: Sequence[Binary] = (),
 ) -> tuple[list[str], list[str]]:
     """The row's faults and its reason lines: `repo` holds the register and the waivers, `copy_root` the copy;
-    `declared` the go_built tools whose build information is scanned against stdlib (§6)."""
+    `declared` the go_built tools whose build information is scanned against stdlib."""
     faults: list[str] = []
     notes: list[str] = []
     lines: list[str] = []
@@ -404,7 +403,7 @@ def scan(
     unbuilt: list[str] = []
     for f in found:
         pair = f"{f.id} {f.module}"
-        if not f.built:  # decision 1: named, never red
+        if not f.built:  # the register marks it never built: named, never red
             unbuilt.append(f"{pair} {f.version} fixed {f.fixed or 'no fix yet'}")
         elif pair in live:
             used.add(pair)

@@ -1,4 +1,4 @@
-"""The `hooks` row (gate design §12.7; plan check S4): `make check` refuses until the hooks are on.
+"""The `hooks` row: `make check` refuses until the hooks are on.
 
 Passes when git's `core.hooksPath`, resolved against the repository, is this repository's `.githooks`, and each
 launcher in the row's scope exists and is executable. GATE_COVERED counts the launchers checked.

@@ -1,18 +1,18 @@
-"""The lawdelta row (ADR-0015 §1.3 as annotated at S1.1c-1; design §2.4): the LAW Δ block.
+"""The lawdelta row (ADR-0015 §1.3 as annotated): the LAW Δ block.
 
 It reads gate/law.json, checks that git tracks something under every listed path, diffs the law paths between
 the merge base with main and HEAD, and writes the block to law.txt in its row directory, where the scheduler
 carries it into the record and the summary prints it first. A delta of any size is PASS: the row is red only when
-it cannot read — a manifest fault, an untracked listed path, no merge base (owner, 2026-11-10, decision 9: never
-the silent pass of the apidiff row), a parser crash. On main's own run the block says so (owner, 2026-11-11,
-plan check 3). Uncommitted law edits are named on a last line (owner, 2026-11-11, design 2).
+it cannot read — a manifest fault, an untracked listed path, no merge base (the apidiff row passes without one;
+this row never does), a parser crash. On main's own run the block says so. Uncommitted law edits are counted on a
+last line, not shown.
 
-Between them, the exemption section (S1.1c-2 design §2.6): one line counting the in-code exemptions and the list
-entries at HEAD and their change since the merge base; each in-code exemption added or removed, named (owner,
-2026-11-12, design 1), matched across revisions by what it is, not its line; then the countdown of every TEMP
-exemption due within 14 days or past. `today()` is the one date source. A git command outside its contract is a
-failure (DA-S3). Every waiver the tools honour counts, valid or not, and one whose metadata changed in place is `~`,
-never `+` (W1-F3); a file or list that cannot be read at a revision is said on the line (CA-L1).
+Between them, the exemption section: one line counting the in-code exemptions and the list entries at HEAD and
+their change since the merge base; each in-code exemption added or removed, named, matched across revisions by what
+it is, not its line; then the countdown of every TEMP exemption due within 14 days or past. `today()` is the one
+date source. A git command outside its contract is a failure. Every waiver the tools honour counts, valid or not,
+and one whose metadata changed in place is `~`, never `+`; a file or list that cannot be read at a revision is said
+on the line.
 """
 
 import collections
@@ -36,19 +36,19 @@ IN_CODE_PATHSPECS = (":(glob)**/*.go", ":(glob)gate/**/*.py", ":(glob).githooks/
 
 
 def today() -> date:
-    """The run's date, the section's one clock (patched in tests, DQ-S9)."""
+    """The run's date, the section's one clock (patched in tests)."""
     return datetime.now(UTC).date()
 
 
 def exemptions_at(rev: str) -> tuple[list[suppressions.Directive], list[str]]:
-    """The waivers at the revision (§2.3), valid or not (W1-F3), the files found by the PREFILTER patterns; and the
-    files that could not be read there, said on the line (CA-L1)."""
+    """The waivers at the revision, valid or not, the files found by the PREFILTER patterns; and the files that could
+    not be read there, said on the line."""
     found: list[suppressions.Directive] = []
     unreadable: list[str] = []
     paths = sorted(
         p for p in git.grep_files(rev, suppressions.PREFILTER, IN_CODE_PATHSPECS) if suppressions.language_of(p)
     )
-    texts = git.read_blobs(rev, paths)  # one process for every file (FX-4)
+    texts = git.read_blobs(rev, paths)  # one process for every file
     for path in paths:
         text = texts[path]
         if text is None:
@@ -63,11 +63,11 @@ def exemptions_at(rev: str) -> tuple[list[suppressions.Directive], list[str]]:
 
 def listed(rev: str) -> tuple[list[tuple[str, dict]], list[str]]:
     """(list path, entry) for every entry of tools/allowlists/*.json at the revision; and the lists that cannot be
-    read there, said on the line (CA-L1; the suppressions row names the fault)."""
+    read there, said on the line (the suppressions row names the fault)."""
     entries: list[tuple[str, dict]] = []
     unreadable: list[str] = []
     paths = sorted(p for p in git.ls_tree(rev, LISTS) if p.endswith(".json") and "/" not in p.removeprefix(LISTS))
-    texts = git.read_blobs(rev, paths)  # one process for every list (FX-4)
+    texts = git.read_blobs(rev, paths)  # one process for every list
     for path in paths:
         try:
             data = json.loads(texts[path] or "")
@@ -111,7 +111,7 @@ def _what_changed(old: suppressions.Directive, new: suppressions.Directive) -> s
 
 def exemption_changes(base: list[suppressions.Directive], head: list[suppressions.Directive]) -> list[str]:
     """One sub-line per in-code exemption added, changed in place, then removed; a moved one is none of these. An
-    added and a removed one at the same (path, linters, kind) is one whose metadata changed: `~`, never `+` (W1-F3)."""
+    added and a removed one at the same (path, linters, kind) is one whose metadata changed: `~`, never `+`."""
     before = collections.Counter(map(_identity, base))
     after = collections.Counter(map(_identity, head))
     extra = {"+": after - before, "−": before - after}
@@ -133,7 +133,7 @@ def exemption_changes(base: list[suppressions.Directive], head: list[suppression
 
 
 def _unreadable_suffix(files: set[str], lists: set[str]) -> str:
-    """` (<n> file(s) unreadable, <m> list(s) unreadable)` when either revision had one; else "" (CA-L1)."""
+    """` (<n> file(s) unreadable, <m> list(s) unreadable)` when either revision had one; else ""."""
     parts = [
         f"{len(found)} {noun}{'' if len(found) == 1 else 's'} unreadable"
         for noun, found in (("file", files), ("list", lists))
@@ -143,7 +143,7 @@ def _unreadable_suffix(files: set[str], lists: set[str]) -> str:
 
 
 def countdown(head_code: list[suppressions.Directive], head_lists: list[tuple[str, dict]], day: date) -> list[str]:
-    """Every TEMP list entry and TEMP directive at HEAD due within 14 days, or past (DA-S2, design §10.17, §10.19)."""
+    """Every TEMP list entry and TEMP directive at HEAD due within 14 days, or past."""
     items = [
         (f"{path}: {e.get('target', '')}", str(e.get("expiry", "")))
         for path, e in head_lists
@@ -165,7 +165,7 @@ def countdown(head_code: list[suppressions.Directive], head_lists: list[tuple[st
 
 def exemptions(base: str, head: str) -> list[str]:
     """The section: `exemptions: <n> in code, <m> listed (<±d> this diff)`, then any file or list unreadable at
-    either revision (CA-L1), the named changes, the countdown."""
+    either revision, the named changes, the countdown."""
     (head_code, bad_files), (head_lists, bad_lists) = exemptions_at(head), listed(head)
     if base == head:
         base_code, base_lists = head_code, head_lists
@@ -194,7 +194,7 @@ def _block(manifest: law.Manifest, base: str, head: str) -> tuple[list[str], str
             return [], f"lawdelta: {file} changed under a listed prefix but matches no entry"
         matched.append((file, added, removed, entry))
     read = [file for file, _, _, entry in matched if entry.kind not in law.GROUPED]
-    olds, news = git.read_blobs(base, read), git.read_blobs(head, read)  # one process a revision (FX-4)
+    olds, news = git.read_blobs(base, read), git.read_blobs(head, read)  # one process a revision
     for file, added, removed, entry in matched:
         if entry.kind in law.GROUPED:
             files, a, r = grouped.get(entry.path, (0, 0, 0))
@@ -205,7 +205,7 @@ def _block(manifest: law.Manifest, base: str, head: str) -> tuple[list[str], str
             delta_text = law.doc_line(old, new, entry.flag) if entry.kind == "doc" else law.delta(entry.kind, old, new)
         except PARSER_CRASHES as e:
             return [], f"lawdelta: the {entry.kind} parser crashed on {file}: {type(e).__name__}: {e}"
-        if isinstance(delta_text, list):  # a list kind: [summary, *sub-lines] (design §2.5)
+        if isinstance(delta_text, list):  # a list kind: [summary, *sub-lines]
             file_lines.append([law.line(file, added, removed, delta_text[0]), *delta_text[1:]])
         else:
             file_lines.append(law.line(file, added, removed, delta_text))
@@ -223,7 +223,7 @@ def main(argv: list[str]) -> int:
         return rows.finish([f"lawdelta: gate/law.json: {e}"])
     faults: list[str] = []
     try:
-        tracked_law_files = git.ls_files([e.path for e in manifest.paths])  # one process for every law path (FX-4)
+        tracked_law_files = git.ls_files([e.path for e in manifest.paths])  # one process for every law path
     except git.GitError as e:
         return rows.finish([f"lawdelta: {e}"])
     for e in manifest.paths:
@@ -234,7 +234,7 @@ def main(argv: list[str]) -> int:
         ]
         if not tracked:
             faults.append(f"lawdelta: {e.path} is listed in gate/law.json but git tracks nothing there")
-        elif not e.path.endswith("/") and tracked != [e.path]:  # a directory listed without its slash (break-it 2)
+        elif not e.path.endswith("/") and tracked != [e.path]:  # a directory listed without its slash
             faults.append(
                 f"lawdelta: {e.path} is listed in gate/law.json but git tracks nothing there"
                 f" (it is a directory: list it as {e.path}/)"

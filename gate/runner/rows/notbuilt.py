@@ -1,4 +1,4 @@
-"""The notbuilt row (S1.1c-1 lane D; design note §3.4; ADR-0005 §4 as annotated; owner 2026-11-09, 6; 2026-11-11, 6).
+"""The notbuilt row (ADR-0005 §4 as annotated).
 
 The not-built expiry, at T4 by the registry's tier: gate/current-sprint names the sprint under way; gate/sprints.json
 gives the plan table's printed order; conformance/notbuilt.json lists every corpus file that cannot deploy yet with
