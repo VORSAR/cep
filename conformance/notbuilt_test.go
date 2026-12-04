@@ -4,9 +4,9 @@ import (
 	"testing"
 )
 
-// TestNotBuiltListIsLaw pins the loader of conformance/notbuilt.json (a law path): each fault is the exact error the
-// design names (s1-1c-1-design.md §4.1), an unknown key is the decoder's own error, and the real file parses with
-// its nine entries. Expected texts are the design's, written before the loader existed.
+// TestNotBuiltListIsLaw pins the loader of conformance/notbuilt.json (a law path): each fault gives its exact error
+// text, an unknown key is the decoder's own error, and the real file parses with its nine entries. The expected texts
+// were written before the loader existed.
 func TestNotBuiltListIsLaw(t *testing.T) {
 	t.Parallel()
 	bad := []struct {
@@ -78,8 +78,8 @@ func TestNotBuiltListIsLaw(t *testing.T) {
 	})
 }
 
-// TestSprintRowGrammar pins sprintRow to the plan check's grammar (s1-1c-1-plan-check.md §6, (1) and (2)), keeping
-// the row forms: a part (-<n>) is never a row.
+// TestSprintRowGrammar pins sprintRow to the sprint-row grammar (S, a number, an optional .number, an optional
+// lower-case letter), keeping the row forms: a part (-<n>) is never a row.
 func TestSprintRowGrammar(t *testing.T) {
 	t.Parallel()
 	valid := []string{"S1.1a", "S2.2a", "S10", "S3.3", "S3", "S1.1c"}
