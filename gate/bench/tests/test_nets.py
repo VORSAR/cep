@@ -1,4 +1,4 @@
-"""The nets list's loader: gate/nets.json's nets and retirements, every refusal named (S1.1c-11 design note N1.3)."""
+"""The nets list's loader: gate/nets.json's nets and retirements, every refusal named."""
 
 import contextlib
 import dataclasses
@@ -18,9 +18,9 @@ from gate import wait
 from gate.bench import mutate, nets
 
 FROM = "docs/sprints/s1-1c-7-plants/E1-C3.json#"
-# The nets row's slowest recorded CI time, in seconds: its record's duration_ms in W2's burn-in, the dispatched
-# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (593.6, 784.5 and 631.7 s), and the confirming
-# nightly 46232497662 on 9e9fdf3c (639.9 s). Its --budget must be at least 3 x this (Budget; PR 2 review, W2A-5).
+# The nets row's slowest recorded CI time, in seconds: its record's duration_ms in the dispatched nightlies
+# 46222786584, 46229102774 and 46230451356 on e501a248 (593.6, 784.5 and 631.7 s), and the confirming nightly
+# 46232497662 on 9e9fdf3c (639.9 s). Its --budget must be at least 3 x this (Budget).
 SLOWEST_CI_NETS_S = 784.5
 
 
@@ -278,8 +278,8 @@ if __name__ == "__main__":
 
 
 # (control, plant) -> (the verdict under expect "caught", the verdict under expect "passes"), written out by hand
-# from the design note's N1.4 state table: no control is "not run", a control that is not green is "unjudged", no
-# plant run is "not run", then the plant's outcome decides.
+# from the state table: no control is "not run", a control that is not green is "unjudged", no plant run is
+# "not run", then the plant's outcome decides.
 JUDGED = {
     (None, None): ("not run", "not run"),
     (None, "red"): ("not run", "not run"),
@@ -548,7 +548,7 @@ class TestFunc(unittest.TestCase):
 
 
 class Anchors(unittest.TestCase):
-    """N3 checks 1-5 on a tiny git repo of its own: one Go package p, one Python module m/t.py."""
+    """The anchors' checks 1-5 on a tiny git repo of its own: one Go package p, one Python module m/t.py."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -733,7 +733,7 @@ class Anchors(unittest.TestCase):
         self.assertTrue(lines[0].startswith("error: refused: nets.json: "), lines)
         self.assertEqual(code, 2)
 
-    # Checks 6-8 (N3 rows 6, 7, 8): the plant directories' inflow and each net's source.
+    # Checks 6-8: the plant directories' inflow and each net's source.
 
     def test_a_plant_neither_a_net_nor_retired_is_red(self):
         rs = self.plant([go_net()])
@@ -843,7 +843,7 @@ class Anchors(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
-# The nightly loop (N1.5): a fake run_one, a fake clock and a tiny git repo for mutate.entry.
+# The nightly loop: a fake run_one, a fake clock and a tiny git repo for mutate.entry.
 
 LOOP_GO = "package p\n\nconst A = 1\n"
 LOOP_TEST = 'package p\n\nimport "testing"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n'
@@ -1092,9 +1092,9 @@ class Budget(LoopBase):
         self.assertEqual(nets.need(sub, "10s"), 290.0)  # 2 * (10 + 120) + 30
 
     def test_the_nets_rows_budget_and_its_largest_need_fit_its_timeout_s(self):
-        # N1.6's pin: --budget leaves 300 s of timeout_s for setup, the summary and cleanup, and the committed list's
-        # largest group (control plus one net, a subtest net counting two walls) fits the budget: a row whose one net
-        # cannot fit is red at T2, not at night.
+        # --budget leaves 300 s of timeout_s for setup, the summary and cleanup, and the committed list's largest
+        # group (control plus one net, a subtest net counting two walls) fits the budget: a row whose one net cannot
+        # fit is red at T2, not at night.
         from gate.runner import registry
 
         repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -1161,7 +1161,7 @@ class Sequential(LoopBase):
 
 
 class Compiled(LoopBase):
-    """N1.1's check_compiled row, N1.4 step 2: one go list per package before any run."""
+    """The check_compiled step: one go list per package before any run."""
 
     def test_a_plant_in_a_file_the_test_build_never_compiles_is_stale(self):
         ns = [
@@ -1319,8 +1319,8 @@ def descendants(root_pid):
 
 
 class Sigterm(unittest.TestCase):
-    """N1.5's SIGTERM paragraph, N1.4 counter-example 11: the first TERM ends --judge with the verdicts written so far
-    kept, its worktree removed and no go test left running."""
+    """The first TERM ends --judge with the verdicts written so far kept, its worktree removed and no go test left
+    running."""
 
     def setUp(self):
         faulthandler.dump_traceback_later(600, exit=True)
@@ -1353,7 +1353,7 @@ class Sigterm(unittest.TestCase):
         os.mkdir(row)
         verdicts = os.path.join(row, "verdicts.txt")
         # The run's own temp dir: mutate's worktree goes under TMPDIR (-I keeps it), so another process's
-        # mutate-wt-* in the system temp dir can never reach these listings (T2 run 20261129T031540Z-ebe80d).
+        # mutate-wt-* in the system temp dir can never reach these listings.
         temp = os.path.join(self.root, "tmp")
         os.mkdir(temp)
 
@@ -1416,12 +1416,12 @@ class Sigterm(unittest.TestCase):
 
 
 class RealAnchors(unittest.TestCase):
-    """N3, "Measured on the real set": the real --anchors over the committed gate/nets.json exits 0 within 10 s."""
+    """The real --anchors over the committed gate/nets.json exits 0 within 10 s."""
 
     def test_the_committed_nets_anchor_within_10_s(self):
         """The real check over the committed list exits 0 within 10 s of CPU time, its git children's included: CPU,
         not wall, since pytests runs modules in parallel and T2 measured 6.3 s of wall for a run of 0.8 s alone; a check
-        that ran a git process per file, as changes_of does (18.9 s, design note N3), still fails it."""
+        that ran a git process per file, as changes_of does (18.9 s measured), still fails it."""
         faulthandler.dump_traceback_later(120, exit=True)
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
         with tempfile.TemporaryDirectory() as tmp:
@@ -1449,7 +1449,7 @@ class RealAnchors(unittest.TestCase):
 
 
 class DirtyTree(unittest.TestCase):
-    """W2A-9: a planted file edited and not committed is a refusal naming the cause, never a broken net."""
+    """A planted file edited and not committed is a refusal naming the cause, never a broken net."""
 
     def test_a_dirty_planted_file_is_refused_not_broken(self):
         faulthandler.dump_traceback_later(300, exit=True)

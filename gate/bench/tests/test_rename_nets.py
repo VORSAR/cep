@@ -1,6 +1,6 @@
-"""Rule N of design note §2.9 (gate/nets.json held to a rename) in the Python proof: the twins of
-tools/astequal/netsrule_test.go, case for case (same inputs, same expected lines), then tie 2's Python mutant
-comparer on a .py net (§3.8, §6 DQ-10's Python rows) and the committed gate/nets.json against itself."""
+"""Rule N (gate/nets.json held to a rename) in the Python proof: the twins of tools/astequal/netsrule_test.go, case for
+case (same inputs, same expected lines), then tie 2's Python mutant comparer on a .py net and the committed
+gate/nets.json against itself."""
 
 import dataclasses
 import json
@@ -201,7 +201,7 @@ class RuleNTwinsTest(unittest.TestCase):
         )
 
     def test_renamed_net_replace_beyond_substitution_unequal(self) -> None:
-        """Design note §6 case 23 (rule N): a replace changed beyond its listed edit."""
+        """Rule N: a replace changed beyond its listed edit."""
         before = nets_text(DRAIN_RETIRED, drain_net())
         changes = drain_reanchored("admStream 0 holds after a drain")
         changes["replace"] = "\ts.admitStream = 2\n"
@@ -256,7 +256,7 @@ class RuleNTwinsTest(unittest.TestCase):
         self.check_rule_n(before, after, rmap, drain_sources(DRAIN_SOURCE_AFTER), [], [])
 
     def test_renamed_net_guards_edit_not_a_rename_refused(self) -> None:
-        """DA-7: a guards edit is held to the token rule."""
+        """A guards edit is held to the token rule."""
         before = nets_text(DRAIN_RETIRED, drain_net())
         after = nets_text(DRAIN_RETIRED, drain_net(drain_reanchored("admitted stream 0 holds after a drain")))
         rmap = adm_stream_map(*drain_edits(), nets_edit("guards", "admStream", "admitted stream"))
@@ -327,7 +327,7 @@ class RuleNTwinsTest(unittest.TestCase):
         self.check_rule_n(before, after, rmap, rewrap_sources(), [], [])
 
     def test_renamed_net_hunk_count_not_from_source_unequal(self) -> None:
-        """DA-9's refusal: the new count moved by other than the source's."""
+        """A hunk header whose new count moved by other than the source's is unequal."""
         before = nets_text(DRAIN_RETIRED, patch_net(REWRAP_PATCH_HEAD + "@@ -8,1 +8,1 @@\n" + REWRAP_PATCH_BODY, False))
         after = nets_text(DRAIN_RETIRED, patch_net(REWRAP_PATCH_HEAD + "@@ -8,2 +8,3 @@\n" + REWRAP_PATCH_TO, True))
         rmap = adm_stream_map(nets_edit("patch", REWRAP_PATCH_BODY, REWRAP_PATCH_TO))
@@ -341,7 +341,7 @@ class RuleNTwinsTest(unittest.TestCase):
         )
 
     def test_renamed_net_rewrapped_anchor_equal(self) -> None:
-        """DA-9: a find rewrapped as the source was, its edit equal ignoring spacing."""
+        """A find rewrapped as the source was, its edit equal ignoring spacing."""
         before = nets_text(
             DRAIN_RETIRED,
             drain_net({"find": "\ts.admStream = compute(a, b)\n", "replace": "\ts.admStream = compute(b, a)\n"}),
@@ -376,7 +376,7 @@ class RuleNTwinsTest(unittest.TestCase):
         )
 
     def test_renamed_net_mutant_comparer_consulted(self) -> None:
-        """Tie 2 (DQ-10): the comparer gets both mutants and decides."""
+        """Tie 2: the comparer gets both mutants and decides."""
         before = nets_text(DRAIN_RETIRED, drain_net())
         after = nets_text(DRAIN_RETIRED, drain_net(drain_reanchored("admStream 0 holds after a drain")))
         want_before = DRAIN_SOURCE_BEFORE.replace("admStream = 0", "admStream = 1", 1)
@@ -408,7 +408,7 @@ class RuleNTwinsTest(unittest.TestCase):
                 self.assertEqual((differ, refused), (want_differ, want_refused))
 
 
-# The Python world of tie 2 (§3.8, DQ-10): gate/plan/drain.py's pending renamed to waiting; its net plants into drain.
+# The Python world of tie 2: gate/plan/drain.py's pending renamed to waiting; its net plants into drain.
 PY_PATH = "gate/plan/drain.py"
 PY_SOURCE_BEFORE = (
     "def pending(items):\n    return [item for item in items if item]\n\n\n"
@@ -461,7 +461,7 @@ def refusing_python_compare(
     return ("first inner refusal", "second inner refusal"), ("a difference",)
 
 
-# The header-context world (F-NETS): internal/plan/registry.go declares Registry, renamed to Catalog; the net plants
+# The header-context world: internal/plan/registry.go declares Registry, renamed to Catalog; the net plants
 # into Build's body, so git writes Build's line as its hunk header's context and the rename changes only that.
 REGISTRY_PATH = "internal/plan/registry.go"
 REGISTRY_SOURCE_BEFORE = (
@@ -495,7 +495,7 @@ def registry_compare(after_context: str, rmap: RenameMap) -> tuple[list[str], li
 
 
 class HunkHeaderContextTest(unittest.TestCase):
-    """F-NETS: a patch's token text keeps each hunk header's context and joins its parts with a newline."""
+    """A patch's token text keeps each hunk header's context and joins its parts with a newline."""
 
     def test_header_context_rename_is_equal(self) -> None:
         rmap = registry_map(nets_edit("patch", "func (r *Registry) Build(", "func (r *Catalog) Build("))
@@ -545,7 +545,7 @@ class PythonMutantsTest(unittest.TestCase):
         self.assertEqual(py_compare(before, after, rmap), ([], []))
 
     def test_net_mutant_onto_same_spelled_object_is_unequal(self) -> None:
-        """G5-1's shape: the replace renames by spelling a comprehension variable that is not the mapped function."""
+        """The replace renames by spelling a comprehension variable that is not the mapped function."""
         find = "    return [pending for pending in items]\n"
         before = py_net(find, "    return [pending for pending in items[1:]]\n", False)
         after = py_net(find, "    return [waiting for waiting in items[1:]]\n", True)
@@ -600,7 +600,7 @@ class PythonMutantsTest(unittest.TestCase):
     def test_net_mutant_compare_refused_names_its_refusal(self) -> None:
         """Both mutants parse, and the compare refuses under the untyped x.old rule (the before mutant reads
         items.pending, a receiver the proof cannot type): the rule's own line under the net's id, not "does not
-        parse" (W2's G5-83 and G5-79)."""
+        parse"."""
         before = py_net("    return pending(items)\n", "    return items.pending(items)\n", False)
         after = py_net("    return waiting(items)\n", "    return items.waiting(items)\n", True)
         rmap = py_map(py_edit("find", "pending", "waiting"), py_edit("replace", "pending", "waiting"))

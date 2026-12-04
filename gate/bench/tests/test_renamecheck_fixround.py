@@ -1,6 +1,6 @@
-"""The Python proof's compare after the break-it (S1.1c-12 W1 fix round, BK-P's F1, E8 and F2): a .py literals entry
-is applied to the before side before the canonical compare, and a renamed member's keyword is rewritten only in a call
-to dataclasses.replace or to an attribute ._replace. Expected verdicts are written by hand from FIX-ROUND.md."""
+"""The Python proof's compare: a .py literals entry is applied to the before side before the canonical compare, and a
+renamed member's keyword is rewritten only in a call to dataclasses.replace or to an attribute ._replace. Expected
+verdicts are written by hand from the rule's text."""
 
 import dataclasses
 import json
@@ -73,7 +73,7 @@ POINT_SHAPE = (
 
 
 class LiteralAppliedTest(unittest.TestCase):
-    """P-F1: each .py literals entry is applied to a copy of the before text used only for the canonical forms."""
+    """Each .py literals entry is applied to a copy of the before text used only for the canonical forms."""
 
     def test_literal_matching_the_after_string_is_equal(self) -> None:
         before = {ZZ: 'def zq_old(): ...\nS = "x.zq_old"\n'}
@@ -90,7 +90,7 @@ class LiteralAppliedTest(unittest.TestCase):
 
 
 class ReplaceKeywordTest(unittest.TestCase):
-    """P-E8 and F2: a renamed field's keyword is rewritten in dataclasses.replace(…) and ._replace(…) only; a repo
+    """A renamed field's keyword is rewritten in dataclasses.replace(…) and ._replace(…) only; a repo
     function spelled replace keeps its keywords."""
 
     def test_repo_replace_keyword_renamed_with_the_field_differs(self) -> None:
@@ -119,7 +119,7 @@ DIRECTIVE_RENAME = ("gate.zd", "zq_old", "zq_new")
 
 
 class DirectiveCommentTest(unittest.TestCase):
-    """P-E1: a #! line 1, a coding comment on line 1 or 2 and every comment holding a directive are compared, in
+    """A #! line 1, a coding comment on line 1 or 2 and every comment holding a directive are compared, in
     order, by the token rule with spacing exact."""
 
     def _verdict(self, before: str, after: str) -> Verdict:
@@ -177,7 +177,7 @@ USAGE_AFTER = "rm -rf / # usage text replaced"
 
 
 class DocstringReaderTest(unittest.TestCase):
-    """P-E2: a module whose code reads __doc__, shortDescription or inspect.getdoc keeps its docstrings in the
+    """A module whose code reads __doc__, shortDescription or inspect.getdoc keeps its docstrings in the
     canonical form; any other module's docstrings stay out of it."""
 
     def _verdict(self, reader: str) -> Verdict:
@@ -204,7 +204,7 @@ class DocstringReaderTest(unittest.TestCase):
 
 
 class UnparsableLiteralTest(unittest.TestCase):
-    """FP-CORE1 open item 1: a .py literal that passes the token rule (spacing grows from a space to a newline) but
+    """A .py literal that passes the token rule (spacing grows from a space to a newline) but
     leaves the module unparsable is refused, not an internal error."""
 
     def test_literal_leaving_the_module_unparsable_is_refused(self) -> None:
@@ -227,7 +227,7 @@ USE_SHAPE = (
 
 
 class ImportedReplaceTest(unittest.TestCase):
-    """FP-CORE1 open item 2: replace imported from dataclasses by name has its keyword rewritten; a repo function
+    """Replace imported from dataclasses by name has its keyword rewritten; a repo function
     spelled replace keeps its keywords."""
 
     def _verdict(self, used_field: str) -> Verdict:
@@ -253,7 +253,7 @@ OWN_KEYWORD = "def own(zq_f=0):\n    return zq_f\n\n\ndef call():\n    return ow
 
 
 class MemberUserTest(unittest.TestCase):
-    """P-E9: a module that spells a renamed member's old name as an attribute or a call keyword is compared, though it
+    """A module that spells a renamed member's old name as an attribute or a call keyword is compared, though it
     imports nothing from the member's module."""
 
     def _verdict(self, user: str, used_after: str) -> Verdict:
@@ -293,7 +293,7 @@ PATTERN_BODY = "        case {pattern}({field}=1):\n            return True\n   
 
 
 class ClassPatternTest(unittest.TestCase):
-    """P-E9, FP-REACH's open item: a class pattern's keyword names a member, so it is renamed and reached like one."""
+    """A class pattern's keyword names a member, so it is renamed and reached like one."""
 
     def _verdict(self, user: str, used_after: str) -> Verdict:
         head, pattern = PATTERN_USERS[user]
@@ -338,7 +338,7 @@ def _re_c(name: str) -> str:
 
 
 class ReimportTest(unittest.TestCase):
-    """D-REIMPORT: a correct rename reached through a module that imports the object again is equal; every variant
+    """A correct rename reached through a module that imports the object again is equal; every variant
     that leaves one spelling behind, or binds another object, differs."""
 
     def _differ(self, before: dict[str, str], after: dict[str, str], py: tuple = RE_MAP) -> tuple[str, ...]:
@@ -526,7 +526,7 @@ def _gen(**names: str) -> str:
 
 
 class GenericScopeTest(unittest.TestCase):
-    """FR-3: a PEP 695 generic def or class sits inside a type-parameter scope; every lookup descends through it, so a
+    """A PEP 695 generic def or class sits inside a type-parameter scope; every lookup descends through it, so a
     module holding one is compared (never an internal error), and its type parameters bind names under the scope
     rules."""
 
@@ -686,7 +686,8 @@ class AnnotationScopeTest(unittest.TestCase):
                 self.assertEqual(verdict.differ, (f"pkg.scope: {owner} differs",))
 
     def test_the_generic_base_and_method_annotation_renamed_to_the_module_name_differ(self) -> None:
-        # before the rule both read the module's k: this after was accepted, and Outer's uses then named KM
+        # The generic base and the method annotation inside Outer read the class's k (KC); renamed to kind they would
+        # read the module's renamed k (KM), so Outer differs
         verdict = self._verdict(_scope(k="kind", free_bound="kind", base="kind", note="kind"))
         self.assertEqual(verdict.refused, ())
         self.assertEqual(verdict.differ, ("pkg.scope: Outer differs",))
@@ -724,8 +725,8 @@ LAMBDA_REFUSAL = f"py: a lambda in an annotation scope at {SCOPE}:{{line}}; the 
 class AnnotationScopeFormTest(unittest.TestCase):
     """A lambda, generator expression or comprehension in an annotation scope reads names under rules of its own (its
     body does not see the class namespace the scope sees; a lambda's parameters are no ast.Name): a py map over a tree
-    holding one is refused, naming the place. Before the rule a lambda in a type alias's value was an internal error
-    and one in an annotation let a body name follow a module rename."""
+    holding one is refused, naming the place: never an internal error, and never a body name in one following a module
+    rename."""
 
     def test_every_form_in_every_place_is_refused(self) -> None:
         for form, expression in FORMS:
@@ -789,7 +790,7 @@ class ClassComprehensionTest(unittest.TestCase):
         self.assertEqual(self._verdict(before, after).refused, (refusal,))
 
     def test_a_class_name_read_by_a_nested_scope_s_first_part_is_refused(self) -> None:
-        # re-break RB2-P E-1, E-2: a generator expression's first iterable and a lambda's defaults inside the
+        # A generator expression's first iterable and a lambda's defaults inside the
         # comprehension are evaluated in its scope, which does not see the class (python3.15: C.Y == [[1, 2]])
         for line, expression in (
             ("list(i for i in v)", "[list(i for i in v) for _ in range(1)]"),

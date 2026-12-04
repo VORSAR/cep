@@ -1,7 +1,7 @@
-"""The Python proof's edit scope (S1.1c-12 fix round, F-SCOPE; break-it P-E5): a literals or edits entry may rename a
-run only where the leftover scan would flag the unedited old spelling: a qualified spelling of the object in the
-entry's from, a distinctive old spelling, or a bare old spelling the scan applies at that place (the object's fixed
-set). Expected values written by hand from FIX-ROUND.md's texts."""
+"""The Python proof's edit scope: a literals or edits entry may rename a run only where the leftover scan would flag
+the unedited old spelling: a qualified spelling of the object in the entry's from, a distinctive old spelling, or a
+bare old spelling the scan applies at that place (the object's fixed set). Expected values written by hand from the
+rule's text."""
 
 import json
 import unittest
@@ -109,7 +109,7 @@ def renamed_after(before: dict[str, str], old: str, new: str) -> dict[str, str]:
 
 
 class PythonLiteralsOutsideTheStringScan(unittest.TestCase):
-    """A .py literals entry is covered only where rename_strings would report the unedited string (F-SCOPE (c))."""
+    """A .py literals entry is covered only where rename_strings would report the unedited string."""
 
     def test_a_scoped_bare_string_in_a_module_outside_the_scope_is_refused(self) -> None:
         sources = {**SCOPED_SOURCES, LABELS: 'NAME = "key"\n'}
@@ -170,7 +170,7 @@ GORUN_MOVE = {"from": GORUN, "to": PROCESS_GROUP}
 
 
 class MovedPythonModuleBareName(unittest.TestCase):
-    """Fix round F-PKG-PY: a moved module's bare name is a needle in the map's scan list only (row G5-11's shape)."""
+    """A moved module's bare name is a needle in the map's scan list only."""
 
     def edit_scope(self, literal: dict[str, object], *scanned: str) -> list[str]:
         sources = {
@@ -221,7 +221,7 @@ CONF = "conf/x.json"
 
 
 class MovedFileBaseNameLiteral(unittest.TestCase):
-    """Fix round E-1: a non-.py literal renaming a moved file's old base name is covered where the leftover scan
+    """A non-.py literal renaming a moved file's old base name is covered where the leftover scan
     reports that base name (its spelled directory agrees with the old one), and refused for another directory's file."""
 
     def edit_scope(self, value: str, renamed: str) -> list[str]:

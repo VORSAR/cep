@@ -1,6 +1,6 @@
-"""Fake test binaries for compare.py: scripted `go test -bench` output, every invocation's argv logged. The git, fake
-go and tool helpers the bench tools' tests share, and the fixture of mutate.py's tests (test_mutate_*.py): a Go module
-and Base, the committed repository of it each test owns."""
+"""Fakes and helpers the gate/bench tools' tests share: scripted `go test -bench` binaries for compare.py, every
+invocation's argv logged; the git, fake go and tool runners; and the fixture of mutate.py's tests (test_mutate_*.py):
+a Go module and Base, the committed repository of it each test owns."""
 
 import contextlib
 import faulthandler
@@ -89,7 +89,7 @@ GIT_ENV = {
 def git_env() -> dict[str, str]:
     """The environment a test's git commands run in: the inherited one without any GIT_ variable (GIT_DIR,
     GIT_INDEX_FILE or GIT_WORK_TREE from a hook, a rebase or a shell would point them at another repository), plus
-    GIT_ENV's isolation and identity (PR 1 review WQ2-1)."""
+    GIT_ENV's isolation and identity."""
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | GIT_ENV
 
 

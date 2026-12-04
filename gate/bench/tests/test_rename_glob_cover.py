@@ -1,8 +1,8 @@
-"""The edit scope's cover of a moved file's pattern and fragment needles, and the token rule's stem-tail pairs
-(decisions.md, S1.1c-12's PR 1 review, answer 5, rule 3; the Go proof's editscope.go formCovered and tokenrule.go
-addStemFragmentPairs): a literal turning a pattern into the form whose matches of the two base names are the old
-one's swapped, or a fragment into a fragment of the new base name, is a rename; any other edit of either is refused.
-Invented move gate/zz/zz_out.py -> gate/zz/zz_handoff.py; expected values written by hand from the rule."""
+"""The edit scope's cover of a moved file's pattern and fragment needles, and the token rule's stem-tail pairs (the Go
+proof's editscope.go formCovered and tokenrule.go addStemFragmentPairs): a literal turning a pattern into the form whose
+matches of the two base names are the old one's swapped, or a fragment into a fragment of the new base name, is a
+rename; any other edit of either is refused. Invented move gate/zz/zz_out.py -> gate/zz/zz_handoff.py; expected values
+written by hand from the rule."""
 
 import dataclasses
 import json
@@ -68,7 +68,7 @@ def py_outside(old: str, new: str) -> str:
 
 
 class PatternAndFragmentPythonLiteralCover(unittest.TestCase):
-    """The same cover in a .py string, where rename_strings' scan reports the unedited token (PG-2c's open item)."""
+    """The same cover in a .py string, where rename_strings' scan reports the unedited token."""
 
     def test_pattern_turned_into_the_new_names_form_is_a_rename(self) -> None:
         # the positive witness of the refusal below: the same harness refuses "*_out.py" -> "*_x.py"

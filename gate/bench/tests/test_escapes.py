@@ -106,8 +106,8 @@ func Hold(n int) int {
 
 MOVED_DOWN = ESCAPING.replace("func Hold", "func other() int { return 1 }\n\n// Hold, moved down.\nfunc Hold")
 
-# broadcast's case (S1.1c-6, owner 2026-11-18 decision 2): two pointer parameters leak into a call through a
-# func-typed field; after, one struct parameter holds both and is passed to the same call.
+# broadcast's case: two pointer parameters leak into a call through a func-typed field; after, one struct parameter
+# holds both and is passed to the same call.
 BROADCAST_BEFORE = """\
 package m
 

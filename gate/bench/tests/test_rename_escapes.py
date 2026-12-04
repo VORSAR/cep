@@ -1,6 +1,6 @@
-"""The Python proof's escapes (S1.1c-12 fix round, P-PARAM and P-FORMS): a parameter or record field whose function,
-bound method or class is a value is refused, and so is a member rename while the tree builds members at run time in a
-form the proof cannot read. Every expected line is written by hand from the rule's text."""
+"""The Python proof's escapes: a parameter or record field whose function, bound method or class is a value is refused,
+and so is a member rename while the tree builds members at run time in a form the proof cannot read. Every expected line
+is written by hand from the rule's text."""
 
 import json
 import pathlib
@@ -47,7 +47,7 @@ def _escape(target: str, function: str, shape: str, path: str, line: int) -> tup
 
 
 class ParameterEscapeTest(unittest.TestCase):
-    """P-PARAM: a parameter whose function is decorated, whose bound method is a value, or whose class is a value."""
+    """A parameter whose function is decorated, whose bound method is a value, or whose class is a value."""
 
     def test_decorated_function_is_refused(self) -> None:
         files = {
@@ -179,7 +179,7 @@ class ParameterEscapeTest(unittest.TestCase):
 
 
 class IndirectCallTest(unittest.TestCase):
-    """D-ESCAPE: a keyword reaching the function through its name as a string, its module as a value or its cls."""
+    """A keyword reaching the function through its name as a string, its module as a value or its cls."""
 
     def assert_refused(self, files: dict[str, str], target: str, function: str, shape: str, line: int) -> None:
         self.assertEqual(_kept(files, target), (_escape(target, function, shape, USE, line), ()))
@@ -337,7 +337,7 @@ WIDGET = "class Widget:\n    def __init__(self) -> None:\n        self.<p> = 1\n
 
 
 class UnreadFormTest(unittest.TestCase):
-    """P-FORMS: a call that builds a class's attributes or members where the proof cannot read their names."""
+    """A call that builds a class's attributes or members where the proof cannot read their names."""
 
     def built(self, text: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
         return _kept({REC: WIDGET, USE: text}, "Widget.zq_p")
@@ -557,7 +557,7 @@ class UnreadFormTest(unittest.TestCase):
 
     def test_the_proof_s_own_modules_hold_no_unread_form(self) -> None:
         # The proof is part of the tree it scans: one unread form in its own code refuses every member rename
-        # (second break-it, FR-1: a set of builtin classes at rename_printed.py:18 counted as `type` used as a value).
+        # (a builtin class held as a value is one, so rename_printed.py holds the builtin classes it needs by name).
         bench = pathlib.Path(rename_escapes.__file__).parent
         sources = {
             f"gate/bench/{module.name}": module.read_text(encoding="utf-8")

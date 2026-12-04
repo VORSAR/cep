@@ -354,7 +354,7 @@ class Patch(Base):
 
 class Stale(Base):
     """The eight refusals that name a net gone stale (its file, find text, hunk, package or build no longer holds the
-    plant) raise mutate.Stale, a Refused, with the message unchanged (S1.1c-11 N1.2)."""
+    plant) raise mutate.Stale, a Refused, with the message unchanged."""
 
     def test_each_stale_refusal_is_typed(self):
         head = self.git("rev-parse", "HEAD").strip()
@@ -434,7 +434,7 @@ TWO_FILES = """\
 
 class ChangesFrom(Base):
     """changes_from(spec, read): one pure rule for a plant's changes; the nightly reads at HEAD, the PR check reads
-    the working tree, and both give the same changes or the same refusal (S1.1c-11 N1.2, owner G1 Q2)."""
+    the working tree, and both give the same changes or the same refusal."""
 
     def test_a_find_net_reads_the_same_through_both_readers(self):
         spec = {"file": "m/m.go", "find": FIND, "replace": "return a - b"}
@@ -596,7 +596,7 @@ TWO_FILE_PATCH = "--- a/q/r/s.go\n+++ b/q/r/s.go\n@@ -1 +1 @@\n-a\n+b\n--- a/t.g
 
 
 class PkgOf(unittest.TestCase):
-    """W2A-4: pkg_of is entry's package rule: pkg without its leading ./, else the first file's directory."""
+    """pkg_of is entry's package rule: pkg without its leading ./, else the first file's directory."""
 
     def test_the_package_rule(self):
         cases = (

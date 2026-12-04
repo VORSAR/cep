@@ -1,6 +1,6 @@
-"""The Python rename proof's other changed files (S1.1c-12 design note v4 §2.9's table and rule T, §3.8): each path
-git diff names judged by one rule, through compare(); the expected lines are §2.9's and tools/astequal/others.go's
-texts, with no prefix (the command line adds "renamecheck: ")."""
+"""The Python rename proof's other changed files (the changed-file table and rule T): each path git diff names judged by
+one rule, through compare(); the expected lines are tools/astequal/others.go's texts, with no prefix (the command line
+adds "renamecheck: ")."""
 
 import json
 import unittest
@@ -77,7 +77,7 @@ class RuleTTest(unittest.TestCase):
 
 
 class ChangedFileRuleTest(unittest.TestCase):
-    """Every other changed path is judged by exactly one row of §2.9's table."""
+    """Every other changed path is judged by exactly one row of the changed-file table."""
 
     def test_markdown_is_read_by_the_reviewers(self) -> None:
         verdict = _compare({"docs/x.md": "first\n"}, {"docs/x.md": "third\n"}, _map())
@@ -135,7 +135,7 @@ class ChangedFileRuleTest(unittest.TestCase):
         )
 
 
-# A Python rename commit that also moves gate/canary/c.py to gate/canary/d.py (design note §2.9's path forms).
+# A Python rename commit that also moves gate/canary/c.py to gate/canary/d.py (the path forms).
 C, D = "gate/canary/c.py", "gate/canary/d.py"
 MOVED = "VALUE = 1\n"
 REGISTRY = "gate/registry.json"
@@ -192,7 +192,7 @@ class OnePairListTest(unittest.TestCase):
         self.assertEqual(rename_others.compare_rule_t(plan, 'module: "c"\n', 'module: "d"\n', rmap), ([], []))
 
 
-# A .md the code reads is data (FIX-ROUND F-OTHERS, break-it P-E3); READER is the code file that names it.
+# A .md the code reads is data; READER is the code file that names it.
 TABLE = "docs/x/table.md"
 READER = "gate/canary/reader.py"
 TABLE_BEFORE = "| first | a |\n| S2-2 |\n"

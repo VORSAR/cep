@@ -1,5 +1,5 @@
-"""The Python rename proof's leftover strings of a moved module (S1.1c-12 design note v4 §2.10 row 1, §3.6 "Strings",
-§3.7), through renamecheck.compare and the command line, on module sets written by hand."""
+"""The Python rename proof's leftover strings of a moved module, through renamecheck.compare and the command line, on
+module sets written by hand."""
 
 import faulthandler
 import json
@@ -34,7 +34,7 @@ def _left_message(line: int, path: str = USE) -> str:
 
 
 class MovedModuleStringTest(unittest.TestCase):
-    """§3.7 with §2.10's qualified row: a moved module's old path, dotted name and import source text left in any .py
+    """A moved module's old path, dotted name and import source text left in any .py
     file's string is a hit, wherever the file is; a string holding the old name only inside a longer path or word is
     no hit."""
 
@@ -80,9 +80,9 @@ class MovedModuleStringTest(unittest.TestCase):
 
     def test_old_name_inside_a_longer_path_or_word_is_no_hit(self) -> None:
         # the positive witness: the same harness refuses the whole spelling (test_module_rename_with_one_unlisted…)
-        # "tools/gate/canary/sorter.py" is no qualified hit, but it is one by the base-name rule (fix round E-1: folders
-        # that end with the old directory, whatever precedes them, as the Go proof's baseNameOccurrences):
-        # MovedFileBaseNameTest.HIT holds it
+        # "tools/gate/canary/sorter.py" is no qualified hit, but it is one by the base-name rule (folders that end with
+        # the old directory, whatever precedes them, as the Go proof's baseNameOccurrences): MovedFileBaseNameTest.HIT
+        # holds it
         for left in (
             'PATH = "gate/canary/sorter.pyc"',
             'PATH = "gate/canary/sorter_old.py"',
@@ -98,7 +98,7 @@ class MovedModuleStringTest(unittest.TestCase):
 
 
 class MovedFileBaseNameTest(unittest.TestCase):
-    """E-1 (fix round, "E-1, the reading"): a moved file's old base name with its extension, as a whole string token,
+    """A moved file's old base name with its extension, as a whole string token,
     after folders that end the old directory, or after a computed leading part, is a leftover in a .py string; after
     folders naming another directory, or inside a longer name, it is no hit."""
 
@@ -145,7 +145,7 @@ class MovedFileBaseNameTest(unittest.TestCase):
 
 
 class MovedModuleCommandLineTest(unittest.TestCase):
-    """The three shapes AUDIT-PY ran through the command line (exit 0 before the fix), on a repo of two commits."""
+    """Moved-module leftover strings through the command line, on a repo of two commits: each is refused (exit 2)."""
 
     def setUp(self) -> None:
         faulthandler.dump_traceback_later(CEILING_S, exit=True)
@@ -213,7 +213,7 @@ OBJECT_MAP = {
 
 
 class ObjectQualifiedStringTest(unittest.TestCase):
-    """§2.10's qualified row for a py object: <module>.<name> under every alias the module is imported as, the import
+    """The qualified needles of a py object: <module>.<name> under every alias the module is imported as, the import
     source text, and <Class>.<member>, left in a string of a .py file that does not refer to the object."""
 
     def renamed(self, left: str) -> tuple[dict[str, str], dict[str, str]]:
@@ -267,7 +267,7 @@ CLI_SOURCE = (
 
 
 class ArgparseLiteralTest(unittest.TestCase):
-    """§3.6 argparse: a changed flag or dest string (and a choices string) is refused even if listed; a help or prog
+    """Argparse: a changed flag or dest string (and a choices string) is refused even if listed; a help or prog
     text listed stays a rename."""
 
     def judged(self, arguments: str, prog: str = "") -> renamecheck.Verdict:
@@ -317,7 +317,8 @@ RUN_ROW_MAP = {
 
 
 class UntestedNamesTest(unittest.TestCase):
-    """§6's names AUDIT-PY found built but untested, through renamecheck.compare."""
+    """Further rules of the proof, each through renamecheck.compare: a vars/args key compared in a test, a checked
+    document, a listed patch object and a kept stutter module name."""
 
     def test_vars_args_key_compared_in_test_is_refused(self) -> None:
         cli = (
@@ -375,8 +376,8 @@ class UntestedNamesTest(unittest.TestCase):
         self.assertEqual((verdict.refused, verdict.differ), ((), ()))
 
     def test_module_rename_with_importers_and_law_lists_is_equal(self) -> None:
-        """§6: a .py module moved, its importers moved, and its repo-relative path in gate/law.json's `code` list and
-        in gate/registry.json's scope, and its dotted name there, changed by the path forms (§2.9 P): equal."""
+        """A .py module moved, its importers moved, and its repo-relative path in gate/law.json's `code` list and
+        in gate/registry.json's scope, and its dotted name there, changed by the path forms: equal."""
         sort = "def order(xs):\n    return sorted(xs)\n"
         use = (
             "from gate.zz import {m}\nimport gate.zz.{m}\n\n\n"

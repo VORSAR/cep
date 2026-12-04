@@ -1,6 +1,6 @@
-"""Rule J and the path forms for the Python proof (design note §2.9, §3.8): case for case the Go reference's tests
-(tools/astequal/lawfiles_test.go and others_test.go's path-form tests, same inputs and messages), and the shared
-fixture set gate/bench/tests/testdata/renamecheck/others/ that the Go proof reads too."""
+"""Rule J and the path forms for the Python proof: case for case the Go reference's tests
+(tools/astequal/lawfiles_test.go and others_test.go's path-form tests, same inputs and messages), and the shared fixture
+set gate/bench/tests/testdata/renamecheck/others/ that the Go proof reads too."""
 
 import json
 import pathlib
@@ -359,7 +359,7 @@ def read_cases() -> dict:
 
 
 class SharedOthersFixturesTest(unittest.TestCase):
-    """The shared fixture set: one rule, two implementations, one fixture set (design note §3.8)."""
+    """The shared fixture set: one rule, two implementations, one fixture set."""
 
     def test_cases_manifest_lists_every_directory(self) -> None:
         cases = read_cases()["cases"]

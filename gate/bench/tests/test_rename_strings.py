@@ -1,5 +1,5 @@
-"""The Python rename proof's strings (S1.1c-12 design note v4 §2.8, §3.6 "Strings"): the token rule, case for case
-the Go reference's tests (tools/astequal/tokenrule_test.go, same inputs and reasons), and the note's Python rows."""
+"""The Python rename proof's strings: the token rule, case for case the Go reference's tests
+(tools/astequal/tokenrule_test.go, same inputs and reasons), and its Python-only rows."""
 
 import json
 import unittest
@@ -9,13 +9,13 @@ from gate.bench import rename_map, rename_others, rename_pairing, rename_scopes,
 OLD_NEW = {"old": ["new"]}
 DELAY = {"d": ["delay"]}
 
-# (name, before, after, pairs, reason); reason "" means the pair is a rename. Written by hand from §2.8 and copied
-# from tokenrule_test.go, one Go test function per tuple.
+# (name, before, after, pairs, reason); reason "" means the pair is a rename. Written by hand from the token rule and
+# copied from tokenrule_test.go, one Go test function per tuple.
 RENAME_IS_OK = (
     ("one run renamed", "Old field", "New field", {"Old": ["New"]}, ""),
     ("two runs, the second renamed", "alpha beta", "alpha gamma", {"beta": ["gamma"]}, ""),
 )
-# F-TOK rule 1 (break-it P-E4): an edit whose runs are all equal renames nothing and is refused.
+# The token rule: an edit whose runs are all equal renames nothing and is refused.
 RENAMES_NOTHING = (
     ("identical strings, no map", "same text: %d {x}", "same text: %d {x}", {}, "renames nothing"),
     ("empty strings", "", "", {}, "renames nothing"),
@@ -36,7 +36,7 @@ REWRAPPED_IS_OK = (
     ("two spaces to one", "x  old y", "x new y", OLD_NEW, ""),
     ("line break and tab to one space", "x\n\told y", "x new y", OLD_NEW, ""),
 )
-# F-TOK rule 2: spacing may change in amount, never in presence (each case renames a run elsewhere). With identifier
+# The token rule: spacing may change in amount, never in presence (each case renames a run elsewhere). With identifier
 # runs on both sides of the space, joining or splitting them changes the runs' number instead (RUNS_DIFFER_IN_NUMBER).
 SPACING_PRESENCE_CHANGED = (
     ("a space removed", "old x, y", "new x,y", OLD_NEW, "text between runs differs"),
@@ -75,7 +75,7 @@ NOT_A_PAIR = (
 )
 ESCAPE_RUN_REFUSED = (
     ("backslash in both", r"\n", r"\fired", {"n": ["fired"]}, "run after \\"),
-    # A space after the backslash on one side only now changes spacing in presence (F-TOK rule 2).
+    # A space after the backslash on one side only changes spacing in presence.
     ("backslash only after", r"\ n", r"\fired", {"n": ["fired"]}, "text between runs differs"),
     ("backslash only before", r"\n", r"\ fired", {"n": ["fired"]}, "text between runs differs"),
 )
@@ -141,7 +141,7 @@ DIRECTIVE_GRAMMARS = (
     ("format spec unclosed", "{a:d", "{a:delay", DELAY, ""),
     ("single closing brace", "}d", "}delay", DELAY, ""),
 )
-# Inside a directive spacing stays exact (DA-9): each case renames a run elsewhere and changes only the amount or kind
+# Inside a directive spacing stays exact: each case renames a run elsewhere and changes only the amount or kind
 # of spacing, which the text between runs (spacing collapsed) lets through.
 SPACING_INSIDE_DIRECTIVE_REFUSED = (
     ("go space flag doubled", "Old % d", "New %  d", {"Old": ["New"]}, "text inside a format directive differs % d"),
@@ -248,7 +248,7 @@ class TokenRuleTest(unittest.TestCase):
 
 
 class TokenRuleNoteRowsTest(unittest.TestCase):
-    """The design note's §6 Python rows for the token rule (NR-2, DA-3), each refusal with its green twin."""
+    """The token rule's Python rows, each refusal with its green twin."""
 
     def _assert_rule(self, before: str, after: str, pairs: dict[str, list[str]], reason: str) -> None:
         self.assertEqual(rename_pairing.token_rule(before, after, pairs), (reason, reason == ""))
@@ -307,8 +307,8 @@ def _spelled(old: str, at: str) -> str:
 
 
 class StringRefusalsTest(unittest.TestCase):
-    """Design note §3.6 "Strings" and §2.8's literals and kept, each refusal with its green twin. Expected messages
-    are written by hand from the note and the coordinator's answers."""
+    """The string refusals and the literals and kept lists, each refusal with its green twin. Expected messages are
+    written by hand from the rule's text."""
 
     def refusals(
         self,
@@ -326,7 +326,7 @@ class StringRefusalsTest(unittest.TestCase):
         self.assertEqual(len(resolved), len(entries))
         return rename_strings.string_refusals(before_index, after_index, rmap, resolved, before, after)
 
-    # §6 case 2: a mock.patch target, searched in every module by its dotted spelling.
+    # A mock.patch target, searched in every module by its dotted spelling.
 
     def test_mock_patch_string_left_behind_is_refused(self) -> None:
         test = MOCK_PATCH_TEST
@@ -342,7 +342,7 @@ class StringRefusalsTest(unittest.TestCase):
         literal = {"file": "pkg/tests/test_work.py", "from": "pkg.work.run_row", "to": "pkg.work.start_row"}
         self.assertEqual(self.refusals(before, after, RUN_ROW, literals=(literal,)), [])
 
-    # §6 case 3a: a literal getattr name in a module that refers to the object.
+    # A literal getattr name in a module that refers to the object.
 
     def test_getattr_with_old_name_unlisted_is_refused(self) -> None:
         use = 'from pkg import work\n\n\ndef call() -> int:\n    return work.{0}() + getattr(work, "run_row")()\n'
@@ -426,7 +426,7 @@ class StringRefusalsTest(unittest.TestCase):
         literal = {"file": "pkg/work.py", "line": 7, "from": '"{0.size}"', "to": '"{0.width}"'}
         self.assertEqual(self.refusals(before, after, ("pkg.work", "Row.size", "width"), literals=(literal,)), [])
 
-    # §6 case 12: a JSON key equal to a dataclass field.
+    # A JSON key equal to a dataclass field.
 
     def test_json_key_equal_to_field_unlisted_is_refused(self) -> None:
         work = (
@@ -456,7 +456,7 @@ class StringRefusalsTest(unittest.TestCase):
         # The string on line 6 is refused (the scan saw this file); the docstring on line 2 is not.
         self.assertEqual(self.refusals(before, after, RUN_ROW), [_spelled("run_row", "pkg/work.py:6")])
 
-    # §2.10's fixed set, .py part: a driver under gate/proofs/drivers/ that names the module only as a string (its
+    # The fixed set's .py part: a driver under gate/proofs/drivers/ that names the module only as a string (its
     # file path or its dotted path, no import) is searched for the bare old spelling in its strings.
 
     def test_bare_name_left_in_driver_naming_the_module_is_refused(self) -> None:
@@ -487,7 +487,7 @@ class StringRefusalsTest(unittest.TestCase):
         after = {**before, "pkg/work.py": WORK_AFTER}
         self.assertEqual(self.refusals(before, after, RUN_ROW), [])
 
-    # Locating a literal (§2.8).
+    # Locating a literal.
 
     def test_repeated_literal_by_line_is_equal(self) -> None:
         work = '\n\nFIRST = "{0}"\nSECOND = "{0}"\n'
@@ -522,7 +522,7 @@ class StringRefusalsTest(unittest.TestCase):
         got = self.refusals(before, after, RUN_ROW, literals=(literal,))
         self.assertEqual(got, ['literals[0]: "run_row()" at pkg/work.py:6 is not inside one string literal'])
 
-    # kept (§2.8, NR-3).
+    # The kept list.
 
     def test_kept_string_is_equal(self) -> None:
         before = {"pkg/work.py": WORK_BEFORE + '\n\nLABEL = "run_row"\n'}
@@ -562,8 +562,8 @@ class StringRefusalsTest(unittest.TestCase):
             ],
         )
 
-    # A kept f-string or t-string is one token, its whole source text (fix round KEPT-FSTRING, parity with the Go
-    # proof's pythonStringTokens): prefix, quotes, fields and all its lines.
+    # A kept f-string or t-string is one token, its whole source text, as the Go proof's pythonStringTokens takes it:
+    # prefix, quotes, fields and all its lines.
 
     def kept_fstring_refusals(self, tail_before: str, tail_after: str, *kept: dict[str, object]) -> list[str]:
         before = {"pkg/work.py": WORK_BEFORE + "\n\nX = 1\n" + tail_before}
@@ -576,7 +576,7 @@ class StringRefusalsTest(unittest.TestCase):
         self.assertEqual(self.kept_fstring_refusals(tail, tail, kept), [])
 
     def test_kept_whole_fstring_continued_on_the_next_line_is_equal(self) -> None:
-        """G5-56's shape (smells.py:195): the kept f-string goes on by implicit concatenation."""
+        """The kept f-string goes on by implicit concatenation on the next line."""
         tail = 'LABEL = (\n    f"{X}: run_row a;"\n    " b"\n)\n'
         kept = {"file": "pkg/work.py", "line": 7, "index": 0, "text": 'f"{X}: run_row a;"'}
         self.assertEqual(self.kept_fstring_refusals(tail, tail, kept), [])
@@ -663,7 +663,7 @@ class StringRefusalsTest(unittest.TestCase):
             got, [f'kept[0]: ""run_row"" names the attribute of a lookup at pkg/test_work.py:7; {LOOKUP_KEPT}']
         )
 
-    # The note's DA-3 rows through a whole map's literals entry.
+    # The token rule's Python rows through a whole map's literals entry.
 
     def test_listed_literal_not_a_rename_is_refused(self) -> None:
         before = {"pkg/work.py": WORK_BEFORE + '\n\nMESSAGE = "not built yet"\n'}
@@ -710,7 +710,7 @@ class StringRefusalsTest(unittest.TestCase):
 
 
 class LiteralInsideALongerWord(unittest.TestCase):
-    """Fix round F-BOUND: a literals entry's from inside a longer word is not an occurrence (an identifier character,
+    """A literals entry's from inside a longer word is not an occurrence (an identifier character,
     ASCII or not, touches it), through rule T and through the .py string rule."""
 
     def rule_t(self, before: str, after: str, line: int = 2) -> tuple[list[str], list[str]]:
@@ -756,7 +756,7 @@ class LiteralInsideALongerWord(unittest.TestCase):
 
 
 class MovedModuleBareNameInAString(unittest.TestCase):
-    """Fix round F-PKG-PY: a moved module's bare name left in a .py string of a scan-listed file is refused unless
+    """A moved module's bare name left in a .py string of a scan-listed file is refused unless
     kept; a docstring and a file not scanned are not searched."""
 
     def refused(self, text: str, *scanned: str, kept: tuple[object, ...] = ()) -> list[str]:
@@ -804,7 +804,7 @@ KEY_LEFT = 'py[0]: pkg.work:key: "key" is spelled in a string at {}; list it in 
 
 
 class LinesSplitAfterNewlineOnly(unittest.TestCase):
-    """Fix round F-LINES: tokenize and the AST count lines by a newline, so a line separator str.splitlines also
+    """Tokenize and the AST count lines by a newline, so a line separator str.splitlines also
     splits on (U+2028, U+0085, a form feed, ...) must not move the later positions."""
 
     def test_a_leftover_after_a_line_separator_in_a_comment_is_refused(self) -> None:
@@ -843,7 +843,7 @@ FINDING_WORK = "def finding_key():\n    pass\n"
 
 class ReexportingModuleIsSearched(unittest.TestCase):
     """A module that imports the object's module, or the object, is searched for the bare old spelling even when its
-    code uses neither (§2.10: "an import of it"): a string naming a re-exported name would break at run time."""
+    code uses neither: a string naming a re-exported name would break at run time."""
 
     def left(self, importing: str, renamed: str) -> tuple[str, ...]:
         before = {"pkg/work.py": KEY_WORK, "pkg/api.py": importing}

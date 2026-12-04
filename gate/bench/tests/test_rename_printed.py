@@ -17,7 +17,7 @@ class PrintedRefusalsTest(unittest.TestCase):
     ) -> list[str]:
         return test_rename_lookups.lookup_refusals_of(self, sources, entries, literals)
 
-    # Printed values (DQ-9).
+    # Printed values.
 
     def test_annotated_instance_printed_refuses_class_rename(self) -> None:
         sources = {
@@ -60,7 +60,7 @@ class PrintedRefusalsTest(unittest.TestCase):
         got = self.refusals(sources, ("pkg.model", "Row", "Record"))
         self.assertEqual(got, ["py[0]: pkg.model:Row: its name is printed at pkg/model.py:10"])
 
-    # A class or function printed by its own name (break-it E7). One form per line 6 of label().
+    # A class or function printed by its own name. One form per line 6 of label().
 
     PRINTED_FORMS = (
         "{name}.__name__",
@@ -112,7 +112,7 @@ class PrintedRefusalsTest(unittest.TestCase):
                 }
                 self.assertEqual(self.refusals(sources, ("pkg.shape", "make", "build")), [])
 
-    # Names printed through a nested object (P-E7b).
+    # Names printed through a nested object.
 
     NESTED = (
         "class Widget:\n    limit = 3\n\n    class Part:\n        pass\n\n    def run(self):\n        return 1\n\n"
@@ -241,7 +241,7 @@ class PrintedRefusalsTest(unittest.TestCase):
                 got = self.refusals(sources, ("pkg.model", "Row.run", "go"))
                 self.assertEqual(got, ["py[0]: pkg.model:Row.run: its name is printed at pkg/model.py:12"])
 
-    # Names printed through an alias (P-E7b).
+    # Names printed through an alias.
 
     ALIAS_FORMS = ("print(alias)", "repr(alias)", "alias.__name__", "alias.__qualname__", 'f"{alias}"')
 
@@ -358,7 +358,7 @@ class PrintedRefusalsTest(unittest.TestCase):
         }
         self.assertEqual(self.refusals(sources, ("pkg.shape", "Widget", "Gadget")), [])
 
-    # Printed through more run-time forms (P-PRINT3).
+    # Printed through more run-time forms.
 
     LATE = (
         "import threading\n\n\nclass Widget(threading.Thread):\n    def walk(self):\n        yield 1\n\n\n"
@@ -552,7 +552,7 @@ class PrintedRefusalsTest(unittest.TestCase):
         )
         self.assertEqual(self.refusals({"pkg/shape.py": source}, ("pkg.shape", "Row", "renamed")), [])
 
-    # Printed from inside the class, through a dunder call or through its dictionary (D-VALUE).
+    # Printed from inside the class, through a dunder call or through its dictionary.
 
     INNER = (
         "import operator\n\n\nclass Base:\n    def run(self):\n        return 1\n\n\n"
@@ -642,7 +642,7 @@ class PrintedRefusalsTest(unittest.TestCase):
         got = self.refusals({"pkg/shape.py": source}, ("pkg.shape", "Row.count", "tally"))
         self.assertEqual(got, ["py[0]: pkg.shape:Row.count: its name is printed at pkg/shape.py:12"])
 
-    # A class or function used as a value (D-VALUE): line 2 of pkg/use.py uses it.
+    # A class or function used as a value: line 2 of pkg/use.py uses it.
 
     VALUE_SHAPE = (
         "class Widget:\n    size = 1\n\n    class Part:\n        pass\n\n    def run(self):\n        return 1\n\n"

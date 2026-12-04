@@ -1,4 +1,4 @@
-"""testlist: the Go and Python test ids of two revisions compared (S1.1c-12 design note §4)."""
+"""testlist: the Go and Python test ids of two revisions compared."""
 
 import faulthandler
 import os
@@ -166,8 +166,8 @@ if __name__ == "__main__":
 
 
 class OuterRepositoryTest(unittest.TestCase):
-    """PR 1 review WQ2-1: a test's git commands run in its own temporary repo; GIT_DIR or GIT_INDEX_FILE inherited
-    from a hook, a rebase or a shell must not point them at another repository."""
+    """A test's git commands run in its own temporary repo; GIT_DIR or GIT_INDEX_FILE inherited from a hook, a rebase
+    or a shell must not point them at another repository."""
 
     def test_an_inherited_git_dir_is_never_written(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

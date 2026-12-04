@@ -1,5 +1,5 @@
 """Tests for gate/bench/rename_lookups.py: the Python proof's refusals for exception classes, computed lookups, hooks,
-argparse dests and refused imports (design note §3.6). Every expected message is written by hand."""
+argparse dests and refused imports. Every expected message is written by hand."""
 
 import json
 import unittest
@@ -32,7 +32,7 @@ def lookup_refusals_of(
 
 
 class LookupRefusalsTest(unittest.TestCase):
-    """Each refusal of §3.6 with its green twin."""
+    """Each lookup refusal with its green twin."""
 
     def refusals(
         self,
@@ -42,7 +42,7 @@ class LookupRefusalsTest(unittest.TestCase):
     ) -> list[str]:
         return lookup_refusals_of(self, sources, entries, literals)
 
-    # Exception classes (the owner's strict rule).
+    # Exception classes are never renamed; another class is.
 
     def test_exception_class_rename_is_refused(self) -> None:
         sources = {"pkg/errs.py": "class Failure(RuntimeError):\n    pass\n\n\nclass Broken(Failure):\n    pass\n"}
@@ -92,7 +92,7 @@ class LookupRefusalsTest(unittest.TestCase):
         got = self.refusals(sources, ("pkg.errs", "Failure", "Fault"))
         self.assertEqual(got, [f"py[0]: pkg.errs:Failure {EXCEPTION_MESSAGE}"])
 
-    # Computed attribute names (NR-5).
+    # Computed attribute names.
 
     STEPS = (
         "class Steps:\n    def run_all(self, names: list[str]) -> None:\n        for name in names:\n"
