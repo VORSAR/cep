@@ -1,6 +1,5 @@
-// Package text owns every Unicode decision of the engine (ADR-0007): the invisible classes, normalization, case
-// folding, tokens, keyword sets and regexes. S3.1-2 lands the ingest flag and the table versions; the operators
-// come in S7.
+// Package text owns the engine's Unicode decisions (ADR-0007): the invisible classes behind the ingest flag
+// (IngestFlags), and the pinned Unicode versions of the tables the text pipeline reads.
 package text
 
 import (
@@ -12,15 +11,15 @@ import (
 )
 
 // The Unicode versions of the two table sets the text pipeline reads (SEMANTICS §5.1's pinning; ADR-0007 §2).
-// They must be equal (owner, 2026-11-04, S3.1-2 P5); cep.BuildInfo reports both (S3.3).
+// They must be equal; a test checks it.
 const (
 	UnicodeVersion = unicode.Version // the Go toolchain's tables: categories, so the invisible classes
-	NormVersion    = norm.Version    // x/text's tables: NFC (S7)
+	NormVersion    = norm.Version    // x/text's tables: NFC
 )
 
 // IngestFlags reports whether any non-null string value holds an invisible code point (SEMANTICS §5.1 stage 1):
 // category Cf, Co or Cn, or Cc other than TAB, LF and CR. Values of other kinds are skipped (an object's text is not
-// a string attribute). Malformed UTF-8 reads as U+FFFD, which is visible (P8: whether it flags is S7's question).
+// a string attribute). Malformed UTF-8 reads as U+FFFD, which is visible, so it does not set the flag.
 // It strips nothing, allocates nothing and stops at the first invisible.
 func IngestFlags(values []event.Value) bool {
 	for i := range values {
@@ -49,8 +48,8 @@ func invisible(r rune) bool {
 	return unassigned(r)
 }
 
-// unassigned is category Cn: in no other category. Go's unicode.C holds every unassigned code point too (review
-// F2), so the test names C's assigned parts, Cc, Cf, Co and Cs, never C itself.
+// unassigned is category Cn: in no other category. Go's unicode.C holds every unassigned code point too, so the
+// test names C's assigned parts, Cc, Cf, Co and Cs, never C itself.
 func unassigned(r rune) bool {
 	return !unicode.IsLetter(r) && !unicode.IsMark(r) && !unicode.IsNumber(r) && !unicode.IsPunct(r) &&
 		!unicode.IsSymbol(r) && !unicode.Is(unicode.Z, r) && !unicode.Is(unicode.Cc, r) &&
