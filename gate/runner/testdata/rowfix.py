@@ -1,4 +1,4 @@
-"""A fixture row: runs the actions on its command line, in order (design note §9).
+"""A fixture row: runs the actions on its command line, in order.
 
 Stands in for a real row in the runner's tests. Standalone (run with -I), so it imports nothing from gate/.
 
