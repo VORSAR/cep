@@ -1,6 +1,6 @@
 package cep_test
 
-// TestSendRowAllocationsAboveSend (design s3-3-1 §4.1 MUST 13; QA's T22): SendRow with a hoisted fill allocates at
+// TestSendRowAllocationsAboveSend: SendRow with a hoisted fill allocates at
 // most three objects above runtime.Send on one shard, warm; the measured figures are logged beside the assertion.
 
 import (
@@ -89,10 +89,10 @@ func TestSendRowAllocationsAboveSend(t *testing.T) {
 	}
 	rowAllocs := testing.AllocsPerRun(5000, sendRow)
 	t.Logf("allocations per call: runtime.Send %.2f (a two-attribute app, no outputs), SendRow %.2f (a five-attribute forwarding app), above Send %.2f", sendAllocs, rowAllocs, rowAllocs-sendAllocs)
-	// S3.3-1 build (a fixture fix, named in the record): the two figures above drive different apps, so the engine's
-	// own per-event work differs between them and their difference drifts by one between runs. The facade's own
-	// allocations are measured exactly with a fill that returns an error after writing: the row is built and checked,
-	// nothing is sent (MUST 13: at most three — the row and its values; the set mask is the values' kinds).
+	// The two figures above drive different apps, so the engine's own per-event work differs between them and their
+	// difference drifts by one between runs. The facade's own allocations are measured exactly with a fill that
+	// returns an error after writing: the row is built and checked, nothing is sent (at most three — the row and its
+	// values; the set mask is the values' kinds).
 	errStop := errors.New("stop before Send")
 	fillOnly := func() {
 		if err := in.SendRow(context.Background(), "", func(w cepio.RowWriter) error { _ = alFill(w); return errStop }); !errors.Is(err, errStop) {
@@ -108,10 +108,9 @@ func TestSendRowAllocationsAboveSend(t *testing.T) {
 		t.Errorf("SendRow's own allocations %.2f; want at most 3 (the row, its values)", own)
 	}
 
-	// S3.3-1 fix round (review S3: the failing-fill measure leaves the success path unbounded): the same program
-	// built through the engine's own packages and driven by runtime.Send with a shared values slice gives the
-	// engine's per-event figure for exactly this app; SendRow on the facade's deployment of it is that plus the
-	// facade's allocations (MUST 13: at most three).
+	// The failing-fill measure leaves the success path unbounded, so the same program built through the engine's own
+	// packages and driven by runtime.Send with a shared values slice gives the engine's per-event figure for exactly
+	// this app; SendRow on the facade's deployment of it is that plus the facade's allocations (at most three).
 	res, err := parser.Parse("fwd", fcFwdSrc)
 	if err != nil {
 		t.Fatal(err)

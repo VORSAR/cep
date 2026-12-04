@@ -1,8 +1,8 @@
 package cep_test
 
-// Design note docs/sprints/s3-3-2-design.md v2, §6: the expect stage sits before bind, so a refused deploy calls no
-// connector factory; a cancelled deploy calls none either (ctx checked before bind, A9); a construct this release
-// cannot run is refused with an error wrapping errors.ErrUnsupported (owner, 2026-11-09, decision 1). Prefix: ef.
+// The expect stage sits before bind, so a refused deploy calls no connector factory; a cancelled deploy calls none
+// either (ctx checked before bind); a construct this release cannot run is refused with an error wrapping
+// errors.ErrUnsupported. Prefix: ef.
 
 import (
 	"context"

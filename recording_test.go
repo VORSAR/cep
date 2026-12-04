@@ -1,6 +1,6 @@
 package cep_test
 
-// The recording (design s3-3-1 §3.1 WithRecording; S3.2b-2's D4; QA's T13).
+// The recording: WithRecording, and its replay through playback.
 
 import (
 	"bytes"
@@ -22,7 +22,7 @@ func fcEvents09() [][4]any {
 	}
 }
 
-// TestRecordingIsOffUnlessAsked (D4): a plain deploy records nothing; with WithRecording the header is first and the
+// TestRecordingIsOffUnlessAsked: a plain deploy records nothing; with WithRecording the header is first and the
 // stop record last.
 func TestRecordingIsOffUnlessAsked(t *testing.T) {
 	t.Parallel()
@@ -53,7 +53,7 @@ func TestRecordingIsOffUnlessAsked(t *testing.T) {
 	}
 }
 
-// TestRecordingReplaysToTheLiveOutputs (§8's equivalence through the facade): replaying the recording through
+// TestRecordingReplaysToTheLiveOutputs (the replay equivalence, through the facade): replaying the recording through
 // playback gives the live sink's outputs, canonical bytes equal, in order.
 func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 	t.Parallel()

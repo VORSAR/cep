@@ -1,6 +1,6 @@
 package cep_test
 
-// Table rows through the facade (design s3-3-1 §4.4; QA's T25 as §9 amends it).
+// Table rows through the facade.
 
 import (
 	"errors"

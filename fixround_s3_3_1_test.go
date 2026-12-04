@@ -1,7 +1,6 @@
 package cep_test
 
-// S3.3-1's fix round: the combined review's facade findings that QA's break-it did not already pin (docs/reviews/
-// s3-3-1-combined-architecture.md, later: Deploy on a closed runtime). Prefix: fxc.
+// Deploy on a closed runtime. Prefix: fxc.
 
 import (
 	"errors"
@@ -10,7 +9,7 @@ import (
 	"github.com/vorsar/cep"
 )
 
-// TestDeployOnAClosedRuntimeIsErrClosed (§3.7's last row): Deploy after Close is ErrClosed, whatever the program —
+// TestDeployOnAClosedRuntimeIsErrClosed: Deploy after Close is ErrClosed, whatever the program —
 // an invalid one included; the closed runtime is checked before the program is read.
 func TestDeployOnAClosedRuntimeIsErrClosed(t *testing.T) {
 	t.Parallel()

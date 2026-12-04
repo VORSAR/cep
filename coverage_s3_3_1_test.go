@@ -1,7 +1,6 @@
 package cep_test
 
-// S3.3-1's build: the lines QA's tests-first lane left uncovered in package cep (the coverage row's 90% floor;
-// design v2 §9: "the build adds a test only where QA's leave a line uncovered"). Prefix: cv.
+// The lines of package cep the other tests leave uncovered (the coverage row's 90% floor). Prefix: cv.
 
 import (
 	"errors"
@@ -107,8 +106,8 @@ func TestCvConnectorFactory(t *testing.T) {
 	}
 }
 
-// TestCvEveryTypeCrossesTheBoundary: bool, duration and object values cross the writer and the reader; AttrType on
-// both sides; EndBatch through the handler; Undeploy of a never-started app.
+// TestCvEveryTypeCrossesTheBoundary: bool, duration and object values cross the writer and the reader; the writer's
+// AttrType; EndBatch through the handler; Undeploy of a never-started app.
 func TestCvEveryTypeCrossesTheBoundary(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)

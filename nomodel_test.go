@@ -1,7 +1,7 @@
 package cep_test
 
-// TestHandleReachesNoModel (design s3-3-1 §3.2 MUST 12; S3.2b-1's L2; QA's T12): no value reachable from a Runtime
-// or an AppHandle (func values excluded) has a type from internal/model.
+// TestHandleReachesNoModel: no value reachable from a Runtime or an AppHandle (func values excluded) has a type from
+// internal/model.
 
 import (
 	"reflect"

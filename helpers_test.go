@@ -1,6 +1,6 @@
 package cep_test
 
-// Shared helpers for the facade's external tests (design s3-3-1 §3–§5; QA's table T10–T41). Rules (testing.md): no
+// Shared helpers for the facade's external tests. Rules (testing.md): no
 // sleep; every wait is on a state under a ceiling; each test owns its runtime; Config.Now is injected.
 
 import (
@@ -57,11 +57,11 @@ func fcNew(t testing.TB, cfg cep.Config) *cep.Runtime {
 // fcAwaitDrainRan waits until the runtime has run h's drain barrier. AfterDrain counts a refused input only once that
 // has happened ("refused after the app's drain"), so the loop sends a batch end until one is counted there. A batch
 // end that arrives before the barrier is taken as h's own: callers must not assert on h's batches. That premise is
-// known issue S3.3-1-3's (docs/product/known-issues.md): its fix must leave this helper a signal that still means
-// "the router ran the drain". Every pass yields:
-// without it, this goroutine, the router and the shard hand the processor to each other and, on one processor,
-// starve every other goroutine, the Stop that would run the drain included (6.4 million passes in 20 s, seen with
-// GOMAXPROCS=1 on 2026-11-09). No clock is read: the yield is the pause.
+// the open known issue of a batch end counted before the drain (docs/product/known-issues.md): its fix must leave
+// this helper a signal that still means "the router ran the drain". Every pass yields: without it, this goroutine,
+// the router and the shard hand the processor to each other and, on one processor, starve every other goroutine, the
+// Stop that would run the drain included (6.4 million passes in 20 s, seen with GOMAXPROCS=1). No clock is read: the
+// yield is the pause.
 func fcAwaitDrainRan(t testing.TB, ctx context.Context, h *cep.AppHandle, stream string) {
 	t.Helper()
 	in := fcInput(t, h, stream)
@@ -158,7 +158,7 @@ func fcSend(t testing.TB, ctx context.Context, in *cep.StreamInput, fill func(ce
 }
 
 // fcFwdSrc: S (s string, i int, f float optional, o object optional, t timestamp), event-time on t; Fwd forwards
-// every row to O. The boundary tests' program (QA's T21).
+// every row to O. The boundary tests' program.
 const fcFwdSrc = `language cep/0.1;
 
 stream S (s string, i int, f float optional, o object optional, t timestamp)

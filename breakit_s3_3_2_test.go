@@ -1,13 +1,11 @@
 package cep_test
 
-// QA break-it of S3.3-2 through the facade (design s3-3-2 §3.1, E-EXP-002). Prefix: bk.
+// Expect blocks under hostile programs, through the facade (E-EXP-002). Prefix: bk.
 
 import "testing"
 
 // TestBreakitRequiredObjectAttributeAllowsABlock: a source stream may declare a required `object` attribute, and a
-// rule reading it can carry a block: the block gives the object as a string holding its JSON text (the owner,
-// 2026-11-10, S3.3-2's break-it decision 1; fixture edit, named in the record: QA's first form gave no object and
-// asked the owner's remedy, which is this one).
+// rule reading it can carry a block: the block gives the object as a string holding its JSON text.
 func TestBreakitRequiredObjectAttributeAllowsABlock(t *testing.T) {
 	t.Parallel()
 	const src = "language cep/0.1;\n\n" +
@@ -24,9 +22,8 @@ func TestBreakitRequiredObjectAttributeAllowsABlock(t *testing.T) {
 
 // TestBreakitNonUTF8StringInABlockIsRefused: SPEC §2.1 says source is UTF-8, yet a string literal holding a raw 0xFF
 // byte lexes, and a block giving it passes: the filter and the then-record compare the same malformed bytes. No live
-// event can carry them (a payload's malformed UTF-8 becomes U+FFFD; a Go entry point refuses it: decisions.md,
-// 2026-11-06, S3.2b-2's design, 1), so the block proves a path the deployed rule can never take. Deploy must refuse
-// the source.
+// event can carry them (a payload's malformed UTF-8 becomes U+FFFD; a Go entry point refuses it), so the block proves
+// a path the deployed rule can never take. Deploy must refuse the source.
 func TestBreakitNonUTF8StringInABlockIsRefused(t *testing.T) {
 	t.Parallel()
 	const bad = "\xff"

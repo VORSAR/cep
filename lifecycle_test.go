@@ -1,6 +1,6 @@
 package cep_test
 
-// The app lifecycle through the facade (design s3-3-1 §3.5–§3.7; QA's T10, T14, T15, T39; §9's additions).
+// The app lifecycle through the facade: Deploy, Start, Stop, Undeploy and Close, and the transition table.
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"github.com/vorsar/cep/io/inmemory"
 )
 
-// TestDeployAfterCloseIsErrClosed (T10): Close twice is nil; Deploy after Close is ErrClosed.
+// TestDeployAfterCloseIsErrClosed: Close twice is nil; Deploy after Close is ErrClosed.
 func TestDeployAfterCloseIsErrClosed(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -34,8 +34,8 @@ func TestDeployAfterCloseIsErrClosed(t *testing.T) {
 	}
 }
 
-// TestLifecycleErrors (T14, as §9 amends it): inactive at Deploy; Start activates; Stop reports; Start after Stop
-// is ErrStopped (owner, design 1); SendRow after Stop is ErrStopped, after Undeploy ErrUndeployed; Undeploy twice.
+// TestLifecycleErrors: inactive at Deploy; Start activates; Stop reports; Start after Stop is ErrStopped (a restart
+// is a new Deploy); SendRow after Stop is ErrStopped, after Undeploy ErrUndeployed; Undeploy twice.
 func TestLifecycleErrors(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -82,7 +82,7 @@ func TestLifecycleErrors(t *testing.T) {
 	}
 }
 
-// fcState makes a handle in one of §3.7's states.
+// fcState makes a handle in one of the lifecycle's states.
 type fcState string
 
 const (
@@ -110,7 +110,7 @@ func fcIn(t *testing.T, ctx context.Context, r *cep.Runtime, s fcState) *cep.App
 	return h
 }
 
-// TestLifecycleTable (§3.7): one sub-test per cell of the transition table.
+// TestLifecycleTable: one sub-test per cell of the transition table.
 func TestLifecycleTable(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -242,9 +242,9 @@ func TestLifecycleTable(t *testing.T) {
 	})
 }
 
-// TestStopClosesSourcesBeforeTheDrain (T15; MUST 3 and §2.4 as built): Stop cancels the source first and waits for
-// Open to return before the barrier; the row the source emits after its ctx ended is refused with ErrStopped (the app
-// is draining: §2.4's phase change precedes the cancel), and Open had returned the moment Stop returned.
+// TestStopClosesSourcesBeforeTheDrain: Stop cancels the source first and waits for Open to return before the
+// barrier; the row the source emits after its ctx ended is refused with ErrStopped (the app is draining: Stop's phase
+// change precedes the cancel), and Open had returned the moment Stop returned.
 func TestStopClosesSourcesBeforeTheDrain(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -288,7 +288,7 @@ func TestStopClosesSourcesBeforeTheDrain(t *testing.T) {
 	}
 }
 
-// TestOpenErrorIsReported (§9 new): a source whose Open returns an error at once → StopReport.SourceErrors[stream].
+// TestOpenErrorIsReported: a source whose Open returns an error at once → StopReport.SourceErrors[stream].
 func TestOpenErrorIsReported(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -304,7 +304,7 @@ func TestOpenErrorIsReported(t *testing.T) {
 	}
 }
 
-// TestCloseCancelsTheSinksContext (§9 new; §3.6): a sink that blocks until its ctx ends; Undeploy returns nil and
+// TestCloseCancelsTheSinksContext: a sink that blocks until its ctx ends; Undeploy returns nil and
 // the sink saw ctx done (after the drain's flush markers passed).
 func TestCloseCancelsTheSinksContext(t *testing.T) {
 	t.Parallel()
@@ -331,7 +331,7 @@ func TestCloseCancelsTheSinksContext(t *testing.T) {
 	if _, err := h.Stop(short); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("Stop with a Write that never returns: %v; want DeadlineExceeded (§3.6)", err)
 	}
-	if err := h.Undeploy(ctx); err != nil { // removes the stopped app: its sinks' context ends before the flushers are awaited (§3.6 as built)
+	if err := h.Undeploy(ctx); err != nil { // removes the stopped app: its sinks' context ends before the flushers are awaited
 		t.Errorf("Undeploy: %v; want nil", err)
 	}
 	if !sawDone.Load() {
@@ -339,8 +339,8 @@ func TestCloseCancelsTheSinksContext(t *testing.T) {
 	}
 }
 
-// TestCloseStopsAppsInReverseDeployOrder (T39; exit 3): two deploys of 09, each its own sink and source; Close stops
-// app 2 before app 1: its source returned first and its last Write came first; each sink has its own outputs only.
+// TestCloseStopsAppsInReverseDeployOrder: two deploys of 09, each its own sink and source; Close stops app 2 before
+// app 1 (its source returned first), and each sink has its own outputs only.
 func TestCloseStopsAppsInReverseDeployOrder(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -356,7 +356,7 @@ func TestCloseStopsAppsInReverseDeployOrder(t *testing.T) {
 		h         *cep.AppHandle
 	}
 	apps := make([]*app, 2)
-	emitted := make(chan struct{}, 2) // S3.3-1 build: Close before the sources emitted would refuse their rows (MUST 3); a fixture fix, named
+	emitted := make(chan struct{}, 2) // Close before the sources emitted would refuse their rows
 	for i := range apps {
 		a := &app{sink: &inmemory.Sink{}}
 		apps[i] = a
@@ -389,7 +389,7 @@ func TestCloseStopsAppsInReverseDeployOrder(t *testing.T) {
 	if err := r.Close(ctx); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	// S3.3-1 build (a fixture fix, named in the record): example 09's rule is rate-limited (`output first every`, one
+	// Example 09's rule is rate-limited (`output first every`, one
 	// alert per lookback), so each app emits one output for its three events; and an on-arrival rule's outputs go out
 	// as the events arrive, so the reverse order of Close is read from the sources' cancellation, not the writes.
 	for i, a := range apps {
