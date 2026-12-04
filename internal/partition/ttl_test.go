@@ -1,11 +1,10 @@
 package partition_test
 
-// Exit line 4 and the TTL purge, under owner D1 (design note s3-2a-1 v2 §4.1: a walk releases an event only when
-// Ts < clock and fires a timer only when due < clock; +∞ is past everything). Sources: SEMANTICS §9 (as annotated:
-// activity counts at release; a purge falls at its instant in the walk, before the key's later events, which are
-// kept and start the key fresh); ADR-0004 §5 (one TTL timer per instance, re-armed on release); ADR-0006 §3 (as
-// annotated: freed only when Empty); design v2 §3 (Offer, Advance, OnPurge's view, pending free once — review F10,
-// every resident key purges at +∞ — QA A9) and §6.
+// TTL purges: a walk releases an event only when Ts < clock and fires a timer only when due < clock; +∞ is past
+// everything. Sources: SEMANTICS §9 (activity counts at release; a purge falls at its instant in the walk, before the
+// key's later events, which are kept and start the key fresh); ADR-0004 §5 (one TTL timer per instance, re-armed on
+// release); ADR-0006 §3 (freed only when Empty). Offer, Advance, OnPurge's view; a key purged several times is freed
+// once, and every resident key purges at +∞.
 
 import (
 	"slices"
@@ -16,11 +15,11 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// Exit 4: one key, 10,000 events 1 s apart (ts_i = i·1000, i = 0…9999), each arriving with the clock at ts_i.
-// Under D1 walk i releases event i−1 (ts_(i−1) < ts_i) and not event i (ts_i < ts_i is false). So after walk 0 the
-// key is unborn and holds no timer; after walk i ≥ 1 it holds exactly one, the TTLPurge at LastActivity + TTL =
-// ts_(i−1) + 300,000 (the re-arm replaces the key's one TTL timer). A last advance to 10,000,000 releases event 9999:
-// TTL at 9,999,000 + 300,000 = 10,299,000. The TTL never fires: ts_(i−1) + 300,000 < ts_i is false for every i.
+// One key, 10,000 events 1 s apart (ts_i = i·1000, i = 0…9999), each arriving with the clock at ts_i. Walk i releases
+// event i−1 (ts_(i−1) < ts_i) and not event i (ts_i < ts_i is false). So after walk 0 the key is unborn and holds no
+// timer; after walk i ≥ 1 it holds exactly one, the TTLPurge at LastActivity + TTL = ts_(i−1) + 300,000 (the re-arm
+// replaces the key's one TTL timer). A last advance to 10,000,000 releases event 9999: TTL at 9,999,000 + 300,000 =
+// 10,299,000. The TTL never fires: ts_(i−1) + 300,000 < ts_i is false for every i.
 func TestOneTTLTimerPerInstance(t *testing.T) {
 	t.Parallel()
 	const ttlMs = 5 * minute
@@ -71,7 +70,7 @@ func TestOneTTLTimerPerInstance(t *testing.T) {
 	}
 }
 
-// Exit 4, many keys: 100 keys k0…k99, key i's one event at i·1000. The advance to 100,000 releases them all (each
+// Many keys: 100 keys k0…k99, key i's one event at i·1000. The advance to 100,000 releases them all (each
 // i·1000 < 100,000) → 100 TTL timers, key i's at i·1000 + 300,000, none fired (all > 100,000).
 func TestOneTTLTimerPerInstance_HundredKeys(t *testing.T) {
 	t.Parallel()
@@ -116,9 +115,9 @@ func (q *quiet) OnTimers(*partition.Instance, []clock.Timer, any) {}
 func (q *quiet) OnDiscard(*partition.Instance, []uint64)          {}
 func (q *quiet) OnPurge(*partition.Instance)                      {}
 
-// Exit 4, the budget (design §3 MUST, ADR-0010 §1): Apply, Offer and Advance on a resident, born key allocate
-// nothing. Each run moves the clock 1 s, buffers one event and releases the previous one (D1), whose release
-// re-arms the TTL in place (§4.3: a replacing Schedule MUST NOT allocate).
+// Apply, Offer and Advance on a resident, born key allocate nothing (ADR-0010 §1). Each run moves the clock 1 s,
+// buffers one event and releases the previous one, whose release re-arms the TTL in place (a replacing Schedule MUST
+// NOT allocate).
 // Not parallel: testing.AllocsPerRun counts the whole process's allocations.
 func TestOneTTLTimerPerInstance_ReArmAllocatesNothing(t *testing.T) {
 	const ttlMs = 5 * minute
@@ -184,7 +183,7 @@ func TestTTLPurgeBeforeLaterBufferedEvents(t *testing.T) {
 	}
 }
 
-// Strict >: SEMANTICS §9 purges when wm − t_last > TTL; under D1 the TTL due t_last + TTL fires once the clock is
+// Strict >: SEMANTICS §9 purges when wm − t_last > TTL; the TTL due t_last + TTL fires once the clock is
 // past it, which is the same thing. TTL 5 min.
 //   - E1 at 0:00, released by the advance to 0:00.001 → TTL due 5:00.
 //   - E2 at exactly 5:00 arrives with the clock at 5:00: admitted (5:00 < 5:00 is false), nothing fires (the TTL
@@ -255,7 +254,7 @@ func TestTTLPurgedKeyFreedAndReturningKeyIsNew(t *testing.T) {
 	}
 }
 
-// Review F10: a key purged several times in one walk is listed for freeing once, and Stats.Purged counts every
+// A key purged several times in one walk is listed for freeing once, and Stats.Purged counts every
 // purge. TTL 1 min; a's events at 0:00, 2:00 and 4:00 are all offered at clock 0 (admitted, waiting).
 //
 //	clock 4:00.001 → 0:00 E1 birth (TTL 1:00) · 1:00 purge 1 · 2:00 E2 rebirth (TTL 3:00) · 3:00 purge 2 ·
@@ -302,7 +301,7 @@ func TestTTLRepeatedPurgesInOneWalk(t *testing.T) {
 	}
 }
 
-// SEMANTICS §9's worked example (TTL vs absence), at the partition, and OnPurge's view (design v2 §3, QA A4): TTL
+// SEMANTICS §9's worked example (TTL vs absence), at the partition, and OnPurge's view: TTL
 // 3 min, the body waits 5 min (a Completion at e.Ts + 5:00, ref 1). Read at 0:00 (released at clock 0:00.001), then
 // silence. Clock 3:00: 3:00 < 3:00 is false, nothing. Clock 3:00.001: the purge. Inside OnPurge, Op is still set,
 // LastActivity is still 0, the TTL timer is gone (it fired) and the Completion is still pending. The reset then
@@ -336,7 +335,7 @@ func TestTTLPurgeComesBeforeResetAndDropsTimers(t *testing.T) {
 	}
 }
 
-// At the end of input (+∞) every resident key purges (design v2 §3, QA A9; SEMANTICS §2.1: all open state expires).
+// At the end of input (+∞) every resident key purges (SEMANTICS §2.1: all open state expires).
 // TTL 5 min; a, b, c's events at 0:00, 0:01, 0:02 wait at clock 0. Clock +∞: the events by instant, then the TTLs
 // at 5:00, 5:01, 5:02 by instant → three purges in key order, all freed.
 func TestEndOfInputPurgesEveryResidentKey(t *testing.T) {
@@ -354,8 +353,8 @@ func TestEndOfInputPurgesEveryResidentKey(t *testing.T) {
 	}
 }
 
-// A construct-late first event leaves no instance (design §3, Offer: an instance created by this call is freed at
-// once). Under D1 construct-late is Ts < clock: with the clock at 1:00, a's event at 1:00 is admitted; b's first
+// A construct-late first event leaves no instance (Offer frees at once an instance created by this call).
+// Construct-late is Ts < clock: with the clock at 1:00, a's event at 1:00 is admitted; b's first
 // event at 0:30 is construct-late → b leaves nothing, no birth; a's own event at 0:30 is construct-late and does not
 // free a. ConstructLate counts both.
 func TestConstructLateFirstEventLeavesNoInstance(t *testing.T) {
@@ -384,7 +383,7 @@ func TestConstructLateFirstEventLeavesNoInstance(t *testing.T) {
 	}
 }
 
-// TTL 0 (design v2 §3: accepted; the pseudo-key): no TTL timer is ever armed and the key is never purged, even at
+// TTL 0 (accepted; the pseudo-key): no TTL timer is ever armed and the key is never purged, even at
 // +∞. CheckTimers expects no TTL timer when TTL is 0. Events at 0:00 and 10:00; +∞ releases the second.
 func TestTTLZeroNeverPurges(t *testing.T) {
 	t.Parallel()
@@ -406,9 +405,9 @@ func TestTTLZeroNeverPurges(t *testing.T) {
 	wantLog(t, b, N("", 0), Ev("", 0, 0), Ev("", 0, 10*minute))
 }
 
-// Saturation (design §3: e.Ts + TTL saturates). An event at MaxInt64 − 10 (released at clock MaxInt64 − 9) with
+// Saturation (e.Ts + TTL saturates). An event at MaxInt64 − 10 (released at clock MaxInt64 − 9) with
 // TTL 5 min arms the TTL at MaxInt64, not a wrapped negative due that would purge the key at once. At +∞ it fires
-// (+∞ is past every instant): the key purges (A9).
+// (+∞ is past every instant): the key purges.
 func TestTTLDueSaturates(t *testing.T) {
 	t.Parallel()
 	b := &body{}

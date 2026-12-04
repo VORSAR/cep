@@ -1,7 +1,7 @@
 package partition_test
 
-// The engine's guard behind E-PART-008 (design s3-3-1 §7; QA's T37): NewRule refuses a key with an object part,
-// alone or beside a scalar part, and leaves no rule. The validator's deploy error comes first; this stays.
+// The engine's guard behind E-PART-008: NewRule refuses a key with an object part, alone or beside a scalar part, and
+// leaves no rule. The validator's deploy error comes first; NewRule refuses the key as well.
 
 import (
 	"strings"

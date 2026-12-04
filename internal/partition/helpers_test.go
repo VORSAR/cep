@@ -1,11 +1,11 @@
 package partition_test
 
-// The test harness for internal/partition (design note s3-2a-1 v2 §1, §3): a recording rule body whose state reports
+// The test harness for internal/partition: a recording rule body whose state reports
 // exactly the timers it scheduled (ADR-0006 §2(c)), and a world that drives one Rule through the step contract —
 // apply every input's advance, offer the event, advance — checking the derivability invariant after every step.
 // All times are int64 ms; 10:00 is 0.
 //
-// Owner D1 (S3.2a-1): an instant is finalized only once the clock is past it. A walk releases an event only when
+// An instant is finalized only once the clock is past it. A walk releases an event only when
 // Ts < clock and fires a timer of any kind only when due < clock; at +∞ everything. An event is construct-late iff
 // Ts < clock. So an event offered at the clock's instant is released by a LATER walk, once the clock passes it.
 
@@ -23,7 +23,7 @@ import (
 const (
 	second int64 = 1000
 	minute       = 60 * second
-	negInf int64 = math.MinInt64 // LastActivity before any released event (design §3)
+	negInf int64 = math.MinInt64 // LastActivity before any released event
 	posInf int64 = math.MaxInt64 // every contribution after the end of input
 )
 
@@ -53,9 +53,9 @@ type rec struct {
 	Ord    uint64 // the instance's clock ordinal
 	Ts     int64  // "event": the released event's time
 	Fires  []clock.Timer
-	Tables any // "timers": the tables argument Body.OnTimers received (D5)
+	Tables any // "timers": the tables argument Body.OnTimers received
 	Refs   []uint64
-	// "purge": what the body saw inside OnPurge, which comes before the reset (design §3)
+	// "purge": what the body saw inside OnPurge, which comes before the reset
 	OpSet   bool
 	Last    int64
 	Pending []clock.Timer
@@ -173,7 +173,7 @@ func (b *body) count(cb string) int {
 	return n
 }
 
-// world drives one Rule the way every driver must (design §1): apply, offer, advance; then CheckTimers.
+// world drives one Rule the way every driver must: apply, offer, advance; then CheckTimers.
 type world struct {
 	t       *testing.T
 	r       *partition.Rule
@@ -181,7 +181,7 @@ type world struct {
 	inputs  []int
 	keyType event.Type
 	noCheck bool
-	tables  any // what Advance passes on (D5)
+	tables  any // what Advance passes on
 }
 
 func newWorld(t *testing.T, ttl int64, b *body, inputs ...int) *world {
@@ -219,8 +219,8 @@ func (w *world) advance() {
 	}
 }
 
-// arrive is one arrival under the step contract: apply (clock to c), offer e under key, advance. Under D1 the walk
-// releases only events below c, so e itself (Ts ≥ c when admitted) waits for a later walk.
+// arrive is one arrival under the step contract: apply (clock to c), offer e under key, advance. The walk releases
+// only events below c, so e itself (Ts ≥ c when admitted) waits for a later walk.
 func (w *world) arrive(c int64, key event.Value, e event.Event) (constructLate bool) {
 	w.t.Helper()
 	w.apply(c)

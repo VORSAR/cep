@@ -1,8 +1,7 @@
 package partition_test
 
-// The step contract and batch invariance (design v2 §1, owner D1), Apply (QA A7), keys (§3 Offer; QA A2; D7), the
-// derivability invariant (§3 CheckTimers, ADR-0006 §2(c); QA A6), the tables a timer reads (D5, §2), order (§3:
-// Ordinal order; exit 1) and the state registry (§3 Walk; ADR-0006 §2(b); QA A3).
+// The step contract and batch invariance, Apply, keys, the derivability invariant (CheckTimers, ADR-0006 §2(c)), the
+// tables a timer reads, Ordinal order and the state registry (Walk; ADR-0006 §2(b)).
 
 import (
 	"fmt"
@@ -17,11 +16,11 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// The seal's replacement (design v2 §4.1). E1 of a at 0:00 (released at clock 0:00.001) schedules a Completion at
-// 1:00, ref 7. The clock then reaches 1:00: 1:00 < 1:00 is false, so the Completion does not fire. E2 of a at
-// exactly 1:00 arrives: admitted (1:00 < 1:00 is false). The advance to 1:00.001 finalizes 1:00 — events first, so
-// E2 is released before the Completion fires. An event of a at 1:00 arriving after that (clock 1:00.001) is
-// construct-late: 1:00 < 1:00.001.
+// An event at a pending timer's instant is released before that timer. E1 of a at 0:00 (released at clock 0:00.001)
+// schedules a Completion at 1:00, ref 7. The clock then reaches 1:00: 1:00 < 1:00 is false, so the Completion does not
+// fire. E2 of a at exactly 1:00 arrives: admitted (1:00 < 1:00 is false). The advance to 1:00.001 finalizes 1:00 —
+// events first, so E2 is released before the Completion fires. An event of a at 1:00 arriving after that (clock
+// 1:00.001) is construct-late: 1:00 < 1:00.001.
 func TestStepContract_EventAtPendingTimersInstantIsReleasedFirst(t *testing.T) {
 	t.Parallel()
 	b := &body{schedule: func(in *partition.Instance, e event.Event) []clock.Timer {
@@ -49,11 +48,11 @@ func TestStepContract_EventAtPendingTimersInstantIsReleasedFirst(t *testing.T) {
 	}
 }
 
-// Batch invariance (design v2 §1, D1; ADR-0010 §2): one fixed sequence of messages (two inputs, 40 keys, events
-// ahead of and behind the clock, a Completion at e.Ts + 30 s per released event, TTL 2 min so keys purge and
-// return) gives the same body callbacks walked after every message, every 7 messages, and once at the end. The
-// ordinal is left out of the comparison: a key freed between walks returns on a new ordinal, one never freed keeps
-// its own (gap B1); what the body sees — keys, events, fires, purges — is compared.
+// Batch invariance (ADR-0010 §2): one fixed sequence of messages (two inputs, 40 keys, events ahead of and behind the
+// clock, a Completion at e.Ts + 30 s per released event, TTL 2 min so keys purge and return) gives the same body
+// callbacks walked after every message, every 7 messages, and once at the end. The ordinal is left out of the
+// comparison: a key freed between walks returns on a new ordinal, one never freed keeps its own; what the body sees —
+// keys, events, fires, purges — is compared.
 func TestStepContract_BatchInvariance(t *testing.T) {
 	t.Parallel()
 	type msg struct {
@@ -129,7 +128,7 @@ func TestStepContract_BatchInvariance(t *testing.T) {
 	}
 }
 
-// Apply reports the rule clock moving (QA A7: the clamped min over the inputs) and never walks (step 1). Two
+// Apply reports the rule clock moving (the clamped min over the inputs) and never walks (step 1). Two
 // inputs: E of a at 1:00 is offered at clock −∞. Stream 0 → 2:00 alone: min(2:00, −∞) = −∞, false. Stream 1 →
 // 2:00: the min is 2:00, true. Stream 0 → 1:00 again (contributions never fall), false; an unread stream, false.
 // Nothing is released until Advance, which releases E (1:00 < 2:00).
@@ -165,8 +164,8 @@ func TestApplyReportsTheClockAndDoesNotWalk(t *testing.T) {
 	}
 }
 
-// -0.0 and +0.0 are one key (design §3: looked up by value, IEEE ==, as table's key). Instance.Key is stored as +0.0,
-// whichever zero arrives first (break-it K1: otherwise the key a body sees depends on how often the rule walks).
+// -0.0 and +0.0 are one key (looked up by value, IEEE ==, as table's key). Instance.Key is stored as +0.0, whichever
+// zero arrives first, so the key a body sees does not depend on how often the rule walks.
 // Events at 0:00 (-0) and 0:01 (+0); clock 0:01.001 releases both.
 func TestKeys_NegativeAndPositiveZeroAreOneKey(t *testing.T) {
 	t.Parallel()
@@ -185,7 +184,7 @@ func TestKeys_NegativeAndPositiveZeroAreOneKey(t *testing.T) {
 	}
 }
 
-// A null key, a key of another type and a NaN float key panic (design v2 §3; QA A2), and leave no instance. One
+// A null key, a key of another type and a NaN float key panic, and leave no instance. One
 // KeyType per rule, so an int 1 and a float 1.0 cannot both arrive: the int panics on a float rule.
 func TestKeys_NullWrongTypeAndNaNPanic(t *testing.T) {
 	t.Parallel()
@@ -201,8 +200,8 @@ func TestKeys_NullWrongTypeAndNaNPanic(t *testing.T) {
 	}
 }
 
-// NewRule refuses an empty Inputs, KeyType invalid or object (D7), a negative TTL and a nil Body; it accepts every
-// other KeyType and TTL 0 (design v2 §3, QA A8).
+// NewRule refuses an empty Inputs, KeyType invalid or object, a negative TTL and a nil Body; it accepts every other
+// KeyType and TTL 0.
 func TestNewRuleRefuses(t *testing.T) {
 	t.Parallel()
 	ok := partition.Config{Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, TTL: minute, Body: &body{t: t}}
@@ -239,8 +238,8 @@ func TestNewRuleRefuses(t *testing.T) {
 	}
 }
 
-// The invariant, planted faults (design v2 §3 CheckTimers; QA A6). Keys a, b, c are honest; key d (ordinal 3)
-// breaks it. d's event at 0:03 is released by the advance to 0:04 (D1); each fault is then found, and the error
+// The invariant, planted faults (CheckTimers). Keys a, b, c are honest; key d (ordinal 3) breaks it. d's event at
+// 0:03 is released by the advance to 0:04 (0:03 < 0:04); each fault is then found, and the error
 // names the fault exactly.
 func TestCheckTimers_PlantedFaults(t *testing.T) {
 	t.Parallel()
@@ -302,7 +301,7 @@ func TestCheckTimers_PlantedFaults(t *testing.T) {
 	}
 }
 
-// D5 (design v2 §2): Body.OnTimers receives Advance's tables — the snapshot of the message whose walk fired the
+// Body.OnTimers receives Advance's tables — the snapshot of the message whose walk fired the
 // timers, not the anchor event's. a's E1 at 0:00 (released at clock 0:00.001, tables "s1") schedules Completions at
 // 1:00 (ref 1) and 2:00 (ref 2). The advance to 1:00.001 with "s2" fires ref 1 with "s2"; the advance to +∞ with
 // "s3" fires ref 2 with "s3".
@@ -326,8 +325,7 @@ func TestOnTimersReceivesAdvanceTables(t *testing.T) {
 	wantLog(t, b, N("", 0), Ev("", 0, 0), t1, t2)
 }
 
-// Instances and Walk go in Ordinal order whatever the keys' values (§3; exit 1: a Go map's order never reaches any
-// output). 300 int keys v_i = (i·919 mod 1000) − 500, distinct since gcd(919, 1000) = 1, so neither value order
+// Instances and Walk go in Ordinal order whatever the keys' values (a Go map's order never reaches any output). 300 int keys v_i = (i·919 mod 1000) − 500, distinct since gcd(919, 1000) = 1, so neither value order
 // nor a map's order is ordinal order.
 func TestInstancesInOrdinalOrder(t *testing.T) {
 	t.Parallel()
@@ -369,7 +367,7 @@ type walked struct {
 	State          any
 }
 
-// Walk (design v2 §3) yields ("clock", "", clock.RuleState) first, then per instance in Ordinal order ("instance",
+// Walk yields ("clock", "", clock.RuleState) first, then per instance in Ordinal order ("instance",
 // ordinal, InstanceState as a value) and the OpState's parts; an unborn instance has no parts. TTL 5 min.
 //   - a's E1 at 0:00 (ordinal 0), released at clock 0:00.001: born (birth 0); schedules Completion 1:00 ref 1;
 //     TTL 5:00; LastActivity 0.
