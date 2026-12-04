@@ -231,5 +231,9 @@ class RacePackages(RaceRow):
     def test_what_is_not_a_package_is_the_runners_own_list(self):
         # The wrapper keeps a copy of the runner's list: the two are one rule only while they are equal.
         self.assertEqual(race_row.NOT_A_PACKAGE, runner_scope._NOT_A_PACKAGE)
-        with mock.patch.object(race_row, "NOT_A_PACKAGE", runner_scope._NOT_A_PACKAGE[:1]):
-            self.assertNotEqual(race_row.NOT_A_PACKAGE, runner_scope._NOT_A_PACKAGE)
+        # The wrapper's rule reads its copy: without the copy's last text, the entry that text rules out is a package.
+        unmatched = {"ImportPath": "ex.com/m/x", "Error": {"Err": "pattern ./x: matched no packages"}}
+        self.assertIn(runner_scope._NOT_A_PACKAGE[-1], unmatched["Error"]["Err"])
+        self.assertFalse(race_row.is_real(unmatched))
+        with mock.patch.object(race_row, "NOT_A_PACKAGE", runner_scope._NOT_A_PACKAGE[:-1]):
+            self.assertTrue(race_row.is_real(unmatched))
