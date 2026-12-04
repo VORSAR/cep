@@ -1,7 +1,7 @@
-"""The pattern and fragment needles of a moved file in the .py string scan (decisions.md, S1.1c-12's PR 1 review,
-answer 5; the Go proof's scanglob.go): a glob pattern whose match the move changes, or a word-boundary fragment of the
-old base name the new one does not share, left in an after-side .py string is a leftover; a docstring and a comment
-never count. Invented move gate/zz/zz_out.py -> gate/zz/zz_handoff.py; expected values written by hand from the rule."""
+"""The pattern and fragment needles of a moved file in the .py string scan (the Go proof's scanglob.go): a glob pattern
+whose match the move changes, or a word-boundary fragment of the old base name the new one does not share, left in an
+after-side .py string is a leftover; a docstring and a comment never count. Invented move gate/zz/zz_out.py ->
+gate/zz/zz_handoff.py; expected values written by hand from the rule."""
 
 import json
 import unittest

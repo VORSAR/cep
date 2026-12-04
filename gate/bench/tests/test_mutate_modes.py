@@ -91,7 +91,7 @@ class PyMode(unittest.TestCase):
         return {name: support.stamp(os.path.join(self.repo, name)) for name in names}
 
     def assertUntouched(self) -> None:
-        """Every tracked file byte- and mtime-identical, and the worktree list as it was before the run (#16).
+        """Every tracked file byte- and mtime-identical, and the worktree list as it was before the run.
 
         The test of exactly these makes them its own assertions instead: a failing cleanup is a second failure, and
         --py's red is exactly one."""
@@ -184,7 +184,7 @@ class PyMode(unittest.TestCase):
         self.assertEqual(self.git("worktree", "list", "--porcelain"), self.worktrees)
 
     def test_a_class_id_running_two_tests_with_one_failure_is_invalid_never_red(self):
-        """design-W0 item 8: red is one test failing alone; unittest's last line says it ran 2."""
+        """Red is one test failing alone; unittest's last line here says it ran 2."""
         code, out = self.py("pkg.tests.test_two.Two", "return a - b")
         self.assertIn("report: pyshim: pkg.tests.test_two.Two: failed: 1 failures, 0 errors", out)  # the witness
         self.assertEqual(code, 1, out)
@@ -336,7 +336,7 @@ class Repeat(Base):
 
 
 class HeadCommit(unittest.TestCase):
-    """W2A-2: head_commit is HEAD's full commit id, the public name nets.py and mutate's own run share."""
+    """head_commit is HEAD's full commit id, the public name nets.py and mutate's own run share."""
 
     def test_head_commit_is_git_rev_parse_head(self):
         _, repo, env = py_repo(self)
@@ -347,7 +347,7 @@ class HeadCommit(unittest.TestCase):
 
 
 class RunArgs(unittest.TestCase):
-    """W2A-3: run_args holds exactly the fields the run path reads; run_one runs a real entry through it."""
+    """run_args holds exactly the fields the run path reads; run_one runs a real entry through it."""
 
     def test_run_one_through_run_args_runs_a_real_entry(self):
         args = mutate.run_args()

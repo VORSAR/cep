@@ -112,9 +112,9 @@ PY_ADD = "    def test_add(self):\n"
 
 
 class OneTree(Base):
-    """Every run, Go and Python, in the run's worktree of HEAD with the plant committed (the owner's "one way of
-    running", 2026-11-21): an uncommitted edit never reaches a run, a data file read at run time is planted, and the
-    `head:` line names the tree tested."""
+    """Every run, Go and Python, in the run's worktree of HEAD with the plant committed, one way of running for both:
+    an uncommitted edit never reaches a run, a data file read at run time is planted, and the `head:` line names the
+    tree tested."""
 
     def test_an_uncommitted_edit_never_reaches_a_go_run(self):
         self.dirty_go_tests()

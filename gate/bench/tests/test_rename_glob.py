@@ -1,6 +1,6 @@
-"""The Python proof's glob name matcher (decisions.md, S1.1c-12's PR 1 review, answer 5): Go path.Match's results
-for '*', '?', '[...]', '[^...]' and '\\' escapes ('!' no negation; a malformed pattern matches no name), read from
-the table both proofs share. Expected values written by hand from path.Match's rules."""
+"""The Python proof's glob name matcher: Go path.Match's results for '*', '?', '[...]', '[^...]' and '\\' escapes ('!'
+no negation; a malformed pattern matches no name), read from the table both proofs share. Expected values written by
+hand from path.Match's rules."""
 
 import json
 import pathlib

@@ -1,6 +1,6 @@
-"""The Python rename proof's command line (S1.1c-12 design note v4 §3.1, §2.12): `renamecheck.py <map.json>
-<before-rev> [<after-rev>]` run on temporary git repositories, each test its own, with the repo as the working
-directory. The expected lines are §2.12's texts with the prefix "renamecheck: ", written by hand."""
+"""The Python rename proof's command line: `renamecheck.py <map.json> <before-rev> [<after-rev>]` run on temporary git
+repositories, each test its own, with the repo as the working directory. The expected lines are the proof's texts with
+the prefix "renamecheck: ", written by hand."""
 
 import faulthandler
 import json
@@ -102,7 +102,7 @@ class CommandLineTest(unittest.TestCase):
             (result.exit, result.stdout),
             (
                 0,
-                # Box().first is an unresolved ?.first (§3.4 (3)): another use of the spelling
+                # Box().first is an unresolved ?.first: another use of the spelling
                 "renamecheck: scoped: first (1 other uses)\n"
                 "renamecheck: 1 modules, 2 statements equal; 1 objects renamed (0 linked)\n",
             ),
@@ -110,8 +110,8 @@ class CommandLineTest(unittest.TestCase):
         )
 
     def test_cli_rename_beside_a_generic_function_and_class_exit_0(self) -> None:
-        """FR-3 (gate/wait.py, row G5-8): a module holding a PEP 695 generic def and class is compared, never an
-        internal error."""
+        """A module holding a PEP 695 generic def and class (as gate/wait.py does) is compared, never an internal
+        error."""
         generic = (
             "\n\ndef until[T](state: str, make: T) -> T:\n    first()\n    return make\n\n\nclass Box[T]:\n    v: T\n"
         )

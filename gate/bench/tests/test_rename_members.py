@@ -1,7 +1,7 @@
-"""The Python proof's members (S1.1c-12 design note v4 §3.4, §3.5): an attribute resolved through self, cls and a
-repo class's bases; a member rename refused where another owner spells it (the owner's strict decision, no
-class-private extension), linked to its overrides; dataclass and NamedTuple fields and keywords that cannot be bound
-to a class; a parameter of a function used as a value (DA-12). Every expected line is written by hand from the note."""
+"""The Python proof's members: an attribute resolved through self, cls and a repo class's bases; a member rename
+refused where another owner spells it (no class-private extension), linked to its overrides; dataclass and NamedTuple
+fields and keywords that cannot be bound to a class; a parameter of a function used as a value. Every expected line is
+written by hand from the rule's text."""
 
 import ast
 import contextlib
@@ -112,7 +112,7 @@ def _member(scope: tuple[str, ...], name: str) -> rename_scopes.Binding:
 
 
 class AttributeTest(unittest.TestCase):
-    """§3.4 steps 2 and 3: X.attr through a repo class or self/cls and the class's repo bases in MRO order; anything
+    """X.attr through a repo class or self/cls and the class's repo bases in MRO order; anything
     else ?.attr."""
 
     def test_attribute_resolves_through_self_and_mro(self) -> None:
@@ -197,8 +197,8 @@ def make():
 
 
 class SharedSpellingTest(unittest.TestCase):
-    """§3.4: a member whose old or new spelling another repo class, a builtin type or an imported standard-library
-    class spells is refused (the owner's strict decision: no class-private extension)."""
+    """A member whose old or new spelling another repo class, a builtin type or an imported standard-library class
+    spells is refused: there is no class-private extension."""
 
     def test_method_whose_attribute_another_class_spells_is_refused(self) -> None:
         refused, linked = _member_refusals(SHARED, ("Box.tidy", "clean"))
@@ -283,7 +283,7 @@ class Grandchild(Child):
 
 
 class OverrideTest(unittest.TestCase):
-    """§3.4: a member's overrides in repo subclasses are linked; each is its own entry with the same to."""
+    """A member's overrides in repo subclasses are linked; each is its own entry with the same to."""
 
     def test_override_in_subclass_is_linked(self) -> None:
         refused, linked = _member_refusals(OVERRIDE, ("Base.tidy", "clean"), ("Child.tidy", "clean"))
@@ -353,7 +353,7 @@ def dump(r: Record):
 
 
 class FieldTest(unittest.TestCase):
-    """§3.5: a dataclass or NamedTuple field whose keyword cannot be bound to a class, or whose names become data."""
+    """A dataclass or NamedTuple field whose keyword cannot be bound to a class, or whose names become data."""
 
     def test_dataclass_field_with_unbound_call_target_is_refused(self) -> None:
         line = _line_of(POINT, "return cls(x=0")
@@ -398,7 +398,7 @@ def show(t: Tag):
 
 
 class NamedTupleFieldTest(unittest.TestCase):
-    """§3.5: a NamedTuple field is refused when the class, or an instance that can be it, reaches ._asdict(), ._fields,
+    """A NamedTuple field is refused when the class, or an instance that can be it, reaches ._asdict(), ._fields,
     ._field_defaults or ._make(…) in a module that refers to the class (the field names become data)."""
 
     def test_namedtuple_field_reaching_asdict_method_is_refused(self) -> None:
@@ -464,7 +464,7 @@ class Shelf(argparse.Namespace):
 
 
 class BaseTest(unittest.TestCase):
-    """§3.4: a base re-exported by another module is followed to its class; a base that is neither a repo class nor a
+    """A base re-exported by another module is followed to its class; a base that is neither a repo class nor a
     builtin or standard-library class refuses a member rename of its class and of any class with it in its MRO."""
 
     def test_override_through_reexported_base_is_linked(self) -> None:
@@ -524,7 +524,7 @@ class Relay(Sink):
 
 
 class ParameterTest(unittest.TestCase):
-    """§3.5, DA-12: a parameter rename refused when its function is used as a value, or, for a method, when an
+    """A parameter rename refused when its function is used as a value, or, for a method, when an
     unresolved .f(…) call passes the keyword or **."""
 
     def test_parameter_of_function_used_as_value_is_refused(self) -> None:
@@ -596,7 +596,7 @@ def _test_refusal(i: int, key: str, old: str, new: str) -> str:
 
 
 class RenamedTestTest(unittest.TestCase):
-    """F-TEST (break-it G-E4's twin): S1.1c-12 renames no test; a TestCase class, or a test-named def of a test*.py
+    """No rename map entry may rename a test: one that renames a TestCase class, or a test-named def of a test*.py
     module, is refused whichever side holds the test name."""
 
     def test_test_method_renamed_away_is_refused(self) -> None:
@@ -714,7 +714,7 @@ def _built_type_source(spelling: str, imports: str, call: str) -> str:
 
 
 class BuiltTypeTest(unittest.TestCase):
-    """P-E6b: a typing.NamedTuple field, an enum member and a type(…) attribute, each made by a call, are attributes of
+    """A typing.NamedTuple field, an enum member and a type(…) attribute, each made by a call, are attributes of
     an object built at run time, for the old spelling and the new."""
 
     def assert_refused(self, imports: str, call: str, where: str) -> None:
@@ -768,7 +768,7 @@ class BuiltTypeTest(unittest.TestCase):
 
 
 class DynamicOwnerTest(unittest.TestCase):
-    """P-E6: a member rename with an unresolved ?.m is refused when m is also an attribute of an object built at run
+    """A member rename with an unresolved ?.m is refused when m is also an attribute of an object built at run
     time (a keyword to a callee outside the repo, a namedtuple field, a getattr-family string)."""
 
     def test_simple_namespace_keyword_is_refused(self) -> None:
@@ -819,7 +819,7 @@ WORK = "gate/pkg/work.py"
 USE = "gate/pkg/use.py"
 MAIN = "gate/pkg/main.py"
 
-# P2 (the owner's answer 1 of 2026-12-01): each shape keeps the old name through a receiver the proof cannot type;
+# Each shape keeps the old name through a receiver the proof cannot type;
 # the file it is in, and the 1-based line of its `.{old}`.
 UNTYPED_RECEIVERS = {
     "assigned name": (
@@ -882,12 +882,12 @@ def _compare(before: dict[str, str], after: dict[str, str], *entries: tuple[str,
 
 
 def _untyped_refusal(key: str, old: str, path: str, line: int) -> str:
-    """P2's text, written from the owner's answer 1 of 2026-12-01."""
+    """The untyped-receiver refusal's text, written by hand."""
     return f"py[0]: {key}: x.{old} at {path}:{line} has a receiver the proof cannot type; it may be this object"
 
 
 class UntypedReceiverTest(unittest.TestCase):
-    """P2: a renamed module-level function or class is refused while any x.<old> with an untyped receiver exists."""
+    """A renamed module-level function or class is refused while any x.<old> with an untyped receiver exists."""
 
     def test_old_name_left_on_an_untyped_receiver_is_refused(self) -> None:
         for kind, (old, new, shape) in RENAMED_OBJECTS.items():
@@ -900,7 +900,7 @@ class UntypedReceiverTest(unittest.TestCase):
                     self.assertEqual(verdict.refused, (_untyped_refusal(f"gate.pkg.work:{old}", old, path, line),))
 
     def test_new_name_on_an_untyped_receiver_is_refused(self) -> None:
-        # PR 1 review WA-7 (the owner's answer 4): an untyped x.<new> may start to resolve to the renamed object
+        # An untyped x.<new> may start to resolve to the renamed object
         receiver, (uses, path, line) = next(iter(UNTYPED_RECEIVERS.items()))
         for kind, (old, new, shape) in RENAMED_OBJECTS.items():
             with self.subTest(kind=kind, receiver=receiver):
@@ -957,7 +957,7 @@ class UntypedReceiverTest(unittest.TestCase):
 
 
 class StdlibImportTest(unittest.TestCase):
-    """PR 1 review WA-1: a lookup imports the standard-library modules the tree names; a module whose import runs code
+    """A lookup imports the standard-library modules the tree names; a module whose import runs code
     (a __main__ module, IDLE, turtledemo, the regression tests, the two jokes) is never imported - unittest.__main__
     would run discovery and exit, idlelib.idle would open IDLE. Both lookups read one list."""
 
@@ -985,7 +985,7 @@ class StdlibImportTest(unittest.TestCase):
         self.assertIsNotNone(rename_lookups._stdlib_object("threading.Thread"))
 
     def test_an_import_runs_in_an_empty_directory_with_its_output_captured(self) -> None:
-        """RB3-P-1: a module not on the list that reads its working directory or prints at import acts on neither the
+        """A module not on the list that reads its working directory or prints at import acts on neither the
         repo nor the proof's output; the working directory and the streams are restored after the lookup."""
         seen: list[str] = []
 
@@ -1021,7 +1021,7 @@ class StdlibImportTest(unittest.TestCase):
         self.assertEqual((os.getcwd(), sys.stdout, sys.stderr), (home, stdout, stderr))
 
     def test_a_turtle_cfg_in_the_working_directory_prints_nothing_into_the_proof(self) -> None:
-        """RB3-P-1's plant: turtle.cfg with a bad line in the working directory and a repo class Pen(turtle.Turtle);
+        """The plant: turtle.cfg with a bad line in the working directory and a repo class Pen(turtle.Turtle);
         a compare run there prints only its own verdict. The positive witness: a bare import there prints the line."""
         pen = 'import turtle\n\n\nclass Pen(turtle.Turtle):\n    """A pen."""\n\n\ndef draw_pen():\n    return 1\n'
         code = (
@@ -1057,7 +1057,7 @@ class StdlibImportTest(unittest.TestCase):
 
 
 class UnreadFormsTest(unittest.TestCase):
-    """Ground rule 13a (PR 1 review WA-3, step R3d): member_refusals walks the tree for members built at run time only
+    """Ground rule 13a: member_refusals walks the tree for members built at run time only
     when a class-member entry needs them, and at most once per call."""
 
     def test_a_map_without_a_class_member_never_walks_for_them(self) -> None:

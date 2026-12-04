@@ -1,6 +1,5 @@
-"""The rename map's Python loader (S1.1c-12 design note v4 §1.3) held to the shared fixtures under
-tools/astequal/testdata/renamemap/ (§1.4), the same files the Go loader's tests read: the same verdict and the same
-message for every fixture."""
+"""The rename map's Python loader held to the shared fixtures under tools/astequal/testdata/renamemap/, the same files
+the Go loader's tests read: the same verdict and the same message for every fixture."""
 
 import ast
 import keyword
@@ -242,7 +241,7 @@ def _py_map(*entries: tuple[str, str, str]) -> RenameMap:
     )
 
 
-# One module of every scope shape §3.3 names, written by hand.
+# One module of every scope shape the index resolves, written by hand.
 SHAPES = """\
 import gate.bench.mutate as mutate_alias
 from gate.bench import mutate
@@ -307,7 +306,7 @@ def _resolve(*entries: tuple[str, str, str]) -> tuple[list[tuple[int, rename_sco
 
 
 class PyIndexTest(unittest.TestCase):
-    """The Python proof's index and the resolution of each py[] entry (design note §1.2's py[].object, §3.3)."""
+    """The Python proof's index and the resolution of each py[] entry's object."""
 
     def test_module_names(self) -> None:
         self.assertEqual(rename_scopes.module_of_path("gate/bench/mutate.py"), "gate.bench.mutate")
@@ -423,7 +422,7 @@ class PyIndexTest(unittest.TestCase):
         )
 
     def test_module_renaming_row_with_after_module_name_is_refused(self) -> None:
-        # G5-28's shape: gate/zz/sort.py moves to triage.py; the entry names the after-side module.
+        # A module rename: gate/zz/sort.py moves to triage.py; the entry names the after-side module.
         got, refused = _resolve(("gate.zz.triage", "Box", "Crate"))
         self.assertEqual(got, [])
         self.assertEqual(refused, ["py[0]: gate.zz.triage has no object Box"])
@@ -486,8 +485,8 @@ MUTATE_TAIL = rename_scopes.Binding("gate.bench.mutate", (), "tail")
 
 
 class PyReferencesTest(unittest.TestCase):
-    """Every name a module refers to, resolved to its binding by symtable's classification (design note §3.3) and a
-    module-qualified attribute through its import (§3.4 step 1)."""
+    """Every name a module refers to, resolved to its binding by symtable's classification, and a module-qualified
+    attribute through its import."""
 
     def test_import_binds_repo_module_and_object(self) -> None:
         got = _references_on(SHAPES, "return mutate_alias, mutate, tail, json, LIMIT", "gate.zz.sort")
@@ -712,7 +711,7 @@ if __name__ == "__main__":
 
 
 class FreshImportTest(unittest.TestCase):
-    """PR 1 review WA-3: the proof's modules import each other one way (renamecheck imports its rule modules at the
+    """The proof's modules import each other one way (renamecheck imports its rule modules at the
     top; ImportGraphTest pins the layers); each must import first in a fresh interpreter, as a tool or a test loads
     it."""
 
@@ -729,9 +728,9 @@ class FreshImportTest(unittest.TestCase):
 
 
 class ImportGraphTest(unittest.TestCase):
-    """PR 1 review WA-3, the owner's decision 2 of S1.1c-12's PR 1 review: the gate.bench modules import each other one
-    way. rename_map is the leaf, rename_scopes sits on it alone, no rule module imports renamecheck, and the graph has
-    no cycle; renamecheck's script-run `renamecheck as package_copy` import is its one allowed self-import."""
+    """The gate.bench modules import each other one way. rename_map is the leaf, rename_scopes sits on it alone, no rule
+    module imports renamecheck, and the graph has no cycle; renamecheck's script-run `renamecheck as package_copy`
+    import is its one allowed self-import."""
 
     ALLOWED_SELF_IMPORTS = frozenset({("renamecheck", "renamecheck")})
 

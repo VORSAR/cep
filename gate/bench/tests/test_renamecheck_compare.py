@@ -1,5 +1,4 @@
-"""The Python rename proof's compare (S1.1c-12 design note v4 §3.1, §3.2, §3.7, §2.4a's Python paragraph; §6's
-Python rows 0, 4, 5, 6, 7, 8a, 10, 15a and 16), on in-memory module sets written by hand."""
+"""The Python rename proof's compare (renamecheck.compare), on in-memory module sets written by hand."""
 
 import json
 import unittest
@@ -182,7 +181,7 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(verdict.refused, ())
         self.assertEqual(verdict.differ, ("gate.zz.use: statement 1 differs",))
 
-    # §6 case 16: capture, shadowing, swaps, chains and collisions (§2.4a's rules 1-4 for Python).
+    # Capture, shadowing, swaps, chains and collisions: the new-name refusals by scope, rules 1-4 for Python.
 
     CAPTURE = "LIMIT = 3\n\n\ndef f():\n    cap = 1\n    return LIMIT + cap\n"
 

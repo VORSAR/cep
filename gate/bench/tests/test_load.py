@@ -15,14 +15,14 @@ from gate.bench.tests import support
 from gate.runner import registry, timing
 from gate.runner.tests.support import SIGNAL_HANDLER_WAIT_CODE, thread_taking_signal_code
 
-# The load row's slowest recorded CI time, in seconds: its record's duration_ms in W2's burn-in, the dispatched
-# nightlies 46222786584, 46229102774 and 46230451356 on e501a248 (92.0, 63.4 and 101.0 s), and the confirming
-# nightly 46232497662 on 9e9fdf3c (68.9 s). Its --wall must be at least 3 x this (LoadBudget; PR 2 review, W2A-5).
+# The load row's slowest recorded CI time, in seconds: its record's duration_ms in the dispatched nightlies
+# 46222786584, 46229102774 and 46230451356 on e501a248 (92.0, 63.4 and 101.0 s), and the confirming nightly
+# 46232497662 on 9e9fdf3c (68.9 s). Its --wall must be at least 3 x this (LoadBudget).
 SLOWEST_CI_LOAD_S = 101.0
 # Each gate/timing.json go entry's wall, in seconds, as load.py printed it (`<pkg> <test>: wall <w> s`) in the
-# confirming nightly 46232497662 on 9e9fdf3c, the first CI run of the per-entry caps (timeout_s; S1.1c-11's record,
-# PR 2 review, W2A-12). Each entry's timeout_s must be at least 3 x its wall here (LoadBudget); a renamed or added
-# entry must be measured in CI and added.
+# confirming nightly 46232497662 on 9e9fdf3c, the first CI run of the per-entry caps (timeout_s). Each entry's
+# timeout_s must be at least 3 x its wall here (LoadBudget); a renamed or added entry must be measured in CI and
+# added.
 SLOWEST_CI_ENTRY_S: dict[tuple[str, str], float] = {
     ("internal/playback", "TestLiveEqualsReplay"): 33.1,
     ("internal/playback", "TestArrivalRecordingReplaysByteForByte"): 0.7,
@@ -189,7 +189,7 @@ class Fake(Base):
         self.assertFalse(os.path.exists(self.log), out)  # the witness: stopped before its first line
 
     def test_a_test_the_binary_died_under_counts_as_failed_and_the_panic_is_shown(self):
-        # Owner 2026-11-19 (BK-S1): a run action with no result is a failed run of that test, and a red run's tail
+        # A run action with no result is a failed run of that test, and a red run's tail
         # comes from the output events, where -json puts the binary's panic: the panic: and FAIL lines, the panic
         # line kept although 30 goroutine lines follow it. Go test's stderr is empty here, as under -json.
         code, out = self.load(["--hogs", "2", "--", "-count=1", "./..."], self.fake(died_in_a_test(), 1))
@@ -290,8 +290,8 @@ func TestSlow(t *testing.T) {
 
 
 class DiedOutsideATest(Base):
-    """Break-it (S1.1c-6 combined build, BK-S1): load.py's verdict on a test binary that dies outside a test's own
-    result."""
+    """load.py's verdict on a test binary that dies outside a test's own result names the test that was running and
+    the panic's line."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -299,9 +299,8 @@ class DiedOutsideATest(Base):
         support.write(self.module, {"go.mod": MODULE, "l.go": SOURCE, "l_test.go": TIMEOUT_TESTS})
 
     def test_a_binary_that_times_out_names_the_test_or_the_cause(self):
-        # The verdict must say why the run is red: the test that was running (below N/N) or the panic's line. Today
-        # the tail printed is stderr's, which is empty under -json, so the verdict reads "below N/N: none; go test
-        # exit 1" with no cause, as it did for internal/event under -race -count=4 -cpu 1,4 and 28 hogs.
+        # The verdict must say why the run is red: the test that was running (below N/N) and the panic's line, taken
+        # from the output events, since go test's stderr is empty under -json.
         code, out = self.load(["--hogs", "1", "--", "-count=1", "-timeout=3s", "."], os.environ, self.module)
         self.assertEqual(code, 1, out)
         self.assertIn("TestSlow: 0/1 under load (hogs 1)\n", out)
@@ -335,7 +334,7 @@ def passes(test: str, n: int) -> str:
 
 
 class Timing(Base):
-    """load.py --timing: each listed go test under one hog set, its count from the timing list (design note §10)."""
+    """load.py --timing: each listed go test under one hog set, its count from the timing list."""
 
     def timing_file(self, entries: list[tuple[str, str, int]], timeout_s: dict[str, int] | None = None) -> str:
         """A timing list of the (pkg, test, count) entries, each with its timeout_s from `timeout_s` (default 300)."""
@@ -519,7 +518,7 @@ class Timing(Base):
 
 
 class LoadBudget(unittest.TestCase):
-    """The real load row's --wall plus the 120 s headroom (design note N4.2) fits its timeout_s."""
+    """The real load row's --wall plus 120 s of headroom fits its timeout_s."""
 
     def test_the_load_rows_wall_and_its_headroom_fit_its_timeout_s(self):
         rows = [row for row in registry.load(os.path.join(support.REPO, "gate", "registry.json")) if row.id == "load"]

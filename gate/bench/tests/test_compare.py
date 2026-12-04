@@ -157,7 +157,7 @@ class Verdict(unittest.TestCase):
         self.assertIn("BenchmarkA", out.splitlines()[-1])
 
     def test_unstable_bytes_are_left_out_and_the_counts_still_judge(self):
-        # owner, 2026-11-17, S1.1c-6 lane R decision 2: scheduling-dependent batching moves B/op, never allocs/op
+        # Scheduling-dependent batching moves B/op, never allocs/op
         before, after = self.pair(
             [run_out(1000)], [run_out(1000)], [alloc_out(2082, 3), alloc_out(2140, 3)], [alloc_out(2100, 3)]
         )

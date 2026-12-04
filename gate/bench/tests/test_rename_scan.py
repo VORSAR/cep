@@ -1,6 +1,5 @@
-"""The Python proof's leftover scan outside .py files (S1.1c-12 design note v4 §2.10): the qualified needles, the
-distinctive old spellings, checked documents, kept nets occurrences and Go comments. Expected values written by hand
-from the note."""
+"""The Python proof's leftover scan outside .py files: the qualified needles, the distinctive old spellings, checked
+documents, kept nets occurrences and Go comments. Expected values written by hand from the rule's text."""
 
 import json
 import pathlib
@@ -115,7 +114,7 @@ class Exemptions(unittest.TestCase):
         self.assertEqual(refused, [])
 
     def test_hash_comment_is_scanned_and_go_comment_is_not(self) -> None:
-        """§2.10: a '#' comment of a non-Go text file is searched by the qualified needle; a Go comment never is."""
+        """A '#' comment of a non-Go text file is searched by the qualified needle; a Go comment never is."""
         workflow = "jobs:\n  # runs gate.bench.mutate.tail\n"
         main = 'package main\n\n// gate.bench.mutate.tail is the old name\nvar s = "gate.bench.mutate.tail"\n'
         refused, _ = scan(SCOPED_SOURCES, {"conf/ci.yml": workflow, "tools/x/main.go": main}, py=[TAIL_ENTRY])
@@ -144,7 +143,7 @@ def planting_nets(file: str, find: str) -> str:
 
 
 class FixedSetStrings(unittest.TestCase):
-    """§2.10's bare old spelling of a scoped object, whole word, in the fixed set's string values and code: the nets
+    """The bare old spelling of a scoped object, whole word, in the fixed set's string values and code: the nets
     planting into the declaring module's file or a file referencing the object, the drivers naming the module, and
     the map's scan paths; (string) in a refusal."""
 
@@ -162,7 +161,7 @@ class FixedSetStrings(unittest.TestCase):
         self.assertEqual(checked, [SCOPED_REPORT])
 
     def test_bare_name_left_in_net_planting_a_referencing_module_is_refused(self) -> None:
-        """v4: a net planting into a file that holds a reference to the object at the before side."""
+        """A net planting into a file that holds a reference to the object at the before side."""
         sources = {**SCOPED_SOURCES, "gate/bench/user.py": "from gate.bench.mutate import tail\n\ntail()\n"}
         nets = planting_nets("gate/bench/user.py", "tail()")
         refused, _ = scan(sources, {"gate/nets.json": nets}, py=[TAIL_ENTRY])
@@ -291,7 +290,7 @@ class KeptEntries(unittest.TestCase):
 
 
 class MovedModuleBareName(unittest.TestCase):
-    """Fix round F-PKG-PY: a moved module's bare name left in a scan-listed file is a leftover unless kept."""
+    """A moved module's bare name left in a scan-listed file is a leftover unless kept."""
 
     def refused(self, text: str, **lists: object) -> list[str]:
         sources = {"gate/zz/spawn.py": "def go():\n    pass\n"}
@@ -321,7 +320,7 @@ if __name__ == "__main__":
 
 
 class MovedFileBaseName(unittest.TestCase):
-    """Fix round E-1: a moved file's old base name as a whole path segment in a string of any non-Markdown file is a
+    """A moved file's old base name as a whole path segment in a string of any non-Markdown file is a
     leftover (needle kind string, every file's bare spans) when the directory spelled before it and the old directory
     end in the same segments; the Go proof's baseNameOccurrences and its messages."""
 

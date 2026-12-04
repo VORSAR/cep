@@ -205,7 +205,8 @@ os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 
 
 class Ceiling(unittest.TestCase):
-    """A ceiling on every waiting test of the break-it's classes (testing.md)."""
+    """A 60 s ceiling on each waiting test of the classes below: past it faulthandler dumps every thread and ends the
+    run, so a wait that never returns fails instead of hanging (testing.md)."""
 
     def setUp(self) -> None:
         faulthandler.dump_traceback_later(60, exit=True)
@@ -213,8 +214,8 @@ class Ceiling(unittest.TestCase):
 
 
 class StopAfterTheLeaderExits(Ceiling):
-    """Break-it (S1.1c-6 combined build, BK-L1): gorun's group kill after the leader exits is skipped by a stop in
-    that window."""
+    """A stop (TERM) that arrives after the leader exits, before gorun's group kill, still ends in that kill: the
+    grandchild the leader left is gone."""
 
     def test_a_stop_after_the_leader_exits_still_kills_its_group(self):
         # The module docstring: "a group left behind by a leader that exited is killed too. A TERM or an interrupt of
@@ -279,13 +280,14 @@ wait_for_signal_handlers()
 
 
 class SecondInterruptInTheGrace(Ceiling):
-    """Break-it (S1.1c-6 combined build, BK-L2): a second interrupt during gorun's grace skips the group KILL."""
+    """A second interrupt during gorun's grace still ends in the group's KILL: the child and its TERM-deaf grandchild
+    are gone."""
 
     def test_a_second_interrupt_during_the_grace_still_kills_the_group(self):
         # The module docstring: "A TERM or an interrupt of the caller kills the child's group before the stop goes
         # on." The first SIGINT reaches run's handler, which TERMs the group and waits the grace (2 s) for the
-        # leader; a second SIGINT once the child has seen that TERM (a second Ctrl-C) raises out of that wait, so the
-        # group's KILL is never sent. Control: one SIGINT alone ends both processes once the grace is over.
+        # leader; a second SIGINT once the child has seen that TERM (a second Ctrl-C) raises out of that wait, and
+        # run's finally still sends the group's KILL, so the child and grandchild are gone.
         self.check_a_second_interrupt_during_the_grace_still_kills_the_group(DEAF)
 
     def test_a_group_term_a_thread_of_the_child_takes_still_reaches_its_handler(self):

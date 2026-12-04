@@ -1,7 +1,7 @@
-"""The pattern and fragment needles of a moved file in the leftover scan of non-.py files (decisions.md, S1.1c-12's
-PR 1 review, answer 5; the Go proof's scanglob.go): a glob pattern whose match the move changes, or a word-boundary
-fragment of the old base name the new one does not share, left in a string of a non-.py file is a leftover. Invented
-move gate/zz/zz_out.py -> gate/zz/zz_handoff.py; expected values written by hand from the rule."""
+"""The pattern and fragment needles of a moved file in the leftover scan of non-.py files (the Go proof's scanglob.go):
+a glob pattern whose match the move changes, or a word-boundary fragment of the old base name the new one does not
+share, left in a string of a non-.py file is a leftover. Invented move gate/zz/zz_out.py -> gate/zz/zz_handoff.py;
+expected values written by hand from the rule."""
 
 import unittest
 

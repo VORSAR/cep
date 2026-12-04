@@ -1,6 +1,5 @@
 """The rename ledger's checks 1 (ids), 2 (sidecar against the table) and 7 (scan paths), and the sidecar's `checked`
-rule (S1.1c-12 design note v4 §5). Each test builds its own sidecar, table and maps; the last loads the committed
-sidecar and table."""
+rule. Each test builds its own sidecar, table and maps; the last loads the committed sidecar and table."""
 
 import contextlib
 import copy
@@ -339,7 +338,7 @@ class Adapter(unittest.TestCase):
         self.assertEqual(out.getvalue(), want + "\n")
 
     def test_repo_is_the_working_directory(self) -> None:
-        # DA-10: git runs in the working directory, never in the script's own tree. This repo's HEAD sidecar lacks
+        # Git runs in the working directory, never in the script's own tree. This repo's HEAD sidecar lacks
         # G6-41, which the script tree's HEAD has: the finding is the witness that the working directory was read.
         sidecar, _ = _world()
         table = _table(sidecar)
@@ -466,8 +465,8 @@ class Maps(unittest.TestCase):
 
 
 class MapsOnTheBase(unittest.TestCase):
-    """Check 3 for a later wave's PR (PR 2, PR 3): its base already holds the earlier waves' maps, each proven in its
-    own PR; they cover their rows, and each is still held to the sidecar (S1.1c-12's W2, the owner's fix-PR answer)."""
+    """Check 3 for a later wave's PR: its base already holds the earlier waves' maps, each proven in its own PR; they
+    cover their rows, and each is still held to the sidecar."""
 
     def _world(self) -> tuple[dict, dict]:
         sidecar, by = _git_world(("G5-181",))
@@ -517,8 +516,8 @@ TEXT = {"file": "a/testdata/out.txt", "test": "TestOut", "flag": "-update", "why
 
 
 class MapsEditBytes(unittest.TestCase):
-    """Check 3 holds every entry that edits bytes, `literals` and `text` too, to the reviewed sidecar (break-it G-E1,
-    G-E2: an unreviewed literal or regenerated file got past the ledger)."""
+    """Check 3 holds every entry that edits bytes, `literals` and `text` too, to the reviewed sidecar, so an
+    unreviewed literal or regenerated file never gets past the ledger."""
 
     def _check(self, row_extra: dict, map_extra: dict) -> list[str]:
         row = _row("G5-181")
@@ -615,7 +614,7 @@ class Commits(unittest.TestCase):
         self.assertEqual(got, (1, [_named(tool, "tool")]))
 
     def test_sidecar_alone_is_named(self) -> None:
-        # §5 (a): the sidecar is docs only beside a table edit; alone, it is not.
+        # The sidecar is docs only beside a table edit; alone, it is not.
         sidecar, _ = _git_world()
         kind, tool, got = self._walk({renameledger.SIDECAR: json.dumps(sidecar, indent=1)})
         self.assertEqual(got, (1, [_named(kind, "the kind"), _named(tool, "tool")]))
@@ -912,7 +911,7 @@ class Committed(unittest.TestCase):
 
     def test_every_committed_row_loads_as_a_map(self) -> None:
         # A row the proofs' loader refuses stops its lane only when it makes the map; loading every row here keeps the
-        # sidecar's entries in the schema (S1.1c-12: 38 rows did not load, and nothing said so).
+        # sidecar's entries in the schema, so a row that does not load is named, never passed over in silence.
         with open(os.path.join(REPO, renameledger.SIDECAR), encoding="utf-8") as f:
             sidecar = renameledger.parse_sidecar(f.read())
         renaming = [row for row in sidecar if row["entries"] or row["files"] or row["packages"]]
