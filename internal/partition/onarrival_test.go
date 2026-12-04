@@ -67,7 +67,7 @@ func oaWant(t *testing.T, b *oaBody, want ...string) {
 	}
 }
 
-// TestOnArrivalSeesEventAtOffer: §3 steps 2–4 — the body sees the event inside Offer, with no walk; nothing is
+// TestOnArrivalSeesEventAtOffer: the body sees the event inside Offer, with no walk; nothing is
 // buffered; LastActivity is the event's time; the key's one timer is its TTL at 0 + TTL.
 func TestOnArrivalSeesEventAtOffer(t *testing.T) {
 	t.Parallel()
@@ -89,7 +89,7 @@ func TestOnArrivalSeesEventAtOffer(t *testing.T) {
 	}
 }
 
-// TestOnArrivalBehindClock: §3 step 3 — an event behind the construct clock (its stream admitted it: e.g. an
+// TestOnArrivalBehindClock: an event behind the construct clock (its stream admitted it: e.g. an
 // idle-raised contribution) is never construct-late on an on-arrival rule: the body sees it, ConstructLate stays 0.
 func TestOnArrivalBehindClock(t *testing.T) {
 	t.Parallel()
@@ -105,7 +105,7 @@ func TestOnArrivalBehindClock(t *testing.T) {
 	}
 }
 
-// TestOnArrivalLastActivityIsMax: §3 step 4 — out-of-order arrivals: 10 min then 5 min. Both reach the body in
+// TestOnArrivalLastActivityIsMax: out-of-order arrivals: 10 min then 5 min. Both reach the body in
 // arrival order; LastActivity stays 10 min; one TTL timer, at 10 min + TTL.
 func TestOnArrivalLastActivityIsMax(t *testing.T) {
 	t.Parallel()
