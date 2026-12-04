@@ -1,4 +1,4 @@
-"""The pre-push hook (gate design §12.4; owner 2026-11-04: in place).
+"""The pre-push hook: T1 in place, on a pushed HEAD.
 
 Git gives one line per pushed ref on stdin: `<local ref> <local sha> <remote ref> <remote sha>`. A sha that is HEAD,
 with no tracked changes in the work tree, is checked in place at T1; a failure refuses the push. Anything else is

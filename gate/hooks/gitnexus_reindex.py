@@ -1,17 +1,16 @@
 """A Claude Code hook that keeps the GitNexus code graph at HEAD (DEVELOPMENT.md, "The code graph").
 
-The owner chose this over an OS-level service (2026-11-06). It is registered in .claude/settings.json for every
-prompt (UserPromptSubmit) and for every Bash call that runs git (PostToolUse), so it sees a commit, merge or
-checkout made by an agent at once, and one made in the owner's own terminal at the next prompt, before the graph
-is used. When the checkout's HEAD is not the commit the GitNexus registry says is indexed, it starts a follow-up of
-itself in the background and returns. The follow-up runs `gitnexus analyze --force --index-only <checkout>` (a full
-rebuild, the full-text index included; --index-only never rewrites CLAUDE.md, AGENTS.md or the skills) and, when that
-succeeds, sends TERM to every `gitnexus mcp` server whose parent is Claude Code: a server keeps the handle it opened,
-so after a re-index it answered from a stale index until restarted, and the clients start a new one on their next
-call (owner, 2026-11-11, "the GitNexus hook"). A server under anything else is left alone.
+A hook, not an OS-level service: it is registered in .claude/settings.json for every prompt (UserPromptSubmit) and for
+every Bash call that runs git (PostToolUse), so it sees a commit, merge or checkout made by an agent at once, and one
+made by hand in a terminal at the next prompt, before the graph is used. When the checkout's HEAD is not the commit the
+GitNexus registry says is indexed, it starts a follow-up of itself in the background and returns. The follow-up runs
+`gitnexus analyze --force --index-only <checkout>` (a full rebuild, the full-text index included; --index-only never
+rewrites CLAUDE.md, AGENTS.md or the skills) and, when that succeeds, sends TERM to every `gitnexus mcp` server whose
+parent is Claude Code: a server keeps the handle it opened, so after a re-index it answers from a stale index until
+restarted, and the clients start a new one on their next call. A server under anything else is left alone.
 
 It never blocks or fails Claude: whatever goes wrong (no git, no registry, no gitnexus, bad input), it does
-nothing, prints nothing and exits 0. A linked worktree is not in the registry, so an agent's lane is left alone.
+nothing, prints nothing and exits 0. A linked worktree is not in the registry, so an agent's worktree is left alone.
 A lock in the index's storage, held from the check to the start, keeps two calls at once from both starting a run,
 and a pidfile keeps a second run from starting while one is going.
 """
