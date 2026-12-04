@@ -1,4 +1,4 @@
-"""The CI workflow, generated from the registry (gate design §12.6)."""
+"""The CI workflow, generated from the registry."""
 
 import ast
 import json
@@ -72,7 +72,7 @@ class Render(unittest.TestCase):
             )
 
     def test_the_job_running_apidiff_checks_out_mains_history(self):
-        # S3.3-1: the apidiff row compares against the merge base with main; a shallow checkout has no main, so the
+        # The apidiff row compares against the merge base with main; a shallow checkout has no main, so the
         # row would pass on every CI run with nothing compared. Only that job pays for the full history.
         text = generate.render([*ROWS, row("apidiff", "lint", ("T4",))])
         lint = text[text.index("  lint:") : text.index("  test:")]
@@ -80,7 +80,7 @@ class Render(unittest.TestCase):
         self.assertNotIn("fetch-depth", text[text.index("  test:") :])
 
     def test_every_merge_base_row_checks_out_history_in_its_job_only(self):
-        # S1.1c-1 (review QA-S3): the set is pinned whole, and each member's job pays for the history, no other.
+        # The set is pinned whole, and each member's job pays for the history, no other.
         self.assertEqual(generate.NEEDS_HISTORY, frozenset({"aging", "apidiff", "lawdelta"}))
         for row_id in sorted(generate.NEEDS_HISTORY):
             with self.subTest(row_id):
@@ -90,15 +90,15 @@ class Render(unittest.TestCase):
                 self.assertNotIn("fetch-depth", text[text.index("  test:") :])
 
     def test_the_nightly_job_running_aging_checks_out_mains_history(self):
-        # S1.1c-11's burn-in (run 46112427392): a nightly dispatched on a branch ran aging in a one-commit checkout
-        # with no origin/main, so its part-level move check found no merge base and was red at the nightly tier.
+        # A nightly dispatched on a branch would run aging in a one-commit checkout
+        # with no origin/main, so its part-level move check would find no merge base and be red at the nightly tier.
         text = generate.render([row("aging", "lint", ("nightly",)), row("unit", "test", ("nightly",))], "nightly")
         lint = text[text.index("  lint:") : text.index("  test:")]
         self.assertIn("          fetch-depth: 0", lint)
         self.assertNotIn("fetch-depth", text[text.index("  test:") :])
 
     def test_the_history_set_is_the_rows_whose_code_reaches_a_merge_base(self):
-        # PR 1 review (WA-5): NEEDS_HISTORY is derived, not remembered. A row needs main's history when its code
+        # NEEDS_HISTORY is derived, not remembered. A row needs main's history when its code
         # closure (its instrument's `code` list in gate/law.json, which holds every gate module the row imports)
         # calls merge_base( or read_base(; git.py's own `def merge_base` is a definition, not a call. A row reaching
         # the call through another module (aging: rows/aging.py -> parts.read_base -> git.merge_base) is caught
@@ -124,7 +124,7 @@ class Render(unittest.TestCase):
         self.assertEqual(frozenset(derived), generate.NEEDS_HISTORY, sorted(derived))
 
     def test_the_job_running_deps_downloads_modules(self):
-        # owner, 2026-11-11 (design 1): CI warms the module cache by a generated setup step in the deps row's job,
+        # CI warms the module cache by a generated setup step in the deps row's job,
         # in the repository and in gate/proofs, so the offline deps row never fails on a cold cache.
         self.assertEqual(generate.NEEDS_MODULES, frozenset({"deps", "vulns"}))
         text = generate.render([*ROWS, row("deps", "lint", ("T4",))])
@@ -133,7 +133,7 @@ class Render(unittest.TestCase):
         self.assertIn("      - run: go mod download all\n        working-directory: gate/proofs\n", lint)
         self.assertGreater(lint.index("go mod download"), lint.index("make setup tools"), lint)
         self.assertLess(lint.index("go mod download"), lint.index("bootstrap.py exec"), lint)
-        # Form D (owner, 2026-11-13, during S1.1c-4's build, decision 2): both go.sum files restored right after.
+        # Both go.sum files are restored right after the download.
         self.assertIn(generate.MODULE_DOWNLOAD + "\n        working-directory: gate/proofs\n" + RESTORE, lint)
         # A job holding a NEEDS_MODULES row downloads modules (lint: deps; proofs: the deps driver); no other does.
         for job, body in jobs_of(text).items():
@@ -178,14 +178,14 @@ class Render(unittest.TestCase):
                 self.assertEqual(jobs[job].count("      - run: go mod download all\n"), 2, jobs[job])
 
     def test_the_tool_cache_is_where_a_developer_has_it(self):
-        # First CI run (2026-11-04): a cache inside the checkout put the project's go.mod above every tool, so go
-        # followed its toolchain line and a parity witness passed differently on CI than on a developer's machine.
+        # A cache inside the checkout would put the project's go.mod above every tool, so go would follow its
+        # toolchain line and a parity witness would pass differently on CI than on a developer's machine.
         self.assertNotIn("VORSAR_CEP_TOOLS_CACHE", self.text)
         self.assertNotIn(".tools-cache", self.text)
         self.assertIn("path: ~/.cache/vorsar/cep/tools", self.text)
 
     def test_a_nightly_tier_gives_a_second_scheduled_workflow_with_only_its_rows(self):
-        # Owner, 2026-11-04 (S2.2a): the nightly workflow is generated like the gate's, from the registry.
+        # The nightly workflow is generated like the gate's, from the registry.
         targets = dict(generate.targets(NIGHTLY))
         self.assertEqual(sorted(targets), [CANARY, ".github/workflows/gate.yml", ".github/workflows/nightly.yml"])
         gate, nightly = targets[".github/workflows/gate.yml"], targets[".github/workflows/nightly.yml"]
@@ -199,10 +199,9 @@ class Render(unittest.TestCase):
         self.assertNotIn("pull_request", nightly)
 
     def test_the_summary_downloads_each_jobs_records_by_name_into_its_own_directory(self):
-        # The nightly's first scheduled run (2026-11-05) failed: download-artifact with a pattern extracts a single
-        # match straight into its path, but each of several into a subdirectory, so the one-job nightly's records
-        # never reached summarize's records-<job>-<attempt>/ layout. One download per job, by name, into its own
-        # directory, gives that layout whatever the job count.
+        # Download-artifact with a pattern extracts a single match straight into its path, but each of several into
+        # a subdirectory, so a one-job workflow's records would never reach summarize's records-<job>-<attempt>/
+        # layout. One download per job, by name, into its own directory, gives that layout whatever the job count.
         nightly = dict(generate.targets(NIGHTLY))[".github/workflows/nightly.yml"]
         for name, text, jobs in (("gate", self.text, ["lint", "test", "proofs"]), ("nightly", nightly, ["nightly"])):
             block = text[text.index("  strict-gate:") :]
@@ -214,7 +213,7 @@ class Render(unittest.TestCase):
                 self.assertEqual(block.count("download-artifact@"), len(jobs))
 
     def test_the_macos_job_runs_on_macos_and_every_other_on_linux(self):
-        # S3.2b-2 (S3.2b's item 8; owner Q5: the second OS of the determinism proof is macOS), keyed by (T4, job).
+        # The determinism proof's second OS is macOS; the runner is keyed by (T4, job).
         runners = runners_of(generate.render([*ROWS, row("determinism-macos", "determinism-macos", ("T4",))], "T4"))
         self.assertEqual(runners["determinism-macos"], "macos-latest")
         self.assertEqual(
@@ -228,7 +227,7 @@ class Render(unittest.TestCase):
         )
 
     def test_runners_are_keyed_by_tier_and_job(self):
-        # S1.1c-11 N6.3 case 2: a runner belongs to a (tier, job), so job j's nightly run goes to macOS while its T4
+        # A runner belongs to a (tier, job), so job j's nightly run goes to macOS while its T4
         # run stays on Linux.
         rows = [*ROWS, row("jrow", "j", ("T4", "nightly"))]
         with mock.patch.object(generate, "RUNNER_OVERRIDES", {("nightly", "j"): "macos-latest"}):
@@ -238,7 +237,7 @@ class Render(unittest.TestCase):
         self.assertEqual(nightly["strict-gate"], "ubuntu-latest")
 
     def test_the_nightly_test_job_runs_on_macos_and_the_t4_test_job_on_linux(self):
-        # S1.1c-11 N6.2, N6.3 case 1, over the real registry: the test job's rows run at T4 on Linux and at night on
+        # Over the real registry: the test job's rows run at T4 on Linux and at night on
         # macOS, one job each; the nightly cap is the generator's rule over their 1,740 s: ceil((1740*1.2+60)/60)+10.
         eight = ["unit", "coverage-inclusion", "differential", "semantics", "conformance", "baseline"]
         eight += ["notbuilt", "tripwire"]
@@ -278,7 +277,7 @@ class Render(unittest.TestCase):
             self.assertEqual(generate.runner("nightly", jobs[-1]), "ubuntu-latest")  # the witness: the pin can fail
 
     def test_the_nightly_concurrency_group_carries_the_ref(self):
-        # S1.1c-11 N6.3 case 4: a dispatched branch run neither waits for nor replaces main's scheduled run (RA-9).
+        # A dispatched branch run neither waits for nor replaces main's scheduled run.
         nightly = generate.render(NIGHTLY, "nightly")
         self.assertIn("concurrency:\n  group: nightly-${{ github.ref }}\n  cancel-in-progress: false\nenv:", nightly)
         self.assertIn(
@@ -307,7 +306,7 @@ class Render(unittest.TestCase):
 
 
 class Scans(unittest.TestCase):
-    """S1.1c-4 design note §3.3 (plan check §2 S1; reviews A-S3, QA-S8)."""
+    """The vulns row's CI steps: the module download, the vulndb copy and the module cache key."""
 
     def lint(self) -> str:
         text = generate.render([*ROWS, row("vulns", "lint", ("T4",))])
@@ -333,10 +332,9 @@ class Scans(unittest.TestCase):
         self.assertIn(f"          restore-keys: go-${{{{ runner.os }}}}-lint-${{{{ {files} }}}}-", lint)
 
     def test_the_download_step_is_not_the_form_that_writes_go_sum(self):
-        # `go mod download all` writes 14 lines into the root go.sum in CI (plan check §0.7, R-V2 §1); lane E2a
-        # measured that no single form both leaves go.sum unchanged and lets every offline go read run, so the
-        # download is followed by restoring both go.sum files, in the root (form D: owner, 2026-11-13, during
-        # S1.1c-4's build, decision 2). No go.sum-writing step may follow the restore.
+        # `go mod download all` writes 14 lines into the root go.sum in CI, and no single download form both leaves
+        # go.sum unchanged and lets every offline go read run, so the download is followed by restoring both go.sum
+        # files, in the root. No go.sum-writing step may follow the restore.
         text = generate.render([*ROWS, row("deps", "lint", ("T4",))])
         checked = []
         for job, body in jobs_of(text).items():
@@ -444,8 +442,7 @@ class GoCache(unittest.TestCase):
 
 
 class Canary(unittest.TestCase):
-    """The weekly canary's workflow (S1.1c-4 design §4.7; reviews A-S4, A-S5, DA-S7, DA-S8, DQ-S9; owner 2026-11-13,
-    S1.1c-4's design, decision 2: the T4 jobs exactly as the gate runs them; plan check confirms (c), (f), (g))."""
+    """The weekly canary's workflow: the T4 jobs exactly as the gate runs them."""
 
     ROWS = [*ROWS, row("deps", "lint", ("T4",)), row("determinism-macos", "determinism-macos", ("T4",))]
 
@@ -514,7 +511,7 @@ class Canary(unittest.TestCase):
             self.assertRegex(ref, r"^actions/(checkout|cache/restore|upload-artifact|download-artifact)@[0-9a-f]{40}$")
 
     def test_the_token_is_on_the_feeds_step_only(self):
-        # Reviews A-S5, DA-S7: the step holding the token runs no downloaded binary; the build step has none.
+        # The step holding the token runs no downloaded binary; the build step has none.
         self.assertEqual(self.text.count("GITHUB_TOKEN"), 1, self.text)
         self.assertNotIn("secrets.", self.text)
         feeds = [s for s in self.steps("candidate") if "GITHUB_TOKEN" in s]
