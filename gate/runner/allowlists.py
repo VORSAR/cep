@@ -1,13 +1,12 @@
-"""The exemption grammar's lists and its one set of field validators (S1.1c-2 design §2.2, §2.8).
+"""The exemption grammar's lists and its one set of field validators.
 
 A list is `tools/allowlists/<rule>.json`: `{"schema": 1, "note": str, "rule": <rule>, "entries": [...]}`, each entry
 `target`, `kind`, `reason`, `sprint` and, by kind, `ref` (PERMANENT) or `expiry` and `issue` (TEMP); a smells.json
-entry also carries `cap`, a positive integer, the findings it may drop (owner 2026-11-14, S1.1c-5's review and break-it,
-decision 2), and no other list may. `load` reads the shape; `field_faults` holds the field rules, and it is their only
-implementation: the suppressions row applies it to the lists and to every in-code directive, and the deps register
-calls `sprint_fault` and `ref_fault` (DA-S1). Pure: the caller builds `EntryContext` (the day, the tier, the sprint
-order, the marker, the known issues, a ref resolver), so a test injects all of it and never reads the clock or the law
-files (DQ-S9).
+entry also carries `cap`, a positive integer, the findings it may drop, and no other list may. `load` reads the shape;
+`field_faults` holds the field rules, and it is their only implementation: the suppressions row applies it to the
+lists and to every in-code directive, and the deps register calls `sprint_fault` and `ref_fault`. Pure: the caller
+builds `EntryContext` (the day, the tier, the sprint order, the marker, the known issues, a ref resolver), so a test
+injects all of it and never reads the clock or the law files.
 """
 
 import json
@@ -18,9 +17,8 @@ from datetime import date
 
 from gate.runner import anchors, sprintid
 
-# "fragments" from S1.1c-3 (the fragment test's register); "vulns" from S1.1c-4 (the vulns row's dated exemptions;
-# owner 2026-11-13, S1.1c-4's design, after the reviews: the rule and file are named vulns, not govulncheck);
-# "smells" from S1.1c-5 (the smells row's size exclusions, "<package dir> <rule>", S1.1c-5 design §3.1).
+# "fragments" is the fragment test's register; "vulns" the vulns row's dated exemptions (named for the row, not for
+# govulncheck); "smells" the smells row's size exclusions, "<package dir> <rule>".
 RULES = frozenset({"purity", "clock", "teeth", "ruff", "testhygiene", "generated", "fragments", "vulns", "smells"})
 KINDS = ("PERMANENT", "TEMP")
 TOP_KEYS = ("schema", "note", "rule", "entries")
@@ -54,7 +52,7 @@ class Entry:
     ref: str = ""
     expiry: str = ""
     issue: str = ""
-    cap: int | None = None  # smells.json only: the findings the entry may drop (owner 2026-11-14, decision 2)
+    cap: int | None = None  # smells.json only: the findings the entry may drop
 
 
 @dataclass(frozen=True)
@@ -126,7 +124,7 @@ def _entry(where: str, item: object, seen: set[str], rule: str) -> Entry:
 
 
 def load(text: str, name: str) -> AllowList:
-    """The list's shape, strictly; a ValueError names the file and the fault (§2.8). The fields are `check`'s."""
+    """The list's shape, strictly; a ValueError names the file and the fault. The fields are `check`'s."""
     where = f"tools/allowlists/{name}.json"
     try:
         data = json.loads(text, object_pairs_hook=_pairs)
@@ -169,19 +167,19 @@ def sprint_fault(sprint: str, ctx: EntryContext) -> str:
         ctx.order.index(sprint)
     except ValueError:
         return f"sprint {sprint} is not a row of gate/sprints.json"
-    if ctx.order.passed(sprintid.canonical(ctx.current), sprint):  # the part order, shared with aging (decision 8)
+    if ctx.order.passed(sprintid.canonical(ctx.current), sprint):  # the part order, shared with aging
         return f"sprint {sprint} is after the current sprint {sprintid.canonical(ctx.current)}"
     return ""
 
 
-# Where a PERMANENT exemption's ref may point (owner, 2026-11-12, S1.1c-2's review and break-it 2): a recorded decision.
+# Where a PERMANENT exemption's ref may point: a recorded decision.
 DECISION_DIR = "docs/architecture/adr/"
 DECISIONS = "docs/sprints/decisions.md"
 
 
 def ref_fault(ref: str, ctx: EntryContext) -> str:
-    """ "" when the ref names a recorded decision — a heading of an ADR or of docs/sprints/decisions.md (CA-S3) —
-    that resolves; else why not: the path rule's text, or the resolver's why, verbatim (design §10.6)."""
+    """ "" when the ref names a recorded decision — a heading of an ADR or of docs/sprints/decisions.md —
+    that resolves; else why not: the path rule's text, or the resolver's why, verbatim."""
     try:
         path, _ = anchors.split_ref(ref)
     except ValueError:
@@ -246,7 +244,7 @@ def check(lst: AllowList, ctx: EntryContext) -> list[str]:
 
 
 def expiring(items: Iterable[tuple[str, str]], today: date) -> list[tuple[str, int]]:
-    """(label, k) for every (label, expiry) with k = (expiry - today).days ≤ 14, every past one included (§10.19); an
+    """(label, k) for every (label, expiry) with k = (expiry - today).days ≤ 14, every past one included; an
     expiry that is not a date is the field rules' to name, not the countdown's."""
     out = []
     for label, expiry in items:

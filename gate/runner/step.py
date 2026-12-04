@@ -1,4 +1,4 @@
-"""One step, run in a worker thread (design note §4 "One step"): scope, files.nul, the row's own process.
+"""One step, run in a worker thread: scope, files.nul, the row's own process.
 
 A step only gathers facts. The scheduler owns time and signals; `verdict.decide` owns the judgement.
 """
@@ -32,7 +32,7 @@ class Outcome:
     spawn_error: str = ""
     returncode: int | None = None  # None: no process of the row's own ever ran
     left_running: bool = False
-    left_detail: str = ""  # what the probe saw (S1.1c-1-1)
+    left_detail: str = ""  # what the probe saw
     covered: Covered = field(default_factory=Covered)
     expected: int = 0
     scope_sha256: str = ""
@@ -41,7 +41,7 @@ class Outcome:
 
 
 def first_failure(stdout: bytes) -> str:
-    """The row's own explanation of a red exit, for its reason (owner, 2026-11-03; review BA3).
+    """The row's own explanation of a red exit, for its reason.
 
     The first stdout line that starts `failed: ` (the wrappers' `rows.finish`) or `FAIL ` (the coverage instrument),
     without that marker, or one that starts `internal error: ` (a row's crash), whole. "" if there is none.
@@ -54,7 +54,7 @@ def first_failure(stdout: bytes) -> str:
 
 
 def row_dir(run_dir: str, row: Row) -> str:
-    """A row's private directory. A row it needs is therefore its sibling (plan check S3d)."""
+    """A row's private directory. A row it needs is therefore its sibling."""
     return os.path.join(run_dir, "rows", row.job, row.id)
 
 
@@ -89,7 +89,7 @@ def execute(row: Row, group: Group, ctx: Context) -> Outcome:
     if proc is None:
         return not_spawned
     returncode, left_running = group.reap(proc)
-    if left_running:  # the whole listing, unbounded; the reason carries it bounded (known issue S1.1c-1-1)
+    if left_running:  # the whole listing, unbounded; the reason carries it bounded
         records.write_atomic(os.path.join(directory, "left_running.txt"), (group.left_detail + "\n").encode("utf-8"))
     with open(stdout, "rb") as f:
         printed = f.read()

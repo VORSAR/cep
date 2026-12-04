@@ -1,4 +1,4 @@
-"""expected_scope, expanded live (design note §4; ADR-0015 §3.3).
+"""expected_scope, expanded live (ADR-0015 §3.3).
 
 `git`: complete pathspecs, magic included; the runner adds nothing. `go`: real packages only.
 `go-vet-units`: what `go vet -json` really counts. Tool output goes to files in the row's directory.
@@ -24,7 +24,7 @@ class Stopped(Exception):
 
 
 class NothingStaged(Exception):
-    """At T0, none of the row's scope is staged (gate design §12.3): the row skips. Carries the tracked count."""
+    """At T0, none of the row's scope is staged: the row skips. Carries the tracked count."""
 
     def __init__(self, tracked: int) -> None:
         super().__init__(tracked)
@@ -64,7 +64,7 @@ def _git(args: Sequence[str], group: Group, cwd: str, env: Mapping[str, str], ro
 def _staged(tracked: Expansion, group: Group, cwd: str, env: Mapping[str, str], row_dir: str) -> Expansion:
     """T0: the tracked paths that are staged (added, copied, modified or renamed), under git's own GIT_INDEX_FILE.
 
-    The same `ls-files` engine as every other tier decides what is in scope (QA Q1); this only cuts it.
+    The same `ls-files` engine as every other tier decides what is in scope; this only cuts it.
     """
     data = _capture(["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"], group, cwd, env, row_dir)
     staged = {p for p in data.split(b"\0") if p}

@@ -1,4 +1,4 @@
-"""The GATE_COVERED line (design note §4; QA DQ14): parsed from bytes, because str.splitlines and \\d lie."""
+"""The GATE_COVERED line: parsed from bytes, because str.splitlines and \\d lie."""
 
 import re
 from dataclasses import dataclass

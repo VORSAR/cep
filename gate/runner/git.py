@@ -1,8 +1,8 @@
-"""Git as the gate's rows read it (S1.1c-1 design §2.2): one subprocess per call, stdin /dev/null, output captured.
+"""Git as the gate's rows read it: one subprocess per call, stdin /dev/null, output captured.
 
 `merge_base` has one contract: it returns "" when HEAD has no merge base with `origin/main` or `main`, and the
-caller decides. `lawdelta` fails on "" (owner, 2026-11-10, decision 9); `apidiff` passes and says nothing was
-compared (owner, 2026-11-07). Every other function raises GitError when git exits outside its contract, so a
+caller decides. `lawdelta` fails on ""; `apidiff` passes and says nothing was compared. Every other function
+raises GitError when git exits outside its contract, so a
 failing git never reads as "no files", "no changes" or a clean tree. Every function takes `cwd` so a test runs it
 in its own repository.
 """
@@ -59,7 +59,7 @@ def numstat(base: str, head: str, paths: Sequence[str], cwd: str | None = None) 
     """(path, added, removed) per changed file between base and head under the paths, in git's (bytewise) order.
 
     `--no-renames` makes a renamed file a removal of the old path and an addition of the new, so every record is
-    `added\\tremoved\\tpath\\0` (review: architect S3, QA-B1).
+    `added\\tremoved\\tpath\\0`.
     """
     code, out = _raw("diff", "--numstat", "-z", "--no-renames", base, head, "--", *paths, cwd=cwd)
     if code != 0:
@@ -79,8 +79,8 @@ def show(rev: str, path: str, cwd: str | None = None) -> str | None:
 
 def read_blobs(rev: str, paths: Sequence[str], cwd: str | None = None) -> dict[str, str | None]:
     """Each path's text at the revision exactly as `show` gives it (UTF-8, errors replaced; None when absent there
-    or not a file), read through one `git cat-file --batch` process however many paths there are (S1.1c-2's FX-4:
-    one `git show` per file put the lawdelta row past its cap under T4's load). A batch line cannot carry a path
+    or not a file), read through one `git cat-file --batch` process however many paths there are (one `git show`
+    per file put the lawdelta row past its cap under T4's load). A batch line cannot carry a path
     holding a newline, so such a path is read by `show`. A batch that exits non-zero is a GitError."""
     found: dict[str, str | None] = {p: show(rev, p, cwd=cwd) for p in paths if "\n" in p}
     batch = [p for p in dict.fromkeys(paths) if "\n" not in p]
@@ -107,8 +107,7 @@ def read_blobs(rev: str, paths: Sequence[str], cwd: str | None = None) -> dict[s
 
 def dirty(paths: Sequence[str], cwd: str | None = None) -> int:
     """How many uncommitted edits — staged, unstaged or untracked — `git status --porcelain -z` reports under the
-    paths; a rename or copy is one edit (its second record, the source path, is skipped — the break-it's finding 4;
-    owner, 2026-11-11)."""
+    paths; a rename or copy is one edit (its second record, the source path, is skipped)."""
     code, out = _raw("status", "--porcelain", "-z", "--", *paths, cwd=cwd)
     if code != 0:
         raise GitError(f"git status failed (exit {code})")
@@ -125,7 +124,7 @@ def dirty(paths: Sequence[str], cwd: str | None = None) -> int:
 
 
 class GitError(Exception):
-    """A git command exited outside its contract; the message names the command and its exit code (DA-S3)."""
+    """A git command exited outside its contract; the message names the command and its exit code."""
 
 
 def grep_files(rev: str, patterns: Sequence[str], pathspecs: Sequence[str], cwd: str | None = None) -> list[str]:

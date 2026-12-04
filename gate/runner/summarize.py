@@ -1,4 +1,4 @@
-"""CI's one required check (gate design §12.5; plan check S3): judge every CI job's records against the registry.
+"""CI's one required check: judge every CI job's records against the registry.
 
     gate/run.py summarize --registry gate/registry.json --tier T4 --artifacts DIR --run-id ID --commit SHA
                           --attempt N --image TEXT
@@ -81,7 +81,7 @@ def _valid(record: object) -> bool:
 
 
 def _malformed(record: object) -> str:
-    """Why a record is not one: the schema it carries when that is the fault (owner, 2026-11-11, design 5)."""
+    """Why a record is not one: the schema it carries when that is the fault."""
     if type(record) is dict and type(record.get("schema")) is int and record["schema"] != records.SCHEMA:
         return f"malformed: schema {record['schema']}, expected {records.SCHEMA}"
     return MALFORMED
@@ -127,7 +127,7 @@ def _artifacts(root: str) -> list[_Found]:
 
 
 def _inconsistent(record: dict, blocking: bool) -> str:
-    """A record that contradicts itself or the registry (plan check S3; QA C15, N7, N30); "" when it holds."""
+    """A record that contradicts itself or the registry; "" when it holds."""
     if record["verdict"] == "pass" and record["exit_code"] != 0:
         return f"inconsistent: pass with exit_code {record['exit_code']}"
     if record["verdict"] == "pass" and record["covered"] != record["expected"]:
@@ -144,8 +144,8 @@ def _inconsistent(record: dict, blocking: bool) -> str:
 def _law_block_ci(
     rows: Sequence[registry.Row], lines: Sequence[summary.Line], used: Sequence[dict], tier: str
 ) -> list[str]:
-    """The block CI's aggregate opens with: the lawdelta row's record, judged (S1.1c-1 design §2.5)."""
-    job = next((r.job for r in rows if r.id == LAWDELTA), None)  # never a literal job name (review: architect L4)
+    """The block CI's aggregate opens with: the lawdelta row's record, judged."""
+    job = next((r.job for r in rows if r.id == LAWDELTA), None)  # never a literal job name
     if job is None:
         return [f"LAW Δ: not run — the lawdelta row is not in this registry at {tier}"]
     line = next((x for x in lines if (x.job, x.step) == (job, LAWDELTA)), None)

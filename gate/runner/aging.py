@@ -1,15 +1,14 @@
-"""Aging over gate/known-issues.json (S1.1c-3 design §3.2; owner 2026-11-12, S1.1c-2's plan check, decisions 5 and 6
-as annotated; S1.1c-3's plan check, decisions 8 and 9 and confirm (c)).
+"""Aging over gate/known-issues.json.
 
 Every known issue ages. Three rules, one line per fault, each naming the entry's id:
 
 1. More than two closed rows of the printed order follow `first_seen`'s position (`Order.index`: a printed part-row
    such as S1.1a-1 is a row of its own), and no decision names the id: `decision` is empty, is not a section of
-   docs/sprints/decisions.md (owner 2026-11-14, S1.1c-5's review and break-it, decision 1), does not resolve, or
-   resolves to a section that does not name it. A forward does not stop this clock (§7 W0-8).
+   docs/sprints/decisions.md (no other file decides), does not resolve, or resolves to a section that does not name
+   it. A forward does not stop this clock.
 2. The entry is still listed, so still open, and `forward` is a row that has closed, or a part the marker has passed
-   (`Order.passed`, decision 8). A part-less marker in the part's own row cannot say, and is named (§7 W0-3).
-3. `correctness` is true and `opened` is more than 30 days before `today` (ground rule 10; decision 9).
+   (`Order.passed`). A part-less marker in the part's own row cannot say, and is named.
+3. `correctness` is true and `opened` is more than 30 days before `today` (ground rule 10).
 
 Pure: the caller reads the files, the day (`rows.today()`, UTC) and passes the tracked-Markdown reader `anchors`
 takes. What aging cannot place (a sprint outside the order, an unreadable day) is a named line, never a crash.
@@ -32,8 +31,7 @@ def _outside(sprint: str) -> str:
 
 def decided(issue_id: str, decision: str, read: Reader) -> bool:
     """Whether the decision resolves to a heading of docs/sprints/decisions.md whose section names the id: no other
-    file decides, for rule 1 and for the part-level check alike (owner 2026-11-14, S1.1c-5's review and break-it,
-    decision 1; BK-B1)."""
+    file decides, for rule 1 and for the part-level check alike."""
     if not decision or anchors.resolves(decision, read):
         return False
     path, anchor = anchors.split_ref(decision)

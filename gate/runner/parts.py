@@ -1,16 +1,12 @@
-"""The part-level check on size exclusions (S1.1c-5 design §3.5; owner 2026-11-14, S1.1c-5's design after the
-reviews, decision 1): run by the aging row over tools/allowlists/smells.json, its known issues and the merge base.
+"""The part-level check on size exclusions: run by the aging row over tools/allowlists/smells.json, its known issues
+and the merge base.
 
-Every size exclusion is TEMP and names a known issue whose `forward` is a printed part, never past S1.1c-14 (S1.1c-8
-until S1.1c-5's close re-cut the parts to one, then S1.1c-6 until its spike re-cut it by known issue, owner 2026-11-15,
-then S1.1c-7 until S1.1c-7's plan check re-cut the programme into four, owner 2026-11-20, then S1.1c-9 until the re-cut
-put the names before the pattern engine, owner 2026-11-27);
-when the marker reaches that part the exclusion is
-red at T4 and nightly and a countdown line at T3. A forward only the owner moves: per exclusion target, an effective
-forward later than at the merge base needs a new decision naming the issue, and a target absent at the base is red
-after S1.1c-5's own branch. A cap only the owner raises: a cap higher than the target's at the base needs the same
-(owner 2026-11-14, S1.1c-5's review and break-it, decision 2). A decision is a docs/sprints/decisions.md section only
-(`aging.decided`, decision 1). With no merge base the move check cannot run, red at T4 and nightly. `forwards` is pure
+Every size exclusion is TEMP and names a known issue whose `forward` is a printed part, never past LAST_PART; when
+the marker reaches that part the exclusion is red at T4 and nightly and a countdown line at T3. A forward only the
+owner moves: per exclusion target, an effective forward later than at the merge base needs a new decision naming the
+issue, and a target absent at the base is red after LANDING's own branch. A cap only the owner raises: a cap higher
+than the target's at the base needs the same. A decision is a docs/sprints/decisions.md section only
+(`aging.decided`). With no merge base the move check cannot run, red at T4 and nightly. `forwards` is pure
 (the order, the marker, the tier, the base and the decision reader injected); `read_base` reads git.
 """
 
@@ -19,7 +15,7 @@ from dataclasses import dataclass
 
 from gate.runner import allowlists, git, knownissues, sprintid
 
-LAST_PART = "S1.1c-14"  # the part that cleans S1.1c-5-3, the last size issue (owner 2026-11-27, the re-cut, 5)
+LAST_PART = "S1.1c-14"  # the part that cleans S1.1c-5-3, the last size issue
 LANDING = "S1.1c-5"  # the sprint whose own branch may add size entries without a decision
 SMELLS = "tools/allowlists/smells.json"
 KNOWN_ISSUES = "gate/known-issues.json"
@@ -71,7 +67,7 @@ def read_base(cwd: str | None = None) -> Base:
 
 def _size(entry: allowlists.Entry) -> tuple[str, str] | None:
     """(package dir, rule) of a TEMP entry in the one target form "<package dir> <rule>"; the form's other faults are
-    the smells row's (design §3.1)."""
+    the smells row's."""
     fields = entry.target.split(" ")
     if entry.kind != "TEMP" or len(fields) != 2 or not all(fields):
         return None
@@ -98,7 +94,11 @@ def forwards(
     base: Base,
     decided: Callable[[str, str], bool],
 ) -> tuple[list[str], list[str]]:
-    """(faults, lines): faults print "failed: aging: <text>", lines print plain (design §3.5 rules 1-6)."""
+    """(faults, lines): faults print "failed: aging: <text>", lines print plain. The rules, per size entry: 1 its
+    issue has a forward part; 2 that forward is a printed part; 3 it is not past LAST_PART; 4 once the marker reaches
+    it, a fault at T4 and nightly and a plain line at T3; 5 (`_moves`) a forward later or a cap higher than at the
+    merge base needs a new decision naming the issue, and an entry absent at the base is red unless the marker is
+    LANDING; 6 with no merge base rule 5 cannot run: a fault at T4 and nightly, a plain line at T3."""
     faults: list[str] = []
     lines: list[str] = []
     red = tier in allowlists.RED_EXPIRED

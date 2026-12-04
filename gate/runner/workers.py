@@ -1,4 +1,4 @@
-"""VORSAR_CEP_WORKERS (design note §4): an ASCII decimal from 1 to 512, or unset for the CPU count."""
+"""VORSAR_CEP_WORKERS: an ASCII decimal from 1 to 512, or unset for the CPU count."""
 
 import math
 import os

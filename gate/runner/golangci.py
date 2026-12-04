@@ -1,10 +1,10 @@
-"""The smells row's config pin and report reader (S1.1c-5 design note §2.2, §2.4): the only reader of .golangci.toml.
+"""The smells row's config pin and report reader: the only reader of .golangci.toml.
 
 `load` parses the config (a TOML error, a duplicate key included, is a ConfigError naming the file); `differences`
-compares it whole and type-strictly with PINNED, the §2.1 document written here as tomllib parses it, so an edit to
+compares it whole and type-strictly with PINNED, the document written here as tomllib parses it, so an edit to
 the config without the same edit here is red. `read_report` reads golangci-lint's JSON report (`Issues`, and the
 `Report`'s enabled linters, `Error` and `Warnings`). `go_files` maps every Go file a `go list -e -json ./...` listing
-claims to its package, and `covered` accounts for every tracked Go file against the two platforms' maps (§2.4).
+claims to its package, and `covered` accounts for every tracked Go file against the two platforms' maps.
 """
 
 import json
@@ -122,7 +122,7 @@ PINNED: dict[str, object] = {
         },
     },
 }
-LINTERS: tuple[str, ...] = tuple(PINNED["linters"]["enable"])  # PINNED's own list, not a copy of it (CA-L1)
+LINTERS: tuple[str, ...] = tuple(PINNED["linters"]["enable"])  # PINNED's own list, not a copy of it
 
 
 class ConfigError(ValueError):
@@ -277,7 +277,7 @@ def covered(
     ignored_both: frozenset[str],
     gomods: Sequence[str],
 ) -> tuple[int, int, list[str]]:
-    """(covered, testdata_count, faults): every tracked Go file accounted for, by §2.4's rules."""
+    """(covered, testdata_count, faults): every tracked Go file accounted for against the two platforms' maps."""
     count = testdata_file_count = 0
     faults: list[str] = []
     for path in sorted(set(tracked)):

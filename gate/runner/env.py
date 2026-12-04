@@ -1,4 +1,4 @@
-"""The environment every row and tool runs in (design note §4 step 1; plan check S3a)."""
+"""The environment every row and tool runs in."""
 
 import os
 from collections.abc import Iterable, Mapping
@@ -12,7 +12,7 @@ PINNED = {"GOTOOLCHAIN": "local", "GOENV": "off", "GOFLAGS": "", "GOWORK": "off"
 def _dropped(name: str) -> bool:
     if name.startswith("GO"):
         return name not in GO_ALLOWED
-    # RUFF_*: a caller's RUFF_OUTPUT_FORMAT turned a clean tree red, RUFF_OUTPUT_FILE wrote outside the run (BA2).
+    # RUFF_*: a caller's RUFF_OUTPUT_FORMAT can turn a clean tree red, and RUFF_OUTPUT_FILE can write outside the run.
     return name.startswith(("PYTHON", "RUFF_")) or (name.startswith("GIT_") and name.endswith("_PATHSPECS"))
 
 

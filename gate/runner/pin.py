@@ -1,8 +1,8 @@
-"""A whole-document pin, type-strict (S1.1c-5 design §2.2, §5; DQ-S1, DQ-L1): the one diff walker behind the
+"""A whole-document pin, type-strict: the one diff walker behind the
 smells row's `.golangci.toml` pin (gate/runner/golangci.py) and the ruff pin (gate/runner/rows/suppressions.py).
 
-Python's `==` is type-blind (`True == 1`, `5 == 5.0`, M-11), and a tool reads a float where it wanted an int as a
-setup failure that hides a whole linter (M-1); so two values are equal here only when their types are identical at
+Python's `==` is type-blind (`True == 1`, `5 == 5.0`), and a tool reads a float where it wanted an int as a
+setup failure that hides a whole linter; so two values are equal here only when their types are identical at
 every level. Dicts compare by key set and per key, lists by length and per index (order counts), and the walk
 descends into the first level that differs, so a change deep inside a list of tables names that element's leaf.
 """

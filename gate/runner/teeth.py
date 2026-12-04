@@ -1,25 +1,25 @@
-"""The teeth, pure (S1.1c-2 design §4.2, §11; ADR-0015 §3.8): what the instrument pin counts, and the pin itself.
+"""The teeth, pure (ADR-0015 §3.8): what the instrument pin counts, and the pin itself.
 
 `python_cases` reads a proof driver's source by `ast` (it never imports it). Its cases are the `test*` methods of its
 classes whose bases reach unittest.TestCase or a support driver base, named `<Class>.<method>`. The strength rule: a
 case must reach, in live code, a red helper (a call on `self` to a name in RED, or `assertRow` with `ok` the literal
 False) or a pass on a named row other than parity (`assertRow` with `ok` the literal True on a literal row id other
-than "parity"). Not live (tightened at S1.1c-2's fix round, BK-B3): a branch a literal test never takes (`if 0:`,
+than "parity"). Not live: a branch a literal test never takes (`if 0:`,
 `while False:`), a loop over an empty literal, a statement after one that ends the block on every path, a nested def
 the live code never calls; not counted: a call under a `with` that is not a plain resource (`contextlib.suppress`,
 `assertRaises`) or under a `try` whose handler is bare or catches AssertionError, Exception or BaseException.
 `assertParityPassed` alone never counts. A call on `self` to a name in RED or VERDICT counts as that helper; a
 driver may not define or assign such a name, nor reshape what unittest loads (a module-level `load_tests`, `del`,
-`setattr`, `__test__`, or any statement but a docstring, an import, an assignment to names, a def and a class:
-BK-B4). Any other helper of the driver's own module is followed, up to two levels (§11.3), its parameters bound to
+`setattr`, `__test__`, or any statement but a docstring, an import, an assignment to names, a def and a class).
+Any other helper of the driver's own module is followed, up to two levels, its parameters bound to
 the strings the call passes. A driver needs one red case; zero cases is a fault. `red_rows` names the rows the red
-cases land on (BK-S7).
+cases land on.
 
-`go_cases` parses archcheck's `-cases` listing (§11's seam: `<path>: case <name>` and `<path>: fault <why>`) into
+`go_cases` parses archcheck's `-cases` listing (`<path>: case <name>` and `<path>: fault <why>`) into
 (cases, faults) per path. `pin` holds the instrument pin's seven checks over the manifest, the registry rows, the
 tracked files, what each proof file counts, the targets of tools/allowlists/teeth.json, and the rows each Python
-proof's red cases land on (`red_rows`; check 7, BK-S7); `unnamed_drivers` names the drivers no instrument names
-(CA-S1). The pin test does the I/O.
+proof's red cases land on (`red_rows`; check 7); `unnamed_drivers` names the drivers no instrument names. The pin
+test does the I/O.
 """
 
 import ast
@@ -46,9 +46,9 @@ CASE_PREFIX = "test"
 LISTING = re.compile(r"^(?P<path>.*?): (?P<what>case|fault) (?P<text>.*)$")
 
 Function = ast.FunctionDef | ast.AsyncFunctionDef
-RESERVED = RED | VERDICT | {PARITY_ONLY}  # a driver may not define or assign these names (BK-B3)
+RESERVED = RED | VERDICT | {PARITY_ONLY}  # a driver may not define or assign these names
 ROW_PARAM = "row_id"  # the support helpers' row parameter; a driver helper's parameter of this name carries the row
-ROW_CONST = "ROW"  # a module constant naming the row a row-less red helper lands on (BK-S7)
+ROW_CONST = "ROW"  # a module constant naming the row a row-less red helper lands on
 # A `with` whose every context is one of these lets a red call count; any other context may swallow its failure.
 PLAIN_CONTEXTS = frozenset({"open", "self.subTest", "tempfile.TemporaryDirectory"})
 SWALLOWS = frozenset({"AssertionError", "Exception", "BaseException"})  # a handler catching one swallows a red call
@@ -80,7 +80,7 @@ def _calls(node: ast.AST) -> list[ast.Call]:
 
 def _constant(node: ast.expr) -> tuple[bool, object]:
     """(True, its value) for an expression that is a literal (`0`, `""`, `None`, `()`, `[]`, `{}` …), else (False,
-    None): the strength rule judges an `if`, a `while` and a loop's iterable by it (BK-B3)."""
+    None): the strength rule judges an `if`, a `while` and a loop's iterable by it."""
     try:
         return True, ast.literal_eval(node)
     except ValueError, TypeError, SyntaxError, MemoryError, RecursionError:
@@ -143,7 +143,7 @@ def _live(body: Sequence[ast.stmt], nested: dict[str, Function]) -> list[ast.Cal
     """The calls a block's live statements make whose failure reaches the case, the nested defs they call by name
     inlined. Not live: a branch a literal test never takes, a loop over an empty literal, a statement after one that
     always ends the block; not counted: a body under a `with` that is not a plain resource, or under a `try` one of
-    whose handlers swallows an AssertionError (BK-B3)."""
+    whose handlers swallows an AssertionError."""
     out: list[ast.Call] = []
     for stmt in body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -304,7 +304,7 @@ def _methods(
 
 
 def _is_testcase(cls: ast.ClassDef, classes: Mapping[str, ast.ClassDef], seen: frozenset[str] = frozenset()) -> bool:
-    """Whether the class's bases reach unittest.TestCase or a support driver base (BK-B4: unittest loads no other)."""
+    """Whether the class's bases reach unittest.TestCase or a support driver base (unittest loads no other)."""
     for base in cls.bases:
         if ast.unparse(base) in TESTCASE_BASES:
             return True
@@ -329,7 +329,7 @@ def _outside_functions(tree: ast.Module) -> Iterator[ast.AST]:
 
 
 def _shape_faults(tree: ast.Module, path: str) -> list[str]:
-    """What may change which cases unittest loads, or redefine a verdict helper (BK-B3, BK-B4): a module-level
+    """What may change which cases unittest loads, or redefine a verdict helper: a module-level
     statement other than a docstring, an import, an assignment to names, a def or a class; a del or a loader hook at
     import; setattr or delattr anywhere; a definition or assignment of a verdict helper's name, of load_tests or of
     __test__."""
@@ -441,7 +441,7 @@ def python_cases(source: str, path: str = "<source>") -> tuple[list[str], list[s
 
 
 def red_rows(source: str) -> frozenset[str]:
-    """The rows a driver's red cases land on (BK-S7): the literal row id passed to a red helper or to a helper of
+    """The rows a driver's red cases land on: the literal row id passed to a red helper or to a helper of
     the driver's own as its row_id, a module constant named there, or the module's ROW for a row-less red helper."""
     return _judge(source, "<source>")[2]
 
@@ -496,8 +496,8 @@ def pin(
     """The instrument pin's faults, each naming the row or instrument and the field; [] when the teeth hold.
 
     `red_rows_by_proof` maps a Python proof to the rows its red cases land on (`red_rows(source)`); a proof it does
-    not name lands on none, so a row instrument whose Python proofs hold no red case on its own row is red (check 7,
-    BK-S7)."""
+    not name lands on none, so a row instrument whose Python proofs hold no red case on its own row is red (check
+    7)."""
     red_rows_by_proof = red_rows_by_proof or {}
     faults: list[str] = []
     by_row = {row.id: row for row in rows}
@@ -552,7 +552,7 @@ def pin(
             faults.append(f"{where}: exempt {inst.exempt} is not a target of tools/allowlists/teeth.json")
         if not inst.proofs and not inst.exempt:
             faults.append(f"{where}: no proofs and no exempt")
-        # 7. a row instrument's Python proofs hold a red case on its own row (BK-S7)
+        # 7. a row instrument's Python proofs hold a red case on its own row
         if not inst.go_test and inst.proofs:
             py = [p.path for p in inst.proofs if p.path.endswith(".py")]
             if not any(inst.row in red_rows_by_proof.get(path, ()) for path in py):
@@ -564,7 +564,7 @@ DRIVERS = "gate/proofs/drivers"
 
 
 def unnamed_drivers(manifest: law.Manifest, tracked: Collection[str]) -> list[str]:
-    """The tracked drivers (`gate/proofs/drivers/test_*.py`) no instrument names as a proof, sorted (CA-S1): the
+    """The tracked drivers (`gate/proofs/drivers/test_*.py`) no instrument names as a proof, sorted: the
     real-tree pin holds them to the strength rule too."""
     named = {p.path for inst in manifest.instruments for p in inst.proofs}
     return sorted(

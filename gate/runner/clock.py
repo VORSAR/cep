@@ -1,4 +1,4 @@
-"""The two injected clocks and the timer source (design note §4; plan check S3c)."""
+"""The two injected clocks and the timer source."""
 
 import secrets
 import threading

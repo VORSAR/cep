@@ -1,4 +1,4 @@
-"""The summary (design note §4): rows in registry order, byte-exact under an injected clock."""
+"""The summary: rows in registry order, byte-exact under an injected clock."""
 
 import os
 from collections.abc import Sequence
@@ -45,11 +45,10 @@ def render(
     registry: str | None = None,
     image: str | None = None,
 ) -> str:
-    """The whole summary. Each reason is one bounded line (review BA5); the last column is not padded, so no line
-    carries trailing spaces. `registry` is named only when it is not the repository's own (review BA8). `run_dir`,
-    where every row's own output is, is always named (owner, 2026-11-03; review BA3). `image` is CI's runner image,
-    which the owner asked every CI summary to record (sprint-plan §5, 2026-11-02). `law` is the LAW Δ block, printed
-    first and then a blank line (ADR-0015 §1.3; S1.1c-1 design §2.5); it has no default, so an omitting caller is a
+    """The whole summary. Each reason is one bounded line; the last column is not padded, so no line carries
+    trailing spaces. `registry` is named only when it is not the repository's own. `run_dir`, where every row's own
+    output is, is always named. `image` is CI's runner image, which every CI summary records. `law` is the LAW Δ
+    block, printed first and then a blank line (ADR-0015 §1.3); it has no default, so an omitting caller is a
     TypeError and no summary ever prints without it."""
     cells = [HEADER, *((x.job, x.step, x.verdict, tenths(x.ms), one_line(x.reason)) for x in lines)]
     widths = [max(len(row[i]) for row in cells) for i in range(len(HEADER) - 1)]
