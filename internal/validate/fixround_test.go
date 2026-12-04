@@ -5,12 +5,11 @@ import (
 	"testing"
 )
 
-// TestFixRoundS3_2b_1: the validator's part of S3.2b-1's fix round.
-//   - B1 (break-it, owner 2026-11-06): one stream keyed twice in a partition clause is E-PART-004 — the planner
-//     carries one key value per stream, so the second key was silently dropped and alerts were lost; multi-part keys
-//     come as `(k, j) of S` in S3.2b-2.
-//   - L1 (break-it): a rule's own partition-key attribute is never null when the rule runs (a null key never reaches
-//     it, SEMANTICS §1.1, §9), so it is no E-NULL-003 even when declared optional (owner D4: only what can be null).
+// TestFixRoundS3_2b_1: two partition-key rules of the validator.
+//   - One stream keyed twice in a partition clause is E-PART-004: the planner carries one key value per stream, so a
+//     second key would be silently dropped and alerts lost; a multi-part key is written `(k, j) of S`.
+//   - A rule's own partition-key attribute is never null when the rule runs (a null key never reaches it, SEMANTICS
+//     §1.1, §9), so it is no E-NULL-003 even when declared optional: E-NULL-003 is only for what can be null.
 func TestFixRoundS3_2b_1(t *testing.T) {
 	t.Parallel()
 	const s3 = "stream S3 (k string optional, n string optional, ts timestamp) time ts watermark bounded 1 min idle after 1 min;\nstream O9 (k string, ts timestamp);\n"

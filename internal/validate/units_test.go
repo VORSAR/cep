@@ -48,7 +48,7 @@ func parse(t *testing.T, src string) *model.App {
 
 const plain = "rule P intent 'x' from S select k insert into Out;\n"
 
-// TestOneFindingPerDefect: a defect that could set off several codes gives exactly one (design §5).
+// TestOneFindingPerDefect: a defect that could set off several codes gives exactly one.
 func TestOneFindingPerDefect(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -290,8 +290,8 @@ func TestALintDoesNotRefuse(t *testing.T) {
 	}
 }
 
-// TestBatchOverANonPunctuatingSource proves E-WIN-002's check, unreachable with the built-in connectors (owner,
-// 2026-11-04): over a planted table whose `pull` source marks no batches.
+// TestBatchOverANonPunctuatingSource proves E-WIN-002's check, unreachable with the built-in connectors: over a
+// planted table whose `pull` source marks no batches.
 func TestBatchOverANonPunctuatingSource(t *testing.T) {
 	t.Parallel()
 	planted := builtin
@@ -343,7 +343,8 @@ func TestCycle(t *testing.T) {
 	}
 }
 
-// TestNearest: within max(1, len/3) edits, ties to the earlier candidate, nothing past the cutoff.
+// TestNearest: within max(1, len/3) edits, ties to the earlier candidate, a candidate equal to name skipped, nothing
+// past the cutoff.
 func TestNearest(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

@@ -8,7 +8,7 @@ import (
 )
 
 // TestMayBeNullIsConservative: a node mayBeNull cannot place may be null — an attribute the scope cannot resolve, a
-// kind it does not know, the null literal. None is typeable through Check (design s1-1c-6 §5 §3.1), so it is called
+// kind it does not know, the null literal. None is typeable through Check, so it is called
 // directly.
 func TestMayBeNullIsConservative(t *testing.T) {
 	t.Parallel()

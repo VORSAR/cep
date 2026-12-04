@@ -7,7 +7,7 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// TestCheckResolvesEveryParamSlot: the App Check returns holds every ${param} slot's value (design s1-1c-6 §5 §0 (O)):
+// TestCheckResolvesEveryParamSlot: the App Check returns holds every ${param} slot's value:
 // a filter literal, a single text operand, a keyword set split at commas, a duration slot and an annotation value.
 func TestCheckResolvesEveryParamSlot(t *testing.T) {
 	t.Parallel()

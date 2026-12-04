@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// docsync (b)'s catalogue half, in its own file (S1.1c-2 design §4.2): an exact gate/law.json entry, so the
-// instrument pin counts its cases and a change to it is a named LAW Δ line. Moved unchanged from static_test.go.
+// docsync (b)'s catalogue half, in its own file: an exact gate/law.json entry, so the instrument pin counts its cases
+// and a change to it is a named LAW Δ line.
 
 // staticEntries reads errors.md's [static] codes with their fix lines.
 func staticEntries(text string) map[string]string {
@@ -58,11 +58,11 @@ func catalogDrift(text string, cat map[string]Entry) []string {
 	return out
 }
 
-// fragmentMarker is one of the four marker forms the rule-fragment test reads after a quoted span (S1.1c-3;
-// internal/parser/fixtext_test.go strips the same forms from the [parse] fix lines). It is never fix text.
+// fragmentMarker is one of the four marker forms the rule-fragment test reads after a quoted span
+// (internal/parser/fixtext_test.go strips the same forms from the [parse] fix lines). It is never fix text.
 var fragmentMarker = regexp.MustCompile(`<!--(?:(?:cep|cep-meta|cep-invalid):[a-z]+|text)-->`)
 
-// TestDocsyncStaticCatalog is docsync (b) (S2.2b exit line 3): errors.md's [static] codes and catalog.go agree.
+// TestDocsyncStaticCatalog is docsync (b): errors.md's [static] codes and catalog.go agree.
 func TestDocsyncStaticCatalog(t *testing.T) {
 	t.Parallel()
 	if d := catalogDrift(readFile(t, filepath.Join(languageDocs, "errors.md")), catalog); len(d) != 0 {
@@ -79,7 +79,7 @@ func TestDocsyncSeesPlantedDrift(t *testing.T) {
 	if d := catalogDrift(doc, cat); len(d) != 0 {
 		t.Fatalf("an agreeing fixture drifted: %v", d)
 	}
-	// A fragment marker after a quoted span is not part of the fix text users see (S1.1c-3, design §2.3).
+	// A fragment marker after a quoted span is not part of the fix text users see.
 	if d := catalogDrift(strings.Replace(doc, "do one.", "do `one`<!--cep-meta:expr-->.", 1),
 		map[string]Entry{"E-AAA-001": {Fix: "do `one`."}, "E-BBB-001": {Fix: "do two."}}); len(d) != 0 {
 		t.Fatalf("a fix with a fragment marker drifted: %v", d)

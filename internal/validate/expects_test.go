@@ -1,8 +1,7 @@
 package validate
 
-// Design note docs/sprints/s3-3-2-design.md v2, §3.1: E-EXP-002's message for every row of its table (X1-X10), read
-// from the test programs in testdata/ (TestStatic pins the code and the position), and X4's exception for the
-// engine-owned text_invisibles.
+// E-EXP-002's message for every row of its table (X1-X10), read from the test programs in testdata/ (TestStatic pins
+// the code and the position), and X4's exception for the engine-owned text_invisibles.
 
 import (
 	"path/filepath"
@@ -56,8 +55,8 @@ func TestExpectMistakeMessages(t *testing.T) {
 }
 
 // TestOmittedTextInvisiblesIsAccepted: X4's exception — a given record that leaves out the engine-owned
-// text_invisibles is valid (the ingest step computes it). A guard: green today; red once X4 checks every declared
-// attribute without the exception (drop the `a.Name == event.InvisiblesAttr` skip, or its equivalent, in X4).
+// text_invisibles is valid (the ingest step computes it). The test fails if X4 checks every declared attribute
+// without the exception (drop the `a.Name == event.InvisiblesAttr` skip, or its equivalent, in X4).
 func TestOmittedTextInvisiblesIsAccepted(t *testing.T) {
 	t.Parallel()
 	const src = `language cep/0.1;

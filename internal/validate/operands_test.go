@@ -21,8 +21,8 @@ func expectRule(from, sections string) string {
 		"} ] select k insert into Out;\n"
 }
 
-// TestEachConditionOperandDecides gives each operand of each compound condition in the functions lane V splits a
-// case where it alone decides the result (design s1-1c-6 §5 §3.2): each row's findings are the codes, in check's
+// TestEachConditionOperandDecides gives each operand of each compound condition in the validator's check functions a
+// case where it alone decides the result: each row's findings are the codes, in check's
 // sorted order, and msg (when set) is in one of the messages.
 func TestEachConditionOperandDecides(t *testing.T) {
 	t.Parallel()
@@ -215,7 +215,7 @@ func TestEachConditionOperandDecides(t *testing.T) {
 		{name: "two_empty_keyword_items", rules: "param kw string = 'a,,b,';\n" +
 			"rule P intent 'x' from S[k has_any_ci(${kw})] select k insert into Out;\n", want: "E-PARAM-001",
 			msg: "${kw} = \"a,,b,\": item 2 of the comma-separated list is empty", not: "item 4"},
-		// Statements a mutation showed no test watched (owner, 2026-11-16, S1.1c-6 lane V, decision 2).
+		// Statements no other test watched: each row fails if its statement is removed.
 		// keyColumn: an optional or object column that is not a key column is no E-TBL-002.
 		{name: "non_key_columns_optional_and_object", rules: "table O (k string, v string optional, o object) primary key (k);\n" +
 			plain},
@@ -310,8 +310,7 @@ func TestEachConditionOperandDecides(t *testing.T) {
 		}
 	})
 	// unexplainedCycle: a cycle through an undeclared stream passes through rules with a name finding (an unknown
-	// source, an unknown target), so it is those E-NAME-001 findings alone, never E-GRAPH-001 (SPEC §3.3; owner,
-	// 2026-11-16, decision 3).
+	// source, an unknown target), so it is those E-NAME-001 findings alone, never E-GRAPH-001 (SPEC §3.3).
 	type at struct {
 		code, tok string
 	}
