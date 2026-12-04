@@ -125,7 +125,8 @@ internal/text/                            normalization (x/text), tokenizer, Aho
 internal/table/                           in-memory keyed tables, snapshot-per-event reads
 internal/playback/                        virtual clock, merged-log format, expect runner (ADR-0005)
 internal/metrics/                         counters + Prometheus text exposition (no client lib)
-conformance/                              the golden suite + corpus runner (test-only package; the expect sandbox it drives lives in internal/playback; owner 2026-11-02: imports PUBLIC packages only — it proves the real product path — and nothing imports it)
+conformance/                              the golden suite + corpus runner (test-only package; the expect sandbox it drives lives in internal/playback; owner 2026-11-02: imports PUBLIC packages only — it proves the real product path — and nothing imports it) *(annotated 2026-12-04: a goleak TestMain, and the nightly race-stress-conformance runs it ×20)*
+conformance/scenario/                     the end-to-end scenarios: whole stories told through the public API (test-only package; imports "", rule, io and io/* only, and nothing imports it; goleak TestMain; raced by the race row and, ×20, by the nightly race-stress-scenario)
 bench/                                    benchmark suite + scenario generators (ADR-0010 §8; owner 2026-11-02: may import internal packages to time stages; nothing imports it)
 gallery/                                  the attack gallery: runnable rule apps + playback logs + expects (roadmap exit criterion 5; conformance executes them)
 demo/                                     the kill-switch demo kit: compose file, traffic generator, stub IAM, mail catcher (exit criterion 1; trailing sprint — round-2 F17)

@@ -38,8 +38,9 @@ GO_KILL_MARGIN_S = 60  # cmd/go kills a test binary a minute after its -timeout 
 # the row judges test.json and writes its record after go exits; two minutes covers a cold build of one package.
 STRESS_HEADROOM_S = 120
 # The slowest recorded CI time of each nightly go row, in seconds, from the nightly runs 46112427392, 46114653311,
-# 46115572270 and 46116481578. cpu's is the row's whole time, an upper bound for each of its two go invocations. Each
-# row's go -timeout must be at least 3 x its entry (RaceStressBudget).
+# 46115572270 and 46116481578. cpu's is the row's whole time, an upper bound for each of its two go invocations. A row
+# no nightly has run yet holds a local wall (its package's go test -race on the pinned go) until a nightly records CI's.
+# Each row's go -timeout must be at least 3 x its entry (RaceStressBudget).
 SLOWEST_CI_S = {
     "cpu": 37.7,
     "race-stress": 229.0,
@@ -47,6 +48,7 @@ SLOWEST_CI_S = {
     "race-stress-partition": 21.9,
     "race-stress-playback": 976.4,
     "race-stress-root": 71.7,
+    "race-stress-conformance": 5.7,
 }
 # The pytests row's slowest recorded run in the nightly test job on macOS, in seconds (run 46124883543). It has no go
 # -timeout: its row watchdog (timeout_s) must be at least 3 x this.
@@ -297,6 +299,9 @@ class RaceStressBudget(unittest.TestCase):
     def test_race_stress_root_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
         self.assertStressFits("race-stress-root", ".")
 
+    def test_race_stress_conformance_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
+        self.assertStressFits("race-stress-conformance", "./conformance")
+
     def test_race_stress_playback_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
         self.assertStressFits("race-stress-playback", "./internal/playback")
 
@@ -460,7 +465,7 @@ class PlainRaceRowsPin(unittest.TestCase):
         unused = "--a-flag-no-row-uses="
         self.assertEqual([r.id for r in self.rows if any(a.startswith(unused) for a in r.command)], [])
         every = ["race", "race-event", "race-stress", "race-stress-inmemory", "race-stress-partition"]
-        every += ["race-stress-root", "race-stress-playback"]
+        every += ["race-stress-root", "race-stress-conformance", "race-stress-playback"]
         with mock.patch.object(race_row, "REPEAT", unused):
             self.assertEqual(self.wrapper_ids(), every)
 

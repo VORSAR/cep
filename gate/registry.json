@@ -926,6 +926,7 @@
         "go",
         ".",
         "./conformance",
+        "./conformance/scenario",
         "./internal/clock",
         "./internal/expr",
         "./internal/metrics",
@@ -957,6 +958,7 @@
         "gate/runner/rows/race.py",
         ".",
         "./conformance",
+        "./conformance/scenario",
         "./internal/clock",
         "./internal/expr",
         "./internal/metrics",
@@ -1259,7 +1261,7 @@
         ":(glob,exclude)gate/proofs/drivers/test_shim_forged_pass.py",
         ":(glob,exclude)gate/proofs/drivers/test_tripwire_planted.py"
       ],
-      "min_wants": 13,
+      "min_wants": 14,
       "lands_in": "S1.1a-1",
       "exclusive": true,
       "command": [
@@ -1637,6 +1639,38 @@
         "--repeat=20",
         "--timeout=5m",
         "."
+      ]
+    },
+    {
+      "id": "race-stress-conformance",
+      "job": "race-stress-conformance",
+      "tiers": [
+        "nightly"
+      ],
+      "blocking": true,
+      "timeout_s": 480,
+      "needs": [],
+      "scope": [
+        "prod",
+        "test"
+      ],
+      "expected_scope": [
+        "go",
+        "./conformance"
+      ],
+      "min_wants": 0,
+      "lands_in": "S1.1c-13",
+      "exclusive": false,
+      "command": [
+        "python3.15",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "gate/runner/rows/race.py",
+        "--repeat=20",
+        "--timeout=5m",
+        "./conformance"
       ]
     },
     {
