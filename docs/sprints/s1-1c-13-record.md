@@ -24,6 +24,8 @@ The full plan is [s1-1c-13-plan-check.md](s1-1c-13-plan-check.md) (v2), drafted 
 
 **Comments PR and table reviews — the owner, 2026-12-04** ([decisions](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews); five answers, all as recommended): production comments' history ids fixed here too; comment commits squashed per package; the comment fixes in their own (fifth) PR now; validate, event and plan gain goleak and a 20-run nightly race row; PR 4 may be cut in two.
 
+**W3 floors and the wider early W1 — the owner, 2026-12-04** ([decisions](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1); two answers, both as recommended): W3's lanes stay parallel and the coordinator moves each pytests floor as it picks their commits; the coordinator's first W1 commits (goleak and nightly race rows for conformance, the scenario package, validate, event and plan) and lane TS start before G1.
+
 **Outside the sprint, the same day:** the 15 `golangci-lint` entries of `tools/allowlists/vulns.json` (expiry 2026-12-14) are not renewed now; upstream's latest release is still v2.15.0.
 
 **At G0 — 2026-12-04:** the marker commit 579511a3; main's CI green on #81's merge 6072b817 (the owner's report).

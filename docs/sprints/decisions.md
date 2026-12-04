@@ -180,6 +180,7 @@
 | 2026-12-04 | [S1.1c-13's design note](#owner-decisions-2026-12-04--s11c-13s-design-note) |
 | 2026-12-04 | [S1.1c-13's comments PR and the table reviews](#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews) |
 | 2026-12-04 | [S1.1c-13's early W1](#owner-decisions-2026-12-04--s11c-13s-early-w1) |
+| 2026-12-04 | [S1.1c-13's W3 floors and the wider early W1](#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1) |
 
 ## The decisions
 
@@ -2179,4 +2180,14 @@ With every history id in test comments fixed (54 comment-only commits, each prov
 The design note's v2 and G1 were still ahead; the tools that do not depend on the move proof both design reviews flagged drew no objection. One answer, as recommended.
 
 1. **Four W1 tools are built now, before G1, test-first, each on its own branch:** the pytests rule that accepts `support_<topic>.py` (design §6.5), the fuzz seed check (§6.3, D12), the cross-import row's code and planted driver (§6.2, D8), and the naming row's failing exit with its word-list pin (§6.1, D7); their registry and law registration stays at the combine, as decided. Anything G1 changes in them is applied test-first afterwards. The map, K5 and ledger tools wait for G1. This lifts the sprint model's "no code for the parts the design covers before G1" for these four only.
+   - Rejected: waiting for G1.
+   - *Widened the same day ([S1.1c-13's W3 floors and the wider early W1](#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1), 2): the coordinator's first W1 commits and lane TS start before G1 too.*
+
+### Owner decisions, 2026-12-04 — S1.1c-13's W3 floors and the wider early W1
+
+After the table's content fixes, which moved about 420 Python rows into the serial lane W3s because every count-changing commit moves an exact `min_wants` floor, and with the four early W1 tools landed (their floors moved by the coordinator as each commit was picked). Asked as multiple-choice questions, the recommendation first. Two answers, both as recommended.
+
+1. **W3's Python lanes stay parallel and never edit `gate/registry.json` or `gate/law.json`; the coordinator moves each floor as it picks the lane's commits onto the pull request in order,** recounting the row's scope in that commit's tree and writing the floor (and the rename map's integer `min_wants` edit) inside the same commit, so every commit stays exact and is proven by its hook and CI. A lane branch fails the floor pin until its commits are picked. This applies [the second batch's answer 1](#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch) unchanged: the floor still moves in the commit that changes the count.
+   - Rejected: one serial lane for every count-changing Python commit (simplest, but most of W3 runs alone); lanes re-cut so each owns one row's floor (two lanes would edit the same law files, against one owner per file).
+2. **More of W1 starts before G1, since its content is already decided:** the coordinator's first W1 commits (the scenario package's `doc.go`; goleak `TestMain`s for `conformance`, `conformance/scenario`, `internal/validate`, `internal/event` and `internal/plan`; their import-rule entries; their nightly 20-run race rows with planted drivers) and lane TS's test that pins the scenario package's import rule. The test-list comparer waits, because it reads the map format G1 approves. Anything G1 changes in them is applied test-first afterwards.
    - Rejected: waiting for G1.
