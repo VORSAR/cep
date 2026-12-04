@@ -4,47 +4,44 @@
 Derived from the language-design skill's base executor:
   .claude/skills/language-design/scripts/ref_executor.py
 (Dataflow-model watermarks + minimal CEP matcher, after Akidau et al.). This copy
-implements OUR semantics where SEMANTICS.md states them, as amended 2026-10-31 after
-the red-team review (docs/language/review/redteam-semantics.md, RT-01..RT-22).
+implements OUR semantics where SEMANTICS.md states them.
 Documented divergences from the base executor:
 
   1. Simultaneous completion (6.5): under skip-past-last only the EARLIEST-STARTED
      partial emits; the base (like Siddhi) emits all. Ties on start are broken by
-     the 2.2 order of the anchor events, then spawn sequence (RT-20).
+     the 2.2 order of the anchor events, then spawn sequence.
   2. Skip-past-last (6.5) is MATCH_RECOGNIZE "skip past last row": on emit, every
      partial whose first event is at or before the completed match's last event is
-     discarded, captured or not (RT-04); the base only barred event reuse.
+     discarded, captured or not; the base only barred event reuse.
   3. Absence constraints (6.4) are monitored CONTINUOUSLY from the match start: a
      qualifying negated-step event anywhere in (t_first, t_first + D] defeats the
-     partial even before later positive steps have matched (RT-03); the base (like
+     partial even before later positive steps have matched; the base (like
      Siddhi) consulted the negated step only positionally. Completion requires all
      positive steps matched AND every absence window elapsed un-defeated
-     (wm > each deadline; owner 2026-11-05, D1); match_end = max(last positive
-     event ts, all absence deadlines) and is never earlier than a captured event
-     (RT-18).
+     (wm > each deadline); match_end = max(last positive event ts, all absence
+     deadlines) and is never earlier than a captured event.
   4. Watermark-advance ordering (6.4): the matcher finalizes an instant only once
-     the watermark is past it (owner 2026-11-05, D1; +inf is past every instant).
+     the watermark is past it (+inf is past every instant).
      Per instant t < wm: (1) buffered events at t released in 2.2 order, (2) due
      completions/absence resolutions fired, (3) overrun partials (t = t_first +
      within) discarded — completions before discards, so equal `within`/`for`
-     bounds fire (RT-10). The MVP windows below (cron, delay, sort, the TTL table)
+     bounds fire. The MVP windows below (cron, delay, sort, the TTL table)
      keep their own release rules.
   5. Lateness (6.5): strict watermark — an arrival with t < wm is dropped and
      counted; the base only dropped events older than the last processed event.
   6. Multi-stream watermarks (2.1): wm_construct = max(previous, min(per-input
      wms)) — clamped monotonic; construct-late events are dropped and counted
      separately. Playback mode runs a virtual clock over the merged log so an
-     EMPTY stream never stalls the min (RT-01). Derived streams carry PROPAGATED
+     EMPTY stream never stalls the min. Derived streams carry PROPAGATED
      watermark punctuations: a construct forwards W only after emitting everything
-     due at W, and downstream judges lateness against the propagated wm (RT-09).
+     due at W, and downstream judges lateness against the propagated wm.
   7. Added over the base: non-restarting pattern mode (6.5), TTL purge with full
      per-key state destruction + changelog retractions + extended static check
-     (9/11.3; RT-06/RT-07), the MVP windows cron/delay/sort/batch (7) with the sort
-     tie rule (RT-17) and batch-id dedup + max-ts group stamp (RT-21), text
-     operators with the Unicode SIMPLE fold and L*/Nd tokenization (5; RT-12/
-     RT-22), ingestion-time text_invisibles (5.1; RT-13), rate limiting incl. the
-     global anchor on unpartitioned queries (8; RT-16), null-strict comparisons and
-     the nullable-in-absence deploy check (1.1; RT-14).
+     (9/11.3), the MVP windows cron/delay/sort/batch (7) with the sort tie rule and
+     batch-id dedup + max-ts group stamp, text operators with the Unicode SIMPLE
+     fold and L*/Nd tokenization (5), ingestion-time text_invisibles (5.1), rate
+     limiting incl. the global anchor on unpartitioned queries (8), null-strict
+     comparisons and the nullable-in-absence deploy check (1.1).
 
 Times are plain numbers; the test suite uses integer milliseconds (ms precision,
 section 1). Standard library only.
@@ -82,7 +79,7 @@ INT64_MIN, INT64_MAX = -(2**63), 2**63 - 1
 
 
 def checked_int64(op: str, x: int, y=None) -> int:
-    """5.6 / 10 (SPEC rev 6, owner 2026-11-06): 64-bit arithmetic as the engine does it, for ints, durations (ms)
+    """SPEC 5.6, SEMANTICS 10: 64-bit arithmetic as the engine does it, for ints, durations (ms)
     and timestamps (ms) alike. A result outside [-2^63, 2^63 - 1] is an ExpressionError, as division by zero is;
     integer division truncates toward zero and % keeps the dividend's sign (as Go does)."""
     if op == "neg":
@@ -123,7 +120,7 @@ def not_(v: bool) -> bool:
 
 
 def check_absence_nullable(nullable_attrs, attrs_compared_in_absence_predicate) -> bool:
-    """1.1 / 11.12 (RT-14): any comparison over a schema-nullable attribute inside a
+    """1.1 / 11.12: any comparison over a schema-nullable attribute inside a
     `not ...` step's predicate is a deploy error unless wrapped in explicit null
     handling — inside an absence the failure direction inverts (a null-rejected
     approval is a FALSE detection). The message names the offending attribute(s)
@@ -156,7 +153,7 @@ def _strip_invisibles(text: str) -> Tuple[str, bool]:
 
 
 def simple_fold(text: str) -> str:
-    """5.1 stage 3 (RT-12): Unicode SIMPLE, locale-independent (ordinal) fold —
+    """5.1 stage 3: Unicode SIMPLE, locale-independent (ordinal) fold —
     as in Go's strings.EqualFold; ss stays distinct from ß (the full fold is
     explicitly not used). Implemented per character: a char whose str.casefold()
     expands to more than one char falls back to str.lower() of itself."""
@@ -172,7 +169,7 @@ def normalize(text: str, casefold: bool = False, raw: bool = False) -> Tuple[str
 
     1. Strip-and-flag invisibles (Cf / Cc-except-TAB-LF-CR / Co / Cn).
     2. NFC (unicodedata).
-    3. SIMPLE case fold when the operator instance is case-insensitive (RT-12).
+    3. SIMPLE case fold when the operator instance is case-insensitive.
     raw=True skips every stage (5.1 explicit opt-in). The Unicode tables behind
     stages 1-3 are those of the running Python build — the spec pins them per
     engine release (5.1)."""
@@ -186,7 +183,7 @@ def normalize(text: str, casefold: bool = False, raw: bool = False) -> Tuple[str
 
 
 def ingest_flags(event: dict) -> dict:
-    """5.1 (RT-13): event metadata computed ONCE at ingestion, over ALL string
+    """5.1: event metadata computed ONCE at ingestion, over ALL string
     attributes of the event, before any rule evaluates — so filters stay pure (3)
     and the flag reads the same in any filter position."""
     flagged = False
@@ -198,7 +195,7 @@ def ingest_flags(event: dict) -> dict:
 
 
 def _is_token_char(ch: str) -> bool:
-    """5.2 (RT-22): alphanumeric = Unicode general categories L* and Nd EXACTLY —
+    """5.2: alphanumeric = Unicode general categories L* and Nd EXACTLY —
     `_` (Pc) and other-number characters like `²` (No) are breakers."""
     cat = unicodedata.category(ch)
     return cat.startswith("L") or cat == "Nd"
@@ -206,7 +203,7 @@ def _is_token_char(ch: str) -> bool:
 
 def tokens(text: str) -> List[str]:
     """5.2 term tokenization: maximal alphanumeric sequences (post-normalization),
-    alphanumeric per _is_token_char (RT-22)."""
+    alphanumeric per _is_token_char."""
     out: List[str] = []
     cur: List[str] = []
     for ch in text:
@@ -330,33 +327,31 @@ class _Partial:
     pos_idx: int         # next positive step to match; == len(positives) -> pending
     seq: int             # spawn sequence (6.5 tie-break of last resort)
     first_ord: tuple = ()     # 2.2 order (ts, stream id, seq) of the first event
-    last_pos_ord: tuple = ()  # 2.2 order of the last captured event (6.5 skip, D8)
+    last_pos_ord: tuple = ()  # 2.2 order of the last captured event (6.5 skip)
 
 
 class _PatternEngine:
     """Core matcher (6.4/6.5): fed buffered events + externally supplied watermarks
     by a driver (run_pattern / run_pattern_multi / run_pattern_punctuated).
 
-    Owner decisions 2026-11-04 (S3.1-1, sprint-plan §5): an advance WALKS FORWARD IN
-    EVENT TIME (D1) — everything at an instant before anything later; within an
-    instant, released events, then inclusive timers due then (completions), then
-    strict deadlines (the TTL purge, the `within` discard). Keys are walked in birth
-    order (D2-2). Skip-past-last compares in 2.2 order (D8).
+    An advance WALKS FORWARD IN EVENT TIME (6.4) — everything at an instant before
+    anything later; within an instant, released events, then inclusive timers due then
+    (completions), then strict deadlines (the TTL purge, the `within` discard). Keys
+    are walked in birth order. Skip-past-last compares in 2.2 order.
 
-    Owner 2026-11-05 (S3.2a-1, D1): an instant is finalized only once the watermark is
-    PAST it — its events are released, and its timers of every kind fire, only when
-    wm > t; at wm = +inf (end of input) every instant. A watermark W promises only that
-    nothing before W will still arrive, so an event at exactly W may still come; it is
-    admitted (not late) and processed before that instant's timers. S3.1-1's D7 seal is
-    retired.
+    An instant is finalized only once the watermark is PAST it — its events are
+    released, and its timers of every kind fire, only when wm > t; at wm = +inf (end
+    of input) every instant. A watermark W promises only that nothing before W will
+    still arrive, so an event at exactly W may still come; it is admitted (not late)
+    and processed before that instant's timers: reaching an instant never seals it.
 
     Absence steps are CONSTRAINTS active from the match start over their whole
-    window (6.4, RT-03), not positional steps. A match completes when all positive
-    steps have matched AND every absence window elapsed un-defeated (wm > each
-    deadline); match_end = max(last positive event ts, all absence deadlines)
-    (RT-18). At each watermark advance: (1) buffered events < wm released in 2.2
-    order, (2) due completions fired, (3) overrun partials discarded — completions
-    before discards (RT-10)."""
+    window (6.4), not positional steps. A match completes when all positive steps
+    have matched AND every absence window elapsed un-defeated (wm > each deadline);
+    match_end = max(last positive event ts, all absence deadlines). At each
+    watermark advance: (1) buffered events < wm released in 2.2 order, (2) due
+    completions fired, (3) overrun partials discarded — completions before
+    discards."""
 
     def __init__(self, spec: PatternSpec):
         if spec.within is None:
@@ -389,20 +384,20 @@ class _PatternEngine:
         m["chain"] = [p.caps[s.name] for s in self.pos]   # 6.6
         self.matches.append(m)
         if self.spec.skip_past_last:
-            # 6.5 skip-past-last (RT-04): discard EVERY partial whose first event is
+            # 6.5 skip-past-last: discard EVERY partial whose first event is
             # at or before the completed match's last event, captured or not — in 2.2
             # order, so a partial begun after that event at the same instant survives
-            # however the match completed (owner 2026-11-04, D8).
+            # however the match completed.
             self.partials[k] = [q for q in self.partials.get(k, [])
                                 if q.first_ord > p.last_pos_ord]
         if not self.spec.for_each:    # 6.5: unmarked = at most once per key INSTANCE
             self.done.add(k)
 
-    # -- the walk: timers in event-time order (6.4 / 9; owner D1) -----------------
+    # -- the walk: timers in event-time order (6.4 / 9) ---------------------------
 
     def _next_timer(self, upto: float):
         """The earliest pending timer item strictly before `upto` (every item when `upto`
-        is +inf, the end of input; owner 2026-11-05, D1): (time, phase, key order, kind,
+        is +inf, the end of input): (time, phase, key order, kind,
         first_ord, seq, action). Every kind fires once wm is past its time — the pending
         completion once wm > its due, the TTL purge once wm > t_last + ttl, the within
         discard once wm > t_first + within. Phase orders one instant only: 0 = inclusive
@@ -436,7 +431,7 @@ class _PatternEngine:
             elif what == "discard":
                 self.partials[k].remove(p)    # 6.3: overrun, at its instant
             else:
-                # 9 (RT-07 context): purge destroys ALL per-key state — partials,
+                # 9: purge destroys ALL per-key state — partials,
                 # pending completions, at-most-once marks; a returning key starts a
                 # fresh instance.
                 self.partials.pop(k, None)
@@ -450,7 +445,7 @@ class _PatternEngine:
         k = spec.key(ev)
         self.last_act[k] = ev["ts"]     # 9: activity = any event routed to this key
         ps = self.partials.setdefault(k, [])
-        # 6.4 (RT-03): continuous absence monitoring from the match start — a
+        # 6.4: continuous absence monitoring from the match start — a
         # qualifying negated-step event with t <= t_first + D, processed after the
         # anchor (2.2 order; inclusive end), defeats the partial at this moment,
         # whether or not later positive steps have matched (pending included).
@@ -476,10 +471,10 @@ class _PatternEngine:
                     # 6.4 completion: every absence deadline strictly before this
                     # event has already elapsed un-defeated (any defeater would have
                     # been processed first, 2.2) -> complete now, with match_end =
-                    # max(this event, deadlines) (RT-18). A deadline at or after
-                    # this instant leaves the match pending until wm > it (D1 of
-                    # 2026-11-05) — so a tied-at-the-deadline defeater, released
-                    # before that instant's timers, still wins.
+                    # max(this event, deadlines). A deadline at or after this
+                    # instant leaves the match pending until wm > it — so a
+                    # tied-at-the-deadline defeater, released before that instant's
+                    # timers, still wins.
                     if all(d < ev["ts"] for d in self._deadlines(p)):
                         ps.remove(p)
                         completed.append(p)
@@ -507,12 +502,11 @@ class _PatternEngine:
     # -- watermark advance (6.4 normative ordering) ------------------------------
 
     def drain(self, wm: float):
-        """Walk forward in event time up to wm (owner 2026-11-04, D1), finalizing only
-        the instants wm is past (owner 2026-11-05, D1): for each instant t < wm holding
-        buffered events, first every timer item strictly before t, then its events in
-        2.2 order; then every timer item before wm. At wm = +inf every instant goes.
-        Completions come before discards at one instant (RT-10), and a pending
-        completion is never discarded."""
+        """Walk forward in event time up to wm, finalizing only the instants wm is
+        past: for each instant t < wm holding buffered events, first every timer item
+        strictly before t, then its events in 2.2 order; then every timer item before
+        wm. At wm = +inf every instant goes. Completions come before discards at one
+        instant, and a pending completion is never discarded."""
         self.wm = max(self.wm, wm)          # clamped monotonic
         wm = self.wm
         self.buffer.sort(key=lambda b: (b[0], b[1]))
@@ -530,7 +524,7 @@ def run_pattern(spec: PatternSpec, stream: List[dict], eos: bool = True):
     'type', 'ts', attrs) — wm = max(event_time seen) - d (2.1).
 
     Events are buffered and released in event-time order once the watermark is past
-    them (2.2; owner 2026-11-05, D1); an arrival with t < wm is late -> dropped +
+    them (2.2); an arrival with t < wm is late -> dropped +
     counted (6.5) — one at t = wm is admitted, its instant not yet finalized.
     Returns (matches, late_indices); a match carries the captures plus 'key',
     'match_start', 'match_end' and the evidence 'chain' (6.6). eos=False suppresses
@@ -553,24 +547,24 @@ def run_pattern(spec: PatternSpec, stream: List[dict], eos: bool = True):
 def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
                       mode: str = "playback", eos: bool = True,
                       idle_after: Optional[Dict[str, float]] = None, start: float = 0):
-    """2.1 multi-stream construct (RT-01): wm_construct = max(previous,
+    """2.1 multi-stream construct: wm_construct = max(previous,
     min(per-input wms)) — clamped monotonic, never retreats even when an idle
     stream resumes behind it.
 
     arrivals: the merged log in arrival order — (stream_name, event) pairs; an event
     may carry "arrival" (its intake stamp; default its ts). In live mode an entry
-    ("tick", now) is a wall tick from the intake (owner 2026-11-04, D3/D5): a stream
+    ("tick", now) is a wall tick from the intake: a stream
     whose `idle after D` (idle_after) has elapsed since its last arrival is QUIET, and
     its floor moves to its own last event time plus the wall time since that event
     arrived, minus d — monotone; a stream with no event yet uses start for both.
     delays: {stream_name: d} for every DECLARED input stream (declaration order =
     2.2 stream id). spec.wm_delay is unused here.
 
-    Admission vs contribution (2.1, pinned 2026-10-31): a stream's ADMISSION
+    Admission vs contribution (2.1): a stream's ADMISSION
     watermark is max(own event times) - d in BOTH modes, so playback admits exactly
     what live admits. The virtual clock (playback) or idle markers (live) only
     raise a stream's CONTRIBUTION to the construct-level min — so a quiet or EMPTY
-    stream never stalls the min (RT-01) while never tightening admission on an
+    stream never stalls the min while never tightening admission on an
     active stream.
 
     Lateness: an event behind its own stream's ADMISSION wm at arrival is
@@ -586,9 +580,9 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
     stream_max = {n: -math.inf for n in names}
     stream_seq = {n: 0 for n in names}
     quiet_after = dict(idle_after or {})
-    last_ts = {n: start for n in names}         # D5: a stream's own last event time
+    last_ts = {n: start for n in names}         # a stream's own last event time
     last_arrival = {n: start for n in names}    # ... and when it arrived (wall)
-    floor = {n: -math.inf for n in names}       # D5: the quiet floor (live), monotone
+    floor = {n: -math.inf for n in names}       # the quiet floor (live), monotone
     virtual_now = -math.inf
     wm_c = -math.inf
     stream_late: List[int] = []
@@ -618,9 +612,9 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
             continue
         if mode == "playback":                 # virtual clock raises CONTRIBUTIONS only
             wm_c = max(wm_c, min(max(stream_wm[n], virtual_now - delays[n]) for n in names))
-        else:                                  # live: contributions rise only (D3, D5)
+        else:                                  # live: the quiet floor raises contributions only
             wm_c = max(wm_c, min(max(stream_wm[n], floor[n]) for n in names))
-        if ev["ts"] < wm_c:   # 2.1 construct-late, counted (D1: t = wm_c is not finalized)
+        if ev["ts"] < wm_c:   # 2.1 construct-late, counted (t = wm_c is admitted: not finalized yet)
             construct_late.append(i)
             continue
         stream_seq[name] += 1
@@ -632,7 +626,7 @@ def run_pattern_multi(spec: PatternSpec, arrivals, delays: Dict[str, float],
 
 
 def run_pattern_punctuated(spec: PatternSpec, items, eos: bool = True):
-    """2.1 derived-stream consumption (RT-09): `items` is an upstream construct's
+    """2.1 derived-stream consumption: `items` is an upstream construct's
     punctuated output in emission order — ("ev", event) and ("wm", W) entries.
     Lateness is judged against the PROPAGATED watermark (the last "wm" seen), never
     re-derived from event timestamps; a conforming upstream forwards W only after
@@ -664,11 +658,11 @@ def cron_window(boundaries, stream, wm_delay: float = 0.0, allowed_lateness: flo
     instants — cron parsing, tz and DST evaluation happen upstream; this takes the
     sorted fire-times as input. A bucket fires on close: wm >= b_{i+1} +
     allowed_lateness — ONE fire per bucket, delayed by the allowance; no early
-    fire, no re-fire (append). Admission is SPEC 6.1's (spec rev 3): an event
+    fire, no re-fire (append). Admission is SPEC 6.1's: an event
     behind the stream's watermark (t < wm) is late -> dropped + counted, even if
     its bucket is still open; so is an arrival into an already-closed bucket.
-    `allowed_lateness` is kept for Phase 2: rev 3 removes `late events allow`, so
-    v0.1 always passes 0. Returns (fired, late_indices); fired rows are
+    `allowed_lateness` is kept for Phase 2: SPEC v0.1 has no `late events allow`
+    (SPEC 6.3), so v0.1 always passes 0. Returns (fired, late_indices); fired rows are
     (key, start, end, [events])."""
     fired, late = [], []
     state: Dict[tuple, list] = {}    # (key, start) -> [end, events]
@@ -706,7 +700,7 @@ def delay_window(D, stream, wm_delay: float = 0.0, eos: bool = True):
     relative to each other); it is late only if its due time had already passed the
     watermark on arrival. Returns (emitted, late_indices); emitted rows are
     (event, out_ts). For the derived-stream (punctuated) form see
-    delay_punctuated (2.1, RT-09)."""
+    delay_punctuated (2.1)."""
     emitted, late = [], []
     held: List[tuple] = []   # (due, arrival_seq, event)
     max_ts = -math.inf
@@ -731,7 +725,7 @@ def delay_window(D, stream, wm_delay: float = 0.0, eos: bool = True):
 
 
 def delay_punctuated(D, stream, wm_delay: float = 0.0, eos: bool = True):
-    """2.1/7 delay(D) as a derived-stream PRODUCER (RT-09): at each input watermark
+    """2.1/7 delay(D) as a derived-stream PRODUCER: at each input watermark
     advance to W it first emits every held event due in (W_prev, W] — re-timed to
     t + D — and only THEN forwards the watermark punctuation W. Downstream
     therefore sees each released event while its propagated wm is still W_prev <
@@ -775,10 +769,10 @@ def sort_window(N: int, attr: str, direction: str, stream, wm_delay: float = 0.0
     Fires on each change as a changelog: ('+', event) insert then, on overflow,
     ('-', extreme) evict (7 example: 5, 7, 6 -> +5 +7 +6 -5). Ties on attr evict
     the LATEST row in 2.2 order, so a tied newcomer is itself evicted -> NO change
-    rows (no churn on equal values, RT-17). Events are released in event-time order
+    rows (no churn on equal values). Events are released in event-time order
     behind the watermark; an arrival with t < wm is dropped (late).
 
-    ttl (9, RT-06): a key idle past it is purged; being a changelog window, it
+    ttl (9): a key idle past it is purged; being a changelog window, it
     FIRST emits retractions for its live rows (in 2.2 order), then drops all state
     — downstream state is never silently corrupted.
     Returns (changelog, late_indices); changelog rows are (key, op, event)."""
@@ -801,7 +795,7 @@ def sort_window(N: int, attr: str, direction: str, stream, wm_delay: float = 0.0
         if len(rs) > N:   # overflow evicts the extreme for the direction
             ext_val = (min if direction == "desc" else max)(e[2][attr] for e in rs)
             tied = [e for e in rs if e[2][attr] == ext_val]
-            evict = max(tied, key=lambda e: (e[0], e[1]))  # LATEST in 2.2 order (RT-17)
+            evict = max(tied, key=lambda e: (e[0], e[1]))  # LATEST in 2.2 order
             rs.remove(evict)
             if evict is entry:
                 return    # the newcomer itself evicted (tied or extreme): no change rows
@@ -816,7 +810,7 @@ def sort_window(N: int, attr: str, direction: str, stream, wm_delay: float = 0.0
         for k in sorted(last_act, key=str):
             if wm > last_act[k] + ttl:
                 for (_, _, e) in sorted(rows.get(k, []), key=lambda r: (r[0], r[1])):
-                    out.append((k, "-", e))   # 9 (RT-06): retract live rows, 2.2 order
+                    out.append((k, "-", e))   # 9: retract live rows, 2.2 order
                 rows.pop(k, None)
                 del last_act[k]
 
@@ -841,7 +835,7 @@ def batch_window(stream, batch_attr: str = "batch"):
     source punctuations (id change in arrival order, or end of stream — recorded in
     the replay log, 10). Emits ONE group event per batch id carrying the collected
     events, stamped with the group's MAX event time; an already-fired batch id is
-    DEDUPLICATED — redelivery emits nothing (RT-21). Arrival-structured: no
+    DEDUPLICATED — redelivery emits nothing. Arrival-structured: no
     event-time lateness applies.
     Returns (groups, deduped_indices); groups are dicts {'batch', 'ts', 'events'}."""
     groups: List[dict] = []
@@ -881,7 +875,7 @@ def rate_limit_first_every(outputs, D, key=lambda o: o.get("key"), ts=lambda o: 
     included, so two matches at the same instant yield one alert (inclusive end,
     consistent with 6.3). The first output after the interval emits and re-anchors
     at its own timestamp. On an UNPARTITIONED query the anchor is one global
-    timestamp per rule — key None (8, RT-16): the default key extractor yields None
+    timestamp per rule — key None (8): the default key extractor yields None
     for key-less outputs, which is exactly that anchor. The anchor is per-key state:
     it lives and dies with the partition instance (9), and the 11.3 check requires
     TTL >= D, so a purge can never shorten a suppression interval.
@@ -923,7 +917,7 @@ def cron_extent(boundaries, horizon=None) -> float:
 
 def check_partition_ttl(ttl, pattern_bounds=(), rate_limit_intervals=(),
                         window_extents=()) -> bool:
-    """9 / 11.3 deploy-time check (RT-07): TTL must be >= every pattern bound
+    """9 / 11.3 deploy-time check: TTL must be >= every pattern bound
     (`within`/`for`), every rate-limit interval D, AND every window extent in the
     block — extent(delay) = D, extent(cron) = longest bucket via cron_extent;
     sort/batch are exempt (no time extent / punctuation-driven) and simply not
