@@ -254,7 +254,7 @@ func TestRegisterRefusesADescriptorBuildCannotCall(t *testing.T) {
 }
 
 // TestErrorsCarryThePosition: an error is placed at the innermost node that failed; an unknown name is structured
-// (S2.2b: the validator reports Line:Col and suggests the nearest name from Name and What).
+// (the validator reports Line:Col and suggests the nearest name from Name and What).
 func TestErrorsCarryThePosition(t *testing.T) {
 	at := func(e model.Expr, line, col int) model.Expr { e.Pos.Line, e.Pos.Col = line, col; return e } // inside the fence
 	cases := []struct {

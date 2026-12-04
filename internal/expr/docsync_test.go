@@ -12,7 +12,7 @@ import (
 	"github.com/vorsar/cep/internal/expr"
 )
 
-// docsync (c) (ADR-0015 §2.2; S2.2a): SPEC Appendix F's function table and the registry name the same callables
+// docsync (c) (ADR-0015 §2.2): SPEC Appendix F's function table and the registry name the same callables
 // with the same kinds, so neither can drift from the other. appendixF reads the table; drift compares.
 
 var functionRow = regexp.MustCompile("(?m)^\\| `([^`]+)`(?: / `([^`]+)`)? \\| (scalar|aggregate|pattern-only) \\|")
@@ -82,7 +82,7 @@ func TestDocsyncAppendixF(t *testing.T) {
 	}
 }
 
-// TestDocsyncSeesPlantedDrift is exit line 5 of S2.2a for (c): each kind of drift, planted in a fixture, is named.
+// TestDocsyncSeesPlantedDrift: each kind of drift, planted in a fixture, is named.
 func TestDocsyncSeesPlantedDrift(t *testing.T) {
 	const fixture = "## Appendix F. Functions\n\n| Function | Kind | Notes |\n|---|---|---|\n" +
 		"| `abs(x)` | scalar | |\n| `cast(x, t)` | scalar | |\n| `chain(a, b…)` | pattern-only | |\n" +

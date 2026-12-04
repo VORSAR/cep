@@ -1,11 +1,8 @@
 package expr_test
 
-// S3.2c's fix round (owner, 2026-11-07, S3.2c's review and break-it, decision 1; docs/sprints/decisions.md):
-//
-//	"The spec lists exactly the arithmetic the engine does, and `timestamp − timestamp → duration` is built now …
-//	new in rev 6, checked for overflow like every other 64-bit operation."
-//
-// Red before the fix: `timestamp - timestamp` was E-TYPE-001 at Build. Prefix: td.
+// timestamp - timestamp is a duration (SPEC §5.10): Build types it as a duration and Eval returns the difference in
+// ms; it is checked for overflow like every other 64-bit operation, so an overflowing difference is an expression
+// error. Helpers here are prefixed td.
 
 import (
 	"errors"

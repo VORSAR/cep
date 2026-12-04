@@ -1,20 +1,15 @@
 package expr_test
 
-// S3.2c's exits 3 and 4 for internal/expr (the sprint card in docs/sprints/sprint-plan.md), written by QA before the
-// build, red against today's wrapping arithmetic. The owner's decisions (docs/sprints/decisions.md, 2026-11-06):
-//
-//	"Integer overflow is an expression error for that rule (known issue S3.2b-1-1): as division by zero is, the
-//	event is dropped for that rule only and counted; other rules see it. No rule acts on a wrong number."
-//
-//	"The overflow rule covers every 64-bit operation: ints, durations and timestamps alike — `+`, `-`, `*`, `/` (the
-//	smallest int divided by −1) and unary `-` on ints, `abs`, duration ± duration, duration × int, int × duration,
-//	duration / int, unary `-` on a duration, timestamp ± duration. An overflow is an expression error for that rule,
-//	counted."
+// Integer overflow is an expression error for that rule, as division by zero is: the event is dropped for that rule
+// only and counted; other rules see it; no rule acts on a wrong number. The rule covers every 64-bit operation:
+// ints, durations and timestamps alike — `+`, `-`, `*`, `/` (the smallest int divided by −1) and unary `-` on ints,
+// `abs`, duration ± duration, duration × int, int × duration, duration / int, unary `-` on a duration, timestamp ±
+// duration.
 //
 // An expression error is what Eval returns for a division by zero (SEMANTICS §10): a *expr.RuntimeError and a null
 // value of the node's type. Each overflow row overflows by exactly one step; each in-range row sits right at the
-// boundary and must still compute exactly (exit 4: "no result that fits changes"). The operands come from the row,
-// as an event's attributes do at runtime; a few rows repeat with literal operands. Prefix: ov.
+// boundary and must still compute exactly: no result that fits changes. The operands come from the row, as an
+// event's attributes do at runtime; a few rows repeat with literal operands. Helpers here are prefixed ov.
 
 import (
 	"errors"

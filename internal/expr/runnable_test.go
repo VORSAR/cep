@@ -11,7 +11,7 @@ import (
 
 // TestBuildRunnable: BuildRunnable refuses, with a *NotRunnableError naming the construct, an expression that holds
 // a node this release cannot evaluate — a text operator, count(), chain() — wherever it sits in the tree;
-// it builds everything else exactly as Build does (S3.2b-1 design v2 §1, review F1).
+// it builds everything else exactly as Build does.
 func TestBuildRunnable(t *testing.T) {
 	textOp := text("has_ci", a("s"), model.TextOperand{Strings: []string{"x"}})
 	refused := []struct {

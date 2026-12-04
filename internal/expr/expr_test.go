@@ -205,7 +205,7 @@ func wantCode(t *testing.T, node model.Expr, code string) {
 	}
 }
 
-// ---- SPEC §5.10: one case per typing rule (card exit line 2) ----
+// ---- SPEC §5.10: one case per typing rule ----
 
 func TestTypingRules(t *testing.T) {
 	cases := []struct {
@@ -239,7 +239,7 @@ func TestTypingRules(t *testing.T) {
 		{"duration * int", ar("*", a("d"), lit(2)), "", event.TDuration},
 		{"int * duration", ar("*", lit(2), a("d")), "", event.TDuration},
 		{"duration * float is not defined", ar("*", a("d"), a("f")), "E-TYPE-001", 0},
-		{"duration / duration is not defined", ar("/", a("d"), dur(1)), "E-TYPE-001", 0}, // SPEC §5.10 (S1.1c-3, DQ-L7)
+		{"duration / duration is not defined", ar("/", a("d"), dur(1)), "E-TYPE-001", 0}, // SPEC §5.10
 		{"string + string is not defined", ar("+", a("s"), a("s")), "E-TYPE-001", 0},
 		{"unary minus on a string", neg(a("s")), "E-TYPE-001", 0},
 		{"unary minus on a duration", neg(a("d")), "", event.TDuration},
@@ -286,7 +286,7 @@ func TestTypingRules(t *testing.T) {
 	}
 }
 
-// ---- Appendix F: every function, expected values worked out by hand (card exit line 3) ----
+// ---- Appendix F: every function, expected values worked out by hand ----
 
 func TestFunctionsPerAppendixF(t *testing.T) {
 	f := func(x float64) model.Expr { return lit(x) }
@@ -386,7 +386,7 @@ func TestArithmetic(t *testing.T) {
 	}
 }
 
-// TestNullStrict ports the semantics harness's check 1.1, its scalar assertions and (S3.1-2) its `in` one:
+// TestNullStrict ports the semantics harness's check 1.1, its scalar assertions and its `in` one:
 // membership is null-strict and atomic, so `x in T` and `x not in T` are both false for a null x (SPEC §5.6).
 func TestNullStrict(t *testing.T) {
 	cases := []struct {
@@ -424,7 +424,7 @@ func TestNullStrict(t *testing.T) {
 }
 
 // TestAllocgateScalarEval is ADR-0010 §1's gate for this package: evaluating a scalar expression allocates
-// nothing. cast to string is the listed exclusion (card exit line 4).
+// nothing. cast to string is the listed exclusion.
 func TestAllocgateScalarEval(t *testing.T) {
 	node := and(
 		cmp(">", ar("+", ar("*", a("n"), lit(2)), a("f")), lit(10)),
@@ -453,7 +453,7 @@ func TestAllocgateScalarEval(t *testing.T) {
 			t.Fatalf("%s allocated %v times per run", fn.Name, allocs)
 		}
 	}
-	// S3.1-2 (design note §2): membership reads the row's snapshot and allocates nothing, hit, miss or null.
+	// Membership reads the row's snapshot and allocates nothing, hit, miss or null.
 	t.Run("membership", func(t *testing.T) {
 		for _, c := range []struct {
 			node model.Expr

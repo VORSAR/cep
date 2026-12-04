@@ -12,7 +12,7 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-// ---- membership (design note §2; SEMANTICS §1.1, §4; SPEC §5.6) ----
+// ---- membership (SEMANTICS §1.1, §4; SPEC §5.6) ----
 
 // mScope: one event (slot 0) whose attributes are h, g (string), p (int), fl (float), hn (nullable string), bo (bool),
 // tm (timestamp), du (duration); and six single-key tables, one per key type, whose ids are their positions.
@@ -57,7 +57,7 @@ func (mScope) Table(name string) (int, event.Type, bool) {
 	return 0, event.TInvalid, false
 }
 
-// pinned is a row pinned to its snapshots, as the runtime's row is (design note §2, owner D1). onValue, when set,
+// pinned is a row pinned to its snapshots, as the runtime's row is. onValue, when set,
 // runs inside every Value call: the test's way to write a table in the middle of one evaluation.
 type pinned struct {
 	vals    []event.Value
@@ -176,7 +176,7 @@ func TestMembership(t *testing.T) {
 }
 
 // TestMembershipNilSnapshot: a row with no snapshot for the table is a wiring fault and a RuntimeError, never an
-// empty table (design note §2, review F17).
+// empty table.
 func TestMembershipNilSnapshot(t *testing.T) {
 	snaps := mSnapshots(t)
 	for name, r := range map[string]*pinned{
@@ -197,7 +197,7 @@ func TestMembershipNilSnapshot(t *testing.T) {
 	wantBool(t, mBuild(t, in(a("p"), "Ports", false)), r, true, "p in Ports beside a nil Hosts")
 }
 
-// TestMembershipOperandError: the operand's runtime error comes out as is (design note §2).
+// TestMembershipOperandError: the operand's runtime error comes out as is.
 func TestMembershipOperandError(t *testing.T) {
 	r := &pinned{vals: mValues(), tables: mSnapshots(t)}
 	bad := call("cast", lit("x"), lit("int")) // cast: "x" is not an int
@@ -211,8 +211,7 @@ func TestMembershipOperandError(t *testing.T) {
 	}
 }
 
-// TestMembershipSnapshot is exit line 4's proof (design note §2; SEMANTICS §4 as annotated by owner D1): a row
-// pinned to a Version keeps that Version's answers for `in` and `not in` while the table moves on: when the write
+// TestMembershipSnapshot: a row pinned to a Version keeps that Version's answers for `in` and `not in` while the table moves on: when the write
 // happens inside the row's own Value call in the middle of one evaluation, and when it happens between two
 // evaluations. Each write starts while the pinned Version is the table's current one, so a table that changed its
 // current Version in place would show it. A row pinned to the new CurrentVersion() reads the new state.
