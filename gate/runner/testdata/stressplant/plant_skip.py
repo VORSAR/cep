@@ -1,4 +1,4 @@
-"""Planted: a test that always skips, so stress.py --timing must name it skipped, not failing (W2A-6)."""
+"""Planted: a test that always skips, so stress.py --timing must name it skipped, not failing."""
 
 import unittest
 
