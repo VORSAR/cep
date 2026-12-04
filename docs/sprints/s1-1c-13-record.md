@@ -1,0 +1,77 @@
+# S1.1c-13 — sprint record
+
+**Sprint:** S1.1c-13 — the tests' level, home and name · **Routine:** full, no semantics panel ([decisions](decisions.md#owner-decisions-2026-12-04--s11c-13s-plan-check), 1) · **Size:** ≈ 26 SP as sized against the 2-week cap · **Branch:** `s1-1c-13/integration` (PR #82)
+**What to build and how each item is proven:** [the plan check §12](s1-1c-13-plan-check.md#12-the-card) · **How it runs:** [the plan check §1](s1-1c-13-plan-check.md#1-routine-shape-waves) · **Process:** [00-sprint-model.md](00-sprint-model.md)
+
+*This record holds the plan check, the owner's decisions at the gates, every proof as it is made, the done-done checklist and the retro. Status stays in code and git.*
+
+---
+
+## Plan check (step 0)
+
+The full plan is [s1-1c-13-plan-check.md](s1-1c-13-plan-check.md) (v2), drafted read-only from `main` @ 6072b817.
+- **Blind reviews of v1** ([architecture](../reviews/s1-1c-13-plan-check-architecture.md): 2 blockers, 8 should-fix, 5 later; [QA](../reviews/s1-1c-13-plan-check-qa.md): 1 blocker, 13 should-fix, 3 later). The three blockers: merges and removals had no proof, though [2026-11-20's decision 4](decisions.md#owner-decisions-2026-11-20--s11c-7s-plan-check) requires one; the move proof compared only the moved code, so a move could drop goleak, a stress row or a helper's meaning; a split empties a coarse stress id in `gate/timing.json` silently. Every finding is dispositioned in v2's §10.
+- **What the plan did not know at first** (§0): almost no end-to-end scenarios exist (one whole file and parts of four); the import law forbids most of the moves v1 planned (`conformance` is public-only, runtime's tests import no other internal package, G6-31's test lives in playback by that law); 27 Python test modules import another test module; S1.1c-12's rate puts the Go renames past 100 commits in one pull request.
+- **The measurement behind §0:** six read-only agents against a GitNexus index of the sprint tree, one JSON line per test file or finding (531 test files, 4,803 tests; 701 finding rows; 16,132 references outside the tests); the coordinator re-checked the strongest claims by hand and by a run (`io/inmemory` 97.1 % → 88.2 % without its five app-driven tests), and both reviewers re-derived the counts. The JSON lines seed the classification table's first columns.
+
+## Decisions at the gates
+
+**The plan check — the owner, 2026-12-04** ([decisions](decisions.md#owner-decisions-2026-12-04--s11c-13s-plan-check); twelve answers, ten as recommended): the full loop without the semantics panel; one sprint in four pull requests; semantics and document checks that need internal packages stay there; `io/inmemory`'s app-driven tests and the two replay tests stay as unit tests; **all 169 G7 comment findings in tests fixed here (≠ R)**; names with sprint ids as data renamed; **the coordinator re-anchors `gate/nets.json` (≠ R)**; runtime's tests may import parser, validate and plan; G6-31 closed; copies across packages stay; the scenario package gets the root's checks.
+
+**Outside the sprint, the same day:** the 15 `golangci-lint` entries of `tools/allowlists/vulns.json` (expiry 2026-12-14) are not renewed now; upstream's latest release is still v2.15.0.
+
+**At G0 — 2026-12-04:** the marker commit 579511a3; main's CI on #81's merge 6072b817 is the owner's to report.
+
+## How it runs
+
+As [the plan check §1](s1-1c-13-plan-check.md#1-routine-shape-waves): W0 (the table, its commit plan and the design note; G1) → W1 (TG, TP, TS) and its break-it → PR 1 (#82) → the dry run → W2 (six lanes) and W2s → PR 2, PR 3 → S4, W3 (five lanes) and W3s → PR 4. Up to six agents at once.
+
+## Measured results
+
+*(filled as the waves land: each acceptance line's proof, as a number)*
+
+## Test material
+
+*(filled in W0 and W1: the table, the maps, the planted cases)*
+
+## Scope changes
+
+None.
+
+## Findings
+
+The plan check's are in [its §10](s1-1c-13-plan-check.md#10-reviews-of-this-plan-check).
+
+| # | From | Severity | Finding | Disposition |
+|---|---|---|---|---|
+
+## Done-done
+
+```
+Sprint S1.1c-13 — the tests' level, home and name · routine: full, no panel · SP ≈ 26 · cap 2 weeks
+Entry (G0)   ☑ card complete and approved (the plan check §12; decisions 2026-12-04)
+             ☐ dependencies merged, main green (S1.1c-12 merged #66, #69, #73, close-out #74; main's CI the owner's report)
+             ☑ fits the cap, lanes ≤ 8 days (≈ 26 SP; four pull requests)
+             ☑ plan check reviewed (architect, QA) and answered by the owner
+             ☑ test material exists, or making it is an item (the table and the tools are W0/W1 items)
+             ☑ `gate/current-sprint` set, the first commit (579511a3)
+Design (G1)  ☐ architecture + the-fool findings resolved ☐ QA testability findings resolved
+             ☐ owner decisions recorded ☐ ADRs written for lasting decisions
+Build (G2)   ☐ every lane at T2 ☐ T3 combine-check exit 0
+             ☐ conformance cases for every construct shipped or changed
+             ☐ tests on the real code ☐ every breaker's red test committed
+Review (G3)  ☐ architecture review of the combined diff: no drift
+             ☐ QA break-it run ☐ every finding fixed, forwarded (owner consent for blockers) or rejected with reason
+Verify (G4)  ☐ T4 strict-gate / CI exit 0, run complete ☐ owner's check passed
+             ☐ every acceptance line met by its named proof
+Exit (G5)    ☐ four PRs (the owner's choice), ≤ 100 commits each, merged by the owner
+             ☐ main CI green on the merge commit
+             ☐ sprint record + five-line retro ☐ known issues ☐ sprint-plan §Status line
+             ☐ documents reconciled (plan + reasons only) ☐ memory updated
+             ☐ worktrees removed ☐ points and duration recorded
+             ☐ the row closed in gate/sprints.json as in the plan table (the T2 pin; S1.1c-1)
+```
+
+## Retro
+
+*(at G5)*

@@ -174,6 +174,7 @@
 | 2026-12-04 | [pushing commits and pull requests](#owner-decisions-2026-12-04--pushing-commits-and-pull-requests) |
 | 2026-12-04 | [sharing the machine's CPUs between rows](#owner-decisions-2026-12-04--sharing-the-machines-cpus-between-rows) |
 | 2026-12-04 | [the rest of the wall-time work](#owner-decisions-2026-12-04--the-rest-of-the-wall-time-work) |
+| 2026-12-04 | [S1.1c-13's plan check](#owner-decisions-2026-12-04--s11c-13s-plan-check) |
 
 ## The decisions
 
@@ -2082,3 +2083,34 @@ With the parity probe's reason fixed (#81, answer 9 of [the gate's wall time](#o
    - Rejected: building the row as planned (answers 16 and 18).
 3. **The green-case check goes to the [backlog](../product/backlog.md)** (as recommended). A driver without its green case can hide only a row that can never pass, and such a row is red on its first real run; a driver without its red case, which would hide a row that always passes, is already caught. The rule of a green case in every row's driver ([S1.1c-11's close-out](#owner-decisions-2026-11-29--s11c-11s-close-out), answer 2) stays, held by review.
    - Rejected: the check now, in a change of its own (answer 20).
+
+### Owner decisions, 2026-12-04 — S1.1c-13's plan check
+
+After [the plan check](s1-1c-13-plan-check.md) v1 and its blind reviews ([architecture](../reviews/s1-1c-13-plan-check-architecture.md), [QA](../reviews/s1-1c-13-plan-check-qa.md); three blockers between them — merges and removals with no proof, a move proof that compared only the moved code, and coarse stress ids a split empties silently; every finding dispositioned in v2's §10). Asked as multiple-choice questions, the recommendation first. Twelve answers; ten as recommended. Answers 1–12 are v2's Q1–Q8 and Q11–Q14, in order.
+
+1. **The full loop without the semantics panel** (as recommended).
+   - Rejected: with the panel; the lighter routine.
+2. **One sprint, four pull requests** (as recommended): the tools; the root, io, runtime and playback tests; the other Go tests; the Python tests. A pull request planned past 85 commits is cut again before its wave, and the owner is told.
+   - Rejected: three sprints, S1.1c-16 to S1.1c-18.
+3. **A semantics or document check that needs an internal package stays in that package,** in a file named for the clause or document it checks; only checks that need public packages alone go to `conformance/` (as recommended).
+   - Rejected: `conformance`'s tests importing internal packages; moving `errorcounts_test.go` alone.
+4. **`io/inmemory`'s five tests that drive a real app stay as its unit tests** (as recommended): their assertions check the source's and sink's contract.
+   - Rejected: moving them, with unit tests added first to keep the package over 90 %.
+5. **The two root tests that replay a recording stay in the root package as unit tests of the recording facade** (as recommended).
+   - Rejected: rewriting them as scenarios once a public replay exists.
+6. **All 169 comment findings in test files (G7) are fixed in this sprint** (not the recommendation, which fixed only those in files the sprint renames or moves).
+   - Rejected: only the files the sprint touches; none.
+7. **A test name that uses a sprint id as data is renamed for the behaviour,** the id kept in the body (as recommended).
+   - Rejected: an allow-list beside the naming row.
+8. **The coordinator re-anchors `gate/nets.json`** (not the recommendation, which repeated [S1.1c-12's narrow exception](#owner-decisions-2026-11-29--s11c-12s-plan-check), decision 5): the file keeps one owner. A lane's rename commit that stales a net is followed by the coordinator's re-anchor commit when the lane is combined, so `nets-anchors` is red on the commits between and every pushed head is green.
+   - Rejected: each lane editing the entries of its own packages.
+9. **Runtime's tests may import parser, validate and plan** (`tools/importcheck/rules.json`'s `test_imports`; ARCHITECTURE §3 annotated), so the three playback test files that test runtime move to it; runtime's tests still may not import playback (as recommended).
+   - Rejected: they stay in playback.
+10. **G6-31 is closed: `runtime.NewIngest` stays exported** (as recommended). Runtime's own code calls it (`internal/runtime/app.go:66`, `sync.go:38`, `:63`), and `TestIngestMatchesDriver` needs it from playback, where the import law keeps that test.
+    - Rejected: unexporting it, with the two tests that use it rewritten.
+11. **Test helpers copied across packages stay,** their G8 findings closed with the reason (Go shares test code across packages only through a production package); copies within one package are merged (as recommended).
+    - Rejected: a shared test-support package.
+12. **The scenario package gets the root's checks:** a goleak `TestMain`, a race row, and the nightly `race-stress-root` widened to run it (as recommended).
+    - Rejected: concurrency stories kept in the root package.
+
+Outside the sprint, the same day: **the 15 `golangci-lint` entries of `tools/allowlists/vulns.json`, which expire on 2026-12-14, are not renewed now** (the owner: "nope. lets stick to our sprint."). Upstream's latest release is still v2.15.0 (2026-10-16), built with go1.27.0. The `vulns` row (T4, nightly) turns red on that date unless a fixed release appears first; it comes back to the owner then.
