@@ -1,11 +1,11 @@
 package partition_test
 
-// Design s3-2a-2 v2 §1b (owner F10; review F1, F10, F11): a body's panic is recovered inside partition and resets
-// its key as a purge does; the walk continues; OnPurge's own panic still completes the purge; Rule.Pending counts the
-// pending timers of every resident key, TTL timers excepted. Helpers here are prefixed pn (this file's only).
+// A body's panic is recovered inside partition and resets its key as a purge does; the walk continues; OnPurge's own
+// panic still completes the purge; Rule.Pending counts the pending timers of every resident key, TTL timers excepted.
+// Helpers here are prefixed pn (this file's only).
 //
-// Times are ms from pnT0 = 0 (absolute values do not matter to a Rule). Owner D1 of S3.2a-1: a walk releases an event
-// when Ts < clock and fires a timer when due < clock.
+// Times are ms (absolute values do not matter to a Rule). A walk releases an event when Ts < clock and fires a timer
+// when due < clock.
 
 import (
 	"fmt"
@@ -85,7 +85,7 @@ func pnRule(t *testing.T, ttl int64, b *pnBody) *partition.Rule {
 	return r
 }
 
-// pnAdvance applies c and walks; a panic escaping Advance fails the test (today's code lets it escape: F1).
+// pnAdvance applies c and walks; a panic escaping Advance fails the test.
 func pnAdvance(t *testing.T, r *partition.Rule, c int64) {
 	t.Helper()
 	r.Apply(pnAdv(c))
@@ -112,7 +112,7 @@ func pnInstance(r *partition.Rule, key string) *partition.Instance {
 
 // TestBodyPanicResetsTheKey: ok1 @1 s, boom @2 s, ok2 @3 s, boom @4 s are offered (TTL 10 s; each release schedules
 // Completion at ts + 5 s, ref 1); boom's OnEvent schedules, records, then panics. Apply 3.5 s and Advance once:
-//   - the walk releases ok1@1, boom@2 (panics), ok2@3, all in this one Advance (F1: the walk continues);
+//   - the walk releases ok1@1, boom@2 (panics), ok2@3, all in this one Advance (the walk continues);
 //   - boom is reset as a purge resets it: CancelAll (its Completion @7 s and TTL @12 s are gone), Op nil,
 //     LastActivity −∞; its buffered boom@4 stays, so it stays resident;
 //   - Stats: Panics 1, Purged 0; CheckTimers holds.
@@ -167,7 +167,7 @@ func TestBodyPanicResetsTheKey(t *testing.T) {
 }
 
 // TestPanicInOnPurgeStillPurges: key a (TTL 5 s; no body timers) is released at 0 s (Apply 0.5 s), its TTL purge
-// due 5 s; Apply 6 s fires it; OnPurge panics. The purge still completes (design v2 §1b, review F10): a is reset and,
+// due 5 s; Apply 6 s fires it; OnPurge panics. The purge still completes: a is reset and,
 // holding nothing, freed — never left born without a TTL timer. Panics 1; CheckTimers holds. Then b @7 s is offered
 // and Apply 8 s releases it: the walk works after the panic. Purged is 1: the purge completed, and its OnPurge panic
 // counts in Panics as well.
@@ -200,7 +200,7 @@ func TestPanicInOnPurgeStillPurges(t *testing.T) {
 	}
 }
 
-// TestPendingExcludesTTL (design v2 §1b, F11, QA Q3): TTL 5 s; each release schedules Completion at ts + 2 s (ref 1)
+// TestPendingExcludesTTL: TTL 5 s; each release schedules Completion at ts + 2 s (ref 1)
 // and DelayDue at ts + 100 s (ref 2). Offer a@0, b@1 s.
 //   - Before any walk: nothing born, no timers: Pending 0.
 //   - Apply 0.5 s: releases a@0 → a: TTL @5 s, C @2 s, D @100 s → Pending 2 (TTL excepted).

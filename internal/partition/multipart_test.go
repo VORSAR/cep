@@ -8,14 +8,14 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// mpKey is a two-or-more-part key of strings and floats, as the router builds it (design s3-2b-2 §2.5).
+// mpKey is a two-or-more-part key of strings and floats, as the router builds it.
 func mpKey(first event.Value, rest ...event.Value) partition.Key {
 	return partition.Key{First: first, Rest: rest}
 }
 
 func mpFloat(f float64) event.Value { return event.Value{Kind: event.TFloat, F: f} }
 
-// TestMultiPartKeysAreOneInstancePerTuple (design s3-2b-2 §1.1, §2.6, MUST 4): two keys share an instance iff their
+// TestMultiPartKeysAreOneInstancePerTuple: two keys share an instance iff their
 // parts are equal position by position. (k, "a"+K, "c") and (k, "a", K+"c"), K the string kind's byte, are two keys —
 // the map key's strings are length-prefixed, so a part ending in a kind byte cannot pass for the next part's start —
 // and a float part compares as a single key does: -0.0 and +0.0 are one part.
@@ -45,7 +45,7 @@ func TestMultiPartKeysAreOneInstancePerTuple(t *testing.T) {
 	oaWant(t, b, "new k", "ev k @1", "new k", "ev k @2", "ev k @3", "new k", "ev k @4", "ev k @5")
 }
 
-// TestMultiPartOfferPanicsOnAMalformedKey (design s3-2b-2 §2.6): the router checks first, so Offer panics on a part
+// TestMultiPartOfferPanicsOnAMalformedKey: the router checks first, so Offer panics on a part
 // count other than the rule's, on a null part (as on a single null key) and on a part of a type other than the rule's.
 func TestMultiPartOfferPanicsOnAMalformedKey(t *testing.T) {
 	t.Parallel()
@@ -71,7 +71,7 @@ func TestMultiPartOfferPanicsOnAMalformedKey(t *testing.T) {
 	}
 }
 
-// TestOfferLeavesRestUntouched (design s3-2b-2 MUST 16; review C7): partition reads a key's Rest and never writes it —
+// TestOfferLeavesRestUntouched: partition reads a key's Rest and never writes it —
 // one event's Rest may be shared by several rules' offers on other shards; normalising a part is the router's.
 func TestOfferLeavesRestUntouched(t *testing.T) {
 	t.Parallel()

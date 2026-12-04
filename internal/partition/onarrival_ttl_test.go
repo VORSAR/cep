@@ -8,7 +8,7 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// TestOnArrivalOneTTLTimerPerKey re-runs S3.2a's exit 4 on the on-arrival path: one TTL timer per key, re-armed from
+// TestOnArrivalOneTTLTimerPerKey: on the on-arrival path, one TTL timer per key, re-armed from
 // the largest event time seen, never one per event — 1,000 events on one key, in and out of order, then 100 keys.
 func TestOnArrivalOneTTLTimerPerKey(t *testing.T) {
 	t.Parallel()

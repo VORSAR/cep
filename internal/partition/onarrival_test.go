@@ -1,12 +1,10 @@
 package partition_test
 
-// Design note docs/sprints/s3-2b-1-design.md v1, §3 and §7.2, §7.4 (owner Q1 of S3.2b): a rule with
-// Config.OnArrival sees each event at Offer — never buffered, never construct-late — with LastActivity =
-// max(LastActivity, Ts) and the key's one TTL timer re-armed at LastActivity + TTL; the TTL purge is on a walk
-// (D1: due < clock). One input stream only, no idleness: whether an on-arrival key purges on the rule clock or its
-// own stream's admission watermark (open for the owner) does not change these. A panic resets the key. The
-// rate-limit anchor is the body's OpState (the architecture review), so it is not asserted here. Times are ms; 10:00
-// is 0.
+// A rule with Config.OnArrival sees each event at Offer — never buffered, never construct-late — with LastActivity =
+// max(LastActivity, Ts) and the key's one TTL timer re-armed at LastActivity + TTL; the TTL purge is on a walk, once
+// the due is behind the clock (due < clock). One input stream only, no idleness: whether an on-arrival key purges on
+// the rule clock or on its stream's admission watermark does not change these. A panic resets the key. The
+// rate-limit anchor lives in the body's OpState, so it is not asserted here. Times are ms; 10:00 is 0.
 
 import (
 	"slices"
@@ -17,7 +15,7 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// oaState is a stateless OpState: no timers (a plain body's, design §2).
+// oaState is a stateless OpState: no timers (a plain body's).
 type oaState struct{}
 
 func (oaState) Walk(func(component, key string, state any)) {}
@@ -125,8 +123,8 @@ func TestOnArrivalLastActivityIsMax(t *testing.T) {
 	}
 }
 
-// TestOnArrivalPurgeAfterTTL: owner Q1 — the idle-key purge stays on a walk: a@0 with TTL 10 min is not purged at
-// 10 min (D1: due < clock), and is at 10 min + 1 ms; the freed key starts fresh on its return.
+// TestOnArrivalPurgeAfterTTL: the idle-key purge stays on a walk: a@0 with TTL 10 min is not purged at 10 min (due <
+// clock is false), and is at 10 min + 1 ms; the freed key starts fresh on its return.
 func TestOnArrivalPurgeAfterTTL(t *testing.T) {
 	t.Parallel()
 	b := &oaBody{}
@@ -144,9 +142,9 @@ func TestOnArrivalPurgeAfterTTL(t *testing.T) {
 	oaWant(t, b, "new a", "ev a @0", "purge a", "new a", "ev a @660000")
 }
 
-// TestOnArrivalPanicResetsKey: a body's panic at Offer resets its key (owner F10 of S3.2a-2): counted, and the
-// key's next event starts it fresh (a second birth), so no per-key state — a rate-limit anchor included, which
-// lives in the OpState (the architecture review's change to design §3) — survives the reset.
+// TestOnArrivalPanicResetsKey: a body's panic at Offer resets its key: counted, and the key's next event starts it
+// fresh (a second birth), so no per-key state — a rate-limit anchor included, which lives in the OpState — survives
+// the reset.
 func TestOnArrivalPanicResetsKey(t *testing.T) {
 	t.Parallel()
 	b := &oaBody{onEvent: func(in *partition.Instance, e event.Event) {

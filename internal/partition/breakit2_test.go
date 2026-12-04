@@ -1,7 +1,8 @@
 package partition_test
 
-// S3.2a-1 break-it (QA): attacks on partition.Rule under owner D1. A red test names its defect; a guard test
-// (TestBreakitGuard...) records an attack that held.
+// Rule's callbacks do not depend on how often it walks: per message, per chunk or once, a key, its events, its fires
+// and its purges are the same (ordinals aside). Edge cases of partition.Rule: -0.0 keys, allocation on a resident key
+// and an offer after the end of input.
 
 import (
 	"fmt"
@@ -135,17 +136,16 @@ func bkAdv(sid int, c int64) clock.WMAdvance {
 	return clock.WMAdvance{StreamID: sid, Contribution: c, Moved: true}
 }
 
-// TestBreakitNegZeroKeyFollowsWalkFrequency: -0.0 and +0.0 are one key (design §3), and "Instance.Key" is the first
-// event's key value. Whether a returning +0.0 event finds the purged -0.0 instance still resident depends on whether
-// a walk ran between the purge's due passing and the event's offer, so the Key a body (and a trace's "key") sees
-// depends on walk frequency. Design §1 / §10: walking per message or per chunk MUST give the same callbacks (B1: only
-// Ordinals may differ).
+// TestBreakitNegZeroKeyFollowsWalkFrequency: -0.0 and +0.0 are one key, stored as +0.0 whichever zero arrives first,
+// so the Key a body (and a trace's "key") sees is the same whether or not a walk ran between the purge's due passing
+// and the next event's offer. Walking per message or per chunk MUST give the same callbacks (only Ordinals may
+// differ).
 //
 // Timeline (TTL 10, one input): -0.0 at 0; the clock to 1 releases it (TTL due 10); an advance alone to 15 passes
 // the due; then +0.0 at 20; the clock to 21 releases it.
 //   - walking per message: the walk at 15 purges and frees the key; +0.0 makes a new instance, Key +0.0;
-//   - walking only at the last message: +0.0 is offered to the still-resident instance (Key -0.0), the walk purges it
-//     (it holds the buffered event, so it stays) and reborn, its Key is still -0.0.
+//   - walking only after the advances to 1 and 21: +0.0 is offered to the still-resident instance (Key +0.0), the
+//     walk purges it (it holds the buffered event, so it stays) and it is born again, its Key still +0.0.
 func TestBreakitNegZeroKeyFollowsWalkFrequency(t *testing.T) {
 	negZero := math.Copysign(0, -1)
 	msgs := []bkMsg{
@@ -224,8 +224,8 @@ func (q *bkQuiet) OnTimers(*partition.Instance, []clock.Timer, any) {}
 func (q *bkQuiet) OnDiscard(*partition.Instance, []uint64)          {}
 func (q *bkQuiet) OnPurge(*partition.Instance)                      {}
 
-// TestBreakitGuardResidentKeyAllocatesNothing: design §3 MUST: Offer + Advance on a resident, born key with a body
-// that allocates nothing allocates nothing (ADR-0010 §1), the TTL re-arm included, for a string and a float key.
+// TestBreakitGuardResidentKeyAllocatesNothing: Offer + Advance on a resident, born key with a body that allocates
+// nothing allocates nothing (ADR-0010 §1), the TTL re-arm included, for a string and a float key.
 func TestBreakitGuardResidentKeyAllocatesNothing(t *testing.T) {
 	for _, key := range []event.Value{bkStr("k"), bkFloat(math.Copysign(0, -1))} {
 		r, err := partition.NewRule(partition.Config{Inputs: []int{0, 1}, KeyTypes: []event.Type{key.Kind}, TTL: 1000, Body: &bkQuiet{}})

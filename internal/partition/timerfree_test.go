@@ -7,8 +7,8 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// TestTimerFreeRefusesATimer: a timer reaching a timer-free body is a fault, never dropped in silence (combined
-// review C9 of S3.2b-1): OnTimers panics, which partition counts as the body's panic and resets the key.
+// TestTimerFreeRefusesATimer: a timer reaching a timer-free body is a fault, never dropped in silence: TimerFree's
+// OnTimers panics, which partition recovers, counts as the body's panic and answers by resetting the key.
 func TestTimerFreeRefusesATimer(t *testing.T) {
 	t.Parallel()
 	defer func() {
