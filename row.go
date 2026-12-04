@@ -7,9 +7,9 @@ import (
 	cepio "github.com/vorsar/cep/io"
 )
 
-// row is the facade's RowWriter (design s3-3-1 §4): one per SendRow, Emit, Upsert row or Delete key. Its values
-// are fresh and handed to the engine, which keeps them (runtime.Send); nothing is pooled (cep may not import sync),
-// and a Set after fill returned panics (MUST 14).
+// row is the facade's RowWriter: one per SendRow, Emit, Upsert row or Delete key. Its values are fresh and handed
+// to the engine, which keeps them (runtime.Send); nothing is pooled (cep may not import sync), and a Set after fill
+// returned panics, so a writer kept past its fill cannot write into values the engine owns.
 type row struct {
 	attrs    []event.Attr  // the handle's, shared: never written
 	names    []string      // the handle's, shared
@@ -21,7 +21,7 @@ type row struct {
 	what     string
 }
 
-// Two allocations per row: the header and its values (design s3-3-1 MUST 13).
+// Two allocations per row: the header and its values.
 func newStreamRow(attrs []event.Attr, names []string, timeAttr int) *row {
 	return &row{attrs: attrs, names: names, timeAttr: timeAttr, values: make([]event.Value, len(attrs)),
 		what: "the stream's"}
@@ -32,10 +32,11 @@ func newTableRow(attrs []event.Attr, names []string, keyOnly []int) *row {
 		what: "the table's"}
 }
 
-// run arms the row, calls fill, disarms it and checks what fill left (design s3-3-1 §4.3, rows 5).
+// run arms the row, calls fill, disarms it and checks what fill left: fill's error, the first Set error, then the
+// attributes left unset.
 func (w *row) run(fill func(cepio.RowWriter) error) error {
 	w.armed = true
-	defer w.disarm() // a fill that panics leaves no armed writer behind (break-it L1)
+	defer w.disarm() // a fill that panics leaves no armed writer behind
 	err := fill(w)
 	w.disarm()
 	if err != nil {
@@ -69,7 +70,8 @@ func (w *row) run(fill func(cepio.RowWriter) error) error {
 	return nil
 }
 
-// put is every Set: the checks of design s3-3-1 §4.3 rows 1–4; the first error is kept for run.
+// put is every Set's check, in order: armed (else a panic), the index in range, the declared type, a key column for
+// a delete key, a null only where allowed; the first error is kept for run.
 func (w *row) put(attr int, kind event.Type, v event.Value, what string) {
 	if !w.armed {
 		panic(ErrRowUsedAfterFill) //nolint:forbidigo,lll // PERMANENT reason="a Set after the fill is a programming fault, never an error: io.RowWriter's Set methods return nothing (the s3-3-1 design's MUST 14)" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
@@ -91,7 +93,7 @@ func (w *row) put(attr int, kind event.Type, v event.Value, what string) {
 		w.fail(fmt.Errorf("cep: attribute %q is not optional; SetNull was called", a.Name))
 		return
 	}
-	if v.Null && attr == w.timeAttr { // a null time attribute is refused, as the decoder refuses it (break-it S1)
+	if v.Null && attr == w.timeAttr { // a null time attribute is refused, as the decoder refuses it
 		w.fail(fmt.Errorf("cep: the time attribute %q cannot be null", a.Name))
 		return
 	}

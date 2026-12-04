@@ -9,9 +9,9 @@ import (
 	cepio "github.com/vorsar/cep/io"
 )
 
-// adaptSink wraps a cepio.Sink as the engine's sink (design s3-3-1 §5.2): each output's canonical JSON is a fresh
-// slice the sink may keep (owner, 2026-11-07, design 4); Row reads the output's values until Write returns; ctx is
-// the app's sink context, cancelled at Undeploy or at Close's deadline (§3.6).
+// adaptSink wraps a cepio.Sink as the engine's sink: each output's canonical JSON is a fresh slice the sink may
+// keep; Row reads the output's values until Write returns; ctx is the app's sink context, cancelled when Undeploy or
+// Close removes the app, or when Close ends without removing it (at its deadline, or after a failed removal).
 func adaptSink(stream string, sch event.Schema, s cepio.Sink) func(ctx context.Context) runtime.Sink {
 	attrs := make([]event.Attr, sch.NumAttrs())
 	for i := range attrs {
@@ -22,7 +22,7 @@ func adaptSink(stream string, sch event.Schema, s cepio.Sink) func(ctx context.C
 		return func(e event.Event) error {
 			canon, err := playback.AppendEvent(nil, sch, e)
 			if err != nil {
-				return err // the encoder refused the output: counted as a sink error (S5.1's forward)
+				return err // the encoder refused the output: counted as a sink error
 			}
 			return s.Write(ctx, cepio.OutEvent{Stream: stream, Timestamp: e.Ts, Row: &rowReader{attrs: attrs, names: ns,
 				values: e.Values}, Canonical: canon})

@@ -20,7 +20,7 @@ import (
 // (E-EXP-001, one per block); lints are on the handle. A construct this release cannot run yet is refused with an
 // error wrapping errors.ErrUnsupported. The facade never holds the model: the plan does.
 func (r *Runtime) Deploy(ctx context.Context, name, src string, opts ...DeployOption) (*AppHandle, error) {
-	if r.rt.Closed() { // §3.7: Deploy after Close is ErrClosed, whatever the program (review, later)
+	if r.rt.Closed() { // a closed runtime refuses every Deploy with ErrClosed, before the program is read
 		return nil, ErrClosed
 	}
 	o := newDeployOptions()
@@ -40,7 +40,7 @@ func (r *Runtime) Deploy(ctx context.Context, name, src string, opts ...DeployOp
 	}
 	var vopts validate.Options
 	var bad []Diagnostic
-	for _, pname := range slices.Sorted(maps.Keys(o.params)) { // a stable order of findings (review S5; break-it L2)
+	for _, pname := range slices.Sorted(maps.Keys(o.params)) { // sorted, so the findings come in a stable order
 		literal := o.params[pname]
 		lit, err := parser.ParseLiteral(literal)
 		if err != nil {
@@ -68,13 +68,13 @@ func (r *Runtime) Deploy(ctx context.Context, name, src string, opts ...DeployOp
 		return nil, &DeployError{Name: name, Diagnostics: bad}
 	}
 	p, err := plan.Build(checked)
-	if errors.Is(err, plan.ErrUnsupported) { // owner, 2026-11-09, design 1: the standard "not supported" marker
+	if errors.Is(err, plan.ErrUnsupported) { // wrapped in errors.ErrUnsupported, the standard "not supported" marker
 		return nil, fmt.Errorf("cep: deploy %s: %w: %w", name, errors.ErrUnsupported, err)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("cep: deploy %s: %w", name, err)
 	}
-	// The expect stage, before bind: a refused deploy has called no factory and touched nothing live (design s3-3-2 §6).
+	// The expect stage runs before bind, so a refused deploy has called no factory and touched nothing live.
 	results, err := playback.RunExpects(p)
 	if err != nil {
 		return nil, fmt.Errorf("cep: deploy %s: the expect sandbox: %w", name, err)
@@ -88,7 +88,7 @@ func (r *Runtime) Deploy(ctx context.Context, name, src string, opts ...DeployOp
 	if len(bad) > 0 {
 		return nil, &DeployError{Name: name, Diagnostics: bad}
 	}
-	if err := ctx.Err(); err != nil { // a cancelled deploy calls no connector factory (design s3-3-2 §6, A9)
+	if err := ctx.Err(); err != nil { // a cancelled deploy calls no connector factory
 		return nil, err
 	}
 	h, bindings, loads, err := r.bind(name, p, o)
@@ -102,7 +102,7 @@ func (r *Runtime) Deploy(ctx context.Context, name, src string, opts ...DeployOp
 	}
 	sinkCtx, cancelSinks := context.WithCancel(context.Background())
 	app.OnRemoved = cancelSinks
-	for i := range app.Sinks { // the adapters close over the app's sink context (design s3-3-1 §3.6)
+	for i := range app.Sinks { // the adapters close over the app's sink context
 		app.Sinks[i].Sink = h.adapters[i](sinkCtx)
 	}
 	id, err := r.rt.Add(ctx, app)
@@ -115,8 +115,8 @@ func (r *Runtime) Deploy(ctx context.Context, name, src string, opts ...DeployOp
 }
 
 // bind resolves the program's connectors and the Go bindings into the runtime's sink bindings, the sources to run,
-// the tables' starting rows and the handle's name maps (design s3-3-1 §3.4). The runtime.Sink of each binding is
-// filled by Deploy once the app's sink context exists.
+// the tables' starting rows and the handle's name maps. The runtime.Sink of each binding is filled by Deploy once
+// the app's sink context exists.
 func (r *Runtime) bind(name string, p *plan.App, o *deployOptions) (*AppHandle, []runtime.SinkBinding,
 	[]runtime.TableLoad, error) {
 	h := &AppHandle{rt: r.rt, name: name, plan: p, streams: map[string]int{}, tables: map[string]int{},
@@ -141,7 +141,7 @@ func (r *Runtime) bind(name string, p *plan.App, o *deployOptions) (*AppHandle, 
 		h.adapters = append(h.adapters, adaptSink(stream, p.Streams[sid].Schema, s))
 		return nil
 	}
-	// The program's annotations: a Go binding for the stream replaces each (owner, 2026-11-07, design 5).
+	// The program's annotations: a Go binding for the stream replaces each, and the factory is not called for it.
 	for sid, st := range p.Streams {
 		stream := st.Schema.Stream()
 		if st.Source != nil && !st.Derived {
@@ -150,7 +150,7 @@ func (r *Runtime) bind(name string, p *plan.App, o *deployOptions) (*AppHandle, 
 				if err != nil {
 					return nil, nil, nil, fmt.Errorf("cep: deploy %s: stream %q: %w", name, stream, err)
 				}
-				if s == nil { // the engine would run Open on nil (break-it B3)
+				if s == nil { // refused here: the engine would run Open on nil
 					return nil, nil, nil, fmt.Errorf(
 						"cep: deploy %s: stream %q: the connector factory returned no source and no error", name, stream)
 				}
@@ -163,7 +163,7 @@ func (r *Runtime) bind(name string, p *plan.App, o *deployOptions) (*AppHandle, 
 				if err != nil {
 					return nil, nil, nil, fmt.Errorf("cep: deploy %s: stream %q: %w", name, stream, err)
 				}
-				if s == nil { // Accepts would run on nil (break-it B3)
+				if s == nil { // refused here: Accepts would run on nil
 					return nil, nil, nil, fmt.Errorf(
 						"cep: deploy %s: stream %q: the connector factory returned no sink and no error", name, stream)
 				}
@@ -182,7 +182,7 @@ func (r *Runtime) bind(name string, p *plan.App, o *deployOptions) (*AppHandle, 
 			return nil, nil, nil, fmt.Errorf("%w: WithSource(%q)", ErrNotASourceStream, stream)
 		}
 	}
-	for sid, st := range p.Streams { // bound in stream order (design §3.5; break-it B6)
+	for sid, st := range p.Streams { // bound in stream order, never the options map's order
 		if s, ok := o.sources[st.Schema.Stream()]; ok {
 			h.sources = append(h.sources, boundSource{stream: st.Schema.Stream(), id: sid, src: s})
 		}
@@ -207,7 +207,7 @@ func (r *Runtime) bind(name string, p *plan.App, o *deployOptions) (*AppHandle, 
 		}
 	}
 	var loads []runtime.TableLoad
-	for tid, pt := range p.Tables { // put by the engine in Activate's step, in table order (design §3.5; break-it B6)
+	for tid, pt := range p.Tables { // put by the engine in Activate's step, in table order
 		fills, ok := o.tableRows[pt.Name]
 		if !ok {
 			continue
@@ -217,8 +217,7 @@ func (r *Runtime) bind(name string, p *plan.App, o *deployOptions) (*AppHandle, 
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("cep: deploy %s: WithTableRows(%q): %w", name, pt.Name, err)
 		}
-		// the engine's own checks, so a row TableWrite would refuse fails the deploy, not the start (design §3.4;
-		// break-it B5)
+		// the engine's own checks, so a row TableWrite would refuse fails the deploy, not the start
 		if err := runtime.CheckRows(pt.Name, pt.Attrs, rows); err != nil {
 			return nil, nil, nil, fmt.Errorf("cep: deploy %s: WithTableRows(%q): %w", name, pt.Name, err)
 		}
