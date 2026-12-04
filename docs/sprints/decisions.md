@@ -576,7 +576,7 @@ The combined-build review ([s3-2b-2-combined-architecture.md](../reviews/s3-2b-2
 
 Asked for the decisions open for the owner; four questions in plain language, all answered as recommended.
 
-1. **Two lasting rules join the sprint model** ([§10](00-sprint-model.md#10-the-quality-bar)), both from S3.2b-2's retro: a fix round's changes run under the race detector before T4 (a fix there made a data race found only at T4); a sprint that adds a CI job opens its PR as a draft to get that job's first run, and marks it ready after reading it (the gate workflow runs on pull requests only).
+1. **Two lasting rules join the sprint model** ([§10](00-sprint-model.md#10-the-quality-bar)), both from S3.2b-2's retro: a fix round's changes run under the race detector before T4 (a fix there made a data race found only at T4); a sprint that adds a CI job opens its PR as a draft to get that job's first run, and marks it ready after reading it (the gate workflow runs on pull requests only). *(Changed 2026-12-04, the second rule: every PR opens at the branch's start as a normal PR, not a draft — [owner, 2026-12-04](#owner-decisions-2026-12-04--pushing-commits-and-pull-requests).)*
 2. **The spec-cleanup pass runs now, before S3.3**, as sprint S3.2c: the five contradictions of known issue S2.2b-1, the two notes of the grouped-key evaluation, and integer overflow (S3.2b-1-1). Why: the spec rule writers and generators read is made consistent before more is built on it, and overflow is a correctness bug, which ground rule 10 keeps open no longer than 30 days. Rejected: inside S3.3 (at its cap); before the release (overflow open for weeks).
 3. **Integer overflow is an expression error for that rule** (known issue S3.2b-1-1): as division by zero is, the event is dropped for that rule only and counted; other rules see it. No rule acts on a wrong number. Rejected: clamping to the largest value (a selected value is wrong); wrapping, documented (a huge product turns negative and the alert is missed). A language change: SPEC's change log and a test, in S3.2c.
 4. **S3.2b-2's close-out goes out as a small docs PR now**, so main's status line is current, and the merged branch `s3-2b-2/integration` is deleted from GitHub.
@@ -1728,7 +1728,7 @@ After PR #63's and PR #64's merges (rebase, `main` a0ea1afa and 24b97361; `main`
    - Rejected: holding it while the owner reads the record first.
 2. **Every gate row's proof driver carries a green case beside its red ones** (from the retro): a driver of red cases only passes for a row that can never pass. At S1.1c-11 four list rows reached the branch unable to pass a clean run (design D7), and no driver noticed (sprint model §10).
 3. **A test asserts only on resources it owns** (from the retro): its own temporary directory or path, never the machine's shared one. At S1.1c-11 a SIGTERM test diffed the system temp dir and failed T2 on a `test_mutate` worktree made beside it (sprint model §10).
-4. **An integration branch is pushed for a burn-in or a pull request only after T3 exits 0** (from the retro), as DEVELOPMENT.md's tier table already says. At S1.1c-11 T3 first ran at G5, on `main` (sprint model §10).
+4. **An integration branch is pushed for a burn-in or a pull request only after T3 exits 0** (from the retro), as DEVELOPMENT.md's tier table already says. At S1.1c-11 T3 first ran at G5, on `main` (sprint model §10). *(Changed 2026-12-04: the branch is pushed from its start, every commit that passed its hook; T3's checks run in the PR's CI — [owner, 2026-12-04](#owner-decisions-2026-12-04--pushing-commits-and-pull-requests).)*
 
 ### Owner decisions, 2026-11-29 — S1.1c-12's plan check
 
@@ -1980,7 +1980,7 @@ One answer on the blind architecture review's WA3-3, as recommended; every other
 
 Four answers, all as recommended.
 
-1. **Two standing rules from the retro join the sprint model's quality bar** (§10): before a refactoring wave starts, its proof (or a dry run of it) runs over every planned row and the plan holds only the provable ones; the card's acceptance rigs are a checklist the coordinator ticks, each with its run's id, before asking the owner to push a pull request.
+1. **Two standing rules from the retro join the sprint model's quality bar** (§10): before a refactoring wave starts, its proof (or a dry run of it) runs over every planned row and the plan holds only the provable ones; the card's acceptance rigs are a checklist the coordinator ticks, each with its run's id, before asking the owner to push a pull request. *(Changed 2026-12-04: pushing is not asked; the rigs are ticked before the owner is asked to merge — [owner, 2026-12-04](#owner-decisions-2026-12-04--pushing-commits-and-pull-requests).)*
    - Rejected: only the checklist; neither.
 2. **The rename proof's three defects are known issues forwarded to S1.1c-15**, none a correctness bug (the first two only refuse, the third can only switch off a check): **S1.1c-12-1**, a Go composite literal's braces in a Go patch a net stores are read as a Python format field (the false refusal of G5-3 and G6-4); **S1.1c-12-2**, a regular expression such as `r"\s*"` is read as a glob whose match a file move changes (the false refusal of G5-49's and G5-28's moves); **S1.1c-12-3**, a new `"reanchored": true` is accepted on a net whose mutation fields did not change (PR 3's QA review, WQ3-1).
    - Rejected: recording them in the record only.
@@ -2048,3 +2048,16 @@ The nightly on main 9c6242a3 (run 47263473600) was red in `race-stress` alone: `
    - Rejected: keeping "one collection" by running the check in a child process with asynchronous preemption off (it rests on the explanation being the only cause, and tests the engine in a mode nobody runs); `Remove` waiting until the router has left its remove step (it already does).
 2. **The fix goes out first, as a small pull request of its own; the review fixes of #76 (`fix/gate-76-review`, built and proven, not pushed) are pushed after it** (ground rule 11).
    - Rejected: pushing the review fixes at once, beside the fix.
+
+### Owner decisions, 2026-12-04 — pushing commits and pull requests
+
+The owner, the same day: "off load all long running tests to CI. if it fails then we will see and fix.", then, as a standing rule: "rather than we do big final git pr push at the end of a session or so. I want to open the PR early on and then we keep pushing to it. so that CI keep on running continously and then by the time we finish with what we set out to achieve in that branch/sessioin we are done with the PR also." Sessions had been ending with a full local T4 (about 11 minutes), nightly jobs run locally, a question before the push and then CI's run. Three answers followed, on the details.
+
+1. **A branch's PR opens when the branch starts, and every commit that passed its hook is pushed to it without asking**, so CI runs on every step and the PR is ready when the work is. Unchanged: agents never push (the coordinator does), only the owner merges, `main` is never rewritten, and the blind reviews read the finished diff.
+2. **Long runs go to CI, not the local machine:** the full tier runs on every push; nightly jobs run when the nightly workflow is started by hand on the branch (`gh workflow run nightly.yml --ref <branch>`), for a change that touches what they cover. Locally, only fast checks: the commit hook, a package's or module's own tests, planted faults. A red CI run is fixed at its root.
+3. **A normal PR from the start, not a draft.**
+   - Rejected: a draft until the work, its CI and its reviews are done (the coordinator's recommendation).
+4. **A branch catches up with `main` by rebase and a push with lease**, on the session's own PR branch only (as recommended).
+   - Rejected: merging `main` into the branch (it breaks rule 19's linear history); asking before each catch-up.
+5. **The rule is written into the ground rules (rule 3 and a new rule 19a) and the sprint model** (as recommended). Changed with it, each annotated where it stands: the draft PR for a sprint that adds a CI job (2026-11-06, answer 1); an integration branch pushed only after T3 (2026-11-29, answer 4); the acceptance rigs ticked before asking to push (2026-12-03, answer 1), now before asking to merge. The sprint model's T3 and T4 rows, its combine step, G2 and its full-gate step now name the PR's CI run.
+   - Rejected: keeping the rule in the coordinator's memory only.
