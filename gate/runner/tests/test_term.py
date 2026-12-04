@@ -1,4 +1,4 @@
-"""gate/term.py: the first SIGTERM raises Terminated, so cleanups run; a later one changes nothing (review BA1)."""
+"""gate/term.py: the first SIGTERM raises Terminated, so cleanups run; a later one changes nothing."""
 
 import os
 import signal
@@ -43,8 +43,8 @@ class Install(unittest.TestCase):
 
 
 class Critical(unittest.TestCase):
-    """A TERM inside `term.critical()` is raised when the block ends, never in its middle (S1.1c-5's T4: a stop in
-    the spawn-and-hold window lost the child; 19/20 under the stress harness, 2026-11-15)."""
+    """A TERM inside `term.critical()` is raised when the block ends, never in its middle: a stop in the
+    spawn-and-hold window would lose the child."""
 
     def setUp(self):
         self.addCleanup(signal.signal, signal.SIGTERM, signal.getsignal(signal.SIGTERM))
@@ -74,7 +74,7 @@ class Critical(unittest.TestCase):
 
 class Popen(unittest.TestCase):
     def test_a_stop_inside_popens_own_start_up_kills_the_child_it_had_forked(self):
-        # The S1.1b load race: the first TERM raises wherever the program is, and that can be inside Popen's own
+        # A race seen under load: the first TERM raises wherever the program is, and that can be inside Popen's own
         # start-up after the fork. The caller then never holds the child, so popen itself must kill it.
         forked = []
         real = subprocess.Popen._execute_child

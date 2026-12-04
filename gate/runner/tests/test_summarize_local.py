@@ -1,4 +1,4 @@
-"""Exit line 1 (plan check §7; architect A7, QA Q3): CI shows the same rows as a local strict-gate.
+"""CI shows the same rows as a local strict-gate.
 
 A real local T4 run's own records, laid out as CI's artifacts, must pass `summarize` with exactly the run's own
 `(job, id)` set, parity included once per job. A row missing from either side would make the sets differ.

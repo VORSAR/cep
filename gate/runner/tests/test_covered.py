@@ -1,4 +1,4 @@
-"""The GATE_COVERED grammar (design note §4; plan check C8; design-QA counter-example 22)."""
+"""The GATE_COVERED grammar."""
 
 import unittest
 

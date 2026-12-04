@@ -1,6 +1,5 @@
-"""QA break-it tests for S1.1c-1 (the LAW Δ block, the expiry, the deps row): each test pins a boundary the build
-left open. A red test here is a finding for the owner, ranked in the QA report; it is kept red until the finding
-is fixed, forwarded or rejected (ground rule 16).
+"""Boundaries of the LAW Δ block's section names, the lawdelta row's liveness and dirty count, and the deps row's
+replace directives.
 """
 
 import contextlib
@@ -57,10 +56,9 @@ class LawDeltaRow(support.GateTest):
         return code, out.getvalue()
 
     def test_a_directory_entry_without_a_slash_is_not_live(self):
-        """`gate/runner` (no slash) is a directory: git tracks files under it, so liveness passes, but entry_for
-        never matches a file under it (only a path ending "/" is a prefix). On main the row passes having checked
-        nothing under the directory; on a branch any change there is the "matches no entry" failure. A listed path
-        that names no tracked file and is not a prefix must fail liveness."""
+        """`gate/runner` (no slash) is a directory: git tracks files under it, but entry_for never matches a file
+        under it (only a path ending "/" is a prefix), so such an entry would check nothing under the directory. A
+        listed path that names no tracked file and is not a prefix fails liveness."""
         self.git("checkout", "-q", "-b", "main")
         self.track("gate/law.json", self.manifest({"path": "gate/runner", "kind": "code"}))
         self.track("gate/runner/x.py", "x\n")
@@ -71,7 +69,7 @@ class LawDeltaRow(support.GateTest):
 
     def test_a_staged_rename_under_the_law_paths_is_one_edit(self):
         """The sixth line counts law files with uncommitted edits; `git status -z` reports a staged rename as two
-        NUL records (new path, old path), so one rename reads as two files."""
+        NUL records (new path, old path), and git.dirty counts the rename as one file."""
         self.git("checkout", "-q", "-b", "main")
         self.track("docs/a.md", "a\n")
         self.commit("main")
@@ -90,11 +88,11 @@ class DepsGather(support.GateTest):
     def test_a_replace_directive_is_named(self):
         """`replace example.com/dep v1.2.0 => example.com/dep v1.0.0` in go.mod: what is built is v1.0.0, but
         `go list -m -json` reports Version v1.2.0 (the require line) with the replacement under Replace, and
-        `go mod graph` shows v1.2.0 too. The row reads only Version, so the allowlist's v1.2.0 passes while
-        v1.0.0 (or a local directory, or another module path) is what ships. A replace must be a named line."""
+        `go mod graph` shows v1.2.0 too. A row reading only Version would pass the allowlist's v1.2.0 while v1.0.0
+        (or a local directory, or another module path) is what ships, so load_modules carries the replacement."""
 
         def fake(row_dir: str, env: dict, cwd: str, name: str, argv, *, ok=(0,)) -> str:
-            # gomods.run, answered by argv (design §2.7: the loader is the deps row's load_modules; review DA-S12).
+            # gomods.run, answered by argv: the loader is the deps row's load_modules.
             argv = list(argv)
             if argv[:3] == ["go", "list", "-m"]:
                 return LIST_M if cwd == "." else '{"Path": "example.com/proofs", "Main": true, "Dir": "/p"}\n'
@@ -112,6 +110,6 @@ class DepsGather(support.GateTest):
 
         with mock.patch.object(gomods, "run", fake):
             modules, graph, failures = deps_row.load_modules(self.run_dir, {})
-        # Owner, 2026-11-11 (the fix round): load_modules carries the replacement; the allowlist decides (compare).
+        # load_modules carries the replacement; the allowlist decides (compare).
         self.assertEqual([f for f in failures if "replace" in f], [], f"failures {failures}")
         self.assertEqual([m.replace for m in modules if m.path == "example.com/dep"], ["example.com/dep v1.0.0"])

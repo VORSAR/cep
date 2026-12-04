@@ -1,4 +1,4 @@
-"""The CLI (plan check S4; design note §4): exit codes, the last two lines, the run directory, parity's wiring."""
+"""The CLI: exit codes, the last two lines, the run directory, parity's wiring."""
 
 import contextlib
 import hashlib
@@ -56,7 +56,7 @@ class Cli(support.GateTest):
             return json.loads(f.read())
 
     def test_a_registry_other_than_the_default_is_named_and_recorded(self):
-        # review BA8: an "exit: 0" from a fixture registry must not pass for a run of the repository's law.
+        # An "exit: 0" from a fixture registry must not pass for a run of the repository's law.
         reg = self.reg()
         self.cli("--tier", "T2", "--registry", reg, "--run-dir", self.run_dir)
         self.assertEqual(self.output.splitlines()[-5:-3], [f"registry: {reg}", f"run: {self.run_dir}"])
@@ -101,7 +101,6 @@ class Cli(support.GateTest):
         self.assertRefused(self.cli("--tier", "T2"), os.path.join("gate", "registry.json"))
 
     def test_zero_rows_at_the_tier_is_refused(self):
-        # plan check case 10.
         self.assertRefused(self.cli("--tier", "T4", "--registry", self.reg()), "zero")
 
     def test_an_unknown_job_is_refused(self):
@@ -144,7 +143,7 @@ class Cli(support.GateTest):
             self.assertRefused(self.cli("--tier", "T2", "--registry", self.reg(), "--run-dir", self.run_dir), "planted")
 
     def test_a_keyboard_interrupt_before_the_run_starts_is_an_interrupt_not_an_internal_error(self):
-        # break-it QB8: a Ctrl-C before the scheduler's own handlers is the user's, so it reads as the run's would.
+        # A Ctrl-C before the scheduler's own handlers is the user's, so it reads as the run's would.
         def boom(repo, environ):
             raise KeyboardInterrupt
 
@@ -165,7 +164,7 @@ class Cli(support.GateTest):
         self.assertPinnedJson(path)
 
     def test_the_summary_names_the_run_directory(self):
-        # owner, 2026-11-03 (review BA3): inside the repository relative to it, elsewhere absolute.
+        # The run directory is named relative to the repository when inside it, absolute elsewhere.
         self.cli("--tier", "T2", "--registry", self.reg())
         self.assertIn(f"run: .gate/runs/{support.RUN_ID}", self.output.splitlines())
         self.cli("--tier", "T2", "--registry", self.reg(), "--run-dir", self.run_dir)
@@ -189,7 +188,7 @@ class Cli(support.GateTest):
         self.assertPinnedJson(os.path.join(target, "run.json"))
 
     def test_commit_and_run_id_can_be_given(self):
-        # gate design §12.3: a push names its sha; every CI job of one run shares one id.
+        # A push names its sha; every CI job of one run shares one id.
         sha = "a" * 40
         code = self.cli("--tier", "T2", "--registry", self.reg(), "--commit", sha, "--run-id", "77-1")
         self.assertEqual(code, 0, self.output)
@@ -202,8 +201,7 @@ class Cli(support.GateTest):
                 self.assertRefused(self.cli("--tier", "T2", "--registry", self.reg(), *argv), needle)
 
     def test_parity_handoff_must_be_an_absolute_path(self):
-        # Proof-world speed-up design note §3.3 (owner, 2026-11-14, its design reviews, decision 2): the hand-off is
-        # an option only a proof driver passes, naming its outer run's file by an absolute path.
+        # The parity hand-off is an option only a proof driver passes, naming its outer run's file by an absolute path.
         for value in ("relative/handoff.json", "", "/runs/a\nb/handoff.json", "/runs/a\x00b/handoff.json"):
             with self.subTest(value=value):
                 argv = ("--tier", "T2", "--registry", self.reg(), "--parity-handoff", value)
@@ -228,7 +226,7 @@ class Cli(support.GateTest):
 
 
 class FirstLine(support.GateTest):
-    """The LAW delta block is the summary's first line, end to end (S1.1c-1 design 2.6; review QA-S2). The fixture is
+    """The LAW delta block is the summary's first line, end to end. The fixture is
     a git repository with a one-entry manifest (gate/law.json itself) and the real lawdelta row script."""
 
     LAW = os.path.join("gate", "law.json")
@@ -280,7 +278,7 @@ class FirstLine(support.GateTest):
         self.track("notes.txt", "not a law path\n")
         self.git(*self.IDENTITY, "commit", "-q", "-m", "change")
         self.assertEqual(self.first_line("--tier", "T2", "--registry", self.rows()), "LAW Δ: none")
-        # the exemption line always follows the block (S1.1c-2 design §2.6, §10.15), then the blank line
+        # the exemption line always follows the block, then the blank line
         self.assertEqual(self.output.split("\n")[1:3], ["exemptions: 0 in code, 0 listed (+0 this diff)", ""])
 
     def test_a_job_without_the_row_says_not_run_at_the_job(self):
@@ -322,7 +320,7 @@ class RealParts(support.GateTest):
         self.assertTrue(deps.record_go_env)
 
     def test_the_real_toolchain_calls_the_seam(self):
-        # The seam of gate.toolchain, faked at its own boundary: the names and arguments Lane B's code must honour.
+        # The seam of gate.toolchain, faked at its own boundary: the names and arguments its code must honour.
         calls = {}
         outcome = Outcome(reasons=("go: x",), covered=1, taken=0, taken_from="")
 
@@ -330,7 +328,7 @@ class RealParts(support.GateTest):
             calls["check"] = (tools, cache, env, full_tree, spawn, scratch, run_id, handoff_in)
             return outcome
 
-        def spawn(argv, **kw):  # the runner's parity group's spawn, passed through untouched (S1.1c-3 C8)
+        def spawn(argv, **kw):  # the runner's parity group's spawn, passed through untouched
             return None
 
         with (

@@ -1,4 +1,4 @@
-"""Records and atomic files (design note §4; plan check S2, case 11, C6)."""
+"""Records and atomic files."""
 
 import json
 import os
@@ -94,7 +94,7 @@ class Record(unittest.TestCase):
         json.loads(records.json_bytes(rec))
 
     def test_a_record_carries_the_law_block_one_line_each(self):
-        # S1.1c-1 design 2.5: every record has `law`; the lawdelta row's holds its block, each line bounded to one line.
+        # Every record has `law`; the lawdelta row's holds its block, each line bounded to one line.
         rec = records.make(
             run_id="r", commit="c", tier="T2", job="lint", row_id="lawdelta", blocking=True, verdict="pass",
             reason="covered 1", exit_code=0, covered=1, expected=1, started_ms=5, ended_ms=9, duration_ms=4,
@@ -111,7 +111,7 @@ class Record(unittest.TestCase):
         self.assertEqual(rec["reason"], "a b")
 
     def test_a_record_may_keep_a_long_reason_whole(self):
-        # review BA5: parity's record lists every failing tool, however long the list is.
+        # Parity's record lists every failing tool, however long the list is.
         rec = records.make(
             run_id="r", commit="c", tier="T2", job="j", row_id="parity", blocking=True, verdict="fail",
             reason="z" * 900, exit_code=1, covered=0, expected=0, started_ms=0, ended_ms=0, duration_ms=0,

@@ -1,4 +1,4 @@
-"""VORSAR_CEP_WORKERS (design note §4; plan check case 10; design-QA counter-example 23)."""
+"""VORSAR_CEP_WORKERS, and the run's CPUs split between the rows that run at once."""
 
 import unittest
 

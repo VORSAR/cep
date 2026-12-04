@@ -1,11 +1,11 @@
-"""The rule markers' pin, the gate's side (S1.1c-3 design §10 C11; DQ-S16): every marker form the law documents use is
+"""The rule markers' pin, the gate's side: every marker form the law documents use is
 one `law.MARKER_COMMENT` matches, so the LAW Δ block counts a marker-only change apart from a change to the text
 (`law._unmarked`, `law._markers`). The Go fragment test is the one judge of which forms are valid; this side asserts
 only coverage: a comment that looks like a marker (its body begins `cep` or is `text`, in any case, with or without
 spaces) and that `MARKER_COMMENT` does not match is named "a marker the LAW Δ block would not count apart".
 
-First over a synthetic fixture holding each form; then over SPEC.md, SEMANTICS.md and errors.md, which hold no
-marker comment today, so that pass is vacuous until lane B's markers land (it then judges them).
+First over a synthetic fixture holding each form; then over the marker comments of SPEC.md, SEMANTICS.md and
+errors.md.
 """
 
 import os
@@ -48,7 +48,7 @@ class Fixture(unittest.TestCase):
                 self.assertEqual(unmatched(f"a rule {form} sentence"), [f"{form}: {NOT_APART}"])
 
     def test_forms_only_the_go_side_judges_are_counted_apart(self):
-        # DQ-S16: MARKER_COMMENT matches these, so LAW Δ counts them as markers; whether each is a valid marker is
+        # MARKER_COMMENT matches these, so LAW Δ counts them as markers; whether each is a valid marker is
         # the Go fragment test's verdict (an unknown kind, an empty name, a run-on word), never this file's.
         for form in ("<!--cep-frob:x-->", "<!--cep:-->", "<!--cepx-->"):
             with self.subTest(form=form):
@@ -61,8 +61,7 @@ class Fixture(unittest.TestCase):
 
 class Documents(unittest.TestCase):
     def test_every_marker_in_the_law_documents_is_counted_apart(self):
-        # Vacuous on this branch: the three documents hold no comment yet; the fixture's near misses are the witness
-        # that a missed form would be named.
+        # the fixture's near misses are the witness that a missed form would be named.
         for name in DOCUMENTS:
             path = os.path.join(support.REPO, "docs", "language", name)
             with open(path, encoding="utf-8") as f:

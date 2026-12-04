@@ -1,14 +1,12 @@
-"""Break-it of S1.1a-1's combined build (QA), QB4: a stopped row leaves its new-session descendants running forever.
+"""A stopped row leaves none of its new-session descendants running.
 
 When the runner stops a row (its watchdog, or an interrupt), it sends TERM, then KILL, to the row's process group and
 to nothing else. A test module of the gate's own suite routinely starts helpers in sessions of their own: every
 in-test Runner spawns its rows with start_new_session=True, and the toolchain tests' children do too. Each such test
-cleans its helpers up through addCleanup, but TERM's default action ends the module's process before any cleanup
-runs, so every helper outlives the row, the run, and the gate. Seen for real: one Ctrl-C during `make check`'s
-pytests row left four rowfix.py `start ... block` fixtures and a fake `git ls-files` running, parented to launchd;
-this machine also held about twenty such orphans of earlier runs, up to a day old.
+cleans its helpers up through addCleanup, but TERM's default action would end the module's process before any cleanup
+runs, so every helper would outlive the row, the run, and the gate, parented to launchd.
 
-Fixed (review BA1): the shim and the wrapper turn TERM into an exception, so cleanups run inside the grace.
+The shim and the wrapper turn TERM into an exception, so cleanups run inside the grace.
 
 The planted module below is that pattern in miniature: a helper in its own session, which holds a witness FIFO open,
 an addCleanup that would kill it, and a test that blocks until it is stopped. The witness: the same helper in the
@@ -99,7 +97,7 @@ class QB4StoppedRowLeavesNothing(Base):
             self.fail(f"pid {pid}, started by the stopped pytests row, is still running {CAP_S}s after the run ended")
 
     def stop_by_watchdog(self, h, w) -> None:
-        """TERM, then the grace's KILL. The fix runs cleanups on TERM, inside the grace (review BA1), so the helper
+        """TERM, then the grace's KILL. Cleanups run on TERM, inside the grace, so the helper
         must be gone before the grace ends: the KILL that follows can then only reach what TERM left."""
         self.timers.expect("watchdog:test/pytests").fire()
         self.assertAllGone(w)
@@ -139,7 +137,7 @@ class QB4StoppedRowLeavesNothing(Base):
         self.assertEqual(self.reason("pytests", "test"), "interrupted")
 
     def test_a_module_not_yet_started_never_starts_after_the_stop(self):
-        # review BA1: the wrapper waits for its running modules and starts no other once it is stopped.
+        # the wrapper waits for its running modules and starts no other once it is stopped.
         w = self.plant(new_session=True)
         later = os.path.join(self.root, "later")
         self.track("gate/x/test_later.py", f"open({later!r}, 'w').close()\n")  # sorts after test_hold.py

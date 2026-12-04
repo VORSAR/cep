@@ -1,4 +1,4 @@
-"""Registry load and strict validation (design note §4; design-QA counter-examples 5, 24)."""
+"""Registry load and strict validation."""
 
 import json
 import os
@@ -217,7 +217,7 @@ class Select(unittest.TestCase):
 
 class NightlyTier(unittest.TestCase):
     def test_nightly_is_a_tier_of_its_own(self):
-        # Owner, 2026-11-04 (S2.2a): rows marked nightly run only in the scheduled workflow, never on a pull request.
+        # Rows marked nightly run only in the scheduled workflow, never on a pull request.
         doc = {"schema": 1, "rows": [row(id="fuzz", tiers=["nightly"], blocking=False)]}
         rows = registry.loads(json.dumps(doc))
         self.assertEqual([r.id for r in registry.select(rows, "nightly", None)], ["fuzz"])
@@ -227,7 +227,7 @@ class NightlyTier(unittest.TestCase):
 
 class T0Kinds(unittest.TestCase):
     def test_a_t0_row_must_use_a_git_scope(self):
-        # gate design §12.3: T0 cuts scopes to staged paths, which only a git scope has.
+        # T0 cuts scopes to staged paths, which only a git scope has.
         doc = {"schema": 1, "rows": [row(tiers=["T0", "T2"], expected_scope=["go", "./..."])]}
         with self.assertRaisesRegex(registry.RegistryError, "T0"):
             registry.loads(json.dumps(doc))
@@ -235,9 +235,8 @@ class T0Kinds(unittest.TestCase):
 
 class TheRepositorysRegistry(unittest.TestCase):
     def test_every_nightly_only_row_is_blocking(self):
-        # Owner, 2026-11-04 (S2.2a, decision 3): a fuzz crash makes the nightly run red. A non-blocking failure is a
-        # WARN and the run passes (summarize), so a nightly-only row must be blocking. It never runs on a pull request,
-        # so this blocks only the nightly's verdict (owner, 2026-11-05: the CI review found both fuzz rows advisory).
+        # A fuzz crash makes the nightly run red. A non-blocking failure is a WARN and the run passes (summarize), so a
+        # nightly-only row must be blocking. It never runs on a pull request, so this blocks only the nightly's verdict.
         gate_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         path = os.path.join(gate_dir, "registry.json")
         with open(path, "rb") as f:

@@ -1,4 +1,4 @@
-"""The two injected clocks, the real timer, and run ids (design note §4)."""
+"""The two injected clocks, the real timer, and run ids."""
 
 import queue
 import re

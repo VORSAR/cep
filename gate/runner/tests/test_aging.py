@@ -1,6 +1,4 @@
-"""Advisory aging, pure (S1.1c-3 plan check §0.15-0.17, §2 S2, §6 [3] "Aging" (6)-(11) and unit forms of the
-driver's (1)-(4); owner 2026-11-12, S1.1c-2's plan check, decisions 5 and 6 as annotated; S1.1c-3's plan check,
-decisions 8 and 9 and confirm (c)).
+"""Advisory aging, pure, and the unit forms of the aging proof driver's four cases.
 
 `aging.aged(entries, order, marker, *, today, read) -> list[str]` judges gate/known-issues.json's entries (dicts with
 id, first_seen, forward, decision, correctness, opened) against the printed order, the sprint marker and an injected
@@ -12,14 +10,13 @@ date; `read` is the tracked-Markdown reader `knownissues.check` takes. One line 
     -> a line holding "forwarded to";
 (3) `correctness` is true and `opened` is more than 30 days before `today` -> a line holding "correctness issue open".
 
-An empty `forward` with a naming decision stands at any age (BA9); with none, the entry ages by (1). The exact texts
-are the design's (P2); these cases pin the three substrings and the id. Every case's world is a fixture: the order,
+An empty `forward` with a naming decision stands at any age; with none, the entry ages by (1). These cases pin the
+three substrings and the id, not the lines' full texts. Every case's world is a fixture: the order,
 the decisions text and the date are injected. RealTree alone reads the real files.
 
-design question (a forward alone): rule (1) as the plan writes it does not look at `forward`, so an entry forwarded
-to an open row with no decision still ages after three closed rows; AgeRule's forward case pins that literal
-reading. If the design reads decision 6 as "a forward is the clock", it changes.
-design question (an id at a sentence's end): see SentenceEnd.
+A forward alone: rule (1) does not look at `forward`, so an entry forwarded to an open row with no decision still
+ages after three closed rows; AgeRule's forward case pins that.
+An id at a sentence's end: see SentenceEnd.
 """
 
 import contextlib
@@ -72,7 +69,7 @@ def order(*rows: tuple[str, bool]) -> sprintid.Order:
 # Two closed rows follow S2.2b; then three.
 TWO_AFTER = order(("S2.2b", True), ("S3.1", True), ("S3.2a", True), ("S3.3", False), ("S1.1c", False), ("S6.1", False))
 THREE_AFTER = order(("S2.2b", True), ("S3.1", True), ("S3.2a", True), ("S3.3", True), ("S1.1c", False), ("S6.1", False))
-# Today's shape: S3.3 closed, S1.1c open, its parts in flight.
+# S3.3 closed, S1.1c open, its parts in flight.
 TODAYS = order(
     ("S1.1a-1", True),
     ("S2.2b", True),
@@ -119,7 +116,7 @@ class Case(unittest.TestCase):
 
 
 class AgeRule(Case):
-    """Rule (1): §6 aging (6), (8); the driver's (1) and (2) in unit form."""
+    """Rule (1): more than two closed rows after `first_seen`'s row, and no decision that names the id."""
 
     def test_two_closed_rows_after_first_seen_are_green(self):
         # S2.2b is itself closed: counting it would make three.
@@ -137,7 +134,7 @@ class AgeRule(Case):
         self.assertOneLine(self.aged([entry("OLD9", "S1.1a-1")]), "OLD9", AGE)
 
     def test_first_seen_on_a_printed_part_row_is_positioned_by_that_row(self):
-        # DA-S10: S1.1a-1 is a row of its own in gate/sprints.json and S1.1a is not; its row by row_of would not be
+        # S1.1a-1 is a row of its own in gate/sprints.json and S1.1a is not; its row by row_of would not be
         # found. Two closed rows follow S1.1a-1 (S1.1a-2 and S2.2b): green; a third: red.
         two = order(("S1.1a-1", True), ("S1.1a-2", True), ("S2.2b", True), ("S3.1", False), ("S1.1c", False))
         three = order(("S1.1a-1", True), ("S1.1a-2", True), ("S2.2b", True), ("S3.1", True), ("S1.1c", False))
@@ -161,8 +158,8 @@ class AgeRule(Case):
         self.assertOneLine(self.aged([entry("OLD", "S2.2b", decision=NAMING)], THREE_AFTER), "OLD", AGE)
 
     def test_a_naming_decision_outside_decisions_md_ages(self):
-        # Owner 2026-11-14, S1.1c-5's review and break-it, decision 1 (BK-B1): only a docs/sprints/decisions.md
-        # section counts. A sprint record's and a review's heading name OLD1 in the same words; each ages.
+        # Only a docs/sprints/decisions.md section counts as a decision. A sprint record's and a review's heading
+        # name OLD1 in the same words; each ages.
         for path in ("docs/sprints/s1-1c-5-record.md", "docs/reviews/s1-1c-5-breakit-qa.md"):
             with self.subTest(path=path):
                 read = {DECISIONS: MARKDOWN, path: MARKDOWN}.get
@@ -192,30 +189,28 @@ class AgeRule(Case):
         self.assertOneLine(self.aged([entry("OLD9", "S1.1a-1", forward="")]), "OLD9", AGE)
 
     def test_a_forward_to_an_open_row_does_not_stop_the_age_clock(self):
-        """The plan's rule (1) as written (the module docstring's design question): no decision, three closed rows
-        since, so red although the forward's row S6.1 is open."""
+        """Rule (1) does not look at `forward` (the module docstring's "a forward alone"): no decision, three closed
+        rows since, so red although the forward's row S6.1 is open."""
         self.assertOneLine(self.aged([entry("OLD9", "S2.2b", forward="S6.1")], THREE_AFTER), "OLD9", AGE)
 
 
 class SentenceEnd(Case):
-    """An id that ends a sentence: decisions.md writes "known issues S1.1c-3-1 and S1.1c-3-2." style text.
+    """`knownissues.names` names an id that ends a sentence, without its final dot: decisions.md writes "known
+    issues S1.1c-3-1 and S1.1c-3-2." style text.
 
-    Expected: named. A sprint id never ends in "." (sprintid.GRAMMAR: a "." is always followed by digits) and a review
-    id (QB10, BA10) holds no "." at all, so a "." followed by a space, a line end or the text's end cannot continue an
-    id: it is the sentence's full stop. Today `knownissues.names` counts "." as an id character on either side
-    (ID_CHAR), so "S1.1c-3-2." does not name S1.1c-3-2, and aging (which reuses it) would call a decision that names
-    the id in plain prose silent. Red today on the stub and, for `names`, on behaviour.
+    A sprint id never ends in "." (sprintid.GRAMMAR: a "." is always followed by digits) and an id such as QB10 or
+    BA10 holds no "." at all, so a "." followed by a space, a line end or the text's end cannot continue an id: it is
+    the sentence's full stop. A "." followed by an id character still continues the id. Aging reuses `names`, so a
+    decision that names the id in plain prose stops its clock.
 
-    design question: test_known_issues_pin.py's fixture relies on today's reading - its 2026-11-08 section reads
-    "QB10X is not QB10." and its case `test_a_decision_section_that_does_not_name_the_id_is_red` expects that section
-    NOT to name QB10. Under the reading pinned here that fixture names QB10, so the lane changes the fixture's text
-    (for example "QB10X is not the id") in the same commit as `names`.
+    test_known_issues_pin.py's fixture section reads "QB10X is not the id" so that it names no QB10 under this
+    reading.
     """
 
     def test_a_sentence_final_id_is_named_by_names(self):
         self.assertIs(knownissues.names("The second finding is known issue S1.1c-3-2.", "S1.1c-3-2"), True)
         self.assertIs(knownissues.names("Known issue S1.1c-3-2.\nNext line.", "S1.1c-3-2"), True)
-        self.assertIs(knownissues.names("QB10 is fixed.", "QB10"), True)  # mid-text: green today, the control
+        self.assertIs(knownissues.names("QB10 is fixed.", "QB10"), True)  # mid-text: the control
 
     def test_a_dot_followed_by_an_id_character_still_continues_the_id(self):
         self.assertIs(knownissues.names("S1.1c-3-2.1 is not it", "S1.1c-3-2"), False)
@@ -227,7 +222,7 @@ class SentenceEnd(Case):
 
 
 class ForwardRule(Case):
-    """Rule (2): §6 aging (7); the driver's (3) in unit form; decision 6 as annotated by decision 8."""
+    """Rule (2): an open entry whose `forward` row has closed, or whose `forward` part the marker has passed."""
 
     def test_a_forward_whose_row_has_closed_is_red(self):
         self.assertOneLine(self.aged([entry("FWD1", "S3.3-2", forward="S3.3")]), "FWD1", FORWARD)
@@ -237,7 +232,7 @@ class ForwardRule(Case):
         self.assertOneLine(lines, "OLD1", FORWARD)
 
     def test_a_forward_to_an_open_row_with_a_naming_decision_is_green(self):
-        # S2.2b-2 today: first seen long ago, forwarded to the Go builder's row, decided.
+        # S2.2b-2's shape: first seen long ago, forwarded to the Go builder's row, decided.
         self.assertEqual(self.aged([entry("S2.2b-2", "S2.2b", forward="S6.1", decision=NAMING)]), [])
 
     def test_a_part_forward_expires_when_the_marker_passes_the_part(self):
@@ -261,16 +256,16 @@ class ForwardRule(Case):
         lines = self.aged([entry("PART1", "S3.3-2", forward="S1.1c-3", decision=NAMING)], S1_1C_CLOSED, "S4.1")
         self.assertOneLine(lines, "PART1", FORWARD)
 
-    # No case for a forward to a part above the plan (S1.1c-99): design §7 W0-4 drops it (gate/sprints.json names rows
-    # only; such a forward expires at its row's close, rule 2).
+    # No case for a forward to a part above the plan (S1.1c-99): gate/sprints.json names rows only, so such a forward
+    # expires at its row's close, rule 2.
 
     def test_a_part_less_marker_where_a_part_is_needed_is_named(self):
-        """§2 S2: the marker S1.1c cannot say whether S1.1c-3 has passed: a named red, never a silent pass (the
+        """The marker S1.1c cannot say whether S1.1c-3 has passed: a named red, never a silent pass (the
         conservative `Order.passed` answer, False, would leave the forward standing; test_sprintid_parts.py)."""
         lines = self.aged([entry("PART1", "S3.3-2", forward="S1.1c-3", decision=NAMING)], marker="S1.1c")
         self.assertEqual(len(lines), 1, lines)
         self.assertIn("PART1", lines[0])
-        self.assertIn("the marker names no part", lines[0])  # design §3.1, §7 W0-3; DQ-L5
+        self.assertIn("the marker names no part", lines[0])
 
     def test_a_part_less_marker_in_a_later_row_has_passed_the_part(self):
         lines = self.aged([entry("PART1", "S3.3-2", forward="S1.1c-3", decision=NAMING)], marker="S4.1")
@@ -278,7 +273,7 @@ class ForwardRule(Case):
 
 
 class CorrectnessRule(Case):
-    """Rule (3): §6 aging (9); the driver's (4) in unit form; ground rule 10; decision 9."""
+    """Rule (3): a correctness issue open more than 30 days (ground rule 10)."""
 
     def corr(self, days: int, *, correctness: bool = True, today: date = TODAY, **kw) -> list[str]:
         opened = (today - timedelta(days=days)).isoformat()
@@ -312,9 +307,8 @@ class CorrectnessRule(Case):
 
 
 class TheDate(unittest.TestCase):
-    """§6 aging (9): "23:30 at UTC-5 -> judged by UTC". `aged` takes a date; the one `today()` the row reads
-    (`gate/runner/rows/__init__.py`, §2 S2) gives the UTC date whatever the local zone. Red today: there is no
-    `rows.today`.
+    """The aging row counts today as the UTC date of the run: 23:30 at UTC-5 is judged by UTC. `aged` takes a date;
+    the one `today()` the row reads (`gate/runner/rows/__init__.py`) gives the UTC date whatever the local zone.
 
     The child runs under two POSIX zones, UTC+14 and UTC-12: at every instant at least one of them is on a different
     calendar day from UTC (UTC+14 from 10:00 UTC, UTC-12 before 12:00 UTC), which the test asserts as its witness, so
@@ -348,7 +342,7 @@ class TheDate(unittest.TestCase):
 
 
 class Faults(Case):
-    """§6 aging (10), (11): what aging cannot judge is named, never a crash or a silent pass."""
+    """What aging cannot judge is named, never a crash or a silent pass."""
 
     def test_an_empty_list_is_green(self):
         self.assertEqual(self.aged([]), [])
@@ -378,9 +372,9 @@ class Faults(Case):
 
 
 class RealTree(unittest.TestCase):
-    """§0.16: the row lands green. The real gate/known-issues.json, gate/sprints.json, gate/current-sprint and the
-    Markdown git tracks, judged today (UTC). Red today twice over: the entries carry no `correctness` or `opened`
-    yet (decision 9's fields, lane E2's knownissues change), and `aged` is the stub."""
+    """The aging row over the real tree: every listed issue is decided or within its age. The real
+    gate/known-issues.json, gate/sprints.json, gate/current-sprint and the Markdown git tracks, judged on the run's
+    UTC date; every entry carries `correctness` and `opened`."""
 
     def read_repo(self, rel: str) -> str:
         with open(os.path.join(REPO, rel), encoding="utf-8") as f:
@@ -409,9 +403,8 @@ class RealTree(unittest.TestCase):
         self.assertEqual(aging.aged(entries, order, marker, today=today, read=read), [])
 
 
-# S1.1c-5 design §3.4, §3.5, §8 3.10-3.11: the aging row runs the part-level check over tools/allowlists/smells.json
-# (gate/runner/parts.py), and printing the parts as rows moves rule 1's clock (S1.1c-5 and S1.1c-6 since S1.1c-5's
-# close re-cut them, owner 2026-11-15; the world below keeps the four of its own).
+# The aging row runs the part-level check over tools/allowlists/smells.json (gate/runner/parts.py), and printing the
+# parts as rows moves rule 1's clock. The world below keeps four part rows of its own.
 
 
 SMELLS = "tools/allowlists/smells.json"
@@ -514,13 +507,13 @@ class Parts(support.GateTest):
 
 
 class PrintedParts(unittest.TestCase):
-    """§3.4 (owner, S1.1c-5's design after the reviews, decision 2): at the close of row S1.1c's last printed part,
+    """At the close of row S1.1c's last printed part,
     with every part printed after the row closed, rule 1 names none of the known issues, because each one old enough
     to age is placed by a decision that names it; an undecided issue that would age then is red here first. The parts,
     the known issues and the decisions are the committed files', read live; the parts are derived from the printed
     order, not pinned, so printing or closing a part needs no edit here. The closed marks are the fixture's; the
     decisions reader is the tracked Markdown, as RealTree reads it. It reads the live plan on purpose: RealTree judges
-    today's marker only, so this is the one check of decision 2 on the real files. Its witness is a made-up issue,
+    the current marker only, so this is the one check of that rule on the real files. Its witness is a made-up issue,
     first seen at the order's first row and named by no decision, so closing every real known issue cannot turn it
     red."""
 

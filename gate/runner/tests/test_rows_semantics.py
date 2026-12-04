@@ -1,4 +1,4 @@
-"""The semantics row wrapper (S3.1-1; owner 2026-11-04): the language's reference checks run on every gate.
+"""The semantics row wrapper: the language's reference checks run on every gate.
 
 A temporary repository holds a harness in the shape of docs/language/checks/test_semantics.py — `@check`
 declarations, one `<section> · <desc> · OK` or `· FAIL: …` line per check — run under the pinned CPython. A harness

@@ -1,9 +1,9 @@
-"""The lawdelta row's exemption section and countdown, and the list kinds' sub-lines (S1.1c-2 design §2.5, §2.6).
+"""The lawdelta row's exemption section and countdown, and the list kinds' sub-lines.
 
 Each test owns a temporary repository with its own small gate/law.json. The row runs in-process with
-`lawdelta.today()` patched (DQ-S9) and its own working directory. The section comes after the block (or HEAD_IS_MAIN
+`lawdelta.today()` patched and its own working directory. The section comes after the block (or HEAD_IS_MAIN
 or `LAW Δ: none`) and before the uncommitted-edits line: `exemptions: <n> in code, <m> listed (<±d> this diff)`,
-then the added and removed in-code exemptions named (owner, 2026-11-12, design 1), then the countdown.
+then the added and removed in-code exemptions named, then the countdown.
 """
 
 import contextlib
@@ -128,7 +128,7 @@ class Exemptions(ExemptionWorld):
         self.assertEqual(lines, ["GATE_COVERED 1", "LAW Δ: none", "exemptions: 0 in code, 1 listed (+0 this diff)"])
 
     def test_head_on_main_still_prints_the_line(self):
-        # design ambiguity: "after the block (or HEAD_IS_MAIN/NONE)" read as: the line follows HEAD_IS_MAIN too.
+        # the section follows the block, HEAD_IS_MAIN or `LAW Δ: none`: on main it follows HEAD_IS_MAIN.
         self.git("checkout", "-q", "-b", "main")
         self.track("gate/law.json", json.dumps(LAW_ONLY) + "\n")
         self.track("tools/allowlists/purity.json", allowlist("purity", entry("internal/a: sync.Pool")))
@@ -167,8 +167,7 @@ class Exemptions(ExemptionWorld):
         self.assertEqual(self.section(lines), want)
 
     def test_an_added_marker_is_named(self):
-        # design ambiguity (settled by §10.16): §2.6 shows a removed marker only, `−<path>:<line>` then the skip
-        # marker; an added one is read as the same form with "+".
+        # a removed marker is `−<path>:<line>` then the skip marker; an added one is the same form with "+".
         self.main_world()
         self.change({"gate/runner/z.py": "import os\n" + PY_MARK})
         code, lines = self.run_row()
@@ -194,8 +193,8 @@ class Exemptions(ExemptionWorld):
         self.assertTrue(all(s.startswith("  +internal/x/f") for s in got[1:7]), got)
         self.assertEqual(got[7], "  (and 2 more)")
 
-    # W1-F3 and CA-L1 (S1.1c-2's fix round): every waiver the tools honour counts, valid or not; a reason or other
-    # metadata changed in place is `~` changed, never `+` added; an unreadable file or list is said on the line.
+    # Every waiver the tools honour counts, valid or not; a reason or other metadata changed in place is `~` changed,
+    # never `+` added; an unreadable file or list is said on the line.
 
     def test_a_reason_given_to_a_reasonless_marker_is_a_changed_reason(self):
         self.main_world({"gate/runner/z.py": "import os\nx = 1  # fmt: skip\n"})
@@ -260,7 +259,7 @@ class Exemptions(ExemptionWorld):
         self.assertEqual(self.section(lines), want)
 
     def test_a_git_error_is_a_failure(self):
-        # design ambiguity: §2.6 says lawdelta turns GitError into FAIL; the failure's wording is not given.
+        # lawdelta turns GitError into FAIL; the test pins the prefix and the failing command, not the full wording.
         self.main_world()
         self.change({"notes.txt": "x\n"})
         with mock.patch.object(git, "grep_files", side_effect=git.GitError("git grep -l: exit 128")):
@@ -268,7 +267,7 @@ class Exemptions(ExemptionWorld):
         self.assertEqual(code, 1, lines)
         self.assertTrue(any(s.startswith("failed: lawdelta: ") and "git grep" in s for s in lines), lines)
 
-    # The countdown (DA-S2): TEMP entries and directives at HEAD with k <= 14.
+    # The countdown: TEMP entries and directives at HEAD with k <= 14.
 
     def test_the_countdown_at_fourteen_zero_and_minus_one(self):
         lst = allowlist(
@@ -284,7 +283,7 @@ class Exemptions(ExemptionWorld):
         self.assertEqual(code, 0, lines)
         got = self.section(lines)
         self.assertEqual(got[0], "exemptions: 0 in code, 4 listed (+0 this diff)")
-        # design ambiguity: <where> for a list entry is read as the list's path, <target> as the entry's target.
+        # <where> for a list entry is the list's path, <target> the entry's target.
         where = "  exemption tools/allowlists/clock.json"
         want = [
             f"{where}: a.go: time expires {day(14)} (in 14 days)",
@@ -300,7 +299,7 @@ class Exemptions(ExemptionWorld):
         code, lines = self.run_row()
         self.assertEqual(code, 0, lines)
         got = self.section(lines)
-        # design ambiguity: a directive's <where>/<target> are not spelled out; its path and the date are.
+        # a directive's line is pinned by its path and its date only, not its full <where>/<target> text.
         self.assertEqual(len(got), 2, got)
         self.assertTrue(got[1].startswith("  exemption ") and "internal/x/y.go" in got[1], got)
         self.assertTrue(got[1].endswith(f"expires {day(3)} (in 3 days)"), got)
@@ -350,9 +349,9 @@ class Exemptions(ExemptionWorld):
 
 
 class GitProcesses(ExemptionWorld):
-    """S1.1c-2's FX-4 (W1-F4 at T4): the row's git processes do not grow with what it reads. At T4 the row started
-    one `git show` per marker file and list at each revision and one `git ls-files` per law path (162 processes on
-    the real tree), and inside a proof's world under T4's load it ran past its 60 s cap. Here the second run reads
+    """The row's git processes do not grow with what it reads. One `git show` per marker file and list at each
+    revision and one `git ls-files` per law path would be 162 processes on the real tree, enough to run past the
+    row's 60 s cap inside a proof's world under T4's load. Here the second run reads
     five more marker files, two more lists and four more law paths than the first, and starts no more processes."""
 
     def count_git(self) -> int:
@@ -391,7 +390,7 @@ class GitProcesses(ExemptionWorld):
 
 
 class InCodeScope(support.GateTest):
-    """CA-L4 (S1.1c-2's fix round): lawdelta's git pathspecs select exactly the files suppressions.scoped reads."""
+    """lawdelta's git pathspecs select exactly the files suppressions.scoped reads."""
 
     def test_the_pathspecs_select_what_scoped_accepts(self):
         paths = [

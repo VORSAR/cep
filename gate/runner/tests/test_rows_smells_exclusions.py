@@ -49,7 +49,7 @@ class Exclusions(World):
         self.assert_green(tier="T3")  # witness: below T4 an expired entry still drops
         self.assert_fault(f"internal/p/p.go:3:2: gocyclo: {GOCYCLO}", tier="T4")
 
-    # Owner 2026-11-14, S1.1c-5's review and break-it, decision 2: each entry is capped at the findings it drops today.
+    # Each entry is capped at the findings it drops.
 
     def test_an_entry_dropping_more_than_its_cap_is_red(self):
         self.plant(issue("internal/p/p.go", 3, "gocyclo", GOCYCLO), issue("internal/p/p.go", 9, "gocyclo", GOCYCLO))

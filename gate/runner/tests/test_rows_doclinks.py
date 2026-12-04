@@ -1,4 +1,4 @@
-"""The doclinks row (owner, 2026-11-06): every relative link and #anchor in the tracked Markdown resolves.
+"""The doclinks row: every relative link and #anchor in the tracked Markdown resolves.
 
 A temporary repository holds a few Markdown files. Links that resolve (to a tracked file or directory, to a heading's
 anchor in another file or the same one by GitHub's slug rules with a repeated heading numbered, to an HTML anchor)

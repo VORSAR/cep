@@ -1,5 +1,5 @@
-"""Every Go row's package arguments in the real registry name packages that exist in the repository (PR 1 review,
-WA-1): a row naming a missing directory would hand go a pattern that matches nothing.
+"""Every Go row's package arguments in the real registry name packages that exist in the repository: a
+row naming a missing directory would hand go a pattern that matches nothing.
 
 `X/...` needs the directory X; `.` needs a *_test.go at the repository root; any other `./path` needs the directory
 and a *_test.go in it.

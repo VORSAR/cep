@@ -1,5 +1,4 @@
-"""BA10: a stop while parity hashes a tree leaves nothing running (S1.1c-3 design §3.6; owner, S1.1c-3's plan check,
-decision 10; DA-S13, DA-S14, DQ-S11).
+"""A stop while parity hashes a tree leaves nothing running.
 
 A harness process (written here, in the test's world) runs the real runner, `main.main` with `main.RealToolchain`,
 at T2 over one fake tool in a fixture cache, with `parity.TREE_CHILD` set to a planted child that writes its pid to
@@ -9,9 +8,6 @@ parity's record says the interrupt (verdict fail, exit code NEVER_RAN, reason "i
 and the run exits 1. The planted child dies only if it was started through the runner's parity group: the stop
 TERMs that group (`_on_stop`). A child started outside it (a plain Popen in its own session) outlives the run, and
 the pid-gone wait names it.
-
-Red today: parity hashes in-process and never reads `parity.TREE_CHILD`, so the marker never appears; the harness
-runs to its end first and the test says so.
 """
 
 import contextlib
@@ -56,7 +52,7 @@ os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 threading.Event().wait()
 """
 
-# C6 (DA-S14): the same child, deaf to the stop's TERM.
+# The same child, deaf to the stop's TERM.
 IGNORES_TERM = "import signal\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\n" + PLANTED
 
 
@@ -100,7 +96,7 @@ class ParityStop(support.GateTest):
                     "archive_sha256": ARCHIVE,
                     "exec_sha256": exec_sha256,
                     "strip": "demo/",
-                    "tree_sha256": manifest.tree_sha256(home),  # fixture set-up: today's in-process hash passes
+                    "tree_sha256": manifest.tree_sha256(home),  # fixture set-up: the tree's own hash
                     "url": "file:///unused",
                 }
             },
@@ -189,8 +185,8 @@ class ParityStop(support.GateTest):
         wait.until(f"the planted tree child {pid} to be gone after the harness exited", lambda: pid_gone(pid))
 
     def test_a_tree_child_deaf_to_term_is_named_left_running_and_killed(self):
-        # C6 (DA-S14): the stop ends the run's loop at once, so the parity group is probed and KILLed in run's
-        # finally; the S1.1c-1-1 probe names what the TERM left, in the parity scratch's left_running.txt.
+        # The stop ends the run's loop at once, so the parity group is probed and KILLed in run's finally; the group
+        # probe names what the TERM left, in the parity scratch's left_running.txt.
         pid, run_dir = self.interrupt_during_the_tree_hash(IGNORES_TERM)
         left = os.path.join(run_dir, "parity", "left_running.txt")
         self.assertTrue(os.path.exists(left), "the parity group's probe named nothing left running")
@@ -203,7 +199,7 @@ class ParityStop(support.GateTest):
 class HashesThenBreaksTheLoop(support.FakeToolchain):
     """A parity that starts the planted tree child through the run's parity group (`parity.tree_digest` with the
     spawn the runner gives), and once the child has written its pid, puts on the runner's queue an event its loop
-    does not know: `_handle` raises, which ends `run` early with no stop (CA-L3)."""
+    does not know: `_handle` raises, which ends `run` early with no stop."""
 
     def __init__(self, argv: tuple[str, ...], marker: str) -> None:
         super().__init__()
@@ -236,7 +232,7 @@ class HashesThenBreaksTheLoop(support.FakeToolchain):
 
 class ParityEarlyEnd(support.GateTest):
     def test_an_exception_that_ends_run_during_the_tree_hash_kills_the_tree_child(self):
-        # CA-L3: the parity group's cleanup (kill_left and its probe) runs on any early end of run while a tree child
+        # The parity group's cleanup (kill_left and its probe) runs on any early end of run while a tree child
         # may be alive, not only after a stop: here a bug's exception ends the loop, and no stop ever came.
         marker = os.path.join(self.root, "tree-child.pid")
         planted = os.path.join(self.root, "planted.py")

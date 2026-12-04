@@ -1,4 +1,4 @@
-"""The fuzz row wrapper (S2.2a; owner 2026-11-04: the nightly tier): one Go fuzz target per listed file, for a time.
+"""The fuzz row wrapper, a nightly row: one Go fuzz target per listed file, for a time.
 
 The real go, a temporary module, and GATE_FUZZTIME short enough to test: a clean target covers one; a target that
 crashes fails naming it, and the crashing input lands in the row directory for the artifact.

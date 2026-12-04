@@ -1,19 +1,14 @@
-"""gate/runner/teeth.py (S1.1c-2 design §4.2, §5 lane D): the strength rule over synthetic driver sources, and the
-parse of archcheck's -cases listing.
+"""gate/runner/teeth.py: the strength rule over synthetic driver sources, and the parse of archcheck's -cases listing.
 
 `python_cases(source)` is pure (ast, no import): (case names, faults). A counted case must reach, in live code, a red
 helper (assertRed, assertGateFailed, assertParityStops, assertRefusedAtLoad, assertHookRefused, assertRegenRefused,
 assertRow with ok the literal False) or a pass on its row (assertRow with ok the literal True on a row other than
 "parity"), through at most two helper levels; assertParityPassed alone never counts; a driver needs one red case, and
-zero cases is a fault. Every planted case below was run through the coordinator's strength_scan.py logic, which
-agrees with each expectation here.
+zero cases is a fault.
 
-design ambiguity: the fault texts. v1 named `teeth: <path>::<method> asserts no gate verdict`, `teeth: <path> plants
-nothing red` and `teeth: <path> counts 0 cases`, but `python_cases` takes a source and no path; these tests assert the
-method's name inside a case fault and the endings `plants nothing red` / `counts 0 cases` only.
-design ambiguity: the case names' form (`test_x` or `Class.test_x`); asserted by count and by the method name.
-design ambiguity: indirection through `support` cannot be resolved from the driver's source alone; these fixtures use
-the driver's own methods only.
+A case fault is asserted by the method's name inside it, and a driver's faults by their endings `plants nothing red` and
+`counts 0 cases`; cases are asserted by count and by the method name. Indirection through `support` cannot be resolved
+from the driver's source alone, so these fixtures use the driver's own methods only.
 """
 
 import unittest
@@ -72,7 +67,7 @@ class PythonCases(unittest.TestCase):
         self.assertOneFault(HEAD + RED + green, "test_parity_row")
 
     def test_assert_parity_passed_alone_never_counts(self):
-        # DQ-B4: a red assertion swapped for assertParityPassed must be red here.
+        # A red assertion swapped for assertParityPassed must be red here.
         hollow = case("test_parity_only", "run = self.run_row()", "self.assertParityPassed(run)")
         self.assertOneFault(HEAD + RED + hollow, "test_parity_only")
 
@@ -146,7 +141,7 @@ VERDICT = "self.assertRed(run, 'lint', 'x', 'r')"
 
 
 class StrengthRuleTightened(unittest.TestCase):
-    """S1.1c-2's fix round (BK-B3, BK-B4): a red call whose failure is swallowed or that cannot run is no red case; a
+    """A red call whose failure is swallowed or that cannot run is no red case; a
     driver may not define a verdict helper's name; a module shape that changes what unittest loads is a fault, and
     only a class whose bases reach unittest.TestCase or the support driver bases is counted."""
 
@@ -322,7 +317,7 @@ class StrengthRuleTightened(unittest.TestCase):
 
 
 class RedRows(unittest.TestCase):
-    """BK-S7: the rows a driver's red cases land on: the literal row id passed to the red helper or to a helper of
+    """The rows a driver's red cases land on: the literal row id passed to the red helper or to a helper of
     the driver's own (its `row_id` parameter), a module constant (`ROW`) named there, or the module's ROW for a red
     helper that takes no row."""
 
@@ -371,7 +366,7 @@ class RedRows(unittest.TestCase):
 
 
 class GoCases(unittest.TestCase):
-    # design §11's seam (it settles the ambiguity QA marked here): `-cases` prints `<path>: case <name>` and
+    # archcheck's seam: `-cases` prints `<path>: case <name>` and
     # `<path>: fault <TestX>: <why>` per file in argument order, and go_cases groups the listing by path.
     P = "internal/parser/keywords_test.go"
     Q = "internal/expr/docsync_test.go"

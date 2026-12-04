@@ -1,6 +1,6 @@
-"""The real ruff wrapper over temporary trees, with the pinned ruff and a copy of ruff.toml (design note §5).
+"""The real ruff wrapper over temporary trees, with the pinned ruff and a copy of ruff.toml.
 
-GATE_COVERED is the sum of `ruff format --check`'s summary lines, in ruff 0.17.6's exact forms (re-check S6).
+GATE_COVERED is the sum of `ruff format --check`'s summary lines, in the pinned ruff's exact forms.
 """
 
 import contextlib
@@ -82,7 +82,7 @@ class Wrapper(support.GateTest):
         self.assertEqual(self.ruff_row(), "covered 3")
 
     def test_the_callers_ruff_settings_change_nothing(self):
-        # Review BA2: the verdict is the same whatever RUFF_* the caller exports (common in CI: =github, =json).
+        # The verdict is the same whatever RUFF_* the caller exports (common in CI: =github, =json).
         self.clean_files(3)
         for fmt in ("json", "github", "concise"):
             environ = {**support.base_env(), "RUFF_OUTPUT_FORMAT": fmt}
@@ -100,7 +100,7 @@ class Wrapper(support.GateTest):
         self.assertEqual(self.ruff_row(short), "covered 2 ≠ expected 3")
 
     def test_every_banned_api_is_red_naming_it(self):
-        # review BA4: each ban in ruff.toml is pinned, so an edit or a ruff bump that drops one goes red.
+        # Each ban in ruff.toml is pinned, so an edit or a ruff bump that drops one goes red.
         plants = {
             "time.sleep": "import time\n\ntime.sleep(0)\n",
             "os.system": 'import os\n\nos.system("true")\n',
@@ -128,7 +128,7 @@ class Wrapper(support.GateTest):
                 self.assertIn(f"ruff> TID251 `{api}` is banned", out)
 
     def test_each_waiver_covers_its_own_file_only(self):
-        # review BA4: every per-file-ignores entry waives its rule in that file, and the same text elsewhere is red.
+        # Every per-file-ignores entry waives its rule in that file, and the same text elsewhere is red.
         plants = {
             "TID251": "import time\n\ntime.sleep(0)\n",
             "BLE001": "def f():\n    try:\n        return 1\n    except Exception:\n        return 2\n",
@@ -157,11 +157,11 @@ class Wrapper(support.GateTest):
         self.track("gate/x/bad.py", "x  =  1\n")
         self.assertEqual(self.ruff_row(), "exit 1: gate/x/bad.py: ruff format (exit 1)")
         out = self.out()
-        self.assertIn("File would be reformatted", out)  # ruff 0.17.6's own text, as the proofs read it
+        self.assertIn("File would be reformatted", out)  # the pinned ruff's own text, as the proofs read it
         self.assertIn("failed: gate/x/bad.py", out)
 
     def test_an_inline_noqa_never_waives_a_rule(self):
-        # --ignore-noqa: the only waivers are ruff.toml's per-file-ignores (owner, 2026-11-02).
+        # --ignore-noqa: the only waivers are ruff.toml's per-file-ignores.
         self.clean_files(1)
         self.track("gate/x/sleepy.py", "import time\n\ntime.sleep(0)  # noqa: TID251\n")
         self.assertEqual(self.ruff_row(), "exit 1: gate/x/sleepy.py: ruff check (exit 1)")
@@ -170,8 +170,8 @@ class Wrapper(support.GateTest):
         self.assertIn("failed: gate/x/sleepy.py", out)
 
     def test_a_finding_on_any_line_is_named(self):
-        # Ruff pads `-->` to its line-number gutter: two spaces from line 10, three from line 100. The row named no
-        # file for any finding past line 9 (found measuring the proofs row, 2026-11-14).
+        # Ruff pads `-->` to its line-number gutter: two spaces from line 10, three from line 100. A finding past line 9
+        # must still name its file.
         self.clean_files(1)
         for line in (9, 10, 100):
             self.track(f"gate/x/line_{line:03}.py", CLEAN * (line - 3) + "import time\n\ntime.sleep(0)\n")
@@ -246,9 +246,9 @@ class FakeRuff(support.GateTest):
         self.assertEqual(self.ruff_row(), "exit 1: gate/x/m.py: ruff check (exit 1)")
 
 
-# S1.1c-5 design §5, §8 4.1-4.3: the ruff pin is closed — ruff.toml, minus lint.per-file-ignores, is pinned whole and
-# type-strictly (rows/suppressions.RUFF_PINNED through gate/runner/pin.py); per-file-ignores stay checked both ways
-# against tools/allowlists/ruff.json. Every case edits a copy of the committed ruff.toml as text.
+# The ruff pin is closed: ruff.toml, minus lint.per-file-ignores, is pinned whole and type-strictly
+# (rows/suppressions.RUFF_PINNED through gate/runner/pin.py); per-file-ignores stay checked both ways against
+# tools/allowlists/ruff.json. Every case edits a copy of the committed ruff.toml as text.
 
 
 COMMITTED_RUFF = os.path.join(support.REPO, "ruff.toml")
@@ -279,7 +279,7 @@ HIDING = (  # (subTest name, edit, the path the pin must name)
     ),
     ("line-length", lambda t: t.replace("line-length = 120\n", "line-length = 400\n", 1), "line-length"),
     ("lint.select narrowed", lambda t: re.sub(r"(?m)^select = \[.*\]$", 'select = ["E"]', t, count=1), "lint.select"),
-    # design §8 4.2 names "lint.extend-select removed"; the committed ruff.toml has no extend-select, so one is added.
+    # The committed ruff.toml has no extend-select, so the case adds one.
     ("lint.extend-select added", lambda t: in_lint(t, 'extend-select = ["ANN"]\n'), "lint.extend-select"),
     (
         "per-file-target-version entry added",

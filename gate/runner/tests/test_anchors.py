@@ -1,9 +1,8 @@
-"""gate/runner/anchors.py (S1.1c-2 design §2.1, §2.8): the heading anchors moved out of rows/doclinks.py, and a ref.
+"""gate/runner/anchors.py: the heading anchors rows/doclinks.py also uses, and a ref.
 
-`slug`, `prose` and `anchors` move verbatim, so their cases are doclinks' current behaviour. `split_ref` and
-`resolves` are new: a ref is `<repository path>#<heading anchor>`; every text of §2.8's split_ref and resolves rows
-is asserted verbatim. `read(path)` is injected: it returns a tracked Markdown file's text, or None (DA-L5: an
-untracked local doc never satisfies a ref).
+`slug`, `prose` and `anchors` are the anchors doclinks reads. `split_ref` and `resolves` read a ref,
+`<repository path>#<heading anchor>`; every fault text of split_ref and resolves is asserted verbatim. `read(path)` is
+injected: it returns a tracked Markdown file's text, or None (an untracked local doc never satisfies a ref).
 """
 
 import unittest
@@ -70,8 +69,8 @@ class SplitRef(unittest.TestCase):
         self.assertEqual(anchors.split_ref("docs/a.md#the-heading"), ("docs/a.md", "the-heading"))
 
     def test_no_anchor_splits_to_an_empty_anchor(self):
-        # design ambiguity: §2.1 gives split_ref -> tuple[str, str] and puts "has no anchor" in resolves, so a ref
-        # without "#" (or with an empty fragment) splits to (path, "") rather than raising.
+        # split_ref returns tuple[str, str] and "has no anchor" is resolves' fault, so a ref without "#" (or with an
+        # empty fragment) splits to (path, "") rather than raising.
         self.assertEqual(anchors.split_ref("docs/a.md"), ("docs/a.md", ""))
         self.assertEqual(anchors.split_ref("docs/a.md#"), ("docs/a.md", ""))
 
@@ -102,13 +101,13 @@ class Resolves(unittest.TestCase):
         self.assertEqual(anchors.resolves("docs/a.md#dup-1", self.READ), "")
 
     def test_no_anchor(self):
-        # design ambiguity: "<path>" is substituted, "<heading-anchor>" is written literally (it is the advice).
+        # "<path>" is substituted, "<heading-anchor>" is written literally (it is the advice).
         want = "ref has no anchor: write docs/a.md#<heading-anchor>"
         self.assertEqual(anchors.resolves("docs/a.md", self.READ), want)
         self.assertEqual(anchors.resolves("docs/a.md#", self.READ), want)
 
     def test_an_untracked_file_reads_none_and_is_not_a_tracked_markdown_file(self):
-        # `read` returns None for an untracked file (DA-L5): the ref is red even if the file is on the disk.
+        # `read` returns None for an untracked file: the ref is red even if the file is on the disk.
         self.assertEqual(
             anchors.resolves("docs/untracked.md#title", self.READ), "docs/untracked.md is not a tracked Markdown file"
         )
@@ -121,7 +120,7 @@ class Resolves(unittest.TestCase):
         self.assertEqual(got, "docs/a.md has no heading #not-a-heading-fenced")
 
     def test_a_heading_beside_an_html_comment(self):
-        # BK-L2 (S1.1c-2's fix round): a comment block (CommonMark HTML block 2, `<!--` up to the line holding
+        # A comment block (CommonMark HTML block 2, `<!--` up to the line holding
         # `-->`) renders nothing, so a heading inside it has no anchor; a heading after it, or after a one-line
         # comment, still has one.
         md = "<!-- one line -->\n# After one\n\n<!--\n## Inside\n-->\n## After block\n  <!-- x\n## Inside too\n -->\n"
@@ -136,8 +135,8 @@ class Resolves(unittest.TestCase):
         self.assertEqual(anchors.resolves("docs/d.md#real", reader({"docs/d.md": md})), "")
 
     def test_split_refs_faults_are_the_why(self):
-        # design ambiguity: resolves returns "" or the why and never raises, so split_ref's ValueError texts come
-        # back as the why, verbatim.
+        # resolves returns "" or the why and never raises, so split_ref's ValueError texts come back as the why,
+        # verbatim.
         for ref, text in (
             ("", "ref is empty"),
             ("/docs/a.md#title", "ref must be a repository path, not absolute"),

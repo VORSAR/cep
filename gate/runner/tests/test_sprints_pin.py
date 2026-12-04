@@ -1,5 +1,4 @@
-"""The two pins (S1.1c-1 lane D; design note §3.5; owner 2026-11-10, S1.1c's scope, 8; 2026-11-11, the plan check, 7;
-2026-11-27, the names before the pattern engine, 6).
+"""The two pins: gate/sprints.json against the sprint plan, and gate/current-sprint against gate/sprints.json.
 
 gate/sprints.json is the plan's §3 table as printed, with its closed marks; gate/current-sprint is that table's first
 open row (or a part of it), or, between sprints, the closed row printed just before it until that row's sprint record

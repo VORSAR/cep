@@ -1,8 +1,8 @@
-"""The real gofmt, vet, unit and cpu wrappers over temporary Go modules, with the pinned go (design note §5), and
-the pins of the nightly go rows' timeouts.
+"""The real gofmt, vet, unit and cpu wrappers over temporary Go modules, with the pinned go, and the pins of the
+nightly go rows' timeouts.
 
-Teeth (QA DQ22, design-QA counter-example 33): each wrapper's count comes from the tool's own work, so a narrowed
-run is red, naming both numbers. Each narrowed case has a full control that passes.
+Teeth: each wrapper's count comes from the tool's own work, so a narrowed run is red, naming both numbers. Each
+narrowed case has a full control that passes.
 
 The race wrapper's tests are in test_rows_go_race and test_rows_go_race_timeout, over RaceRow from here: the gate
 runs each test module in a process of its own, so three modules finish sooner than one holding them all.
@@ -37,9 +37,9 @@ GO_KILL_MARGIN_S = 60  # cmd/go kills a test binary a minute after its -timeout 
 # Chosen, not measured on CI: building the race-instrumented test binary comes before both of go's clocks start, and
 # the row judges test.json and writes its record after go exits; two minutes covers a cold build of one package.
 STRESS_HEADROOM_S = 120
-# The slowest recorded CI time of each nightly go row, in seconds, from the burn-in runs 46112427392, 46114653311,
-# 46115572270 and 46116481578 (docs/sprints/s1-1c-11-record.md). cpu's is the row's whole time, an upper bound for
-# each of its two go invocations. Each row's go -timeout must be at least 3 x its entry (RaceStressBudget).
+# The slowest recorded CI time of each nightly go row, in seconds, from the nightly runs 46112427392, 46114653311,
+# 46115572270 and 46116481578. cpu's is the row's whole time, an upper bound for each of its two go invocations. Each
+# row's go -timeout must be at least 3 x its entry (RaceStressBudget).
 SLOWEST_CI_S = {
     "cpu": 37.7,
     "race-stress": 229.0,
@@ -48,8 +48,8 @@ SLOWEST_CI_S = {
     "race-stress-playback": 976.4,
     "race-stress-root": 71.7,
 }
-# The pytests row's slowest recorded run in the nightly test job on macOS, in seconds (run 46124883543; the record).
-# It has no go -timeout: its row watchdog (timeout_s) must be at least 3 x this (owner, 2026-11-28, PR 1's review).
+# The pytests row's slowest recorded run in the nightly test job on macOS, in seconds (run 46124883543). It has no go
+# -timeout: its row watchdog (timeout_s) must be at least 3 x this.
 SLOWEST_MACOS_PYTESTS_S = 418.6
 
 
@@ -111,7 +111,7 @@ class Gofmt(GoRows):
                          ["gofmt.0.stdout", "gofmt.1.stdout"])  # fmt: skip  # aligned arguments
 
     def test_dropping_the_last_batch_is_red(self):
-        # design-QA counter-example 33: 257 expected, and the wrapper handed only the first 256.
+        # 257 expected, and the wrapper handed only the first 256.
         self.go_files(257)
         names = sorted(self.git("ls-files", "-z", "--", "*.go").split(b"\0"))[1:257]
         short = os.path.join(self.root, "short.nul")
@@ -129,7 +129,7 @@ class Vet(GoRows):
     SCOPE = ("go-vet-units", "./...")
 
     def three_units(self):
-        # By hand from design note §4: a 1 unit, b 1 unit, c 1 unit.
+        # Counted by hand: a 1 unit, b 1 unit, c 1 unit.
         for name in "abc":
             self.track(f"{name}/x.go", f"package {name}\n")
 
@@ -139,7 +139,7 @@ class Vet(GoRows):
         return self.reason("vet")
 
     def test_the_real_count_equals_the_formula_on_every_shape(self):
-        # design-QA counter-example 1: notests 1, intests 1, xtests 2, both 2, onlyx 1 = 7.
+        # Counted by hand: notests 1, intests 1, xtests 2, both 2, onlyx 1 = 7.
         self.track("notests/a.go", "package notests\n")
         self.track("intests/a.go", "package intests\n")
         self.track("intests/a_test.go", "package intests\n")
@@ -160,7 +160,6 @@ class Vet(GoRows):
         self.assertEqual(self.vet(), "covered 3")
 
     def test_a_diagnostic_fails_naming_its_position_even_though_vet_exits_0(self):
-        # design-QA counter-example 2.
         self.track("c/c.go", 'package c\n\nimport "fmt"\n\nvar S = fmt.Sprintf("%d", "x")\n')
         position = os.path.join(self.repo, "c", "c.go:5:22")
         self.assertEqual(self.vet(), f'exit 1: {position}: fmt.Sprintf format %d has arg "x" of wrong type string')
@@ -173,7 +172,7 @@ class Vet(GoRows):
         self.assertIn("b/b.go", self.stdout("vet"))
 
     def test_a_compile_error_only_in_a_test_file_fails(self):
-        # re-check S5: `go build` is green here; vet's non-zero exit is the only signal.
+        # `go build` is green here; vet's non-zero exit is the only signal.
         self.track("a/a.go", "package a\n")
         self.track("a/a_test.go", 'package a\n\nvar x int = "s"\n')
         self.assertRegex(self.vet(), r"^exit 1: go vet exit 1: .* a/a_test\.go:3:13: cannot use ")
@@ -218,7 +217,7 @@ class Unit(GoRows):
         self.assertIn("TestBad", out)
 
     def test_a_skipped_test_fails_naming_it(self):
-        # Owner, 2026-11-03 (break-it QB7): a skipped Go test fails the row, as a skipped Python test fails pytests.
+        # A skipped Go test fails the row, as a skipped Python test fails pytests.
         skip = self.GOOD + '\nfunc TestLater(t *testing.T) { t.Skip("flaky") }\n'
         self.package("a", skip)
         self.assertEqual(self.unit(), "exit 1: ex.com/m/a: TestLater: skipped")
@@ -244,9 +243,9 @@ class Unit(GoRows):
 class RaceStressBudget(unittest.TestCase):
     """The real nightly race-stress and cpu rows, read through the gate's registry loader: each row's timeout_s must
     hold go test's timeout, cmd/go's kill margin after it and the build-and-report headroom, and stay within the
-    registry's hour (plan check S1.1c-11, counter-example 18: one pin per row). go's -timeout bounds one test binary,
-    so each race-stress row names exactly one package, and the cpu row's two invocations each get their own. Each
-    row's go timeout is also at least 3 x its slowest recorded CI run (SLOWEST_CI_S)."""
+    registry's hour, one pin per row. go's -timeout bounds one test binary, so each race-stress row names exactly one
+    package, and the cpu row's two invocations each get their own. Each row's go timeout is also at least 3 x its
+    slowest recorded CI run (SLOWEST_CI_S)."""
 
     def real_row(self, row_id):
         rows = {r.id: r for r in registry.load(os.path.join(support.GATE, "registry.json"))}
@@ -469,8 +468,8 @@ class PlainRaceRowsPin(unittest.TestCase):
 # No test of its own. The Race classes of test_rows_go_race and test_rows_go_race_timeout extend it; its GOOD is
 # Unit's, so it is defined beside Unit.
 class RaceRow(GoRows):
-    """The race row (owner, 2026-11-05: pulled forward from S3.2b): `go test -race -json -count=1`, with cgo on for
-    that row alone (ADR-0015 §3.6, residue item 9). A data race fails the test it happened in, naming it."""
+    """The race row: `go test -race -json -count=1`, with cgo on for that row alone (ADR-0015 §3.6). A data race fails
+    the test it happened in, naming it."""
 
     SCOPE = ("go", "./...")
     GOOD = Unit.GOOD
@@ -536,13 +535,13 @@ class RaceRow(GoRows):
 
 
 class Cpu(GoRows):
-    """The cpu row (S1.1c-11, lane C): `go test -json -count=1 -cpu=1`, then `-cpu=4`, two invocations so that each
+    """The cpu row: `go test -json -count=1 -cpu=1`, then `-cpu=4`, two invocations so that each
     failure line names the -cpu value it failed at (one `-cpu 1,4` run names a test the same at both)."""
 
     SCOPE = ("go", "./...")
     GOOD = Unit.GOOD
     BAD = Unit.BAD
-    # Fails only when the test runs on one OS thread for Go code (plan check counter-example 20).
+    # Fails only when the test runs on one OS thread for Go code.
     ONE = (
         'package p\n\nimport (\n\t"runtime"\n\t"testing"\n)\n\n'
         'func TestProcs(t *testing.T) {\n\tif runtime.GOMAXPROCS(0) == 1 {\n\t\tt.Fatal("GOMAXPROCS 1")\n\t}\n}\n'
@@ -573,8 +572,7 @@ class Cpu(GoRows):
             self.assertEqual(self.row_file("cpu", "cpu", f"test.cpu{value}.json").count(passes), 1, value)
 
     def test_a_test_failing_only_at_one_proc_fails_naming_cpu_1_and_the_unit_row_passes_it(self):
-        # Counter-example 20: the unit row runs at its share of the run's CPUs (more than one) and passes; the cpu row
-        # names -cpu 1.
+        # The unit row runs at its share of the run's CPUs (more than one) and passes; the cpu row names -cpu 1.
         self.package("a", self.ONE)
         unit_row = self.row("unit", command=wrapper("unit"), expected_scope=self.SCOPE, job="test")
         self.run_rows([unit_row, self.cpu_row()])

@@ -1,7 +1,7 @@
-"""With SIGCHLD ignored, subprocess reports a dead child as exit 0: a false green (design-QA counter-example 12).
+"""With SIGCHLD ignored, subprocess reports a dead child as exit 0: a false green.
 
 The row exits 1 and prints a correct count, so a reported exit 0 would be a pass. This must run in-process: on
-darwin an ignored SIGCHLD inherited across exec does not show the bug (DQ5). Banned everywhere but this file.
+darwin an ignored SIGCHLD inherited across exec does not show the bug. Banned everywhere but this file.
 """
 
 import signal

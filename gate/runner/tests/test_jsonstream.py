@@ -1,4 +1,4 @@
-"""The stream of possibly multi-line JSON objects `go vet -json` and `go list -json` print (design note §5)."""
+"""The stream of possibly multi-line JSON objects `go vet -json` and `go list -json` print."""
 
 import unittest
 

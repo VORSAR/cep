@@ -1,6 +1,6 @@
-"""The apidiff row over fixture modules (design s3-3-1 §6.4 step 7; QA's T35): the verdict is read from the tool's
-report text, never its exit code; no merge base is a stated pass, not a skip; an incompatible change is red only
-while api/exports.golden is unchanged against the merge base; a compatible change passes with its report printed.
+"""The apidiff row over fixture modules: the verdict is read from the tool's report text, never its exit code; no
+merge base is a stated pass, not a skip; an incompatible change is red only while api/exports.golden is unchanged
+against the merge base; a compatible change passes with its report printed.
 
 Each test owns a repository: one commit, `main` at it, then one change committed on another branch. The module is a
 throwaway (`ex.com/m`) carrying the real go.mod's require and tool lines and the real go.sum, so the module's own
@@ -48,7 +48,7 @@ class Apidiff(support.GateTest):
     def base(self) -> None:
         self.track("go.mod", throwaway_module())
         self.track("go.sum", real("go.sum"))
-        # the apidiff tool lives in gate/proofs/go.mod (owner, 2026-11-11, design 7): the row resolves it there
+        # the apidiff tool lives in gate/proofs/go.mod: the row resolves it there
         self.track("gate/proofs/go.mod", real("gate/proofs/go.mod"))
         self.track("gate/proofs/go.sum", real("gate/proofs/go.sum"))
         self.track("p/p.go", BASE)
@@ -113,8 +113,8 @@ class Apidiff(support.GateTest):
         self.assertNotIn("Incompatible", self.stdout())
 
     def test_head_that_does_not_build_is_red(self):
-        # S3.3-1 build (QA's second lane, F3): a package that does not type-check at HEAD gives apidiff an empty report;
-        # the row reads the tool's exit code there too, so it is red, never "(no change)".
+        # A package that does not type-check at HEAD gives apidiff an empty report; the row reads the tool's exit code
+        # there too, so it is red, never "(no change)".
         self.base()
         self.change("package p\n\nfunc F() { undefinedName() }\n")
         reason = self.apidiff()
@@ -122,7 +122,7 @@ class Apidiff(support.GateTest):
         self.assertIn("apidiff at HEAD failed", reason)
 
     def test_red_reason_names_the_changed_symbol(self):
-        # S3.3-1 build (QA's second lane, F2): the runner keeps a reason's first line only, so the report goes on it.
+        # The runner keeps a reason's first line only, so the report goes on it.
         self.base()
         self.change(INCOMPATIBLE)
         self.assertIn("F: changed from func() to func(int)", self.apidiff())

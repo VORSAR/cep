@@ -1,4 +1,4 @@
-"""A stopped gate program stops what it started in sessions of its own (review BA1; break-it QB4).
+"""A stopped gate program stops what it started in sessions of its own.
 
 Each case runs a real program in its own process that starts a child in a new session, holds it, and is then sent
 SIGTERM alone, as the runner's watchdog would send it. The child holds a witness FIFO open, so its end shows as
@@ -94,7 +94,7 @@ class StopTest(support.GateTest):
 
 class Child(StopTest):
     def test_a_term_handled_outside_its_wait_still_runs_its_term_action(self):
-        # The stress row's 19/20 (nightly 46740867390, run 6): a TERM whose C-level handling lands after the child's
+        # A TERM whose C-level handling lands after the child's
         # last check for pending handlers and before its wait begins leaves a wait for a delivery (pause()) asleep,
         # its handler never run, so run_process's KILL lands after the grace. Forced here, not left to timing: a
         # thread of the child takes every TERM, so the main thread's wait never sees one delivered.
@@ -128,9 +128,8 @@ class Child(StopTest):
 
 class DriverRunProcess(StopTest):
     def test_a_stop_while_the_child_starts_still_stops_it(self):
-        # The window T4 hit once under load (19/20 under the stress harness, 2026-11-15): the stop arrives after the
-        # child exists and before run_process holds it. Forced here: popen waits, after the spawn, until the
-        # program's own TERM handler has run.
+        # A window seen under load: the stop arrives after the child exists and before run_process holds it. Forced
+        # here: popen waits, after the spawn, until the program's own TERM handler has run.
         w = self.witness("start")
         termed = os.path.join(self.root, "termed")
         spawned = os.path.join(self.root, "spawned")
@@ -178,7 +177,7 @@ class DriverRunProcess(StopTest):
     def test_a_driver_whose_term_is_handled_outside_its_wait_still_passes_it_on(self):
         # CPython runs a Python handler only when the main thread next checks for one: a TERM handled at the C level
         # just before run_process's wait, one long poll of up to cap_s, left the driver asleep until its nested gate
-        # ended, so the runner's KILL came first and the nested gate, in a session of its own, ran on (review BA1).
+        # ended, so the runner's KILL came first and the nested gate, in a session of its own, ran on.
         # Forced here, not left to timing: a thread of the driver takes every TERM, so its main thread's wait never
         # sees one delivered. The child unblocks TERM first: it inherits the blocked mask of the thread that forks it.
         w = self.witness("start")

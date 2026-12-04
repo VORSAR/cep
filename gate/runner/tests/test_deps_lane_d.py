@@ -1,12 +1,11 @@
-"""The deps register's lane D additions (S1.1c-2 design §4.5 graph-only guard, §4.6a, §5 lane D), on fixtures.
+"""The deps register's graph-only guard and its entries' `sprint` and `ref` fields, on fixtures.
 
 `deps.compare(modules, graph, entries, gomods, read, ctx)`: a graph node selected by neither build list is red;
-every entry carries `sprint` and `ref`, checked by `allowlists.sprint_fault` and `allowlists.ref_fault` (DA-S1,
-DA-L6) with an injected `allowlists.EntryContext` (DQ-S9), each fault `deps: <module>: <why>` (v1 §4.6a).
+every entry carries `sprint` and `ref`, checked by `allowlists.sprint_fault` and `allowlists.ref_fault` with an
+injected `allowlists.EntryContext`, each fault `deps: <module>: <why>`.
 
-design ambiguity: Entry's field order; these tests build it by keyword with `sprint` and `ref` named.
-design ambiguity: whether a graph-only node with no entry gets both lines; read here as both (v1: "beside its
-allowlist check").
+These tests build Entry by keyword with `sprint` and `ref` named, so they do not depend on its field order. A
+graph-only node with no entry gets both lines: the guard's, beside its allowlist check's.
 """
 
 import json

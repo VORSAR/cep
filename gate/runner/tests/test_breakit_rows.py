@@ -1,15 +1,15 @@
-"""Break-it of S1.1a-1's combined build (QA): test modules that no row runs, and a floor that shrinks unseen.
+"""Every test module some row runs, and a floor that cannot shrink unseen.
 
-QB1. The pytests row excludes gate/proofs/** and the proofs row covers only gate/proofs/drivers/test_*.py, so a
-tracked test module anywhere else under gate/proofs/ (gate/proofs/tests/, gate/proofs/, a directory below drivers/)
-is run by no row. The pytests wrapper's search for test files "that would silently never run" does not look there
-either, so the module's failing test never runs and the row passes. The witness: the same failing module where the
-row does look turns it red.
+Test modules no row runs: the pytests row excludes gate/proofs/** and the proofs row covers only
+gate/proofs/drivers/test_*.py, so a tracked test module anywhere else under gate/proofs/ (gate/proofs/tests/,
+gate/proofs/, a directory below drivers/) is run by neither row; the pytests wrapper's search for test files "that would
+silently never run" looks there, so such a module is red, never a pass with its failing test unrun. The witness: the
+same failing module where the row does look turns it red.
 
-QB2. The pyfloor row names its four test modules by literal path, and its min_wants is 0. `git ls-files` drops a
-pathspec that matches nothing without a word, so renaming one of the four (here test_manifest.py, whose subject
-install.py imports) shrinks the row to three modules, covered 3 = expected 3, and it passes: the 3.12 floor of the
-renamed module's subject is no longer checked by anything. The witness: the four modules as registered pass.
+A floor that cannot shrink unseen: pyfloor's min_wants pins its expected_scope, so a floor module renamed away is red,
+never passed unseen. The pyfloor row names its test modules by literal path, and `git ls-files` drops a pathspec that
+matches nothing without a word, so renaming one of them (here test_manifest.py, whose subject install.py imports) would
+shrink the row's covered count to match a shorter list. The witness: the modules as registered pass.
 """
 
 import dataclasses
@@ -77,7 +77,7 @@ class QB2PyfloorShrinksUnseen(Base):
     def test_qb2_witness_the_registered_floor_modules_pass(self):
         row = self.floor()
         count = len(row.expected_scope[1:])
-        self.assertEqual(count, row.min_wants, row.expected_scope)  # min_wants pins the list's length (QB2's fix)
+        self.assertEqual(count, row.min_wants, row.expected_scope)  # min_wants pins the list's length
         record = self.plant(row)
         self.assertEqual((record["verdict"], record["reason"]), ("pass", f"covered {count}"))
 

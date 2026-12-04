@@ -1,4 +1,4 @@
-"""QA's break-it on S3.3-1's apidiff row (step 7): a package removed at HEAD, and a module renamed.
+"""The apidiff row on two hostile changes: a package removed at HEAD, and a module renamed.
 
 The fixtures are test_apidiff's: a throwaway module carrying the real go.mod's require and tool lines and go.sum;
 `main` at the base commit, the change on another branch.
@@ -20,7 +20,7 @@ class ApidiffBreakit(support.GateTest):
     def base(self, *, with_q: bool = False) -> None:
         self.track("go.mod", throwaway_module())
         self.track("go.sum", real("go.sum"))
-        # the apidiff tool lives in gate/proofs/go.mod (owner, 2026-11-11, design 7): the row resolves it there
+        # the apidiff tool lives in gate/proofs/go.mod: the row resolves it there
         self.track("gate/proofs/go.mod", real("gate/proofs/go.mod"))
         self.track("gate/proofs/go.sum", real("gate/proofs/go.sum"))
         self.track("p/p.go", BASE)
@@ -49,17 +49,16 @@ class ApidiffBreakit(support.GateTest):
         return self.row_file("lint", "apidiff", "stdout").decode("utf-8", errors="replace")
 
     def test_removed_package_with_golden_changed_passes(self):
-        # A new package is handled ("new package (absent at the merge base): compatible"); a removed one is not: the
-        # HEAD side's apidiff cannot load it and the row is red with "apidiff at HEAD failed", even though the law
-        # (api/exports.golden) changed with the removal. Want: the removal reported as incompatible, and the row
-        # passing because the golden changed, as an incompatible signature change with the golden changed does.
+        # A removed package with its golden file changed is compared and passes: the removal is incompatible, and the
+        # law (api/exports.golden) changed with it, as for an incompatible signature change with the golden changed.
+        # It is never "apidiff at HEAD failed" because the HEAD side cannot load the package.
         self.base(with_q=True)
         self.git("rm", "-q", "q/q.go")
         self.write(GOLDEN, "p F func func F()\n")
         self.commit("remove q")
         reason = self.apidiff_of("./p", "./q")
-        # S3.3-1 fix round (a fixture fix, named in the record): the runner requires covered to equal the row's live
-        # scope, which counts the packages present at HEAD — one, the removed package being gone
+        # the runner requires covered to equal the row's live scope, which counts the packages present at HEAD — one,
+        # the removed package being gone
         self.assertEqual(reason, "covered 1", f"{reason}\n--- stdout:\n{self.stdout()}")
 
     def test_removed_package_without_golden_names_the_removal(self):
@@ -75,9 +74,8 @@ class ApidiffBreakit(support.GateTest):
 
     def test_renamed_module_is_compared_not_a_tool_failure(self):
         # The module line renamed (every import path changes; the golden, which names packages, does not): the row
-        # runs `apidiff -w` at the merge base with HEAD's import path, which the base module does not have, and is red
-        # with "apidiff -w at the merge base failed" on every run of the branch. Want: a stated verdict on the rename
-        # (each import path removed and added: incompatible), not a tool failure.
+        # states a verdict on the rename (each import path removed and added: incompatible), never a tool failure
+        # such as "apidiff -w at the merge base failed" from comparing HEAD's import path against the base module.
         self.base()
         self.write("go.mod", throwaway_module().replace("module ex.com/m\n", "module ex.com/n\n", 1))
         self.commit("rename the module")

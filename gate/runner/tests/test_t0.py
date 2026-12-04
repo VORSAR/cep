@@ -1,4 +1,4 @@
-"""T0 in place (gate design §12.3): scopes cut to the staged paths, and a row with none staged skips."""
+"""T0 in place: scopes cut to the staged paths, and a row with none staged skips."""
 
 from gate.runner.tests import support
 
@@ -39,13 +39,13 @@ class StagedScope(support.GateTest):
         self.assertEqual(self.reason("b"), "skip: nothing staged in scope (0 tracked)")
 
     def test_a_staged_defect_is_never_skipped(self):
-        # QA N12: the row still runs, and its own failure stands.
+        # The row still runs, and its own failure stands.
         self.run_rows([self.row("a", "status", 1, expected_scope=("git", "one.txt"))], tier="T0")
         self.assertEqual(self.reason("a"), "exit 1")
 
 
 class Unborn(support.GateTest):
     def test_before_the_first_commit_every_staged_path_counts(self):
-        # setUp staged one.txt in a repository with no commit yet (QA N14).
+        # setUp staged one.txt in a repository with no commit yet.
         result = self.run_rows([self.row("a", expected_scope=("git", "one.txt"))], tier="T0")
         self.assertEqual((self.reason("a"), result.exit_code), ("covered 1", 0))

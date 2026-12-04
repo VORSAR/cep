@@ -1,4 +1,4 @@
-"""The `hooks` row (gate design §12.7; plan check S4): `make check` refuses until the hooks are on."""
+"""The `hooks` row: `make check` refuses until the hooks are on."""
 
 import os
 import sys
@@ -23,7 +23,6 @@ class HooksRow(support.GateTest):
         return self.reason("hooks")
 
     def test_hooks_off_fails_naming_make_setup(self):
-        # Plan check N1 (exit line 10).
         self.assertEqual(self.hooks_row(), "exit 1: the hooks are off: run make setup")
 
     def test_the_relative_setting_passes(self):
@@ -31,12 +30,10 @@ class HooksRow(support.GateTest):
         self.assertEqual(self.hooks_row(), "covered 3")
 
     def test_the_absolute_setting_passes(self):
-        # QA Q11, N29.
         self.git("config", "core.hooksPath", os.path.join(self.repo, ".githooks"))
         self.assertEqual(self.hooks_row(), "covered 3")
 
     def test_another_directory_fails(self):
-        # Plan check N2.
         self.git("config", "core.hooksPath", os.path.join(self.root, "elsewhere"))
         self.assertEqual(self.hooks_row(), "exit 1: the hooks are off: run make setup")
 
