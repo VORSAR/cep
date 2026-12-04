@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The git hooks' launcher (gate design §12.4). pre-merge-commit and pre-push are links to this one file.
+"""The git hooks' launcher. pre-merge-commit and pre-push are links to this one file.
 
 Any python3 may start it, so it parses under Python 3.9 and imports nothing from gate/. It finds a Python 3.12 or
 newer, preferring the pinned CPython in the tool cache, and runs the hook's real code in gate/hooks/ with it.
