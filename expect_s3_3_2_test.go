@@ -1,7 +1,6 @@
 package cep_test
 
-// S3.3-2's expect sandbox through the public API, written from the card, SPEC §6.8, errors.md and the owner's
-// decisions (2026-11-07 item 4; 2026-11-08 items 1 and 2) before the design note. Each planted program is a corpus
+// The expect sandbox through the public API, written from SPEC §6.8 and errors.md. Each planted program is a corpus
 // file with one block changed; a refused Deploy is asserted on its code, its position (the failing block's `expect`
 // keyword, or the mistake's token), the rule's name and, where there is one, the attribute's name — never the
 // message's wording. Rules (testing.md): no sleep; every wait is on a state under a ceiling; each test owns its
@@ -26,7 +25,7 @@ type exWant struct {
 	block int    // the failing block, 1-based in source order
 	rule  string // the owning rule's name, named in the message
 	attr  string // the diverging attribute, named in the message; "" when the divergence names none
-	// at is where E-EXP-001 points (design s3-3-2 v2 §5.4; owner, 2026-11-09, decision 3): k > 0 the block's k-th
+	// at is where E-EXP-001 points (SPEC §6.8): k > 0 the block's k-th
 	// then-record's `{` (an expected record that did not come out, or the first out of order); exThen the block's
 	// `then` (an output the then-list does not have); exAtExpect its `expect` (a panic).
 	at int
@@ -186,7 +185,7 @@ const (
 	ex10 = "10-grouped-keys.cep"
 )
 
-// TestExpectCorpusDeploys (guard; exit 1's material): the three corpus files that build today deploy with every
+// TestExpectCorpusDeploys (guard): the three corpus files that build today deploy with every
 // block run — 07's six, 09's four and 10's five.
 func TestExpectCorpusDeploys(t *testing.T) {
 	t.Parallel()
@@ -198,7 +197,7 @@ func TestExpectCorpusDeploys(t *testing.T) {
 	}
 }
 
-// TestExpectPlantedWrongExpects (exit 2): each planted wrong expect — a one-line change to one corpus block —
+// TestExpectPlantedWrongExpects: each planted wrong expect — a one-line change to one corpus block —
 // fails Deploy with E-EXP-001 at that block, naming the rule and, for a wrong value or timestamp, the attribute.
 func TestExpectPlantedWrongExpects(t *testing.T) {
 	t.Parallel()
@@ -321,7 +320,7 @@ func TestExpectFreshSandboxPerBlock(t *testing.T) {
 	}
 }
 
-// TestExpectGivenTableSeedsBeforeAnyEvent (rule 1; SPEC §6.8 rev 2): a `given table` written after the block's
+// TestExpectGivenTableSeedsBeforeAnyEvent (SPEC §6.8): a `given table` written after the block's
 // `given S` still seeds T before S's event, so c is in T and nothing fires. Read the other way (the row loaded after
 // the event) c would alert; that block is refused.
 func TestExpectGivenTableSeedsBeforeAnyEvent(t *testing.T) {
@@ -339,7 +338,7 @@ func TestExpectGivenTableSeedsBeforeAnyEvent(t *testing.T) {
 	})
 }
 
-// TestExpectListOrderIsArrivalOrder (owner 2026-11-07, 4): within one list the written order is the arrival order,
+// TestExpectListOrderIsArrivalOrder (SPEC §6.8): within one list the written order is the arrival order,
 // even where its times go backwards. 07 block 6: app-b (10:00:30) arrives first and alerts; app-a (10:00:00) is
 // then rate-limited for tenant t1. Read sorted by time, app-a would alert and app-b be suppressed: that then-list
 // is refused at block 6.
@@ -367,7 +366,7 @@ func TestExpectThenChecksOnlyNamedAttributes(t *testing.T) {
 	})
 }
 
-// TestExpectOmittedGivenAttributeIsNull (rule 2; SPEC §6.8): 07 block 3 with `appId: null` left out reads appId as
+// TestExpectOmittedGivenAttributeIsNull (SPEC §6.8): 07 block 3 with `appId: null` left out reads appId as
 // null, so coalesce gives 'missing' and the block passes; with `then ConsentAlerts [ ]` that alert is refused.
 func TestExpectOmittedGivenAttributeIsNull(t *testing.T) {
 	t.Parallel()
@@ -383,7 +382,7 @@ func TestExpectOmittedGivenAttributeIsNull(t *testing.T) {
 	})
 }
 
-// TestExpectRunsWithTheDeploymentsParams (owner 2026-11-08, 1; exit 9): the blocks run the plan built with the
+// TestExpectRunsWithTheDeploymentsParams (SPEC §6.8): the blocks run the plan built with the
 // deployment's overrides.
 //
 // Refused: `lookback` at 2 hours. 09's rule is rate-limited without a partition, so block 2's four events share one
@@ -412,7 +411,7 @@ func TestExpectRunsWithTheDeploymentsParams(t *testing.T) {
 	}
 }
 
-// TestExpectMistakeIsReportedAloneBeforeAnyBlockRuns (owner 2026-11-08, 2; exit 8): 07 with a misspelt field in
+// TestExpectMistakeIsReportedAloneBeforeAnyBlockRuns (SPEC §6.8): 07 with a misspelt field in
 // block 1's given record (appID) and a block 2 that would fail: Deploy reports E-EXP-002 at the field's key and
 // nothing else — no block ran, so no E-EXP-001.
 func TestExpectMistakeIsReportedAloneBeforeAnyBlockRuns(t *testing.T) {
@@ -432,7 +431,7 @@ func TestExpectMistakeIsReportedAloneBeforeAnyBlockRuns(t *testing.T) {
 	}
 }
 
-// TestExpectThenTypoIsAMistake (owner 2026-11-08, 2; S3.2a-1's break-it forward): a misspelt attribute in a
+// TestExpectThenTypoIsAMistake (SPEC §6.8): a misspelt attribute in a
 // then-record (09 block 1's `scaled` as `scaeld`) would read as unasserted; it is E-EXP-002 at the key.
 func TestExpectThenTypoIsAMistake(t *testing.T) {
 	t.Parallel()
@@ -546,10 +545,10 @@ func TestExpectSandboxTouchesNothingLive(t *testing.T) {
 	})
 }
 
-// TestCloseRefusesADeployOnceItHasBegun (known issue S3.3-1-2): Close refuses new apps from the moment it starts,
+// TestCloseRefusesADeployOnceItHasBegun: Close refuses new apps from the moment it starts,
 // before its snapshot of the apps. The window is forced: app "held" has a source that waits for its cancellation
 // and a sink whose Write holds the drain; once the source is cancelled, Close has taken its snapshot and is inside
-// held's drain, and a Deploy then must get ErrClosed (today it is registered after the snapshot and never drained).
+// held's drain, and a Deploy then must get ErrClosed, not be registered after the snapshot and never drained.
 func TestCloseRefusesADeployOnceItHasBegun(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -590,7 +589,7 @@ func TestCloseRefusesADeployOnceItHasBegun(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatalf("ceiling hit waiting for the sink to hold the alert: %v", ctx.Err())
 	}
-	// idle is deployed and never started: Close has begun when its Start comes (the Start case, design v2 §11).
+	// idle is deployed and never started: Close has begun when its Start comes (the Start case).
 	idle := fcDeploy(t, ctx, r, "idle", fcExample(t, ex07))
 	closed := make(chan error, 1)
 	go func() { closed <- r.Close(ctx) }()

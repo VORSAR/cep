@@ -1,7 +1,7 @@
 package cep_test
 
-// One snapshot per event under concurrent table writes, through the facade (design s3-3-1 §9's T38, the
-// demonstration half; QA's F11: the deterministic half lives in internal/runtime with a parked body). Four rules
+// One snapshot per event under concurrent table writes, through the facade (the demonstration half; the
+// deterministic half lives in internal/runtime with a parked body). Four rules
 // read one table: two mixed predicates that can only match when an event's two reads of T disagree, and two
 // witnesses that count the events that saw the key in T and not in T.
 

@@ -1,7 +1,7 @@
 package cep_test
 
-// QA's break-it on S3.3-1's combined build (step 7): the facade's binding, the boundary at Deploy, the order of the
-// starting table rows, the lifecycle under interleavings, and the second Close.
+// The facade under hostile inputs and interleavings: the binding, the boundary at Deploy, the order of the starting
+// table rows, the lifecycle under interleavings, and the second Close.
 
 import (
 	"bytes"
@@ -144,10 +144,9 @@ rule NotIn
   insert into O;
 `
 
-// TestBreakitWithTableRowsBadValueFailsTheDeploy (design s3-3-1 §3.4: "the rows are checked as Table.Upsert checks
-// them, so a bad row fails the deploy, not the start"): a NaN, malformed UTF-8, an object that is not compact JSON
-// or a timestamp past year 9999 in WithTableRows is refused by Deploy. Today the facade's own checks pass them, the
-// engine's TableWrite refuses them at Start, and the app is left started with no table rows and no sources.
+// TestBreakitWithTableRowsBadValueFailsTheDeploy: a starting row is checked as Table.Upsert checks it, so a NaN,
+// malformed UTF-8, an object that is not compact JSON or a timestamp past year 9999 in WithTableRows fails Deploy, not
+// Start.
 func TestBreakitWithTableRowsBadValueFailsTheDeploy(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -196,9 +195,9 @@ rule NotIn
   insert into O;
 `
 
-// TestBreakitTableRowsAreWrittenInTableOrder (design s3-3-1 §3.5 step 2: "for each table with starting rows, in
-// table order"): the recording of two identical deploys is the same bytes, A's starting rows before B's, whatever
-// order the options came in. Today the facade ranges over a map, so the order differs from run to run.
+// TestBreakitTableRowsAreWrittenInTableOrder: starting rows are written table by table in declaration order, so the
+// recording of two identical deploys is the same bytes, A's starting rows before B's, whatever order the options came
+// in.
 func TestBreakitTableRowsAreWrittenInTableOrder(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -236,7 +235,7 @@ func TestBreakitTableRowsAreWrittenInTableOrder(t *testing.T) {
 	}
 }
 
-// TestBreakitSecondCloseAfterAStuckSink (design §3.7: a second Close returns nil; cep.Runtime.Close's doc): a Close
+// TestBreakitSecondCloseAfterAStuckSink (cep.Runtime.Close's doc): a Close
 // that gave up at its deadline on a sink ignoring its context, then a second Close.
 func TestBreakitSecondCloseAfterAStuckSink(t *testing.T) {
 	t.Parallel()
@@ -276,8 +275,7 @@ func TestBreakitSecondCloseAfterAStuckSink(t *testing.T) {
 	if !errors.Is(err1, context.DeadlineExceeded) {
 		t.Errorf("first Close past its deadline: %v; want DeadlineExceeded", err1)
 	}
-	// S3.3-1 fix round (break-it S2, as it recommended; a fixture edit, named in the record): the doc and design §3.7
-	// now state the truthful contract — a second Close waits for the goroutines the first left running until its own
+	// Close's doc states the contract: a second Close waits for the goroutines the first left running until its own
 	// deadline, nil once they have returned, ctx's error otherwise
 	if !errors.Is(err2, context.DeadlineExceeded) {
 		t.Errorf("second Close with the sink still stuck: %v; want DeadlineExceeded (the stuck flusher still runs)", err2)
@@ -287,11 +285,9 @@ func TestBreakitSecondCloseAfterAStuckSink(t *testing.T) {
 	}
 }
 
-// TestBreakitConcurrentUndeployReturns (design §3.7: Undeploy on an undeployed app is ErrUndeployed): two Undeploy
-// calls on one stopped app, at once, both return promptly, one nil and the other nil or ErrUndeployed. Today both
-// pass the router's remove check before the first is acked (router.remove reads a.ing, which installAck clears
-// later), the second pushes a second set of last markers into sink queues whose flushers already returned, and its
-// Remove waits for them until its ctx ends; Close then waits behind it the same way.
+// TestBreakitConcurrentUndeployReturns: two Undeploy calls on one stopped app, at once, both return promptly, one nil
+// and the other nil or ErrUndeployed (Undeploy on an undeployed app); neither waits on sink queues whose flushers
+// the first removal already ended.
 func TestBreakitConcurrentUndeployReturns(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -319,7 +315,7 @@ func TestBreakitConcurrentUndeployReturns(t *testing.T) {
 }
 
 // TestBreakitCloseWhileUndeployReturns: Close and Undeploy of a stopped app at once; Close returns nil before its
-// deadline (MUST 5). Today Close's own Remove of the app can be the second remove and wait until the deadline.
+// deadline, whichever of the two removes the app.
 func TestBreakitCloseWhileUndeployReturns(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -349,10 +345,9 @@ func TestBreakitCloseWhileUndeployReturns(t *testing.T) {
 	}
 }
 
-// TestBreakitStartRacesUndeploy: Start and Undeploy of a deployed, recorded app at once. Under -race this is a data
-// race today: router.installAck (lifecycle.go:414) clears a.rec, a.sinks and a.ing while Activate (lifecycle.go:78-84)
-// reads a.rec and starts the flushers, because Activate's phase CAS can win after the router checked a.started and
-// before installAck stores phaseRemoved; an Activate that reads a.rec non-nil and then nil starts a nil recorder.
+// TestBreakitStartRacesUndeploy: Start and Undeploy of a deployed, recorded app at once; the race detector sees no
+// race between the app's activation, which reads its recorder and starts its flushers, and its removal, which clears
+// them.
 func TestBreakitStartRacesUndeploy(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -381,7 +376,7 @@ func TestBreakitStartRacesUndeploy(t *testing.T) {
 	}
 }
 
-// TestBreakitRecordingWithBatchesTablesAndASourceReplays (design §3.1 WithRecording, MUST 11): a recorded app fed by
+// TestBreakitRecordingWithBatchesTablesAndASourceReplays: a recorded app fed by
 // a source (rows in batches, each closed by EndBatch), by Input, with starting table rows and an Upsert mid-run;
 // replaying its recording through internal/playback gives the live outputs byte for byte and the same per-stream
 // counters, Batches included.
@@ -499,9 +494,8 @@ func bkPlan(t *testing.T, src string) *plan.App {
 	return p
 }
 
-// TestBreakitWriterFromAPanickingFillIsDisarmed (MUST 14: a writer kept past its fill cannot write): a fill that keeps
-// its writer and panics leaves the writer armed (row.run sets armed = false only on a normal return), so a later Set
-// on it writes silently instead of panicking with ErrRowUsedAfterFill.
+// TestBreakitWriterFromAPanickingFillIsDisarmed: a writer kept past its fill cannot write, even when the fill
+// panicked: a later Set on it panics with ErrRowUsedAfterFill.
 func TestBreakitWriterFromAPanickingFillIsDisarmed(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -583,7 +577,7 @@ func TestBreakitExtremeValuesCross(t *testing.T) {
 	}
 }
 
-// TestBreakitWithParamNamesAndTypes (design §3.2 step 3; SPEC §2.4): an override of a param the program does not
+// TestBreakitWithParamNamesAndTypes (SPEC §2.4): an override of a param the program does not
 // declare, and an override of the wrong literal kind, are Deploy errors; every literal kind the language writes is
 // accepted for a param of that kind; two malformed overrides are reported together, in a stable order.
 func TestBreakitWithParamNamesAndTypes(t *testing.T) {
@@ -664,7 +658,7 @@ func TestBreakitRecordingWriterErrors(t *testing.T) {
 
 // TestBreakitAddWhileAnotherAppDrains (guard): app A's Stop parked on a sink that holds its Write until its context
 // ends; app B deploys, starts, delivers and stops meanwhile; then A's Undeploy cancels the sink's context and both end.
-// "Parked" means A's drain has run: the test waits for it before going on (2026-11-09). A Stop cancelled before its
+// "Parked" means A's drain has run: the test waits for it before going on. A Stop cancelled before its
 // drain ran is undone, and the app's Undeploy then waits for the held sink until its deadline, by design: that timing,
 // forced, is TestBreakitUndeployAfterAStopCancelledBeforeItBegan. Left to the scheduler, it hung this test once in
 // about 185 runs, under a loaded gate run.
@@ -710,10 +704,10 @@ func TestBreakitAddWhileAnotherAppDrains(t *testing.T) {
 	}
 }
 
-// TestBreakitUndeployAfterAStopCancelledBeforeItBegan (guard, 2026-11-09): the guard above with its unlucky timing
+// TestBreakitUndeployAfterAStopCancelledBeforeItBegan (guard): the guard above with its unlucky timing
 // forced. A Stop cancelled before it began is undone, so the app is still running; its Undeploy stops it first, and a
 // sink holding its Write keeps that stop until Undeploy's deadline: the app is not removed and the held output is not
-// dropped (design s3-3-1 §3.5 and §3.6). Once the sink returns, Undeploy completes and the output was delivered.
+// dropped. Once the sink returns, Undeploy completes and the output was delivered.
 func TestBreakitUndeployAfterAStopCancelledBeforeItBegan(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)

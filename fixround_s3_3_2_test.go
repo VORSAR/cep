@@ -1,6 +1,6 @@
 package cep_test
 
-// The fix round of S3.3-2 (the combined review's R-L2): once Close has begun, Deploy is refused at once with
+// Once Close has begun, Deploy is refused at once with
 // ErrClosed — no parse-to-bind pipeline, no connector factory called. Prefix: fr.
 
 import (
@@ -79,8 +79,8 @@ func TestDeployDuringCloseCallsNoFactory(t *testing.T) {
 	}
 }
 
-// The owner, 2026-11-10 (S3.3-2's break-it decision 1): an object field in a block takes a string holding its JSON
-// text; the then-record compares the object.
+// TestObjectFieldFlowsThroughABlock (SPEC §6.8): an object field in a block takes a string holding its JSON text; the
+// then-record compares the object.
 func TestObjectFieldFlowsThroughABlock(t *testing.T) {
 	t.Parallel()
 	prog := func(then string) string {

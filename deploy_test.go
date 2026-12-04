@@ -1,6 +1,6 @@
 package cep_test
 
-// Deploy's pipeline, options and binding (design s3-3-1 §3.2–§3.4; QA's T11, T16–T20; §9's additions).
+// Deploy's pipeline, options and binding.
 
 import (
 	"context"
@@ -32,7 +32,7 @@ rule R
   insert into S;
 `
 
-// TestDeployReportsEveryDiagnosticAtOnce (T11): every static defect in validate's order, field by field; a parse
+// TestDeployReportsEveryDiagnosticAtOnce: every static defect in validate's order, field by field; a parse
 // error is one diagnostic with the parser's code; a lint deploys and sits on the handle.
 func TestDeployReportsEveryDiagnosticAtOnce(t *testing.T) {
 	t.Parallel()
@@ -110,7 +110,7 @@ rule R
   insert into O;
 `
 
-// TestWithParamIsTheLanguagesLiteral (T16): an override is parsed as the language parses a default; a non-literal
+// TestWithParamIsTheLanguagesLiteral: an override is parsed as the language parses a default; a non-literal
 // is E-PARAM-001 at 0:0; the smallest int parses; an out-of-range float does not.
 func TestWithParamIsTheLanguagesLiteral(t *testing.T) {
 	t.Parallel()
@@ -138,7 +138,7 @@ func TestWithParamIsTheLanguagesLiteral(t *testing.T) {
 	}
 }
 
-// TestStatsAreKeyedByName (T17): Stats' maps are keyed by the program's names.
+// TestStatsAreKeyedByName: Stats' maps are keyed by the program's names.
 func TestStatsAreKeyedByName(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -165,7 +165,7 @@ func TestStatsAreKeyedByName(t *testing.T) {
 	}
 }
 
-// TestSourceAndInputOnOneStream (T18): a bound source and Input feed one stream.
+// TestSourceAndInputOnOneStream: a bound source and Input feed one stream.
 func TestSourceAndInputOnOneStream(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -188,7 +188,7 @@ func TestSourceAndInputOnOneStream(t *testing.T) {
 	}
 }
 
-// TestWithSinkRefusesAChangelogOnlySink (T19): a sink answering Changelog on an append stream is ErrSinkMode.
+// TestWithSinkRefusesAChangelogOnlySink: a sink answering Changelog on an append stream is ErrSinkMode.
 func TestWithSinkRefusesAChangelogOnlySink(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -200,7 +200,7 @@ func TestWithSinkRefusesAChangelogOnlySink(t *testing.T) {
 	}
 }
 
-// TestUnknownNames (T19): unknown stream and table names, and the wrong stream kind, each its sentinel.
+// TestUnknownNames: unknown stream and table names, and the wrong stream kind, each its sentinel.
 func TestUnknownNames(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -230,14 +230,14 @@ func TestUnknownNames(t *testing.T) {
 	}
 }
 
-// TestUnbuiltConnectorAnnotation (T20, as §9 amends it; owner's design 5): example 01's @sink(type = 'http') is
+// TestUnbuiltConnectorAnnotation: example 01's @sink(type = 'http') is
 // refused without a Go sink, naming http as not available in this release, and deploys with WithSink on that stream.
 func TestUnbuiltConnectorAnnotation(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
-	// S3.3-1 build: example 01's pattern body is not built before S4.1 (plan refuses it), so the annotation is carried
-	// by a plain-rule program here (a fixture fix, named in the record; the design note's §3.4 corrected).
+	// Example 01's pattern body is not built yet (plan refuses it), so the annotation is carried by a plain-rule
+	// program here.
 	src := "language cep/0.1;\n" +
 		"stream S (k string, ts timestamp) time ts watermark bounded 1 min;\n" +
 		"@sink(type = 'http', url = 'http://iam.example/hook')\n" +
@@ -252,7 +252,7 @@ func TestUnbuiltConnectorAnnotation(t *testing.T) {
 	}
 }
 
-// TestRepeatedOptionIsAnError (§9, T20's addition): WithSource twice on one stream, WithParam twice on one name,
+// TestRepeatedOptionIsAnError: WithSource twice on one stream, WithParam twice on one name,
 // WithRecording twice → ErrRepeatedOption, a plain error naming the option.
 func TestRepeatedOptionIsAnError(t *testing.T) {
 	t.Parallel()
@@ -276,15 +276,15 @@ func TestRepeatedOptionIsAnError(t *testing.T) {
 	}
 }
 
-// TestWithTableRowsAreVisibleToTheFirstEvent (§9 new; owner's design 2): the starting rows are written at Start
+// TestWithTableRowsAreVisibleToTheFirstEvent: the starting rows are written at Start
 // before any source opens, so a source emitting at once sees them.
 func TestWithTableRowsAreVisibleToTheFirstEvent(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
 	sink, bind := fcSink("O")
-	emitted := make(chan struct{}) // S3.3-1 build: Stop refuses rows a source emits after it began (MUST 3), so the
-	// test waits for the emits before stopping (a fixture fix, named in the record)
+	emitted := make(chan struct{}) // Stop refuses rows a source emits after it began, so the test waits for the
+	// emits before stopping
 	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
 		for i, k := range []string{"a", "b"} {
 			if err := emit.Emit(sctx, "", fcKey(k, fcAt(float64(i+1)))); err != nil {

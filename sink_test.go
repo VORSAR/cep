@@ -1,6 +1,6 @@
 package cep_test
 
-// Sinks and emitters (design s3-3-1 §5, §5.2; QA's T27, T28, T29 and §9's amendments).
+// Sinks and emitters.
 
 import (
 	"context"
@@ -19,14 +19,14 @@ import (
 	"github.com/vorsar/cep/io/inmemory"
 )
 
-// TestEmitIsSafeForConcurrentUse (T27): 8 goroutines × 1000 Emit inside one Open; 8000 outputs.
+// TestEmitIsSafeForConcurrentUse: 8 goroutines × 1000 Emit inside one Open; 8000 outputs.
 func TestEmitIsSafeForConcurrentUse(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
 	sink, bind := fcSink("O")
-	emitted := make(chan struct{}) // S3.3-1 build: the test waits for the emits before stopping (MUST 3: a row emitted
-	// after Stop began is refused); a fixture fix, named in the record
+	emitted := make(chan struct{}) // the test waits for the emits before stopping (a row emitted after Stop began is
+	// refused)
 	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
 		var wg sync.WaitGroup
 		var first atomic.Value
@@ -35,8 +35,8 @@ func TestEmitIsSafeForConcurrentUse(t *testing.T) {
 			go func(g int) {
 				defer wg.Done()
 				for i := 0; i < 1000; i++ {
-					// S3.3-1 build: one timestamp for every row — interleaved times from 8 goroutines are stream-late on a
-					// bounded watermark (SEMANTICS §2), which is the language's rule, not the Emitter's (a fixture fix, named)
+					// One timestamp for every row: interleaved times from 8 goroutines are stream-late on a bounded
+					// watermark (SEMANTICS §2), which is the language's rule, not the Emitter's.
 					if err := emit.Emit(sctx, "", fcRow(fmt.Sprint(g), int64(i), fcAt(1))); err != nil {
 						first.CompareAndSwap(nil, err)
 						return
@@ -68,7 +68,7 @@ func TestEmitIsSafeForConcurrentUse(t *testing.T) {
 	}
 }
 
-// TestEmitRespectsCtx (T27): an expired ctx on SendRow is its error, nothing sent.
+// TestEmitRespectsCtx: an expired ctx on SendRow is its error, nothing sent.
 func TestEmitRespectsCtx(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -87,7 +87,7 @@ func TestEmitRespectsCtx(t *testing.T) {
 	}
 }
 
-// TestWriteIsSerialInOrderAndCounted (T28, as §9 amends it): two sinks on one stream; Write is never re-entered, the
+// TestWriteIsSerialInOrderAndCounted: two sinks on one stream; Write is never re-entered, the
 // seqs ascend with no gap, every output is written exactly once, the failing binding's errors are counted per binding.
 func TestWriteIsSerialInOrderAndCounted(t *testing.T) {
 	t.Parallel()
@@ -144,7 +144,7 @@ func TestWriteIsSerialInOrderAndCounted(t *testing.T) {
 	}
 }
 
-// TestCanonicalIsTheRecordingsText (T29): Canonical equals playback.AppendEvent over the output's schema and values.
+// TestCanonicalIsTheRecordingsText: Canonical equals playback.AppendEvent over the output's schema and values.
 func TestCanonicalIsTheRecordingsText(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -176,7 +176,7 @@ func TestCanonicalIsTheRecordingsText(t *testing.T) {
 	}
 }
 
-// TestKeptCanonicalSurvivesTheNextWrite (§9, T29; owner's design 4): Canonical is a fresh slice per output.
+// TestKeptCanonicalSurvivesTheNextWrite: Canonical is a fresh slice per output.
 func TestKeptCanonicalSurvivesTheNextWrite(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -205,7 +205,7 @@ func TestKeptCanonicalSurvivesTheNextWrite(t *testing.T) {
 	}
 }
 
-// TestInmemorySinkCopiesCanonical (T29): after 1000 outputs every record's Canonical still parses and matches its row.
+// TestInmemorySinkCopiesCanonical: after 1000 outputs every record's Canonical still parses and matches its row.
 func TestInmemorySinkCopiesCanonical(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -227,7 +227,7 @@ func TestInmemorySinkCopiesCanonical(t *testing.T) {
 		if err := json.Unmarshal(rec.Canonical, &m); err != nil {
 			t.Fatalf("record %d: Canonical %q does not parse: %v", i, rec.Canonical, err)
 		}
-		attrs, _ := m["attrs"].(map[string]any) // S3.3-1 build: Canonical is the whole canonical line (ADR-0003/0005), the attrs inside it (a fixture fix, named)
+		attrs, _ := m["attrs"].(map[string]any) // Canonical is the whole canonical line (ADR-0003/0005), the attrs inside it
 		if attrs["s"] != fmt.Sprint(i) || rec.Values[0] != fmt.Sprint(i) {
 			t.Fatalf("record %d: Canonical s %v, Values[0] %v; want %d", i, attrs["s"], rec.Values[0], i)
 		}

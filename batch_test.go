@@ -1,6 +1,6 @@
 package cep_test
 
-// The batch-close signal (design s3-3-1 §5.3; QA's T30 as §9 amends it; owner's design 6).
+// The batch-close signal: EndBatch through an Input, counted and recorded.
 
 import (
 	"bytes"

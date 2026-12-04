@@ -1,7 +1,7 @@
 package cep_test
 
-// TestArrivalStreamIsStampedByTheFacadesClock (design s3-3-1 §3.1 config.go; QA's T41): Config.Now is the engine's
-// clock; a `time arrival` stream's events carry its stamp.
+// TestArrivalStreamIsStampedByTheFacadesClock: Config.Now is the engine's clock; a `time arrival` stream's events
+// carry its stamp.
 
 import (
 	"context"

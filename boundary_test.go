@@ -1,6 +1,6 @@
 package cep_test
 
-// The value boundary (design s3-3-1 §4; QA's T21, T23, T24, T26 and §9's additions).
+// The value boundary: SendRow's checks, the row writer and reader, and the values the engine keeps once sent.
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 	"github.com/vorsar/cep/io/inmemory"
 )
 
-// TestSendRowChecks (T21; MUST 15): one sub-test per check; each returns an error naming the attribute (or the index),
+// TestSendRowChecks: one sub-test per check; each returns an error naming the attribute (or the index),
 // nothing reaches the sink and the stream's stats stay unchanged.
 func TestSendRowChecks(t *testing.T) {
 	t.Parallel()
@@ -90,7 +90,7 @@ func TestSendRowChecks(t *testing.T) {
 	}
 }
 
-// TestRowWriterKeptPastFillPanics (§9, MUST 14): a Set on a writer kept past its fill panics with ErrRowUsedAfterFill.
+// TestRowWriterKeptPastFillPanics: a Set on a writer kept past its fill panics with ErrRowUsedAfterFill.
 func TestRowWriterKeptPastFillPanics(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -110,7 +110,7 @@ func TestRowWriterKeptPastFillPanics(t *testing.T) {
 	kept.SetString(0, "late")
 }
 
-// TestSendRowValuesAreTheEnginesOnceSent (T23; MUST 14): 10,000 rows in order, each its own values; the sink sees
+// TestSendRowValuesAreTheEnginesOnceSent: 10,000 rows in order, each its own values; the sink sees
 // exactly 0…9999 in order (a reused slice would corrupt them, and -race would see it).
 func TestSendRowValuesAreTheEnginesOnceSent(t *testing.T) {
 	t.Parallel()
@@ -136,7 +136,7 @@ func TestSendRowValuesAreTheEnginesOnceSent(t *testing.T) {
 	}
 }
 
-// TestObjectRoundTripsAsText (T24; B5): an object enters and leaves as its JSON text.
+// TestObjectRoundTripsAsText: an object enters and leaves as its JSON text.
 func TestObjectRoundTripsAsText(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
@@ -170,7 +170,7 @@ func TestObjectRoundTripsAsText(t *testing.T) {
 	}
 }
 
-// TestRowReaderNullsAndTypes (T26; §4.5): a null reads as (zero, false) and IsNull; a wrong type is false; Len is
+// TestRowReaderNullsAndTypes: a null reads as (zero, false) and IsNull; a wrong type is false; Len is
 // the schema's; an unknown name is -1; outside the schema is Invalid and null.
 func TestRowReaderNullsAndTypes(t *testing.T) {
 	t.Parallel()
