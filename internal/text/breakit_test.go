@@ -7,13 +7,13 @@ import (
 	"github.com/vorsar/cep/internal/text"
 )
 
-// The S3.1-2 break-it pass over IngestFlags (design note docs/sprints/s3-1-2-design.md §3; SEMANTICS §5.1). All
-// held; these are guards.
+// Edge cases of IngestFlags (SEMANTICS §5.1).
 
 func bkStr(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
 
-// Guard (held): the edge classes named in the break-it brief, a flag found past clean values of every kind, and
-// malformed UTF-8 shaped like an invisible code point (overlong, CESU surrogate, past U+10FFFF) reading as U+FFFD.
+// TestBreakitIngestFlagsEdges: the edge code points in the table (C0 and C1 controls, BOM, tags, noncharacters,
+// private use, separators), a flag found past clean values of every kind, and malformed UTF-8 shaped like an
+// invisible code point (overlong, CESU surrogate, past U+10FFFF) reading as U+FFFD.
 func TestBreakitIngestFlagsEdges(t *testing.T) {
 	for in, want := range map[string]bool{
 		"\u0085": true, "\u009f": true, "\u0080": true, "\u00a0": false, "\ufeff": true, "\U000e0001": true,
