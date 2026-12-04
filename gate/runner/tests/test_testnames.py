@@ -22,8 +22,42 @@ RULE_IDS = (
     "lane or wave",
     "review id with a digit",
     "review-role or sprint-shorthand prefix",
+    "decision id",
+    "review word alone",
 )
 PREFIX = "review-role or sprint-shorthand prefix"
+DECISION = "decision id"
+DIGIT = "review id with a digit"
+WORD = "review word alone"
+# The names the word list was widened for, each with the rules it must hit, written by hand from the rule before the
+# list changed: decision ids, review ids with a digit (a lane's f1 and f1b among them), the vsc and Bk prefixes and
+# the review word as a whole name; and the green names beside them that hold a fix, a digit or a d inside a word.
+WIDENED = (
+    ("TestRuleClock_D1_NoSealedInstant", (DECISION,)),
+    ("TestQuiet_D5_DrainsOnce", (DECISION,)),
+    ("d1", (DECISION,)),
+    ("TestVSCF1PragmaUnchanged", (DIGIT,)),
+    ("test_pr3_case", (DIGIT,)),
+    ("test_f1_feeds", (DIGIT,)),
+    ("test_f1b_feeds", (DIGIT,)),
+    ("TestF3Holds", (DIGIT,)),
+    ("test_r2_holds", (DIGIT,)),
+    ("TestH1Holds", (DIGIT,)),
+    ("pecG1Rows", (DIGIT,)),
+    ("test_w1_feeds", (DIGIT,)),
+    ("vscRule", (PREFIX,)),
+    ("BkWorld", (PREFIX,)),
+    ("bkStr", (PREFIX,)),
+    ("Fix", (WORD,)),
+    ("Review", (WORD,)),
+    ("test_the_refusal_names_the_fix", ()),
+    ("TestFixes", ()),
+    ("TestUTF8Decodes", ()),
+    ("TestInt64Range", ()),
+    ("TestMD5Sum", ()),
+    ("TestSHA256Sum", ()),
+    ("TestDrainHolds", ()),
+)
 TOOL_CEILING_S = 120
 GOOD_WORDS = {
     "schema": 1,
@@ -92,9 +126,16 @@ class Golden(support.GateTest):
         present = {row["row"] for part in ("names", "sources", "scope") for row in table[part]}
         missing = sorted({str(n) for n in range(20, 32)} - present, key=int)
         self.assertEqual(missing, [])
-        # Every rule of the word list has a red row: the golden table is the spec.
-        red = {rule for row in table["names"] for rule in row["rules"]}
+        # Every rule of the word list has a red row, in the golden table or among the names it was widened for.
+        red = {rule for row in table["names"] for rule in row["rules"]} | {rule for _, ids in WIDENED for rule in ids}
         self.assertEqual(sorted(red), sorted(RULE_IDS))
+
+    def test_every_name_the_list_was_widened_for_gets_the_verdict_written_beside_it(self) -> None:
+        rules = testnames.load_rules(WORDS)
+        self.assertTrue(any(ids for _, ids in WIDENED) and any(not ids for _, ids in WIDENED))
+        for name, ids in WIDENED:
+            with self.subTest(name=name):
+                self.assertEqual(testnames.match(rules, name), ids)
 
     def test_tokens_split_on_separators_and_case_changes(self) -> None:
         cases = {
