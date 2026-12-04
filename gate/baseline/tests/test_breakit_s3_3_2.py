@@ -1,4 +1,4 @@
-"""QA break-it of S3.3-2 on the regen tool (design s3-3-2 §8.1, §8.3): each case is red on the build at 1f64dc3.
+"""Edge cases of the regen tool: its parser, the refusals of its `main` and its Tier-1 run.
 
 The harness is test_regen.py's: `main` on a temporary repository, the gate and Go stubbed through the three seams.
 """
@@ -61,10 +61,10 @@ class BreakitMain(unittest.TestCase):
         self.assertEqual(self.snapshot(), before, "a refused run writes nothing")
 
     def test_a_file_only_in_the_old_run_whose_source_is_unchanged_is_refused(self):
-        # §8.3: a key gone while the file's source_sha256 did not change is block-vanished, refused (a tool fault).
-        # classify reads a file absent from the fresh run as "its source is gone" without looking: here the corpus
-        # file is still there, byte for byte the one the stored header hashes, and the tool records block-removed
-        # and deletes the stored baseline.
+        # A key gone while the file's source_sha256 did not change is block-vanished, refused (a tool fault).
+        # classify must not read a file absent from the fresh run as "its source is gone" without looking: here the
+        # corpus file is still there, byte for byte the one the stored header hashes, so recording block-removed and
+        # deleting the stored baseline would be wrong.
         corpus = os.path.join(self.repo, "docs", "language", "examples")
         os.makedirs(corpus, exist_ok=True)
         src = b"language cep/0.1;\n"
@@ -97,9 +97,9 @@ class BreakitMain(unittest.TestCase):
 class BreakitTier1(unittest.TestCase):
     def test_a_tier1_row_missing_from_the_registry_is_refused(self):
         # run_tier1 keeps the registry's rows whose id is a Tier-1 row and runs the gate on them; a Tier-1 row renamed
-        # or dropped from the registry is silently left out, and the gate runs green on the one row left. Here the
-        # registry holds `conformance` only (no `semantics`) and the gate's run (stubbed) exits 0: Tier 1 is not
-        # green, since one of its rows never ran.
+        # or dropped from the registry would be silently left out, and the gate would run green on the one row left.
+        # Here the registry holds `conformance` only (no `semantics`) and the gate's run (stubbed) exits 0: Tier 1 is
+        # not green, since one of its rows never ran.
         with open(os.path.join(tr.REPO, "gate", "registry.json"), encoding="utf-8") as f:
             registry = json.load(f)
         registry["rows"] = [r for r in registry["rows"] if r["id"] != "semantics"]

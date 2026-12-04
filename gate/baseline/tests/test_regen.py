@@ -1,4 +1,4 @@
-"""The regen tool's classifier, its file format and its all-or-nothing write (design s3-3-2 §8.1, §8.3; QA T49).
+"""The regen tool's classifier, its file format and its all-or-nothing write.
 
 Every case runs on synthetic baseline text built here, never on the committed baselines. An output is the canonical
 JSON text playback.AppendEvent writes; each one here carries its `ts` both as an attribute and at the top level, so a
@@ -75,7 +75,7 @@ def counts_json(counts) -> str:
 
 
 def line(b: Block) -> str:
-    """§8.1's block line: keys sorted, no spaces, each output as the line holds it."""
+    """The baseline file's block line: keys sorted, no spaces, each output as the line holds it."""
     outputs = ",".join(b.outputs)
     return (
         f'{{"block":{b.ordinal},"counts":{counts_json(b.counts)},"key":"{b.key}",'
@@ -84,7 +84,7 @@ def line(b: Block) -> str:
 
 
 def text(b: Baseline) -> str:
-    """§8.1's file: the header, then one line per block, one `\\n` per line."""
+    """The baseline file: the header, then one line per block, one `\\n` per line."""
     header = f'{{"file":"{b.file}","format":{b.format},"source_sha256":"{b.source_sha256}","spec_rev":{b.spec_rev}}}\n'
     return header + "".join(line(x) for x in b.blocks)
 
