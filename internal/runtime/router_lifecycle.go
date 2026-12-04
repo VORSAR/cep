@@ -6,8 +6,6 @@ import (
 	"github.com/vorsar/cep/internal/clock"
 )
 
-// ---- the router's side ----
-
 // ingestLifecycle takes an app's lifecycle item: add, remove, activate, quiet or drain.
 func (rt *router) ingestLifecycle(it item) {
 	switch it.kind {
@@ -19,21 +17,21 @@ func (rt *router) ingestLifecycle(it item) {
 		rt.activate(it)
 	case iQuiet:
 		if a := rt.app(it.app); a != nil {
-			a.quiet = true // the ticks stop before the sources (S3.1-1's D3; design s3-3-1 §2.6)
+			a.quiet = true // the ticks stop before the sources
 		}
 	case iDrain:
 		rt.beginDrain(it)
 	}
 }
 
-// add installs an app (design s3-3-1 §2.4): the state built with the router's stamp, published without routes, then
+// add installs an app: the state built with the router's stamp, published without routes, then
 // mAdd to every shard under a token; take completes it.
 func (rt *router) add(it item) {
 	r := rt.r
 	if r.addHold != nil { // the package's tests only
 		r.addHold()
 	}
-	if r.stopping() { // Close stopped the runtime meanwhile: install nothing (the break-it's Q-L3)
+	if r.stopping() { // Close stopped the runtime meanwhile: install nothing
 		it.reply <- reply{err: ErrClosed}
 		return
 	}
@@ -55,7 +53,7 @@ func (rt *router) remove(it item) {
 	r := rt.r
 	a := rt.app(it.app)
 	if a == nil || a.ing == nil || a.removing {
-		it.reply <- reply{err: ErrRemoved} // a second removal, or one racing Close (break-it B1)
+		it.reply <- reply{err: ErrRemoved} // a second removal, or one racing Close
 		return
 	}
 	// An activated app is removed only once its drain is complete, so no event, tick or drain walk of the app follows
@@ -67,7 +65,7 @@ func (rt *router) remove(it item) {
 		it.reply <- reply{err: fmt.Errorf("%w (app %d)", ErrDrainIncomplete, it.app)}
 		return
 	}
-	a.removing = true // the router's: a later Activate or Remove of the app is refused (break-it B1, B2)
+	a.removing = true // the router's: a later Activate or Remove of the app is refused
 	for sid := range a.byStream {
 		a.byStream[sid] = nil
 	}
@@ -149,7 +147,7 @@ func (rt *router) completeRemove(w *installWait) {
 			res.recMarker = a.rec.returned
 		}
 	} else if a.rec != nil {
-		// Never activated: the queue is released here (owner, 2026-11-25; PR 2's review PR2A-3, PR2Q-10), where an
+		// Never activated: the queue is released here, where an
 		// activated app's recorder goroutine releases it at its stop. Safe: no recorder goroutine ever ran
 		// (startAppGoroutines follows the activation step, which refuses a removing app), the header was this
 		// goroutine's own put at Add, and nothing reads a removing app's queue (the drain step refuses it; a.ing is
@@ -157,12 +155,12 @@ func (rt *router) completeRemove(w *installWait) {
 		a.rec.q = nil
 	}
 	// The slot keeps a tombstone: the phase removed, the state dropped, so Stats keeps zero rows of the app's
-	// length and the id is never reused (design s3-3-1 MUST 2).
+	// length and the id is never reused.
 	// Only the router's own fields are dropped: a.dec and a.rec stay, because caller goroutines read them past the
-	// gate (SendPayload's decoder, Activate's and Drain's recorder) (review S4). The starting rows go too: only the
-	// activation step read them, and it refuses a removing app (owner, 2026-11-25; PR 2's review PR2A-3, PR2Q-10).
+	// gate (SendPayload's decoder, Activate's and Drain's recorder). The starting rows go too: only the
+	// activation step read them, and it refuses a removing app.
 	// The tables' rows go, but not their Set: TableWrite's check reads its declarations past the gate, so Release
-	// empties each table and keeps them (owner, 2026-11-27; PR 3's review PR3A-2). Safe: Release runs on the router,
+	// empties each table and keeps them. Safe: Release runs on the router,
 	// the tables' only writer and only snapshot taker, and Versions are immutable. The rows are unreachable when
 	// Remove returns because every shard dropped the app's walks at mRemove, acked before here.
 	a.phase.Store(int32(phaseRemoved))
@@ -196,7 +194,7 @@ func (rt *router) beginDrain(it item) {
 		it.reply <- reply{err: ErrRemoved}
 		return
 	}
-	if a.drained { // a retried Drain waits for the same flush (owner, 2026-11-05)
+	if a.drained { // a retried Drain waits for the same flush
 		if a.drainRes != nil {
 			it.reply <- *a.drainRes
 		} else {
@@ -205,7 +203,7 @@ func (rt *router) beginDrain(it item) {
 		}
 		return
 	}
-	if !a.activated { // never activated: nothing was delivered, nothing recorded (design s3-3-1 §2.4, MUST 8)
+	if !a.activated { // never activated: nothing was delivered, nothing recorded
 		a.drained = true // the queued header is never written: no recorder goroutine runs (a.rec is a caller's to read)
 		res := reply{}
 		a.drainRes = &res
@@ -215,8 +213,8 @@ func (rt *router) beginDrain(it item) {
 	a.drained = true
 	rt.token++
 	a.drainTok = rt.token
-	// The drain waits until the stop is written (design s3-2b-2 §7), or, for a recording that ended, until the
-	// records queued before its end are (owner D2 of S3.2b-2's design; review C3).
+	// The drain waits until the stop is written, or, for a recording that ended, until the
+	// records queued before its end are.
 	dw := &drainWait{app: a, replies: []chan reply{it.reply}, recMarker: a.rec.drainStop()}
 	rt.drains[rt.token] = dw
 	rt.drainApp(a, rt.token)

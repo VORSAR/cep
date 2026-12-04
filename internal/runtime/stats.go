@@ -10,7 +10,7 @@ import (
 // streamStats is a's per-stream counters: the router's (late, after the drain) and the ingest step's.
 func streamStats(a *appState) []StreamStats {
 	out := make([]StreamStats, len(a.app.Streams))
-	if a.ing == nil { // removed: zero rows of the app's length (design s3-3-1 MUST 2)
+	if a.ing == nil { // removed: zero rows of the app's length
 		return out
 	}
 	for i := range out {
@@ -21,7 +21,7 @@ func streamStats(a *appState) []StreamStats {
 	return out
 }
 
-// Stats is a consistent cut of the counters, taken through the intake (design §6).
+// Stats is a consistent cut of the counters, taken through the intake.
 func (r *Runtime) Stats(ctx context.Context) (Stats, error) {
 	if r.isStopped() {
 		return Stats{}, ErrClosed
@@ -41,7 +41,7 @@ func (rt *router) statsCut(rep chan reply) {
 				st.Rules, nil)
 			continue
 		}
-		st.Streams = append(st.Streams, streamStats(a)) // a removed app: zero rows of its length (MUST 2)
+		st.Streams = append(st.Streams, streamStats(a)) // a removed app: zero rows of its length
 		st.Recording = append(st.Recording, a.rec.stats())
 		rules := make([]RuleStats, len(a.app.Rules))
 		for i := range rules {

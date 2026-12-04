@@ -10,10 +10,10 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// The Go boundary (owner D1 of S3.2b-2's design, ≠ R; review F1; design §6, MUST 14): Send and TableWrite refuse, with
-// an error to the caller, every value a recording cannot copy exactly, so a recording always replays to the live
-// run's alerts. SendPayload's values come from the decoder and need no such check; its payload is held to the
-// format's limits instead (review F4), recording or not, so detection never depends on the recording setting.
+// The Go boundary: Send and TableWrite refuse, with an error to the caller, every value a recording cannot copy
+// exactly, so a recording always replays to the live run's alerts. SendPayload's values come from the decoder and
+// need no such check; its payload is held to the format's limits instead, recording or not, so detection never
+// depends on the recording setting.
 
 // recordable says v can be written to a log line and read back as itself: a string of well-formed UTF-8, an object
 // as its exact JSON text (event.IsRecordableObject; never bytes), a timestamp RFC 3339 can write. Kind, null and NaN
@@ -60,10 +60,10 @@ func lineBound(sch event.Schema, e event.Event) int {
 			n += 40
 		}
 	}
-	return n + 6*len(e.BatchID) + 12 // the batch id, escaped at worst (break-it L1)
+	return n + 6*len(e.BatchID) + 12 // the batch id, escaped at worst
 }
 
-// rowBound is a cap on one table record's line (review C2; break-it B3): {"op":…,"row":{…},"table":…}, every string at
+// rowBound is a cap on one table record's line: {"op":…,"row":{…},"table":…}, every string at
 // its worst-case escaped length.
 func rowBound(table string, attrs []event.Attr, row []event.Value) int {
 	n := 256 + 6*len(table)
@@ -88,10 +88,10 @@ func rowBound(table string, attrs []event.Attr, row []event.Value) int {
 // payloadLimit is the longest payload whose recording line fits a log line: the line's limit less the envelope.
 func payloadLimit(stream string) int { return event.MaxLogLine - 256 - len(stream) }
 
-// SendPayload hands one source event of app, as a JSON payload, to the intake (design s3-2b-2 §6). The payload is
+// SendPayload hands one source event of app, as a JSON payload, to the intake. The payload is
 // decoded on the caller's goroutine with the stream's decoder; a payload that fails its stream's schema, or the
 // format's limits, is not an error to the caller: it enters the intake as a rejected item, counted and recorded
-// (SEMANTICS §10; owner Q1 of S3.2b-2). It blocks for backpressure and respects ctx; the caller may reuse payload
+// (SEMANTICS §10). It blocks for backpressure and respects ctx; the caller may reuse payload
 // once it returns.
 func (r *Runtime) SendPayload(ctx context.Context, app AppID, stream int, payload []byte) error {
 	a, err := r.gate(app)
@@ -118,7 +118,7 @@ func (r *Runtime) SendPayload(ctx context.Context, app AppID, stream int, payloa
 	}
 	it := item{kind: iEvent, app: app, ev: event.Event{StreamID: stream, Ts: info.Ts, Values: values}, info: info}
 	if a.rec != nil {
-		it.payload = []byte(event.CleanObject(payload)) // the payload as sent, the record's own (owner D3; review F6)
+		it.payload = []byte(event.CleanObject(payload)) // the payload as sent, the record's own
 	}
 	return r.enqueue(ctx, it)
 }
@@ -135,7 +135,7 @@ func asDecodeError(err error) *event.DecodeError {
 
 // recordedFault is a decoded payload's fault in its recorded form, the cleaned length first, then the depth; nil: none.
 func recordedFault(name string, payload []byte, info event.Decoded) *event.DecodeError {
-	if n := event.CleanObjectLen(payload); n > payloadLimit(name) { // the recorded form: malformed UTF-8 grows (review C1)
+	if n := event.CleanObjectLen(payload); n > payloadLimit(name) { // the recorded form: malformed UTF-8 grows
 		return &event.DecodeError{Reason: event.DecodeSyntax, Msg: fmt.Sprintf(
 			"the payload is %d bytes as a recording keeps it; a recording line holds %d", n, payloadLimit(name))}
 	}
@@ -147,7 +147,7 @@ func recordedFault(name string, payload []byte, info event.Decoded) *event.Decod
 }
 
 // Send hands one source event of app to the intake; it blocks for backpressure and respects ctx. It checks the event
-// first (review F9) and takes e.Values: the caller MUST NOT change them afterwards (review F4).
+// first and takes e.Values: the caller MUST NOT change them afterwards.
 func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {
 	a, err := r.gate(app)
 	if err != nil {
@@ -214,7 +214,7 @@ func checkValue(app AppID, sch event.Schema, i int, at event.Attr, v event.Value
 			at.Name)
 	case v.Null && i == sch.TimeAttr():
 		// the decoder refuses a null time attribute (event.DecodeNull); the Go boundary agrees, so no event enters
-		// at timestamp 0 (S3.3-1's break-it S1)
+		// at timestamp 0
 		return fmt.Errorf("runtime: app %d stream %q: the time attribute %q is null", app, sch.Stream(), at.Name)
 	case nonFinite(v):
 		return fmt.Errorf("runtime: app %d stream %q: attribute %q is %v: NaN and infinities are never values", app,
@@ -223,13 +223,13 @@ func checkValue(app AppID, sch event.Schema, i int, at event.Attr, v event.Value
 	return nil
 }
 
-// nonFinite says v is a float NaN or infinity, never a value (S3.1-2's D2).
+// nonFinite says v is a float NaN or infinity, never a value.
 func nonFinite(v event.Value) bool {
 	return v.Kind == event.TFloat && !v.Null && (math.IsNaN(v.F) || math.IsInf(v.F, 0))
 }
 
 // CheckRows is TableWrite's per-row check, shared with the facade so a deploy's starting rows are refused at Deploy,
-// not at Start (S3.3-1's break-it B5): every value a recording can copy exactly (owner D1 of S3.2b-2's design), every
+// not at Start: every value a recording can copy exactly, every
 // row within one recording line.
 func CheckRows(table string, attrs []event.Attr, rows [][]event.Value) error {
 	for ri, row := range rows {

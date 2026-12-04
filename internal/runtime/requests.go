@@ -8,8 +8,6 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// ---- callers ----
-
 func (r *Runtime) isStopped() bool {
 	select {
 	case <-r.stopped:
@@ -33,7 +31,7 @@ func (r *Runtime) appOf(app AppID) (*appState, error) {
 	return apps[app], nil
 }
 
-// gate is every entry point's caller-side check (design s3-3-1 §2.5 MUST 3): the app's phase, then the drain flag.
+// gate is every entry point's caller-side check: the app's phase, then the drain flag.
 func (r *Runtime) gate(app AppID) (*appState, error) {
 	a, err := r.appOf(app)
 	if err != nil {
@@ -43,7 +41,7 @@ func (r *Runtime) gate(app AppID) (*appState, error) {
 	case phaseInactive:
 		return nil, ErrInactive
 	case phaseDraining:
-		return nil, ErrDrained // the phase changes before the sources are cancelled (design s3-3-1 §2.4, MUST 3)
+		return nil, ErrDrained // the phase changes before the sources are cancelled
 	case phaseRemoved:
 		return nil, ErrRemoved
 	}
@@ -54,7 +52,7 @@ func (r *Runtime) gate(app AppID) (*appState, error) {
 }
 
 func (r *Runtime) enqueue(ctx context.Context, it item) error {
-	if err := ctx.Err(); err != nil { // an expired context queues nothing: select would pick at random (QA Q15)
+	if err := ctx.Err(); err != nil { // an expired context queues nothing: select would pick at random
 		return err
 	}
 	select {
@@ -108,7 +106,7 @@ func (r *Runtime) awaitMarkers(ctx context.Context, markers []chan struct{}) err
 	return nil
 }
 
-// Closed says Close has begun: the facade checks it before reading a program (§3.7: Deploy after Close is ErrClosed).
+// Closed says Close has begun: the facade checks it before reading a program (a Deploy after Close is ErrClosed).
 func (r *Runtime) Closed() bool { return r.isStopped() || r.inflight.closed() }
 
 // Tick hands a wall tick to the intake, behind every event already there.
@@ -122,7 +120,7 @@ func (r *Runtime) Tick(ctx context.Context, now int64) error {
 	return r.enqueue(ctx, item{kind: iTick, now: now})
 }
 
-// TableWrite applies rows to one of app's tables in intake order (owner F14) and returns once the router has applied
+// TableWrite applies rows to one of app's tables in intake order and returns once the router has applied
 // them: put rows are whole rows; delete rows are key values, in key order.
 func (r *Runtime) TableWrite(ctx context.Context, app AppID, tableID int, op TableOp, rows [][]event.Value) error {
 	a, err := r.gate(app)
@@ -160,5 +158,6 @@ func (r *Runtime) tick() {
 	}
 }
 
-// stopping says Close has begun: a loop checks it first, so nothing starts after stop (break-it C1).
+// stopping says the runtime is stopped (isStopped: Close has closed r.stopped): a loop checks it first, so nothing
+// starts after the stop.
 func (r *Runtime) stopping() bool { return r.isStopped() }

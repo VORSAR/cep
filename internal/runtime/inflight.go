@@ -2,9 +2,9 @@ package runtime
 
 import "sync"
 
-// inflightGate is the lifecycle's in-flight gate (known issue S3.3-1-2; design s3-3-2 §9.1): Add and Activate enter
-// it; Close closes it and waits, bounded by its ctx, for the calls inside to leave. Named so beside Runtime.gate, the
-// per-app caller-side check of design s3-3-1 §2.5.
+// inflightGate is the lifecycle's in-flight gate: Add and Activate enter it; Close closes it and waits, bounded by its
+// ctx, for the calls inside to leave, so Close lists the apps only once no Add or Activate is half done. Named so
+// beside Runtime.gate, the per-app caller-side check.
 type inflightGate struct {
 	mu      sync.Mutex
 	closing bool
@@ -48,7 +48,7 @@ func (g *inflightGate) close() <-chan struct{} {
 	return ch
 }
 
-// closed reports whether Close has begun (the facade's Deploy refuses at once from here: the combined review's R-L2).
+// closed reports whether Close has begun (the facade's Deploy refuses at once from here).
 func (g *inflightGate) closed() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()

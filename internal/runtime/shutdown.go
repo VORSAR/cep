@@ -25,13 +25,13 @@ func (r *Runtime) Remove(ctx context.Context, app AppID) error {
 	case phaseRemoved:
 		return ErrRemoved
 	}
-	rep, err := r.requestCommitted(ctx, item{kind: iRemove, app: app}) // the router refuses a second removal (break-it B1)
+	rep, err := r.requestCommitted(ctx, item{kind: iRemove, app: app}) // the router refuses a second removal
 	if err != nil {
 		return err
 	}
 	a.phase.Store(int32(phaseRemoved))
 	a.cancelSrc()
-	// The sinks' context ends here, before the flushers are awaited (design s3-3-1 §3.6 as built): the app is being
+	// The sinks' context ends here, before the flushers are awaited: the app is being
 	// discarded, so a Write still blocked on its context returns, the last marker passes, and the flusher returns.
 	a.notifyRemoved()
 	if err := r.awaitMarkers(ctx, rep.markers); err != nil {
@@ -55,7 +55,7 @@ func (a *appState) notifyRemoved() {
 // Close drains every active app and removes every app in reverse id order, then stops the router, the shards and
 // the ticker. Past ctx's deadline it signals every goroutine and returns ctx.Err(); a Write or a run that never
 // returns keeps its goroutine. A second Close waits, until its own ctx's deadline, for the goroutines the first left
-// running: nil once they have all returned, ctx's error otherwise (break-it S2: the truthful contract).
+// running: nil once they have all returned, ctx's error otherwise.
 func (r *Runtime) Close(ctx context.Context) error {
 	var first error
 	var failed []error
@@ -67,7 +67,7 @@ func (r *Runtime) Close(ctx context.Context) error {
 // met ctx's deadline, then the runtime stopped. first is the ctx error that ended it early, failed the removals that
 // failed without one.
 func (r *Runtime) shutDown(ctx context.Context) (first error, failed []error) {
-	// The in-flight gate first (S3.3-1-2; design s3-3-2 §9.1): no Add or Activate begins from here, and the ones
+	// The in-flight gate first: no Add or Activate begins from here, and the ones
 	// inside finish before the apps are listed. Waited on with ctx: the router may be waiting on a stuck sink.
 	select {
 	case <-r.inflight.close():
@@ -121,7 +121,7 @@ func (r *Runtime) closeApp(ctx context.Context, id int, a *appState) (stop, fail
 // stopRuntime closes r.stopped under inflight.mu, then ends every app's sink context and runs its OnRemoved if no
 // Remove did.
 func (r *Runtime) stopRuntime() {
-	r.inflight.mu.Lock() // excludes Activate's and Run's goroutine starts (R-S3)
+	r.inflight.mu.Lock() // excludes Activate's and Run's goroutine starts
 	close(r.stopped)
 	r.inflight.mu.Unlock()
 	for _, a := range r.appList() {

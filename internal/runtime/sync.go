@@ -9,7 +9,7 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-// Sync is the replay drive loop (ADR-0005 §3; design s3-2b-1 v2 §4): one app on one shard, every step run to
+// Sync is the replay drive loop (ADR-0005 §3): one app on one shard, every step run to
 // completion on the caller's goroutine, through the live router's event step and the live shard's step — only the
 // delivery differs. It starts no goroutine.
 type Sync struct {
@@ -27,7 +27,7 @@ func NewSync(app App, start int64, virtual bool, out func(e event.Event)) (*Sync
 	if virtual {
 		start = 0
 	}
-	// A Sync delivers in place and never queues: one-slot queues, not the live defaults (design s3-3-2 §5.2, C5).
+	// A Sync delivers in place and never queues: one-slot queues, not the live defaults.
 	r, err := build(Config{Shards: 1, Mailbox: 1, Intake: 1, SinkQueue: 1, RecordQueue: 1, Now: func() int64 {
 		return start
 	}}, []App{app})
@@ -74,7 +74,7 @@ func (s *Sync) Event(e *event.Event, arrival int64, info event.Decoded) (late bo
 	return s.rt.event(s.a, e, arrival, info)
 }
 
-// Reject is a recording's rejected record (owner Q1 of S3.2b-2; design §6): it raises the stamp and counts the
+// Reject is a recording's rejected record: it raises the stamp and counts the
 // rejection, nothing else, as live ingest does.
 func (s *Sync) Reject(stream int, arrival int64) {
 	if s.a.drained {
@@ -84,7 +84,7 @@ func (s *Sync) Reject(stream int, arrival int64) {
 	s.a.ing.Reject(stream, arrival)
 }
 
-// BatchEnd is a recording's batch-close record (design s3-3-1 §2.8): counted as live ingest counts it.
+// BatchEnd is a recording's batch-close record: counted as live ingest counts it.
 func (s *Sync) BatchEnd(stream int, batch string) {
 	if s.a.drained {
 		s.a.after[stream]++
@@ -101,7 +101,7 @@ func (s *Sync) Tick(now int64) []clock.WMAdvance {
 	return s.rt.tickApp(s.a, now)
 }
 
-// TableWrite applies one table record at its position: the next event reads it, never the one before (F14).
+// TableWrite applies one table record at its position: the next event reads it, never the one before.
 func (s *Sync) TableWrite(tableID int, op TableOp, rows [][]event.Value) error {
 	if s.a.drained {
 		return ErrDrained
@@ -109,7 +109,7 @@ func (s *Sync) TableWrite(tableID int, op TableOp, rows [][]event.Value) error {
 	return s.a.write(tableID, op, rows)
 }
 
-// Drain is a recording's stop record: the drain barrier, run to its end; the app's input ends (owner F5).
+// Drain is a recording's stop record: the drain barrier, run to its end; the app's input ends.
 func (s *Sync) Drain() ([]clock.WMAdvance, DrainResult) {
 	if s.a.drained {
 		return nil, DrainResult{Pending: s.pending}
@@ -130,7 +130,7 @@ func (s *Sync) End() []clock.WMAdvance {
 // Snapshot is the current table snapshot.
 func (s *Sync) Snapshot() *table.Snapshot { return s.a.ing.Snapshot() }
 
-// Registry is the replay's stream registry: the one ingest step's (MUST 7).
+// Registry is the replay's stream registry: the one ingest step's.
 func (s *Sync) Registry() *clock.StreamRegistry { return s.a.ing.Registry() }
 
 // Walk yields the ingest step's Seq counters (component "seq"), as the driver's Walk always has.

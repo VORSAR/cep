@@ -9,8 +9,8 @@ import (
 	"github.com/vorsar/cep/internal/text"
 )
 
-// Ingest is one app's ingest arithmetic, used by one goroutine: the live router, or the playback driver (owner,
-// S3.2a-2's plan check; design §1). It is pure: no goroutines, no clock reads.
+// Ingest is one app's ingest arithmetic, used by one goroutine: the live router, or the playback driver. It is
+// pure: no goroutines, no clock reads.
 type Ingest struct {
 	specs   []clock.StreamSpec
 	reg     *clock.StreamRegistry
@@ -18,10 +18,10 @@ type Ingest struct {
 	seq     []uint64
 	vnow    int64
 	virtual bool
-	stamp   int64 // the monotone wall stamp of arrivals and ticks (design s3-2b-1 v2 §4, review F7)
+	stamp   int64 // the monotone wall stamp of arrivals and ticks
 	buf     []clock.WMAdvance
-	counts  []streamCounts // per stream (design s3-2b-2 §6)
-	flags   []int          // per stream: its declared text_invisibles slot, or -1; nil: none known (break-it B1)
+	counts  []streamCounts // per stream
+	flags   []int          // per stream: its declared text_invisibles slot, or -1; nil: none known
 }
 
 // streamCounts are one stream's intake counters the ingest step keeps, live and in replay alike.
@@ -31,7 +31,7 @@ type streamCounts struct {
 
 // NewIngest: start is the deployment's start (wall ms); virtual is playback's fixture mode (the virtual floor after
 // every admitted event). A nil set means no tables. The set may be shared with its owner: Ingest only takes snapshots.
-// Live and in a recording the stamp starts at start, so no arrival or tick falls below it (review F5, MUST 15); a
+// Live and in a recording the stamp starts at start, so no arrival or tick falls below it; a
 // fixture's stamps are its events' times.
 func NewIngest(specs []clock.StreamSpec, start int64, set *table.Set, virtual bool) *Ingest {
 	if set == nil {
@@ -48,8 +48,8 @@ func NewIngest(specs []clock.StreamSpec, start int64, set *table.Set, virtual bo
 }
 
 // Event stamps e (Seq per stream from 1, a stream-late event included; Tables = the current snapshot; the
-// invisible-character flag, computed here and nowhere else: design s3-2b-2 §5, MUST 7), counts its decode report (an
-// unknown key, a payload's own text_invisibles: §6), then judges it with the registry; arrival is first raised to the
+// invisible-character flag, computed here and nowhere else), counts its decode report (an
+// unknown key, a payload's own text_invisibles), then judges it with the registry; arrival is first raised to the
 // last stamp, as the router's is. The advances are its own stream's, then (virtual) the virtual floors; valid until
 // the next call.
 func (ig *Ingest) Event(e *event.Event, arrival int64, info event.Decoded) (late bool, advances []clock.WMAdvance) {
@@ -83,8 +83,8 @@ func (ig *Ingest) Event(e *event.Event, arrival int64, info event.Decoded) (late
 	return false, ig.buf
 }
 
-// Reject is a payload that failed its stream's schema (owner Q1 of S3.2b-2; design §6, MUST 8): it raises the stamp,
-// as an arrival does, and is counted; it takes no Seq, reaches no clock and no rule.
+// Reject is a payload that failed its stream's schema or the format's limits: it raises the stamp, as an arrival
+// does, and is counted; it takes no Seq, reaches no clock and no rule.
 func (ig *Ingest) Reject(stream int, arrival int64) {
 	ig.stamp = max(ig.stamp, arrival)
 	ig.counts[stream].rejected++
@@ -109,7 +109,7 @@ func (ig *Ingest) End() []clock.WMAdvance {
 	return ig.buf
 }
 
-// Snapshot is the current table snapshot: what a walk this step triggers reads (owner D5 of S3.2a-1).
+// Snapshot is the current table snapshot: what a walk this step triggers reads.
 func (ig *Ingest) Snapshot() *table.Snapshot { return ig.set.Snapshot() }
 
 // Registry is the app's stream registry.
@@ -122,7 +122,7 @@ func (ig *Ingest) Walk(fn func(component, key string, state any)) {
 	}
 }
 
-// withFlagSlots records each stream's declared text_invisibles slot (break-it B1): the ingest step writes the engine's
+// withFlagSlots records each stream's declared text_invisibles slot: the ingest step writes the engine's
 // flag there, so whatever reads the slot — a partition key, the recording's omission — sees the one flag, live and in
 // replay alike.
 func (ig *Ingest) withFlagSlots(schemas []event.Schema) *Ingest {

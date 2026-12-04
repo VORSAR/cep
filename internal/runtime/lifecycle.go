@@ -6,7 +6,7 @@ import (
 	"fmt"
 )
 
-// The per-app lifecycle (design s3-3-1 §2): a runtime that starts empty, apps added, activated, run, drained and
+// The per-app lifecycle: a runtime that starts empty, apps added, activated, run, drained and
 // removed while it runs; the router installs and uninstalls, each shard builds and frees its own state, and the
 // caller-side phase gates every entry point.
 
@@ -41,10 +41,11 @@ func New(cfg Config) (*Runtime, error) {
 }
 
 // Add registers app, inactive, and returns its id (dense; never reused). The router installs it between two intake
-// items; every shard builds its own state for it and acks; on any shard's error nothing is installed, the id is
-// consumed (its slot stays nil) and the error is returned. Nothing accepts the app's input until Activate.
+// items; every shard builds its own state for it and acks; on any shard's error the shards drop it, so nothing stays
+// installed, the id is consumed (its slot keeps a tombstone) and the error is returned. Nothing accepts the app's
+// input until Activate.
 func (r *Runtime) Add(ctx context.Context, app App) (AppID, error) {
-	if r.isStopped() || !r.inflight.enter() { // Close has begun: refused before it lists the apps (S3.3-1-2)
+	if r.isStopped() || !r.inflight.enter() { // Close has begun: refused before it lists the apps
 		return 0, ErrClosed
 	}
 	defer r.inflight.leave() // after the router's reply: the install is complete when Close sees the gate empty
@@ -59,7 +60,7 @@ func (r *Runtime) Add(ctx context.Context, app App) (AppID, error) {
 }
 
 // requestCommitted is request for an item whose effect must reach its caller: ctx bounds the wait for the intake only;
-// once the item is queued the router's answer is awaited whatever ctx does (review S2: an Add or Remove whose ctx
+// once the item is queued the router's answer is awaited whatever ctx does (an Add or Remove whose ctx
 // ended after queuing would otherwise leave an app its caller cannot see). The router always answers; Close
 // unblocks the wait.
 func (r *Runtime) requestCommitted(ctx context.Context, it item) (reply, error) {
@@ -77,16 +78,16 @@ func (r *Runtime) requestCommitted(ctx context.Context, it item) (reply, error) 
 
 // Activate starts the app's sink flushers and, with a Recorder, its recorder goroutine (the header, queued at Add,
 // is its first record), then opens its input: Send, SendPayload, TableWrite and BatchEnd accept the app from here,
-// and the engine's ticks reach it (owner, 2026-11-08: an app's clock starts at Start). The router puts the app's
+// and the engine's ticks reach it (an app's clock starts at Start). The router puts the app's
 // starting rows (App.Loads) in the same step, before it answers, so the app's first tick and first event read them
 // and their table records follow the header. The router decides, in intake order, whether the app is activated — a
-// drain or a removal queued first wins, and the router never writes a field a caller reads (review B1; break-it
-// B2). Errors: ErrStarted (already active), ErrDrained (after Drain), ErrRemoved (after or during Remove).
+// drain or a removal queued first wins, and the router never writes a field a caller reads.
+// Errors: ErrStarted (already active), ErrDrained (after Drain), ErrRemoved (after or during Remove).
 func (r *Runtime) Activate(ctx context.Context, app AppID) error {
-	if r.isStopped() || !r.inflight.enter() { // Close has begun (S3.3-1-2)
+	if r.isStopped() || !r.inflight.enter() { // Close has begun
 		return ErrClosed
 	}
-	defer r.inflight.leave() // after the tail below: Close never sees an activation half done (design s3-3-2 §9.1)
+	defer r.inflight.leave() // after the tail below: Close never sees an activation half done
 	a, err := r.appOf(app)
 	if err != nil {
 		return err
@@ -102,7 +103,7 @@ func (r *Runtime) Activate(ctx context.Context, app AppID) error {
 	}
 	// The router has activated the app (a.activated, a.started): its flushers and recorder run from here, whatever
 	// a Drain begun meanwhile does to the phase — the router's drain of an activated app pushes markers they consume.
-	// Starting them and Close's stop exclude each other (the combined review's R-S3): once Close has given up at its
+	// Starting them and Close's stop exclude each other: once Close has given up at its
 	// deadline and stopped the runtime, nothing starts and the caller is told ErrClosed.
 	return r.startAppGoroutines(a)
 }
@@ -121,8 +122,8 @@ func activationRefusal(p appPhase) error {
 }
 
 // startAppGoroutines starts an activated app's flushers and recorder and makes it active, all under inflight.mu,
-// which Close's close(r.stopped) also takes: nothing starts after the stop (S1.1c-6 design §4 §2 item 11, the one
-// Lock and deferred Unlock a helper holds for its caller). Its Unlock runs before Activate's deferred inflight.leave.
+// which Close's close(r.stopped) also takes: nothing starts after the stop. It takes the Lock
+// and defers the Unlock itself, for its caller; its Unlock runs before Activate's deferred inflight.leave.
 func (r *Runtime) startAppGoroutines(a *appState) error {
 	r.inflight.mu.Lock()
 	defer r.inflight.mu.Unlock()
@@ -156,7 +157,7 @@ func (r *Runtime) Run(ctx context.Context, app AppID, runs ...func(ctx context.C
 	}
 	a.runMu.Lock()
 	defer a.runMu.Unlock()
-	r.inflight.mu.Lock() // as Activate's tail: no run starts once Close has stopped the runtime (R-S3)
+	r.inflight.mu.Lock() // as Activate's tail: no run starts once Close has stopped the runtime
 	defer r.inflight.mu.Unlock()
 	if r.isStopped() {
 		return ErrClosed
@@ -174,8 +175,8 @@ func (r *Runtime) Run(ctx context.Context, app AppID, runs ...func(ctx context.C
 	return nil
 }
 
-// BatchEnd hands a source's batch-close signal for stream to the intake, behind the events before it (owner,
-// 2026-11-07, design 6). An empty batch id is an error (the recording's reader refuses one). Once the app's drain has
+// BatchEnd hands a source's batch-close signal for stream to the intake, behind the events before it.
+// An empty batch id is an error (the recording's reader refuses one). Once the app's drain has
 // begun it is refused with ErrDrained; a source stream's is still queued, and the router counts it in AfterDrain once
 // it has run the drain. A refused Send is not queued, so it is not counted.
 func (r *Runtime) BatchEnd(ctx context.Context, app AppID, stream int, batch string) error {

@@ -11,7 +11,7 @@ import (
 )
 
 // build validates the apps and builds their state and every shard's rules; it starts nothing. New, with no apps,
-// and NewSync share it (design s3-2b-1 v2 §4); Start is New, then Add and Activate, so its apps never come here.
+// and NewSync share it; Start is New, then Add and Activate, so its apps never come here.
 func build(cfg Config, apps []App) (*Runtime, error) {
 	cfg = withDefaults(cfg)
 	for i := range apps {
@@ -27,8 +27,8 @@ func build(cfg Config, apps []App) (*Runtime, error) {
 		cfg: cfg, intake: make(chan item, cfg.Intake), handoff: make(chan handoff, cfg.Shards),
 		stopped: make(chan struct{}), recTimer: wallTimer,
 	}
-	// Config.Now is read once per app at its install (design s3-3-1 §2.4, MUST 10; S3.2a-2's §7.8: once at Start),
-	// never for the empty runtime: the stamps' floor starts unset and the first install raises it.
+	// Config.Now is read once per app at its install, never for the empty runtime: the stamps' floor starts unset
+	// and the first install raises it.
 	start := int64(math.MinInt64)
 	if len(apps) > 0 {
 		start = cfg.Now()
@@ -79,7 +79,8 @@ func withDefaults(cfg Config) Config {
 	return cfg
 }
 
-// validateApp checks an app against design §2 (review F9, F21; QA Q4).
+// validateApp checks an app's schemas, each of its rules, its sink bindings, then its starting rows, and returns the
+// first fault.
 func validateApp(i int, a *App) error {
 	if err := checkSchemas(i, a); err != nil {
 		return err

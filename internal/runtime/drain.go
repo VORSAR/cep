@@ -6,9 +6,9 @@ import (
 	"fmt"
 )
 
-// Drain runs the drain barrier for app (design §5; s3-3-1 §2.4): the app's input ends (owner F5); every output
-// produced before the barrier has been through its sink when it returns. For an active app the ticks stop first
-// (S3.1-1's D3), then the source context is cancelled and every Run goroutine awaited until ctx's deadline; a run
+// Drain runs the drain barrier for app: the app's input ends; every output produced before the barrier has been
+// through its sink when it returns. For an active app the ticks stop first, then the source context is cancelled
+// and every Run goroutine awaited until ctx's deadline; a run
 // that did not return makes Drain return the stuck count wrapped in ctx.Err() without the barrier (the input is
 // refused from here; a repeated Drain runs the barrier without waiting again). A never-activated app is drained at
 // once: nothing was delivered, nothing is recorded. A second Drain of a drained app returns the same result.
@@ -45,7 +45,7 @@ func (r *Runtime) Drain(ctx context.Context, app AppID) (DrainResult, error) {
 	if err := r.awaitMarkers(ctx, rep.markers); err != nil {
 		return DrainResult{Runs: runs}, err
 	}
-	// every alert is out: the recording is waited for only until the deadline (owner, 2026-11-06)
+	// every alert is out: the recording is waited for only until the deadline
 	r.awaitRecordingStop(ctx, a, rep.recMarker)
 	return DrainResult{Pending: rep.pending, Runs: runs}, nil
 }
@@ -70,7 +70,7 @@ func (a *appState) holdDraining() {
 	a.markDraining()
 }
 
-// releaseDraining ends a Drain that queued nothing (QA Q15; break-it R1). Once a Drain has queued the quiet item
+// releaseDraining ends a Drain that queued nothing. Once a Drain has queued the quiet item
 // the app is quieted and stays draining. Otherwise this Drain's hold is given up, and when it was the last one the
 // drain flag is cleared and the phase restored. A Drain that queued its drain item never calls this, so its hold
 // keeps the app draining. It reads waited under runMu, which awaitRuns holds while it queues the quiet item and
@@ -108,7 +108,7 @@ func (r *Runtime) queueDrain(ctx context.Context, a *appState, app AppID) (chan 
 	a.draining.Store(true)
 	it := item{kind: iDrain, app: app, reply: make(chan reply, 1)}
 	if err := r.enqueue(ctx, it); err != nil {
-		a.releaseDraining() // nothing was queued by this Drain (QA Q15; break-it R1)
+		a.releaseDraining() // nothing was queued by this Drain
 		return nil, err
 	}
 	return it.reply, nil
@@ -127,7 +127,7 @@ func (r *Runtime) awaitRecordingStop(ctx context.Context, a *appState, m chan st
 		case <-ctx.Done():
 			select {
 			case <-m: // written as the deadline passed: complete
-			default: // a live recording's stop, or a stopped recording's queued records, still unwritten (owner, 2026-11-11)
+			default: // a live recording's stop, or a stopped recording's queued records, still unwritten
 				a.rec.cut()
 			}
 		}
@@ -142,7 +142,7 @@ func (r *Runtime) awaitRuns(ctx context.Context, a *appState) ([]error, error) {
 	again := a.waited
 	if !a.waited {
 		if err := r.enqueue(ctx, item{kind: iQuiet, app: a.id}); err != nil {
-			return nil, err // nothing queued: Drain leaves the app live (break-it R1)
+			return nil, err // nothing queued: Drain leaves the app live
 		}
 		a.waited = true
 		a.cancelSrc()
@@ -150,7 +150,7 @@ func (r *Runtime) awaitRuns(ctx context.Context, a *appState) ([]error, error) {
 	runs := make([]error, len(a.runs))
 	stuck := 0
 	for i, rs := range a.runs {
-		if again { // a repeated Drain runs the barrier without waiting for the runs again (design s3-3-1 §2.4)
+		if again { // a repeated Drain runs the barrier without waiting for the runs again
 			select {
 			case <-rs.done:
 				runs[i] = runReturn(rs.err)

@@ -59,12 +59,11 @@ func (rt *router) ingestEvent(it item) {
 	}
 	stamp := rt.raiseStamp(r.cfg.Now())
 	if a.app.Schemas[it.ev.StreamID].TimeAttr() == event.ArrivalTime {
-		it.ev.Ts = stamp // live stamping at ingest (item 3; design s3-2b-2 §4, MUST 6)
+		it.ev.Ts = stamp // live stamping at ingest
 	}
 	rt.event(a, &it.ev, stamp, it.info)
 	// queued after the ingest step, still in intake order: the step writes the flag into a declared text_invisibles
-	// slot, and the channel hand-off orders that write before the recorder goroutine reads the event (a race the
-	// race row caught at T4)
+	// slot, and the channel hand-off orders that write before the recorder goroutine reads the event
 	a.rec.put(recItem{kind: rEvent, ev: it.ev, arrival: stamp, payload: it.payload})
 }
 
@@ -85,11 +84,11 @@ func (rt *router) tickApps(now int64) {
 	r := rt.r
 	stamp := rt.raiseStamp(now)
 	for _, a := range r.appList() {
-		// the clock starts at Start (owner, 2026-11-08)
+		// the clock starts at Start
 		if a == nil || a.ing == nil || !a.activated || a.drained || a.quiet {
 			continue
 		}
-		a.rec.put(recItem{kind: rTick, arrival: stamp}) // the raised stamp: what the ingest step uses (QA G6)
+		a.rec.put(recItem{kind: rTick, arrival: stamp}) // the raised stamp: what the ingest step uses
 		rt.tickApp(a, stamp)
 	}
 }
@@ -108,8 +107,8 @@ func (rt *router) writeTable(it item) {
 	it.reply <- reply{err: a.applyWrite(it.table, it.op, it.rows)}
 }
 
-// applyWrite applies one table write to a and queues one record per row written (Records counts lines: break-it
-// S1); a write that fails records nothing.
+// applyWrite applies one table write to a and queues one record per row written (Records counts lines); a
+// write that fails records nothing.
 func (a *appState) applyWrite(table int, op TableOp, rows [][]event.Value) error {
 	if err := a.write(table, op, rows); err != nil {
 		return err
@@ -120,8 +119,8 @@ func (a *appState) applyWrite(table int, op TableOp, rows [][]event.Value) error
 	return nil
 }
 
-// event is design §4: the ingest step (stamping e in place), the offers by key, and one message per shard, each a
-// view delivered before the next step (design s3-2b-1 v2 §4). The caller checks the app is not drained and gives the
+// event is one event's step: the ingest step (stamping e in place), the offers by key, and one message per shard,
+// each a view delivered before the next step. The caller checks the app is not drained and gives the
 // arrival stamp. adv is the ingest step's, valid until its next call.
 func (rt *router) event(a *appState, e *event.Event, arrival int64, info event.Decoded) (late bool,
 	adv []clock.WMAdvance) {
@@ -133,7 +132,7 @@ func (rt *router) event(a *appState, e *event.Event, arrival int64, info event.D
 		return true, adv
 	}
 	adm := reg.Admission(e.StreamID)
-	tables, _ := e.Tables.(*table.Snapshot) // the event's own snapshot: its walk's timers read it too (D5)
+	tables, _ := e.Tables.(*table.Snapshot) // the event's own snapshot: its walk's timers read it too
 	for i := range rt.offers {
 		rt.offers[i] = rt.offers[i][:0]
 	}
@@ -159,7 +158,7 @@ func (rt *router) event(a *appState, e *event.Event, arrival int64, info event.D
 	return false, adv
 }
 
-// tickApp is one app's idle tick, shared by the router and Sync (combined review C4 of S3.2b-1).
+// tickApp is one app's idle tick, shared by the router and Sync.
 func (rt *router) tickApp(a *appState, stamp int64) []clock.WMAdvance {
 	adv := a.ing.Tick(stamp)
 	if len(adv) > 0 {
