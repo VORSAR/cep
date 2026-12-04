@@ -1498,7 +1498,7 @@ def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str
 
 **Plants** (built, 722e4fb9, `proofs` 12 → 13; `gate/proofs/drivers/test_testnames_planted.py`, reading a literal `ROW_SPEC` equal to the registry entry until the turn-on, as §6.2's driver does; `TestNamesPlanted(support.DriverTest)`, world `copy_gate()`; each red case asserts `exit 1: <the hit line>` exactly): as built (QA2-15): a Go file, test and helper; a Python module, class, method, helper and a support module's class (ruling 21's helper in each language); a green twin; and the T0 case — ten cases, §8.9. A Go type and a Go method plant are not in it (later; listed in §8.13).
 
-**The word-list pin** (built, 228a65ba: a module of its own, `gate/runner/tests/test_testnames_pin.py`, class `WordList(support.GateTest)`; it moved `pytests-runner` 87 → 88). `PREFIXES = ("bk", "qa", "qb", "pq", "pa", "cv", "cvi", "cn", "q2", "pb")`; `NAMING_RULE_SAMPLES`, written by hand from the rule, never read from the list it checks: one sample per token of 2026-11-20 decision 5 (`s1_1c_7`, `S3_2b_1`; `breakit`, `fix_round`; `lane_a`, `wave2`; `qb3`, `bk2`; `<prefix>_world` for each of `PREFIXES`; `BkWorld`), plus one per extension (`TestRuleClock_D1_X`, `TestVSCF1X`, `test_pr3_case`, `test_f1_feeds`, `test_f1b_feeds`, `TestF3Holds`, `test_r2_holds`, `TestH1Holds`, `vscRule`, `Fix`); `MISSED_WITHOUT`, what a list without each prefix misses (its own `<prefix>_world`, and `BkWorld` too once `bk` is gone). `unmatched(rules) -> list[str]` returns the samples no rule matches, in the samples' order. `test_every_token_of_the_naming_rule_is_matched` asserts `unmatched` of the committed list is empty; `test_a_word_list_without_one_prefix_misses_its_sample` drops each prefix from the committed prefix rule in turn (a subtest per prefix) and expects exactly `MISSED_WITHOUT[prefix]`.
+**The word-list pin** (built, 228a65ba: a module of its own, `gate/runner/tests/test_testnames_rule.py`, class `WordList(support.GateTest)`; it moved `pytests-runner` 87 → 88). `PREFIXES = ("bk", "qa", "qb", "pq", "pa", "cv", "cvi", "cn", "q2", "pb")`; `NAMING_RULE_SAMPLES`, written by hand from the rule, never read from the list it checks: one sample per token of 2026-11-20 decision 5 (`s1_1c_7`, `S3_2b_1`; `breakit`, `fix_round`; `lane_a`, `wave2`; `qb3`, `bk2`; `<prefix>_world` for each of `PREFIXES`; `BkWorld`), plus one per extension (`TestRuleClock_D1_X`, `TestVSCF1X`, `test_pr3_case`, `test_f1_feeds`, `test_f1b_feeds`, `TestF3Holds`, `test_r2_holds`, `TestH1Holds`, `vscRule`, `Fix`); `MISSED_WITHOUT`, what a list without each prefix misses (its own `<prefix>_world`, and `BkWorld` too once `bk` is gone). `unmatched(rules) -> list[str]` returns the samples no rule matches, in the samples' order. `test_every_token_of_the_naming_rule_is_matched` asserts `unmatched` of the committed list is empty; `test_a_word_list_without_one_prefix_misses_its_sample` drops each prefix from the committed prefix rule in turn (a subtest per prefix) and expects exactly `MISSED_WITHOUT[prefix]`.
 
 ### 6.2 The cross-import row (D8)
 
@@ -1581,7 +1581,7 @@ def seed_failures(root: str, tracked: Sequence[str], out_dir: str, env: Mapping[
 
 `seed_failures` runs `go test -list '^Fuzz' <./dir or .>` once per package that has seeds, in `root` with `env` (the gate's Go environment: the pinned go first on PATH), its output in files under `out_dir`, in the caller's process group (as every row's tool, so the runner's watchdog reaches it); never a regular expression over source (`tools/archcheck/archcheck_test.go:1026` declares a `FuzzX` as a fixture). A package go cannot list is the line `./<dir>: go test -list exit <n>: <go's first line that is not a "# <package>" header>`; a listing `listed_names` refuses is `./<dir>: go test -list: <its message>`. **Zero tracked seed directories is a failure** (`NO_SEEDS`): a check that saw nothing proves nothing. Today the tree holds one package with seeds, `internal/event`, one directory `FuzzDecode/`.
 
-The tests are a module of their own, `gate/runner/tests/test_fuzz_seeds.py` (§8.11): `SeedCheck` (a module of the test's own, with the real go), `RealTree` (the repository at the checked-out commit) and `SeedTargets` (the pure parts).
+The tests are a module of their own, `gate/runner/tests/test_rows_gofuzz_corpus.py` (§8.11): `SeedCheck` (a module of the test's own, with the real go), `RealTree` (the repository at the checked-out commit) and `SeedTargets` (the pure parts).
 
 ### 6.4 The test-file name check (D13)
 
@@ -1616,9 +1616,9 @@ elif "tests" in path.split("/")[:-1] and not name.startswith("test_") and name n
 
 | Commit (lane) | File added | Row and instrument | State at b589e32b |
 |---|---|---|---|
-| TP (5cb3bbc3) | `gate/runner/tests/test_fuzz_seeds.py` | `pytests-runner` +1 | built, 86 → 87 |
-| TP (228a65ba) | `gate/runner/tests/test_testnames_pin.py` | `pytests-runner` +1 | built, 87 → 88 |
-| TP (210244f3) | `gate/runner/tests/test_testimports.py` | `pytests-runner` +1 | built, 88 → 89 |
+| TP (5cb3bbc3) | `gate/runner/tests/test_rows_gofuzz_corpus.py` | `pytests-runner` +1 | built, 86 → 87 |
+| TP (228a65ba) | `gate/runner/tests/test_testnames_rule.py` | `pytests-runner` +1 | built, 87 → 88 |
+| TP (210244f3) | `gate/runner/tests/test_rows_testimports.py` | `pytests-runner` +1 | built, 88 → 89 |
 | TP (225d47ff) | `gate/proofs/drivers/test_testimports_planted.py` | `proofs` +1 | built, 11 → 12 |
 | TP (ce247a11) | `gate/runner/tests/test_rows_testnames.py` | `pytests-runner` +1 | built, 89 → 90 |
 | TP (722e4fb9) | `gate/proofs/drivers/test_testnames_planted.py` | `proofs` +1 | built, 12 → 13 |
@@ -1640,7 +1640,7 @@ elif "tests" in path.split("/")[:-1] and not name.startswith("test_") and name n
 
 | Lane | Owns (W1) | Order | Size (inferred) |
 |---|---|---|---|
-| **TP** | `tools/astequal/testdata/renamemap/` (the shared fixtures), `gate/bench/rename_map.py` (the v2 loader twin), `gate/bench/testlist.py`, `gate/runner/testnames.py`, `gate/testnames.json`, `gate/runner/rows/testnames.py`, `gate/runner/rows/testimports.py`, `gate/runner/rows/gofuzz.py`, `gate/runner/rows/pytests.py`, the two drivers, and their tests (`test_testlist.py`, `test_rename_map.py` new, `test_testnames.py`, `test_testnames_pin.py`, `test_rows_testnames.py`, `test_testimports.py`, `test_fuzz_seeds.py`, `test_rows_py.py`'s support-name cases); never `gate/registry.json` or `gate/law.json` (settlement 8). Built: §6.1–§6.3, §6.5 (settlement 17) | 1. the fixtures (§1.4), first, so TG-a, TG-b, TR and TL build against them; 2. `rename_map.py` v2; 3. testlist (§4, `selector_spellings` included); 4. the cases v3 adds to the built rows (§8.13) | ≈ 3.5 SP |
+| **TP** | `tools/astequal/testdata/renamemap/` (the shared fixtures), `gate/bench/rename_map.py` (the v2 loader twin), `gate/bench/testlist.py`, `gate/runner/testnames.py`, `gate/testnames.json`, `gate/runner/rows/testnames.py`, `gate/runner/rows/testimports.py`, `gate/runner/rows/gofuzz.py`, `gate/runner/rows/pytests.py`, the two drivers, and their tests (`test_testlist.py`, `test_rename_map.py` new, `test_testnames.py`, `test_testnames_rule.py`, `test_rows_testnames.py`, `test_rows_testimports.py`, `test_rows_gofuzz_corpus.py`, `test_rows_py.py`'s support-name cases); never `gate/registry.json` or `gate/law.json` (settlement 8). Built: §6.1–§6.3, §6.5 (settlement 17) | 1. the fixtures (§1.4), first, so TG-a, TG-b, TR and TL build against them; 2. `rename_map.py` v2; 3. testlist (§4, `selector_spellings` included); 4. the cases v3 adds to the built rows (§8.13) | ≈ 3.5 SP |
 | **TL** | `gate/bench/testledger.py`, `gate/bench/tests/test_testledger.py` (new), `gate/testtopics.json` | 1. what reads no other lane's code: the sidecar parse, render, check 1–2, slices, collect, comment ids, the comment-commits mode; 2. after TP's step 2: kinds, plants (§5.5) with the proof lines' golden parse; 3. after TP's step 3: check 3, 6, 8 and the deferral | ≈ 4 SP |
 | **TR** | `gate/bench/renamecheck.py`, `rename_paths.py`, `rename_pymoves.py`, `rename_pybodies.py`, `rename_nets.py`, their tests | after TP's 1–2: the dispatch (§3.1) with the schema-1 tests unchanged; §3.2; §3.3; §3.4; §3.5–§3.6; §3.8; §3.9 | ≈ 4 SP |
 
@@ -2296,14 +2296,14 @@ The run-time form of moves 11 is `gate/runner/tests/test_rows_py.py::…test_a_m
 | `test_prove_reads_the_whole_range_for_a_deferred_net_hit` | a slice holding only the re-anchor still sees the lane commit's hit | 1 |
 | `TreeNames.test_every_test_file_is_named_for_a_module_or_a_listed_topic` · `TreeNames.test_the_topics_file_is_well_formed` | added by the turn-on commit, red first | — |
 
-### 8.8 The naming tool — `gate/runner/tests/test_testnames.py` and `test_testnames_pin.py` (TP; built)
+### 8.8 The naming tool — `gate/runner/tests/test_testnames.py` and `test_testnames_rule.py` (TP; built)
 
 | Test | Case |
 |---|---|
 | golden rows (via `test_every_golden_name_gets_the_verdict_its_row_names`) | `TestRuleClock_D1_NoSealedInstant` → decision id; `TestVSCF1PragmaUnchanged` → review id with a digit; `vscRule` → prefix; `test_pr3_case`, `test_f1_feeds` → review id with a digit; `Fix` → review word alone; green `test_the_refusal_names_the_fix`, `TestUTF8Decodes`, `TestInt64Range` |
 | `test_support_modules_are_in_scope` (golden `scope` rows) | `gate/x/tests/support_rows.py`, `gate/proofs/drivers/support.py` in; `gate/x/tests/testdata/support.py` out |
 | `test_main_exits_1_on_a_hit` · `test_main_exits_0_on_a_clean_tree` · `test_report_keeps_exit_0_with_hits` | the failing exit (built) |
-| `gate/runner/tests/test_testnames_pin.py`: `WordList.test_every_token_of_the_naming_rule_is_matched` · `WordList.test_a_word_list_without_one_prefix_misses_its_sample` | built (§6.1's pin): the second drops each prefix in turn (a subtest each) and expects exactly `MISSED_WITHOUT[prefix]` (`["cn_world"]` without `cn`; `["bk_world", "BkWorld"]` without `bk`) |
+| `gate/runner/tests/test_testnames_rule.py`: `WordList.test_every_token_of_the_naming_rule_is_matched` · `WordList.test_a_word_list_without_one_prefix_misses_its_sample` | built (§6.1's pin): the second drops each prefix in turn (a subtest each) and expects exactly `MISSED_WITHOUT[prefix]` (`["cn_world"]` without `cn`; `["bk_world", "BkWorld"]` without `bk`) |
 
 ### 8.8b The naming row's wrapper — `gate/runner/tests/test_rows_testnames.py` (TP; built, ce247a11)
 
@@ -2330,7 +2330,7 @@ The run-time form of moves 11 is `gate/runner/tests/test_rows_py.py::…test_a_m
 | `test_a_sprint_id_as_data_inside_a_body_is_green` | Go `t.Log("S1.1c-13")` and a const inside a function; Python `"s1_1c_13"` inside a method | green, `covered <n>` |
 | `test_a_staged_history_named_file_is_refused_at_t0` | the Go file plant staged, `world.run(tier="T0")` | red at T0 |
 
-### 8.10 The cross-import row — `gate/runner/tests/test_testimports.py` (TP, new; built) and its plants
+### 8.10 The cross-import row — `gate/runner/tests/test_rows_testimports.py` (TP, new; built) and its plants
 
 Built (210244f3, 225d47ff), 22 tests in two classes.
 
@@ -2359,7 +2359,7 @@ Built (210244f3, 225d47ff), 22 tests in two classes.
 
 `gate/proofs/drivers/test_testimports_planted.py` (7 cases, built): `test_from_a_test_module_import_a_name_is_red`, `test_from_a_tests_package_import_a_test_module_is_red`, `test_import_a_test_module_as_an_alias_is_red`, `test_relative_import_of_a_test_module_is_red`, `test_support_module_importing_a_test_module_is_red`, `test_import_module_of_a_constant_test_name_is_red` (each red with the failure line exactly) and `test_an_import_from_a_support_module_is_green` (`covered <n>`); the row read from its literal `ROW_SPEC` until the turn-on.
 
-### 8.11 The fuzz seeds — `gate/runner/tests/test_fuzz_seeds.py` (TP, new; built)
+### 8.11 The fuzz seeds — `gate/runner/tests/test_rows_gofuzz_corpus.py` (TP, new; built)
 
 Built (5cb3bbc3), 14 tests in three classes; a module of its own, so it moved `pytests-runner` 86 → 87 (v1 put the cases in `test_rows_gofuzz.py`).
 
@@ -2403,12 +2403,12 @@ Each is written red first by the lane that owns its file (ground rule 9). The Go
 | TL, `test_testledger.py` | `test_dry_rows_mode_judges_only_the_sampled_rows` · `test_dry_negative_row_with_its_expected_finding_passes` · `test_dry_negative_row_without_its_finding_is_named` | QA2-8 | 0 · 0 · 1 |
 | TL, `test_testledger.py` | `test_comment_commits_mode_proves_each_comment_commit_and_lists_the_others` · `…_with_a_directive_changed_is_named` | QA2-12 | 0 · 1 |
 | TP, `test_testlist.py` | `test_subtest_loop_in_a_support_base_renamed_with_its_literal_is_equal` | §8.1 #16's green twin | 0 |
-| TP, `test_fuzz_seeds.py` | `SeedTargets.test_a_line_after_the_closing_line_is_refused` · `SeedTargets.test_a_question_line_after_names_is_refused` | `listed_names`' two arms | `ValueError` ×2 |
-| TP, `test_fuzz_seeds.py` | `SeedCheck.test_a_listing_go_prints_out_of_form_is_named` (a fake `go` on PATH printing a stray line) | `./<dir>: go test -list: <message>` | the line |
-| TP, `test_fuzz_seeds.py` | `SeedCheck.test_a_root_seed_directory_without_its_target_is_named` (real go, a module of the test's own with a root seed) | `testdata/fuzz/X: no fuzz target X in .; rename the seed directory with its target` | the line |
-| TP, `test_testimports.py` | `test_dunder_import_with_a_fromlist_of_a_test_module_is_named` (QA2-14) | `__import__("gate.x.tests", fromlist=["test_y"])`: `_dynamic` reads `fromlist` too | red |
+| TP, `test_rows_gofuzz_corpus.py` | `SeedTargets.test_a_line_after_the_closing_line_is_refused` · `SeedTargets.test_a_question_line_after_names_is_refused` | `listed_names`' two arms | `ValueError` ×2 |
+| TP, `test_rows_gofuzz_corpus.py` | `SeedCheck.test_a_listing_go_prints_out_of_form_is_named` (a fake `go` on PATH printing a stray line) | `./<dir>: go test -list: <message>` | the line |
+| TP, `test_rows_gofuzz_corpus.py` | `SeedCheck.test_a_root_seed_directory_without_its_target_is_named` (real go, a module of the test's own with a root seed) | `testdata/fuzz/X: no fuzz target X in .; rename the seed directory with its target` | the line |
+| TP, `test_rows_testimports.py` | `test_dunder_import_with_a_fromlist_of_a_test_module_is_named` (QA2-14) | `__import__("gate.x.tests", fromlist=["test_y"])`: `_dynamic` reads `fromlist` too | red |
 | TP, `test_testimports_planted.py` | `test_a_staged_test_module_import_is_refused_at_t0` (QA2-14; the instrument's `cases` 7 → 8 at the turn-on) | T0 | red |
-| TP, `test_testnames_pin.py` | `WordList.test_the_prefixes_are_the_rules_alternatives` (QA2-15) | `PREFIXES` equals the prefix rule's alternatives in `gate/testnames.json` | — |
+| TP, `test_testnames_rule.py` | `WordList.test_the_prefixes_are_the_rules_alternatives` (QA2-15) | `PREFIXES` equals the prefix rule's alternatives in `gate/testnames.json` | — |
 | TG-a, `replay_test.go` | A10 pins its case count (QA2-16): `schemaOneReplayCases` equals the number of `valid/` schema-1 fixtures with a side pair, and is at least 1 | — | — |
 
 Left as later (not in W1): a Go type and a Go method plant in the naming driver (QA2-15).
