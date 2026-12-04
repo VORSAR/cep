@@ -1,5 +1,5 @@
-"""S1.1c-4 second break-it (QA): the canary's surface the first pass did not reach. Each test is red on the code it
-was written against, for the reason its comment states; never the network."""
+"""The canary summary's reading of failure blocks and of job artifacts, so a real failure is never filed as a pin;
+never the network."""
 
 import os
 import unittest
@@ -28,10 +28,10 @@ class BreakIt2(unittest.TestCase):
     record = commands.Summary.record
 
     def test_bk2_1_a_subtest_failure_with_a_message_beside_a_pin_red_is_still_a_break(self):
-        # Red today: main._FAILURE accepts only `FAIL: <name> (<id>)` optionally followed by ` (<params>)`. unittest
-        # prints a subtest with a message as `FAIL: <name> (<id>) [<msg>]` (and `[<msg>] (<params>)`), so the block
-        # is never read; the module's other blocks are the pin's, the record holds pin failures only, and the sort
-        # files a real failure under "Pins to update" with "Breaks: none" and exit 0.
+        # unittest prints a subtest with a message as `FAIL: <name> (<id>) [<msg>]` (and `[<msg>] (<params>)`).
+        # main._FAILURE reads the id whatever follows it, so this block is read beside the pin's: a block left unread
+        # would leave the record holding pin failures only, and the sort would file a real failure under "Pins to
+        # update" with "Breaks: none" and exit 0.
         os.makedirs(self.candidate)
         commands.write(os.path.join(self.candidate, "tools.json"), commands.read(self.tools))
         commands.write(os.path.join(self.candidate, "upgrades.json"), '{"newer_lines":[],"upgrades":[]}\n')
@@ -52,11 +52,11 @@ class BreakIt2(unittest.TestCase):
         self.assertEqual(code, 1, said)
 
     def test_bk2_2_a_job_whose_artifact_lacks_most_of_its_rows_is_not_pins_only(self):
-        # Red today: canary_summary reads whatever records a job's artifact holds and never checks them against the
-        # registry's T4 rows for that job (the gate's own summarize marks each absent row "missing: no job recorded
-        # it"). The runner writes a record as each step ends (scheduler.py), so a lint job whose runner died after its
-        # pyfloor step (the candidate's own CPython is the runner's interpreter) uploads one pin-red record, ends
-        # failure, and the canary prints "Breaks: none", exit 0, for seventeen rows that never ran.
+        # canary_summary holds a job's records to the registry's T4 rows for that job, as the gate's own summarize
+        # marks each absent row "missing: no job recorded it". The runner writes a record as each step ends
+        # (scheduler.py), so a lint job whose runner died after its pyfloor step (the candidate's own CPython is the
+        # runner's interpreter) uploads one pin-red record and ends failure; read alone, it would give "Breaks:
+        # none", exit 0, for the rows that never ran.
         with open(os.path.join(commands.REPO, "gate", "registry.json"), encoding="utf-8") as f:
             commands.write(os.path.join(self.repo, "gate", "registry.json"), f.read())
         os.makedirs(self.candidate)

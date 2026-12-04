@@ -1,7 +1,7 @@
-"""The summary's job rules where design §4.6 and QA's test_summary are silent (lane F1b's choices, each in its report):
-a T4 job's `failure` is read from its records (a pin red fails the job, and pins alone exit 0); a T4 job that failed
-with every record passing, or ended cancelled or skipped, is a break; a successful candidate job that wrote no
-candidate is `Upgrades: unknown` and a break; sections with nothing read `none`. Expected text written by hand."""
+"""The summary's job rules beyond test_summary's: a T4 job's `failure` is read from its records (a pin red fails the
+job, and pins alone exit 0); a T4 job that failed with every record passing, or ended cancelled or skipped, is a
+break; a successful candidate job that wrote no candidate is `Upgrades: unknown` and a break; sections with nothing
+read `none`. Expected text written by hand."""
 
 import unittest
 

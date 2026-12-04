@@ -1,11 +1,9 @@
-"""The canary's summary (S1.1c-4 design §4.6; plan check §6 canary (8), (12), (16); reviews DA-S8, DQ-S9, QA-S10).
-gate/canary/summary.py does not exist at W0c: every test here is red by ModuleNotFoundError until lane F1 adds it.
+"""The canary's summary.
 
-The seam as these tests read it (the design gives the text, not the call — W0c report, ambiguity 4):
-`summary.render(*, candidate, error, needs, records, pins, breaks) -> (markdown, exit_code)` — `candidate` the
-Candidate or None when the candidate job wrote none; `error` candidate/error.txt's text or None; `needs` the parsed
-`toJSON(needs)`; `records` maps each T4 job to its records (a job absent: its artifact is missing); `pins` and `breaks`
-the sort's lines.
+The seam as these tests read it: `summary.render(*, candidate, error, needs, records, pins, breaks) ->
+(markdown, exit_code)` — `candidate` the Candidate or None when the candidate job wrote none; `error`
+candidate/error.txt's text or None; `needs` the parsed `toJSON(needs)`; `records` maps each T4 job to its records (a
+job absent: its artifact is missing); `pins` and `breaks` the sort's lines.
 """
 
 import unittest
@@ -35,7 +33,7 @@ def green_records() -> dict:
 
 class Summary(unittest.TestCase):
     def setUp(self) -> None:
-        from gate.canary import summary  # red by ModuleNotFoundError until F1 adds it
+        from gate.canary import summary  # imported per test: a missing module fails each test by name
 
         self.summary = summary
 
@@ -59,14 +57,14 @@ class Summary(unittest.TestCase):
         self.assertEqual(code, 0)
 
     def test_no_upgrades_is_named_none(self):
-        # Case (8): a candidate equal to the pins.
+        # A candidate equal to the pins.
         text, code = self.render(candidate=Candidate({}, ()))
         self.assertEqual(text.splitlines()[0], "Upgrades: none")
         self.assertEqual(code, 0)
         self.assertNotIn("Suppression tables not re-measured", text)
 
     def test_summary_quotes_the_candidate_error(self):
-        # Reviews DA-S8, DQ-S9: a failed candidate job reads as unknown with its reason, and is a break.
+        # A failed candidate job reads as unknown with its reason, and is a break.
         text, code = self.render(error=RATE + "\n", needs_=needs("failure"), records={})
         self.assertEqual(text.splitlines()[0], f"Upgrades: unknown — the candidate job failure: {RATE}")
         self.assertIn("canary: the candidate job ended failure", text)
@@ -87,7 +85,7 @@ class Summary(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_ruff_upgrade_names_the_suppression_tables(self):
-        # Case (16), review QA-S10.
+        # A ruff upgrade says the suppression tables were not re-measured.
         text, _ = self.render(candidate=Candidate({}, (Upgrade("ruff", "0.17.3", "0.17.5"),)))
         self.assertIn("Suppression tables not re-measured (test_suppressions.py holds them as data)", text)
 
@@ -123,7 +121,6 @@ class Summary(unittest.TestCase):
         self.assertEqual(code, 0)
 
     def test_first_line_is_upgrades_in_every_outcome(self):
-        # Case (12).
         outcomes = [
             dict(candidate=Candidate({}, TODAY)),
             dict(candidate=Candidate({}, ())),

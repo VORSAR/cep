@@ -1,7 +1,7 @@
-"""Lane F1's own tests of the canary's archive seam (S1.1c-4 design §4.3): feeds.downloader checks the published
-digest and keeps nothing it refused, and candidate.build names a real seam's DigestMismatch with the tool and the
-platform. QA's W0c tests drive build through a fake that raises the named error itself; these cover the real seam.
-Never the network: the fetch is injected."""
+"""The canary's archive seam: feeds.downloader checks the published digest and keeps nothing it refused, and
+candidate.build names a real seam's DigestMismatch with the tool and the platform. test_candidate drives build
+through a fake that raises the named error itself; these cover the real seam. Never the network: the fetch is
+injected."""
 
 import copy
 import os

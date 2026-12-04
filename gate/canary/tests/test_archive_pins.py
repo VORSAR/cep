@@ -1,7 +1,6 @@
-"""install.archive_pins against the installer (S1.1c-4 design §4.1; plan check §6 canary (11); reviews A-L1, DA-B2,
-DQ-L5): over a small synthetic .tar.gz (an executable, a symlink, a nested directory) the installer's published tree
-and archive_pins give the same tree hash and executable hashes; a rejected archive leaves no temp directory behind.
-Red on the W0 stub by NotImplementedError."""
+"""install.archive_pins against the installer: over a small synthetic .tar.gz (an executable, a symlink, a nested
+directory) the installer's published tree and archive_pins give the same tree hash and executable hashes; a rejected
+archive leaves no temp directory behind."""
 
 import io
 import os
@@ -50,7 +49,7 @@ class ArchivePins(support.ToolchainTest):
         self.assertEqual(os.listdir(self.temp), [])
 
     def test_installer_stamp_unchanged(self):
-        # Review DA-B2: the installer still writes .complete inside the tree before sealing; it is read-only.
+        # The installer still writes .complete inside the tree before sealing; it is read-only.
         home = self.install_tree()
         stamp = os.path.join(home, ".complete")
         with open(stamp, encoding="ascii") as f:

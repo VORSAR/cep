@@ -1,6 +1,5 @@
-"""The canary's workflow as generate.targets renders it (S1.1c-4 design §4.7; plan check §6 canary (9), (14), (15);
-reviews A-S4, A-S5, DA-S7, DA-S8). F2 builds render_canary in W3 and pins the same in test_generate.py; these are W0c's
-red-first statements over the real registry. Red today: targets() renders no canary.yml (KeyError)."""
+"""The canary workflow as generate.targets renders it from the real registry: its jobs, triggers, permissions, token,
+caches and summary. test_generate.py pins the same rules over a synthetic registry."""
 
 import os
 import re
@@ -31,7 +30,7 @@ class Workflow(unittest.TestCase):
         self.canary = rendered[CANARY]
 
     def test_t4_jobs_equal_the_gates_on_the_same_runners(self):
-        # Case (14), G1-Q2: the T4 jobs exactly as the gate runs them, plus candidate and summary.
+        # The T4 jobs exactly as the gate runs them, plus candidate and summary.
         t4 = list(dict.fromkeys(r.job for r in registry.select(self.rows, "T4", None)))
         gate, canary = jobs_of(self.gate), jobs_of(self.canary)
         self.assertEqual(set(canary), {*t4, "candidate", "summary"})
@@ -51,7 +50,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("permissions:\n  contents: read\n", head)
 
     def test_token_only_on_the_feeds_step(self):
-        # Case (15), reviews A-S5, DA-S7.
+        # The token reaches the feeds step alone, never the step that builds the candidate.
         self.assertEqual(self.canary.count("GITHUB_TOKEN"), 1, self.canary)
         step = next(s for s in self.canary.split("\n      - ") if "GITHUB_TOKEN" in s)
         self.assertIn("canary-feeds", step)
@@ -67,7 +66,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("${{ toJSON(needs) }}", summary)
 
     def test_ci_fresh_checks_the_canary(self):
-        # Case (9): the workflow differing from generate's output is ci-fresh's red only if ci-fresh reads it.
+        # The workflow differing from generate's output is ci-fresh's red only if ci-fresh reads it.
         row = next(r for r in self.rows if r.id == "ci-fresh")
         self.assertIn(CANARY, row.expected_scope)
         self.assertEqual(row.min_wants, 3)

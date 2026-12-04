@@ -1,7 +1,6 @@
-"""S1.1c-4's fix round, lane FX-C: the canary's sort on a record red for a reason other than its exit code (break-it
-BK-S3, review CA-L6's reason half) and a Go patch candidate's pins (review CA-S1). Each test was red on the build
-at 4695fe3 for the reason in its comment; every expected value is written by hand from the review, design §4.5 and
-the toolchain-line test's message.
+"""The canary's sort on a record red for a reason other than its exit code, a Go patch candidate's pins, the runner's
+reading of unittest's failure blocks, and each job's records held to the registry's rows. Every expected value is
+written by hand from the sort's rules and the toolchain-line test's message.
 """
 
 import json
@@ -52,9 +51,9 @@ def exception_line(trace: str) -> str:
 
 
 class ReasonBreaks(unittest.TestCase):
-    """Break-it BK-S3, review CA-L6 (the reason half): verdict.decide ranks a stop, a timeout, left-running processes,
-    a kill by signal and a coverage fault above the row's exit code, so a red record whose reason is not `exit …` is
-    a break by its reason, whatever failed lines it printed; its pins are not listed as pins."""
+    """verdict.decide ranks a stop, a timeout, left-running processes, a kill by signal and a coverage fault above the
+    row's exit code, so a red record whose reason is not `exit …` is a break by its reason, whatever failed lines it
+    printed; its pins are not listed as pins."""
 
     PIN_TESTS = {MANIFEST_PIN: r"AssertionError: Lists differ: \[(?:\('py|'/c/py)"}
 
@@ -64,7 +63,7 @@ class ReasonBreaks(unittest.TestCase):
         self.assertEqual(got, sort.Result((f"{MANIFEST_PIN} ({MANIFEST_FILE})",), ()))
 
     def test_a_record_red_for_another_reason_is_a_break_by_its_reason_and_lists_no_pin(self):
-        # Red at 4695fe3: sort judged a record with failures by its failures only (pins (the manifest pin), no break).
+        # The record's reason, not its failures, decides: a break, and the manifest pin it printed is no pin.
         for reason in (
             "timeout after 900s",
             "killed by signal 9",
@@ -76,7 +75,7 @@ class ReasonBreaks(unittest.TestCase):
                 self.assertEqual(got, sort.Result((), (f"pytests: {reason}",)))
 
     def test_a_record_red_for_another_reason_still_names_its_other_failures(self):
-        # Red at 4695fe3: the timeout went unnamed beside the failure no pattern found.
+        # The timeout is named beside the failure no pattern found.
         other = ("gate.runner.tests.test_rows.Ruff.test_format", "AssertionError: E501 moved")
         got = sort.sort(
             [red("pytests", "timeout after 900s", (MANIFEST_PIN, MANIFEST_TEXT), other)], self.PIN_TESTS, []
@@ -94,12 +93,12 @@ class ReasonBreaks(unittest.TestCase):
 
 
 class GoPatchCandidate(unittest.TestCase):
-    """Review CA-S1: a candidate that moves only Go's patch release reds the manifest's file-order pin (pytests and
-    pyfloor) and the toolchain-line tests (pytests: pyfloor's registry row runs five files, not that one); all are
-    "pins to update", the toolchain-line ones named unmeasured (design §4.5)."""
+    """A candidate that moves only Go's patch release reds the manifest's file-order pin (pytests and pyfloor) and the
+    toolchain-line tests (pytests: pyfloor's registry row runs five files, not that one); all are "pins to update",
+    the toolchain-line ones named unmeasured."""
 
     def test_a_go_only_candidate_sorts_to_pins_and_no_breaks(self):
-        # Red at 4695fe3: pin_tests.json named no toolchain-line test, so all three were breaks.
+        # pin_tests.json names each toolchain-line test, so none of the three is a break.
         text = pin_tests_text()
         pins = sort.load_pin_tests(text)
         stale = (
@@ -130,8 +129,8 @@ class GoPatchCandidate(unittest.TestCase):
         self.assertEqual(got, sort.Result(want_pins, ()))
 
     def test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern(self):
-        # Red at 4695fe3: the tests read the repository itself and hard-coded go1.27.4, so a candidate's tools.json
-        # could not be put under them, and pin_tests.json had no pattern for them.
+        # The toolchain-line tests read the tree SOURCE names and name no Go version, so a candidate's tools.json can
+        # be put under them; each fails by the pattern pin_tests.json holds for it.
         patterns = sort.load_pin_tests(pin_tests_text())
         with tempfile.TemporaryDirectory(prefix="fx-c-") as tmp:
             source = os.path.join(tmp, "candidate")
@@ -161,13 +160,13 @@ class GoPatchCandidate(unittest.TestCase):
                 self.assertRegex(said, patterns[LINES + name])
 
     def test_the_note_names_the_test_that_reads_the_toolchain_lines(self):
-        # Red at 4695fe3: the note said no row reads go.mod's toolchain lines (lane E2b's test does, in pytests).
+        # test_toolchain_lines reads go.mod's toolchain lines, in pytests; the note names it.
         note = json.loads(pin_tests_text())["note"]
         self.assertNotIn("no row reads go.mod's toolchain lines", note)
         self.assertIn("test_toolchain_lines", note)
 
 
-# unittest's header for a subtest given a message, alone and with parameters (break-it 2, BK2-S1), written by hand.
+# unittest's header for a subtest given a message, alone and with parameters, written by hand.
 MSG_BLOCK = """\
 ======================================================================
 FAIL: test_shape ({id}) [tools empty]
@@ -196,8 +195,8 @@ def counted(failures: int, errors: int = 0) -> str:
 
 
 class FailureBlocks(unittest.TestCase):
-    """Break-it 2, BK2-S1: every failure block unittest prints is read, whatever follows its id; a module whose
-    reported count is not the blocks read is a break naming both, so an unread block can never hide behind a pin."""
+    """Every failure block unittest prints is read, whatever follows its id; a module whose reported count is not the
+    blocks read is a break naming both, so an unread block can never hide behind a pin."""
 
     def row(self, stderr: str) -> str:
         tmp = tempfile.TemporaryDirectory(prefix="fx-c-")
@@ -209,7 +208,7 @@ class FailureBlocks(unittest.TestCase):
         return tmp.name
 
     def test_a_subtest_header_with_a_message_is_read(self):
-        # Red at 4695fe3: _FAILURE refused both headers, so neither block was read (the line itself was the failure).
+        # _FAILURE reads both headers, so both blocks are read.
         stderr = MSG_BLOCK.format(id=SHAPE_ID) + MSG_PARAMS_BLOCK.format(id=SHAPE_ID) + counted(1, 1)
         self.assertEqual(
             main._failures(self.row(stderr), "pytests"),
@@ -217,7 +216,7 @@ class FailureBlocks(unittest.TestCase):
         )
 
     def test_fewer_blocks_read_than_reported_is_a_break_naming_both(self):
-        # Red at 4695fe3: an unreadable header (here one with no id) was skipped and the module's count never read.
+        # An unreadable header (here one with no id) leaves fewer blocks read than the module's count reports.
         unreadable = MSG_BLOCK.format(id=SHAPE_ID).replace(f"test_shape ({SHAPE_ID}) [tools empty]", "test_shape")
         stderr = MSG_BLOCK.format(id=SHAPE_ID) + unreadable + counted(2)
         self.assertEqual(
@@ -229,7 +228,7 @@ class FailureBlocks(unittest.TestCase):
         )
 
     def test_blocks_with_no_failed_count_are_a_break(self):
-        # Red at 4695fe3: the blocks were taken as the module's whole story with no count to hold them to.
+        # Blocks with no count to hold them to are never taken as the module's whole story.
         stderr = MSG_BLOCK.format(id=SHAPE_ID)
         self.assertEqual(
             main._failures(self.row(stderr), "pytests"),
@@ -241,8 +240,8 @@ class FailureBlocks(unittest.TestCase):
 
 
 class JobRows(unittest.TestCase):
-    """Break-it 2, BK2-S2: each job's records are held to the registry's T4 rows for that job plus its parity row,
-    as gate/runner/summarize.py holds CI's (an absent row is never a pass)."""
+    """Each job's records are held to the registry's T4 rows for that job plus its parity row, as
+    gate/runner/summarize.py holds CI's (an absent row is never a pass)."""
 
     setUp = commands.Summary.setUp
     summarize = commands.Summary.summarize
@@ -261,8 +260,8 @@ class JobRows(unittest.TestCase):
         commands.write(os.path.join(self.repo, "gate", "registry.json"), json.dumps(doc))
 
     def test_a_row_missing_and_a_row_unknown_are_breaks(self):
-        # Red at 4695fe3: canary_summary never read the registry, so the job's missing ruff row and its unknown
-        # ghost row went unnamed: "Breaks: none", exit 0.
+        # canary_summary reads the registry, so the job's missing ruff row and its unknown ghost row are named,
+        # never "Breaks: none", exit 0.
         self.registry_of("pyfloor", "ruff")
         self.candidate_written()
         self.record("lint", "parity", "pass", "", {})
@@ -285,7 +284,7 @@ class JobRows(unittest.TestCase):
         self.assertEqual(code, 0, said)
 
     def test_no_registry_is_the_commands_error(self):
-        # Red at 4695fe3: the summary ran without the registry it must hold the jobs to (exit 0 here).
+        # The summary never runs without the registry it holds the jobs to.
         path = os.path.join(self.repo, "gate", "registry.json")
         if os.path.exists(path):  # the world's own registry, if its setUp wrote one
             os.remove(path)

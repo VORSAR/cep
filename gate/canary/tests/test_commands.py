@@ -1,6 +1,5 @@
-"""The runner's three canary commands (S1.1c-4 design §4.7; reviews DA-S7, DA-S8, DQ-S9): thin calls into
-gate/canary, each CanaryError written to <dir>/error.txt with exit 2. Never the network: the feeds are F1's
-recorded ones, the archives F1's fake seam."""
+"""The runner's three canary commands: thin calls into gate/canary, each CanaryError written to <dir>/error.txt with
+exit 2. Never the network: the feeds are the recorded ones, the archives the fake seam in support."""
 
 import contextlib
 import email.message
@@ -36,7 +35,7 @@ EXCEPTION_LINE = (
     "AssertionError: Lists differ: ['/c/python-3.15.2-6767ca67fdcf', '/c/python-floor'] != "
     "['/c/python-3.15.2-285a6b924713']"
 )
-# One pin test, as lane F1 measured it (gate/canary/pin_tests.json, 2026-11-13).
+# One pin test, with the pattern gate/canary/pin_tests.json holds for it.
 PIN_TESTS = {
     "schema": 1,
     "note": "the summary tests' own",
@@ -163,7 +162,7 @@ class Candidate(unittest.TestCase):
         )
         self.assertEqual(code, 0, said)
         platform = manifest.platform_key()
-        # The recorded feeds' upgrades (F1's measurement, 2026-11-13): both pythons' build tag, ruff's patch.
+        # The recorded feeds' upgrades: both pythons' build tag, ruff's patch.
         self.assertEqual([name for name, _, _ in ran], ["python", "python-floor", "ruff"])
         self.assertEqual({p for _, _, p in ran}, {platform})
         upgrades = json.loads(read(os.path.join(self.out, "upgrades.json")))
@@ -239,7 +238,7 @@ class Summary(unittest.TestCase):
         with open(os.path.join(REPO, "tools.json"), encoding="utf-8") as f:
             self.tools = write(os.path.join(self.repo, "tools.json"), f.read())
         write(os.path.join(self.repo, "gate", "canary", "pin_tests.json"), json.dumps(PIN_TESTS))
-        # The registry the summary holds each job's records to (break-it 2, BK2-S2): the real pyfloor row alone, so
+        # The registry the summary holds each job's records to: the real pyfloor row alone, so
         # a lint job that records its parity and pyfloor rows recorded every row.
         with open(os.path.join(REPO, "gate", "registry.json"), encoding="utf-8") as f:
             law = json.load(f)
@@ -277,7 +276,7 @@ class Summary(unittest.TestCase):
             write(os.path.join(base, "rows", job, row, "py", f"{module}.stderr"), text)
 
     def test_a_failed_candidate_job_names_its_error_txt_first(self):
-        # Reviews DA-S8, DQ-S9: the rate limit named on the summary's first line, and the canary red.
+        # The rate limit named on the summary's first line, and the canary red.
         write(os.path.join(self.candidate, "error.txt"), "python: GitHub's rate limit (1000/h) is spent until X\n")
         code, said = self.summarize({"candidate": {"result": "failure"}, "lint": {"result": "skipped"}})
         self.assertEqual(code, 1, said)

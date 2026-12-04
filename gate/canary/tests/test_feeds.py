@@ -1,9 +1,8 @@
-"""feeds.fetch over a fake `get` (S1.1c-4 design §4.2; plan check §6 canary (5)). gate/canary/feeds.py does not exist
-at W0c: every test here is red by ModuleNotFoundError until lane F1 adds it.
+"""feeds.fetch over a fake `get`.
 
-The seam as these tests read it (design §4.2 names `get` but not its shape — W0c report, ambiguity 1):
-`get(url, headers) -> (status, response_headers, body_bytes)`, `response_headers` an email.message.Message (case-blind
-like http.client's). One request per feed; python and python-floor share python-build-standalone's.
+The seam as these tests read it: `get(url, headers) -> (status, response_headers, body_bytes)`, `response_headers`
+an email.message.Message (case-blind like http.client's). One request per feed; python and python-floor share
+python-build-standalone's.
 """
 
 import calendar
@@ -49,7 +48,7 @@ class FakeGet:
 
 class Fetch(unittest.TestCase):
     def setUp(self) -> None:
-        from gate.canary import feeds  # red by ModuleNotFoundError until F1 adds it
+        from gate.canary import feeds  # imported per test: a missing module fails each test by name
 
         self.feeds = feeds
         self.get = FakeGet()
