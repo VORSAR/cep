@@ -1,4 +1,4 @@
-"""The fuzz row (S2.2a; owner 2026-11-04): run each listed Go fuzz target for a while, keep what crashes.
+"""The fuzz row: run each listed Go fuzz target for a while, keep what crashes.
 
 Each listed file holds one or more `Fuzz*` targets. Each target runs for GATE_FUZZTIME (default 10m) through the
 pinned go. A crash fails the row naming the file and the target; go writes the crashing input under the package's

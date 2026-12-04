@@ -1,13 +1,13 @@
-"""The ruff row: format, then lint, the gate's own Python over files.nul in batches (design note §5).
+"""The ruff row: format, then lint, the gate's own Python over files.nul in batches.
 
 Per batch: `ruff format --check`, then `ruff check --ignore-noqa`, each with `--no-cache --config ruff.toml`, so
 ruff.toml's per-file-ignores are the only waivers and nothing lands in the worktree. The explicit file list keeps
-ruff from finding untracked files (re-check S6). `--` comes before the list: a top-level `-x.py` is a file.
+ruff from finding untracked files. `--` comes before the list: a top-level `-x.py` is a file.
 
 GATE_COVERED is the sum over batches of the files in `ruff format --check`'s summary line, in ruff 0.17.6's exact
-forms (re-checked). Any other summary is a failure: a count we cannot read is not a count. `ruff check`'s own
-count is residue (QA DQ22). Ruff's output is echoed under a prefix, so the row's stdout names every finding but
-no line of it can pass for the row's own GATE_COVERED.
+forms. Any other summary is a failure: a count we cannot read is not a count. `ruff check` prints no count of the
+files it read, so its half of the row is not counted (a known gap). Ruff's output is echoed under a prefix, so the
+row's stdout names every finding but no line of it can pass for the row's own GATE_COVERED.
 """
 
 import os
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirna
 from gate.runner import rows
 
 BATCH = 256
-# The output format is pinned too: the summary line and the file names are parsed from it (review BA2).
+# The output format is pinned too: the summary line and the file names are parsed from it.
 FLAGS = ("--no-cache", "--config", "ruff.toml", "--output-format", "full")
 ECHO = "ruff> "
 # Bytes patterns, so \d is ASCII only.

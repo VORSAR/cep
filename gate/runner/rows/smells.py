@@ -1,5 +1,5 @@
-"""The smells row (S1.1c-5 design note §2.3, §2.4, §2.7, §3.1): golangci-lint over the tree under linux and darwin, the
-config pinned whole by gate/runner/golangci.py, the size family's exclusions from tools/allowlists/smells.json.
+"""The smells row: golangci-lint over the tree under linux and darwin, the config pinned whole by
+gate/runner/golangci.py, the size family's exclusions from tools/allowlists/smells.json.
 
 Per platform one environment (the go rows' offline settings, GOOS and GOARCH, a named lint cache outside the
 repository) serves both `go list -e -json ./...`, which gives the file map and the covered count, and
@@ -9,7 +9,7 @@ package claims is red. The two runs merge by (file, line, column, linter, text);
 `[fmtprint]` finding in a package-main tool and a live size exclusion drop their findings; any `unsafe` import is red;
 on a full-tree run an exclusion that dropped nothing is red, and at any tier one that dropped more than its cap. An
 issue a //nolint silenced from another line is red; a nolint_filter line the row cannot read is a fault, and on a
-full-tree run a tree with an in-code //nolint and no nolint_filter line is red (fail closed, CA-S2). At T0 only the
+full-tree run a tree with an in-code //nolint and no nolint_filter line is red (fail closed). At T0 only the
 staged files' packages are linted, with the same verdict and the liveness check off.
 """
 
@@ -85,7 +85,7 @@ def git_list(argv: list[str], row_dir: str, name: str, root: str) -> list[str]:
 
 
 def go_list(plat: Platform, env: dict[str, str], root: str, row_dir: str) -> list[str]:
-    """Step 3: the platform's file map, its build-ignored files and its packages importing unsafe."""
+    """The platform's file map, its build-ignored files and its packages importing unsafe."""
     out = os.path.join(row_dir, f"golist-{plat.goos}.stdout")
     err = os.path.join(row_dir, f"golist-{plat.goos}.stderr")
     code = run(["go", "list", "-e", "-json", "./..."], env, root, out, err)
@@ -107,7 +107,7 @@ def go_list(plat: Platform, env: dict[str, str], root: str, row_dir: str) -> lis
 
 
 def lint(plat: Platform, env: dict[str, str], root: str, row_dir: str, targets: list[str]) -> list[str]:
-    """Steps 4-6: run golangci-lint, check its exit against its report, then the report's health."""
+    """Run golangci-lint, check its exit against its report, then the report's health."""
     goos = plat.goos
     path = os.path.join(row_dir, f"smells-{goos}.json")
     try:
@@ -150,8 +150,8 @@ def lint(plat: Platform, env: dict[str, str], root: str, row_dir: str, targets: 
 
 
 def directive_line(path: str, first: int, row: int) -> int:
-    """The line of the first honoured //nolint in [first, row] of the file (BK-L1: a range starts at its comment
-    group's first line, which may be a doc comment); `first` when the file cannot be read or holds none there."""
+    """The line of the first honoured //nolint in [first, row] of the file (a range starts at its comment group's
+    first line, which may be a doc comment); `first` when the file cannot be read or holds none there."""
     try:
         source = rows.read_text(path)
     except OSError:
@@ -163,8 +163,8 @@ def directive_line(path: str, first: int, row: int) -> int:
 
 
 def silenced(err: str, root: str) -> tuple[list[str], int]:
-    """(faults, nolint_filter lines): each issue a //nolint silenced from another line (coordinator, S1.1c-5 W1: a
-    waiver on the wrong line is red), and each nolint_filter line that cannot be read (fail closed, CA-S2, BK-S1)."""
+    """(faults, nolint_filter lines): each issue a //nolint silenced from another line (a waiver on the wrong line is
+    red), and each nolint_filter line that cannot be read (fail closed)."""
     real = os.path.realpath(root)
     prefix = " " + real + "/"
     at_re = re.compile(re.escape(prefix) + SILENCED_AT)
@@ -219,7 +219,7 @@ Caps = dict[tuple[str, str], int]
 
 
 def size_entries(root: str, tier: str, today: date) -> tuple[dict[tuple[str, str], bool], Caps, list[str]]:
-    """(package dir, rule) -> live and -> cap, from smells.json (§3.1); a missing list holds no exclusion."""
+    """(package dir, rule) -> live and -> cap, from smells.json; a missing list holds no exclusion."""
     try:
         text = rows.read_text(os.path.join(root, SMELLS_LIST))
     except FileNotFoundError:
@@ -271,13 +271,13 @@ def key(issue: golangci.Issue) -> Key:
 
 
 def targets_of(files: list[str]) -> list[str]:
-    """T0 (§2.7): each staged file's package once, `./<dir>` (`.` for the root), never `/...`; testdata adds none."""
+    """T0: each staged file's package once, `./<dir>` (`.` for the root), never `/...`; testdata adds none."""
     dirs = {posixpath.dirname(f) for f in files if not golangci.is_testdata(f)}
     return sorted("." if d == "" else f"./{d}" for d in dirs)
 
 
 def dropped_by(issue: golangci.Issue, files: dict[str, golangci.GoFile], generated: frozenset[str]) -> bool:
-    """Step 8 (a) and (b): a generated.json target; a [fmtprint] finding in a package-main tool."""
+    """Whether the issue is dropped: a generated.json target, or a [fmtprint] finding in a package-main tool."""
     if issue.file in generated:
         return True
     gofile = files.get(issue.file)
@@ -293,7 +293,7 @@ def dropped_by(issue: golangci.Issue, files: dict[str, golangci.GoFile], generat
 def judge(
     plats: list[Platform], generated: frozenset[str], live_exclusions: dict[tuple[str, str], bool]
 ) -> tuple[list[golangci.Issue], list[str], dict[tuple[str, str], int]]:
-    """Steps 7-8: the file map check, the merge and the drops; (kept issues, faults, dropped per entry)."""
+    """The file map check, the merge and the drops: (kept issues, faults, dropped per entry)."""
     faults: set[str] = set()
     merged: dict[Key, golangci.Issue] = {}
     undroppable_keys: set[Key] = set()  # never dropped: a typecheck issue, or one at a file no package claims
@@ -325,7 +325,7 @@ def judge(
 
 
 def config_faults(root: str) -> list[str]:
-    """Step 1: the config pinned whole; any fault here stops the run before any lint."""
+    """The config pinned whole; any fault here stops the run before any lint."""
     try:
         return golangci.differences(golangci.load(rows.read_text(os.path.join(root, golangci.CONFIG))))
     except OSError as e:
@@ -367,7 +367,8 @@ def main(argv: list[str]) -> int:
     os.makedirs(cache, exist_ok=True)
     targets = targets_of(staged) if tier == STAGED_TIER else ["./..."]
     plats = [Platform(goos) for goos, _ in PLATFORMS]
-    run_faults: list[str] = []  # steps 1-6: any one and the run proves nothing about an exclusion's liveness
+    # go list and lint faults: with any one, the run proves nothing about an exclusion's liveness
+    run_faults: list[str] = []
     for plat, (goos, goarch) in zip(plats, PLATFORMS, strict=True):
         env = {**os.environ, **gomods.ENV, "GOOS": goos, "GOARCH": goarch, "GOLANGCI_LINT_CACHE": cache, **NOLINT_DEBUG}
         run_faults += go_list(plat, env, root, row_dir)

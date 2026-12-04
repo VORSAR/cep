@@ -1,18 +1,15 @@
-"""The deps row (S1.1c-1 lane C; design note §5.3; owner 2026-11-11, the plan check, 1, 4 and 8, and the design, 1
-and 7; ADR-0009 §1; ADR-0001 §1): the dependency allowlist, licence and one-module checks, offline.
+"""The deps row (ADR-0009 §1; ADR-0001 §1): the dependency allowlist, licence and one-module checks, offline.
 
-It reads both tracked modules (go.mod, gate/proofs/go.mod) through the shared loader, gate/runner/rows/gomods.py
-(S1.1c-4 design note §2.1, §2.7): the build lists, the module graph and the modules every package, test and `tool`
-line compiles over both supported platforms; every package load error is a named line, never a module silently
-graph-only. GOPROXY=off: a module missing from the cache is a named failure with its fix command, never a
-download. Each entry's `sprint` and `ref` are checked against gate/sprints.json, gate/current-sprint and the
-tracked Markdown (S1.1c-2 design §4.6a). GATE_COVERED is 3: the three named checks, printed once the allowlist is
-read. The rule itself is gate/runner/deps.py.
+It reads both tracked modules (go.mod, gate/proofs/go.mod) through the shared loader, gate/runner/rows/gomods.py: the
+build lists, the module graph and the modules every package, test and `tool` line compiles over both supported
+platforms; every package load error is a named line, never a module silently graph-only. GOPROXY=off: a module
+missing from the cache is a named failure with its fix command, never a download. Each entry's `sprint` and `ref`
+are checked against gate/sprints.json, gate/current-sprint and the tracked Markdown. GATE_COVERED is 3: the three
+named checks, printed once the allowlist is read. The rule itself is gate/runner/deps.py.
 
-Two lines come last, after every other check has reported (S1.1c-4 design note §3.1, §3.2): `go mod tidy -diff` in
-each module, read as sets per file against TIDY_ALLOWED (a run that prints no diff header but an error could not
-run, never clean), and at T4 `git diff --name-only HEAD` over both go.sum files (owner, 2026-11-13, the design's
-decision 3: every T4, local and CI alike).
+Two lines come last, after every other check has reported: `go mod tidy -diff` in each module, read as sets per
+file against TIDY_ALLOWED (a run that prints no diff header but an error could not run, never clean), and at T4
+`git diff --name-only HEAD` over both go.sum files (every T4 run, local and CI alike).
 """
 
 import os
@@ -26,8 +23,8 @@ from gate.runner import allowlists, anchors, deps, rows, sprintid
 from gate.runner.rows import gomods
 
 ENV = gomods.ENV
-# The root's tidy allowance (S1.1c-1's design, 7; S1.1c-4 plan check, confirm (a)): `go mod tidy` drops the two pinned
-# requires of go.mod's second block and their modules' go.sum lines (x/sync's with them); nothing else may change.
+# The root's tidy allowance: `go mod tidy` drops the two pinned requires of go.mod's second block and their modules'
+# go.sum lines (x/sync's with them); nothing else may change.
 TIDY_ALLOWED: Mapping[str, frozenset] = {
     "go.mod": frozenset(
         {("golang.org/x/mod", "v0.42.0"), ("golang.org/x/tools", "v0.52.1-0.20261106145633-d407941a339a")}
@@ -63,7 +60,7 @@ def read_license(directory: str) -> str | None:
 
 def load_modules(row_dir: str, env: dict[str, str]) -> tuple[list[deps.Module], frozenset[str], list[str]]:
     """The union of the build lists marked imported (built), the union of the graphs, the two-version lines and the
-    loader's error lines (design §2.7)."""
+    loader's error lines."""
     loaded = gomods.load(row_dir, env)
     root, proofs = loaded.versions["."], loaded.versions["gate/proofs"]
     failures = [
@@ -137,9 +134,9 @@ def _member_text(member: tuple[str, str] | str) -> str:
 
 
 def tidy_faults(mod: str, stdout: str, stderr: str, code: int) -> list[str]:
-    """The tidy line for one module (design §3.1): could not run, would change, or none. Keyed on the exit code
-    (review CA-L3): no diff header and exit 0 is clean whatever stderr says; no diff header and any other exit is
-    "could not run" (review DQ-B1), quoting the last stderr line that is not a download."""
+    """The tidy line for one module: could not run, would change, or none. Keyed on the exit code: no diff header
+    and exit 0 is clean whatever stderr says; no diff header and any other exit is "could not run", quoting the last
+    stderr line that is not a download."""
     if not any(line.startswith("diff current/") for line in stdout.splitlines()):
         if code == 0:
             return []
@@ -166,7 +163,7 @@ def tidy_faults(mod: str, stdout: str, stderr: str, code: int) -> list[str]:
 
 
 def tidy_lines(row_dir: str, env: Mapping[str, str]) -> list[str]:
-    """`go mod tidy -diff` in each module, offline; exit 1 is "differs" (review DA-S4), any other failure a line."""
+    """`go mod tidy -diff` in each module, offline; exit 1 is "differs", any other failure a line."""
     found: list[str] = []
     for mod in gomods.MODULES:
         name = "root.tidy" if mod == "." else f"{mod.replace('/', '_')}.tidy"
@@ -181,7 +178,7 @@ def tidy_lines(row_dir: str, env: Mapping[str, str]) -> list[str]:
 
 
 def gosum_lines(row_dir: str, env: Mapping[str, str], cwd: str = ".") -> list[str]:
-    """At T4 only, each tracked go.sum that differs from HEAD (design §3.2; review DA-S5): a step wrote it."""
+    """At T4 only, each tracked go.sum that differs from HEAD: a step wrote it."""
     if env.get("GATE_TIER", "") != "T4":
         return []
     try:
@@ -206,7 +203,7 @@ def register_lines(row_dir: str, env: dict[str, str]) -> list[str]:
     tracked = sorted({path for path in listed.split("\0") if path})
     try:
         entries = deps.load_allowlist(rows.read_text(deps.ALLOWLIST))
-    except (OSError, ValueError) as e:  # the `built` mark's faults already name the row (design §2.6)
+    except (OSError, ValueError) as e:  # the `built` mark's faults already name the row
         return [str(e) if str(e).startswith("deps: ") else f"deps: {e}"]
     rows.covered(3)
     return failures + deps.compare(modules, graph, entries, tracked, read_license, ctx)
@@ -215,7 +212,7 @@ def register_lines(row_dir: str, env: dict[str, str]) -> list[str]:
 def main(argv: list[str]) -> int:
     row_dir = rows.start()
     env = {**os.environ, **ENV}
-    # The tidy and go.sum lines last, after every other check has reported; none hides another (review A-S9).
+    # The tidy and go.sum lines last, after every other check has reported; none hides another.
     return rows.finish(register_lines(row_dir, env) + tidy_lines(row_dir, env) + gosum_lines(row_dir, env))
 
 

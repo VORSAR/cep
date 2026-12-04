@@ -1,5 +1,5 @@
-"""The cpu row (S1.1c-11, lane C): the Go tests run at two GOMAXPROCS values, `go test -json -count=1 -cpu=1` and then
-`-cpu=4`, with the race detector off, over the row's package patterns (by default `./...`).
+"""The cpu row: the Go tests run at two GOMAXPROCS values, `go test -json -count=1 -cpu=1` and then `-cpu=4`, with
+the race detector off, over the row's package patterns (by default `./...`).
 
 go test's `-cpu 1,4` runs every test once at each value, but its -json output names a test the same way at both, so
 its failure line could not say which value failed. Two invocations can: each is judged as the unit row is

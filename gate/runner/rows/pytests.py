@@ -1,9 +1,8 @@
-"""The pytests rows: the gate's tracked test modules, each in its own process under the pinned CPython (design note
-§5).
+"""The pytests rows: the gate's tracked test modules, each in its own process under the pinned CPython.
 
 Before running, a row looks for test files that would silently never run: a misnamed module, a stray file under a
 tests directory, an untracked module, a module in a directory without __init__.py, and a tracked module that no
-row runs (break-it QB1). Each one fails, naming the file. GATE_COVERED counts the modules that passed.
+row runs. Each one fails, naming the file. GATE_COVERED counts the modules that passed.
 
 Several registry rows may run this wrapper, each over its own scope, so the modules can run in more than one job.
 Every tracked test module under gate/ must be in the scope of exactly one row: one running this wrapper, or, for a
@@ -55,7 +54,7 @@ def wrongly_run(path: str, scoped: list[str], proofs: list[str]) -> list[str]:
 
 def misplaced(tracked: set[str], runs: set[str]) -> list[str]:
     """Every Python file under gate/, tracked or not, that could hold tests nobody runs or two rows run, and every
-    way one of them would be imported in another's place (QB10, `rows.collisions`).
+    way one of them would be imported in another's place (`rows.collisions`).
 
     `runs` is this row's own scope: the modules it is about to run. The other rows' scopes come from the registry:
     those of the rows running this wrapper, and those of the rows running the proofs wrapper. If one of them cannot

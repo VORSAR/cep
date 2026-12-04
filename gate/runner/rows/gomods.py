@@ -1,12 +1,11 @@
-"""The Go module facts the deps and vulns rows both read, offline (S1.1c-4 plan check §2 S1; design note §2.1;
-reviews A-B1, A-S7, DA-B1, DA-S3, DA-S4, DA-L5): each tracked module's build list and graph, the modules every
-package builds or tests with (and each `tool` line's), taken over both supported platforms, and every package load
-error by name, so a module never falls silently from the compiled set.
+"""The Go module facts the deps and vulns rows both read, offline: each tracked module's build list and graph, the
+modules every package builds or tests with (and each `tool` line's), taken over both supported platforms, and every
+package load error by name, so a module never falls silently from the compiled set.
 
 Each `go list -e -json` stream is decoded object by object: a standard package is skipped; a package's `Error` is a
 named line before its missing `Module`; otherwise its module joins the compiled set. `DepsErrors` are read too, and
 errors are keyed by their text (a dependency's error that its own package object reports is one line). No skip list:
-the generated `<pkg>.test` mains carry a Module (design §0.3).
+the generated `<pkg>.test` mains carry a Module.
 """
 
 import os
@@ -19,15 +18,17 @@ from gate.runner import deps, rows
 MODULES = (".", "gate/proofs")
 PLATFORMS = (("linux", "amd64"), ("darwin", "arm64"))  # tools.json's two platforms (manifest.PLATFORMS)
 LOOKUP_DISABLED = "module lookup disabled"
-ENV = {"GOPROXY": "off", "GOFLAGS": "-mod=readonly", "GOTOOLCHAIN": "local", "CGO_ENABLED": "0"}  # both rows' go
+# The go command's settings for the deps, vulns and smells rows: no proxy, a read-only go.mod, the local toolchain,
+# no cgo.
+ENV = {"GOPROXY": "off", "GOFLAGS": "-mod=readonly", "GOTOOLCHAIN": "local", "CGO_ENABLED": "0"}
 
 
 @dataclass(frozen=True)
 class Module:
     path: str
     version: str  # the version the build list selects (the root's when both select it)
-    dir: str  # its source directory in the module cache, "" when absent on disk (deps' licence read; review DA-B1)
-    replace_path: str  # the replacement's path, "" when none (review DA-L6)
+    dir: str  # its source directory in the module cache, "" when absent on disk (deps' licence read)
+    replace_path: str  # the replacement's path, "" when none
     replace_version: str  # the replacement's version, "" for a directory replacement or none
     built: bool  # a package of either module, a test, or a tool line's package compiles it on either platform
 
@@ -37,7 +38,7 @@ class Loaded:
     modules: tuple[Module, ...]  # every module either build list selects, the main modules aside, sorted by path
     versions: Mapping[str, Mapping[str, str]]  # module dir ("." or "gate/proofs") -> path -> version (one-version)
     graph: frozenset[str]  # every module path `go mod graph` names, the main modules aside
-    go_version: str  # `go env GOVERSION` of the pinned go, e.g. go1.27.4 (review DA-L5)
+    go_version: str  # `go env GOVERSION` of the pinned go, e.g. go1.27.4
     errors: tuple[str, ...]  # one named line per package load error, de-duplicated across the platforms
 
 
@@ -49,8 +50,8 @@ def run_status(
     row_dir: str, env: Mapping[str, str], cwd: str, name: str, argv: Sequence[str], *, ok: Sequence[int] = (0,)
 ) -> tuple[int, str]:
     """Run one command in `cwd`, keeping <name>.stdout and <name>.stderr in `row_dir`, and return its exit code and
-    stdout; an exit code outside `ok` raises Failed (review DA-S4: `go mod tidy -diff` exits 1 for "differs", its
-    diff on stdout, so the tidy line passes ok=(0, 1) and reads the code with the text; review CA-L3)."""
+    stdout; an exit code outside `ok` raises Failed (`go mod tidy -diff` exits 1 for "differs", its diff on stdout,
+    so the tidy line passes ok=(0, 1) and reads the code with the text)."""
     out, err = os.path.join(row_dir, f"{name}.stdout"), os.path.join(row_dir, f"{name}.stderr")
     with open(out, "wb") as o, open(err, "wb") as e:
         code = subprocess.run(

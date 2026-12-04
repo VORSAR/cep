@@ -1,10 +1,10 @@
-"""What the row wrappers share (design note §5; plan check S3).
+"""What the row wrappers share.
 
 A wrapper's children stay in the wrapper's process group, so the runner's watchdog reaches them: a new session here
 would let a child outlive its row. A wrapper turns the runner's SIGTERM into Terminated (gate/term.py), so it waits
-for the children the TERM also reached, which run their own cleanups, and starts no other (review BA1). Their
-output goes to files in GATE_ROW_DIR, and stdin is /dev/null. Every wrapper prints exactly one GATE_COVERED line,
-counted from the tool's own work and never from its input list.
+for the children the TERM also reached, which run their own cleanups, and starts no other. Their output goes to
+files in GATE_ROW_DIR, and stdin is /dev/null. Every wrapper prints exactly one GATE_COVERED line, counted from the
+tool's own work and never from its input list.
 """
 
 import concurrent.futures
@@ -25,8 +25,9 @@ SHIM_FLAGS = ("-I", "-B", "-X", "dev", "-W", "error")
 
 
 def today() -> date:
-    """The run's day: the UTC date, whatever the local zone (S1.1c-3 design §3.4; the inline copies move here when
-    their files next change, BA9)."""
+    """The run's day: the UTC date, whatever the local zone. lawdelta.today (patched in its tests) and the
+    suppressions row's context still compute the same date themselves; known issue BA9 merges each copy here when
+    its file next changes."""
     return datetime.now(UTC).date()
 
 
@@ -75,9 +76,9 @@ def _imported_as(path: str) -> str:
 
 
 def collisions(paths: Sequence[str]) -> list[str]:
-    """QB10: every way a listing of Python files under gate/ (tracked or not) would run one module in another's place —
+    """Every way a listing of Python files under gate/ (tracked or not) would run one module in another's place —
     two paths with one module name, a dotted directory, a regular package beside a same-named module — one line each
-    naming the paths, sorted; [] when there is none (S1.1c-3 design §3.5).
+    naming the paths, sorted; [] when there is none.
 
     A regular package is a directory whose __init__.py is in the listing; a namespace directory beside a same-named
     module is not a collision, because the import system takes the module first.
@@ -113,7 +114,7 @@ def _run_module(python: str, path: str, out_dir: str) -> str:
 
     A pass needs the shim's own report as well as exit 0: a module can end the process with exit 0 before any test.
     The report is read only from the file the shim is given (`<name>.report`, removed first), never from the
-    module's stdout, which the module can write to (S1.1c-2 design §4.3, BA13).
+    module's stdout, which the module can write to.
     """
     name = _module_name(path)
     out, report = os.path.join(out_dir, f"{name}.stdout"), os.path.join(out_dir, f"{name}.report")
@@ -130,7 +131,7 @@ def _run_module(python: str, path: str, out_dir: str) -> str:
 def run_modules(python: str, paths: Sequence[str], row_dir: str) -> tuple[int, list[str]]:
     """Run each module in its own process: (modules that passed, one line per module that did not).
 
-    A listing in which one module would run in another's place is refused before any module runs (QB10).
+    A listing in which one module would run in another's place is refused before any module runs.
     """
     refused = collisions(paths)
     if refused:

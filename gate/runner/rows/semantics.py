@@ -1,4 +1,4 @@
-"""The semantics row (S3.1-1; owner 2026-11-04): the language's reference checks run on every gate, not by hand.
+"""The semantics row: the language's reference checks run on every gate, not by hand.
 
 docs/language/checks/test_semantics.py is the executable oracle the engine's tests cite: SEMANTICS' worked examples
 and the RT regressions, run against the reference executor. It prints one `<section> · <desc> · OK` or

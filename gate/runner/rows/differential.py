@@ -1,4 +1,4 @@
-"""The grammar differential (ADR-0002 §5 as amended; S2.2a): the normative lark grammar and the engine parser agree
+"""The grammar differential (ADR-0002 §5 as amended): the normative lark grammar and the engine parser agree
 on every corpus file, by verdict and by parse shape (tools/grammar-diff.md).
 
 The lark side runs in this process, under the pinned CPython with the pinned lark; the engine side is one

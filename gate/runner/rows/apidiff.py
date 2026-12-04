@@ -1,7 +1,7 @@
-"""The apidiff row (design s3-3-1 §6.4; owner, 2026-11-07, S3.3's plan check decision 3 and design decision 7):
-`go tool apidiff` compares each public package against the merge base with main and labels every change compatible
-or incompatible. Red when a package has an incompatible change and api/exports.golden did not change against the
-merge base (a signature changed without the law changing with it); every report is printed either way.
+"""The apidiff row: `go tool apidiff` compares each public package against the merge base with main and labels every
+change compatible or incompatible. Red when a package has an incompatible change and api/exports.golden did not
+change against the merge base (a signature changed without the law changing with it); every report is printed
+either way.
 
 The tool takes one package per `-w`, and its exit code carries no verdict (0 on an incompatible change): the verdict
 is read from its report text. With no merge base (a one-commit clone) the row passes and says so: nothing compared.
@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 
 from gate.runner import rows
-from gate.runner.git import git, merge_base  # one contract: "" with no base; this row then passes by decision
+from gate.runner.git import git, merge_base  # one contract: "" with no base; this row then passes, nothing compared
 
 INCOMPATIBLE = "Incompatible changes:"
 GOLDEN = os.path.join("api", "exports.golden")
@@ -68,8 +68,8 @@ def main(argv: list[str]) -> int:
         return rows.finish([])
     module = module_path()
     # The tool is declared in gate/proofs/go.mod, not the engine's go.mod, so an embedder's module graph never
-    # carries it (owner, 2026-11-11, S1.1c-1's design, 7); `go -C gate/proofs tool -n` builds it from that module and
-    # prints its path. The binary is HEAD's, whatever the merge base declares.
+    # carries it; `go -C gate/proofs tool -n` builds it from that module and prints its path. The binary is HEAD's,
+    # whatever the merge base declares.
     p = subprocess.run(
         ["go", "-C", TOOL_MODULE, "tool", "-n", "apidiff"], stdin=subprocess.DEVNULL, capture_output=True, text=True
     )
@@ -89,8 +89,8 @@ def main(argv: list[str]) -> int:
         golden_changed = bool(changed)
         base_module = module_path(worktree)
         if base_module and base_module != module:
-            # every import path changed: a stated incompatible change the owner passes on purpose, never a tool failure
-            # (S3.3-1's break-it L3); the golden names packages, not paths, so it is no waiver here
+            # every import path changed: a stated incompatible change the owner passes on purpose, never a tool
+            # failure; the golden names packages, not paths, so it is no waiver here
             print(f"apidiff: module renamed from {base_module} to {module}: every import path changed", flush=True)
             rows.covered(len(pkgs))
             return rows.finish(
@@ -105,9 +105,7 @@ def main(argv: list[str]) -> int:
                 print(f"apidiff: {ip}: new package (absent at the merge base): compatible", flush=True)
                 compared += 1
                 continue
-            if not has_package(
-                pkg
-            ):  # removed at HEAD: an incompatible change, not a tool failure (S3.3-1's break-it S4)
+            if not has_package(pkg):  # removed at HEAD: an incompatible change, not a tool failure
                 print(f"apidiff: {ip}: package removed at HEAD: incompatible", flush=True)
                 # not counted as covered: the row's scope is the packages at HEAD (the runner checks the two agree)
                 if not golden_changed:
@@ -134,7 +132,7 @@ def main(argv: list[str]) -> int:
             compared += 1
             print(f"apidiff: {ip}:\n{report.strip() or '(no change)'}", flush=True)
             if INCOMPATIBLE in report and not golden_changed:
-                # the runner keeps a reason's first line only: the whole report goes on it (QA's second lane, F2)
+                # the runner keeps a reason's first line only: the whole report goes on it
                 failures.append(f"incompatible API change in {ip} without {GOLDEN} changing: {joined_lines(report)}")
         rows.covered(compared)
         return rows.finish(sorted(failures))

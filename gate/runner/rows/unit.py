@@ -1,8 +1,8 @@
-"""The unit row: `go test -json -count=1 -coverprofile` (design note §5; plan check S3d).
+"""The unit row: `go test -json -count=1 -coverprofile`.
 
 test.json and cover.prof stay in the row's directory for coverage-inclusion. GATE_COVERED counts the distinct
 packages with a package-level pass, fail or skip. A run with no `run` event at all fails: `go test` exits 0 on that.
-A skipped test fails too, naming it: a skip is never green (owner, 2026-11-03; break-it QB7).
+A skipped test fails too, naming it: a skip is never green.
 Arguments are package patterns, by default `./...` (with none, go would test only the current directory).
 """
 

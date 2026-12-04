@@ -1,4 +1,4 @@
-"""The pyfloor row: the floor modules' tests, run under the pinned 3.12.16 through the pytests shim (design note §5).
+"""The pyfloor row: the floor modules' tests, run under the pinned 3.12.16 through the pytests shim.
 
 That verifies syntax and library use at the bootstrap's floor, which a parse under `feature_version` cannot.
 GATE_COVERED counts the modules that passed.
