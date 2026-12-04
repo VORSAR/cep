@@ -1,4 +1,21 @@
 array.json	the top level is not an object
+changed-also-removed.json	changed[0]: go:github.com/vorsar/cep/internal/expr.TestCompareNulls is also removed
+changed-covered.json	changed[0]: proof names plants
+changed-finding-number.json	changed[0]: finding must be a string
+changed-finding-space.json	changed[0]: finding must name one finding id
+changed-into-empty.json	changed[0]: into must be a non-empty array of test ids
+changed-into-not-a-test.json	changed[0]: into[1]: go:github.com/vorsar/cep/internal/expr.helper names no test function
+changed-into-self-only.json	changed[0]: into names only go:github.com/vorsar/cep/internal/expr.TestCompareNulls; a body change without successors has no into
+changed-into-string.json	changed[0]: into must be a non-empty array of test ids
+changed-into-twice.json	changed[0]: into[1]: go:github.com/vorsar/cep/internal/expr.TestCompareNulls listed twice
+changed-into-unlisted.json	changed[0]: into[1]: go:github.com/vorsar/cep/internal/expr.TestCompareNullsOrdering is not a changed entry of this map
+changed-no-plants.json	changed[0]: plants must be a non-empty array of plant files
+changed-no-proof.json	changed[0]: missing "proof"
+changed-plant-outside-dir.json	changed[0]: plant "docs/sprints/x.json" is not under docs/sprints/s1-1c-13-plants/
+changed-plant-twice.json	changed[0]: plant "docs/sprints/s1-1c-13-plants/G5-7.json" listed twice
+changed-plants-not-array.json	changed[0]: plants must be a non-empty array of plant files
+changed-twice.json	changed[1]: go:github.com/vorsar/cep/internal/expr.TestCompareNulls listed twice
+checked-live-doc.json	checked[0]: docs/development/testing.md is live; fix the leftover or keep it
 checked-nets.json	checked[0]: gate/nets.json is live; fix the leftover or keep it
 checked-not-string.json	checked[0]: not a string
 checked-source.json	checked[0]: gate/runner/law.py is live; fix the leftover or keep it
@@ -20,6 +37,7 @@ file-ext.json	files[0]: only .go and .py files are renamed
 files-ext.json	files[0]: from and to differ in extension
 files-same.json	files[0]: from and to are the same
 go-file-moves-dir.json	files[0]: a Go file moves only within its directory
+integer-edit-line.json	edits[0]: an integer edit has no line
 kept-index-bool.json	kept[0]: index must be a non-negative integer
 kept-index-negative.json	kept[0]: index must be a non-negative integer
 kept-line-zero.json	kept[0]: line must be a positive integer
@@ -27,15 +45,57 @@ kept-net-and-line.json	kept[0]: a nets.json kept names net, field and index, not
 kept-net-field.json	kept[0]: field id is not a nets.json field
 kept-net-no-index.json	kept[0]: missing "index"
 kept-text-empty.json	kept[0]: text must be non-empty
+kinds-merge-removal.json	a merge and a removal in one map; split the commit
+kinds-move-changed.json	a move and a body change in one map; split the commit
+kinds-move-removal.json	a move and a removal in one map; split the commit
+kinds-rename-move.json	a rename and a move in one map; split the commit
 list-not-array.json	scan must be an array
 literal-empty.json	literals[0]: from and to must be non-empty
 literal-line-exponent.json	literals[0]: line must be a positive integer
 literal-line-float.json	literals[0]: line must be a positive integer
 literal-line-zero.json	literals[0]: line must be a positive integer
 literal-same.json	literals[0]: from and to are the same
+literal-test-empty.json	literals[0]: test must be a non-empty array of test ids
+literal-test-not-a-test.json	literals[0]: test[0]: go:github.com/vorsar/cep/internal/runtime.helper names no test function
+literal-test-not-id.json	literals[0]: test[0]: id must start go: or py:
+literal-test-string.json	literals[0]: test must be a non-empty array of test ids
+literal-test-twice.json	literals[0]: test[1]: go:github.com/vorsar/cep/internal/runtime.TestDrainBarrier listed twice
 literal-twice.json	literals[1]: listed twice
 mapped-twice.json	go[1]: a is mapped twice
+merges-drop-empty.json	merges[0]: drop must be a non-empty array of strings
+merges-keep-dropped.json	merges[0]: internal/plan/plan_test.strV is both kept and dropped
+merges-method.json	merges[0]: internal/plan/plan_test.T.M is a method; merge its type's callers by hand
+merges-not-array.json	merges must be an array
+merges-other-package.json	merges[0]: drop[0]: internal/plan/plan.strValue is not in internal/plan/plan_test
+merges-twice.json	merges[1]: drop[0]: internal/plan/plan_test.strValue is merged twice
+moves-copy-extra-key.json	moves[0]: copies[0]: unknown key "kind"
+moves-copy-from-elsewhere.json	moves[0]: copies[0]: from conformance/scenario/scenario_test.fcNew is not in .
+moves-copy-to-elsewhere.json	moves[0]: copies[0]: to cep_test.fcNew is not in conformance/scenario
+moves-copy-twice.json	moves[0]: copies[1]: listed twice
+moves-decl-elsewhere.json	moves[0]: decls[0]: internal/plan/plan_test.TestX is not in .
+moves-decl-twice.json	moves[0]: decls[1]: cep_test.fcAB listed twice
+moves-decl-two-moves.json	moves[1]: decls[0]: cep_test.fcAB is moved twice
+moves-decls-not-strings.json	moves[0]: decls must be an array of strings
+moves-dir-dotdot.json	moves[0]: "../x" is not a clean repo-relative directory
+moves-empty-decls.json	moves[0]: decls must name what the move moves
+moves-extra-key.json	moves[0]: unknown key "why"
+moves-go-split.json	moves[0]: split is Python's
+moves-member-of-member.json	moves[0]: decls[0]: cep_test.T.M.x names a member of a member; name the top-level declaration
+moves-method-alone.json	moves[0]: decls[0]: cep_test.fcFuncSink.Write moves a method without its type
+moves-mixed-sides.json	moves[0]: from and to must both be Go directories or both Python modules
+moves-moved-and-copied.json	moves[0]: copies[0]: cep_test.fcAB is both moved and copied
+moves-no-decls.json	moves[0]: missing "decls"
+moves-not-array.json	moves must be an array
+moves-path-not-ident.json	moves[0]: decls[0]: "9x" is not an identifier
+moves-path-unclean-dir.json	moves[0]: decls[0]: "internal//plan" is not a clean repo-relative path
+moves-qualifier-key.json	moves[0]: qualifiers: "9" is not a package name
+moves-qualifier-value.json	moves[0]: qualifiers: "a.b" is not a qualifier
+moves-qualifiers-number.json	moves[0]: qualifiers must be an object of strings
+moves-same-dir-two-packages.json	moves[0]: decls[1]: a move within internal/runtime moves one package's declarations
+moves-split-string.json	moves[0]: split must be a non-empty array of strings
+moves-two-copies-onto-one.json	moves[0]: copies[1]: two objects copy onto conformance/scenario/scenario_test.fcNew
 net-text.json	text[0]: a net is never exempt; list its edits
+nets-edit-in-a-move.json	edits[0]: gate/nets.json is edited only in the coordinator's re-anchor map
 no-op.json	go[0]: "IngestFlags" renames nothing
 not-ident.json	go[0]: "9lives" is not an identifier
 not-json.json	not JSON:
@@ -47,17 +107,52 @@ packages-same.json	packages[0]: from and to are the same
 path-dotdot.json	checked[0]: "docs/../x.md" is not a clean repo-relative path
 py-keyword.json	py[0]: "class" is not an identifier
 py-no-op.json	py[0]: "run" renames nothing
+pymoves-copy-module.json	moves[0]: copies[0]: from "gate.x.tests.test_y:wrapper" is not gate.runner.tests.test_rows_go:<name>
+pymoves-copy-to-module.json	moves[0]: copies[0]: to "gate.x.tests.support_y:wrapper" is not gate.runner.tests.support_rows:<name>
+pymoves-decl-not-ident.json	moves[0]: decls[0]: "a.b" is not an identifier
+pymoves-decl-twice.json	moves[0]: decls[1]: wrapper listed twice
+pymoves-empty.json	moves[0]: decls and copies are both empty
+pymoves-moved-and-copied.json	moves[0]: copies[0]: wrapper is both moved and copied
+pymoves-qualifiers.json	moves[0]: qualifiers is Go's
+pymoves-same-module.json	moves[0]: from and to are the same module
+pymoves-split-not-copied.json	moves[0]: split[0]: Other is not copied
+pymoves-split-twice.json	moves[0]: split[1]: Scan listed twice
+pymoves-two-copies-onto-one.json	moves[0]: copies[1]: two objects copy onto gate.runner.tests.support_rows:wrapper
+reanchor-with-literals.json	a re-anchor map holds gate/nets.json edits only
+removed-bad-prefix.json	removed[0]: id must start go: or py:
+removed-covered-word.json	removed[0]: covered must be "unchanged"
+removed-entry-not-object.json	removed[0]: not an object
+removed-inherited-go.json	removed[0]: an inherited run is Python's
+removed-not-a-test.json	removed[0]: go:github.com/vorsar/cep/internal/plan.helper names no test function
+removed-plant-outside-dir.json	removed[0]: plant "docs/sprints/x.json" is not under docs/sprints/s1-1c-13-plants/
+removed-plant-twice.json	removed[0]: plant "docs/sprints/s1-1c-13-plants/G5-7.json" listed twice
+removed-plants-empty.json	removed[0]: plants must be a non-empty array of plant files
+removed-proof-both.json	removed[0]: proof names plants or covered
+removed-proof-not-object.json	removed[0]: proof must be an object
+removed-py-not-test.json	removed[0]: py:a.B.setUp names no test method
+removed-testmain.json	removed[0]: go:github.com/vorsar/cep/internal/plan.TestMain names no test function
+removed-twice.json	removed[1]: go:github.com/vorsar/cep/internal/validate.TestValidCorpus listed twice
+removed-what.json	removed[0]: what must be test or inherited-run
 scan-twice.json	scan: "gate/proofs/drivers/test_api_planted.py" listed twice
 scan-unclean.json	scan[0]: "gate//x.py" is not a clean repo-relative path
-schema-2.json	schema must be 1
+schema-3.json	schema must be 1 or 2
+split-beside-a-plain-move.json	a move and a removal in one map; split the commit
+split-removes-a-test.json	removed[0]: a split removes inherited runs only
 text-empty-test.json	text[0]: test must be non-empty
 text-empty-why.json	text[0]: why must be non-empty
 text-python.json	text[0]: gate/bench/tests/testdata/x.txt is Python-owned; no Python test regenerates a file
 to-dotted.json	go[0]: to renames one element; "a.b" is dotted
 to-not-string.json	go[0]: to must be a string
+two-languages-v2.json	a map renames in one language; split the commit
 two-languages.json	a map renames in one language; split the commit
 two-onto-one.json	go[1]: two objects map onto c
 unexport-false.json	go[0]: unexport must be true when present
 unexport-unflagged.json	go[0]: Anchor → anchor unexports; flag it "unexport": true
 unexport-wrong.json	go[0]: unexport set, but anchor → anchorPoint does not unexport
 unknown-key.json	unknown key "law"
+v1-integer-edit.json	edits[0]: from must be a string
+v1-literal-test-key.json	literals[0]: unknown key "test"
+v1-moves.json	moves needs schema 2
+v1-nets-test-field.json	edits[0]: field test is not editable in a rename
+v2-floor-edit-not-an-integer.json	edits[0]: from and to must both be strings or both non-negative integers
+v2-floor-edit-on-a-string-field.json	edits[0]: an integer edit changes a min_wants
