@@ -798,7 +798,7 @@
         "git",
         ":(glob)gate/runner/**/test_*.py"
       ],
-      "min_wants": 90,
+      "min_wants": 91,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
