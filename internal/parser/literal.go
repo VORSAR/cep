@@ -20,8 +20,8 @@ var literalGrammar = participle.MustBuild[SignedLiteral](
 )
 
 // ParseLiteral parses one literal as a param default is written (SPEC §2.4: a signed number, a string, a duration,
-// a timestamp, true or false) with the parser's own lowering, so a deployment override and a default never differ
-// (design s3-3-1 §3.3). The error, if any, is a *Error named "literal".
+// a timestamp, true or false) with the parser's own lowering, so a deployment override and a default never differ.
+// The error, if any, is a *Error named "literal".
 func ParseLiteral(text string) (model.Literal, error) {
 	const name = "literal"
 	tokens, _, err := lexAll(name, text)
@@ -42,7 +42,7 @@ func ParseLiteral(text string) (model.Literal, error) {
 	}
 	tree, err := literalGrammar.ParseFromLexer(peek)
 	if err != nil {
-		// a file's error mapping would speak of the version pragma; an override is one literal (break-it S5)
+		// a file's error mapping would speak of the version pragma; an override is one literal
 		return model.Literal{}, newError(name, "E-SYN-001", tokens[0].Pos, notALiteral(text))
 	}
 	l := &lowerer{}
@@ -53,7 +53,7 @@ func ParseLiteral(text string) (model.Literal, error) {
 	return lit, nil
 }
 
-// notALiteral is an override's message when its text is not one literal (break-it S5 of S3.3-1).
+// notALiteral is an override's message when its text is not one literal.
 func notALiteral(text string) string {
 	return fmt.Sprintf(
 		"%q is not a literal: write a signed number, a string in quotes, a duration, a timestamp '…', true or false", text)
@@ -61,7 +61,7 @@ func notALiteral(text string) string {
 
 // ---- literals ----
 
-// signedLiteral: a param default's minus sign is part of its number, so the smallest int is writable (SPEC rev 6 §2.4).
+// signedLiteral: a param default's minus sign is part of its number, so the smallest int is writable (SPEC §2.4).
 func (l *lowerer) signedLiteral(s *SignedLiteral) model.Literal {
 	if s.Neg != "" {
 		return l.number("-"+s.Neg, s.Pos)
@@ -70,7 +70,7 @@ func (l *lowerer) signedLiteral(s *SignedLiteral) model.Literal {
 }
 
 // isMinInt64Magnitude says text is an integer literal that fits int64 only with a minus sign before it: the smallest
-// int's digits (SPEC rev 6 §2.4; owner, 2026-11-07). Unary minus over any other number keeps its form.
+// int's digits (SPEC §2.4). Unary minus over any other number keeps its form.
 func isMinInt64Magnitude(text string) bool {
 	if text == "" || strings.ContainsAny(text, ".eE") {
 		return false
@@ -122,7 +122,7 @@ var unitRank = map[string]int{"ms": 0, "sec": 1, "min": 2, "hour": 3, "day": 4, 
 
 // duration is the sum of its parts in milliseconds. The grammar is lexically wider than SPEC §2.4, which wants
 // integer counts in strictly descending, distinct units; the model keeps only the sum, so every part of E-DUR-002
-// is decided here, at the duration's first token (S2.2b).
+// is decided here, at the duration's first token.
 func (l *lowerer) duration(d *Duration) int64 {
 	written := make([]string, len(d.Parts))
 	for i, p := range d.Parts {
@@ -173,7 +173,7 @@ func (l *lowerer) timestamp(quoted string, pos Position) int64 {
 }
 
 // str decodes a string token. A triple-quoted string is raw. A quoted one takes SPEC §2.4's escapes, exhaustively;
-// any other escape is E-STR-002 at the string token (S2.2b: the model keeps decoded text, where an unknown escape
+// any other escape is E-STR-002 at the string token (the model keeps decoded text, where an unknown escape
 // could no longer be told from a raw backslash).
 func (l *lowerer) str(quoted string, at Position) string {
 	if isTripleQuoted(quoted) {

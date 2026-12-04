@@ -28,7 +28,7 @@ func (l *lowerer) fail(code string, pos Position, format string, args ...any) {
 }
 
 // lower turns the parse tree into the model (ADR-0002 §6): plain data, with each node's source position in the
-// model's Pos fields for diagnostics (S2.2b).
+// model's Pos fields for diagnostics.
 func lower(p *Program) (*model.App, *lowerError) {
 	l := &lowerer{}
 	app := &model.App{
@@ -270,7 +270,7 @@ func (l *lowerer) late(c *LateClause) model.LateEvents {
 	return model.LateEvents{Mode: "allow", Allow: l.durationOrParam(c.Allow), Pos: modelPos(c.Pos)}
 }
 
-// expect lowers one block; at is the enclosing `expect` keyword (design s3-3-2 §2).
+// expect lowers one block; at is the enclosing `expect` keyword.
 func (l *lowerer) expect(e *ExpectBlock, at Position) model.Expect {
 	out := model.Expect{Givens: []model.Given{}, Pos: modelPos(at)}
 	for _, g := range e.Givens {

@@ -13,7 +13,7 @@ func isNameChar(c byte) bool {
 	return c == '_' || '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
 }
 
-// ruleWords is err's message in rule words (decision 2 of "S1.1c-3's review and break-it"): participle's
+// ruleWords is err's message in rule words: participle's
 // unexpected token, kept exactly as written (a stream may be named like a type), then what comes next — the first
 // item participle expected, in words (firstExpected): `unexpected token "x"; expected a duration`. Any other error's
 // message gets each whole unquoted production name replaced by its words, its quoted runs kept.

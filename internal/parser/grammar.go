@@ -5,7 +5,7 @@ package parser
 // token, @@ a sub-production captured into the field, @Name a token of that type, | alternation, ? * + repetition.
 // Left recursion, which participle does not support, is written as "head (op tail)*" and folded left in lower.go.
 // A field named Pos receives the production's first token's position; the lowering copies it into the model's Pos
-// fields for diagnostics (S2.2b). The *Tok productions hold one token, so that one token's position is kept.
+// fields for diagnostics. The *Tok productions hold one token, so that one token's position is kept.
 
 type Program struct {
 	Pragma     *PragmaTok   `parser:"'language' @@ ';'"`
@@ -166,8 +166,8 @@ type KeyList struct {
 	Keys []*PartKey `parser:"@@ (',' @@)*"`
 }
 
-// PartKey is `k of S` or `(k, j, …) of S` (SPEC §4.4, rev 5). The grammar accepts a one-attribute group, which the
-// validator answers with E-PART-005 and its fix (design s3-2b-2 §1.2).
+// PartKey is `k of S` or `(k, j, …) of S` (SPEC §4.4). The grammar accepts a one-attribute group, which the
+// validator answers with E-PART-005 and its fix.
 type PartKey struct {
 	Pos    Position
 	Group  *KeyGroup `parser:"( @@"`
@@ -319,8 +319,7 @@ type Field struct {
 	Value *FieldValue `parser:"@@"`
 }
 
-// FieldValue is a record field's value: `null` or a signed literal, with the position of its first token (design
-// s3-3-2 §2).
+// FieldValue is a record field's value: `null` or a signed literal, with the position of its first token.
 type FieldValue struct {
 	Pos  Position
 	Null bool           `parser:"( @'null'"`

@@ -26,8 +26,8 @@ var pragmaPrefix = regexp.MustCompile(`^` + pragmaPattern)
 // rules is SPEC §2 as participle lexer rules, longest match first where it matters. An unterminated block comment
 // lexes as BadComment, so the parser can name it (E-CMT-001). A one-line string ('…' or "…") stops at a newline, so
 // a literal newline inside one leaves the quote unmatched and the lexer refuses at it (E-STR-001). A backticked name
-// is grammar.lark's BACKTICKED (VSC-F2). There is no pragma rule: joinPragma builds the pragma's id from the tokens
-// after `language`, so `risk/2.5` divides wherever it is written (VSC-F1).
+// is grammar.lark's BACKTICKED. There is no pragma rule: joinPragma builds the pragma's id from the tokens after
+// `language`, so `risk/2.5` divides wherever it is written.
 var rules = lexer.MustSimple([]lexer.SimpleRule{
 	{Name: "Comment", Pattern: `--[^\n]*|/\*[\s\S]*?\*/`},
 	{Name: "BadComment", Pattern: `/\*[\s\S]*`},
@@ -45,9 +45,8 @@ var rules = lexer.MustSimple([]lexer.SimpleRule{
 
 // definition is what the grammar is built on: the rules above plus the two classified token types and the joined
 // pragma id, so a tag may name @Ident, @Keyword, @MixedKeyword or @Pragma. The grammar matches keywords by their text,
-// so classification only
-// decides what an Ident capture may take: a keyword or a mixed-case reserved word is never a name (ADR-0002 §3).
-// The parser is always fed from lexAll's token slice, never through the embedded Lex.
+// so classification only decides what an Ident capture may take: a keyword or a mixed-case reserved word is never a
+// name (ADR-0002 §3). The parser is always fed from lexAll's token slice, never through the embedded Lex.
 type definition struct{ lexer.Definition }
 
 func (definition) Symbols() map[string]lexer.TokenType {
@@ -121,7 +120,7 @@ func lexAll(name, src string) (tokens, trivia []Token, err error) {
 // joinPragma makes the version pragma's id one token. The lexer has no pragma rule, so the id's characters lex as a
 // name, a "/" and a number; they are joined only straight after `language`, in any letter case, and only when
 // written with nothing between them. That is grammar.lark's reading: its contextual lexer tries PRAGMA_ID there and
-// nowhere else, so `risk/2.5` in an expression divides (VSC-F1). A number the lexer took past the version, as in
+// nowhere else, so `risk/2.5` in an expression divides. A number the lexer took past the version, as in
 // `cep/0.1e5`, is cut after the version and its rest lexed again, together with a name written straight after it
 // (`cep/0.1e5x`), so the parser refuses at the token a pragma rule would have left (`e5`, `e5x`), as lark does.
 func joinPragma(name string, tokens []Token) ([]Token, error) {
