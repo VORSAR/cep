@@ -177,6 +177,7 @@
 | 2026-12-04 | [S1.1c-13's plan check](#owner-decisions-2026-12-04--s11c-13s-plan-check) |
 | 2026-12-04 | [S1.1c-13's W0 table](#owner-decisions-2026-12-04--s11c-13s-w0-table) |
 | 2026-12-04 | [S1.1c-13's W0 table, the second batch](#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch) |
+| 2026-12-04 | [S1.1c-13's design note](#owner-decisions-2026-12-04--s11c-13s-design-note) |
 
 ## The decisions
 
@@ -2112,7 +2113,7 @@ After [the plan check](s1-1c-13-plan-check.md) v1 and its blind reviews ([archit
     - Rejected: unexporting it, with the two tests that use it rewritten.
 11. **Test helpers copied across packages stay,** their G8 findings closed with the reason (Go shares test code across packages only through a production package); copies within one package are merged (as recommended).
     - Rejected: a shared test-support package.
-12. **The scenario package gets the root's checks:** a goleak `TestMain`, a race row, and the nightly `race-stress-root` widened to run it (as recommended).
+12. **The scenario package gets the root's checks:** a goleak `TestMain`, a race row, and the nightly `race-stress-root` widened to run it (as recommended). *(Annotated 2026-12-04: one nightly row per package instead, [the design note](#owner-decisions-2026-12-04--s11c-13s-design-note), answer 1.)*
     - Rejected: concurrency stories kept in the root package.
 
 Outside the sprint, the same day: **the 15 `golangci-lint` entries of `tools/allowlists/vulns.json`, which expire on 2026-12-14, are not renewed now** (the owner: "nope. lets stick to our sprint."). Upstream's latest release is still v2.15.0 (2026-10-16), built with go1.27.0. The `vulns` row (T4, nightly) turns red on that date unless a fixed release appears first; it comes back to the owner then.
@@ -2121,9 +2122,9 @@ Outside the sprint, the same day: **the 15 `golangci-lint` entries of `tools/all
 
 While the classification table was being built (W0), its lanes found three scope points the plan check had not settled: about 20 findings that change a test's body, the checks of `conformance/` once root tests move into it, and about 845 comment lines in test files that carry history ids (a rough scan; the survey listed 169). Asked as multiple-choice questions, the recommendation first. Three answers; two as recommended.
 
-1. **The findings that change a test's body are done in this sprint, each with a plant proof** (not the recommendation, which forwarded them to S1.1c-15): a split, a merge of near-copies, dropped cases, inline code replaced by a helper. Each lands in its own commit, never inside a rename or move commit, with one plant per assertion it touches, red against the test before and against the changed test after ([2026-11-20's decision 4](#owner-decisions-2026-11-20--s11c-7s-plan-check)'s form); the rename map lists it as a `changed` entry.
+1. **The findings that change a test's body are done in this sprint, each with a plant proof** (not the recommendation, which forwarded them to S1.1c-15): a split, a merge of near-copies, dropped cases, inline code replaced by a helper. Each lands in its own commit, never inside a rename or move commit, with one plant per assertion it touches, red against the test before and against the changed test after ([2026-11-20's decision 4](#owner-decisions-2026-11-20--s11c-7s-plan-check)'s form); the rename map lists it as a `changed` entry. *(Annotated 2026-12-04: an assertion the change adds is proven red after only, [the design note](#owner-decisions-2026-12-04--s11c-13s-design-note), answer 2.)*
    - Rejected: forwarding them to S1.1c-15.
-2. **`conformance/` gets the root package's checks** (as recommended): a goleak `TestMain` with its `test_external` entry, and a nightly `--repeat=20` race row over `./conformance` and `./conformance/scenario`, landed in the coordinator's first W1 commit, so the root tests that move there lose nothing.
+2. **`conformance/` gets the root package's checks** (as recommended): a goleak `TestMain` with its `test_external` entry, and a nightly `--repeat=20` race row over `./conformance` and `./conformance/scenario`, landed in the coordinator's first W1 commit, so the root tests that move there lose nothing. *(Annotated 2026-12-04: one nightly row per package, and the scenario package's row lands after the first move into it, [the design note](#owner-decisions-2026-12-04--s11c-13s-design-note), answer 1.)*
    - Rejected: the expect-block tests kept in the root; moving them without those checks.
 3. **Every history id in a test comment is fixed in this sprint** (as recommended), lane by lane, beyond the survey's 169 (this widens [the plan check's answer 6](#owner-decisions-2026-12-04--s11c-13s-plan-check)). Comment-only edits are outside both rename proofs' comparison, so review checks them; a scan at the combine lists any left.
    - Rejected: a gate check banning history ids in test comments; the survey's 169 only.
@@ -2146,3 +2147,12 @@ The table's lanes, its open-row and cross-lane passes and [the design note](s1-1
    - Rejected: leaving `docs/language/**` untouched this sprint.
 7. **The proofs wrapper's tests from `gate/runner/tests` and `gate/coverage/tests` land in one `gate/proofs/tests/test_row.py`,** beside `gate/proofs/row.py`, with the clashing names renamed; the pytests rows' floors end at `pytests` 38, `pytests-runner` 78 and `pytests-bench` 31.
    - Rejected: the runner's tests kept as `test_proofs_row.py`; two modules in `gate/proofs/tests/`.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's design note
+
+After [the design note](s1-1c-13-design.md) v1 and its blind reviews ([architecture](../reviews/s1-1c-13-design-architecture.md): 4 blockers, 11 should-fix, 4 later; [QA](../reviews/s1-1c-13-design-qa.md): 4 blockers, 13 should-fix, 4 later). Both reviews found that two of the coordinator's settlements departed from recorded answers. Asked as multiple-choice questions. Two answers, both as recommended; the other findings are fixed in the note's v2.
+
+1. **The nightly 20-run race coverage of the moved tests is one row per package:** `race-stress-conformance` (`./conformance`) and `race-stress-scenario` (`./conformance/scenario`); `race-stress-root` and the one-package pin of `gate/runner/tests/test_rows_go.py` stay as they are, since Go's `-timeout` bounds one test binary. The scenario package's row lands in the first commit after a test moves into it, so no nightly runs it empty. This changes [the plan check's answer 12](#owner-decisions-2026-12-04--s11c-13s-plan-check) and [the W0 table's answer 2](#owner-decisions-2026-12-04--s11c-13s-w0-table).
+   - Rejected: widening `race-stress-root` and one row over both packages, which relaxes the pin and grows the root row's time limit.
+2. **An assertion a body change adds is proven red after only:** its plant is marked `added`, must be red against the changed test and not caught before, and is allowed only where the proof shows the assertion is absent from the old body, so a weakened assertion cannot pass as added. This refines [the W0 table's answer 1](#owner-decisions-2026-12-04--s11c-13s-w0-table).
+   - Rejected: requiring every plant to be red before and after, which an added assertion cannot meet.
