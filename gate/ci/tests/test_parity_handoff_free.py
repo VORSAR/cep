@@ -1,5 +1,4 @@
-"""No CI job and no make target passes `--parity-handoff` (proof-world speed-up design note §6, test 19; owner,
-2026-11-14, the speed-up's design reviews, decision 2).
+"""No CI job and no make target passes `--parity-handoff`.
 
 The option is passed only by a proof driver, naming its own outer run's hand-off. So every parity CI runs, and every
 parity a make target starts, hashes every tool tree for real: the workflows as the registry generates them now, the
