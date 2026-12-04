@@ -72,11 +72,13 @@ def unsound(family, what, tier=""):
 
 def uneven(registered_rows):
     """One line for each row running the pytests wrapper that is not blocking, or whose tiers are not the first such
-    row's: at such a tier, or on such a verdict, part of the test modules would not count."""
-    return unsound(wrapper_rows(registered_rows), "the pytests wrapper")
+    row's: at such a tier, or on such a verdict, part of the test modules would not count. The family must run at
+    T4, so one more line if its tiers do not hold it: the strict gate's verdict would count no test module."""
+    return unsound(wrapper_rows(registered_rows), "the pytests wrapper", "T4")
 
 
 PROOFS_FAMILY = "the proofs wrapper"
+PROOFS_GLOB = ":(glob)gate/proofs/drivers/test_*.py"  # the first pathspec of `proofs`: every driver, to exclude from
 DRIVER_NAMED = re.compile(r":\(glob\)(gate/proofs/drivers/test_[a-z0-9_]+\.py)")
 DRIVER_EXCLUDED = re.compile(r":\(glob,exclude\)(gate/proofs/drivers/test_[a-z0-9_]+\.py)")
 
@@ -89,10 +91,13 @@ def proofs_rows(registered_rows):
 def wrong_floors(family, tracked):
     """One line for each way a proofs row would let a driver go unrun unseen. A row other than `proofs` runs the
     drivers its scope names one by one: each pathspec names one tracked driver, and the row's min_wants is their
-    number, so a pathspec that stops matching is red. The `proofs` row runs every other driver: its exclusions are
-    the drivers the other rows name, no more and no fewer."""
+    number, so a pathspec that stops matching is red. No driver is named by two of those rows: it would run twice,
+    and excluding it twice would hide that. The `proofs` row runs every other driver: its first pathspec is
+    PROOFS_GLOB, every driver, and each pathspec after it excludes one driver by name, so no pattern can take out
+    drivers that no row names. Its exclusions are the drivers the other rows name, no more and no fewer, each once."""
     found = []
     named = []
+    namers = {}
     for row in family:
         if row.id == "proofs":
             continue
@@ -104,13 +109,48 @@ def wrong_floors(family, tracked):
             found.append(f"{row.id}: min_wants {row.min_wants}, but its scope names {len(drivers)} drivers")
         found += [f"{row.id}: {driver} is not tracked" for driver in drivers if driver not in tracked]
         named += drivers
+        for driver in sorted(set(drivers)):
+            namers.setdefault(driver, []).append(row.id)
+    found += [f"{driver}: named by more than one proofs row" for driver in sorted(namers) if len(namers[driver]) > 1]
     for row in family:
         if row.id == "proofs":
-            excluded = [m.group(1) for m in map(DRIVER_EXCLUDED.fullmatch, row.expected_scope[1:]) if m]
+            first = row.expected_scope[1] if len(row.expected_scope) > 1 else "missing"
+            exclusions = row.expected_scope[2:]
+            if first != PROOFS_GLOB:
+                found.append(f"proofs: its first pathspec is {first}, not {PROOFS_GLOB}")
+            excluded = [m.group(1) for m in map(DRIVER_EXCLUDED.fullmatch, exclusions) if m]
+            if len(excluded) != len(exclusions):
+                odd = len(exclusions) - len(excluded)
+                found.append(f"proofs: {odd} of its pathspecs are not the exclusion of one driver")
             if sorted(excluded) != sorted(named):
-                apart = sorted(set(excluded) ^ set(named)) or ["a driver named twice"]
+                apart = sorted(set(excluded) ^ set(named))
+                apart += [f"{d} excluded more than once" for d in sorted(set(excluded)) if excluded.count(d) > 1]
+                apart = apart or ["a driver named twice"]
                 found.append(f"proofs: its exclusions are not the drivers the other rows name: {', '.join(apart)}")
     return found
+
+
+def inexact_floors(family, listed):
+    """One line for each row whose min_wants is not the number of tracked files its scope lists: with a floor below
+    that number a file could stop running unseen, and with one above it the row could never pass. `listed` maps a
+    row's id to that number."""
+    return [
+        f"{row.id}: min_wants {row.min_wants}, but its scope lists {listed[row.id]} tracked files"
+        for row in family
+        if row.min_wants != listed[row.id]
+    ]
+
+
+def listed_files(rows_):
+    """The number of tracked files each row's scope lists, by row id: what `git ls-files` prints for the row's
+    pathspecs at the repository's root. A git that fails raises, so a failure never counts as no file."""
+    counts = {}
+    for row in rows_:
+        code, out, err = support.run_tool(["git", "ls-files", "-z", "--", *row.expected_scope[1:]], support.REPO)
+        if code != 0:
+            raise AssertionError(f"{row.id}: git ls-files: exit {code}: {err.decode('utf-8', errors='replace')}")
+        counts[row.id] = len(out.decode("utf-8", errors="replace").split("\0")[:-1])
+    return counts
 
 
 class Base(support.GateTest):
@@ -528,6 +568,33 @@ class PytestsRowsPin(unittest.TestCase):
         rows_ = [dataclasses.replace(r, blocking=False) if r.id == "pytests" else r for r in self.rows]
         self.assertEqual(uneven(rows_), ["pytests: not blocking"])
 
+    def test_every_row_at_the_nightly_tier_alone_is_named(self):
+        family = wrapper_rows(self.rows)
+        rows_ = [dataclasses.replace(r, tiers=("nightly",)) if r in family else r for r in self.rows]
+        self.assertEqual(uneven(rows_), ["pytests: tiers nightly, none of them T4"])
+
+    def test_each_row_of_test_modules_has_the_number_it_lists_as_its_floor(self):
+        family = wrapper_rows(self.rows)
+        counts = listed_files(family)
+        for row in family:
+            self.assertGreater(counts[row.id], 0, row.id)  # the witness: git listed the row's modules
+        self.assertEqual(inexact_floors(family, counts), [])
+
+    def test_a_floor_below_the_listed_modules_is_named(self):
+        family = wrapper_rows(self.rows)
+        listed = {row.id: row.min_wants for row in family}  # every floor exact, before the one below is planted
+        n = listed["pytests-runner"]
+        rows_ = [dataclasses.replace(r, min_wants=n - 1) if r.id == "pytests-runner" else r for r in family]
+        want = [f"pytests-runner: min_wants {n - 1}, but its scope lists {n} tracked files"]
+        self.assertEqual(inexact_floors(rows_, listed), want)
+
+    def test_a_module_added_without_raising_the_floor_is_named(self):
+        family = wrapper_rows(self.rows)
+        listed = {row.id: row.min_wants for row in family}  # every floor exact, before the module is added
+        n = listed["pytests-bench"]
+        want = [f"pytests-bench: min_wants {n}, but its scope lists {n + 1} tracked files"]
+        self.assertEqual(inexact_floors(family, {**listed, "pytests-bench": n + 1}), want)
+
 
 class ProofsRowsPin(unittest.TestCase):
     """The real registry's rows that run the proofs wrapper: `proofs` and rows named after it, all blocking and at
@@ -546,10 +613,20 @@ class ProofsRowsPin(unittest.TestCase):
         """The proofs rows, the one named `row_id` with `fields` replaced."""
         return [dataclasses.replace(row, **fields) if row.id == row_id else row for row in self.family]
 
+    def whole(self):
+        """The `proofs` row: the one that runs every driver the other rows do not name."""
+        (row,) = [row for row in self.family if row.id == "proofs"]
+        return row
+
+    def in_the_middle(self, scope, pathspec):
+        """`scope` with `pathspec` put in its middle: neither its first pathspec nor its last, the two places a
+        check could look at by position."""
+        at = len(scope) // 2
+        self.assertTrue(1 < at < len(scope), scope)
+        return (*scope[:at], pathspec, *scope[at:])
+
     def test_the_rows_running_the_proofs_wrapper_share_their_tiers_block_and_run_at_t4(self):
-        ids = [row.id for row in self.family]
-        self.assertIn("proofs", ids)
-        self.assertEqual([row_id for row_id in ids if row_id != "proofs" and not row_id.startswith("proofs-")], [])
+        self.assertEqual([row.id for row in self.family], ["proofs", "proofs-2", "proofs-3", "proofs-4", "proofs-5"])
         self.assertEqual(unsound(self.family, PROOFS_FAMILY, "T4"), [])
 
     def test_a_row_dropped_to_the_nightly_tier_is_named(self):
@@ -607,6 +684,60 @@ class ProofsRowsPin(unittest.TestCase):
         want = [f"proofs: its exclusions are not the drivers the other rows name: {kept}"]
         rows_ = self.replaced("proofs", expected_scope=whole.expected_scope[:-1])
         self.assertEqual(wrong_floors(rows_, self.tracked), want)
+
+    def test_a_driver_named_by_two_rows_and_excluded_twice_is_named(self):
+        first, second = self.named[0], self.named[1]
+        driver = first.expected_scope[1].removeprefix(":(glob)")
+        self.assertIn(driver, self.tracked)
+        changes = {
+            second.id: {
+                "expected_scope": self.in_the_middle(second.expected_scope, f":(glob){driver}"),
+                "min_wants": second.min_wants + 1,
+            },
+            "proofs": {"expected_scope": self.in_the_middle(self.whole().expected_scope, f":(glob,exclude){driver}")},
+        }
+        rows_ = [dataclasses.replace(row, **changes.get(row.id, {})) for row in self.family]
+        self.assertEqual(wrong_floors(rows_, self.tracked), [f"{driver}: named by more than one proofs row"])
+
+    def test_a_wildcard_exclusion_among_the_exclusions_of_proofs_is_named(self):
+        scope = self.in_the_middle(self.whole().expected_scope, ":(glob,exclude)gate/proofs/drivers/test_n*.py")
+        want = ["proofs: 1 of its pathspecs are not the exclusion of one driver"]
+        self.assertEqual(wrong_floors(self.replaced("proofs", expected_scope=scope), self.tracked), want)
+
+    def test_a_narrowed_first_pathspec_of_proofs_is_named(self):
+        whole = self.whole()
+        self.assertEqual(whole.expected_scope[1], PROOFS_GLOB)
+        narrowed = ":(glob)gate/proofs/drivers/test_[a-m]*.py"
+        scope = (whole.expected_scope[0], narrowed, *whole.expected_scope[2:])
+        want = [f"proofs: its first pathspec is {narrowed}, not :(glob)gate/proofs/drivers/test_*.py"]
+        self.assertEqual(wrong_floors(self.replaced("proofs", expected_scope=scope), self.tracked), want)
+
+    def test_a_driver_proofs_excludes_twice_is_named(self):
+        whole = self.whole()
+        again = whole.expected_scope[2]
+        driver = again.removeprefix(":(glob,exclude)")
+        self.assertIn(driver, self.tracked)
+        scope = self.in_the_middle(whole.expected_scope, again)
+        want = [f"proofs: its exclusions are not the drivers the other rows name: {driver} excluded more than once"]
+        self.assertEqual(wrong_floors(self.replaced("proofs", expected_scope=scope), self.tracked), want)
+
+    def test_each_proofs_row_has_the_number_of_drivers_it_lists_as_its_floor(self):
+        counts = listed_files(self.family)
+        for row in self.family:
+            self.assertGreater(counts[row.id], 0, row.id)  # the witness: git listed the row's drivers
+        self.assertEqual(inexact_floors(self.family, counts), [])
+
+    def test_a_floor_of_proofs_below_its_drivers_is_named(self):
+        listed = {row.id: row.min_wants for row in self.family}  # every floor exact, before the one below is planted
+        n = listed["proofs"]
+        want = [f"proofs: min_wants {n - 1}, but its scope lists {n} tracked files"]
+        self.assertEqual(inexact_floors(self.replaced("proofs", min_wants=n - 1), listed), want)
+
+    def test_a_driver_added_to_proofs_without_raising_the_floor_is_named(self):
+        listed = {row.id: row.min_wants for row in self.family}  # every floor exact, before the driver is added
+        n = listed["proofs"]
+        want = [f"proofs: min_wants {n}, but its scope lists {n + 1} tracked files"]
+        self.assertEqual(inexact_floors(self.family, {**listed, "proofs": n + 1}), want)
 
 
 class Wrappers(Base):
