@@ -1,8 +1,8 @@
-"""The canary's network edge (S1.1c-4 design §4.2), kept thin: one GET per feed, and the archive download that checks
-the published digest. Everything it returns is parsed JSON or a local path; candidate.py does the reading.
+"""The canary's network edge, kept thin: one GET per feed, and the archive download that checks the published
+digest. Everything it returns is parsed JSON or a local path; candidate.py does the reading.
 
 `get(url, headers) -> (status, response_headers, body)` is the seam: `response_headers` an email.message.Message
-(case-blind, as http.client gives them), `body` bytes. The token goes on GitHub requests only (review A-S5).
+(case-blind, as http.client gives them), `body` bytes. The token goes on GitHub requests only.
 """
 
 import hashlib
@@ -19,7 +19,7 @@ from gate.canary import candidate
 from gate.canary.candidate import CanaryError, DigestMismatch
 from gate.toolchain import install
 
-GO_FEED = "https://go.dev/dl/?mode=json&include=all"  # include=all: a pinned line stays listed (review DA-L4)
+GO_FEED = "https://go.dev/dl/?mode=json&include=all"  # include=all: a pinned line stays listed
 GITHUB_API = "https://api.github.com/"
 PER_PAGE = {"astral-sh/python-build-standalone": 10}  # its releases carry hundreds of assets each
 PER_PAGE_DEFAULT = 30
@@ -29,7 +29,7 @@ Get = Callable[[str, Mapping[str, str]], tuple[int, Message, bytes]]
 
 
 def feed_url(tool: Mapping[str, object]) -> str:
-    """The one feed a pin reads (design §4.2)."""
+    """The one feed a pin reads."""
     kind = candidate.source(tool)
     if kind == candidate.GO:
         return GO_FEED
@@ -93,7 +93,7 @@ def http_get(url: str, headers: Mapping[str, str]) -> tuple[int, Message, bytes]
 def downloader(directory: str, fetch_into: install.Fetch = install._fetch) -> Callable[[str, str], str]:
     """The production `archive(url, sha256)` seam: download into `directory` (the installer's fetch, its read
     timeout) and return the path once its sha256 is the published one; otherwise remove it and raise
-    DigestMismatch, which candidate.build names with the tool and platform (design §4.3)."""
+    DigestMismatch, which candidate.build names with the tool and platform."""
 
     def archive(url: str, sha256: str) -> str:
         fd, path = tempfile.mkstemp(prefix="archive.", suffix=".tar.gz", dir=directory)

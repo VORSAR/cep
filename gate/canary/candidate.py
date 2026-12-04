@@ -1,10 +1,9 @@
-"""The weekly canary's candidate tools.json (S1.1c-4 plan check §2 S4; design note §4.3, §4.4; owner 2026-11-12,
-S1.1c-3's plan check, decision 6, and 2026-11-13, S1.1c-4's plan check, confirm (c), and its design, G1-Q1). Reading
-the feeds and choosing each pin's release is pure over recorded or live feeds (the network is feeds.py's); the
-archives come through the injected `archive` seam (a local path, its digest checked), and each is then extracted,
-sealed and hashed on disk by install.archive_pins in a directory of its own, removed afterwards (review CA-L7).
+"""The weekly canary's candidate tools.json. Reading the feeds and choosing each pin's release is pure over recorded or
+live feeds (the network is feeds.py's); the archives come through the injected `archive` seam (a local path, its digest
+checked), and each is then extracted, sealed and hashed on disk by install.archive_pins in a directory of its own,
+removed afterwards.
 
-The line rule (G1-Q1): each pin moves only to the newest stable release on its own line (major.minor); a release on a
+The line rule: each pin moves only to the newest stable release on its own line (major.minor); a release on a
 newer line is listed in Candidate.newer_lines and never downloaded.
 
 Which feed a tool reads follows from its pinned url: go.dev's archive listing, a GitHub release download
@@ -31,7 +30,7 @@ _CPYTHON = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _ABSENT = object()
 # python-floor's minor is the bootstrap's floor on purpose (install.FLOOR): a newer CPython minor is never its
-# candidate and never listed; its patch and build-tag moves within its line are upgrades (design §4.3, W0c point 8).
+# candidate and never listed; its patch and build-tag moves within its line are upgrades.
 NO_NEWER_LINES = frozenset({"python-floor"})
 
 
@@ -42,7 +41,7 @@ class CanaryError(Exception):
 
 class DigestMismatch(CanaryError):
     """Raised by a real `archive` seam whose download's sha256 is not the published one; build names the tool and
-    the platform (design §4.3)."""
+    the platform."""
 
 
 @dataclass(frozen=True)
@@ -50,7 +49,7 @@ class Upgrade:
     name: str  # the tool's name in tools.json
     pinned: str
     latest: str  # equal to `pinned` for a build-only move
-    note: str = ""  # e.g. "build 20261026 → 20261110" for python-build-standalone (design §4.3; review DQ-S7)
+    note: str = ""  # e.g. "build 20261026 → 20261110" for python-build-standalone
 
 
 @dataclass(frozen=True)
@@ -75,7 +74,7 @@ class _Offer:
 
 
 def source(tool: Mapping[str, object]) -> str:
-    """Which feed a tool's pin reads, from its first platform's url (design §4.2)."""
+    """Which feed a tool's pin reads, from its first platform's url."""
     url = str(_first_entry(tool)["url"])
     if url.startswith("https://go.dev/dl/"):
         return GO
@@ -115,7 +114,7 @@ def _numbers(text: str) -> tuple[int, ...] | None:
 
 
 def _forms(old: str, new: str) -> list[tuple[str, str]]:
-    """The version's written forms, longest first: with its leading `v` or `go` and without (review DQ-S7)."""
+    """The version's written forms, longest first: with its leading `v` or `go` and without."""
     if old == new:
         return []
     for prefix in ("go", "v"):
@@ -126,7 +125,7 @@ def _forms(old: str, new: str) -> list[tuple[str, str]]:
 
 def _pairs(kind: str, old_version: str, new_version: str, old_url: str, new_url: str) -> list[tuple[str, str]]:
     """What an upgrade substitutes in url, strip and version_line: the version's forms, and for
-    python-build-standalone the build tag, which sits twice in its url (design §4.3)."""
+    python-build-standalone the build tag, which sits twice in its url."""
     pairs = _forms(old_version, new_version)
     if kind == PYTHON_BUILD_STANDALONE and _build_tag(old_url) != _build_tag(new_url):
         pairs.append((_build_tag(old_url), _build_tag(new_url)))
@@ -227,8 +226,8 @@ def _platform_entry(
     pairs: Sequence[tuple[str, str]],
     archive: Callable[[str, str], str],
 ) -> dict[str, object]:
-    """One platform's pins for the offer: url and digest from the feed, the hashes from the archive (design §4.3)."""
-    if kind == PYPI:  # a hash path no substitution can make: url and digest from the feed by file name (DQ-S7)
+    """One platform's pins for the offer: url and digest from the feed, the hashes from the archive."""
+    if kind == PYPI:  # a hash path no substitution can make: url and digest from the feed by file name
         url, digest = str(offer.item.get("url")), (offer.item.get("digests") or {}).get("sha256")
     else:
         url = substitute(str(pinned_entry["url"]), pairs)
@@ -263,8 +262,8 @@ def _upgraded(tool: Mapping[str, object], kind: str, offer: _Offer, archive: Cal
         pairs.append((pin_tag, offer.build))
     entry = copy.deepcopy(dict(tool))
     entry["version"] = offer.text
-    # A python package has no version_argv: its version is its version_line (review DQ-S7). For an executable this is
-    # provisional: the workflow's build step replaces it by running version_argv on Linux (design §4.7).
+    # A python package has no version_argv: its version is its version_line. For an executable this is provisional:
+    # the workflow's build step replaces it by running version_argv on Linux.
     entry["version_line"] = offer.text if kind == PYPI else substitute(str(tool["version_line"]), pairs)
     entry["platforms"] = {
         platform: _platform_entry(str(tool["name"]), platform, tool["platforms"][platform], kind, offer, pairs, archive)
@@ -337,7 +336,7 @@ def _changed(path: tuple[str, ...], a: object, b: object) -> str:
 def _allowed(
     tool: Mapping[str, object], cand: Mapping[str, object], path: tuple[str, ...], a: object, b: object
 ) -> bool:
-    """Is this difference one an upgrade of this tool makes (design §4.4; review DA-S6)?"""
+    """Is this difference one an upgrade of this tool makes?"""
     parts = path[1:]
     if parts in (("version",), ("version_line",)):
         return True
@@ -354,7 +353,7 @@ def _allowed(
         return False
     kind = source(tool)
     if kind == PYPI and field == "url":
-        return True  # from the feed (review DQ-S7)
+        return True  # from the feed
     platform = parts[1]
     pairs = _pairs(
         kind,
@@ -370,8 +369,8 @@ def structural_faults(
     pinned: Mapping[str, object], candidate: Mapping[str, object], upgraded: frozenset[str]
 ) -> list[str]:
     """Every difference between the two tools.json documents other than version, url, the digests and
-    version_line of an upgraded tool, one named line each (review QA-S9): a pin red counts as "pins to update"
-    only when this is []."""
+    version_line of an upgraded tool, one named line each: a pin red counts as "pins to update" only when this is
+    []."""
     faults: list[str] = []
     for key in sorted((set(pinned) | set(candidate)) - {"tools"}):
         faults += [_changed(*d) for d in _differences((key,), pinned.get(key, _ABSENT), candidate.get(key, _ABSENT))]
