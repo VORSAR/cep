@@ -588,12 +588,13 @@ class PytestsRowsPin(unittest.TestCase):
         want = [f"pytests-runner: min_wants {n - 1}, but its scope lists {n} tracked files"]
         self.assertEqual(inexact_floors(rows_, listed), want)
 
-    def test_a_module_added_without_raising_the_floor_is_named(self):
+    def test_a_floor_above_the_listed_modules_is_named(self):
         family = wrapper_rows(self.rows)
-        listed = {row.id: row.min_wants for row in family}  # every floor exact, before the module is added
+        listed = {row.id: row.min_wants for row in family}  # every floor exact, before the one above is planted
         n = listed["pytests-bench"]
-        want = [f"pytests-bench: min_wants {n}, but its scope lists {n + 1} tracked files"]
-        self.assertEqual(inexact_floors(family, {**listed, "pytests-bench": n + 1}), want)
+        rows_ = [dataclasses.replace(r, min_wants=n + 1) if r.id == "pytests-bench" else r for r in family]
+        want = [f"pytests-bench: min_wants {n + 1}, but its scope lists {n} tracked files"]
+        self.assertEqual(inexact_floors(rows_, listed), want)
 
 
 class ProofsRowsPin(unittest.TestCase):
@@ -733,11 +734,11 @@ class ProofsRowsPin(unittest.TestCase):
         want = [f"proofs: min_wants {n - 1}, but its scope lists {n} tracked files"]
         self.assertEqual(inexact_floors(self.replaced("proofs", min_wants=n - 1), listed), want)
 
-    def test_a_driver_added_to_proofs_without_raising_the_floor_is_named(self):
-        listed = {row.id: row.min_wants for row in self.family}  # every floor exact, before the driver is added
+    def test_a_floor_of_proofs_above_its_drivers_is_named(self):
+        listed = {row.id: row.min_wants for row in self.family}  # every floor exact, before the one above is planted
         n = listed["proofs"]
-        want = [f"proofs: min_wants {n}, but its scope lists {n + 1} tracked files"]
-        self.assertEqual(inexact_floors(self.family, {**listed, "proofs": n + 1}), want)
+        want = [f"proofs: min_wants {n + 1}, but its scope lists {n} tracked files"]
+        self.assertEqual(inexact_floors(self.replaced("proofs", min_wants=n + 1), listed), want)
 
 
 class Wrappers(Base):
