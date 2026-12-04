@@ -10,13 +10,11 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-// The S3.1-2 break-it pass over internal/table (design note docs/sprints/s3-1-2-design.md §1). Red tests name their
-// finding; the rest are guards for what held.
+// Edge cases of internal/table: row copies, allocation-free reads and composite-key encoding.
 
-// B5 (should-fix, design note §1: "The table copies every row it stores; a caller may reuse its slices after the
-// call" and "A published Version MUST NOT change"): the copy is shallow. An object value's Obj is `any`, and the
-// table accepts any dynamic type there (TestKeyEquality already passes a []byte), so a caller that reuses the byte
-// slice it wrote, after Upsert or Load returned, rewrites the row inside a published Version.
+// TestBreakitObjAliasingChangesPublishedVersion: the table copies every row it stores and a published Version never
+// changes, so a caller that reuses the []byte it wrote as an object value, after Upsert or Load returned, leaves the
+// row inside the published Version as it was.
 func TestBreakitObjAliasingChangesPublishedVersion(t *testing.T) {
 	for name, write := range map[string]func(*table.Table, [][]event.Value) error{
 		"Upsert": (*table.Table).Upsert,
@@ -38,10 +36,10 @@ func TestBreakitObjAliasingChangesPublishedVersion(t *testing.T) {
 	}
 }
 
-// Guard (held): composite-key encoding is injective per schema and keeps IEEE equality. Random keys over values
-// chosen to collide (strings holding the separators and the encodings of the other types, -0 and +0, int, timestamp
-// and duration values equal as numbers) are checked against a reference that compares each column on its type's
-// own field.
+// TestBreakitCompositeKeysNeverCollide: composite-key encoding is injective per schema and keeps IEEE equality.
+// Random keys over values chosen to collide (strings holding the separators and the encodings of the other types, -0
+// and +0, int, timestamp and duration values equal as numbers) are checked against a reference that compares each
+// column on its type's own field.
 func TestBreakitCompositeKeysNeverCollide(t *testing.T) {
 	attrs := []event.Attr{
 		{Name: "a", Type: event.TString}, {Name: "b", Type: event.TString}, {Name: "c", Type: event.TBool},
@@ -89,7 +87,7 @@ func TestBreakitCompositeKeysNeverCollide(t *testing.T) {
 	}
 }
 
-// Guard (held): Has never allocates, for every key type (design note §1).
+// TestBreakitHasAllocatesNothingForEveryKeyType: Has never allocates, for every key type.
 func TestBreakitHasAllocatesNothingForEveryKeyType(t *testing.T) {
 	for _, c := range []struct {
 		typ event.Type
