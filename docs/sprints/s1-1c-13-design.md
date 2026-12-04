@@ -4,19 +4,19 @@
 
 ## Changes from v2
 
-*v3 answers v2's two blind re-reviews (architecture DV-1–DV-19: 3 blockers, 12 should-fix, 4 later; QA QA2-1–QA2-20: 1 blocker, 12 should-fix, 7 later) under [the owner's four answers](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size) and the coordinator's settlements 18–22. Each finding's disposition goes into the sprint record; one line per section here. Not every should-fix is in v3: the record lists those left for v4.*
+*v3 answers v2's two blind re-reviews (architecture DV-1–DV-19: 3 blockers, 12 should-fix, 4 later; QA QA2-1–QA2-20: 1 blocker, 12 should-fix, 7 later) under [the owner's four answers](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size) and the coordinator's settlements 18–22. Each finding's disposition goes into the sprint record; one line per section here. Left as later: a Go type and a Go method plant in the naming driver (QA2-15).*
 
-- **Settlements:** 13 replaced (at least one plant on every body change; the statement sequence compared in every group, a changed one counting every kept unit touched); 4, 16 and 17 brought to the built branch; 18–22 added (successor plants, plant files accounted, a plant red at its assertion, W1's six lanes, the dry run's negative rows).
-- **§1 The map:** `"plants": []` refused again (`invalid/changed-no-plants.json` restored, `valid/v2-changed-no-plants.json` gone); plant paths under `docs/sprints/s1-1c-13-plants/` only; fixtures for every rule-4 type arm and duplicate arm, rule 14.1's unclean part, rule 15.3's copy source, rule 16.4's copy target, and a move beside a removal; seam rows 4 and 5 rewritten.
-- **§2 The Go proof:** `TestMain` and `init` never moved; a copy onto an existing `to` leaves it unchanged; the deferral reads "no test function but `TestMain`"; the `cpu` row an item and an unknown go-scope program refused; copies' build constraints compared; plant files accounted; an assertion helper must hold an assertion; units paired as `kept`, the statement sequence (with the package-level declarations only the group reaches) compared in every group, `kept` and `computation` lines printed, a helper's report span printed; the directive list widened to the suppression grammar's Go forms; §2.11's acceptance adds a body change, a removal, a copy, a split and the comments PR's re-proof; §2.12 splits TG into TG-a and TG-b; line citations moved with X1 and X2.
-- **§3 The Python proof:** plant files accounted; the replay's Python half named.
-- **§4 testlist:** unchanged (its new cases are §8.1's green twin and §8.13's).
-- **§5 The ledger (lane TL):** row registration judged as an allow-list of changes, the X1/X2 clause dropped; a law commit editing `gate/timing.json` runs testlist; a stress-wall kind; plants: at least one, `successor`, `kept` units, red at the named assertion, one mutation per assertion, the parent-run rule exact, the after target of a removal in its package; §5.5.3 for plant proofs only; `with self.assert…` units hold their body; the covered form's limit stated; the proof lines' golden and the refusal of an unparsable one; the collect checks each kind's proofs ran; the dry mode; each PR's nightly recorded; the comment-commits mode.
-- **§6 Rows and checks:** the built commits cited by their integration shas; the naming row's wrapper as built; floors `pytests-runner` 90 and `proofs` 17; end floor `pytests-runner` 82; the driver's plants as built; `__import__`'s `fromlist` form and the prefixes' pin added; lanes TP and TL (§6.7).
-- **§7 The scenario package and the coordinator's commits:** X1 and X2 as committed (b2b19a27, 296d4e84) and the follow-up X3; `race-stress-event`'s 39-minute go timeout; the walls provisional until the first nightly; §7.6b's wording; §7.9's lanes TG-a, TG-b, TP, TL, TR, TS with owned files, order and sizes; up to six agents at once.
-- **§8 The cases:** the empty-plant cases withdrawn; F16–F19 rewritten, F20–F24, C25 rewritten, C34 widened, C39–C53, E15–E17, H8–H10 added; the ledger's successor, kept, attribution, one-mutation, golden-line, two-deferral and cross-slice cases; §8.8b for the built wrapper's tests; §8.9 row 1 corrected; §8.13, the arms v2 left without a case.
-- **§9 The dry run:** a negative row per kind with its expected finding; the dry mode `--rows`; the sample against D14 put to the owner.
-- **Open points:** H-B4 and J-3 settled; D-1 (the dry run's sample) added; H-B2's numbers updated.
+- **Settlements:** 13 replaced (at least one plant on every body change; the statement sequence compared in every group, a changed one counting every kept unit touched); 4, 16 (with run 47351544949's walls) and 17 brought to the built branch; 6 points to the successor; 18–22 added (successor plants, plant files accounted, a plant red at its assertion, W1's six lanes, the dry run's negative rows).
+- **§1 The map:** `"plants": []` refused again (`invalid/changed-no-plants.json` restored, `valid/v2-changed-no-plants.json` gone); plant paths under `docs/sprints/s1-1c-13-plants/` only; fixtures for every rule-4 type arm and duplicate arm, rule 14.1's unclean part, rule 15.3's copy source, rule 16.4's copy target, a move beside a removal and a split beside a plain move; seam rows 4 and 5 and the comment-only row rewritten.
+- **§2 The Go proof:** plant files accounted (§2.3); `TestMain` and `init` never moved; a copy onto an existing `to` leaves it unchanged; copies' build constraints compared; check 3 exempts only moved flags; the `cpu` row an item and an unknown go-scope program refused; the deferral reads "no test function but `TestMain`"; an assertion helper must hold an assertion; report spans, `kept` units, the statement sequence (with the package-level declarations only the group reaches) in every group, the `kept` and `computation` lines and their goldens; G2's change planted on its kept units (§2.3a); the directive list widened to the suppression grammar's Go forms; the covered form's limit and `runCoveredWith`; §2.11's acceptance adds a body change, a removal, a copy and a split (`--commits 0:8`), the replay's Python half and the comments PR's re-proof; §2.12 splits TG into TG-a and TG-b; citations moved with X1 and X2.
+- **§3 The Python proof:** plant files accounted (§3.1).
+- **§4 testlist:** unchanged (its new cases are §8.13's).
+- **§5 The ledger (lane TL):** row registration judged as additions only, the X1/X2 clause dropped; a stress-wall kind; a law commit editing `gate/timing.json` runs testlist; `--rows` and `--comment-commits`; plants: at least one, `successor`, `kept` units, `with self.assert…` units holding their body, a Python helper that asserts, red at the named assertion (`failed_at`), one mutation per assertion, the parent-run rule exact, a removal's after target in its package, §5.5.3 for plant proofs only, an unparsable proof line refused; the collect checks each kind's proofs ran; each PR's nightly, walls and nets run recorded.
+- **§6 Rows and checks:** the built commits cited by their integration shas; the naming row's wrapper and driver as built; the floors table at b589e32b (`pytests-runner` 90, `proofs` 17); end floor `pytests-runner` 82; lanes TP, TL and TR (§6.7).
+- **§7 The scenario package and the coordinator's commits:** X1 and X2's tables as committed (b2b19a27, 296d4e84), X3 and the stress-wall commit; the measured walls and `race-stress-event`'s `--timeout=50m`, `timeout_s` 3180; §7.3's citation; §7.6b's and §7.8's wording; §7.9's lanes TG-a, TG-b, TP, TL, TR, TS; up to 15 agents at once.
+- **§8 The cases:** the empty-plant cases withdrawn; F16–F27 (F16–F19 rewritten); C25 and C34 rewritten, C39–C53; E15–E17; H8–H10; A10's count pinned; the ledger's successor, kept, attribution, one-mutation, golden-line, two-deferral and cross-slice cases; §8.8b for the built wrapper's tests; §8.9 row 1 corrected; §8.13, the arms v2 left without a case and the laters taken.
+- **§9 The dry run:** the negative rows with their expected findings; `--rows`; the acceptance at `--commits 0:8`; the sample against D14 put to the owner (D-1).
+- **Open points:** H-B4 and J-3 settled; D-1 added; H-B2's numbers and J-2's modules updated.
 
 ## The coordinator's settlements (read first; where a section below differs, this section wins)
 
@@ -35,7 +35,7 @@
 13. **Every body change carries at least one plant** ([owner, the re-review's answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size)): `changed[].proof.plants` is a non-empty array (rule 18.3; fixture `invalid/changed-no-plants.json`), each plant red before and after, an `added` one red after only; v2's no-plant path is withdrawn. **A changed computation beside an untouched assertion is caught:** in every group, plants or not, the ordered sequence of the group's non-assertion statements, with the package-level (module-level) declarations only the group reaches, is compared before and after; when it differs, every **kept** assertion unit of the group (a unit whose canonical text survives) counts as touched and needs its own plant, red at its line before and at its kept twin's line after (§2.6.3, §5.5.2). This form is chosen over a "statement plant" because a statement is not an assertion, so no red can be attributed to it and one broad mutation would satisfy it; and over "the units the statement feeds", because side effects through the engine, a fake or a channel feed assertions with no variable link, so the feeding cannot be computed soundly from the syntax. Its cost is more plants for a change that alters its computation; a change that keeps the sequence pays one plant. *(v2's 13, replaced.)*
 14. **The ledger checks the commit right after a `deferred` first move**: §7.6b's registration commit must follow at once and meet the deferral, else a finding naming both commits (§2.4.8, §5.4). *(New; was A-4.)*
 15. **The schema-1 replay compares PR 1's build with the sprint base's build** (`git merge-base HEAD main`, recorded), not with an S1.1c-12 wave's pin (§2.11). *(New; was A-5.)*
-16. **The coordinator's first W1 commits are X1 (b2b19a27) and X2 (296d4e84), both committed** ([owner, W3 floors answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1); [comments PR answer 4](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews)). **X1:** the scenario package's `doc.go` and `TestMain`, `conformance`'s `TestMain`, their import rules and the rules note's sentence, `./conformance/scenario` in the `race` row, `race-stress-conformance` (`--timeout=5m`) with its driver, ARCHITECTURE §3's scenario line and `conformance/` annotation, ADR-0001's annotation (`proofs` 13 → 14). **X2:** goleak `TestMain`s for `internal/validate`, `internal/event` and `internal/plan`, their `test_external` entries, `race-stress-validate` (5m), `race-stress-event` (39m, `timeout_s` 2520), `race-stress-plan` (5m) with a driver each, and archcheck's goleak case widened to the five packages whose tests may import goleak (`proofs` 14 → 17). What they lack — X2's ARCHITECTURE annotations and rules-note sentence, and both commits' measured walls in the record — lands in the coordinator's follow-up **X3**, a law commit (§7.6). Through W1 the ledger walks map commits only, so it never classifies X1, X2 or X3, and no path-set clause names them (§5.4). *(v2's 16, brought to the built commits.)*
+16. **The coordinator's first W1 commits are X1 (b2b19a27) and X2 (296d4e84), both committed** ([owner, W3 floors answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1); [comments PR answer 4](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews)). **X1:** the scenario package's `doc.go` and `TestMain`, `conformance`'s `TestMain`, their import rules and the rules note's sentence, `./conformance/scenario` in the `race` row, `race-stress-conformance` (`--timeout=5m`) with its driver, ARCHITECTURE §3's scenario line and `conformance/` annotation, ADR-0001's annotation (`proofs` 13 → 14). **X2:** goleak `TestMain`s for `internal/validate`, `internal/event` and `internal/plan`, their `test_external` entries, `race-stress-validate` (5m), `race-stress-event` (39m, `timeout_s` 2520), `race-stress-plan` (5m) with a driver each, their walls provisional (one local run × 20), and archcheck's goleak case widened to the five packages whose tests may import goleak (`proofs` 14 → 17). What they lack — X2's ARCHITECTURE annotations and rules-note sentence, and both commits' measured walls in the record — lands in the coordinator's follow-up **X3**, a law commit (§7.6). The first nightly on the branch, run 47351544949, measured the 20-run walls: conformance 16.9 s, validate 60.8 s, event 981.9 s, plan 25.3 s; so `race-stress-event` needs `--timeout=50m` and `timeout_s` 3180 and the other three keep 5m and 480, written by the coordinator's stress-wall commit into the registry, the law, `test_rows_go.py` and `nightly.yml` (§7.3). Through W1 the ledger walks map commits only, so it never classifies X1, X2 or X3, and no path-set clause names them (§5.4). *(v2's 16, brought to the built commits.)*
 17. **What is built is described as built, by its integration shas** (`git log --oneline origin/main..s1-1c-13/integration`): the pytests rule (ed079422); the fuzz seed check (5cb3bbc3; `pytests-runner` 86 → 87); the naming tool's failing exit (36b014e4), its word list and pin module (228a65ba; 87 → 88) and its scope (1c8d21f1); the cross-import row's module and tests (210244f3; 88 → 89) and its 7-case driver (225d47ff; `proofs` 11 → 12); the naming row's wrapper with its tests in `gate/runner/tests/test_rows_testnames.py` (ce247a11; 89 → 90) and its 10-case driver (722e4fb9; 12 → 13); X1 (13 → 14) and X2 (14 → 17); lane TS's pinning test (fd1597cd). The floors at b589e32b: `pytests-runner` 90, `proofs` 17. *(v2's 17, brought to the branch.)*
 18. **A touched assertion's plant may name its successor** (the coordinator, on DV-2): `"successor": "<after file>:<line>"`, an assertion unit the change adds (§5.5.1); that plant's after run must be red at the successor, which is then covered and is not counted `added`; an `added` plant is only for an added unit no plant names as a successor, so a reshaped assertion (a merge of near-copies into a table, a check moved into a helper) is proven red before and after. The parent run of an `added` plant is exact (§5.5.4): on each old test of its group present at the parent, with `find` when it occurs once there, else `parent_find`, else a finding; a group with no old test at the parent has none.
 19. **Plant files are accounted for on both proofs** (the coordinator, on DV-3): every plant path a `removed` or `changed` entry names, under `docs/sprints/s1-1c-13-plants/` only (rules 17.3 and 18.3), joins the Go kinds' `accounted` set (§2.3) and the Python groups' accounted set (§3.1), so neither `unpairedPaths` nor `rename_others`' twin refuses it.
@@ -809,7 +809,7 @@ The one definition of Go's covered form (§5.6 refers to it). For each `removed`
 func coveredVerdict(dir string, before, after [2][]byte, module string) (differ, refused []string)
 ```
 
-`runCovered` is the adapter (`exec.Command("go", …)`, `cmd.Dir` the worktree, `context.WithTimeout` of 15 minutes per run; a timeout → **2** `covered: go test ./<d> at <rev>: timed out after 15m`).
+`runCovered` is the adapter (`exec.Command("go", …)`, `cmd.Dir` the worktree, `context.WithTimeout` of 15 minutes per run; a timeout → **2** `covered: go test ./<d> at <rev>: timed out after 15m`); it calls `runCoveredWith(dir string, args []string, stdout, stderr io.Writer, timeout time.Duration) int` with 15 minutes, so E17 can pass one second. **The form's limit** (QA2-17): it proves the removed test's statements are still run, not that its assertions survive; a removal whose assertions are lost while other tests run the same lines passes, so the removal's table row names, in `why`, the test that keeps each of its assertions, and review checks it.
 
 ### 2.8 Rule N under test ids — the coordinator's re-anchor (`netsrule.go`, D9, answer 8)
 
@@ -862,9 +862,13 @@ All lines start `astequal: `; refusals print, then `astequal: refused`, exit 2.
 
 Both are coordinator procedures on PR 1's combined tip, run once in W1's combine and again in PR 1's break-it (TG's, and TP/TR's); their command lines and results go into the record. §3.0 and §9.0 point here.
 
-**Real moves, one of each shape** (DA-1, DA-2's pre-mortem; ruling 1). On a scratch branch from PR 1's combined tip (local, never pushed to the PR, deleted after the record holds the result), the coordinator makes, from the table's planned rows, each as its own commit with its map written as the lane will write it: (a) root → `conformance/scenario`: `snapshot_test.go` whole, its twelve helpers copied (§2.4.10's map), on top of X1 (§7.6), expecting the `race-repeat … deferred` line; (a′) at once after it, §7.6b's registration commit (settlement 14 requires it); (b) `internal/playback` → `internal/runtime`: one of answer 9's three files, K5, `qualifiers` `{"runtime": ""}`, the moved tests reading no playback flag, its timing entries moved by `literals`; (c) a Python module to `gate/tests/`: `gate/runner/tests/test_run_guard.py`, K4p with its `REPO` rebased (§3.2) and `gate/tests/__init__.py` added. Each is proven with PR 1's build: (a) and (b) `astequal -renames <map> HEAD~1 HEAD`, (c) `renamecheck.py`; each with `testlist.py --map`; and the four together by `testledger.py <tip> <scratch-head> --through W2 --astequal <bin> --prove --commits 0:4 --out dry-0.json`. Expected: exit 0 each, each proof printing its group's exit-0 line, (a′) meeting (a)'s deferral (the coordinator's spike ran K5's checks by hand on (a) and on a playback → runtime move and found them equal under §2.4's rules as now written: 166–192 ms to type-check 52 units a side, 2–5 ms for K5's checks; `go list` and the worktrees dominate, about 5.7 s for v1's `-renames` end to end). A refusal is a tool finding of PR 1, fixed in PR 1 before it goes to the owner.
+**Real moves, one of each shape** (DA-1, DA-2's pre-mortem; ruling 1). On a scratch branch from PR 1's combined tip (local, never pushed to the PR, deleted after the record holds the result), the coordinator makes, from the table's planned rows, each as its own commit with its map written as the lane will write it: (a) root → `conformance/scenario`: `snapshot_test.go` whole, its twelve helpers copied (§2.4.10's map), on top of X1 (§7.6), expecting the `race-repeat … deferred` line; (a′) at once after it, §7.6b's registration commit (settlement 14 requires it); (b) `internal/playback` → `internal/runtime`: one of answer 9's three files, K5, `qualifiers` `{"runtime": ""}`, the moved tests reading no playback flag, its timing entries moved by `literals`; (c) a Python module to `gate/tests/`: `gate/runner/tests/test_run_guard.py`, K4p with its `REPO` rebased (§3.2) and `gate/tests/__init__.py` added. Then, so the newest proofs meet real commits before PR 1 merges (DV-8, QA2-18): (d) G2's `breakit_test.go` body change (§2.3a) with its two `added` plants and the kept units' plants, the plant runner's control and parent runs exercised; (e) the decided removal of `TestActivateRacingRemoveOfAnInactiveApp` (`internal/runtime/lifecycle_races_internal_test.go:41`; [second batch answer 5](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch)) with its plants, the after target `TestBreakitActivateRacesRemove` in the same directory; (f1) one S4 copy into `gate/runner/tests/support_rows.py`; (f2) the `Scan` split of `gate/runner/tests/test_vulns_row.py` with its inherited-run plants. Each is proven with PR 1's build: (a), (b), (d), (e) `astequal -renames <map> HEAD~1 HEAD`, (c), (f1), (f2) `renamecheck.py`; each with `testlist.py --map`; and the eight together by `testledger.py <tip> <scratch-head> --through W2 --astequal <bin> --prove --commits 0:8 --out dry-0.json`. Expected: exit 0 each, each proof printing its group's exit-0 line, every plant caught at its assertion, (a′) meeting (a)'s deferral (the coordinator's spike ran K5's checks by hand on (a) and on a playback → runtime move and found them equal under §2.4's rules as now written: 166–192 ms to type-check 52 units a side, 2–5 ms for K5's checks; `go list` and the worktrees dominate, about 5.7 s for v1's `-renames` end to end). A refusal is a tool finding of PR 1, fixed in PR 1 before it goes to the owner.
 
 **Schema-1 replay** (DA-5, DQ-7; ruling 5; settlement 15). For each of the 79 maps under `docs/sprints/s1-1c-12-renames/`, the commit `c` that added it (`git log --diff-filter=A --format=%H -- <map>` on `main`) is proven twice: by the build of the sprint's base (`git merge-base HEAD main`, recorded) and by PR 1's build — `astequal -renames <map> <c>^ <c>` for a Go map, `renamecheck.py <map> <c>^ <c>` for a Python map — and the two exit codes and stdouts must be byte-equal. Any difference is a PR 1 finding (should-fix at least; a changed verdict is a blocker). The record holds the table: map, exit at each build, `equal`/`differs`. The question is whether PR 1 changed a schema-1 verdict, and the base build is the last S1.1c-12 proof; a base-build verdict that differs from what S1.1c-12's record shows is a separate finding about S1.1c-12's history, recorded, not PR 1's. A pinned test holds the Go half in the tree: `TestSchemaOneVerdictsUnchanged` (§8 A10) proves the S1.1c-12 fixture maps of `testdata/renamemap/valid/` under both the v1 path and the dispatcher and expects identical verdicts; `test_a_schema_1_map_takes_the_v1_compare_unchanged` (§8.2) is its Python twin.
+
+**The Python half of the replay** (DV-16): `renamecheck.py` runs from a worktree at the base (`git worktree add <tmp> <base>`), the base taken from a freshly fetched `origin/main` (`git fetch origin main` then `git merge-base HEAD origin/main`), its sha recorded; PR 1's half from the proof worktree.
+
+**The comments PR, re-proven** (QA2-12). The fifth pull request's 54 comment-only commits, merged to `main` as `6072b817..c21d8642`, were proven by the comment checker before §2.9's directive lists existed. The coordinator runs `testledger.py --comment-commits 6072b817 c21d8642 --astequal <bin>` (§5.7) with PR 1's build and records its output and exit; a finding (a directive comment changed in a comment commit) is a PR 1 finding, dispositioned before PR 1 goes to the owner.
 
 ### 2.12 Lanes TG-a and TG-b (the owner's split)
 
@@ -879,7 +883,7 @@ TG splits before it starts ([owner, the re-review's answer 1](decisions.md#owner
 
 ### 3.0 Schema 1 unchanged, and the replay
 
-Every step below runs only for a schema-2 map; a schema-1 map takes `renamecheck.compare` exactly as at e4fc4f43. The cross-directory path rule (§3.2) is schema-2 only too, so a schema-1 `files` pair across directories keeps S1.1c-12's verdict.
+Every step below runs only for a schema-2 map; a schema-1 map takes `renamecheck.compare` exactly as at c21d8642. The cross-directory path rule (§3.2) is schema-2 only too, so a schema-1 `files` pair across directories keeps S1.1c-12's verdict.
 
 **The replay** (a W1 acceptance item, repeated in TP/TR's break-it) is §2.11's schema-1 replay, one procedure for both languages: every S1.1c-12 map commit re-proven by PR 1's build and by the sprint base's build (`git merge-base HEAD main`, recorded; settlement 15), exit code and stdout byte-equal.
 
@@ -1143,20 +1147,21 @@ def compare_ids(before: Sequence[str], after: Sequence[str], idmap: IdMap) -> tu
 
 `compare_revisions(before: str, after: str, maps: Sequence[str], subtests: bool) -> tuple[int, list[str]]`: the listing (`ids_at_revision`), `id_map_of`, `compare_ids`, §4.4's runs in the same `mutate.Worktrees`, then §4.5. The listing costs 4–10 s a side (S1.1c-12 note §4); §4.4 runs whole packages and modules the commit touches. The pure functions are tested on in-memory lists; one adapter test per language on a temporary repository, as `gate/bench/tests/test_testlist.py` does today.
 
-## 5. The test ledger — `gate/bench/testledger.py`, and its sidecar (lane TP)
+## 5. The test ledger — `gate/bench/testledger.py`, and its sidecar (lane TL)
 
 *A new script on `gate/bench/renameledger.py`'s model: pure checks over parsed inputs, an adapter of `git show`, `git rev-list`, `git diff-tree`; exit 0 all hold, 1 one finding per line, 2 an input it cannot read (sidecar, map, plant file, slice result) or a git, worktree or tool failure. It imports `gate.bench.gorun`, `mutate`, `nets`, `rename_map` and `testlist`; nothing imports it. `renameledger.py` stays unchanged. Every line starts `testledger: `.*
 
 ```
 python3.15 -I -B <proof-worktree>/gate/bench/testledger.py <base> <head> --through <W1|W2|W3> --astequal <proof-bin> \
-    [--prove --commits <i>:<j> --out <result.json>]
+    [--rows <sample.json>] [--prove --commits <i>:<j> --out <result.json>]
 python3.15 -I -B <proof-worktree>/gate/bench/testledger.py --collect <base> <head> <result.json>...
 python3.15 -I -B <proof-worktree>/gate/bench/testledger.py --slice <k>/<N> <base> <head>
 python3.15 -I -B <proof-worktree>/gate/bench/testledger.py --render <sidecar> <out.md>
 python3.15 -I -B <proof-worktree>/gate/bench/testledger.py --comment-ids <head> [--since <record.md>]
+python3.15 -I -B <proof-worktree>/gate/bench/testledger.py --comment-commits <base> <head> --astequal <proof-bin>
 ```
 
-The commits of a range are indexed `0 … n-1` in `git rev-list --reverse --first-parent <base>..<head>` order. Without `--prove` the ledger runs checks 1–8 on shapes and data (no proof, no plant; the listing of check 8 is the costliest step, 4–10 s a side). `--prove` runs, in addition, every proof of the commits `i … j-1` (§5.4) and writes the slice result (§5.12); the findings are printed as well. `--slice` prints `i:j` for the k-th of N even slices (`i = ⌊(k-1)·n/N⌋`, `j = ⌊k·n/N⌋`). `--comment-ids` runs §5.11 alone.
+The commits of a range are indexed `0 … n-1` in `git rev-list --reverse --first-parent <base>..<head>` order. Without `--prove` the ledger runs checks 1–8 on shapes and data (no proof, no plant; the listing of check 8 is the costliest step, 4–10 s a side). `--prove` runs, in addition, every proof of the commits `i … j-1` (§5.4) and writes the slice result (§5.12); the findings are printed as well. `--slice` prints `i:j` for the k-th of N even slices (`i = ⌊(k-1)·n/N⌋`, `j = ⌊k·n/N⌋`). `--comment-ids` runs §5.11 alone. `--rows <sample.json>` (the dry run's mode, §9.1) restricts checks 3 and 8 to the sidecar rows whose keys the file lists (`{"schema": 1, "rows": ["<row key>", …], "negative": {"<row key>": "<expected finding>"}}`): every listed positive row's commit must have no finding, and every negative row exactly its expected finding (`dry: <row key>: expected "<f>", got <findings>`). `--comment-commits` runs §5.7 on every commit of the range whose paths are `.go` and `.py` files only, prints `testledger: comment-commits: <n> proven, <k> skipped (<subjects of the others>)`, and exits 1 on a finding (QA2-12).
 
 ### 5.1 The sidecar — `docs/sprints/s1-1c-13-tests.json`
 
@@ -1217,8 +1222,9 @@ Each commit is exactly one kind, decided from its changed paths and its map; any
 | **split** | one map, group `split` | `renamecheck.py`, `testlist.py --map`; the removed inherited runs' plants (§5.5) |
 | **re-anchor** | paths exactly `gate/nets.json` and one `X-<n>.json` whose group is `re-anchor` | `<proof-bin> -renames <map> <parent> <sha>` (Go fields) **and** `renamecheck.py <map> <parent> <sha>` (`py` fields, §3.8) |
 | **comment** | no map; every changed `.go` and `.py` file's change is comment- or docstring-only (§5.7); other paths only the sidecar and its view | §5.7 |
-| **law** | paths ⊆ `LAW_PATHS`: `gate/registry.json`, `gate/law.json`, `gate/timing.json`, `gate/testtopics.json`, `tools/importcheck/rules.json`, `docs/architecture/ARCHITECTURE.md`, `:(glob)docs/architecture/adr/*.md`, any other `.md` | none; the LAW Δ is the owner's |
-| **row registration** | paths ⊆ `gate/registry.json`, `gate/law.json`, `:(glob).github/workflows/*.yml`, `gate/runner/tests/test_rows_go.py`, `gate/runner/tests/test_rows_py.py`, the drivers the commit's added instruments list in `proofs`, any `.md`; at least one instrument added | pure: each added instrument's `lands_in` is `"S1.1c-13"`; each changed driver is a `proofs[].path` of an added instrument → else `commit <sha12>: <driver> is no proof of an instrument this commit adds` |
+| **law** | paths ⊆ `LAW_PATHS`: `gate/registry.json`, `gate/law.json`, `gate/timing.json`, `gate/testtopics.json`, `tools/importcheck/rules.json`, `docs/architecture/ARCHITECTURE.md`, `:(glob)docs/architecture/adr/*.md`, any other `.md` | none, but for `gate/timing.json` (DV-14): a law commit changing it runs `testlist.py <parent> <sha>` (no map, §4.5's rule with an empty id map), and any selection an entry loses is a finding; the LAW Δ is the owner's |
+| **row registration** | paths ⊆ `gate/registry.json`, `gate/law.json`, `:(glob).github/workflows/*.yml`, `gate/runner/tests/test_rows_go.py`, `gate/runner/tests/test_rows_py.py`, the drivers the commit's added instruments list in `proofs`, any `.md`; at least one instrument added | pure: each added instrument's `lands_in` is `"S1.1c-13"`; each changed driver is a `proofs[].path` of an added instrument → else `commit <sha12>: <driver> is no proof of an instrument this commit adds`. **Only additions** (DV-7): the registry's and the law's rows and instruments at the commit, with the added ones taken out, equal the parent's, except `race`'s `command` and `expected_scope` (row and instrument) gaining packages and `proofs`' `min_wants` (row and instrument) equal to the drivers its scope lists at the commit → else `commit <sha12>: <file>: a row registration changes <row id>`; `test_rows_go.py` at the commit, with each `SLOWEST_CI_S` entry and `RaceStressBudget` method naming an added row removed and each added row id removed from every list of strings, has the parent's `ast.dump` → else `commit <sha12>: gate/runner/tests/test_rows_go.py: a row registration changes more than its rows' entries`; an added `--repeat` row is `blocking` true → else `commit <sha12>: <row id>: a stress row registered non-blocking` |
+| **stress wall** (QA2-11) | paths ⊆ `gate/registry.json`, `gate/law.json`, `gate/runner/tests/test_rows_go.py`, `:(glob).github/workflows/*.yml`, any `.md`; no instrument added | pure: `test_rows_go.py`'s `ast.dump` equal but for `SLOWEST_CI_S` values of existing keys; the registry and law equal but for a `race.py --repeat` row's `--timeout=<m>m` and its `timeout_s` → else `commit <sha12>: a stress-wall commit changes more than walls and stress timeouts` |
 | **turn-on** (W3s) | paths ⊆ `gate/registry.json`, `gate/law.json`, `gate/proofs/drivers/test_testnames_planted.py`, `gate/proofs/drivers/test_testimports_planted.py`, `gate/bench/tests/test_testledger.py`, any `.md`; the registry and law gain exactly `testnames` and `testimports` | pure: each driver's diff removes the `ROW_SPEC` assignment and its uses and adds only `support.registry_row(ROW)` calls in their place → else `commit <sha12>: <driver>: the turn-on changes more than ROW_SPEC`; `test_testledger.py`'s diff adds only the `TreeNames` class; `testlist.py <parent> <sha>` (no map) whose `+` lines are only `TreeNames`' ids |
 | **docs** | every path ends `.md`, or is the sidecar beside its view | — |
 | **marker** | paths ⊆ `gate/current-sprint`, `gate/sprints.json` | — |
@@ -1387,9 +1393,9 @@ Report-only (W0 answer 3: a scan at the combine lists any left). Reads every com
 
 `proof_bin_revision` and `proof_bin_modified` come from `go version -m <proof-bin>` (its `build	vcs.revision=` and `build	vcs.modified=` lines; a binary without them is exit 2, `the proof binary carries no vcs.revision; build it from the pinned worktree`); `tools_revision` from `git -C <proof-worktree> rev-parse HEAD`, `tools_clean` from an empty `git -C <proof-worktree> status --porcelain`. The slice exits 1 when any commit has a finding.
 
-**The collect.** `--collect <base> <head> <result.json>…` reads every slice (an unreadable one is exit 2) and the sidecar's `proof_build` at `<head>`. Findings (exit 1): `collect: commits <a>:<b> are in no slice` · `collect: commit <k> is in two slices` · `collect: <file> is for base <x>, not <base>` · `collect: <file> is for head <x>, not <head>` · `collect: <file>: n <m>, not the range's <n>` · `collect: <file>: commit <k> is <sha12>, not <sha12 at k>` · `collect: <file> proved with <rev12>, not the pinned build <proof_build12>` (either revision) · `collect: <file>: the proof build was modified` · `collect: <file>: the proof tools' tree was not clean` · `collect: the sidecar has no proof_build` · and every slice's findings, as written. Exit 0 when the slices tile `0:n` exactly, at one base and head, all at the pinned build, with no finding.
+**The collect.** `--collect <base> <head> <result.json>…` reads every slice (an unreadable one is exit 2) and the sidecar's `proof_build` at `<head>`. Findings (exit 1): `collect: commits <a>:<b> are in no slice` · `collect: commit <k> is in two slices` · `collect: <file> is for base <x>, not <base>` · `collect: <file> is for head <x>, not <head>` · `collect: <file>: n <m>, not the range's <n>` · `collect: <file>: commit <k> is <sha12>, not <sha12 at k>` · `collect: <file> proved with <rev12>, not the pinned build <proof_build12>` (either revision) · `collect: <file>: the proof build was modified` · `collect: <file>: the proof tools' tree was not clean` · `collect: the sidecar has no proof_build` · `collect: commit <k> (<kind>): <proof> did not run` (each result's `proofs` argv against §5.4's third column for its `kind`: a body change without its plant runs, a move without `testlist.py --map`, QA2-8) · and every slice's findings, as written. Exit 0 when the slices tile `0:n` exactly, at one base and head, all at the pinned build, with no finding.
 
-**The CI job** (the coordinator's: `gate/ci/generate.py` and the workflow it writes, held by `ci-fresh`). A generated `.github/workflows/ledger.yml`, `workflow_dispatch` with inputs `base` and `head`: jobs `ledger-1` … `ledger-8`, each checking out `head` with full history, building the proof at the sidecar's `proof_build` in a worktree (`go build -o <bin> ./tools/astequal` there), running `--slice k/8` then `--prove --commits <i:j> --out ledger-k.json`, and uploading the result; then `ledger-collect`, needing all eight, downloading them and running `--collect`. Its exit is the every-commit proof of exit criterion 4; the record holds its run id per pull request. It lands in the coordinator's commit before PR 2's first proof run; the dry run (§9) measures one slice's wall.
+**The CI job** (the coordinator's: `gate/ci/generate.py` and the workflow it writes, held by `ci-fresh`). A generated `.github/workflows/ledger.yml`, `workflow_dispatch` with inputs `base` and `head`: jobs `ledger-1` … `ledger-8`, each checking out `head` with full history, building the proof at the sidecar's `proof_build` in a worktree (`go build -o <bin> ./tools/astequal` there), running `--slice k/8` then `--prove --commits <i:j> --out ledger-k.json`, and uploading the result; then `ledger-collect`, needing all eight, downloading them and running `--collect`. Its exit is the every-commit proof of exit criterion 4; the record holds its run id per pull request. **Each of PR 2–4 also records** (QA2-11, QA2-18): one full nightly run on its branch after its last move, its run id and each `race-stress-*` row's wall, before merge; a destination row's `SLOWEST_CI_S` entry is re-measured from that run in a **stress-wall** commit (§5.4) when its wall grew; and the nightly `nets` job's run id (exit criterion 8). It lands in the coordinator's commit before PR 2's first proof run; the dry run (§9) measures one slice's wall.
 
 ### 5.13 Functions (`gate/bench/testledger.py`)
 
@@ -1415,7 +1421,7 @@ def check_maps(sidecar: Sidecar, maps: Mapping[str, rename_map.RenameMap], added
 def commit_kind(changes: Sequence[tuple[str, str]], rmap: rename_map.RenameMap | None, diffs: Mapping[str, str],
                 registry_after: str, law_after: str, law_before: str) -> tuple[str, list[str]]: ...  # §5.4: kind, findings
 def assertion_units(module_text: str, qualname: str, support: Mapping[str, str]) -> list[Unit]: ...  # §5.5.2, Python
-def statement_multiset(module_text: str, qualname: str, support: Mapping[str, str]) -> collections.Counter[str]: ...
+def statement_sequence(module_text: str, qualname: str, support: Mapping[str, str]) -> tuple[str, ...]: ...
     # §5.5.2, Python: the canonical texts of the non-assertion statements of a test and the helpers only it reaches
 def deferral_findings(sha: str, subject: str, deferred: Sequence[Deferral], next_commit: tuple[str, str, str, str] | None) -> list[str]: ...
     # §5.4, pure: next_commit is (sha, subject, registry at its parent, registry at it), None when none follows
@@ -1423,6 +1429,9 @@ def plant_findings(entry_id: str, group: SplitGroup, units: Units, lost: Sequenc
                    is_test_file: Callable[[str], bool]) -> list[str]: ...  # §5.5.3, pure
 def run_plants(plants: Sequence[Plant], parent: str, sha: str, trees: mutate.Worktrees, scratch: str) -> list[PlantRun]: ...
 def run_findings(runs: Sequence[PlantRun]) -> list[str]: ...                   # §5.5.4, pure
+def failed_at(language: str, output: str) -> frozenset[tuple[str, int]]: ...   # §5.5.4, pure: the assertion lines a run failed at
+def comment_commit_findings(repo: str, base: str, head: str, astequal: str) -> tuple[list[str], list[str]]: ...  # §5.4's --comment-commits: (findings, skipped subjects)
+def dry_findings(rows: DryRows, results: Sequence[CommitResult]) -> list[str]: ...  # §9.1's --rows, pure
 def covered_findings(entry_id: str, before: tuple[frozenset, frozenset], after: tuple[frozenset, frozenset],
                      revs: tuple[str, str]) -> list[str]: ...                   # §5.6 Python, pure
 def comment_only_py(before: str, after: str) -> str: ...                       # §5.7
@@ -1444,14 +1453,14 @@ def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str
 
 ## 6. The new rows and checks
 
-*Each lands red first on its §8 cases. The two rows are registered at the combine (W3s), red first on the real tree, as decided (2026-11-20 decisions 5 and 6; D7, D8): lane TP lands their code, word list, plants and drivers in PR 1, each driver reading a literal `ROW_SPEC` equal to the registry entry below; W3s's **turn-on** commit (§5.4) adds the registry and law entries and switches each driver to `support.registry_row(ROW)` (deleting `ROW_SPEC`). A new driver falls inside the `proofs` row's glob, and a new test module inside a pytests row's: each moves that row's exact floor in the same commit (§6.6). Four of these tools were built before G1 ([early W1](decisions.md#owner-decisions-2026-12-04--s11c-13s-early-w1)) on the integration branch (PR #82): §6.1's tool changes, §6.2's row module and driver, §6.3 and §6.5; the sections below describe them as built at ad9cb727 (settlement 17) and the rest as designed. Anything G1 changes in them is applied test-first afterwards.*
+*Each lands red first on its §8 cases. The two rows are registered at the combine (W3s), red first on the real tree, as decided (2026-11-20 decisions 5 and 6; D7, D8): lane TP lands their code, word list, plants and drivers in PR 1, each driver reading a literal `ROW_SPEC` equal to the registry entry below; W3s's **turn-on** commit (§5.4) adds the registry and law entries and switches each driver to `support.registry_row(ROW)` (deleting `ROW_SPEC`). A new driver falls inside the `proofs` row's glob, and a new test module inside a pytests row's: each moves that row's exact floor in the same commit (§6.6). Four of these tools were built before G1 ([early W1](decisions.md#owner-decisions-2026-12-04--s11c-13s-early-w1)) on the integration branch (PR #82): §6.1's tool changes, §6.2's row module and driver, §6.3 and §6.5; the sections below describe them as built at b589e32b (settlement 17) and the rest as designed. Anything G1 changes in them is applied test-first afterwards.*
 
 ### 6.1 The `testnames` row (D7)
 
 **The tool** (`gate/runner/testnames.py`, a leaf, standard library only; built, as below):
-- **Scope** (built, 68d00567). `in_scope(path)` reads a `*_test.go`, or a base name matching one of `PY_SCOPE = ("test_*.py", "support.py", "support_*.py")` (`fnmatch.fnmatchcase`), with no `testdata` directory on its path (RQ-6 a). The golden `scope` rows of `gate/runner/testdata/testnames/golden.json` pin it: `gate/runner/tests/support.py`, `gate/x/tests/support_rows.py` and `gate/proofs/drivers/support.py` in; `gate/x/tests/testdata/support.py`, `gate/x/tests/supports.py` and `gate/runner/testnames.py` out. With no paths, `main` reads every tracked file in scope from the working directory's git index.
-- **Exit** (built, 7a70a825). `testnames.py [--report] [--json <out>] [<path>...]`: one line per hit, sorted (`<path>:<line>: <kind> <name>: <rule ids>`), then the count line `testnames: <f> files, <n> names; <h> hits in <k> files`; exit 1 when there is a hit, 0 when there is none. `--report` lists the same lines and keeps exit 0 with hits, its count line ending ` (report only)`: the survey's form. A file or word list it cannot read, a Python file that does not parse and a git failure exit 2, with `error: …` as the last line. `report(paths, rules, *, report_only=False) -> tuple[list[str], list[Hit]]` returns the lines (the count line last) and the hits. The module docstring says what the code does.
-- **The word list** (`gate/testnames.json`, schema 1 unchanged; built, 4a5c73e8), each new or widened rule red first on new rows of `gate/runner/testdata/testnames/golden.json`:
+- **Scope** (built, 1c8d21f1). `in_scope(path)` reads a `*_test.go`, or a base name matching one of `PY_SCOPE = ("test_*.py", "support.py", "support_*.py")` (`fnmatch.fnmatchcase`), with no `testdata` directory on its path (RQ-6 a). The golden `scope` rows of `gate/runner/testdata/testnames/golden.json` pin it: `gate/runner/tests/support.py`, `gate/x/tests/support_rows.py` and `gate/proofs/drivers/support.py` in; `gate/x/tests/testdata/support.py`, `gate/x/tests/supports.py` and `gate/runner/testnames.py` out. With no paths, `main` reads every tracked file in scope from the working directory's git index.
+- **Exit** (built, 36b014e4). `testnames.py [--report] [--json <out>] [<path>...]`: one line per hit, sorted (`<path>:<line>: <kind> <name>: <rule ids>`), then the count line `testnames: <f> files, <n> names; <h> hits in <k> files`; exit 1 when there is a hit, 0 when there is none. `--report` lists the same lines and keeps exit 0 with hits, its count line ending ` (report only)`: the survey's form. A file or word list it cannot read, a Python file that does not parse and a git failure exit 2, with `error: …` as the last line. `report(paths, rules, *, report_only=False) -> tuple[list[str], list[Hit]]` returns the lines (the count line last) and the hits. The module docstring says what the code does.
+- **The word list** (`gate/testnames.json`, schema 1 unchanged; built, 228a65ba), each new or widened rule red first on new rows of `gate/runner/testdata/testnames/golden.json`:
 
 | Rule id | Pattern (whole run of tokens) | Catches | Change |
 |---|---|---|---|
@@ -1463,19 +1472,7 @@ def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str
 
 **Measured on the sprint tree** (`testnames.py`'s own `names`, `tokens` and `match` over every tracked `*_test.go`, `test_*.py`, `support.py`, `support_*.py` outside `testdata`): 537 files, 10,385 names; today's list 427 hits in 106 files; the extended list **477 hits in 124 files** (+50: decision id 14, review id with a digit 23, `vsc` 8, review word alone 5), among them data-named constants (`F10`, `F09`, `R10`, `R09` in `gate/baseline/tests/test_regen.py`; `D0`, `D1`, `REVIEW` in `gate/runner/tests/test_parts.py`; `D1`, `D2`, `NOT_D2`, `ONLY_D2` in `test_rows_py.py`; `FIX` in `gate/coverage/tests/test_main.py` and `gate/proofs/drivers/test_cifresh_planted.py`; `fix` in `gate/runner/tests/support.py`). Each is a table row (answer 7) or, for a word the owner reads as plain English at G1, a narrowed pattern with its golden rows. The measurement stands for the built list (settlement 17). D7's T0 run repeats it on the branch before G1.
 
-**The wrapper** `gate/runner/rows/testnames.py` (being built):
-
-```python
-"""The testnames row: no test file, test module or support module is named for a sprint, review, lane, wave,
-decision or finding id. Each hit of gate/runner/testnames.py's word list over the row's files is a failure line;
-GATE_COVERED counts the files read."""
-def main(argv: list[str]) -> int:
-    row_dir = rows.start()
-    paths = [rows.show(p) for p in rows.read_list(argv[1])]
-    lines, hits = testnames.report(paths, testnames.load_rules(testnames.WORDS))   # a Fault or ValueError: one failure line, covered 0
-    rows.covered(len(paths))
-    return rows.finish(lines[:-1])                                                   # the hit lines, without the count line
-```
+**The wrapper** `gate/runner/rows/testnames.py` (built, ce247a11; its tests are `gate/runner/tests/test_rows_testnames.py`, §8.8b, a module of its own, `pytests-runner` 89 → 90). `main(argv)`: `rows.start()`; for each path of the list file `argv[1]`, sorted (`rows.show` each), opens it (`open(path, "rb")`): an `OSError` is the failure line `<path>: cannot be read: <strerror>`, placed first, and the path is not counted; the readable paths go to `testnames.report(readable, testnames.load_rules(testnames.WORDS))`; a `testnames.Fault`, `OSError` or `ValueError` there (a Python file that does not parse, a file not UTF-8, a refused word list) is one failure line, its message, with `rows.covered(0)`, since the tool stops at it; else `rows.covered(len(readable))` and `rows.finish([*unreadable, *lines[:-1]])` (the hits in the tool's order, the count line never one).
 
 **Registry entry** (turn-on):
 
@@ -1499,13 +1496,13 @@ def main(argv: list[str]) -> int:
  "expected_scope": ["git", ":(glob)**/*_test.go", ":(glob)**/test_*.py", ":(glob)**/support.py", ":(glob)**/support_*.py", ":(glob,exclude)**/testdata/**"]}
 ```
 
-**Plants** (being built; `gate/proofs/drivers/test_testnames_planted.py`, reading a literal `ROW_SPEC` equal to the registry entry until the turn-on, as §6.2's driver does; `TestNamesPlanted(support.DriverTest)`, world `copy_gate()`; each red case asserts `exit 1: <the hit line>` exactly): one per language and kind of D7 — file, test, class, method and **helper** in each language (ruling 21) — a green twin, and the T0 case; ten cases, §8.9.
+**Plants** (built, 722e4fb9, `proofs` 12 → 13; `gate/proofs/drivers/test_testnames_planted.py`, reading a literal `ROW_SPEC` equal to the registry entry until the turn-on, as §6.2's driver does; `TestNamesPlanted(support.DriverTest)`, world `copy_gate()`; each red case asserts `exit 1: <the hit line>` exactly): as built (QA2-15): a Go file, test and helper; a Python module, class, method, helper and a support module's class (ruling 21's helper in each language); a green twin; and the T0 case — ten cases, §8.9. A Go type and a Go method plant are not in it (later; listed in §8.13).
 
-**The word-list pin** (built, 4a5c73e8: a module of its own, `gate/runner/tests/test_testnames_pin.py`, class `WordList(support.GateTest)`; it moved `pytests-runner` 87 → 88). `PREFIXES = ("bk", "qa", "qb", "pq", "pa", "cv", "cvi", "cn", "q2", "pb")`; `NAMING_RULE_SAMPLES`, written by hand from the rule, never read from the list it checks: one sample per token of 2026-11-20 decision 5 (`s1_1c_7`, `S3_2b_1`; `breakit`, `fix_round`; `lane_a`, `wave2`; `qb3`, `bk2`; `<prefix>_world` for each of `PREFIXES`; `BkWorld`), plus one per extension (`TestRuleClock_D1_X`, `TestVSCF1X`, `test_pr3_case`, `test_f1_feeds`, `test_f1b_feeds`, `TestF3Holds`, `test_r2_holds`, `TestH1Holds`, `vscRule`, `Fix`); `MISSED_WITHOUT`, what a list without each prefix misses (its own `<prefix>_world`, and `BkWorld` too once `bk` is gone). `unmatched(rules) -> list[str]` returns the samples no rule matches, in the samples' order. `test_every_token_of_the_naming_rule_is_matched` asserts `unmatched` of the committed list is empty; `test_a_word_list_without_one_prefix_misses_its_sample` drops each prefix from the committed prefix rule in turn (a subtest per prefix) and expects exactly `MISSED_WITHOUT[prefix]`.
+**The word-list pin** (built, 228a65ba: a module of its own, `gate/runner/tests/test_testnames_pin.py`, class `WordList(support.GateTest)`; it moved `pytests-runner` 87 → 88). `PREFIXES = ("bk", "qa", "qb", "pq", "pa", "cv", "cvi", "cn", "q2", "pb")`; `NAMING_RULE_SAMPLES`, written by hand from the rule, never read from the list it checks: one sample per token of 2026-11-20 decision 5 (`s1_1c_7`, `S3_2b_1`; `breakit`, `fix_round`; `lane_a`, `wave2`; `qb3`, `bk2`; `<prefix>_world` for each of `PREFIXES`; `BkWorld`), plus one per extension (`TestRuleClock_D1_X`, `TestVSCF1X`, `test_pr3_case`, `test_f1_feeds`, `test_f1b_feeds`, `TestF3Holds`, `test_r2_holds`, `TestH1Holds`, `vscRule`, `Fix`); `MISSED_WITHOUT`, what a list without each prefix misses (its own `<prefix>_world`, and `BkWorld` too once `bk` is gone). `unmatched(rules) -> list[str]` returns the samples no rule matches, in the samples' order. `test_every_token_of_the_naming_rule_is_matched` asserts `unmatched` of the committed list is empty; `test_a_word_list_without_one_prefix_misses_its_sample` drops each prefix from the committed prefix rule in turn (a subtest per prefix) and expects exactly `MISSED_WITHOUT[prefix]`.
 
 ### 6.2 The cross-import row (D8)
 
-**The row's module** (built, 79e31da0: the tool and the wrapper are **one** module, `gate/runner/rows/testimports.py`; there is no `gate/runner/testimports.py`). It imports `gate.runner.rows` and the standard library only.
+**The row's module** (built, 210244f3: the tool and the wrapper are **one** module, `gate/runner/rows/testimports.py`; there is no `gate/runner/testimports.py`). It imports `gate.runner.rows` and the standard library only.
 
 ```python
 TEST_MODULE = re.compile(r"test_\w*")            # the last dotted part of a test module's name
@@ -1556,11 +1553,11 @@ def main(argv: list[str]) -> int: ...
 
 **Law instrument** (turn-on): `{"id": "testimports", "row": "testimports", "lands_in": "S1.1c-13", "code": ["gate/runner/rows/__init__.py", "gate/runner/rows/testimports.py", "gate/runner/workers.py", "gate/term.py"], "proofs": [{"path": "gate/proofs/drivers/test_testimports_planted.py", "cases": 7}], "tiers": ["T0", "T1", "T2", "T3", "T4"], "min_wants": 1, "expected_scope": <the row's>}`.
 
-**The driver** (built, 75fd5885; it moved `proofs` 11 → 12): `gate/proofs/drivers/test_testimports_planted.py`, `TestImportsPlanted(support.DriverTest)`, `ROW = "testimports"`; until the turn-on it reads a literal `ROW_SPEC` equal to the registry entry above (`self.world.run(registry=self.world.registry(ROW_SPEC))`); the turn-on commit swaps it for `support.registry_row(ROW)` (§5.4). The world: `gate/x/tests/` holding `__init__.py`, `support_x.py`, `test_y.py` and the plant `test_z.py` (`FILES = 4`). Seven cases (§8.10): the six red forms, one plant each, each red with the failure line exactly, and one green twin.
+**The driver** (built, 225d47ff; it moved `proofs` 11 → 12): `gate/proofs/drivers/test_testimports_planted.py`, `TestImportsPlanted(support.DriverTest)`, `ROW = "testimports"`; until the turn-on it reads a literal `ROW_SPEC` equal to the registry entry above (`self.world.run(registry=self.world.registry(ROW_SPEC))`); the turn-on commit swaps it for `support.registry_row(ROW)` (§5.4). The world: `gate/x/tests/` holding `__init__.py`, `support_x.py`, `test_y.py` and the plant `test_z.py` (`FILES = 4`). Seven cases (§8.10): the six red forms, one plant each, each red with the failure line exactly, and one green twin.
 
 ### 6.3 The fuzz seed check (D12)
 
-Built (1281b173; it moved `pytests-runner` 86 → 87). The functions live in `gate/runner/rows/gofuzz.py` (a `code` path of `fuzz-parser` and `fuzz-decoder`: the change shows in the LAW Δ; no new row or instrument); the check is **not part of the fuzz row**: a T2 test runs it over the tracked tree (`RealTree`, below). go reads a target's seeds only from `testdata/fuzz/<Target>/`, so every such directory must name a fuzz target go lists in its package; a target renamed without its directory would leave the seeds unread while the row stays green.
+Built (5cb3bbc3; it moved `pytests-runner` 86 → 87). The functions live in `gate/runner/rows/gofuzz.py` (a `code` path of `fuzz-parser` and `fuzz-decoder`: the change shows in the LAW Δ; no new row or instrument); the check is **not part of the fuzz row**: a T2 test runs it over the tracked tree (`RealTree`, below). go reads a target's seeds only from `testdata/fuzz/<Target>/`, so every such directory must name a fuzz target go lists in its package; a target renamed without its directory would leave the seeds unread while the row stays green.
 
 ```python
 SEED_DIR = re.compile(r"(?:(.+)/)?testdata/fuzz/([^/]+)/[^/]+")  # <package dir>/testdata/fuzz/<Target>/<seed file>
@@ -1603,7 +1600,7 @@ elif "tests" in path.split("/")[:-1] and not name.startswith("test_") and name n
     found.append(f"{path}: not a test module: a tests directory holds test_*.py, __init__.py, support.py and support_<topic>.py")
 ```
 
-`pytests.py` is a `code` path of the three pytests instruments (LAW Δ). Every test pinning the old message changes in the same commit. Built as written (ecc04872); its cases are §8.12's.
+`pytests.py` is a `code` path of the three pytests instruments (LAW Δ). Every test pinning the old message changes in the same commit. Built as written (ed079422); its cases are §8.12's.
 
 ### 6.6 The floors: every count moves in the commit that changes it (ruling 13, settlements 8 and 17)
 
@@ -1617,29 +1614,29 @@ elif "tests" in path.split("/")[:-1] and not name.startswith("test_") and name n
 
 **PR 1's new modules and drivers** (each moves its row by +1 in its own commit, registry row and law instrument both; the value written is the count at that commit, re-derived at the combine from the order the commits land in):
 
-| Commit (lane) | File added | Row and instrument | State at ad9cb727 |
+| Commit (lane) | File added | Row and instrument | State at b589e32b |
 |---|---|---|---|
-| TP (1281b173) | `gate/runner/tests/test_fuzz_seeds.py` | `pytests-runner` +1 | built, 86 → 87 |
-| TP (4a5c73e8) | `gate/runner/tests/test_testnames_pin.py` | `pytests-runner` +1 | built, 87 → 88 |
-| TP (79e31da0) | `gate/runner/tests/test_testimports.py` | `pytests-runner` +1 | built, 88 → 89 |
-| TP (75fd5885) | `gate/proofs/drivers/test_testimports_planted.py` | `proofs` +1 | built, 11 → 12 |
-| TP | `gate/proofs/drivers/test_testnames_planted.py` | `proofs` +1 | being built |
-| TP | `gate/bench/tests/test_testledger.py` | `pytests-bench` +1 | to build |
+| TP (5cb3bbc3) | `gate/runner/tests/test_fuzz_seeds.py` | `pytests-runner` +1 | built, 86 → 87 |
+| TP (228a65ba) | `gate/runner/tests/test_testnames_pin.py` | `pytests-runner` +1 | built, 87 → 88 |
+| TP (210244f3) | `gate/runner/tests/test_testimports.py` | `pytests-runner` +1 | built, 88 → 89 |
+| TP (225d47ff) | `gate/proofs/drivers/test_testimports_planted.py` | `proofs` +1 | built, 11 → 12 |
+| TP (ce247a11) | `gate/runner/tests/test_rows_testnames.py` | `pytests-runner` +1 | built, 89 → 90 |
+| TP (722e4fb9) | `gate/proofs/drivers/test_testnames_planted.py` | `proofs` +1 | built, 12 → 13 |
+| X1 (b2b19a27) | `gate/proofs/drivers/test_racestress_conformance_planted.py` | `proofs` +1 | built, 13 → 14 |
+| X2 (296d4e84) | `gate/proofs/drivers/test_racestress_validate_planted.py`, `…_event_planted.py`, `…_plan_planted.py` | `proofs` +3 | built, 14 → 17 |
 | TP | `gate/bench/tests/test_rename_map.py` | `pytests-bench` +1 | to build |
+| TL | `gate/bench/tests/test_testledger.py` | `pytests-bench` +1 | to build |
 | TR | `gate/bench/tests/test_rename_paths.py` | `pytests-bench` +1 | to build |
 | TR | `gate/bench/tests/test_rename_pymoves.py` | `pytests-bench` +1 | to build |
 | TR | `gate/bench/tests/test_rename_pybodies.py` | `pytests-bench` +1 | to build |
-| X1 (§7.6) | `gate/proofs/drivers/test_racestress_conformance_planted.py` | `proofs` +1 | to build |
-| X2 (§7.6) | `gate/proofs/drivers/test_racestress_validate_planted.py`, `…_event_planted.py`, `…_plan_planted.py` | `proofs` +3 | to build |
 | §7.6b (W2s) | `gate/proofs/drivers/test_racestress_scenario_planted.py` | `proofs` +1 | to build |
 
-The naming row's wrapper tests go where its brief puts them: into `gate/runner/tests/test_testnames.py` (no floor moves) or a new module (`pytests-runner` +1 in its commit); the rule above decides the value either way.
 
-**The end floors, re-derived** (settlement 17). The owner's end floors of answer 7 (`pytests` 38, `pytests-runner` 78, `pytests-bench` 31) were counted on the tree before PR 1's modules existed. The end floor of each row is its scope's count on the **planned end tree**: the sprint base, plus PR 1's new modules and drivers above, plus every add, merge, move and removal the table plans. With the table's planned changes as answer 7 counted them, PR 1 adds `pytests-runner` +3 (built) and `pytests-bench` +5 to those numbers: `pytests` 38, `pytests-runner` 81 (82 if the wrapper's tests take a module), `pytests-bench` 36 (inferred: the table's later moves of these new modules, if any, move them again). The coordinator derives the final values from the sidecar when the table is final, records them in the record, and tells the owner, since they replace recorded numbers (open point H-B2).
+**The end floors, re-derived** (settlement 17). The owner's end floors of answer 7 (`pytests` 38, `pytests-runner` 78, `pytests-bench` 31) were counted on the tree before PR 1's modules existed. The end floor of each row is its scope's count on the **planned end tree**: the sprint base, plus PR 1's new modules and drivers above, plus every add, merge, move and removal the table plans. With the table's planned changes as answer 7 counted them, PR 1 adds `pytests-runner` +4 (built: the fuzz seeds, the pin, the cross-import tests and the wrapper's tests) and `pytests-bench` +5 to those numbers: `pytests` 38, `pytests-runner` 82, `pytests-bench` 36 (inferred: the table's later moves of these new modules, if any, move them again). The coordinator derives the final values from the sidecar when the table is final, records them in the record, and tells the owner, since they replace recorded numbers (open point H-B2).
 
 `gate/tests/` (lane P2's three moves) needs `gate/tests/__init__.py` in the commit that creates it (`pytests.py:94`'s `missing_init`); §3.1's rename row accounts for it.
 
-### 6.7 Lanes TP and TR (ruling 14), sizes and order
+### 6.7 Lanes TP, TL and TR (ruling 14, the owner's split), sizes and order
 
 | Lane | Owns (W1) | Order | Size (inferred) |
 |---|---|---|---|
@@ -1651,7 +1648,7 @@ Every lane is at most ≈ 5.5 SP, within the 8-day cap at the pace of §2.12 (gr
 
 ## 7. The scenario package, and the coordinator's commits
 
-*D6, answers 3–5 and 12 of the plan check as [the design note's answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-note) changes them (one nightly race row per package; `race-stress-root` and the one-package pin unchanged; the scenario package's row lands in the first commit after a test moves into it), [the W0 table's answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table) (`conformance/` gets the root's checks), [the comments PR's answer 4](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews) (`internal/validate`, `internal/event` and `internal/plan` get a goleak `TestMain` and a nightly row each, X2) and [the W3 floors answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1) (X1, X2 and lane TS start before G1). Read against `tools/archcheck/main.go`, `gate/runner/rows/race.py`, `gate/runner/docsync.py`, `gate/coverage/main.py`, `gate/registry.json`, `gate/law.json`, `gate/runner/tests/test_rows_go.py` and `test_rows_py.py` at 54b3e43a.*
+*D6, answers 3–5 and 12 of the plan check as [the design note's answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-note) changes them (one nightly race row per package; `race-stress-root` and the one-package pin unchanged; the scenario package's row lands in the first commit after a test moves into it), [the W0 table's answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table) (`conformance/` gets the root's checks), [the comments PR's answer 4](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews) (`internal/validate`, `internal/event` and `internal/plan` get a goleak `TestMain` and a nightly row each, X2) and [the W3 floors answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1) (X1, X2 and lane TS start before G1). Read against `tools/archcheck/main.go`, `gate/runner/rows/race.py`, `gate/runner/docsync.py`, `gate/coverage/main.py`, `gate/registry.json`, `gate/law.json`, `gate/runner/tests/test_rows_go.py` and `test_rows_py.py` at b589e32b.*
 
 ### 7.1 The package
 
@@ -1714,9 +1711,9 @@ The `note` string gains one sentence (data, read by people): `conformance/scenar
 | `race-stress-plan` | W1, X2 (§7.6) | `--repeat=20 --timeout=<Mp>m ./internal/plan` | `["go", "./internal/plan"]` | `Mp × 60 + 60 + 120` |
 | `race-stress-scenario` | W2s, §7.6b, the commit right after the first move into the package | `--repeat=20 --timeout=<Ms>m ./conformance/scenario` | `["go", "./conformance/scenario"]` | `Ms × 60 + 60 + 120` |
 
-Each new row's other fields copy `race-stress-root`'s (`job` its own id, `tiers` `["nightly"]`, `blocking` true, `needs` `[]`, `scope` `["prod", "test"]`, `min_wants` 0, `exclusive` false), with `lands_in` `"S1.1c-13"`; they go right after `race-stress-root` in the file, in the order `race-stress-conformance`, `race-stress-validate`, `race-stress-event`, `race-stress-plan`, `race-stress-scenario`. `race-event` (T4, plain `race.py ./internal/event`) stays as it is. `timeout_s` follows the pin's arithmetic for one package (`test_rows_go.py:268`, `assertStressRowFits`: the go timeout plus cmd/go's kill margin plus the build-and-report headroom). **The go timeout is `--timeout=5m` and `timeout_s` 480 (`race-stress-root`'s), unless the measurement below needs more.** Mc, Mv, Me, Mp and Ms are measured: the coordinator runs `go test -race -count=20 ./conformance` (W1, X1), the same over `./internal/validate`, `./internal/event` and `./internal/plan` (W1, X2) and `go test -race -count=20 ./conformance/scenario` (at §7.6b's commit, the moved tests in it) with the pinned toolchain, records each wall in the sprint record, and sets M to the whole minutes of 3 × that wall rounded up, at least 5 (`test_rows_go.py:40-42`, `RaceStressBudget`: each go timeout at least 3 × the row's `SLOWEST_CI_S` entry); the first nightly on the branch replaces the local wall with CI's in `SLOWEST_CI_S`.
+Each new row's other fields copy `race-stress-root`'s (`job` its own id, `tiers` `["nightly"]`, `blocking` true, `needs` `[]`, `scope` `["prod", "test"]`, `min_wants` 0, `exclusive` false), with `lands_in` `"S1.1c-13"`; they go right after `race-stress-root` in the file, in the order `race-stress-conformance`, `race-stress-validate`, `race-stress-event`, `race-stress-plan`, `race-stress-scenario`. `race-event` (T4, plain `race.py ./internal/event`) stays as it is. `timeout_s` follows the pin's arithmetic for one package (`test_rows_go.py:268`, `assertStressRowFits`: the go timeout plus cmd/go's kill margin plus the build-and-report headroom). **The go timeout is `--timeout=5m` and `timeout_s` 480 (`race-stress-root`'s), unless the measurement below needs more.** Mc, Mv, Me, Mp and Ms are measured: the coordinator runs `go test -race -count=20 ./conformance` (W1, X1), the same over `./internal/validate`, `./internal/event` and `./internal/plan` (W1, X2) and `go test -race -count=20 ./conformance/scenario` (at §7.6b's commit, the moved tests in it) with the pinned toolchain, records each wall in the sprint record, and sets M to the whole minutes of 3 × that wall rounded up, at least 5 (`test_rows_go.py:40-42`, `RaceStressBudget`: each go timeout at least 3 × the row's `SLOWEST_CI_S` entry); the first nightly on the branch replaces the local wall with CI's in `SLOWEST_CI_S`. **Measured** (DV-19): X1 and X2 wrote provisional walls (one local `go test -race -count=1` wall × 20; X2's message: validate 89 s, event 776 s, plan 42 s; event's go timeout 39m, `timeout_s` 2520). The first nightly on the branch, run 47351544949, measured the 20-run walls: `race-stress-conformance` 16.9 s, `race-stress-validate` 60.8 s, `race-stress-event` 981.9 s, `race-stress-plan` 25.3 s. So `race-stress-event` needs `--timeout=50m` and `timeout_s` 3180 (3 × 981.9 s = 49.1 min, rounded up; 50 × 60 + 60 + 120); the other three keep `--timeout=5m` and 480. The coordinator's stress-wall commit (§5.4, §7.6) writes these walls into `SLOWEST_CI_S` and event's timeout into `gate/registry.json`, `gate/law.json` (its `expected_scope` is unchanged; only the row's command and `timeout_s` move) and the regenerated `.github/workflows/nightly.yml`, and the record holds the run id and walls.
 
-**The pin stays.** `assertStressRowFits` (`test_rows_go.py:268-287`) keeps every `--repeat` row to one package. `gate/runner/tests/test_rows_go.py` gains, per new row, in its commit: a `SLOWEST_CI_S` entry (`"race-stress-conformance": <wall>`, `"race-stress-validate"`, `"race-stress-event"`, `"race-stress-plan"`, `"race-stress-scenario": <wall>`); the row's id in the id list at `:463-464`, in registry order; and one test beside `test_race_stress_root_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s` (`:298`):
+**The pin stays.** `assertStressRowFits` (`test_rows_go.py:272-291`) keeps every `--repeat` row to one package. `gate/runner/tests/test_rows_go.py` gains, per new row, in its commit: a `SLOWEST_CI_S` entry (`"race-stress-conformance": <wall>`, `"race-stress-validate"`, `"race-stress-event"`, `"race-stress-plan"`, `"race-stress-scenario": <wall>`); the row's id in the id list at `:463-464`, in registry order; and one test beside `test_race_stress_root_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s` (`:298`):
 
 ```python
     def test_race_stress_conformance_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
@@ -1753,7 +1750,7 @@ Each driver is written red first: run against a registry whose row is absent (`s
 | `test_racestress_validate_planted.py`, `…_event_planted.py`, `…_plan_planted.py` | X2, §7.6 (W1) | +3 |
 | `test_racestress_scenario_planted.py` | §7.6b (W2s) | +1 |
 
-**The floors are derived, never written as fixed numbers** (§6.6): the value each commit writes is the number of drivers the row's scope lists in that commit's tree (`listed_files`, `test_rows_py.py`), which depends on where TP's two drivers (`proofs` +1 each, §6.6: the testimports driver landed at 11 → 12, the testnames driver is being built) land in the commit order; the coordinator writes the count at the commit and re-derives it at the combine. These are coordinator commits with no map, so the floor moves as a direct edit of both files, and the commit's T2 run (the exact-floor tests) proves it. Each race-stress driver adds 20 race runs of one small package to `proofs`' wall; if the measured wall would take `proofs` past its `timeout_s` of 600 s (the proofs rows' budget test), the coordinator moves the driver to a `proofs-N` row instead (that row's pathspec and +1, `proofs`' exclusion, its floor unchanged) and records why.
+**The floors are derived, never written as fixed numbers** (§6.6): the value each commit writes is the number of drivers the row's scope lists in that commit's tree (`listed_files`, `test_rows_py.py`), which depends on where TP's two drivers (`proofs` +1 each, §6.6: built at 11 → 12 and 12 → 13) land in the commit order; the coordinator writes the count at the commit and re-derives it at the combine. These are coordinator commits with no map, so the floor moves as a direct edit of both files, and the commit's T2 run (the exact-floor tests) proves it. Each race-stress driver adds 20 race runs of one small package to `proofs`' wall; if the measured wall would take `proofs` past its `timeout_s` of 600 s (the proofs rows' budget test), the coordinator moves the driver to a `proofs-N` row instead (that row's pathspec and +1, `proofs`' exclusion, its floor unchanged) and records why.
 
 **The workflow:** `.github/workflows/nightly.yml` (and any workflow the generator writes for the proofs rows) is regenerated with `make ci-workflow` (`gate/ci/generate.py`) in the same commit; the `ci-fresh` row fails a tracked file that differs. Each new job's cap follows the generator's rule (`generate.py:278-279`).
 
@@ -1771,47 +1768,46 @@ Each driver is written red first: run against a registry whose row is absent (`s
 - **X2's annotations**: the §3 lines of `internal/validate/`, `internal/event/` and `internal/plan/` keep their text with `*(annotated <the commit's date>: a goleak TestMain, and the nightly race-stress-<pkg> runs it ×20)*` appended.
 - **ADR-0001** (`docs/architecture/adr/ADR-0001-module-and-package-layout.md`): a dated annotation naming the scenario package, its import rule and why (a scenario's assertions span the public API, D3), the old text kept.
 
-### 7.6 The coordinator's first W1 commits (`X1`, `X2`), file by file
+### 7.6 The coordinator's first W1 commits (`X1`, `X2`), as committed, and `X3`
 
-Two commits with no map (they rename nothing), X1 then X2 (settlement 16); both may land before G1 ([W3 floors answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1)), anything G1 changes applied test-first afterwards. **X1**: one commit. T2 runs locally on the pinned toolchain before the push; T4, the proofs rows and the nightly run in CI on the branch. **Its path set** (the ledger reads it as a row-registration commit, §5.4):
+X1 (b2b19a27) and X2 (296d4e84) are committed on the integration branch (settlement 16), each with no map; T2 ran locally before each, T4, the proofs rows and the nightly in CI. The tables below are their path sets as built (`git show --stat`).
+
+**X1, b2b19a27** (`proofs` 13 → 14):
 
 | # | File | Change |
 |---|---|---|
 | 1 | `conformance/scenario/doc.go` | new (§7.1) |
-| 2 | `conformance/scenario/main_test.go` | new (§7.1) |
-| 3 | `conformance/main_test.go` | new (§7.1); `go test -count=1 ./conformance` green first |
-| 4 | `tools/importcheck/rules.json` | `imports["conformance/scenario"]`; `test_external["conformance/scenario"]` and `test_external["conformance"]`; the note's sentence (§7.2) |
-| 5 | `gate/registry.json` | `race`: `./conformance/scenario` in `command` and `expected_scope`; `race-stress-conformance` new; `proofs`' `min_wants` +1, the count of drivers its scope lists at this commit (§7.3) |
-| 6 | `gate/law.json` | the same three changes on the instruments `race`, `race-stress-conformance` (new), `proofs` |
+| 2 | `conformance/scenario/main_test.go` | new, a goleak `TestMain` |
+| 3 | `conformance/main_test.go` | new, a goleak `TestMain` |
+| 4 | `tools/importcheck/rules.json` | `imports["conformance/scenario"]`; `test_external["conformance/scenario"]` and `test_external["conformance"]`; the note's sentence ("conformance/scenario holds the end-to-end scenarios and imports public packages only, as conformance does; the tests of both may import goleak.") |
+| 5 | `gate/registry.json` | `race`: `./conformance/scenario` in `command` and `expected_scope`; `race-stress-conformance` new (`--repeat=20 --timeout=5m ./conformance`, `timeout_s` 480); `proofs`' `min_wants` 13 → 14 |
+| 6 | `gate/law.json` | the same on the instruments `race`, `race-stress-conformance` (new), `proofs` |
 | 7 | `gate/proofs/drivers/test_racestress_conformance_planted.py` | new (§7.3) |
-| 8 | `gate/runner/tests/test_rows_go.py` | `SLOWEST_CI_S["race-stress-conformance"]`, the id list, `test_race_stress_conformance_…` (§7.3) |
-| 9 | `.github/workflows/nightly.yml` | regenerated, `make ci-workflow` |
-| 10 | `docs/architecture/ARCHITECTURE.md` | §3's new line and the annotation (§7.5) |
+| 8 | `gate/runner/tests/test_rows_go.py` | `SLOWEST_CI_S["race-stress-conformance"]` (5.7, provisional), the id list, `test_race_stress_conformance_…` |
+| 9 | `.github/workflows/nightly.yml` | regenerated |
+| 10 | `docs/architecture/ARCHITECTURE.md` | §3's `conformance/scenario/` line and the `conformance/` annotation (`ARCHITECTURE.md:128-129`) |
 | 11 | `docs/architecture/adr/ADR-0001-module-and-package-layout.md` | the annotation (§7.5) |
-| 12 | `docs/sprints/s1-1c-13-record.md` | `race-stress-conformance`'s measured wall and Mc |
 
-No `race-stress-scenario`, no change to `race-stress-root`, `test_racestress_root_planted.py` or the one-package pin.
-
-**X2** (settlement 16; [comments PR answer 4](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews)), right after X1, one commit with no map, T2 locally before the push as X1. It lets the three playback tests the level rule moves into `internal/validate`, `internal/event` and `internal/plan` keep their leak and 20-run race checks; it lands before any move into those packages (§7.6c). Before the commit, `go test -count=1 ./internal/<pkg>` must exit 0 with each new `TestMain`; a goroutine goleak finds is a correctness finding that stops the line (ground rule 11). **Its path set:**
+**X2, 296d4e84** (`proofs` 14 → 17):
 
 | # | File | Change |
 |---|---|---|
-| 1 | `internal/validate/main_test.go` | new: `package validate_test`, `import ("testing"; "go.uber.org/goleak")`, `// TestMain fails the package's tests when a goroutine outlives them.` above `func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }` (none of the three packages has a `TestMain` today) |
-| 2 | `internal/event/main_test.go` | new, the same with `package event_test` |
-| 3 | `internal/plan/main_test.go` | new, the same with `package plan_test` |
-| 4 | `tools/importcheck/rules.json` | `test_external["internal/validate"]`, `test_external["internal/event"]`, `test_external["internal/plan"]`, each `["go.uber.org/goleak"]`; the note's sentence (§7.2) |
-| 5 | `gate/registry.json` | `race-stress-validate`, `race-stress-event`, `race-stress-plan` new (§7.3); `proofs`' `min_wants` +3, the count of drivers its scope lists at this commit; `race-event` (T4, `race.py ./internal/event`) unchanged |
-| 6 | `gate/law.json` | the same on the three new instruments and `proofs` |
-| 7 | `gate/proofs/drivers/test_racestress_validate_planted.py`, `test_racestress_event_planted.py`, `test_racestress_plan_planted.py` | new (§7.3) |
-| 8 | `gate/runner/tests/test_rows_go.py` | `SLOWEST_CI_S["race-stress-validate"]`, `["race-stress-event"]`, `["race-stress-plan"]`; the id list; `test_race_stress_validate_…`, `test_race_stress_event_…`, `test_race_stress_plan_…` (§7.3) |
-| 9 | `.github/workflows/nightly.yml` | regenerated, `make ci-workflow` |
-| 10 | `docs/architecture/ARCHITECTURE.md` | the three packages' §3 lines annotated (§7.5) |
-| 11 | `docs/sprints/s1-1c-13-record.md` | each new row's measured wall and M |
+| 1 | `internal/validate/main_test.go` | new: `package validate_test`, a goleak `TestMain` |
+| 2 | `internal/event/main_test.go` | new, the same in `package event_test` |
+| 3 | `internal/plan/main_test.go` | new, the same in `package plan_test` |
+| 4 | `tools/importcheck/rules.json` | `test_external["internal/validate"]`, `["internal/event"]`, `["internal/plan"]`, each `["go.uber.org/goleak"]` |
+| 5 | `tools/archcheck/archcheck_test.go` | `TestImports`' goleak case widened: the tests of `internal/runtime`, `playback`, `validate`, `event` and `plan` may import goleak, their production code may not, and `internal/parser`'s tests may not |
+| 6 | `gate/registry.json` | `race-stress-validate` (5m, 480), `race-stress-event` (39m, 2520), `race-stress-plan` (5m, 480) new; `proofs`' `min_wants` 14 → 17; `race-event` unchanged |
+| 7 | `gate/law.json` | the same on the three new instruments and `proofs` |
+| 8 | `gate/proofs/drivers/test_racestress_validate_planted.py`, `…_event_planted.py`, `…_plan_planted.py` | new (§7.3) |
+| 9 | `gate/runner/tests/test_rows_go.py` | `SLOWEST_CI_S` for the three (89, 776, 42: provisional, one local run × 20); the id list; three `assertStressFits` tests |
+| 10 | `.github/workflows/nightly.yml` | regenerated |
 
+**X3, the coordinator's follow-up** (a **law** commit, §5.4; it lands before PR 1 goes to the owner): `docs/architecture/ARCHITECTURE.md` (the §3 lines of `internal/validate/`, `internal/event/` and `internal/plan/`, `ARCHITECTURE.md:113-117`, annotated as §7.5 says), `tools/importcheck/rules.json` (the note's sentence: the tests of `internal/validate`, `internal/event` and `internal/plan` may import goleak), and `docs/sprints/s1-1c-13-record.md` (X1's and X2's provisional walls and the measured ones of §7.3). **The stress-wall commit** (§5.4's kind) then writes run 47351544949's walls and `race-stress-event`'s `--timeout=50m`, `timeout_s` 3180 (§7.3) into `gate/registry.json`, `gate/law.json`, `gate/runner/tests/test_rows_go.py` and `.github/workflows/nightly.yml`. Through W1 the ledger walks map commits only, so neither is classified in PR 1's range; each fits its kind if a later range holds it.
 
 ### 7.6b The coordinator's W2s commit: `race-stress-scenario`
 
-Right after G1's first commit that moves a test into `conformance/scenario` (its K5 proof prints the `race-repeat … deferred` line of §2.4.8), and before any other commit of the branch. **Its path set:**
+Right after the first commit that moves a test into `conformance/scenario` — a K5 commit, which the Go commit plan puts in W2s (inferred from the review; the plan is W0's) — whose K5 proof prints the `race-repeat … deferred` line of §2.4.8, and before any other commit of the branch (QA2-20). **Its path set:**
 
 | # | File | Change |
 |---|---|---|
@@ -1848,7 +1844,7 @@ TS owns `tools/archcheck/scenariorule_test.go` (new), red first (§8 I):
 
 TS edits `rules.json` only if the pinning test shows the coordinator's entry wrong; the file has one owner per wave (the coordinator's X1 lands before TS's test). Size: 1 SP.
 
-### 7.8 What moves into it (lane G1, then W2s)
+### 7.8 What moves into it (the K5 commits, W2s)
 
 `snapshot_test.go` whole, and the scenario parts of `breakit_s3_3_1_test.go`, `expect_s3_3_2_test.go`, `fixround_s3_3_2_test.go` and `recording_test.go` that the table classes as scenarios (D3; answers 4 and 5 keep the replay tests and `imApp`'s five tests where they are). Each lands after §7.6's commit and is a K5 commit (§2.4) with the root helpers it reaches as `copies`; a test whose split is a body change is a `changed` commit first (§2.6), then the move. The first of them is followed at once by §7.6b. The worked case is §2.4.10's.
 
@@ -1863,7 +1859,7 @@ TS edits `rules.json` only if the pinning test shows the coordinator's entry wro
 | TR | §6.7: the Python proof (§3) | ≈ 4 SP |
 | TS | §7.7 (built, fd1597cd) | 1 SP |
 
-TG-a, TR and TL start after TP's fixture commit (TR and TL's plant steps after TP's loader); TG-b after TG-a's dispatch and harness steps. No lane edits `gate/registry.json` or `gate/law.json` (settlement 8). Up to six agents at once: the S1.1 allowance holds for every S1.1c row (`decisions.md`, "Up to six agents at once for every S1.1 job", and its 2026-11-27 annotation).
+TG-a, TR and TL start after TP's fixture commit (TR and TL's plant steps after TP's loader); TG-b after TG-a's dispatch and harness steps. No lane edits `gate/registry.json` or `gate/law.json` (settlement 8). Up to 15 agents at once (the owner's latest limit, recorded in `decisions.md`); one owner per file throughout.
 
 ## 8. Every case as a named test, in the order to write them
 
@@ -1878,7 +1874,7 @@ TG-a, TR and TL start after TP's fixture commit (TR and TL's plant steps after T
 func moveSides(t *testing.T, before, after map[string]string) (side, side, *token.FileSet)
 ```
 
-**Order:** A (the loader) → K (dispatch) → B (K3, run patterns, literal tests) → C (K5) → D (merges) → E (removals, covered) → F (body changes, assertions) → G (re-anchor) → H (comment-only, directive lists) → I (the scenario rule, lane TS) → J (the self-running test, lane G2). A–H are lane TG's (A's fixtures TP's, §1.4); TG's break-it runs on A–H's combined build.
+**Order:** A (the loader) → K (dispatch) → B (K3, run patterns, literal tests) → C (K5) → D (merges) → E (removals, covered) → F (body changes, assertions) → G (re-anchor) → H (comment-only, directive lists) → I (the scenario rule, lane TS) → J (the self-running test, lane G2). A, K (but K3, K4, K9), B, C, G and H are lane TG-a's, D, E, F and K3, K4, K9 lane TG-b's (A's fixtures TP's, §1.4; §2.12); the TG break-it runs on A–H's combined build.
 
 ### A. The map, version 2 (`tools/astequal/rmap_test.go`; Python twins in §8.0 read the same fixtures)
 
@@ -1893,7 +1889,7 @@ func moveSides(t *testing.T, before, after map[string]string) (side, side, *toke
 | A7 | `TestPyModuleFormIsTellable` | no `isPyModule` | `gate.runner.tests.test_x` → true; `.`, `conformance`, `conformance/scenario`, `gate/proofs`, `a.`, `.a` → false |
 | A8 | `TestCommittedSchemaOneMapsStillLoad` (existing `TestRenameMapCommittedMapsLoad`, `rmap_test.go:205`, unchanged) | — (green throughout: the guard against the `checked` narrowing reaching schema 1) | all 79 load |
 | A9 | `TestHistoryPathspecsEqualPythons` | no `historyPathspecs` | Go's list equals the literal list of §5.9, the list `rename_map.HISTORY` holds (read from `gate/bench/rename_map.py` by a small AST read of the tuple) |
-| A10 | `TestSchemaOneVerdictsUnchanged` (`replay_test.go`) | no dispatcher | for each `valid/` fixture with `"schema": 1` and a fixture side pair, the verdict through `compareRevisionSides`'s branch equals `compareRenamedSides`'s, line for line |
+| A10 | `TestSchemaOneVerdictsUnchanged` (`replay_test.go`) | no dispatcher | for each `valid/` fixture with `"schema": 1` and a fixture side pair, the verdict through `compareRevisionSides`'s branch equals `compareRenamedSides`'s, line for line; the case count pinned (`schemaOneReplayCases`, at least 1), so an empty set is red |
 
 ### K. Dispatch (`kinds_test.go`)
 
@@ -1962,7 +1958,7 @@ func moveSides(t *testing.T, before, after map[string]string) (side, side, *toke
 | C22 | `TestMoveUsingATestDeclarationNeitherMovedNorCopiedIsRefused` | — | → 2 |
 | C23 | `TestMoveOfATypeWithoutItsMethodIsRefused` | — | → 2 |
 | C24 | `TestCopyWithNoUseLeftIsRefused` | — | → 2 |
-| C25 | `TestCopyMadeByAnEarlierMoveIsProvenAgain` | — | equal → 0; differs → 1 |
+| C25 | `TestCopyMadeByAnEarlierMoveIsProvenAgain` · `TestCopyChangingAnExistingToIsRefused` (DV-4) | — | an existing `to` equal before and after, and equal to `from` → 0; the commit changes the existing `to` → 1, `moves[0]: copies[0]: <to> changes in a move commit; a body change first` |
 | C26 | `TestMoveOfASelfRunningTestKeepsItsPattern` | — | → 0 |
 | C27 | `TestHarnessKeysArePackageRelative` | — | the root's and the scenario package's goleak `TestMain`s print one text → 0 |
 | C28 | `TestMoveBetweenTwoPackagesEachWithItsOwnRepeatRowIsEqual` (DQ-1) | — | `race-stress-a` (`./a`), `race-stress-b` (`./b`), each `--repeat=20 --timeout=5m`; a test moved a → b → 0 |
@@ -1973,11 +1969,26 @@ func moveSides(t *testing.T, before, after map[string]string) (side, side, *toke
 | C31 | `TestMoveOfATestReadingAFlagTheDestinationLacksIsRefused` | — | the moved test reads `*update`, the flag var neither moved nor copied → 2 (κ: `uses … a test declaration of a that is neither moved nor copied`); copied with another default → 1, `flag update` |
 | C32 | `TestMoveOutOfTheHygieneRowsScopeListsTheRows` (DQ-15) | — | a test moved into `bench/x` → 1, `file testhygiene: before [testhygiene]; after []` |
 | C33 | `TestPackagePatternsAreExpandedNotMatchedAsText` | — | a row naming `./...` does not hold a `testdata/` or `_x/` directory; a fake `go list` returns the expansion |
-| C34 | `TestFirstMoveIntoANewTestPackageDefersItsRepeatRow` | answer 1 | `to` with no test before and no `--repeat` row → 0 with `race-repeat … deferred`; `to` holding a test before → 1 |
+| C34 | `TestFirstMoveIntoANewTestPackageDefersItsRepeatRow` | answer 1 | `to` with no test but a goleak `TestMain` before (DV-6) and no `--repeat` row → 0 with `race-repeat … deferred`, the line equal to `testdata/lines/deferred.txt`; `to` holding a test before → 1 |
 | C35 | `TestMoveOutOfCoverageScopePrintsIt` | — | a root test moved to `conformance/scenario` → 0 with the `coverage: coverage-inclusion …` line |
 | C36 | `TestMoveKeepingADirectiveListIsEqual` / `TestMoveAddingANolintDiffers` | — | an unmoved file gains `//nolint:x` → 1, `directive comments differ` |
 | C37 | `TestBareWordEqualToADirectoryIsNotAPath` | the spike | a root test using `"io"` moved to `conformance/scenario` → 0; `"io/x.txt"` (a tracked path) unchanged → 1 |
 | C38 | `TestPlaybackMoveIgnoresTheFlagsItDoesNotRead` | the spike | playback's two flags, a moved test reading neither → 0 |
+| C39 | `TestMoveOfTestMainIsRefused` (DV-5) | — | `cep_test.TestMain` in `decls` → 2, `moves[0]: decls[0]: TestMain is harness; a move does not move it`; an `init` likewise |
+| C40 | `TestMoveOutOfTheCpuRowsPackagesListsTheRows` · `TestMoveKeepingTheCpuRowIsEqual` (QA2-5) | — | a test moved from `internal/x` (a `cpu.py ./internal/...` row) to `.` → 1, `cpu`; to `internal/y` → 0 |
+| C41 | `TestCopyUnderABuildConstraintDiffers` (QA2-5) | — | a copy placed in a `//go:build !race` file whose source has none → 1, `harness <path>: build: …` |
+| C42 | `TestGoScopeRowWithAnUnknownProgramIsRefused` (QA2-5) | — | a `go`-scope row running `gate/runner/rows/other.py` over `./a` → 2, `rows: <id> runs gate/runner/rows/other.py, which K5 does not know; add it to the item table` |
+| C43 | `TestMoveOfAnAbsentDeclarationIsRefused` | — | → 2, `has no object` |
+| C44 | `TestMoveOfAProductionDeclarationIsRefused` | — | → 2, `is declared in <file>, not a test file` |
+| C45 | `TestMoveOfOneNameOfASharedSpecIsRefused` · `TestMoveOfEveryNameOfASharedSpecIsEqual` | — | → 2, `shares its declaration … move both` · 0 |
+| C46 | `TestMoveDeclaredInBothDestinationPackagesIsRefused` | — | → 2 |
+| C47 | `TestCopyNotDeclaredAfterDiffers` | — | → 1, `copies[0]: <to> is not declared after the move` |
+| C48 | `TestMoveOntoANameTheDestinationDeclaresIsRefused` | — | → 2, `is already declared at …` |
+| C49 | `TestQualifierNamingTwoPackagesIsRefused` | — | → 2, `names 2 packages` |
+| C50 | `TestMoveRegisteringAFlagTwiceIsRefused` | — | → 2, `flag update is registered twice after the move` |
+| C51 | `TestMoveChangingABuildConstraintDiffers` | — | → 1, `build` |
+| C52 | `TestMoveOfALawNamedTestMovesItsInstrument` · `…LeavingItsInstrumentDiffers` · `TestMoveOfAGotestRowsTestMovesTheRow` · `…LeavingTheRowDiffers` | — | 0 · 1 · 0 · 1 (`law`, `gotest` items) |
+| C53 | `TestMoveFromAnEmbeddingFileIsRefused` | — | → 2, `embeds files; a move cannot carry them` |
 
 The plan check's §6 moves 8 and 11 are Python (§8.2, §8.3). Its §6 moves 10 is case I3 below (archcheck).
 
@@ -2011,6 +2022,9 @@ The plan check's §6 moves 8 and 11 are Python (§8.2, §8.3). Its §6 moves 10 
 | E12 | `TestRemovalDroppingAnInitIsRefused` (DQ-3) | — | the removal also deletes `func init()` from a test file → 2, `removal: harness <d>: init changes; …` |
 | E13 | `TestRemovalDroppingABlankVarIsRefused` (DQ-3) | — | `var _ = register()` deleted → 2 |
 | E14 | `TestRemovalDroppingAFakeMethodOtherTestsReachDiffers` | — | the removed test's file holds `fake.Write`; unlisted `TestB` builds a `fake` → 1, naming `TestB` |
+| E15 | `TestCoveredWithNoCoveredRemovalIsRefused` | — | → 2, `the map has no Go removal with a covered proof` |
+| E16 | `TestCoveredGoTestFailingIsRefused` (a fake `go` exiting 1) | — | → 2, `covered: go test ./<d> at <rev>: exit 1: …` |
+| E17 | `TestCoveredRunTimingOutIsRefused` (a fake `go` that sleeps; `runCoveredWith`'s timeout 1 s) | — | → 2, `covered: go test ./<d> at <rev>: timed out after 1s` |
 
 ### F. Body changes and assertions (`removals_test.go`, `assertions_test.go`)
 
@@ -2070,6 +2084,9 @@ A `changed` entry with no `proof` is refused by fixture `invalid/changed-no-proo
 | H5 | `TestExampleOutputEditInACommentCommitDiffers` (DA-11) | the plain mode, `// Output: 1` → `// Output: 2` → 1; the output comment deleted → 1 |
 | H6 | `TestExampleOutputEditInsideAMoveDiffers` | a moved `Example_embed` with its output edited → 1 |
 | H7 | `TestSuppressionMetadataEditDiffers` | `//nolint:x // PERMANENT reason="r" ref=a sprint=S1` → `… sprint=` removed → 1 |
+| H8 | `TestReviveDirectiveAddedInACommentCommitDiffers` (QA2-6) | the plain mode, `//revive:disable` added → 1, `directive comments differ` |
+| H9 | `TestGeneratedMarkerAddedDiffers` (QA2-6) | `// Code generated by x. DO NOT EDIT.` added → 1; an ordinary comment holding "line " edited → 0 |
+| H10 | `TestDirectivePrefixesCoverTheSuppressionPrefilter` (QA2-6) | reads `PREFILTER` from `gate/runner/suppressions.py`; every entry but `fmt:`, `noqa`, `yapf:`, `isort:` has a prefix in `directivePrefixes` (`Code generated` the marker) |
 
 ### I. The scenario rule (lane TS, `tools/archcheck/scenariorule_test.go`)
 
@@ -2150,7 +2167,7 @@ I2–I5 pass on the coordinator's commit; they pin it, and each was checked red 
 | `test_file_used_in_a_form_the_proof_does_not_evaluate_is_refused` | `__file__.rsplit("/", 1)[0]` | 2 |
 | `test_path_name_bound_twice_in_a_moved_module_is_refused` | `REPO = …; REPO = …` | 2 |
 | `test_move_within_one_directory_keeps_the_old_rule` | S1.1c-12 §3.7 | 0 |
-| `test_a_schema_1_map_moving_across_directories_keeps_its_verdict` | the run-guard move under schema 1 | 0 (as at e4fc4f43) |
+| `test_a_schema_1_map_moving_across_directories_keeps_its_verdict` | the run-guard move under schema 1 | 0 (as at c21d8642) |
 | `test_an_empty_init_of_the_new_directory_is_accounted` · `test_an_init_with_code_is_not` | `gate/tests/__init__.py` | 0 · 2 |
 
 ### 8.3 Moves and splits — `gate/bench/tests/test_rename_pymoves.py` (TR, new)
@@ -2223,7 +2240,7 @@ The run-time form of moves 11 is `gate/runner/tests/test_rows_py.py::…test_a_m
 | `test_table_literal_test_key_listing_every_test_that_runs_it_is_equal` · `…_missing_one_test_is_refused` | DA-18 | 0 · 2 |
 | `test_test_key_on_a_literal_of_a_production_module_is_refused` | | 2 |
 
-### 8.7 The ledger — `gate/bench/tests/test_testledger.py` (TP, new)
+### 8.7 The ledger — `gate/bench/tests/test_testledger.py` (TL, new)
 
 | Test | Case | Exit |
 |---|---|---|
@@ -2288,6 +2305,16 @@ The run-time form of moves 11 is `gate/runner/tests/test_rows_py.py::…test_a_m
 | `test_main_exits_1_on_a_hit` · `test_main_exits_0_on_a_clean_tree` · `test_report_keeps_exit_0_with_hits` | the failing exit (built) |
 | `gate/runner/tests/test_testnames_pin.py`: `WordList.test_every_token_of_the_naming_rule_is_matched` · `WordList.test_a_word_list_without_one_prefix_misses_its_sample` | built (§6.1's pin): the second drops each prefix in turn (a subtest each) and expects exactly `MISSED_WITHOUT[prefix]` (`["cn_world"]` without `cn`; `["bk_world", "BkWorld"]` without `bk`) |
 
+### 8.8b The naming row's wrapper — `gate/runner/tests/test_rows_testnames.py` (TP; built, ce247a11)
+
+| Test | Case | Verdict |
+|---|---|---|
+| `test_the_row_reads_every_file_of_its_scope` | clean files | green, `covered` the files read |
+| `test_every_hit_is_named_in_the_tools_order` | hits in two files | red, the hit lines in the tool's order, no count line |
+| `test_a_file_that_does_not_parse_is_one_failure_line_and_covers_nothing` | a Python file that does not parse | red, one line, `covered 0` |
+| `test_a_listed_file_that_cannot_be_read_is_named_and_not_counted` | an unreadable listed file | red, `<path>: cannot be read: <strerror>` first, not counted |
+| `test_a_word_list_the_tool_refuses_is_one_failure_line_and_covers_nothing` | a refused word list | red, one line, `covered 0` |
+
 ### 8.9 The `testnames` row's plants — `gate/proofs/drivers/test_testnames_planted.py` (10 cases)
 
 | Case | Plant | Verdict |
@@ -2305,7 +2332,7 @@ The run-time form of moves 11 is `gate/runner/tests/test_rows_py.py::…test_a_m
 
 ### 8.10 The cross-import row — `gate/runner/tests/test_testimports.py` (TP, new; built) and its plants
 
-Built (79e31da0, 75fd5885), 22 tests in two classes.
+Built (210244f3, 225d47ff), 22 tests in two classes.
 
 | Test (class `Forms`, the pure functions) | Form | Verdict |
 |---|---|---|
@@ -2334,7 +2361,7 @@ Built (79e31da0, 75fd5885), 22 tests in two classes.
 
 ### 8.11 The fuzz seeds — `gate/runner/tests/test_fuzz_seeds.py` (TP, new; built)
 
-Built (1281b173), 14 tests in three classes; a module of its own, so it moved `pytests-runner` 86 → 87 (v1 put the cases in `test_rows_gofuzz.py`).
+Built (5cb3bbc3), 14 tests in three classes; a module of its own, so it moved `pytests-runner` 86 → 87 (v1 put the cases in `test_rows_gofuzz.py`).
 
 | Test | Case | Verdict |
 |---|---|---|
@@ -2356,19 +2383,50 @@ Built (1281b173), 14 tests in three classes; a module of its own, so it moved `p
 | `test_another_helper_module_in_tests_is_named` | `gate/x/tests/helpers.py` | red, the new message |
 | `test_a_support_name_without_a_snake_case_topic_is_named` | `support-.py`, `support_.py`, `support_Rows.py` | red ×3 |
 
+### 8.13 The arms v2 left without a case (QA2-9), and the laters taken
+
+Each is written red first by the lane that owns its file (ground rule 9). The Go K5 arms are C39–C53, the covered arms E15–E17, the body-change arms F23–F24, the map's type and duplicate arms §1.4's fixtures (A2).
+
+| Lane, file | Test | Case | Exit |
+|---|---|---|---|
+| TR, `test_rename_pybodies.py` | `test_removed_id_not_a_test_before_is_refused` | §3.5 item 1 | 2 |
+| TR, `test_rename_pybodies.py` | `test_changed_id_at_neither_side_is_refused` | §3.6 item 1 | 2 |
+| TR, `test_rename_pybodies.py` | `test_removal_with_plant_files_is_not_refused_as_unpaired` · `test_body_change_with_plant_files_is_not_refused_as_unpaired` | settlement 19 | 0 · 0 |
+| TR, `test_rename_pymoves.py` | `test_two_rows_of_one_kind_running_a_module_are_named` | §3.7 | 1 |
+| TL, `test_testledger.py` | `test_row_registration_landing_in_another_sprint_is_named` | §5.4 | 1 |
+| TL, `test_testledger.py` | `test_row_registration_changing_an_existing_row_is_named` · `test_row_registration_widening_race_and_moving_the_proofs_floor_passes` · `test_row_registration_of_a_non_blocking_stress_row_is_named` | DV-7 | 1 · 0 · 1 |
+| TL, `test_testledger.py` | `test_stress_wall_commit_passes` · `test_stress_wall_commit_changing_a_command_beyond_its_timeout_is_named` | QA2-11 | 0 · 1 |
+| TL, `test_testledger.py` | `test_law_commit_dropping_a_timed_test_from_gate_timing_json_is_named` · `test_law_commit_moving_a_timing_entry_with_its_test_passes` | DV-14 | 1 · 0 |
+| TL, `test_testledger.py` | `test_turn_on_adding_more_than_tree_names_to_the_ledger_tests_is_named` · `test_turn_on_listing_ids_beyond_tree_names_is_named` | §5.4 turn-on | 1 · 1 |
+| TL, `test_testledger.py` | `test_plant_before_target_outside_the_old_ids_is_named` · `test_plant_on_a_unit_the_change_does_not_touch_is_named` · `test_plant_file_absent_at_the_commit_is_named` | §5.5.3 | 1 · 1 · 1 |
+| TL, `test_testledger.py` | `test_collect_of_a_body_change_without_its_plant_runs_is_named` · `test_collect_of_a_move_without_testlist_is_named` | QA2-8 | 1 · 1 |
+| TL, `test_testledger.py` | `test_dry_rows_mode_judges_only_the_sampled_rows` · `test_dry_negative_row_with_its_expected_finding_passes` · `test_dry_negative_row_without_its_finding_is_named` | QA2-8 | 0 · 0 · 1 |
+| TL, `test_testledger.py` | `test_comment_commits_mode_proves_each_comment_commit_and_lists_the_others` · `…_with_a_directive_changed_is_named` | QA2-12 | 0 · 1 |
+| TP, `test_testlist.py` | `test_subtest_loop_in_a_support_base_renamed_with_its_literal_is_equal` | §8.1 #16's green twin | 0 |
+| TP, `test_fuzz_seeds.py` | `SeedTargets.test_a_line_after_the_closing_line_is_refused` · `SeedTargets.test_a_question_line_after_names_is_refused` | `listed_names`' two arms | `ValueError` ×2 |
+| TP, `test_fuzz_seeds.py` | `SeedCheck.test_a_listing_go_prints_out_of_form_is_named` (a fake `go` on PATH printing a stray line) | `./<dir>: go test -list: <message>` | the line |
+| TP, `test_fuzz_seeds.py` | `SeedCheck.test_a_root_seed_directory_without_its_target_is_named` (real go, a module of the test's own with a root seed) | `testdata/fuzz/X: no fuzz target X in .; rename the seed directory with its target` | the line |
+| TP, `test_testimports.py` | `test_dunder_import_with_a_fromlist_of_a_test_module_is_named` (QA2-14) | `__import__("gate.x.tests", fromlist=["test_y"])`: `_dynamic` reads `fromlist` too | red |
+| TP, `test_testimports_planted.py` | `test_a_staged_test_module_import_is_refused_at_t0` (QA2-14; the instrument's `cases` 7 → 8 at the turn-on) | T0 | red |
+| TP, `test_testnames_pin.py` | `WordList.test_the_prefixes_are_the_rules_alternatives` (QA2-15) | `PREFIXES` equals the prefix rule's alternatives in `gate/testnames.json` | — |
+| TG-a, `replay_test.go` | A10 pins its case count (QA2-16): `schemaOneReplayCases` equals the number of `valid/` schema-1 fixtures with a side pair, and is at least 1 | — | — |
+
+Left as later (not in W1): a Go type and a Go method plant in the naming driver (QA2-15).
+
 ## 9. The dry run (D14; rulings 1 and 17)
 
 *The pinned proofs over planned rows, run before the rows exist in a lane, so a row the tools refuse is dispositioned before its wave, not discovered in it. The coordinator runs it; no lane writes these commits.*
 
 ### 9.0 PR 1's acceptance moves (before PR 1 goes to the owner)
 
-§2.11's real moves: one real commit of each move shape on a scratch branch from PR 1's combined tip, with §7.6b's registration right after the first move into the scenario package, proven by the ledger with `--prove --commits 0:4`; a refusal is a tool finding fixed in PR 1 before it goes to the owner.
+§2.11's real moves: one real commit of each move shape, a body change, a removal, a copy and a split on a scratch branch from PR 1's combined tip, with §7.6b's registration right after the first move into the scenario package, proven by the ledger with `--prove --commits 0:8`; a refusal is a tool finding fixed in PR 1 before it goes to the owner.
 
 ### 9.1 Before W2 and before W3
 
 1. **Branch.** `s1-1c-13-dry-w2` (later `-w3`) from the wave's base on `main` after the previous PR merged, with the sidecar's `proof_build` set. Local; pushing it to dispatch `ledger.yml` is a push, asked first (ground rule 3); without leave the slices run locally one after another (`--slice k/8`, then `--collect`).
 2. **The sample.** At least one planned row of each kind the wave plans, **and** at least one row of each package (Go) or test directory (Python) the wave's lanes own. Kinds: rename (K3), subtest (K3s, a literal in a test and one in a package-level table), `files` move within and across directories (K4, K4p), move (K5: external → external, internal ↔ external, into a package; Python copy, re-point, split with inherited runs), merge, removal (plants, covered; Go and Python), body change (a split with `into`, a dropped case, an added assertion — the self-run check of `breakit_test.go:89` — and a rearrangement needing no plant), re-anchor (a Go and a Python net), comment (Go, Python, a `//nolint` line left untouched), a move with an integer floor edit, row registration (the scenario row, W2), turn-on (W3). The coordinator picks the rows from the sidecar (its row keys) and writes them as real commits with real maps and plant files, in the planned order.
-3. **Commands.** `testledger.py <base> <dry-head> --through <W2|W3> --astequal <pinned-bin>` (shapes, check 1–8), then `--prove` over every commit (`ledger.yml` or the local slices) and `--collect`.
+2a. **The negative rows** (QA2-7, QA2-8). Beside the sample, one negative commit per kind, each listed in the `--rows` file with its expected finding: a move with one statement changed (`differs from … moved`); a split dropping an assertion without its plant (`touched assertion … has no plant`); a body change altering a computation beside a kept unit with no plant on it (`kept assertion … has no plant`); a removal whose plant is red by a panic (`failed, but not at …`); a first move into the scenario package followed by a docs commit (`defers race-repeat for conformance/scenario, and the next commit … does not register …`); a comment commit adding `//nolint` (`a directive comment changed`); a row registration changing an existing row (`a row registration changes …`). The dry run passes when every positive row has no finding and every negative row exactly its own.
+3. **Commands.** `testledger.py <base> <dry-head> --through <W2|W3> --astequal <pinned-bin> --rows <sample.json>` (shapes, check 1–8), then `--prove` over every commit (`ledger.yml` or the local slices) and `--collect`.
 4. **The record.** A section `## The dry run before W2` (and `W3`) in `docs/sprints/s1-1c-13-record.md`: one row per planned row, `| row key | kind | package | dry commit | proofs run | exit codes | wall s | verdict | disposition |`; below it the wall of one slice and of each `-covered` run (the covered form's cost, §2.7), and the collect's exit.
 5. **Dispositions.** Every row whose verdict is not the plan's (a refusal, a difference, a plant not caught) is dispositioned before the wave: **fixed in the plan** (the row rewritten — e.g. a move that needs a body change first becomes two rows; a weakened copy found is a finding of its own), **forwarded** (to a named later sprint, with the owner's consent when it is a blocker, ground rule 16), or **rejected with a reason**. The sidecar changes in the same docs commit (a rewritten row, or a `disposition` row: `forwarded: <sprint>: <reason>` / `rejected: <reason>`), so check 1 and check 3 hold the dispositions. A refusal caused by a tool fault is a correctness finding: the line stops (ground rule 11), the fix lands as a PR 1 follow-up with a new pinned build, and the owner is told.
 6. **After.** The scratch branch is deleted (local; a pushed one by asking). The wave starts only when the record's table has no row without a verdict and a disposition.
@@ -2378,12 +2436,12 @@ Built (1281b173), 14 tests in three classes; a module of its own, so it moved `p
 *Settled since v1 (no longer open): v1's A1–A8 and B-1–B-7 (the `schema` key; the seam's widened values; testdata; the per-package race rows; the relayed answers, now recorded; one kind per commit; the added assertion's plant; the covered form's cost, measured by §9; Python `moves`; the `test` key; one test-id form; assertion units for both languages; integer `edits`; slices). Half A's v2 points A-1 to A-5 are settlements 11–15; half B's v2 H-B1 (floor lines in lane commits) is settlement 8. Half A's v2 note A-6 stands as written: no memory page was used, and every decision cited is in `docs/sprints/decisions.md`.*
 
 - **B-8 — data-named constants hit by the extended word list** (§6.1's measurement): 50 more names, some of them test data (`F10`, `R10`, `D1`). The owner reads the word index at G1; a pattern narrowed there changes its golden rows and the pin's samples.
-- **H-B2 — answer 7's end floors.** §6.6 re-derives them (`pytests` 38, `pytests-runner` 81 or 82, `pytests-bench` 36, inferred from PR 1's modules alone); the coordinator derives the final values from the sidecar when the table is final, records them, and tells the owner, since they replace recorded numbers. Recommended: record them at G1 with the table.
+- **H-B2 — answer 7's end floors.** §6.6 re-derives them (`pytests` 38, `pytests-runner` 82, `pytests-bench` 36, inferred from PR 1's modules alone); the coordinator derives the final values from the sidecar when the table is final, records them, and tells the owner, since they replace recorded numbers. Recommended: record them at G1 with the table.
 - **H-B3 — pushing the dry-run branch.** §9's scratch branches run fastest in `ledger.yml` on a pushed ref; a push is the owner's to allow (ground rule 3). Recommended: ask once at G1 for the dry-run branches of this sprint.
 - **H-B4 — W1's size.** Settled by [the owner's answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size): TG-a, TG-b, TP, TL, TR, TS (§2.12, §6.7, §7.9).
 - **H-B5 — the turn-on commit holds the `TreeNames` tests.** They outlive the sprint and are red first on the real tree only once the two rows' files are named right; landing them in the turn-on commit keeps the ledger's kinds closed (§5.4). Recommended as written.
 - **J-1 — `literals[].test`: always an array, or a string for one test?** The two halves disagreed and no settlement decides it. The map's half (§1.2, rule 4, rule 20, fixture `invalid/literal-test-string.json`) writes a non-empty array always ("one form serves every literal") and calls it the coordinator's ruling; the Python half (§3.9, its v1 seam 3) read a string for a literal inside one test's body and an array otherwise. This note's body follows the map's form, which the loaders own, and §3.9 is edited to match. Recommended: keep the array always (one form; the loader refuses a lone string, so no proof sees two shapes); the coordinator confirms it is its ruling, or the owner decides.
-- **J-2 — the built test modules' names against §5.10's name rule.** `gate/runner/tests/test_fuzz_seeds.py`, `test_testnames_pin.py` and `test_testimports.py` were named before the table and the topics: `fuzz_seeds`, `testnames_pin` and `testimports` name no module of `gate/runner/` (`gate/runner/rows/gofuzz.py` and `gate/runner/rows/testimports.py` are under `rows/`), so `name_faults` names them unless each is a listed topic or gets a file row renaming it, and check 8 needs a file row for each. Recommended: give each a sidecar file row at G1 (a rename to a module-named file, e.g. `gate/runner/rows/tests/…`, or a listed topic), applied test-first, so `TreeNames` is green at the turn-on.
+- **J-2 — the built test modules' names against §5.10's name rule.** `gate/runner/tests/test_fuzz_seeds.py`, `test_testnames_pin.py`, `test_testimports.py` and `test_rows_testnames.py` were named before the table and the topics: `fuzz_seeds`, `testnames_pin`, `testimports` and `rows_testnames` name no module of `gate/runner/` (`gate/runner/rows/gofuzz.py` and `gate/runner/rows/testimports.py` are under `rows/`), so `name_faults` names them unless each is a listed topic or gets a file row renaming it, and check 8 needs a file row for each. Recommended: give each a sidecar file row at G1 (a rename to a module-named file, e.g. `gate/runner/rows/tests/…`, or a listed topic), applied test-first, so `TreeNames` is green at the turn-on.
 - **J-3 — the row-registration kind's paths.** Settled: the X1/X2 path-set clause is dropped (settlement 16); through W1 the ledger walks map commits only, and §7.6b's commit fits the row-registration shape as written.
 - **D-1 — the dry run: a sample or every planned row?** Plan check D14 says "the pinned proofs over every planned row"; §9 samples one positive row per kind and package plus one negative row per kind. (1) Every planned row: the strongest early check, but the coordinator then writes every W2/W3 commit ahead of the lanes, the wave's work done twice and serially. (2) The sample with negatives (recommended): it finds a tool fault per kind and package before the wave, and every commit is still proven by `ledger.yml` before merge, so accuracy at merge is the same; a row refused in its lane is fixed there, a tool fault stopping the line. The owner decides at G1.
 
