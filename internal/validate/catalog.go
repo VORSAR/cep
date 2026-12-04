@@ -1,7 +1,7 @@
 package validate
 
 // Entry is one [static] code of docs/language/errors.md: its title and fix text, verbatim (docsync (b) pins both
-// ways), and whether this sprint can raise it.
+// ways), and whether Check can raise it yet.
 type Entry struct {
 	Title       string
 	Fix         string

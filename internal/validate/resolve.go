@@ -214,7 +214,7 @@ func (c *checker) resolveOperand(n, root *model.Expr) {
 		n.Operand.Strings, n.Operand.Param = []string{v.Str}, ""
 		return
 	}
-	// Owner, 2026-11-04 (SPEC §4.1 as annotated): a keyword-set slot splits the string at commas.
+	// SPEC §4.1: a keyword-set slot splits the string at commas, each item trimmed; an empty item is E-PARAM-001.
 	items := strings.Split(v.Str, ",")
 	for i := range items {
 		items[i] = strings.TrimSpace(items[i])

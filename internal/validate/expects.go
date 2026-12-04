@@ -10,8 +10,21 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// expects is E-EXP-002 (design s3-3-2 §3.1): a mistake inside an expect block, at its own position, found before any
-// block runs. It runs last, over every rule whose body and target resolved; it reports no other code.
+// expects is E-EXP-002: a mistake inside an expect block, at its own position, found before any block runs. It runs
+// last, over every rule whose body and target resolved; it reports no other code. The mistakes, as the checks below
+// name them:
+//
+//	X1  a section names no declared stream or table
+//	X2  a record names a field its stream or table does not declare
+//	X3  a value that does not fit its field's type
+//	X4  a given or given-table record leaves the time attribute, or another non-optional one, null or out
+//	    (text_invisibles excepted: the engine fills it)
+//	X5  a then record expects null for a non-optional attribute
+//	X6  a record writes a field twice
+//	X7  a given section names a stream or table the rule does not read; a then section a stream it does not insert into
+//	X8  a given section names a stream stamped on arrival
+//	X9  a block gives one stream twice
+//	X10 a given record names text_invisibles
 func (c *checker) expects() {
 	for _, r := range c.rules() {
 		if c.poisoned[r] || c.noTarget[r] {
@@ -171,7 +184,7 @@ func (c *checker) thenRecord(at, owner string, attrs []model.Attr, rec *model.Re
 func (c *checker) mistake(p model.Pos, msg string) { c.report("E-EXP-002", p, "%s", msg) }
 
 // blockValue is X3 for one written value: it fits the field's type — an object field takes a string holding one JSON
-// object or array, as the Go boundary takes it (owner, 2026-11-10, S3.3-2's break-it decision 1).
+// object or array, as the Go boundary takes it.
 func (c *checker) blockValue(at, owner string, a *model.Attr, f *model.Field) {
 	switch {
 	case a.Type == event.TObject && f.Value.Kind == model.LitString:
@@ -208,7 +221,7 @@ func (c *checker) unknownText(what, name string, candidates []string, prefix ...
 }
 
 // readsTable: one of the rule's filter or select expressions, at any depth, is an `in` against t or a text operator
-// whose operand is t (design s3-3-2 §3.1, Definitions).
+// whose operand is t.
 func readsTable(r *model.Rule, t string) bool {
 	var walk func(n *model.Expr) bool
 	walk = func(n *model.Expr) bool {

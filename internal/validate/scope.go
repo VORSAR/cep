@@ -5,7 +5,7 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// scope is a rule's expr.Scope (design §6): slot i is one stream the rule reads. A plain or window rule reads one
+// scope is a rule's expr.Scope: slot i is one stream the rule reads. A plain or window rule reads one
 // stream, slot 0. A pattern rule has a slot per step and per absence, in element order; inside an element's filter
 // a bare name is that element's stream, and capture.attr names a capture's. In a pattern select only capture.attr
 // resolves (bare is -1).

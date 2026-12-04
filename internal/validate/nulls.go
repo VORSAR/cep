@@ -80,7 +80,7 @@ func opName(n *model.Expr) string {
 	return n.Op
 }
 
-// mayBeNull says whether n can evaluate to null (owner D4 of S3.2b-1; SEMANTICS §1.1), conservatively: an optional
+// mayBeNull says whether n can evaluate to null (SEMANTICS §1.1), conservatively: an optional
 // attribute (a capture's too) can; arithmetic, negation and a function call follow the function's own null rule in
 // expr's registry (null in, null out by default); a literal, a param, a comparison, membership, a text operator, the
 // boolean operators and `is [not] null` never can, being two-valued.
@@ -104,7 +104,7 @@ func (c *checker) mayBeNull(n *model.Expr, sc *scope, r *model.Rule) bool {
 // text_invisibles never is, and one that does not resolve is taken to be.
 func attrMayBeNull(n *model.Expr, sc *scope, r *model.Rule) bool {
 	if n.Kind == model.ExprAttr && n.Name == event.InvisiblesAttr {
-		return false // the engine's flag: a non-optional bool, declared or not (S3.2b's Q3)
+		return false // the engine's flag: a non-optional bool, declared or not
 	}
 	slot, i, _, ok := sc.Attr(n.Qualifier, n.Name)
 	if !ok {
@@ -115,7 +115,7 @@ func attrMayBeNull(n *model.Expr, sc *scope, r *model.Rule) bool {
 		return false
 	}
 	// A rule's own partition key is never null where the rule runs: a null key never reaches it (SEMANTICS §1.1,
-	// §9; break-it L1 of S3.2b-1).
+	// §9).
 	return !slices.ContainsFunc(r.Partition.Keys, func(k model.PartitionKey) bool {
 		return k.Stream == st.Name && k.Has(
 			n.Name)
