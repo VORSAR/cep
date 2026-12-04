@@ -92,7 +92,8 @@ def _packages(args: Sequence[str], group: Group, cwd: str, env: Mapping[str, str
 
 
 def _units(package: dict) -> int:
-    """go1.27.3: no tests 1, in-package tests 1, external tests 2, both 2, only external tests 1 (re-check 5)."""
+    """How many objects `go vet -json` prints for the package: no tests 1, in-package tests 1, external tests 2,
+    both 2, only external tests 1."""
     plain = bool(package.get("GoFiles") or package.get("CgoFiles") or package.get("TestGoFiles"))
     return int(plain) + int(bool(package.get("XTestGoFiles")))
 
