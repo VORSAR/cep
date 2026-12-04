@@ -254,7 +254,7 @@ At T0 (S1.1a-2), "skip: nothing staged in scope" sits between rules 1 and 2.
 
 **`GATE_COVERED` grammar** (QA DQ14). Stdout bytes are split on `b"\n"` only. A line starting `GATE_COVERED` must match `rb"^GATE_COVERED ([1-9][0-9]{0,8})$"` (ASCII digits, no `\r`); otherwise it is malformed.
 
-**`VORSAR_CEP_WORKERS`:** unset → `os.process_cpu_count()`, at least 1. Set → must match `^[1-9][0-9]{0,2}$` and be ≤ 512; otherwise (including empty) → exit 2.
+**`VORSAR_CEP_WORKERS`:** unset → `os.process_cpu_count()`, at least 1. Set → must match `^[1-9][0-9]{0,2}$` and be ≤ 512; otherwise (including empty) → exit 2. *(Annotated 2026-12-04: the value is the run's CPUs, shared between rows rather than the number of rows at once: about √N rows run at a time, each with N divided by that number as its own `VORSAR_CEP_WORKERS` and `GOMAXPROCS`; an exclusive row gets all N — [owner, 2026-12-04](decisions.md#owner-decisions-2026-12-04--sharing-the-machines-cpus-between-rows); [DEVELOPMENT.md](../development/DEVELOPMENT.md#the-gate).)*
 
 **Clock** (architect DA12, QA DQ15). Two injected functions:
 - `wall_ms()`: UTC epoch ms, used for `run_id`, `started_ms` and `ended_ms`;
