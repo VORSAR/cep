@@ -2,9 +2,9 @@ package event
 
 import "unicode/utf8"
 
-// cleanObject is an object value's stored text (owner D4 of S3.2a-1): raw, already valid JSON syntax, in compact form
-// — every whitespace byte outside a string removed, member order and every token's text kept, a string's escapes as
-// written — with malformed UTF-8 inside a string replaced by U+FFFD, as for a string attribute (P8). Every reader then
+// cleanObject is an object value's stored text: raw, already valid JSON syntax, in compact form — every whitespace
+// byte outside a string removed, member order and every token's text kept, a string's escapes as written — with
+// malformed UTF-8 inside a string replaced by U+FFFD byte by byte, as for a string attribute. Every reader then
 // sees one form, and a log line holding it never breaks.
 func cleanObject(raw []byte) string {
 	end, inStr := cleanRun(raw, 0, false)
@@ -25,11 +25,11 @@ func cleanObject(raw []byte) string {
 }
 
 // CleanObject is raw — one valid JSON object or array, as a decoded payload is — in the form an object value is
-// stored in: whitespace outside strings removed, member order kept, malformed UTF-8 replaced by U+FFFD (owner D4 of
-// S3.2a-1). A recording keeps a live payload in this form (owner D3 of S3.2b-2's design).
+// stored in: whitespace outside strings removed, member order kept, malformed UTF-8 replaced by U+FFFD. A recording
+// keeps a live payload in this form.
 func CleanObject(raw []byte) string { return cleanObject(raw) }
 
-// CleanObjectLen is len(CleanObject(raw)) without building it: what a recording line holds of a payload (review C1).
+// CleanObjectLen is len(CleanObject(raw)) without building it: what a recording line holds of a payload.
 func CleanObjectLen(raw []byte) int {
 	end, inStr := cleanRun(raw, 0, false)
 	if end >= len(raw) {
@@ -48,9 +48,8 @@ func CleanObjectLen(raw []byte) int {
 	return n
 }
 
-// IsRecordableObject says text is an object value a log line holds as it is (owner D1 of S3.2b-2's design): one JSON
-// object or array, valid, already in CleanObject's form, nested no deeper than an event line allows (the line and its
-// attrs are two levels).
+// IsRecordableObject says text is an object value a log line holds as it is: one JSON object or array, valid,
+// already in CleanObject's form, nested no deeper than an event line allows (the line and its attrs are two levels).
 func IsRecordableObject(text string) bool {
 	if text == "" || (text[0] != '{' && text[0] != '[') || !compactAndValid([]byte(text)) {
 		return false

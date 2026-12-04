@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-// InvisiblesAttr is the engine-owned attribute name (SPEC §4.2, rev 3): a payload value under it is ignored.
+// InvisiblesAttr is the engine-owned attribute name (SPEC §4.2): a payload value under it is ignored.
 const InvisiblesAttr = "text_invisibles"
 
 // MaxDepth is encoding/json's nesting limit, the top-level object counted: a payload nested deeper is a syntax
@@ -14,11 +14,12 @@ const InvisiblesAttr = "text_invisibles"
 const MaxDepth = 10000
 
 // MaxLogLine is the longest line a playback log may hold (16 MiB). A live payload is accepted only when its recording
-// line fits, and only nested one level less than MaxDepth, since the envelope adds one (design s3-2b-2 §6, review F4).
+// line fits, and only nested one level less than MaxDepth, since the envelope adds one: every payload the intake
+// accepts is one the log reader can read back.
 const MaxLogLine = 16 << 20
 
-// Decoder decodes one JSON object per call into one stream's values (ADR-0010 §3; design note s3-1-2 §4). It is
-// immutable after NewDecoder and safe for concurrent use.
+// Decoder decodes one JSON object per call into one stream's values (ADR-0010 §3). It is immutable after NewDecoder
+// and safe for concurrent use.
 type Decoder struct {
 	schema   Schema
 	index    map[string]int // every declared name but InvisiblesAttr
@@ -43,13 +44,13 @@ type Decoded struct {
 	Ts       int64 // the event time from the schema's time attribute; 0 for a `time arrival` stream
 	Unknown  int   // payload keys the schema does not declare, each occurrence: skipped
 	Reserved bool  // the payload carried InvisiblesAttr: ignored
-	Depth    int   // the payload's deepest nesting, the top-level object counted 1 (design s3-2b-2 §6, review F4)
+	Depth    int   // the payload's deepest nesting, the top-level object counted 1; the intake takes at most MaxDepth-1
 }
 
 // DecodeReason classifies a rejected payload.
 type DecodeReason uint8
 
-// The reasons a payload is rejected (design note s3-1-2 §4).
+// The reasons a payload is rejected.
 const (
 	DecodeSyntax  DecodeReason = iota + 1 // not one JSON object, trailing data, nesting deeper than 10000
 	DecodeType                            // a value of the wrong JSON type or out of range for its attribute
@@ -73,9 +74,15 @@ type span struct {
 	seen       bool
 }
 
-// Decode appends the schema's NumAttrs values to dst[:0], in attribute order, and returns them (design note s3-1-2
-// §4.1). The whole payload is read before anything but a syntax fault is reported: a syntax fault anywhere wins,
-// then the first faulting attribute in schema order. On error the values are nil and Decoded is zero.
+// Decode appends the schema's NumAttrs values to dst[:0], in attribute order, and returns them. It agrees with
+// encoding/json reading the payload into a map[string]json.RawMessage and each value into its attribute's Go type,
+// with no coercion, a timestamp read by parseRFC3339 and an object or array kept in CleanObject's form: the document
+// is one JSON object; a repeated key keeps its last value; an undeclared key is skipped and counted in Unknown; the
+// key InvisiblesAttr, declared or not, is skipped uncounted and sets Reserved, and a declared InvisiblesAttr slot
+// decodes as false, never null; any other attribute absent or null is a null when optional and a fault otherwise,
+// and always a fault for the time attribute. The whole payload is read before anything but a syntax fault is
+// reported: a syntax fault anywhere wins, then the first faulting attribute in schema order. On error the values are
+// nil and Decoded is zero.
 func (d *Decoder) Decode(b []byte, dst []Value) ([]Value, Decoded, error) {
 	n := len(d.schema.attrs)
 	var stack [16]span
@@ -106,7 +113,8 @@ func (d *Decoder) Decode(b []byte, dst []Value) ([]Value, Decoded, error) {
 	return vals, info, nil
 }
 
-// record notes one top-level member: a declared key keeps its last value's span (P4).
+// record notes one top-level member: a declared key keeps its last value's span, so a repeated key decodes its last
+// value, as encoding/json does.
 func (d *Decoder) record(key []byte, start, end int, spans []span, info *Decoded) {
 	var buf [64]byte
 	k := key
@@ -124,13 +132,14 @@ func (d *Decoder) record(key []byte, start, end int, spans []span, info *Decoded
 	info.Unknown++
 }
 
-// value is attribute i's value from its last occurrence (design note §4.1 steps 3–4).
+// value is attribute i's value from its last occurrence: false for the declared InvisiblesAttr slot; a null or a
+// fault when it is absent or null; else its value read by its type.
 //
 // Its result is named and filled in place, and no helper on this path takes or returns a Value. Value has more fields
 // than the compiler's limit of 4 for keeping a struct in registers, so each Value handed to or from a helper, inlined
-// or not, is an 88-byte copy through the stack, and a local v returned by value is copied again at every return (the
-// architecture review of (*Decoder).value, section 1). Each reader below returns a plain Go value and its type's zero
-// on a fault, so v is still Value{} when value returns an error.
+// or not, is an 88-byte copy through the stack, and a local v returned by value is copied again at every return. Each
+// reader below returns a plain Go value and its type's zero on a fault, so v is still Value{} when value returns an
+// error.
 func (d *Decoder) value(b []byte, i int, sp span, closing int) (v Value, err error) {
 	a := d.schema.attrs[i]
 	if i == d.reserved {
@@ -306,7 +315,7 @@ func attrTypeFault(a Attr, at int, want string, raw []byte) error {
 }
 
 // excerpt quotes at most 32 payload bytes with %q, so no control byte or malformed UTF-8 reaches a log line and
-// no more than 64 payload bytes ever appear in a row, the quotes included (design note §4.3).
+// no more than 64 payload bytes ever appear in a row, the quotes included.
 func excerpt(raw []byte) string {
 	if len(raw) > 32 {
 		return fmt.Sprintf("%q…", raw[:32])
