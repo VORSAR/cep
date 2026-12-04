@@ -1,4 +1,4 @@
-"""The pre-commit hook (gate design §12.1; owner 2026-11-04: in place, with a guard). Also run for pre-merge-commit.
+"""The pre-commit hook: T0 in place, behind a guard. Also run for pre-merge-commit.
 
 The gate checks the staged files where they are, so a staged file that also has unstaged changes would be checked
 as it is on disk, not as it is committed. The guard refuses that commit first, naming each such file. Then T0 runs
