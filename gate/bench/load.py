@@ -1,4 +1,4 @@
-"""A go test run under CPU hogs, and its per-test pass counts (S1.1c-6 design note §2.3, §3.4).
+"""A go test run under CPU hogs, and its per-test pass counts.
 
     python3.15 -I -B gate/bench/load.py [--hogs <n>] [--coverprofile <file>] [--wall <seconds>] -- <go test args>
     python3.15 -I -B gate/bench/load.py [--hogs <n>] [--wall <seconds>] --timing <path>
@@ -13,7 +13,7 @@ stdout), then the tail of go test's stderr. Exit 0 when every test is N/N with N
 a test failed or go test exited non-zero; 2 when no test ran, the wall clock killed the run, or an internal error.
 The last line says which.
 
-With --timing (instead of `-- <go test args>`, and without --coverprofile; S1.1c-11 design note §10) it loads the
+With --timing (instead of `-- <go test args>`, and without --coverprofile) it loads the
 timing list (gate/runner/timing.py; a refused list is exit 2, `error: timing.json: ...`, before any hog starts) and,
 under one hog set, runs each go entry in file order as `go test -json -count=<count> -run ^<test>$ -timeout <t>s
 ./<pkg>`, t = min(timeout_s, time left of --wall less 60 s) (at least 1) and its wall clock min(time left, timeout_s +
@@ -81,7 +81,7 @@ def pass_fail_counts(text: str) -> dict[str, tuple[int, int]]:
     """Per top-level test (a Test with no `/`): its pass actions, and its fail actions plus its runs that never ended.
 
     A run that never ended is a run action with no pass, fail or skip for it: the binary died while the test ran
-    (go test's -timeout panic, a crash), and test2json then fails the package only (owner, 2026-11-19, BK-S1).
+    (go test's -timeout panic, a crash), and test2json then fails the package only.
     """
     runs: collections.Counter[str] = collections.Counter()
     ends: collections.Counter[str] = collections.Counter()
@@ -102,7 +102,7 @@ def pass_fail_counts(text: str) -> dict[str, tuple[int, int]]:
 
 def failure_lines(text: str) -> list[str]:
     """The `panic:` and FAIL lines (`FAIL`, `--- FAIL`) of go test -json's output events, in order: where a red run
-    says why, since under -json the binary's own output, a panic's included, is on stdout (owner, 2026-11-19, BK-S1).
+    says why, since under -json the binary's own output, a panic's included, is on stdout.
     """
     lines = []
     for record in _events(text):
@@ -199,7 +199,7 @@ def _entry(entry: timing.GoTest, left: float, count: int) -> tuple[int, list[str
 
 
 def load_timing(args: argparse.Namespace) -> int:
-    """--timing: each listed go test under one hog set (design note §10); exit 0 or 1 by rows.finish."""
+    """--timing: each listed go test under one hog set; exit 0 or 1 by rows.finish."""
     entries = timing.load(args.timing).go
     count = stress.hog_count() if args.hogs is None else args.hogs
     deadline = CLOCK() + args.wall

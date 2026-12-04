@@ -1,8 +1,8 @@
-"""The rename map's loader (S1.1c-12 design note v4 §1.3): one commit's rename map,
-docs/sprints/s1-1c-12-renames/<lane>-<n>.json (§1.2), parsed and validated by rules 1 to 13 in order. It gives the
-same verdict and the same message as the Go loader (tools/astequal/rmap.go, rmapcheck.go) for every input; the shared
-fixtures under tools/astequal/testdata/renamemap/ hold both to it (§1.4). Every error is MapError("map <name>:
-<message>"). Standard library only; it imports nothing from `gate` (a leaf, §3.1).
+"""The rename map's loader: one commit's rename map, docs/sprints/s1-1c-12-renames/<id>-<n>.json
+(rename_others.MAP_NAME), parsed and validated by rules 1 to 13 in order. It gives the same verdict and the same
+message as the Go loader (tools/astequal/rmap.go, rmapcheck.go) for every input; the shared fixtures under
+tools/astequal/testdata/renamemap/ hold both to it. Every error is MapError("map <name>: <message>"). Standard
+library only; it imports nothing from `gate` (a leaf).
 
 The loaders may differ only on non-ASCII text: identifiers (Python's str.isidentifier against Go's
 token.IsIdentifier), an upper-case first letter and the quoting of a message's %q use each language's Unicode
@@ -17,7 +17,7 @@ from collections.abc import Callable
 
 NETS_FILE = "gate/nets.json"
 
-# The map's list keys in the order of §1.2; checked and scan are lists of strings.
+# The map's list keys, in the order rule 4 checks them; checked and scan are lists of strings.
 MAP_LISTS = ("go", "py", "files", "packages", "literals", "edits", "kept", "scan", "text", "checked")
 
 # Go's 25 keywords (The Go Programming Language Specification, "Keywords").
@@ -184,7 +184,7 @@ class RenameMap:
 
 
 def load_map(name: str, data: bytes) -> RenameMap:
-    """Parse and validate a rename map; raises MapError("map <name>: <message>") (§1.3)."""
+    """Parse and validate a rename map; raises MapError("map <name>: <message>")."""
     m, msg = _parse_map(data)
     if msg:
         raise MapError(f"map {name}: {msg}")
@@ -193,7 +193,7 @@ def load_map(name: str, data: bytes) -> RenameMap:
 
 
 def _parse_map(data: bytes) -> tuple[RenameMap | None, str]:
-    """§1.3's rules in order; the first failing rule's message."""
+    """The loader's rules 1 to 13 in order; the first failing rule's message."""
     top, msg = _decode_map(data)
     if msg:
         return None, msg
@@ -485,7 +485,7 @@ def _check_entry(name: str, v: object) -> str:
 
 
 def _check_entry_keys(e: JSONObject, required: tuple[str, ...], optional: tuple[str, ...]) -> str:
-    """No unknown key (in source order), every required key (in §1.2's order), then each value's type (in source
+    """No unknown key (in source order), every required key (in required's order), then each value's type (in source
     order)."""
     for k in e.keys:
         if k not in required and k not in optional:
@@ -500,7 +500,7 @@ def _check_entry_keys(e: JSONObject, required: tuple[str, ...], optional: tuple[
 
 
 def _entry_schema(name: str, e: JSONObject) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """A list entry's required and optional keys (§1.2); kept has a source and a nets.json form."""
+    """A list entry's required and optional keys; kept has a source and a nets.json form."""
     match name:
         case "go":
             return ("pkg", "object", "to"), ("unexport",)

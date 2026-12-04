@@ -1,7 +1,6 @@
-"""The Python proof's escapes (S1.1c-12 design note v4 §3.5, P-PARAM and P-FORMS): a parameter rename refused where
-its function, bound method or class can be called through a value no name types, and a member rename refused while the
-tree builds attributes or members at run time in a form the proof cannot read. Imports the standard library and
-gate.bench's rename_repo and rename_scopes."""
+"""The Python proof's escapes: a parameter rename refused where its function, bound method or class can be called
+through a value no name types, and a member rename refused while the tree builds attributes or members at run time in
+a form the proof cannot read. Imports the standard library and gate.bench's rename_repo and rename_scopes."""
 
 import ast
 import builtins
@@ -96,8 +95,8 @@ def builds_class(repo: rename_repo.Repo, module: str, callee: ast.expr) -> tuple
 
 
 def unread_forms(repo: rename_repo.Repo) -> list[tuple[str, rename_repo.Site]]:
-    """P-FORMS: every call that builds a class's attributes or members in a form _built_names does not read, and every
-    builder function used as a value."""
+    """Every call that builds a class's attributes or members in a form _built_names does not read, and every builder
+    function used as a value."""
     found: list[tuple[str, rename_repo.Site]] = []
     for module in sorted(repo.index):
         for call in repo.calls[module]:
@@ -295,8 +294,8 @@ def value_uses(tree: ast.Module) -> list[ast.Name | ast.Attribute]:
 def parameter_escapes(
     repo: rename_repo.Repo, function: rename_scopes.Binding, spelling: str
 ) -> list[tuple[str, rename_repo.Site]]:
-    """P-PARAM: the shapes through which a keyword may reach the function unseen: its decorator, its bound method used
-    as a value, its class used as a value (for __init__ and __new__)."""
+    """The shapes through which a keyword may reach the function unseen: its decorator, its bound method used as a
+    value, its class used as a value (for __init__ and __new__)."""
     found: list[tuple[str, rename_repo.Site]] = []
     for decorator in [d for definition in _function_nodes(repo, function) for d in definition.decorator_list]:
         reference = repo.references[function.module].get(decorator)
@@ -426,8 +425,8 @@ def _open_calls(repo: rename_repo.Repo, name: str, spelling: str) -> list[tuple[
 def _method_values(
     repo: rename_repo.Repo, cls: rename_scopes.Binding, function: rename_scopes.Binding
 ) -> list[tuple[str, rename_repo.Site]]:
-    """Every .<method> read and not called that may be the method's: unresolved, or a class's in its family (DA-12
-    judges the method's own)."""
+    """Every .<method> read and not called that may be the method's: unresolved, or a class's in its family
+    (rename_members' parameter refusals judge the method's own)."""
     family = {*repo.hierarchy.mro(cls), *repo.subclasses(cls)}
     found: list[tuple[str, rename_repo.Site]] = []
     for module in sorted(repo.index):

@@ -1,1 +1,1 @@
-"""Hand-run measuring tools of S1.1c-6 (design note s1-1c-6-design.md section 3). None is a gate row."""
+"""The gate's measuring and proof tools, run by hand; load.py and nets.py also run as gate rows."""

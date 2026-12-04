@@ -1,9 +1,8 @@
-"""The Python proof's members (S1.1c-12 design note v4 §3.4, §3.5): a Class.member entry linked to its overrides in
-repo subclasses, and refused where another owner spells its old or new name (the owner's strict decision: no
-class-private extension), where a class attribute is also an instance attribute, or where a dataclass or NamedTuple
-field's keyword cannot be bound to a class; a parameter entry refused where its function is used as a value or an
-unresolved .f(…) call passes the keyword or ** (DA-12). Imports the standard library and gate.bench's rename_escapes,
-rename_map, rename_repo and rename_scopes."""
+"""The Python proof's members: a Class.member entry linked to its overrides in repo subclasses, and refused where
+another owner spells its old or new name (there is no class-private extension), where a class attribute is also an
+instance attribute, or where a dataclass or NamedTuple field's keyword cannot be bound to a class; a parameter entry
+refused where its function is used as a value or an unresolved .f(…) call passes the keyword or **. Imports the
+standard library and gate.bench's rename_escapes, rename_map, rename_repo and rename_scopes."""
 
 import ast
 import fnmatch
@@ -39,8 +38,7 @@ def member_refusals(
     rmap: rename_map.RenameMap,
     resolved: list[tuple[int, rename_scopes.Binding]],
 ) -> tuple[list[str], list[str]]:
-    """The refusals and the linked lines of every Class.member and parameter entry (design note §3.4, §3.5), in
-    entry order."""
+    """The refusals and the linked lines of every Class.member and parameter entry, in entry order."""
     repo = rename_repo.Repo(index)
     unread_forms = functools.cache(lambda: rename_escapes.unread_forms(repo))
     listed = {binding: rmap.py[i].to for i, binding in resolved}
@@ -65,9 +63,8 @@ def member_refusals(
 
 
 def _untyped_refusals(repo: rename_repo.Repo, entry: tuple[int, str, str], binding: rename_scopes.Binding) -> list[str]:
-    """P2 (the owner's answer 1 of 2026-12-01): a module-level function or class is refused while any ?.<old> exists
-    in a tracked module, at its first site: the receiver may be the object's module; and while any ?.<new> exists
-    (PR 1 review WA-7, the owner's answer 4): after the rename it may be."""
+    """A module-level function or class is refused while any ?.<old> exists in a tracked module, at its first site:
+    the receiver may be the object's module; and while any ?.<new> exists: after the rename it may be."""
     if binding.holder >= 0 or not _is_function_or_class(repo, binding):
         return []
     i, key, to = entry
@@ -96,8 +93,9 @@ def _is_function_or_class(repo: rename_repo.Repo, binding: rename_scopes.Binding
 
 
 def _is_test(repo: rename_repo.Repo, binding: rename_scopes.Binding, to: str) -> bool:
-    """F-TEST: a class deriving from unittest.TestCase (directly or through repo bases), or a def whose old or new name
-    starts with test in a test*.py module or in such a class."""
+    """Whether the entry renames a test, which unittest finds by name: a class deriving from unittest.TestCase
+    (directly or through repo bases), or a def whose old or new name starts with test in a test*.py module or in such
+    a class."""
     if repo.hierarchy.is_class(binding):
         return _is_test_case(repo, binding)
     table = rename_scopes.symbol_table_at(repo.index[binding.module].table, (*binding.scope, binding.name))
@@ -196,7 +194,7 @@ def _member_refusals(
 
 
 def _escape_refusal(entry: tuple[int, str], function: rename_scopes.Binding, shape: str, at: rename_repo.Site) -> str:
-    """P-PARAM's text."""
+    """A parameter escape's refusal text."""
     i, key = entry
     return (
         f"py[{i}]: {key}: a keyword to {_member_key(function)} may reach it through {shape} ({at.path}:{at.line}); the "
@@ -205,7 +203,7 @@ def _escape_refusal(entry: tuple[int, str], function: rename_scopes.Binding, sha
 
 
 def _dynamic_owners(repo: rename_repo.Repo, spelling: str) -> list[tuple[str, rename_repo.Site]]:
-    """P-E6, P-E6b: every place that makes the spelling an attribute of an object built at run time: a keyword to a
+    """Every place that makes the spelling an attribute of an object built at run time: a keyword to a
     callee that is not a repo function or class; a namedtuple(…) or NamedTuple(…) field, an Enum(…) member or a
     three-argument type(…) attribute; a getattr, setattr, hasattr or delattr name."""
     found: list[tuple[str, rename_repo.Site]] = []
@@ -245,7 +243,8 @@ def _spells_keyword(keyword: ast.keyword, spelling: str) -> bool:
 
 
 def _is_record_replace(call: ast.Call, imports: dict[str, str]) -> bool:
-    """dataclasses.replace(…) or ._replace(…): a call whose keywords are a record's fields (§3.5 judges them)."""
+    """dataclasses.replace(…) or ._replace(…): a call whose keywords are a record's fields (_field_refusals judges
+    them)."""
     return rename_repo.qualified_name(call.func, imports) == "dataclasses.replace" or (
         isinstance(call.func, ast.Attribute) and call.func.attr == "_replace"
     )
@@ -329,7 +328,7 @@ def _fields(node: ast.ClassDef) -> set[str]:
 def _field_refusals(
     repo: rename_repo.Repo, entry: tuple[int, str], cls: rename_scopes.Binding, spelling: str
 ) -> list[str]:
-    """§3.5: a replace(…)/_replace(…) keyword another record could own, a keyword to a callee that may be any class,
+    """A replace(…)/_replace(…) keyword another record could own, a keyword to a callee that may be any class,
     and asdict, astuple or fields (for a NamedTuple also ._asdict, ._fields, ._field_defaults or ._make on what can be
     the class or an instance of it) in a module that refers to the class."""
     i, key = entry
@@ -401,8 +400,8 @@ def _unbound_callee(callee: ast.expr, references: dict[ast.expr, rename_scopes.R
 
 
 def _parameter_refusals(repo: rename_repo.Repo, entry: tuple[int, str], parameter: rename_scopes.Binding) -> list[str]:
-    """DA-12: the function used other than as a direct callee, or, for a method, an unresolved .f(…) call passing the
-    keyword or **; then P-PARAM's escapes."""
+    """The function used other than as a direct callee, or, for a method, an unresolved .f(…) call passing the
+    keyword or **; then the parameter escapes (rename_escapes.parameter_escapes)."""
     i, key = entry
     table = rename_scopes.symbol_table_at(repo.index[parameter.module].table, parameter.scope)
     if table is None or not table.lookup(parameter.name).is_parameter():

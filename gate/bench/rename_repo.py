@@ -1,7 +1,6 @@
-"""The Python proof's view of the repo (S1.1c-12 design note v4 §3.4, §3.5): every tracked module's references,
-classes, external imports and calls computed once per proof (Repo), the class index and receiver walk the lookups and
-printed-name rules share (RepoClasses), and the helpers that read them. Imports the standard library and
-gate.bench's rename_scopes only."""
+"""The Python proof's view of the repo: every tracked module's references, classes, external imports and calls
+computed once per proof (Repo), the class index and receiver walk the lookups and printed-name rules share
+(RepoClasses), and the helpers that read them. Imports the standard library and gate.bench's rename_scopes only."""
 
 import ast
 import builtins

@@ -1,6 +1,6 @@
-"""Rule N of design note §2.9 (gate/nets.json held to a rename) for the Python proof (§3.8): the port of
-tools/astequal/netsrule.go's compareRuleN with the same verdicts and messages (without the "renamecheck: " prefix),
-and tie 2's mutant comparer on renamecheck's own core for a net whose mutation names Python files (DQ-10)."""
+"""Rule N (gate/nets.json held to a rename) for the Python proof: the port of tools/astequal/netsrule.go's
+compareRuleN with the same verdicts and messages (without the "renamecheck: " prefix), and tie 2's mutant comparer on
+renamecheck's own core for a net whose mutation names Python files."""
 
 import ast
 import dataclasses
@@ -26,7 +26,7 @@ MUTANT_REFUSAL = (
 # One refusal line of the rename compare of two mutants that parse, under the net's id.
 MUTANT_COMPARE_REFUSAL = "net {net}: the mutant compare refused: {line}"
 
-# Tie 2 (DQ-10): the rename compare of a net's before and after mutants (the files its mutation names, mutated, by
+# Tie 2: the rename compare of a net's before and after mutants (the files its mutation names, mutated, by
 # path at each side) → (the difference, or ""; the exit-2 refusals, one line each, or none).
 type MutantComparer = Callable[[str, dict[str, str], dict[str, str]], tuple[str, list[str]]]
 
@@ -175,7 +175,7 @@ def _hunk_counts(header: str) -> tuple[int, int]:
 
 
 def _patch_token_text(patch: str) -> str:
-    """What the token rule reads of a patch (F-NETS): its frame, then each hunk's header context (the raw text after
+    """What the token rule reads of a patch: its frame, then each hunk's header context (the raw text after
     the closing @@, where git writes the enclosing function's line), old block and new block, the line tags and the
     header's numbers out; joined by a newline, so the last word of one part never merges with the next one's first."""
     hunks, frame = read_patch(patch)
@@ -251,9 +251,11 @@ class NetPair:
 def compare_rule_n(
     before: bytes, after: bytes, rmap: rename_map.RenameMap, sources: NetsSources, mutants: MutantComparer
 ) -> tuple[list[str], list[str]]:
-    """Rule N of design note §2.9 (gate/nets.json): the nets paired by id in order, retired equal, each net's fields
-    equal to their projections, a changed mutation reanchored with its hunk headers following the source (DA-9), and
-    the three ties (mutants decides tie 2). (differ, refused); any refusal (exit 2) is returned alone."""
+    """Rule N (gate/nets.json): the nets paired by id in order, retired equal, each net's fields equal to their
+    projections, a changed mutation reanchored with its hunk headers following the source (the hunk rule), and the
+    three ties: 1 the anchor is the renamed source (_anchor_differences); 2 the mutant is the renamed mutant (mutants
+    decides it); 3 every change is listed and every listed field changed (apply_edit, _compare_field). (differ,
+    refused); any refusal (exit 2) is returned alone."""
     before_top, before_refusal = _decode_nets_file(before)
     after_top, after_refusal = _decode_nets_file(after)
     if refused := [message for message in (before_refusal, after_refusal) if message]:
@@ -339,7 +341,7 @@ class _NetsRule:
         return "".join(lines)
 
     def apply_edit(self, i: int, edit: rename_map.LawEdit) -> str:
-        """edits[i] applied to its net's projection; a patch takes the token rule on its frame and blocks (DA-9)."""
+        """edits[i] applied to its net's projection; a patch takes the token rule on its frame and blocks."""
         not_found = f'edits[{i}]: "{edit.from_}" not found in net {edit.net} {edit.field}'
         pair = next((pair for pair in self.pairs if pair.id == edit.net), None)
         if pair is None:
@@ -396,7 +398,7 @@ class _NetsRule:
         return self._compare_ties(pair, mutants)
 
     def _compare_ties(self, pair: NetPair, mutants: MutantComparer) -> tuple[list[str], list[str]]:
-        """DA-9's hunk rule and the ties 1 and 2 for one net whose mutation changed."""
+        """The hunk rule and the ties 1 and 2 for one net whose mutation changed."""
         prefix = f"net {pair.id}: "
         differ = self._hunk_header_differences(pair)
         before_mutant, before_why = build_mutant(pair.before, self.sources.before)
@@ -413,7 +415,7 @@ class _NetsRule:
         return [], []
 
     def _hunk_header_differences(self, pair: NetPair) -> list[str]:
-        """DA-9's hunk rule: a header's counts change exactly as the source changes the old block's."""
+        """The hunk rule: a header's counts change exactly as the source changes the old block's."""
         before_hunks, _ = read_patch(pair.before.string("patch"))
         after_hunks, _ = read_patch(pair.after.string("patch"))
         differ = []
@@ -516,7 +518,7 @@ def python_mutants(
     after_files: Mapping[str, str],
     compare_python: PythonCompare,
 ) -> MutantComparer:
-    """Tie 2 for a Python map (§3.8, DQ-10): each side's mutant laid over that side's Python files, then renamecheck's
+    """Tie 2 for a Python map: each side's mutant laid over that side's Python files, then renamecheck's
     compare on the two with the same map (the leftover scan left to the commit's own compare: the mutant sides hold
     Python files only); a Go net is the Go proof's, a mutant that does not parse is refused, and a refused compare
     of two mutants that parse is refused with each of its own lines under the net's id."""
@@ -631,7 +633,7 @@ def _net_mutation(net: rename_map.JSONObject) -> str:
 
 
 def source_line_map(before: str, after: str) -> dict[int, int]:
-    """The line diff of a changed source file (§2.9 rule N, tie 1; netswire.go's sourceLineMap): each 1-based before
+    """The line diff of a changed source file (rule N, tie 1; netswire.go's sourceLineMap): each 1-based before
     line a longest common subsequence of whole lines keeps maps to its after line; a changed block between kept lines
     maps line by line when both sides of it have the same number of lines (a rename in place), else only its first
     line to the after block's first line (a rewrap). The line after the last maps too."""

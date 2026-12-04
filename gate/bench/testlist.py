@@ -1,9 +1,9 @@
-"""testlist: the Go and Python test ids of two revisions, compared (S1.1c-12 design note §4).
+"""testlist: the Go and Python test ids of two revisions, compared.
 
 Run as `python3.15 -I -B <proof-worktree>/gate/bench/testlist.py <before-rev> <after-rev>` with the repo under test as
-the working directory: its own tree's root goes first on sys.path, so `gate.bench.mutate` is the pinned tree's
-(DA-10), while the worktrees are made from the repo under test. In each revision's worktree: `go test -list '.*'
-./...` in the root module and in gate/proofs (a name line belongs to the next `ok` line's package: `go:<pkg>.<Test>`),
+the working directory: its own tree's root goes first on sys.path, so `gate.bench.mutate` is the pinned tree's,
+while the worktrees are made from the repo under test. In each revision's worktree: `go test -list '.*' ./...` in
+the root module and in gate/proofs (a name line belongs to the next `ok` line's package: `go:<pkg>.<Test>`),
 then every tracked gate/**/test_*.py loaded by unittest and walked to each `TestCase.id()` (`py:<id>`).
 
 Exit 0: the lists are equal. Exit 1: one `testlist: - <id>` / `testlist: + <id>` line per id, removed first. Exit 2:

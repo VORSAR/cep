@@ -1,8 +1,9 @@
 """The nightly nets row and the T2 nets-anchors row: gate/nets.json, every guard test's net, each a plant its test
-must catch (S1.1c-11 design note N1, N3). This part is the loader: gate/nets.json's nets and retirements, every
-refusal named as `nets.json: <message>` (N1.3).
+must catch. This part is the loader: gate/nets.json's nets and retirements, every refusal named as
+`nets.json: <message>`.
 
-The loader is pure: no git, no build. The `from` format and the anchors themselves are checked later (N3).
+The loader is pure: no git, no build. The `from` format and the anchors themselves are checked later, by the
+nets-anchors row (anchors).
 """
 
 import ast
@@ -125,7 +126,7 @@ def _mutation_and_target(net: Mapping[str, object], where: str) -> None:
 
 
 def parse(text: str) -> Nets:
-    """gate/nets.json's text, checked in N1.3's order, stopping at the first refusal."""
+    """gate/nets.json's text, checked rule by rule in the order below, stopping at the first refusal."""
     try:
         doc = json.loads(text, object_pairs_hook=_refuse_duplicates, parse_constant=_refuse_constant)
     except json.JSONDecodeError as e:
@@ -206,7 +207,7 @@ def load(path: str = PATH) -> Nets:
     return parse(text)
 
 
-# The judge's pure half (N1.4): every control and plant outcome to its verdict, and the exact lines the run prints.
+# The judge's pure half: every control and plant outcome to its verdict, and the exact lines the run prints.
 
 VERDICTS = (
     "caught",
@@ -221,7 +222,7 @@ VERDICTS = (
     "not run",
 )
 PASSING = frozenset({"caught", "passes"})
-# The verdicts that judged a net's test (N1.4, v2): the summary counts them; GATE_COVERED is 1 when any net got one.
+# The verdicts that judged a net's test: the summary counts them; GATE_COVERED is 1 when any net got one.
 COVERING = frozenset({"caught", "passes", "escaped", "tolerance failed"})
 SUMMARY_ORDER = (
     "caught",
@@ -282,7 +283,7 @@ def target_name(e: mutate.Entry) -> str:
 
 
 def control_reason(target: str, control: str, timeout: str) -> str:
-    """The unjudged line's message for a control that is not green (N1.4, step 3)."""
+    """The unjudged line's message for a control that is not green."""
     match control:
         case "red":
             return f"{target} fails without its plant"
@@ -299,7 +300,7 @@ def control_reason(target: str, control: str, timeout: str) -> str:
 def line(
     net_id: str, word: str, target: str, source: str, timeout: str, wall_s: float | None, message: str = ""
 ) -> str:
-    """The exact net line for a verdict, as N1.4's table writes it."""
+    """The exact net line for a verdict: `net <id> <word>`, then the verdict's wall time or its reason."""
     head = f"net {net_id} {word}"
     match word:
         case "caught" | "passes":
@@ -326,7 +327,7 @@ def summary(counts: Mapping[str, int], wall_s: float) -> str:
 
 
 def covered(counts: Mapping[str, int]) -> int:
-    """The nets whose plant run gave a verdict on the test (N1.4, v2); list_covered reads it."""
+    """The nets whose plant run gave a verdict on the test; list_covered reads it."""
     return sum(counts.get(word, 0) for word in sorted(COVERING))
 
 
@@ -339,7 +340,7 @@ def list_covered(counts: Mapping[str, int]) -> int:
     return 1 if covered(counts) >= 1 else 0
 
 
-# The T2 nets-anchors row (N3): static checks on the working tree, no build, no worktree, no go command.
+# The T2 nets-anchors row: static checks on the working tree, no build, no worktree, no go command.
 
 _TEST_FUNC = re.compile(r"^func\s+(Test(?:[^\Wa-z]\w*)?)\s*\(\s*\w+\s+\*\s*\w+\.T\s*\)", re.M)
 
@@ -614,8 +615,8 @@ def _source(net: Net, entries: Mapping[str, dict | str]) -> str:
 
 
 def anchors(nets: Nets, root: str) -> list[str]:
-    """N3's failure lines: one per net in nets.json order (checks 7, 8, then 2-5, the first failing deciding), one
-    per failing retirement in file order, then the inflow (check 6) sorted by from."""
+    """The anchors row's failure lines: one per net in nets.json order (checks 7, 8, then 2-5, the first failing
+    deciding), one per failing retirement in file order, then the inflow (check 6) sorted by from."""
     read = reader(root, tracked_files(root))
     entries, refused = _scan(root)
     lines = []
@@ -641,7 +642,7 @@ def anchors(nets: Nets, root: str) -> list[str]:
 _STALE = re.compile(r"^net \S+ (?:stale|broken): ")
 
 
-# The nightly loop (N1.5): one control per target at its nets' largest timeout, then each net's plant, one run at a
+# The nightly loop: one control per target at its nets' largest timeout, then each net's plant, one run at a
 # time, the budget naming every net it cannot run.
 
 ARGS = mutate.run_args()
@@ -684,7 +685,7 @@ def _compile_check(
     head: str,
     trees: object,
 ) -> list[tuple[Net, mutate.Entry]]:
-    """N1.1's check_compiled row (N1.4 step 2): one go list per package of the Go nets with a plant, in order of first
+    """The check_compiled step, before any run: one go list per package of the Go nets with a plant, in order of first
     appearance; a plant the test build never compiles is stale, a package that does not list leaves its nets
     unjudged. Returns the nets still to run, in their order. mutate.Internal propagates."""
     pkgs: dict[str, list[tuple[Net, mutate.Entry]]] = {}
@@ -764,9 +765,9 @@ def judge_all(
         name = target_name(group[0][1])
         if not stopped:
             ctl_timeout = max((e.timeout for _, e in group), key=lambda t: mutate.seconds(t, "timeout"))
-            # Never group[0]'s own timeout (N1.5, v2). changes=() runs the control as mutate's own control entries
-            # run: Worktrees.at(head, ()) checks out clean HEAD and makes no commit, so the control needs no empty
-            # commit (the design note's section 9 inferred item, settled).
+            # The control runs at its nets' largest timeout, never group[0]'s own. changes=() runs the control as
+            # mutate's own control entries run: Worktrees.at(head, ()) checks out clean HEAD and makes no commit, so
+            # the control needs no empty commit.
             ctl = dataclasses.replace(group[0][1], changes=(), timeout=ctl_timeout)
             stopped = short(need(ctl, ctl_timeout))
         if stopped:

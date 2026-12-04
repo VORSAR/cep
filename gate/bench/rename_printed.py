@@ -1,6 +1,6 @@
-"""The Python proof's refusals of a renamed class or function used as a value (D-VALUE) and of a name a module prints
-(DQ-9, P-E7, P-E7b, P-PRINT3): through a read of __name__ or __qualname__, or an instance, a generator, a coroutine, a
-bound method or an object defined inside the renamed one. Standard library only."""
+"""The Python proof's refusals of a renamed class or function used as a value and of a name a module prints: through
+a read of __name__ or __qualname__, or an instance, a generator, a coroutine, a bound method or an object defined
+inside the renamed one. Standard library only."""
 
 import ast
 import builtins
@@ -18,7 +18,7 @@ GETATTR_BUILTIN = frozenset({"getattr"})
 # holds no builtin class as a value (that is an unread run-time form, and would refuse every member rename).
 OPEN_BUILTIN_CLASS_NAMES = frozenset({"object", "type", "super"})
 
-# Objects used as a value (D-VALUE).
+# Objects used as a value.
 
 
 def value_reads(tree: ast.Module) -> list[ast.Name | ast.Attribute]:
@@ -124,7 +124,7 @@ def _is_builtin_class(refs: rename_repo.References, expr: ast.expr) -> bool:
     )
 
 
-# Names a module prints (DQ-9).
+# Names a module prints.
 
 
 def _printed_values(refs: rename_repo.References, node: ast.AST) -> list[ast.expr]:
@@ -448,7 +448,7 @@ def printed_at(
 ) -> str:
     """Where a value of the renamed class (or of the dataclass or NamedTuple whose field it is), the renamed function
     itself, or an object defined inside either, is printed, directly or through a name bound to it, as file:line;
-    empty when nowhere. No map entry exempts it (the owner's strict decision: no carve-outs)."""
+    empty when nowhere. No map entry exempts it: there are no carve-outs."""
     printed = _printed_object(repo, binding, owner)
     return _first_printed_site(repo, printed) if printed is not None else ""
 

@@ -1,6 +1,6 @@
-"""The Python rename proof's leftover scan outside .py files (S1.1c-12 design note v4 §2.10): each renamed object's
-qualified spellings and a moved module's old path and dotted module, searched in every tracked text file that is not
-a .py file (a .go file's comments excluded: they are reviewed, not scanned); each distinctive old spelling, searched
+"""The Python rename proof's leftover scan outside .py files: each renamed object's qualified spellings and a moved
+module's old path and dotted module, searched in every tracked text file that is not a .py file (a .go file's
+comments excluded: they are reviewed, not scanned); each distinctive old spelling, searched
 whole word in the same files; and each other old spelling, whole word, in the string values and code of its object's
 fixed set (scanset.go's leftoverFixedSet). Strings inside .py files are rename_strings.py's.
 """
@@ -16,7 +16,7 @@ from gate.bench import rename_glob, rename_map, rename_nets, rename_pairing, ren
 QUALIFIED = "qualified"  # a dotted path, an alias-qualified or class-qualified spelling, an old path or module
 DISTINCTIVE = "distinctive"  # an old spelling no other identifier token of the tracked Go and Python files shares
 STRING = "string"  # an old spelling other identifiers share: a hit only in its object's fixed set's strings and code
-PATTERN = "pattern"  # a glob pattern whose match a file move changes (decisions.md, S1.1c-12's PR 1 review, answer 5)
+PATTERN = "pattern"  # a glob pattern whose match a file move changes
 FRAGMENT = "fragment"  # a word-boundary fragment of a moved file's old base name its new one does not share
 GLOB_TOKEN = re.compile(r"[A-Za-z0-9_.\-/*?\[\]^!\\]+")  # a run of name bytes, '/' and glob bytes (globTokens)
 NOT_FRAGMENTS = (".go", ".py", "_", "-")
@@ -38,7 +38,7 @@ class Needle:
     kind: str
     fixed: frozenset[str] = frozenset()
     to: str = ""
-    moved_from: str = ""  # a moved file's old path when the needle is its old base name (fix round E-1)
+    moved_from: str = ""  # a moved file's old path when the needle is its old base name
 
 
 @dataclasses.dataclass(frozen=True)
@@ -69,7 +69,7 @@ def unmatched_kept_refusals(rmap: rename_map.RenameMap, used: set[int]) -> list[
     return refused
 
 
-# The needles (§2.10's table): qualified spellings per object and per moved file; the bare old spelling, anywhere
+# The needles: qualified spellings per object and per moved file; the bare old spelling, anywhere
 # when distinctive, else in the object's fixed set.
 
 
@@ -113,7 +113,7 @@ def needles(
 
 def base_name_needles(rmap: rename_map.RenameMap) -> list[Needle]:
     """Each moved file's old base name (with its extension), of kind string, searched in every file's bare spans as a
-    whole path segment (fix round E-1; the Go proof's baseNameForm), then its pattern needle (text the old base name)
+    whole path segment (the Go proof's baseNameForm), then its pattern needle (text the old base name)
     and its fragment needles (patternForm, fragmentForms); none when the move keeps the base name."""
     needles: list[Needle] = []
     for move in rmap.files:
@@ -197,8 +197,8 @@ def needle_occurrences(text: str, needle: Needle) -> list[int]:
 
 def moved_module_needles(rmap: rename_map.RenameMap) -> list[tuple[int, Needle]]:
     """Each files entry renaming a Python module's bare name (its path's base name without .py), with that name's
-    needle: a hit only in the map's scan list, each scanned path under both its names when the file moved (F-PKG-PY;
-    rename_strings searches the same needles in .py strings)."""
+    needle: a hit only in the map's scan list, each scanned path under both its names when the file moved
+    (rename_strings searches the same needles in .py strings)."""
     other_side = {move.from_: move.to for move in rmap.files} | {move.to: move.from_ for move in rmap.files}
     fixed = frozenset((*rmap.scan, *(other_side[path] for path in rmap.scan if path in other_side)))
     needles: list[tuple[int, Needle]] = []
@@ -216,11 +216,11 @@ def _fixed_set(
     rmap: rename_map.RenameMap,
     binding: rename_scopes.Binding,
 ) -> frozenset[str]:
-    """§2.10's fixed set of one renamed object, Python form (scanset.go's leftoverFixedSet), at the before side: the
-    map's scan paths; the declaring module's file and, unless the object is a local, every module file referencing
-    it; each net (gate/nets.json#<id>) whose mutation names the declaring module's file or a referencing file, or
-    whose py test lies in the declaring module; each driver under gate/proofs/drivers/ spelling, as a string, the
-    module's file path or its dotted path."""
+    """The leftover scan's fixed set of one renamed object, Python form (scanset.go's leftoverFixedSet), at the before
+    side: the map's scan paths; the declaring module's file and, unless the object is a local, every module file
+    referencing it; each net (gate/nets.json#<id>) whose mutation names the declaring module's file or a referencing
+    file, or whose py test lies in the declaring module; each driver under gate/proofs/drivers/ spelling, as a string,
+    the module's file path or its dotted path."""
     declared = index[binding.module].path
     referencing = {index[name].path for name in sorted(references) if binding in references[name].values()}
     referencing.add(declared)
@@ -316,7 +316,7 @@ def _import_base(module: rename_scopes.PyModule, node: ast.ImportFrom) -> str:
     return ".".join([*package, base] if base else package)
 
 
-# Distinctive (§2.10): every identifier token of the old spelling in every tracked .py file resolves to the object,
+# Distinctive: every identifier token of the old spelling in every tracked .py file resolves to the object,
 # and no tracked .go file holds it as an identifier token.
 
 
@@ -529,7 +529,7 @@ def outermost_spans(spans: list[tuple[int, int, Needle]]) -> list[tuple[int, int
 def written_for_new_name(needle: Needle, token: str, before_text: str) -> bool:
     """Whether a pattern token matching the new base name but not the old one is absent from the file's before side
     (before_text): the change wrote it for the moved file, so no query the before side ran changes its match; a token
-    the before side holds too is a file entering it (writtenForNewName, GLOB-GO deviation 1)."""
+    the before side holds too is a file entering it (the Go proof's writtenForNewName)."""
     return needle.kind == PATTERN and rename_glob.token_matches_name(token, needle.to) and token not in before_text
 
 

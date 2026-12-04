@@ -4,7 +4,7 @@
         --function <original name> [--helper <name>]...
 
 Each revision is extracted with `git archive` into a temporary directory outside the repo and built with
-`go build -gcflags=-m=2 <pkg>` (S1.1c-6 design note §2.4 step 2, §3.2). From the package's own files, every line
+`go build -gcflags=-m=2 <pkg>`. From the package's own files, every line
 saying `escapes to heap` or `moved to heap` is assigned to the function its "... in F:" line names; a line that
 carries no function takes the one named by the latest "in F:" (or "for F") line printed before it at the same
 position: a value method and its generated pointer wrapper share positions, and each function's summary lines
@@ -355,7 +355,7 @@ def check(args: argparse.Namespace, repo: str) -> tuple[int, list[str]]:
     leaks_before = collections.Counter(t for fn, _, t in before.leaks if fn == original_before)
     leaks_after = collections.Counter(t for fn, _, t in after.leaks if fn == original_after)
     new_leaks = leaks_after - leaks_before
-    # Design §2.4 step 2: a leak counts only for a parameter the original function already had.
+    # A leak counts only for a parameter the original function already had.
     had = set(declared_param_names(built_before.sources, original_before, args.before)) if new_leaks else set()
     own_leaks = []
     for text in sorted(new_leaks):
