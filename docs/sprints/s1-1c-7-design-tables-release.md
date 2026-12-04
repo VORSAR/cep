@@ -133,7 +133,7 @@ New tests use the stdlib `weak` package (Go 1.27.4, the pinned toolchain), so th
 
 **T1** internal/runtime/recorder_release_internal_test.go: `TestARemovedAppsTableRowsAreReleased`. Extend that file's header comment with "and the tables' rows (owner, 2026-11-27, PR3A-2)".
 - Behaviour: once Remove has returned, no stored row of the app's tables is reachable, and the tables' declarations stay for TableWrite's check.
-- Steps: `rrRuntime`; `id := ldStarted(t, ctx, r, rrRecorded(t))` (3 starting rows put at activation); `a, _ := r.appOf(id)`; `wp := trWeakRow(t, a, "k1")`. The helper takes `a.app.Tables.Table(0).Snapshot().Get(...)` and returns `weak.Make(&row[0])`. Then 2 `Send`s; `runtime.GC()`; assert `wp.Value() != nil` (control: held while live). Then `Drain`, `Remove`, `runtime.GC()`.
+- Steps: `rrRuntime`; `id := ldStarted(t, ctx, r, rrRecorded(t))` (3 starting rows put at activation); `a, _ := r.appOf(id)`; `wp := trWeakRow(t, a, "k1")`. The helper takes `a.app.Tables.Table(0).Snapshot().Get(...)` and returns `weak.Make(&row[0])`. Then 2 `Send`s; `runtime.GC()`; assert `wp.Value() != nil` (control: held while live). Then `Drain`, `Remove`, `runtime.GC()`. *(Annotated 2026-12-04: after `Remove` the test runs collections until the row's weak pointer is cleared, under a deadline, instead of one `runtime.GC()`, and a second test is the control, a row kept by a Version read before `Remove`: [owner, 2026-12-04](decisions.md#owner-decisions-2026-12-04--the-nightlys-red-race-stress), answer 1.)*
 - Assertions:
   - `wp.Value() == nil`;
   - `a.app.Tables != nil && a.app.Tables.Len() == 1`;

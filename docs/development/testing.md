@@ -31,6 +31,7 @@ This is the test contract for complex-events-engine. The gate that runs it is in
 3. To force an interleaving, **hold** the producer at a point until the test releases it.
 4. Give every test that waits a deadline through its `context.Context`; the failure names the state.
 5. No wall-clock thresholds in correctness tests. Performance belongs to benchmarks.
+6. To prove an object is **released**, run collections until a weak pointer to it is cleared, under the deadline; never assert after one `runtime.GC()` while other goroutines are alive. The collector may keep an unreachable object for a cycle when a goroutine it paused still has a pointer to it in its frame. A control shows that an object still held is not reported freed ([owner, 2026-12-04](../sprints/decisions.md#owner-decisions-2026-12-04--the-nightlys-red-race-stress)).
 
 ## Flaky, stress and new tests
 
