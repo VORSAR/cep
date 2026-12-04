@@ -1,7 +1,8 @@
-"""Writes the oracle fixtures of S3.2a-1 (review F8; design note s3-2a-1 v2 §6, "Oracle fixtures").
+"""Writes the oracle fixtures that internal/playback/oracle_test.go compares the engine against.
 
 Run from anywhere with the pinned interpreter: python3.15 -I -B -X utf8 gen_oracle.py
-It imports docs/language/checks/executor.py by path (playback mode, owner D1's drain) and writes, next to itself:
+It imports docs/language/checks/executor.py by path (playback mode: an instant is finalized only once the watermark
+is past it) and writes, next to itself:
 
 - oracle1.jsonl + oracle1.want.json: a fixed-seed corpus over three streams through run_pattern_multi with a spec
   that opens no partials (its one step matches no event type). Want: the stream-late and construct-late lines.
@@ -87,7 +88,7 @@ def completions(spec, events, delays):
 
 
 def check_tiny_by_hand():
-    """The tiny cases, derived by hand (SEMANTICS §2.1; owner D1: construct-late iff ts < wm; a deadline fires once
+    """The tiny cases, derived by hand (SEMANTICS §2.1: construct-late iff ts < wm; a deadline fires once
     wm is past it). Streams A and B, d = 0; seconds after 10:00.
 
     Lateness: L1 A@0 (wm min(0, vfloor 0) = 0; buffered); L2 B@5 (wm 5); L3 A@-2: A's admission 0 > -2 →
