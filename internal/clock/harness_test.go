@@ -1,8 +1,8 @@
 package clock_test
 
-// Exit line 1 of S3.1: the clock's arithmetic matches each cited harness check in
-// docs/language/checks/test_semantics.py (executor: docs/language/checks/executor.py). Each test names its check.
-// Every expected number is derived by hand in the comment beside it. Design: s3-1-1-design.md v2 (D1–D8).
+// The clock's arithmetic matches each cited check of the semantics harness, docs/language/checks/test_semantics.py
+// (executor: docs/language/checks/executor.py). Each test names its check. Every expected number is derived by hand
+// in the comment beside it.
 
 import (
 	"slices"
@@ -12,9 +12,9 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// Harness check "2.1/6.5" — late drop: 10:01 arriving after 10:06 (wm = 10:04) is dropped + counted.
-// Plus ADR-0004 §4's strictness pin: an equal timestamp is admitted, one ms below is stream-late. Owner D1
-// (2026-11-05): the admitted event at the clock's instant is kept, and released only once the clock is past it.
+// Harness check "2.1/6.5" — late drop: 10:01 arriving after 10:06 (wm = 10:04) is dropped + counted. Plus ADR-0004 §4's
+// strictness pin: an equal timestamp is admitted, one ms below is stream-late. The admitted event at the clock's
+// instant is kept, and released only once the clock is past it.
 func TestHarness_2_1_6_5_LateDropAndEqualTimestampAdmitted(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false, []clock.StreamSpec{{Name: "S", Delay: 2 * minute}}, 0, 0)
@@ -48,7 +48,7 @@ func TestHarness_2_1_6_5_LateDropAndEqualTimestampAdmitted(t *testing.T) {
 		t.Fatalf("10:01 after 10:06: (%v, %+v) contrib %d, want stream-late, no advance, 240000", late, adv, w.reg.Contribution(0))
 	}
 	// Exactly 10:04 = adm: 240000 < 240000 is false → admitted (strict); adm stays 240000 → no advance. At the rule
-	// clock 240000 < 240000 is false → kept; D1: the clock is ON 10:04, not past it → not released yet.
+	// clock 240000 < 240000 is false → kept; the clock is ON 10:04, not past it → not released yet.
 	late, cl, got = w.arrive(k, ev(0, 4*minute, 3), 6*minute+2)
 	if late || cl {
 		t.Fatalf("10:04 at wm 10:04: streamLate=%v constructLate=%v, want admitted", late, cl)
@@ -68,7 +68,7 @@ func TestHarness_2_1_6_5_LateDropAndEqualTimestampAdmitted(t *testing.T) {
 
 // Harness check "2.1" — watermark firing: absence due 10:01:30 fires only when wm reaches 10:02.
 // d = 2 min; arrivals 10:00 (A, the anchor), 10:01, 10:04. When A is released the operator's match waits out its
-// absence: a Completion due 0 + 90000 (D4: only a match waiting out an absence schedules one).
+// absence: a Completion due 0 + 90000 (only a match waiting out an absence schedules one).
 func TestHarness_2_1_WatermarkFiring_AbsenceDue10_01_30(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false, []clock.StreamSpec{{Name: "S", Delay: 2 * minute}}, 0, 0)
@@ -98,7 +98,7 @@ func TestHarness_2_1_WatermarkFiring_AbsenceDue10_01_30(t *testing.T) {
 	}
 }
 
-// The deadline boundary (owner D1, 2026-11-05; SEMANTICS §6.4: the absence holds once the clock is past the
+// The deadline boundary (SEMANTICS §6.4: the absence holds once the clock is past the
 // deadline, so an event exactly at it can still defeat it): a Completion due 90000 does not fire at clock 89999 nor
 // at clock 90000, and fires at clock 90001.
 func TestFiring_DueFiresOnceTheClockIsPastIt(t *testing.T) {
@@ -119,10 +119,10 @@ func TestFiring_DueFiresOnceTheClockIsPastIt(t *testing.T) {
 	}
 }
 
-// Harness check "2.1" — multi-stream wm: clamped monotonic min; idle-resume event is construct-late, dropped +
-// counted separately. Live, as the check now runs it (D3, D5): S1 = stream 0, S2 = stream 1, d = 0, idle after
-// 1 min each; start = wall 0; arrival stamps default to the event time; one tick at wall 10:10. Owner D1
-// (2026-11-05): an instant is released only once the clock is past it.
+// Harness check "2.1" — multi-stream wm: clamped monotonic min; idle-resume event is construct-late, dropped + counted
+// separately. Live, as the check runs it: S1 = stream 0, S2 = stream 1, d = 0, idle after 1 min each; start = wall 0;
+// arrival stamps default to the event time; one tick at wall 10:10. An instant is released only once the clock is past
+// it.
 func TestHarness_2_1_ClampedMinAndIdleResumeConstructLate(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false, []clock.StreamSpec{{Name: "S1", IdleAfter: 1 * minute}, {Name: "S2", IdleAfter: 1 * minute}}, 0, 0, 1)
@@ -134,7 +134,7 @@ func TestHarness_2_1_ClampedMinAndIdleResumeConstructLate(t *testing.T) {
 	if sl, cl, _ := w.arrive(k, ev(0, 0, 1), 0); sl || cl || w.rc.Clock() != negInf {
 		t.Fatalf("[0] sl=%v cl=%v clock=%d, want false false −∞", sl, cl, w.rc.Clock())
 	}
-	// [1] S2 X@0 (arr 0): min(0, 0) = 0; the clock is ON 0 → nothing released (D1).
+	// [1] S2 X@0 (arr 0): min(0, 0) = 0; the clock is ON 0 → nothing released.
 	if _, _, got := w.arrive(k, ev(1, 0, 1), 0); len(got) != 0 || w.rc.Clock() != 0 {
 		t.Fatalf("[1] delivered %v clock %d, want nothing at clock 0", got, w.rc.Clock())
 	}
@@ -168,8 +168,8 @@ func TestHarness_2_1_ClampedMinAndIdleResumeConstructLate(t *testing.T) {
 
 // Harness check "2.1 · RT-01" — playback virtual clock: EMPTY approvals stream never stalls the min; absence fires
 // when virtual time passes 10:05 + d, before the sentinel. AgentActions = 0, HumanApprovals = 1 (declaration
-// order), d = 1 min each; HumanApprovals contributes no events. Owner D1 (2026-11-05): an instant is released, and
-// a due fires, only once the clock is past it.
+// order), d = 1 min each; HumanApprovals contributes no events. An instant is released, and a due fires, only once
+// the clock is past it.
 func TestHarness_2_1_RT01_EmptyStreamNeverStallsTheMin(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true, []clock.StreamSpec{
@@ -288,7 +288,7 @@ func TestHarness_2_1_PlaybackAdmissionEqualsLiveAdmission(t *testing.T) {
 	if len(slp) != 0 || !slices.Equal(clp, []int{1, 2}) || wp.rc.Clock() != 19*minute {
 		t.Fatalf("playback: sl %v cl %v clock %d, want [] [1 2] 1140000", slp, clp, wp.rc.Clock())
 	}
-	// Live: [0] S2 −∞ → −∞; [1] min(1140000, 240000) = 240000; [2] 300000. D1: the clock is ON 300000 → A@300000
+	// Live: [0] S2 −∞ → −∞; [1] min(1140000, 240000) = 240000; [2] 300000. The clock is ON 300000 → A@300000
 	// waits; nothing is released yet.
 	sll, cll, wl := run(false)
 	if len(sll) != 0 || len(cll) != 0 || wl.rc.Clock() != 5*minute {
@@ -305,8 +305,8 @@ func TestHarness_2_1_PlaybackAdmissionEqualsLiveAdmission(t *testing.T) {
 
 // Harness check "6.4 · RT-10" — within 5 min + for 5 min (equal bounds), wm jumps 10:04 → 10:06 in one advance →
 // the alert FIRES. d = 0. The operator schedules the partial's discard at t_first + within = 300000 (strict) and,
-// when egress makes it a match waiting out its absence, cancels it and schedules the Completion at 300000. Owner D1
-// (2026-11-05): each arrival at d = 0 moves the clock ONTO its own instant, so it releases the previous event.
+// when egress makes it a match waiting out its absence, cancels it and schedules the Completion at 300000. Each
+// arrival at d = 0 moves the clock ONTO its own instant, so it releases the previous event.
 func TestHarness_6_4_RT10_EqualBoundsTheAlertFires(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false, []clock.StreamSpec{{Name: "AgentActions"}}, 0, 0)
@@ -344,7 +344,7 @@ func TestHarness_6_4_RT10_EqualBoundsTheAlertFires(t *testing.T) {
 	}
 }
 
-// Harness check "2.2 · D1" (owner D1, 2026-11-05; SEMANTICS §2.2) — same millisecond, two streams, arriving in
+// Harness check "2.2 · D1" (SEMANTICS §2.2) — same millisecond, two streams, arriving in
 // reverse declared order while the clock sits on that millisecond: released in declared order. Playback, S1 =
 // stream 0, S2 = stream 1, d = 0; one key.
 //

@@ -1,6 +1,6 @@
 package clock_test
 
-// The per-rule clock (owner decisions D1, D2, D7; design v2 §2–§3; decisions review D1-1, D1-2, D2-2).
+// The per-rule clock.
 
 import (
 	"slices"
@@ -10,9 +10,9 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// D2: one clock per rule, shared by its keys; a key born after the clock passed t starts at the rule's current
-// time, so its event before the clock is construct-late. Ordinals count up from 0 in birth order. Owner D1
-// (2026-11-05): its event AT the clock is kept and released only once the clock is past it.
+// One clock per rule, shared by its keys: a key born after the clock passed t starts at the rule's current time, so
+// its event before the clock is construct-late. Ordinals count up from 0 in creation order (NewInstance). Its event
+// AT the clock is kept and released only once the clock is past it.
 func TestRuleClock_KeyBornLateStartsAtTheRuleClock(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{0})
@@ -39,10 +39,10 @@ func TestRuleClock_KeyBornLateStartsAtTheRuleClock(t *testing.T) {
 	}
 }
 
-// TestRuleClock_D1_NoSealedInstant (was TestRuleClock_D7_SealedInstant): owner D1 (2026-11-05) retires S3.1-1's D7
-// seal. Construct-late is Ts < clock, nothing else: with the clock ON instant 100 and K0's Completion due 100
-// pending, K0's events at 100 — before and after a walk at clock 100 — and K1's are all kept; once the clock passes 100 they are released in event.Compare order, BEFORE K0's timer at 100.
-// Only then is an event at 100 construct-late, for every key alike (100 < 101).
+// TestRuleClock_D1_NoSealedInstant: no key seals an instant. Construct-late is Ts < clock, nothing else: with the clock
+// ON instant 100 and K0's Completion due 100 pending, K0's events at 100 — before and after a walk at clock 100 — and
+// K1's are all kept; once the clock passes 100 they are released in event.Compare order, BEFORE K0's timer at 100. Only
+// then is an event at 100 construct-late, for every key alike (100 < 101).
 func TestRuleClock_D1_NoSealedInstant(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{0})
@@ -79,10 +79,10 @@ func TestRuleClock_D1_NoSealedInstant(t *testing.T) {
 	}
 }
 
-// D1-1: a TTL purge due inside a jump fires before a later event of the same key; the operator's purge calls
+// A TTL purge due inside a jump fires before a later event of the same key; the operator's purge calls
 // CancelAll, which leaves the key's later buffered event in place, released after it (and it starts the key fresh).
-// TTL = 100; the key's last released activity is 0 → purge due 100. Owner D1 (2026-11-05): the event at 0 is
-// released only once the clock is past 0.
+// TTL = 100; the key's last released activity is 0 → purge due 100. The event at 0 is released only
+// once the clock is past 0.
 func TestRuleClock_D1_1_PurgeInsideAJumpKeepsTheBuffer(t *testing.T) {
 	t.Parallel()
 	const ttl = 100
@@ -127,8 +127,8 @@ func TestRuleClock_D1_1_PurgeInsideAJumpKeepsTheBuffer(t *testing.T) {
 	}
 }
 
-// D1's point (design §6 determinism test): the same events and timers fed as one big advance or as many small ones
-// give the same callback sequence. The operator schedules from callbacks too, so joined timers are covered.
+// Determinism: the same events and timers fed as one big advance or as many small ones give the same callback
+// sequence. The operator schedules from callbacks too, so joined timers are covered.
 func TestRuleClock_D1_GranularityDoesNotChangeTheWalk(t *testing.T) {
 	t.Parallel()
 	run := func(stops []int64) []item {
@@ -181,9 +181,9 @@ func TestRuleClock_D1_GranularityDoesNotChangeTheWalk(t *testing.T) {
 	}
 }
 
-// Owner D1 (2026-11-05), "when the walk runs never changes a result" (ADR-0010 §2; S3.2a-2's shard may walk per
-// message or per chunk): one sequence of advances and Buffer calls, walked after every step or once at the end,
-// gives the same callbacks and the same construct-late verdicts. Two keys on streams 0 and 1:
+// When the walk runs never changes a result (ADR-0010 §2; a shard may walk per message or per chunk): one sequence of
+// advances and Buffer calls, walked after every step or once at the end, gives the same callbacks and the same
+// construct-late verdicts. Two keys on streams 0 and 1:
 //
 //	step 1: K0 schedules Completion due 100, K1 Discard due 150; K0 buffers e(0, 50, 1); clock → 100
 //	step 2: K0 buffers e(1, 100, 1) — at the clock's instant, the instant of K0's pending Completion

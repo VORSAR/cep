@@ -1,7 +1,7 @@
 package clock_test
 
-// The clock's views, the replacement fix and the stop drain (design note s3-2a-1 v2 §4.2, §4.3), under owner D1
-// (§4.1: a walk releases an event only when Ts < clock and fires a timer only when due < clock). Instance.Timers in
+// The clock's views, a replacing Schedule's order and the stop drain; a walk releases an event only when Ts < clock
+// and fires a timer only when due < clock. Instance.Timers in
 // walk order (timer.before: due, then within one instant the inclusive kinds, TTLPurge, Discard; within one key only
 // due, kind and ref can differ); Instance.Events in event.Compare order; Instance.Birth; RuleClock.State;
 // StreamRegistry.Walk and Drain; a replacing Schedule that allocates nothing.
@@ -72,7 +72,7 @@ func vWalk(rc *clock.RuleClock, c int64, sids ...int) (fired []vFired, released 
 //
 // Walk order for K0: due 50; at 100 the inclusive kinds by kind then ref — Completion 3, Completion 9, BatchClose 1
 // — then TTLPurge, then Discard; then due 200. K1's: (75 Discard 4), (100 Completion 2). Timers appends after dst.
-// A walk to 300 fires all (each due < 300, D1), and K0's share of it is its view, in order.
+// A walk to 300 fires all (each due < 300), and K0's share of it is its view, in order.
 func TestInstanceTimersInWalkOrder(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{0})
@@ -128,7 +128,7 @@ func TestInstanceTimersInWalkOrder(t *testing.T) {
 //	K0 buffered (1,100,1) (0,100,3) (0,50,1) (0,100,2)  → (0,50,1) (0,100,2) (0,100,3) (1,100,1)
 //	K1 buffered (0,75,4) (1,100,2) (0,20,5)             → (0,20,5) (0,75,4) (1,100,2)
 //
-// A walk to 60 releases what is below 60 (D1): (0,20,5) and (0,50,1); each view holds the rest.
+// A walk to 60 releases what is below 60: (0,20,5) and (0,50,1); each view holds the rest.
 func TestInstanceEventsInCompareOrder(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{0, 1})
@@ -262,7 +262,7 @@ func TestScheduleReplacementAllocatesNothing(t *testing.T) {
 	}
 }
 
-// A replacement is ordered as a fresh schedule at its new due (QA A5): Completion 1 at 100, Completion 2 at 200, then
+// A replacement is ordered as a fresh schedule at its new due: Completion 1 at 100, Completion 2 at 200, then
 // Completion 1 moved to 300 → view [(200 C 2), (300 C 1)]. A walk to 150 fires nothing (the old due 100 would
 // have: 100 < 150); a walk to 301 fires C 2 then C 1 (200, 300 < 301).
 func TestScheduleReplacementKeepsWalkOrder(t *testing.T) {

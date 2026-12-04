@@ -3,8 +3,8 @@ package clock
 import "testing"
 
 // fireGroupWorld is one rule clock with a group of timers due at one instant on one key, kept so a run can put the
-// same timers back after fireGroup takes them (design s1-1c-5 §7.5, DQ-S12: fireGroup is on the per-event walk,
-// runtime shard.tryAdvance -> partition Rule.Advance -> RuleClock.Advance).
+// same timers back after fireGroup takes them. fireGroup is on the per-event walk: runtime shard.tryAdvance ->
+// partition Rule.Advance -> RuleClock.Advance.
 type fireGroupWorld struct {
 	rc     *RuleClock
 	timers []*timer
@@ -44,7 +44,7 @@ func TestFireGroupAllocs(t *testing.T) {
 	if w.fired != 8 || len(w.rc.timers) != 0 {
 		t.Fatalf("the first fire took %d timers and left %d, want 8 and 0", w.fired, len(w.rc.timers))
 	}
-	// Pinned at today's value: fireGroup reuses rc.fires and rc.refs, so a warm fire allocates nothing.
+	// fireGroup reuses rc.fires and rc.refs, so a warm fire allocates nothing.
 	if got := testing.AllocsPerRun(100, func() { w.refill(); w.fire() }); got != 0 {
 		t.Fatalf("fireGroup allocated %v times per run, want 0", got)
 	}

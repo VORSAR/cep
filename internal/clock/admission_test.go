@@ -9,7 +9,7 @@ import (
 
 // TestAdmissionIsTheStreamsOwnWatermark: Admission is max(own event times) − d, moved only by the stream's own
 // admitted events — never by a stream-late event, an idle tick, the virtual floor or the drain, which raise only the
-// contribution (SEMANTICS §2.1). An on-arrival rule's keys expire on it (owner D1 of S3.2b-1).
+// contribution (SEMANTICS §2.1). An on-arrival rule's keys expire on it.
 func TestAdmissionIsTheStreamsOwnWatermark(t *testing.T) {
 	const S, T = 0, 1
 	r := clock.NewStreamRegistry([]clock.StreamSpec{

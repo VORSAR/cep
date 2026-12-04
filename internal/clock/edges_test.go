@@ -6,7 +6,7 @@ import (
 	"github.com/vorsar/cep/internal/clock"
 )
 
-// An advance for a stream the rule does not read changes nothing (v1 note §2; v2 is silent — see the report).
+// An advance for a stream the rule does not read changes nothing.
 func TestEdge_AdvanceForUnreadStreamIsIgnored(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{1})
@@ -46,7 +46,7 @@ func TestEdge_ClampedMinNeverRetreats(t *testing.T) {
 	}
 }
 
-// Subtractions saturate at math.MinInt64 and additions at math.MaxInt64 (design §1); a wrap would make every later
+// Subtractions saturate at math.MinInt64 and additions at math.MaxInt64; a wrap would make every later
 // event stream-late, or a quiet floor negative.
 func TestEdge_SaturatingArithmetic(t *testing.T) {
 	t.Parallel()
