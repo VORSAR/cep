@@ -1,4 +1,4 @@
-"""The GitHub Actions workflow, generated from the registry (gate design §12.6; plan check P7; owner 2026-11-02).
+"""The GitHub Actions workflow, generated from the registry.
 
     gate/run.py generate-ci        (make ci-workflow)
 
@@ -6,11 +6,11 @@ One job per registry `job` at T4, each running that job's rows with the same run
 `strict-gate` job that always runs and judges every job's records against the registry (gate/runner/summarize.py).
 That job is the one required check. The `ci-fresh` row fails when the tracked file differs from this output, so the
 workflow can never drift from the registry. Only the four actions the owner approved are used, each pinned by full
-commit SHA (owner, 2026-11-03).
+commit SHA.
 
-Beside the gate, the weekly canary (S1.1c-4 design §4.7): the same T4 jobs run on a candidate tools.json of each pin's
+Beside the gate, the weekly canary: the same T4 jobs run on a candidate tools.json of each pin's
 newest patch release, then a summary that sorts the reds into pins to update and breaks. It is a report, never a
-required check, and restores caches without saving them (S1.1c-4's plan check, confirms (f), (g)).
+required check, and restores caches without saving them.
 """
 
 import os
@@ -24,15 +24,15 @@ REGISTRY = "gate/registry.json"
 WORKFLOW = ".github/workflows/gate.yml"
 GATE_WORKFLOW_TIER = "T4"
 # Each tier with rows of its own gets a workflow: the gate on pull requests and main, nightly on a schedule
-# (owner, 2026-11-04: rows marked nightly never run on a pull request).
+# (rows marked nightly never run on a pull request).
 WORKFLOWS = {"T4": WORKFLOW, "nightly": ".github/workflows/nightly.yml"}
-# The weekly canary, rendered beside the gate's workflow from the same T4 jobs (S1.1c-4 design §4.7).
+# The weekly canary, rendered beside the gate's workflow from the same T4 jobs.
 CANARY = ".github/workflows/canary.yml"
 CANARY_CRON = "0 6 * * 1"  # Mondays, 06:00 UTC
-# The candidate job's directory and artifact: feeds.json, tools.json, upgrades.json, or error.txt (design §4.7).
+# The candidate job's directory and artifact: feeds.json, tools.json, upgrades.json, or error.txt.
 CANDIDATE_JOB = "candidate"
 
-# name: (repository, full commit SHA, the release it is). Licences: all MIT (checked 2026-11-04).
+# name: (repository, full commit SHA, the release it is). Licences: all MIT.
 ACTIONS = {
     "checkout": ("actions/checkout", "3d3c42e5aac5ba805825da76410c181273ba90b1", "v7.0.1"),
     "cache": ("actions/cache", "55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "v6.1.0"),
@@ -40,8 +40,8 @@ ACTIONS = {
     "download": ("actions/download-artifact", "9000827ccba6bdab643e8b6fd33ac0654aef8333", "v8.0.2"),
 }
 RUN_ID = "${{ github.run_id }}-${{ github.run_attempt }}"
-# A job's runner when it is not ubuntu-latest, by (tier, job): the determinism proof's second OS at T4 (S3.2b's item
-# 8; owner Q5: macOS) and the test job at the nightly tier (owner, 2026-11-27, S1.1c-11's plan check, decision 3).
+# A job's runner when it is not ubuntu-latest, by (tier, job): the determinism proof's second OS at T4 (macOS) and
+# the test job at the nightly tier.
 # The gate's own test modules run in jobs of their own, which go to macOS at night as the test job does.
 RUNNER_OVERRIDES: dict[tuple[str, str], str] = {
     ("T4", "determinism-macos"): "macos-latest",
@@ -51,7 +51,7 @@ RUNNER_OVERRIDES: dict[tuple[str, str], str] = {
     ("nightly", "pytests-bench"): "macos-latest",
 }
 # The tool cache stays where a developer has it, outside the checkout: inside it, the project's go.mod would sit
-# above every tool and change what go does (the first CI run, 2026-11-04).
+# above every tool and change what go does (seen on the first CI run).
 TOOLS_CACHE = "~/.cache/vorsar/cep/tools"
 
 
@@ -71,12 +71,11 @@ def _cache(restore_only: bool) -> str:
 
 
 # Rows that compare against the merge base with main: their job checks out the full history (a shallow checkout has
-# no main, so apidiff would pass with nothing compared; S3.3-1; lawdelta fails outright, S1.1c-1; aging's part-level
-# move check is red with no merge base, which a nightly dispatched on a branch met, S1.1c-11's burn-in). Every other
-# job keeps the one-commit checkout.
+# no main, so apidiff would pass with nothing compared; lawdelta fails outright; aging's part-level move check is red
+# with no merge base, as a nightly dispatched on a branch met). Every other job keeps the one-commit checkout.
 NEEDS_HISTORY = frozenset({"aging", "apidiff", "lawdelta"})
 # Rows that read the module cache offline: their job downloads every module of both tracked go.mod files at setup
-# (owner, 2026-11-11, S1.1c-1's design, decision 1), so a cold cache is never a verdict.
+# so a cold cache is never a verdict.
 # vulns: the scan loads both modules' builds.
 NEEDS_MODULES = frozenset({"deps", "vulns"})
 # So does every row that runs the proofs wrapper, whatever its id: the drivers are divided over several rows, and
@@ -84,11 +83,11 @@ NEEDS_MODULES = frozenset({"deps", "vulns"})
 PROOFS_WRAPPER = "gate/proofs/row.py"
 MODULE_DOWNLOAD = "      - run: go mod download all"
 # `go mod download all` writes go.sum lines for modules no build needs; no other form measured both leaves go.sum
-# unchanged and lets every offline go read run, so the download is followed by restoring both files (owner,
-# 2026-11-13, during S1.1c-4's build, decision 2: form D). The deps row's T4 go.sum line proves nothing is left.
+# unchanged and lets every offline go read run, so the download is followed by restoring both files. The deps row's
+# T4 go.sum line proves nothing is left.
 GO_SUM_RESTORE = "      - run: git checkout -- go.sum gate/proofs/go.sum"
 MODULE_STEPS = [MODULE_DOWNLOAD, MODULE_DOWNLOAD, "        working-directory: gate/proofs", GO_SUM_RESTORE]
-# Rows that read the vulnerability database's local copy: their job fetches it at setup (S1.1c-4 design §3.3). The
+# Rows that read the vulnerability database's local copy: their job fetches it at setup. The
 # step never fails the job: with no fresh copy the vulns row itself is red, naming why (a failed fetch is a verdict
 # of the row, never of setup).
 NEEDS_VULNDB = frozenset({"vulns"})
@@ -206,7 +205,7 @@ def _job(
 
 def _downloads(jobs: Sequence[str]) -> list[str]:
     """One download per job, by name, into its own records-<job>-<attempt>/ directory: summarize's layout whatever the
-    job count. A pattern download extracts a single match straight into its path (the nightly's first run, 2026-11-05).
+    job count. A pattern download extracts a single match straight into its path (seen on the nightly's first run).
     A job that uploaded nothing leaves no directory, and its rows read missing."""
     steps = []
     for job in jobs:
@@ -288,9 +287,9 @@ def _exec(command: str) -> str:
 
 
 def _candidate_job() -> list[str]:
-    """Reads the feeds with the read-only token, then builds the candidate with none (reviews A-S5, DA-S7), on Linux:
-    python-build-standalone's Linux archives hold names that differ only by case (lane F1). Its directory uploads
-    whatever happened, error.txt included (review DQ-S9)."""
+    """Reads the feeds with the read-only token, then builds the candidate with none, on Linux:
+    python-build-standalone's Linux archives hold names that differ only by case. Its directory uploads
+    whatever happened, error.txt included."""
     return [
         f"  {CANDIDATE_JOB}:",
         "    runs-on: ubuntu-latest",
@@ -314,7 +313,7 @@ def _candidate_job() -> list[str]:
 
 
 def _canary_summary(jobs: Sequence[str]) -> list[str]:
-    """Always runs, after every job, and reads each job's result from toJSON(needs) (review DA-S8)."""
+    """Always runs, after every job, and reads each job's result from toJSON(needs)."""
     command = (
         f"canary-summary --artifacts .gate/artifacts --{CANDIDATE_JOB} {CANDIDATE_JOB} "
         f"--attempt ${{{{ github.run_attempt }}}} "
@@ -338,9 +337,8 @@ def _canary_summary(jobs: Sequence[str]) -> list[str]:
 
 
 def render_canary(rows: Sequence[Row]) -> str:
-    """The weekly canary's exact bytes (S1.1c-4 design §4.7): the candidate job, the gate's T4 jobs each on the
-    candidate tools.json, and the summary. The T4 jobs are the gate's exactly, on the same runners (owner,
-    2026-11-13, S1.1c-4's design, decision 2)."""
+    """The weekly canary's exact bytes: the candidate job, the gate's T4 jobs each on the
+    candidate tools.json, and the summary. The T4 jobs are the gate's exactly, on the same runners."""
     chosen = registry.select(list(rows), GATE_WORKFLOW_TIER, None)
     jobs = list(dict.fromkeys(r.job for r in chosen))
     lines = [
