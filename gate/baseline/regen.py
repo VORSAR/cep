@@ -1,4 +1,4 @@
-"""gate/regen-baseline: re-records the Tier-2 baselines (qa-strategy §3; design s3-3-2 §8.3).
+"""gate/regen-baseline: re-records the Tier-2 baselines (qa-strategy §3).
 
 It re-runs Tier 1 first (the gate's `conformance` and `semantics` rows), writes a fresh run (TestBaseline with
 -args -baseline-write), classifies every block against the stored baseline and records only when no block is refused.
@@ -34,7 +34,7 @@ class Block:
     file: str  # the corpus file's name, e.g. "07-consent-gate.cep"
     rule: str
     ordinal: int  # 1-based within the rule; display only
-    key: str  # §8.1's content key, with its "#2" suffix if any
+    key: str  # the block's content key (blKeys in internal/playback/baseline_test.go), with its "#2" suffix if any
     outputs: tuple[str, ...]  # each output's canonical JSON text, as the line holds it
     counts: tuple[tuple[str, int], ...]  # sorted (name, value) pairs
 
@@ -54,7 +54,7 @@ class Verdict:
     rule: str
     ordinal: int  # the new run's ordinal; the old one's for a gone block
     key: str
-    cls: str  # §8.3's class name
+    cls: str  # the class _compare or classify names
     recorded: bool
 
 
@@ -100,10 +100,10 @@ def parse(text: str) -> Baseline:
         for key, kind in (("block", int), ("counts", dict), ("key", str), ("outputs", list), ("rule", str)):
             if not isinstance(b.get(key), kind):
                 raise ValueError(f"a block line has no {key}: {line[:80]}")
-        for name, value in b["counts"].items():  # an int, never a bool, a string or a fraction (Q-L1)
+        for name, value in b["counts"].items():  # an int, never a bool, a string or a fraction
             if not isinstance(value, int) or isinstance(value, bool):
                 raise ValueError(f"a block line's count {name} is not an integer: {line[:80]}")
-        if b["key"] in keys:  # two blocks of one file never share a key: the Go side numbers equal ones (Q-S2)
+        if b["key"] in keys:  # two blocks of one file never share a key: the Go side numbers equal ones
             raise ValueError(f"the key {b['key']} is written twice in {header['file']}")
         keys.add(b["key"])
         counts = tuple(sorted((str(k), v) for k, v in b["counts"].items()))
@@ -138,7 +138,7 @@ def _accepted(b: Block, accept: frozenset[str]) -> bool:
 
 
 def _compare(old: Block, new: Block, stored_rev: int, spec_rev: int, accept: frozenset[str]) -> tuple[str, bool] | None:
-    """The first matching row of §8.3's table for a key in both runs; None when equal."""
+    """A key in both runs: the class of the first check below that matches, and whether it records; None when equal."""
     if old.outputs == new.outputs and old.counts == new.counts:
         return None
     if len(old.outputs) != len(new.outputs):
@@ -163,7 +163,7 @@ def classify(
 ) -> list[Verdict]:
     """Every block of every file in either run, keyed (file, key); verdicts sorted by (file, ordinal, key). sources is
     each corpus file's SHA-256 as it stands: a file only in the stored run whose corpus file is unchanged is
-    block-vanished, not block-removed (the break-it's Q-S3)."""
+    block-vanished, not block-removed."""
     out: list[Verdict] = []
 
     def verdict(b: Block, cls: str, recorded: bool) -> None:
@@ -208,7 +208,7 @@ def run_tier1(repo: str) -> int:
         registry = json.load(f)
     registry["rows"] = [r for r in registry["rows"] if r["id"] in TIER1_ROWS]
     missing = sorted(set(TIER1_ROWS) - {"parity"} - {r["id"] for r in registry["rows"]})
-    if missing:  # a Tier-1 row renamed or dropped is not a green Tier 1 (the break-it's Q-L4)
+    if missing:  # a Tier-1 row renamed or dropped is not a green Tier 1
         print(f"Tier 1 is incomplete: the registry has no row {', '.join(missing)}")
         return 1
     with tempfile.TemporaryDirectory(prefix="regen-tier1-") as tmp:
@@ -317,7 +317,7 @@ def main(argv: list[str]) -> int:
         for v in verdicts:
             verdict = "recorded" if v.recorded else "REFUSED"
             print(f"{v.cls} {v.file} rule {v.rule} block {v.ordinal} key {v.key[:12]}: {verdict}")
-            if v.cls == "value-change" and v.file in old and spec_rev > old[v.file].spec_rev:  # it can record (Q-S4)
+            if v.cls == "value-change" and v.file in old and spec_rev > old[v.file].spec_rev:  # it can record
                 print(f"  to accept it as a SPEC revision's change: ACCEPT {v.file}:{v.rule}:{v.ordinal}")
         refused = [v for v in verdicts if not v.recorded]
         if refused:
