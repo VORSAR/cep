@@ -1,4 +1,4 @@
-"""Verdict precedence (design note §4): the first match gives the reason, so one run has one story."""
+"""Verdict precedence: the first match gives the reason, so one run has one story."""
 
 from dataclasses import dataclass, field
 
@@ -12,13 +12,13 @@ class Facts:
     cap_s: int
     min_wants: int = 0
     parity_failed: bool = False
-    skipped: int = -1  # T0: the tracked count of a scope with nothing staged (gate design §12.3); -1: not skipped
+    skipped: int = -1  # T0: the tracked count of a scope with nothing staged; -1: not skipped
     stopped: str = ""  # the reason unfinished rows carry: "interrupted", or the ceiling's reason
     timed_out: bool = False
     spawn_error: str = ""
     scope_error: str = ""
     left_running: bool = False
-    left_detail: str = ""  # what the probe saw, when it saw something (S1.1c-1-1)
+    left_detail: str = ""  # what the probe saw, when it saw something
     returncode: int = 0  # Popen's convention: negative means killed by that signal
     first_failure: str = ""  # the row's own first failure line, if it printed one (step.first_failure)
     covered: Covered = field(default_factory=Covered)
@@ -52,7 +52,7 @@ def decide(facts: Facts) -> Verdict:
     if facts.returncode < 0:
         return Verdict(False, f"killed by signal {-facts.returncode}")
     if facts.returncode > 0:
-        # owner, 2026-11-03 (review BA3): a red row's reason shows its first failure line, not a bare exit code.
+        # A red row's reason shows its first failure line, not a bare exit code.
         return Verdict(
             False,
             f"exit {facts.returncode}: {facts.first_failure}" if facts.first_failure else f"exit {facts.returncode}",

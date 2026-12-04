@@ -1,7 +1,7 @@
-"""One step's process group (design note §4 steps 2-4; plan check P6).
+"""One step's process group.
 
 A step's processes run in their own session, with stdin /dev/null and output in files, never pipes: a grandchild
-holding stdout can then never hang the runner (QA Q25). The scheduler signals a Group from its own thread while the
+holding stdout can then never hang the runner. The scheduler signals a Group from its own thread while the
 step's worker thread spawns and reaps, so the lock orders the two: after any signal, nothing new starts.
 """
 
@@ -22,13 +22,13 @@ class Group:
         self._lock = threading.Lock()
         self._leader: subprocess.Popen[bytes] | None = None  # the last process started; its pid is its group's id
         self._signalled = False
-        self.left_detail = ""  # after a positive probe: which answer fired and the group's members (S1.1c-1-1)
+        self.left_detail = ""  # a positive probe's answer and the group members, so a left-running row names its cause
 
     @property
     def _pgid(self) -> int | None:
         """The live group's id: the last leader's pid until that leader is reaped, by `reap` or by any wait on it
-        (parity.tree_digest's capped wait, BK-L2), so no later signal, probe or KILL reaches a pid the kernel may
-        have reused. Residue (design note §4): the instant between the reap and Popen setting its returncode."""
+        (parity.tree_digest's capped wait), so no later signal, probe or KILL reaches a pid the kernel may
+        have reused. Residue: the instant between the reap and Popen setting its returncode."""
         leader = self._leader
         return None if leader is None or leader.returncode is not None else leader.pid
 
@@ -56,7 +56,7 @@ class Group:
         """Wait for the leader, then probe its group: (returncode, whether anything was left running).
 
         The leader is reaped before the probe, so it never counts itself; a member that has exited but awaits its
-        parent (a zombie) does not count either. Whatever live is left is killed. Residue (design note §4): the
+        parent (a zombie) does not count either. Whatever live is left is killed. Residue: the
         pid-reuse window is accepted.
         """
         code = proc.wait()
@@ -71,7 +71,7 @@ class Group:
 
     def kill_left(self) -> tuple[bool, str]:
         """After a stop that did not wait for the group's leader: probe the last group started, naming what the
-        TERM left (S1.1c-1-1), then KILL it and forbid any later spawn (S1.1c-3 design §10 C6)."""
+        TERM left, then KILL it and forbid any later spawn."""
         with self._lock:
             self._signalled = True
             pgid = self._pgid
@@ -97,7 +97,7 @@ def probe(pgid: int) -> tuple[bool, str]:
 
     A group with any live member is left running, and named. A group whose members are all zombies, or that has
     none by the time `ps` looks, is finished: macOS answers EPERM for a group whose only members are zombies, Linux
-    answers that it exists (owner, 2026-11-12, known issue S1.1c-1-1). A `ps` that fails counts as left running.
+    answers that it exists. A `ps` that fails counts as left running.
     """
     try:
         os.killpg(pgid, 0)

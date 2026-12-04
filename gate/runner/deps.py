@@ -1,17 +1,15 @@
-"""The deps rule (S1.1c-1 lane C; design note §5.2; owner 2026-11-11, the plan check, 1, 4 and 8; ADR-0009 §1;
-ADR-0001 §1), pure: the row reads the files and runs `go`.
+"""The deps rule (ADR-0009 §1; ADR-0001 §1), pure: the row reads the files and runs `go`.
 
 tools/deps-allowlist.json names every module in either tracked module's graph (go.mod, gate/proofs/go.mod), one
 entry each, with its version, scope, SPDX licence field and the owner's dated approval. compare() turns the build
 lists, the module graph, the entries and the tracked go.mod files into failed lines: a module or graph node with no
 entry, a stale entry, a version the graph disagrees with, a licence part outside the Apache-2-compatible set, and,
 for a module whose packages are built or tested (imported), a licence file that is missing, unknown or disagrees
-with the field (decision 4: a fingerprint for imported modules; the field plus liveness for graph-only ones, which
+with the field (a fingerprint for imported modules; the field plus liveness for graph-only ones, which
 have no source on disk by design). A third tracked go.mod is the one-module failure of ADR-0001 §1. A graph node that
-neither build list selects is red (S1.1c-2 design §4.5: `go list -m all` selects every graph module, so a node
+neither build list selects is red (`go list -m all` selects every graph module, so a node
 outside both lists is one the rule could not check). Each entry names the sprint whose approval added it and the
-deciding section as `ref`, checked by allowlists.sprint_fault and ref_fault, the grammar's one implementation
-(design §4.6a; owner, 2026-11-12, plan check 17).
+deciding section as `ref`, checked by allowlists.sprint_fault and ref_fault, the grammar's one implementation.
 """
 
 import json
@@ -25,10 +23,10 @@ GOMODS = ("go.mod", "gate/proofs/go.mod")
 ALLOWED = frozenset({"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC"})
 ALLOWED_TEXT = "Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC"
 LICENSE_FILES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING", "COPYING.md")
-DROPPED_NODES = frozenset({"go", "toolchain"})  # go mod graph's version nodes (review: architect S7)
+DROPPED_NODES = frozenset({"go", "toolchain"})  # go mod graph's version nodes
 TOP_KEYS = frozenset({"schema", "note", "modules"})
 ENTRY_KEYS = frozenset({"module", "version", "scope", "license", "approved", "why", "sprint", "ref"})
-OPTIONAL_KEYS = frozenset({"replace", "built"})  # `built` is false or absent (S1.1c-4 design §2.6; decision 1)
+OPTIONAL_KEYS = frozenset({"replace", "built"})  # `built` is false or absent
 
 
 @dataclass(frozen=True)
@@ -50,10 +48,10 @@ class Entry:
     license: str
     approved: str
     why: str
-    replace: str = ""  # the one replace target this entry approves (owner, 2026-11-11, the fix round)
-    sprint: str = ""  # the sprint whose approval added the entry (design §4.6a)
+    replace: str = ""  # the one replace target this entry approves
+    sprint: str = ""  # the sprint whose approval added the entry
     ref: str = ""  # the deciding section, <path>#<heading-anchor>
-    built: bool = True  # False: the register marks the module never built (S1.1c-4's plan check, decision 1)
+    built: bool = True  # False: the register marks the module never built
 
 
 def _keys(value: object, keys: frozenset[str], where: str) -> dict:
@@ -132,7 +130,7 @@ COPYLEFT_FINGERPRINTS = (
 
 
 def two_versions_line(path: str, root: str, proofs: str) -> str:
-    """A module selected at two versions by the two tracked modules, with the cure (review L4)."""
+    """A module selected at two versions by the two tracked modules, with the cure."""
     return (
         f"deps: {path}: go.mod has {root}, gate/proofs/go.mod has {proofs}; one version across both modules:"
         " restore the pins in go.mod (see its comment)"
@@ -142,7 +140,7 @@ def two_versions_line(path: str, root: str, proofs: str) -> str:
 def classify_license(text: str) -> str | None:
     """The SPDX tag a licence text's opening fingerprint names, case-insensitively, first match; None otherwise."""
     lower = text.lower()
-    # a GPL text that cites the Apache License is not Apache-2.0 (the break-it's probe)
+    # a GPL text that cites the Apache License is not Apache-2.0
     for copyleft in COPYLEFT_FINGERPRINTS:
         if copyleft in lower:
             return None
@@ -158,7 +156,7 @@ def classify_license(text: str) -> str | None:
 
 
 def decode_json_stream(text: str) -> list[dict]:
-    """go list -m -json's output: objects back to back, decoded one by one (review: architect S7)."""
+    """go list -m -json's output: objects back to back, decoded one by one."""
     decoder = json.JSONDecoder()
     objects: list[dict] = []
     at = 0
@@ -189,7 +187,7 @@ def compare(
     read: Callable[[str], str | None],
     ctx: allowlists.EntryContext,
 ) -> list[str]:
-    """The failed lines, one each, in the design's order (§5.2), sorted by module within a kind.
+    """The failed lines, one each, kind by kind, sorted by module within a kind.
 
     read(dir): the first LICENSE_FILES text found under dir, or None. ctx: the sprint order, the marker and the ref
     resolver for each entry's `sprint` and `ref`.
@@ -213,7 +211,7 @@ def compare(
     for module in sorted(by_module):
         if module not in by_path and module not in graph:
             failures.append(f"deps: stale entry {module}: not in the module graph of {' or '.join(GOMODS)}")
-    for path in sorted(by_path):  # a replace is red unless the entry approves exactly its target (owner, 2026-11-11)
+    for path in sorted(by_path):  # a replace is red unless the entry approves exactly its target
         module, entry = by_path[path], by_module.get(path)
         if entry is None:
             continue
@@ -252,7 +250,7 @@ def compare(
             failures.append(f"deps: {path}: unknown licence text in {module.dir}")
         elif path in parts and classified not in parts[path]:
             failures.append(f"deps: {path}: license field {by_module[path].license}, file reads {classified}")
-    for module in sorted(by_module):  # decision 1: a never-built mark is red once a package compiles the module
+    for module in sorted(by_module):  # a never-built mark is red once a package compiles the module
         found = by_path.get(module)
         if not by_module[module].built and found is not None and found.imported:
             failures.append(f'deps: {module} is marked never built, but a package compiles it: remove "built": false')

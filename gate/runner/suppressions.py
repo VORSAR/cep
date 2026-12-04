@@ -1,12 +1,11 @@
-"""The in-code exemptions: Go's //nolint directives and generated-code markers, and Python's # fmt: skip markers
-(S1.1c-2 design §2.3, §2.8; BK-S6).
+"""The in-code exemptions: Go's //nolint directives and generated-code markers, and Python's # fmt: skip markers.
 
-Each recogniser follows what the pinned tool honours, as measured (design §0.2 for ruff 0.17.3, §0.3 for
-golangci-lint v2.15.0), never what its documentation suggests; test_suppressions.py holds both tables as data. A Go
+Each recogniser follows what the pinned tool honours, as measured on ruff 0.17.3 and golangci-lint v2.15.0
+(test_suppressions.py holds both tables as data), never what its documentation suggests. A Go
 comment golangci reads as a directive must be written in the one canonical form with the grammar's metadata; a form
 golangci ignores is not an exemption and passes unseen. A Python marker is `# fmt: skip  # <reason>`; every other
 waiver form ruff honours (or that waives nothing under --ignore-noqa) is red. Every waiver a tool honours is returned
-as a Directive, valid or not, so the LAW Δ count holds it (W1-F3). Pure: texts in, directives and faults out; the
+as a Directive, valid or not, so the LAW Δ count holds it. Pure: texts in, directives and faults out; the
 field rules are allowlists.field_faults, the only implementation.
 """
 
@@ -18,8 +17,8 @@ from dataclasses import dataclass
 
 from gate.runner import allowlists
 
-# git grep -e patterns, case-sensitive as git grep is (design §10.12); every recognised form contains one. "fmt:"
-# covers every spelling ruff reads after it (BK-B1); the foreign Go forms and //line from S1.1c-5 (design §4.2).
+# git grep -e patterns, case-sensitive as git grep is; every recognised form contains one. "fmt:" covers every
+# spelling ruff reads after it; the foreign linters' directive forms and //line are listed too.
 PREFILTER = (
     "nolint",
     "fmt:",
@@ -36,7 +35,7 @@ PREFILTER = (
 KEYS = frozenset({"reason", "ref", "expiry", "issue", "sprint"})
 SELF_JUDGED = frozenset({"MARKER", "REGION", "GENERATED"})  # judged when read (Python) or by the row (GENERATED)
 # Go's generated-code rule (go/ast.IsGenerated): a comment line before the package clause, this prefix, then this
-# suffix ending the line (BK-S6; owner, 2026-11-12, S1.1c-2's review and break-it 3).
+# suffix ending the line.
 GENERATED = ("// Code generated ", " DO NOT EDIT.")
 
 HONOURED = re.compile(r"nolint(?: |:|$)")
@@ -44,7 +43,7 @@ CANONICAL = re.compile(r"nolint:([\w-]+(?:,[\w-]+)*)(?=\s|$)", re.ASCII)
 KIND = re.compile(r"[A-Z]+")
 KEY = re.compile(r"([a-z]+)=")
 SKIPS = ("fmt: skip", "fmt:skip")
-COMMANDS = ("fmt", "yapf")  # ruff reads `<tool>:` + any run of spaces, tabs or form feeds + the command (§0.2, BK-B1)
+COMMANDS = ("fmt", "yapf")  # ruff reads `<tool>:` + any run of spaces, tabs or form feeds + the command (measured)
 RUFF_SPACE = " \t\f"
 REGION = re.compile(r"(fmt:[ \t\f]*(off|on)|yapf:[ \t\f]*(disable|enable)|isort: ?\w+|ruff: ?isort: ?\w+)\b", re.ASCII)
 NOQA = re.compile(r"((ruff|flake8): ?)?noqa\b", re.ASCII | re.IGNORECASE)
@@ -60,7 +59,7 @@ ALL = "write the linter: //nolint:all waives every linter"
 TYPECHECK = "typecheck cannot be waived"
 FOREIGN = "{linter} honours this form; the only waiver is //nolint:{linter} // PERMANENT|TEMP …"
 LINE = "a //line directive moves findings between files; not allowed"
-# The census's honoured forms (gate/runner/testdata/directives.json), as each tool matches them (design §4.1-§4.2):
+# The census's honoured forms (gate/runner/testdata/directives.json), as each tool matches them:
 # revive `^//\s*revive:`; gocyclo a doc comment starting `//gocyclo:`; gosec `#nosec` at a comment's start after
 # trimming (line or block), and `//gosec:`.
 REVIVE = re.compile(r"\s*revive:")
@@ -76,7 +75,7 @@ WAIVES_NOTHING = "ruff runs --ignore-noqa: this comment waives nothing; remove i
 
 @dataclass(frozen=True)
 class Directive:
-    """One waiver a pinned tool honours, valid or not (W1-F3: the LAW Δ count holds every one; the reader's fault
+    """One waiver a pinned tool honours, valid or not (the LAW Δ count holds every one; the reader's fault
     names what is wrong with an invalid one, and `check` adds nothing for it)."""
 
     path: str
@@ -152,7 +151,7 @@ def go_comments(source: str) -> Iterator[tuple[int, str]]:
 
 
 def _linters_as_written(head: str) -> str:
-    """The linters a non-canonical directive names after "nolint:", for the advice; else "<linter>" (§10.8)."""
+    """The linters a non-canonical directive names after "nolint:", for the advice; else "<linter>"."""
     if not head.startswith("nolint:"):
         return "<linter>"
     written = head.removeprefix("nolint:").split(maxsplit=1)
@@ -202,9 +201,9 @@ def _metadata(text: str) -> tuple[str, dict[str, str]] | str:
 
 
 def go_directives(path: str, source: str) -> tuple[list[Directive], list[str]]:
-    """The //nolint directives golangci would honour (§0.3): each canonical one with its metadata read, each other
-    one a fault. A comment golangci ignores (//NOLINT, a tab, text before it, a block comment) is neither. S1.1c-5
-    (design §4.2): a //nolint alone on its line (golangci applies it to the whole next declaration), a non-canonical
+    """The //nolint directives golangci would honour: each canonical one with its metadata read, each other
+    one a fault. A comment golangci ignores (//NOLINT, a tab, text before it, a block comment) is neither. A
+    //nolint alone on its line (golangci applies it to the whole next declaration), a non-canonical
     spelling or an upper-case name, //nolint:all and //nolint:typecheck are faults too."""
     directives: list[Directive] = []
     faults: list[str] = []
@@ -243,8 +242,7 @@ def go_directives(path: str, source: str) -> tuple[list[Directive], list[str]]:
 
 def go_foreign(path: str, source: str) -> tuple[list[Directive], list[str]]:
     """Every comment directive another linter honours (the census, gate/runner/testdata/directives.json) and every
-    //line or /*line directive: a FOREIGN Directive (valid=False, counted in the LAW Δ) and a named fault each
-    (S1.1c-5 design §4.2; owner 2026-11-14, S1.1c-5's plan check, decision 7)."""
+    //line or /*line directive: a FOREIGN Directive (valid=False, counted in the LAW Δ) and a named fault each."""
     directives: list[Directive] = []
     faults: list[str] = []
     for c in go_all_comments(source):
@@ -285,7 +283,7 @@ def go_generated(path: str, source: str) -> list[Directive]:
     """The generated-code marker as Go reads it (go/ast.IsGenerated): a line `// Code generated <generator> DO NOT
     EDIT.` in a comment before the package clause — a line comment (its trailing carriage return stripped, as the Go
     scanner does) or a line of a block comment. One directive of kind GENERATED, or none; the row requires the file
-    listed in tools/allowlists/generated.json (BK-S6)."""
+    listed in tools/allowlists/generated.json."""
     i, n, line = 0, len(source), 1
     while i < n:
         if source[i] == "\n":
@@ -317,7 +315,7 @@ def go_generated(path: str, source: str) -> list[Directive]:
 
 def _command(segment: str) -> tuple[str, str] | None:
     """(tool, command) for a segment ruff reads as a formatter command: `fmt:` or `yapf:`, any run of spaces, tabs or
-    form feeds, then the rest (measured, §0.2 and BK-B1); else None."""
+    form feeds, then the rest (measured); else None."""
     for tool in COMMANDS:
         if segment.startswith(f"{tool}:"):
             return tool, segment[len(tool) + 1 :].lstrip(RUFF_SPACE)
@@ -341,12 +339,12 @@ def _segment_faults(segment: str) -> str:
 
 
 def _is_skip(segment: str) -> bool:
-    """A segment ruff reads as `fmt: skip`, in any spelling it honours (BK-B1)."""
+    """A segment ruff reads as `fmt: skip`, in any spelling it honours."""
     return segment in SKIPS or _command(segment) == ("fmt", "skip")
 
 
 def _regions(path: str, line: int, segments: list[str]) -> list[Directive]:
-    """The comment's other waivers ruff honours (each red, each counted, W1-F3): `fmt: off`, `yapf: disable` in any
+    """The comment's other waivers ruff honours (each red, each counted): `fmt: off`, `yapf: disable` in any
     spelling, and the isort skips (measured: `ruff check --select I --ignore-noqa` honours them)."""
     out = []
     for segment in segments:
@@ -359,8 +357,8 @@ def _regions(path: str, line: int, segments: list[str]) -> list[Directive]:
 
 
 def py_markers(path: str, source: str) -> tuple[list[Directive], list[str]]:
-    """Every waiver ruff honours as a directive, valid or not (W1-F3), and every waiver form but a valid
-    `# fmt: skip  # <reason>` (§0.2) as a fault.
+    """Every waiver ruff honours as a directive, valid or not, and every waiver form but a valid
+    `# fmt: skip  # <reason>` as a fault.
 
     Python's tokenizer gives one COMMENT token per line, so the token is split on "#" into stripped segments: a
     segment that is a skip marks the line, and the others, noqa ones aside, are its reason."""
@@ -414,7 +412,7 @@ def check(directives: Iterable[Directive], ctx: allowlists.EntryContext, enabled
 
 
 def language_of(path: str) -> str:
-    """ "go" or "py" for a file whose exemptions are read (tracked `*.go`; `gate/**/*.py` and `.githooks/*`, DA-L1),
+    """ "go" or "py" for a file whose exemptions are read (tracked `*.go`; `gate/**/*.py` and `.githooks/*`),
     else ""."""
     if path.endswith(".go"):
         return "go"
@@ -438,5 +436,5 @@ def read(path: str, source: str) -> tuple[list[Directive], list[str]]:
 
 def count(path: str, source: str) -> int:
     """How many in-code exemptions the file holds (the LAW Δ block's `<n> in code`): every waiver the tools honour,
-    valid or not (W1-F3)."""
+    valid or not."""
     return len(read(path, source)[0])

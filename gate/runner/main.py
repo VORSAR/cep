@@ -1,4 +1,4 @@
-"""The gate's command line (plan check S4; design note §4).
+"""The gate's command line.
 
     gate/run.py --tier T0..T4 [--job NAME] [--run-dir DIR] [--registry PATH] [--commit SHA] [--run-id ID]
                 [--parity-handoff PATH]   (a proof driver's nested run only: its outer run's parity/handoff.json)
@@ -8,7 +8,7 @@
     gate/run.py canary-feeds --out DIR/feeds.json
     gate/run.py canary-candidate --feeds FILE --out DIR/
     gate/run.py canary-summary --artifacts DIR --candidate DIR --attempt N [--summary FILE]
-                                   (the weekly canary's steps, S1.1c-4 design §4.7: thin calls into gate/canary)
+                                   (the weekly canary's steps: thin calls into gate/canary)
 
 Exit 0: pass. Exit 1: the gate failed, or was interrupted. Exit 2: usage or internal error. The last two stdout
 lines are always `GATE PASSED|GATE FAILED` and `exit: <n>`: main catches everything, because an uncaught exception
@@ -76,7 +76,7 @@ class RealToolchain:
 
 
 def read_commit(repo: str, environ: Mapping[str, str], run_dir: str, tier: str) -> str:
-    """HEAD's sha, or "index" at T0 (plan check S2)."""
+    """HEAD's sha, or "index" at T0."""
     if tier == "T0":
         return "index"
     out, err = os.path.join(run_dir, "head.stdout"), os.path.join(run_dir, "head.stderr")
@@ -121,8 +121,8 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--registry")
     parser.add_argument("--commit", type=_matching(_SHA, "--commit", "40 or 64 lowercase hex digits"))
     parser.add_argument("--run-id", dest="run_id", type=_matching(RUN_ID, "--run-id", "1-64 of [A-Za-z0-9._-]"))
-    # The proof-world speed-up (design note §3.3; owner, 2026-11-14, its design reviews, decision 2): an option, so
-    # it cannot be inherited or set by a profile or an earlier CI step; only a proof driver passes it.
+    # The proof-world speed-up: an option, so it cannot be inherited or set by a profile or an earlier CI step; only
+    # a proof driver passes it.
     parser.add_argument(
         "--parity-handoff", dest="parity_handoff", type=_matching(_ABSOLUTE, "--parity-handoff", "an absolute path")
     )
@@ -134,7 +134,7 @@ _ABSOLUTE = re.compile(r"/[^\n\x00]*")  # absolute, one line, no NUL; never empt
 
 
 def _matching(pattern: re.Pattern[str], option: str, want: str):
-    """A value checker for one option (gate design §12.3); anything else is a usage error, exit 2."""
+    """A value checker for one option; anything else is a usage error, exit 2."""
 
     def check(value: str) -> str:
         if not pattern.fullmatch(value) or value in (".", ".."):
@@ -161,7 +161,7 @@ def _run(argv: list[str], host: Host) -> int:
     path = args.registry or default
     loaded, registry_sha256 = registry.load_with_digest(path)
     rows = registry.select(loaded, args.tier, args.job)
-    # review BA8: a run of any other law says so, so its "exit: 0" cannot pass for the repository's.
+    # A run of any other law says so, so its "exit: 0" cannot pass for the repository's.
     shown = None
     if os.path.realpath(path) != os.path.realpath(default):
         shown = summary.shown(os.path.abspath(path), host.repo)
@@ -194,15 +194,15 @@ def _run(argv: list[str], host: Host) -> int:
     return result.exit_code
 
 
-# The weekly canary's commands (S1.1c-4 design §4.7). Each is a thin call into gate/canary; a CanaryError is written
-# to <dir>/error.txt, which the candidate job uploads whatever happened and the summary names (review DQ-S9), and
-# exits 2. The summary exits as gate/canary/summary.py says: 0 with no breaks, 1 with any.
+# The weekly canary's commands. Each is a thin call into gate/canary; a CanaryError is written to <dir>/error.txt,
+# which the candidate job uploads whatever happened and the summary names, and exits 2. The summary exits as
+# gate/canary/summary.py says: 0 with no breaks, 1 with any.
 ERROR_TXT = "error.txt"
-CANARY_TIER = "T4"  # the tier every canary job runs, so the rows each job's records are held to (BK2-S2)
+CANARY_TIER = "T4"  # the tier every canary job runs, so the rows each job's records are held to
 PIN_TESTS = os.path.join("gate", "canary", "pin_tests.json")
 _ATTEMPT = re.compile(r"[0-9]{1,9}")
 # unittest's report of one failing test: `FAIL: <name> (<id>)`, then any tail — a subtest's `(<params>)`, its
-# `[<msg>]`, or both (S1.1c-4 design §4.5; break-it 2, BK2-S1): the id is the first parenthesised group.
+# `[<msg>]`, or both: the id is the first parenthesised group.
 _FAILURE = re.compile(r"(?:FAIL|ERROR): \S+ \(([^()\s]+)\)(?: .*)?")
 # unittest's closing count for a failed module: `FAILED (failures=N, errors=M, …)`; an unexpected success fails the
 # module too and prints no block, so it counts as one more failure reported.
@@ -268,7 +268,7 @@ def _canary_error(directory: str, error: Exception) -> int:
 
 
 def canary_feeds(argv: list[str], *, repo: str, environ: Mapping[str, str], get: Callable) -> int:
-    """`canary-feeds --out DIR/feeds.json`: every pin's feed, fetched with the read-only token (review A-S5)."""
+    """`canary-feeds --out DIR/feeds.json`: every pin's feed, fetched with the read-only token."""
     from gate.canary import feeds
     from gate.canary.candidate import CanaryError
 
@@ -287,7 +287,7 @@ def canary_feeds(argv: list[str], *, repo: str, environ: Mapping[str, str], get:
 
 def _version_line(tool: Mapping, archive: str, strip: str, platform: str, scratch: str) -> str:
     """The upgraded executable's own answer to its version_argv, run from a tree extracted once more under the
-    installer's rules (S1.1c-4 design §4.3, §4.7); go's `{goos}/{goarch}` template is kept as tools.json holds it."""
+    installer's rules; go's `{goos}/{goarch}` template is kept as tools.json holds it."""
     from gate.canary.candidate import CanaryError
     from gate.runner.proc import Group
     from gate.toolchain import install
@@ -325,7 +325,7 @@ def canary_candidate(
     argv: list[str], *, repo: str, archive: Callable[[str, str], str] | None = None, version_line=_version_line
 ) -> int:
     """`canary-candidate --feeds FILE --out DIR/`: the candidate tools.json (each upgraded executable's version_line
-    from its own answer on this platform, Linux on the workflow) and upgrades.json; no token here (review DA-S7)."""
+    from its own answer on this platform, Linux on the workflow) and upgrades.json; no token here."""
     from gate.canary import candidate, feeds
     from gate.canary.candidate import CanaryError
 
@@ -347,7 +347,7 @@ def canary_candidate(
             upgraded = {u.name for u in built.upgrades}
             for tool in tools["tools"]:
                 if tool["name"] not in upgraded or "version_argv" not in tool:
-                    continue  # a package's version is its version_line (review DQ-S7)
+                    continue  # a package's version is its version_line
                 entry = tool["platforms"].get(platform)
                 if entry is None:
                     raise CanaryError(f"{tool['name']}: no {platform} archive to run its version_argv")
@@ -418,7 +418,7 @@ def _failures(row_dir: str, row: str) -> list[list[str]]:
 
 
 def _miscounted(row: str, module: str, stderr: str, read: int) -> list[list[str]]:
-    """A break when the blocks read are not the failures the module's unittest reported (break-it 2, BK2-S1): a block
+    """A break when the blocks read are not the failures the module's unittest reported: a block
     no header pattern reads can then never hide behind a pin red beside it. No `FAILED (…)` line with blocks read is
     a break too; neither, nothing (the `failed:` line itself names the module)."""
     counts = [m.group(1) for line in stderr.splitlines() if (m := _FAILED.fullmatch(line))]
@@ -429,8 +429,8 @@ def _miscounted(row: str, module: str, stderr: str, read: int) -> list[list[str]
 
 
 def _unrecorded(rows: list[registry.Row], records: Mapping[str, list[dict]]) -> tuple[str, ...]:
-    """Each job's records held to the registry's T4 rows for that job plus its parity row, as summarize.py holds CI's
-    (break-it 2, BK2-S2): a row no record names, or a record no row names, is a break, sorted. A job with no records
+    """Each job's records held to the registry's T4 rows for that job plus its parity row, as summarize.py holds CI's:
+    a row no record names, or a record no row names, is a break, sorted. A job with no records
     at all is the summary's own `no records from job` line."""
     out = []
     for job in sorted(records):
@@ -547,7 +547,7 @@ def main(argv: list[str], *, deps: Host | None = None) -> int:
     except (UsageError, registry.RegistryError, workers.WorkersError, manifest.ManifestError) as e:
         print(e)
     except KeyboardInterrupt:
-        # break-it QB8: a Ctrl-C outside the scheduler's own handlers is the user's interrupt, never a gate bug.
+        # A Ctrl-C outside the scheduler's own handlers is the user's interrupt, never a gate bug.
         print(scheduler.INTERRUPTED)
         code = 1
     except BaseException as e:

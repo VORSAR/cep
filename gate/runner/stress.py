@@ -1,4 +1,4 @@
-"""The stress harness (design note §9; QA DQ18): many runs of test modules, each with its own hash seed and order.
+"""The stress harness: many runs of test modules, each with its own hash seed and order.
 
     python3.15 -I -B -X utf8 gate/runner/stress.py [--runs 50] [--parallel N] [--no-hogs] [--out DIR] <module>...
     python3.15 -I -B -X utf8 gate/runner/stress.py --timing gate/timing.json [--parallel N] [--no-hogs] [--out DIR]
@@ -8,7 +8,7 @@ environment carrying the seed, with `-s -B -P -X dev -W error`. It runs every te
 in an order shuffled from the same seed, so one test can break another across modules. A CPU hog per half-core
 loads the machine meanwhile. The harness prints per-test pass counts; below runs/runs it exits 1.
 
-With --timing (S1.1c-11 §10) the timing list's py ids run instead, grouped by their runs in order of first
+With --timing the timing list's py ids run instead, grouped by their runs in order of first
 appearance, one stress per group. Per listed id it is red when the id selects no test, ran fewer than its runs,
 or a test of it passed fewer than its runs; then GATE_COVERED is 1 when at least one id selected a test, else 0:
 the one timing list judged, since verdict.py wants covered equal to the expected scope's one file
@@ -186,7 +186,7 @@ def child(argv: list[str]) -> int:
     return 0
 
 
-# Set by the first SIGTERM (review BA1): a run the pool dequeues after the stop must not start, even though the
+# Set by the first SIGTERM: a run the pool dequeues after the stop must not start, even though the
 # stop's shutdown cancels only the runs still queued.
 stop_requested = threading.Event()
 
@@ -211,7 +211,7 @@ def _run_all(modules: Sequence[str], *, runs: int, parallel: int, out_dir: str) 
     root = os.path.dirname(os.path.dirname(os.path.dirname(script)))
     # Runs are submitted by this thread only, `parallel` at a time, as earlier ones finish: a pre-filled queue let a
     # worker start the next run on its own in the moment between a stop's arrival and this thread acting on it
-    # (seen under T4's load, 2026-11-04). Stopped, the running runs finish and nothing else is ever submitted.
+    # (seen under T4's load). Stopped, the running runs finish and nothing else is ever submitted.
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=parallel)
     reports: list[dict | None] = [None] * runs
     try:
@@ -335,9 +335,7 @@ def stress_timing(listed: Sequence[timing.PyTest], *, parallel: int, out_dir: st
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--child"]:
         return child(argv[1:])
-    term.install(
-        stop_requested.set
-    )  # review BA1: a TERM ends the run through `hogs`'s finally, never leaving the hogs behind
+    term.install(stop_requested.set)  # a TERM ends the run through `hogs`'s finally, never leaving the hogs behind
     parser = argparse.ArgumentParser(prog="gate/runner/stress.py")
     parser.add_argument("--runs", type=int, default=RUNS)
     parser.add_argument("--parallel", type=int, default=1)

@@ -1,9 +1,9 @@
-"""Heading anchors, as GitHub makes them, and a ref to one (S1.1c-2 design §2.1, §2.8).
+"""Heading anchors, as GitHub makes them, and a ref to one.
 
-`slug`, `prose` and `anchors` moved here verbatim from rows/doclinks.py, which imports them. A ref is
+rows/doclinks.py imports `slug`, `prose` and `anchors` from here. A ref is
 `<repository path>#<heading anchor>` (an allowlist entry's `ref`, a known issue's `decision`): `split_ref` reads its
 form, `resolves` says whether a tracked Markdown file has the heading. Pure: `read` is injected and returns a tracked
-Markdown file's text or None, so an untracked local doc never satisfies a ref (DA-L5).
+Markdown file's text or None, so an untracked local doc never satisfies a ref.
 """
 
 import re
@@ -33,7 +33,7 @@ def slug(heading: str) -> str:
 def prose(lines: list[str]) -> Iterator[tuple[int, str]]:
     """(line number, line) outside fenced blocks and HTML comment blocks. A heading's code span is part of its
     anchor, so spans stay. A comment block is CommonMark's HTML block 2: a line starting (after up to three spaces)
-    with `<!--`, through the first line holding `-->`; it renders nothing, so nothing in it is prose (BK-L2)."""
+    with `<!--`, through the first line holding `-->`; it renders nothing, so nothing in it is prose."""
     fence = ""
     comment = False
     for number, line in enumerate(lines, 1):
@@ -67,7 +67,7 @@ def anchors(text: str) -> set[str]:
 
 
 def split_ref(ref: str) -> tuple[str, str]:
-    """(path, anchor); the anchor is "" when the ref has no "#" or nothing after it (design §10.1)."""
+    """(path, anchor); the anchor is "" when the ref has no "#" or nothing after it."""
     if not ref:
         raise ValueError("ref is empty")
     if ref.startswith("/"):
@@ -81,7 +81,7 @@ def split_ref(ref: str) -> tuple[str, str]:
 
 
 def resolves(ref: str, read: Callable[[str], str | None]) -> str:
-    """ "" when the ref names a heading of a tracked Markdown file; else why not. Never raises (design §10.3)."""
+    """ "" when the ref names a heading of a tracked Markdown file; else why not. Never raises."""
     try:
         path, anchor = split_ref(ref)
     except ValueError as e:

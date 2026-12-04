@@ -1,13 +1,12 @@
-"""The law manifest and the semantic parsers (S1.1c-1 design §2.3; ADR-0015 §1.3).
+"""The law manifest and the semantic parsers (ADR-0015 §1.3).
 
 Pure: texts in, lines out, no I/O. `load_manifest` reads gate/law.json's text strictly (a duplicate key, an extra
 or missing key, a flag on a non-doc, an unsafe path are each a ManifestError naming the entry). `delta` gives one
 changed law file's one-line semantic delta and never raises: a side its parser cannot read says so; the list kinds
-(`allowlist`, `known-issues`) give a summary and one sub-line per changed entry instead (S1.1c-2 design §2.5).
+(`allowlist`, `known-issues`) give a summary and one sub-line per changed entry instead.
 `block` renders the LAW Δ block: the data files and documents one line each (a list kind's sub-lines indented under
-it, at most 6), then the code and workflow entries grouped (owner, 2026-11-11, decision 4). A document's line names the
-first three distinct headings its changed hunks sit under, and counts the hunks that only add or remove a marker
-comment (S1.1c-2 design §4.5).
+it, at most 6), then the code and workflow entries grouped. A document's line names the first three distinct headings
+its changed hunks sit under, and counts the hunks that only add or remove a marker comment.
 """
 
 import difflib
@@ -40,7 +39,7 @@ KINDS = frozenset(
         "gomod",
     }
 )
-LISTED = frozenset({"allowlist", "known-issues"})  # kinds whose delta is [summary, *sub-lines] (design §2.5)
+LISTED = frozenset({"allowlist", "known-issues"})  # kinds whose delta is [summary, *sub-lines]
 SUB_LINES_MAX = 6
 GROUPED = frozenset({"code", "workflow"})
 TOP_KEYS = frozenset({"schema", "note", "paths", "instruments"})
@@ -49,7 +48,7 @@ INSTRUMENT_OPTIONAL = ("tiers", "min_wants", "expected_scope", "go_test", "exemp
 PROOF_REQUIRED = ("path", "cases")
 NUMBERED = re.compile(r"^(\d+)\. ")
 HEADINGS_SHOWN = 3
-# A rule's marker comment (<!--cep…-->, <!--text-->); S1.1c-3's rule markers share this one constant (DA-L8).
+# A rule's marker comment (<!--cep…-->, <!--text-->); every rule marker shares this one constant.
 MARKER_COMMENT = re.compile(r"<!--(?:cep[^<>]*?|text)-->")
 NONE = "LAW Δ: none"
 
@@ -72,7 +71,7 @@ class Proof:
 
 @dataclass(frozen=True)
 class Instrument:
-    """What gives a row or a Go test its teeth (S1.1c-2 design §4.2): its code, its proofs and their counted cases.
+    """What gives a row or a Go test its teeth: its code, its proofs and their counted cases.
 
     A row instrument pins its row's tiers, min_wants and expected_scope; a Go-test instrument names its go_test;
     `exempt` names a tools/allowlists/teeth.json entry in place of proofs."""
@@ -258,7 +257,7 @@ def line(path: str, added: int, removed: int, one_liner: str) -> str:
 
 
 def capped(sub_lines: Sequence[str]) -> list[str]:
-    """Sub-lines indented two spaces, at most 6, then `  (and <k> more)` (DA-S11)."""
+    """Sub-lines indented two spaces, at most 6, then `  (and <k> more)`."""
     shown = [f"  {text}" for text in sub_lines[:SUB_LINES_MAX]]
     more = len(sub_lines) - SUB_LINES_MAX
     return shown + ([f"  (and {more} more)"] if more > 0 else [])
@@ -284,13 +283,13 @@ def block(
 
 def _section(text: str) -> str:
     """A heading's name in a line: "§<n>" for a top-level numbered one (`5. …`), else its text (`5.2 …` stays its
-    text, §11.14)."""
+    text)."""
     numbered = NUMBERED.match(text)
     return f"§{numbered.group(1)}" if numbered else text
 
 
 def _headings(lines: Sequence[str]) -> tuple[dict[int, str], list[str]]:
-    """The heading lines read outside fences (DA-L11) by index, and per line the section it sits in: the nearest
+    """The heading lines read outside fences by index, and per line the section it sits in: the nearest
     heading at or above it ("" above the first)."""
     found = {}
     for number, text in anchors.prose(list(lines)):
@@ -305,7 +304,7 @@ def _headings(lines: Sequence[str]) -> tuple[dict[int, str], list[str]]:
 
 
 def _own_heading(found: Mapping[int, str], heads: Sequence[str], start: int, end: int) -> str:
-    """A heading inside the hunk names its own section (an added or renamed one; the break-it's finding 1); else
+    """A heading inside the hunk names its own section (an added or renamed one); else
     the section the hunk's first line sits in."""
     for i in range(start, end):
         if i in found:
@@ -331,7 +330,7 @@ def _markers(old: Sequence[str], new: Sequence[str]) -> int:
 
 
 def doc_line(old: str | None, new: str | None, flag: str) -> str:
-    """`<headings>[ (and <k> more)] — <flag>[; +<n> markers]` (S1.1c-2 design §4.5, §11.13): the first three distinct
+    """`<headings>[ (and <k> more)] — <flag>[; +<n> markers]`: the first three distinct
     headings of the hunks that change text, and the marker comments that the marker-only hunks add or remove."""
     if old is None or new is None:
         heading = "(file added)" if old is None else "(file removed)"
@@ -741,7 +740,7 @@ INSTRUMENT_DEFAULTS: dict[str, object] = {"min_wants": -1, "go_test": "", "exemp
 
 
 def _instrument_field(entry: dict, field: str) -> str:
-    """A field as a LAW Δ line shows it: a list comma-joined (§11.16), a proof as <path>[ <test>]: <cases>."""
+    """A field as a LAW Δ line shows it: a list comma-joined, a proof as <path>[ <test>]: <cases>."""
     value = entry.get(field, INSTRUMENT_DEFAULTS.get(field, []))
     if field == "proofs":
         return ", ".join(f"{p['path']}{' ' + p['test'] if p.get('test') else ''}: {p['cases']}" for p in value)
@@ -758,7 +757,7 @@ def _entries(data: dict, key: str) -> dict[str, dict]:
 
 
 def _listed(old: dict | None, new: dict | None, key: str, added, changed) -> list[str]:
-    """[summary, *sub-lines]: added (by key), changed, removed (§10.14); the summary counts the new side's entries."""
+    """[summary, *sub-lines]: added (by key), changed, removed; the summary counts the new side's entries."""
     before = _entries(old, key) if old is not None else {}
     after = _entries(new, key) if new is not None else {}
     subs = [added(name, after[name]) for name in sorted(set(after) - set(before))]
@@ -766,7 +765,7 @@ def _listed(old: dict | None, new: dict | None, key: str, added, changed) -> lis
         subs += changed(name, before[name], after[name])
     subs += [f"−{name}" for name in sorted(set(before) - set(after))]
     raw_before = len(old["entries"]) if old is not None else 0
-    raw_after = len(new["entries"]) if new is not None else 0  # raw: an id listed twice counts twice (BK-S5)
+    raw_after = len(new["entries"]) if new is not None else 0  # raw: an id listed twice counts twice
     if old is None:
         return [f"file added: {raw_after} entries", *subs]
     if new is None:
@@ -793,7 +792,7 @@ def _issue_field(e: dict, key: str) -> str:
 
 
 def _issue_added(id: str, e: dict) -> str:
-    """S1.1c-3 design §3.3 (DA-S11): both clock fields visible, so a correctness issue's 30 days are seen opening."""
+    """An added issue's line: both clock fields visible, so a correctness issue's 30 days are seen opening."""
     fields = ", ".join(f"{key} {_issue_field(e, key)}" for key in ("correctness", "opened"))
     return f"+{id} first seen {e.get('first_seen', '')}, {fields}"
 

@@ -1,19 +1,19 @@
-"""Run one test module; everything that would pass vacuously fails (design note §5; QA DQ17).
+"""Run one test module; everything that would pass vacuously fails.
 
     python -I -B -X dev -W error gate/runner/pyshim.py <root> <dotted.module> <report-file>
 
 Fails a skip, an expected failure, an unexpected success, zero tests, an import error, and anything that reaches
 sys.unraisablehook (under -W error, a leaked file or process raises in its destructor, and unittest alone reports
 OK). A SIGTERM (the runner stopping the row) raises Terminated inside the running test, so its cleanups run and
-end any child it started in a session of its own, and no later test starts (review BA1; break-it QB4). Standalone
+end any child it started in a session of its own, and no later test starts. Standalone
 and held to Python 3.12: `pyfloor` runs it under the pinned 3.12.16.
 
 The shim opens the report file before it imports the module, writes its one final line there, closes it, and still
 prints the line; the wrapper reads only the file, so a module that prints the pass line and leaves with os._exit(0)
-is red (S1.1c-2 design §4.3, BA13). The runner, its run method, the suite's count and the result class are bound
+is red. The runner, its run method, the suite's count and the result class are bound
 before the import, and the tests run must be the tests the suite holds, so a module that patches the runner at
-import is red too (BK-S2). A module that writes the file itself, from sys.argv[3], or rewires unittest's or the
-shim's internals is the residue ADR-0015 §3.6 names (owner, 2026-11-12, S1.1c-2's review and break-it 1): it shows
+import is red too. A module that writes the file itself, from sys.argv[3], or rewires unittest's or the
+shim's internals is the residue ADR-0015 §3.6 names: it shows
 in the grouped `gate/runner/` LAW Δ line, not by name.
 """
 
@@ -80,7 +80,7 @@ def run(root: str, name: str) -> "tuple[str, int]":
         leaks.append(f"{info.exc_type.__name__}: {info.exc_value}")
 
     sys.unraisablehook = on_unraisable
-    # Bound before the import (BK-S2): a module that replaces the runner, its run method, the suite's count or the
+    # Bound before the import: a module that replaces the runner, its run method, the suite's count or the
     # result class at import changes nothing the shim calls. Rewiring unittest's or the shim's own internals beyond
     # these stays ADR-0015 §3.6's review-only residue.
     runner_class, run_suite, result_class = unittest.TextTestRunner, unittest.TextTestRunner.run, _Result
@@ -103,7 +103,7 @@ def run(root: str, name: str) -> "tuple[str, int]":
         problems.append("import error")
     elif result.testsRun == 0:
         problems.append("ran 0 tests")
-    elif result.testsRun != defined and not result.shouldStop:  # a test that never started is no pass (BK-S2)
+    elif result.testsRun != defined and not result.shouldStop:  # a test that never started is no pass
         problems.append(f"ran {result.testsRun} of {defined} tests")
     if result.failures or result.errors:
         problems.append(f"failed: {len(result.failures)} failures, {len(result.errors)} errors")

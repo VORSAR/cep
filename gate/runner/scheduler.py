@@ -1,4 +1,4 @@
-"""The scheduler (design note §4 "The event loop"): one thread, one queue, every kind of event.
+"""The scheduler: one thread, one queue, every kind of event.
 
 Row ends from worker threads, timer firings and signals all arrive through one SimpleQueue, so the run's order is
 decided in one place and an interrupt is never stuck behind a blocking wait. A signal handler only calls put_nowait,
@@ -10,7 +10,7 @@ would wake the scheduler. So the C-level handler also writes to a wakeup fd, fro
 and a relay thread turns each byte into a queue event. Waking up runs the pending handler.
 
 Parity is the built-in first step and the one hard stop. Every other `needs` is ordering only: the dependent row
-runs anyway and names what it misses (plan check S4).
+runs anyway and names what it misses.
 """
 
 import os
@@ -60,10 +60,10 @@ class Toolchain(Protocol):
         run_id: str,
         handoff_in: str | None,
     ) -> Outcome:
-        """`spawn` is the parity group's: a tree hash started through it ends with a stop (BA10); `scratch` is the
-        run directory's parity/ (S1.1c-3 design §3.6, C8). `run_id` is the run's, named in any hand-off parity writes
-        there; `handoff_in` is the hand-off it may take trees from, given only at the full-tree tiers (proof-world
-        speed-up design note §3.3)."""
+        """`spawn` is the parity group's: a tree hash started through it ends with a stop; `scratch` is the
+        run directory's parity/. `run_id` is the run's, named in any hand-off parity writes
+        there; `handoff_in` is the hand-off it may take trees from, given only at the full-tree tiers (the
+        proof-world speed-up)."""
         ...
 
 
@@ -98,7 +98,7 @@ class _FinishedRow:
     start_ns: int = 0
     end_ns: int = 0
     ran: bool = False
-    law: tuple[str, ...] = ()  # the lawdelta row's block, read from its law.txt (S1.1c-1 design §2.5)
+    law: tuple[str, ...] = ()  # the lawdelta row's block, read from its law.txt
 
     @property
     def duration_ms(self) -> int:
@@ -164,7 +164,7 @@ class Runner:
         self._observer = observer
         self._grace_s = grace_s
         self._install_signals = install_signals
-        self._parity_handoff = parity_handoff  # --parity-handoff: an outer run's verified trees (design note §3.3)
+        self._parity_handoff = parity_handoff  # --parity-handoff: an outer run's verified trees
         self._clean = env.clean_env(environ, toolchain.path_dirs())
         self._context = step.Context(repo, run_dir, tier, self._clean, share=self._share, cpus=self._workers)
         self._q: queue.SimpleQueue[tuple] = queue.SimpleQueue()
@@ -190,7 +190,7 @@ class Runner:
             self._observer(entry)
 
     def _stamp(self, event: str, row_id: str, job: str) -> tuple[int, int]:
-        """Trace first, then read the clocks, so an injected per-row clock can follow the trace (design note §4)."""
+        """Trace first, then read the clocks, so an injected per-row clock can follow the trace."""
         self._mark(event, row_id, job)
         return self._clock.mono_ns(), self._clock.wall_ms()
 
@@ -319,8 +319,7 @@ class Runner:
 
     def _parity_end(self, outcome: Outcome) -> None:
         """A failure's reason is its reasons joined and never names a reuse; a pass reads `covered <n>`, and when trees
-        were taken from a hand-off, `; <taken> trees taken from run <id>` (owner, 2026-11-14, the proof-world
-        speed-up's design reviews, decision 3)."""
+        were taken from a hand-off, `; <taken> trees taken from run <id>`."""
         if self._parity is not None:
             return  # an interrupt already gave up on it
         if outcome.reasons:
@@ -425,7 +424,7 @@ class Runner:
         end_ns, end_ms = self._stamp("end", row.id, row.job)
         law = self._read_law(row) if row.id == LAWDELTA else ()
         if row.id == LAWDELTA and decided.ok and not decided.skip and not law:
-            # a pass with no block would print nothing where the owner reads (review: architect S1)
+            # a pass with no block would print nothing where the owner reads
             decided = verdict.Verdict(False, NO_BLOCK)
         done = _FinishedRow(
             job=row.job,
@@ -458,7 +457,7 @@ class Runner:
         return tuple(line for line in text.splitlines() if line.strip())
 
     def _law_block(self) -> list[str]:
-        """The block the summary opens with (S1.1c-1 design §2.5; the five texts of the plan check §5 P1)."""
+        """The block the summary opens with."""
         if not any(r.id == LAWDELTA for r in self._rows):
             scope = self._tier if self._label == ALL_JOBS else f"{self._tier}, job {self._label}"
             return [f"LAW Δ: not run — the lawdelta row is not in this registry at {scope}"]
@@ -530,7 +529,7 @@ class Runner:
         self._stop_grace = self._arm("interrupt-grace", self._grace_s, "stop-grace")
 
     def _end_parity_group(self) -> None:
-        """Run's finally ends the parity group on every way out (CA-L3). C6 (DA-S14): a stop during parity settles it
+        """Run's finally ends the parity group on every way out. A stop during parity settles it
         and ends the loop at once, so no grace and no _kill_all follow; an exception (a bug) ends the loop with parity
         perhaps still hashing. Either way, whatever is left in the group is named by its probe, then KILLed, and no
         later spawn starts. After a settled parity the group holds no live leader (each was reaped), so this probes

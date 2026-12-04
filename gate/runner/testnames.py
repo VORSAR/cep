@@ -1,4 +1,4 @@
-"""The naming tool: history names in tests, report only (S1.1c-7 plan check §3; design W0, Part B).
+"""The naming tool: history names in tests, report only.
 
     python3.15 -I -B gate/runner/testnames.py [--json <out>] [<path>...]
 
@@ -9,8 +9,8 @@ methods and the types, vars and consts of top-level declarations (grouped and mu
 and their methods, top-level functions and module-level names. Subtest strings stay manual.
 
 With no paths, `main` reads every tracked `*_test.go` and `test_*.py` outside `testdata` (from the working
-directory's git index). It prints one line per hit, sorted, then a count line, and exits 0 with or without hits:
-S1.1c-13 registers the row and adds the failing exit. A file or word list it cannot read, a Python file that does not
+directory's git index). It prints one line per hit, sorted, then a count line, and exits 0 with or without hits
+(report only). A file or word list it cannot read, a Python file that does not
 parse and a git failure exit 2, with `error: ...` as the last line.
 
 Standard library only and no `gate` import, so it stays a leaf.

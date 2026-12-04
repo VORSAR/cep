@@ -1,11 +1,11 @@
-"""docsync (a), pure (S1.1c-2 design §4.1, §11.7-8; ADR-0015 §2): every Go package is listed in ARCHITECTURE §3.
+"""docsync (a), pure (ADR-0015 §2): every Go package is listed in ARCHITECTURE §3.
 
 `tree` reads §3's tree: the first fenced block after the `3.` heading, within §3 (a first fence under §4 is no fence
 for §3), the headings read outside fences through `anchors.prose`. `listed` reads the tree's first column — the text
 before the first run of two spaces, split on ", " — as directories: `x/` names `x`; a .go file names its directory
 (`cep.go` names `.`); any other file names nothing (`tools/importcheck/rules.json` is the layer law, not a listing of
-`tools/importcheck`, BK-L1); a path holding `*` is a placeholder and names nothing. `missing` is the packages no
-line names, exactly: a package below a listed directory must be listed itself (§11.7).
+`tools/importcheck`); a path holding `*` is a placeholder and names nothing. `missing` is the packages no
+line names, exactly: a package below a listed directory must be listed itself.
 """
 
 import posixpath
@@ -69,7 +69,7 @@ def listed(lines: Iterable[str]) -> set[str]:
                 found.add(posixpath.dirname(item) or ".")  # a Go file names its package's directory
             elif "." not in name.lstrip("."):
                 found.add(item)  # a directory written without its slash (`.githooks`, `Makefile` alike)
-            # any other file (rules.json, deps-allowlist.json, exports.golden) names no package (BK-L1)
+            # any other file (rules.json, deps-allowlist.json, exports.golden) names no package
     return found
 
 

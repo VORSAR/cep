@@ -1,11 +1,10 @@
-"""The sprint-id grammar and the sprint plan's printed order (S1.1c-1 lane D; design note §3.2).
+"""The sprint-id grammar and the sprint plan's printed order.
 
 A sprint id is S<stage>[.<part>][<letter>][-<n>] (sprint-plan.md §3); a row of the plan's table is an id without
 -<n>, and a part such as S3.3-2 belongs to its row S3.3. The order of rows is the table's printed order, read from
-gate/sprints.json (owner 2026-11-11, S1.1c-1's plan check, 7), never a numeric or string sort: row S3.3 precedes
-row S1.1c, and S9.2 precedes S10. The marker gate/current-sprint sits at the first open row, or between sprints on the
-closed row printed just before it until that row's sprint record exists (owner 2026-11-27, the names before the
-pattern engine, 6). Pure: strings in, values out; the callers read the files.
+gate/sprints.json, never a numeric or string sort: row S3.3 precedes row S1.1c, and S9.2 precedes S10. The marker
+gate/current-sprint sits at the first open row, or between sprints on the closed row printed just before it until
+that row's sprint record exists. Pure: strings in, values out; the callers read the files.
 """
 
 import dataclasses
@@ -86,8 +85,8 @@ class Order:
         """Whether the marker is past the part: a later row, or a later part of the same row, parts compared as numbers.
 
         Positions are `index` (a printed part-row such as S1.1a-1 is a row of its own). At one position a part-less
-        part reads n = 0, so S1.1c-1 has passed S1.1c; a part-less marker is not past a part of its own row (S1.1c-3
-        design §3.1, §7 W0-3: aging names that case). A ValueError names a text that is not an id or not in the order.
+        part reads n = 0, so S1.1c-1 has passed S1.1c; a part-less marker is not past a part of its own row (aging
+        names that case). A ValueError names a text that is not an id or not in the order.
         """
         at_part, at_marker = self.index(part), self.index(marker)
         if at_part != at_marker:
@@ -95,7 +94,7 @@ class Order:
         return parse(marker).n > parse(part).n
 
     def reached_part(self, part: str, marker: str) -> bool:
-        """Whether the marker is at or past a printed part (S1.1c-5 design §3.2). `part` must be a printed row id that
+        """Whether the marker is at or past a printed part. `part` must be a printed row id that
         names a part (S<stage>.<part><letter>-<n>); ValueError "<part>: not a printed part of gate/sprints.json"
         otherwise. The marker is placed by `index`: a later position → True, an earlier one → False, the same → True;
         a part-less marker at the part's own row sits before every printed part → False."""
@@ -241,7 +240,7 @@ def first_open_mismatch(marker: ID, order: Order, records: Collection[str]) -> s
     """ "" when the marker sits at the first open row, or between sprints: on the closed row printed just before it
     while the first open row has no sprint record in `records` (the basenames of docs/sprints/*-record.md); else the
     mismatch, naming both. Positions are `Order.index`'s: a printed part-row is a row of its own, an unprinted part
-    sits at its row. With every row closed, the marker must be the last row (owner 2026-11-27, decision 6)."""
+    sits at its row. With every row closed, the marker must be the last row."""
     named = canonical(marker)
     ids = [row.id for row in order.rows]
     try:

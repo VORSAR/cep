@@ -1,4 +1,4 @@
-"""The timing list: which Go tests the nightly load row runs and which Python ids the stress row runs (S1.1c-11 S5).
+"""The timing list: which Go tests the nightly load row runs and which Python ids the stress row runs.
 
 gate/timing.json is a law file, loaded strictly before anything runs. Its format:
 

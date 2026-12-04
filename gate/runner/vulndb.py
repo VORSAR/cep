@@ -1,10 +1,9 @@
-"""The vulnerability scan's rule over a copy of the Go vulnerability database (S1.1c-4 plan check §2 S1; design
-note §2.2, §2.4; owner 2026-11-13, S1.1c-4's plan check, decisions 1 and 2). Pure: it reads only what it is given.
+"""The vulnerability scan's rule over a copy of the Go vulnerability database. Pure: it reads only what it is given.
 
 The matcher follows x/vuln v1.9.0's internal/semver/affects.go (an OSV SEMVER range, `introduced "0"` minus
 infinity, events sorted before the walk) and its earliestValidFix for the fixed version; versions order as semver
 2.0 (x/mod's semver.Compare), a leading `v` and `+build` metadata dropped. A version it cannot order is a named
-fault, never the lowest version; a bad entry never stops the walk (review DA-S1).
+fault, never the lowest version; a bad entry never stops the walk.
 """
 
 import json
@@ -16,11 +15,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
 CANONICAL_URL = "https://vuln.go.dev/vulndb.zip"
-COPY_MAX_DAYS = 7  # decision 2: the copy fetched at most this many UTC calendar days ago
-SOURCE_MAX_DAYS = 30  # decision 2: the database's own `modified` at most this many UTC calendar days old
-FETCH_CAP = 64 << 20  # the zip, about 21x today's 2.97 MB (design §2.3)
-MEMBER_CAP = 4 << 20  # one member's decompressed bytes, about 7x the largest today (design §2.4)
-TOTAL_CAP = 8 * FETCH_CAP  # the decompressed bytes read from one copy, each member counted once (review BK2-S3)
+COPY_MAX_DAYS = 7  # the copy fetched at most this many UTC calendar days ago
+SOURCE_MAX_DAYS = 30  # the database's own `modified` at most this many UTC calendar days old
+FETCH_CAP = 64 << 20  # the zip, about 21x today's 2.97 MB
+MEMBER_CAP = 4 << 20  # one member's decompressed bytes, about 7x the largest today
+TOTAL_CAP = 8 * FETCH_CAP  # the decompressed bytes read from one copy, each member counted once
 
 DB_JSON = "index/db.json"
 MODULES_JSON = "index/modules.json"
@@ -41,20 +40,20 @@ _RFC3339 = re.compile(
 
 
 class InvalidVersion(ValueError):
-    """A version the matcher cannot order: a named red, never read as the lowest version (plan check §2 S1)."""
+    """A version the matcher cannot order: a named red, never read as the lowest version."""
 
 
 class UnknownEvent(ValueError):
-    """A range event other than `introduced` and `fixed`: a named red (design §2.2)."""
+    """A range event other than `introduced` and `fixed`: a named red."""
 
 
 class MemberTooLarge(ValueError):
-    """A zip member whose decompressed bytes pass MEMBER_CAP; raised by the row's `read` (review DA-S10)."""
+    """A zip member whose decompressed bytes pass MEMBER_CAP; raised by the row's `read`."""
 
 
 class MemberUnreadable(ValueError):
     """A zip member whose bytes cannot be read (a bad CRC, a broken deflate stream, an encrypted member, an unknown
-    method): `vulns: member <name> cannot be read: <why>`, never a traceback (reviews BK-B1, CA-B1)."""
+    method): `vulns: member <name> cannot be read: <why>`, never a traceback."""
 
     def __init__(self, name: str, why: str) -> None:
         super().__init__(f"{name}: {why}")
@@ -62,12 +61,12 @@ class MemberUnreadable(ValueError):
         self.why = why
 
 
-# What zipfile raises for a member whose bytes are bad (review CA-B1's list); MemberTooLarge is raised outside it.
+# What zipfile raises for a member whose bytes are bad; MemberTooLarge is raised outside it.
 _UNREADABLE = (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, ValueError, OSError)
 
 
 class CopyTooLarge(ValueError):
-    """The members read from one copy decompress past TOTAL_CAP (review BK2-S3): a named fault, never an OOM kill."""
+    """The members read from one copy decompress past TOTAL_CAP: a named fault, never an OOM kill."""
 
 
 def read_member(z: zipfile.ZipFile, name: str) -> bytes | None:
@@ -89,7 +88,7 @@ def read_member(z: zipfile.ZipFile, name: str) -> bytes | None:
 class Members:
     """A zip's members read through read_member, each counted once against TOTAL_CAP (CopyTooLarge past it, and no
     member decompressed after that); only the three index members are kept in `cache`, each entry's bytes returned
-    and dropped (review BK2-S3). The row's Copy and the fetch's validation both read through one."""
+    and dropped. The row's Copy and the fetch's validation both read through one."""
 
     def __init__(self, z: zipfile.ZipFile, cache: dict[str, bytes | None] | None = None) -> None:
         self.zip = z
@@ -127,7 +126,7 @@ class Finding:
     module: str  # a module path, "stdlib" or "toolchain"
     version: str  # the version read, as the build list or GOVERSION gave it
     fixed: str  # the first fixed version after `version`, "" when none
-    built: bool  # False when the register marks the module never built: named in the reason, never red (decision 1)
+    built: bool  # False when the register marks the module never built: named in the reason, never red
 
 
 def _parse(text: str) -> tuple:
@@ -154,7 +153,7 @@ def _parse(text: str) -> tuple:
 
 def go_version(tag: str) -> str:
     """`go env GOVERSION` as a database version: go1.27.4 -> 1.27.4, go1.27 -> 1.27.0, go1.28rc1 -> 1.28.0-rc.1,
-    go1.28beta2 -> 1.28.0-beta.2; anything else raises InvalidVersion (design §2.2)."""
+    go1.28beta2 -> 1.28.0-beta.2; anything else raises InvalidVersion."""
     match = _GO_TAG.fullmatch(tag) if isinstance(tag, str) else None
     if match is None:
         raise InvalidVersion(tag)
@@ -164,8 +163,8 @@ def go_version(tag: str) -> str:
     return version
 
 
-# findings' parameter go_version shadowed the function until G5-64 renamed the parameter go_tag; nothing shadows it
-# now, and the alias is left for S1.1c-15 to remove.
+# findings calls go_version through this alias; its parameter is named go_tag, so nothing shadows go_version there
+# and the alias is redundant.
 _go_version = go_version
 
 
@@ -242,13 +241,13 @@ def findings(
     pseudo: frozenset[str] = frozenset(GO_PSEUDO),
 ) -> tuple[list[Finding], list[tuple[str, str, str]]]:
     """Every entry affecting a module of `modules` (path -> the version, or the versions, the build lists give it,
-    a `replace` already applied: one path may be built at two versions, review BK-B2), `stdlib` and `toolchain` at
-    `go_tag` (`go env GOVERSION`, e.g. go1.27.4, converted once: a tag it cannot convert is one fault, review
-    CA-L9); an entry withdrawn at an RFC 3339 time skipped, any other `withdrawn` but null a fault (review BK-S1);
+    a `replace` already applied: one path may be built at two versions), `stdlib` and `toolchain` at
+    `go_tag` (`go env GOVERSION`, e.g. go1.27.4, converted once: a tag it cannot convert is one fault);
+    an entry withdrawn at an RFC 3339 time skipped, any other `withdrawn` but null a fault;
     a module in `never_built` gives findings with built=False; sorted by (module, id, version). It never stops at a
-    bad entry: each one it cannot judge is a fault (id, module, text), collected (review DA-S1). `pseudo` names the
+    bad entry: each one it cannot judge is a fault (id, module, text), collected. `pseudo` names the
     pseudo-modules judged at `go_tag`: a declared binary's scan passes {"stdlib"} (its build never runs the go
-    command); it narrows only which blocks are judged, never the entry's shape check (S1.1c-5 design §6, DA-S7)."""
+    command); it narrows only which blocks are judged, never the entry's shape check."""
     tag = go_tag
     found: list[Finding] = []
     faults: list[tuple[str, str, str]] = []
@@ -312,7 +311,7 @@ def _time(text: object) -> datetime | None:
 
 
 def _utc_day(moment: datetime) -> date:
-    """The UTC calendar day of a zone-aware time (design §2.4; review BK-L1)."""
+    """The UTC calendar day of a zone-aware time."""
     return moment.astimezone(UTC).date()
 
 
@@ -326,7 +325,7 @@ def _json(data: bytes | None) -> object:
 
 
 def _stamp_faults(stamp: Mapping[str, object] | None, root: str, zip_sha256: str, now: datetime) -> list[str]:
-    if stamp is None:  # beside a zip: its origin unknown, an integrity fault (review CA-L5)
+    if stamp is None:  # beside a zip: its origin unknown, an integrity fault
         return [f"vulns: no stamp.json at {root}: run make vulndb"]
     if not isinstance(stamp, Mapping):
         return ["vulns: stamp.json is malformed: not a JSON object"]
@@ -373,7 +372,7 @@ def _named(entry: dict) -> set[str]:
 
 
 def _db_json(data: bytes | None) -> tuple[str, str]:
-    """index/db.json's `modified` text, or "" with why it is wrong ("" when absent: the bare text, review CA-S2)."""
+    """index/db.json's `modified` text, or "" with why it is wrong ("" when absent: the bare text)."""
     if data is None:
         return "", ""
     db = _json(data)
@@ -402,7 +401,7 @@ class _Database:
 
 
 def _database(read: Callable[[str], bytes | None], names: Sequence[str]) -> _Database:
-    """The database's format and consistency, every fault one line (design §2.4; review CA-S2): the layout, db.json's
+    """The database's format and consistency, every fault one line: the layout, db.json's
     shape, the two indexes' shapes, every layout member readable, and the indexes agreeing with the entries."""
     out = _Database()
 
@@ -481,7 +480,7 @@ def _database(read: Callable[[str], bytes | None], names: Sequence[str]) -> _Dat
 
 def check_format(read: Callable[[str], bytes | None], names: Sequence[str]) -> list[str]:
     """The database's own faults, the copy's stamp and ages aside: what `make vulndb` checks before it replaces
-    anything, and the row checks again (review CA-S2), so an upstream format change is a failed fetch, never a red
+    anything, and the row checks again, so an upstream format change is a failed fetch, never a red
     on every run. `read` and `names` as check_db's."""
     return _database(read, names).faults
 

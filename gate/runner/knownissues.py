@@ -1,4 +1,4 @@
-"""The known-issues pin, pure (S1.1c-2 design §1, §4.7, §11.10): gate/known-issues.json and the table of
+"""The known-issues pin, pure: gate/known-issues.json and the table of
 docs/product/known-issues.md agree.
 
 The ids are equal both ways. Each table row's Found cell begins with the entry's `first_seen`, followed by a character
@@ -9,7 +9,7 @@ level — names the id as a whole word. The caller injects the order and the tra
 
 Each entry also carries `correctness` (a bool: a wrong or missed detection, a wrong emitted value, lost state, or a
 replay that differs) and `opened` (`YYYY-MM-DD`, not after the run's `today`, and on or before a `(YYYY-MM-DD)` its
-Found cell holds) (owner, 2026-11-12, S1.1c-3's plan check, decision 9; design §3.3). No new columns: a correctness
+Found cell holds). No new columns: a correctness
 issue's Issue cell begins `**Correctness.**`, and only a correctness issue's does.
 """
 
@@ -26,7 +26,7 @@ TOP_KEYS = ("schema", "note", "entries")
 ENTRY_KEYS = ("id", "first_seen", "forward", "decision", "correctness", "opened")
 TEXT_KEYS = ("id", "first_seen", "forward", "decision", "opened")
 ID_CHAR = r"[A-Za-z0-9_.\-]"  # an id's characters: a sprint id holds "." and "-" (S3.3-1-3)
-# After an id, a "." continues it only when an id character follows (design §3.2, §7 W0-5): "S1.1c-3-2." names it.
+# After an id, a "." continues it only when an id character follows: "S1.1c-3-2." names it.
 NOT_CONTINUED = r"(?!\.*[A-Za-z0-9_\-])"
 ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 FOUND_DAY = re.compile(r"\(([0-9]{4}-[0-9]{2}-[0-9]{2})\)")
@@ -39,7 +39,7 @@ class _Duplicate(ValueError):
 
 
 def _pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    """A JSON object whose keys are each written once (as allowlists.load reads a list, CA-S5)."""
+    """A JSON object whose keys are each written once (as allowlists.load reads a list)."""
     out: dict[str, object] = {}
     for key, value in pairs:
         if key in out:
@@ -49,7 +49,7 @@ def _pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def _entries(text: str) -> list[dict]:
-    """The entries, strictly: the keys, the fields, and each id once (BK-S5, CA-S5: S1.1c-3's aging keys on it)."""
+    """The entries, strictly: the keys, the fields, and each id once (aging keys on it)."""
     data = json.loads(text, object_pairs_hook=_pairs)
     if type(data) is not dict or sorted(data) != sorted(TOP_KEYS):
         raise ValueError(f"keys {', '.join(sorted(data)) if type(data) is dict else '-'}, want {', '.join(TOP_KEYS)}")
@@ -174,7 +174,7 @@ def _opened_fault(issue_id: str, opened: str, today: date) -> str:
 
 def check(data: str, table: str, order: sprintid.Order, read: Callable[[str], str | None], *, today: date) -> list[str]:
     """Every disagreement, one line each naming the id; [] when the file and the table agree. `today` is the run's
-    UTC day (`rows.today()`), a required keyword so no caller skips the opened check (design §3.3, DQ-S14)."""
+    UTC day (`rows.today()`), a required keyword so no caller skips the opened check."""
     try:
         entries = _entries(data)
     except ValueError as e:

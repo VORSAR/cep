@@ -1,4 +1,4 @@
-"""The registry: one row per check, loaded strictly (ADR-0015 §1.1; design note §4).
+"""The registry: one row per check, loaded strictly (ADR-0015 §1.1).
 
 Every rule here is enforced before anything runs; a violation is exit 2, naming the row and the rule.
 Python's json module accepts duplicate keys, NaN, and a bool where an int belongs, so each is refused by hand.
@@ -175,7 +175,7 @@ def _row(raw: object, index: int) -> Row:
 
 
 def _require_t0_git_scope(row: Row) -> Row:
-    """T0 cuts scopes to the staged paths, which only a git scope has (gate design §12.3)."""
+    """T0 cuts scopes to the staged paths, which only a git scope has."""
     if "T0" in row.tiers and row.expected_scope[0] != "git":
         raise RegistryError(f"row {row.id!r}: a T0 row needs a git expected_scope, not {row.expected_scope[0]!r}")
     return row
@@ -221,7 +221,7 @@ def load(path: str) -> list[Row]:
 
 
 def load_with_digest(path: str) -> tuple[list[Row], str]:
-    """The rows, and the sha256 of the very bytes they were parsed from (review BA8: run.json names the law)."""
+    """The rows, and the sha256 of the very bytes they were parsed from (run.json names the law)."""
     try:
         with open(path, "rb") as f:
             data = f.read()

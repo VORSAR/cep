@@ -1,4 +1,4 @@
-"""The not-built rule (S1.1c-1 lane D; design note §3.3; owner 2026-11-09, 6; 2026-11-11, the plan check, 2 and 6).
+"""The not-built rule.
 
 conformance/notbuilt.json lists every corpus file this release cannot deploy, each with the construct its refusal
 names and the sprint-plan row that turns it green. Once gate/current-sprint reaches an entry's row, the entry has
