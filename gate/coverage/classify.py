@@ -1,11 +1,13 @@
-"""Each in-scope package's verdict, from `go test -json` events plus the profile (plan check S6, design note §5).
+"""Each in-scope package's verdict, from `go test -json` events plus the profile.
 
 In order, the first that holds decides:
 
     the test build failed                       FAIL "build failed"
     no `run` event                              FAIL "no tests"
     tests ran, but none passed or failed        FAIL "no test ran"      (every test skipped)
+    no blocks and no `[no statements]` report   FAIL "missing from the profile"
     0 statements and >= 1 test passed           PASS "n/a (0 statements)"
+    0 statements and no test passed             FAIL "n/a (0 statements), but no test passed"
     otherwise                                   covered * 100 >= floor * total, shown truncated, never rounded up
 
 Generated files (ADR-0015 §2.1) are out of the numerator and the denominator. A package is "0 statements" only on

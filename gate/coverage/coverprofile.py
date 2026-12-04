@@ -1,4 +1,4 @@
-"""The cover profile `go test -coverprofile` writes: parsed strictly, duplicate blocks folded (plan check S6).
+"""The cover profile `go test -coverprofile` writes: parsed strictly, duplicate blocks folded.
 
     mode: set|count|atomic
     <import path>/<file>.go:<line>.<col>,<line>.<col> <statements> <count>
