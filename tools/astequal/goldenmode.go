@@ -18,13 +18,13 @@ import (
 	"time"
 )
 
-// projectGoldenUsage is the -project-golden mode's usage line (design note §5 check 4).
+// projectGoldenUsage is the -project-golden mode's usage line.
 const projectGoldenUsage = "usage: astequal -project-golden <sidecar.json> <base> <head> [--through W1|W2|W3]"
 
 // goldenPath is the golden rule G and the -project-golden mode compare, repo-relative.
 const goldenPath = "api/exports.golden"
 
-// goldenNotRegeneratedRefusal is design note §2.9 rule G check 1's refusal.
+// goldenNotRegeneratedRefusal is rule G check 1's refusal.
 const goldenNotRegeneratedRefusal = "api/exports.golden is not what apipartition --write writes"
 
 // registryPath is the gate's registry, repo-relative: the -project-golden mode reads its apidiff row at <head>.
@@ -64,7 +64,7 @@ type registryRows struct {
 }
 
 // runProjectGolden is the -project-golden mode, astequal -project-golden <sidecar.json> <base> <head> [--through
-// W1|W2|W3] (design note §5 check 4, sharing §2.9 rule G check 2's code): the sidecar read at <head>, its go entries
+// W1|W2|W3] (sharing rule G check 2's code): the sidecar read at <head>, its go entries
 // of the packages the golden covers (the apidiff row's package dirs in <head>'s registry) resolved at <base>'s type
 // check, <base>'s golden projected per object and compared with <head>'s as sorted multisets. With --through, only
 // the rows whose wave is at most it contribute entries (W1 < W2 < W3; a null wave never does); without it, every
@@ -163,9 +163,9 @@ func readProjectGoldenInputs(dir, sidecar, base, head, through string) (projectG
 }
 
 // goldenCoveredEntries keeps the go entries whose pkg is the import path of a package the golden covers: one of the
-// apidiff row's package dirs under module ("." is module itself, "./io" is <module>/io). Check 4 judges the golden
-// alone, and an entry of any other package cannot change it; its object may even be one the sprint created, absent
-// at <base>, so the entry is skipped, not resolved.
+// apidiff row's package dirs under module ("." is module itself, "./io" is <module>/io). The mode judges the golden
+// alone, and an entry of any other package cannot change it; its object may even be one created after <base>, absent
+// there, so the entry is skipped, not resolved.
 func goldenCoveredEntries(entries []goRename, module string, dirs []string) []goRename {
 	covered := map[string]bool{}
 	for _, dir := range dirs {
@@ -208,7 +208,7 @@ func sidecarRenameMap(name string, data []byte, through string) (*renameMap, err
 	return m, nil
 }
 
-// goldenRegenerationRefusal is design note §2.9 rule G check 1: in tree, go run ./tools/apipartition --write over
+// goldenRegenerationRefusal is rule G check 1: in tree, go run ./tools/apipartition --write over
 // the apidiff row's package dirs (the registry row's command arguments after its script) must write tree's
 // api/exports.golden byte for byte. It returns "" when it does, else the refusal; a run that fails, or a registry
 // that names no dirs, adds its reason after ": ".

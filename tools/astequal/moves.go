@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// heldBeforeRefusal ends the refusal of a move whose target exists at the before side (design note §2.12 item 8).
+// heldBeforeRefusal ends the refusal of a move whose target exists at the before side.
 const heldBeforeRefusal = " already exists at the before side"
 
 // movedPath is a before-side repo path or directory at the after side: the to of a files entry whose from it is, or
@@ -141,9 +141,9 @@ func moveMovedImports(f *ast.File, movedImport func(string) string) {
 	}
 }
 
-// moveRefusals refuses the files and packages moves the compare cannot judge (design note §2.12 items 7 and 8): a
-// target that exists before, a source absent before or left after, a Go file moved in a directory with init functions
-// or named by a directive, a go entry naming a moved package's new path.
+// moveRefusals refuses the files and packages moves the compare cannot judge: a target that exists before, a source
+// absent before or left after, a Go file moved in a directory with init functions or named by a directive, a go entry
+// naming a moved package's new path.
 func moveRefusals(before, after side, m *renameMap) []string {
 	var refused []string
 	for i, move := range m.files {

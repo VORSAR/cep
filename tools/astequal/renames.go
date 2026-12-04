@@ -16,16 +16,15 @@ import (
 	"time"
 )
 
-// renamesUsage is the rename mode's usage line (design note §2.1).
+// renamesUsage is the rename mode's usage line.
 const renamesUsage = "usage: astequal -renames <map.json> <before-rev> [<after-rev>]"
 
-// mapNotInCommitRefusal is §2.12 item 10's refusal for a map the after side does not add.
+// mapNotInCommitRefusal is the refusal for a map the after side does not add.
 const mapNotInCommitRefusal = "the map is not in the commit"
 
-// runRenames is the rename mode, astequal -renames <map.json> <before-rev> [<after-rev>] (design note §2.1): the
-// after side is <after-rev>, or the work tree at dir when it is absent. The usage prints on stderr with exit 2; the
-// verdict prints on stdout as printRenameVerdict says, a broken run (a git failure, go list, a type error) as its
-// one refusal (§2.12 item 10).
+// runRenames is the rename mode, astequal -renames <map.json> <before-rev> [<after-rev>]: the after side is
+// <after-rev>, or the work tree at dir when it is absent. The usage prints on stderr with exit 2; the verdict prints on
+// stdout as printRenameVerdict says, a broken run (a git failure, go list, a type error) as its one refusal.
 func runRenames(dir string, args []string, stdout, stderr io.Writer) int {
 	if len(args) < 2 || len(args) > 3 {
 		_, _ = fmt.Fprintln(stderr, renamesUsage)
@@ -42,9 +41,8 @@ func runRenames(dir string, args []string, stdout, stderr io.Writer) int {
 	return printRenameVerdict(v, stdout)
 }
 
-// renamesVerdict verifies both revisions, loads the map from the after side (design note §2.13 item 1), and, when
-// the map loads, the after side adds it, no mode changes and no text entry needs the work tree (modes.go), compares
-// the two sides under it.
+// renamesVerdict verifies both revisions, loads the map from the after side, and, when the map loads, the after side
+// adds it, no mode changes and no text entry needs the work tree (modes.go), compares the two sides under it.
 func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
 	for _, rev := range []string{before, after} {
 		if rev == "" {
@@ -70,11 +68,10 @@ func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
 	return compareRevisionSides(dir, before, after, m, changed)
 }
 
-// compareRevisionSides loads both sides with one file set, each with the changed paths, its tracked paths and the
-// bytes of its tracked files, and compares them under the map; when the compare finds no difference, the leftover
-// scan at the after side (§2.10); when nothing is refused, rule G's check 1 and rule R run in the after side's tree,
-// kept until they have (§2.13 item 6). The nothing-compared refusal names the
-// two revisions (§2.12 item 10).
+// compareRevisionSides loads both sides with one file set, each with the changed paths, its tracked paths and the bytes
+// of its tracked files, and compares them under the map; when the compare finds no difference, the leftover scan at the
+// after side; when nothing is refused, rule G's check 1 and rule R run in the after side's tree, kept until they have
+// run. The nothing-compared refusal names the two revisions.
 func compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (verdict, error) {
 	fset := token.NewFileSet()
 	b, beforeTree, cleanupBefore, err := loadRevisionSide(dir, before, fset)
@@ -109,8 +106,8 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 	return v, nil
 }
 
-// nameRevisions rewrites the nothing-compared refusal among refused to name the two revisions (§2.12 item 10), and a
-// move target's to name the before one (item 8).
+// nameRevisions rewrites the nothing-compared refusal among refused to name the two revisions, and a move target's to
+// name the before one.
 func nameRevisions(refused []string, before, after string) {
 	for i, line := range refused {
 		if line == nothingComparedRefusal {
@@ -123,12 +120,12 @@ func nameRevisions(refused []string, before, after string) {
 	}
 }
 
-// loadTrackedFiles fills s.tracked with every path git tracks at rev (design note §2.9's path forms anchor to it),
+// loadTrackedFiles fills s.tracked with every path git tracks at rev (the path forms anchor to it),
 // keeps in s.changed the changed paths tracked there (an added or deleted path is on one side only), and adds to
-// s.files the bytes of every tracked path it has not read yet, read from tree, the directory holding rev's files
-// (§2.13 item 5): each changed path, and every other regular file that is text (no NUL byte), which the leftover scan
-// reads (§2.10). In the work tree (rev "") the tracked paths are its tracked and untracked-not-ignored files less the
-// deleted ones; a symbolic link is not read.
+// s.files the bytes of every tracked path it has not read yet, read from tree, the directory holding rev's files:
+// each changed path, and every other regular file that is text (no NUL byte), which the leftover scan reads. In the
+// work tree (rev "") the tracked paths are its tracked and untracked-not-ignored files less the deleted ones; a
+// symbolic link is not read.
 func loadTrackedFiles(dir, tree, rev string, s *side) error {
 	tracked, err := trackedPaths(dir, rev)
 	if err != nil {
@@ -179,9 +176,9 @@ func trackedPaths(dir, rev string) ([]string, error) {
 	return slices.DeleteFunc(present, func(p string) bool { return slices.Contains(deleted, p) }), nil
 }
 
-// loadRenameMap reads the map at mapPath from the after side and loads it. The refusals are, in §2.12's order, the
-// map's own error (§1.3) and "the map is not in the commit" when the after side does not add it: it is absent there,
-// present at before, or not among the changed paths (an ignored file in the work tree).
+// loadRenameMap reads the map at mapPath from the after side and loads it. The refusals are, in this order, the map's
+// own error and "the map is not in the commit" when the after side does not add it: it is absent there, present at
+// before, or not among the changed paths (an ignored file in the work tree).
 func loadRenameMap(dir, mapPath, before, after string, changed []string) (*renameMap, []string, error) {
 	data, found, err := readAfterSideFile(dir, mapPath, after)
 	if err != nil {
@@ -223,8 +220,8 @@ func readAfterSideFile(dir, name, after string) (data []byte, found bool, err er
 }
 
 // renamesErrorAt names the revision of a type-check error from compareRenamed, which checks the before side first:
-// "type-check <variant>: …" and "import cycle: …" gain " at <rev>" before their first ": " (§2.12 item 10), the
-// before revision when the before side alone fails its check, else the after one. Any other error is unchanged.
+// "type-check <variant>: …" and "import cycle: …" gain " at <rev>" before their first ": ", the before revision when
+// the before side alone fails its check, else the after one. Any other error is unchanged.
 func renamesErrorAt(err error, before side, beforeName, afterName string) error {
 	head, rest, ok := strings.Cut(err.Error(), ": ")
 	if !ok || (!strings.HasPrefix(head, "type-check ") && head != "import cycle") {
@@ -237,9 +234,9 @@ func renamesErrorAt(err error, before side, beforeName, afterName string) error 
 	return fmt.Errorf("%s at %s: %s", head, rev, rest)
 }
 
-// printRenameVerdict prints the verdict's lines on stdout, each prefixed "astequal: " (design note §2.12), and
-// returns the exit code: every refusal, then "refused" (2); else every difference (1); else the linked lines, the
-// checked lines, the read-by-the-reviewers lines, the leftover scan's report lines, and the counts (0).
+// printRenameVerdict prints the verdict's lines on stdout, each prefixed "astequal: ", and returns the exit code: every
+// refusal, then "refused" (2); else every difference (1); else the linked lines, the checked lines, the
+// read-by-the-reviewers lines, the leftover scan's report lines, and the counts (0).
 func printRenameVerdict(v verdict, stdout io.Writer) int {
 	var lines []string
 	code := 0
@@ -265,7 +262,7 @@ const textRegenerationCeiling = 300 * time.Second
 // errTextRegenerationCeiling is the cause a go test run past textRegenerationCeiling is stopped with.
 var errTextRegenerationCeiling = errors.New("go test did not finish under the ceiling")
 
-// afterTreeRefusals are the after side's regeneration checks in tree (design note §2.9): rule G's check 1 when
+// afterTreeRefusals are the after side's regeneration checks in tree: rule G's check 1 when
 // api/exports.golden changed, with the after side's registry; then rule R for each text entry, in map order, from
 // the before side's bytes of its file.
 func afterTreeRefusals(tree string, before, after side, m *renameMap) []string {
@@ -286,12 +283,12 @@ func afterTreeRefusals(tree string, before, after side, m *renameMap) []string {
 	return refused
 }
 
-// textRegenerationRefusal is rule R for text[i] (design note §2.9, closed for break-it G-E2), in tree, dir the nearest
-// parent of the file holding Go files, under the gate's Go environment and textRegenerationCeiling: go test -list
-// '^<test>$' ./<dir> prints the line <test>; then, with the file's before bytes in its place (deleted when the before
-// side lacks it), go test -count=1 -v -run '^<test>$' ./<dir> <flag> exits 0 with the line "--- PASS: <test> (…)";
-// then the file holds the after bytes and git status --porcelain is what it was before the run. The after bytes are
-// put back on every path. It returns "" when all hold, else the refusal; a failed run adds its first line after ": ".
+// textRegenerationRefusal is rule R for text[i], in tree, dir the nearest parent of the file holding Go files, under
+// the gate's Go environment and textRegenerationCeiling: go test -list '^<test>$' ./<dir> prints the line <test>; then,
+// with the file's before bytes in its place (deleted when the before side lacks it), go test -count=1 -v -run
+// '^<test>$' ./<dir> <flag> exits 0 with the line "--- PASS: <test> (…)"; then the file holds the after bytes and git
+// status --porcelain is what it was before the run. The after bytes are put back on every path. It returns "" when all
+// hold, else the refusal; a failed run adds its first line after ": ".
 func textRegenerationRefusal(tree string, i int, text textFile, before side) (refusal string) {
 	dir := "./" + nearestGoDir(tree, text.file)
 	if missing := missingTestRefusal(tree, dir, text.test); missing != "" {

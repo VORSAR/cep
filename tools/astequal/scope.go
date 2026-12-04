@@ -11,18 +11,21 @@ import (
 	"unicode/utf8"
 )
 
-// The scope relations of design note §2.4a rules 1–3, as a refusal prints them.
+// The scope relations of scope rules 1–3 (scopeChainRefusals), as a refusal prints them.
 const (
 	scopeRelationSame      = "in the same scope as"
 	scopeRelationInside    = "in a scope inside"
 	scopeRelationEnclosing = "in a scope enclosing"
 )
 
-// scopeRefusals is design note §2.4a's new-name refusal by scope, rules 1–5 and 7, over the before side with the
-// whole map applied: an object's spelling is spellings[objectID] (every renamed object's new spelling) when present,
-// else its name, so a swap or a chain is judged on its result. A target that renames a test function, its old or new
-// name a test name as go test reads it, is refused too (testFunctionRefusal, fix round F-TEST). Every refusal of
-// every target is returned, the targets in entry order and each target's lines sorted.
+// scopeRefusals is the new-name refusal by scope over the before side with the whole map applied: an object's spelling
+// is spellings[objectID] (every renamed object's new spelling) when present, else its name, so a swap or a chain is
+// judged on its result. A target that renames a test function, its old or new name a test name as go test reads it, is
+// refused too (testFunctionRefusal). Every refusal of every target is returned, the targets in entry order and each
+// target's lines sorted. The scope rules: 1–3 the new spelling declared in the object's scope, a scope inside it or one
+// enclosing it (scopeChainRefusals); 4 a predeclared new spelling; 5 a field or method's new spelling reachable on its
+// owner or an embedder (memberRefusals); 6 an interface satisfaction the map changes (satisfactionRefusals, run from
+// linkRefusals); 7 an Example test naming the old or new spelling (exampleRefusals).
 func scopeRefusals(before *typeCheckedSide, m *renameMap, targets []target, spellings map[string]string) []string {
 	var refused []string
 	for _, t := range targets {
@@ -398,14 +401,14 @@ type satisfactionPair struct {
 	text  string
 }
 
-// satisfactionRefusals is design note §2.4a rule 6 as the coordinator corrected it, on the before side: for every
-// view's named non-interface type R (as R, then *R) and every interface I of I*, R satisfies I under the old names
-// (types.Implements) exactly when it does under the new ones (satisfiesUnderMap); a pair that changes is refused on
-// the first method entry whose old or new spelling I's methods spell, once per site in any unit that asserts,
-// type-switches or converts to I ("nowhere" when none). I* is the interfaces whose method names include an old or a
-// new spelling of a method entry: an interface whose method set the map changes has a method of an old spelling, and
-// an answer can change only through a method of I spelled old or new, so the note's other parts of I* add no pair
-// that can change. The lines are keyed by entry, without the go[<i>] prefix.
+// satisfactionRefusals is scope rule 6, on the before side: for every view's named non-interface type R (as R, then *R)
+// and every interface I of I*, R satisfies I under the old names (types.Implements) exactly when it does under the new
+// ones (satisfiesUnderMap); a pair that changes is refused on the first method entry whose old or new spelling I's
+// methods spell, once per site in any unit that asserts, type-switches or converts to I ("nowhere" when none). I* is
+// the interfaces whose method names include an old or a new spelling of a method entry: an interface whose method set
+// the map changes has a method of an old spelling, and an answer can change only through a method of I spelled old or
+// new, so a wider I*, holding also every interface a renamed or linked receiver satisfies, adds no pair that can
+// change. The lines are keyed by entry, without the go[<i>] prefix.
 func (w *linkWorld) satisfactionRefusals(m *renameMap, targets []target, spellings map[string]string) map[int][]string {
 	j := &linkJudgement{world: w, spellings: spellings}
 	sites := map[satisfactionPair]map[string]bool{}

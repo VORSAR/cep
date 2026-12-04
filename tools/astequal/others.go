@@ -9,11 +9,11 @@ import (
 	"unicode/utf8"
 )
 
-// changedFileKind is the rule of design note §2.9 that examines one changed path.
+// changedFileKind is the rule of the changed-file table that examines one changed path.
 type changedFileKind int
 
 const (
-	changedFileGoCompare       changedFileKind = iota // a .go file of the main module: §2.3–§2.8
+	changedFileGoCompare       changedFileKind = iota // a .go file of the main module: the core's compare
 	changedFileRuleT                                  // rule T: the bytes with the file's literals applied
 	changedFilePythonOwned                            // a Python-owned golden or testdata file: refused
 	changedFileRuleN                                  // gate/nets.json
@@ -28,7 +28,7 @@ const (
 // importRulesFile is the one file whose bare package directories take the path forms.
 const importRulesFile = "tools/importcheck/rules.json"
 
-// changedFileRule picks the one rule of §2.9's table that examines path. A Python-owned file is
+// changedFileRule picks the one rule of the changed-file table that examines path. A Python-owned file is
 // matched before the file kinds, so a .md or .go file of a gate testdata directory is refused; a
 // Go-owned golden or testdata file (.go files under testdata/ included) is rule R when a text entry
 // names it and refused when none does.
@@ -49,7 +49,7 @@ func changedFileRule(path string, m *renameMap, mapPath string) changedFileKind 
 	return sourceOrDataFileRule(path, inText)
 }
 
-// sourceOrDataFileRule is the rest of §2.9's table, for a path that is neither the map nor a golden
+// sourceOrDataFileRule is the rest of the changed-file table, for a path that is neither the map nor a golden
 // or testdata file.
 func sourceOrDataFileRule(path string, inText bool) changedFileKind {
 	switch {
@@ -72,7 +72,7 @@ func sourceOrDataFileRule(path string, inText bool) changedFileKind {
 // renameSidecarFile is the sidecar of the rename maps; its strings, like a map's, never make a .md file data.
 const renameSidecarFile = "docs/sprints/s1-1c-12-renames.json"
 
-// changedFileRules is changedFileRule for each changed path, with §2.9's .md row narrowed (FIX-ROUND F-OTHERS): a
+// changedFileRules is changedFileRule for each changed path, with the table's .md row narrowed: a
 // .md file whose repo path the before side's code reads is data, judged by rule T, not read by the reviewers.
 func changedFileRules(changed []string, m *renameMap, mapPath string, before, after side) map[string]changedFileKind {
 	kinds := map[string]changedFileKind{}
@@ -172,12 +172,12 @@ func isPythonOwned(path string) bool {
 	return strings.HasPrefix(path, "gate/") && isGoldenOrTestdata(path)
 }
 
-// pythonOwnedRefusal is the exit-2 message of §2.9's Python-owned row.
+// pythonOwnedRefusal is the exit-2 message of the changed-file table's Python-owned row.
 func pythonOwnedRefusal(path string) string {
 	return path + " is Python-owned; no Python test regenerates a file"
 }
 
-// goldenNotInTextRefusal is the exit-2 message of §2.9's rule R for a changed Go-owned golden or
+// goldenNotInTextRefusal is the exit-2 message of rule R for a changed Go-owned golden or
 // testdata file that no text entry names.
 func goldenNotInTextRefusal(path string) string {
 	return path + " changed and is not in text (a golden is regenerated only with its test named)"
@@ -212,7 +212,7 @@ func isPairedPath(path string, m *renameMap, sideOf func(pathMove) string) bool 
 		slices.ContainsFunc(m.packages, func(move pathMove) bool { return strings.HasPrefix(path, sideOf(move)+"/") })
 }
 
-// applyPathForms applies design note §2.9's path forms P to one whole string value of file: the first
+// applyPathForms applies the path forms P to one whole string value of file: the first
 // files or packages entry whose form the value takes is substituted; anything else, prose holding a
 // path included, is returned unchanged. module is the module path ("github.com/vorsar/cep");
 // trackedBefore holds the before side's tracked file paths.
@@ -324,7 +324,7 @@ type locatedLiteral struct {
 	edit          literalEdit
 }
 
-// compareRuleT is rule T (design note §2.9, §2.8 "Other-language files"): after must be before with
+// compareRuleT is rule T, for data and other-language files: after must be before with
 // path's literals entries applied, each located by its line or found once, each passing the token
 // rule. differ names the first differing after-side line; refused holds the exit-2 messages.
 func compareRuleT(path string, before, after []byte, m *renameMap) (differ, refused []string) {
@@ -360,7 +360,7 @@ func compareRuleT(path string, before, after []byte, m *renameMap) (differ, refu
 }
 
 // locateLiteral finds edit.from in before as whole words: the one occurrence starting on edit.line, or the file's
-// only occurrence when the line is absent. An occurrence inside a longer word is not one (FIX-ROUND F-BOUND).
+// only occurrence when the line is absent. An occurrence inside a longer word is not one.
 func locateLiteral(i int, edit literalEdit, before []byte) (int, string) {
 	starts, insideLongerWord := literalOccurrences(edit, before)
 	at := edit.file
@@ -426,7 +426,7 @@ func betweenQuotes(s string) string {
 	return s
 }
 
-// renamePairs holds the token rule's old → new pairs (design note §2.8): each go and py entry's last
+// renamePairs holds the token rule's old → new pairs: each go and py entry's last
 // element and its to, each files move's differing parts (addFileMoveElements), and each packages pair's
 // differing path elements. One old spelling may have several targets, each listed once in map order.
 func renamePairs(m *renameMap) map[string][]string {

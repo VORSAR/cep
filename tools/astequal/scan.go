@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-// The leftover scan's needle kinds (design note §2.10), printed in a refusal's parentheses.
+// The leftover scan's needle kinds, printed in a refusal's parentheses.
 const (
 	leftoverQualified   = "qualified"   // a qualified spelling or an old path: every tracked text file
 	leftoverString      = "string"      // the bare old spelling: the fixed set's strings only
@@ -34,11 +34,11 @@ type leftoverNeedle struct {
 	newBase   string // a pattern or fragment needle's moved file's new base name
 }
 
-// leftoverNeedles builds each mapped Go object's needles (§2.10's table): its qualified spellings, its bare old
-// spelling (distinctive or scoped, judged on the before side: before type-checked, beforeSide its files and module),
-// each moved file's old path and each moved package's old path forms. report holds "distinctive: <old>" or
-// "scoped: <old> (<n> other declarations)" per entry. linkedIDs are the objectIDs of the objects linked to a mapped
-// one; an identifier resolving to one counts as the object's own.
+// leftoverNeedles builds each mapped Go object's needles: its qualified spellings, its bare old spelling (distinctive
+// or scoped, judged on the before side: before type-checked, beforeSide its files and module), each moved file's old
+// path and each moved package's old path forms. report holds "distinctive: <old>" or "scoped: <old> (<n> other
+// declarations)" per entry. linkedIDs are the objectIDs of the objects linked to a mapped one; an identifier resolving
+// to one counts as the object's own.
 func leftoverNeedles(before *typeCheckedSide, beforeSide side, m *renameMap, targets []target,
 	linkedIDs map[string]bool) (needles []leftoverNeedle, report []string) {
 	own := maps.Clone(linkedIDs)
@@ -197,13 +197,12 @@ type leftoverSegment struct {
 	jsonToken byteRange
 }
 
-// scanLeftovers searches every after-side file for the needles (design note §2.10). fixedSet holds the repo paths
-// the bare spelling is searched in, a net as "gate/nets.json#<id>". An occurrence that a kept entry names is not a
-// hit, nor one lying inside another needle's hit (the value-receiver form inside the pointer form); a hit in a
-// checked file is "checked <path>:<line>: <old>"; every other hit is refused as "leftover <path>:<line>: "<old>"
-// (<kind>)", then each kept entry that named no occurrence (unmatchedKeptRefusals). A Go comment is never searched
-// (P5 reviews it); a '#' comment of any other text file is searched by the qualified and distinctive needles, never
-// by the bare one.
+// scanLeftovers searches every after-side file for the needles. fixedSet holds the repo paths the bare spelling is
+// searched in, a net as "gate/nets.json#<id>". An occurrence that a kept entry names is not a hit, nor one lying inside
+// another needle's hit (the value-receiver form inside the pointer form); a hit in a checked file is "checked
+// <path>:<line>: <old>"; every other hit is refused as "leftover <path>:<line>: "<old>" (<kind>)", then each kept entry
+// that named no occurrence (unmatchedKeptRefusals). A Go comment is never searched (the reviewers read comments); a '#'
+// comment of any other text file is searched by the qualified and distinctive needles, never by the bare one.
 func scanLeftovers(before, after map[string][]byte, fixedSet map[string]bool, needles []leftoverNeedle,
 	m *renameMap) (refused, checked []string) {
 	used := map[int]bool{}

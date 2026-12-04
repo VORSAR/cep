@@ -10,12 +10,12 @@ import (
 	"strings"
 )
 
-// linkRefusals is design note §2.5 (P2) and §2.6 (P3) over the before side: for each mapped method X.M its link set L
-// (the methods that must share its name through module interfaces), for each mapped type T every field embedding it;
-// every member listed in the map with the same to (else refused; each listed member yields a linked line), the
-// module's edge (§2.5 step 5) and §2.4a rule 6 (satisfactionRefusals). Refusals and linked lines are sorted per
-// entry, the entries in map order. The after side is not read: every judgement is made on the before side, its
-// "after" read under spellings.
+// linkRefusals judges methods linked through interfaces and embedded fields over the before side: for each mapped
+// method X.M its link set L (the methods that must share its name through module interfaces), for each mapped type T
+// every field embedding it; every member listed in the map with the same to (else refused; each listed member yields a
+// linked line), the module's edge (edgeRefusals) and scope rule 6 (satisfactionRefusals). Refusals and linked lines are
+// sorted per entry, the entries in map order. The after side is not read: every judgement is made on the before side,
+// its "after" read under spellings.
 func linkRefusals(before, _ *typeCheckedSide, m *renameMap, targets []target, spellings map[string]string) (
 	refused, linked []string) {
 	world := newLinkWorld(before)
@@ -51,7 +51,7 @@ func linkRefusals(before, _ *typeCheckedSide, m *renameMap, targets []target, sp
 	return refused, linked
 }
 
-// memberLines is §2.5 step 4 for the judgement's members: a refusal for each member not listed with the same to,
+// memberLines holds the judgement's members to the map: a refusal for each member not listed with the same to,
 // and a linked line, sorted, for each member listed with it.
 func (j *linkJudgement) memberLines(m *renameMap, byID map[string]target, keyer *symbolicKeyer) (
 	unlisted, links []string) {
@@ -70,8 +70,8 @@ func (j *linkJudgement) memberLines(m *renameMap, byID map[string]target, keyer 
 	return unlisted, links
 }
 
-// embeddedFields is design note §2.6 (P3): every field of every module unit that embeds the type id names (T or *T,
-// from any package), keyed by objectID, each "embedded in <S>" with S its key's owner part.
+// embeddedFields is every field of every module unit that embeds the type id names (T or *T, from any package), keyed
+// by objectID, each "embedded in <S>" with S its key's owner part.
 func (w *linkWorld) embeddedFields(id string, keyer *symbolicKeyer) map[string]linkMember {
 	members := map[string]linkMember{}
 	for _, cu := range w.side.units {
@@ -120,7 +120,11 @@ type linkWorld struct {
 	outside []linkInterface // every interface of a non-module package the type-check loaded, and the universe's error
 }
 
-// newLinkWorld collects design note §2.5 steps 1 and 2 for every unit of the side.
+// newLinkWorld collects each unit's view of the side: the named module types of its package and of every module
+// package it imports, directly or not, with its function-local ones, as interfaces or concrete types; its interface
+// literals; its type assertions and type-switch cases, whatever their target, with their operands; and its conversions
+// to an interface. The outside set is every interface of a non-module package the units load, and the universe's
+// error.
 func newLinkWorld(c *typeCheckedSide) *linkWorld {
 	w := &linkWorld{side: c}
 	modulePaths := map[string]bool{}
@@ -253,8 +257,8 @@ func (w *linkWorld) newLinkAssertion(cu typeCheckedUnit, target, operand ast.Exp
 	}
 }
 
-// linkSet is design note §2.5 step 3: the methods named name that must share the mapped method's spelling, keyed by
-// objectID (the mapped method's own entry has no object), grown over every unit's view to a fixed point.
+// linkSet is the link set: the methods named name that must share the mapped method's spelling, keyed by objectID (the
+// mapped method's own entry has no object), grown over every unit's view to a fixed point.
 func (w *linkWorld) linkSet(id, name string) map[string]linkMember {
 	members := map[string]linkMember{id: {}}
 	for grown := true; grown; {
@@ -333,7 +337,11 @@ func (j *linkJudgement) key() string {
 	return j.rename.pkg + "." + j.rename.object
 }
 
-// edgeRefusals is design note §2.5 step 5, (a), (b) and (c), without the go[<i>] prefix.
+// edgeRefusals is the module's edge, without the go[<i>] prefix: the link set is refused when (a) a receiver of it
+// satisfies an interface declared outside the module that has the old or new spelling (outsideSatisfied), (b) an
+// interface of it is asserted on an operand of an outside or empty interface type (outsideAssertions), or (c) the
+// old or new spelling is one the standard library calls by name at run time (linkCalledByName): a type the module
+// does not own could then be asked for the method.
 func (j *linkJudgement) edgeRefusals() []string {
 	old := j.target.obj.Name()
 	var lines []string
@@ -446,8 +454,7 @@ func (j *linkJudgement) outsideOperand(t types.Type) bool {
 	return ok && !strings.Contains(j.world.side.objectID(named.Obj()), "@")
 }
 
-// linkCalledByName reports whether the standard library calls a method of this name at run time (design note §2.5
-// step 5 (c)).
+// linkCalledByName reports whether the standard library calls a method of this name at run time (the edge's (c)).
 func linkCalledByName(name string) bool {
 	switch name {
 	case "String", "GoString", "Format", "Error", "Unwrap", "Is", "As", "MarshalJSON", "UnmarshalJSON",

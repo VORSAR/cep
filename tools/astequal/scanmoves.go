@@ -5,10 +5,9 @@ import (
 	"strings"
 )
 
-// baseNameForm is a moved file's old base name as a leftover needle of kind string, paired with its new base name:
-// a file name is no common word, so it is searched in every file's string segments (never a comment), where a path
-// built from segments spells it (design note §2.10, the third break-it's E-1). ok is false when the move keeps the
-// base name, which then names the moved file still.
+// baseNameForm is a moved file's old base name as a leftover needle of kind string, paired with its new base name: a
+// file name is no common word, so it is searched in every file's string segments (never a comment), where a path built
+// from segments spells it. ok is false when the move keeps the base name, which then names the moved file still.
 func baseNameForm(move pathMove) (form movePathForm, ok bool) {
 	from, to := path.Base(move.from), path.Base(move.to)
 	if from == to {
@@ -18,10 +17,10 @@ func baseNameForm(move pathMove) (form movePathForm, ok bool) {
 }
 
 // stemForm is a moved .go file's old stem (its base name without ".go") as a leftover needle of kind string, paired
-// with its new stem (the new base name without ".go"): a path built from the stem ("router_in" + ".go") spells it as
-// a whole token, searched where and as the base name is (baseNameOccurrences; an import path is no bare segment, so
-// `import "sync"` is no hit for a sync.go move), so it cannot go stale unseen (the owner's decision of 2026-12-01,
-// WA-2). ok is false unless the old path ends in ".go" and the stem changes.
+// with its new stem (the new base name without ".go"): a path built from the stem ("router_in" + ".go") spells it as a
+// whole token, searched where and as the base name is (baseNameOccurrences; an import path is no bare segment, so
+// `import "sync"` is no hit for a sync.go move), so it cannot go stale unseen. ok is false unless the old path ends in
+// ".go" and the stem changes.
 func stemForm(move pathMove) (form movePathForm, ok bool) {
 	from, isGo := strings.CutSuffix(path.Base(move.from), ".go")
 	to := strings.TrimSuffix(path.Base(move.to), ".go")

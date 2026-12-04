@@ -29,7 +29,7 @@ type ruleJFile struct {
 	before, projected, after any
 }
 
-// compareRuleJ is rule J of design note §2.9 (gate/law.json, gate/registry.json,
+// compareRuleJ is rule J (gate/law.json, gate/registry.json,
 // tools/importcheck/rules.json): after must equal before with the path forms applied to every
 // string value (and to rules.json's object keys), then path's edits applied, each at its RFC 6901
 // pointer, found once in that string value (or on its line within it) and passing the token rule.

@@ -9,8 +9,7 @@ import (
 	"strings"
 )
 
-// newSpellings maps each resolved target's objectID to its entry's to: the spellings the before side's keys use
-// (design note §2.4 item 3).
+// newSpellings maps each resolved target's objectID to its entry's to: the spellings the before side's keys use.
 func newSpellings(targets []target, m *renameMap) map[string]string {
 	spellings := make(map[string]string, len(targets))
 	for _, tg := range targets {
@@ -19,8 +18,8 @@ func newSpellings(targets []target, m *renameMap) map[string]string {
 	return spellings
 }
 
-// symbolicKeyer prints one side's objects as design note §2.4 item 2's symbolic keys, every element of a key spelled
-// through spellings (objectID → new spelling: the before side's map applied; empty on the after side).
+// symbolicKeyer prints one side's objects as symbolic keys, every element of a key spelled through spellings (objectID
+// → new spelling: the before side's map applied; empty on the after side).
 type symbolicKeyer struct {
 	side      *typeCheckedSide
 	spellings map[string]string
@@ -135,8 +134,8 @@ func (k *symbolicKeyer) keyTopLevelSpec(spec ast.Spec, info *types.Info) {
 	}
 }
 
-// declWalk keys the objects declared inside one top-level declaration, in source order (§2.4 item 2's
-// <pkg>.<Decl>#… and <pkg>.<Decl>:<label> forms).
+// declWalk keys the objects declared inside one top-level declaration, in source order (the key forms
+// <pkg>.<Decl>#… and <pkg>.<Decl>:<label>).
 type declWalk struct {
 	keyer    *symbolicKeyer
 	info     *types.Info

@@ -15,7 +15,7 @@ var pythonEscape = regexp.MustCompile(
 // rawFields is every field of a raw f-string's body, and what is between them.
 var rawFields = regexp.MustCompile(`(?s)\{.*\}`)
 
-// anyCharacter is what a \N{NAME} reads as: no character of a path, it stands for any one (FIX-ROUND D-MD).
+// anyCharacter is what a \N{NAME} reads as: no character of a path, it stands for any one.
 const anyCharacter = "\uffff"
 
 // holdsPath reports whether a string of the code holds path, a \N{NAME} in it standing for any one character.
@@ -110,7 +110,7 @@ var (
 )
 
 // jsonTexts is each string token of a JSON text that is no key, as it stands and decoded, and the text between the
-// tokens, which holds no path in a JSON text that is one value (FIX-ROUND D-MD).
+// tokens, which holds no path in a JSON text that is one value.
 func jsonTexts(body []byte) []string {
 	text, last := string(body), 0
 	var texts []string

@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-// target is one go[] entry resolved to its object (design note §1.2's go[].object, §2.4 item 2).
+// target is one go[] entry resolved to the object its go[].object names.
 type target struct {
 	entry int          // the entry's index in go[]
 	id    string       // objectID(obj): one id however many units reach the declaration
@@ -15,8 +15,8 @@ type target struct {
 }
 
 // resolveTargets resolves every go[] entry of m to its object. An entry that names no object, names several without @k,
-// or names a label, a generic type or function or a member of one, or a type alias is refused with §2.12's text
-// (items 2 and 6), its key printed as the map writes it, <pkg>.<object>.
+// or names a label, a generic type or function or a member of one, or a type alias is refused, its key printed as the
+// map writes it, <pkg>.<object>.
 func (c *typeCheckedSide) resolveTargets(m *renameMap) (targets []target, refused []string) {
 	for i, g := range m.goNames {
 		obj, generic, msg := c.resolveEntry(g)
@@ -138,7 +138,7 @@ func isGeneric(tn *types.TypeName) bool {
 	return ok && named.TypeParams().Len() > 0
 }
 
-// unrenameableReason is §2.12 item 6's reason the resolved object cannot be renamed ("a label", "a type alias", "a
+// unrenameableReason is the reason the resolved object cannot be renamed ("a label", "a type alias", "a
 // generic type or function, or a member of one"); "" when it can. member says the object is a field or method of a
 // generic type.
 func unrenameableReason(obj types.Object, member bool) string {

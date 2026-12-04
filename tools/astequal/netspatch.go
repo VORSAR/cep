@@ -71,8 +71,9 @@ func netsHunkCounts(header string) (oldCount, newCount int) {
 }
 
 // netsPatchTokenText is what the token rule reads of a patch: its frame, then each hunk's context (git's enclosing
-// function line, after the header's closing @@; the numbers are DA-9's), old block and new block, the line tags
-// left out; a newline joins them, so the last word of one never merges with the first word of the next.
+// function line, after the header's closing @@; the numbers are the hunk rule's, compareHunkHeaders), old block and new
+// block, the line tags left out; a newline joins them, so the last word of one never merges with the first word of the
+// next.
 func netsPatchTokenText(patch string) string {
 	hunks, frame := readNetsPatch(patch)
 	texts := []string{frame}

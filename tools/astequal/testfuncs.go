@@ -8,9 +8,9 @@ import (
 	"unicode/utf8"
 )
 
-// testFunctionRefusal refuses a target that is a package-level function of a _test.go file whose old or new name
-// go test reads as a test function: S1.1c-12 renames no test (design note §2.9, rule N), and go test finds tests by
-// name, so such a rename drops a test or adds one. A method or a function of a non-test file is never a test.
+// testFunctionRefusal refuses a target that is a package-level function of a _test.go file whose old or new name go
+// test reads as a test function: a rename map may not rename a test, because go test finds tests by name, so such a
+// rename drops a test or adds one. A method or a function of a non-test file is never a test.
 func (j *scopeJudgement) testFunctionRefusal() {
 	fn, ok := j.target.obj.(*types.Func)
 	if !ok || fn.Parent() != fn.Pkg().Scope() {

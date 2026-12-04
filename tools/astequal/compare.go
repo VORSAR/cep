@@ -21,7 +21,7 @@ type typedSides struct {
 	beforeTypeChecked, afterTypeChecked *typeCheckedSide
 }
 
-// compareRewritten is §2.4 item 4's compare: the compared packages' identifiers rewritten to their symbolic keys,
+// compareRewritten is the core's compare: the compared packages' identifiers rewritten to their symbolic keys,
 // the before side's under spellings, the two canonical forms compared, a differing key followed by its identifier
 // lines, and the counts of the exit-0 line. When nothing differs, a differing order (orderRefusals) is the refusal.
 func compareRewritten(sides typedSides, targets []target, spellings map[string]string) verdict {
@@ -55,8 +55,9 @@ func goFileDiffers(before, after side) bool {
 	return false
 }
 
-// comparedPackageDirs is §2.4 item 4's set: each directory holding a changed .go file or a unit that declares a
-// renamed object or imports, through any units, a package that does (DA-1: an importer's binding can change).
+// comparedPackageDirs is the set of package directories the core compares: each directory holding a changed .go file
+// or a unit that declares a renamed object or imports, through any units, a package that does (an importer's binding
+// can change).
 func comparedPackageDirs(bc *typeCheckedSide, changed []string, targets []target) map[string]bool {
 	dirs := map[string]bool{}
 	for _, p := range changed {
@@ -219,11 +220,11 @@ type goLiteral struct {
 	edit   literalEdit
 }
 
-// locateGoLiterals is design note §2.8's locating for each literals entry whose file is a type-checked Go file of the
-// before side: the occurrence by its line or found once, inside one STRING token, the token still one STRING token
-// after the entry, and the decoded values passing the token rule; two entries on overlapping bytes are refused with
-// rule T's line. An entry of a file neither side's changed list names, whatever its kind, is refused, and so is an
-// entry of a compared .go file no unit compiles at the before side; entries of other files are rule T's.
+// locateGoLiterals locates each literals entry whose file is a type-checked Go file of the before side: the occurrence
+// by its line or found once, inside one STRING token, the token still one STRING token after the entry, and the decoded
+// values passing the token rule; two entries on overlapping bytes are refused with rule T's line. An entry of a file
+// neither side's changed list names, whatever its kind, is refused, and so is an entry of a compared .go file no unit
+// compiles at the before side; entries of other files are rule T's.
 func locateGoLiterals(bc *typeCheckedSide, before, after side, m *renameMap) ([]goLiteral, []string) {
 	var located []goLiteral
 	var refused []string

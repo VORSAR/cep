@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-// The moved-file needle kinds of the pattern and fragment rule (decisions.md, S1.1c-12's PR 1 review, answer 5).
+// The moved-file needle kinds of the pattern and fragment rule: a glob pattern or a word fragment can still name a
+// moved file by its old base name.
 const (
 	leftoverPattern  = "pattern"  // a glob pattern whose match a move changes
 	leftoverFragment = "fragment" // a word-boundary fragment of the old base name the new one does not share
