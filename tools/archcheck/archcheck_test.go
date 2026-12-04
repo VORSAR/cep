@@ -37,7 +37,7 @@ func check(t *testing.T, path, src string, other ...string) []string {
 	return checkWith(t, testLists(t), path, files)
 }
 
-// testLists is the repository's own tools/allowlists/ (design §3: tests pass filepath.Join("..", "..")).
+// testLists is the repository's own tools/allowlists/, read from the module root (tests run in tools/archcheck).
 func testLists(t *testing.T) *Lists {
 	t.Helper()
 	l, err := LoadLists(filepath.Join("..", ".."))
@@ -47,11 +47,11 @@ func testLists(t *testing.T) *Lists {
 	return l
 }
 
-// adrNamed are ADR-0015 §2.2's two named purity exceptions (S3.1-2 design note §5) as purity.json targets.
+// adrNamed are ADR-0015 §2.2's two named purity exceptions as purity.json targets.
 var adrNamed = []string{"internal/event: sync.Pool", "internal/table: sync.Mutex", "internal/table: sync/atomic.Pointer"}
 
 // checkNamed is check over a fixture list holding adrNamed, not the repository's own: the named-exception tests read
-// the mechanism, and the real list may carry only the exceptions some code uses (BK-S3: an unused target is red).
+// the mechanism, and the real list may carry only the exceptions some code uses (an unused target is red).
 func checkNamed(t *testing.T, path, src string) []string {
 	t.Helper()
 	return checkWith(t, loadAt(t, listRoot(t, adrNamed, nil, nil)), path, map[string]string{path: src})
@@ -113,13 +113,13 @@ func TestImports(t *testing.T) {
 		wantNone(t, check(t, "internal/text/x.go", "package text\nimport _ \"golang.org/x/text/unicode/norm\"\n"))
 	})
 	t.Run("expr may use only the model's expression types", func(t *testing.T) {
-		// Owner, 2026-11-04 (S2.2a): the edge expr -> model is allowed for the IR's expression node only.
+		// The edge expr -> model is allowed for the IR's expression node only.
 		wantNone(t, check(t, "internal/expr/x.go", "package expr\nimport m \""+mod+"internal/model\"\nfunc f(e m.Expr, l m.Literal, k m.ExprKind, o m.TextOperand) { _ = m.ExprAnd; _ = m.LitInt }\n"))
 		wantOne(t, check(t, "internal/expr/x.go", "package expr\nimport m \""+mod+"internal/model\"\nfunc f(a m.App) {}\n"), "fence: internal/expr may use model.Expr")
 		wantOne(t, check(t, "internal/expr/x.go", "package expr\nimport \""+mod+"internal/model\"\nvar _ = model.Param{}\n"), "fence: internal/expr may use model.Expr")
 	})
 	t.Run("validate's tests may import the parser, its production code may not", func(t *testing.T) {
-		// Owner, 2026-11-04 (S2.2b, A4): test_imports, test files only, this one edge only.
+		// A test_imports edge: test files only, this one edge only.
 		parser := "import _ \"" + mod + "internal/parser\"\n"
 		wantNone(t, check(t, "internal/validate/x_test.go", "package validate_test\n"+parser))
 		wantOne(t, check(t, "internal/validate/x.go", "package validate\n"+parser), "internal/validate may not import internal/parser")
@@ -128,7 +128,7 @@ func TestImports(t *testing.T) {
 		wantOne(t, check(t, "internal/validate/x_test.go", "package validate_test\n"+runtime), "may not import internal/runtime")
 	})
 	t.Run("plan's and playback's tests may read .cep programs, their production code may not", func(t *testing.T) {
-		// Owner, 2026-11-06 (S3.2b-1): test_imports, test files only — plan's tests through the parser and the
+		// test_imports edges, test files only: plan's tests through the parser and the
 		// validator, playback's through the parser (it may import the validator already).
 		parser := "import _ \"" + mod + "internal/parser\"\n"
 		validate := "import _ \"" + mod + "internal/validate\"\n"
@@ -142,7 +142,7 @@ func TestImports(t *testing.T) {
 		wantOne(t, check(t, "internal/plan/x_test.go", "package plan_test\n"+runtime), "may not import internal/runtime")
 	})
 	t.Run("runtime's and playback's tests may import goleak, their production code may not", func(t *testing.T) {
-		// Owner, 2026-11-06 (S3.2b's plan check Q6): goleak is test-only — test_external, test files only.
+		// goleak is test-only: a test_external edge, test files only.
 		goleak := "import _ \"go.uber.org/goleak\"\n"
 		wantNone(t, check(t, "internal/runtime/x_test.go", "package runtime_test\n"+goleak))
 		wantNone(t, check(t, "internal/playback/x_test.go", "package playback_test\n"+goleak))
@@ -151,7 +151,7 @@ func TestImports(t *testing.T) {
 		wantOne(t, check(t, "internal/plan/x_test.go", "package plan_test\n"+goleak), "third-party")
 	})
 	t.Run("expr's tests may also build tables, its production code may not", func(t *testing.T) {
-		// Owner, 2026-11-04 (S3.1-2, ≠ R): test_fences, test files only, these identifiers only.
+		// A test_fences entry: test files only, these identifiers only.
 		imp := "import \"" + mod + "internal/table\"\n"
 		build := "func f() (*table.Table, error) { return table.New(\"T\", nil, nil) }\n"
 		wantNone(t, check(t, "internal/expr/x_test.go", "package expr_test\n"+imp+build))
@@ -179,7 +179,7 @@ func TestClock(t *testing.T) {
 	})
 	t.Run("an operator package may not import time, except window/cron.go", func(t *testing.T) {
 		wantOne(t, check(t, "internal/table/x.go", "package table\nimport \"time\"\nfunc f(d time.Duration) time.Duration { return d }\n"), "clock: internal/table may not import time")
-		// cron.go's exception now comes from tools/allowlists/clock.json: see TestListsClockMembership (S1.1c-2).
+		// cron.go's exception comes from tools/allowlists/clock.json: see TestListsClockMembership.
 	})
 	t.Run("time types and arithmetic are fine elsewhere", func(t *testing.T) {
 		wantNone(t, check(t, "internal/clock/x.go", "package clock\nimport \"time\"\nfunc f(d time.Duration) time.Duration { return 2 * d }\n"))
@@ -270,10 +270,10 @@ func wantOneAll(t *testing.T, got []string, needles ...string) {
 	}
 }
 
-// TestPurityNamedExceptions: S3.1-2 design note §5 (ADR-0015 §2): internal/table may use only sync.Mutex and
+// TestPurityNamedExceptions: ADR-0015 §2's named exceptions: internal/table may use only sync.Mutex and
 // atomic.Pointer, internal/event only sync.Pool; any other identifier of sync or sync/atomic there, sync/atomic in
 // internal/event, and a dot-import of either in either package are purity findings naming the allowed identifiers
-// and ADR-0015 §2. Every other package stays as before.
+// and ADR-0015 §2. Every other package keeps the plain purity rule.
 func TestPurityNamedExceptions(t *testing.T) {
 	const adr = "ADR-0015 §2"
 	t.Run("table may use sync.Mutex and atomic.Pointer", func(t *testing.T) {
@@ -347,7 +347,7 @@ func TestPurityNamedExceptions(t *testing.T) {
 	})
 }
 
-// TestExprTableFence: S3.1-2 design note §2 (review F21): internal/expr reads tables through table.Version only and
+// TestExprTableFence: internal/expr reads tables through table.Version only and
 // never builds or writes one.
 func TestExprTableFence(t *testing.T) {
 	imp := "import \"" + mod + "internal/table\"\n"
@@ -362,7 +362,7 @@ func TestExprTableFence(t *testing.T) {
 	})
 }
 
-// ---- S1.1c-2 lane C (design §3): archcheck reads tools/allowlists/; the -tests fence; StaleTargetLines.
+// ---- The allowlists in tools/allowlists/, the -tests fence and StaleTargetLines.
 
 const (
 	cronSrc = "package window\nimport \"time\"\nfunc f() (*time.Location, error) { return time.LoadLocation(\"UTC\") }\n"
@@ -370,8 +370,8 @@ const (
 )
 
 // listRoot writes a fixture root holding tools/allowlists/{purity,clock,testhygiene}.json, each a list of targets
-// in the grammar's shape (the extra fields are read by the Python row, not by archcheck — A-L2), and an empty
-// generated.json (the fix round's BK-S6 list; a test that lists a generated file rewrites it with writeList).
+// in the grammar's shape (the extra fields are read by the Python row, not by archcheck), and an empty
+// generated.json (a test that lists a generated file rewrites it with writeList).
 func listRoot(t *testing.T, purity, clock, tests []string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -508,8 +508,7 @@ func TestCheckTest(t *testing.T) {
 		t.Run("time."+banned+" is red", func(t *testing.T) {
 			src := "package x\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestX(t *testing.T) {\n\t_ = time." + banned + "\n}\n"
 			got := CheckTest(empty(t), path, src)
-			// design ambiguity: §3 prints "failed: " before each finding; CheckTest's items are taken without it,
-			// as CheckSources' are (main adds the prefix).
+			// CheckTest's findings carry no "failed: " prefix, as CheckSources' do not: cli adds it.
 			want := []string{path + ":9: testhygiene: time." + banned + " in a test" + fence}
 			if !slices.Equal(got, want) {
 				t.Fatalf("CheckTest = %q, want %q", got, want)
@@ -568,7 +567,7 @@ func TestTestsModeRefusesANonTestFile(t *testing.T) {
 	}
 }
 
-// ---- S1.1c-2 lane C's own cases: LoadLists' faults, the fence's edges, and cli (main's body) end to end in-process.
+// ---- LoadLists' faults, the fence's edges, and cli (main's body) end to end in-process.
 
 func TestLoadListsFaults(t *testing.T) {
 	t.Parallel()
@@ -736,7 +735,7 @@ func TestCLI(t *testing.T) {
 				"failed: tools/allowlists/purity.json: internal/gone: sync.Mutex: does not exist (a stale target)\nGATE_COVERED 1\n",
 		},
 		{
-			// The fix round (BK-S3) changed the fixture: a present target must also be used, or it waives nothing.
+			// A present target must also be used, or it waives nothing, so the fixture's file uses sync.Mutex.
 			name: "normal mode: a clean file and present, used targets pass",
 			root: func(t *testing.T) string {
 				return cliRoot(t, []string{"internal/model: sync.Mutex"}, nil, nil, map[string]string{"internal/model/x.go": "package model\n\nimport \"sync\"\n\ntype T struct{ mu sync.Mutex }\n"})
@@ -781,15 +780,14 @@ func TestCLI(t *testing.T) {
 	})
 }
 
-// TestCases is -cases' table rules (S1.1c-2 design §4.2, DA-S7's Cases(path, src string) (cases, faults []string)):
+// TestCases is -cases' table rules, read through Cases(path, src string) (cases, faults []string):
 // a case per top-level Test and per t.Run literal, nested names joined with "/", a range over an identifier-bound or
 // inline composite literal counted by its elements (a [:n] slice counts n), anything else a fault; a counted case
-// that never reaches Fatal, Fatalf, Error, Errorf or FailNow is a fault (DA-S12).
+// that never reaches Fatal, Fatalf, Error, Errorf or FailNow is a fault.
 //
-// design ambiguity: Cases returns the names without the "case " prefix and the faults without "fault ".
-// design ambiguity: the names of a range-counted table's elements; asserted by count under the test's prefix.
-// design ambiguity: a parent whose only verdicts sit in its t.Run closures counts as calling Fatal; read as yes.
-// design ambiguity: the no-verdict fault's text; asserted as one fault beginning with the test's name.
+// Cases returns the names without the "case " prefix and the faults without "fault ". A range-counted table's
+// elements are asserted by count under the test's prefix; a parent whose only verdicts sit in its t.Run closures
+// counts as calling Fatal; the no-verdict fault is asserted as one fault beginning with the test's name.
 func TestCases(t *testing.T) {
 	const head = "package x\n\nimport \"testing\"\n\n"
 	count := func(cases []string, prefix string) int {
@@ -892,14 +890,14 @@ func TestNoVerdict(t *testing.T) {
 	})
 }
 
-// ---- S1.1c-2 lane D2's own cases: Cases' names, its scope rules and its helper depth; the -cases listing.
+// ---- Cases' names, its scope rules and its helper depth; the -cases listing.
 
-// usage is the one usage line every mode shares (lane D2 adds -cases).
+// usage is the one usage line every mode shares, -cases included.
 const usage = "usage: go run ./tools/archcheck [-tests] <files.nul> | -cases <file>..."
 
-// TestCasesNames pins Cases' exact output (design §11's seam): a range-counted table's elements are named
+// TestCasesNames pins Cases' exact output, which the Python side reads: a range-counted table's elements are named
 // <ident>[<i>], <ident> being the table's identifier, or for an inline literal the loop's first named variable.
-// Every expectation below was written by hand from design §4.2 and §11 before Cases existed.
+// Every expectation below is written by hand from the -cases rules.
 func TestCasesNames(t *testing.T) {
 	t.Parallel()
 	const head = "package x\n\nimport \"testing\"\n\n"
@@ -1180,7 +1178,7 @@ func TestNamed(t *testing.T) {
 
 // TestCLICases is -cases end to end in-process: per file in argument order, its cases then its faults, each line
 // "<path>: case <name>" or "<path>: fault <name>: <why>"; a file that does not parse or cannot be read is one
-// "<path>: fault : <error>" line; the exit is 0 whatever the listing holds (design §11; the Python side decides).
+// "<path>: fault : <error>" line; the exit is 0 whatever the listing holds (the Python side decides).
 func TestCLICases(t *testing.T) {
 	t.Parallel()
 	const (
@@ -1240,14 +1238,13 @@ func names() []string { return nil }
 	}
 }
 
-// ---- S1.1c-2's fix round (docs/reviews/s1-1c-2-breakit-qa.md): BK-B4, BK-S1, BK-S3 and BK-S6 beyond the break-it's
-// own reds in breakit_s11c2_test.go.
+// ---- Build constraints, live verdicts, unused targets and the generated marker.
 
-// constrained is Cases' one fault for a file go test does not always compile (BK-B4); -cases prints it as
-// "<path>: fault : …", the line shape of a file it cannot read (design §11).
+// constrained is Cases' one fault for a file go test does not always compile; -cases prints it as
+// "<path>: fault : …", the line shape of a file it cannot read.
 const constrained = ": a build-constrained proof file is not always compiled"
 
-// TestFixCasesBuildConstraints (BK-B4): a constraint line, a GOOS or GOARCH file-name suffix, or a name go ignores
+// TestFixCasesBuildConstraints: a constraint line, a GOOS or GOARCH file-name suffix, or a name go ignores
 // makes a proof file one go test may never compile; Cases counts none of its cases and gives the one fault.
 func TestFixCasesBuildConstraints(t *testing.T) {
 	t.Parallel()
@@ -1301,7 +1298,7 @@ func TestFixCasesBuildConstraints(t *testing.T) {
 	})
 }
 
-// TestFixCasesLiveVerdicts (BK-S1): a verdict counts only in live code, as the Python strength rule's: not under an
+// TestFixCasesLiveVerdicts: a verdict counts only in live code, as the Python strength rule's: not under an
 // if (or for) whose condition folds to false from literals, not in the else of one that folds to true, not in a
 // range over an empty literal, not after a terminating statement in its list (a return, a branch, a panic, or a
 // Fatal, FailNow or Skip on the T), not in a closure bound to a name (or _) that no live call calls or passes on.
@@ -1379,7 +1376,7 @@ func TestFixCasesLiveVerdicts(t *testing.T) {
 	})
 }
 
-// TestFixUnusedTargets (BK-S3): each mode reports a target of its own lists whose file or package exists but which
+// TestFixUnusedTargets: each mode reports a target of its own lists whose file or package exists but which
 // waives nothing — "failed: tools/allowlists/<name>.json: <target>: waives nothing (an unused target)" — and leaves the
 // other mode's lists alone, as StaleTargetLines' scoping does.
 func TestFixUnusedTargets(t *testing.T) {
@@ -1420,7 +1417,7 @@ func TestFixUnusedTargets(t *testing.T) {
 		},
 		{
 			// git holds no empty directory, so only a proof world has one: support.make_purity_targets places one per
-			// purity package so StaleTargetLines sees the list as live (S1.1c-2 lane C's open item 1).
+			// purity package so StaleTargetLines sees the list as live.
 			name: "normal mode: a purity package directory holding no Go file is not judged",
 			root: func(t *testing.T) string {
 				root := cliRoot(t, []string{"internal/table: sync.Mutex"}, nil, nil, map[string]string{model: "package model\n"})
@@ -1500,11 +1497,10 @@ func TestFixUnusedTargets(t *testing.T) {
 	})
 }
 
-// TestFixGenerated (BK-S6; owner, 2026-11-12, S1.1c-2's review and break-it 3: "archcheck and the coverage tool accept
-// `// Code generated … DO NOT EDIT.` only before the package clause (Go's own rule), and every generated file must be
-// listed by name in a new list in the one grammar (empty today)"): tools/allowlists/generated.json, rule generated;
-// only a listed file with the marker skips the globals check; a marked file not listed gets every check and a finding
-// naming it; a listed file without the marker waives nothing; a listed file that is gone is stale.
+// TestFixGenerated: archcheck and the coverage tool accept `// Code generated … DO NOT EDIT.` only before the package
+// clause (Go's own rule), and every generated file must be listed by name in tools/allowlists/generated.json, rule
+// generated; only a listed file with the marker skips the globals check; a marked file not listed gets every check
+// and a finding naming it; a listed file without the marker waives nothing; a listed file that is gone is stale.
 func TestFixGenerated(t *testing.T) {
 	t.Parallel()
 	const (

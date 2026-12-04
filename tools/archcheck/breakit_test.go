@@ -5,8 +5,9 @@ import (
 	"testing"
 )
 
-// The S3.1-2 break-it pass over archcheck's named purity exceptions and the expr -> table fence (design note
-// docs/sprints/s3-1-2-design.md §2 and §5; ADR-0015 §2). Each red test names its finding.
+// Every local name of an import, and the exact names a fence allows: archcheck's named purity exceptions, the expr
+// fences and the clock rule read a second import name and a dot import too, and the expr -> model fence admits no
+// prefix match (ADR-0015 §2).
 
 // wantFindingAll fails unless some finding holds every needle.
 func wantFindingAll(t *testing.T, got []string, needles ...string) {
@@ -23,11 +24,10 @@ func wantFindingAll(t *testing.T, got []string, needles ...string) {
 	t.Fatalf("want a finding containing all of %q, got %q", needles, got)
 }
 
-// B1 (blocker, design note §5; ADR-0015 §2): internal/table may use only sync.Mutex and atomic.Pointer, and
-// internal/event only sync.Pool. Go accepts a second import of the same path under another name, and namedSync
-// reads only the first import's local name (localName returns the first match; a blank first import skips the
-// package outright), so every selector on the second name goes unchecked: sync.WaitGroup, sync.RWMutex and
-// atomic.Int64 pass the gate.
+// ADR-0015 §2: internal/table may use only sync.Mutex and atomic.Pointer, and internal/event only sync.Pool. Go
+// accepts a second import of the same path under another name, and a blank first import, so namedSync must check
+// the selectors on every local name: sync.WaitGroup, sync.RWMutex and atomic.Int64 behind a second name are
+// findings.
 func TestBreakitNamedSyncSecondImportName(t *testing.T) {
 	cases := []struct{ path, src, banned string }{
 		{"internal/table/x.go", "package table\nimport (\n\"sync\"\ns2 \"sync\"\n)\ntype T struct {\nmu sync.Mutex\nwg s2.WaitGroup\n}\n", "WaitGroup"},
@@ -42,19 +42,19 @@ func TestBreakitNamedSyncSecondImportName(t *testing.T) {
 	}
 }
 
-// B2 (blocker, design note §2; review F21; rules.json "fences"): internal/expr's production code may use
-// table.Version only. A second import of internal/table under another name is not fenced (fences reads only the
-// first import's local name), so expr's production code can build and write a table.
+// rules.json "fences": internal/expr's production code may use table.Version only. A second import of
+// internal/table under another name is fenced too, so expr's production code cannot build and write a table
+// through it.
 func TestBreakitExprFenceSecondImportName(t *testing.T) {
 	src := "package expr\nimport (\n\"" + mod + "internal/table\"\nt2 \"" + mod + "internal/table\"\n)\n" +
 		"func f(v *table.Version) error {\n_ = v.Len()\ntb, _ := t2.New(\"T\", nil, nil)\nreturn tb.Upsert(nil)\n}\n"
 	wantFindingAll(t, check(t, "internal/expr/x.go", src), "fence:", "New")
 }
 
-// CA-S1 (S1.1c-6's combined architecture review; owner, 2026-11-19; rules.json "fences"): internal/expr reads the
-// model's expression node only (owner, 2026-11-04). The fence's prefix "Lit" also admitted model.LitValue and
-// model.LitType, the literal helpers internal/model gained in S1.1c-6, so expr could convert literals through the
-// model with no finding. model.Literal, the eight LitX constants and the ExprX constants stay allowed.
+// rules.json "fences": internal/expr reads the model's expression node only. A fence prefix "Lit" would also admit
+// model.LitValue and model.LitType, internal/model's literal helpers, so expr could convert literals through the
+// model with no finding; both are findings. model.Literal, the eight LitX constants and the ExprX constants stay
+// allowed.
 func TestBreakitExprFenceLitPrefix(t *testing.T) {
 	t.Parallel()
 	imp := "import \"" + mod + "internal/model\"\n"
@@ -78,18 +78,16 @@ func TestBreakitExprFenceLitPrefix(t *testing.T) {
 	})
 }
 
-// B7(should-fix; pre-dates S3.1-2, the same root as B1 and B2; ADR-0015 §2.2's clock rule): a package that may
-// import time but not read the wall clock (here internal/plan) reads it through a second import name: clock() looks
-// up only the first local name of "time".
+// ADR-0015 §2.2's clock rule: a package that may import time but not read the wall clock (here internal/plan)
+// cannot read it through a second import name either: clock() checks every local name of "time".
 func TestBreakitClockSecondImportName(t *testing.T) {
 	src := "package plan\nimport (\n\"time\"\nt2 \"time\"\n)\nvar _ = time.Duration(0)\nfunc f() int64 { return t2.Now().UnixNano() }\n"
 	wantFindingAll(t, check(t, "internal/plan/x.go", src), "clock:", "Now")
 }
 
-// B3 (blocker, design note §2; review F21; rules.json "fences"): a dot-import of a fenced package is not fenced.
-// fences() looks for selectors whose qualifier is the local name, and a dot-import has none, so internal/expr's
-// production code calls table.New and writes the table with no finding. The expr -> model fence (owner,
-// 2026-11-04) has the same hole: model.App passes as App.
+// rules.json "fences": a dot-import of a fenced package is fenced too. A dot-import has no qualifier for fences()
+// to match, so without this check internal/expr's production code could call table.New and write the table with no
+// finding, and model.App would pass as App under the expr -> model fence.
 func TestBreakitFenceDotImport(t *testing.T) {
 	t.Run("expr dot-imports table", func(t *testing.T) {
 		src := "package expr\nimport . \"" + mod + "internal/table\"\nfunc f() error {\ntb, _ := New(\"T\", nil, nil)\nreturn tb.Upsert(nil)\n}\n"
