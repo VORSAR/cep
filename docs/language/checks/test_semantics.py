@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """L2 validation harness: every worked example in docs/language/SEMANTICS.md encoded
 as an executable assertion, each check naming its section — plus the RT-labeled
-regression checks for the defects the red-team review found
-(docs/language/review/redteam-semantics.md, RT-01..RT-22) and the amended spec fixed.
+regression checks for defects the amended spec fixed (their labels name the defect
+in docs/language/review/redteam-semantics.md).
 
 Run:  python3 docs/language/checks/test_semantics.py
 Prints one line per check (section - description - OK); exits non-zero on failure.
@@ -102,7 +102,7 @@ def _():
 @check("2.1", "playback admission = live admission: an active stream's event behind the merged "
               "virtual clock but within its OWN watermark is admitted in both modes")
 def _():
-    # Pinned 2026-10-31 (harness-v2 ambiguity 4): the virtual clock raises a stream's
+    # The virtual clock raises a stream's
     # CONTRIBUTION to the construct min only; admission is judged by own-events wm.
     spec = PatternSpec(steps=[Step("a", "A"), Step("b", "B")],
                        within=30 * MIN, key=lambda e: e.get("agent", "k"))
@@ -125,7 +125,7 @@ def _():
     spec = PatternSpec(steps=[Step("a", "A"), Step("b", "B")],
                        within=10 * MIN, key=lambda e: "k")
     delays = {"S1": 0, "S2": 0}
-    # Owner 2026-11-04 (S3.1-1 D3/D5): a quiet stream's floor moves from its own last
+    # A quiet stream's floor moves from its own last
     # event at wall speed; a wall tick (from the intake) moves it. Events arrive on time.
     arrivals = [("S1", ev("A", 0)),
                 ("S2", ev("X", 0)),
@@ -155,7 +155,7 @@ def _():
 
 
 
-# ------------------------- owner decisions of 2026-11-04 (S3.1-1, sprint-plan §5)
+# ------------------------- quiet inputs, the instant, ties and one-advance walks
 
 @check("2.1 · quiet", "every input quiet: the absence still fires on time — a quiet "
                       "stream's floor moves from its own last event at wall speed (D3, D5)")
@@ -185,7 +185,7 @@ def _():
     ms, sl, cl = run_pattern_multi(spec, arrivals, {"S1": 0}, mode="live", eos=False,
                                    idle_after={"S1": 1 * MIN})
     assert sl == [] and cl == [], (sl, cl)       # "wall − d" would make B construct-late
-    # D1: the clock sits ON 10:10:00 (floor 10:10:00, S1's own wm 10:10:00) — B's instant
+    # The clock sits ON 10:10:00 (floor 10:10:00, S1's own wm 10:10:00) — B's instant
     # is not finalized, so B (and A@10:00's discard, due 10:10:00 too) still wait.
     assert ms == [], ms
     # Quiet again from B's arrival (10:10:02): a tick at 10:11:02 moves the floor to
@@ -320,7 +320,7 @@ def _():
             ev("HumanApproval", 5 * MIN + 1, agent="a")]
     pending, _ = run_pattern(_killswitch(wm_delay=2 * MIN), head, eos=False)
     assert pending == [], pending                  # wm 10:03:00.001 below 10:05 -> pending
-    # D1: wm = 10:07 - 2 min = 10:05 exactly — an approval at 10:05 could still come, so
+    # wm = 10:07 - 2 min = 10:05 exactly — an approval at 10:05 could still come, so
     # the absence due 10:05 is not finalized yet.
     ms, _ = run_pattern(_killswitch(wm_delay=2 * MIN),
                         head + [ev("X", 7 * MIN, agent="a")], eos=False)
@@ -428,7 +428,7 @@ def _():
 
 @check("7", "rev 3: cron admission is SPEC 6.1's: an event behind the watermark drops even if its bucket is open")
 def _():
-    # SPEC 6.1 pinned for cron (spec rev 3, owner 2026-11-02): admission is the stream's watermark, not the bucket.
+    # SPEC 6.1 for cron: admission is the stream's watermark, not the bucket.
     # wm = max(ts) - 30 min. After e2 (80 min) wm is 50 min: bucket [0, H) is still open (it closes at wm >= H), yet
     # e3 at 40 min is behind the watermark, so it is dropped and counted, never added to the open bucket.
     H = 60 * MIN
@@ -746,11 +746,11 @@ def _():
 @check("10 · S3.2c", "integer overflow is an expression error: every 64-bit operation that leaves "
                      "[-2^63, 2^63 - 1] raises ExpressionError, as division by zero does; a result that fits is exact")
 def _():
-    # Owner, 2026-11-06 (docs/sprints/decisions.md): "Integer overflow is an expression error for that rule (known
-    # issue S3.2b-1-1): as division by zero is, the event is dropped for that rule only and counted; other rules see
-    # it. No rule acts on a wrong number." And: "The overflow rule covers every 64-bit operation: ints, durations and
-    # timestamps alike — `+`, `-`, `*`, `/` (the smallest int divided by −1) and unary `-` on ints, `abs`, duration ±
-    # duration, duration × int, int × duration, duration / int, unary `-` on a duration, timestamp ± duration."
+    # Integer overflow is an expression error for that rule (SEMANTICS 10, the stream error policy): as division by zero
+    # is, the event is dropped for that rule only and counted; other rules see it. No rule acts on a wrong number. The
+    # overflow rule covers every 64-bit operation: ints, durations and timestamps alike — `+`, `-`, `*`, `/` (the
+    # smallest int divided by −1) and unary `-` on ints, `abs`, duration ± duration, duration × int, int × duration,
+    # duration / int, unary `-` on a duration, timestamp ± duration.
     # The harness's durations and timestamps are integer milliseconds (SEMANTICS 1), so one helper covers all three:
     # checked_int64(op, x, y=None) for op in + - * / % (binary) and neg, abs (unary, x only). Integer division
     # truncates toward zero and % keeps the dividend's sign (SPEC 5.10, as Go does). ExpressionError is a runtime
@@ -787,7 +787,7 @@ def _():
     for op, x, y, want in fits:
         got = checked(op, x) if y is None else checked(op, x, y)
         assert got == want, f"{x} {op} {y} gave {got}; want {want} (a result that fits is exact)"
-    for op in ("/", "%"):                                # division by zero: the expression error that exists today
+    for op in ("/", "%"):                                # division by zero: the other expression error
         try:
             got = checked(op, 1, 0)
         except expression_error:
