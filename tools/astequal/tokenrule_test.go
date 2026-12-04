@@ -3,7 +3,7 @@ package main
 import "testing"
 
 // tokenCase is one before/after pair under a map, with the verdict written by hand from
-// design note §2.8's token rule: ok, or the exact refusal reason.
+// the token rule: ok, or the exact refusal reason.
 type tokenCase struct {
 	name, before, after string
 	pairs               map[string][]string
@@ -32,8 +32,8 @@ func TestTokenRuleRenameIsOk(t *testing.T) {
 	})
 }
 
-// TestTokenRuleRenamesNothingRefused: an edit must rename at least one run (fix round F-TOK rule 1,
-// break-it P-E4), so an edit whose runs are all equal is refused whatever its other text does.
+// TestTokenRuleRenamesNothingRefused: an edit must rename at least one run, so an edit whose runs
+// are all equal is refused whatever its other text does.
 func TestTokenRuleRenamesNothingRefused(t *testing.T) {
 	t.Parallel()
 	runTokenCases(t, []tokenCase{
@@ -75,7 +75,7 @@ func TestTokenRuleTextBetweenDiffers(t *testing.T) {
 func TestTokenRuleNotAPair(t *testing.T) {
 	t.Parallel()
 	runTokenCases(t, []tokenCase{
-		// G6-23's message-change shape: a reworded message is no rename.
+		// A reworded message is no rename.
 		{"G6-23 message change", "not built yet", "not supported by this release", nil, "runs differ in number"},
 		{"word swapped, empty map", "not built", "not supported", nil, "built → supported is not a pair of the map"},
 		{"old run maps elsewhere", "not built", "not supported", map[string][]string{"built": {"made"}}, "built → supported is not a pair of the map"},
@@ -87,10 +87,10 @@ func TestTokenRuleEscapeRunRefused(t *testing.T) {
 	t.Parallel()
 	fired := map[string][]string{"n": {"fired"}}
 	runTokenCases(t, []tokenCase{
-		// DA-3: the decoded text `\n` renamed to `\fired` turns an escape into another escape.
+		// The decoded text `\n` renamed to `\fired` turns an escape into another escape.
 		{"backslash in both", `\n`, `\fired`, fired, `run after \`},
 		// A space between the backslash and the run on one side only changes spacing presence,
-		// which F-TOK rule 2 refuses before the runs are looked at.
+		// which the token rule's spacing check refuses before the runs are looked at.
 		{"backslash only after", `\ n`, `\fired`, fired, "text between runs differs"},
 		{"backslash only before", `\n`, `\ fired`, fired, "text between runs differs"},
 		{"spaced backslash in both", `\ n`, `\  fired`, fired, ""},
@@ -212,7 +212,7 @@ func TestTokenRuleDirectiveGrammars(t *testing.T) {
 }
 
 // TestTokenRuleSpacingInsideDirectiveRefused: inside a format directive (as marked in either
-// string) spacing is part of the directive, so it must be equal byte for byte (DA-9): a change
+// string) spacing is part of the directive, so it must be equal byte for byte: a change
 // in its amount or kind is refused there, though it would pass between runs outside one.
 func TestTokenRuleSpacingInsideDirectiveRefused(t *testing.T) {
 	t.Parallel()
@@ -228,7 +228,7 @@ func TestTokenRuleSpacingInsideDirectiveRefused(t *testing.T) {
 }
 
 // TestTokenRuleSpacingPresenceInsideDirectiveRefused: spacing added to or removed from a format
-// directive changes its presence, which F-TOK rule 2 refuses before the directive is looked at.
+// directive changes its presence, which the token rule's spacing check refuses before the directive is looked at.
 func TestTokenRuleSpacingPresenceInsideDirectiveRefused(t *testing.T) {
 	t.Parallel()
 	xy := map[string][]string{"x": {"y"}}
@@ -244,7 +244,7 @@ func TestTokenRuleSpacingPresenceInsideDirectiveRefused(t *testing.T) {
 }
 
 // TestTokenRuleSpacingPresenceRefused: outside format directives spacing may change in amount,
-// never in presence (fix round F-TOK rule 2); a renamed run elsewhere keeps rule 1 satisfied.
+// never in presence; a renamed run elsewhere keeps the edit renaming at least one run.
 func TestTokenRuleSpacingPresenceRefused(t *testing.T) {
 	t.Parallel()
 	oldNew := map[string][]string{"Old": {"New"}}
@@ -259,7 +259,7 @@ func TestTokenRuleSpacingPresenceRefused(t *testing.T) {
 }
 
 // TestTokenRuleSpacingAmountIsOk: a maximal run of spaces, tabs and line breaks compares as one
-// space outside format directives, so its amount and kind may change (fix round F-TOK rule 2).
+// space outside format directives, so its amount and kind may change.
 func TestTokenRuleSpacingAmountIsOk(t *testing.T) {
 	t.Parallel()
 	oldNew := map[string][]string{"old": {"new"}}
@@ -281,7 +281,7 @@ func TestTokenRuleSpacingOutsideDirectiveIsOk(t *testing.T) {
 }
 
 // TestTokenRulePairsHoldTwoTargetsForOneOldSpelling: two entries with one old spelling and different
-// targets (fields of two types) are both pairs of the map (design note §2.8).
+// targets (fields of two types) are both pairs of the map.
 func TestTokenRulePairsHoldTwoTargetsForOneOldSpelling(t *testing.T) {
 	t.Parallel()
 	twoTargets := map[string][]string{"name": {"label", "title"}}

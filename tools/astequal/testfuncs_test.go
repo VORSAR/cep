@@ -22,7 +22,7 @@ func testFunctionVerdict(t *testing.T, pkg string, renames []string, pairs ...st
 // testFunctionPackage is a package p with one plain function, the base every test file below sits beside.
 const testFunctionPackage = "package p\n\nfunc F() {}\n"
 
-// The break-it's G-E4 shape: an external test file's test renamed to a name go test does not read.
+// An external test file's test renamed to a name go test does not read is refused: go test finds tests by name.
 func TestScopeTestFunctionRenameRefused(t *testing.T) {
 	t.Parallel()
 	got := testFunctionVerdict(t, pkgP+"_test", []string{"TestTheThing", "CheckTheThing"},

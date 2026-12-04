@@ -9,7 +9,7 @@ import (
 )
 
 // The rule-N tests' world: internal/plan/state.go declares state.admStream, renamed to admitStream by
-// admStreamMap; G5-58 plants into drain's assignment on line 8.
+// admStreamMap; the net G5-58 plants into drain's assignment on line 8.
 const (
 	drainSourceBefore = "package plan\n\ntype state struct {\n\tadmStream int\n}\n\nfunc drain(s *state) {\n\ts.admStream = 0\n}\n"
 	drainSourceAfter  = "package plan\n\ntype state struct {\n\tadmitStream int\n}\n\nfunc drain(s *state) {\n\ts.admitStream = 0\n}\n"
@@ -17,8 +17,8 @@ const (
 	drainRetired      = `[{"from": "docs/sprints/x.json#1", "reason": "a control"}]`
 )
 
-// drainNet is G5-58 in the real file's key order, each value overridden by changes; an empty value drops its key,
-// and reanchored is written bare.
+// drainNet is the net G5-58 in the real file's key order, each value overridden by changes; an empty value drops
+// its key, and reanchored is written bare.
 func drainNet(changes map[string]string) string {
 	values := map[string]string{"id": "G5-58", "from": "docs/sprints/x.json#0", "file": drainSourcePath,
 		"find": "\ts.admStream = 0\n", "replace": "\ts.admStream = 1\n", "pkg": "internal/plan", "test": "TestDrain",
@@ -43,7 +43,7 @@ func netsText(retired string, nets ...string) string {
 	return `{"schema": 1, "nets": [` + strings.Join(nets, ", ") + `], "retired": ` + retired + "}"
 }
 
-// drainReanchored is G5-58 after the rename: find and replace renamed, reanchored set, guards as given.
+// drainReanchored is the net G5-58 after the rename: find and replace renamed, reanchored set, guards as given.
 func drainReanchored(guards string) map[string]string {
 	return map[string]string{"find": "\ts.admitStream = 0\n", "replace": "\ts.admitStream = 1\n", "guards": guards,
 		"reanchored": "true"}
@@ -108,8 +108,8 @@ func TestRenamedNetEditNotARenameRefused(t *testing.T) {
 		`edits[0]: "admStream" → "admissionStream" is not a rename under this map (admStream → admissionStream is not a pair of the map)`})
 }
 
-// TestRenamedNetReplaceBeyondSubstitutionUnequal is design note §6 case 23 (rule N): a replace changed beyond its
-// listed edit.
+// TestRenamedNetReplaceBeyondSubstitutionUnequal: under rule N a replace changed beyond its listed edit is a
+// difference.
 func TestRenamedNetReplaceBeyondSubstitutionUnequal(t *testing.T) {
 	t.Parallel()
 	before := netsText(drainRetired, drainNet(nil))
@@ -145,7 +145,7 @@ func TestRenamedNetGuardsLeftAloneEqual(t *testing.T) {
 	checkRuleN(t, before, after, admStreamMap(drainEdits()...), drainSources(drainSourceAfter, nil), nil, nil)
 }
 
-// TestRenamedNetGuardsEditEqual is G5-58's shape: a guards sentence naming the renamed field, edited by its entry.
+// TestRenamedNetGuardsEditEqual: the net G5-58's guards sentence names the renamed field and is edited by its entry.
 func TestRenamedNetGuardsEditEqual(t *testing.T) {
 	t.Parallel()
 	before := netsText(drainRetired, drainNet(nil))
@@ -154,7 +154,8 @@ func TestRenamedNetGuardsEditEqual(t *testing.T) {
 	checkRuleN(t, before, after, m, drainSources(drainSourceAfter, nil), nil, nil)
 }
 
-// TestRenamedNetGuardsEditNotARenameRefused is DA-7: a guards edit is held to the token rule.
+// TestRenamedNetGuardsEditNotARenameRefused: a guards edit goes through edits and is held to the token rule; no net
+// is exempt.
 func TestRenamedNetGuardsEditNotARenameRefused(t *testing.T) {
 	t.Parallel()
 	before := netsText(drainRetired, drainNet(nil))
@@ -224,7 +225,7 @@ func rewrapSources() netsSources {
 	}
 }
 
-// patchNet is G5-58 planting by a patch instead of find and replace.
+// patchNet is the net G5-58 planting by a patch instead of find and replace.
 func patchNet(patch string, reanchored bool) string {
 	changes := map[string]string{"file": "", "find": "", "replace": "", "patch": patch}
 	if reanchored {
@@ -241,7 +242,8 @@ func TestRenamedNetHunkCountFollowsSourceEqual(t *testing.T) {
 	checkRuleN(t, before, after, m, rewrapSources(), nil, nil)
 }
 
-// TestRenamedNetHunkCountNotFromSourceUnequal is DA-9's refusal: the new count moved by other than the source's.
+// TestRenamedNetHunkCountNotFromSourceUnequal: a hunk header's line counts may change only as the source diff changes
+// the hunk's old block; here the new count moved by other than the source's.
 func TestRenamedNetHunkCountNotFromSourceUnequal(t *testing.T) {
 	t.Parallel()
 	before := netsText(drainRetired, patchNet(rewrapPatchHead+"@@ -8,1 +8,1 @@\n"+rewrapPatchBody, false))
@@ -251,7 +253,7 @@ func TestRenamedNetHunkCountNotFromSourceUnequal(t *testing.T) {
 		[]string{"net G5-58: hunk 1 header @@ -8,1 +8,1 @@ → @@ -8,2 +8,3 @@ does not follow the source"}, nil)
 }
 
-// TestRenamedNetRewrappedAnchorEqual is DA-9: a find rewrapped as the source was, its edit equal ignoring spacing.
+// TestRenamedNetRewrappedAnchorEqual: a find rewrapped as the source was, its edit equal ignoring spacing.
 func TestRenamedNetRewrappedAnchorEqual(t *testing.T) {
 	t.Parallel()
 	before := netsText(drainRetired, drainNet(map[string]string{"find": "\ts.admStream = compute(a, b)\n",
@@ -272,7 +274,7 @@ func TestRenamedNetEditListedUnchangedRefused(t *testing.T) {
 		[]string{"edits[2]: listed but G5-58.guards is unchanged"})
 }
 
-// TestRenamedNetMutantComparerConsulted is tie 2 (DQ-10): the comparer gets both mutants and decides.
+// TestRenamedNetMutantComparerConsulted is tie 2, the mutant compare: the comparer gets both mutants and decides.
 func TestRenamedNetMutantComparerConsulted(t *testing.T) {
 	t.Parallel()
 	before := netsText(drainRetired, drainNet(nil))
@@ -313,7 +315,7 @@ func TestRenamedNetMutantComparerConsulted(t *testing.T) {
 	}
 }
 
-// TestRenamedNetPkgUnderPackagesMoveEqual is rule N's path forms on a net's bare pkg and file (design note §2.9 P):
+// TestRenamedNetPkgUnderPackagesMoveEqual is rule N's path forms on a net's bare pkg and file:
 // a packages move internal/plan → internal/planner takes pkg "internal/plan" to "internal/planner" and the file
 // under it to its moved path, with no edits entry.
 func TestRenamedNetPkgUnderPackagesMoveEqual(t *testing.T) {

@@ -178,8 +178,8 @@ func TestRenamedReceiverFormInUnscopedDriverRefused(t *testing.T) {
 
 func TestRenamedCommentSpellingIgnoredEqual(t *testing.T) {
 	t.Parallel()
-	// a Go comment is searched by no needle (P5 reviews it), the qualified and the distinctive spelling included; a
-	// '#' comment of other text is searched by those two (TestRenamedQualifiedInYamlCommentRefused)
+	// a Go comment is searched by no needle (the reviewers read comments), the qualified and the distinctive spelling
+	// included; a '#' comment of other text is searched by those two (TestRenamedQualifiedInYamlCommentRefused)
 	w := leftoverWorld{
 		goBefore: []string{"p/p.go", "package p\n\nfunc Pending() int { return 1 }\n"},
 		changed: map[string]string{

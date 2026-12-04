@@ -22,8 +22,8 @@ func TestRenamedEmbeddedInterfaceMethodEqual(t *testing.T) {
 	wantRenamesOfPEqual(t, []string{"Inner.Do", "Run", "T.Do", "Run"}, src, swapped(src, "Do()", "Run()"))
 }
 
-// quietShape is case 12's shape: NoTimers embedded in state and twState, Base holding an unrelated field of the
-// same spelling, so a missed s.NoTimers still compiles.
+// quietShape is internal/plan's embedded NoTimers: NoTimers embedded in state and twState, Base holding an
+// unrelated field of the same spelling, so a missed s.NoTimers still compiles.
 const quietShape = "package p\n\ntype NoTimers struct{}\n\ntype Base struct{ NoTimers int }\n\n" +
 	"type state struct {\n\tBase\n\tNoTimers\n}\n\ntype twState struct{ *NoTimers }\n\n" +
 	"func F(s state) any { return s.NoTimers }\n\nfunc G(w twState) any { return w.NoTimers }\n"

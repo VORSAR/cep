@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// sharedOthersRoot is the shared other-file fixture set (design note §3.8), a slash path from the
+// sharedOthersRoot is the shared other-file fixture set, a slash path from the
 // repository root; the Python proof reads the same cases, so one rule has two implementations and
 // one fixture set.
 const sharedOthersRoot = "gate/bench/tests/testdata/renamecheck/others"
@@ -203,7 +203,7 @@ func judgeSharedEditScope(t *testing.T, _ sharedOthersCase, dir, _ string, m *re
 }
 
 // TestSharedOthersFixtures runs every shared case through the Go proof's rule and requires the
-// case's exit and lines exactly (design note §3.8).
+// case's exit and lines exactly.
 func TestSharedOthersFixtures(t *testing.T) {
 	t.Parallel()
 	manifest := readSharedOthersManifest(t)

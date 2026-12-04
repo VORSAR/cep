@@ -8,7 +8,7 @@ import (
 // changedFileMapPath is the map's own path in the changed-file tests.
 const changedFileMapPath = "docs/sprints/s1-1c-12-renames/tg-1.json"
 
-// TestChangedFileRuleTable pins every row of design note §2.9's table.
+// TestChangedFileRuleTable pins every row of the changed-file table: which rule judges each kind of changed path.
 func TestChangedFileRuleTable(t *testing.T) {
 	t.Parallel()
 	golden := textFile{file: "internal/plan/testdata/plan.golden", test: "TestPlanGolden", flag: "-update", why: "renamed"}
@@ -261,7 +261,7 @@ func TestPathFormsFilesPairAndDottedModule(t *testing.T) {
 
 // TestRenamePairsIncludeModuleAndPackageElements: the pairs are every entry's last element and its
 // to (two targets for one spelling kept), a moved .py module's differing dotted parts, a moved .go file's
-// differing path elements without the extension, and a packages pair's differing path elements (design note §2.8).
+// differing path elements without the extension, and a packages pair's differing path elements.
 func TestRenamePairsIncludeModuleAndPackageElements(t *testing.T) {
 	t.Parallel()
 	m := &renameMap{
@@ -295,7 +295,7 @@ func TestRenamePairsIncludeModuleAndPackageElements(t *testing.T) {
 	}
 }
 
-// TestRenamedGoldenNotInTextRefused is design note §6 case 24: a changed Go-owned golden or testdata
+// TestRenamedGoldenNotInTextRefused: a changed Go-owned golden or testdata
 // file (outside gate/) that is not a text entry is refused; listed in text, rule R examines it.
 func TestRenamedGoldenNotInTextRefused(t *testing.T) {
 	t.Parallel()

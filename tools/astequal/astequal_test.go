@@ -359,8 +359,8 @@ func TestEmptyDiffIsError(t *testing.T) {
 	wantExit(t, dir, 2, "", "astequal: no Go file differs between HEAD and HEAD; nothing was compared", "HEAD", "HEAD")
 }
 
-// TestMoveIntoNewFileSharingAnImportEqual is dec066a's shape: a function moves into a new file that imports a
-// package the old file still imports.
+// TestMoveIntoNewFileSharingAnImportEqual: a function moves into a new file that imports a package the old file
+// still imports; imports are a set per context, so the shared import counts once and the sides are equal.
 func TestMoveIntoNewFileSharingAnImportEqual(t *testing.T) {
 	t.Parallel()
 	before := src("p/a.go", pkgHead+"import (\n\t\"fmt\"\n\t\"strings\"\n)\n\n"+

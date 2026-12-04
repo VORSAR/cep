@@ -125,9 +125,9 @@ func TestPythonStringTokens(t *testing.T) {
 // text, as for any other text file.
 const keptJSON = "gate/queue.json"
 
-// TestKeptJSONStringFarIntoLineEqual keeps a string far into a one-line JSON text (G5-148's 4.5 KB golden line): the
-// occurrence lies inside the token the entry names, whatever its offset in the decoded value. The second line's
-// token holds escapes before the occurrence, so its decoded offset is not its offset in the token either.
+// TestKeptJSONStringFarIntoLineEqual keeps a string far into a one-line JSON text: the occurrence lies inside the
+// token the entry names, whatever its offset in the decoded value. The second line's token holds escapes before the
+// occurrence, so its decoded offset is not its offset in the token either.
 func TestKeptJSONStringFarIntoLineEqual(t *testing.T) {
 	t.Parallel()
 	const before = `{"id": "q-1", "note": "a note long enough to push the state well along the line", ` +

@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// TestPythonStringsOutsideDocstrings: the bodies of a Python file's string tokens, comments and docstrings left out
-// (FIX-ROUND F-MD-PY). The wanted bodies are read off each source by hand.
+// TestPythonStringsOutsideDocstrings: the bodies of a Python file's string tokens, comments and docstrings left
+// out. The wanted bodies are read off each source by hand.
 func TestPythonStringsOutsideDocstrings(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -61,8 +61,8 @@ func TestPythonStringsOutsideDocstrings(t *testing.T) {
 	}
 }
 
-// TestIsReadablePython: a Python file the reader cannot tell apart into strings, comments and code is none it reads
-// (FIX-ROUND D-MD); the rows are Python's own rules, by hand.
+// TestIsReadablePython: a Python file the reader cannot tell apart into strings, comments and code is none it reads;
+// the rows are Python's own rules, by hand.
 func TestIsReadablePython(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

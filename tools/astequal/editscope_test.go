@@ -142,7 +142,7 @@ func movedPathRefusal(old, renamed, move string) []string {
 }
 
 // TestEditScopeMovedPathRuns holds a literal in q/q.go (outside every fixed set) whose renamed run a files or packages
-// move pairs: covered inside an old path form the edit turns into the new one (F-SCOPE-PATHS), refused elsewhere.
+// move pairs: covered inside an old path form the edit turns into the new one, refused elsewhere.
 func TestEditScopeMovedPathRuns(t *testing.T) {
 	t.Parallel()
 	const (

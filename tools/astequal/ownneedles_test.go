@@ -54,8 +54,7 @@ func plannedFileMoves(t *testing.T, root string) []pathMove {
 // TestOwnTestsHoldNoPlannedMoveNeedle: no file of the proofs' own tests and fixtures holds an occurrence of a planned
 // files move's needle (every form movePathForms builds: the old path, the base name, the stem, the pattern and the
 // fragment) in a bare segment as the leftover scan reads it, so a real move's proof never refuses on the proofs'
-// invented sample names (the owner's fifth batch: the proof's tests never spell a planned row's real modules or
-// files; RC-1 S1).
+// invented sample names: the proofs' tests never spell a planned row's real modules or files.
 func TestOwnTestsHoldNoPlannedMoveNeedle(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
