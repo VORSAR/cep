@@ -1,33 +1,55 @@
-# S1.1c-13 — the design note: proving test renames, moves, merges, removals and body changes (v1, W0; for G1)
+# S1.1c-13 — the design note: proving test renames, moves, merges, removals and body changes (v2, W0; for G1)
 
-*W0's design document for [S1.1c-13](s1-1c-13-plan-check.md) ([its record](s1-1c-13-record.md)). It extends [S1.1c-12's rename-proof design note](s1-1c-12-design.md), which stays in force where this note does not replace it, and builds what [the plan check](s1-1c-13-plan-check.md)'s §5 asks for (D4–D15), under the owner's answers of 2026-12-04 ([plan check](decisions.md#owner-decisions-2026-12-04--s11c-13s-plan-check), [W0 table](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table)). Written in two halves by two authors in parallel: half A (§1, §2, §7, §8's Go cases) and half B (§3–§6, §8's Python and row cases); the coordinator settled the seam between them below. It is a build-ready specification for the W1 lanes (TG, TP, TS) and the coordinator; nothing here is built yet.*
+*W0's design document for [S1.1c-13](s1-1c-13-plan-check.md) ([its record](s1-1c-13-record.md)). It extends [S1.1c-12's rename-proof design note](s1-1c-12-design.md), which stays in force where this note does not replace it, and builds what [the plan check](s1-1c-13-plan-check.md)'s §5 asks for (D4–D15), under the owner's answers of 2026-12-04 ([plan check](decisions.md#owner-decisions-2026-12-04--s11c-13s-plan-check), [W0 table](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table), [second batch](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch), [design note](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-note), [comments PR](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews), [early W1](decisions.md#owner-decisions-2026-12-04--s11c-13s-early-w1), [W3 floors](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1)). v2 answers v1's two blind reviews ([architecture](../reviews/s1-1c-13-design-architecture.md), [QA](../reviews/s1-1c-13-design-qa.md)); it was written in two halves (§1, §2, §7 and the Go cases; §3–§6, §9 and the Python and row cases) and joined, the seam between them settled below. It is a build-ready specification for the W1 lanes (TG, TP, TR, TS) and the coordinator. Built so far (on the integration branch, PR #82): §6's four early W1 tools (§6.1's tool changes, §6.2's row module and driver, §6.3, §6.5), described as built at ad9cb727; everything else is designed, not built.*
+
+## Changes from v1
+
+- **Settlements:** rewritten as v2's list: v1's 1–9 kept (2 sharpened by the Python-move test, 8 by the coordinator writing each floor and re-derived end floors), 10–17 added (the integer edits' pointer form, go timeouts printed, coverage scope printed, empty plants, the deferral check, the replay's comparator, the coordinator's two first W1 commits, §6 as built).
+- **§1 The map:** per-directory schemas (`mapDirs`); Python `moves` told apart by the two-or-more-identifiers test, with copy, re-point and split forms; the split group; integer `min_wants` edits in v1's pointer form; `literals[].test` an array of test ids; `changed[].into`; empty `plants` allowed on `changed`; `checked` narrowed for schema 2 only; rules 14–20 (one kind per commit); the fixtures table rewritten (`invalid/schema-2.json` retired to `valid/v2-plain-rename.json`); new §1.5 joins both halves' seam tables.
+- **§2 The Go proof:** dispatch by kind one level above the HIGH/CRITICAL compares, with per-kind exemptions; K3 under schema 2; the run-pattern rule and the self-running test's fix; literal test keys; integer edits paired; K5 with the closure κ, package-relative harness keys and the goleak allowance, flags read only, row kinds by `go list` expansion (only rows that run the test or act on its file), go timeouts and coverage scope printed, the first-move deferral, bare words never paths, testdata refused; merges; removals and body changes over a reference graph, the harness refused, assertion units printed, empty plants held to an unchanged computation; one covered form; the re-anchor's composed pairs; directive lists; §2.11's acceptance moves and schema-1 replay against the sprint base's build.
+- **§3 The Python proof:** lane TR; dispatch by group with exemption lists; `__file__` paths rebased across directories; Python moves (copy, re-point, rename in place first); the base split with its inherited runs; removals and body changes with the harness refused; row kinds and the floors check; Python nets re-anchored; the K3s `test` key. The replay is §2.11's.
+- **§4 testlist:** listing widened to every tracked `test_*.py`; canonical ids; `successors` from `into`; subtest multisets by running the tests; lost and gained subtests per split group; coarse timing and nets ids.
+- **§5 The ledger:** commit kinds re-anchor, row registration (X1, X2, §7.6b), turn-on, and the deferral check after a first move; plant files with `assertion`, `added`, `parent_find`; assertion units for both languages; empty plants held to an unchanged computation; a control run per plant; the Python covered form twice per side; the history and annotated sets; the comment-id report with a reviewed baseline; slices, the collect and the CI job.
+- **§6 Rows and checks:** the four early tools described as built (the naming tool's exit, scope, word list and pin module; `gate/runner/rows/testimports.py` as one module and its 7-case driver; the fuzz seed check with `NO_SEEDS` and a strict listing, in `test_fuzz_seeds.py`; the pytests rule); floors written by the coordinator in the commit that changes the count; end floors re-derived from the planned tree.
+- **§7 The scenario package and the coordinator's commits:** one nightly row per package (`race-stress-conformance`, `race-stress-scenario`, and X2's `race-stress-validate`, `-event`, `-plan`), `race-stress-root` and its pin unchanged; the scenario row after the first move into it (§7.6b); X1 and X2 with their path sets; the other coordinator commits and their order; lanes TG, TP, TR, TS.
+- **§8 The cases:** Go: K (dispatch), B (run patterns, literal tests), C1–C38, D, E1–E14, F1–F19, G1–G8, H1–H7, I, J; Python and rows: 8.0 (the loader twin) to 8.12, §8.8–§8.11 under the built tests' names, the ledger's deferral and empty-plant cases.
+- **§9 The dry run:** new.
+- **Open points:** v1's A1–A8 and B-1–B-7 settled; half A's v2 A-1–A-5 settled as 11–15; left: B-8, H-B2–H-B5, J-1–J-3.
 
 ## The coordinator's settlements (read first; where a section below differs, this section wins)
 
-1. **The map's version key is `schema`**, so a version-2 map says `"schema": 2`; a version-1 map from S1.1c-12 still loads (`tools/astequal/rmap.go:227`, `gate/bench/rename_map.py:448`).
-2. **`moves` takes Python modules as well as Go directories** (half B's open point B-2): an entry's `from` and `to` are a Go directory, or a dotted Python module; for Python, `decls` are top-level names, and §3.3's three forms (copy, re-point, base split) are `moves` entries; both loaders validate each language's form with their own messages, and the shared fixtures gain the Python cases. The ledger's commit kinds include **copy** (§5.4).
-3. **A subtest `literals` entry names its test under the key `test`** (half B's B-3), in `testlist.py`'s id form.
-4. **The nightly 20-run race coverage of the moved tests is two new rows, one package each**, not a widened root row: `race-stress-conformance` (`./conformance`) and `race-stress-scenario` (`./conformance/scenario`), each with its own planted driver modelled on `test_racestress_root_planted.py`; `race-stress-root`, its driver and `gate/runner/tests/test_rows_go.py`'s one-package pin (`:268-287`) stay as they are. This replaces §7.3's widening of `race-stress-root` and the pin change it needs; the rest of §7 holds.
-5. **A moved test does not take testdata with it** (half A's A3): such a move is refused, and the table holds none; if one is needed later, `files` may move byte-equal files between `testdata/` folders.
-6. **An assertion a body change adds is proven red after only** (half A's A7): the self-run check of `internal/runtime/breakit_test.go:89` adds an assertion, so its plant (the stale `-test.run` literal) is red against the changed test; there is no "before" to be red against. §5.4 accepts a `changed` entry's plant for an added assertion on that condition alone.
-7. **The ledger's every-commit proof splits across CI jobs** (B-7): `testledger.py --prove --commits i:j`, so one pull request's commits are proven in parallel jobs.
-8. **The pytests rows' floors move in the same commit as the merge or move that changes them** (B-6; [owner, 2026-12-04](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch), answer 1): the map's `edits` may change an integer `min_wants` (both loaders; a fixture each for an integer edit and for a non-integer value refused), so every commit stays green. The final floors: `pytests` 38, `pytests-runner` 78, `pytests-bench` 31 (answer 7).
-9. **The `testnames` row's `min_wants` at T0** is at most 1, since the verdict applies it at every tier and T0 sees only the staged files (`gate/runner/verdict.py:64`).
+1. **The map's version key is `schema`**, so a version-2 map says `"schema": 2`; a version-1 map from S1.1c-12 still loads (`tools/astequal/rmap.go:227`, `gate/bench/rename_map.py:448`). *(v1's 1, unchanged.)*
+2. **`moves` takes Python modules as well as Go directories**: an entry's `from` and `to` are a Go directory (`.` for the root), or a dotted Python module; for Python, `decls` are top-level names, and §3.3's three forms (copy, re-point, base split) are `moves` entries; both loaders validate each language's form with their own messages, and the shared fixtures carry the Python cases. The ledger's commit kinds include the copy (§5.4). **An entry is a Python module move only when BOTH `from` and `to` are two or more dotted identifiers** (`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$`), so the Go root `.` never reads as Python; the Python loader uses this test, not "holds a `.` and no `/`" (§1.2, §1.5). *(v1's 2, sharpened.)*
+3. **A subtest `literals` entry names its tests under the key `test`**, in `testlist.py`'s id form (§1.2, §2.3a, §3.9; the array form is open point J-1). *(v1's 3.)*
+4. **The nightly 20-run race coverage is one row per package** ([owner, design note answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-note)): `race-stress-conformance` (`./conformance`) and `race-stress-scenario` (`./conformance/scenario`), each with its own planted driver modelled on `test_racestress_root_planted.py`; `race-stress-root`, its driver and `gate/runner/tests/test_rows_go.py`'s one-package pin (`:268-287`) stay as they are; the scenario row lands in the first commit after a test moves into the package (§7.6b). Settlement 16 adds three more rows of the same form. *(v1's 4, as the owner answered.)*
+5. **A moved test does not take testdata with it**: such a move is refused (§2.4.9), and the table holds none; if one is needed later, `files` may move byte-equal files between `testdata/` folders. *(v1's 5, unchanged.)*
+6. **An assertion a body change adds is proven red after only** ([owner, design note answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-note)): its plant is marked `added`, must be red against the changed test and not caught at the parent, and is allowed only where the proof shows the assertion absent from the old body (§2.6.3, §5.5). *(v1's 6, as the owner answered.)*
+7. **The ledger's every-commit proof splits across CI jobs**: `testledger.py --prove --commits i:j`, each slice a JSON result, `--collect` judging the tiling (§5.12). *(v1's 7, unchanged.)*
+8. **Every pytests and proofs floor moves in the commit that changes the count** ([second batch answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch)): in a proven commit by the map's integer `min_wants` edits (registry and law, paired), in a commit with no map by the two lines directly. **Lanes never edit `gate/registry.json` or `gate/law.json`; the coordinator writes each floor (and the map's integer edit) inside the commit that changes the count, as it picks the lane's commits onto the pull request in order** ([owner, W3 floors answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1)); a lane branch fails the floor pin until its commits are picked. No text of this note routes a count-changing Python commit to a serial lane for its floor alone. The end floors of answer 7 (`pytests` 38, `pytests-runner` 78, `pytests-bench` 31) were counted before PR 1's new modules existed; §6.6 re-derives them from the planned tree. *(v1's 8, updated.)*
+9. **The `testnames` row's `min_wants` is 1**, since the verdict applies it at every tier and T0 sees only the staged files (`gate/runner/verdict.py:64`). *(v1's 9, unchanged.)*
+10. **An integer edit keeps v1's pointer form**: `{"file", "pointer": "/rows/<i>/min_wants" | "/instruments/<j>/min_wants", "from": <int>, "to": <int>}`; "field `min_wants`" in the Python text means the pointer's last token (§1.2, §1.3 rule 12, §2.3b, §3.7). *(New.)*
+11. **K5 judges a moved test's stress coverage by the `--repeat` count and the race kind, and prints each moved test's go timeout before and after without judging it** (§2.4.8). The per-package stress pin (`assertStressRowFits`: each go timeout at least 3 × the row's slowest CI wall) and the nightly run on the branch after the moves are the proof that no moved test times out. This replaces ruling 2's "go timeout no lower than before". *(New; was half A's A-1.)*
+12. **Leaving `coverage-inclusion`'s scope is accepted and printed** (§2.4.8's `coverage` line). *(New; was A-2.)*
+13. **A `changed` entry may carry `"plants": []` only when no assertion unit is touched, lost or added AND the group's non-assertion statements are equal as a multiset** of canonical texts, so `got := f(x)` → `got := g(x)` feeding an unchanged assertion needs a plant (§2.6.3 for Go, §5.5.2 for Python and lost subtests). *(New; was A-3.)*
+14. **The ledger checks the commit right after a `deferred` first move**: §7.6b's registration commit must follow at once and meet the deferral, else a finding naming both commits (§2.4.8, §5.4). *(New; was A-4.)*
+15. **The schema-1 replay compares PR 1's build with the sprint base's build** (`git merge-base HEAD main`, recorded), not with an S1.1c-12 wave's pin (§2.11). *(New; was A-5.)*
+16. **The coordinator's first W1 commits are two** ([owner, W3 floors answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1); [comments PR answer 4](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews)): **X1** (the scenario package's `doc.go` and `TestMain`, `conformance`'s `TestMain`, their import rules, `race-stress-conformance`) and **X2** (`internal/validate`, `internal/event` and `internal/plan`: a goleak `TestMain` each, `test_external[<pkg>] = ["go.uber.org/goleak"]`, nightly rows `race-stress-validate`, `race-stress-event`, `race-stress-plan`, one package each, with one planted driver each; `race-event` stays the T4 row; `proofs`' floor re-derived). Both are row-registration commits for the ledger; their path sets are §7.6's tables. *(New.)*
+17. **§6's four early W1 tools are built** and §6 describes them as built: the fuzz seed check (`NO_SEEDS` on zero seed directories; `seed_targets`, `missing_targets`, `listed_names`, `seed_failures`; tests in `gate/runner/tests/test_fuzz_seeds.py`); the cross-import row as one module, `gate/runner/rows/testimports.py` (no `gate/runner/testimports.py`), its 7-case driver reading a literal `ROW_SPEC` until the turn-on; the naming tool's failing exit (`--report` keeps exit 0), its four word-list changes, its scope (`*_test.go`, `test_*.py`, `support.py`, `support_*.py` outside testdata) and its pin module `gate/runner/tests/test_testnames_pin.py` (the row's wrapper and its 10-case driver are being built); the pytests rule as written. Floors moved as they landed: `pytests-runner` 86 → 89, `proofs` 11 → 12. *(New.)*
 
 ## 1. The map, version 2
 
-*Extends [S1.1c-12's note §1](s1-1c-12-design.md#1-the-map), which stays in force for every key it defines. Read against `tools/astequal/rmap.go`, `rmapcheck.go` and `gate/bench/rename_map.py` at e4fc4f43. Both loaders are pure (bytes in, a map or one message out), apply the rules below in the order given, and print the same message for the same bytes. The existing key is `schema`; "version 2" below is `"schema": 2` (open point A1).*
+*Extends [S1.1c-12's note §1](s1-1c-12-design.md#1-the-map), which stays in force for every key it defines. Read against `tools/astequal/rmap.go`, `rmapcheck.go` and `gate/bench/rename_map.py` at 54b3e43a. Both loaders are pure (bytes in, a map or one message out), apply the rules below in the order given, and print the same message for the same bytes. The version key is `schema`; "version 2" is `"schema": 2`. **A schema-1 map loads and is proven exactly as S1.1c-12's build does** (§1.3's amendments are gated on schema 2; §2.11's replay proves it). This section is the seam: the Python tools (§3–§5) read every key below as it is written here (§1.5 lists what each reads).*
 
 ### 1.1 Where
 
 | Directory | File pattern | Schema |
 |---|---|---|
 | `docs/sprints/s1-1c-12-renames/` (history; never edited) | `^(TG\|TP\|L[1-6]\|X)-[1-9][0-9]*\.json$` (unchanged) | 1 |
-| `docs/sprints/s1-1c-13-renames/` | `^(TG\|TP\|TS\|G[1-6]\|W2s\|S4\|P[1-5]\|W3s\|X)-[1-9][0-9]*\.json$` | 2 |
+| `docs/sprints/s1-1c-13-renames/` | `^(TG\|TP\|TR\|TS\|G[1-6]\|W2s\|S4\|P[1-5]\|W3s\|X)-[1-9][0-9]*\.json$` | 2 |
 
-`X` is the coordinator (law commits, the nets re-anchors of answer 8). One map per proven commit, added **in** that commit; `<n>` consecutive per lane. A comment-only commit carries no map (§2.9).
+`X` is the coordinator (law commits, row registrations, the nets re-anchors of answer 8); `TR` is the Python proof's lane (§7.9). One map per proven commit, added **in** that commit; `<n>` consecutive per lane. A comment-only commit carries no map (§2.9).
 
-Code changes (both loaders, identical): `renameMapDir`/`renameMapName` (`tools/astequal/renamed.go:371-373`) become a two-row table
+Code (both loaders, identical): `renameMapDir`/`renameMapName` (`tools/astequal/renamed.go:371-373`) become a two-row table, and `isRenameMap` (`tools/astequal/wiring.go:68`) matches either row; Python's twin is `MAP_DIRS` in `gate/bench/rename_map.py`:
 
 ```go
 // mapDirs are the directories rename maps live in, each with its file-name pattern and the schema its maps carry.
@@ -37,163 +59,236 @@ var mapDirs = []struct {
 	schema int
 }{
 	{"docs/sprints/s1-1c-12-renames/", regexp.MustCompile(`^(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json$`), 1},
-	{"docs/sprints/s1-1c-13-renames/", regexp.MustCompile(`^(TG|TP|TS|G[1-6]|W2s|S4|P[1-5]|W3s|X)-[1-9][0-9]*\.json$`), 2},
+	{"docs/sprints/s1-1c-13-renames/", regexp.MustCompile(`^(TG|TP|TR|TS|G[1-6]|W2s|S4|P[1-5]|W3s|X)-[1-9][0-9]*\.json$`), 2},
 }
-```
 
-`isRenameMap` (`wiring.go:68`) matches either row; Python's twin is `MAP_DIRS` in `rename_map.py`. The schema check of rule 2 uses the row the map's path falls in (a path in neither, as when a test loads a fixture by its own name, accepts 1 or 2).
+// mapDirOf returns the mapDirs row whose dir holds p and whose pattern matches its base name; ok is false for a path
+// in neither (a fixture a test loads by its own name), which then may carry schema 1 or 2.
+func mapDirOf(p string) (dir string, schema int, ok bool)
+```
 
 ### 1.2 Schema (version 2)
 
-A v2 map holds every v1 key with v1's meaning (S1.1c-12 §1.2), plus `moves`, `merges`, `removed` and `changed`. Example (one commit's map would hold only one kind; §1.3 rule 19):
+A v2 map holds every v1 key with v1's meaning (S1.1c-12 §1.2), plus `moves`, `merges`, `removed` and `changed`, plus three widened v1 forms (`literals[].test`, integer `edits`, `checked` narrowed). **A map holds one kind** (§1.3 rule 19); the examples below are one map each.
+
+**A Go move** (K5):
 
 ```json
-{
-  "schema": 2,
-  "commit": "test(scenario): the upsert race moves to the scenario package",
-  "moves": [
-    {
-      "from": ".",
-      "to": "conformance/scenario",
-      "decls": ["cep_test.TestTwoInPredicatesAgreeUnderUpserts", "cep_test.fcSnapshotSrc", "cep_test.fcAB"],
-      "qualifiers": {},
-      "copies": [
-        {"from": "cep_test.fcNew", "to": "conformance/scenario/scenario_test.fcNew"},
-        {"from": "cep_test.fcFuncSink", "to": "conformance/scenario/scenario_test.fcFuncSink"},
-        {"from": "cep_test.fcFuncSink.Write", "to": "conformance/scenario/scenario_test.fcFuncSink.Write"}
-      ]
-    }
-  ],
-  "merges": [{"keep": "internal/plan/plan_test.strV", "drop": ["internal/plan/plan_test.strValue"]}],
-  "removed": [
-    {"id": "go:github.com/vorsar/cep/internal/validate.TestValidCorpus", "what": "test", "proof": {"covered": "unchanged"}},
-    {"id": "py:gate.runner.tests.test_vulns_row.Exempt.test_a_scan", "what": "inherited-run", "proof": {"plants": ["docs/sprints/s1-1c-13-plants/W3s-4.json"]}}
-  ],
-  "changed": [
-    {"id": "go:github.com/vorsar/cep/internal/expr.TestCompareNulls", "finding": "G8-41", "proof": {"plants": ["docs/sprints/s1-1c-13-plants/G5-7.json"]}}
-  ]
-}
+{"schema": 2, "commit": "test(scenario): the upsert race moves to the scenario package",
+ "moves": [{"from": ".", "to": "conformance/scenario",
+            "decls": ["cep_test.TestTwoInPredicatesAgreeUnderUpserts", "cep_test.fcSnapshotSrc", "cep_test.fcAB"],
+            "qualifiers": {},
+            "copies": [{"from": "cep_test.fcNew", "to": "conformance/scenario/scenario_test.fcNew"},
+                       {"from": "cep_test.fcFuncSink", "to": "conformance/scenario/scenario_test.fcFuncSink"},
+                       {"from": "cep_test.fcFuncSink.Write", "to": "conformance/scenario/scenario_test.fcFuncSink.Write"}]}]}
 ```
 
-**The test object path** (new; `moves[].decls`, `moves[].copies[].from|to`, `merges[].keep|drop`): `[<dir>/]<package>.<Name>[.<Member>]`.
+**A Python move** (§3.3's three forms; `from`/`to` dotted modules):
 
-- `<dir>` is the module-relative directory; absent for the root (`cep_test.fcNew` is in `.`). Parse: split at the **last** `/`; the left part is the dir (none → `.`); the right part splits at its first `.` into `<package>` (the package clause the declaration is in: `cep`, `cep_test`, `runtime`, `runtime_test`) and the rest.
-- The rest is one identifier (a package-level func, const, var or type) or `<Type>.<Method>` (a method; two identifiers). No `#local`, no `@k`: only top-level declarations move, are copied or merge.
+```json
+{"schema": 2, "commit": "test(runner): the row helpers copied to support_rows",
+ "moves": [{"from": "gate.runner.tests.test_rows_go", "to": "gate.runner.tests.support_rows", "decls": [],
+            "copies": [{"from": "gate.runner.tests.test_rows_go:wrapper", "to": "gate.runner.tests.support_rows:wrapper"}]}]}
+```
+
+A re-point is `"decls": ["wrapper"], "copies": []`; a base split is the copy form with `"split": ["Scan"]`.
+
+**A split that drops inherited runs** (kind "split", §1.3 rule 19):
+
+```json
+{"schema": 2, "commit": "test(vulns): Scan's helpers become a test-free base",
+ "moves": [{"from": "gate.runner.tests.test_vulns_row", "to": "gate.runner.tests.support_vulns", "decls": [],
+            "copies": [{"from": "gate.runner.tests.test_vulns_row:Scan", "to": "gate.runner.tests.support_vulns:Scan"}],
+            "split": ["Scan"]}],
+ "removed": [{"id": "py:gate.runner.tests.test_vulns_row.Exempt.test_a_scan", "what": "inherited-run",
+              "proof": {"plants": ["docs/sprints/s1-1c-13-plants/S4-4.json"]}}]}
+```
+
+**A merge**, **a removal**, **a body change**, **a re-anchor**, **an integer floor edit riding a move**:
+
+```json
+{"schema": 2, "commit": "test(plan): strValue merges into strV",
+ "merges": [{"keep": "internal/plan/plan_test.strV", "drop": ["internal/plan/plan_test.strValue"]}]}
+
+{"schema": 2, "commit": "test(validate): TestValidCorpus is removed; TestCorpusClean covers it",
+ "removed": [{"id": "go:github.com/vorsar/cep/internal/validate.TestValidCorpus", "what": "test",
+              "proof": {"covered": "unchanged"}}]}
+
+{"schema": 2, "commit": "test(expr): TestCompareNulls splits by operator",
+ "changed": [{"id": "go:github.com/vorsar/cep/internal/expr.TestCompareNulls", "finding": "G8-41",
+              "into": ["go:github.com/vorsar/cep/internal/expr.TestCompareNulls",
+                       "go:github.com/vorsar/cep/internal/expr.TestCompareNullsOrdering"],
+              "proof": {"plants": ["docs/sprints/s1-1c-13-plants/G5-7.json"]}},
+             {"id": "go:github.com/vorsar/cep/internal/expr.TestCompareNullsOrdering", "finding": "G8-41",
+              "proof": {"plants": ["docs/sprints/s1-1c-13-plants/G5-7.json"]}}]}
+
+{"schema": 2, "commit": "chore(nets): re-anchor the nets of the root tests moved to the scenario package",
+ "edits": [{"file": "gate/nets.json", "net": "G2-98", "field": "pkg", "from": ".", "to": "conformance/scenario"}]}
+
+{"schema": 2, "commit": "test(runner): the proofs wrapper's tests join gate/proofs/tests/test_row.py",
+ "files": [{"from": "gate/runner/tests/test_proofs_row.py", "to": "gate/proofs/tests/test_row.py"}],
+ "edits": [{"file": "gate/registry.json", "pointer": "/rows/31/min_wants", "from": 86, "to": 85},
+           {"file": "gate/law.json", "pointer": "/instruments/40/min_wants", "from": 86, "to": 85}]}
+```
+
+(The pointers in the last example are placeholders for the rows' real indexes.)
+
+**The test object path** (Go; `moves[].decls`, `moves[].copies[].from|to`, `merges[].keep|drop`): `[<dir>/]<package>.<Name>[.<Member>]`.
+
+- `<dir>` is the module-relative directory, absent for the root (`cep_test.fcNew` is in `.`). Parse: split at the **last** `/`; the left part is the dir (none → `.`); the right part splits at its first `.` into `<package>` (the package clause: `cep`, `cep_test`, `runtime`, `runtime_test`) and the rest.
+- The rest is one identifier (a package-level func, const, var or type) or `<Type>.<Method>`. No `#local`, no `@k`: only top-level declarations move, are copied or merge.
 - No main-module directory holds a `.`, and a package clause or identifier never holds a `/`, so the parse is unambiguous.
 
-**Test ids** (`removed[].id`, `changed[].id`) are `testlist.py`'s ids (`gate/bench/testlist.py:6`): `go:<import path>.<Name>` (the package's import path, the external test package folded in, as `go test -list` prints it) and `py:<TestCase.id()>`.
+**The Python move forms** (`moves[]` entries whose `from` and `to` are both dotted modules): `from`, `to` match `^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$` (two or more identifiers; so `.` and every Go directory are not dotted modules: a Go directory holds no `.`, and `.` holds no identifier); `decls` are bare top-level names of `from` (`"wrapper"`, `"Scan"`); each `copies[]` side is `<dotted module>:<name>` with the module equal to the entry's `from` (for `from`) or `to` (for `to`); `split` (optional, Python only) is a non-empty array of class names, each a `copies[].from` name; `qualifiers` is Go's and absent or `{}` here. `decls` may be empty only when `copies` is not.
+
+**Test ids** (`removed[].id`, `changed[].id`, `changed[].into[]`, `literals[].test`): `testlist.py`'s ids (`gate/bench/testlist.py:6`): `go:<import path>.<Name>` (the package's import path, the external test package folded in, as `go test -list` prints it) and `py:<TestCase.id()>`.
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
 | `schema` | integer | yes | `2` (1 still loads, under `s1-1c-12-renames/` or by fixture) |
-| `moves` | array of objects | no | K5: declarations of `_test.go` files moved to another package (another directory, or between `p` and `p_test` of one directory) |
-| `moves[].from`, `.to` | string | yes | directories, `.` for the root, else clean repo-relative paths; equal only for a move between a directory's internal and external test packages |
-| `moves[].decls` | array of test object paths | yes, non-empty | every top-level declaration the commit moves, each named at its **before** place; a type lists each of its methods too |
-| `moves[].qualifiers` | object, string → string | no (default `{}`) | per package **name** whose qualification in the moved code changes: its qualifier at the destination, `""` for unqualified (`{"cep": "cep"}`: a move out of `package cep`; `{"runtime": ""}`: a move into `package runtime`) |
-| `moves[].copies` | array of `{from, to}` | no | K5 copies: a test declaration of `from`'s directory the moved code needs, copied (it stays at `from`); `from` names it at the before side in `moves[].from`, `to` at the after side in `moves[].to`; `to` may already exist before (a copy an earlier move made, proven again here) |
-| `merges` | array of objects | no | helper copies within one package merged |
+| `moves` | array of objects | no | Go: K5, declarations of `_test.go` files moved to another package (another directory, or between `p` and `p_test` of one directory). Python: §3.3's copy, re-point and base split |
+| `moves[].from`, `.to` | string | yes | Go: directories, `.` for the root, else clean repo-relative paths, equal only for a move between one directory's internal and external test packages. Python: dotted modules, different |
+| `moves[].decls` | array of strings | yes | Go: test object paths, every top-level declaration the commit moves, each named at its **before** place, a type with each of its methods; non-empty. Python: bare names; may be empty only when `copies` is not |
+| `moves[].qualifiers` | object, string → string | no (default `{}`) | Go only: per package **name** whose qualification in the moved code changes, its qualifier at the destination, `""` for unqualified |
+| `moves[].copies` | array of `{from, to}` | no (default `[]`) | a declaration the moved code needs, copied (it stays at `from`). Go: test object paths, `from` in `moves[].from`, `to` in `moves[].to`; `to` may exist before (a copy an earlier move made, proven again). Python: `<module>:<name>` |
+| `moves[].split` | array of strings | no | Python only: the classes of `copies` that are base splits (§3.3) |
+| `merges` | array of objects | no | Go helper copies within one package merged |
 | `merges[].keep` | test object path | yes | the copy that stays |
-| `merges[].drop` | array of test object paths | yes, non-empty | the copies removed; every use of each is re-pointed to `keep` |
+| `merges[].drop` | array of test object paths | yes, non-empty | the copies removed; every use re-pointed to `keep` |
 | `removed` | array of objects | no | K2-del |
 | `removed[].id` | test id | yes | the removed test, or the inherited run's id |
-| `removed[].what` | `"test"` or `"inherited-run"` | yes | an inherited run is Python's (half B, §3/§5) |
-| `removed[].proof` | `{"plants": [<path>…]}` or `{"covered": "unchanged"}` | yes | plants: §5's plant files, one per removed assertion; covered: §2.7 (Go) |
-| `changed` | array of objects | no | a test body changed on purpose (a split, a merged near-copy, a dropped case, inline code swapped for a helper) |
-| `changed[].id` | test id | yes | a test whose body differs; a split lists the old id and each new id, each its own entry |
+| `removed[].what` | `"test"` or `"inherited-run"` | yes | an inherited run is Python's (§3) |
+| `removed[].proof` | `{"plants": [<path>…]}` or `{"covered": "unchanged"}` | yes | plants: §5's plant files; covered: §2.7 (Go) or §5.4 (Python), one definition each language |
+| `changed` | array of objects | no | a test body changed on purpose (a split, a merged near-copy, dropped cases, inline code swapped for a helper) |
+| `changed[].id` | test id | yes | a test whose body differs, or a new test a split or merge makes; each its own entry |
 | `changed[].finding` | string | yes | the survey finding the change fixes (`G8-41`) |
-| `changed[].proof` | `{"plants": [<path>…]}` | yes | one plant per assertion the change touches, red against the test before **and** red against the changed test after (2026-11-20 decision 4's form; run by §5) |
+| `changed[].into` | array of test ids | no | the successors of a split or merge: the ids that take this test's assertions after (each a `changed` entry of the same map, or this entry's own id when it survives); required when the id is absent after (§2.6) |
+| `changed[].proof` | `{"plants": [<path>…]}` | yes | one plant per assertion unit the change touches or adds and per subtest it loses (§2.6.3; §5.5.2); **empty** (`"plants": []`) for a change that only rearranges call sites around unchanged assertion units, which the proofs then hold to nothing touched, lost or added and the group's non-assertion statements equal as a multiset (settlement 13) |
+| `literals[].test` | non-empty array of test ids | no (schema 2 only) | the tests that run the literal: one id for a literal inside one top-level test; for a literal in a helper or a package-level table, every test that reaches it (§2.3a) |
 
-**v1 keys, read under v2** (no new key; values widened):
+**v1 keys, read under v2** (values widened, no other change):
 
-- `go` may rename a **test function** (a top-level `Test`/`Benchmark`/`Fuzz` function of a `_test.go` file, `isTestFunctionName`, `tools/astequal/testfuncs.go:30`) onto a name of the same prefix: K3. §2.3 states the rule; v1 maps keep the refusal.
-- `literals` in a `_test.go` file is K3s: each entry lies inside exactly one top-level declaration (the "one key" of Appendix A item 3), which the proof prints (§2.3).
-- `edits` on `gate/nets.json` may also name the fields `test`, `subtest` and `py` (the coordinator's re-anchor, §2.8).
-- `files` and `packages` keep v1's rules (a `.go` file moves only within its directory: moves across packages are `moves`, never `files`).
+- `go` may rename a **test function** (a top-level `Test`/`Benchmark`/`Fuzz` function of a `_test.go` file, `isTestFunctionName`, `tools/astequal/testfuncs.go:30`) onto a name of the same prefix: K3 (§2.3). Schema 1 keeps the refusal.
+- `literals` may stand alone (a string-only commit: history ids in failure messages and table labels, [the second batch](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch), answer 3).
+- `edits` on `gate/nets.json` may name the fields `test`, `subtest`, `pkg` and `py`, and only in a re-anchor map (§2.8).
+- `edits` on `gate/registry.json` or `gate/law.json` may carry **integer** `from`/`to` on a `pointer` ending `/min_wants` (v1's pointer form, `{"file", "pointer", "from", "to"}`: `/rows/<i>/min_wants` in the registry, `/instruments/<j>/min_wants` in the law; the row id is the object's `id` at that pointer) ([the second batch](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch), answer 1); the proof pairs each registry edit with the law edit of the same row (§2.3b).
+- `checked` paths must be in the history set (§5.9's `HISTORY`); schema 1 keeps S1.1c-12's rule.
+- `files` and `packages` keep v1's rules: a `.go` file moves only within its directory; a move across packages is `moves`, never `files`.
 
 ### 1.3 Validation, version 2
 
-S1.1c-12's rules 1–13 (its §1.3) run first and unchanged, except where amended here. Every message is `map <path>: <message>`, exit 2. The new rules run after rule 13, in this order.
+S1.1c-12's rules 1–13 (its §1.3) run first and unchanged for a schema-1 map. For a schema-2 map they run with the amendments below; the new rules 14–20 run after rule 13, in this order. Every message is `map <path>: <message>`, exit 2.
 
-**Amended.**
+**Amended (schema 2 only unless it says so).**
 
-- **Rule 2.** Top-level keys ⊆ v1's ∪ {`moves`, `merges`, `removed`, `changed`}; a v1 map (schema 1) naming any of the four → `<k> needs schema 2`. `schema` the integer 1 or 2 → else `schema must be 1 or 2`; under a `mapDirs` row, the row's schema → else `a map under <dir> is schema <n>`.
-- **Rule 4.** `moves`, `merges`, `removed`, `changed` are arrays of objects (`<list> must be an array` / `<list>[<i>]: not an object`), with exactly the keys of §1.2 (`<list>[<i>]: unknown key "<k>"` / `<list>[<i>]: missing "<k>"`). Value types: `from`, `to`, `keep`, `id`, `what`, `finding` strings (`<list>[<i>]: <k> must be a string`); `decls`, `drop` non-empty arrays of strings (`<list>[<i>]: <k> must be a non-empty array of strings`); `qualifiers` an object whose values are strings (`moves[<i>]: qualifiers must be an object of strings`); `copies` an array of objects with exactly `from`, `to` (`moves[<i>]: copies[<j>]: unknown key "<k>"` / `missing "<k>"` / `<k> must be a string`); `proof` an object (`<list>[<i>]: proof must be an object`).
-- **Rule 5 (something to prove).** At least one of `go`, `py`, `files`, `packages`, `moves`, `merges`, `removed`, `changed` non-empty, **or** (schema 2) a non-empty `edits` every entry of which names `gate/nets.json` (a re-anchor map) → else `nothing to rename`.
-- **Rule 6 (one language).** `moves` and `merges` make the map Go; a `removed` or `changed` id makes it Go (`go:`) or Python (`py:`); both → `a map renames in one language; split the commit` (v1's text).
-- **Rule 12.** Under schema 2, a `gate/nets.json` edit's `field` may also be `test`, `subtest` or `py`; under schema 1 they stay `field <f> is not editable in a rename`.
+- **Rule 2** (both schemas). Top-level keys ⊆ v1's ∪ {`moves`, `merges`, `removed`, `changed`} → `unknown key "<k>"`. `schema` the integer 1 or 2 → else `schema must be 1 or 2`; a schema-1 map naming any of the four new keys → `<k> needs schema 2`; under a `mapDirs` row (§1.1), the row's schema → else `a map under <dir> is schema <n>`.
+- **Rule 4.** `moves`, `merges`, `removed`, `changed` are arrays of objects (`<list> must be an array` / `<list>[<i>]: not an object`) with exactly the keys of §1.2 (`<list>[<i>]: unknown key "<k>"` / `<list>[<i>]: missing "<k>"`). Value types: `from`, `to`, `keep`, `id`, `what`, `finding` strings (`<list>[<i>]: <k> must be a string`); `decls` an array of strings (`moves[<i>]: decls must be an array of strings`); `drop` a non-empty array of strings (`merges[<i>]: drop must be a non-empty array of strings`); `qualifiers` an object of strings (`moves[<i>]: qualifiers must be an object of strings`); `copies` an array of objects with exactly `from`, `to`, strings (`moves[<i>]: copies[<j>]: unknown key "<k>"` / `missing "<k>"` / `<k> must be a string`); `split` a non-empty array of strings (`moves[<i>]: split must be a non-empty array of strings`); `into` a non-empty array of strings (`changed[<i>]: into must be a non-empty array of test ids`); `proof` an object (`<list>[<i>]: proof must be an object`). `literals[<i>].test` a non-empty array of strings (`literals[<i>]: test must be a non-empty array of test ids`; a lone string is refused too, so one form serves every literal); in a schema-1 map `test` stays `literals[<i>]: unknown key "test"`. `edits[<i>].from`/`.to`: both strings, or both integers ≥ 0 (`edits[<i>]: from and to must both be strings or both non-negative integers`); in a schema-1 map an integer stays `edits[<i>]: from must be a string`.
+- **Rule 5 (something to prove).** At least one of `go`, `py`, `files`, `packages`, `moves`, `merges`, `removed`, `changed` non-empty; **or** a non-empty `literals` (a string-only commit); **or** a non-empty `edits` every entry of which names `gate/nets.json` (a re-anchor) → else `nothing to rename`.
+- **Rule 6 (one language).** Go: `go`, `packages`, a `.go` `files` entry, a Go `moves` entry (§1.2's two forms), `merges`, a `go:` id in `removed`/`changed`/`into`/`literals[].test`. Python: `py`, a `.py` `files` entry, a Python `moves` entry, a `py:` id. Both → `a map renames in one language; split the commit` (v1's text). A `moves` entry with one dotted and one non-dotted side → `moves[<i>]: from and to must both be Go directories or both Python modules`.
+- **Rule 11 (`checked`).** Schema 2: a `checked` path must match §5.9's `HISTORY` pathspecs → else `checked[<i>]: <p> is live; fix the leftover or keep it` (the message is S1.1c-12's). Schema 1: S1.1c-12's rule, unchanged (any `.md`, or a path under `docs/sprints/` or `docs/reviews/`), so its 79 committed maps, 77 of whose `checked` entries name live files, still load. Both loaders read one pattern list: Go `historyPathspecs` in `rmapcheck.go`, Python `rename_map.HISTORY`, equal to `testledger.HISTORY` by §5.9's pin test (`test_the_history_set_is_the_approved_list`), and to each other by `TestHistoryPathspecsEqualPythons` (§8 A9).
+- **Rule 12.** `gate/nets.json` edits: `field` may also be `test`, `subtest`, `pkg` or `py`; a nets edit in a map that is not a re-anchor map (rule 19) → `edits[<i>]: gate/nets.json is edited only in the coordinator's re-anchor map`. Schema 1 keeps `field <f> is not editable in a rename` for `test`, `subtest`, `py`. Integer edits: only on `gate/registry.json` or `gate/law.json` with a pointer whose last token is `min_wants` → else `edits[<i>]: an integer edit changes a min_wants`; no `line` → else `edits[<i>]: an integer edit has no line`; `from` ≠ `to` (v1's text).
 
-**Rule 14 — test object paths** (each of `decls[j]`, `copies[j].from`, `copies[j].to`, `keep`, `drop[j]`; `<at>` is `moves[<i>]: decls[<j>]`, `moves[<i>]: copies[<j>]: from`, `… to`, `merges[<i>]: keep`, `merges[<i>]: drop[<j>]`):
+**Rule 14 — Go test object paths** (each of a Go entry's `decls[j]`, `copies[j].from`, `copies[j].to`, `keep`, `drop[j]`; `<at>` is `moves[<i>]: decls[<j>]`, `moves[<i>]: copies[<j>]: from`, `… to`, `merges[<i>]: keep`, `merges[<i>]: drop[<j>]`):
 
-1. the dir part is `.`-free and clean (`<at>: "<p>" is not a clean repo-relative path`);
-2. the package and every name element are Go identifiers, not `_` (`<at>: "<s>" is not an identifier`);
-3. at most one `.` after the package (`<at>: <p> names a member of a member; name the top-level declaration`).
+1. the dir part is `.`-free and clean → `<at>: "<p>" is not a clean repo-relative path`;
+2. the package and every name element are Go identifiers, not `_` → `<at>: "<s>" is not an identifier`;
+3. at most one `.` after the package → `<at>: <p> names a member of a member; name the top-level declaration`.
 
-**Rule 15 — `moves`.**
+**Rule 15 — Go `moves`.**
 
 1. `from` and `to`: `.` or a clean path → `moves[<i>]: "<p>" is not a clean repo-relative directory`.
-2. Each `decls[j]` and `copies[j].from` lies in `from`; each `copies[j].to` lies in `to` → `moves[<i>]: decls[<j>]: <p> is not in <from>` / `moves[<i>]: copies[<j>]: from <p> is not in <from>` / `moves[<i>]: copies[<j>]: to <p> is not in <to>`.
-3. No path twice in one move's `decls` → `moves[<i>]: decls[<j>]: <p> listed twice`; none in two moves → `moves[<i>]: decls[<j>]: <p> is moved twice`.
-4. A copy's `from` is not a `decls` path → `moves[<i>]: copies[<j>]: <p> is both moved and copied`; no two copies alike → `moves[<i>]: copies[<j>]: listed twice`; no two onto one `to` → `moves[<i>]: copies[<j>]: two objects copy onto <p>`.
-5. A method path's type is listed in the same list when the type is → `moves[<i>]: decls[<j>]: <T> moves without its method <p>` is the proof's (it needs the source); the loader checks only that a `T.M` path is not listed without some path `T` or another method of `T` in the same list → `moves[<i>]: decls[<j>]: <p> moves a method without its type`.
-6. `qualifiers`: each key a Go identifier → `moves[<i>]: qualifiers: "<k>" is not a package name`; each value `""` or a Go identifier → `moves[<i>]: qualifiers: "<v>" is not a qualifier`.
-7. `from` = `to` (an internal ↔ external move) needs every `decls` path's package to be one name (`p` or `p_test`) → `moves[<i>]: decls[<j>]: a move within <from> moves one package's declarations`.
+2. `decls` non-empty → `moves[<i>]: decls must name what the move moves`.
+3. Each `decls[j]` and `copies[j].from` lies in `from`; each `copies[j].to` in `to` → `moves[<i>]: decls[<j>]: <p> is not in <from>` / `moves[<i>]: copies[<j>]: from <p> is not in <from>` / `moves[<i>]: copies[<j>]: to <p> is not in <to>`.
+4. No path twice in one move's `decls` → `moves[<i>]: decls[<j>]: <p> listed twice`; none in two moves → `moves[<i>]: decls[<j>]: <p> is moved twice`.
+5. A copy's `from` is not a `decls` path → `moves[<i>]: copies[<j>]: <p> is both moved and copied`; no two copies alike → `moves[<i>]: copies[<j>]: listed twice`; no two onto one `to` → `moves[<i>]: copies[<j>]: two objects copy onto <p>`.
+6. A `T.M` path is listed only with `T` or another method of `T` in the same list → `moves[<i>]: decls[<j>]: <p> moves a method without its type` (the proof checks the whole method set, §2.4.2).
+7. `qualifiers`: keys Go identifiers → `moves[<i>]: qualifiers: "<k>" is not a package name`; values `""` or a Go identifier → `moves[<i>]: qualifiers: "<v>" is not a qualifier`.
+8. `from` = `to` (internal ↔ external) needs every `decls` path's package to be one name → `moves[<i>]: decls[<j>]: a move within <from> moves one package's declarations`.
+9. `split` → `moves[<i>]: split is Python's`.
 
-**Rule 16 — `merges`.**
+**Rule 16 — Python `moves`.**
 
-1. `keep` and every `drop[j]` share the dir and the package → `merges[<i>]: drop[<j>]: <p> is not in <dir>/<package>`.
-2. `keep` not among `drop` → `merges[<i>]: <p> is both kept and dropped`.
-3. No `drop` path twice anywhere, and no path both kept in one merge and dropped in another → `merges[<i>]: drop[<j>]: <p> is merged twice`.
-4. Methods do not merge → `merges[<i>]: <p> is a method; merge its type's callers by hand`.
+1. `from` ≠ `to` → `moves[<i>]: from and to are the same module`.
+2. `decls` and `copies` not both empty → `moves[<i>]: decls and copies are both empty`.
+3. Each `decls[j]` a Python identifier (rule 7's test) → `moves[<i>]: decls[<j>]: "<s>" is not an identifier`; none twice → `moves[<i>]: decls[<j>]: <s> listed twice`.
+4. Each `copies[j].from` is `<from>:<name>` and each `.to` is `<to>:<name>` with `<name>` a Python identifier → `moves[<i>]: copies[<j>]: from "<s>" is not <from>:<name>` / `… to "<s>" is not <to>:<name>`; no name both in `decls` and `copies` → `moves[<i>]: copies[<j>]: <name> is both moved and copied`; no two copies onto one `to` → `moves[<i>]: copies[<j>]: two objects copy onto <s>`.
+5. `qualifiers` absent or `{}` → `moves[<i>]: qualifiers is Go's`.
+6. Each `split[k]` names a class that is some `copies[j].from`'s name → `moves[<i>]: split[<k>]: <C> is not copied`; none twice → `moves[<i>]: split[<k>]: <C> listed twice`.
 
 **Rule 17 — `removed`.**
 
-1. `id` starts `go:` or `py:` → `removed[<i>]: id must start go: or py:`. A `go:` id is `go:<import path>.<Name>` with `<Name>` (after the last `.`) a test function name (`isTestFunctionName`, `TestMain` excluded) → `removed[<i>]: <id> names no test function`. A `py:` id is dotted identifiers whose last element starts `test` → `removed[<i>]: <id> names no test method`.
+1. `id` starts `go:` or `py:` → `removed[<i>]: id must start go: or py:`. A `go:` id is `go:<import path>.<Name>`, `<Name>` (after the last `.`) a test function name (`isTestFunctionName`), not `TestMain` → `removed[<i>]: <id> names no test function`. A `py:` id is dotted identifiers whose last element starts `test` → `removed[<i>]: <id> names no test method`.
 2. `what` is `test` or `inherited-run` → `removed[<i>]: what must be test or inherited-run`; `inherited-run` only with a `py:` id → `removed[<i>]: an inherited run is Python's`.
-3. `proof` has exactly one key, `plants` or `covered` → `removed[<i>]: proof names plants or covered`; `covered` is the string `unchanged` → `removed[<i>]: covered must be "unchanged"`; `plants` a non-empty array of clean paths ending `.json`, none twice → `removed[<i>]: plants must be a non-empty array of plant files` / `removed[<i>]: plant "<p>" listed twice`.
+3. `proof` has exactly one key, `plants` or `covered` → `removed[<i>]: proof names plants or covered`; `covered` is `"unchanged"` → `removed[<i>]: covered must be "unchanged"`; `plants` a non-empty array of clean paths ending `.json`, none twice → `removed[<i>]: plants must be a non-empty array of plant files` / `removed[<i>]: plant "<p>" listed twice`.
 4. No id twice → `removed[<i>]: <id> listed twice`.
 
 **Rule 18 — `changed`.**
 
-1. `id` as rule 17.1, with `changed[<i>]` for `removed[<i>]`.
+1. `id` as rule 17.1, with `changed[<i>]` for `removed[<i>]`; each `into[k]` likewise → `changed[<i>]: into[<k>]: <id> names no test function` / `… names no test method`.
 2. `finding` non-empty with no whitespace → `changed[<i>]: finding must name one finding id`.
-3. `proof` has exactly the key `plants` → `changed[<i>]: proof names plants`; plants as rule 17.3 (`changed[<i>]: plants must be a non-empty array of plant files`, `changed[<i>]: plant "<p>" listed twice`).
-4. No id twice → `changed[<i>]: <id> listed twice`; an id in both `changed` and `removed` → `changed[<i>]: <id> is also removed`.
+3. `proof` has exactly the key `plants` → `changed[<i>]: proof names plants`; `plants` an array (possibly empty) of clean paths ending `.json`, none twice → `changed[<i>]: plants must be an array of plant files` / `changed[<i>]: plant "<p>" listed twice`. An empty array is allowed for `changed` only (a `removed` entry's stays non-empty, rule 17.3); whether the change may go without a plant is the proofs' (§2.6.3, §5.5.2): nothing touched, lost or added, and the group's non-assertion statements equal as a multiset (settlement 13).
+4. No id twice → `changed[<i>]: <id> listed twice`; an id in both `changed` and `removed` → `changed[<i>]: <id> is also removed` (checked before rule 19).
+5. `into`: no id twice → `changed[<i>]: into[<k>]: <id> listed twice`; each `into[k]` is this entry's own id or the id of another `changed` entry of the map → `changed[<i>]: into[<k>]: <id> is not a changed entry of this map`; an entry with `into` whose only element is its own id → `changed[<i>]: into names only <id>; a body change without successors has no into`.
 
-**Rule 19 — one kind per commit.** Each non-empty group below excludes the others; the first two found name the message:
+**Rule 19 — one kind per commit.** A map's groups (the accompanying keys `literals`, non-nets `edits` — string edits and integer `min_wants` edits alike — `kept`, `scan`, `text`, `checked` belong to no group and may ride any kind but a re-anchor: a rename or move, a merge, a removal that deletes a whole module, a split, and a body change that adds or empties a module each carry the floor edits of the rows whose file count they change, in the same commit):
 
 | Group | Keys |
 |---|---|
-| rename | `go`, `py`, `files`, `packages` (with `literals`, `kept`, `scan`, `text`, `checked`, `edits`) |
-| move | `moves` |
+| rename | `go`, `py`, `files`, `packages`; or `literals` alone (a string-only commit) |
+| move | `moves`, no entry with `split` |
+| split | Python `moves` every entry of which has a non-empty `split`, beside `removed` whose every entry is `inherited-run` |
 | merge | `merges` |
-| removal | `removed` |
+| removal | `removed` (outside a split) |
 | body change | `changed` |
-| re-anchor | `edits` alone, all on `gate/nets.json` |
+| re-anchor | `edits`, every entry on `gate/nets.json`, and no other key but `schema` and `commit` |
 
-→ `<group a> and <group b> in one map; split the commit` (`a rename and a move in one map; split the commit`). The kinds stay apart so that each proof sees one change: a removal is not masked by a move (S1.1c-7's K2-del, "kept apart"), a body change never hides in a rename or move commit (the owner's answer relayed 2026-12-04, open point A6), and a renamed object is never also moved (§2.4 then needs no rename-and-move case). `literals` and `edits` may accompany a move (path rebasing in other files; timing and law entries, §2.4.8).
+Two non-empty groups → `<group a> and <group b> in one map; split the commit`, the first two in the table's order (`a rename and a move in one map; split the commit`). A split's `removed` entry that is not `inherited-run` → `removed[<i>]: a split removes inherited runs only`; `moves` and `removed` together where some `moves` entry has no `split` → `a move and a removal in one map; split the commit`. A re-anchor map with any other key → `a re-anchor map holds gate/nets.json edits only`.
 
-### 1.4 The shared fixtures (added; `tools/astequal/testdata/renamemap/`, owned by TP)
+The kinds stay apart so that each proof sees one change: a removal is not masked by a move (S1.1c-7's K2-del, "kept apart"); a body change never hides in a rename or move commit ([the W0 table](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table), answer 1); a renamed object is never also moved (§2.4 then needs no rename-and-move case). The split kind is the one exception, because the lost inherited runs are the split's own effect (§3.3).
 
-`valid/*.json` must load, `invalid/*.json` must fail with the message on its line of `invalid.txt` (the v1 harness, `rmap_test.go:79`, `:127`, reads new files unchanged). Each fixture is `"schema": 2` unless it says otherwise.
+**Rule 20 — `literals[].test`.** Schema 2: each element as rule 17.1 (`literals[<i>]: test[<k>]: id must start go: or py:` / `… <id> names no test function` / `… names no test method`), none twice (`literals[<i>]: test[<k>]: <id> listed twice`). Whether the ids are exactly the tests that run the literal is the proof's (§2.3a; §3 for Python).
+
+### 1.4 The shared fixtures (`tools/astequal/testdata/renamemap/`; owned by TP, landed first in W1)
+
+TP's first W1 commit lands these files and their `invalid.txt` lines; TG's A-tests (§8 A) and the Python twins (§8.0) read them and are written after it. `valid/*.json` must load; `invalid/*.json` must fail with the message on its line of `invalid.txt` (the harness, `rmap_test.go:79`, `:127`, reads new files unchanged). Each fixture is `"schema": 2` unless it says otherwise.
+
+**Retired and moved.** Two v1 fixtures now load: `invalid/schema-2.json` (`"schema": 2` with a plain rename, expecting `schema must be 1`, `invalid.txt:52`) moves byte-equal to `valid/v2-plain-rename.json`; v1's planned `invalid/changed-no-plants.json` becomes `valid/v2-changed-no-plants.json`. Their `invalid.txt` lines are deleted in the same commit. The fixture names below are the ones the Python twins read (`LoadMapTest`, §8.0); one name, one file.
 
 | File | Content (compact) | Expect |
 |---|---|---|
-| `valid/v2-move.json` | §1.2's `moves` entry | loads |
-| `valid/v2-move-internal-external.json` | `moves`: `from` = `to` = `internal/runtime`, `decls` `["runtime.TestRouterDrops"]`, `qualifiers` `{"runtime": "runtime"}` | loads |
-| `valid/v2-move-into-package.json` | `moves`: `internal/playback` → `internal/runtime`, `decls` `["playback_test.TestSendPayloadErrors"]`, `qualifiers` `{"runtime": ""}` | loads |
-| `valid/v2-merge.json` | §1.2's `merges` | loads |
-| `valid/v2-removed-covered.json` | `removed`: one `go:` id, `covered` | loads |
-| `valid/v2-removed-plants.json` | `removed`: one `py:` id, `inherited-run`, one plant | loads |
-| `valid/v2-changed-split.json` | `changed`: an old id and two new ids, one finding, one plant each | loads |
+| `valid/v2-plain-rename.json` | the old `invalid/schema-2.json`'s bytes | loads |
+| `valid/v2-move.json` | §1.2's Go move | loads |
+| `valid/v2-move-internal-external.json` | `from` = `to` = `internal/runtime`, `decls` `["runtime.TestRouterDrops"]`, `qualifiers` `{"runtime": "runtime"}` | loads |
+| `valid/v2-move-into-package.json` | `internal/playback` → `internal/runtime`, `decls` `["playback_test.TestSendPayloadErrors"]`, `qualifiers` `{"runtime": ""}` | loads |
+| `valid/v2-move-with-timing-literal.json` | the playback move plus `literals` `[{"file": "gate/timing.json", "from": "internal/playback", "to": "internal/runtime", "line": 3}]` | loads |
+| `valid/v2-pymove-copy.json` | §1.2's Python copy | loads |
+| `valid/v2-pymove-repoint.json` | `decls` `["wrapper"]`, `copies` `[]` | loads |
+| `valid/v2-split-with-inherited-runs.json` | §1.2's split map (copy with `split`, one inherited-run `removed`) | loads |
+| `valid/v2-merge.json` | §1.2's merge | loads |
+| `valid/v2-removed-covered.json` | one `go:` id, `covered` | loads |
+| `valid/v2-removed-plants.json` | one `py:` id, `test`, one plant | loads |
+| `valid/v2-changed-split.json` | §1.2's body change (`into` the old id and one new id) | loads |
+| `valid/v2-changed-no-plants.json` | one `go:` id, `"proof": {"plants": []}` (the old `invalid/changed-no-plants.json`'s bytes, moved here: the loader now accepts it, and the proofs refuse it only when a unit is touched, lost or added) | loads |
+| `valid/v2-removed-with-floor-edits.json` | a removal plus registry and law integer `min_wants` edits 46 → 45 (G3-13's whole-module removal shape) | loads |
+| `valid/v2-changed-split-with-floor-edits.json` | §1.2's body change plus a pair of integer floor edits | loads |
 | `valid/v2-test-rename.json` | `go`: `{"pkg": "github.com/vorsar/cep/internal/runtime_test", "object": "TestBkEmitOnUnknownStreamCrashesProcess", "to": "TestEmitOnAnUnknownStreamIsCounted"}` | loads |
-| `valid/v2-reanchor.json` | `edits` only: `{"file": "gate/nets.json", "net": "G2-98", "field": "test", "from": "TestTripwire", "to": "TestTripwireHoldsTheBudget"}` | loads |
+| `valid/v2-literals-only.json` | one `literals` entry, nothing else | loads |
+| `valid/v2-literal-test-key.json` | a `literals` entry with `"test": ["go:github.com/vorsar/cep/internal/runtime.TestDrainBarrier"]` | loads |
+| `valid/v2-literal-test-list.json` | the same with two `go:` ids | loads |
+| `valid/v2-reanchor.json` | §1.2's re-anchor | loads |
+| `valid/v2-integer-floor.json` | §1.2's last example | loads |
 | `valid/v1-still-loads.json` | `valid/go-minimal.json`'s bytes | loads |
+| `valid/v1-checked-live-doc-still-loads.json` | `"schema": 1`, a rename, `checked` `["docs/development/testing.md"]` | loads |
 | `invalid/v1-moves.json` | `"schema": 1` with `moves` | `moves needs schema 2` |
+| `invalid/v1-literal-test-key.json` | `"schema": 1`, a `literals` entry with `test` | `literals[0]: unknown key "test"` |
+| `invalid/v1-integer-edit.json` | `"schema": 1`, a registry `min_wants` edit with integers | `edits[0]: from must be a string` |
+| `invalid/v1-nets-test-field.json` | `"schema": 1`, a nets edit on `test` | `edits[0]: field test is not editable in a rename` |
 | `invalid/schema-3.json` | `"schema": 3` | `schema must be 1 or 2` |
+| `invalid/checked-live-doc.json` | a rename, `checked` `["docs/development/testing.md"]` | `checked[0]: docs/development/testing.md is live; fix the leftover or keep it` |
 | `invalid/moves-not-array.json` | `"moves": {}` | `moves must be an array` |
 | `invalid/moves-extra-key.json` | `moves[0]` adds `"why"` | `moves[0]: unknown key "why"` |
 | `invalid/moves-no-decls.json` | `moves[0]` without `decls` | `moves[0]: missing "decls"` |
-| `invalid/moves-empty-decls.json` | `"decls": []` | `moves[0]: decls must be a non-empty array of strings` |
+| `invalid/moves-empty-decls.json` | Go move, `"decls": []` | `moves[0]: decls must name what the move moves` |
 | `invalid/moves-qualifiers-number.json` | `"qualifiers": {"cep": 1}` | `moves[0]: qualifiers must be an object of strings` |
 | `invalid/moves-copy-extra-key.json` | `copies[0]` adds `"kind"` | `moves[0]: copies[0]: unknown key "kind"` |
 | `invalid/moves-dir-dotdot.json` | `"from": "../x"` | `moves[0]: "../x" is not a clean repo-relative directory` |
@@ -209,6 +304,16 @@ S1.1c-12's rules 1–13 (its §1.3) run first and unchanged, except where amende
 | `invalid/moves-qualifier-key.json` | `"qualifiers": {"9": ""}` | `moves[0]: qualifiers: "9" is not a package name` |
 | `invalid/moves-qualifier-value.json` | `"qualifiers": {"cep": "a.b"}` | `moves[0]: qualifiers: "a.b" is not a qualifier` |
 | `invalid/moves-same-dir-two-packages.json` | `from` = `to`, decls in `runtime` and `runtime_test` | `moves[0]: decls[1]: a move within internal/runtime moves one package's declarations` |
+| `invalid/moves-go-split.json` | Go move with `"split": ["T"]` | `moves[0]: split is Python's` |
+| `invalid/moves-mixed-sides.json` | `from` `gate.runner.tests.test_x`, `to` `gate/runner` | `moves[0]: from and to must both be Go directories or both Python modules` |
+| `invalid/pymoves-same-module.json` | `from` = `to` | `moves[0]: from and to are the same module` |
+| `invalid/pymoves-empty.json` | `decls` `[]`, `copies` `[]` | `moves[0]: decls and copies are both empty` |
+| `invalid/pymoves-decl-not-ident.json` | `decls` `["a.b"]` | `moves[0]: decls[0]: "a.b" is not an identifier` |
+| `invalid/pymoves-copy-module.json` | a copy `from` naming another module | `moves[0]: copies[0]: from "gate.x.tests.test_y:wrapper" is not gate.runner.tests.test_rows_go:<name>` |
+| `invalid/pymoves-moved-and-copied.json` | `wrapper` in `decls` and a copy of `wrapper` | `moves[0]: copies[0]: wrapper is both moved and copied` |
+| `invalid/pymoves-qualifiers.json` | `"qualifiers": {"a": ""}` | `moves[0]: qualifiers is Go's` |
+| `invalid/pymoves-split-not-copied.json` | `"split": ["Other"]` | `moves[0]: split[0]: Other is not copied` |
+| `invalid/split-removes-a-test.json` | the split map with `"what": "test"` | `removed[0]: a split removes inherited runs only` |
 | `invalid/merges-other-package.json` | keep in `plan_test`, drop in `plan` | `merges[0]: drop[0]: internal/plan/plan.strValue is not in internal/plan/plan_test` |
 | `invalid/merges-keep-dropped.json` | keep in its own `drop` | `merges[0]: internal/plan/plan_test.strV is both kept and dropped` |
 | `invalid/merges-twice.json` | one drop in two merges | `merges[1]: drop[0]: internal/plan/plan_test.strValue is merged twice` |
@@ -225,142 +330,235 @@ S1.1c-12's rules 1–13 (its §1.3) run first and unchanged, except where amende
 | `invalid/removed-twice.json` | one id twice | `removed[1]: go:github.com/vorsar/cep/internal/validate.TestValidCorpus listed twice` |
 | `invalid/changed-no-proof.json` | `changed[0]` without `proof` | `changed[0]: missing "proof"` |
 | `invalid/changed-covered.json` | `"proof": {"covered": "unchanged"}` | `changed[0]: proof names plants` |
-| `invalid/changed-no-plants.json` | `"proof": {"plants": []}` | `changed[0]: plants must be a non-empty array of plant files` |
+| `invalid/changed-plants-not-array.json` | `"proof": {"plants": "x.json"}` | `changed[0]: plants must be an array of plant files` |
 | `invalid/changed-finding-space.json` | `"finding": "G8 41"` | `changed[0]: finding must name one finding id` |
-| `invalid/changed-also-removed.json` | one id in `changed` and `removed` | `changed[0]: <id> is also removed` (checked before rule 19) |
+| `invalid/changed-also-removed.json` | one id in `changed` and `removed` | `changed[0]: go:github.com/vorsar/cep/internal/expr.TestCompareNulls is also removed` |
+| `invalid/changed-into-unlisted.json` | `into` names an id with no entry | `changed[0]: into[1]: go:github.com/vorsar/cep/internal/expr.TestCompareNullsOrdering is not a changed entry of this map` |
+| `invalid/changed-into-self-only.json` | `into` `[<own id>]` | `changed[0]: into names only go:github.com/vorsar/cep/internal/expr.TestCompareNulls; a body change without successors has no into` |
+| `invalid/changed-into-empty.json` | `"into": []` | `changed[0]: into must be a non-empty array of test ids` |
+| `invalid/literal-test-not-id.json` | `"test": ["TestX"]` | `literals[0]: test[0]: id must start go: or py:` |
+| `invalid/literal-test-string.json` | `"test": "go:github.com/vorsar/cep/internal/runtime.TestDrainBarrier"` | `literals[0]: test must be a non-empty array of test ids` |
+| `invalid/literal-test-empty.json` | `"test": []` | `literals[0]: test must be a non-empty array of test ids` |
+| `invalid/v2-floor-edit-on-a-string-field.json` | an integer edit on `/rows/0/timeout_s` | `edits[0]: an integer edit changes a min_wants` |
+| `invalid/v2-floor-edit-not-an-integer.json` | `"from": 86, "to": "85"` | `edits[0]: from and to must both be strings or both non-negative integers` |
+| `invalid/integer-edit-line.json` | an integer edit with `"line": 1` | `edits[0]: an integer edit has no line` |
+| `invalid/nets-edit-in-a-move.json` | a move and a nets `pkg` edit | `edits[0]: gate/nets.json is edited only in the coordinator's re-anchor map` |
+| `invalid/reanchor-with-literals.json` | nets edits and a `literals` entry | `a re-anchor map holds gate/nets.json edits only` |
 | `invalid/kinds-rename-move.json` | one `go` and one `moves` entry | `a rename and a move in one map; split the commit` |
 | `invalid/kinds-move-changed.json` | `moves` and `changed` | `a move and a body change in one map; split the commit` |
-| `invalid/kinds-removal-merge.json` | `merges` and `removed` | `a merge and a removal in one map; split the commit` |
-| `invalid/v1-nets-test-field.json` | `"schema": 1`, a nets edit on `test` | `edits[0]: field test is not editable in a rename` |
-| `invalid/two-languages-v2.json` | `moves` and a `py:` `removed` | `a map renames in one language; split the commit` |
+| `invalid/kinds-merge-removal.json` | `merges` and `removed` | `a merge and a removal in one map; split the commit` |
+| `invalid/two-languages-v2.json` | a Go `moves` entry and a `py:` `removed` | `a map renames in one language; split the commit` |
 
-Two more tests in each language (Go names here; half B names the Python twins): `TestRenameMapCommittedV2MapsLoad` loads every `docs/sprints/s1-1c-13-renames/*.json`, each matching its row's pattern and schema; `TestRenameMapDirDecidesTheSchema` writes a schema-1 map under a temporary `…/s1-1c-13-renames/` and expects `a map under docs/sprints/s1-1c-13-renames/ is schema 2`, and a schema-2 map under `…/s1-1c-12-renames/` and expects `… is schema 1`.
+
+Two more tests in each language (Go names here; §8.0 names the Python twins): `TestRenameMapCommittedV2MapsLoad` loads every `docs/sprints/s1-1c-13-renames/*.json`, each matching its row's pattern and schema; `TestRenameMapDirDecidesTheSchema` writes a schema-1 map under a temporary `…/s1-1c-13-renames/` and expects `a map under docs/sprints/s1-1c-13-renames/ is schema 2`, and a schema-2 map under `…/s1-1c-12-renames/` and expects `… is schema 1`.
+
+### 1.5 The seam: what each proof and tool reads from the map
+
+*Both halves' seam tables, joined. Every tool of §3–§5 runs from the pinned proof build (D15): the proof worktree at PR 1's tip, its Go binary built there, with the lane repository as the working directory. The rows marked seam 1–5 were the Python side's questions to the map; each is answered by the form given here.*
+
+| Item | The form | Defined in | Read in |
+|---|---|---|---|
+| map path, schema | `docs/sprints/s1-1c-13-renames/<lane>-<n>.json`, `"schema": 2`; S1.1c-12's schema-1 maps under `docs/sprints/s1-1c-12-renames/` load and prove exactly as before (§2.11's replay) | §1.1, rule 2 | §3, §4, §5 |
+| the group (rule 19) | Go `(*renameMap).kind`; Python `rename_map.map_group(rmap) -> str`, one of `"rename"`, `"move"`, `"merge"`, `"removal"`, `"body change"`, `"split"`, `"re-anchor"`; the group selects the compare and the ledger's commit kind | §1.3 rule 19 | §2.3, §3.1, §5.4 |
+| seam 1: the split group | Python `moves` every entry of which has a non-empty `split`, beside `removed` entries every one of which is `"what": "inherited-run"`: one group, `"split"`; every other `moves` + `removed` mix refused | §1.2, §1.3 rules 6, 16, 19 | §3.3, §3.4, `map_group` |
+| seam 2: integer `edits` | v1's pointer form, `{"file", "pointer": "/rows/<i>/min_wants" \| "/instruments/<j>/min_wants", "from": <int>, "to": <int>}` (settlement 10: "field `min_wants`" is the pointer's last token); a registry edit paired with the law edit of the same row; it rides every kind but a re-anchor (rule 19); the coordinator writes it (settlement 8) | §1.2, §1.3 rules 4, 12, 19, §2.3b | the Python loader's twin; §3.7's floors; §6.6 |
+| Python `moves` | an entry is Python when **both** `from` and `to` match `^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$` (two or more identifiers; settlement 2), so the Go root `.` never reads as Python; `decls` bare identifiers (top-level names of `from`); `copies[]` `{"from": "<module>:<name>", "to": "<module>:<name>"}`; optional `split: ["<Class>", …]`; `decls` empty only when `copies` is not; `qualifiers` absent or `{}` | §1.2, rules 6, 16 | §3.3, §3.4; Go `isPyModule`, Python `rename_map` |
+| seam 3: `literals[].test` | schema 2 only: a non-empty array of test ids — one id for a literal inside one test's body; every test that reaches it for a literal in a helper or a package-level (module-level) table; each proof refuses a `test` that is not what it derives | §1.2, rules 4, 20, §2.3a | §3.9, §4.3, §5.3 (open point J-1) |
+| `changed[]` | `id`, `finding`, `proof.plants`, and `into` (the successors of a split or a merge of tests; absent for a change that keeps one test's id); `into` ids are entries of the same map | §1.2, rule 18, §2.6.2 | §3.6, `id_map_of` (old → successors), §4.4's timing rule, §5.5, §5.8's spellings |
+| `removed[]` | `id`, `what` (`test` or `inherited-run`), `proof` (`{"plants": […]}` or `{"covered": "unchanged"}`) | §1.2, rule 17, §2.6.1 | §3.5, §5.5, §5.6 |
+| seam 5: empty `plants` | rule 18.3 allows `"plants": []` for a `changed` entry (a `removed` entry's stay non-empty); the proofs accept it only when no assertion unit is touched, lost or added and the group's non-assertion statements are equal as a multiset (settlement 13) | §1.3 rule 18, §2.6.3 | §5.5.2 (lost subtests; Python's units and statements) |
+| seam 4: touched and added units | for a `changed` or `removed` Go map, `astequal -renames` prints with exit 0 too one line per assertion unit: `astequal: touched <go test id> <file>:<line>` (before side) and `astequal: added <go test id> <file>:<line>` (after side) | §2.6.1 item 5, §2.6.3 | §5.5's plant matching (Python's computed by the ledger) |
+| `race-repeat … deferred` | §2.4.8's line at the first move into a new test package | §2.4.8 | §5.4's deferral check (settlement 14): the next commit is §7.6b's registration |
+| the narrowed `checked` | rule 11, schema 2 only; Go `historyPathspecs`, Python `rename_map.HISTORY` | §1.3 rule 11 | §5.9's `HISTORY`, pinned equal |
+| comment-only commits | Go: `astequal`'s plain mode, which holds per file the ordered list of `//nolint`, `//line`, `//export`, `//go:build` and `// +build` comments equal, keeps `//go:` directives, and keeps an Example's `// Output:` / `// Unordered output:` comment as code (`canon.go`'s `exampleOutputs`) | §2.9 | §5.7; §5.11's skip of the suppression grammar |
+| covered form | the one Go definition | §2.7 | §5.6 |
+| the coordinator's path sets | X1, X2 (§7.6), §7.6b, §7.6c | §7.6–§7.6c | §5.4's row-registration and re-anchor kinds |
+| `vcs.revision` of the proof build | `go version -m <proof-bin>` | §2.1 | §5.12's `--collect` |
+
+**Test ids** (one form everywhere: maps, the sidecar, plant files, the tools' output). Go: `go:<import path>.<Name>` as `go test -list` prints the package (the external test package folded into its directory's import path; the root `go:github.com/vorsar/cep.<Name>`; the second module's packages start `github.com/vorsar/cep/gate/proofs/`). Python: `py:<dotted id>` as `unittest.TestCase.id()` gives it. `testlist.canonical_id` (§4.3) refuses any other form, the repo-directory form `go:internal/runtime.TestX` included.
 
 ## 2. The Go proof — `tools/astequal`'s new modes
 
-*Extends S1.1c-12's note §2 (the `-renames` mode, its object keys, scope rules, token rule, rules J/N/G/R/T, leftover scan, refusal list), which every v2 map still goes through. The code graph (GitNexus, index of the sprint tree, 6 commits behind HEAD, docs-only) rates `compareRenamedSides` (`tools/astequal/renamed.go:325`) **HIGH** upstream: `compareRenamed`, `compareRevisionSides`, `run` and `main` reach it. So the v1 path stays as it is: every new step runs only for a schema-2 map, after v1's steps, and every existing test of the package stays green unchanged.*
+*Extends S1.1c-12's note §2 (the `-renames` mode, its object keys, scope rules, token rule, rules J/N/G/R/T, leftover scan, refusal list). GitNexus (index of this tree): `impact(compareRenamedSides, upstream)` = **HIGH** (`compareRenamed`, `compareRevisionSides`, `run`, `main`); `impact(compareRewritten, upstream)` = **CRITICAL** (also reached from `judgeNets` through `renamedMutantComparer`); `impact(compareRevisionSides, upstream)` = LOW (`runRenames` only). So the design leaves both HIGH and CRITICAL functions untouched and branches one level up, in `compareRevisionSides`: a schema-1 map and a schema-2 rename go through `compareRenamedSides` exactly as today; every other schema-2 kind has its own compare built from v1's parts (§2.3). Every existing test of the package stays green unchanged, except the one fixture §1.4 moves.*
 
 ### 2.1 Command lines
 
 ```
-astequal -renames <map.json> <before-rev> [<after-rev>]     (unchanged; reads v1 and v2 maps)
+astequal -renames <map.json> <before-rev> [<after-rev>]     (reads v1 and v2 maps; a v2 map's kind picks the compare, §2.3)
 astequal -covered <map.json> <before-rev> [<after-rev>]     (new: K2-del's covered-statement form, §2.7)
-astequal <before-rev> [<after-rev>] [<paths>]               (unchanged: the comment-only commit's proof, §2.9)
+astequal <before-rev> [<after-rev>] [<paths>]               (the plain mode: comment-only commits, §2.9)
 ```
 
-`runMode` (`main.go:96`) gains `case "-covered": return runCovered(dir, args[1:], stdout, stderr), true`. Usage for the new mode: `usage: astequal -covered <map.json> <before-rev> [<after-rev>]`, exit 2. The pinned proof build (D15) is S1.1c-12 §2.1's, built from PR 1's tip.
+`runMode` (`tools/astequal/main.go:89`) gains `case "-covered": return runCovered(dir, args[1:], stdout, stderr), true`; its usage line `usage: astequal -covered <map.json> <before-rev> [<after-rev>]`, exit 2. The pinned proof build (D15) is S1.1c-12 §2.1's, built from PR 1's tip; a shard's result names its `vcs.revision` as `go version -m <proof-bin>` prints it (§5.12's `--collect`; no new mode).
 
 ### 2.2 Files (all `package main`, `tools/astequal/`; no new package, no exported name, no ARCHITECTURE §3 line)
 
 | File | Holds |
 |---|---|
-| `rmap.go` (edited) | `renameMap` gains `moves []testMove`, `merges []testMerge`, `removed []removedTest`, `changed []changedTest`; `schema` 1 or 2; `convertMap` fills them; `mapLists` gains the four keys |
-| `rmapcheck.go` (edited) | rules 2, 4, 5, 6, 12 amended; `testObjectRefusal`, `movesRefusal`, `mergesRefusal`, `removedRefusal`, `changedRefusal`, `kindsRefusal` (rules 14–19) |
-| `testobject.go` (new) | `testObject`, `parseTestObject`, `testID`, `parseTestID` |
-| `renamed.go`, `wiring.go` (edited) | `mapDirs` (§1.1); `compareRenamedSides` calls `compareV2` (§2.3) after its v1 steps when `m.schema == 2` |
-| `testfuncs.go` (edited) | `testFunctionRefusal` allows a same-prefix test rename under schema 2 (§2.3) |
-| `runpatterns.go` (new) | the run-pattern rule (§2.3) |
-| `testmoves.go` (new) | K5's resolution, closure map, compare, qualifiers, internal/external (§2.4.1–§2.4.6) |
-| `testmoves_harness.go` (new) | the harness (§2.4.7) |
-| `testmoves_rows.go` (new) | the rows (§2.4.8): reads `gate/registry.json`, `gate/timing.json`, `gate/law.json`, `gate/nets.json` at both sides |
-| `testmoves_paths.go` (new) | the path literals and directory-dependent calls (§2.4.9) |
+| `rmap.go` (edited) | `renameMap` gains `moves []testMove`, `merges []testMerge`, `removed []removedTest`, `changed []changedTest`; `literalEdit` gains `tests []string`; `lawEdit` gains `fromInt, toInt int; isInt bool`; `mapLists` gains the four keys; `topKeysRefusal`, `entrySchema`, `valueTypeRefusal`, `convertMap`, `convertEdits` widened (§1.3 rules 2, 4) |
+| `rmapcheck.go` (edited) | rules 5, 6, 11, 12 amended; `historyPathspecs`; `goMovesRefusal`, `pyMovesRefusal`, `mergesRefusal`, `removedRefusal`, `changedRefusal`, `kindsRefusal`, `literalTestsRefusal` (rules 14–20) |
+| `testobject.go` (new) | `testObject`, `parseTestObject`, `testID`, `parseTestID`, `isPyModule` |
+| `mapdirs.go` (new) | `mapDirs`, `mapDirOf` (§1.1); `renameMapDir`, `renameMapName` deleted, their uses (`isRenameMap`, `loadRenameMap`'s name check) read `mapDirOf` |
+| `kinds.go` (new) | `mapKind`, `(*renameMap).kind`, `compareKindSides`, `exemptions`, `compareUnderExemptions`, `judgeKindOtherFiles`, `accountedPaths` (§2.3) |
+| `renames.go` (edited) | `compareRevisionSides`: the branch of §2.3 (four lines), and the v2 post-steps for a schema-2 rename |
+| `scope.go`, `testfuncs.go` (edited) | `scopeJudgement` gains `schema int`, set by `scopeRefusals` from `m.schema`; `testFunctionRefusal` reads it (§2.3a) |
+| `others.go` (edited) | `renamePairs` adds each Go move's differing directory elements (§2.4.8); nothing else |
+| `lawfiles.go` (edited) | `(*ruleJFile).applyEdit` handles an integer edit (§2.3b); `minWantsPairRefusals` (new) |
+| `runpatterns.go` (new) | the run-pattern rule (§2.3a) |
+| `literaltests.go` (new) | the `literals[].test` check (§2.3a) |
+| `refgraph.go` (new) | `referenceGraph`, the test-file reference graph with methods counted as their receiver type (§2.6) |
+| `harness.go` (new) | `harnessOf`, `packageRelative`, the move harness (§2.4.7) and the removal and body-change harness refusal (§2.6) |
+| `assertions.go` (new) | `assertionStatements`, `assertionText`, the touched and added sets (§2.6.3) |
+| `directivelist.go` (new) | `directiveComments`, `directiveListDiffers` (§2.9) |
+| `testmoves.go` (new) | K5: resolution, closure map κ, pairwise compare, qualifiers, internal/external (§2.4.1–§2.4.6) |
+| `testmoves_rows.go` (new) | the row kinds (§2.4.8) |
+| `testmoves_paths.go` (new) | path literals and directory-dependent calls (§2.4.9) |
 | `merges.go` (new) | the merge kind (§2.5) |
-| `removals.go` (new) | K2-del's declaration side in `-renames`, and `changed` (§2.6) |
-| `covered.go` (new) | `runCovered` and its pure core (§2.7) |
-| `netsrule.go` (edited) | rule N's test fields under schema 2 (§2.8) |
-| `testobject_test.go`, `runpatterns_test.go`, `testmoves_test.go`, `merges_test.go`, `removals_test.go`, `covered_test.go`, `netsreanchor_test.go` (new) | §8's Go cases |
+| `removals.go` (new) | the removal and body-change kinds (§2.6) |
+| `covered.go` (new) | `runCovered`, `coveredVerdict` (§2.7) |
+| `netsrule.go` (edited) | rule N under schema 2: the re-anchor pairs and the every-net-names-a-test check (§2.8) |
+| `main.go` (edited) | `runMode`'s `-covered` case; the plain mode's directive-list check (§2.9) |
+| `testobject_test.go`, `kinds_test.go`, `runpatterns_test.go`, `literaltests_test.go`, `testmoves_test.go`, `harness_test.go`, `merges_test.go`, `removals_test.go`, `assertions_test.go`, `covered_test.go`, `netsreanchor_test.go`, `directivelist_test.go`, `replay_test.go` (new) | §8's Go cases |
 
-### 2.3 Schema 2 in the existing core
-
-**Types** (`testobject.go`, `rmap.go`):
-
-```go
-// testObject is a parsed test object path, [<dir>/]<package>.<Name>[.<Member>] (design note §1.2): dir is "." for the
-// root, pkg the package clause the declaration is in, name the top-level name, member a method's name or "".
-type testObject struct {
-	dir, pkg, name, member string
-}
-
-// parseTestObject splits a test object path at its last '/' and then at the first '.'; ok is false when the path does
-// not have that shape (rule 14 then names the fault).
-func parseTestObject(s string) (o testObject, ok bool)
-
-// String is the path as written: "<dir>/<pkg>.<name>[.<member>]", the dir left out for the root.
-func (o testObject) String() string
-
-// testMove is one moves[] entry; qualifiers maps a package name to its qualifier at the destination, "" for none.
-type testMove struct {
-	from, to   string
-	decls      []testObject
-	qualifiers map[string]string
-	copies     []testCopy
-}
-
-// testCopy is one moves[].copies[] entry.
-type testCopy struct{ from, to testObject }
-
-// testMerge is one merges[] entry.
-type testMerge struct {
-	keep testObject
-	drop []testObject
-}
-
-// removedTest is one removed[] entry: covered is true for {"covered": "unchanged"}, else plants holds the plant files.
-type removedTest struct {
-	id, what string
-	plants   []string
-	covered  bool
-}
-
-// changedTest is one changed[] entry.
-type changedTest struct {
-	id, finding string
-	plants      []string
-}
-
-// testID is a parsed test id: lang "go" or "py"; for go, pkg the import path and name the function's name.
-type testID struct{ lang, pkg, name string }
-
-// parseTestID parses "go:<import path>.<Name>" (split at the last '.') or "py:<dotted id>".
-func parseTestID(s string) (testID, bool)
-```
-
-Python's twins (`rename_map.py`, TP): frozen dataclasses `TestObject`, `TestMove`, `TestCopy`, `TestMerge`, `RemovedTest`, `ChangedTest` with the same fields, `parse_test_object`, `parse_test_id`.
-
-**`compareV2`** (`renamed.go`), called at the end of `compareRenamedSides` when `m.schema == 2` and nothing is refused yet:
+### 2.3 Dispatch: one compare per kind (`kinds.go`, `renames.go`)
 
 ```go
-// compareV2 runs the schema-2 checks the map's one kind needs (design note §1.3 rule 19) over the two type-checked
-// sides: the run patterns for every map; K5 for moves; the merge kind for merges; the removed declarations for
-// removed; the changed tests for changed. It returns differing lines (exit 1) and refusals (exit 2).
-func compareV2(bc, ac *typeCheckedSide, before, after side, m *renameMap) (differ, refused []string)
+// mapKind is a map's one kind (design note §1.3 rule 19). A schema-1 map is kindRename.
+type mapKind int
+
+const (
+	kindRename     mapKind = iota // go, py, files, packages, or literals alone
+	kindMove                      // Go moves
+	kindPyMove                    // Python moves: renamecheck's, refused here
+	kindSplit                     // Python moves with split and the inherited runs they remove: renamecheck's
+	kindMerge                     // merges
+	kindRemoval                   // removed
+	kindBodyChange                // changed
+	kindReanchor                  // edits on gate/nets.json alone
+)
+
+// kind returns the map's kind; the loader's rule 19 has already refused a map of two.
+func (m *renameMap) kind() mapKind
 ```
 
-A move, merge, removal or body-change map renames no object, so v1's "nothing was compared" refusal does not fire (it needs `go` entries); the canonical compare of §2.4 item 4 still runs over every package holding a changed `.go` file, with the kind's own exemptions below, so **any other change in any compared package is a difference**.
+**`compareRevisionSides`** (`renames.go:78`) keeps its loading and, where it now calls `compareRenamedSides(b, a, m, fset)`, branches. The branch sits after `renamesVerdict`'s map load, mode and work-tree checks (`renames.go:47-75`, which hold for every kind) and before any v1 compare, so `judgeOtherFiles` and `unpairedPaths` never see a kind commit: git's diff runs with renames off (`changedPaths`, `typed.go:190-192`, `--no-renames`), so a moved file is a delete plus an add, which `unpairedPaths` (`others.go:189`) refuses with exit 2 — the coordinator's spike ran v1 `-renames` on two real moves and got exactly that:
 
-**K3 under schema 2 (`testfuncs.go`).** `testFunctionRefusal` stays for schema 1. Under schema 2 a test function renamed onto a name with the **same** prefix (`Test` → `Test`, `Benchmark` → `Benchmark`, `Fuzz` → `Fuzz`) is an ordinary rename, proven by v1's compare and scope rules; still refused, with these texts:
+```go
+	if m.schema == 2 && m.kind() != kindRename {
+		v, err := compareKindSides(b, a, m, fset)
+		if err != nil {
+			return verdict{}, renamesErrorAt(err, b, before, revisionName(after))
+		}
+		nameRevisions(v.refused, before, after)
+		return v, nil
+	}
+```
 
-- a rename into or out of the test namespace: `<key>: <old> → <to> makes a test out of a helper or a helper out of a test (go test finds tests by name)`;
+A schema-2 rename continues down today's path unchanged (`compareRenamedSides`, the leftover scan, `afterTreeRefusals`), and then `renameV2Checks` (§2.3a) appends its lines when nothing is refused. A Python kind (`kindPyMove`, `kindSplit`) reaching astequal → **2** `a Python map is renamecheck's`.
+
+**`compareKindSides`** (`kinds.go`) is the pipeline of every non-rename kind:
+
+```go
+// compareKindSides proves a schema-2 map of one kind other than rename: both sides type-checked with one file set, the
+// kind's own steps, the other changed files judged by v1's rules with the kind's added and deleted test files taken
+// out, the directive lists of the changed Go files, and one canonical compare of every directory holding a changed .go
+// file under the kind's exemptions. Refusals print first (exit 2); differing lines are exit 1.
+func compareKindSides(before, after side, m *renameMap, fset *token.FileSet) (verdict, error)
+```
+
+Steps, in order:
+
+1. `before.fileSet, after.fileSet = fset, fset`; every changed `.go` path ends `_test.go` → else **2** `<kind>: <path> is not a test file; a <kind> changes test files only` (a re-anchor: no `.go` path at all → else **2** `re-anchor: <path> is not gate/nets.json or its map`).
+2. `bc, err := checkSide(before, fset)`; `ac, err := checkSide(after, fset)` (`renamed.go:94`; a type error is the error, as today).
+3. A `literals` entry on a `.go` file → **2** `literals[<i>]: a Go literal changes only in a rename or string-only commit` (the kind pipeline applies no Go literal; `literals` on a data file, such as `gate/timing.json`, is rule T's in step 4). Then the kind's steps: `compareTestMoves` (§2.4), `compareMerges` (§2.5), `compareRemovals` / `compareChanged` (§2.6), `compareReanchor` (§2.8). Each returns `(ex exemptions, printed, differ, refused []string)`.
+4. `others := judgeKindOtherFiles(before, after, m, ex.accounted)` — the v1 judgement of every other changed path (rules T, J, N, the Python-owned and golden refusals), unchanged:
+
+```go
+// judgeKindOtherFiles is judgeOtherFiles with the added and deleted _test.go files the kind accounts for taken out of
+// both sides' changed lists, so unpairedPaths refuses only a path the map does not explain; every other path is judged
+// by v1's rule for it.
+func judgeKindOtherFiles(before, after side, m *renameMap, accounted map[string]bool) otherFilesJudgement {
+	drop := func(p string) bool { return accounted[p] }
+	before.changed = slices.DeleteFunc(slices.Clone(before.changed), drop)
+	after.changed = slices.DeleteFunc(slices.Clone(after.changed), drop)
+	return judgeOtherFiles(before, after, m)
+}
+```
+
+   A changed path whose v1 kind is rule G (`api/exports.golden`) or rule R (a regenerated golden) → **2** `<kind>: <path> is regenerated only in a rename commit`.
+5. `directiveListDiffers` over every changed `.go` file present at both sides (§2.9).
+6. `compareUnderExemptions(bc, ac, before, after, ex)`:
+
+```go
+// exemptions are what a kind's own steps have proven, so the whole compare skips them: declarations (canonical keys)
+// that may be absent after, added after, or differ; the added or deleted _test.go files every declaration of which is
+// accounted for; the symbolic-key rewrite of the before side (the move's κ, a merge's drop → keep); and whether go
+// test's run order is judged.
+type exemptions struct {
+	absentAfter, addedAfter, mayDiffer map[string]bool // canonical declaration keys, "<ctx>: <decl key>"
+	accounted                          map[string]bool // repo paths
+	beforeKey                          func(string) string
+	orderSkip                          map[string]bool // test function keys left out of both run orders
+}
+
+// compareUnderExemptions is compareRewritten's compare for a schema-2 kind: the directories holding a changed .go file,
+// both sides rewritten to symbolic keys (the before side's then passed through ex.beforeKey), the canonical forms with
+// the exempt declarations taken out, non-blank imports not compared (each side's type check already holds every import
+// used), and compareCanon on the rest; a differing run order of the tests left after ex.orderSkip is a refusal when
+// nothing else differs.
+func compareUnderExemptions(bc, ac *typeCheckedSide, before, after side, ex exemptions) (differ, refused []string)
+```
+
+It calls `comparedPackageDirs(bc, changed, nil)` (`compare.go:62`; no targets, so only the directories holding a changed `.go` file), `rewriteToSymbolicKeys` (`compare.go:96`) with `newSymbolicKeyer(c, map[string]string{})` at both sides, then `remapKeys(b, ex.beforeKey)` (new, `kinds.go`: sets each rewritten identifier's `Name` to `ex.beforeKey(Name)`; `nil` is identity), `canonicalForm` (`compare.go:166`), deletes the exempt keys, deletes every `<ctx>: import …` key whose texts hold no blank or dot import, deletes a directory's head key when every context the head names at the side lacking it is a context whose files are all `accounted`, and runs `compareCanon` (`main.go:251`). The order check is `kindOrderRefusals(b, a, dirs, ex.orderSkip)` (new, `kinds.go`): `orderRefusals`' compare (`order.go:28`) over `(*rewrittenSide).packageOrders` (`order.go:50`, reused) with the skipped keys removed from both sides' lists, message `package <p>: <kind> order differs` as v1's. A differing key prints `<key> differs` and `renamedIdentifierLines` as v1 does. **Nothing of `compareRewritten`, `compareRenamedSides`, `judgeOtherFiles` or `unpairedPaths` changes.**
+
+The exemptions per kind (each kind's section gives the rules that fill them):
+
+| Kind | `absentAfter` | `addedAfter` | `mayDiffer` | `accounted` (added/deleted `_test.go`) | `beforeKey` | `orderSkip` |
+|---|---|---|---|---|---|---|
+| move | each moved declaration at its `from` key | each moved declaration at its `to` key; each copy's `to` when absent before | none (moved and copied declarations are compared pairwise, §2.4.6) | a deleted file every declaration of which is in `decls`; an added file every declaration of which is a moved declaration's after place or a copy's `to` | κ (§2.4.4) | the moved test functions (their after keys), so the tests left in `from` and those already in `to` keep their order |
+| merge | each `drop` | none | none | a deleted file every declaration of which is a `drop` | each drop's key → keep's | none |
+| removal | each removed test and each declaration accepted under §2.6.1 item 3 | none | none | a deleted file every declaration of which is absent under this row | identity | the removed tests |
+| body change | each listed id absent after; each helper accepted under §2.6.2 item 3 | each listed id absent before; each accepted helper added | each listed test; each accepted helper | an added or deleted file every declaration of which is listed or accepted | identity | the listed tests |
+| re-anchor | — | — | — | — | — | — (no `.go` file changes) |
+
+**Who uses what** (one line each, for the reviewers): `checkSide`, `rewriteToSymbolicKeys`, `canonicalForm`, `compareCanon`, `orderRefusals`, `renamedIdentifierLines`, `judgeOtherFiles` are reused unchanged; `scopeRefusals`/`testFunctionRefusal` gain the schema (§2.3a); `renamePairs` reads the Go moves (§2.4.8); `(*ruleJFile).applyEdit` handles an integer (§2.3b); `nameRevisions` names the revisions in every kind's refusals.
+
+### 2.3a Schema 2 in the rename kind (`testfuncs.go`, `runpatterns.go`, `literaltests.go`)
+
+**`renameV2Checks`** runs after `compareRenamedSides` (and its leftover scan) for a schema-2 rename when nothing is refused. It type-checks both loaded sides afresh (`checkSide` on `movedSide(b, m)` and on `a`; two more type checks, seconds each), because `compareRenamedSides` has already applied the literals to its before trees and keeps no after check, and leaving it byte-for-byte unchanged is worth the cost:
+
+```go
+// renameV2Checks are the schema-2 checks of a rename map: the run patterns, the literals' test keys and the directive
+// lists of the changed Go files; it returns printed lines (exit 0 too), differing lines and refusals.
+func renameV2Checks(bc, ac *typeCheckedSide, before, after side, m *renameMap) (printed, differ, refused []string)
+```
+
+**K3 (`testfuncs.go`).** `scopeJudgement` gains `schema int`, which `scopeRefusals` sets from `m.schema`. `testFunctionRefusal` keeps S1.1c-12's refusal when `schema == 1`. Under schema 2 a test function renamed onto a name of the **same** prefix (`Test` → `Test`, `Benchmark` → `Benchmark`, `Fuzz` → `Fuzz`) is an ordinary rename, proven by v1's compare and scope rules; still refused (exit 2):
+
+- into or out of the test namespace: `<key>: <old> → <to> makes a test out of a helper or a helper out of a test (go test finds tests by name)`;
 - a prefix change: `<key>: <old> → <to> changes what kind of test it is`;
 - `TestMain`, and any `Example…` function (go vet ties its name to an identifier): `<key>: <old> is not renamed (TestMain and examples keep their names)`.
 
-A renamed `Fuzz` function's seed directory is D12's check (half B §6), and a renamed test named by a net, a registry `-run`, a timing entry or a law `go_test` is the coordinator's coupled row (§1.3 rule 19's `edits`, or §2.8's re-anchor).
+A renamed `Fuzz` function's seed directory is §6.3's check; a renamed test named by a net, a registry `-run`, a timing entry or a law `go_test` is the coordinator's coupled row (`literals`/`edits` in the same map, or §2.8's re-anchor).
 
-**K3s.** A `literals` entry in a `_test.go` file is located as v1 does (§2.8 of S1.1c-12); the proof prints, with exit 0 too, `subtest <go test id> <decoded from> -> <decoded to>` naming the enclosing top-level declaration's test id (`go:<import path>.<Func>`, the function the literal lies in, whatever its kind). `testlist.py --map` (half B §4) reads the (test, subtest) multisets; this line is for the reviewers and the table.
+**`literals[].test` (`literaltests.go`; DA-4, DA-18, DQ-9).** For each `literals` entry located in a `_test.go` file (located as v1 does, `locateGoLiterals`, `compare.go:227`), let D be the top-level declaration that holds it at the before side:
 
-**The run-pattern rule** (`runpatterns.go`; a test that re-runs itself by name). `internal/runtime/breakit_test.go:89` starts its own test binary with `"-test.run=^TestBkEmitOnUnknownStreamCrashesProcess$"`; a rename that misses the literal makes the child select no test, exit 0, and the parent (which checks only that the child survived) pass while testing nothing. It is the only such literal in the Go tests today (`git grep '"-test\.run='`: one hit). The rule, over every module unit at the before side:
+- D is a test function T (`isTestFunctionName`, not `TestMain`): the expected set is `{T's id}`.
+- Otherwise (a helper, a method, a package-level table `var`): the expected set is every test function of D's directory (both test packages: one binary) from which D is reachable in the before side's reference graph (§2.6's `referenceGraph`: a use of any object of a declaration is an edge; a method is reached through any use of its receiver type).
 
-1. A **run pattern** is a constant string argument (`types.Info.Types[e].Value` a string constant, so a `+` chain of constants counts and a value built from `t.Name()` does not) of any call, or element of any composite literal, that is either `-test.run=<re>` or `-run=<re>` (the regexp after `=`), or the element right after a constant `"-test.run"` or `"-run"` in the same argument list or literal (the regexp itself).
-2. Split `<re>` as `go test` does (`testing`'s `splitRegexp`: on `/` outside brackets and parentheses); compile the first element with `regexp.Compile` (an error → the pattern is skipped and printed `run pattern at <file:line> does not compile; not judged`).
-3. For each test function the map renames (a `go` entry) or moves to another directory (a `moves` entry with `from` ≠ `to`; a move between one directory's two test packages keeps the binary and is not judged here): when the first element matches the **old** name, the literal holding the pattern must be the `from` of a `literals` entry → else **exit 2**: `go[<k>]: the run pattern "<value>" at <file:line> selects <old>; list its rename in literals` (for a move: `moves[<i>]: decls[<j>]: …`).
-4. When it is listed: let S_B be the set of test functions of the literal's directory (both test packages: one binary) whose names the first element matches at the before side, each renamed under the map; S_A the same at the after side with the after literal. S_B ≠ S_A → **exit 1**: `run pattern at <file:line>: selects <S_A>, before <S_B under the map>`.
+Printed for every such entry, with exit 0 too: `subtest <decoded from> -> <decoded to> run by <id>[, <id>…]`. With a `test` key, the key's ids (an array) must equal the expected set → else **2** `literals[<i>]: test names <given>; the literal at <file:line> is run by <expected>`. An empty expected set with a `test` key → **2** `literals[<i>]: no test reaches the literal at <file:line>; drop its test key`. Without a `test` key nothing is judged here (testlist's id map and multiset, §4.3–§4.4, read only entries with one).
 
-The leftover scan (S1.1c-12 §2.10) already searches a renamed object's declaring package's string tokens for its bare spelling; this rule does not depend on that scope and names the fault.
+**The run-pattern rule** (`runpatterns.go`; a test that re-runs itself by name). `internal/runtime/breakit_test.go:89` starts its own test binary with `"-test.run=^TestBkEmitOnUnknownStreamCrashesProcess$"`; a rename that misses the literal makes the child select no test, exit 0, and the parent pass while testing nothing. It is the only such literal in the Go tests (`git grep '"-test\.run\|"-run' -- '*_test.go'`: one hit; `tools/astequal/renames.go:360` is production code). The rule runs in every kind that renames or moves a test (rename: `go` entries; move: `moves` with `from` ≠ `to`), over every module unit at the before side:
 
-**The test itself** (lane G2, one commit **before** G2's rename of the test, its own commit with its own plant; a body change, not a K2-del: nothing is removed). In `internal/runtime/breakit_test.go`, `TestBkEmitOnUnknownStreamCrashesProcess` (G2 renames it after this commit):
+1. A **run pattern** is a constant string (`types.Info.Types[e].Value` a string constant, so a `+` chain of constants counts and `t.Name()` does not) that is an argument of any call or an element of any composite literal and is `-test.run=<re>` or `-run=<re>`, or the element right after a constant `"-test.run"` or `"-run"` in the same argument list or literal.
+2. Split `<re>` as `go test` does (on `/` outside brackets and parentheses); compile the first element with `regexp.Compile`; an error → printed `run pattern at <file:line> does not compile; not judged`.
+3. For each renamed or moved test function: when the first element matches the **old** name, the literal must be the `from` of a `literals` entry → else **2** `go[<k>]: the run pattern "<value>" at <file:line> selects <old>; list its rename in literals` (a move: `moves[<i>]: decls[<j>]: …`).
+4. When it is listed: S_B, the test functions of the literal's directory (one binary) the first element matches at the before side, each named as the map renames it; S_A the same at the after side with the after literal. S_B ≠ S_A → **1** `run pattern at <file:line>: selects <S_A>, before <S_B>`.
 
-1. the child's arguments become `"-test.run=^" + regexp.QuoteMeta(t.Name()) + "$", "-test.count=1", "-test.v"` — no literal is left to go stale, so the later rename carries none;
-2. after `CombinedOutput`, whatever `err` is, the parent requires the child to have run this test: `if !childRanTest(out, t.Name()) { t.Fatalf("the child ran no test named %s, so the scenario did not run:\n%s", t.Name(), out) }`, before the existing `err` check;
+**The test itself** (lane G2, a body-change commit **before** G2's rename of it). In `internal/runtime/breakit_test.go`, `TestBkEmitOnUnknownStreamCrashesProcess`:
+
+1. the child's arguments become `"-test.run=^" + regexp.QuoteMeta(t.Name()) + "$", "-test.count=1", "-test.v"`, so no literal is left to go stale and the later rename carries none;
+2. after `CombinedOutput`, whatever `err` is, the parent requires the child to have run this test, before the existing `err` check: `if !childRanTest(out, t.Name()) { t.Fatalf("the child ran no test named %s, so the scenario did not run:\n%s", t.Name(), out) }`;
 3. `childRanTest` goes into `internal/runtime/helpers_test.go` (G2's file):
 
 ```go
@@ -372,142 +570,193 @@ func childRanTest(out []byte, name string) bool
 
 (split `out` on `\n`; true when a line equals `"=== RUN   " + name`).
 
-The commit is a `changed` map (`G2-<n>.json`: `changed` `[{"id": "go:github.com/vorsar/cep/internal/runtime.TestBkEmitOnUnknownStreamCrashesProcess", "finding": "<the table's id for it>", "proof": {"plants": [<one plant file>]}}]`). The plant (§5's form) replaces the child's pattern with `"-test.run=^TestNoSuchTest$"`: against the test before the commit it is **not** red (the gap, recorded), so decision 4's "red before" cannot hold for this assertion — the assertion is new, not changed. The plant proof for a **new** assertion is therefore: red against the test after, and the test after green without it; §5 records this as an added assertion (open point A7). The same commit adds §8 J1's unit test of `childRanTest`, a new test id, so it is a second `changed` entry with its own plant (`childRanTest` returning true for any output: J1 red).
+The commit's map is `G2-<n>.json` with two `changed` entries: `go:github.com/vorsar/cep/internal/runtime.TestBkEmitOnUnknownStreamCrashesProcess` (its `t.Fatalf` on `childRanTest` is an **added** assertion, §2.6.3) and `go:github.com/vorsar/cep/internal/runtime.TestChildRanTestSeesOnlyTheNamedTestsRunLine` (§8 J1, a new test; every assertion added). Each has one plant file marked `added` ([the design note's answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-note)): J2's plant replaces the child's pattern with `"-test.run=^TestNoSuchTest$"` (red against the changed test, not caught at the parent, where the assertion is absent); J1's replaces `childRanTest`'s body with `return true` (red against J1). Both plant files edit test files, which §5.5.3 allows only for an `added` plant whose assertion is in that file.
 
-**Comment-only edits stay outside every compare.** The canonical form drops every comment except `//go:` directives (`canon.go:251`, `stripComments`; S1.1c-12 §2.7), so a comment edit inside a rename, move, merge, removal or body-change commit is never a difference, and is read by the reviewers, not proven. The history ids in test comments (about 845 lines, all 169 G7 findings in tests, answer 6) go in **comment-only commits** proven by §2.9. A `//go:` directive is not a comment here: a changed directive differs.
+**Comment-only edits stay outside every compare, with three exceptions.** The canonical form drops comments (`canon.go:251`, `stripComments`) except: `//go:` directives (`canon.go:223`, `fileDirectives`); an Example function's `// Output:` / `// Unordered output:` comment, which `exampleOutputs` (`order.go:154`) prints with the declaration in every mode, since both the plain mode and `canonicalForm` go through `sideState.parsed` (`canon.go:165`; pinned today for the rename mode by `TestRenamedExampleOutputChangedUnequal`, `order_test.go:154`, and by §8 H4–H5 for the plain mode and the kinds); and, new, the ordered per-file lists of `//nolint`, `//line`, `//export` and build-constraint comments (§2.9). Every other comment edit in any proven commit is read by the reviewers.
 
-### 2.4 K5 — a test moved across packages (`testmoves*.go`)
+### 2.3b Integer edits (`rmap.go`, `lawfiles.go`)
+
+`lawEdit` gains `isInt bool; fromInt, toInt int` (`convertEdits` fills them from a JSON integer). `(*ruleJFile).applyEdit` (`lawfiles.go:119`), for an integer edit: the value at the pointer (`resolveLawPointer`, `:179`) is a JSON number equal to `fromInt` → set to `toInt`; else **2** `edits[<i>]: <file> <pointer> holds <value>, not <fromInt>`. No token rule applies (there is no text). Then, over all integer edits of the map, `minWantsPairRefusals(beforeRegistry, beforeLaw []byte, edits []lawEdit) []string`: each edit on a registry row's `min_wants` must pair with one edit on the `min_wants` of the law instrument whose `row` is that row's `id`, with equal `from` and `to`, and the reverse → else **2** `edits[<i>]: min_wants of row <id> moves <from> → <to> in gate/registry.json and not in gate/law.json` (or the reverse wording). Whether the new floor is exact is T2's (`test_rows_py.py:133`, `inexact_floors`), at the same commit.
+
+### 2.4 K5 — a test moved across packages (`testmoves*.go`, `harness.go`)
 
 ```go
-// compareTestMoves is K5 for every moves entry: the declarations resolved at both sides, the closure map, the moved and
-// copied declarations compared under it, the qualifiers, the harness, the rows and the path literals. differ lines are
-// exit 1, refused lines exit 2.
-func compareTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (differ, refused []string)
+// compareTestMoves is K5 for every Go moves entry: the declarations resolved at both sides, the closure map κ, the moved
+// and copied declarations compared pairwise under it, the qualifiers, the harness, the row kinds and the path literals.
+func compareTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (ex exemptions, printed, differ, refused []string)
 ```
 
 The steps run in this order for each move `i`; a refusal in a step stops that move's later steps (its lines still print).
 
-**2.4.1 Test files only.** Every changed `.go` path ends `_test.go` → else **2**: `moves: <path> is not a test file; a move changes test files only`. (A `doc.go` or `TestMain` a destination needs lands in an earlier commit: §7.6 for the scenario package.)
+**2.4.1 Test files only.** §2.3 step 1. (A `doc.go` or `TestMain` a destination needs lands in an earlier commit: §7 for the scenario package.)
 
 **2.4.2 Resolve at the before side.** Each `decls[j]` and `copies[j].from` names, in a unit compiling directory `from` whose package name is its `pkg`, a top-level object declared in a `_test.go` file:
 
 - none → **2** `moves[<i>]: decls[<j>]: <from> has no object <path>` (`copies[<j>]: from …` likewise);
 - declared in a non-test file → **2** `moves[<i>]: decls[<j>]: <path> is declared in <file>, not a test file`;
 - a type listed without one of its methods (`types.NewMethodSet` of `T` and `*T`, methods declared in the package) → **2** `moves[<i>]: decls[<j>]: <T> moves without its method <M>` (copies likewise);
-- a `var`/`const` spec declaring several names (`var a, b = f()`) with only some listed → **2** `moves[<i>]: decls[<j>]: <name> shares its declaration with <other>; move both`;
-- a `go` entry of the same map naming the object cannot occur (rule 19).
+- a `var`/`const` spec declaring several names with only some listed → **2** `moves[<i>]: decls[<j>]: <name> shares its declaration with <other>; move both`.
 
-**2.4.3 Resolve at the after side.** Each moved declaration's after place is the package of directory `to` that declares a top-level object of its name (and member):
+**2.4.3 Resolve at the after side.** Each moved declaration's after place is the package of `to` that declares a top-level object of its name (and member):
 
 - in no package of `to` → **1** `moves[<i>]: <path> is not declared in <to> after the move`;
-- in both packages of `to` (internal and external test package each declare it) → **2** `moves[<i>]: decls[<j>]: <name> is declared in both <p> and <p>_test of <to>`;
-- still declared at its before place (same directory and package) → **1** `moves[<i>]: <path> is still declared at <from> after the move (a duplicate of the test or helper)` (§6 moves 4);
-- each `copies[j].to` declared at the after side, in a `_test.go` file of `to` → else **1** `moves[<i>]: copies[<j>]: <to> is not declared after the move`;
-- each `copies[j].from` still declared at the after side, and still used there by a declaration of `from` that is not moved → else **2** `moves[<i>]: copies[<j>]: <from> has no use left in <from>; move it (decls) instead of copying it`.
+- in both packages of `to` → **2** `moves[<i>]: decls[<j>]: <name> is declared in both <p> and <p>_test of <to>`;
+- still declared at its before place → **1** `moves[<i>]: <path> is still declared at <from> after the move (a duplicate of the test or helper)`;
+- each `copies[j].to` declared after, in a `_test.go` file of `to` → else **1** `moves[<i>]: copies[<j>]: <to> is not declared after the move`;
+- each `copies[j].from` still declared after and still used there by an unmoved declaration of `from` → else **2** `moves[<i>]: copies[<j>]: <from> has no use left in <from>; move it (decls) instead of copying it`.
 
-**2.4.4 The closure map κ.** Before-side symbolic keys (S1.1c-12 §2.4) map to after-side keys:
+**2.4.4 The closure map κ** (`ex.beforeKey`). Before-side symbolic keys (S1.1c-12 §2.4) map to after-side keys:
 
-- a moved declaration's key, and every key nested under it (`<pkg path>.<Decl>#…`, its fields and methods), takes its after place's package path (the before package path replaced by the after one; the rest of the key unchanged);
+- a moved declaration's key, and every key nested under it (`<pkg path>.<Decl>#…`, fields, methods), takes its after place's package path;
 - each copy: `from`'s key and the keys under it → `to`'s;
-- every production object of a module package (declared in a non-`_test.go` file) and every object outside the module: itself;
-- any other **test** object (declared in a `_test.go` file of any unit) that a moved or copied declaration refers to at the before side → **2** `moves[<i>]: decls[<j>]: <path> uses <key> (<file:line>), a test declaration of <dir> that is neither moved nor copied`. This takes in a test-only exported helper of another package's test file, such as `parser.FragmentValidatorCases` (`internal/parser/fragment_test.go:1057`), which a test moved to another package cannot reach.
+- every production object of a module package and every object outside the module: itself;
+- any other **test** object (declared in a `_test.go` file of any unit) that a moved or copied declaration refers to at the before side → **2** `moves[<i>]: decls[<j>]: <path> uses <key> (<file:line>), a test declaration of <dir> that is neither moved nor copied` (this takes in a test-only exported helper of another package's test file, such as `parser.FragmentValidatorCases`, `internal/parser/fragment_test.go:1057`).
 
-**2.4.5 Internal ↔ external, and what the destination can reach** (D5 (5)). For each object a moved or copied declaration refers to:
+**2.4.5 Internal ↔ external, and what the destination can reach.** For each object a moved or copied declaration refers to:
 
-- an **unexported** production object of a package the destination is not (a move out of `package p` into `p_test` or another package) → **2** `moves[<i>]: decls[<j>]: <path> uses the unexported <key> (<file:line>), which <to package> cannot reach` (§6 moves 9);
-- a moved declaration's name already declared at the before side in the destination package by a declaration that is not moved → **2** `moves[<i>]: decls[<j>]: "<name>" is already declared at <file:line> in <to package>`;
-- moving into `package p` brings the moved code into p's package scope: any identifier whose binding changes there (a local that now shadows, a name now resolving to p's object) prints a different key and differs at 2.4.6 (exit 1).
+- an **unexported** production object of a package the destination is not → **2** `moves[<i>]: decls[<j>]: <path> uses the unexported <key> (<file:line>), which <to package> cannot reach`;
+- a moved declaration's name already declared at the before side in the destination package by an unmoved declaration → **2** `moves[<i>]: decls[<j>]: "<name>" is already declared at <file:line> in <to package>`;
+- moving into `package p` brings the moved code into p's scope: an identifier whose binding changes prints a different key and differs at 2.4.6.
 
-**2.4.6 Compare.** Each moved and copied declaration is printed at both sides by astequal's canonical form (`compare.go`'s `rewriteToSymbolicKeys` and `nodeText`), with three normalisations, then compared as text, one pair per declaration (not by astequal's file-context key, which holds the directory):
+**2.4.6 Compare, pairwise.** Each moved and copied declaration is printed at both sides by the canonical form, after `remapKeys` with κ at the before side, with two normalisations, and compared as text, one pair per declaration (its canonical key holds the directory, so the whole compare of §2.3 step 6 exempts it):
 
-1. every identifier prints its key, the before side's through κ;
-2. **qualifiers**: a selector `x.Sel` whose `x` resolves to a `*types.PkgName` prints as `Sel`'s key alone, so `cep.New` in `package cep_test` and `New` in `package cep` print one key;
-3. **path literals** print as `path:<repo path>` (§2.4.9).
+1. **qualifiers**: a selector `x.Sel` whose `x` resolves to a `*types.PkgName` (`Info.Uses`, by the identifier's pointer, which the key rewrite keeps) prints as `Sel` alone, so `cep.New` in `package cep_test` and `New` in `package cep` print one key;
+2. **path literals** print as `path:<repo path>` (§2.4.9).
 
-Unequal → **1**: `astequal: <after path> differs from <before path> moved`, then S1.1c-12's identifier lines (`<file:line:col>: <spelling> resolves to <after key>, before <before key through κ>`) and, for a statement, the first differing line of the two texts. §6 moves 2 (one statement changed) and 3 (a helper copy with a `t.Fatalf` dropped: the copy's pair differs) land here.
+Unequal → **1** `astequal: <after path> differs from <before path> moved`, then S1.1c-12's identifier lines and the first differing line of the two texts.
 
-**Qualifier check** (after the compare, so the normalisation cannot hide an unlisted change): for each moved or copied declaration and each package P it refers to, the qualifier written at each side (`""` for an unqualified use, else the `PkgName`'s spelling). A package whose qualifier set differs between the sides must be listed in `qualifiers` under P's **name** (`types.Package.Name()`) with the after side's qualifier → else **2** `moves[<i>]: qualifiers: <name> is written <before q or "unqualified"> before and <after q or "unqualified"> after; list it`. A listed name no package's change matches → **2** `moves[<i>]: qualifiers: "<name>" changes no qualifier`. A listed name two referenced packages share → **2** `moves[<i>]: qualifiers: "<name>" names <n> packages`.
+**Qualifier check** (before the normalisation, so it cannot hide an unlisted change): for each moved or copied declaration and each package P it refers to, the qualifier written at each side (`""` unqualified, else the `PkgName`'s spelling). A package whose qualifier set differs must be listed in `qualifiers` under P's name with the after qualifier → else **2** `moves[<i>]: qualifiers: <name> is written <before q or "unqualified"> before and <after q or "unqualified"> after; list it`. A listed name no change matches → **2** `moves[<i>]: qualifiers: "<name>" changes no qualifier`; a listed name two referenced packages share → **2** `moves[<i>]: qualifiers: "<name>" names <n> packages`.
 
-**2.4.7 The harness** (`testmoves_harness.go`). `go test` builds one binary per directory from the package's files, its internal test files and its external test package, and runs every test in it under that binary's `TestMain`. For a directory `d` at a side, H(d) is:
+**2.4.7 The harness** (`harness.go`). `go test` builds one binary per directory from the package's files, its internal test files and its external test package, and runs every test under that binary's `TestMain`. For a directory `d` at a side, **H(d)** is computed over `d`'s `_test.go` files, every text printed with **package-relative keys** (`packageRelative(text, pkgPath)`: each occurrence of the declaring unit's package path at the start of a symbolic key, `<pkg path>.` and `<pkg path>_test.`, replaced by `§.`, so `goleak.VerifyTestMain(m)` prints `…§.TestMain#m@1` in the root and in the scenario package alike):
 
-- `testmain`: the canonical text of the `TestMain` declared in any of `d`'s `_test.go` files, keys printed, or `absent`;
-- `init`: the multiset of canonical texts of `init` functions in `d`'s `_test.go` files;
-- `blank vars`: the multiset of canonical texts of package-level `var _ = …` specs in `d`'s `_test.go` files (an initializer run for its effect);
-- `flags`: the sorted names of every `flag.Bool`, `flag.String`, `flag.Int`, `flag.Duration`, `flag.Var`, `flag.*Var` call at package level in `d`'s `_test.go` files, as `name=<default text>`;
+- `testmain`: the canonical text of `TestMain`, or `absent`;
+- `init`: the multiset of canonical texts of `init` functions;
+- `blank vars`: the multiset of canonical texts of package-level `var _ = …` specs;
+- `flags`: for each package-level var whose initialiser is a call to `flag.Bool`, `flag.String`, `flag.Int`, `flag.Int64`, `flag.Uint`, `flag.Float64`, `flag.Duration`, `flag.Func`, `flag.Var` or a `flag.*Var` form, or a package-level `flag.*Var(&x, …)` statement in an `init`: the var's object and the call's canonical text (flag name, default, usage).
 
-and, per moved declaration, `build`: its file's `//go:build` line (or `none`) and the GOOS/GOARCH suffixes of its file name (astequal's `fileContext`, `canon.go:88`).
+And per moved declaration, `build`: its file's `//go:build` line (or `none`) and the GOOS/GOARCH suffixes of its file name (`fileContext`, `canon.go:88`).
 
-Checks, each a **1** with one line per difference:
+Checks, each a **1** with one line per difference unless it says 2:
 
-1. H(`from`, before) without the moved declarations' own `flags` = H(`to`, after) without them, **except** the one allowance below → else `harness <from> -> <to>: <part>: before <text>; after <text>` (§6 moves 5: a destination with no goleak `TestMain` → `harness . -> internal/x: testmain: before goleak.VerifyTestMain(m); after absent`).
-2. H(`to`, before) = H(`to`, after) and H(`from`, before) = H(`from`, after) except the moved declarations: a move commit changes no harness → else `harness <dir>: <part> changed in a move commit`.
-3. each moved declaration's `build` equal at both sides → else `harness <path>: build: before <x>; after <y>`.
+1. **testmain, init, blank vars, equal or stricter.** H(`from`, before) and H(`to`, after) have equal `testmain`, `init` and `blank vars`, with one allowance → else `harness <from> -> <to>: <part>: before <text>; after <text>` (the plan check's §6 moves 5: `harness . -> internal/x: testmain: before goleak.VerifyTestMain(m); after absent`). **The allowance** (stricter): `from`'s `testmain` is `absent` and `to`'s is exactly one statement `goleak.VerifyTestMain(m)` (callee `go.uber.org/goleak.VerifyTestMain`, one argument, the parameter, no options) → printed with exit 0 `harness <from> -> <to>: adds goleak's VerifyTestMain (stricter)`. A move between one directory's two test packages (`from` = `to`) has one binary: this check is equal by construction.
+2. **flags, only those the moved code reads.** For each flag var a moved or copied declaration refers to (directly, or through a declaration κ maps; by object): the var itself must be moved or copied (κ already refuses otherwise), and its flag call's canonical text after equals before → else `harness <from> -> <to>: flag <name>: before <text>; after <text>`. A flag of `from` that no moved or copied code reads is not compared (playback's `-baseline-write`, `internal/playback/baseline_test.go:52`, and `-update`, `s3_2b_2_corpus_test.go:283`, stay out of every playback → runtime move). A destination that already registers a flag of the same name → **2** `harness <to>: flag <name> is registered twice after the move` (the binary would panic at start).
+3. **A move commit changes no harness.** H(`to`, before) = H(`to`, after) and H(`from`, before) = H(`from`, after), each without the moved and copied declarations' own parts → else `harness <dir>: <part> changed in a move commit`.
+4. each moved declaration's `build` equal at both sides → else `harness <path>: build: before <x>; after <y>`.
 
-**The allowance** (a stricter harness): when `from`'s binary has no `TestMain` and `to`'s is exactly one statement `goleak.VerifyTestMain(m)` (the callee `go.uber.org/goleak.VerifyTestMain`, one argument, the parameter, no options), the `testmain` part is not a difference; printed with exit 0: `harness <from> -> <to>: adds goleak's VerifyTestMain (stricter)`. goleak only adds a failure, so nothing the test checked is lost. (A move from `conformance`, which gets the same `TestMain` in §7.6, needs it only for commits before that.)
+A production file's `init` is not part of H: a package's `init` runs in every binary that imports it, and the moved code's references to production objects are judged by κ and 2.4.5.
 
-**2.4.8 The rows** (`testmoves_rows.go`). For a moved test function N (a `decls` path whose name `isTestFunctionName`, `TestMain` excluded) in directory `d` at a side, R(side, d, N) is the sorted list of:
+**2.4.8 The row kinds** (`testmoves_rows.go`; DA-2, DQ-1, DQ-15, and the coordinator's spike on two real moves). For a moved test function N (a `decls` path whose name `isTestFunctionName`, `TestMain` excluded) in directory `d` at a side, **R(side, d, N)** is the sorted list of the items below, read from `gate/registry.json`, `gate/timing.json`, `gate/law.json` and `gate/nets.json` at that side (each read as rule J reads it, duplicate keys refused). **Only rows that run the test or act on its file are compared**: a row whose scope merely matches the package but which never runs N (`apidiff`, `apipartition`, `baseline`, `determinism`, `determinism-macos`, `tripwire` for a test their `-run` does not select) is not an item. A `go` package argument is matched by **expanding it with `go list <arg>` at that side** (in the side's tree, with the pinned toolchain, as the adapter's other `go list` calls run; `./...` and `./x/...` expand to the packages the go command runs, so `testdata/`, `_x/` and the nested `gate/proofs` module are out), and `d` matches when its import path is among them. Each item carries the row's `tiers`.
 
-- `row <id>` for each `gate/registry.json` row whose command runs `gate/runner/rows/race.py`, `unit.py` or `gotest.py`, whose package arguments (after the wrapper, not starting `-`, the value after `-run` excepted) match `d` (`./...` every directory; `./x/...` `x` and below; `./x` exactly; `.` the root) and whose `-run` value, when present, has a first element (split as §2.3 item 2) matching N — the race, the `--repeat` stress, the unit and the single-test rows alike;
-- `timing count=<c> timeout_s=<t>` for each `gate/timing.json` `go` entry with `pkg` = `d` (`.` for the root) and `test` = N;
-- `law <instrument id>` for each `gate/law.json` instrument whose `go_test` is `<d>.<N>`;
-- `net <id>` for each `gate/nets.json` net with `pkg` = `d` and `test` = N.
+| Item | When | Compared |
+|---|---|---|
+| `race tiers=<t>` | a `race.py` row with no `--repeat` whose packages hold `d` | present before ⇒ present after, its tiers ⊇ before's |
+| `race-repeat count=<n> tiers=<t>` | a `race.py` row with `--repeat=<n>` whose packages hold `d` | present before ⇒ present after with `count` ≥ before's (the largest when several rows hold `d`) and tiers ⊇ before's |
+| `unit tiers=<t>` | a `unit.py` row whose packages hold `d` | present before ⇒ present after, tiers ⊇ |
+| `gotest <row id>` | a `gotest.py` row whose `-run` first element (split as §2.3a item 2) matches N and whose package holds `d` | by id: a coupled row; equal sets before and after (the coordinator's commit moves the row's package in the same map, by `edits` under rule J) |
+| `file <row id>` | a registry row with a `git` `expected_scope` whose pathspecs (`:(glob)` rules) hold the moved declaration's **file**: `testhygiene` (lints every `_test.go`), `fuzz-parser`/`fuzz-decoder` (each names its fuzz file) | by id: equal sets; the moved file's after path must be in the same rows |
+| `timing count=<c> timeout_s=<t>` | a `gate/timing.json` `go` entry with `pkg` = `d` (`.` the root) and `test` = N | equal |
+| `law <instrument id>` | a `gate/law.json` instrument whose `go_test` is `<d>.<N>` | equal sets |
+| `net <id>` | a `gate/nets.json` net with `pkg` = `d` and `test` = N | printed only (below) |
 
-Each JSON file is read at both sides as rule J reads it (duplicate keys refused). R(before, `from`, N) and R(after, `to`, N) are compared **without the `net` items**: unequal → **1** `rows go:<from import path>.<N> -> go:<to import path>.<N>: before <list>; after <list>` (§6 moves 6: a move from the root to a package no `--repeat` row runs loses `row race-stress-root`). The `net` items are printed, never a difference, because the coordinator re-anchors `gate/nets.json` after the lane (answer 8; §2.8): `re-anchor: net <id> names go:<from>.<N>; it must name go:<to>.<N>`.
+Printed, never a difference:
 
-A timing or law entry naming a moved test moves in the **same** commit (`gate/timing.json` by `literals` under rule T; `gate/law.json` by `edits` under rule J), which makes the row a W2s row (plan §4). For that, a v2 `moves` entry adds one pair to the token rule (S1.1c-12 §2.8): a decoded string value equal to `from` may become `to` (`"internal/playback"` → `"internal/runtime"`), and the moved test's name is unchanged so needs no pair. A value naming a test that did not move and changes is a rule T or J difference as before.
+- **the go timeout of each `race-repeat` row**, `race-repeat timeout: before <m>m (<row>), after <m'>m (<row'>)`, `<m>` the row's `--timeout` or `race.py`'s `STRESS_TIMEOUT_MIN` (25, `gate/runner/rows/race.py:37`). The source row's timeout is the source package's budget, not the moved test's: playback's `race-stress-playback` runs `--timeout=55m` for its slow replay tests, and a test moved to runtime's 25-minute `race-stress` needed 4.7 s for 20 race runs in the spike. Not judged (settlement 11): the proof that no moved test times out is the per-package stress pin, `test_rows_go.py`'s `assertStressRowFits` (`:268-287`) with `RaceStressBudget` (each go timeout at least 3 × the row's slowest CI wall, `SLOWEST_CI_S`, `:40-50`), and the nightly run on the branch after the moves; a misfit fails there loudly, never silently.
+- **leaving `coverage-inclusion`'s scope** (settlement 12), `coverage: coverage-inclusion measured <from> with this test before and does not measure <to>`: accepted, because the plan accepts the root's 96.0 → 95.8 for the moves to the scenario package (plan §0 item 4; exit criterion 6) and `unit.py:23` measures each package by its own tests (no `-coverpkg`); the row's floor at the commit (T2) decides.
 
-**2.4.9 Paths and the directory** (`testmoves_paths.go`, D5 (4)). A string literal in a moved or copied declaration is **path-shaped** when its decoded value starts `./` or `../`, or is `testdata` or starts `testdata/`, or `path.Join(<dir>, value)` names a tracked file or directory at that side (`.` included: it names the directory). Such a literal prints as `path:<path.Clean(path.Join(<dir>, value))>` in the compare (`<dir>` `from` at the before side, `to` at the after side), so:
+R(before, `from`, N) against R(after, `to`, N), without the `net` items: any item failing its comparison → **1** `rows go:<from import path>.<N> -> go:<to import path>.<N>: <item>: before <list>; after <list>` (the plan check's §6 moves 6: a move from the root to a package no `--repeat` row runs loses `race-repeat`). The `net` items are printed, never a difference, because the coordinator re-anchors `gate/nets.json` after the lane ([answer 8](decisions.md#owner-decisions-2026-12-04--s11c-13s-plan-check); §2.8): `re-anchor: net <id> names go:<from>.<N>; it must name go:<to>.<N>`.
 
-- `"../../docs/language"` moved from `internal/validate` to a directory of another depth, unchanged, prints another repo path → **1** (§6 moves 7); rebased to name `docs/language` from the new directory → equal;
-- a value naming a path under `<from>/testdata/` → **2** `moves[<i>]: decls[<j>]: <path> reads <from>/testdata/<rest> (<file:line>); a testdata file does not move under this map` (open point A3);
-- a call to `os.Getwd`, `os.Chdir`, `filepath.Abs`, `runtime.Caller`, `runtime.Callers` or `os.DirFS` in a moved or copied declaration → **2** `moves[<i>]: decls[<j>]: <path> calls <func> (<file:line>), whose result depends on the package's directory`;
+**The first move into a new test package** (answer 1: the scenario package's row lands in the first commit after a test moves into it, so no nightly runs it empty). When `to` held no test function at the before side and the only failing item is `race-repeat` (none after), the item is **deferred**, not a difference: printed with exit 0, `rows go:<from>.<N> -> go:<to>.<N>: race-repeat count=<n> tiers=<t> deferred: <to> has no --repeat row yet; the next commit registers one`. The ledger (§5.4, settlement 14) holds the deferral: the commit right after it on the branch must be a row-registration commit that adds a `race.py --repeat=<n'>` row, `<n'>` ≥ `<n>`, tiers ⊇ `<t>`, whose packages are exactly `./<to>` → else a finding naming both commits. A deferral at any other move, or for any other item, is a difference as above.
+
+Under [the design note's answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-note) each moved test's stress row is its destination package's own: a root → `conformance/scenario` move holds `race-repeat count=20 tiers=[nightly]` before (`race-stress-root`) and after (`race-stress-scenario`, §7.3; at the first move, deferred); a root → `conformance` move likewise (`race-stress-conformance`); a playback → runtime move holds `count=20` before (`race-stress-playback`) and after (`race-stress`), its timeouts 55m and 25m printed.
+
+A timing or law entry naming a moved test moves in the **same** commit: `gate/timing.json` by a `literals` entry under rule T, `gate/law.json` and a coupled registry row by `edits` under rule J. For that, **`renamePairs`** (`others.go:432`) adds, for each Go move with `from` ≠ `to`, the differing elements of the two directories (`addDifferingElements(from, to, "/", add)`, as it does for `packages`), so `"internal/playback"` → `"internal/runtime"` passes the token rule; a schema-1 map has no moves, so its pairs are unchanged. A move from or to the root (`.` against a path of another depth) pairs nothing: no `gate/timing.json` entry and no `go_test` names a root test today (timing: 25 playback and 3 runtime entries), and one that appears is refused by rule T or J with its own message.
+
+**2.4.9 Paths and the directory** (`testmoves_paths.go`). A string literal in a moved or copied declaration is **path-shaped** when its decoded value starts `./` or `../`, is `.` or `..`, is `testdata` or starts `testdata/`, or holds a `/` and `path.Join(<dir>, value)` names a tracked file or directory at that side. A bare word is never path-shaped, though it may equal a directory entry (`"io"`, `"api"`, `"docs"`, `"gate"` at the root): reading it as a path would print `path:io` against `path:conformance/scenario/io` and differ falsely (the spike's finding); a test that opens a bare relative name reads the working directory, which is the package's directory under `go test`, and is caught by the directory-dependent-call arm only when it calls one of the functions below — a known limit, stated. It prints as `path:<path.Clean(path.Join(<dir>, value))>` in the pairwise compare (`<dir>` `from` before, `to` after):
+
+- `"../../docs/language"` moved to a directory of another depth, unchanged → **1**; rebased → equal;
+- a value naming a path under `<from>/testdata/` → **2** `moves[<i>]: decls[<j>]: <path> reads <from>/testdata/<rest> (<file:line>); a moved test does not take testdata with it` (the coordinator's settlement: such a move is refused; the table holds none);
+- a call to `os.Getwd`, `os.Chdir`, `filepath.Abs`, `runtime.Caller`, `runtime.Callers` or `os.DirFS` → **2** `moves[<i>]: decls[<j>]: <path> calls <func> (<file:line>), whose result depends on the package's directory`;
 - a `//go:embed` directive in a moved declaration's file → **2** `moves[<i>]: decls[<j>]: <file> embeds files; a move cannot carry them`.
 
 **2.4.10 What K5 prints at exit 0.** `astequal: <n> declarations moved, <c> copied, <k> tests; harness, rows and paths equal`, after the `harness … adds goleak…`, `re-anchor: …` and `subtest …` lines.
 
-**Worked: §6 moves 1.** `snapshot_test.go` (`package cep_test`) moves whole to `conformance/scenario/scenario_test.go` (`package scenario_test`) with the map of §1.2: `decls` the test, `fcSnapshotSrc` and `fcAB`; `copies` each root helper it reaches (`fcAt`, `fcT0`, `fcCeiling`, `fcCeilingDur`, `fcNew`, `fcDeploy`, `fcInput`, `fcSend`, `fcSink`, `fcStart`, `fcStop`, and those they reach, the closure the proof names when one is missing). Both sides already write `cep.`/`cepio.`/`inmemory.`, so `qualifiers` is `{}`. The harness is equal (`goleak.VerifyTestMain(m)` in both binaries, §7.6), the rows are `row race`, `row unit`, `row race-stress-root` on both sides (§7.3 widens it), and no literal is path-shaped → exit 0. Moved from an internal `package cep` file instead, the same body gains `cep.` before each root object: `qualifiers` `{"cep": "cep"}` → exit 0; with `qualifiers` `{}` → exit 2.
+**Worked: the plan check's §6 moves 1, under answer 1.** `snapshot_test.go` (`package cep_test`) moves whole to `conformance/scenario/snapshot_test.go` (`package scenario_test`) with §1.2's map: `decls` the test, `fcSnapshotSrc`, `fcAB`; `copies` the twelve root helpers it reaches: `fcAt`, `fcT0` (through `fcAt`), `fcCeiling`, `fcCeilingDur` (through `fcCeiling`), `fcNew`, `fcNow` (`helpers_test.go:27`, through `fcNew` at `:41`), `fcDeploy`, `fcInput`, `fcSend`, `fcSink`, `fcStart`, `fcStop` (the coordinator's spike found `fcNow` missing from v1's list; without it §2.4.4 refuses with exit 2 naming it). Both sides write `cep.`/`cepio.`/`inmemory.`, so `qualifiers` is `{}`. `snapshot_test.go` is deleted and `conformance/scenario/snapshot_test.go` added: both accounted (every declaration moved or a copy's `to`; the helper copies sit in `conformance/scenario/helpers_test.go`, added and accounted the same way), so `unpairedPaths` never sees them. The harness: `testmain` `§.TestMain#m@1`'s goleak call on both sides, which holds only after §7.6's commit added the scenario package's `TestMain` (a move before it would rightly print `testmain: … after absent`); no flag is read. The rows: `race tiers=[T4]`, `race-repeat count=20 tiers=[nightly]` (before `race-stress-root`; after none yet, so **deferred**: this is the first move into the package, and §7.6b's commit follows), `unit`, `file testhygiene` on both sides; the timeouts and leaving `coverage-inclusion` printed. No literal is path-shaped. Moved from an internal `package cep` file instead, the same body gains `cep.` before each root object: `qualifiers` `{"cep": "cep"}` → equal; `{}` → 2.
 
 ### 2.5 The merge kind (`merges.go`, D11)
 
 ```go
-// compareMerges proves each merges entry: every dropped copy equal to the kept one, the dropped copies gone after,
-// the kept copy unchanged, and every other compared declaration equal with each use of a dropped copy read as a use of
-// the kept one.
-func compareMerges(bc, ac *typeCheckedSide, before, after side, m *renameMap) (differ, refused []string)
+// compareMerges proves each merges entry: every dropped copy equal to the kept one, the dropped copies gone after, the
+// kept copy unchanged, and every other compared declaration equal with each use of a dropped copy read as a use of the
+// kept one.
+func compareMerges(bc, ac *typeCheckedSide, before, after side, m *renameMap) (ex exemptions, printed, differ, refused []string)
 ```
 
-1. **Resolve** keep and each drop at the before side as §2.4.2 does (a package-level func, const or var of a `_test.go` file; a type → **2** `merges[<i>]: <path> is a type; merge it in a rename commit` — its methods and fields would need a link set).
-2. **The copies are equal.** Each drop's declaration, printed with its own key replaced by keep's (and the keys under it likewise), equals keep's printed declaration at the before side → else **1** `merges[<i>]: <drop> differs from <keep>` with the first differing line (§6 merges 2).
-3. **After.** Each drop is not declared → else **1** `merges[<i>]: <drop> is still declared after the merge`; keep is declared and its text equals its before text → else **1** `merges[<i>]: <keep> changed in a merge commit`.
-4. **The callers.** Each drop is treated as a v1 rename onto keep's spelling for S1.1c-12 §2.4a's scope rules 2 and 3 (a scope inside or enclosing a re-pointed use declares keep's spelling) → **2** `merges[<i>]: "<keep name>" is declared at <file:line> <in a scope inside | in a scope enclosing> a use of <drop>`; rule 1 (the same scope declares it) is skipped for the keep object itself. Then the canonical compare of every package holding a changed `.go` file runs with each drop's key read as keep's at the before side: a caller left on a drop does not type-check after (exit 2, v1's `type-check …`); a caller changed in any other way differs (exit 1).
+1. **Resolve** keep and each drop at the before side as §2.4.2 does (a package-level func, const or var of a `_test.go` file; a type → **2** `merges[<i>]: <path> is a type; merge it in a rename commit`).
+2. **The copies are equal.** Each drop's declaration, printed with its own key replaced by keep's (and the keys under it likewise), equals keep's printed declaration at the before side → else **1** `merges[<i>]: <drop> differs from <keep>` with the first differing line (the plan check's §6 merges 2).
+3. **After.** Each drop not declared → else **1** `merges[<i>]: <drop> is still declared after the merge`; keep declared and equal to its before text → else **1** `merges[<i>]: <keep> changed in a merge commit`.
+4. **The callers.** Each drop is treated as a v1 rename onto keep's spelling for S1.1c-12 §2.4a's scope rules 2 and 3 → **2** `merges[<i>]: "<keep name>" is declared at <file:line> <in a scope inside | in a scope enclosing> a use of <drop>`; rule 1 is skipped for the keep object itself. `ex.beforeKey` maps each drop's key to keep's, so the whole compare (§2.3 step 6) reads a re-pointed caller as unchanged; a caller left on a drop does not type-check after (exit 2, v1's `type-check …`); a caller changed in any other way differs (exit 1).
 
-### 2.6 Removals and body changes in `-renames` (`removals.go`)
+### 2.6 Removals and body changes (`removals.go`, `refgraph.go`, `assertions.go`, `harness.go`)
 
-**`removed` (K2-del's declaration side; the proof of what the removal kept is §2.7 or §5's plants).** For each `go:` entry:
+**The reference graph** (`refgraph.go`; DQ-3). Over the test files of the compared directories at one side: a node per top-level declaration (a method its own node); an edge D → E when D's body or type uses an object E declares (`Info.Uses`); and **a method's node is reached through any use of its receiver type** (a conversion, a composite literal, a declaration's type, a type assertion, a method value): for every edge D → T where T is a type, D → each method of T and `*T`. So `fcFuncSink.Write`, which the engine calls through `cepio`'s sink interface and no test file calls directly (`helpers_test.go:240`, the root package; `git grep 'fcFuncSink).Write('` finds nothing), is reached by every test that builds an `fcFuncSink`.
 
-1. at the before side, a top-level function of that name in a `_test.go` file of the id's package directory → else **2** `removed[<i>]: <id> is not a test at <before-rev>`;
+```go
+// referenceGraph is the test files' top-level declarations of one side and the uses between them, a method reached
+// through its receiver type; reachers returns every test function from which a declaration is reachable.
+type referenceGraph struct{ /* nodes by canonical key, edges */ }
+
+func newReferenceGraph(c *typeCheckedSide, dirs map[string]bool) *referenceGraph
+func (g *referenceGraph) reachers(key string) []string // test function keys, sorted
+```
+
+**The harness in a removal or body change** (DQ-3, ruling 3): in every compared directory, H(d) (§2.4.7, all four parts, every flag) is equal at both sides → else **2** `<removal|body change>: harness <d>: <part> changes; a removal or body change keeps the harness`.
+
+#### 2.6.1 `removed` (K2-del's declaration side; what the removal kept is §2.7's or §5's)
+
+For each `go:` entry:
+
+1. at the before side, a top-level test function of that name in a `_test.go` file of the id's package directory → else **2** `removed[<i>]: <id> is not a test at <before-rev>`;
 2. at the after side, absent → else **1** `removed[<i>]: <id> is still declared`;
-3. the compare treats the removed declaration's absence as expected; any other test-file declaration absent at the after side is accepted only when, at the before side, every reference to it lies inside removed declarations or other declarations accepted this way (the closure of what only the removed tests used); each is printed `removed with <id>: <key>`; any other absent or changed declaration differs (exit 1);
-4. a test of a compared package absent at the after side and not in `removed` → **1** `<id> is removed and the map does not list it` (§6 merges 1, Go's half; an inherited run is Python's, half B §3/§5).
+3. `ex.absentAfter` holds the removed declarations and the closure of what only they used: any other test-file declaration absent after is accepted only when, at the before side, every node that reaches it in the reference graph is a removed declaration or another declaration accepted this way; each is printed `removed with <id>: <key>`; any other absent or changed declaration differs (exit 1, the whole compare);
+4. a test of a compared package absent after and not in `removed` → **1** `<id> is removed and the map does not list it`;
+5. **assertion units**: every assertion unit of the removed test's before body, and of the declarations removed with it (item 3), is printed `touched <id> <file>:<line>` (§2.6.3), so the ledger matches plants to them (§5.5.2).
 
-**`changed` (the owner's answer relayed 2026-12-04: body changes in this sprint, each with plants).**
+#### 2.6.2 `changed`
 
-1. Each listed `go:` id present at the before side, the after side, or both (a split's old id may be gone after; a new id absent before) → else **2** `changed[<i>]: <id> is at neither side`.
-2. The canonical compare runs over every package holding a changed `.go` file. A differing or added or absent **test function** is accepted only when it is listed; printed `changed <id> (<finding>): plants <n>` → else **1** `<id> differs and changed does not list it` (the Go proof refuses a body difference unless the test is listed).
-3. A differing, added or absent **non-test** declaration of a `_test.go` file (a helper the change adds, edits or drops) is accepted only when every reference to it at both sides lies inside listed tests → else **1** `<key> differs and is used by <unlisted test or helper> (<file:line>); list every test it changes`. A production file changed → **2** `changed: <path> is not a test file; a body change changes test files only`.
-4. Each plant path is a tracked file at the after side → else **2** `changed[<i>]: plant <p> is not in the commit`. Running the plants (red against the test before **and** red against the changed test after; one per assertion the change touches) is §5's, with `gate/bench/mutate.py`'s worktrees; the Go proof does not run them.
+1. Each listed `go:` id present at the before side, the after side, or both → else **2** `changed[<i>]: <id> is at neither side`. An id present before and absent after needs `into` → else **2** `changed[<i>]: <id> is gone after and names no successors; a test removed is a removed entry`. Each `into` id present after → else **1** `changed[<i>]: into: <id> is not a test after`.
+2. A differing, added or absent **test function** of a compared directory is accepted (`ex.mayDiffer`, `absentAfter`, `addedAfter`) only when it is listed; printed `changed <id> (<finding>): plants <n>` → else **1** `<id> differs and changed does not list it`.
+3. A differing, added or absent **non-test** declaration of a `_test.go` file (a helper the change adds, edits or drops; a method of a fake) is accepted only when every test function that reaches it in the reference graph, at either side, is listed → else **1** `<key> differs and is used by <unlisted test> (<file:line>); list every test it changes`.
+4. Each plant path is a tracked file at the after side → else **2** `changed[<i>]: plant <p> is not in the commit`. Running the plants is §5's.
+
+#### 2.6.3 Assertion units (`assertions.go`; DA-7, DQ-2; §5.5.2's definition, printed for the ledger, which cannot type-check Go)
+
+An **assertion call** is a call to `Error`, `Errorf`, `Fatal`, `Fatalf`, `Fail` or `FailNow` on a value of type `*testing.T`, `*testing.B`, `*testing.F` or `testing.TB` (the selection's method is `testing`'s, so the methods `*testing.common` promotes count), or a call to a function or method one of whose parameters has one of those types (a helper; each call site counts once). An **assertion unit** is the statement holding the call together with its **guard**: the headers of every enclosing `if` (with the branch taken, `then` or `else`), `switch` and its `case` list, `for`, `range` and `select` case, up to the top-level declaration's body (a function literal, such as `t.Run`'s, adds no header and does not stop the walk). Its **canonical text** is the statement's and each header's canonical text (`rewriteToSymbolicKeys`' keys), keys printed decl-relative (the enclosing declaration's prefix `<decl key>#` replaced by `§#`) and package-relative (§2.4.7), positions out. So `if got != want { t.Fatalf(…) }` and `if false { t.Fatalf(…) }` are different units, and one unit in `TestA` and in its successor `TestA2` has one text.
+
+**Split groups** (§4.4): an id with its `into` successors, the olds of a merge of tests with their common successor, or a plain changed id alone. For a group with old tests O and after tests N, each side also takes the helpers accepted under §2.6.2 item 3 (only listed tests reach them):
+
+- **touched**: a unit of O's before bodies (and their accepted helpers') whose canonical text is in none of N's after bodies (and theirs);
+- **added**: a unit of N's after bodies (and their accepted helpers') whose canonical text is in none of O's before bodies (and theirs).
+
+For a `removed` entry every unit of the removed test's before body, and of the declarations removed with it, is touched. The Go proof prints, with exit 0 too, one line per unit, for the ledger to match plants against (§5.5.3):
+
+```
+astequal: touched <go test id> <file>:<line>      (the before side's position; <id> the old test)
+astequal: added <go test id> <file>:<line>        (the after side's position; <id> the test it is in)
+```
+
+**Empty plants** (the coordinator's ruling on rearranged call sites): a `changed` entry with `"plants": []` whose group has a touched or added unit → **1** `changed[<i>]: <id>: no plant, but the change touches or adds <n> assertion units`. A lost subtest (testlist's `lost …` line, §4.4) is the ledger's to hold against empty plants; the Go proof does not run tests.
+
+**And the computation is unchanged** (settlement 13). For a group every `changed` entry of which has `"plants": []`, the multiset of canonical texts (keys decl-relative and package-relative, positions out, as for units) of the group's **non-assertion statements** must be equal at both sides: before, every simple statement (assignment, short variable declaration, `var`/`const` declaration, expression statement, `go`, `defer`, `return`, send, increment or decrement) and every `if`, `switch`, `for`, `range` or `select` header of O's before bodies and their accepted helpers that is not an assertion unit's statement or a header of its guard (a function literal's body, such as `t.Run`'s, is walked); after, the same of N's after bodies and theirs. Unequal → **1** `changed[<i>]: <id>: no plant, but the change alters <n> statements that are not assertions` (`<n>` the size of the multiset difference, both ways). So a reordering, a call site moved or code moved into an accepted helper needs no plant, and `got := f(x)` → `got := g(x)` ahead of an unchanged `if got != want { t.Fatalf(…) }` does.
 
 ### 2.7 K2-del's covered-statement form for Go — `astequal -covered` (`covered.go`)
 
-For each `removed` entry with a `go:` id and `"covered": "unchanged"` (none → **2** `the map has no Go removal with a covered proof`), grouped by package directory `d`:
+The one definition of Go's covered form (§5.6 refers to it). For each `removed` entry with a `go:` id and `"covered": "unchanged"` (none → **2** `the map has no Go removal with a covered proof`), grouped by package directory `d`:
 
-1. **Only tests changed.** Every changed `.go` path ends `_test.go` → else **2** `covered: <path> is not a test file; a removal changes test files only` (so every production block keeps its position).
-2. **Run.** In each side's throwaway worktree (S1.1c-12 §2.13's adapter; the after side may be the work tree), **twice**: `go test -count=1 -covermode=set -coverpkg=./... -coverprofile=<tmp>/<side>-<k>.out ./<d>` (`.` for the root), from the module root, the environment the adapter already gives `go` (the pinned toolchain on PATH). A non-zero exit → **2** `covered: go test ./<d> at <rev>: exit <n>: <last 20 lines of output>`.
-3. **Parse** each profile with the standard library: first line `mode: set`, then `<import path>/<file>:<l1>.<c1>,<l2>.<c2> <stmts> <count>`; the covered set is {(`<repo path>`, `<l1>.<c1>,<l2>.<c2>`) : count > 0}, the repo path the import path with the module prefix removed. A line that does not parse → **2** `covered: <profile>:<line>: not a cover profile line`.
-4. **Stable.** The two runs of one side give the same set → else **2** `covered: <d>: the covered set differs between two runs at <rev> (<n> blocks); the covered-statement form cannot prove this removal; use plants` (S1.1c-7's PQ2-S9: it must match over two runs).
-5. **Equal.** before = after → **0**: `astequal: covered: <d>: <n> blocks covered at both sides`. Else **1**, one line per block: `astequal: covered: <d>: - <file>:<span>` (lost) / `+ <file>:<span>` (gained), lost first.
-
-The pure core takes the four profiles' bytes:
+1. **Only tests changed.** Every changed `.go` path ends `_test.go` → else **2** `covered: <path> is not a test file; a removal changes test files only`.
+2. **Run.** In each side's throwaway worktree (S1.1c-12 §2.13's adapter; the after side may be the work tree), **twice**: `go test -count=1 -covermode=set -coverpkg=./... -coverprofile=<tmp>/<side>-<k>.out ./<d>` (`.` for the root), from the module root, the pinned toolchain on PATH. A non-zero exit → **2** `covered: go test ./<d> at <rev>: exit <n>: <last 20 lines of output>`.
+3. **Parse** each profile: first line `mode: set`, then `<import path>/<file>:<l1>.<c1>,<l2>.<c2> <stmts> <count>`; the covered set is {(`<repo path>`, `<l1>.<c1>,<l2>.<c2>`) : count > 0}. A line that does not parse → **2** `covered: <profile>:<line>: not a cover profile line`.
+4. **Stable.** The two runs of one side give the same set → else **2** `covered: <d>: the covered set differs between two runs at <rev> (<n> blocks); the covered-statement form cannot prove this removal; use plants`.
+5. **Equal.** before = after → **0** `astequal: covered: <d>: <n> blocks covered at both sides`. Else **1**, one line per block, lost first: `astequal: covered: <d>: - <file>:<span>` / `+ <file>:<span>`.
 
 ```go
 // coveredVerdict compares the covered sets of one package's tests: two profiles per side, each set taken from the
@@ -515,98 +764,126 @@ The pure core takes the four profiles' bytes:
 func coveredVerdict(dir string, before, after [2][]byte, module string) (differ, refused []string)
 ```
 
-`runCovered` is the adapter (`exec.Command("go", …)` with `cmd.Dir` the worktree; `context.WithTimeout` of 15 minutes per run, a timeout → **2** `covered: go test ./<d> at <rev>: timed out after 15m`).
+`runCovered` is the adapter (`exec.Command("go", …)`, `cmd.Dir` the worktree, `context.WithTimeout` of 15 minutes per run; a timeout → **2** `covered: go test ./<d> at <rev>: timed out after 15m`).
 
-### 2.8 Rule N under test ids — the coordinator's re-anchor commit (`netsrule.go`, D9, answer 8)
+### 2.8 Rule N under test ids — the coordinator's re-anchor (`netsrule.go`, D9, answer 8)
 
-A lane's rename or move commit leaves a net that names the old test stale (`nets-anchors` red on the lane commits between); the coordinator's next commit, `X-<n>.json`, re-anchors them. It is a re-anchor map (§1.3 rule 19): `edits` only, all on `gate/nets.json`.
+A lane's rename or move commit leaves a net naming the old test stale (`nets-anchors` red on the commits between); the coordinator's next commit re-anchors it. **The re-anchor commit's shape** (the ledger's one re-anchor kind, §5.4): it changes `gate/nets.json` and adds one map `X-<n>.json` that is a re-anchor map (§1.3 rule 19), and nothing else. Its proof is `astequal -renames <map> <parent> <sha>` for the Go fields (`compareReanchor`, below) and `gate/bench/rename_nets.py` for the `py` fields (§3.8). TG owns `tools/astequal/netsrule.go` only; `rename_nets.py` is lane TR's.
 
-1. **The pairs the re-anchor follows.** Every schema-2 map tracked at the before side under `docs/sprints/s1-1c-13-renames/` gives pairs: a `go` entry renaming a test function, (`<dir>`, old) → (`<dir>`, `to`); a `moves` test declaration, (`from`, N) → (`to`, N); a `literals` entry in a `_test.go` file, a subtest pair (decoded `from` → decoded `to`). Chains compose (a rename then a move gives (`d`, old) → (`d'`, new)).
-2. **Each edit is a pair.** For each net an `edits` entry changes, its (`pkg`, `test`[, `subtest`]) before and after the edits must be (x, y) for a composed pair x → y → else **2** `edits[<i>]: net <id>: go:<pkg>.<test> -> go:<pkg'>.<test'> is not a rename or move of a committed map`. Fields `test`, `subtest`, `pkg` take only such edits; every other field keeps v1's rule N (exactly equal, or path forms and edits for the mutation fields).
-3. **Every Go net names a test after.** For every net at the after side with `pkg` and `test`, `test` is a top-level test function of a `_test.go` file of directory `pkg` (from the after side's type check) → else **1** `net <id>: go:<pkg>.<test> names no test at the after side`. This is how a stale net left out of the re-anchor turns the proof red, not only `nets-anchors`.
+1. **The pairs.** Every schema-2 map tracked at the before side under `docs/sprints/s1-1c-13-renames/` (all of them, composed in commit order by `git log --diff-filter=A`; no "since the previous re-anchor" cut, so a net left stale across two re-anchors is still followed) gives pairs: a `go` entry renaming a test function, (`<dir>`, old) → (`<dir>`, `to`); a Go `moves` test declaration, (`from`, N) → (`to`, N); a `literals` entry with a `test` key, a subtest pair (decoded `from` → decoded `to`) under each of its tests; a `changed` entry with `into`, (`<dir>`, old) → (`<dir>`, each successor). Chains compose (a rename then a move gives (`d`, old) → (`d'`, new); a split then a rename follows each branch).
+2. **Each edit is a pair.** For each net an `edits` entry changes, its (`pkg`, `test`[, `subtest`]) before and after the edits must be (x, y) for a composed pair x → y → else **2** `edits[<i>]: net <id>: go:<pkg>.<test> -> go:<pkg'>.<test'> is not a rename, move or split of a committed map`. Fields `test`, `subtest`, `pkg` take only such edits; every other field keeps v1's rule N.
+3. **Every Go net names a test after.** For every net with `pkg` and `test` at the after side, `test` is a top-level test function of a `_test.go` file of directory `pkg` (the after side's type check) → else **1** `net <id>: go:<pkg>.<test> names no test at the after side`. A re-anchored net onto a split successor must still be caught by its new target: the nightly nets job on the branch judges that (exit 8).
 
-`gate/bench/rename_nets.py` applies the same three steps to a net's `py` field with the Python id pairs (half B §3 gives them); TG owns both files (plan §4).
+```go
+// compareReanchor is rule N's schema-2 part: the pairs of every committed schema-2 map, each nets edit checked to be one,
+// and every Go net naming a test at the after side.
+func compareReanchor(bc, ac *typeCheckedSide, before, after side, m *renameMap) (ex exemptions, printed, differ, refused []string)
+```
 
-### 2.9 Comment-only commits
+### 2.9 Comment-only commits, and the directive lists (`directivelist.go`, `main.go`)
 
-A commit that changes only comments in `.go` files (the G7 findings in tests, history ids in comments, D10's comment-scan fixes) carries no map. Its proof is the plain mode, `astequal <parent> <commit>`: every Go file the diff names compared with comments stripped and `//go:` directives kept → exit 0 means no syntax tree changed. The ledger (half B §5) runs it for every map-less commit touching `.go` files; a non-Go file in such a commit is read by the reviewers.
+A commit that changes only comments in `.go` files (the G7 findings in tests, history ids in comments) carries no map. Its proof is the plain mode, `astequal <parent> <commit>`: every Go file the diff names compared with comments stripped and `//go:` directives and Example output comments kept, and now also the directive lists. **The directive lists** (DQ-8, DA-14): for each Go file at a side, the ordered list of its comments whose text starts `//nolint`, `//line `, `//export `, `//go:build` or `// +build`, each as its text with trailing spaces trimmed:
+
+```go
+// directiveComments lists a Go file's directive comments in source order: //nolint, //line, //export, //go:build and
+// // +build, which change what a linter, the compiler or cgo does though go/ast reads them as comments.
+func directiveComments(file *ast.File) []string
+
+// directiveListDiffers returns one line per file whose directive comments differ between the sides.
+func directiveListDiffers(before, after map[string]*ast.File) []string
+```
+
+A difference is **1** `astequal: <file>: directive comments differ: before [<list>]; after [<list>]`. The plain mode (`run`, `main.go:55`) runs it over every file it compares; every schema-2 kind runs it (§2.3 step 5); a schema-2 rename runs it in `renameV2Checks`. A schema-1 map does not (S1.1c-12's verdicts unchanged); the plain mode's verdict changes only where a directive comment changed, which is stricter. The suppression grammar's fields (`// PERMANENT reason="…" ref=… sprint=…` after a `//nolint`, `gate/runner/suppressions.py:52`; `internal/runtime/breakit_test.go:80`) are part of the `//nolint` comment's text, so a history-id fix that edits them differs here; §5.11 skips them as data that stays.
 
 ### 2.10 The new refusals and differences, in one list
 
 All lines start `astequal: `; refusals print, then `astequal: refused`, exit 2.
 
-- Map: §1.3 rules 2, 4–6, 12, 14–19.
-- K3: `<key>: <old> → <to> makes a test out of a helper or a helper out of a test …` · `… changes what kind of test it is` · `<key>: <old> is not renamed (TestMain and examples keep their names)`.
-- Run patterns: `go[<k>]: the run pattern "<value>" at <file:line> selects <old>; list its rename in literals` (2) · `run pattern at <file:line>: selects <set>, before <set>` (1).
-- K5: 2.4.1–2.4.9 as written (2 for what the proof cannot judge or the map does not describe; 1 for a moved test that checks or runs differently).
-- Merges: §2.5 items 1–4. Removals and body changes: §2.6. Covered: §2.7. Re-anchor: §2.8.
+- Map: §1.3 rules 2, 4–6, 11, 12, 14–20.
+- Dispatch: `a Python map is renamecheck's`; `<kind>: <path> is not a test file; …`.
+- K3: `… makes a test out of a helper or a helper out of a test …` · `… changes what kind of test it is` · `… is not renamed (TestMain and examples keep their names)`.
+- Literal tests: `literals[<i>]: test names …; the literal at … is run by …` · `literals[<i>]: no test reaches the literal …`.
+- Run patterns: `… selects <old>; list its rename in literals` (2) · `run pattern at …: selects …, before …` (1).
+- Integer edits: `edits[<i>]: <file> <pointer> holds …` · `edits[<i>]: min_wants of row <id> moves … and not in …` (2).
+- K5: 2.4.1–2.4.9 (2 for what the proof cannot judge or the map does not describe; 1 for a moved test that checks or runs differently).
+- Merges §2.5; removals and body changes §2.6 (harness 2; assertions 1; an empty-plant change that alters a non-assertion statement 1); covered §2.7; re-anchor §2.8; directive lists §2.9.
 
-## Half B — what it reads from the seam (read before §3)
+### 2.11 Acceptance before PR 1 merges (rulings 1 and 5)
 
-*Half B builds on §1's map, `"schema": 2`, exactly as half A's §1 gives it, plus the owner's two answers of 2026-12-04 that the coordinator relayed during W0: test bodies may change in this sprint, each through a `changed` entry with a plant proof; and every history id in a test comment is fixed in this sprint. Where half B needs something the seam does not give, it says so here and in "Open points (half B)". Every tool below runs from the pinned proof build (D15; S1.1c-12's note §3.1 "the pinned build"), with the lane repository as the working directory.*
+Both are coordinator procedures on PR 1's combined tip, run once in W1's combine and again in PR 1's break-it (TG's, and TP/TR's); their command lines and results go into the record. §3.0 and §9.0 point here.
 
-| Seam item | What half B reads | Where |
+**Real moves, one of each shape** (DA-1, DA-2's pre-mortem; ruling 1). On a scratch branch from PR 1's combined tip (local, never pushed to the PR, deleted after the record holds the result), the coordinator makes, from the table's planned rows, each as its own commit with its map written as the lane will write it: (a) root → `conformance/scenario`: `snapshot_test.go` whole, its twelve helpers copied (§2.4.10's map), on top of X1 (§7.6), expecting the `race-repeat … deferred` line; (a′) at once after it, §7.6b's registration commit (settlement 14 requires it); (b) `internal/playback` → `internal/runtime`: one of answer 9's three files, K5, `qualifiers` `{"runtime": ""}`, the moved tests reading no playback flag, its timing entries moved by `literals`; (c) a Python module to `gate/tests/`: `gate/runner/tests/test_run_guard.py`, K4p with its `REPO` rebased (§3.2) and `gate/tests/__init__.py` added. Each is proven with PR 1's build: (a) and (b) `astequal -renames <map> HEAD~1 HEAD`, (c) `renamecheck.py`; each with `testlist.py --map`; and the four together by `testledger.py <tip> <scratch-head> --through W2 --astequal <bin> --prove --commits 0:4 --out dry-0.json`. Expected: exit 0 each, each proof printing its group's exit-0 line, (a′) meeting (a)'s deferral (the coordinator's spike ran K5's checks by hand on (a) and on a playback → runtime move and found them equal under §2.4's rules as now written: 166–192 ms to type-check 52 units a side, 2–5 ms for K5's checks; `go list` and the worktrees dominate, about 5.7 s for v1's `-renames` end to end). A refusal is a tool finding of PR 1, fixed in PR 1 before it goes to the owner.
+
+**Schema-1 replay** (DA-5, DQ-7; ruling 5; settlement 15). For each of the 79 maps under `docs/sprints/s1-1c-12-renames/`, the commit `c` that added it (`git log --diff-filter=A --format=%H -- <map>` on `main`) is proven twice: by the build of the sprint's base (`git merge-base HEAD main`, recorded) and by PR 1's build — `astequal -renames <map> <c>^ <c>` for a Go map, `renamecheck.py <map> <c>^ <c>` for a Python map — and the two exit codes and stdouts must be byte-equal. Any difference is a PR 1 finding (should-fix at least; a changed verdict is a blocker). The record holds the table: map, exit at each build, `equal`/`differs`. The question is whether PR 1 changed a schema-1 verdict, and the base build is the last S1.1c-12 proof; a base-build verdict that differs from what S1.1c-12's record shows is a separate finding about S1.1c-12's history, recorded, not PR 1's. A pinned test holds the Go half in the tree: `TestSchemaOneVerdictsUnchanged` (§8 A10) proves the S1.1c-12 fixture maps of `testdata/renamemap/valid/` under both the v1 path and the dispatcher and expects identical verdicts; `test_a_schema_1_map_takes_the_v1_compare_unchanged` (§8.2) is its Python twin.
+
+### 2.12 Lane TG's size
+
+TG owns §2's files and their tests (§8 A–H), after TP's fixture commit: about 8 SP (the loader 1, dispatch and exemptions 1.5, K5 with harness, rows and paths 2.5, merges 0.5, removals, body changes and assertions 1.5, covered 0.5, re-anchor and directive lists 0.5). Within the 8-day lane cap at the sprint's pace; the coordinator re-sizes W1 with the other lanes (TP, TR: §6.7; open point H-B4).
+
+## 3. The Python proof — `gate/bench/renamecheck.py` and its rule modules (lane TR)
+
+*S1.1c-12's note §3 stands for every schema-1 map and for the rename group of a schema-2 map. Lane **TR** owns `gate/bench/renamecheck.py`, `rename_paths.py` (new), `rename_pymoves.py` (new), `rename_pybodies.py` (new), `rename_nets.py`, and their tests `test_renamecheck*.py`, `test_rename_paths.py`, `test_rename_pymoves.py`, `test_rename_pybodies.py`, `test_rename_nets.py` (TR takes `rename_nets.py` from TG's plan-check row; TG keeps `tools/astequal/netsrule.go`). Each new rule module imports `rename_map`, `rename_scopes` and `rename_pairing` only, never `renamecheck`; `ImportGraphTest` and `FreshImportTest` (`gate/bench/tests/test_renamecheck.py`) gain the three. TR starts after TP's two first commits: the shared fixtures, then `rename_map.py`'s v2 loader (§6.7).*
+
+### 3.0 Schema 1 unchanged, and the replay
+
+Every step below runs only for a schema-2 map; a schema-1 map takes `renamecheck.compare` exactly as at e4fc4f43. The cross-directory path rule (§3.2) is schema-2 only too, so a schema-1 `files` pair across directories keeps S1.1c-12's verdict.
+
+**The replay** (a W1 acceptance item, repeated in TP/TR's break-it) is §2.11's schema-1 replay, one procedure for both languages: every S1.1c-12 map commit re-proven by PR 1's build and by the sprint base's build (`git merge-base HEAD main`, recorded; settlement 15), exit code and stdout byte-equal.
+
+### 3.1 The dispatch
+
+`rename_verdict` (`renamecheck.py:823`) loads the map as today, then dispatches on `rename_map.map_group(rmap)` (schema 2) — the group decides the pipeline, so the rename pipeline carries no exemption for any other kind:
+
+| Group | Compare | What it refuses before comparing |
 |---|---|---|
-| map path | `docs/sprints/s1-1c-13-renames/<lane>-<n>.json`, named by §1.1's pattern | §4, §5 |
-| schema | every map half B's tools write or read in this sprint carries `"schema": 2`; a `"schema": 1` map (S1.1c-12's, `docs/sprints/s1-1c-12-renames/`) still loads (`tools/astequal/rmap.go:227`, `gate/bench/rename_map.py:448`) | §4.1, §5.3 |
-| `go`, `py` | a `go` entry whose `object` is a package-level function named `Test…`, `Fuzz…`, `Benchmark…` or `Example…` renames a Go test id; a `py` entry whose `object` is a class or a `test*` method of a class in a `test_*.py` module renames a Python test id | §4.2 |
-| `files` | a `.py` pair renames or moves a module (K4p), within or across directories | §3.2, §4.2 |
-| `literals` (K3s) | an entry scoped to one test carries that test's id; half B calls the key `test` | open point B-3 |
-| `moves` | Go: `decls` that are test functions move their ids from `from`'s package to `to`'s | §4.2 |
-| `merges` | helpers only: no test id changes | §5.3 |
-| `removed` | `id`, `what` (`test` or `inherited-run`), `proof` (`{"plants": [...]}` or `{"covered": "unchanged"}`) | §4.2, §5.4 |
-| `changed` (owner, 2026-12-04) | `[{"id": "<test id>", "finding": "<finding id>", "proof": {"plants": ["<path>"...]}}]`; a split lists the old id and every new id; a merge of tests lists every old id and the new id | §3.4, §4.2, §5.4 |
-| one kind per commit | §1.3's rule 19: a map holds one kind of change, so a `changed` map holds nothing that renames or moves; both loaders refuse the mix, and half B relies on it | §3.4, §5.4 |
-| comment-only commits | proven by `tools/astequal`'s plain mode (comments outside every compare; half A, §2) for Go files | §5.5 |
-| Python definition moves | **not in the seam.** S4 copies borrowed names into support modules, and the lanes re-point and delete: half B needs a Python form of `moves` | §3.3, open point B-2 |
+| schema 1, or `rename` | `compare` (`renamecheck.py:61`) unchanged; under schema 2 it also runs §3.2's path rule for every `files` pair whose directories differ, accounts for an added `__init__.py` holding at most a docstring in a directory that exists only at the after side and receives a moved module (`pytests.py:94`'s `missing_init` needs it), and runs §3.9's `test` check | as today |
+| `move` (Python) | `rename_pymoves.compare_moves` | §3.3 |
+| `split` | `rename_pymoves.compare_split` | §3.4 |
+| `removal` (`py:` ids) | `rename_pybodies.compare_removed` | §3.5 |
+| `body change` (`py:` ids) | `rename_pybodies.compare_changed` | §3.6 |
+| `re-anchor` | `rename_nets.compare_reanchor` (the `py` fields) | §3.8 |
+| `move`/`merge` (Go), `removal`/`body change` with `go:` ids | refused, `GO_MAP_REFUSAL` (today's text: `the map renames Go objects; run astequal -renames`) | — |
 
-**Test ids** (half A's §1, the same form everywhere: maps, the sidecar, the tools' output). Go ids are `testlist.py`'s, `go:<import path>.<Name>` (`go:github.com/vorsar/cep/internal/runtime.TestDrainBarrier`; the root package is `go:github.com/vorsar/cep.<Name>`; the second module's packages start `github.com/vorsar/cep/gate/proofs/`). Python ids are `py:<dotted id>` as `unittest.TestCase.id()` gives them. `testlist.canonical_id` (§4.2) checks an id has this form and refuses any other, the repo-directory form `go:internal/runtime.TestX` included.
+Each new compare reuses, unchanged: `rename_scopes.index_modules`, `_canonical_forms` (`:305`, with `spellings` `{}` and its `moves` argument carrying the entry's module pairs), `_first_difference`, `_directive_comment_difference` (`:384`), `rename_others.judge_other_files` (so `edits` and `literals` on law files take rule J and rule T exactly as in a rename), `_mode_refusals` and `_load_after_map`. Each takes, per kind, an explicit **exemption list** (ruling 1); everything not on it is compared as in a rename, order included:
 
-## 3. The Python proof — `gate/bench/renamecheck.py`, extended
+| Kind | May be absent after | May be added after | May differ | Added or deleted `.py` files accounted for | Order judged |
+|---|---|---|---|---|---|
+| move: copy | — | each copy's `to` object | — | a new module `S` whose every top-level statement is a copy's `to`, an import, `__all__` or the module docstring | yes, except within a new `S` (its copies are compared by name) |
+| move: re-point | each `decls` object at `from` | — | each import statement that imports a `decls` name from `from` (re-pointed to `to`) | none | yes, with the deleted objects taken out of the before list |
+| split | — | `S:C` for each split class `C` (a copy) | `A:C` (§3.4's form only); each borrower's class bases (§3.4) | a new `S` as for a copy | yes |
+| removal | each listed test method; a listed class whose every test is listed; each helper only removed tests reach (§3.5) | — | — | a deleted test module whose every test is listed and whose other statements are helpers only those tests reach | yes |
+| body change | each listed id absent after (a split's old id) and each helper only it reached | each listed id absent before (an `into` successor, a new test) and each helper only listed tests reach | each listed test's body (replaced by `pass` at both sides) and each helper only listed tests reach | a new test module whose every test is a listed id and whose other statements are helpers only listed tests reach | yes, over the statements not exempted |
 
-*S1.1c-12's note §3 stands; this section adds four rules and changes nothing it decided. New code goes in two new rule modules under the layering of S1.1c-12's §3.1 annotation (each imports `rename_map` and `rename_scopes` only; neither imports `renamecheck`): `gate/bench/rename_paths.py` (§3.2) and `gate/bench/rename_pymoves.py` (§3.3). `renamecheck.compare` calls them; `ImportGraphTest` and `FreshImportTest` (`gate/bench/tests/test_renamecheck.py`) gain both modules.*
+"Only listed tests reach" is §3.6's reference rule, the harness refused first.
 
-### 3.1 What changes in `renamecheck.compare`
+`Verdict` gains `rows: tuple[str, ...] = ()` (§3.7, printed after `checked` as `renamecheck: rows <line>`) and `group: str = "rename"`; the exit-0 count line names the group: `<n> modules, <s> statements equal; <group>: <k> objects` for every group but `rename`, whose line is today's.
 
-In this order, before the canonical compare (`renamecheck.py:61`):
+### 3.2 K4p across directories: `__file__` paths rebased (schema 2)
 
-1. `refused += rename_paths.path_refusals(before_index, after_index, rmap)` (§3.2's refusals).
-2. `refused += rename_pymoves.move_refusals(before_index, after_index, rmap)` (§3.3's refusals).
-3. `refused += changed_refusals(rmap)` (§3.4: a `changed` id must be a Python test id; the loader's rule 19 already keeps a `changed` map free of renames and moves).
-4. The canonical forms (`_canonical_forms`, `renamecheck.py:305`) take two more inputs: `paths: dict[tuple[str, int, int], str]` (§3.2: each evaluated path expression's node position → its target), and `skip: frozenset[str]` (§3.4: the qualified names of the `changed` tests whose bodies are not compared). `_compared_modules` (`:255`) pairs §3.3's source and destination modules as it pairs a `files` move.
-5. After the compare, when nothing differs: `rows = rename_pymoves.runner_rows(before_registry, after_registry, before_tracked, after_tracked, moved_paths)` (§3.5), printed and judged.
+**The problem.** A module that builds a path from its own location — `REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))` in `gate/runner/tests/test_run_guard.py:17`, `gate/canary/tests/test_workflow.py:12`, `gate/canary/tests/test_commands.py:19` and 22 more test modules; `pathlib.Path(__file__).parents[3]` in `gate/bench/tests/test_renamecheck.py:27`; `pathlib.Path(__file__).parent / "testdata" / …` in `test_rename_glob.py:11` — reads the same text at a new depth and names another directory. K4p compares text, so today it says equal.
 
-`Verdict` gains one field, `rows: tuple[str, ...] = ()`, printed after `checked` as `renamecheck: rows <line>`.
+**The rule** (schema 2; the rename group's `files` pairs `p → p'` with `posixpath.dirname(p) != posixpath.dirname(p')`, and §3.3's moves whose two modules lie in different directories): in every moved module, and in every module that reads `<moved module>.__file__` (`gate/bench/tests/test_nets.py:496` reads `nets.__file__`), every *path expression* is evaluated to the repository path it names, at the before side from the module's before path and at the after side from its after path. The canonical form replaces each maximal path expression with the call `__repo_path__("<target>")`; the before side's target is first passed through the map's `files` moves (a target equal to a moved file's `from` becomes its `to`). The compare then decides: equal only if every path names the same repository file or directory, or the moved file's new self, and all other code is equal. A pair within one directory keeps S1.1c-12's behaviour.
 
-### 3.2 K4p across directories: `__file__` paths rebased
-
-**The problem** (§0 item 8; RQ-3). A module that builds a path from its own location — `REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))` in `gate/runner/tests/test_run_guard.py:17`, `gate/canary/tests/test_workflow.py:12`, `gate/canary/tests/test_commands.py:19` and 22 more test modules; `pathlib.Path(__file__).parents[3]` in `gate/bench/tests/test_renamecheck.py:27`; `pathlib.Path(__file__).parent / "testdata" / …` in `test_rename_glob.py:11` — reads the same text at a new depth and names another directory. K4p compares text, so today it says equal.
-
-**The rule.** For every `files` pair `p → p'` whose directories differ (`posixpath.dirname(p) != posixpath.dirname(p')`), and for every module that reads `<moved module>.__file__` (`gate/bench/tests/test_nets.py:496` reads `nets.__file__`), every *path expression* is evaluated to the repository path it names, at the before side from `p` and at the after side from `p'`. The canonical form replaces each maximal path expression with the call `__repo_path__("<target>")`; the before side's target is first passed through the map's `files` moves (a target equal to a moved file's `from` becomes its `to`). The existing compare then decides: equal only if every path names the same repository file or directory, or the moved file's new self, and all other code is equal. A pair within one directory keeps S1.1c-12's behaviour (no evaluation; its `__file__` reads still name the module itself, and §3.7 of that note already holds the rest).
-
-**Path expressions** (`rename_paths.evaluate(node: ast.expr, here: str, names: Mapping[str, str]) -> str | None`; `here` the module's repo-relative path; `names` the path names in scope; returns the target or None when `node` is not a path expression):
+**Path expressions** (`rename_paths.evaluate(node: ast.expr, here: str, names: Mapping[str, str], side_paths: Mapping[str, str]) -> str | None`; `here` the module's repo-relative path; `names` the path names in scope; `side_paths` dotted module → path at this side; returns the target, or None when `node` is not a path expression):
 
 | Form | Value |
 |---|---|
 | `__file__` (the module's own; a name never rebound in the module) | `here` |
-| `M.__file__`, `M` bound by an import to a repo module | that module's path at that side |
+| `M.__file__`, `M` bound by an import to a repo module | `side_paths[M]` |
 | `os.path.abspath(x)`, `os.path.realpath(x)`, `os.path.normpath(x)`, `os.fspath(x)`, `str(x)`, `pathlib.Path(x)`, `Path(x)` (bound by `from pathlib import Path`), `x.resolve()`, `x.absolute()` | `x`'s value |
 | `os.path.dirname(x)`, `x.parent` | the parent of `x` |
 | `x.parents[k]`, `k` an integer constant ≥ 0 | the (k+1)-th parent of `x` |
 | `os.path.join(x, s1, …)`, `x / s`, `x.joinpath(s1, …)`, every `s` a string constant without a leading `/` | `x` joined with the constants, normalised (`..` resolved) |
-| a name bound exactly once in its scope (by `symtable`) to a path expression, at module level or in a function (`REPO`, `HERE`, `GATE`, `TESTDATA`, `root` in `test_rename_nets.py:670`) | the value of its binding |
+| a name bound exactly once in its scope (by `symtable`) to a path expression (`REPO`, `HERE`, `GATE`, `TESTDATA`, `root` in `test_rename_nets.py:670`) | the value of its binding |
 
-A target is repo-relative and normalised (`""` is the repository root). A target above the root is written `"../<rest>"` (so `test_run_guard.py` moved to `gate/tests/` with four `dirname()` calls names `".."`, the repository's parent, and differs from the before side's `""`). Path names follow the scope rules of S1.1c-12's §3.3 (a name bound twice, or bound in a loop, is not a path name).
+A target is repo-relative and normalised (`""` the repository root); above the root it is written `"../<rest>"` (so `test_run_guard.py` moved to `gate/tests/` with four `dirname()` calls names `".."`, and differs from the before side's `""`). Path names follow S1.1c-12's §3.3 scope rules (a name bound twice, or bound in a loop, is not a path name).
 
-**Refusals (exit 2), each with its text:**
+**Refusals (exit 2):**
+- `files[<i>]: <module>:<line>: __file__ is used in a form the proof does not evaluate; a move across directories needs the plant proof` — `__file__` of a moved module (its own, or `M.__file__` elsewhere) used other than as the innermost operand of a path expression (`__file__.rsplit("/", 1)`, `f"{__file__}"`, `__file__[:-3]`, a call that is not a form above). For a §3.3 move the prefix is `moves[<i>]:`.
+- `files[<i>]: <module>:<line>: <name> holds a path and is bound more than once; the proof cannot tell which value a read sees` — a path name rebound (assigned twice, augmented, deleted, or `global`-assigned in a function).
+- `files[<i>]: <module>:<line>: an absolute path in a path expression`.
 
-- `__file__` of a moved module (its own, or `M.__file__` read elsewhere) used other than as the innermost operand of a path expression — `__file__.rsplit("/", 1)`, `f"{__file__}"`, `__file__[:-3]`, a call to a function that is not a form above: `files[<i>]: <module>:<line>: __file__ is used in a form the proof does not evaluate; a move across directories needs the plant proof`.
-- A path name rebound (assigned twice, augmented, deleted, or `global`-assigned in a function) in a moved module: `files[<i>]: <module>:<line>: <name> holds a path and is bound more than once; the proof cannot tell which value a read sees`.
-- A string constant passed to a path form that is absolute (`"/x"`): `files[<i>]: <module>:<line>: an absolute path in a path expression`.
-
-**What it does not do.** A path built from the working directory (`os.getcwd()`, a relative string opened directly) is not depth-dependent: every Python row runs with the repository root as the working directory (`gate/runner/rows/__init__.py`, the shim), so such a path is unchanged by a move. A dotted module name in a string (`"gate.runner.tests.test_x"`) is S1.1c-12's §3.6 string rule (a `literals` or `kept` entry) and §5.6's selector check.
-
-**Functions (`gate/bench/rename_paths.py`):**
+**What it does not do.** A path built from the working directory (`os.getcwd()`, a relative string opened directly) does not depend on the module's depth: every Python row runs with the repository root as the working directory (`gate/runner/rows/__init__.py`, the shim). A dotted module name in a string is S1.1c-12's §3.6 string rule and §5.8's selector check.
 
 ```python
 @dataclasses.dataclass(frozen=True)
@@ -617,53 +894,127 @@ class PathUse:
     target: str          # repo-relative, normalised; "../x" above the root
 
 def path_uses(module: rename_scopes.PyModule, here: str, side_paths: Mapping[str, str]) -> tuple[list[PathUse], list[str]]: ...
-    # every maximal path expression of the module and the refusal lines; side_paths: dotted module -> path at this side
-def path_refusals(before: dict[str, rename_scopes.PyModule], after: dict[str, rename_scopes.PyModule], rmap: rename_map.RenameMap) -> list[str]: ...
-def rebased_targets(before: dict[str, rename_scopes.PyModule], after: dict[str, rename_scopes.PyModule], rmap: rename_map.RenameMap) -> tuple[dict[tuple[str, int, int], str], dict[tuple[str, int, int], str]]: ...
+    # every maximal path expression of the module and its refusal lines
+def path_refusals(before: dict[str, rename_scopes.PyModule], after: dict[str, rename_scopes.PyModule],
+                  rmap: rename_map.RenameMap) -> list[str]: ...
+def rebased_targets(before: dict[str, rename_scopes.PyModule], after: dict[str, rename_scopes.PyModule],
+                    rmap: rename_map.RenameMap) -> tuple[dict[tuple[str, int, int], str], dict[tuple[str, int, int], str]]: ...
     # (before side, after side): (module, line, col) -> target, the before targets passed through the files moves
 ```
 
-### 3.3 Support-module moves (S4 and the lanes' re-points)
+`_canonical_forms` takes one more keyword argument, `paths: Mapping[tuple[str, int, int], str] = {}`; its default keeps every existing caller's output byte-equal.
 
-**The shape the plan gives** (§2 S4; the Python table brief's layout). The S4 owner lands each `support_<topic>.py` with copies of every borrowed name and re-points nothing; the lanes then re-point their imports to the support module and delete the borrowed definitions. A base `TestCase` that holds tests and is borrowed becomes a test-free base in the support module, its tests staying in their own module. Three commit forms follow, each with one map:
+### 3.3 Python moves: the copy and the re-point (group `move`)
 
-| Form | The commit | The map (open point B-2: a Python form of `moves`) |
+**The shape** (plan §2 S4). The S4 owner lands each `support_<topic>.py` holding copies of the names test modules borrow, re-pointing nothing (the **copy**); each lane then re-points its imports to the support module and deletes the borrowed definitions (the **re-point**). A base `TestCase` that holds tests and is borrowed is split (§3.4). Forms (ruling 4):
+
+| Form | The commit | The map's `moves` entry |
 |---|---|---|
-| **copy** (S4) | adds `support_<topic>.py` holding copies of names of test modules; nothing else changes | `moves: [{"from": "<test module, dotted>", "to": "<support module, dotted>", "decls": [], "qualifiers": {}, "copies": [{"from": "<module>:<name>", "to": "<module>:<name>"}…]}]` |
-| **re-point** (lanes P1–P5) | changes imports `from <A> import X` → `from <S> import X` and deletes `A:X` | `moves: [{"from": "<A>", "to": "<S>", "decls": ["X", …], "qualifiers": {}, "copies": []}]` |
-| **base split** (S4) | a borrowed base class `A:C` with tests becomes `S:C` (every statement of `C` but its `test*` methods) and `A:C` becomes `class C(S.C)` holding only its `test*` methods | the copy form, with the entry's `"split": ["C"]` |
+| copy (S4) | adds or extends `S` with copies of names of test modules; nothing else changes | `{"from": "<A>", "to": "<S>", "decls": [], "qualifiers": {}, "copies": [{"from": "<A>:<X>", "to": "<S>:<X>"}, …]}`, one entry per source module `A` |
+| re-point (P1–P5) | changes `from <A> import X` → `from <S> import X` in the borrowing modules and deletes `A:X` | `{"from": "<A>", "to": "<S>", "decls": ["X", …], "qualifiers": {}, "copies": []}` |
 
-**Equality under a move** (`rename_pymoves`): for a copy or a re-point, the object `S:X`'s canonical form (S1.1c-12's §3.2, docstrings removed) must equal `A:X`'s after every reference to a name `A:Y` with `Y` in the entry's `decls` or `copies` is rewritten to `S:Y`. Every other name `X`'s body reaches must resolve, on both sides, to the same repo object (a production import, a standard-library name) — the closure: `A:X` may not refer to an `A` name that does not move (`S` would then have to import from a test module, which the cross-import row refuses).
+**Equality under a move** (`rename_pymoves.compare_moves(before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap, changed: frozenset[str]) -> renamecheck-shaped (refused, differ, printed)`): for a copy, `S:X`'s canonical form (S1.1c-12 §3.2, docstrings removed unless the module reads them) at the after side must equal `A:X`'s at the before side after every reference to a name `A:Y` with `Y` in the entry's `decls` or copies is rewritten to `S:Y`, and path expressions rebased (§3.2) when `A` and `S` lie in different directories. For a re-point, `S:X` exists at both sides and is unchanged, `A:X` is absent after, and each re-pointed import statement differs only in its module. **The closure:** every other name `X`'s body reaches must resolve, at both sides, to the same repository object (a production import, a standard-library name, or a name of `S`); `A:X` may not refer to an `A` name that does not move.
 
-**Refusals (exit 2):**
-- `moves[<i>]: <A>:<X> refers to <A>:<Y>, which does not move; add it to decls or copies` (the closure).
-- `moves[<i>]: <S>:<X> is not a copy of <A>:<X>: <first differing statement>` — exit 1, not 2: a difference, listed in `differ` (case: a copy weakened on the way).
-- `moves[<i>]: <S> imports the test module <A>` (a support module importing a test module, D8).
-- `moves[<i>]: a re-point leaves <A>:<X> in place` (a re-point commit that does not delete the definition: two live copies) and `moves[<i>]: <A>:<X> is deleted but <file>:<line> still imports it from <A>`.
-- `moves[<i>]: <from> and <to> are not Python modules of this map's side` (a `from` or `to` that is not a tracked `.py` module at its side: `A` at both sides, `S` at the after side for a copy and at both for a re-point).
-- Base split: `S:C`'s body must equal `A:C`'s before body without its `test*` methods, in order; `A:C`'s after body must equal its before `test*` methods, in order, plus its docstring; `A:C`'s after bases must be exactly `(S.C,)` (a name bound to `S:C`), and `S:C`'s bases `A:C`'s before bases. Any other change: `moves[<i>]: split <C>: <what differs>` (exit 1). A `setUp`, `setUpClass` or class attribute left in `A:C` after a split: `moves[<i>]: split <C>: <name> stays in the test module; a split moves every statement but the tests` (exit 2).
+**Refusals and differences** (prefix `moves[<i>]: `):
+- exit 2 `<A>:<X> refers to <A>:<Y>, which does not move; add it to decls or copies` (the closure);
+- exit 1 `<S>:<X> is not a copy of <A>:<X>: <first differing statement label>` (a copy weakened on the way);
+- exit 2 `<S> imports the test module <A>` (a support module importing a test module, D8);
+- exit 1 `a re-point leaves <A>:<X> in place` (two live copies);
+- exit 1 `<A>:<X> is deleted but <file>:<line> still imports it from <A>`;
+- exit 2 `<from> and <to> are not Python modules of this map's side` (`A` not a tracked `.py` module at both sides; `S` not one at the after side for a copy, at both for a re-point);
+- exit 2 `<S>:<X> exists before the copy; a copy adds a name` (a copy onto an existing name; S1.1c-12's rename collision);
+- exit 2 `copies[<j>]: <A>:<X> copies onto <S>:<Y>; rename it in place first` (a copy whose two names differ; the rename-in-place series below);
+- exit 1 `<module>: <label> differs` for any statement outside the exemption list (§3.1).
 
-**Why the test ids hold.** A copy adds no test (a support module is never loaded as a test module; its classes are test-free bases or plain helpers, and §6.5's widened pytests rule admits it). A re-point keeps every test id of `A`. A split keeps every `A.C.test_*` id (the method resolution order puts `A.C`'s tests before `S.C`'s helpers, which hold no tests). A borrower that subclassed `A:C` before (and so ran its tests a second time) subclasses `S:C` after and loses those inherited ids: each is a `removed` entry with `"what": "inherited-run"` (§5.4).
+**A copy keeps the name; a name changes in place first.** About 17 borrowed names land in `support_rows.py` and the bench's support module under new names (`Base` → `PythonRowsTest`, `GOOD` → `PASSING_MODULE`, the two `wrapper`s → `files_wrapper` and `go_wrapper`, the two `scan`s, `Scan` → `ScanWorld`). Rule 19 keeps a rename out of a move commit, and §3.3's equality is a name-for-name compare, so a copy never renames. The S4 step is three commit series, in this order, before any P lane runs (the S4 owner owns the owning test modules for its step):
+1. **Rename in place** — one commit per owning test module (or per set of modules a name is imported across): a schema-2 map of the rename group, `py` entries `{"module": "<A>", "object": "<old>", "to": "<new>"}` with `literals`/`kept` as S1.1c-12 needs, renaming the definition and every importer and use (S1.1c-12's Python rename proof, `renamecheck.compare`, plus `testlist.py --map`: a renamed class that holds tests, `Scan`, maps its ids `py:<A>.Scan.<m>` → `py:<A>.ScanWorld.<m>`; a borrower's inherited ids keep the borrower's class name and do not change). Two same-named helpers in two modules (`wrapper`) are two entries of different modules, each onto its own new name.
+2. **Copy** (§3.3's form): `copies` `{"from": "<A>:<new>", "to": "<S>:<new>"}`; the split (§3.4) of a renamed base uses its new name.
+3. **Re-point** (the P lanes): `from <A> import <new>` → `from <S> import <new>`.
 
-### 3.4 Test bodies (`changed`)
+The ledger reads series 1 as **rename** commits (§5.4); the sidecar's helper rows for these names carry `proof` `K3` for step 1 and `copy` for step 2, two rows keyed by the old and the new name.
 
-**The rule.** A commit whose map has a `changed` entry is a body-change commit: by §1.3's rule 19 the map holds only `changed` entries (and, for a split or a merge of tests, the `changed` entries of every old and new id) — no `go`, `py`, `files`, `moves`, `merges`, `removed` or `literals` entry; the loader refuses a mix with rule 19's message (half A), before renamecheck runs. In such a commit the canonical compare replaces the body of every test the `changed` entries name, at both sides, with `pass`, and a test that exists at one side only is compared as absent at the other only when its id is listed; every other statement of every changed module must be equal. A difference elsewhere is exit 1, `<module>: <label> differs; a test body changes only through a changed entry`. The plants are run by the ledger (§5.4), not here.
+**Why the test ids hold.** A copy adds no test (a support module is never loaded as a test module; its classes are test-free bases or plain helpers, and §6.5's widened pytests rule admits it). A re-point keeps every test id of `A` and of each borrower.
 
-**`changed_refusals(rmap: rename_map.RenameMap) -> list[str]`** — `changed[<i>]: <id> is not a Python test id` for a `go:` id in a map renamecheck proves (one language per map, S1.1c-12's rule 6); a Go `changed` map is half A's proof's.
+### 3.4 The base split and the inherited runs it removes (group `split`)
 
-In a rename or move commit (no `changed`), a test whose body differs at all is exit 1 as today (`<module>: <Class.method> differs`).
+A borrowed base `A:C` that holds tests (`Scan` in `gate/runner/tests/test_vulns_row.py`, borrowed by `Exempt(Scan)` and `UnreadableCopyFile(Scan)`, plan §0 item 9) becomes a test-free `S:C` and a test-holding `A:C(S.C)`; each borrower that subclassed `A:C` (and so ran its tests a second time) subclasses `S:C` after and loses those inherited ids. One commit, one map (ruling 8):
 
-### 3.5 The row that runs a moved module
+```json
+{"schema": 2, "commit": "…",
+ "moves": [{"from": "gate.runner.tests.test_vulns_row", "to": "gate.runner.tests.support_vulns", "decls": [], "qualifiers": {},
+            "copies": [{"from": "gate.runner.tests.test_vulns_row:Scan", "to": "gate.runner.tests.support_vulns:Scan"}], "split": ["Scan"]}],
+ "removed": [{"id": "py:gate.runner.tests.test_vulns_row.Exempt.test_a_scan", "what": "inherited-run",
+              "proof": {"plants": ["docs/sprints/s1-1c-13-plants/W3s-4.json"]}}, …]}
+```
 
-Rows choose test modules by directory pathspecs (`gate/registry.json`: `pytests` `:(glob)gate/**/test_*.py` minus `gate/proofs/drivers/**`, `gate/bench/**`, `gate/runner/**`; `pytests-runner` `gate/runner/**`; `pytests-bench` `gate/bench/**`; `pyfloor` five named files; the five `proofs*` rows by driver path), and `gate/timing.json`'s `py` ids choose what the nightly `stress` row runs. A move to another directory may change the row (a move out of `gate/runner/tests/` to `gate/tests/` goes from `pytests-runner` to `pytests`), which is expected; what must not happen is a module that no row runs, two rows run, or a narrower row family.
+The split class is listed in `copies` as well as in `split` (§1.3 rules 16.2 and 16.6 refuse a `split` naming no copy).
 
-**`runner_rows(before_registry: str, after_registry: str, before_tracked: Sequence[str], after_tracked: Sequence[str], moved: Mapping[str, str]) -> tuple[list[str], list[str]]`** — for each moved module path `p → p'`, the rows of each wrapper (`gate/runner/rows/pytests.py`, `gate/runner/rows/pyfloor.py`, `gate/proofs/row.py`) whose `expected_scope` pathspecs, matched against the tracked list of that side with `fnmatch` under git's `:(glob)` rules (`**` crosses `/`, `*` does not; `:(glob,exclude)` removes), hold the path. Returns (printed lines, refusal lines):
-- printed: `renamecheck: rows <p'>: <wrapper short name> <before rows> -> <after rows>` for every wrapper where either side holds it (`pytests pytests-runner -> pytests`).
-- refused (exit 2): `rows: <p'>: no <wrapper> row runs it after the move` when the before side had one; `rows: <p'>: <wrapper> rows <a> and <b> each run it`; `rows: <p'>: pyfloor ran it before the move and does not after; edit the pyfloor row's expected_scope in this commit` (pyfloor names files, so a move must carry an `edits` entry on the registry and law pointers, as S1.1c-12's rule J).
+**`rename_pymoves.compare_split`**, for each split class `C` of entry `i`:
+1. `S:C`'s body equals `A:C`'s before body without its `test*` methods, in order; `S:C`'s bases equal `A:C`'s before bases → else exit 1 `moves[<i>]: split <C>: <what differs>`.
+2. `A:C`'s after body equals its before `test*` methods, in order, plus its docstring; its bases are exactly `(S.C,)` or `(C,)` with `C` bound by `from <S> import C` → else exit 1 `moves[<i>]: split <C>: <what differs>`.
+3. A `setUp`, `setUpClass`, `tearDown`, `tearDownClass` or class attribute left in `A:C` after → exit 2 `moves[<i>]: split <C>: <name> stays in the test module; a split moves every statement but the tests`.
+4. **The borrowers.** Every class `B` at the before side whose bases name `A:C` (in `A` or any module importing it) either keeps `A:C` or changes exactly that base to `S:C` (`S.C`, or `C` imported from `S`), its body unchanged → else exit 1 `split <C>: <module>.<B>: <what differs>`. For a borrower that changes base, every before id `py:<module>.<B>.<m>` with `m` a test method of `A:C` (not overridden in `B`) is an inherited run the split removes.
+5. **Every inherited run listed.** The set of step 4's lost ids equals the map's `removed` ids, each `"what": "inherited-run"` → else exit 1 `split <C>: <id> is no longer run and removed does not list it` / exit 2 `removed[<j>]: <id> is not an inherited run this split removes`.
+6. Everything else is compared as a copy (§3.3's closure and refusals for `S:C`).
 
-The scopes check (`gate/runner/rows/scopes.py`, `pytests.py:56`) stays the run-time net: at T2 every pytests row names a module that no row runs. `gate/timing.json`'s coarse ids are §4.4's.
+The `removed` entries' plant proofs (one per assertion the inherited run held, red at the parent on the inherited run and at the commit on the test that keeps the case, usually `A.C.<m>` itself) are §5.5's. A borrower whose own tests depended on the inherited methods' side effects is a body change, not a split: it differs at step 4.
 
-## 4. The test-list comparer — `gate/bench/testlist.py`, with maps, subtests and coarse ids
+### 3.5 Removals (group `removal`, `py:` ids; `rename_pybodies.compare_removed`)
+
+For each `removed` entry with `"what": "test"`:
+1. At the before side, `py:<M>.<C>.<m>` is a test method (`m` starts `test`) of class `C` of test module `M` → else exit 2 `removed[<i>]: <id> is not a test at the before side`.
+2. At the after side, `C` no longer defines `m`, and no base supplies it → else exit 1 `removed[<i>]: <id> is still a test after`.
+3. **What may go with it** (the closure): a helper (a top-level def, a class, a module-level assignment, a method of a non-test class) absent or differing at the after side is accepted only when, at the before side, every reference to it lies inside removed tests or other helpers accepted this way; a method's references count as its class's references (an instantiation, a subclassing, a use of the class name), so a fake's method is "used by" every test that builds the fake. Each is printed `removed with <id>: <module>.<name>`; any other absent or differing statement → exit 1 `<module>: <label> differs`.
+4. **The harness is refused** (ruling 3): any differing, added or absent `setUpModule`, `tearDownModule`, `load_tests`, module-level expression statement (a call run for its effect), `unittest.addModuleCleanup` call, or, in a class holding a test that is not removed, `setUp`, `tearDown`, `setUpClass`, `tearDownClass`, `addClassCleanup` → exit 2 `<module>: <name> is harness; a removal does not change it`.
+5. **Every lost id listed.** A test id of a compared module present before and absent after, not listed → exit 1 `<id> is removed and the map does not list it`.
+
+An `inherited-run` entry outside a split map is refused (exit 2 `removed[<i>]: an inherited run is removed only by the split that causes it`); its only cause is a base change, which §3.4 proves.
+
+### 3.6 Body changes (group `body change`, `py:` ids; `rename_pybodies.compare_changed`)
+
+1. Each listed id is at the before side, the after side, or both (a split's old id may be gone after; an `into` successor or a new test absent before) → else exit 2 `changed[<i>]: <id> is at neither side`.
+2. **The compare.** At both sides, the body of every listed test is replaced by `pass`; a listed test present at one side only is compared as absent at the other. Every other statement of every changed module is compared as in a rename (canonical form, directive comments, order) with the exemptions of §3.1's table.
+3. **Helpers.** A differing, added or absent helper is accepted only when every reference to it at both sides lies inside listed tests (a method's references counting as its class's, as in §3.5) → else exit 1 `<module>.<name> differs and is used by <unlisted test or helper> (<file>:<line>); list every test it changes`.
+4. **The harness is refused**, as §3.5 item 4, with `a body change does not change it`.
+5. A changed path that is not a test module or support module → exit 2 `changed: <path> is not a test file; a body change changes test files only`.
+6. A test whose body differs and is not listed → exit 1 `<module>: <Class.method> differs and changed does not list it`.
+
+What the change kept is §5.5's (the plants, and the touched assertion units the ledger computes); the (test, subtest) multisets are testlist's (§4.4). In a rename or move commit a differing test body is exit 1 as today.
+
+### 3.7 The rows that run a moved module (kinds, not ids)
+
+For each moved module `p → p'` (a cross-directory `files` pair, and a module a §3.3 or §3.4 commit creates), the **row kinds** of each side are read from that side's `gate/registry.json`: every row whose git `expected_scope` (S1.1c-12's `:(glob)` rules: `**` crosses `/`, `*` does not; `:(glob,exclude)` removes; a plain pathspec names one path) holds the path, matched against that side's tracked list. A row's kind is its family for the wrapper families — `pytests` (rows running `gate/runner/rows/pytests.py`), `proofs` (`gate/proofs/row.py`) — and its id for every other row (`pyfloor`, `ruff`, `suppressions`, `semantics`, and from W3s `testnames`, `testimports`).
+
+**`runner_rows(before_registry: str, after_registry: str, before_tracked: Sequence[str], after_tracked: Sequence[str], moved: Mapping[str, str]) -> tuple[list[str], list[str]]`** returns (printed, differ):
+- printed, always: `renamecheck: rows <p> -> <p'>: <kind>: <before row ids> -> <after row ids>` per kind (`rows gate/runner/tests/test_x.py -> gate/tests/test_x.py: pytests: pytests-runner -> pytests`);
+- differ (exit 1), the two sides' kind multisets unequal: `rows <p> -> <p'>: before [<kinds>]; after [<kinds>]` (a move out of every pytests row; a pyfloor module moved without the `edits` entry that re-points `pyfloor`'s `expected_scope` and its law pointer, rule J);
+- differ (exit 1), a kind held by two rows at the after side: `rows <p'>: <kind> rows <a> and <b> each run it`.
+
+**The floors** (every Python group, the rename group under schema 2 included). For each row of the two exact-floor families (`pytests`, `proofs`), the number of tracked files its scope lists is counted at both sides (`inexact_floors`' count, `test_rows_py.py:133`). A row whose count changes needs an integer `edits` entry on its `min_wants` in `gate/registry.json` and on its instrument in `gate/law.json`, `from` the before count and `to` the after count → else exit 1 `floors: <row>: its scope lists <a> files before and <b> after, and no edit moves its min_wants`; an edit whose `to` is not the after count → exit 1 `edits[<i>]: <row> min_wants <to>, but its scope lists <b> tracked files after`. So a removal that deletes a whole module (G3-13), a split or body change that adds one, and a move between rows each carry their floor, and the proof, not only T2, sees a missing one. The coordinator writes these edits as it picks the lane's commit (settlement 8, §6.6), and the proof runs on the picked commit; a lane's commit before it is picked fails here as it fails the floor pin.
+
+The scopes check (`gate/runner/rows/scopes.py`, `pytests.py:56`) stays the run-time net. `gate/timing.json`'s coarse ids are §4.5's; Python nets, §3.8.
+
+### 3.8 Re-anchoring Python nets (`rename_nets.compare_reanchor`)
+
+A lane's rename or move of a Python test leaves `gate/nets.json`'s `py` field stale; the coordinator's re-anchor commit (`X-<n>.json`, `edits` only, all on `gate/nets.json`, plus the file itself; §5.4) fixes it. `rename_nets.py` today edits only `MUTATION_FIELDS` and `guards` (`rename_nets.py:15-16`). Under schema 2 it gains `py` for a re-anchor map; the Go fields (`test`, `subtest`, `pkg`) are judged by `astequal -renames` on the same map (§2.8), and each proof prints the other language's edits as `re-anchor: net <id>: <field> judged by <the other proof>` without judging them.
+
+1. **The pairs.** `testlist.id_map_of` over every schema-2 map tracked at the before side under `docs/sprints/s1-1c-13-renames/`, in commit order (the whole sprint's maps, so a re-anchor may come after any number of lane commits; a net already re-anchored names the new id and needs no edit): every `renamed` pair `py:x → py:y` (renames, `files` moves, class renames, composed along chains), and every `changed` entry's `into` pair `py:x → py:s` for each successor `s` (ruling 7).
+2. **Each edit is a pair.** For each `edits` entry on field `py` of net `<id>`: its `from` → `to` must be a pair of step 1 → else exit 2 `edits[<i>]: net <id>: py:<from> -> py:<to> is not a rename, move or split of a committed map`.
+3. **Every Python net names a test after.** For every net at the after side with a `py` field, `py:<value>` is in the after side's Python listing (`testlist.py_ids` in a `mutate.Worktrees` worktree at the after revision; the adapter passes the set in) → else exit 1 `net <id>: py:<value> names no test at the after side`. This turns a stale net left out of the re-anchor red in the proof, not only in `nets-anchors`.
+4. Every other field keeps rule N (exactly equal, or the path forms and edits for the mutation fields).
+
+```python
+def compare_reanchor(before: bytes, after: bytes, rmap: rename_map.RenameMap, pairs: Mapping[str, frozenset[str]],
+                     after_py_ids: Collection[str]) -> tuple[list[str], list[str]]: ...   # (differ, refused)
+```
+
+Whether a re-anchored net is still caught by its new target is the nightly `nets` job's (answer 8); the proof judges the edit, not the catch.
+
+### 3.9 The K3s `test` key in Python (ruling 4)
+
+Under schema 2, a `literals` entry in a `test_*.py` or support module may carry `test`; then the literal is a subtest name. renamecheck derives the tests that run it: the literal lies in method `m` of class `C` of module `M` with `m` a test method → `py:M.C.m`; else (a module-level or class-level table, a helper) every test method whose body reaches the declaration holding the literal (references followed through the module and the support modules it imports; a method's references counting as its class's). The derived set must equal the key's (an array of one test id or more, §1.3 rules 4 and 20; open point J-1) → else exit 2 `literals[<i>]: test names <given>, but the literal is run by <derived>`. A `test` on a literal outside a test or support module → exit 2 `literals[<i>]: test is for a subtest literal of a test file`.
+
+## 4. The test-list comparer — `gate/bench/testlist.py`, with maps, subtests and coarse ids (lane TP)
 
 ### 4.1 Command line
 
@@ -671,249 +1022,387 @@ The scopes check (`gate/runner/rows/scopes.py`, `pytests.py:56`) stays the run-t
 python3.15 -I -B <proof-worktree>/gate/bench/testlist.py <before-rev> <after-rev> [--map <map.json>]... [--no-subtests]
 ```
 
-With no `--map`, the behaviour of S1.1c-12's note §4 is unchanged (the existing tests stay green). Each `--map` is read with `rename_map.load_map` at `<after-rev>` (a path in `docs/sprints/s1-1c-13-renames/` or `s1-1c-12-renames/`); several maps compose in the order given (a later map's `from` reads the earlier map's result), which the ledger uses to judge a whole range. `--no-subtests` skips §4.3 (the dry run's first pass only; never in a proof). Exit codes and line prefixes as today: 0 equal, 1 one line per finding, 2 a listing or run that could not be made, or a map the comparer refuses.
+With no `--map`, S1.1c-12's behaviour is unchanged (its tests stay green), except the listing's wider Python scope (§4.2). Each `--map` is read with `rename_map.load_map` at `<after-rev>`; several compose in the order given (a later map's `from` reads the earlier map's result), which the ledger uses to judge a range. `--no-subtests` skips §4.4 and is used only by the dry run's first pass (§9), never in a proof. Exit codes and prefixes as today: 0 equal, 1 one line per finding, 2 a listing or run that could not be made, or a map the comparer refuses.
 
-### 4.2 The id map (pure)
+### 4.2 The listing (ruling 11)
+
+`py_ids` (`testlist.py:121`) lists every tracked `test_*.py` of the worktree outside any `testdata/` directory (`git ls-files -z -- ':(glob)**/test_*.py' ':(glob,exclude)**/testdata/**'`), not only `gate/**`: today that adds `docs/language/checks/test_semantics.py` (`git ls-files '*test_*.py' | grep -v ^gate/` returns exactly it), loaded by its dotted name `docs.language.checks.test_semantics` (implicit namespace packages; `docs/` holds no `__init__.py`). The module docstring's "every tracked gate/**/test_*.py" says the new scope. `go_ids` is unchanged.
+
+### 4.3 The id map (pure)
 
 ```python
 GO_MODULES = (("", "github.com/vorsar/cep"), ("gate/proofs", "github.com/vorsar/cep/gate/proofs"))
-TEST_FUNC = re.compile(r"(Test|Fuzz|Benchmark|Example)(?![a-z])\w*")   # go test's own rule: the letter after the prefix is not lower case
+TEST_FUNC = re.compile(r"(Test|Fuzz|Benchmark|Example)(?![a-z])\w*")   # go test's rule: the letter after the prefix is not lower case
 
 def canonical_id(test_id: str) -> str: ...
     # the id itself when it is "go:<import path>.<Name>" (the import path under one of GO_MODULES' module paths, Name
-    # matching TEST_FUNC) or "py:<dotted id>"; raises Failure("not a test id: <id>") for anything else, a repo-directory
-    # Go id included
+    # matching TEST_FUNC) or "py:<dotted identifiers>"; raises Failure("not a test id: <id>") for anything else
 
 @dataclasses.dataclass(frozen=True)
 class IdMap:
-    renamed: Mapping[str, str]                          # canonical old id -> canonical new id (renames and moves)
+    renamed: Mapping[str, str]                          # canonical old id -> new id (renames and moves)
     removed: Mapping[str, str]                          # canonical id -> "test" | "inherited-run"
-    changed: frozenset[str]                             # every id a changed entry names (old and new)
+    changed: frozenset[str]                             # every id a changed entry names
+    successors: Mapping[str, frozenset[str]]            # a changed id with into -> its successors (ruling 7)
     literals: Mapping[str, tuple[tuple[str, str], ...]] # canonical test id -> (old subtest literal, new) pairs, K3s
 
 def id_map_of(maps: Sequence[tuple[str, rename_map.RenameMap]], before_ids: Collection[str]) -> IdMap: ...
 def compare_ids(before: Sequence[str], after: Sequence[str], idmap: IdMap) -> tuple[list[str], list[str]]: ...
 ```
 
-**`id_map_of`** derives the id changes of each map, then composes them in order:
-- `go` entry, `object` a package-level name matching `TEST_FUNC`, in package `pkg` (the entry's `pkg`; an external test package `p_test` reads as `p`'s import path, since `go test -list` prints `p`'s): `go:<pkg>.<object>` → `go:<pkg>.<to>`.
-- `moves` (Go) entry: every `decls` name matching `TEST_FUNC`: `go:<import path of from>.<Name>` → `go:<import path of to>.<Name>` (renamed too when a `go` entry of the same map renames it).
-- `py` entry on a test module (`module` is a `test_*` module of a `tests` package, or a proof driver): a class `C` → every before id `py:<module>.C.<m>` → `py:<module>.<to>.<m>`; a method `C.m` with `m` starting `test` → `py:<module>.C.m` → `py:<module>.C.<to>`.
+**`id_map_of`** derives each map's id changes, then composes them in order:
+- `go` entry, `object` a top-level name matching `TEST_FUNC`, in package `pkg` (an external test package `p_test` reads as `p`'s import path, as `go test -list` prints it): `go:<pkg>.<object>` → `go:<pkg>.<to>`.
+- Go `moves` entry: every `decls` name matching `TEST_FUNC`: `go:<import path of from>.<Name>` → `go:<import path of to>.<Name>`.
+- `py` entry on a test module (a `test_*` module, or a proof driver): a class `C` → every before id `py:<module>.C.<m>` → `py:<module>.<to>.<m>`; a method `C.m`, `m` starting `test` → `py:<module>.C.m` → `py:<module>.C.<to>`.
 - `files` `.py` pair: every before id under the old dotted module → the same id under the new module.
-- Python `moves` (§3.3): none (a copy or re-point changes no test id; a split keeps the ids).
+- Python `moves` (copy, re-point, split): no id changes; a split's `removed` entries are removals.
 - `removed`: the id, with its `what`.
-- `changed`: every id listed.
-- `literals` with a `test` key: `(from, to)` of the string literal's contents, for that test.
+- `changed`: every id; with `into`, `successors[id] = into`.
+- `literals` with `test`: `(from, to)` of the literal's contents, for each id the key names.
 
-**Refusals (exit 2), each `testlist: map <path>: <text>`:** two old ids onto one new id — `<old1> and <old2> both map onto <new>` (§6 comparer 4); a mapped, removed or changed old id absent before — `<id> is not a test at <before-rev>` (comparer 5); an id both renamed and removed — `<id> is renamed and removed`; a `changed` id that is also renamed or moved — `<id> is changed and renamed; a body change is its own commit`.
+**Refusals (exit 2), each `testlist: map <path>: <text>`:** `<old1> and <old2> both map onto <new>`; `<id> is not a test at <before-rev>` (a mapped, removed or changed old id absent before, unless it is a changed id absent before: a successor or a new test); `<id> is renamed and removed`; `<id> is changed and renamed; a body change is its own commit`; `changed <id>: into <s> is not a changed entry of this map` (a successor must be listed itself).
 
-**`compare_ids`** maps every before id through `renamed` (an id absent from it maps to itself) and drops the `removed` ids; it then drops every id in `changed` from both sides (a split's old and new ids, a merge's), and returns (removed, added) as today's `diff_ids` does on the rest. An unmapped `-` or `+` is exit 1 naming the id (comparer 2 names both ids; comparer 6, a test added in a rename commit, is a `+`). A `changed` id that is not where its entry says (an old id present after, a new id absent after) is exit 1: `testlist: changed <id> is still present` / `testlist: changed <id> is missing`.
+**`compare_ids`** maps every before id through `renamed` (an id absent from it maps to itself), drops the `removed` ids, then for each changed id `x` with successors: drops `x` from the before side unless `x ∈ successors[x]` (a split that keeps the old id), and requires each successor present after. It returns (removed, added) as `diff_ids` does on the rest, with every listed changed id taken out of `added` (a successor or a new test) and out of `removed` (a split's old id). Findings (exit 1): an unmapped `-` or `+` names the id; `testlist: changed <x> is still present; into does not keep it` (old id present after, not among its successors); `testlist: changed <x>: successor <s> is missing`; `testlist: changed <id> is missing` (a listed id with no `into`, absent after: a body change keeps its test).
 
-### 4.3 The (test, subtest) multisets
+### 4.4 The (test, subtest) multisets (ruling 10)
 
-**Which tests.** At both sides, the comparer runs: every test whose id the map renames or moves (`renamed`'s keys at the before side, values at the after side); every test a K3s `literals` entry names; and every test declared in a `_test.go` or `test_*.py` file the commit changes, so a literal changed in a test the map does not name is seen (§6 comparer 7's second key). A `changed` test is not run (its plants prove it).
+**Which tests run.** At both sides: every test of each Go package that holds a `_test.go` file the commit changes (the whole package: `go test -json -count=1 <pkg>` with no `-run`), plus each mapped test's package at the other side; and every Python test module the commit changes, every test module that imports (directly or through other modules) a changed support module or test module, and each mapped module at the other side. This sees a subtest literal held in a helper in another file (`FragmentValidatorCases`, `internal/parser/fragment_test.go:1059`, used by `fragment_fixes_test.go:82`) and a `subTest` loop in a support base. The root package's run takes about a minute.
 
-**Go.** Per package, one `go test -json -count=1 -run '^(<A>|<B>|…)$' <pkg>` with the gate's Go environment (each name `re.escape`d, `-timeout` the package's own `gate/registry.json` unit timeout; the root module and `gate/proofs` as today's listing). The multiset is every `Test` field of an event whose `Action` is `"run"`: `TestX` and `TestX/sub`, `TestX/sub/deeper`. A test that fails or is skipped at either side is exit 2: `testlist: <id> did not pass at <rev>: <first output line>` (a rename commit never changes an outcome; a skip would hide a subtest set).
+**Go.** Per package, `go test -json -count=1 <pkg>` with the gate's Go environment, `-timeout` the package's `gate/registry.json` unit timeout; the root module and `gate/proofs` as today's listing. The multiset is every `Test` field of an event whose `Action` is `"run"` (`TestX`, `TestX/sub`, `TestX/sub/deeper`). A test that fails or is skipped at either side → exit 2 `testlist: <id> did not pass at <rev>: <first output line>` (a skip would hide a subtest set).
 
-**Python.** One run per side in the worktree: `python3.15 -I -B -c PY_SUBTEST_PROGRAM <result-file> <id>...`, which loads each id with `unittest.defaultTestLoader.loadTestsFromName`, runs the suite with a result class that records `test.id()` at `startTest` and `subtest.id()` at every `addSubTest` call (CPython calls it for a passing subtest too, with `outcome` None), and writes `{"ran": [...], "failed": [...]}`. A failure or error is exit 2 as for Go.
+**Python.** One run per side in the worktree: `python3.15 -I -B -c PY_SUBTEST_PROGRAM <result-file> <dotted module>...`, which loads each module with `unittest.defaultTestLoader.loadTestsFromName`, runs the suite with a result class that records `test.id()` at `startTest` and `subtest.id()` at every `addSubTest` call (CPython calls it for a passing subtest too, with `outcome` None), and writes `{"ran": [...], "failed": [...]}`. A failure or error → exit 2 as for Go.
 
-**The subtest names under the map.** Go rewrites a subtest name before printing it (spaces become `_`, a non-printable rune is quoted, a repeated name gets `#01`, `#02`): `go_subtest_name(literal: str) -> str` reproduces `testing.rewrite` (`gate/bench/mutate.py:305`'s `go_rewrite` is that function; reuse it). The before multiset is mapped: the top level through `renamed`; a level equal to `go_subtest_name(from)` of a K3s pair of that test, with any `#NN` suffix kept, becomes `go_subtest_name(to)`. Python subtest ids map their test id prefix the same way, and a K3s pair replaces the `[<msg>]` or `(<k>=<v>)` text it names.
+**Under the map.** Go rewrites a subtest name before printing it: `mutate.go_rewrite` (`gate/bench/mutate.py:305`) is that function, reused. The before multiset is mapped: the top level through `renamed`; a level equal to `go_rewrite(from)` of a K3s pair of that test, any `#NN` suffix kept, becomes `go_rewrite(to)`. Python subtest ids map their test id prefix the same way, and a K3s pair replaces the `[<msg>]` or `(<k>=<v>)` text it names.
 
-**The verdict.** The mapped before multiset must equal the after multiset: a difference is exit 1, one line per element, `testlist: - <id>/<subtest>` or `testlist: + <id>/<subtest>` (comparer 8: a moved table test that runs one subtest fewer).
+**The verdict.**
+- In a rename, move, merge, removal, split or re-anchor commit: the mapped before multiset (minus removed tests' elements) must equal the after multiset; a difference is exit 1, one line per element, `testlist: - <id>/<subtest>` / `testlist: + <id>/<subtest>`.
+- In a body-change commit: outside the listed tests, as above. For the listed tests, per **split group** (an id with its successors, a merge's olds with their common successor, a plain changed id alone), the sub-paths below the top level are compared as multisets: before (the group's old tests) against after (its successors or the id itself). A difference is printed, exit 0, `testlist: lost <old id>/<sub path>` / `testlist: gained <new id>/<sub path>`; the ledger requires a plant for each lost element (§5.5.2), since a dropped table case leaves every assertion statement unchanged.
 
-### 4.4 The coarse ids of `gate/timing.json` and `gate/nets.json`
+### 4.5 The coarse ids of `gate/timing.json` and `gate/nets.json`
 
-**What a coarse id is.** `gate/timing.json`'s `py` list names a whole module (`gate.runner.tests.test_stop_children`) and two classes (`gate.runner.tests.test_clock.RealTimers`, `gate.hooks.tests.test_gitnexus_reindex.Overlap`); its `go` list names top-level tests, each of which runs its subtests; `gate/nets.json`'s Go nets name a test (with or without a `subtest`), its Python nets a method. Each such entry selects a set of tests; a split that empties part of it is green in every row (`gate/runner/stress.py:11-13` is red only when the id selects nothing).
+**What a coarse id is.** `gate/timing.json`'s `py` list names a whole module (`gate.runner.tests.test_stop_children`), two classes (`gate.runner.tests.test_clock.RealTimers`, `gate.hooks.tests.test_gitnexus_reindex.Overlap`) and a method; its `go` list (28 entries) names top-level tests, each running its subtests; `gate/nets.json`'s Go nets name a test with or without a `subtest`, its 129 Python nets a method. Each entry selects a set of tests; a split that empties part of it is green in every row (`gate/runner/stress.py:11-13` is red only when the id selects nothing).
 
-**`expand_entries(timing: str, nets: str, ids: Collection[str], subtests: Mapping[str, Collection[str]]) -> dict[str, frozenset[str]]`** (pure) — entry key → the set it selects at one side: `timing:py:<id>` → every listed Python id equal to `<id>` or under `<id>.`; `timing:go:<pkg>.<test>` → `{go:<import path>.<test>}`; `nets:<net id>` → for Go, the test, or with `subtest` the subtests under `<test>/<subtest>` (by §4.3's multiset); for Python, the method.
+**`expand_entries(timing: str, nets: str, ids: Collection[str], subtests: Mapping[str, Collection[str]]) -> dict[str, frozenset[str]]`** (pure) — entry key → the set it selects at one side: `timing:py:<id>` → every listed Python id equal to `<id>` or under `<id>.`; `timing:go:<pkg>.<test>` → `{go:<import path>.<test>}`; `nets:<net id>` → for Go, the test, or with `subtest` the elements under `<test>/<subtest>` (§4.4's multiset); for Python, the method.
 
-**The rule.** At both sides the comparer reads both files and expands every entry. For `gate/timing.json`, the after entry that corresponds to a before entry is the one with the mapped id (the id itself, through `renamed` at module, class or method level); its after set must equal the before set mapped through the id map, minus `removed` ids and `changed` ids. A difference is exit 1: `testlist: gate/timing.json <id>: selects <n> tests after, not the <m> mapped from before: - <lost id>` (one line per lost id; comparer 9: `StressHarness` moved out of `test_stop_children` while the file keeps the module id). A before entry with no corresponding after entry: `testlist: gate/timing.json <id>: no entry after; its tests lose the stress row`. For `gate/nets.json`, only the before side is read (the coordinator re-anchors nets after a lane's commits, answer 8, so the after file may be stale between): every element of a before net's mapped set must exist at the after side — `testlist: gate/nets.json <net id>: <id> selects no test after the map` — and whether the re-anchor itself is right is the nets proof's (half A, §2; `gate/bench/rename_nets.py`).
+**The rule.** For `gate/timing.json`, the after entry that corresponds to a before entry is the one with the mapped id (through `renamed` at module, class or method level). Its after set must equal the before set mapped through the id map — each changed id with successors replaced by **all** its successors, removed ids dropped. Findings (exit 1): `testlist: gate/timing.json <id>: selects <n> tests after, not the <m> mapped from before: - <lost id>` (one line per lost id: `StressHarness` moved out of `test_stop_children` while the file keeps the module id; a split of a timed test keeping its old id while `TestA2` is not timed); `testlist: gate/timing.json <id>: no entry after; its tests lose the stress row`. For `gate/nets.json` only the before side is read (the coordinator re-anchors after the lane, answer 8): every element of a before net's mapped set (a split's old id mapped to its successors) must exist at the after side, `testlist: gate/nets.json <net id>: <id> selects no test after the map`; whether the re-anchor itself is right is the nets proof's (§3.8; §2.8).
 
-### 4.5 Adapter, cost and tests
+### 4.6 Adapter, cost and tests
 
-`compare_revisions(before: str, after: str, maps: Sequence[str], subtests: bool) -> tuple[int, list[str]]`: the listing as today (`ids_at_revision`), then `id_map_of`, `compare_ids`, then §4.3's runs in the same worktrees (`mutate.Worktrees`), then §4.4. The listing costs 4–10 s a side (S1.1c-12 note §4); §4.3 runs only the named tests (a typical lane commit touches one package; the root package's tests take about a minute under `-count=1`). The pure functions are tested on in-memory lists; one adapter test per language on a temp repository, as `gate/bench/tests/test_testlist.py` does today.
+`compare_revisions(before: str, after: str, maps: Sequence[str], subtests: bool) -> tuple[int, list[str]]`: the listing (`ids_at_revision`), `id_map_of`, `compare_ids`, §4.4's runs in the same `mutate.Worktrees`, then §4.5. The listing costs 4–10 s a side (S1.1c-12 note §4); §4.4 runs whole packages and modules the commit touches. The pure functions are tested on in-memory lists; one adapter test per language on a temporary repository, as `gate/bench/tests/test_testlist.py` does today.
 
-## 5. The test ledger — `gate/bench/testledger.py`, and its sidecar
+## 5. The test ledger — `gate/bench/testledger.py`, and its sidecar (lane TP)
 
-*A new script on `gate/bench/renameledger.py`'s model (pure checks over parsed inputs; an adapter of `git show`, `git log`, `git diff-tree`; exit 0 all hold, 1 one finding per line, 2 an input it cannot read or a git, worktree or tool failure). It imports `gate.bench.gorun`, `mutate`, `rename_map` and `testlist`; nothing imports it. `renameledger.py` is S1.1c-12's and stays unchanged.*
+*A new script on `gate/bench/renameledger.py`'s model: pure checks over parsed inputs, an adapter of `git show`, `git rev-list`, `git diff-tree`; exit 0 all hold, 1 one finding per line, 2 an input it cannot read (sidecar, map, plant file, slice result) or a git, worktree or tool failure. It imports `gate.bench.gorun`, `mutate`, `nets`, `rename_map` and `testlist`; nothing imports it. `renameledger.py` stays unchanged. Every line starts `testledger: `.*
 
 ```
-python3.15 -I -B <proof-worktree>/gate/bench/testledger.py <base> <head> --through <W1|W2|W3> \
-    --astequal <proof-bin> [--prove] [--comment-ids]
+python3.15 -I -B <proof-worktree>/gate/bench/testledger.py <base> <head> --through <W1|W2|W3> --astequal <proof-bin> \
+    [--prove --commits <i>:<j> --out <result.json>]
+python3.15 -I -B <proof-worktree>/gate/bench/testledger.py --collect <base> <head> <result.json>...
+python3.15 -I -B <proof-worktree>/gate/bench/testledger.py --slice <k>/<N> <base> <head>
+python3.15 -I -B <proof-worktree>/gate/bench/testledger.py --render <sidecar> <out.md>
+python3.15 -I -B <proof-worktree>/gate/bench/testledger.py --comment-ids <head> [--since <record.md>]
 ```
 
-`--prove` runs every commit's proofs (§5.4); without it the ledger checks shapes and data only (seconds, for T2-speed runs on a branch). `--comment-ids` runs §5.9's report alone. The prefix of every line is `testledger: `.
+The commits of a range are indexed `0 … n-1` in `git rev-list --reverse --first-parent <base>..<head>` order. Without `--prove` the ledger runs checks 1–8 on shapes and data (no proof, no plant; the listing of check 8 is the costliest step, 4–10 s a side). `--prove` runs, in addition, every proof of the commits `i … j-1` (§5.4) and writes the slice result (§5.12); the findings are printed as well. `--slice` prints `i:j` for the k-th of N even slices (`i = ⌊(k-1)·n/N⌋`, `j = ⌊k·n/N⌋`). `--comment-ids` runs §5.11 alone.
 
 ### 5.1 The sidecar — `docs/sprints/s1-1c-13-tests.json`
 
-Written from the classification table in W0 and changed in the same commit as every table edit; the Markdown view `docs/sprints/s1-1c-13-tests.md` is **rendered from it** by `testledger.py --render <sidecar> <out.md>` (so the check of §5.3 is byte equality, not a parse of a Markdown table). Schema:
+Written from the classification table in W0 and changed in the same commit as every table edit; the view `docs/sprints/s1-1c-13-tests.md` is rendered from it by `--render` (check 2 is byte equality). Schema:
 
 ```json
 {"schema": 1,
+ "proof_build": null,
  "topics": [{"word": "lifecycle", "why": "the app lifecycle tests of the root package"}],
  "rows": [
   {"kind": "file", "old_path": "…", "new_path": "…", "level": "unit|semantics|scenario", "proof": "none|K4|K4p|K5|merge|split",
    "ids": ["G3-12"], "why": "…", "lane": "G1", "wave": "W2", "pr": 2, "commit_group": "root/rename"},
-  {"kind": "test", "old_id": "go:…", "new_id": "go:…|py:…|null", "old_file": "…", "new_file": "…|null", "level": "…",
+  {"kind": "test", "old_id": "go:…|null", "new_id": "go:…|py:…|null", "old_file": "…|null", "new_file": "…|null", "level": "…",
    "proof": "none|K3|K3s|K4|K4p|K5|K2-del|merge|changed", "ids": [], "asserts": "…", "coupled": ["<file>:<line>"],
    "rows_before": ["race-stress-root"], "rows_after": ["race-stress-scenario"], "lane": "…", "wave": "…", "pr": 2, "commit_group": "…"},
   {"kind": "subtest", "old": "<test id>/<literal>", "new": "<test id>/<literal>", "where": "<file>:<line>", "ids": [], "lane": "…", "wave": "…", "pr": 2},
-  {"kind": "helper", "old": "…", "new": "…", "old_file": "…", "new_file": "…", "proof": "K3|K4|K4p|merge|copy", "callers": 3, "ids": [], "lane": "…", "wave": "…", "pr": 2},
-  {"kind": "comment", "id": "G7-12", "where": "<file>:<line>", "fix": "…|delete", "why": "…", "lane": "…", "wave": "…", "pr": 2},
+  {"kind": "helper", "old": "…", "new": "…", "old_file": "…", "new_file": "…", "proof": "K3|K4|K4p|merge|copy|repoint|split", "callers": 3, "ids": [], "lane": "…", "wave": "…", "pr": 2},
+  {"kind": "comment", "where": "<file>:<line>", "ids": ["G7-12"], "fix": "…|delete", "why": "…", "lane": "…", "wave": "…", "pr": 2},
   {"kind": "disposition", "id": "G3-12", "disposition": "fixed by <row key>|rejected: <reason>|forwarded: <sprint>: <reason>|gone: <reason>"}
  ]}
 ```
 
-The row kinds and their fields are the table brief's (`table/BRIEF.md`), plus `lane`, `wave` (W1, W2, W3) and `pr` (1–4) on every row but `disposition`. A test row with `new_id: null` is a removal (`proof: K2-del`); a test row with `proof: changed` is a body change (owner, 2026-12-04). **Row keys** (what a `fixed by` names): `file:<old_path>`, `test:<old_id>`, `subtest:<old>`, `helper:<old_file>:<old>`, `comment:<id>`.
+- `proof_build`: `null` until PR 1 merges; then the 40-hex commit of PR 1's tip on `main`, set by the coordinator in PR 2's first commit. `--collect` holds every slice to it (§5.12).
+- `topics`: a copy of `gate/testtopics.json`'s `topics` (§5.10), checked equal.
+- A test row: `new_id: null` with `K2-del` is a removal; `proof: changed` a body change; a split is one `changed` row per successor with the same `old_id` (the set of their `new_id` is the map's `into`); a new test a body change adds has `old_id: null`.
+- **A comment row is keyed by its place** (ruling 20): `where` is `<file>:<line>` at the sprint's base; `ids` lists the G7 ids it fixes, or `[]` for a history id beyond the survey's 169. **Row keys** (what a `fixed by` names): `file:<old_path>`, `test:<old_id or new_id when old_id is null>`, `subtest:<old>`, `helper:<old_file>:<old>`, `comment:<where>`.
 
-**`parse_sidecar(text: str) -> Sidecar`** refuses (exit 2), first failing rule deciding, each `testledger: sidecar: <text>`: not JSON / duplicate key (the strict decoder of `rename_map`); top level not `{"schema": 1, "topics": [...], "rows": [...]}`; a row whose `kind` is not one of the six (`row <i>: kind "<k>" unknown`); a row missing a field of its kind or holding another (`row <i>: missing "<f>"` / `row <i>: unknown key "<f>"`); a value of the wrong type (`row <i>: <f> must be <type>`); an enumerated field out of its set (`row <i>: <f> "<v>" is not one of <set>`); two rows with one key (`row <i>: <key> listed twice`); an id not canonical (§4.2, `row <i>: <id> is not a test id`).
+**`parse_sidecar(text: str) -> Sidecar`** refuses (exit 2), the first failing rule deciding, each `testledger: sidecar: <text>`: not JSON or a duplicate key (`rename_map`'s strict decoder); top level not exactly `schema` 1, `proof_build` (null or 40 lower-case hex), `topics`, `rows`; a row whose `kind` is not one of the six (`row <i>: kind "<k>" unknown`); a row missing a field of its kind or holding another (`row <i>: missing "<f>"` / `row <i>: unknown key "<f>"`); a value of the wrong type (`row <i>: <f> must be <type>`); an enumerated field out of its set (`row <i>: <f> "<v>" is not one of <set>`); two rows with one key (`row <i>: <key> listed twice`); an id not canonical (§4.3, `row <i>: <id> is not a test id`); a test row with both ids null (`row <i>: a test row names an old or a new id`).
 
 ### 5.2 Check 1 — the finding ids
 
-The universe is a constant of the script, `FINDING_IDS: Mapping[str, tuple[str, ...]]`, written once in W1 from M4 and the survey's lists, per group: `G3` (258 ids; G3-26, -61, -62 are gone and need a `gone:` disposition), `G4` (234), `G8` (the 122 in tests), `G7` (the 169 in tests), `carried` (the 30 renames S1.1c-7 carries), `forward` (S1.1c-12's 57, 55 live). A T2 test pins the count of each group.
+The universe is a constant, `FINDING_IDS: Mapping[str, tuple[str, ...]]`, written once in W1 from M4 and the survey's lists, per group: `G3` (258 ids; G3-26, -61, -62 are gone and need a `gone:` disposition), `G4` (234), `G8` (the 122 in tests), `G7` (the 169 in tests), `carried` (the 30 renames S1.1c-7 carries), `forward` (S1.1c-12's 57, 55 live). A T2 test pins each group's count.
 
-Findings: `id <id> missing` (no disposition row) · `id <id> doubled` · `id <id>: not a finding id of this sprint` · `id <id>: disposition "<d>" is not fixed by, rejected:, forwarded: or gone:` · `id <id>: rejected without a reason` · `id <id>: forwarded without a sprint and a reason` · `id <id>: fixed by <key>, which is no row` · `id <id>: fixed by <key>, which does not list it in ids` (the row must carry the id) · `row <key>: <id> has no disposition row` (an id carried by a row with no disposition).
+Findings: `id <id> missing` (no disposition row) · `id <id> doubled` · `id <id>: not a finding id of this sprint` · `id <id>: disposition "<d>" is not fixed by, rejected:, forwarded: or gone:` · `id <id>: rejected without a reason` · `id <id>: forwarded without a sprint and a reason` · `id <id>: fixed by <key>, which is no row` · `id <id>: fixed by <key>, which does not list it in ids` · `row <key>: <id> has no disposition row`. A comment row with `ids: []` is no finding row and needs no disposition; the G7 ids stay judged as above.
 
 ### 5.3 Checks 2 and 3 — the sidecar against its view and against the maps
 
-**Check 2.** The committed `docs/sprints/s1-1c-13-tests.md` equals `--render`'s output for the committed sidecar: `table: not what --render writes from the sidecar; re-render it`.
+**Check 2.** The committed view equals `--render`'s output for the committed sidecar: `table: not what --render writes from the sidecar; re-render it`.
 
-**Check 3.** The maps in `<base>..<head>`, with those already on `<base>` (S1.1c-12's annotated rule: an earlier wave's PR proved its own), against the sidecar rows whose wave is at most `--through`:
-- **Test ids.** `testlist.id_map_of` over every map gives `renamed`, `removed` and `changed`. The sidecar's test rows give the same: a row `old_id → new_id` with `proof` not `K2-del` or `changed` is a rename or move; `new_id: null` with `K2-del` a removal; `proof: changed` a body change (for a split, one row per new id with the same `old_id`). Each must equal: `sidecar <old_id>: → <new_id> has no map` / `map <path>: <old> → <new> is not in the sidecar` / `sidecar <old_id>: removed has no removed entry` / `map <path>: removed <id> is not in the sidecar` / likewise for `changed`.
-- **Subtests.** Each subtest row has a K3s `literals` entry (its test key equal to the row's test id; its `from`/`to` the literals): `sidecar subtest <old>: no literals entry` / `map <path>: literals <file>:<line> renames a subtest no row lists`.
-- **Files.** Each file row with `new_path ≠ old_path` and proof `K4`/`K4p` is a `files` entry; with `K5`, a Go `moves` entry carrying it; with `merge`, its tests' rows: `sidecar file <old_path>: → <new_path> has no map` / `map <path>: files <from> → <to> is not in the sidecar`.
-- **Helpers.** Each helper row is a `go`/`py` rename (`K3`), a `files` or `moves` entry (`K4`, `K4p`), a `merges` entry (`merge`), or a Python `moves` copy (`copy`): the same two directions of finding.
-- Each map's `commit` equals its commit's subject (S1.1c-12's rule): `map <path>: commit "<c>" is not the subject of <sha12>`.
+**Check 3.** The maps of `<base>..<head>`, with those already on `<base>` (an earlier wave's pull request proved its own), against the sidecar rows of waves at most `--through`:
+- **Test ids.** `testlist.id_map_of` over every map gives `renamed`, `removed`, `changed` and `successors`. The sidecar's test rows give the same: `old_id → new_id` with `proof` not `K2-del` or `changed` a rename or move; `new_id: null` with `K2-del` a removal; `proof: changed` a body change, the rows sharing an `old_id` giving its successors. Each must equal: `sidecar <old_id>: → <new_id> has no map` / `map <path>: <old> → <new> is not in the sidecar` / `sidecar <old_id>: removed has no removed entry` / `map <path>: removed <id> is not in the sidecar` / `sidecar <old_id>: changed has no changed entry` / `map <path>: changed <id> is not in the sidecar` / `sidecar <old_id>: successors <set> are not the map's into <set>`.
+- **Subtests.** Each subtest row has a K3s `literals` entry whose `test` names the row's test id and whose `from`/`to` are the row's literals: `sidecar subtest <old>: no literals entry` / `map <path>: literals <file>:<line> renames a subtest no row lists`.
+- **Files.** Each file row with `new_path ≠ old_path` and proof `K4`/`K4p` is a `files` entry; `K5` a Go `moves` entry carrying its tests; `merge` its tests' rows; `split` a `split` map naming the module: `sidecar file <old_path>: → <new_path> has no map` / `map <path>: files <from> → <to> is not in the sidecar`.
+- **Helpers.** Each helper row is a `go`/`py` rename (`K3`), a `files` or Go `moves` entry (`K4`, `K4p`), a `merges` entry (`merge`), a Python `moves` copy (`copy`), a re-point (`repoint`) or a split (`split`): the same two directions of finding.
+- Each map's `commit` equals its commit's subject: `map <path>: commit "<c>" is not the subject of <sha12>`.
 
 ### 5.4 Check 4 — every commit
 
-Each commit of `<base>..<head>` is exactly one of these kinds, decided from its changed paths and its map; anything else is `commit <sha12> "<subject>": not a kind the ledger knows`. Through W1 only the commits that add a map are walked (PR 1's tools are code; S1.1c-12's rule).
+Each commit is exactly one kind, decided from its changed paths and its map; anything else is `commit <sha12> "<subject>": not a kind the ledger knows`. Through W1 only commits adding a map are walked (PR 1's tools are code; S1.1c-12's rule). A commit adding two maps: `commit <sha12> "<subject>": adds <n> maps`.
 
-| Kind | Shape | With `--prove`, the proof run at the pinned build (each must exit 0) |
+| Kind | Shape (the commit's paths, its map) | `--prove`: each proof at the pinned build, each must exit 0 |
 |---|---|---|
-| **rename or move** | adds exactly one map with no `changed` entry | Go map: `<proof-bin> -renames <map> <parent> <sha>` and, where it has `moves`/`merges`/`removed`, §2's modes (half A); Python map: `renamecheck.py <map> <parent> <sha>`; both: `testlist.py <parent> <sha> --map <map>`; each `removed` entry: its K2-del proof (below) |
-| **body change** | adds exactly one map holding only `changed` entries; changes only the test files of those ids and the map | `testlist.py <parent> <sha> --map <map>` (ids), the Python proof on Python files (§3.4: everything but the listed bodies equal), §2's equivalent for Go (half A); each `changed` entry's plants (below) |
-| **comment** | no map; every changed file is a `.go` or `.py` file whose change is comment- or docstring-only (§5.5) | §5.5: Python files by the ledger's pure check, Go files by `tools/astequal`'s plain mode (half A, §2) |
-| **nets re-anchor** | changes only `gate/nets.json` | the nets proof over the maps since the previous re-anchor (half A, §2; D9) |
-| **law** | changes only `gate/registry.json`, `gate/law.json`, `gate/timing.json`, `tools/importcheck/rules.json`, `docs/architecture/ARCHITECTURE.md`, `.md` files (the coordinator's commits; read through the LAW Δ block) | none here; the PR's LAW Δ is read by the owner |
-| **docs** | every path ends `.md`, or is the sidecar beside its rendered view | — |
-| **marker** | only `gate/current-sprint` and `gate/sprints.json` | — |
+| **rename** | one map, group `rename` | Go map: `<proof-bin> -renames <map> <parent> <sha>`; Python map: `renamecheck.py <map> <parent> <sha>`; `testlist.py <parent> <sha> --map <map>` |
+| **move** | one map, group `move` (Go K5, or Python copy or re-point) | as rename (the proof dispatches on the group: §2, §3.1) |
+| **merge** | one map, group `merge` | as rename |
+| **removal** | one map, group `removal` | as rename; each entry's K2-del proof: its plants (§5.5) or its covered form (§5.6) |
+| **body change** | one map, group `body change`; paths ⊆ the listed tests' test and support files, a new test module holding only listed ids, the map, the plant files it names, and `gate/registry.json`/`gate/law.json` when the map has integer `edits` | as rename; every entry's plants (§5.5) |
+| **split** | one map, group `split` | `renamecheck.py`, `testlist.py --map`; the removed inherited runs' plants (§5.5) |
+| **re-anchor** | paths exactly `gate/nets.json` and one `X-<n>.json` whose group is `re-anchor` | `<proof-bin> -renames <map> <parent> <sha>` (Go fields) **and** `renamecheck.py <map> <parent> <sha>` (`py` fields, §3.8) |
+| **comment** | no map; every changed `.go` and `.py` file's change is comment- or docstring-only (§5.7); other paths only the sidecar and its view | §5.7 |
+| **law** | paths ⊆ `LAW_PATHS`: `gate/registry.json`, `gate/law.json`, `gate/timing.json`, `gate/testtopics.json`, `tools/importcheck/rules.json`, `docs/architecture/ARCHITECTURE.md`, `:(glob)docs/architecture/adr/*.md`, any other `.md` | none; the LAW Δ is the owner's |
+| **row registration** | paths ⊆ `gate/registry.json`, `gate/law.json`, `:(glob).github/workflows/*.yml`, `gate/runner/tests/test_rows_go.py`, `gate/runner/tests/test_rows_py.py`, the drivers the commit's added instruments list in `proofs`, any `.md`; or exactly X1's or X2's path set (§7.6: also `conformance/scenario/doc.go`, the new `main_test.go` files, each holding only a goleak `TestMain`, and `tools/importcheck/rules.json`); at least one instrument added | pure: each added instrument's `lands_in` is `"S1.1c-13"`; each changed driver is a `proofs[].path` of an added instrument → else `commit <sha12>: <driver> is no proof of an instrument this commit adds` |
+| **turn-on** (W3s) | paths ⊆ `gate/registry.json`, `gate/law.json`, `gate/proofs/drivers/test_testnames_planted.py`, `gate/proofs/drivers/test_testimports_planted.py`, `gate/bench/tests/test_testledger.py`, any `.md`; the registry and law gain exactly `testnames` and `testimports` | pure: each driver's diff removes the `ROW_SPEC` assignment and its uses and adds only `support.registry_row(ROW)` calls in their place → else `commit <sha12>: <driver>: the turn-on changes more than ROW_SPEC`; `test_testledger.py`'s diff adds only the `TreeNames` class; `testlist.py <parent> <sha>` (no map) whose `+` lines are only `TreeNames`' ids |
+| **docs** | every path ends `.md`, or is the sidecar beside its view | — |
+| **marker** | paths ⊆ `gate/current-sprint`, `gate/sprints.json` | — |
 
-A commit adding two maps: `commit <sha12> "<subject>": adds <n> maps`. A body-change commit that changes a path other than its tests' files and its map: `commit <sha12> "<subject>": a body-change commit changes only the tests it lists` (the map itself holds one kind of change by §1.3's rule 19).
+The coordinator's commits by kind: X1 and X2 (§7.6; **row registration**, settlement 16); the re-anchors (**re-anchor**); the `test_imports` entries of answer 9 and of the second batch's answer 2, topic additions, timing or registry edits that ride no map (**law**); the scenario package's nightly row after the first move into it (**row registration**: registry, law, `test_racestress_scenario_planted.py`, `test_rows_go.py`, `nightly.yml`, the record); the two rows' turn-on (**turn-on**); the sidecar, view and record (**docs**); the sprint marker (**marker**). A coordinator commit that fits none is split until each part fits one.
 
-**K2-del proof of a `removed` entry** (2026-11-20 decision 4). `{"plants": [<path>...]}`: each path is a plant file under `docs/sprints/s1-1c-13-plants/`, `{"schema": 1, "plants": [{"id": "<plant id>", "file": "…", "find": "…", "replace": "…" | "patch": "…", "before": {"pkg": "…", "test": "…"[, "subtest": "…"]} | {"py": "…"}, "after": {…}, "timeout": "120s"}]}` — one plant per assertion of the removed test or run. Each plant is applied, through `gate.bench.mutate` as `gate/bench/nets.py` does (`mutate.changes_from`, `mutate.target`), at the parent with its `before` target (the removed test or run) and at the commit with its `after` target (a remaining test): both must be **caught** (red). Findings: `removed <id>: plant <plant id> is not caught by <before target> at <parent>` / `… not caught by <after target> at <sha>` (§6 merges 3) / `removed <id>: plant file <path> does not exist at <sha>` / `removed <id>: <n> plants for <m> assertions` (for a Python body, `m` counts its calls to `self.assert*` and `self.fail`, a helper call counting once; Go's count is half A's; open point B-5). `{"covered": "unchanged"}`: Go — `go test -count=1 -coverprofile` of the package's tests at the parent with and without the removed test (`-skip '^<Test>$'`), the sets of covered blocks (count > 0) equal (half A, §2, owns the Go form); Python — the executed lines of the production modules (every tracked `gate/**.py` that is not a test or support module), recorded with the standard library's `trace.Trace(count=True, trace=False)` over the module's suite at the parent with and without the removed id, equal: `removed <id>: the covered set changes: +<file>:<line>` / `-<file>:<line>`.
+A body-change commit that changes a path its shape does not list: `commit <sha12> "<subject>": a body-change commit changes only the tests it lists`.
 
-**Plants of a `changed` entry** (owner, 2026-12-04). The same plant files, with `before` the test's old id and `after` the test's new id (for a split, each new id that takes the assertion): each plant caught at the parent by the old test and at the commit by the new one: `changed <id>: plant <plant id> is not caught by <target> at <rev>`. A `changed` entry with no plant: `changed <id>: no plant; a body change needs one per changed assertion`.
+**The deferral check** (settlement 14; §2.4.8). Under `--prove`, a move commit whose Go proof prints a `rows go:<from>.<N> -> go:<to>.<N>: race-repeat count=<n> tiers=<t> deferred: …` line opens a deferral (`Deferral(to: str, count: int, tiers: tuple[str, ...])`, parsed from that line). The commit right after it on the range (index k+1, read from git whatever the slice) must be a **row-registration** commit that adds a `race.py --repeat=<n'>` row, `<n'>` ≥ `<n>`, tiers ⊇ `<t>`, whose packages are exactly `./<to>` (read from the registry at both commits) → else `commit <sha12> "<subject>": defers race-repeat for <to>, and the next commit <sha12'> "<subject'>" does not register a --repeat row of count at least <n> and tiers <t> over exactly ./<to>`; a deferring commit that is the range's last → `commit <sha12> "<subject>": defers race-repeat for <to>, and no commit follows it in <base>..<head>`. A deferral line at a move whose `to` held a test before is the Go proof's own difference (exit 1), not the ledger's.
 
-### 5.5 Check 5 — comment commits change only comments and docstrings
+### 5.5 Plants — removed tests, body changes and inherited runs (ruling 6, decision 4)
 
-*(Owner, 2026-12-04: every history id in a test comment is fixed in this sprint, about 845 lines across test files and support modules. Comment-only edits are outside both proofs' compare, so this check stands in for them.)*
+#### 5.5.1 The plant file
 
-**Python** (`comment_only_py(before: str, after: str) -> str`, "" when it holds): `ast.dump(tree, include_attributes=False)` of both sides equal after S1.1c-12's docstring removal (`renamecheck._remove_docstrings`), unless the module reads docstrings (`renamecheck._reads_docstrings`: then docstrings count as code); and the directive comments (`renamecheck._directive_comments`: `noqa`, `type:`, `pragma`, `fmt:`, `isort:`, `ruff:`, `mypy:`, `pyright:`, the coding line) equal as lists.
+Each path a `removed` or `changed` entry's `proof.plants` names is a plant file under `docs/sprints/s1-1c-13-plants/`, added in the same commit:
 
-**Go**: the commit's Go files are proven by `tools/astequal`'s plain mode (half A, §2: comments are outside every compare), run by the ledger as `<proof-bin> <plain-mode arguments of §2> <parent> <sha>` on each changed `.go` file; its exit 1 or 2 is the finding below with the proof's first line. Whether a directive comment (`//go:`, `//nolint`, `//line`) counts as code is that mode's rule, not the ledger's.
+```json
+{"schema": 1,
+ "plants": [
+  {"id": "G5-7#0", "assertion": "internal/expr/compare_test.go:88",
+   "file": "internal/expr/compare.go", "find": "…", "replace": "…",
+   "before": {"pkg": "internal/expr", "test": "TestCompareNulls"},
+   "after": {"pkg": "internal/expr", "test": "TestCompareNullsOnBothSides"},
+   "timeout": "120s"},
+  {"id": "G2-3#1", "assertion": "internal/runtime/breakit_test.go:95", "added": true,
+   "file": "internal/runtime/breakit_test.go", "find": "\"-test.run=^\" + regexp.QuoteMeta(t.Name()) + \"$\"",
+   "replace": "\"-test.run=^TestNoSuchTest$\"",
+   "parent_find": "\"-test.run=^TestBkEmitOnUnknownStreamCrashesProcess$\"",
+   "after": {"pkg": "internal/runtime", "test": "TestBkEmitOnUnknownStreamCrashesProcess"},
+   "timeout": "120s"}
+ ]}
+```
 
-Findings: `commit <sha12>: <file>: not a comment-only change: <first differing token or statement>` / `commit <sha12>: <file>: a directive comment changed`. The check reads only `.go` and `.py` files; a comment commit with any other path (other than the sidecar and its view, which a G7 fix updates) is not this kind.
+Keys: `id` (one printable token, unique in the file); `assertion` (`<file>:<line>` of the before-side assertion unit it targets, the after side's for an `added` plant; or `subtest:<test id>/<sub path>` for a lost subtest, §5.5.2); the mutation, `file`+`find`+`replace` or `patch` (mutate's forms, `gate/bench/mutate.py`); `before` and `after`, each `{"pkg", "test"[, "subtest"]}` (Go) or `{"py"}` (Python); `timeout` (a Go duration, default `120s`); `added` (optional, `true` only), with no `before`; `parent_find` (optional, an `added` plant's `find` text at the parent, the `replace` the same, only with the `find` form).
 
-### 5.6 Check 6 — no selector left stale (the test-id leftover check)
+`parse_plants(text: str) -> list[Plant]` refuses (exit 2), each `testledger: plant file <path>: <text>`: not JSON or a duplicate key; top level not exactly `schema` 1 and `plants` (a non-empty array); `plant <k>: unknown key "<f>"` / `missing "<f>"`; `plant <k>: the mutation is file, find and replace, or patch` ; `plant <k>: an added plant has no before target` / `plant <k>: before is missing; only an added plant has none`; `plant <k>: parent_find is for an added plant with a find`; `plant <k>: id <id> listed twice`; a target that is neither form (`plant <k>: <side> names a Go test (pkg, test) or a Python id (py)`).
 
-*(Coordinator, during W0. A string that spells a test id selects that test at run time: `internal/runtime/breakit_test.go:89` re-runs itself with `"-test.run=^TestBkEmitOnUnknownStreamCrashesProcess$"`, so a missed rename makes the child select nothing and pass. S1.1c-12's leftover scan is by object and reads Python strings only for Python objects (`gate/bench/rename_scan.py:1-5`), so `gate/bench/tests/test_nets.py:34` and `:106`, which spell the Go test `TestBreakitActivateRacesRemove` that lane G2 renames, are outside it.)*
+#### 5.5.2 What a plant must cover: the assertion units
 
-**The spellings** (`testlist.selector_spellings(old: str, new: str | None, before_ids: Collection[str]) -> list[Spelling]`, pure; `Spelling(text: str, kind: str, near: str | None)`):
-- Go `go:<path>.<Name>`, renamed (`Name` changes) or removed: `Name` as a whole word (no `[A-Za-z0-9_]` either side). When another test of another package has the same `Name` at the before side, the spelling carries `near` = the package's repo directory, and a hit counts only in a file that also spells that directory (`./<dir>`, `<dir>`, or the import path).
+An **assertion call** is, in Go, a call to `Error`, `Errorf`, `Fatal`, `Fatalf`, `Fail` or `FailNow` on a value of type `*testing.T`, `*testing.B`, `*testing.F` or `testing.TB`, or a call to a function or method with a parameter of one of those types (a helper); in Python, `self.assert*(…)`, `self.fail(…)`, a call that passes `self` as an argument, or `self.<m>(…)` where `<m>` resolves in the class's bases (within the module and the support modules it imports) to a method that holds an assertion call, transitively. An **assertion unit** is the statement holding the call together with its **guard**, the headers of every enclosing `if`, `elif`/`else`, `switch`/`case`, `for`/`range`, `select`, `with` (so `with self.subTest(…)`) and `except` clause up to the function body, printed in canonical form (Go: astequal's keys; Python: `ast.dump` of the statement and each header, names rewritten as in a rename's canonical form).
+
+For a `changed` split group (§4.4) with old tests O and after tests N (successors, or the kept id), and the helpers only those tests reach (§3.6's rule):
+- **touched**: a unit of O's before bodies (or those helpers') whose canonical text is in none of N's after bodies (or those helpers');
+- **added**: a unit of N's after bodies whose canonical text is in none of O's before bodies;
+- **lost subtests**: testlist's `lost <old id>/<sub path>` lines for the group (§4.4).
+
+For a `removed` entry (`test` or `inherited-run`): every unit of the removed test's before body is touched (nothing of it survives), and so is every subtest it ran. Go's units come from the Go proof's `touched` and `added` lines (seam 4); Python's the ledger computes (`assertion_units(module_text: str, qualname: str, support: Mapping[str, str]) -> list[Unit]`).
+
+Each added unit needs an `added` plant (W0 answer 1 as refined: the plant of an added assertion is red after only). A body change that only rearranges call sites around unchanged assertion units (inline code swapped for a helper whose statements are the same) touches, loses and adds nothing: its proof is the compare showing every unit unchanged (§3.6, §2.6) plus the equal multiset (§4.4), and its entry carries `"plants": []` (**seam 5**: rule 18.3 allows an empty `plants` for a `changed` entry; the ledger then requires no touched, lost or added unit, `changed <id>: no plant, but the change touches <n> assertion units`). **And the computation is unchanged** (settlement 13): the group's non-assertion statements must be equal as a multiset of canonical texts — Go's judged by the Go proof (§2.6.3, its exit 1 the finding), Python's computed by the ledger with `statement_multiset` over the group's before and after bodies and the helpers only they reach (every statement and `if`/`elif`/`for`/`while`/`with`/`try`/`except`/`match` header that is not an assertion unit's statement or a header of its guard, `ast.dump` with names rewritten as for units) → else `changed <id>: no plant, but the change alters <n> statements that are not assertions`. So `got = f(x)` → `got = g(x)` ahead of an unchanged `self.assertEqual(got, want)` needs a plant.
+
+#### 5.5.3 The findings
+
+For each `changed` or `removed` entry (prefix `changed <id>: ` / `removed <id>: `):
+- `touched assertion <file>:<line> has no plant` — a touched unit no plant with `before` names;
+- `lost subtest <id>/<path> has no plant` — likewise for a lost subtest;
+- `added assertion <file>:<line> has no plant` — an added unit no `added` plant names;
+- `plant <pid>: <assertion> is not an assertion this change touches` — a non-added plant on a unit that is not touched;
+- `plant <pid>: added, but <file>:<line> is not an assertion the change adds` — `added` only for a unit absent before and present after;
+- `plant <pid>: before <target> is not <old ids>` / `plant <pid>: after <target> is not <after ids>` — targets are the group's ids: `before` one of O, `after` one of N; for a `removed` entry, `before` the removed id and `after` any test present at the commit that is not removed;
+- `plant <pid>: <file> is a test file; a plant mutates the code a test checks` (exit 2) — the mutation's file is a `_test.go` file, a `test_*.py` module or a support module, unless the plant is `added` and its `assertion` lies in that file (the self-run check's shape);
+- `plant file <path> does not exist at <sha12>`;
+- the run findings of §5.5.4.
+
+#### 5.5.4 The runner
+
+```python
+@dataclasses.dataclass(frozen=True)
+class PlantRun:
+    plant: str           # the plant's id
+    rev: str             # 40 hex
+    target: str          # nets.target_name's form
+    control: str         # mutate outcome
+    outcome: str         # mutate outcome, "" when the control is not green
+    word: str            # nets.judge's word
+
+def run_plants(plants: Sequence[Plant], parent: str, sha: str, trees: mutate.Worktrees, scratch: str) -> list[PlantRun]: ...
+```
+
+Each plant becomes a `mutate.Entry` through `mutate.entry(spec, plant.timeout, expect=True)`: `spec` holds the mutation, `old_test`/`old_subtest`/`old_py` from `before`, `new_…` from `after`, `pkg` from the Go target, `old_rev` the parent, `new_rev` the commit, so the mutation must occur exactly once at both revisions (mutate's own refusal otherwise, a finding `plant <pid>: <mutate's message>`). An `added` plant's entry has `old_rev` = `new_rev` = the commit; with `parent_find`, a second entry plants `parent_find` → `replace` at the parent on the entry's old id. Go entries pass `mutate.check_compiled` first. Then, per (revision, target), as `gate/bench/nets.py`'s `judge_all` does: the **control**, `mutate.run_side(e, side, mutate.run_args(), scratch, trees, rev, ())`, and, when it is green, the **plant**, `mutate.run_side(…, rev, changes)`; the word is `nets.judge(control, plant, expect)` with `expect` `"caught"` for the parent's `before` run and the commit's `after` run, and `"passes"` for an added plant's parent run.
+
+Findings: `plant <pid>: <nets.control_reason(target, control, timeout)> at <rev12>` (a control not green: red anyway proves nothing); `plant <pid> is not caught by <target> at <rev12>`; `plant <pid>: added, but caught by <target> at <parent12>; the assertion is not new`. An added plant without `parent_find` whose mutation does not occur at the parent is judged at the commit alone, the static rule of §5.5.3 standing for its newness.
+
+### 5.6 The covered form of a removal (ruling 16)
+
+**Go:** `<proof-bin> -covered <map> <parent> <sha>` (§2.7: before against after, twice per side, an unstable side refused), exit 0. The ledger defines nothing else.
+
+**Python** (`{"covered": "unchanged"}` on a `py:` entry): the production modules are every tracked `gate/**.py` that is not a `test_*.py` module, a support module, or under a `tests/` or `testdata/` directory. In each side's worktree, **twice**: `python3.15 -I -B -c PY_COVERED_PROGRAM <result> <module>…` runs the test modules that held the removed ids at the parent (at the commit, the same modules, or their mapped names) under `trace.Trace(count=True, trace=False)` and writes the sorted executed `(path, line)` pairs of the production modules. The two runs of a side must be equal → else `removed <id>: the covered set differs between two runs at <rev12> (<n> lines); the covered form cannot prove this removal; use plants`. Then before = after → else one line per difference, `removed <id>: the covered set changes: -<file>:<line>` (lost first) / `+<file>:<line>`.
+
+### 5.7 Check 5 — comment commits change only comments and docstrings (ruling 9)
+
+**Python** (`comment_only_py(before: str, after: str) -> str`, "" when it holds): `ast.dump(tree, include_attributes=False)` of both sides equal after `renamecheck._remove_docstrings`, unless the module reads docstrings (`renamecheck._reads_docstrings`: then they are code); and `renamecheck._directive_comments` equal as ordered lists (the shebang, the coding line, `noqa`, `type:`, `pragma`, `fmt:`, `isort:`, `ruff:`, `mypy:`, `pyright:`, and every suppression pattern of `gate/runner/suppressions.py`'s `PREFILTER` but `line `).
+
+**Go**: each changed `.go` file through `<proof-bin> <parent> <sha> <file>` (the plain mode), which compares with comments stripped, holds per file the ordered list of `//go:`, `//nolint`, `//line`, `//export` and `// +build` comments equal, and keeps an Example function's `// Output:` and `// Unordered output:` comment groups as code (`canon.go`'s `exampleOutputs` keeps them today; §8 H5 pins it with a test). Its exit 1 or 2 is a finding with the proof's first line.
+
+Findings: `commit <sha12>: <file>: not a comment-only change: <first differing statement or the proof's line>` / `commit <sha12>: <file>: a directive comment changed`. A comment commit holding any path other than `.go`, `.py`, the sidecar and its view is not this kind.
+
+### 5.8 Check 6 — no selector left stale (the test-id leftover check)
+
+*A string that spells a test id selects that test at run time: `internal/runtime/breakit_test.go:89` re-runs itself with `"-test.run=^TestBkEmitOnUnknownStreamCrashesProcess$"`. S1.1c-12's leftover scan reads Python strings for Python objects only (`gate/bench/rename_scan.py:1-5`), so `gate/bench/tests/test_nets.py:34` and `:106`, which spell the Go test `TestBreakitActivateRacesRemove`, are outside it.*
+
+**The spellings** (`testlist.selector_spellings(old: str, new: Collection[str], before_ids: Collection[str]) -> list[Spelling]`, pure; `Spelling(text: str, kind: str, near: str | None)`; `new` empty for a removal), for every id a commit renames, moves or removes, **and every changed id absent after** (a split's old id; its successors are the new spellings):
+- Go `go:<path>.<Name>`, renamed or gone: `Name` as a whole word (no `[A-Za-z0-9_]` either side). When another package has a test of the same `Name` at the before side, the spelling carries `near` = the package's repo directory, and a hit counts only in a file that also spells that directory (`./<dir>`, `<dir>`, or the import path).
 - Go, moved (package changes, name kept): `Name` with `near` = the old directory, a hit counting only where the same JSON object or array, or else the same physical line, also spells the old directory (`gate/baseline/regen.py:248`'s form, `gate/timing.json`'s and `gate/nets.json`'s `{"pkg", "test"}` objects, a registry `command` array).
-- Go subtest (K3s): `<Name>/<go_subtest_name(old literal)>` and, in `gate/nets.json`, a net with `test: <Name>` and a `subtest` whose first level is the old literal.
-- Python `py:<M>.<C>.<m>`: if `M` changes (module renamed or moved), `M` as a dotted token (not preceded by `[\w.]`, not followed by `\w`) and its path `M` with `/` for `.` plus `.py`; else if `C` changes, `<M>.<C>` as a dotted token; else if `m` changes, `<M>.<C>.<m>` as a dotted token, and `m` alone as a whole word when no other Python test at the before side has the method name `m`. A removed id: the same spellings of the id itself.
+- Go subtest (K3s): `<Name>/<go_rewrite(old literal)>`, and in `gate/nets.json` a net with `test: <Name>` and a `subtest` whose first level is the old literal.
+- Python `py:<M>.<C>.<m>`: if `M` changes, `M` as a dotted token (not preceded by `[\w.]`, not followed by `\w`) and its path (`/` for `.`, plus `.py`); else if `C` changes, `<M>.<C>` as a dotted token; else if `m` changes or goes, `<M>.<C>.<m>` as a dotted token, and `m` alone as a whole word when no other Python test at the before side has the method name `m`.
 
-**Where.** Every tracked file at the commit's after side that is not in the history set (§5.7), whole contents (code, strings, comments, JSON, YAML, Makefile, Markdown), except the commit's own map and the sidecar and its view.
+**Where.** Every tracked file at the commit's after side that is not in the history set (§5.9), whole contents (code, strings, comments, JSON, YAML, Makefile, Markdown), except the commit's own map, its plant files, the sidecar and its view.
 
-**The verdict.** Each hit is a finding unless the commit's map lists it as a `kept` entry (S1.1c-12's §1.2 source form `{file, line, index, text}`; `kept` carries the reason in review), or the file is in the annotated set (§5.7) and the hit's paragraph holds an annotation naming the new spelling (or `removed`): `<file>:<line>: <spelling> selects the old test <old id>; rename it, keep it with a kept entry, or annotate it`. Hits in `gate/nets.json` are deferred, by answer 8: they must be gone at the next commit that changes `gate/nets.json` (the coordinator's re-anchor) and at `<head>`: `gate/nets.json:<line>: <spelling> still selects <old id> after the re-anchor <sha12>`.
+**The verdict.** Each hit is a finding unless the commit's map lists it as a `kept` entry (S1.1c-12's §1.2 form `{file, line, index, text}`), or the file is in the annotated set (§5.9) and the hit's paragraph holds an annotation naming a new spelling (or `removed`): `<file>:<line>: <spelling> selects the old test <old id>; rename it, keep it with a kept entry, or annotate it`. Hits in `gate/nets.json` are deferred (answer 8): they must be gone at the next re-anchor commit and at `<head>`: `gate/nets.json:<line>: <spelling> still selects <old id> after the re-anchor <sha12>`. A sharded run reads the whole range for this (§5.12).
 
-**What runs another test by id today** (the coordinator's question, by `git grep` at the sprint's base): a Python driver passes a dotted test module to a subprocess — `gate/proofs/drivers/test_pyfloor.py:16` (`MODULE = "gate.toolchain.tests.test_install"`, in the shim's argv at `:54`); the canary matches failures by id in `gate/canary/pin_tests.json` (four ids under `gate.toolchain.tests.test_manifest` and `test_toolchain_lines`); `gate/timing.json`'s four `py` ids (loaded by name, `gate/runner/stress.py:159`); `gate/nets.json`'s 129 `py` ids (run by `gate/bench/mutate.py`). Strings that spell a real test id as fixture data: the canary's tests (`gate/canary/tests/test_commands.py:20-21`, `test_f1b_pin_tests.py:11-12`, `test_breakit_s11c4.py:10`, `test_breakit2_s11c4.py:11`, `test_fix_s11c4.py:20`, `test_sort.py:13`, `test_summary.py:104`, `:120`) and `gate/bench/tests/test_nets.py:34`, `:106`. Go: `internal/runtime/breakit_test.go:89` (the self re-run), `gate/baseline/regen.py:248` (`-run ^TestBaseline$ ./internal/playback`), the registry's `gotest.py -run` rows. No Python test runs another by `python -m unittest <id>` or `loadTestsFromName` of a tracked test id (the hits of `loadTestsFromName` are in `gate/runner/stress.py` and `gate/bench/testlist.py`, which load ids they are given). Every one of these is a §5.6 hit when its test is renamed, moved or removed.
+**What runs another test by id today** (`git grep` at the sprint's base): `gate/proofs/drivers/test_pyfloor.py:16` (`MODULE = "gate.toolchain.tests.test_install"`, in the shim's argv at `:54`); `gate/canary/pin_tests.json` (four ids under `gate.toolchain.tests.test_manifest` and `test_toolchain_lines`); `gate/timing.json`'s four `py` ids (`gate/runner/stress.py:159`) and 28 `go` entries; `gate/nets.json`'s 129 `py` ids and 151 Go nets (`gate/bench/mutate.py`); fixture strings spelling real ids in the canary's tests (`gate/canary/tests/test_commands.py:20-21`, `test_f1b_pin_tests.py:11-12`, `test_breakit_s11c4.py:10`, `test_breakit2_s11c4.py:11`, `test_fix_s11c4.py:20`, `test_sort.py:13`, `test_summary.py:104`, `:120`) and `gate/bench/tests/test_nets.py:34`, `:106`; Go: `internal/runtime/breakit_test.go:89`, `gate/baseline/regen.py:248` (`-run ^TestBaseline$ ./internal/playback`), the registry's `gotest.py -run` rows. Each is a hit when its test is renamed, moved, removed or split away.
 
-### 5.7 Check 7 — the history set, the annotated set, and `checked`
+### 5.9 Check 7 — the history set, the annotated set, and `checked` (ruling 5)
 
-**The history set** (D10; approved at G1): the files whose old names stay as they were written. As git pathspecs, a constant `HISTORY` of the ledger:
+**The history set** (D10; approved at G1), a constant `HISTORY` of git pathspecs:
 
 ```
 :(glob)docs/sprints/s[0-9]*.md        every sprint's plan check, design notes, record and table
-:(glob)docs/sprints/s[0-9]*.json      every sprint's sidecar (s1-1c-12-renames.json, s1-1c-13-tests.json)
-:(glob)docs/sprints/s[0-9]*/**        plant batches and rename maps (s1-1c-7-plants/, s1-1c-12-plants/, s1-1c-12-renames/, s1-1c-13-renames/, s1-1c-13-plants/)
+:(glob)docs/sprints/s[0-9]*.json      every sprint's sidecar
+:(glob)docs/sprints/s[0-9]*/**        plant batches and rename maps
 docs/sprints/history.md
 docs/sprints/decisions.md             recorded decisions, annotated, never rewritten (ground rule 4)
 :(glob)docs/reviews/**
 ```
 
-Every other tracked file is **live** — `docs/sprints/README.md`, `00-sprint-model.md`, `sprint-plan.md`, `docs/development/**`, `docs/language/**`, `docs/architecture/**`, `README.md`, every source, data and law file. **The annotated set**, live files that keep an old name beside a dated annotation instead of a rewrite: `:(glob)docs/architecture/adr/*.md` and `:(glob)docs/architecture/review/*.md`. An annotation is the text `*(annotated YYYY-MM-DD:` in the same paragraph (the lines between blank lines) as the old name, and it names the new spelling (or the word `removed`).
+Every other tracked file is **live**. **The annotated set**: `:(glob)docs/architecture/adr/*.md`, `:(glob)docs/architecture/review/*.md`; an annotation is the text `*(annotated YYYY-MM-DD:` in the same paragraph as the old name, naming the new spelling or `removed`.
 
-**The narrowed `checked`.** A map's `checked` path must be in the history set (S1.1c-12 accepted any `.md`, `rename_map.py:837`, RA-8). Both loaders apply it as §1.3's rule 11 (half A writes the rule; its patterns are exactly `HISTORY`, with the message `checked[<i>]: <p> is live; fix the leftover or keep it`, unchanged), and a T2 test holds the list: `test_the_history_set_is_the_approved_list` asserts `testledger.HISTORY` equals the literal list above and that `rename_map`'s patterns equal it.
+**The narrowed `checked`, schema 2 only.** A schema-2 map's `checked` path must be in the history set: §1.3's rule 11, amended for schema 2 (§1.3 writes it; message `checked[<i>]: <p> is live; fix the leftover or keep it`). A schema-1 map keeps S1.1c-12's rule (any `.md`, `rename_map.py:837`), so the 77 live `checked` entries of S1.1c-12's committed maps still load and `TestRenameMapCommittedMapsLoad` (`rmap_test.go:205`) and `test_committed_maps_load` (`test_renamecheck.py:155`) stay green. TP's fixture commit adds `invalid/checked-live-doc.json` (schema 2, `checked` `["docs/development/testing.md"]` → `checked[0]: docs/development/testing.md is live; fix the leftover or keep it`) and `valid/v1-checked-live-doc-still-loads.json` (schema 1, the same `checked`). `test_the_history_set_is_the_approved_list` asserts `testledger.HISTORY` equals the list above and `rename_map`'s schema-2 patterns equal it.
 
-### 5.8 Check 8 — the table against the tree and the naming rule (D13)
+### 5.10 Check 8 — the table against the tree, and the naming rule (D13, ruling 18)
 
-Pure functions over the sidecar, the tracked list at `<head>` and the listing:
-- **Every test file has a row, where it says.** The tracked files at `<head>` that are `*_test.go`, `test_*.py`, `support.py` or `support_<topic>.py`, outside any `testdata/` directory, equal the sidecar's file rows' `new_path` (rows of waves at most `--through`; files of later waves at their `old_path`): `tree <path>: no file row` / `row file:<old_path>: <new_path> is not in the tree`.
-- **Every test id at the head is the table's.** The listing at `<head>` (testlist's) equals the listing at `<base>` mapped through the sidecar's test rows: `tree <id>: not the table's new id` / `row test:<old_id>: <new_id> is not a test at <head>`.
-- **Every file is named for a production file or a listed topic.** `X_test.go` needs `X.go` in its directory, or `X` (or, for `X_<word>_test.go`, `X`) in `topics`, or the shared-helper names `helpers_test.go`, `<topic>_helpers_test.go` with `<topic>` listed, or `main_test.go` (goleak's `TestMain`), or `doc_test.go`: `name <path>: <X> names no file of its directory and no listed topic`. `test_X.py` in `<pkg>/tests/` needs `<pkg>/X.py`, `<pkg>/X/` (a subpackage), or `X` in `topics`; a proof driver `test_<row>_*.py` needs `<row>` to be a registry row id: `name <path>: <X> names no module of <pkg> and no listed topic`.
+Pure functions over the sidecar, the tracked list at `<head>`, the listing and the topics:
+- **Every test file has a row, where it says.** The tracked `*_test.go`, `test_*.py`, `support.py` and `support_<topic>.py` files at `<head>` outside any `testdata/` equal the file rows' `new_path` (waves at most `--through`; later waves' files at their `old_path`): `tree <path>: no file row` / `row file:<old_path>: <new_path> is not in the tree`.
+- **Every test id at the head is the table's.** testlist's listing at `<head>` (§4.2's scope, `docs/language/checks/test_semantics.py` included) equals the listing at `<base>` mapped through the sidecar's test rows: `tree <id>: not the table's new id` / `row test:<key>: <new_id> is not a test at <head>`.
+- **Every file is named for a production file or a listed topic** (`name_faults(tracked: Sequence[str], topics: Collection[str], registry_rows: Collection[str]) -> list[str]`): `X_test.go` needs `X.go` in its directory, or `X` (for `X_<word>_test.go`, `X`) in the topics, or `helpers_test.go`, `<topic>_helpers_test.go` with `<topic>` listed, `main_test.go` (goleak's `TestMain`), `doc_test.go`: `name <path>: <X> names no file of its directory and no listed topic`. `test_X.py` in `<pkg>/tests/` needs `<pkg>/X.py`, `<pkg>/X/`, or `X` in the topics; a proof driver `test_<row>_*.py` needs `<row>` to be a registry row id: `name <path>: <X> names no module of <pkg> and no listed topic`.
+- **The topics are live** (ruling 18). The topics live in `gate/testtopics.json`, `{"schema": 1, "topics": [{"word": "<snake_case>", "why": "<one line>"}]}`, written by TP in W1 from the table's word index (approved at G1) and changed afterwards by the coordinator (a **law** path, §5.4). During the sprint the sidecar's `topics` must equal it: `sidecar topics: not gate/testtopics.json's at <head>`.
 
-Through PR 1–3 the check judges the rows of waves at most `--through`; the T2 test that judges the whole tree (`test_every_test_file_is_named_for_a_module_or_a_listed_topic`) is added at W3s, red first, beside the two rows turned on.
+Through PR 1–3 the check judges the rows of waves at most `--through`. At W3s, red first, the turn-on commit adds `gate/bench/tests/test_testledger.py::TreeNames`, which outlives the sprint: `test_every_test_file_is_named_for_a_module_or_a_listed_topic` (reads `gate/testtopics.json`, never the sidecar) and `test_the_topics_file_is_well_formed` (schema 1, each word `[a-z][a-z0-9]*(?:_[a-z0-9]+)*`, none twice, each named by at least one tracked test file).
 
-### 5.9 Report — history ids left in test comments (`--comment-ids`, at the combine)
+### 5.11 Report — history ids left in test comments (`--comment-ids`; rulings 9 and 20)
 
-*(Owner, 2026-12-04: report-only unless a reviewer confirms each hit.)* Reads every comment and docstring of the tracked test files and support modules at `<head>` (Go: `//` and `/* */` comments by the state machine of §5.5; Python: `tokenize` `COMMENT` tokens and docstrings) and prints `<file>:<line>: <id kind>: <text>` for each match of: sprint ids (`\bS\d+(?:\.\d+)+[a-z]?(?:-\d+)?\b`, and the token forms of `gate/testnames.json`'s sprint-id rule), review and fix-round words (`\bbreak[- ]?its?\b`, `\bfix[- ]rounds?\b`, `\bretro\b`), decision ids (`\bD\d+\b`), finding ids (`\b(?:G\d+[a-z]?|RA|RQ|DA|DQ|NR|WA|BA|PR\d+Q)-\d+\b`, `\b(?:QB|QA|BK|PQ|PA|CV)\d+\b`), wave and lane ids (`\bW\d[a-z]?\b`, `\blane [A-Z]\d?\b`), and owner dates (`\b20\d\d-\d\d-\d\d\b`). It exits 0 with its count line `testledger: <n> history ids in test comments (report only)`; the reviewer confirms each hit, and a confirmed hit is a comment row of the sidecar fixed in a comment commit. The list's lines are recorded in the PR's record.
+Report-only (W0 answer 3: a scan at the combine lists any left). Reads every comment and docstring of the tracked test files and support modules at `<head>` (Go `//` and `/* */` comments by `go/scanner`'s rules as the plain mode reads them; Python `tokenize` `COMMENT` tokens and docstrings) and prints `<file>:<line>: <id kind>: <text>` per match of: sprint ids (`\bS\d+(?:\.\d+)+[a-z]?(?:-\d+)?\b`, and the token forms of `gate/testnames.json`'s `sprint id` rule), review and fix-round words (`\bbreak[- ]?its?\b`, `\bfix[- ]rounds?\b`, `\bretro\b`), decision ids (`\bD\d+\b`), finding ids (`\b(?:G\d+[a-z]?|RA|RQ|DA|DQ|NR|WA|BA|PR\d+Q)-\d+\b`, `\b(?:QB|QA|BK|PQ|PA|CV)\d+\b`), wave and lane ids (`\bW\d[a-z]?\b`, `\blane [A-Z]\d?\b`), and owner dates (`\b20\d\d-\d\d-\d\d\b`).
 
-### 5.10 Functions (`gate/bench/testledger.py`)
+**Skipped, as data that stays:** on a Go comment holding a `//nolint` directive (`suppressions.HONOURED`), the value of each metadata field of the suppression grammar (`suppressions.KEYS`: `reason=`, `ref=`, `sprint=`, `expiry=`, `issue=`), which `gate/runner/suppressions.py`'s `METADATA` requires (29 lines in test files, e.g. `internal/runtime/breakit_test.go:80`); and every Python comment holding `# noqa` (`suppressions.NOQA`) or `# fmt: skip` (`suppressions.SKIPS`). The lane briefs say the same.
+
+**The baseline.** The record keeps the reviewed non-hits in a table under the heading `## Reviewed history-id hits`, one row `| <file> | <line text> | <reason> |`. `--comment-ids <head> --since <record.md>` prints only hits whose (file, line text) is not in it, keyed by text so a moved line stays reviewed. Exit 0 with the count line `testledger: <n> history ids in test comments, <r> reviewed before (report only)`. A hit the reviewer confirms is a comment row of the sidecar (keyed `comment:<file>:<line>`, `ids` `[]` beyond the 169), fixed in a comment commit.
+
+### 5.12 The every-commit proof in slices, and the collect (ruling 15)
+
+**A slice.** `--prove --commits i:j --out <result.json>` proves commits `i … j-1` of the range; checks that span commits (§3.8's pairs over every map before the commit, §5.8's deferred `gate/nets.json` hits, check 3's maps on the base, §5.4's deferral check on the commit after a slice's last) read the whole range, whatever the slice. It writes:
+
+```json
+{"schema": 1, "base": "<40 hex>", "head": "<40 hex>", "commits": "<i>:<j>", "n": 123,
+ "proof_bin_revision": "<40 hex>", "proof_bin_modified": false, "tools_revision": "<40 hex>", "tools_clean": true,
+ "results": [{"index": 17, "sha": "<40 hex>", "kind": "move",
+              "proofs": [{"argv": ["…"], "exit": 0}], "findings": []}]}
+```
+
+`proof_bin_revision` and `proof_bin_modified` come from `go version -m <proof-bin>` (its `build	vcs.revision=` and `build	vcs.modified=` lines; a binary without them is exit 2, `the proof binary carries no vcs.revision; build it from the pinned worktree`); `tools_revision` from `git -C <proof-worktree> rev-parse HEAD`, `tools_clean` from an empty `git -C <proof-worktree> status --porcelain`. The slice exits 1 when any commit has a finding.
+
+**The collect.** `--collect <base> <head> <result.json>…` reads every slice (an unreadable one is exit 2) and the sidecar's `proof_build` at `<head>`. Findings (exit 1): `collect: commits <a>:<b> are in no slice` · `collect: commit <k> is in two slices` · `collect: <file> is for base <x>, not <base>` · `collect: <file> is for head <x>, not <head>` · `collect: <file>: n <m>, not the range's <n>` · `collect: <file>: commit <k> is <sha12>, not <sha12 at k>` · `collect: <file> proved with <rev12>, not the pinned build <proof_build12>` (either revision) · `collect: <file>: the proof build was modified` · `collect: <file>: the proof tools' tree was not clean` · `collect: the sidecar has no proof_build` · and every slice's findings, as written. Exit 0 when the slices tile `0:n` exactly, at one base and head, all at the pinned build, with no finding.
+
+**The CI job** (the coordinator's: `gate/ci/generate.py` and the workflow it writes, held by `ci-fresh`). A generated `.github/workflows/ledger.yml`, `workflow_dispatch` with inputs `base` and `head`: jobs `ledger-1` … `ledger-8`, each checking out `head` with full history, building the proof at the sidecar's `proof_build` in a worktree (`go build -o <bin> ./tools/astequal` there), running `--slice k/8` then `--prove --commits <i:j> --out ledger-k.json`, and uploading the result; then `ledger-collect`, needing all eight, downloading them and running `--collect`. Its exit is the every-commit proof of exit criterion 4; the record holds its run id per pull request. It lands in the coordinator's commit before PR 2's first proof run; the dry run (§9) measures one slice's wall.
+
+### 5.13 Functions (`gate/bench/testledger.py`)
 
 ```python
 SIDECAR = "docs/sprints/s1-1c-13-tests.json"
 TABLE = "docs/sprints/s1-1c-13-tests.md"
+TOPICS = "gate/testtopics.json"
 MAPS = "docs/sprints/s1-1c-13-renames/"
 PLANTS = "docs/sprints/s1-1c-13-plants/"
-HISTORY: tuple[str, ...]                     # §5.7, git pathspecs
-ANNOTATED: tuple[str, ...]                   # §5.7
+HISTORY: tuple[str, ...]                     # §5.9, git pathspecs
+ANNOTATED: tuple[str, ...]                   # §5.9
+LAW_PATHS: tuple[str, ...]                   # §5.4
 FINDING_IDS: Mapping[str, tuple[str, ...]]   # §5.2
 
 def parse_sidecar(text: str) -> Sidecar: ...                                   # §5.1, raises Unreadable
-def render(sidecar: Sidecar) -> str: ...                                       # the .md view
+def parse_plants(path: str, text: str) -> list[Plant]: ...                      # §5.5.1, raises Unreadable
+def parse_topics(text: str) -> tuple[str, ...]: ...                             # §5.10, raises Unreadable
+def render(sidecar: Sidecar) -> str: ...
 def check_ids(sidecar: Sidecar) -> list[str]: ...                              # §5.2
 def check_view(sidecar: Sidecar, view: str) -> list[str]: ...                  # §5.3 check 2
 def check_maps(sidecar: Sidecar, maps: Mapping[str, rename_map.RenameMap], added: Mapping[str, tuple[str, str]],
                on_base: Mapping[str, rename_map.RenameMap], through: str, before_ids: Collection[str]) -> list[str]: ...
-def commit_kind(changes: Sequence[tuple[str, str]], rmap: rename_map.RenameMap | None, through: str) -> str: ...  # §5.4
-def comment_only_py(before: str, after: str) -> str: ...                       # §5.5
-def comment_only_go(repo: str, astequal: str, parent: str, sha: str, files: Sequence[str]) -> list[str]: ...  # §5.5, astequal's plain mode
+def commit_kind(changes: Sequence[tuple[str, str]], rmap: rename_map.RenameMap | None, diffs: Mapping[str, str],
+                registry_after: str, law_after: str, law_before: str) -> tuple[str, list[str]]: ...  # §5.4: kind, findings
+def assertion_units(module_text: str, qualname: str, support: Mapping[str, str]) -> list[Unit]: ...  # §5.5.2, Python
+def statement_multiset(module_text: str, qualname: str, support: Mapping[str, str]) -> collections.Counter[str]: ...
+    # §5.5.2, Python: the canonical texts of the non-assertion statements of a test and the helpers only it reaches
+def deferral_findings(sha: str, subject: str, deferred: Sequence[Deferral], next_commit: tuple[str, str, str, str] | None) -> list[str]: ...
+    # §5.4, pure: next_commit is (sha, subject, registry at its parent, registry at it), None when none follows
+def plant_findings(entry_id: str, group: SplitGroup, units: Units, lost: Sequence[str], plants: Sequence[Plant],
+                   is_test_file: Callable[[str], bool]) -> list[str]: ...  # §5.5.3, pure
+def run_plants(plants: Sequence[Plant], parent: str, sha: str, trees: mutate.Worktrees, scratch: str) -> list[PlantRun]: ...
+def run_findings(runs: Sequence[PlantRun]) -> list[str]: ...                   # §5.5.4, pure
+def covered_findings(entry_id: str, before: tuple[frozenset, frozenset], after: tuple[frozenset, frozenset],
+                     revs: tuple[str, str]) -> list[str]: ...                   # §5.6 Python, pure
+def comment_only_py(before: str, after: str) -> str: ...                       # §5.7
+def comment_only_go(astequal: str, parent: str, sha: str, files: Sequence[str]) -> list[str]: ...
 def stale_selectors(texts: Mapping[str, str], spellings: Sequence[testlist.Spelling], kept: Sequence[rename_map.KeptString],
-                    history: Callable[[str], bool], annotated: Callable[[str], bool]) -> list[str]: ...  # §5.6
+                    history: Callable[[str], bool], annotated: Callable[[str], bool]) -> list[str]: ...  # §5.8
 def in_pathspecs(path: str, pathspecs: Sequence[str]) -> bool: ...            # git's :(glob) rules, pure
 def check_tree(sidecar: Sidecar, tracked: Sequence[str], head_ids: Collection[str], base_ids: Collection[str],
-               registry_rows: Collection[str], through: str) -> list[str]: ...   # §5.8
-def comment_history_ids(path: str, text: str) -> list[str]: ...                # §5.9
-def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str, prove: bool) -> list[str]: ...
+               registry_rows: Collection[str], topics: Collection[str], through: str) -> list[str]: ...  # §5.10
+def name_faults(tracked: Sequence[str], topics: Collection[str], registry_rows: Collection[str]) -> list[str]: ...
+def comment_history_ids(path: str, text: str) -> list[tuple[int, str, str]]: ...   # §5.11: (line, kind, text)
+def reviewed_hits(record: str) -> frozenset[tuple[str, str]]: ...              # §5.11, the record's table
+def slice_bounds(k: int, n_slices: int, n: int) -> tuple[int, int]: ...        # §5.12
+def collect_findings(slices: Sequence[SliceResult], base: str, head: str, shas: Sequence[str],
+                     proof_build: str | None) -> list[str]: ...                 # §5.12, pure
+def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str,
+                    prove: tuple[int, int] | None) -> tuple[list[str], SliceResult | None]: ...
 ```
 
 ## 6. The new rows and checks
 
-*Each lands red first on its §8 cases. The two rows are registered at the combine (W3s), red first on the real tree, as decided (2026-11-20 decisions 5 and 6; Appendix A item 5; D7, D8): lane TP lands their code, word list, plants and drivers in PR 1, the drivers reading a literal `ROW_SPEC` equal to the registry entry below; W3s's commit adds the registry and law entries and switches each driver to `support.registry_row(ROW)` (deleting `ROW_SPEC`), so the driver proves the registered row from then on. A new driver falls inside the `proofs` row's glob (`gate/registry.json`, `proofs`: `gate/proofs/drivers/test_*.py` minus its excludes), so no proofs row changes.*
+*Each lands red first on its §8 cases. The two rows are registered at the combine (W3s), red first on the real tree, as decided (2026-11-20 decisions 5 and 6; D7, D8): lane TP lands their code, word list, plants and drivers in PR 1, each driver reading a literal `ROW_SPEC` equal to the registry entry below; W3s's **turn-on** commit (§5.4) adds the registry and law entries and switches each driver to `support.registry_row(ROW)` (deleting `ROW_SPEC`). A new driver falls inside the `proofs` row's glob, and a new test module inside a pytests row's: each moves that row's exact floor in the same commit (§6.6). Four of these tools were built before G1 ([early W1](decisions.md#owner-decisions-2026-12-04--s11c-13s-early-w1)) on the integration branch (PR #82): §6.1's tool changes, §6.2's row module and driver, §6.3 and §6.5; the sections below describe them as built at ad9cb727 (settlement 17) and the rest as designed. Anything G1 changes in them is applied test-first afterwards.*
 
 ### 6.1 The `testnames` row (D7)
 
-**The tool** (`gate/runner/testnames.py`, a leaf, standard library only):
-- **Scope.** `in_scope(path)` also admits `support.py` and `support_<topic>.py` (the support-module name of §6.5's rule), outside `testdata` (RQ-6 a). The proof drivers' `gate/proofs/drivers/support.py` is in.
-- **Exit.** `main` exits 1 when there is a hit (one line per hit, sorted, then the count line `testnames: <f> files, <n> names; <h> hits in <k> files`), 0 with none, 2 as today. `--report` keeps today's exit 0 with hits (the count line ends `(report only)`), for the table writers and the T0 measurement. The module docstring's "S1.1c-13 registers the row and adds the failing exit" is replaced by what the code does.
-- **The word list** (`gate/testnames.json`, schema 1 unchanged), extended for §0 item 11's misses; each new or widened rule red first on new rows of the golden table (`gate/runner/testdata/testnames/golden.json`, `names`, numbered after its last row):
+**The tool** (`gate/runner/testnames.py`, a leaf, standard library only; built, as below):
+- **Scope** (built, 68d00567). `in_scope(path)` reads a `*_test.go`, or a base name matching one of `PY_SCOPE = ("test_*.py", "support.py", "support_*.py")` (`fnmatch.fnmatchcase`), with no `testdata` directory on its path (RQ-6 a). The golden `scope` rows of `gate/runner/testdata/testnames/golden.json` pin it: `gate/runner/tests/support.py`, `gate/x/tests/support_rows.py` and `gate/proofs/drivers/support.py` in; `gate/x/tests/testdata/support.py`, `gate/x/tests/supports.py` and `gate/runner/testnames.py` out. With no paths, `main` reads every tracked file in scope from the working directory's git index.
+- **Exit** (built, 7a70a825). `testnames.py [--report] [--json <out>] [<path>...]`: one line per hit, sorted (`<path>:<line>: <kind> <name>: <rule ids>`), then the count line `testnames: <f> files, <n> names; <h> hits in <k> files`; exit 1 when there is a hit, 0 when there is none. `--report` lists the same lines and keeps exit 0 with hits, its count line ending ` (report only)`: the survey's form. A file or word list it cannot read, a Python file that does not parse and a git failure exit 2, with `error: …` as the last line. `report(paths, rules, *, report_only=False) -> tuple[list[str], list[Hit]]` returns the lines (the count line last) and the hits. The module docstring says what the code does.
+- **The word list** (`gate/testnames.json`, schema 1 unchanged; built, 4a5c73e8), each new or widened rule red first on new rows of `gate/runner/testdata/testnames/golden.json`:
 
 | Rule id | Pattern (whole run of tokens) | Catches | Change |
 |---|---|---|---|
-| `sprint id` | unchanged | | |
-| `review step` | unchanged | | |
-| `lane or wave` | unchanged | | |
+| `sprint id`, `review step`, `lane or wave` | unchanged | | |
 | `review id with a digit` | `(?:qb\|qa\|bk\|pa\|pq\|cv\|cvi\|cg\|ar\|br\|ra\|rq\|da\|dq\|nr\|ba\|wa\|vscf\|pr\|f\|g\|r\|h\|w)\d+[a-z]?` | `TestVSCF1…`, `test_f1_feeds`, `test_pr3_case`, `pecG1Rows`, `test_w1_…` | widened |
 | `review-role or sprint-shorthand prefix` | `bk\|qa\|qb\|pq\|pa\|cv\|cvi\|cn\|q2\|pb\|vsc` | `vsc_known_issues`, `vscRule` | `vsc` added |
 | `decision id` | `d\d+(?:_\d+)?` | `TestRuleClock_D1_…`, `TestQuiet_D5_…`, `d1_test.go` | new |
-| `review word alone` | `^(?:fix\|fixes\|review\|reviews)$` | `class Fix` (`gate/toolchain/tests/test_fix_s11c4.py:55`) | new; a whole name only, so `test_the_refusal_names_the_fix` is not hit |
+| `review word alone` | `^(?:fix\|fixes\|review\|reviews)$` | `class Fix` (`gate/toolchain/tests/test_fix_s11c4.py:55`) | new; a whole name only |
 
-**Measured on the sprint tree** (this note, `gate/runner/testnames.py`'s own `names`, `tokens` and `match` over every tracked `*_test.go`, `test_*.py`, `support.py` and `support_*.py` outside `testdata`): 537 files, 10,385 names; today's list 427 hits in 106 files; the extended list **477 hits in 124 files** (+50: decision id 14, review id with a digit 23, the `vsc` prefix 8, review word alone 5). The added hits include data-named constants (`gate/baseline/tests/test_regen.py`'s `F10`, `F09`, `R10`, `R09`; `gate/runner/tests/test_parts.py`'s `D0`, `D1`, `REVIEW`; `test_rows_py.py`'s `D1`, `D2`, `NOT_D2`, `ONLY_D2`; `FIX` in `gate/coverage/tests/test_main.py` and `gate/proofs/drivers/test_cifresh_planted.py`; `gate/runner/tests/support.py`'s `fix`). Each is a table row (answer 7: an id used as data is renamed for the behaviour, the id kept in the body) or, for a word the owner reads as plain English, a narrowed pattern, at G1. The T0 run of D7 repeats this measurement on the branch before G1 and records it.
+**Measured on the sprint tree** (`testnames.py`'s own `names`, `tokens` and `match` over every tracked `*_test.go`, `test_*.py`, `support.py`, `support_*.py` outside `testdata`): 537 files, 10,385 names; today's list 427 hits in 106 files; the extended list **477 hits in 124 files** (+50: decision id 14, review id with a digit 23, `vsc` 8, review word alone 5), among them data-named constants (`F10`, `F09`, `R10`, `R09` in `gate/baseline/tests/test_regen.py`; `D0`, `D1`, `REVIEW` in `gate/runner/tests/test_parts.py`; `D1`, `D2`, `NOT_D2`, `ONLY_D2` in `test_rows_py.py`; `FIX` in `gate/coverage/tests/test_main.py` and `gate/proofs/drivers/test_cifresh_planted.py`; `fix` in `gate/runner/tests/support.py`). Each is a table row (answer 7) or, for a word the owner reads as plain English at G1, a narrowed pattern with its golden rows. The measurement stands for the built list (settlement 17). D7's T0 run repeats it on the branch before G1.
 
-**The wrapper** `gate/runner/rows/testnames.py`:
+**The wrapper** `gate/runner/rows/testnames.py` (being built):
 
 ```python
 """The testnames row: no test file, test module or support module is named for a sprint, review, lane, wave,
@@ -927,7 +1416,7 @@ def main(argv: list[str]) -> int:
     return rows.finish(lines[:-1])                                                   # the hit lines, without the count line
 ```
 
-**Registry entry** (W3s):
+**Registry entry** (turn-on):
 
 ```json
 {"id": "testnames", "job": "lint", "tiers": ["T0", "T1", "T2", "T3", "T4"], "blocking": true, "timeout_s": 120, "needs": [],
@@ -937,43 +1426,64 @@ def main(argv: list[str]) -> int:
  "command": ["python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/testnames.py", "{files}"]}
 ```
 
-`min_wants` is 1, not the file count: at T0 the runner cuts a git scope to the staged paths (`gate/runner/scope.py:65`) and `verdict.decide` applies `min_wants` at every tier (`gate/runner/verdict.py:64`), so a commit that stages one test file covers 1; a narrowed scope is caught by `covered ≠ expected` and by the instrument's pinned `expected_scope` (as `archcheck`'s, `min_wants` 1 at T0).
+`min_wants` is 1 (settlement 9): the T0 runner cuts a git scope to the staged paths (`gate/runner/scope.py:65`) and `verdict.decide` applies `min_wants` at every tier (`gate/runner/verdict.py:64`); a narrowed scope is caught by `covered ≠ expected` and the instrument's pinned `expected_scope`.
 
-**Law instrument** (W3s; `gate/testnames.json` joins the instrument's `code`, so a word-list change is in the LAW Δ):
+**Law instrument** (turn-on; `gate/testnames.json` is in `code`, so a word-list change shows in the LAW Δ):
 
 ```json
 {"id": "testnames", "row": "testnames", "lands_in": "S1.1c-13",
  "code": ["gate/runner/rows/__init__.py", "gate/runner/rows/testnames.py", "gate/runner/testnames.py", "gate/runner/workers.py", "gate/term.py", "gate/testnames.json"],
- "proofs": [{"path": "gate/proofs/drivers/test_testnames_planted.py", "cases": 8}],
+ "proofs": [{"path": "gate/proofs/drivers/test_testnames_planted.py", "cases": 10}],
  "tiers": ["T0", "T1", "T2", "T3", "T4"], "min_wants": 1,
  "expected_scope": ["git", ":(glob)**/*_test.go", ":(glob)**/test_*.py", ":(glob)**/support.py", ":(glob)**/support_*.py", ":(glob,exclude)**/testdata/**"]}
 ```
 
-**Plants** (`gate/proofs/drivers/test_testnames_planted.py`, class `TestNamesPlanted(support.DriverTest)`, its world: `copy_gate()`; each red case asserts the row red with `exit 1: <the hit line>` and the hit line exactly): one per language and kind of D7, a green twin, and the T0 case — see §8.6.
+**Plants** (being built; `gate/proofs/drivers/test_testnames_planted.py`, reading a literal `ROW_SPEC` equal to the registry entry until the turn-on, as §6.2's driver does; `TestNamesPlanted(support.DriverTest)`, world `copy_gate()`; each red case asserts `exit 1: <the hit line>` exactly): one per language and kind of D7 — file, test, class, method and **helper** in each language (ruling 21) — a green twin, and the T0 case; ten cases, §8.9.
 
-**The word-list pin** (`gate/runner/tests/test_testnames.py`, new class `WordList`): `NAMING_RULE_SAMPLES`, one sample name per token of 2026-11-20 decision 5 (`s1_1c_7`, `S3_2b_1` sprint ids; `breakit`, `fix_round` review steps; `lane_a`, `wave2`; `qb3`, `bk2`; and each prefix `bk`, `qa`, `qb`, `pq`, `pa`, `cv`, `cvi`, `cn`, `q2`, `pb` as `<prefix>_world`), plus one per extension (`TestRuleClock_D1_X`, `TestVSCF1X`, `test_pr3_case`, `test_f1_feeds`, `Fix`). `unmatched(rules) -> list[str]` returns the samples no rule matches; the test asserts it is empty for the committed list, naming each sample it misses (RQ-6 d).
+**The word-list pin** (built, 4a5c73e8: a module of its own, `gate/runner/tests/test_testnames_pin.py`, class `WordList(support.GateTest)`; it moved `pytests-runner` 87 → 88). `PREFIXES = ("bk", "qa", "qb", "pq", "pa", "cv", "cvi", "cn", "q2", "pb")`; `NAMING_RULE_SAMPLES`, written by hand from the rule, never read from the list it checks: one sample per token of 2026-11-20 decision 5 (`s1_1c_7`, `S3_2b_1`; `breakit`, `fix_round`; `lane_a`, `wave2`; `qb3`, `bk2`; `<prefix>_world` for each of `PREFIXES`; `BkWorld`), plus one per extension (`TestRuleClock_D1_X`, `TestVSCF1X`, `test_pr3_case`, `test_f1_feeds`, `test_f1b_feeds`, `TestF3Holds`, `test_r2_holds`, `TestH1Holds`, `vscRule`, `Fix`); `MISSED_WITHOUT`, what a list without each prefix misses (its own `<prefix>_world`, and `BkWorld` too once `bk` is gone). `unmatched(rules) -> list[str]` returns the samples no rule matches, in the samples' order. `test_every_token_of_the_naming_rule_is_matched` asserts `unmatched` of the committed list is empty; `test_a_word_list_without_one_prefix_misses_its_sample` drops each prefix from the committed prefix rule in turn (a subtest per prefix) and expects exactly `MISSED_WITHOUT[prefix]`.
 
 ### 6.2 The cross-import row (D8)
 
-**The tool** `gate/runner/testimports.py` (a leaf, standard library only, like `testnames.py`):
+**The row's module** (built, 79e31da0: the tool and the wrapper are **one** module, `gate/runner/rows/testimports.py`; there is no `gate/runner/testimports.py`). It imports `gate.runner.rows` and the standard library only.
 
 ```python
 TEST_MODULE = re.compile(r"test_\w*")            # the last dotted part of a test module's name
-@dataclasses.dataclass(frozen=True)
+BORROW = "borrow from a support module"
+MODULE, FILE = "module", "file"
+# The dynamic forms by the name called: (form, the argument's position, its keyword, whether it names a module or a
+# file); matched on the last part of the callee, so importlib.import_module and an imported import_module agree.
+CALLS = {
+    "import_module": ("import_module", 0, "name", MODULE),
+    "__import__": ("__import__", 0, "name", MODULE),
+    "spec_from_file_location": ("loader", 1, "location", FILE),
+    "SourceFileLoader": ("loader", 1, "path", FILE),
+    "run_path": ("runpy", 0, "path_name", FILE),
+    "run_module": ("runpy", 0, "mod_name", MODULE),
+}
+
+@dataclasses.dataclass(frozen=True, order=True)
 class TestImport:
     line: int
     form: str        # "import", "from-module", "from-name", "relative", "import_module", "__import__", "loader", "runpy"
-    target: str      # the dotted name or path as written (relative: with its dots)
+    target: str      # the dotted name or path as written (relative: with its dots; a folded constant: its value)
+
+def is_test_module(dotted: str) -> bool: ...       # the last dotted part matches TEST_MODULE
+def is_test_file(path: str) -> bool: ...           # a .py file whose name without .py matches TEST_MODULE
 def constant_text(node: ast.expr) -> str | None: ...   # a str constant, a + of constants, an f-string of constants
-def test_imports(path: str, text: str) -> list[TestImport]: ...
-def failure_lines(path: str, text: str) -> list[str]: ...   # "<path>:<line>: <form> imports the test module <target>; borrow from a support module"
+                                                       # (no conversion, no format spec); None for anything computed
+def test_imports(path: str, text: str) -> list[TestImport]: ...  # sorted; SyntaxWarning ignored while parsing;
+                                                                  # a SyntaxError raised
+def failure_lines(path: str, text: str) -> list[str]: ...
+    # "<path>:<line>: <form> imports the test module <target>; borrow from a support module", or the one line
+    # "<path>: does not parse: <msg> (line <n>)", <n> 0 when the SyntaxError carries no line
+def main(argv: list[str]) -> int: ...
 ```
 
-**Red forms** (every one in the tree today except the last three; RQ-7): `import a.b.test_x` and `import a.b.test_x as y` (`form "import"`); `from a.b.test_x import Y` (`from-module`); `from a.b import test_x` and `from a.b import test_x as y` (`from-name`: an imported name matching `TEST_MODULE`; `gate/bench/tests/test_rename_glob_cover.py:12`, `gate/baseline/tests/test_breakit_s3_3_2.py:15`); `from .test_x import Y` and `from . import test_x` (`relative`); `importlib.import_module(<c>)` and `__import__(<c>)` with `constant_text(<c>)` whose last dotted part matches `TEST_MODULE`; `importlib.util.spec_from_file_location(_, <c>)`, `importlib.machinery.SourceFileLoader(_, <c>)`, `runpy.run_path(<c>)`, `runpy.run_module(<c>)` with a constant naming a `test_*.py` file or module (`loader`, `runpy`). A support module importing a test module is the same failure (its path shows it). **Not judged:** a non-constant argument — `gate/runner/tests/test_timing.py:226` imports each `gate/timing.json` id's module by computed name to check it resolves, which is not borrowing; the module docstring states the limit.
+**Red forms** (every one built): `import a.b.test_x` [`as y`] (`import`); `from a.b.test_x import Y` (`from-module`); `from a.b import test_x` [`as y`] (`from-name`; `gate/bench/tests/test_rename_glob_cover.py:12`, `gate/baseline/tests/test_breakit_s3_3_2.py:15`); `from .test_x import Y`, `from . import test_x`, at any number of dots (`relative`); `importlib.import_module(<c>)`, `__import__(<c>)` with `constant_text(<c>)`'s last dotted part matching `TEST_MODULE` (`import_module`, `__import__`); `importlib.util.spec_from_file_location(_, <c>)`, `importlib.machinery.SourceFileLoader(_, <c>)` (`loader`) and `runpy.run_path(<c>)` with a constant naming a `test_*.py` file, `runpy.run_module(<c>)` with a constant naming a test module (`runpy`); the argument found by position or by its keyword. A support module importing a test module is the same failure; its path shows which it is. **Not judged:** a computed name (`importlib.import_module(".".join(parts))`; `gate/runner/tests/test_timing.py:226` imports each timing id's module by a computed name to check it resolves); the module docstring states the limit.
 
-**The wrapper** `gate/runner/rows/testimports.py`: reads `files.nul`; a file that does not parse is a failure line `<path>: does not parse: <msg> (line <n>)`; `rows.covered(len(paths))`; `rows.finish(sorted(lines))`.
+**The wrapper** (`main`): `rows.start()`; for each path of the list file `argv[1]` (`rows.read_list`, shown by `rows.show`), sorted: an unreadable file is the line `<path>: cannot be read: <strerror>` and is not counted; else it is read, counted, and its `failure_lines` added. `rows.covered(<the number of files actually read>)`; `rows.finish(sorted(lines))`.
 
-**Registry entry** (W3s):
+**Registry entry** (turn-on):
 
 ```json
 {"id": "testimports", "job": "lint", "tiers": ["T0", "T1", "T2", "T3", "T4"], "blocking": true, "timeout_s": 120, "needs": [],
@@ -983,40 +1493,45 @@ def failure_lines(path: str, text: str) -> list[str]: ...   # "<path>:<line>: <f
  "command": ["python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/testimports.py", "{files}"]}
 ```
 
-(`gate/**/tests/*.py` holds `gate/tests/*.py` too: `**` matches no directory as well. T0 to T4 as `ruff`: the check parses each staged file once; the plan names no tier, so this is the note's choice for G1, as the naming row's.)
+**Law instrument** (turn-on): `{"id": "testimports", "row": "testimports", "lands_in": "S1.1c-13", "code": ["gate/runner/rows/__init__.py", "gate/runner/rows/testimports.py", "gate/runner/workers.py", "gate/term.py"], "proofs": [{"path": "gate/proofs/drivers/test_testimports_planted.py", "cases": 7}], "tiers": ["T0", "T1", "T2", "T3", "T4"], "min_wants": 1, "expected_scope": <the row's>}`.
 
-**Law instrument** (W3s):
-
-```json
-{"id": "testimports", "row": "testimports", "lands_in": "S1.1c-13",
- "code": ["gate/runner/rows/__init__.py", "gate/runner/rows/testimports.py", "gate/runner/testimports.py", "gate/runner/workers.py", "gate/term.py"],
- "proofs": [{"path": "gate/proofs/drivers/test_testimports_planted.py", "cases": 7}],
- "tiers": ["T0", "T1", "T2", "T3", "T4"], "min_wants": 1,
- "expected_scope": ["git", ":(glob)gate/**/tests/*.py", ":(glob)gate/proofs/drivers/*.py", ":(glob)docs/language/checks/*.py"]}
-```
+**The driver** (built, 75fd5885; it moved `proofs` 11 → 12): `gate/proofs/drivers/test_testimports_planted.py`, `TestImportsPlanted(support.DriverTest)`, `ROW = "testimports"`; until the turn-on it reads a literal `ROW_SPEC` equal to the registry entry above (`self.world.run(registry=self.world.registry(ROW_SPEC))`); the turn-on commit swaps it for `support.registry_row(ROW)` (§5.4). The world: `gate/x/tests/` holding `__init__.py`, `support_x.py`, `test_y.py` and the plant `test_z.py` (`FILES = 4`). Seven cases (§8.10): the six red forms, one plant each, each red with the failure line exactly, and one green twin.
 
 ### 6.3 The fuzz seed check (D12)
 
-In `gate/runner/rows/gofuzz.py` (a `code` path of the `fuzz-parser` and `fuzz-decoder` instruments: the change shows in the LAW Δ; no new row, no new instrument):
+Built (1281b173; it moved `pytests-runner` 86 → 87). The functions live in `gate/runner/rows/gofuzz.py` (a `code` path of `fuzz-parser` and `fuzz-decoder`: the change shows in the LAW Δ; no new row or instrument); the check is **not part of the fuzz row**: a T2 test runs it over the tracked tree (`RealTree`, below). go reads a target's seeds only from `testdata/fuzz/<Target>/`, so every such directory must name a fuzz target go lists in its package; a target renamed without its directory would leave the seeds unread while the row stays green.
 
 ```python
-SEED_DIR = re.compile(r"(?:(.+)/)?testdata/fuzz/([^/]+)/[^/]+")   # <package dir>/testdata/fuzz/<Target>/<seed file>
+SEED_DIR = re.compile(r"(?:(.+)/)?testdata/fuzz/([^/]+)/[^/]+")  # <package dir>/testdata/fuzz/<Target>/<seed file>
+LISTED_NAME = re.compile(r"Fuzz\w*")
+LIST_PACKAGE_LINE = re.compile(r"(ok|\?)\s+\S+(?:\s.*)?")       # go test's closing line for a package
+NO_SEEDS = "testdata/fuzz: no tracked seed directory; a check of zero directories is a failure"
 
 def seed_targets(tracked: Sequence[str]) -> dict[str, set[str]]: ...
-    # package dir ("." for the root) -> the target names that have a tracked seed directory
+    # package dir ("." for the root) -> the target names its tracked seed directories name
 def missing_targets(seeds: Mapping[str, set[str]], listed: Mapping[str, set[str]]) -> list[str]: ...
-    # "<dir>/testdata/fuzz/<Target>: no fuzz target <Target> in ./<dir>; rename the seed directory with its target", sorted
+    # one line per seed directory whose target its package does not list, sorted:
+    # "<dir>/testdata/fuzz/<T>: no fuzz target <T> in ./<dir>; rename the seed directory with its target"
+    # (the root: "testdata/fuzz/<T>: no fuzz target <T> in .; rename the seed directory with its target")
+def listed_names(stdout: str) -> set[str]: ...
+    # strict parse of `go test -list '^Fuzz'` for one package: the names before its closing `ok` line; a `?` line
+    # closes a package with no test files (no name); any other line, a line after the closing line, a `?` line after
+    # names, or no closing line raises ValueError
+def seed_failures(root: str, tracked: Sequence[str], out_dir: str, env: Mapping[str, str]) -> list[str]: ...
+    # every tracked seed directory against the targets go lists, sorted; [NO_SEEDS] when there is none
 ```
 
-`listed` comes from Go itself, never from a regular expression over source (`tools/archcheck/archcheck_test.go:1026` declares a `FuzzX` as archcheck's own fixture): `go test -list '^Fuzz' ./<dir>` per package that has seeds, with the gate's Go environment, the names it prints before its `ok` line. The T2 test `gate/runner/tests/test_fuzz_seeds.py` runs it on the real tree (today one package, `internal/event`, one directory `FuzzDecode/`) and holds the pure functions to §6's two cases.
+`seed_failures` runs `go test -list '^Fuzz' <./dir or .>` once per package that has seeds, in `root` with `env` (the gate's Go environment: the pinned go first on PATH), its output in files under `out_dir`, in the caller's process group (as every row's tool, so the runner's watchdog reaches it); never a regular expression over source (`tools/archcheck/archcheck_test.go:1026` declares a `FuzzX` as a fixture). A package go cannot list is the line `./<dir>: go test -list exit <n>: <go's first line that is not a "# <package>" header>`; a listing `listed_names` refuses is `./<dir>: go test -list: <its message>`. **Zero tracked seed directories is a failure** (`NO_SEEDS`): a check that saw nothing proves nothing. Today the tree holds one package with seeds, `internal/event`, one directory `FuzzDecode/`.
+
+The tests are a module of their own, `gate/runner/tests/test_fuzz_seeds.py` (§8.11): `SeedCheck` (a module of the test's own, with the real go), `RealTree` (the repository at the checked-out commit) and `SeedTargets` (the pure parts).
 
 ### 6.4 The test-file name check (D13)
 
-The pure functions are §5.8's, in the ledger; the T2 test that judges the whole tree is added at W3s, red first, beside the two rows: `gate/bench/tests/test_testledger.py::TreeNames.test_every_test_file_is_named_for_a_module_or_a_listed_topic`, reading the committed sidecar's `topics`.
+The pure functions are §5.10's; the topics live in `gate/testtopics.json` (TP, W1; a law path afterwards). The lasting T2 tests, `TreeNames` in `gate/bench/tests/test_testledger.py`, are added by the turn-on commit at W3s, red first.
 
 ### 6.5 Support modules in the pytests rows (W1, lane TP)
 
-`gate/runner/rows/pytests.py:30` admits only `__init__.py` and `support.py` beside the test modules of a `tests` directory and names any other file at `:79-82`, so `support_rows.py`, `support_vulns.py` and `support_apidiff.py` (S4) and naming rule 13's `support_<topic>.py` would be red in every pytests row the moment S4 lands them. TP's W1 change, red first:
+`gate/runner/rows/pytests.py:30` admits only `__init__.py` and `support.py` beside the test modules of a `tests` directory and names any other file at `:79-82`, so S4's `support_rows.py`, `support_vulns.py`, `support_apidiff.py` and naming rule 13's `support_<topic>.py` would be red in every pytests row. TP's change, red first:
 
 ```python
 ALLOWED_IN_TESTS = frozenset({"__init__.py", "support.py"})
@@ -1027,15 +1542,54 @@ elif "tests" in path.split("/")[:-1] and not name.startswith("test_") and name n
     found.append(f"{path}: not a test module: a tests directory holds test_*.py, __init__.py, support.py and support_<topic>.py")
 ```
 
-`pytests.py` is a `code` path of the `pytests`, `pytests-runner` and `pytests-bench` instruments (LAW Δ). Every test that pins the old message text changes with it, in the same commit.
+`pytests.py` is a `code` path of the three pytests instruments (LAW Δ). Every test pinning the old message changes in the same commit. Built as written (ecc04872); its cases are §8.12's.
 
-### 6.6 The pytests rows' floors as modules move
+### 6.6 The floors: every count moves in the commit that changes it (ruling 13, settlements 8 and 17)
 
-`pytests-runner`'s `min_wants` is 86, exactly today's tracked test modules under `gate/runner/**`; lane P2 removes 8 modules and moves 3 to the new `gate/tests/` (which `pytests`'s `:(glob)gate/**/test_*.py` already scopes, and which needs `gate/tests/__init__.py` in the commit that creates it: `pytests.py:94`'s `missing_init`). Every merge, removal or move of a test module changes the floors of the rows it leaves and joins (`gate/registry.json` and the instrument's `min_wants` in `gate/law.json`, both) to the new exact counts. These are the coordinator's files, changed by W3s. The coordinator's message asks for the floors to move in the same commit as each merge or move; under S1.1c-12's proofs that commit cannot be proven, because a map's `edits` reach string values only (§1.3 rule 12) and rule J reads a changed integer as a difference (exit 1). This note's recommendation, open point B-6: a floor that falls moves in a law commit just before the move (`covered` still equals the larger scope, so `covered ≥ min_wants` holds), and a floor that rises moves in a law commit just after it; every commit stays green and each move commit stays provable.
+`test_rows_py.py`'s `inexact_floors` (`:133`) holds each pytests row's `min_wants` equal to the test modules its scope lists (`test_each_row_of_test_modules_has_the_number_it_lists_as_its_floor`, `:576`) and each proofs row's to its drivers (`test_each_proofs_row_has_the_number_of_drivers_it_lists_as_its_floor`, `:725`), so a floor one off either way is red at T2. Every commit that adds, removes, merges or moves a test module or driver therefore moves the floors of the rows it leaves and joins **in that commit**, in `gate/registry.json` (the row) and `gate/law.json` (the instrument), equal:
+- in a proven commit (W2, W3), by the map's integer `edits` on `min_wants` (answer 1 of the second batch; seam 2), on a move, merge, removal, split or body change alike — v1's adjacent-commit option is withdrawn (a lowered floor ahead of the move is red at `:576`);
+- in a commit with no map (PR 1's code commits; the coordinator's X1, X2 and §7.6b), by the same two lines edited directly.
 
-## 7. The scenario package, and the coordinator's first W1 commit
+**Who writes it** (settlement 8; [owner, W3 floors answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1)). Lanes never edit `gate/registry.json` or `gate/law.json`, in any wave. The coordinator picks each lane's commits onto the pull request in order and, in every picked commit that changes a row's count, recounts the row's scope in that commit's tree and writes the floor — and, in a proven commit, the map's integer `min_wants` edits — inside the same commit, so every commit stays exact and is proven by its hook and CI. A lane branch fails the floor pin (and §3.7's floors check) until its commits are picked; the lane's own runs read that one failure as expected. The early W1 tools' floors were moved this way as each commit was picked. W3's Python lanes stay parallel; no count-changing commit goes to the serial lane for its floor alone.
 
-*D6, answers 3–5 and 12, and the owner's answer relayed 2026-12-04 that `conformance/` gets the root's checks too (open point A5). Read against `tools/archcheck/main.go`, `gate/runner/rows/race.py`, `gate/runner/docsync.py`, `gate/coverage/main.py`, `gate/registry.json`, `gate/law.json` and `gate/runner/tests/test_rows_go.py` at e4fc4f43.*
+**The floors are derived, never written as fixed numbers.** A row's floor at a commit is the number of tracked files its scope lists in that commit's tree (`listed_files`, `test_rows_py.py`), so each commit's `edits` carry `from` = the parent's count and `to` = the commit's.
+
+**PR 1's new modules and drivers** (each moves its row by +1 in its own commit, registry row and law instrument both; the value written is the count at that commit, re-derived at the combine from the order the commits land in):
+
+| Commit (lane) | File added | Row and instrument | State at ad9cb727 |
+|---|---|---|---|
+| TP (1281b173) | `gate/runner/tests/test_fuzz_seeds.py` | `pytests-runner` +1 | built, 86 → 87 |
+| TP (4a5c73e8) | `gate/runner/tests/test_testnames_pin.py` | `pytests-runner` +1 | built, 87 → 88 |
+| TP (79e31da0) | `gate/runner/tests/test_testimports.py` | `pytests-runner` +1 | built, 88 → 89 |
+| TP (75fd5885) | `gate/proofs/drivers/test_testimports_planted.py` | `proofs` +1 | built, 11 → 12 |
+| TP | `gate/proofs/drivers/test_testnames_planted.py` | `proofs` +1 | being built |
+| TP | `gate/bench/tests/test_testledger.py` | `pytests-bench` +1 | to build |
+| TP | `gate/bench/tests/test_rename_map.py` | `pytests-bench` +1 | to build |
+| TR | `gate/bench/tests/test_rename_paths.py` | `pytests-bench` +1 | to build |
+| TR | `gate/bench/tests/test_rename_pymoves.py` | `pytests-bench` +1 | to build |
+| TR | `gate/bench/tests/test_rename_pybodies.py` | `pytests-bench` +1 | to build |
+| X1 (§7.6) | `gate/proofs/drivers/test_racestress_conformance_planted.py` | `proofs` +1 | to build |
+| X2 (§7.6) | `gate/proofs/drivers/test_racestress_validate_planted.py`, `…_event_planted.py`, `…_plan_planted.py` | `proofs` +3 | to build |
+| §7.6b (W2s) | `gate/proofs/drivers/test_racestress_scenario_planted.py` | `proofs` +1 | to build |
+
+The naming row's wrapper tests go where its brief puts them: into `gate/runner/tests/test_testnames.py` (no floor moves) or a new module (`pytests-runner` +1 in its commit); the rule above decides the value either way.
+
+**The end floors, re-derived** (settlement 17). The owner's end floors of answer 7 (`pytests` 38, `pytests-runner` 78, `pytests-bench` 31) were counted on the tree before PR 1's modules existed. The end floor of each row is its scope's count on the **planned end tree**: the sprint base, plus PR 1's new modules and drivers above, plus every add, merge, move and removal the table plans. With the table's planned changes as answer 7 counted them, PR 1 adds `pytests-runner` +3 (built) and `pytests-bench` +5 to those numbers: `pytests` 38, `pytests-runner` 81 (82 if the wrapper's tests take a module), `pytests-bench` 36 (inferred: the table's later moves of these new modules, if any, move them again). The coordinator derives the final values from the sidecar when the table is final, records them in the record, and tells the owner, since they replace recorded numbers (open point H-B2).
+
+`gate/tests/` (lane P2's three moves) needs `gate/tests/__init__.py` in the commit that creates it (`pytests.py:94`'s `missing_init`); §3.1's rename row accounts for it.
+
+### 6.7 Lanes TP and TR (ruling 14), sizes and order
+
+| Lane | Owns (W1) | Order | Size (inferred) |
+|---|---|---|---|
+| **TP** | `tools/astequal/testdata/renamemap/` (the shared fixtures), `gate/bench/rename_map.py` (the v2 loader twin; plan §4 keeps it with TP), `gate/bench/testlist.py`, `gate/bench/testledger.py`, `gate/testtopics.json`, `gate/runner/testnames.py`, `gate/testnames.json`, `gate/runner/rows/testnames.py`, `gate/runner/rows/testimports.py`, `gate/runner/rows/gofuzz.py`, `gate/runner/rows/pytests.py`, the two drivers, and their tests (`test_testlist.py`, `test_testledger.py`, `test_testnames.py`, `test_testnames_pin.py`, `test_testimports.py`, `test_fuzz_seeds.py`, `test_rows_py.py`'s support-name cases, the loader's new Python tests in `gate/bench/tests/test_rename_map.py`, new); never `gate/registry.json` or `gate/law.json` (settlement 8). Built before G1: §6.1's tool changes and pin, §6.2, §6.3, §6.5; being built: §6.1's wrapper and driver | 1. the fixtures (every Python form, the `test` key, integer `edits`, the `split` group, `checked-live-doc`, the rewritten `invalid/schema-2.json`), first, so TG and TR build against them; 2. `rename_map.py` v2; 3. testlist; 4. testledger; 5–8. the two rows, gofuzz, pytests (5–8 built first, before G1, except §6.1's wrapper and driver) | ≈ 7 SP |
+| **TR** | `gate/bench/renamecheck.py`, `rename_paths.py`, `rename_pymoves.py`, `rename_pybodies.py`, `rename_nets.py`, their tests | after TP's 1–2: the dispatch (§3.1) with the schema-1 tests unchanged; §3.2; §3.3; §3.4; §3.5–§3.6; §3.8; §3.9 | ≈ 4 SP |
+
+With TG's and TS's (§2.12, §7.7), W1 is well past the plan's 6 SP: the coordinator re-sizes W1 at G1 and tells the owner; TP at ≈ 7 SP is close to the 8-day lane cap (ground rule 6), part of it already built (open point H-B4). `test_renamecheck.py` stays TR's alone: its `LoadMapTest` (`:111`) already reads every fixture under `valid/` and `invalid/` without an edit, so TP's new fixtures run there unchanged, and TP's new loader tests (the committed v2 maps load, the directory decides the schema, `map_group`) go to the new `test_rename_map.py`.
+
+## 7. The scenario package, and the coordinator's commits
+
+*D6, answers 3–5 and 12 of the plan check as [the design note's answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-note) changes them (one nightly race row per package; `race-stress-root` and the one-package pin unchanged; the scenario package's row lands in the first commit after a test moves into it), [the W0 table's answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table) (`conformance/` gets the root's checks), [the comments PR's answer 4](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews) (`internal/validate`, `internal/event` and `internal/plan` get a goleak `TestMain` and a nightly row each, X2) and [the W3 floors answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1) (X1, X2 and lane TS start before G1). Read against `tools/archcheck/main.go`, `gate/runner/rows/race.py`, `gate/runner/docsync.py`, `gate/coverage/main.py`, `gate/registry.json`, `gate/law.json`, `gate/runner/tests/test_rows_go.py` and `test_rows_py.py` at 54b3e43a.*
 
 ### 7.1 The package
 
@@ -1068,76 +1622,96 @@ func TestMain(m *testing.M) {
 ```
 
 - **`conformance/main_test.go`**: the same file with `package conformance_test` and the same comment. Before the commit, `go test -count=1 ./conformance` must exit 0 with it; a goroutine it finds is a correctness finding that stops the line (ground rule 11), never an option to goleak.
-- **File names inside:** one file per story, named for it (D2: `<topic>_test.go`); shared helpers in `helpers_test.go`, each a K5 copy of the root `fc*` helper it came from (D6; Q13 keeps copies across packages).
-- **An empty package passes:** with `TestMain` and no test, `go test` prints `testing: warning: no tests to run` and the package passes; the `unit` and `race` rows fail only a whole run with no `run` event (`gate/runner/rows/unit.py:46-47`), and the other packages always run tests.
+- **File names inside:** one file per story, named for it (D2: `<topic>_test.go`); shared helpers in `helpers_test.go`, each a K5 copy of the root `fc*` helper it came from (D6; [the plan check's answer 11](decisions.md#owner-decisions-2026-12-04--s11c-13s-plan-check) keeps copies across packages).
+- **Until the first move the package has no test.** `go test ./...` prints `testing: warning: no tests to run` for it and passes; the `unit` and `race` rows run other packages in the same invocation, so they see `run` events and pass (`gate/runner/rows/unit.py:46-47` fails only a whole run with none). A one-package `--repeat` row would see none and fail `no test ran`, so `race-stress-scenario` is not registered until a test is in the package (§7.3, §7.6b).
 
 ### 7.2 Its import rule (`tools/importcheck/rules.json`)
 
 | Key | Entry added |
 |---|---|
 | `imports` | `"conformance/scenario": ["", "rule", "io", "io/*"]` |
-| `test_external` | `"conformance/scenario": ["go.uber.org/goleak"]`, `"conformance": ["go.uber.org/goleak"]` |
-| `external`, `fences`, `test_imports`, `test_fences` | none for either package |
+| `test_external` | `"conformance/scenario": ["go.uber.org/goleak"]`, `"conformance": ["go.uber.org/goleak"]` (X1); `"internal/validate"`, `"internal/event"`, `"internal/plan"`: `["go.uber.org/goleak"]` each (X2) |
+| `external`, `fences`, `test_imports`, `test_fences` | none for any of these packages |
 
-The `note` string gains one sentence (data, read by people): `conformance/scenario holds the end-to-end scenarios and imports public packages only, as conformance does; the tests of both may import goleak.`
+The `note` string gains one sentence (data, read by people): `conformance/scenario holds the end-to-end scenarios and imports public packages only, as conformance does; the tests of both may import goleak.` X2 adds: `The tests of internal/validate, internal/event and internal/plan may import goleak for their TestMain.`
 
-**What the code shows (plan S3 corrected):** S3 has the coordinator land the `test_external` entry and TS land "its import rule" later. `archcheck` reports every file of a directory with no `imports` entry (`tools/archcheck/main.go:474-478`: `imports: <dir> is not in tools/importcheck/rules.json: add it there`), so `doc.go` without the `imports` entry turns `archcheck` red at T0. The `imports` entry therefore lands in the coordinator's commit with `doc.go`; TS lands the test that pins it (§7.7), written red first against a copy of the rules with the entry widened.
-
-`tools/archcheck/main.go`'s `key` finds the entry by exact directory (`:382-394`): no `conformance/*` pattern exists or is added, so a later `conformance/x` is red until it is listed.
+`archcheck` reports every file of a directory with no `imports` entry (`tools/archcheck/main.go:474-478`: `imports: <dir> is not in tools/importcheck/rules.json: add it there`), so the `imports` entry lands in the coordinator's commit with `doc.go`; TS lands the test that pins it (§7.7). `tools/archcheck/main.go`'s `key` finds the entry by exact directory (`:382-394`): no `conformance/*` pattern exists or is added.
 
 ### 7.3 Its rows
 
-**The plain race row** (`gate/registry.json` row `race`, T4): `./conformance/scenario` is added to its `command` (after `./conformance`) and its `expected_scope`, and to the `race` instrument's `expected_scope` in `gate/law.json`. Without it the race wrapper fails every run naming the package with `UNRACED` (`gate/runner/rows/race.py:47-50`): every package of `./...` is in exactly one plain race row.
+**The plain race row** (`gate/registry.json` row `race`, T4): `./conformance/scenario` is added to its `command` (after `./conformance`) and its `expected_scope`, and to the `race` instrument's `expected_scope` in `gate/law.json` (W1, §7.6). Without it the race wrapper fails every run naming the package with `UNRACED` (`gate/runner/rows/race.py:47-50`).
 
-**The nightly `--repeat` rows.**
+**The nightly `--repeat` rows, one package each** ([answer 1](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-note)).
 
-| Row | Command after `race.py` | `expected_scope` | `timeout_s` |
-|---|---|---|---|
-| `race-stress-root` (widened, answer 12) | `--repeat=20 --timeout=5m . ./conformance/scenario` | `["go", ".", "./conformance/scenario"]` | 840 = 2 × (5 × 60 + 60) + 120 |
-| `race-stress-conformance` (new) | `--repeat=20 --timeout=<M>m ./conformance` | `["go", "./conformance"]` | M × 60 + 60 + 120 |
+| Row | Lands | Command after `race.py` | `expected_scope` | `timeout_s` |
+|---|---|---|---|---|
+| `race-stress-root` | — (unchanged) | `--repeat=20 --timeout=5m .` | `["go", "."]` | 480 |
+| `race-stress-conformance` | W1, §7.6 | `--repeat=20 --timeout=<Mc>m ./conformance` | `["go", "./conformance"]` | `Mc × 60 + 60 + 120` |
+| `race-stress-validate` | W1, X2 (§7.6) | `--repeat=20 --timeout=<Mv>m ./internal/validate` | `["go", "./internal/validate"]` | `Mv × 60 + 60 + 120` |
+| `race-stress-event` | W1, X2 (§7.6) | `--repeat=20 --timeout=<Me>m ./internal/event` | `["go", "./internal/event"]` | `Me × 60 + 60 + 120` |
+| `race-stress-plan` | W1, X2 (§7.6) | `--repeat=20 --timeout=<Mp>m ./internal/plan` | `["go", "./internal/plan"]` | `Mp × 60 + 60 + 120` |
+| `race-stress-scenario` | W2s, §7.6b, the commit right after the first move into the package | `--repeat=20 --timeout=<Ms>m ./conformance/scenario` | `["go", "./conformance/scenario"]` | `Ms × 60 + 60 + 120` |
 
-`race-stress-conformance`'s other fields copy `race-stress-root`'s (`job` its own id, `tiers` `["nightly"]`, `blocking` true, `needs` `[]`, `scope` `["prod", "test"]`, `min_wants` 0, `exclusive` false) with `lands_in` `"S1.1c-13"`; it goes right after `race-stress-root` in the file. **M** is measured: the coordinator runs `go test -race -count=20 ./conformance` with the pinned toolchain, records the wall in the sprint record, and sets M to the whole minutes of 3 × that wall rounded up, at least 5 (`test_rows_go.py:47`'s rule: each go timeout at least 3 × the slowest run); the first nightly on the branch replaces the local wall with CI's.
+Each new row's other fields copy `race-stress-root`'s (`job` its own id, `tiers` `["nightly"]`, `blocking` true, `needs` `[]`, `scope` `["prod", "test"]`, `min_wants` 0, `exclusive` false), with `lands_in` `"S1.1c-13"`; they go right after `race-stress-root` in the file, in the order `race-stress-conformance`, `race-stress-validate`, `race-stress-event`, `race-stress-plan`, `race-stress-scenario`. `race-event` (T4, plain `race.py ./internal/event`) stays as it is. `timeout_s` follows the pin's arithmetic for one package (`test_rows_go.py:268`, `assertStressRowFits`: the go timeout plus cmd/go's kill margin plus the build-and-report headroom). **The go timeout is `--timeout=5m` and `timeout_s` 480 (`race-stress-root`'s), unless the measurement below needs more.** Mc, Mv, Me, Mp and Ms are measured: the coordinator runs `go test -race -count=20 ./conformance` (W1, X1), the same over `./internal/validate`, `./internal/event` and `./internal/plan` (W1, X2) and `go test -race -count=20 ./conformance/scenario` (at §7.6b's commit, the moved tests in it) with the pinned toolchain, records each wall in the sprint record, and sets M to the whole minutes of 3 × that wall rounded up, at least 5 (`test_rows_go.py:40-42`, `RaceStressBudget`: each go timeout at least 3 × the row's `SLOWEST_CI_S` entry); the first nightly on the branch replaces the local wall with CI's in `SLOWEST_CI_S`.
 
-**What the code shows (the widening needs a pin changed):** `test_rows_go.py`'s `assertStressRowFits` (`:268-287`) holds every `--repeat` row to **exactly one package** ("as go's -timeout bounds one test binary"), so the widened `race-stress-root` is red at T2 without this change:
+**The pin stays.** `assertStressRowFits` (`test_rows_go.py:268-287`) keeps every `--repeat` row to one package. `gate/runner/tests/test_rows_go.py` gains, per new row, in its commit: a `SLOWEST_CI_S` entry (`"race-stress-conformance": <wall>`, `"race-stress-validate"`, `"race-stress-event"`, `"race-stress-plan"`, `"race-stress-scenario": <wall>`); the row's id in the id list at `:463-464`, in registry order; and one test beside `test_race_stress_root_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s` (`:298`):
 
 ```python
-    def assertStressRowFits(self, row, packages, *, own_timeout=True):
-        """A race-stress row: race.py, --repeat, its packages (its expected scope too), and its go timeout — its own
-        --timeout, or the stress timeout without one — with both margins inside its timeout_s for each package, since
-        go's -timeout bounds one test binary and the binaries may run one after another."""
-        ...
-        self.assertEqual([a for a in after if not a.startswith("-")], list(packages), f"{row.id}: its packages")
-        ...
-        need_s = len(packages) * (minutes * 60 + GO_KILL_MARGIN_S) + STRESS_HEADROOM_S
+    def test_race_stress_conformance_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
+        self.assertStressFits("race-stress-conformance", "./conformance")
+
+    def test_race_stress_validate_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
+        self.assertStressFits("race-stress-validate", "./internal/validate")
+
+    def test_race_stress_event_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
+        self.assertStressFits("race-stress-event", "./internal/event")
+
+    def test_race_stress_plan_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
+        self.assertStressFits("race-stress-plan", "./internal/plan")
+
+    def test_race_stress_scenario_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s(self):
+        self.assertStressFits("race-stress-scenario", "./conformance/scenario")
 ```
 
-`assertStressFits(row_id, *packages, own_timeout=True)` passes them on; `test_race_stress_root_…` asserts `(".", "./conformance/scenario")`; a new `test_race_stress_conformance_repeats_and_its_own_go_timeout_with_margins_fits_its_timeout_s` asserts `("./conformance",)`; `SLOWEST_CI_S` gains `"race-stress-conformance": <wall>`; the id list at `:463-464` gains `"race-stress-conformance"` in registry order. (The other way, a row of its own for the scenario package, keeps the one-package pin; open point A4.)
+**The law instruments** (`gate/law.json`): `race-stress-conformance`, `race-stress-validate`, `race-stress-event`, `race-stress-plan` and `race-stress-scenario`, each copying `race-stress-root`'s `code` list, `tiers` `["nightly"]`, `min_wants` 0, its row's `expected_scope`, and one proof `{"path": "gate/proofs/drivers/test_racestress_<conformance|validate|event|plan|scenario>_planted.py", "cases": 1}`. `race-stress-root`'s instrument is unchanged.
 
-**The law instruments** (`gate/law.json`): `race-stress-root`'s `expected_scope` follows the row, and its proof `gate/proofs/drivers/test_racestress_root_planted.py` gets a second case (`cases` 2); `race-stress-conformance` is a new instrument copying `race-stress-root`'s `code` list, `tiers` `["nightly"]`, `min_wants` 0, its `expected_scope`, and the proof `gate/proofs/drivers/test_racestress_conformance_planted.py` with `cases` 1.
+**The drivers** (each modelled on `gate/proofs/drivers/test_racestress_root_planted.py`: the world holds the race row's own racy package, `gate/proofs/internal/racy`, copied into the row's one directory; the run through the real row at the nightly tier is red naming `TestCount`, and go ran it 20 times):
 
-**The drivers.**
+- `gate/proofs/drivers/test_racestress_conformance_planted.py`: `ROW = "race-stress-conformance"`; `racy.go` and `racy_test.go` copied to `conformance/`; `REASON = "exit 1: github.com/vorsar/cep/gate/proofs/conformance: TestCount"`; class `RaceStressConformancePlanted`, test `test_the_race_stress_conformance_row_catches_a_planted_race_in_the_conformance_package`; the 20-runs assertion as the root's.
+- `gate/proofs/drivers/test_racestress_scenario_planted.py`: `ROW = "race-stress-scenario"`; copied to `conformance/scenario/`; `REASON = "exit 1: github.com/vorsar/cep/gate/proofs/conformance/scenario: TestCount"`; class `RaceStressScenarioPlanted`, test `test_the_race_stress_scenario_row_catches_a_planted_race_in_the_scenario_package`.
+- `gate/proofs/drivers/test_racestress_validate_planted.py`, `…_event_planted.py`, `…_plan_planted.py` (X2), each modelled on `test_racestress_partition_planted.py` (`copy_gate()`, `copy_proofs_module()`, the racy package copied to `internal/<pkg>/`): `ROW = "race-stress-<pkg>"`; `REASON = "exit 1: github.com/vorsar/cep/gate/proofs/internal/<pkg>: TestCount"`; class `RaceStress<Pkg>Planted` (`Validate`, `Event`, `Plan`), test `test_the_race_stress_<pkg>_row_catches_a_planted_race_in_internal_<pkg>`.
 
-- `test_racestress_root_planted.py`: the world must hold both packages the row names, or `go test` fails on the missing directory. Case 1 (renamed for what it shows) copies `racy` to the root as now and `gate/proofs/internal/control/{control.go,control_test.go}` to `conformance/scenario/`; red with `exit 1: github.com/vorsar/cep/gate/proofs: TestCount`, 20 runs. Case 2 copies `control` to the root and `racy` to `conformance/scenario/`; red with `exit 1: github.com/vorsar/cep/gate/proofs/conformance/scenario: TestCount`, 20 runs — the proof that the widening reaches the scenario package.
-- `test_racestress_conformance_planted.py` (new, modelled on the root's): `racy` copied to `conformance/`; red with `exit 1: github.com/vorsar/cep/gate/proofs/conformance: TestCount`, 20 runs.
+Each driver is written red first: run against a registry whose row is absent (`support.registry_row` raises) and against one whose command names another package (green: the planted race is not reached), then green against the real row.
 
-**The workflow:** `.github/workflows/nightly.yml` is regenerated with `make ci-workflow` (`gate/ci/generate.py`); the `ci-fresh` row fails a tracked file that differs. The new job's cap follows the generator's rule (`generate.py:278-279`).
+**The drivers' proofs row and its floor** (DA-9; ruling 13; §6.6). A new file under `gate/proofs/drivers/test_*.py` falls into the `proofs` row's glob (`:(glob)gate/proofs/drivers/test_*.py` minus the exclusions of the drivers the `proofs-N` rows name), and `test_each_proofs_row_has_the_number_of_drivers_it_lists_as_its_floor` (`test_rows_py.py:725`) and `wrong_floors` (`:91`) hold its `min_wants` to the exact number of drivers it lists. So each race-stress driver lands in the `proofs` row, and **its commit moves `proofs`' `min_wants` by +1**, in `gate/registry.json` (the row) and `gate/law.json` (the instrument `proofs`), equal:
+
+| Driver | Commit | `proofs` `min_wants` |
+|---|---|---|
+| `test_racestress_conformance_planted.py` | X1, §7.6 (W1) | +1 |
+| `test_racestress_validate_planted.py`, `…_event_planted.py`, `…_plan_planted.py` | X2, §7.6 (W1) | +3 |
+| `test_racestress_scenario_planted.py` | §7.6b (W2s) | +1 |
+
+**The floors are derived, never written as fixed numbers** (§6.6): the value each commit writes is the number of drivers the row's scope lists in that commit's tree (`listed_files`, `test_rows_py.py`), which depends on where TP's two drivers (`proofs` +1 each, §6.6: the testimports driver landed at 11 → 12, the testnames driver is being built) land in the commit order; the coordinator writes the count at the commit and re-derives it at the combine. These are coordinator commits with no map, so the floor moves as a direct edit of both files, and the commit's T2 run (the exact-floor tests) proves it. Each race-stress driver adds 20 race runs of one small package to `proofs`' wall; if the measured wall would take `proofs` past its `timeout_s` of 600 s (the proofs rows' budget test), the coordinator moves the driver to a `proofs-N` row instead (that row's pathspec and +1, `proofs`' exclusion, its floor unchanged) and records why.
+
+**The workflow:** `.github/workflows/nightly.yml` (and any workflow the generator writes for the proofs rows) is regenerated with `make ci-workflow` (`gate/ci/generate.py`) in the same commit; the `ci-fresh` row fails a tracked file that differs. Each new job's cap follows the generator's rule (`generate.py:278-279`).
 
 ### 7.4 Coverage and the API
 
-- **`coverage-inclusion`**: its scope is the fixed tuple `("./internal/...", ".", "./rule/...", "./io/...")` (`gate/coverage/main.py:35`); `.` matches the root package alone, so neither `conformance` nor `conformance/scenario` is in it. No change, and `doc.go` has no statement either way. Each package keeps its floor from its own unit tests (exit criterion 6): only the root loses tests to the scenario package, measured 96.0 → 95.8 (plan §0 item 4).
-- **`apidiff`** and `api/exports.golden`: the row's package list is fixed (`.`, `./io`, `./io/inmemory`, in its command and `expected_scope`); `conformance/scenario` exports nothing (its one file declares nothing). No change.
+- **`coverage-inclusion`**: its scope is the fixed tuple `("./internal/...", ".", "./rule/...", "./io/...")` (`gate/coverage/main.py:35`); `.` matches the root package alone, so neither `conformance` nor `conformance/scenario` is in it. No change, and `doc.go` has no statement. Each package keeps its floor from its own unit tests (exit criterion 6): only the root loses tests to the scenario package, measured 96.0 → 95.8 (plan §0 item 4). K5 prints this per moved test (§2.4.8's `coverage` item).
+- **`apidiff`** and `api/exports.golden`: the row's package list is fixed (`.`, `./io`, `./io/inmemory`); `conformance/scenario` exports nothing. No change.
 - **`unit`** (`./...`) runs it; the **`conformance`** row (`-run ^TestCorpus$ ./conformance`) does not, and needs no change.
 
 ### 7.5 The documents
 
 - **ARCHITECTURE §3** (`docs/architecture/ARCHITECTURE.md:128`): a new line after `conformance/`, which `docsync` needs (a package below a listed directory is listed itself, `gate/runner/docsync.py:7-8`):
-  `conformance/scenario/                     the end-to-end scenarios: whole stories told through the public API (test-only package; imports "", rule, io and io/* only, and nothing imports it; goleak TestMain; raced by the race row and, ×20, by the nightly race-stress-root)`;
-  and the `conformance/` line keeps its text with an annotation appended: `*(annotated <the commit's date>, S1.1c-13: a goleak TestMain, and the nightly race-stress-conformance runs it ×20)*`.
+  `conformance/scenario/                     the end-to-end scenarios: whole stories told through the public API (test-only package; imports "", rule, io and io/* only, and nothing imports it; goleak TestMain; raced by the race row and, ×20, by the nightly race-stress-scenario)`.
+  The `conformance/` line keeps its text with an annotation appended: `*(annotated <the commit's date>: a goleak TestMain, and the nightly race-stress-conformance runs it ×20)*`. The scenario line names `race-stress-scenario` from W1, before the row exists: `docsync` does not read row ids, and the row lands in W2s before PR 2 merges.
+- **X2's annotations**: the §3 lines of `internal/validate/`, `internal/event/` and `internal/plan/` keep their text with `*(annotated <the commit's date>: a goleak TestMain, and the nightly race-stress-<pkg> runs it ×20)*` appended.
 - **ADR-0001** (`docs/architecture/adr/ADR-0001-module-and-package-layout.md`): a dated annotation naming the scenario package, its import rule and why (a scenario's assertions span the public API, D3), the old text kept.
 
-### 7.6 The coordinator's first W1 commit, file by file
+### 7.6 The coordinator's first W1 commits (`X1`, `X2`), file by file
 
-One commit with no map (it renames nothing; the ledger, half B §5, reads it as a law commit). T2 runs locally on the pinned toolchain before the push; T4, the proofs job and the nightly run in CI on the branch.
+Two commits with no map (they rename nothing), X1 then X2 (settlement 16); both may land before G1 ([W3 floors answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1)), anything G1 changes applied test-first afterwards. **X1**: one commit. T2 runs locally on the pinned toolchain before the push; T4, the proofs rows and the nightly run in CI on the branch. **Its path set** (the ledger reads it as a row-registration commit, §5.4):
 
 | # | File | Change |
 |---|---|---|
@@ -1145,149 +1719,260 @@ One commit with no map (it renames nothing; the ledger, half B §5, reads it as 
 | 2 | `conformance/scenario/main_test.go` | new (§7.1) |
 | 3 | `conformance/main_test.go` | new (§7.1); `go test -count=1 ./conformance` green first |
 | 4 | `tools/importcheck/rules.json` | `imports["conformance/scenario"]`; `test_external["conformance/scenario"]` and `test_external["conformance"]`; the note's sentence (§7.2) |
-| 5 | `gate/registry.json` | `race`: `./conformance/scenario` in `command` and `expected_scope`; `race-stress-root` widened, `timeout_s` 840; `race-stress-conformance` new (§7.3) |
-| 6 | `gate/law.json` | `race`'s `expected_scope`; `race-stress-root`'s `expected_scope` and proof `cases` 2; `race-stress-conformance` new (§7.3) |
-| 7 | `gate/proofs/drivers/test_racestress_root_planted.py` | the scenario package in the world; case 2 (§7.3) |
-| 8 | `gate/proofs/drivers/test_racestress_conformance_planted.py` | new (§7.3) |
-| 9 | `gate/runner/tests/test_rows_go.py` | `assertStressRowFits(row, packages)`, the two row tests, `SLOWEST_CI_S`, the id list (§7.3) |
-| 10 | `.github/workflows/nightly.yml` | regenerated, `make ci-workflow` |
-| 11 | `docs/architecture/ARCHITECTURE.md` | §3's new line and the annotation (§7.5) |
-| 12 | `docs/architecture/adr/ADR-0001-module-and-package-layout.md` | the annotation (§7.5) |
-| 13 | `docs/sprints/s1-1c-13-record.md` | `race-stress-conformance`'s measured wall and M |
+| 5 | `gate/registry.json` | `race`: `./conformance/scenario` in `command` and `expected_scope`; `race-stress-conformance` new; `proofs`' `min_wants` +1, the count of drivers its scope lists at this commit (§7.3) |
+| 6 | `gate/law.json` | the same three changes on the instruments `race`, `race-stress-conformance` (new), `proofs` |
+| 7 | `gate/proofs/drivers/test_racestress_conformance_planted.py` | new (§7.3) |
+| 8 | `gate/runner/tests/test_rows_go.py` | `SLOWEST_CI_S["race-stress-conformance"]`, the id list, `test_race_stress_conformance_…` (§7.3) |
+| 9 | `.github/workflows/nightly.yml` | regenerated, `make ci-workflow` |
+| 10 | `docs/architecture/ARCHITECTURE.md` | §3's new line and the annotation (§7.5) |
+| 11 | `docs/architecture/adr/ADR-0001-module-and-package-layout.md` | the annotation (§7.5) |
+| 12 | `docs/sprints/s1-1c-13-record.md` | `race-stress-conformance`'s measured wall and Mc |
 
-Answer 9's `test_imports` entry for `internal/runtime` (parser, validate, plan) and its ARCHITECTURE §3 annotation are a separate coordinator law commit before G2's moves, not this one (a different rule, a different proof).
+No `race-stress-scenario`, no change to `race-stress-root`, `test_racestress_root_planted.py` or the one-package pin.
+
+**X2** (settlement 16; [comments PR answer 4](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews)), right after X1, one commit with no map, T2 locally before the push as X1. It lets the three playback tests the level rule moves into `internal/validate`, `internal/event` and `internal/plan` keep their leak and 20-run race checks; it lands before any move into those packages (§7.6c). Before the commit, `go test -count=1 ./internal/<pkg>` must exit 0 with each new `TestMain`; a goroutine goleak finds is a correctness finding that stops the line (ground rule 11). **Its path set:**
+
+| # | File | Change |
+|---|---|---|
+| 1 | `internal/validate/main_test.go` | new: `package validate_test`, `import ("testing"; "go.uber.org/goleak")`, `// TestMain fails the package's tests when a goroutine outlives them.` above `func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }` (none of the three packages has a `TestMain` today) |
+| 2 | `internal/event/main_test.go` | new, the same with `package event_test` |
+| 3 | `internal/plan/main_test.go` | new, the same with `package plan_test` |
+| 4 | `tools/importcheck/rules.json` | `test_external["internal/validate"]`, `test_external["internal/event"]`, `test_external["internal/plan"]`, each `["go.uber.org/goleak"]`; the note's sentence (§7.2) |
+| 5 | `gate/registry.json` | `race-stress-validate`, `race-stress-event`, `race-stress-plan` new (§7.3); `proofs`' `min_wants` +3, the count of drivers its scope lists at this commit; `race-event` (T4, `race.py ./internal/event`) unchanged |
+| 6 | `gate/law.json` | the same on the three new instruments and `proofs` |
+| 7 | `gate/proofs/drivers/test_racestress_validate_planted.py`, `test_racestress_event_planted.py`, `test_racestress_plan_planted.py` | new (§7.3) |
+| 8 | `gate/runner/tests/test_rows_go.py` | `SLOWEST_CI_S["race-stress-validate"]`, `["race-stress-event"]`, `["race-stress-plan"]`; the id list; `test_race_stress_validate_…`, `test_race_stress_event_…`, `test_race_stress_plan_…` (§7.3) |
+| 9 | `.github/workflows/nightly.yml` | regenerated, `make ci-workflow` |
+| 10 | `docs/architecture/ARCHITECTURE.md` | the three packages' §3 lines annotated (§7.5) |
+| 11 | `docs/sprints/s1-1c-13-record.md` | each new row's measured wall and M |
+
+
+### 7.6b The coordinator's W2s commit: `race-stress-scenario`
+
+Right after G1's first commit that moves a test into `conformance/scenario` (its K5 proof prints the `race-repeat … deferred` line of §2.4.8), and before any other commit of the branch. **Its path set:**
+
+| # | File | Change |
+|---|---|---|
+| 1 | `gate/registry.json` | `race-stress-scenario` new; `proofs`' `min_wants` +1, derived as in §7.6 (§7.3) |
+| 2 | `gate/law.json` | the same on `race-stress-scenario` (new) and `proofs` |
+| 3 | `gate/proofs/drivers/test_racestress_scenario_planted.py` | new (§7.3) |
+| 4 | `gate/runner/tests/test_rows_go.py` | `SLOWEST_CI_S["race-stress-scenario"]`, the id list, `test_race_stress_scenario_…` (§7.3) |
+| 5 | `.github/workflows/nightly.yml` | regenerated |
+| 6 | `docs/sprints/s1-1c-13-record.md` | the measured wall and Ms |
+
+The ledger checks that this commit meets the deferral (§2.4.8: a `--repeat` row of count at least 20 and tiers holding `nightly`, whose packages are exactly `./conformance/scenario`).
+
+### 7.6c The coordinator's other commits, and their path sets
+
+For the ledger's kinds (§5.4); each is one commit, no lane file in it.
+
+| Commit | When | Path set |
+|---|---|---|
+| runtime's tests may import parser, validate and plan ([plan check answer 9](decisions.md#owner-decisions-2026-12-04--s11c-13s-plan-check)) | before G2's first playback → runtime move | `tools/importcheck/rules.json` (`test_imports["internal/runtime"]`), `docs/architecture/ARCHITECTURE.md` (§3 annotation) |
+| plan's tests may import clock ([second batch answer 2](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch)) | before the move of `TestRatePurgeStartsFreshAnchor` | `tools/importcheck/rules.json` (`test_imports["internal/plan"]`), `docs/architecture/ARCHITECTURE.md` |
+| — | — | **Order.** §7.6's commit lands before any move into `conformance/` or `conformance/scenario` (the moved tests' binary needs its goleak `TestMain`, else K5's harness check 1 rightly prints `testmain: … after absent`); answer 9's `test_imports` commit lands before G2's first playback → runtime move (the `pbBuild` copy imports `internal/parser` and `internal/validate`); the plan/clock commit before `TestRatePurgeStartsFreshAnchor`'s move; X2 before any move into `internal/validate`, `internal/event` or `internal/plan` (the moved tests' binaries need their goleak `TestMain`). K5 sees no import edge against the rules; `archcheck` does, at T0, so a move landed first is red there. |
+| a nets re-anchor (§2.8) | after a lane's commits that stale nets, at the combine | `gate/nets.json`, `docs/sprints/s1-1c-13-renames/X-<n>.json` |
+| a coupled row's move or rename (W2s rows) | in place of the lane's commit for a test a `gotest -run` row, a timing entry or a law `go_test` names | a map commit (move or rename kind), proven as any; the registry/law/timing edits ride in its `literals`/`edits` |
+| a floor move (settlement 8) | inside every picked lane commit that changes a pytests or proofs row's count | `gate/registry.json`, `gate/law.json` (and the commit's map's integer `edits`), written into the lane's commit as the coordinator picks it (§6.6); not a commit of its own |
+| the two naming and cross-import rows turned on (W3s) | the combine of PR 4 | §6 (`gate/registry.json`, `gate/law.json`, the two drivers, the D13 test) |
+| the sharded `--prove` job | PR 1 (§5.12's `--commits`/`--collect`) | `gate/ci/generate.py`, the workflow it writes, `gate/ci/tests/…` |
 
 ### 7.7 Lane TS, after the commit
 
 TS owns `tools/archcheck/scenariorule_test.go` (new), red first (§8 I):
 
-- `TestScenarioRuleImportsOnlyPublicPackages` loads `../importcheck/rules.json` with `LoadRules` and asserts: `imports["conformance/scenario"]` ⊆ {`""`, `rule`, `io`, `io/*`}; no `test_imports`, `external`, `fences` or `test_fences` entry for it; `test_external["conformance/scenario"]` = `["go.uber.org/goleak"]`. Its failure message names the entry and the rule: `conformance/scenario may import public packages only (ARCHITECTURE §3, ADR-0001); <what differs>`. The check is a function `scenarioRuleFaults(r *Rules) []string` so the red-first case can run it on a widened copy.
+- `TestScenarioRuleImportsOnlyPublicPackages` loads `../importcheck/rules.json` with `LoadRules` and asserts: `imports["conformance/scenario"]` ⊆ {`""`, `rule`, `io`, `io/*`}; no `test_imports`, `external`, `fences` or `test_fences` entry for it; `test_external["conformance/scenario"]` = `["go.uber.org/goleak"]`. Its failure message: `conformance/scenario may import public packages only (ARCHITECTURE §3, ADR-0001); <what differs>`. The check is a function `scenarioRuleFaults(r *Rules) []string` so the red-first case can run it on a widened copy.
 - the import cases through `checkWith` and the real rules (§8 I).
 
-TS edits `rules.json` only if the pinning test shows the coordinator's entry wrong; the file then has one owner per wave (the coordinator's commit lands before W1's lanes start).
+TS edits `rules.json` only if the pinning test shows the coordinator's entry wrong; the file has one owner per wave (the coordinator's X1 lands before TS's test). Size: 1 SP.
 
 ### 7.8 What moves into it (lane G1, then W2s)
 
-`snapshot_test.go` whole, and the scenario parts of `breakit_s3_3_1_test.go`, `expect_s3_3_2_test.go`, `fixround_s3_3_2_test.go` and `recording_test.go` that the table classes as scenarios (D3; answers 4 and 5 keep the replay tests and `imApp`'s five tests where they are). Each is a K5 commit (§2.4) with the root helpers it reaches as `copies`; a test whose split is a body change is a `changed` commit first (§2.6), then the move. The worked case is §2.4.10's.
+`snapshot_test.go` whole, and the scenario parts of `breakit_s3_3_1_test.go`, `expect_s3_3_2_test.go`, `fixround_s3_3_2_test.go` and `recording_test.go` that the table classes as scenarios (D3; answers 4 and 5 keep the replay tests and `imApp`'s five tests where they are). Each lands after §7.6's commit and is a K5 commit (§2.4) with the root helpers it reaches as `copies`; a test whose split is a body change is a `changed` commit first (§2.6), then the move. The first of them is followed at once by §7.6b. The worked case is §2.4.10's.
 
-## 8. The cases as named tests, in the order to write them (Go half; half B writes the Python and row cases)
+### 7.9 The W1 lanes (ruling 14's split)
+
+| Lane | Owns | Size |
+|---|---|---|
+| TG | `tools/astequal`'s §2 and §8 A–H (`netsrule.go` included; not `rename_nets.py`) | 8 SP (§2.12) |
+| TP | §6.7: the shared fixtures of §1.4 (its **first** commit), `rename_map.py`'s v2 loader (its second), `testlist.py`, `testledger.py`, the `testnames` and `testimports` rows, `gofuzz`, `pytests` (§4–§6; the early tools built) | ≈ 7 SP (§6.7) |
+| TR | §6.7: the Python proof: `renamecheck.py`, `rename_paths.py`, `rename_pymoves.py`, `rename_pybodies.py`, `rename_nets.py` (from TG's plan-check row), and their tests (§3); after TP's fixture commit and TP's `rename_map.py` v2 loader | ≈ 4 SP (§6.7) |
+| TS | §7.7 | 1 SP |
+
+TG and TR start after TP's fixture commit; the coordinator's X1 and X2 (§7.6) land before every lane but TS's pinning test, which may start before G1. No lane edits `gate/registry.json` or `gate/law.json` (settlement 8). At most two agents at once per the ground rules unless the owner's six-agent allowance for S1.1 applies.
+
+## 8. Every case as a named test, in the order to write them
+
+*The Go cases (lettered A–K, by lane TG, with I lane TS's and J lane G2's) come first; the Python and row cases (8.0–8.12, lanes TP and TR) follow. The two groups are written in parallel.*
 
 *Every case is written first and run red against the tree before the code it tests (ground rule 9); "red" names what the test sees before its code lands. Go cases build in-memory sides the way `renamed_test.go` does (`side` values with `exportImporter`), through one new helper in `testmoves_test.go`:*
 
 ```go
 // moveSides builds a before and an after side from file maps (repo path → source), each with its units as go list
 // would give them for the fixture module, the changed paths the two maps differ in, and the tracked paths; the JSON
-// files of gate/ that a case needs are entries of the maps too.
+// files of gate/ a case needs are entries of the maps too.
 func moveSides(t *testing.T, before, after map[string]string) (side, side, *token.FileSet)
 ```
 
-**Order:** A (the loader) → B (K3 and run patterns) → C (K5) → D (merges) → E (removals, covered) → F (changed) → G (re-anchor) → H (comment-only) → I (the scenario rule, lane TS) → J (the self-running test, lane G2). A–H are lane TG's (A's fixtures TP's, §1.4); TG's break-it (plan §1) runs on A–H's combined build.
+**Order:** A (the loader) → K (dispatch) → B (K3, run patterns, literal tests) → C (K5) → D (merges) → E (removals, covered) → F (body changes, assertions) → G (re-anchor) → H (comment-only, directive lists) → I (the scenario rule, lane TS) → J (the self-running test, lane G2). A–H are lane TG's (A's fixtures TP's, §1.4); TG's break-it runs on A–H's combined build.
 
-### A. The map, version 2 (`tools/astequal/rmap_test.go`; Python twins in half B §8 read the same fixtures)
+### A. The map, version 2 (`tools/astequal/rmap_test.go`; Python twins in §8.0 read the same fixtures)
 
 | # | Test | Red before | Green when |
 |---|---|---|---|
-| A1 | `TestRenameMapValidFixturesLoad` (existing) over §1.4's new `valid/` files | `unknown key "moves"` and the like | every v2 fixture loads |
-| A2 | `TestRenameMapInvalidFixturesRefused` (existing) over §1.4's new `invalid/` files | messages differ | each message equals its line in `invalid.txt` |
+| A1 | `TestRenameMapValidFixturesLoad` (existing) over §1.4's `valid/` files | `unknown key "moves"` and the like | every v2 fixture loads |
+| A2 | `TestRenameMapInvalidFixturesRefused` (existing) over §1.4's `invalid/` files | messages differ | each message equals its line in `invalid.txt` (the retired `schema-2.json` line gone) |
 | A3 | `TestRenameMapCommittedV2MapsLoad` | no test | every map under `docs/sprints/s1-1c-13-renames/` loads with schema 2 and its pattern; a misnamed `G7-1.json` in a temporary copy is named |
 | A4 | `TestRenameMapDirDecidesTheSchema` | no `mapDirs` | §1.4's two cross-placed maps refused with their messages |
-| A5 | `TestTestObjectPathParses` (`testobject_test.go`) | no parser | table: `cep_test.fcNew` → {`.`, `cep_test`, `fcNew`, ``}; `conformance/scenario/scenario_test.fcFuncSink.Write` → {`conformance/scenario`, `scenario_test`, `fcFuncSink`, `Write`}; `x` → not ok; `a/b/` → not ok |
+| A5 | `TestTestObjectPathParses` (`testobject_test.go`) | no parser | `cep_test.fcNew` → {`.`, `cep_test`, `fcNew`, ``}; `conformance/scenario/scenario_test.fcFuncSink.Write` → {`conformance/scenario`, `scenario_test`, `fcFuncSink`, `Write`}; `x` → not ok; `a/b/` → not ok |
 | A6 | `TestTestIDParses` | no parser | `go:github.com/vorsar/cep/internal/plan.TestX` → {go, `github.com/vorsar/cep/internal/plan`, `TestX`}; `py:a.B.test_c` → {py, …}; `TestX` → not ok |
+| A7 | `TestPyModuleFormIsTellable` | no `isPyModule` | `gate.runner.tests.test_x` → true; `.`, `conformance`, `conformance/scenario`, `gate/proofs`, `a.`, `.a` → false |
+| A8 | `TestCommittedSchemaOneMapsStillLoad` (existing `TestRenameMapCommittedMapsLoad`, `rmap_test.go:205`, unchanged) | — (green throughout: the guard against the `checked` narrowing reaching schema 1) | all 79 load |
+| A9 | `TestHistoryPathspecsEqualPythons` | no `historyPathspecs` | Go's list equals the literal list of §5.9, the list `rename_map.HISTORY` holds (read from `gate/bench/rename_map.py` by a small AST read of the tuple) |
+| A10 | `TestSchemaOneVerdictsUnchanged` (`replay_test.go`) | no dispatcher | for each `valid/` fixture with `"schema": 1` and a fixture side pair, the verdict through `compareRevisionSides`'s branch equals `compareRenamedSides`'s, line for line |
 
-### B. K3 under schema 2, and run patterns (`runpatterns_test.go`, `renamed_test.go` additions)
+### K. Dispatch (`kinds_test.go`)
 
 | # | Test | Expect |
 |---|---|---|
-| B1 | `TestV2TestRenameOfTheSameKindIsCompared` | v2 map `TestOld → TestNew`, body equal → 0 (§6 comparer 1's Go side) |
-| B2 | `TestV2TestRenameWithABodyChangeDiffers` | the same rename with one statement changed → 1 (§6 comparer 3's Go side) |
+| K1 | `TestMoveOfAWholeFileIsNotRefusedAsUnpaired` | a test file deleted at `from` and added at `to`, both accounted → no `is added or deleted and no files or packages entry pairs it` line; exit 0 (v1 refused it: the line is the red) |
+| K2 | `TestMoveAddingAnUnaccountedFileIsRefused` | the same plus an added `x_test.go` holding an unlisted helper → 2, `x_test.go is added or deleted and no files or packages entry pairs it` |
+| K3 | `TestRemovalDeletingItsTestsFileIsNotRefusedAsUnpaired` | a removal deleting the file of its only test → 0 |
+| K4 | `TestSplitAddingAFileIsNotRefusedAsUnpaired` | a `changed` split putting the successor in a new file → 0 |
+| K5 | `TestMoveReorderingTestsIsNotAnOrderRefusal` | a move whose source file's remaining tests change run order only by the moved test's absence → 0 (v1: `package …: Test function order differs`) |
+| K6 | `TestMoveChangingAnUnlistedDeclarationDiffers` | a move that also edits an unmoved helper of `from` → 1, `<key> differs` |
+| K7 | `TestSchemaTwoRenameTakesTheV1Path` | a schema-2 `go` rename gives the same lines as its schema-1 twin plus `renameV2Checks`' lines |
+| K8 | `TestPythonMapReachingAstequalIsRefused` | a Python `moves` map → 2, `a Python map is renamecheck's` |
+| K9 | `TestKindCommitChangingProductionIsRefused` | a removal map whose commit edits a production `.go` file → 2, `removal: <path> is not a test file; a removal changes test files only` |
+| K10 | `TestBlankImportChangeInAKindCommitDiffers` | a move that drops a `_ "x"` import from an unmoved file → 1 |
+| K11 | `TestIntegerFloorEditPairedIsEqual` / `…UnpairedIsRefused` | a move carrying registry and law `min_wants` edits 86 → 85 → 0; the law edit missing → 2, `edits[0]: min_wants of row pytests-runner moves 86 → 85 in gate/registry.json and not in gate/law.json` |
+| K12 | `TestIntegerEditAgainstAnotherValueIsRefused` | `from` 86 where the file holds 85 → 2, `edits[0]: gate/registry.json /rows/…/min_wants holds 85, not 86` |
+
+### B. K3 under schema 2, run patterns, literal tests (`runpatterns_test.go`, `literaltests_test.go`, `renamed_test.go` additions)
+
+| # | Test | Expect |
+|---|---|---|
+| B1 | `TestV2TestRenameOfTheSameKindIsCompared` | v2 map `TestOld → TestNew`, body equal → 0 |
+| B2 | `TestV2TestRenameWithABodyChangeDiffers` | the same rename with one statement changed → 1 |
 | B3 | `TestV1MapStillRefusesATestRename` | schema 1, the same rename → 2, `renames a test function (go test finds tests by name)` |
 | B4 | `TestV2RenameOutOfTheTestNamespaceIsRefused` | `TestX → checkX` → 2, `makes a test out of a helper or a helper out of a test` |
 | B5 | `TestV2RenameAcrossTestKindsIsRefused` | `TestX → BenchmarkX` → 2, `changes what kind of test it is` |
 | B6 | `TestV2TestMainAndExamplesAreNotRenamed` | `TestMain → TestMainX`, `ExampleNew → ExampleNewApp` → 2 each |
-| B7 | `TestV2SubtestLiteralPrintsItsTest` | a `literals` entry inside `TestT`'s `t.Run("old", …)` → 0, line `subtest go:<pkg>.TestT old -> new` |
-| B8 | **`TestRunPatternLiteralLeftStaleIsRefused`** (the coordinator's case) | a fixture shaped as `breakit_test.go:89`: `TestOld` re-runs itself with `"-test.run=^TestOld$"`; the map renames `TestOld → TestNew` with no `literals` entry → 2, `go[0]: the run pattern "-test.run=^TestOld$" at x_test.go:<line> selects TestOld; list its rename in literals` |
-| B9 | `TestRunPatternListedSelectsTheRenamedTest` | the same with the `literals` entry `TestOld` → `TestNew` → 0 |
-| B10 | `TestRunPatternListedButSelectingAnotherSetDiffers` | listed, but the after literal is `^TestNe$` (matches nothing) → 1, `run pattern at …: selects [], before [TestNew]` |
-| B11 | `TestRunPatternFormsAreFound` | table over the three forms (`"-test.run=…"`, `"-run=…"`, `"-run", "…"`), a `+` chain of constants, and a value built from `t.Name()` (not a pattern) |
+| B7 | `TestV2SubtestLiteralPrintsItsTest` | a `literals` entry inside `TestT`'s `t.Run("old", …)` → 0, `subtest old -> new run by go:<pkg>.TestT` |
+| B8 | **`TestRunPatternLiteralLeftStaleIsRefused`** | `TestOld` re-runs itself with `"-test.run=^TestOld$"`; the map renames it with no `literals` entry → 2, `go[0]: the run pattern "-test.run=^TestOld$" at x_test.go:<line> selects TestOld; list its rename in literals` |
+| B9 | `TestRunPatternListedSelectsTheRenamedTest` | the same with the `literals` entry → 0 |
+| B10 | `TestRunPatternListedButSelectingAnotherSetDiffers` | the after literal `^TestNe$` → 1, `run pattern at …: selects [], before [TestNew]` |
+| B11 | `TestRunPatternFormsAreFound` | the three forms, a `+` chain of constants, and `t.Name()` (not a pattern) |
 | B12 | `TestRunPatternThatDoesNotCompileIsNotJudged` | `"-run=("` → 0 with the `not judged` line |
+| B13 | `TestLiteralTestKeyNamingTheEnclosingTestIsEqual` | `"test": ["go:<pkg>.TestT"]` for a literal in `TestT` → 0 |
+| B14 | `TestLiteralTestKeyNamingAnotherTestIsRefused` | `"test": ["go:<pkg>.TestU"]` → 2, `literals[0]: test names go:<pkg>.TestU; the literal at x_test.go:<line> is run by go:<pkg>.TestT` |
+| B15 | `TestLiteralInAPackageTableNamesEveryTestThatRunsIt` | a `var cases = []struct{name string}{{"old"}}` used by `TestA` (in another file) and `TestB` through a helper; `"test": [TestA, TestB]` → 0; `[TestA]` → 2 naming both |
+| B16 | `TestLiteralInAHelperReachedThroughAFakeMethodNamesItsTests` | the literal in a method of a fake built by `TestA` → `test` `[TestA]` → 0 |
+| B17 | `TestLiteralNoTestReachesWithATestKeyIsRefused` | a literal in a flag's usage string with a `test` key → 2, `no test reaches the literal …` |
 
-### C. K5 (`testmoves_test.go`)
+### C. K5 (`testmoves_test.go`, `harness_test.go`)
 
 | # | Test | Plan case | Expect |
 |---|---|---|---|
-| C1 | `TestMoveFromExternalTestPackageWithQualifiersKeptIsEqual` | moves 1 | a `cep_test` test moved to `scenario_test`, its helpers copied, `qualifiers` `{}` → 0 |
-| C2 | `TestMoveOutOfThePackageWithCepQualifiersAddedIsEqual` | moves 1 | a `package cep` test moved to `scenario_test` with `cep.` added and `qualifiers` `{"cep": "cep"}` → 0 |
+| C1 | `TestMoveFromExternalTestPackageWithQualifiersKeptIsEqual` | moves 1 | a `cep_test` test moved to `scenario_test`, its helpers copied, `qualifiers` `{}`, each side's registry giving `race-repeat count=20 tiers=[nightly]` → 0 |
+| C2 | `TestMoveOutOfThePackageWithCepQualifiersAddedIsEqual` | moves 1 | a `package cep` test moved with `cep.` added, `{"cep": "cep"}` → 0 |
 | C3 | `TestMoveWithOneStatementChangedDiffers` | moves 2 | → 1, `<after path> differs from <before path> moved` |
-| C4 | `TestMoveWithAWeakenedHelperCopyDiffers` | moves 3 | the copy of `fcStart` without its `t.Fatalf` → 1, naming the copy |
-| C5 | `TestMoveThatLeavesTheTestBehindDiffers` | moves 4 | the test copied, not moved → 1, `still declared at . after the move (a duplicate …)` |
-| C6 | `TestMoveIntoABinaryWithoutGoleakListsTheHarness` | moves 5 | root (goleak) → a directory with no `TestMain` → 1, `harness . -> <to>: testmain: before goleak.VerifyTestMain(m); after absent` |
-| C7 | `TestMoveIntoABinaryThatAddsGoleakIsAllowed` | moves 5's twin | no `TestMain` → goleak-only `TestMain` → 0 with `adds goleak's VerifyTestMain (stricter)` |
+| C4 | `TestMoveWithAWeakenedHelperCopyDiffers` | moves 3 | the copy of `fcStart` without its `t.Fatalf` → 1 |
+| C5 | `TestMoveThatLeavesTheTestBehindDiffers` | moves 4 | → 1, `still declared at . after the move (a duplicate …)` |
+| C6 | `TestMoveIntoABinaryWithoutGoleakListsTheHarness` | moves 5 | → 1, `harness . -> <to>: testmain: before goleak.VerifyTestMain(m); after absent` |
+| C7 | `TestMoveIntoABinaryThatAddsGoleakIsAllowed` | moves 5's twin | → 0 with `adds goleak's VerifyTestMain (stricter)` |
 | C8 | `TestMoveChangingAHarnessDiffers` | — | the commit edits the destination's `TestMain` → 1, `harness <to>: testmain changed in a move commit` |
-| C9 | `TestMoveThatLosesItsRepeatRowListsTheRows` | moves 6 | fixture registry: `race-stress-root` runs `.` only; a root test moved to `internal/x` → 1, `rows …: before [row race row race-stress-root row unit]; after [row race row unit]` |
-| C10 | `TestMoveKeepingItsRowsIsEqual` | moves 6's twin | the registry widened in the fixture → 0 |
-| C11 | `TestMoveOfATimedTestMovesItsTimingEntry` | — | a `gate/timing.json` entry moved by a `literals` entry (`"internal/a"` → `"internal/b"`) → 0; left behind → 1 |
+| C9 | `TestMoveThatLosesItsRepeatRowListsTheRows` | moves 6 | a root test moved to `internal/x`, which held tests before and has no `--repeat` row → 1, `rows …: race-repeat: before [count=20 tiers=[nightly]]; after []` |
+| C10 | `TestMoveKeepingItsRowKindsIsEqual` | moves 6's twin | `internal/x` has its own `--repeat=20 --timeout=5m` row → 0 |
+| C11 | `TestMoveOfATimedTestMovesItsTimingEntry` | — | a `gate/timing.json` entry moved by a `literals` entry (`"internal/a"` → `"internal/b"`, paired by `renamePairs`) → 0; left behind → 1 |
 | C12 | `TestMoveNamedByANetPrintsTheReanchor` | answer 8 | a net naming the moved test, unchanged → 0 with `re-anchor: net <id> names …` |
-| C13 | `TestMoveWithAnUnrebasedPathLiteralDiffers` | moves 7 | `TestCorpusClean`'s shape: `"../../docs/language"` moved one level deeper, unchanged → 1 |
-| C14 | `TestMoveWithARebasedPathLiteralIsEqual` | moves 7's twin | rebased to `"../../../docs/language"` → 0 |
-| C15 | `TestMoveReadingTestdataIsRefused` | — | `"testdata/x.cep"` → 2, `reads <from>/testdata/x.cep …; a testdata file does not move under this map` |
-| C16 | `TestMoveCallingADirectoryDependentFunctionIsRefused` | — | `os.Getwd()` in the moved test → 2 |
-| C17 | `TestMoveIntoTheExternalTestPackageKeepingAnUnexportedNameIsRefused` | moves 9 | `package runtime` → `runtime_test` (from = to) using `runtime.shard` → 2, `uses the unexported …shard …, which runtime_test cannot reach` |
-| C18 | `TestMoveIntoTheExternalTestPackageWithQualifiersOnlyIsEqual` | moves 9's twin | the same move using exported names only, `qualifiers` `{"runtime": "runtime"}` → 0 |
-| C19 | `TestMoveIntoTheInternalPackageDroppingQualifiersIsEqual` | — | `playback_test` → `package runtime` with `runtime.` dropped, `qualifiers` `{"runtime": ""}` → 0 |
-| C20 | `TestMoveWithAnUnlistedQualifierChangeIsRefused` | — | C2 with `qualifiers` `{}` → 2, `qualifiers: cep is written unqualified before and cep after; list it` |
-| C21 | `TestMoveWithAQualifierThatChangesNothingIsRefused` | — | `qualifiers` `{"io": "cepio"}` with no such change → 2 |
-| C22 | `TestMoveUsingATestDeclarationNeitherMovedNorCopiedIsRefused` | — | a helper used but not listed → 2, naming it; the shape of `parser.FragmentValidatorCases` |
-| C23 | `TestMoveOfATypeWithoutItsMethodIsRefused` | — | `fcFuncSink` listed, `fcFuncSink.Write` not → 2 |
-| C24 | `TestMoveCommitChangingProductionIsRefused` | — | a production file edited in a move map → 2 |
-| C25 | `TestCopyWithNoUseLeftIsRefused` | — | a copy whose source no unmoved declaration uses after → 2, `move it (decls) instead of copying it` |
-| C26 | `TestCopyMadeByAnEarlierMoveIsProvenAgain` | — | the copy's `to` exists before and equals the source → 0; differs → 1 |
-| C27 | `TestMoveOfASelfRunningTestKeepsItsPattern` | — | a test re-running itself, moved whole with its literal → 0 (§2.3's rule does not judge an unchanged name) |
+| C13 | `TestMoveWithAnUnrebasedPathLiteralDiffers` | moves 7 | → 1 |
+| C14 | `TestMoveWithARebasedPathLiteralIsEqual` | moves 7's twin | → 0 |
+| C15 | `TestMoveReadingTestdataIsRefused` | — | → 2, `… a moved test does not take testdata with it` |
+| C16 | `TestMoveCallingADirectoryDependentFunctionIsRefused` | — | `os.Getwd()` → 2 |
+| C17 | `TestMoveIntoTheExternalTestPackageKeepingAnUnexportedNameIsRefused` | moves 9 | → 2, `uses the unexported …shard …, which runtime_test cannot reach` |
+| C18 | `TestMoveIntoTheExternalTestPackageWithQualifiersOnlyIsEqual` | moves 9's twin | → 0 |
+| C19 | `TestMoveIntoTheInternalPackageDroppingQualifiersIsEqual` | — | `playback_test` → `package runtime`, `{"runtime": ""}` → 0 |
+| C20 | `TestMoveWithAnUnlistedQualifierChangeIsRefused` | — | → 2 |
+| C21 | `TestMoveWithAQualifierThatChangesNothingIsRefused` | — | → 2 |
+| C22 | `TestMoveUsingATestDeclarationNeitherMovedNorCopiedIsRefused` | — | → 2 |
+| C23 | `TestMoveOfATypeWithoutItsMethodIsRefused` | — | → 2 |
+| C24 | `TestCopyWithNoUseLeftIsRefused` | — | → 2 |
+| C25 | `TestCopyMadeByAnEarlierMoveIsProvenAgain` | — | equal → 0; differs → 1 |
+| C26 | `TestMoveOfASelfRunningTestKeepsItsPattern` | — | → 0 |
+| C27 | `TestHarnessKeysArePackageRelative` | — | the root's and the scenario package's goleak `TestMain`s print one text → 0 |
+| C28 | `TestMoveBetweenTwoPackagesEachWithItsOwnRepeatRowIsEqual` (DQ-1) | — | `race-stress-a` (`./a`), `race-stress-b` (`./b`), each `--repeat=20 --timeout=5m`; a test moved a → b → 0 |
+| C29 | `TestMoveOntoAWeakerRepeatRowDiffers` | — | b's `--repeat=5` against a's 20 → 1, `race-repeat` |
+| C29a | `TestMoveOntoARepeatRowWithALowerTimeoutIsEqual` | — | a's `--timeout=55m`, b's default 25m, count 20 both → 0 with the `race-repeat timeout: before 55m …, after 25m …` line (playback → runtime's shape) |
+| C29b | `TestRowsThatDoNotRunTheTestAreNotCompared` | — | a `gotest -run ^TestBaseline$ ./a` row and a `go`-scope row with no runner over `./a` before only → 0, no item for either |
+| C30 | `TestMoveOutOfABinaryWithAnUnreadFlagIsEqual` (DQ-5) | — | a has `var update = flag.Bool("update", …)`, the moved test does not read it → 0 |
+| C31 | `TestMoveOfATestReadingAFlagTheDestinationLacksIsRefused` | — | the moved test reads `*update`, the flag var neither moved nor copied → 2 (κ: `uses … a test declaration of a that is neither moved nor copied`); copied with another default → 1, `flag update` |
+| C32 | `TestMoveOutOfTheHygieneRowsScopeListsTheRows` (DQ-15) | — | a test moved into `bench/x` → 1, `file testhygiene: before [testhygiene]; after []` |
+| C33 | `TestPackagePatternsAreExpandedNotMatchedAsText` | — | a row naming `./...` does not hold a `testdata/` or `_x/` directory; a fake `go list` returns the expansion |
+| C34 | `TestFirstMoveIntoANewTestPackageDefersItsRepeatRow` | answer 1 | `to` with no test before and no `--repeat` row → 0 with `race-repeat … deferred`; `to` holding a test before → 1 |
+| C35 | `TestMoveOutOfCoverageScopePrintsIt` | — | a root test moved to `conformance/scenario` → 0 with the `coverage: coverage-inclusion …` line |
+| C36 | `TestMoveKeepingADirectiveListIsEqual` / `TestMoveAddingANolintDiffers` | — | an unmoved file gains `//nolint:x` → 1, `directive comments differ` |
+| C37 | `TestBareWordEqualToADirectoryIsNotAPath` | the spike | a root test using `"io"` moved to `conformance/scenario` → 0; `"io/x.txt"` (a tracked path) unchanged → 1 |
+| C38 | `TestPlaybackMoveIgnoresTheFlagsItDoesNotRead` | the spike | playback's two flags, a moved test reading neither → 0 |
 
-§6 moves 8 and 11 are Python (half B §8). §6 moves 10 is case I3 below (archcheck).
+The plan check's §6 moves 8 and 11 are Python (§8.2, §8.3). Its §6 moves 10 is case I3 below (archcheck).
 
 ### D. Merges (`merges_test.go`)
 
 | # | Test | Plan case | Expect |
 |---|---|---|---|
 | D1 | `TestMergeOfEqualCopiesIsEqual` | — | `strValue` dropped onto an equal `strV`, callers re-pointed → 0 |
-| D2 | `TestMergeWhoseKeptCopyDiffersDiffers` | merges 2 | `strV` and `strValue` differ by one statement → 1, `merges[0]: …strValue differs from …strV` |
-| D3 | `TestMergeLeavingADroppedCopyDiffers` | — | `strValue` still declared after → 1 |
-| D4 | `TestMergeChangingTheKeptCopyDiffers` | — | `strV` edited in the merge commit → 1 |
-| D5 | `TestMergeOntoANameACallerShadowsIsRefused` | — | a caller with a local `strV` → 2 |
-| D6 | `TestMergeOfATypeIsRefused` | — | → 2, `is a type; merge it in a rename commit` |
+| D2 | `TestMergeWhoseKeptCopyDiffersDiffers` | merges 2 | → 1, `merges[0]: …strValue differs from …strV` |
+| D3 | `TestMergeLeavingADroppedCopyDiffers` | — | → 1 |
+| D4 | `TestMergeChangingTheKeptCopyDiffers` | — | → 1 |
+| D5 | `TestMergeOntoANameACallerShadowsIsRefused` | — | → 2 |
+| D6 | `TestMergeOfATypeIsRefused` | — | → 2 |
+| D7 | `TestMergeDeletingAFileOfDropsOnlyIsNotRefusedAsUnpaired` | — | → 0 |
 
 ### E. Removals (`removals_test.go`, `covered_test.go`)
 
 | # | Test | Plan case | Expect |
 |---|---|---|---|
-| E1 | `TestRemovedTestAbsentAfterIsEqual` | merges 1 (Go) | `TestDup` listed and gone, its only helper gone too → 0 with `removed with go:…TestDup: <helper key>` |
-| E2 | `TestTestRemovedWithoutAnEntryDiffers` | merges 1 (Go) | `TestDup` gone, `removed` empty in a removal map listing another test → 1, `<id> is removed and the map does not list it` |
+| E1 | `TestRemovedTestAbsentAfterIsEqual` | merges 1 (Go) | `TestDup` listed and gone, its only helper gone too → 0 with `removed with go:…TestDup: <helper key>` and one `touched go:…TestDup <file>:<line>` line per unit of both |
+| E2 | `TestTestRemovedWithoutAnEntryDiffers` | merges 1 (Go) | → 1, `<id> is removed and the map does not list it` |
 | E3 | `TestRemovedTestStillDeclaredDiffers` | — | → 1 |
 | E4 | `TestRemovedIDThatIsNoTestBeforeIsRefused` | — | → 2 |
 | E5 | `TestRemovalTakingAHelperOtherTestsUseDiffers` | — | → 1 |
-| E6 | `TestCoveredSetUnchangedIsEqual` (`coveredVerdict`) | K2-del covered | four profiles, equal sets → 0 |
-| E7 | `TestCoveredSetLosingABlockDiffers` | K2-del covered | after lacks one block → 1, `- <file>:<span>` |
-| E8 | `TestCoveredSetUnstableIsRefused` | PQ2-S9 | the two before runs differ → 2, `the covered set differs between two runs …; use plants` |
+| E6 | `TestCoveredSetUnchangedIsEqual` (`coveredVerdict`) | K2-del covered | → 0 |
+| E7 | `TestCoveredSetLosingABlockDiffers` | K2-del covered | → 1, `- <file>:<span>` |
+| E8 | `TestCoveredSetUnstableIsRefused` | PQ2-S9 | → 2 |
 | E9 | `TestCoveredProfileLineThatDoesNotParseIsRefused` | — | → 2 |
 | E10 | `TestCoveredRemovalChangingProductionIsRefused` | — | → 2 |
-| E11 | `TestCoveredRunsGoTestTwicePerSide` (adapter, a fake `go` on PATH as `test_rows_go.py` does with its wrapper) | — | the four command lines `go test -count=1 -covermode=set -coverpkg=./... -coverprofile=… ./<d>` |
+| E11 | `TestCoveredRunsGoTestTwicePerSide` (adapter, a fake `go` on PATH) | — | the four command lines |
+| E12 | `TestRemovalDroppingAnInitIsRefused` (DQ-3) | — | the removal also deletes `func init()` from a test file → 2, `removal: harness <d>: init changes; …` |
+| E13 | `TestRemovalDroppingABlankVarIsRefused` (DQ-3) | — | `var _ = register()` deleted → 2 |
+| E14 | `TestRemovalDroppingAFakeMethodOtherTestsReachDiffers` | — | the removed test's file holds `fake.Write`; unlisted `TestB` builds a `fake` → 1, naming `TestB` |
 
-§6 merges 1's Python half (an inherited run) and merges 3 (a removed duplicate whose plant is not red on a remaining test) run through §5's plant runner (half B §8).
-
-### F. Body changes (`removals_test.go`)
+### F. Body changes and assertions (`removals_test.go`, `assertions_test.go`)
 
 | # | Test | Expect |
 |---|---|---|
-| F1 | `TestBodyChangeOfAListedTestIsAccepted` | v2 `changed` map, the listed test's body differs → 0, `changed <id> (G8-41): plants 1` (the green twin) |
-| F2 | `TestBodyChangeOfAnUnlistedTestDiffers` | a second test's body differs too → 1, `<id> differs and changed does not list it` |
-| F3 | `TestBodyChangeTouchingAHelperOtherTestsUseDiffers` | a shared helper edited → 1, naming the unlisted user |
-| F4 | `TestBodyChangeAddingAHelperOnlyItUsesIsAccepted` | inline code swapped for a new helper used only by the listed test → 0 |
-| F5 | `TestSplitListingEveryNewIDIsAccepted` | `TestA` split into `TestA1`, `TestA2`, all three listed → 0 |
-| F6 | `TestSplitWithAnUnlistedNewIDDiffers` | `TestA2` not listed → 1 |
-| F7 | `TestChangedPlantMissingFromTheCommitIsRefused` | → 2, `changed[0]: plant <p> is not in the commit` |
-| F8 | `TestBodyChangeInARenameMapDiffers` | a body change under a rename map → 1 (a body change never rides a rename) |
+| F1 | `TestBodyChangeOfAListedTestIsAccepted` | the listed test's body differs → 0, `changed <id> (G8-41): plants 1` and its `touched`/`added` lines |
+| F2 | `TestBodyChangeOfAnUnlistedTestDiffers` | → 1, `<id> differs and changed does not list it` |
+| F3 | `TestBodyChangeTouchingAHelperOtherTestsUseDiffers` | → 1, naming the unlisted user |
+| F4 | `TestBodyChangeAddingAHelperOnlyItUsesIsAccepted` | → 0 |
+| F5 | `TestSplitListingEveryNewIDIsAccepted` | `TestA` into `TestA1`, `TestA2`, all three listed, `into` on `TestA` → 0 |
+| F6 | `TestSplitWithAnUnlistedNewIDDiffers` | → 1 |
+| F7 | `TestChangedPlantMissingFromTheCommitIsRefused` | → 2 |
+| F8 | `TestBodyChangeInARenameMapDiffers` | → 1 |
+| F9 | `TestBodyChangeEditingAnInterfaceCalledFakeMethodDiffers` (DQ-3) | listed `TestA`; the commit edits `fake.Write`; unlisted `TestB` builds a `fake` → 1, naming `TestB` |
+| F10 | `TestBodyChangeAddingAnInitIsRefused` (DQ-3) | → 2 |
+| F11 | `TestChangedIDGoneAfterWithoutSuccessorsIsRefused` (DQ-4) | `TestA` absent after, no `into` → 2, `… is gone after and names no successors; a test removed is a removed entry` |
+| F12 | `TestAssertionCallsAreFound` | table: `t.Errorf`, `t.Fatal` on a `testing.TB`, `b.Fatalf`, `f.Fail`, a helper call `check(t, …)`, one inside `t.Run`'s closure; `fmt.Errorf` and `log.Fatal` are not |
+| F13 | `TestAssertionUnitHoldsItsGuard` | `if got != want { t.Fatalf(…) }` and `if false { t.Fatalf(…) }` are different units; the same unit in `TestA` and `TestA2` has one text; a `switch`/`case` and a `range` header are in the guard |
+| F14 | `TestSplitDroppingAnAssertionPrintsItTouched` | `TestA`'s three units, `TestA2` takes two → 0 with one `touched go:…TestA <file>:<line>` line (§8.7's `test_changed_split_dropping_an_assertion_without_its_plant_is_named` reads it) |
+| F15 | `TestAssertionAddedAfterPrintsAdded` | J2's shape → one `added go:…TestBkEmitOnUnknownStreamCrashesProcess <file>:<line>` line |
+| F16 | `TestEmptyPlantsWithACallSiteMovedIsEqual` | inline code swapped for a helper call, every unit and guard unchanged, `"plants": []` → 0, no `touched`/`added` line |
+| F17 | `TestEmptyPlantsWithATouchedUnitDiffers` | one guard changed, `"plants": []` → 1, `changed[0]: <id>: no plant, but the change touches or adds 1 assertion units`; the same with one plant → 0 (the ledger judges the plant) |
+| F18 | `TestHelperAcceptedWithTheGroupCountsItsUnits` | a unit moved from `TestA` into a new helper only `TestA2` reaches → nothing touched or added |
+| F19 | `TestEmptyPlantsWithAChangedComputationDiffers` (settlement 13) | `got := f(x)` → `got := g(x)` ahead of an unchanged `if got != want { t.Fatalf(…) }`, `"plants": []` → 1, `changed[0]: <id>: no plant, but the change alters 2 statements that are not assertions`; the same with one plant → 0; F16's call-site move with `"plants": []` stays 0 (the statements are equal as a multiset) |
 
-"Changed without plants → refused" is fixtures `invalid/changed-no-proof.json`, `invalid/changed-no-plants.json` (A2). "A plant not red after → 1" is §5's plant runner (half B §8, its Go-plant case).
+A `changed` entry with no `proof` is refused by fixture `invalid/changed-no-proof.json` (A2); one with `"plants": []` loads (`valid/v2-changed-no-plants.json`) and is held by F17 and the ledger. The plant runs (red before, red after, `added` red after only, the control run) are §5.5.4's cases (§8.7).
 
 ### G. The re-anchor (`netsreanchor_test.go`)
 
@@ -1295,178 +1980,297 @@ func moveSides(t *testing.T, before, after map[string]string) (side, side, *toke
 |---|---|---|
 | G1 | `TestReanchorOfARenamedTestsNetIsEqual` | a committed `G3-1.json` renames `TestOld → TestNew`; `X-2.json` edits the net's `test` → 0 |
 | G2 | `TestReanchorOfAMovedTestsNetIsEqual` | a committed move; the net's `pkg` edited → 0 |
-| G3 | `TestReanchorNotARenameOfACommittedMapIsRefused` | `test` edited to a name no map gives → 2 |
-| G4 | `TestNetNamingNoTestAfterDiffers` | a stale net left out of the re-anchor → 1, `names no test at the after side` |
-| G5 | `TestV1MapStillRefusesANetTestEdit` | fixture `invalid/v1-nets-test-field.json` through the core → 2 |
+| G3 | `TestReanchorNotARenameOfACommittedMapIsRefused` | → 2 |
+| G4 | `TestNetNamingNoTestAfterDiffers` | → 1, `names no test at the after side` |
+| G5 | `TestV1MapStillRefusesANetTestEdit` | fixture `invalid/v1-nets-test-field.json` → 2 |
+| G6 | `TestReanchorOntoASplitSuccessorIsEqual` (DQ-4) | a committed `changed` with `into` `[TestA, TestA2]`; the net moved to `TestA2` → 0 |
+| G7 | `TestReanchorOntoATestOutsideTheSplitIsRefused` (DQ-4) | the net moved to `TestB` → 2 |
+| G8 | `TestReanchorFollowsAPairFromBeforeAnEarlierReanchor` | the rename's map is two re-anchors old → 0 |
 
-### H. Comment-only commits (`astequal_test.go` additions)
+### H. Comment-only commits and directive lists (`astequal_test.go`, `directivelist_test.go`)
 
 | # | Test | Expect |
 |---|---|---|
 | H1 | `TestCommentOnlyEditOfATestFileIsEqual` | the plain mode over a `_test.go` file whose comments lost a history id → 0 |
 | H2 | `TestDirectiveEditIsNotCommentOnly` | a `//go:build` line changed → 1 |
 | H3 | `TestCommentEditInsideAMoveIsNotADifference` | C1 with a comment rewritten in the moved test → 0 |
+| H4 | `TestNolintAddedInACommentCommitDiffers` (DQ-8) | the plain mode, a `//nolint:errcheck` added → 1, `directive comments differ` |
+| H5 | `TestExampleOutputEditInACommentCommitDiffers` (DA-11) | the plain mode, `// Output: 1` → `// Output: 2` → 1; the output comment deleted → 1 |
+| H6 | `TestExampleOutputEditInsideAMoveDiffers` | a moved `Example_embed` with its output edited → 1 |
+| H7 | `TestSuppressionMetadataEditDiffers` | `//nolint:x // PERMANENT reason="r" ref=a sprint=S1` → `… sprint=` removed → 1 |
 
 ### I. The scenario rule (lane TS, `tools/archcheck/scenariorule_test.go`)
 
 | # | Test | Plan case | Red before | Green when |
 |---|---|---|---|---|
-| I1 | `TestScenarioRuleImportsOnlyPublicPackages` | scenario 2 | its sub-test `a widened entry is named` runs `scenarioRuleFaults` on the real rules with `internal/playback` appended to the entry and expects a fault; red until `scenarioRuleFaults` exists | the committed entry has no fault; the widened copy has exactly `conformance/scenario may import public packages only (ARCHITECTURE §3, ADR-0001); internal/playback is not public` |
-| I2 | `TestScenarioTestImportingInternalRuntimeIsRed` | scenario 1 | — (the coordinator's entry already holds) | `checkWith` on `conformance/scenario/x_test.go` importing `internal/runtime` → one finding `imports: conformance/scenario may not import internal/runtime` |
+| I1 | `TestScenarioRuleImportsOnlyPublicPackages` | scenario 2 | its sub-test `a widened entry is named` runs `scenarioRuleFaults` on the real rules with `internal/playback` appended and expects a fault; red until `scenarioRuleFaults` exists | the committed entry has no fault; the widened copy has exactly `conformance/scenario may import public packages only (ARCHITECTURE §3, ADR-0001); internal/playback is not public` |
+| I2 | `TestScenarioTestImportingInternalRuntimeIsRed` | scenario 1 | — | `checkWith` on `conformance/scenario/x_test.go` importing `internal/runtime` → `imports: conformance/scenario may not import internal/runtime` |
 | I3 | `TestConformanceTestImportingPlaybackIsRed` | moves 10 | — | the same for `conformance/x_test.go` importing `internal/playback` |
-| I4 | `TestScenarioTestImportingTheFacadeAndInmemoryIsGreen` | scenario 3 | — | `cep`, `io/inmemory` and goleak in a scenario test file → no finding |
+| I4 | `TestScenarioTestImportingTheFacadeAndInmemoryIsGreen` | scenario 3 | — | `cep`, `io/inmemory` and goleak → no finding |
 | I5 | `TestScenarioProductionFileImportingGoleakIsRed` | — | — | `conformance/scenario/x.go` importing goleak → `may not import the third-party package` |
 
-I2–I5 pass on the coordinator's commit; they pin it (a later edit that loosens the rule turns them red), and each was checked red by planting the import into a copy of the rules without the entry.
+I2–I5 pass on the coordinator's commit; they pin it, and each was checked red by planting the import into a copy of the rules without the entry.
 
 ### J. The test that re-runs itself (lane G2, `internal/runtime`)
 
 | # | What | Expect |
 |---|---|---|
-| J1 | `TestChildRanTestSeesOnlyTheNamedTestsRunLine` (`internal/runtime/helpers_test.go`, `package runtime_test`, beside `childRanTest`) | table: output `testing: warning: no tests to run\nPASS\n` → false; `=== RUN   TestOther` → false; `=== RUN   TestXY` for name `TestX` → false; `=== RUN   TestX` → true. Red: `childRanTest` does not exist |
-| J2 | the plant of §2.3's body change (§5's plant file, run by §5's runner) | child pattern `^TestNoSuchTest$`: before the change the parent passes (the gap, recorded); after it the parent fails with `the child ran no test named …` (red: child ran zero tests → parent fails) |
-| J3 | B8 above | the stale literal refused by the proof |
+| J1 | `TestChildRanTestSeesOnlyTheNamedTestsRunLine` (`internal/runtime/helpers_test.go`, `package runtime_test`, beside `childRanTest`) | table: `testing: warning: no tests to run\nPASS\n` → false; `=== RUN   TestOther` → false; `=== RUN   TestXY` for `TestX` → false; `=== RUN   TestX` → true. Red: `childRanTest` does not exist |
+| J2 | the `added` plant of §2.3a (§5.5.4's runner) | child pattern `^TestNoSuchTest$`: at the parent the parent passes (not caught: the assertion is absent there), at the commit the parent fails `the child ran no test named …`; the control run (no plant) green |
+| J3 | B8 above | the stale literal refused |
 
-## 8. Every Python and row case as a named test, in the order to write them
+*The Python and row cases (lanes TP and TR). Each red first (written and run red before its code), each refusal with its green twin. Exit codes are the tool's; "red"/"green" are a row's verdict. The § numbers in "Case" are the plan check's §6 counter-examples. The Go cases are above. Order: 8.0 (TP's fixtures and loader) → 8.1 (testlist) → TR's 8.2–8.6 in parallel with TP's 8.7–8.12.*
 
-*Each red first (the test written and run red before the code), each refusal with its green twin. Exit codes in brackets are the tool's; "red"/"green" are a row's verdict. The §6 numbers are the plan check's counter-examples. Half A's §8 holds the Go cases (comparer 3 for Go, moves 1–7, 9, 10, merges 2, the scenario rule).*
+### 8.0 The loader twin — `gate/bench/tests/test_rename_map.py` (TP, new; the fixtures run through `test_renamecheck.py`'s `LoadMapTest` unchanged)
 
-### 8.1 The comparer — `gate/bench/tests/test_testlist.py` (lane TP, first)
+| Test | Case | Exit |
+|---|---|---|
+| `test_committed_v2_maps_load` | every `docs/sprints/s1-1c-13-renames/*.json` loads with schema 2 and its pattern; a misnamed `G7-1.json` in a temporary copy is named | — |
+| `test_the_map_directory_decides_the_schema` | a schema-1 map under a temporary `…/s1-1c-13-renames/` and a schema-2 map under `…/s1-1c-12-renames/`, each refused with its message | 2 · 2 |
+| `test_each_group_is_named` | `map_group` over one fixture per group, `split` included | — |
+| `test_a_python_move_and_a_go_move_are_told_apart` | `from`/`to` `gate.runner.tests.test_x` → Python; `conformance` → Go | — |
+| fixtures (through `LoadMapTest`): `valid/v2-removed-with-floor-edits.json`, `valid/v2-changed-split-with-floor-edits.json`, `valid/v2-split-with-inherited-runs.json`, `valid/v2-changed-no-plants.json` (seam 5), `invalid/v2-floor-edit-not-an-integer.json`, `invalid/v2-floor-edit-on-a-string-field.json` | integer `edits` beside `removed` and `changed` (seam 2), the split group (seam 1) | loads · loads · loads · loads · 2 · 2 |
+
+### 8.1 The comparer — `gate/bench/tests/test_testlist.py` (TP)
 
 | # | Test | Case | Exit |
 |---|---|---|---|
 | 1 | `test_canonical_id_keeps_an_import_path_id` · `test_canonical_id_refuses_a_directory_id` | `go:github.com/vorsar/cep/internal/runtime.TestX`; `go:internal/runtime.TestX` | 0 · 2 |
-| 2 | `test_renamed_test_with_its_pair_mapped_is_equal` | §6 comparer 1 | 0 |
+| 2 | `test_renamed_test_with_its_pair_mapped_is_equal` | comparer 1 | 0 |
 | 3 | `test_renamed_test_without_its_pair_names_both_ids` | comparer 2 | 1 |
 | 4 | `test_two_old_ids_onto_one_new_id_are_refused` | comparer 4 | 2 |
 | 5 | `test_mapped_old_id_absent_before_is_refused` | comparer 5 | 2 |
 | 6 | `test_test_added_in_a_rename_commit_is_named` | comparer 6 | 1 |
-| 7 | `test_go_test_moved_by_a_moves_entry_maps_its_package` · twin `test_go_test_moved_without_its_entry_is_named` | | 0 · 1 |
-| 8 | `test_python_module_moved_maps_every_id_under_it` | `files` `.py` pair across directories | 0 |
-| 9 | `test_removed_inherited_run_with_its_entry_is_equal` · `test_removed_inherited_run_without_its_entry_is_named` | §6 merges 1 (`Exempt(Scan)` shape) | 0 · 1 |
-| 10 | `test_split_listed_in_changed_is_equal` · `test_split_without_a_changed_entry_is_named` · `test_changed_and_renamed_id_is_refused` · `test_changed_old_id_still_present_is_named` | owner, 2026-12-04 | 0 · 1 · 2 · 1 |
-| 11 | `test_k3s_literal_renames_one_subtest_is_equal` · `test_same_literal_changed_in_a_second_test_is_named` | comparer 7 | 0 · 1 |
-| 12 | `test_moved_table_test_running_one_subtest_fewer_is_named` | comparer 8 | 1 |
-| 13 | `test_go_subtest_names_follow_go_rewrite_and_ordinals` | `"a b"` → `a_b`, a repeated name `#01` kept through the map | 0 |
-| 14 | `test_python_passing_subtests_are_recorded` · `test_python_subtest_dropped_by_a_move_is_named` | `addSubTest` with outcome None | 0 · 1 |
-| 15 | `test_a_test_that_fails_at_either_side_exits_2` | | 2 |
-| 16 | `test_class_moved_out_of_a_timing_module_id_is_named` | comparer 9 (`StressHarness` out of `test_stop_children`) | 1 |
-| 17 | `test_timing_module_id_renamed_with_its_module_is_equal` · `test_timing_entry_dropped_is_named` | | 0 · 1 |
-| 18 | `test_net_judged_from_the_before_side_while_stale_is_equal` · `test_net_target_gone_after_the_map_is_named` | answer 8's window | 0 · 1 |
-| 19 | `test_no_map_keeps_the_old_comparison` | S1.1c-12's behaviour | 0 / 1 |
-| 20 | `test_adapter_go_rename_with_its_map_exits_0` · `test_adapter_python_move_with_its_map_exits_0` *adapter* | a temp repo, one commit each | 0, 0 |
+| 7 | `test_go_test_moved_by_a_moves_entry_maps_its_package` · `test_go_test_moved_without_its_entry_is_named` | | 0 · 1 |
+| 8 | `test_python_module_moved_maps_every_id_under_it` · `test_renamed_class_holding_tests_maps_its_ids_and_keeps_its_borrowers` | `files` `.py` pair across directories; `Scan → ScanWorld` in place, `Exempt(Scan)`'s inherited ids unchanged | 0 · 0 |
+| 9 | `test_removed_inherited_run_with_its_entry_is_equal` · `test_removed_inherited_run_without_its_entry_is_named` | merges 1 (`Exempt(Scan)`) | 0 · 1 |
+| 10 | `test_split_listed_with_into_is_equal` · `test_split_without_a_changed_entry_is_named` · `test_changed_and_renamed_id_is_refused` · `test_split_old_id_present_after_without_into_keeping_it_is_named` · `test_split_successor_missing_after_is_named` · `test_into_naming_an_id_the_map_does_not_list_is_refused` | ruling 7 | 0 · 1 · 2 · 1 · 1 · 2 |
+| 11 | `test_merge_of_two_tests_into_one_is_equal` · `test_new_test_listed_in_changed_is_equal` | `TestA`, `TestB` into `[TestA]`; J1's shape | 0 · 0 |
+| 12 | `test_k3s_literal_renames_one_subtest_is_equal` · `test_same_literal_changed_in_a_second_test_is_named` | comparer 7 | 0 · 1 |
+| 13 | `test_k3s_literal_in_a_package_level_table_maps_each_test_that_runs_it` | DA-18's shape | 0 |
+| 14 | `test_moved_table_test_running_one_subtest_fewer_is_named` · `test_moved_table_test_with_the_same_subtests_is_equal` | comparer 8 | 1 · 0 |
+| 15 | `test_subtest_literal_renamed_in_a_helper_file_is_seen` | `t.Run` in `helpers_test.go`, unmapped then mapped | 1 · 0 |
+| 16 | `test_subtest_loop_in_a_support_base_renamed_is_seen` | a `subTest` loop in `support_x.py`'s base | 1 |
+| 17 | `test_body_change_dropping_a_table_case_prints_the_lost_subtest` · `test_body_change_keeping_every_case_prints_nothing_lost` | §4.4's split groups | 0 with `lost …` · 0 |
+| 18 | `test_go_subtest_names_follow_go_rewrite_and_ordinals` | `"a b"` → `a_b`, `#01` kept through the map | 0 |
+| 19 | `test_python_passing_subtests_are_recorded` · `test_python_subtest_dropped_by_a_move_is_named` | `addSubTest` with outcome None | 0 · 1 |
+| 20 | `test_a_test_that_fails_at_either_side_exits_2` | | 2 |
+| 21 | `test_class_moved_out_of_a_timing_module_id_is_named` | comparer 9 (`StressHarness`) | 1 |
+| 22 | `test_timing_module_id_renamed_with_its_module_is_equal` · `test_timing_entry_dropped_is_named` | | 0 · 1 |
+| 23 | `test_split_of_a_timed_test_keeping_its_old_id_is_named` · `test_split_with_every_successor_timed_passes` | DQ-4 | 1 · 0 |
+| 24 | `test_net_judged_from_the_before_side_while_stale_is_equal` · `test_net_target_gone_after_the_map_is_named` · `test_net_on_a_split_old_id_mapped_to_its_successors_is_equal` | answer 8's window | 0 · 1 · 0 |
+| 25 | `test_semantics_checks_module_is_listed` · `test_a_test_removed_from_the_semantics_checks_is_named` | ruling 11 (`docs.language.checks.test_semantics`) | 0 · 1 |
+| 26 | `test_no_map_keeps_the_old_comparison` | S1.1c-12's behaviour | 0 / 1 |
+| 27 | `test_adapter_go_rename_with_its_map_exits_0` · `test_adapter_python_move_with_its_map_exits_0` *(adapter)* | a temp repo, one commit each | 0, 0 |
 
-### 8.2 The Python proof — paths (`gate/bench/tests/test_rename_paths.py`, new)
+### 8.2 The dispatch and paths — `test_renamecheck.py` additions, `gate/bench/tests/test_rename_paths.py` (TR, new)
 
 | Test | Case | Exit |
 |---|---|---|
-| `test_run_guard_moved_with_repo_unchanged_is_unequal` | §6 moves 8 (`test_run_guard.py` → `gate/tests/`, four `dirname()` calls kept) | 1 |
-| `test_run_guard_moved_with_repo_rebased_is_equal` | three `dirname()` calls after | 0 |
+| `test_each_group_selects_its_compare` (`test_renamecheck.py`) | one in-memory map per group; the compare called is the table's | — |
+| `test_a_schema_1_map_takes_the_v1_compare_unchanged` | every S1.1c-12 fixture case of `testdata/renamecheck/` re-run: verdicts byte-equal | — |
+| `test_a_go_kind_under_renamecheck_is_refused` | a Go `moves` map | 2 |
+| `test_run_guard_moved_with_repo_unchanged_is_unequal` · `test_run_guard_moved_with_repo_rebased_is_equal` | moves 8 (`test_run_guard.py` → `gate/tests/`, four then three `dirname()` calls) | 1 · 0 |
 | `test_pathlib_parents_index_rebased_is_equal` · `test_pathlib_parents_index_kept_is_unequal` | `Path(__file__).parents[3]` → `[2]` | 0 · 1 |
-| `test_testdata_path_follows_its_moved_file_is_equal` | `Path(__file__).parent / "testdata" / "x.json"` with `files` moving the JSON too | 0 |
-| `test_module_reading_another_modules_file_follows_its_move_is_equal` | `nets.__file__` shape | 0 |
+| `test_testdata_path_follows_its_moved_file_is_equal` | `Path(__file__).parent / "testdata" / "x.json"`, `files` moving the JSON too | 0 |
+| `test_module_reading_another_modules_file_follows_its_move_is_equal` | `nets.__file__` | 0 |
 | `test_move_to_another_directory_at_the_same_depth_is_equal` | `gate/canary/tests/` → `gate/ci/tests/` | 0 |
-| `test_file_used_in_a_form_the_proof_does_not_evaluate_is_refused` | `__file__.rsplit("/", 1)[0]` in a moved module | 2 |
+| `test_file_used_in_a_form_the_proof_does_not_evaluate_is_refused` | `__file__.rsplit("/", 1)[0]` | 2 |
 | `test_path_name_bound_twice_in_a_moved_module_is_refused` | `REPO = …; REPO = …` | 2 |
 | `test_move_within_one_directory_keeps_the_old_rule` | S1.1c-12 §3.7 | 0 |
+| `test_a_schema_1_map_moving_across_directories_keeps_its_verdict` | the run-guard move under schema 1 | 0 (as at e4fc4f43) |
+| `test_an_empty_init_of_the_new_directory_is_accounted` · `test_an_init_with_code_is_not` | `gate/tests/__init__.py` | 0 · 2 |
 
-### 8.3 The Python proof — support modules, bodies, rows (`gate/bench/tests/test_rename_pymoves.py`, new; `test_renamecheck.py`)
+### 8.3 Moves and splits — `gate/bench/tests/test_rename_pymoves.py` (TR, new)
 
 | Test | Case | Exit |
 |---|---|---|
 | `test_copy_into_a_support_module_is_equal` | S4's copy | 0 |
-| `test_copy_weakened_on_the_way_is_unequal` | an `assert…` dropped in the copy (the Python form of §6 moves 3) | 1 |
+| `test_copy_weakened_on_the_way_is_unequal` | an `assert…` dropped (moves 3, Python) | 1 |
 | `test_copy_referring_to_a_name_that_stays_is_refused` | the closure | 2 |
+| `test_copy_onto_an_existing_name_is_refused` | | 2 |
+| `test_copy_into_another_directory_rebases_its_paths` · `…_with_an_unrebased_path_is_unequal` | §3.2 under a move | 0 · 1 |
 | `test_repoint_with_the_definition_deleted_is_equal` | a lane's re-point | 0 |
-| `test_repoint_leaving_the_definition_in_place_is_refused` | two live copies (the Python form of §6 moves 4) | 2 |
-| `test_deleted_definition_still_imported_from_the_test_module_is_refused` | | 2 |
+| `test_repoint_leaving_the_definition_in_place_is_unequal` | moves 4, Python | 1 |
+| `test_deleted_definition_still_imported_from_the_test_module_is_unequal` | | 1 |
 | `test_support_module_importing_a_test_module_is_refused` | | 2 |
+| `test_copy_onto_another_name_is_refused` | `Base` copied as `PythonRowsTest` | 2 |
+| `test_rename_in_place_then_copy_keeps_the_new_name` | S4's series: a rename map `Base → PythonRowsTest` in `A` with its importers (rename group, 0), then the copy of `A:PythonRowsTest` (0) | 0 · 0 |
+| `test_two_same_named_helpers_renamed_apart_in_place` | `wrapper` in two modules → `files_wrapper`, `go_wrapper` | 0 |
 | `test_base_split_is_equal` · `test_base_split_leaving_setup_in_the_test_module_is_refused` · `test_base_split_with_a_changed_method_is_unequal` | | 0 · 2 · 1 |
-| `test_changed_test_body_listed_is_equal` · `test_body_change_outside_the_changed_tests_is_unequal` · `test_changed_beside_a_rename_is_refused` | owner, 2026-12-04 | 0 · 1 · 2 |
-| `test_mapped_test_whose_body_changed_is_unequal` | §6 comparer 3, Python | 1 |
-| `test_test_moved_across_directories_into_a_class_with_another_setup_is_unequal` | §6 comparer 10 | 1 |
-| `test_module_moved_where_no_pytests_row_runs_it_is_refused` | §6 moves 11, the static form | 2 |
-| `test_module_moved_from_the_runner_tests_to_gate_tests_prints_its_rows` | `pytests-runner -> pytests` | 0 |
-| `test_pyfloor_module_moved_without_its_scope_edit_is_refused` | | 2 |
+| `test_inherited_run_removed_by_rebasing_on_a_split_base_is_equal` | `Exempt(Scan)` → `Exempt(support_vulns.Scan)`, its ids `removed` | 0 |
+| `test_rebase_dropping_an_own_test_is_unequal` | the borrower's body changes too | 1 |
+| `test_inherited_runs_lost_without_removed_entries_are_named` | | 1 |
+| `test_removed_inherited_run_the_split_does_not_cause_is_refused` | | 2 |
+| `test_test_moved_across_directories_into_a_class_with_another_setup_is_unequal` | comparer 10 | 1 |
+| `test_module_moved_out_of_every_pytests_row_is_unequal` | moves 11, the static form (kinds `[pytests]` → `[]`) | 1 |
+| `test_module_moved_from_the_runner_tests_to_gate_tests_prints_its_rows` | `pytests: pytests-runner -> pytests` | 0 |
+| `test_pyfloor_module_moved_without_its_scope_edit_is_unequal` · `…_with_its_edit_is_equal` | | 1 · 0 |
 
-The run-time form of §6 moves 11 (the scopes check red on a module no row runs) is a pytests row case: `gate/runner/tests/test_rows_py.py::…test_a_module_moved_where_no_row_scopes_it_is_named` (red), with twin `test_a_module_moved_into_another_rows_scope_passes`.
+The run-time form of moves 11 is `gate/runner/tests/test_rows_py.py::…test_a_module_moved_where_no_row_scopes_it_is_named` (red), twin `test_a_module_moved_into_another_rows_scope_passes` (P1's file, W3; listed here for the dry run).
 
-### 8.4 The ledger — `gate/bench/tests/test_testledger.py` (new)
+### 8.4 Removals and body changes — `gate/bench/tests/test_rename_pybodies.py` (TR, new)
+
+| Test | Case | Exit |
+|---|---|---|
+| `test_removed_test_with_its_only_helper_is_equal` | | 0, `removed with …` |
+| `test_removed_test_still_defined_is_unequal` | | 1 |
+| `test_removal_dropping_a_helper_another_test_uses_is_unequal` | | 1 |
+| `test_test_removed_without_an_entry_is_named` | merges 1, Python | 1 |
+| `test_removal_changing_setupmodule_is_refused` · `test_removal_dropping_a_module_level_call_is_refused` | ruling 3 | 2 · 2 |
+| `test_inherited_run_removed_outside_a_split_is_refused` | | 2 |
+| `test_removal_deleting_a_whole_module_with_its_floor_edits_is_equal` | G3-13's shape: `gate/canary/tests/test_breakit_s11c4.py` deleted, `pytests` −1 in registry and law | 0 |
+| `test_removal_deleting_a_whole_module_without_a_floor_edit_is_unequal` | the same, no edit | 1, `floors: pytests: …` |
+| `test_floor_edit_to_a_count_the_scope_does_not_list_is_unequal` | `to` one off | 1 |
+| `test_split_adding_a_module_with_its_floor_edit_is_equal` | a `changed` split into a new test module, `pytests-runner` +1 | 0 |
+| `test_changed_test_body_listed_is_equal` | | 0 |
+| `test_body_change_outside_the_changed_tests_is_unequal` · `test_unlisted_test_body_changed_is_named` | | 1 · 1 |
+| `test_body_change_editing_a_fake_method_another_test_builds_is_unequal` | ruling 3 (a method's references are its class's) | 1 |
+| `test_body_change_adding_a_module_level_call_is_refused` · `test_body_change_editing_setup_of_a_class_with_an_unlisted_test_is_refused` | ruling 3 | 2 · 2 |
+| `test_split_into_a_new_module_listing_every_test_is_equal` | | 0 |
+| `test_body_change_in_a_production_module_is_refused` | | 2 |
+| `test_mapped_test_whose_body_changed_is_unequal` | comparer 3, Python (a rename map) | 1 |
+
+### 8.5 Python nets — `gate/bench/tests/test_rename_nets.py` additions (TR; the Python twins of §8's G1–G4)
+
+| Test | Case | Exit |
+|---|---|---|
+| `test_reanchor_of_a_renamed_python_tests_net_is_equal` | a committed map renames `C.test_a → C.test_b`; the re-anchor edits `py` | 0 |
+| `test_reanchor_of_a_moved_python_module_net_is_equal` | a committed `files` move | 0 |
+| `test_reanchor_of_a_python_net_onto_an_unmapped_id_is_refused` | | 2 |
+| `test_python_net_naming_no_test_after_differs` | a stale net left out | 1 |
+| `test_reanchor_onto_a_split_successor_is_equal` · `test_reanchor_onto_a_test_outside_the_split_is_refused` | ruling 7 | 0 · 2 |
+| `test_reanchor_go_fields_are_left_to_the_go_proof` | a `test` edit printed, not judged | 0 |
+| `test_schema_1_map_still_refuses_a_py_edit` | `field py is not editable in a rename` | 2 |
+
+### 8.6 The K3s `test` key — `test_renamecheck.py` additions (TR)
+
+| Test | Case | Exit |
+|---|---|---|
+| `test_literal_test_key_naming_its_enclosing_method_is_equal` · `test_literal_test_key_naming_another_test_is_refused` | | 0 · 2 |
+| `test_table_literal_test_key_listing_every_test_that_runs_it_is_equal` · `…_missing_one_test_is_refused` | DA-18 | 0 · 2 |
+| `test_test_key_on_a_literal_of_a_production_module_is_refused` | | 2 |
+
+### 8.7 The ledger — `gate/bench/tests/test_testledger.py` (TP, new)
 
 | Test | Case | Exit |
 |---|---|---|
 | `test_complete_sidecar_view_maps_and_commits_exit_0` | green | 0 |
-| `test_sidecar_row_of_an_unknown_kind_is_refused`, `test_sidecar_row_missing_a_field_is_refused`, `test_sidecar_key_listed_twice_is_refused` | §5.1 | 2 ×3 |
+| `test_sidecar_row_of_an_unknown_kind_is_refused` · `…_missing_a_field_…` · `test_sidecar_key_listed_twice_is_refused` · `test_sidecar_proof_build_not_a_commit_id_is_refused` | §5.1 | 2 ×4 |
 | `test_finding_id_universe_counts` | G3 258, G4 234, G8 122, G7 169, carried 30, forward 57 | — |
-| `test_missing_id_is_named`, `test_doubled_id_is_named`, `test_fixed_by_a_row_that_does_not_list_it_is_named`, `test_rejected_without_a_reason_is_named`, `test_g7_id_in_tests_without_a_disposition_is_named` | §5.2 (exit criterion 7) | 1 ×5 |
-| `test_view_not_rendered_from_the_sidecar_is_named` · `test_rendered_view_passes` | §5.3 check 2 | 1 · 0 |
-| `test_sidecar_rename_without_a_map_is_named`, `test_map_rename_not_in_the_sidecar_is_named`, `test_subtest_row_without_its_literal_is_named`, `test_removed_row_without_its_entry_is_named`, `test_changed_row_without_its_entry_is_named`, `test_helper_merge_without_its_entry_is_named` | §5.3 check 3 | 1 ×6 |
-| `test_commit_of_no_known_kind_is_named`, `test_commit_adding_two_maps_is_named`, `test_body_change_commit_with_a_rename_is_named` · twins `test_docs_commit_passes`, `test_marker_commit_passes`, `test_law_commit_passes`, `test_nets_reanchor_commit_is_its_own_kind` | §5.4 | 1 ×3 · 0 ×4 |
-| `test_removed_run_with_plants_caught_before_and_after_passes` | §6 merges 1 | 0 |
-| `test_removed_plant_not_caught_by_a_remaining_test_is_named` | §6 merges 3 | 1 |
-| `test_removed_covered_set_unchanged_passes` · `test_removed_covered_set_changed_is_named` | the Python covered form | 0 · 1 |
-| `test_changed_plant_caught_before_and_after_passes` · `test_changed_plant_not_caught_after_is_named` · `test_changed_entry_without_a_plant_is_named` | owner, 2026-12-04 | 0 · 1 · 1 |
-| `test_comment_only_go_commit_runs_the_plain_mode_and_passes` · `test_go_comment_commit_whose_plain_mode_exits_1_is_named` · `test_go_comment_commit_whose_plain_mode_exits_2_is_named` | §5.5, a fake proof binary recording its argv | 0 · 1 · 1 |
-| `test_docstring_only_python_commit_passes` · `test_docstring_change_in_a_module_that_reads_docstrings_is_named` · `test_python_noqa_comment_changed_is_named` | §5.5 | 0 · 1 · 1 |
-| `test_go_self_rerun_pattern_left_stale_is_named` · twin `test_go_self_rerun_pattern_renamed_passes` | `breakit_test.go:89`'s `-test.run=^Old$` | 1 · 0 |
-| `test_go_test_name_left_in_a_python_fixture_string_is_named` · twin `test_go_test_name_kept_in_a_python_fixture_string_passes` | `test_nets.py:34`'s shape; the twin with a `kept` entry | 1 · 0 |
-| `test_python_driver_running_a_renamed_module_by_dotted_id_is_named` · twin `test_python_driver_running_the_new_dotted_id_passes` | `test_pyfloor.py:16`'s `MODULE` passed in the shim's argv, the module renamed (the coordinator's case) | 1 · 0 |
+| `test_missing_id_is_named`, `test_doubled_id_is_named`, `test_fixed_by_a_row_that_does_not_list_it_is_named`, `test_rejected_without_a_reason_is_named`, `test_g7_id_in_tests_without_a_disposition_is_named` · `test_comment_row_beyond_g7_with_no_ids_needs_no_disposition` | §5.2 | 1 ×5 · 0 |
+| `test_view_not_rendered_from_the_sidecar_is_named` · `test_rendered_view_passes` | check 2 | 1 · 0 |
+| `test_sidecar_rename_without_a_map_is_named`, `test_map_rename_not_in_the_sidecar_is_named`, `test_subtest_row_without_its_literal_is_named`, `test_removed_row_without_its_entry_is_named`, `test_changed_row_without_its_entry_is_named`, `test_split_successors_not_the_maps_into_are_named`, `test_helper_merge_without_its_entry_is_named`, `test_repoint_helper_without_its_entry_is_named` | check 3 | 1 ×8 |
+| `test_commit_of_no_known_kind_is_named` · `test_commit_adding_two_maps_is_named` · `test_body_change_commit_with_another_path_is_named` | §5.4 | 1 ×3 |
+| `test_reanchor_commit_with_its_map_is_its_own_kind` · `test_reanchor_commit_runs_both_proofs` | DQ-11; a fake proof binary and renamecheck recording argv | 0 · 0 |
+| `test_row_registration_commit_passes` · `test_driver_edit_outside_a_registration_is_named` · `test_x1_and_x2_path_sets_are_row_registrations` | DQ-11; settlement 16 | 0 · 1 · 0 |
+| `test_turn_on_swapping_row_spec_only_passes` · `test_turn_on_changing_a_driver_beyond_row_spec_is_named` | DA-8 | 0 · 1 |
+| `test_docs_commit_passes` · `test_marker_commit_passes` · `test_law_commit_passes` · `test_topics_edit_is_a_law_commit` | | 0 ×4 |
+| `test_plant_file_unknown_key_is_refused` · `test_added_plant_with_a_before_target_is_refused` · `test_plant_without_before_and_not_added_is_refused` | §5.5.1 | 2 ×3 |
+| `test_changed_split_dropping_an_assertion_without_its_plant_is_named` | DQ-2 | 1 |
+| `test_changed_plant_targeting_another_test_after_is_named` | DQ-2 | 1 |
+| `test_changed_plant_whose_target_is_red_without_it_is_named` | DQ-2, the control | 1 |
+| `test_plant_in_a_test_file_is_refused` · `test_added_plant_in_the_test_file_holding_its_assertion_passes` | DQ-2 | 2 · 0 |
+| `test_added_plant_caught_before_is_named` · `test_added_plant_red_after_only_passes` | decision 2; J2's twin | 1 · 0 |
+| `test_added_plant_on_an_assertion_present_before_is_named` | a weakened assertion relabelled added | 1 |
+| `test_added_assertion_without_a_plant_is_named` | | 1 |
+| `test_lost_subtest_without_a_plant_is_named` · `test_rearranged_body_with_no_plant_and_nothing_touched_passes` | ruling 6 | 1 · 0 |
+| `test_changed_computation_with_no_plant_is_named` · `test_reordered_statements_with_no_plant_pass` | settlement 13: `got = f(x)` → `got = g(x)` ahead of an unchanged `self.assertEqual`; two independent statements swapped | 1 · 0 |
+| `test_deferred_first_move_followed_by_its_registration_passes` · `test_deferred_first_move_followed_by_another_commit_is_named` · `test_deferred_first_move_registering_a_weaker_row_is_named` · `test_deferred_first_move_as_the_last_commit_is_named` · `test_deferral_read_across_a_slice_boundary` | settlement 14 (a fake proof binary printing the `deferred` line) | 0 · 1 · 1 · 1 · 1 |
+| `test_python_assertion_units_include_the_guard` | `if x: self.assertEqual(…)` with `x` changed → touched | — |
+| `test_removed_run_with_plants_caught_before_and_after_passes` · `test_removed_plant_not_caught_by_a_remaining_test_is_named` | merges 1, merges 3 | 0 · 1 |
+| `test_removed_covered_set_unchanged_passes` · `test_removed_covered_set_changed_is_named` · `test_removed_covered_set_unstable_is_named` | §5.6, two runs per side | 0 · 1 · 1 |
+| `test_go_covered_removal_runs_astequal_covered` | a fake proof binary recording argv | 0 |
+| `test_comment_only_go_commit_runs_the_plain_mode_and_passes` · `…_whose_plain_mode_exits_1_is_named` · `…_exits_2_is_named` | §5.7 | 0 · 1 · 1 |
+| `test_docstring_only_python_commit_passes` · `test_docstring_change_in_a_module_that_reads_docstrings_is_named` · `test_python_noqa_comment_changed_is_named` | §5.7 | 0 · 1 · 1 |
+| `test_go_self_rerun_pattern_left_stale_is_named` · `test_go_self_rerun_pattern_renamed_passes` | `breakit_test.go:89` | 1 · 0 |
+| `test_go_test_name_left_in_a_python_fixture_string_is_named` · `…_kept_…_passes` | `test_nets.py:34` | 1 · 0 |
+| `test_python_driver_running_a_renamed_module_by_dotted_id_is_named` · `…_new_dotted_id_passes` | `test_pyfloor.py:16` | 1 · 0 |
 | `test_canary_pin_id_left_on_a_renamed_method_is_named` | `gate/canary/pin_tests.json` | 1 |
-| `test_moved_go_test_with_its_old_package_on_the_same_line_is_named` | `regen.py:248`'s shape | 1 |
-| `test_stale_net_selector_before_the_reanchor_passes` · `test_stale_net_selector_after_the_reanchor_is_named` | answer 8 | 0 · 1 |
-| `test_old_test_name_planted_in_testing_md_is_named` | §6 history set 1 | 1 |
-| `test_old_test_name_in_a_sprint_record_passes` | history | 0 |
-| `test_old_test_name_in_an_adr_without_an_annotation_is_named` · `test_old_test_name_in_an_adr_with_its_annotation_passes` | the annotated set | 1 · 0 |
-| `test_the_history_set_is_the_approved_list` | §5.7; with half A's loader fixture `invalid/checked-live-doc.json` (§6 history set 2) | — |
-| `test_test_file_without_a_row_is_named`, `test_head_id_not_the_tables_new_id_is_named`, `test_breakit_test_go_named_for_no_file_or_topic_is_named` · twins `test_file_named_for_its_production_file_passes`, `test_file_named_for_a_listed_topic_passes`, `test_helpers_test_go_passes` | §5.8, RQ-11 | 1 ×3 · 0 ×3 |
-| `test_comment_history_ids_are_listed_and_exit_0` | §5.9, report only | 0 |
+| `test_moved_go_test_with_its_old_package_on_the_same_line_is_named` | `regen.py:248` | 1 |
+| `test_registry_run_pattern_naming_a_split_old_id_is_named` | DQ-4 | 1 |
+| `test_stale_net_selector_before_the_reanchor_passes` · `…_after_the_reanchor_is_named` | answer 8 | 0 · 1 |
+| `test_old_test_name_planted_in_testing_md_is_named` · `test_old_test_name_in_a_sprint_record_passes` | history set 1 | 1 · 0 |
+| `test_old_test_name_in_an_adr_without_an_annotation_is_named` · `…_with_its_annotation_passes` | the annotated set | 1 · 0 |
+| `test_the_history_set_is_the_approved_list` | §5.9, with the fixtures `invalid/checked-live-doc.json` and `valid/v1-checked-live-doc-still-loads.json` (history set 2) | — |
+| `test_test_file_without_a_row_is_named`, `test_head_id_not_the_tables_new_id_is_named`, `test_breakit_test_go_named_for_no_file_or_topic_is_named` · `test_file_named_for_its_production_file_passes`, `test_file_named_for_a_listed_topic_passes`, `test_helpers_test_go_passes` | §5.10 | 1 ×3 · 0 ×3 |
+| `test_sidecar_topics_not_the_topics_file_are_named` | ruling 18 | 1 |
+| `test_comment_history_ids_are_listed_and_exit_0` · `test_comment_ids_skip_the_suppression_grammar` · `test_comment_ids_since_the_record_print_only_new_hits` | §5.11 | 0 · 0 (0 hits on `//nolint:x // PERMANENT reason="…" ref=G3-1 sprint=S1.1c-5`) · 0 |
+| `test_slice_bounds_tile_the_range` | `slice_bounds(k, 8, n)` for n 0, 7, 8, 123 | — |
+| `test_collect_of_a_complete_tiling_passes` · `test_collect_with_a_gap_between_slices_is_named` · `test_collect_with_overlapping_slices_is_named` · `test_collect_for_another_head_is_named` · `test_collect_with_another_proof_build_is_named` · `test_collect_with_a_modified_build_is_named` · `test_collect_before_the_proof_build_is_recorded_is_named` | §5.12 | 0 · 1 ×6 |
+| `test_prove_reads_the_whole_range_for_a_deferred_net_hit` | a slice holding only the re-anchor still sees the lane commit's hit | 1 |
+| `TreeNames.test_every_test_file_is_named_for_a_module_or_a_listed_topic` · `TreeNames.test_the_topics_file_is_well_formed` | added by the turn-on commit, red first | — |
 
-### 8.5 The naming tool — `gate/runner/tests/test_testnames.py`
+### 8.8 The naming tool — `gate/runner/tests/test_testnames.py` and `test_testnames_pin.py` (TP; built)
 
 | Test | Case |
 |---|---|
-| golden rows (via `test_every_golden_name_gets_the_verdict_its_row_names`) | `TestRuleClock_D1_NoSealedInstant` → decision id; `TestVSCF1PragmaUnchanged` → review id with a digit; `vscRule` → prefix; `test_pr3_case`, `test_f1_feeds` → review id with a digit; `Fix` → review word alone; green rows `test_the_refusal_names_the_fix`, `TestUTF8Decodes`, `TestInt64Range` |
+| golden rows (via `test_every_golden_name_gets_the_verdict_its_row_names`) | `TestRuleClock_D1_NoSealedInstant` → decision id; `TestVSCF1PragmaUnchanged` → review id with a digit; `vscRule` → prefix; `test_pr3_case`, `test_f1_feeds` → review id with a digit; `Fix` → review word alone; green `test_the_refusal_names_the_fix`, `TestUTF8Decodes`, `TestInt64Range` |
 | `test_support_modules_are_in_scope` (golden `scope` rows) | `gate/x/tests/support_rows.py`, `gate/proofs/drivers/support.py` in; `gate/x/tests/testdata/support.py` out |
-| `test_main_exits_1_on_a_hit` · `test_main_exits_0_on_a_clean_tree` · `test_report_keeps_exit_0_with_hits` | the failing exit |
-| `WordList.test_every_token_of_the_naming_rule_is_matched` · `WordList.test_a_word_list_without_one_prefix_misses_its_sample` | RQ-6 d; the second runs `unmatched` on a list with `cn` removed and expects `["cn_world"]` |
+| `test_main_exits_1_on_a_hit` · `test_main_exits_0_on_a_clean_tree` · `test_report_keeps_exit_0_with_hits` | the failing exit (built) |
+| `gate/runner/tests/test_testnames_pin.py`: `WordList.test_every_token_of_the_naming_rule_is_matched` · `WordList.test_a_word_list_without_one_prefix_misses_its_sample` | built (§6.1's pin): the second drops each prefix in turn (a subtest each) and expects exactly `MISSED_WITHOUT[prefix]` (`["cn_world"]` without `cn`; `["bk_world", "BkWorld"]` without `bk`) |
 
-### 8.6 The `testnames` row's plants — `gate/proofs/drivers/test_testnames_planted.py` (8 cases)
+### 8.9 The `testnames` row's plants — `gate/proofs/drivers/test_testnames_planted.py` (10 cases)
 
 | Case | Plant | Verdict |
 |---|---|---|
 | `test_a_go_file_named_for_a_sprint_is_red` | `internal/x/breakit_s9_test.go` (`package x`, one clean test) | red, `…:1: file breakit_s9: review step, sprint id` |
 | `test_a_go_test_named_for_a_wave_and_lane_is_red` | `func TestW2LaneX(t *testing.T) {}` | red |
+| `test_a_go_helper_named_for_a_review_role_is_red` | `func bkStr() string` in a `_test.go` file | red |
 | `test_a_python_method_named_for_a_pull_request_is_red` | `def test_pr3_case(self)` | red |
 | `test_a_python_class_named_fix_is_red` | `class Fix(unittest.TestCase)` | red |
+| `test_a_python_helper_named_for_a_review_id_is_red` | module-level `def _qb3_world()` in a test module | red |
 | `test_a_python_module_named_for_a_lane_is_red` | `gate/x/tests/test_f1_feed.py` | red |
 | `test_a_support_module_holding_a_history_named_class_is_red` | `gate/x/tests/support_world.py` with `class BkWorld` | red |
-| `test_a_sprint_id_as_data_inside_a_body_is_green` | the green twins: Go `t.Log("S1.1c-13")` and a const inside a function; Python `"s1_1c_13"` inside a method | green, `covered <n>` from the row's own pathspecs |
+| `test_a_sprint_id_as_data_inside_a_body_is_green` | Go `t.Log("S1.1c-13")` and a const inside a function; Python `"s1_1c_13"` inside a method | green, `covered <n>` |
 | `test_a_staged_history_named_file_is_refused_at_t0` | the Go file plant staged, `world.run(tier="T0")` | red at T0 |
 
-### 8.7 The cross-import row — `gate/runner/tests/test_testimports.py` and its plants
+### 8.10 The cross-import row — `gate/runner/tests/test_testimports.py` (TP, new; built) and its plants
 
-| Test (tool) | Form | Verdict |
+Built (79e31da0, 75fd5885), 22 tests in two classes.
+
+| Test (class `Forms`, the pure functions) | Form | Verdict |
 |---|---|---|
 | `test_from_a_test_module_import_a_name_is_named` | `from gate.runner.tests.test_x import Y` | red |
 | `test_from_a_tests_package_import_a_test_module_is_named` | `from gate.runner.tests import test_x` | red |
 | `test_import_a_test_module_as_an_alias_is_named` | `import gate.runner.tests.test_x as tr` | red |
-| `test_relative_import_of_a_test_module_is_named` | `from .test_x import Y` | red |
+| `test_import_of_a_test_module_is_named` | `import gate.runner.tests.test_x` | red |
+| `test_relative_import_of_a_test_module_is_named` · `test_a_relative_import_of_a_support_module_passes` | `from .test_x import Y`, `from . import test_x`; `from .support_x import Y` | red · green |
 | `test_support_module_importing_a_test_module_is_named` | `support_x.py`: `from gate.runner.tests.test_y import Z` | red |
-| `test_import_module_of_a_constant_test_name_is_named` · `test_import_module_of_a_folded_constant_is_named` | `importlib.import_module("gate.runner.tests.test_x")`; `"gate.runner.tests." + "test_x"` | red, red |
-| `test_import_from_a_support_module_passes` | `from gate.runner.tests.support_rows import Base` | green |
-| `test_import_module_of_a_computed_name_is_not_judged` | `importlib.import_module(".".join(parts))` (`test_timing.py:226`'s shape) | green |
+| `test_import_module_of_a_constant_test_name_is_named` · `test_import_module_of_a_folded_constant_is_named` · `test_import_module_of_an_f_string_of_constants_is_named` | `importlib.import_module("gate.runner.tests.test_x")`; `"gate.runner.tests." + "test_x"`; an f-string of constants | red ×3 |
+| `test_dunder_import_of_a_constant_test_name_is_named` | `__import__("gate.runner.tests.test_x")` | red |
+| `test_a_loader_of_a_test_file_is_named` | `spec_from_file_location`, `SourceFileLoader` on a `test_*.py` path | red |
+| `test_runpy_of_a_test_module_is_named` | `runpy.run_path`, `runpy.run_module` | red |
+| `test_import_from_a_support_module_passes` · `test_dynamic_imports_of_constant_support_names_pass` | `from gate.runner.tests.support_rows import Base`; the dynamic forms on support names | green · green |
+| `test_import_module_of_a_computed_name_is_not_judged` | `importlib.import_module(".".join(parts))` | green |
+| `test_a_file_that_does_not_parse_is_named_with_its_line` · `test_an_invalid_escape_is_not_a_parse_failure` | a SyntaxError; a `SyntaxWarning`-only escape | the parse line · no line |
 
-`gate/proofs/drivers/test_testimports_planted.py` (7 cases): the first six red forms, one plant each, red with the line exactly; and the green twin (an import from `support_x`), `covered <n>`.
+| Test (class `Wrapper`, the row through `main`) | Verdict |
+|---|---|
+| `test_the_row_reads_every_file_of_its_scope` | green, `covered` the files read |
+| `test_every_hit_is_named_in_order` | red, the lines sorted |
+| `test_a_file_that_does_not_parse_is_red` | red, `<path>: does not parse: <msg> (line <n>)` |
+| `test_a_listed_file_that_cannot_be_read_is_red_and_not_counted` | red, `<path>: cannot be read: <strerror>`, not counted |
 
-### 8.8 The fuzz seeds — `gate/runner/tests/test_fuzz_seeds.py`
+`gate/proofs/drivers/test_testimports_planted.py` (7 cases, built): `test_from_a_test_module_import_a_name_is_red`, `test_from_a_tests_package_import_a_test_module_is_red`, `test_import_a_test_module_as_an_alias_is_red`, `test_relative_import_of_a_test_module_is_red`, `test_support_module_importing_a_test_module_is_red`, `test_import_module_of_a_constant_test_name_is_red` (each red with the failure line exactly) and `test_an_import_from_a_support_module_is_green` (`covered <n>`); the row read from its literal `ROW_SPEC` until the turn-on.
+
+### 8.11 The fuzz seeds — `gate/runner/tests/test_fuzz_seeds.py` (TP, new; built)
+
+Built (1281b173), 14 tests in three classes; a module of its own, so it moved `pytests-runner` 86 → 87 (v1 put the cases in `test_rows_gofuzz.py`).
 
 | Test | Case | Verdict |
 |---|---|---|
-| `test_seed_directory_left_after_its_target_was_renamed_is_named` | §6 fuzz seeds 1 (`FuzzDecode` renamed, `testdata/fuzz/FuzzDecode/` left) | named |
-| `test_seed_directory_renamed_with_its_target_passes` | §6 fuzz seeds 2 | none |
-| `test_every_seed_directory_names_a_fuzz_target_of_its_package` | the real tree, `go test -list '^Fuzz'` | none |
+| `SeedCheck.test_seed_directory_left_after_its_target_was_renamed_is_named` | fuzz seeds 1 (`FuzzDecode/` left after `FuzzDecodeEvent`), real go in a module of the test's own | `internal/event/testdata/fuzz/FuzzDecode: no fuzz target FuzzDecode in ./internal/event; rename the seed directory with its target` |
+| `SeedCheck.test_seed_directory_renamed_with_its_target_passes` | fuzz seeds 2 | none |
+| `SeedCheck.test_seed_directory_in_a_package_with_no_fuzz_target_is_named` · `…_with_no_test_file_is_named` | | the same line · the same line |
+| `SeedCheck.test_a_package_go_cannot_list_is_named_with_the_reason` | a `_test.go` file that does not parse | `./internal/event: go test -list exit 1: internal/event/event_test.go:5:…` |
+| `SeedCheck.test_no_seed_directory_is_a_failure_as_zero_is` | no tracked seed | `[NO_SEEDS]` |
+| `RealTree.test_every_seed_directory_names_a_fuzz_target_of_its_package` | the repository at the checked-out commit, `go test -list '^Fuzz'` | none |
+| `SeedTargets.test_a_seed_file_names_its_package_directory_and_its_target` · `test_no_seed_file_gives_no_package` · `test_every_missing_target_is_named_in_sorted_order` · `test_every_listed_target_names_nothing` | `seed_targets`, `missing_targets` | — |
+| `SeedTargets.test_a_root_seed_directory_is_named_with_the_root_as_dot` (to add: the code renders the root `testdata/fuzz/X: no fuzz target X in .; rename the seed directory with its target`, and no case pins it yet) | the root package | the line |
+| `SeedTargets.test_the_names_go_lists_before_its_ok_line_are_read` · `test_a_package_with_no_test_files_lists_no_name` · `test_a_line_go_test_list_does_not_print_is_refused` | `listed_names`' strict parse | a set · empty · `ValueError` |
 
-### 8.9 The pytests rows' support names — `gate/runner/tests/test_rows_py.py` (TP, W1)
+### 8.12 The pytests rows' support names — `gate/runner/tests/test_rows_py.py` (TP, W1; built)
 
 | Test | Case | Verdict |
 |---|---|---|
@@ -1474,34 +2278,44 @@ The run-time form of §6 moves 11 (the scopes check red on a module no row runs)
 | `test_another_helper_module_in_tests_is_named` | `gate/x/tests/helpers.py` | red, the new message |
 | `test_a_support_name_without_a_snake_case_topic_is_named` | `support-.py`, `support_.py`, `support_Rows.py` | red ×3 |
 
-## Open points (half A)
+## 9. The dry run (D14; rulings 1 and 17)
 
-- **A1 — the version key.** The brief says `"version": 2`; both loaders already read `"schema"` (`rmap.go:227`, `rename_map.py:448`) and every committed map carries it. This half writes `"schema": 2`. Smallest change if `version` is wanted: rule 2 reads `version` for v2 and refuses `schema` beside it — not recommended (two keys for one fact). Half B must use the same key.
-- **A2 — the seam's values widened, no key added.** `edits` on `gate/nets.json` may name `test`, `subtest`, `py` under schema 2 (§2.8); a `moves` entry adds its `from` → `to` as one token-rule pair (§2.4.8); a test object path gets its own grammar (§1.2) because `merges` has no directory field. Half B's ledger reads the same.
-- **A3 — testdata does not move.** A moved test that reads its package's `testdata/` is refused (§2.4.9): the seam's `files` moves only `.go` and `.py` files, and a moved non-Go file is refused today (`renamed.go`'s `judgeChangedPath`). Smallest change if the table needs one: a `files` entry may pair two paths under `testdata/` directories when the bytes are equal, and the path check maps `<from>/testdata/x` through it. The table (D1) shows whether any planned move needs it.
-- **A4 — the widened stress row.** Answer 12 widens `race-stress-root`; the one-package pin of `test_rows_go.py:268-287` is changed with it (§7.3), and the row's cap doubles to 840 s. The other way keeps the pin: a `race-stress-scenario` row of its own. The relayed answer about `conformance` ("a nightly --repeat=20 race row covering ./conformance (and ./conformance/scenario)") can also be read as one new row for both packages with `race-stress-root` unchanged. This half writes answer 12 as recorded plus a `race-stress-conformance` row for `./conformance`; the coordinator confirms the reading with the owner and records it in `decisions.md`.
-- **A5 — the two relayed answers** (`changed` with plants; `conformance` gets goleak and a stress row) are not yet in `decisions.md`; this half writes them as the coordinator relayed them, and calls neither an owner decision.
-- **A6 — rule 19 is stricter than the seam states:** one kind per commit. It follows S1.1c-7's "kept apart" for removals and the relayed answer for body changes; it also keeps a rename and a move of one object out of one commit, so K5 never has to compose the two.
-- **A7 — a new assertion's plant.** Decision 4's form (red before and red after) fits a changed or removed assertion. §2.3's fix adds an assertion; its plant can be red only after. §5 must accept "added" as a plant outcome (red after, green without the plant), or the coordinator asks the owner.
-- **A8 — `-covered` cost.** Four runs of a package's tests with `-coverpkg=./...` (the root about a minute each, inferred); the dry run (D14) measures it on one planned removal.
+*The pinned proofs over planned rows, run before the rows exist in a lane, so a row the tools refuse is dispositioned before its wave, not discovered in it. The coordinator runs it; no lane writes these commits.*
 
-## Open points (half B)
+### 9.0 PR 1's acceptance moves (before PR 1 goes to the owner)
 
-1. **B-1 — settled.** The key is `schema` (`tools/astequal/rmap.go:227`, `gate/bench/rename_map.py:448`); this sprint's maps carry `"schema": 2`.
-2. **B-2 — Python definition moves have no map form in the seam.** S4's copies, the lanes' re-points and the base split need `moves` for Python: `from`/`to` dotted modules, `decls` top-level names, `qualifiers` `{}`, `copies` `<module>:<name>` pairs, and an optional `split: ["<Class>"]`. Without it, S4 and every re-point commit is unprovable (a definition moved between two existing modules is not a `files` move). §1's validation and fixtures would add the Python form.
-3. **B-3 — the K3s literal's test key.** Half B calls it `test` (a canonical test id). If §1 names it differently, only `id_map_of` and §5.3's subtest check change.
-4. **B-4 — settled.** Test ids are `testlist.py`'s `go:<import path>.<Name>` and `py:<id>` everywhere (half A's §1); `canonical_id` refuses any other form.
-5. **B-5 — plants per assertion.** "One plant per removed assertion" needs an assertion count: the ledger counts, in the removed or changed Python body, calls to `self.assert*` and `self.fail` (a helper call counts once); Go's count is half A's. A test whose assertions live in a helper is judged by the reviewers.
-6. **B-6 — the floors' commit.** The coordinator asks for the pytests rows' `min_wants` to move in the same commit as each merge or move; S1.1c-12's `edits` reach only string values and rule J reads a changed integer as exit 1. Either the floor moves in an adjacent law commit (recommended, §6.6) or §1 lets `edits` change an integer pointer.
-7. **B-7 — the ledger's `--prove` cost.** S1.1c-12 proved each commit on CI from throwaway branches (`s1-1c-12-record.md`, W3). `--prove` runs, per rename commit, the proof plus `testlist.py --map` (two listings, 4–10 s a side, plus the named tests' runs) and each plant; at about 100 commits a PR that is hours. Recommended: a `--commits <i>:<j>` slice option so CI shards one PR's commits over jobs, each recording the pinned build's commit.
-8. **B-8 — data-named constants hit by the extended word list** (§6.1's measurement): 50 more names, some of them test data (`F10`, `R10`, `D1`). The owner reads the word index at G1; a pattern narrowed there changes its golden rows.
+§2.11's real moves: one real commit of each move shape on a scratch branch from PR 1's combined tip, with §7.6b's registration right after the first move into the scenario package, proven by the ledger with `--prove --commits 0:4`; a refusal is a tool finding fixed in PR 1 before it goes to the owner.
 
-## What the code shows the plan check (v2) has wrong, for half B
+### 9.1 Before W2 and before W3
 
-1. **D4, "the (test, subtest) multiset from `go test -json` and the loader":** unittest's loader cannot see `subTest`; Python subtests appear only when the tests run (a result's `addSubTest`, called for passing subtests too). §4.3 runs them.
-2. **D4 and §0 item 13, "coarse ids of `gate/nets.json`":** all 129 Python ids in `gate/nets.json` name a method (six dotted parts each); the coarse Python ids are only `gate/timing.json`'s three. A Go net naming a test without a `subtest` is the one coarse net form (it runs every subtest).
-3. **§2 S4 and naming rule 13:** `gate/runner/rows/pytests.py:30` refuses `support_<topic>.py` in a tests directory (the coordinator's finding; §6.5 fixes it in W1).
-4. **D7, the row "from T0" with `min_wants`:** the verdict applies `min_wants` at T0, where the scope is the staged files, so the naming row's `min_wants` can be at most 1 (§6.1).
-5. **D8, "`importlib.import_module` of a `test_*` name":** `gate/runner/tests/test_timing.py:226` imports test modules by a computed name to check the timing ids; only constant names can be judged, or the row is red on a pin test.
-6. **D10, "Each rename commit runs a scan of Go comments for its old test names":** §5.6's selector check reads whole files, comments included, in every language, so it covers that scan; the comment form alone would miss `gate/bench/tests/test_nets.py:34` (a Go test name in a Python string) and `internal/runtime/breakit_test.go:89` (a `-test.run` pattern in a Go string).
-7. **D11, "a merged helper ... every caller re-pointed":** in Python the S4 copy step leaves two live copies between S4 and a lane's re-point; the plan's ledger rule "every commit holds" needs the copy kind of §3.3 (open point B-2).
+1. **Branch.** `s1-1c-13-dry-w2` (later `-w3`) from the wave's base on `main` after the previous PR merged, with the sidecar's `proof_build` set. Local; pushing it to dispatch `ledger.yml` is a push, asked first (ground rule 3); without leave the slices run locally one after another (`--slice k/8`, then `--collect`).
+2. **The sample.** At least one planned row of each kind the wave plans, **and** at least one row of each package (Go) or test directory (Python) the wave's lanes own. Kinds: rename (K3), subtest (K3s, a literal in a test and one in a package-level table), `files` move within and across directories (K4, K4p), move (K5: external → external, internal ↔ external, into a package; Python copy, re-point, split with inherited runs), merge, removal (plants, covered; Go and Python), body change (a split with `into`, a dropped case, an added assertion — the self-run check of `breakit_test.go:89` — and a rearrangement needing no plant), re-anchor (a Go and a Python net), comment (Go, Python, a `//nolint` line left untouched), a move with an integer floor edit, row registration (the scenario row, W2), turn-on (W3). The coordinator picks the rows from the sidecar (its row keys) and writes them as real commits with real maps and plant files, in the planned order.
+3. **Commands.** `testledger.py <base> <dry-head> --through <W2|W3> --astequal <pinned-bin>` (shapes, check 1–8), then `--prove` over every commit (`ledger.yml` or the local slices) and `--collect`.
+4. **The record.** A section `## The dry run before W2` (and `W3`) in `docs/sprints/s1-1c-13-record.md`: one row per planned row, `| row key | kind | package | dry commit | proofs run | exit codes | wall s | verdict | disposition |`; below it the wall of one slice and of each `-covered` run (the covered form's cost, §2.7), and the collect's exit.
+5. **Dispositions.** Every row whose verdict is not the plan's (a refusal, a difference, a plant not caught) is dispositioned before the wave: **fixed in the plan** (the row rewritten — e.g. a move that needs a body change first becomes two rows; a weakened copy found is a finding of its own), **forwarded** (to a named later sprint, with the owner's consent when it is a blocker, ground rule 16), or **rejected with a reason**. The sidecar changes in the same docs commit (a rewritten row, or a `disposition` row: `forwarded: <sprint>: <reason>` / `rejected: <reason>`), so check 1 and check 3 hold the dispositions. A refusal caused by a tool fault is a correctness finding: the line stops (ground rule 11), the fix lands as a PR 1 follow-up with a new pinned build, and the owner is told.
+6. **After.** The scratch branch is deleted (local; a pushed one by asking). The wave starts only when the record's table has no row without a verdict and a disposition.
+
+## Open points
+
+*Settled since v1 (no longer open): v1's A1–A8 and B-1–B-7 (the `schema` key; the seam's widened values; testdata; the per-package race rows; the relayed answers, now recorded; one kind per commit; the added assertion's plant; the covered form's cost, measured by §9; Python `moves`; the `test` key; one test-id form; assertion units for both languages; integer `edits`; slices). Half A's v2 points A-1 to A-5 are settlements 11–15; half B's v2 H-B1 (floor lines in lane commits) is settlement 8. Half A's v2 note A-6 stands as written: no memory page was used, and every decision cited is in `docs/sprints/decisions.md`.*
+
+- **B-8 — data-named constants hit by the extended word list** (§6.1's measurement): 50 more names, some of them test data (`F10`, `R10`, `D1`). The owner reads the word index at G1; a pattern narrowed there changes its golden rows and the pin's samples.
+- **H-B2 — answer 7's end floors.** §6.6 re-derives them (`pytests` 38, `pytests-runner` 81 or 82, `pytests-bench` 36, inferred from PR 1's modules alone); the coordinator derives the final values from the sidecar when the table is final, records them, and tells the owner, since they replace recorded numbers. Recommended: record them at G1 with the table.
+- **H-B3 — pushing the dry-run branch.** §9's scratch branches run fastest in `ledger.yml` on a pushed ref; a push is the owner's to allow (ground rule 3). Recommended: ask once at G1 for the dry-run branches of this sprint.
+- **H-B4 — W1's size.** The lanes come to TG ≈ 8 SP, TP ≈ 7 SP (part of it, §6's four early tools, already built), TR ≈ 4 SP and TS 1 SP, against the plan's 6 SP for all of W1; the coordinator re-sizes at G1. v1's fallback (split the two rows off TP) is mostly moot now that their code is built; what is left of them is the naming row's wrapper and driver (being built) and the turn-on (W3s).
+- **H-B5 — the turn-on commit holds the `TreeNames` tests.** They outlive the sprint and are red first on the real tree only once the two rows' files are named right; landing them in the turn-on commit keeps the ledger's kinds closed (§5.4). Recommended as written.
+- **J-1 — `literals[].test`: always an array, or a string for one test?** The two halves disagreed and no settlement decides it. The map's half (§1.2, rule 4, rule 20, fixture `invalid/literal-test-string.json`) writes a non-empty array always ("one form serves every literal") and calls it the coordinator's ruling; the Python half (§3.9, its v1 seam 3) read a string for a literal inside one test's body and an array otherwise. This note's body follows the map's form, which the loaders own, and §3.9 is edited to match. Recommended: keep the array always (one form; the loader refuses a lone string, so no proof sees two shapes); the coordinator confirms it is its ruling, or the owner decides.
+- **J-2 — the built test modules' names against §5.10's name rule.** `gate/runner/tests/test_fuzz_seeds.py`, `test_testnames_pin.py` and `test_testimports.py` were named before the table and the topics: `fuzz_seeds`, `testnames_pin` and `testimports` name no module of `gate/runner/` (`gate/runner/rows/gofuzz.py` and `gate/runner/rows/testimports.py` are under `rows/`), so `name_faults` names them unless each is a listed topic or gets a file row renaming it, and check 8 needs a file row for each. Recommended: give each a sidecar file row at G1 (a rename to a module-named file, e.g. `gate/runner/rows/tests/…`, or a listed topic), applied test-first, so `TreeNames` is green at the turn-on.
+- **J-3 — the row-registration kind's paths.** Settlement 16 makes X1 and X2 row-registration commits; their paths (`conformance/scenario/doc.go`, three or four `main_test.go` files holding only a goleak `TestMain`, `tools/importcheck/rules.json`) are outside v1's row-registration shape, so §5.4 widens the shape to "or exactly X1's or X2's path set (§7.6)". Through W1 the ledger walks only map commits, so it reads these two only in a range that holds them. Recommended as written; the alternative (a kind of their own) adds a kind for two commits.
+
+## What the code shows the plan check (v2) has wrong
+
+1. **D4, "the (test, subtest) multiset from `go test -json` and the loader":** unittest's loader cannot see `subTest`; Python subtests appear only when the tests run (a result's `addSubTest`, called for passing subtests too). §4.4 runs them.
+2. **D4 and §0 item 13, "coarse ids of `gate/nets.json`":** all 129 Python nets name a method; the coarse Python ids are `gate/timing.json`'s three. A Go net with no `subtest` is the one coarse net form.
+3. **§2 S4 and naming rule 13:** `gate/runner/rows/pytests.py:30` refuses `support_<topic>.py` in a tests directory (§6.5 fixes it in W1).
+4. **D7, the row "from T0" with `min_wants`:** the verdict applies `min_wants` at T0, where the scope is the staged files, so the naming row's floor is at most 1 (§6.1).
+5. **D8, "`importlib.import_module` of a `test_*` name":** `gate/runner/tests/test_timing.py:226` imports test modules by a computed name; only constant names can be judged.
+6. **D10, "each rename commit runs a scan of Go comments for its old test names":** §5.8 reads whole files in every language, which covers it; the comment form alone would miss `gate/bench/tests/test_nets.py:34` and `internal/runtime/breakit_test.go:89`.
+7. **D11, "a merged helper … every caller re-pointed":** in Python, S4's copy leaves two live copies until a lane's re-point; the plan's "every commit holds" needs the copy form (§3.3).
+8. **Exit criterion 1 and D13, "every test":** `testlist.py:7` lists `gate/**/test_*.py` only; `docs/language/checks/test_semantics.py` is outside it (§4.2 widens it).
+9. **§4's W1 lanes, "new drivers inside the proofs glob, so no proofs row changes":** each pytests and proofs row's floor is exact (`test_rows_py.py:133`, `:576`, `:725`), so every new module or driver moves a floor in its own commit (§6.6).
