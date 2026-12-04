@@ -605,7 +605,8 @@ def _probe(
     try:
         code, stdout = _run_probe(argv, home, env, scratch, timing)
     except OSError as e:
-        return f"{tool.name}: version: could not run {argv[0]}: {e.strerror}: {RECOVER}"
+        # str(e) carries the errno and the file the system refused, which may be the directory, not argv[0].
+        return f"{tool.name}: version: could not run {argv[0]}: {e}: {RECOVER}"
     if code is None:
         return f"{tool.name}: version: no answer within {timing.cap_s}s: {RECOVER}"
     got = stdout.split(b"\n", 1)[0].decode("utf-8", errors="replace")

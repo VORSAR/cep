@@ -7,6 +7,7 @@ their launch is real. The last class reads the real cache, read-only.
 
 import contextlib
 import dataclasses
+import errno
 import hashlib
 import os
 import platform
@@ -342,6 +343,19 @@ class VersionCheck(ParityTest):
         self.assertEqual(len(reasons), 1)
         self.assertTrue(reasons[0].startswith("go: version: could not run "), reasons)
         self.assertTrue(reasons[0].endswith(RECOVER), reasons)
+
+    def test_a_probe_that_cannot_start_names_the_errno_and_the_file_the_system_refused(self):
+        # The working directory is missing, not the program: the reason must name the directory.
+        tool = self.tool(source=script("print('go 1.0')"))
+        missing = os.path.join(self.scratch, "missing")
+        reason = parity._probe(
+            tool, [sys.executable, "-c", "pass"], missing, "go 1.0", self.env, self.scratch, parity.ProbeTiming()
+        )
+        self.assertEqual(
+            reason,
+            f"go: version: could not run {sys.executable}: "
+            f"[Errno {errno.ENOENT}] {os.strerror(errno.ENOENT)}: {missing!r}: {RECOVER}",
+        )
 
     def test_the_version_runs_only_in_the_environment_it_is_given(self):
         # re-check S4 and C25: an inherited GOTOOLCHAIN makes the cached go fetch another toolchain.
