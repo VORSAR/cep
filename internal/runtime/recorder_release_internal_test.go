@@ -10,6 +10,7 @@ import (
 	"context"
 	goruntime "runtime"
 	"testing"
+	"time"
 	"weak"
 
 	"github.com/vorsar/cep/internal/event"
@@ -166,9 +167,9 @@ func TestARemovedAppsTableRowsAreReleased(t *testing.T) {
 	if err := r.Remove(ctx, id); err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
-	goruntime.GC()
-	if wp.Value() != nil {
-		t.Error("the stored row k1 after Remove: held; want freed (the remove step empties the app's tables)")
+	if !trFreed(ctx, wp, trFreeWait) {
+		t.Errorf("the stored row k1 after Remove: held through %v of collections; want freed (the remove step "+
+			"empties the app's tables)", trFreeWait)
 	}
 	if a.app.Tables == nil || a.app.Tables.Len() != 1 {
 		t.Fatalf("the tables after Remove: %v; want the Set kept with its 1 table (TableWrite's check reads it)",
@@ -177,6 +178,55 @@ func TestARemovedAppsTableRowsAreReleased(t *testing.T) {
 	if tb := a.app.Tables.Table(0); tb.Name() != "T" || tb.CurrentVersion().Len() != 0 {
 		t.Errorf("table 0 after Remove: %s with %d rows; want T with 0", tb.Name(), tb.CurrentVersion().Len())
 	}
+}
+
+// A row that is still reachable is never reported freed, and it goes once its last holder does: a Version read before
+// Remove keeps its rows through every collection of the wait, and dropping it frees them. This is the control of
+// trFreed, which the test above relies on to tell a released row from a kept one.
+func TestARemovedAppsTableRowsStayWhileAnEarlierVersionIsHeld(t *testing.T) {
+	t.Parallel()
+	ctx := cgCtx(t)
+	r := rrRuntime(t)
+	id := ldStarted(t, ctx, r, rrRecorded(t))
+	a, err := r.appOf(id)
+	if err != nil {
+		t.Fatalf("appOf: %v", err)
+	}
+	wp := trWeakRow(t, a, "k1")
+	held := a.app.Tables.Table(0).CurrentVersion()
+	if _, err := r.Drain(ctx, id); err != nil {
+		t.Fatalf("Drain: %v", err)
+	}
+	if err := r.Remove(ctx, id); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if trFreed(ctx, wp, trHeldWait) {
+		t.Fatal("the stored row k1 after Remove, with its Version still held: freed; want held (by that Version)")
+	}
+	goruntime.KeepAlive(held)
+	if !trFreed(ctx, wp, trFreeWait) {
+		t.Errorf("the stored row k1 once its Version is dropped: held through %v of collections; want freed",
+			trFreeWait)
+	}
+}
+
+// trFreeWait caps the wait for an unreachable row to be freed; trHeldWait is how long a reachable row is watched.
+const (
+	trFreeWait = 10 * time.Second
+	trHeldWait = 200 * time.Millisecond
+)
+
+// trFreed reports whether wp's referent is freed within the wait, running a collection on every pass. One collection
+// is not enough to ask for: the collector reads the innermost frame of a goroutine it stopped between two
+// instructions as if every word in it were a pointer, so a leftover pointer in an engine goroutine's frame can keep an
+// unreachable row for a cycle or more. A row that is still reachable is never freed, however many collections run.
+func trFreed(ctx context.Context, wp weak.Pointer[event.Value], within time.Duration) bool {
+	ctx, cancel := context.WithTimeout(ctx, within)
+	defer cancel()
+	return cgUntil(ctx, func() bool {
+		goruntime.GC()
+		return wp.Value() == nil
+	})
 }
 
 // trWeakRow is a weak pointer to the stored row k of a's table 0, read from its current Version. It is taken here, so
