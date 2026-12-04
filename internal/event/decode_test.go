@@ -79,7 +79,7 @@ const (
 )
 
 // hcase is one hand-written case. A nil want is a rejection with reason and attr. at fixes the error's Offset
-// (§4.3): b[Offset:] starts with at; "$" is len(b); "}end" is the object's closing brace (the last '}'); withOff
+// (the error contract): b[Offset:] starts with at; "$" is len(b); "}end" is the object's closing brace (the last '}'); withOff
 // gives an exact offset. An empty at with no withOff checks bounds only.
 type hcase struct {
 	name     string
@@ -150,9 +150,9 @@ func deepObj(n int) string { return strings.Repeat(`{"a":`, n) + "1" + strings.R
 
 var long200 = strings.Repeat("qz", 100)
 
-// handCases is one sub-test per row of §4.1's table and per rule, each expectation written out.
+// handCases is one sub-test per row of the decode rule's table and per rule, each expectation written out.
 var handCases = []hcase{
-	// string (§4.1 row 1; P8)
+	// string (the decode rule's table; the U+FFFD rule)
 	ok("string/plain", "S", `{"v":"alice"}`, vStr("alice")),
 	ok("string/empty", "S", `{"v":""}`, vStr("")),
 	ok("string/simple escapes", "S", `{"v":"a\"b\\c\/d\b\f\n\r\t"}`, vStr("a\"b\\c/d\b\f\n\r\t")),
@@ -182,7 +182,7 @@ var handCases = []hcase{
 	bad("string/null", "S", `{"v":null}`, null, "v", "null"),
 	bad("string/absent", "S", `{}`, miss, "v", "}end"),
 
-	// int (§4.1 row 2)
+	// int (the decode rule's table)
 	ok("int/plain", "I", `{"n":42}`, vInt(42)),
 	ok("int/negative zero", "I", `{"n":-0}`, vInt(0)),
 	ok("int/max", "I", `{"n":9223372036854775807}`, vInt(math.MaxInt64)),
@@ -200,7 +200,7 @@ var handCases = []hcase{
 	bad("int/leading zero is syntax", "I", `{"n":01}`, syn, "", "1}"),
 	bad("int/plus sign is syntax", "I", `{"n":+1}`, syn, "", "+1"),
 
-	// float (§4.1 row 3)
+	// float (the decode rule's table)
 	ok("float/plain", "F", `{"f":1.5}`, vFloat(1.5)),
 	ok("float/integer literal", "F", `{"f":3}`, vFloat(3)),
 	ok("float/exponent", "F", `{"f":-2.5E-3}`, vFloat(-0.0025)),
@@ -218,14 +218,14 @@ var handCases = []hcase{
 	bad("float/NaN is syntax", "F", `{"f":NaN}`, syn, "", "NaN"),
 	bad("float/leading dot is syntax", "F", `{"f":.5}`, syn, "", ".5"),
 
-	// bool (§4.1 row 4)
+	// bool (the decode rule's table)
 	ok("bool/true", "B", `{"b":true}`, vBool(true)),
 	ok("bool/false", "B", `{"b":false}`, vBool(false)),
 	bad("bool/string", "B", `{"b":"true"}`, typ, "b", `"true"`),
 	bad("bool/number", "B", `{"b":1}`, typ, "b", "1}"),
 	bad("bool/capitalised is syntax", "B", `{"b":True}`, syn, "", "True"),
 
-	// timestamp (§4.1 row 5; P1; SEM §1.1)
+	// timestamp (the decode rule's table; input forms; SEM §1.1)
 	ok("timestamp/Z", "T", `{"ts":"2026-11-04T10:00:00Z"}`, vTs(ms20261104T10)).withTs(ms20261104T10),
 	ok("timestamp/offset and nanoseconds to UTC ms", "T", `{"ts":"2026-11-04T10:00:00.123456789+02:00"}`,
 		vTs(ms20261104T08_123)).withTs(ms20261104T08_123),
@@ -259,7 +259,7 @@ var handCases = []hcase{
 		vTs(ms20261104T10+999)).withTs(ms20261104T10 + 999),
 	ok("timestamp/year 0, a leap year", "T", `{"ts":"0000-01-01T00:00:00Z"}`, vTs(ms00000101)).withTs(ms00000101),
 	ok("timestamp/Feb 29 of 2000", "T", `{"ts":"2000-02-29T00:00:00Z"}`, vTs(ms20000229)).withTs(ms20000229),
-	// Owner, 2026-11-05 (S3.2a-1 break-it K2): read by its UTC instant, which lies past 9999 (10000-01-01T23:58:59Z).
+	// Read by its UTC instant, which lies past 9999 (10000-01-01T23:58:59Z).
 	bad("timestamp/year 9999 west of UTC is past RFC 3339's years in UTC", "T", `{"ts":"9999-12-31T23:59:59-23:59"}`, typ, "ts", `"9999`),
 	bad("timestamp/offset +24:00", "T", `{"ts":"2026-11-04T10:00:00+24:00"}`, typ, "ts", `"2026`),
 	bad("timestamp/offset minute 60", "T", `{"ts":"2026-11-04T10:00:00+00:60"}`, typ, "ts", `"2026`),
@@ -290,7 +290,7 @@ var handCases = []hcase{
 	ok("timestamp/optional time attribute present", "Topt", `{"ts":"2026-11-04T10:00:00Z"}`,
 		vTs(ms20261104T10), vNull(event.TString)).withTs(ms20261104T10),
 
-	// duration (§4.1 row 6; P2)
+	// duration (the decode rule's table; input forms)
 	ok("duration/90000 ms", "D", `{"d":90000}`, vDur(90000)),
 	ok("duration/negative", "D", `{"d":-1}`, vDur(-1)),
 	ok("duration/max", "D", `{"d":9223372036854775807}`, vDur(math.MaxInt64)),
@@ -300,7 +300,7 @@ var handCases = []hcase{
 	bad("duration/overflow", "D", `{"d":9223372036854775808}`, typ, "d", "9223"),
 	bad("duration/text", "D", `{"d":"90s"}`, typ, "d", `"90s"`),
 
-	// object (§4.1 row 7; P3), cleaned at decode (owner D4 of S3.2a-1, design note s3-2a-1 §5.6): compact, member
+	// object (the decode rule's table; input forms), cleaned at decode into cleanObject's stored form: compact, member
 	// order and every token's text kept, malformed UTF-8 replaced with U+FFFD
 	ok("object/stored compact", "O", `{"o":{"a":[1, 2]}}`, vObj(`{"a":[1,2]}`)),
 	ok("object/array with inner whitespace compacted", "O", "{\"o\":[ 1 ,\n{\"b\" : null} ]}", vObj(`[1,{"b":null}]`)),
@@ -322,13 +322,13 @@ var handCases = []hcase{
 	bad("object/null", "O", `{"o":null}`, null, "o", "null"),
 	bad("object/trailing comma inside is syntax", "O", `{"o":[1,]}`, syn, "", "]}"),
 
-	// optional attributes (§4.1 step 3)
+	// optional attributes (the decode rule's step 3)
 	ok("optional/all absent", "Opt", `{}`, vNull(event.TString), vNull(event.TInt), vNull(event.TObject)),
 	ok("optional/all null", "Opt", `{"v":null,"n":null,"o":null}`, vNull(event.TString), vNull(event.TInt), vNull(event.TObject)),
 	ok("optional/mixed", "Opt", `{"n":7}`, vNull(event.TString), vInt(7), vNull(event.TObject)),
 	bad("optional/a wrong type is still DecodeType", "Opt", `{"n":"x"}`, typ, "n", `"x"`),
 
-	// repeated keys (P4; §4.2: earlier occurrences are checked for syntax only)
+	// repeated keys (last key wins; earlier occurrences are checked for syntax only)
 	ok("repeat/last wins", "U", `{"user":"alice","user":"root"}`, vStr("root")),
 	ok("repeat/invalid then valid", "I", `{"n":"oops","n":5}`, vInt(5)),
 	ok("repeat/null then valid", "I", `{"n":null,"n":5}`, vInt(5)),
@@ -339,7 +339,7 @@ var handCases = []hcase{
 	bad("repeat/an earlier occurrence is still syntax-checked", "I", `{"n":01,"n":5}`, syn, "", `1,"n"`),
 	bad("repeat/an earlier occurrence past the depth limit", "O", `{"o":`+deep(10000)+`,"o":{}}`, syn, "", "").withOff(5 + 9999),
 
-	// unknown keys (§4.1 step 2), counted per occurrence
+	// unknown keys (the decode rule's step 2), counted per occurrence
 	ok("unknown/counted per occurrence", "S", `{"v":"a","extra":1,"extra":{"x":[1]},"V":true}`, vStr("a")).withUnknown(3),
 	ok("unknown/nested at the limit", "S", `{"x":`+deep(9999)+`,"v":"a"}`, vStr("a")).withUnknown(1),
 	ok("unknown/malformed UTF-8 in the key", "S", "{\"v\":\"a\",\"k\xff\":1}", vStr("a")).withUnknown(1),
@@ -347,7 +347,7 @@ var handCases = []hcase{
 	bad("unknown/nested past the limit", "S", `{"x":`+deep(10000)+`,"v":"a"}`, syn, "", "").withOff(5 + 9999),
 	bad("unknown/names are case-sensitive", "S", `{"V":"a"}`, miss, "v", "}end"),
 
-	// text_invisibles (SPEC §4.2; §4.1 step 2)
+	// text_invisibles (SPEC §4.2; the decode rule's step 2)
 	ok("invisibles/ignored and noted", "S", `{"v":"a","text_invisibles":true}`, vStr("a")).withReserved(),
 	ok("invisibles/any JSON type", "S", `{"text_invisibles":{"x":[1,"y"]},"v":"a"}`, vStr("a")).withReserved(),
 	ok("invisibles/escaped key", "S", `{"v":"a","text\u005finvisibles":1}`, vStr("a")).withReserved(),
@@ -358,7 +358,7 @@ var handCases = []hcase{
 	ok("invisibles/declared slot ignores null", "Inv", `{"text_invisibles":null,"s":"a"}`, vBool(false), vStr("a")).withReserved(),
 	ok("invisibles/declared slot ignores a wrong type", "Inv", `{"s":"a","text_invisibles":"x"}`, vBool(false), vStr("a")).withReserved(),
 
-	// the document (§4.1 step 1)
+	// the document (the decode rule's step 1)
 	ok("document/whitespace around", "S", " \t\r\n{ \"v\" : \"a\" }\n ", vStr("a")),
 	bad("document/empty", "S", ``, syn, "", "$"),
 	bad("document/only whitespace", "S", "  \n", syn, "", "$"),
@@ -378,14 +378,14 @@ var handCases = []hcase{
 	bad("document/unquoted key", "S", `{v:"a"}`, syn, "", `v:`),
 	bad("document/single quotes", "S", `{"v":'a'}`, syn, "", "'a'"),
 
-	// which fault is reported: syntax first, then the first attribute in schema order (§4.1 steps 1 and 3)
+	// which fault is reported: syntax first, then the first attribute in schema order (the decode rule's steps 1 and 3)
 	bad("precedence/missing before a later type error", "Two", `{"b":5}`, miss, "a", "}end"),
 	bad("precedence/schema order, not payload order", "Two", `{"b":5,"a":"x"}`, typ, "a", `"x"`),
 	bad("precedence/null after a valid attribute", "Two", `{"a":1,"b":null}`, null, "b", "null"),
 	bad("precedence/syntax over an earlier type error", "Two", `{"a":"x","b":5`, syn, "", "$"),
 	bad("precedence/trailing data over a type error", "Two", `{"a":"x","b":"y"} x`, syn, "", "x"),
 
-	// §4.2: the message never echoes more than 64 payload bytes
+	// the error contract: the message never echoes more than 64 payload bytes
 	bad("message/long string for an int", "I", `{"n":"`+long200+`"}`, typ, "n", `"qz`),
 	bad("message/long unknown key then a fault", "I", `{"`+long200+`":1,"n":true}`, typ, "n", "true"),
 	bad("message/long garbage", "S", `{"v":"a"}`+long200, syn, "", "qz"),
@@ -395,7 +395,7 @@ var handCases = []hcase{
 	bad("message/raw newline in a string", "S", "{\"v\":\"a\nb\n\"}", syn, "", "\nb"),
 }
 
-// TestDecodeCases runs the hand-written cases: one sub-test per row of §4.1's table and per rule.
+// TestDecodeCases runs the hand-written cases: one sub-test per row of the decode rule's table and per rule.
 func TestDecodeCases(t *testing.T) {
 	t.Parallel()
 	schemas := testSchemas(t)
@@ -471,7 +471,7 @@ func checkRejection(t *testing.T, s event.Schema, b []byte, got decodeResult, c 
 	if f := c.offsetFault(b, de.Offset); f != "" {
 		t.Errorf("Decode(%s): %s (§4.3)", clip(b), f)
 	}
-	// §4.1: on error the returned slice is nil and Decoded is zero, whatever dst was.
+	// The decode rule: on error the returned slice is nil and Decoded is zero, whatever dst was.
 	if got.values != nil || got.dec != (event.Decoded{}) {
 		t.Errorf("Decode(%s) rejected but returned %d values (nil: %v) and Decoded %+v; want nil and zero",
 			clip(b), len(got.values), got.values == nil, got.dec)
@@ -518,7 +518,7 @@ func TestDecodeOracleSelfCheck(t *testing.T) {
 	}
 }
 
-// TestDecodeReusesDst: Decode appends to dst[:0] (§4): exactly NumAttrs values, in dst's array when it has room,
+// TestDecodeReusesDst: Decode appends to dst[:0] (Decode's doc): exactly NumAttrs values, in dst's array when it has room,
 // with no field left over from what dst held before; and a nil dst works.
 func TestDecodeReusesDst(t *testing.T) {
 	t.Parallel()
@@ -564,7 +564,7 @@ func TestDecodeReusesDst(t *testing.T) {
 	}
 }
 
-// TestDecodeConcurrent: a Decoder is safe for concurrent use (§4). Goroutines share one decoder per schema and
+// TestDecodeConcurrent: a Decoder is safe for concurrent use (Decoder's doc). Goroutines share one decoder per schema and
 // must each get the hand-written results. Meaningful under -race.
 func TestDecodeConcurrent(t *testing.T) {
 	t.Parallel()
@@ -605,8 +605,8 @@ func TestDecodeConcurrent(t *testing.T) {
 	}
 }
 
-// TestDecodeDifferential is S3.1's exit line 5: over a fixed-seed generated corpus of valid payloads and
-// single-step mutations of them, the decoder agrees with §4.1's oracle on accept or reject, on the reason and
+// TestDecodeDifferential: over a fixed-seed generated corpus of valid payloads and
+// single-step mutations of them, the decoder agrees with the oracle on accept or reject, on the reason and
 // attribute where both reject, and on every value (floats bitwise), Ts, Unknown and Reserved where both accept.
 func TestDecodeDifferential(t *testing.T) {
 	t.Parallel()

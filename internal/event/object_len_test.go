@@ -6,12 +6,12 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// TestCleanLenIsTheStoredLength: CleanObjectLen is len(CleanObject(raw)) without building it (decode.go:250). Each row
+// TestCleanLenIsTheStoredLength: CleanObjectLen is len(CleanObject(raw)) without building it. Each row
 // pins the length counted by hand from CleanObject's form (whitespace outside strings removed, an escape kept as
 // written, malformed UTF-8 replaced by the 3-byte U+FFFD) and checks it against CleanObject. Rows: the compact fast
-// path; one whitespace byte of each kind outside a string (one per operand of decode.go:260); whitespace inside a
+// path; one whitespace byte of each kind outside a string (one per operand of cleanRun's jsonSpace check); whitespace inside a
 // string kept; the two escapes that hold a quote or a backslash; a valid é; a malformed byte; a literal U+FFFD, the
-// row where decode.go:277's size == 1 decides alone.
+// row where cleanRun's size == 1 decides alone.
 func TestCleanLenIsTheStoredLength(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

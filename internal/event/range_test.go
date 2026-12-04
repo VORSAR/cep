@@ -1,9 +1,8 @@
 package event_test
 
-// Break-it K2 of S3.2a-1 (owner, 2026-11-05: refuse at decode): a timestamp is read by its UTC instant, which must lie
-// in RFC 3339's range, 0000-01-01T00:00:00.000Z to 9999-12-31T23:59:59.999Z, so every value the decoder accepts can
-// be written back. The reader checked the year before applying the offset, so an offset could carry an accepted
-// timestamp outside that range.
+// A timestamp is read by its UTC instant, which must lie in RFC 3339's range, 0000-01-01T00:00:00.000Z to
+// 9999-12-31T23:59:59.999Z, so every value the decoder accepts can be written back; an instant outside it is refused
+// at decode. The range is checked after the offset is applied, so no offset carries an accepted timestamp outside it.
 
 import (
 	"errors"

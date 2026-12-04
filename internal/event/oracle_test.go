@@ -14,15 +14,24 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// Sources cited in the decoder's tests:
-//   §4.1     - docs/sprints/s3-1-2-design.md (v2) §4.1: the rule, stated as an oracle over encoding/json; fault
-//              precedence (syntax, then schema order); exact values; on error a nil slice and a zero Decoded
-//   §4.2     - the same note §4.2: the strict RFC 3339 reader (owner D4), here rfc3339Ms
-//   §4.3     - the same note §4.3: Offset (the value's first byte; the offending byte or len(b); the closing
-//              brace for DecodeMissing); Msg names the attribute and the offset, quotes <= 64 payload bytes with %q
-//   P1-P4,P8 - sprint-plan §5, "Owner decisions, 2026-11-04 - S3.1-2's plan check"; D4 - "S3.1-2's design"
-//   SEM §1.1 - a null or absent event timestamp is an event-level error, optional or not
-//   SPEC §4.2 - text_invisibles is engine-owned: a payload value under it is ignored and counted
+// Rules cited in the decoder's tests:
+//   decode rule    - Decode's contract, stated below as an oracle over encoding/json: step 1, the document is one
+//                    JSON object; step 2, an undeclared key is counted per occurrence and text_invisibles is only
+//                    noted; step 3, attributes in schema order, the first fault deciding; and its table, one
+//                    json.Unmarshal per declared type (no coercion, exact values). A syntax fault anywhere wins,
+//                    then schema order; on error a nil slice and a zero Decoded
+//   strict reader  - a timestamp is read by a strict RFC 3339 reader, here rfc3339Ms, never time.Parse: exactly
+//                    the standard's grammar, lowercase t and z accepted, a leap second :60 read as that minute's
+//                    last millisecond
+//   error contract - Offset (the value's first byte; the offending byte or len(b); the closing brace for
+//                    DecodeMissing); Msg names the attribute and the offset, quotes <= 64 payload bytes with %q
+//   input forms    - a timestamp is RFC 3339 text, any offset converted to UTC, digits past the millisecond dropped,
+//                    a JSON number refused; a duration is integer milliseconds under an int's rules; an object is a
+//                    JSON object or array, stored compact with malformed UTF-8 replaced (the object rule)
+//   last key wins  - a repeated key's last value is the one decoded, as encoding/json does
+//   U+FFFD rule    - malformed UTF-8 in a JSON string becomes U+FFFD byte by byte, as encoding/json does
+//   SEM §1.1       - a null or absent event timestamp is an event-level error, optional or not
+//   SPEC §4.2      - text_invisibles is engine-owned: a payload value under it is ignored and counted
 
 // outcome is one decode's result, in a form both the oracle and the decoder produce.
 type outcome struct {
@@ -31,14 +40,14 @@ type outcome struct {
 	dec    event.Decoded
 	reason event.DecodeReason // when !ok
 	attr   string             // when !ok: the attribute named; "" for DecodeSyntax
-	offset int                // when !ok: the Offset §4.3 fixes; -1 for DecodeSyntax, where only bounds are checked
+	offset int                // when !ok: the Offset the error contract fixes; -1 for DecodeSyntax, where only bounds are checked
 }
 
 func rejected(r event.DecodeReason, attr string, offset int) outcome {
 	return outcome{reason: r, attr: attr, offset: offset}
 }
 
-// parsed is the schema-independent half of the oracle: §4.1 step 1, and every top-level key occurrence.
+// parsed is the schema-independent half of the oracle: the decode rule's step 1, and every top-level key occurrence.
 type parsed struct {
 	syntaxOK bool
 	m        map[string]json.RawMessage
@@ -47,8 +56,8 @@ type parsed struct {
 	closeAt  int            // the offset of the object's closing brace
 }
 
-// oracleParse is §4.1 step 1: json.Unmarshal into map[string]json.RawMessage; an error or a nil map (the document
-// is null) is DecodeSyntax. A repeated key keeps its last value (the map assignment, P4). The key occurrences are
+// oracleParse is the decode rule's step 1: json.Unmarshal into map[string]json.RawMessage; an error or a nil map (the document
+// is null) is DecodeSyntax. A repeated key keeps its last value (the map assignment: last key wins). The key occurrences are
 // read with json.Decoder's tokens, which unescape keys exactly as Unmarshal does, so Unknown counts each one.
 func oracleParse(b []byte) parsed {
 	var m map[string]json.RawMessage
@@ -86,7 +95,7 @@ func oracleParse(b []byte) parsed {
 	return parsed{syntaxOK: true, m: m, keys: keys, lastAt: lastAt, closeAt: closeAt}
 }
 
-// oracle is §4.1 for schema s over the parsed payload p.
+// oracle is the decode rule for schema s over the parsed payload p.
 func oracle(s event.Schema, p parsed) outcome {
 	if !p.syntaxOK {
 		return rejected(event.DecodeSyntax, "", -1)
@@ -96,7 +105,7 @@ func oracle(s event.Schema, p parsed) outcome {
 		declared[s.Attr(i).Name] = true
 	}
 	var dec event.Decoded
-	// §4.1 step 2: an undeclared key is counted per occurrence; InvisiblesAttr is never counted, only noted.
+	// The decode rule's step 2: an undeclared key is counted per occurrence; InvisiblesAttr is never counted, only noted.
 	for _, k := range p.keys {
 		switch {
 		case k == event.InvisiblesAttr:
@@ -106,11 +115,11 @@ func oracle(s event.Schema, p parsed) outcome {
 		}
 	}
 	values := make([]event.Value, s.NumAttrs())
-	// §4.1 step 3: attributes in schema order; the first fault decides the reason and the attribute.
+	// The decode rule's step 3: attributes in schema order; the first fault decides the reason and the attribute.
 	for i := range s.NumAttrs() {
 		a := s.Attr(i)
 		if a.Name == event.InvisiblesAttr {
-			values[i] = event.Value{Kind: event.TBool} // §4.1 step 2: false, for the caller to overwrite
+			values[i] = event.Value{Kind: event.TBool} // the decode rule's step 2: false, for the caller to overwrite
 			continue
 		}
 		isTime := i == s.TimeAttr()
@@ -141,7 +150,7 @@ func oracle(s event.Schema, p parsed) outcome {
 	return outcome{ok: true, values: values, dec: dec}
 }
 
-// oracleValue is §4.1's table: one json.Unmarshal into the Go type named; an error is DecodeType.
+// oracleValue is the decode rule's table: one json.Unmarshal into the Go type named; an error is DecodeType.
 func oracleValue(t event.Type, raw json.RawMessage) (event.Value, bool) {
 	switch t {
 	case event.TString:
@@ -173,8 +182,8 @@ func oracleValue(t event.Type, raw json.RawMessage) (event.Value, bool) {
 		if json.Unmarshal(raw, &s) != nil {
 			return event.Value{}, false
 		}
-		ms, ok := rfc3339Ms(s) // §4.2, owner D4: not time.Parse
-		// Owner, 2026-11-05 (S3.2a-1 break-it K2): the UTC instant must lie in RFC 3339's years, 0000-01-01T00:00:00.000Z
+		ms, ok := rfc3339Ms(s) // the strict reader, not time.Parse
+		// The UTC instant must lie in RFC 3339's years, 0000-01-01T00:00:00.000Z
 		// (-62167219200000 ms) to 9999-12-31T23:59:59.999Z (253402300799999 ms).
 		if !ok || ms < -62167219200000 || ms > 253402300799999 {
 			return event.Value{}, false
@@ -195,10 +204,10 @@ func oracleValue(t event.Type, raw json.RawMessage) (event.Value, bool) {
 	panic(fmt.Sprintf("oracle: no rule for type %v", t)) //nolint:forbidigo // PERMANENT reason="a test fixture's own invariant: a wrong fixture, never the code under test" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 }
 
-// oracleObjectText is owner D4 of S3.2a-1 (design note s3-2a-1 §5.6): an object value is stored as json.Compact of
+// oracleObjectText is the object rule: an object value is stored as json.Compact of
 // its text, with malformed UTF-8 replaced. json.Compact drops every whitespace byte outside a string and copies every
 // token, a string's bytes included, as written. The replacement is the one encoding/json's Unmarshal makes for a
-// string (P8): each byte that utf8.DecodeRune cannot start a rune with becomes one U+FFFD. Outside a string a JSON
+// string (the U+FFFD rule): each byte that utf8.DecodeRune cannot start a rune with becomes one U+FFFD. Outside a string a JSON
 // text holds only ASCII, so replacing over the whole text replaces exactly inside strings.
 func oracleObjectText(raw []byte) string {
 	var compact bytes.Buffer
@@ -275,10 +284,10 @@ func showValue(v event.Value) string {
 		v.Kind, v.Null, v.Str, v.I, v.F, math.Float64bits(v.F), v.B, v.T, v.D)
 }
 
-// echoLimit is §4.3's bound: a message quotes at most this many payload bytes.
+// echoLimit is the error contract's bound: a message quotes at most this many payload bytes.
 const echoLimit = 64
 
-// errorShape checks a decoder rejection against the DecodeError contract (§4.3): a *DecodeError with a known
+// errorShape checks a decoder rejection against the DecodeError contract (the error contract): a *DecodeError with a known
 // reason; Attr "" exactly for DecodeSyntax, otherwise a declared attribute that Msg names; 0 <= Offset <= len(b);
 // Msg names the offset, holds no raw control byte, newline or invalid UTF-8 (payload bytes appear only through
 // %q), and no run of more than echoLimit payload bytes, raw or %q-quoted. It returns "" or what is wrong.

@@ -7,9 +7,9 @@ import (
 )
 
 // TestScannerMemberFaultsAreReported: a member's key or colon fault, in the top-level object and in a nested one,
-// is the payload's fault, with its own offset and text (design note s3-1-2 §4: "invalid JSON at offset N: <what>",
+// is the payload's fault, with its own offset and text ("invalid JSON at offset N: <what>",
 // then up to 16 bytes from there quoted, or "at the end of the payload"); nothing after it is read. These are the
-// faults a member returns (S1.1c-6 design §6 E.2.5), so each must reach Decode's caller.
+// faults a member returns, so each must reach Decode's caller.
 func TestScannerMemberFaultsAreReported(t *testing.T) {
 	t.Parallel()
 	s, err := NewSchema("S", []Attr{{Name: "a", Type: TInt, Optional: true}, {Name: "o", Type: TObject, Optional: true}},

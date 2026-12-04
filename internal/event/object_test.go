@@ -6,13 +6,13 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// Owner D4 of S3.2a-1 (design note s3-2a-1 §5.6): an object value is stored as its JSON text in compact form. Every
+// The object rule: an object value is stored as its JSON text in compact form. Every
 // whitespace byte outside a string is removed (JSON whitespace: space, tab, LF, CR); member order and every token's
-// text are kept, a string's escapes included; malformed UTF-8 inside a string becomes U+FFFD, as P8 does for a
+// text are kept, a string's escapes included; malformed UTF-8 inside a string becomes U+FFFD, as the U+FFFD rule does for a
 // string attribute (one U+FFFD per byte that does not start a valid rune, as encoding/json's Unmarshal does). Each
 // expected text below is derived by hand from those rules.
 
-// objCase is one payload's object attribute and the text D4 stores.
+// objCase is one payload's object attribute and the text the object rule stores.
 type objCase struct {
 	name string
 	in   string // the object attribute's JSON text, placed as {"o":<in>}
@@ -66,7 +66,7 @@ var objCases = []objCase{
 		want: `{"é":"€ 😀"}`,
 	},
 	{
-		// Already compact and valid: stored unchanged (green before D4 too; it guards the change).
+		// Already compact and valid: stored unchanged.
 		name: "already compact unchanged",
 		in:   `{"a":[1,{"b":null}],"c":"x y","d":"\n"}`,
 		want: `{"a":[1,{"b":null}],"c":"x y","d":"\n"}`,
@@ -99,9 +99,9 @@ func TestObjectStoredCompact(t *testing.T) {
 	}
 }
 
-// TestObjectMalformedUTF8AsString checks D4's "as P8 does for string attributes": the bytes a string attribute
-// replaces are the bytes an object's string replaces. "a\xffb\xed\xa0\x80\xe2\x82" decodes, as a string attribute,
-// to "a" U+FFFD "b" then five U+FFFD (P8, derived by hand as above), and inside an object to the same runes.
+// TestObjectMalformedUTF8AsString checks the object rule's "as for a string attribute": the bytes a string
+// attribute replaces are the bytes an object's string replaces. "a\xffb\xed\xa0\x80\xe2\x82" decodes, as a string
+// attribute, to "a" U+FFFD "b" then five U+FFFD (the U+FFFD rule, derived by hand as above), and inside an object to the same runes.
 func TestObjectMalformedUTF8AsString(t *testing.T) {
 	t.Parallel()
 	const bad = "a\xffb\xed\xa0\x80\xe2\x82"

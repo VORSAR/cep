@@ -54,8 +54,7 @@ func sameFault(t *testing.T, what string, in []byte, got, want error) {
 // TestScannerMatchesTheReference holds the scanner to a verbatim copy of the code before the name reader and the
 // register-loop str (scanner_reference_test.go) on 1,000,000 seeded random inputs of up to 19 alphabet pieces, every
 // input of up to three pieces, the scanner's benchmark values and faults, the leaf payload, the indented object,
-// the escape-dense and \u-dense strings and the many-member payload, the last also through its own schema (owner,
-// 2026-11-18, the architecture review of lane E's walkers and scanner, decision 4).
+// the escape-dense and \u-dense strings and the many-member payload, the last also through its own schema.
 func TestScannerMatchesTheReference(t *testing.T) {
 	t.Parallel()
 	s, err := NewSchema("S", []Attr{{Name: "a", Type: TInt, Optional: true}, {Name: "o", Type: TObject, Optional: true},

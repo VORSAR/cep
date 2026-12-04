@@ -3,10 +3,10 @@ package event
 import "testing"
 
 // objectOperandRows are object texts, valid JSON as a decoded payload is, with CleanObject's form of each derived
-// by hand (owner D4 of S3.2a-1: whitespace outside strings removed, escapes kept as written, malformed UTF-8
-// replaced by U+FFFD) and whether the text already is that form. One row per operand of decode.go:217/:309 (the
-// four whitespace bytes) and :234/:319 (a malformed byte; a literal U+FFFD, where size == 1 decides alone; a valid
-// é).
+// by hand (the object rule: whitespace outside strings removed, escapes kept as written, malformed UTF-8
+// replaced by U+FFFD) and whether the text already is that form. One row per operand of cleanRun's cases: outside a
+// string, its jsonSpace check (the four whitespace bytes); inside one, its rune check (a malformed byte; a literal
+// U+FFFD, where size == 1 decides alone; a valid é).
 var objectOperandRows = []struct {
 	name    string
 	raw     string

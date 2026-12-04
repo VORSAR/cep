@@ -9,11 +9,10 @@ import (
 	"testing"
 )
 
-// TestImportsAreTheAllowedStdlib is the import law for internal/event (design note s3-1-2 v2 §4.5, superseding
-// s1-1a-gate-design.md §1's {cmp, errors, fmt}): the package's non-test files import only cmp, errors, fmt, math,
-// strconv, unicode/utf8 and unicode/utf16, plus sync for sync.Pool alone (archcheck holds the identifier; this test
-// only allows the import). time stays out (owner D4: the timestamp reader is hand-written); encoding/json and
-// reflect stay out of production code (ADR-0010 §3: no reflection, the decoder is in-repo; the tests use
+// TestImportsAreTheAllowedStdlib is the import law for internal/event: the package's non-test files import only cmp,
+// errors, fmt, math, strconv, unicode/utf8 and unicode/utf16, plus sync for sync.Pool alone (archcheck holds the
+// identifier; this test only allows the import). time stays out (the timestamp reader is hand-written); encoding/json
+// and reflect stay out of production code (ADR-0010 §3: no reflection, the decoder is in-repo; the tests use
 // encoding/json and time as oracles); sync/atomic stays out (ADR-0015 §2); and nothing from this module comes in
 // (ARCHITECTURE.md §3 import rule 1).
 func TestImportsAreTheAllowedStdlib(t *testing.T) {

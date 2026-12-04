@@ -3,10 +3,9 @@ package event
 import "fmt"
 
 // scannerReference is a frozen copy of the scanner as it stood before the name reader and the register-loop str
-// replaced its member, colon, object, top and str (scanner.go at 2b86876), with isHex and isDigit copied beside it
+// replaced its member, colon, object, top and str, with isHex and isDigit copied beside it
 // under a Reference suffix, so no change to scanner.go can change the reference; DecodeError, MaxDepth and
-// (*Decoder).record stay the package's. TestScannerMatchesTheReference holds the live scanner to it (owner,
-// 2026-11-18, the architecture review of lane E's walkers and scanner, decision 4).
+// (*Decoder).record stay the package's. TestScannerMatchesTheReference holds the live scanner to it.
 type scannerReference struct {
 	b     []byte
 	i     int

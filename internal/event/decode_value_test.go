@@ -5,9 +5,10 @@ import (
 	"testing"
 )
 
-// TestDecodeAnUndeclaredTypeIsATypeFault reaches (*Decoder).value's last return (decode.go:200), the fault for an
-// attribute whose type is none of the seven. The schema is a white-box literal: through the API the block is
-// unreachable, since NewSchema rejects every type outside TString…TObject (event.go:120), so no Schema it returns
+// TestDecodeAnUndeclaredTypeIsATypeFault reaches (*Decoder).value's type switch with no case taken, so
+// setKindOrTypeFault reports the type fault for an attribute whose type is none of the seven. The schema is a
+// white-box literal: through the API the path is unreachable, since checkAttrs rejects every type outside
+// TString…TObject, so no Schema NewSchema returns
 // holds such an attribute. The function keeps its signature; this test pins what the block reports if that
 // contract ever changes.
 func TestDecodeAnUndeclaredTypeIsATypeFault(t *testing.T) {
