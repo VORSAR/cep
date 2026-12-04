@@ -5,7 +5,7 @@ Binding on the owner, the coordinator and every agent. They override other proce
 **Decisions**
 1. The owner decides scope and trade-offs. Recommend; never decide or label an owner decision.
 2. Ask plainly, recommendation first, in batches. Unsure whether it's a decision? Ask. Brainstorm in simple, non-technical language, pros and cons stated clearly, with a recommendation.
-3. Ask before anything irreversible or public: push, merge, tag, delete, new dependency, API/language/format change.
+3. Ask before anything irreversible or public: merge, tag, delete, new dependency, API/language/format change. Pushing follows rule 19a and is not asked.
 4. Recorded decisions stand until the owner changes them; annotate, never rewrite.
 
 **Scope**
@@ -31,6 +31,7 @@ Binding on the owner, the coordinator and every agent. They override other proce
 17. Verify agent claims; never relay them. Fresh agent per job, one owner per file, ≤ 2 agents at once.
 18. Agents never push, merge or tag. Only the owner merges to `main`; `main` is never rewritten.
 19. One sprint = one PR, linear history, ≤ 100 commits.
+19a. A branch's PR opens when the branch starts, as a normal PR, and every commit that passed its hook is pushed to it without asking, so CI runs all along and the PR is ready when the work is. Long runs (the full tier, nightly jobs) run in CI, not locally; a red run is fixed at its root. A branch catches up with `main` by rebase and a push with lease.
 20. No AI attribution in git. No secrets or real telemetry in the repo. New dependencies are few, pinned and Apache-2-compatible.
 
 **Docs**
