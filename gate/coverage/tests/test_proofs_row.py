@@ -1,4 +1,4 @@
-"""The proofs row (design note §5, §8; QA DQ4, C38): each driver in its own process, and at least min_wants of them.
+"""The proofs row: each driver in its own process, and at least min_wants of them.
 
 The row counts the drivers that passed. Its expected scope is a live `git` expansion, so deleting a driver lowers
 both sides alike; the registry's min_wants is what turns that red, "covered n-1 < min_wants n". Stand-in drivers

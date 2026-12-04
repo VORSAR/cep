@@ -1,7 +1,7 @@
-"""The instrument on real `go test` output (pinned go1.27.3), made by the unit row's own wrapper and its exact flags.
+"""The instrument on real `go test` output (the pinned go), made by the unit row's own wrapper and its exact flags.
 
 The unit wrapper writes into rows/test/unit/, and the instrument, as rows/test/coverage-inclusion, finds the
-artifacts beside it by default (plan check S3d). Plan check C28, C31, C32 and the 9/10 and 8/9 boundaries.
+artifacts beside it by default. The cases include the 9/10 and 8/9 boundaries.
 Every expected line is by hand: `func Fi() int { return i }` is one statement.
 """
 
@@ -43,7 +43,7 @@ class RealGo(support.CoverageTest):
         os.makedirs(mine)
         py = [sys.executable, "-I", "-B", "-X", "utf8"]
         unit_code, _, _ = support.run([*py, UNIT, "./..."], module, support.go_env(GATE_ROW_DIR=unit), unit, "unit")
-        argv = [*py, support.MAIN, "--floor", "90"]  # required (S1.1c-2 design §4.4), as the registry passes it
+        argv = [*py, support.MAIN, "--floor", "90"]  # required, as the registry passes it
         code, out, err = support.run(argv, module, support.go_env(GATE_ROW_DIR=mine), mine, "main")
         self.assertEqual(err, "")
         return unit_code, code, out.split("\n")[:-1]
@@ -70,7 +70,7 @@ class RealGo(support.CoverageTest):
                 "internal/eightnine/e_test.go": test_calling("eightnine", [f"F{i}" for i in range(8)]),
                 "internal/gen/real.go": funcs("gen", 1),
                 "internal/gen/gen.go": funcs("gen", 5, HEADER, prefix="G"),
-                "tools/allowlists/generated.json": GENERATED_LIST,  # a generated file is listed (BK-S6)
+                "tools/allowlists/generated.json": GENERATED_LIST,  # a generated file is listed
                 "internal/gen/g_test.go": test_calling("gen", ["F0"]),
             },
         )
@@ -96,7 +96,7 @@ class RealGo(support.CoverageTest):
         self.assertEqual(code, 1)
 
     def test_only_a_packages_own_tests_count(self):
-        # C32: b's test calls a.F1, but unit passes no -coverpkg, so a is measured by its own test alone.
+        # b's test calls a.F1, but unit passes no -coverpkg, so a is measured by its own test alone.
         module = self.module(
             "ex.com/c",
             {
@@ -113,9 +113,9 @@ class RealGo(support.CoverageTest):
         self.assertEqual((out[-1], code), ("GATE_COVERED 2", 1))
 
     def test_the_planted_proofs_packages_measure_as_designed(self):
-        # gate/proofs (design note §8): below 8 of 9 statements covered, notests without a test, control fully covered;
-        # racy (the race row's proof, 2026-11-05) 9 of 9: its race shows only under -race, never in coverage. leaky
-        # (the leak proof, S3.2b-2) fails the unit row by design, as test_leak_planted.py proves: it is left out here.
+        # gate/proofs: below 8 of 9 statements covered, notests without a test, control fully covered;
+        # racy (the race row's proof) 9 of 9: its race shows only under -race, never in coverage. leaky
+        # (the leak proof) fails the unit row by design, as test_leak_planted.py proves: it is left out here.
         module = os.path.join(self.root, "m")
         shutil.copytree(
             os.path.join(PROOFS, "internal"), os.path.join(module, "internal"), ignore=shutil.ignore_patterns("leaky")

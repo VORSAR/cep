@@ -30,7 +30,7 @@ def fixture(name: str) -> bytes:
 
 
 def tool_bin(name: str) -> str:
-    """The pinned tool's PATH directory, read from tools.json the way the design note lays out the cache."""
+    """The pinned tool's PATH directory, read from tools.json the way the tool cache is laid out."""
     with open(os.path.join(REPO, "tools.json"), encoding="utf-8") as f:
         tools = json.load(f)["tools"]
     tool = next(t for t in tools if t["name"] == name)
@@ -41,7 +41,7 @@ def tool_bin(name: str) -> str:
 
 
 def go_env(**extra: str) -> dict[str, str]:
-    """The environment a row gets (the runner's own rule, design note §4), the pinned go first; no outer gate row."""
+    """The environment a row gets (the runner's own rule), the pinned go first; no outer gate row."""
     base = {k: v for k, v in os.environ.items() if k not in HIDDEN and not k.startswith("GATE_")}
     base.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
     return {**runner_env.clean_env(base, [tool_bin("go")]), **extra}

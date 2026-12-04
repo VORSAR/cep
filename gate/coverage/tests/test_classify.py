@@ -1,4 +1,4 @@
-"""Classification from `go test -json` events plus the profile (plan check S6 as amended by design note §5).
+"""Classification from `go test -json` events plus the profile.
 
 Every expected line below was derived by hand from the S6 table, before the code existed.
 """
