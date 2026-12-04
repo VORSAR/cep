@@ -1,6 +1,5 @@
-"""The Python rename proof's law files (S1.1c-12 design note v4 §2.9 rule J, §3.8): gate/law.json, gate/registry.json
-and tools/importcheck/rules.json held to a rename map, and the path forms P that rename other files' path-shaped
-string values.
+"""The Python rename proof's law files (rule J): gate/law.json, gate/registry.json and tools/importcheck/rules.json
+held to a rename map, and the path forms P that rename other files' path-shaped string values.
 
 A port of the Go reference, tools/astequal/lawfiles.go (rule J) and others.go (the path forms, the token rule's
 pairs), giving the same verdicts and the same messages for every input; the messages carry no tool prefix (the
@@ -18,7 +17,7 @@ from gate.bench import rename_map, rename_pairing
 # The one file whose bare package directories and object keys take the path forms.
 IMPORT_RULES_FILE = "tools/importcheck/rules.json"
 
-# The files rule J examines (design note §2.9).
+# The files rule J examines.
 RULE_J_FILES = ("gate/law.json", "gate/registry.json", IMPORT_RULES_FILE)
 
 # A canonical array index in an RFC 6901 pointer, as Go's strconv.Itoa(strconv.Atoi(token)) == token accepts it.
@@ -40,7 +39,7 @@ class PathFormsAnchor:
 def apply_path_forms(
     file: str, value: str, rmap: rename_map.RenameMap, module: str, tracked_before: Collection[str]
 ) -> str:
-    """Design note §2.9's path forms P on one whole string value of file: the first files or packages entry whose
+    """The path forms P on one whole string value of file: the first files or packages entry whose
     form the value takes is substituted; anything else, prose holding a path included, is returned unchanged."""
     for move in rmap.files:
         moved = _apply_file_forms(value, move)
@@ -115,7 +114,7 @@ def _names_tracked_path(path: str, tracked_before: Collection[str]) -> bool:
 def compare_rule_j(
     path: str, before: bytes, after: bytes, rmap: rename_map.RenameMap, anchor: PathFormsAnchor
 ) -> tuple[list[str], list[str]]:
-    """Rule J of design note §2.9: after must equal before with the path forms applied to every string value (and to
+    """Rule J: after must equal before with the path forms applied to every string value (and to
     rules.json's object keys), then path's edits applied, each at its RFC 6901 pointer, found once in that string
     value (or on its line within it) and passing the token rule. Numbers, booleans, nulls, array order and object
     keys with their order must be equal. Returns (differ, refused): one line per differing value (exit 1), and the

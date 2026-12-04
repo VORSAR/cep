@@ -1,4 +1,4 @@
-"""The time-and-allocation verdict between two prebuilt test binaries (S1.1c-6 design note §2.4, §3.1).
+"""The time-and-allocation verdict between two prebuilt test binaries.
 
     python3.15 -I -B gate/bench/compare.py --before <test binary> --after <test binary> --bench <regex> \\
         [--dir <package dir>] [--pairs 10] [--benchtime 1s] [--alloc-iters 20000] \\
@@ -9,8 +9,8 @@ Time: `pairs` ABBA pairs (before then after when the pair's index is even, after
 -test.benchtime=<alloc-iters>x -test.benchmem (alloc-iters is a plain count; the x is added here); allocs/op compared
 exactly, and a side whose own two runs disagree on it is unjudgeable; B/op compared exactly when each side's two runs
 agree, else each side's range is printed and B/op is left out of that benchmark's verdict (scheduling-dependent
-batching moves bytes, never counts; owner, 2026-11-17, S1.1c-6 lane R decision 2). The statistic is the exact two-sided
-Mann-Whitney p conditional on the observed ties. A benchmark costs if its allocations differ, or if p < 0.05 and
+batching moves bytes, never counts). The statistic is the exact two-sided Mann-Whitney p conditional on the observed
+ties. A benchmark costs if its allocations differ, or if p < 0.05 and
 median(after) > 1.02 x median(before). Exit 0 no cost, 1 costs, 2 an error; the last line says which.
 """
 
@@ -149,7 +149,7 @@ def _time_pass(args: argparse.Namespace) -> tuple[list[str], dict[str, dict[str,
 @dataclasses.dataclass(frozen=True)
 class Allocs:
     """One side's allocation pass for one benchmark: allocs/op, which both runs must agree on, and B/op's range over
-    the runs (lo == hi when they agree; otherwise the bytes are left out of the verdict, owner 2026-11-17)."""
+    the runs (lo == hi when they agree; otherwise the bytes are left out of the verdict)."""
 
     count: int
     bytes_lo: int

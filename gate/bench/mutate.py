@@ -1,5 +1,4 @@
-"""One mutation, its one designated test, and a tracked file never written (S1.1c-6 design note §2.3, §3.3; S1.1c-7
-design note W0, Part A as revised).
+"""One mutation, its one designated test, and a tracked file never written.
 
     python3.15 -I -B gate/bench/mutate.py (--file <path> --find <text> --replace <text> | --patch <diff file>) \\
         (--test <TopLevelTestName> [--subtest <path>] [--pkg <dir>] [--race] [--cpu <list>] | --py <unittest id>) \\
@@ -16,7 +15,7 @@ HEAD.
 
 Every run, Go and --py alike, in every mode (single, --batch, --repeat N --load, --race, --cpu, --expect), is in the
 run's one detached worktree per revision, outside the repo, reset between entries: the plant is committed there,
-hooks off, under a throwaway identity (owner, 2026-11-21: one way of running). So an uncommitted or untracked file
+hooks off, under a throwaway identity: one way of running for every mode. So an uncommitted or untracked file
 never reaches a run, `head:` names the tree tested, a test reading a data file at run time reads the plant, and a
 test calling git sees a clean tree. A worktree is removed when the run ends, a stop included; one of this run's
 worktrees still listed or on disk after that is exit 2.
@@ -67,7 +66,7 @@ on its fail action (a parent's fail alone is invalid), green on exit 0, its pass
 otherwise, as when the probe's run events of the designated path number other than one. Python outcomes: timeout
 (the wall clock), red (exit 1, the shim's only problem `failed: 1 failures, 0 errors`, and unittest's last `Ran N
 tests in` line saying 1), green (exit 0 and `passed 1 tests`), invalid (anything else: an import error, a skip,
-zero tests, a failure beside a leak). Only red counts (owner, 2026-11-16, G1 decision 4). Single mode exits 0 on
+zero tests, a failure beside a leak). Only red counts. Single mode exits 0 on
 red, 1 otherwise; batch mode 0 when every entry is red; --repeat N --load runs N times under CPU hogs and exits 0
 when k >= 1 of N. Exit 2 on a refusal or an internal error; the last line says which.
 
@@ -517,7 +516,7 @@ def changes_from(spec: Mapping[str, object], read: Callable[[str, str], str]) ->
     empty find, find == replace, hunk merging across ---/+++ pairs, and the equal and cancelling hunks live here.
     `read(path, label)` returns the file's text, or raises Stale (gone, untracked, not a regular file) or Refused;
     `label` names the file in a refusal, as base_text's does: "" for a patch path, "--file X" for a find. The reader
-    takes the label, unlike the design note's Callable[[str], str], so the "is not a regular file" refusal stays
+    takes the label as well as the path, so the "is not a regular file" refusal stays
     byte-identical for both forms."""
     if "patch" in spec:
         hunks: dict[str, list[tuple[str, str]]] = {}
@@ -818,7 +817,7 @@ class Worktrees:
 
     def close(self) -> None:
         """Remove each worktree; then this run's own paths must be gone from `git worktree list` and its temporary
-        directories from disk. Other worktrees (sibling lanes') are never compared."""
+        directories from disk. Worktrees this run did not add (another run's, a developer's) are never compared."""
         for tmp, path in self._trees.values():
             if _git("worktree", "remove", "--force", path).exit != 0:
                 shutil.rmtree(path, ignore_errors=True)

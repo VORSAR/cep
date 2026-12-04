@@ -4,8 +4,7 @@ values run by run, and the line map that pairs each before line with its after l
 
 The token rule gives the same verdict and the same reason as the Go reference, tools/astequal/tokenrule.go, for every
 input: the same three directive grammars (Go fmt, Python %, str.format), the same identifier slots, spacing compared
-exactly inside a format directive (the owner's decision of 2026-11-30, 2) and, between runs elsewhere, free to change
-in amount but not in presence (DA-9 as F-TOK rule 2 of the W1 fix round tightens it).
+exactly inside a format directive and, between runs elsewhere, free to change in amount but not in presence.
 """
 
 import dataclasses
@@ -13,15 +12,15 @@ from collections.abc import Callable
 
 from gate.bench import rename_map
 
-# The format-directive grammars of design note §2.8 (NR-2).
+# The format-directive grammars: Go fmt's flags, Python %'s flags, lengths and conversions.
 GO_FMT_FLAGS = "+-# 0"
 PYTHON_PERCENT_FLAGS = "#0- +"
 PYTHON_PERCENT_LENGTHS = "hlL"
 PYTHON_PERCENT_CONVERSIONS = "diouxXeEfFgGcrsa"
-SPACING_CHARACTERS = " \t\r\n"  # what DA-9 collapses to one space between runs, outside format directives
+SPACING_CHARACTERS = " \t\r\n"  # what the token rule collapses to one space between runs, outside format directives
 
 
-# The token rule (design note §2.8).
+# The token rule.
 
 
 @dataclasses.dataclass(frozen=True)
@@ -50,13 +49,13 @@ class _MarkedText:
 
 
 def token_rule(before: str, after: str, pairs: dict[str, list[str]]) -> tuple[str, bool]:
-    """The token rule of design note §2.8 (DA-3, NR-2, DA-9) on two decoded string values: after must be before with
+    """The token rule on two decoded string values: after must be before with
     identifier runs renamed by pairs (old run → its new runs) and nothing else changed but the amount of spacing
     (spaces, tabs, CR, LF) between runs and outside format directives: the texts between runs, and before the first
     and after the last, must be equal once each maximal run of spacing is one space, so spacing may grow, shrink or
-    change kind but never appear or vanish (F-TOK rule 2). Inside a format directive, as marked in either string,
+    change kind but never appear or vanish. Inside a format directive, as marked in either string,
     spacing must be equal character for character. At least one run must be renamed: an edit whose runs are all equal
-    renames nothing and is refused (F-TOK rule 1, break-it P-E4), checked right after the runs' number and before the
+    renames nothing and is refused, checked right after the runs' number and before the
     texts between them. A differing run is refused after a backslash or anywhere inside a format directive, except
     wholly inside an identifier slot. Returns ("", True) for a rename, else (the reason, False)."""
     before_runs, before_texts = split_identifier_runs(before)
@@ -151,7 +150,7 @@ def _is_identifier_start(c: str) -> bool:
 
 
 def _collapse_spacing(s: str) -> str:
-    """s with each maximal run of spaces, tabs and line breaks replaced by one space (DA-9, F-TOK rule 2)."""
+    """s with each maximal run of spaces, tabs and line breaks replaced by one space."""
     collapsed: list[str] = []
     for c in s:
         if c not in SPACING_CHARACTERS:
@@ -350,7 +349,7 @@ def dotted_module(path: str) -> str:
 
 
 def rename_pairs(rmap: rename_map.RenameMap) -> dict[str, list[str]]:
-    """The token rule's old → new pairs (design note §2.8, others.go's renamePairs): each go and py entry's last
+    """The token rule's old → new pairs (others.go's renamePairs): each go and py entry's last
     element and its to, each .py files move's differing dotted module parts, each .go → .go files move's differing
     path elements without the extension (tokenrule.go addFileMoveElements), each .go → .go or .py → .py move's stem
     tails (_add_stem_fragment_pairs), and each packages pair's differing path elements. One old spelling may have

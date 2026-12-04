@@ -1,5 +1,5 @@
-"""The Python rename proof's other changed files (S1.1c-12 design note v4 §2.9, §3.8): every path git diff names that
-the canonical compare does not read is judged by exactly one row of §2.9's table, with the Go proof's texts
+"""The Python rename proof's other changed files: every path git diff names that the canonical compare does not read
+is judged by exactly one row of the changed-file table (changed_file_rule), with the Go proof's texts
 (tools/astequal/others.go). A Python map changes no Go-owned file (one language per map); gate/nets.json goes to rule
 N (rename_nets), the law files to rule J (rename_lawfiles); a .md file is read by the reviewers, unless the code reads
 it; anything else is rule T.
@@ -45,7 +45,7 @@ JSON_KEY_END = re.compile(r"[ \t\r\n]*:")
 JSON_ESCAPE = re.compile(r"(?P<units>(?:\\u[0-9a-fA-F]{4})+)|\\.")
 JSON_SIMPLE_ESCAPES = dict(zip('bfnrt"\\/', '\b\f\n\r\t"\\/', strict=True))
 
-# The kinds of §2.9's table a Python map meets.
+# The kinds of the changed-file table a Python map meets.
 THE_MAP = "the map"
 COMPARED = "compared"
 PYTHON_OWNED = "python-owned"
@@ -112,8 +112,8 @@ def judge_other_files(
 def changed_file_rules(
     changed: list[str], map_path: str, before: dict[str, str], after: dict[str, str]
 ) -> dict[str, str]:
-    """changed_file_rule for each changed path, with §2.9's .md row narrowed (fix round F-OTHERS): a .md file whose
-    repo path the before side's code reads is data, judged by rule T, not read by the reviewers."""
+    """changed_file_rule for each changed path, with the table's .md row narrowed: a .md file whose repo path the
+    before side's code reads is data, judged by rule T, not read by the reviewers."""
     kinds = {path: changed_file_rule(path, map_path) for path in changed}
     markdown = [path for path, kind in kinds.items() if kind == READ_BY_REVIEWERS]
     if not markdown:
@@ -159,7 +159,7 @@ def _code_strings(path: str, text: str, markdown: list[str]) -> Iterator[str]:
 def _python_texts(text: str) -> Iterator[str]:
     """Each string token of a Python module outside its docstrings, as it stands and decoded; a file Python cannot parse
     or tokenize, or that holds a byte order mark or a carriage return alone, is searched whole, its escapes decoded too
-    (fail closed, FIX-ROUND D-MD): the code may read what it names."""
+    (fail closed): the code may read what it names."""
     try:
         tokens = None if UNREADABLE_PYTHON.search(text) else [*_python_strings(text)]
     except SyntaxError, ValueError, tokenize.TokenError, RecursionError, MemoryError:
@@ -173,7 +173,7 @@ def _python_texts(text: str) -> Iterator[str]:
 
 def _python_strings(text: str) -> Iterator[str]:
     """The source text of each string token of a Python module outside its docstrings, an f-string or t-string whole,
-    its fields' code included (FIX-ROUND D-MD, as the Go proof's readPythonStrings)."""
+    its fields' code included (as the Go proof's readPythonStrings)."""
     starts = [0, *(i + 1 for i, character in enumerate(text) if character == "\n")]
     docstrings = _docstring_spans(text)
     openings: list[int] = []
@@ -263,7 +263,7 @@ def _decoded_go_escape(found: re.Match[bytes]) -> bytes:
 
 def _json_texts(text: str) -> Iterator[str]:
     """Each string token of a JSON text that is no key, as it stands and decoded, an unclosed one to its line's end,
-    and the text between the tokens, which holds no path in a JSON text that is one value (FIX-ROUND D-MD)."""
+    and the text between the tokens, which holds no path in a JSON text that is one value."""
     last = 0
     for found in JSON_TOKEN.finditer(text):
         yield text[last : found.start()]
@@ -287,9 +287,9 @@ def _bare_texts(path: str, text: str) -> Iterator[str]:
 
 
 def changed_file_rule(path: str, map_path: str) -> str:
-    """The one row of §2.9's table that examines path under a Python map: a .py file is the canonical compare's; a
-    golden or testdata file of the gate is Python-owned before any file kind; a Go-owned golden or testdata file,
-    api/exports.golden and a .go file belong to a Go map."""
+    """The one row of the changed-file table that examines path under a Python map: a .py file is the canonical
+    compare's; a golden or testdata file of the gate is Python-owned before any file kind; a Go-owned golden or testdata
+    file, api/exports.golden and a .go file belong to a Go map."""
     golden_or_testdata = path.endswith(".golden") or "testdata" in path.split("/")
     if path == map_path:
         return THE_MAP
@@ -335,7 +335,7 @@ def unpaired_paths(
 
 
 def compare_rule_t(path: str, before: str, after: str, rmap: rename_map.RenameMap) -> tuple[list[str], list[str]]:
-    """Rule T (§2.9, §2.8 "Other-language files"): after must be before with path's literals entries applied, each
+    """Rule T: after must be before with path's literals entries applied, each
     located by its line or found once, each passing the token rule on the text between its quotes. Returns (the
     first differing after-side line, the exit-2 lines), as others.go's compareRuleT."""
     pairs = rename_pairing.rename_pairs(rmap)

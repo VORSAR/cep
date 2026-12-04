@@ -1,10 +1,10 @@
-"""The rename ledger: the sidecar, the table and the maps agree (S1.1c-12 design note v4 §5).
+"""The rename ledger: the sidecar, the table and the maps agree.
 
     python3.15 -I -B <proof-worktree>/gate/bench/renameledger.py <base> <head> --through <W1|W2|W3> \
         --astequal <proof-bin>
 
-run with the repository under test as the working directory (DA-10); <proof-bin> is the Go proof's binary built at
-the proof worktree (§3.1: the proof tools run from PR 1's tip).
+run with the repository under test as the working directory; <proof-bin> is the Go proof's binary built at the proof
+worktree, the tree the proof tools run from.
 
 Checks 1 (ids), 2 (the sidecar against the table), 3 (the maps against the sidecar), 5 (the import paths), 4 (the
 projected golden), 6 (every commit) and 7 (scan paths), and the sidecar's `checked` rule (documents only). The sidecar
@@ -38,7 +38,7 @@ SIDECAR = "docs/sprints/s1-1c-12-renames.json"
 TABLE = "docs/sprints/s1-1c-12-renames.md"
 MAPS = "docs/sprints/s1-1c-12-renames/"
 PREFIX = "renameledger: "
-# A map's name under MAPS (design note §1.1).
+# A map's name under MAPS.
 MAP_NAME = re.compile(r"(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json")
 WAVES = ("W1", "W2", "W3")
 MARKER = frozenset({"gate/current-sprint", "gate/sprints.json"})
@@ -88,7 +88,7 @@ ROW_KEYS = (
     "checked",
 )
 # Check 3 compares these map lists with the sidecar: the objects and paths renamed, and every entry that edits bytes
-# (a literal or law-file edit, a regenerated file), so none gets past the reviewed table (break-it G-E1, G-E2).
+# (a literal or law-file edit, a regenerated file), so none gets past the reviewed table.
 MAP_ENTRY_KINDS = ("go", "py", "files", "packages", "edits", "literals", "text")
 LIST_KEYS = ("parts", "entries", "files", "packages", "scan", "edits", "literals", "kept", "text", "checked")
 COLUMNS = ("Id", "Status", "Disposition", "Old → new", "Rule", "Reach (lanes)", "Wave/lane", "Couplings")
@@ -533,7 +533,7 @@ def _listed_import_paths(trees: mutate.Worktrees, rev: str) -> list[str]:
 
 
 def import_paths(base: str, head: str) -> tuple[list[str], list[str]]:
-    """`go list ./...` at base and at head; the worktrees are made from the working directory's repository (DA-10) and
+    """`go list ./...` at base and at head; the worktrees are made from the working directory's repository and
     removed before this returns. A worktree left behind is Unreadable too."""
     try:
         with mutate.Worktrees() as trees:
@@ -678,7 +678,7 @@ def ledger_findings(repo: str, base: str, head: str, through: str, astequal: str
 
 
 def main(argv: Sequence[str]) -> int:
-    """The repository under test is the working directory (DA-10), never this script's own tree: worktrees share one
+    """The repository under test is the working directory, never this script's own tree: worktrees share one
     object store, so a hash resolves either way, but HEAD names the working directory's tree."""
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     term.install()

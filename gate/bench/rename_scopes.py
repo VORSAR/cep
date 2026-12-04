@@ -1,6 +1,5 @@
-"""The Python rename proof's index and name resolution (S1.1c-12 design note v4 §3.3): every tracked module's
-tree and symbol table, each py[] entry resolved to its binding, each binding's symbolic key and the references
-that name it."""
+"""The Python rename proof's index and name resolution: every tracked module's tree and symbol table, each py[] entry
+resolved to its binding, each binding's symbolic key and the references that name it."""
 
 import ast
 import builtins
@@ -16,8 +15,8 @@ import types
 
 from gate.bench import rename_map
 
-# The Python proof's index (design note §3.3): every tracked module's tree and symbol table, each py[] entry resolved
-# to its binding, and each binding's symbolic key.
+# The Python proof's index: every tracked module's tree and symbol table, each py[] entry resolved to its binding, and
+# each binding's symbolic key.
 
 # The symbol-table names of a function's child scopes that hold its locals: generator expressions and lambdas (list,
 # set and dict comprehensions are inlined into the function under Python 3.15, PEP 709).
@@ -236,7 +235,7 @@ def _resolve_local(module: PyModule, entry: rename_map.PyRename) -> tuple[Bindin
 def resolve_entries(
     index: dict[str, PyModule], rmap: rename_map.RenameMap
 ) -> tuple[list[tuple[int, Binding]], list[str]]:
-    """Every py[] entry resolved to its binding, by entry index, and the refusals (design note §3.3, §3.5)."""
+    """Every py[] entry resolved to its binding, by entry index, and the refusals."""
     resolved: list[tuple[int, Binding]] = []
     refused: list[str] = []
     for i, entry in enumerate(rmap.py):
@@ -279,8 +278,7 @@ def binding_key(index: dict[str, PyModule], binding: Binding, spellings: dict[Bi
     return f"{binding.module}:{'.'.join(path)}#{spelled}@{ordinal}"
 
 
-# Every name a module refers to, resolved to its binding (design note §3.3), and a module-qualified attribute resolved
-# through its import (§3.4 step 1).
+# Every name a module refers to, resolved to its binding, and a module-qualified attribute resolved through its import.
 
 
 @dataclasses.dataclass(frozen=True, order=True)
@@ -327,7 +325,7 @@ def _lookup(table: symtable.SymbolTable, name: str) -> symtable.Symbol | None:
 
 # Standard-library modules whose import runs code (prints, opens a browser or IDLE, runs the regression tests, reads
 # the working directory's turtle.cfg): a lookup never imports them, nor any __main__ module (unittest.__main__ runs
-# discovery and exits) (PR 1 review WA-1; RB3-P-1).
+# discovery and exits).
 STDLIB_RUNNING_ON_IMPORT = frozenset({"antigravity", "this", "idlelib", "turtledemo", "test", "turtle"})
 
 
@@ -341,7 +339,7 @@ def importable_stdlib(dotted: str) -> bool:
 def import_isolated(name: str) -> types.ModuleType:
     """importlib.import_module(name) run with the working directory an empty temporary directory and sys.stdout and
     sys.stderr captured, all restored in a finally, so a module that reads its working directory or prints at import
-    acts on neither the repo nor the proof's output (RB3-P-1: one not on STDLIB_RUNNING_ON_IMPORT too). A module
+    acts on neither the repo nor the proof's output (one not on STDLIB_RUNNING_ON_IMPORT too). A module
     already imported runs no code, so it is returned as it is."""
     found = sys.modules.get(name)
     if found is not None:
@@ -603,7 +601,7 @@ class _ReferenceWalk:
 
 
 def _name_references(index: dict[str, PyModule], module: str) -> tuple[dict[ast.expr, Reference], list[ast.Attribute]]:
-    """Every ast.Name of the module resolved (§3.3), and every ast.Attribute the walk saw, in walk order."""
+    """Every ast.Name of the module resolved, and every ast.Attribute the walk saw, in walk order."""
     walker = _ReferenceWalk(index, index[module])
     for statement in walker.module.tree.body:
         walker.walk(statement, (walker.top,))
@@ -615,7 +613,7 @@ def _name_references(index: dict[str, PyModule], module: str) -> tuple[dict[ast.
 
 # The expressions that open a scope of their own, or (a comprehension, inlined) bind names, where the walk would read
 # their names under the wrong rules: inside an annotation scope a body does not see the class namespace the scope sees,
-# and a lambda's parameters are no ast.Name (P-ANNOTATION).
+# and a lambda's parameters are no ast.Name.
 SCOPE_FORMS: dict[type[ast.expr], str] = {
     ast.Lambda: "a lambda",
     ast.GeneratorExp: "a generator expression",
@@ -627,10 +625,10 @@ type Comprehension = ast.ListComp | ast.SetComp | ast.DictComp
 
 
 def scope_form_refusals(index: dict[str, PyModule]) -> list[str]:
-    """P-ANNOTATION and P-CLASSCOMP: every place where a name is read under scope rules the walk does not follow -
-    a lambda, generator expression or comprehension in an annotation scope; in a class body's comprehension, a name
-    its class binds or a lambda or generator expression reading a name the comprehension binds. A py map over a tree
-    holding one is refused, naming the place."""
+    """Every place where a name is read under scope rules the walk does not follow - a lambda, generator expression
+    or comprehension in an annotation scope; in a class body's comprehension, a name its class binds or a lambda or
+    generator expression reading a name the comprehension binds. A py map over a tree holding one is refused, naming
+    the place."""
     refused: list[str] = []
     for name in sorted(index):
         module = index[name]
@@ -667,9 +665,9 @@ def _annotation_scope_parts(tree: ast.Module) -> list[ast.expr]:
 
 
 def _class_comprehension_refusals(module: PyModule) -> list[str]:
-    """P-CLASSCOMP: a list, set or dict comprehension in a class body is inlined (PEP 709), so the symbol table merges
-    its names into the class's; yet outside its first iterable it does not see the class's names, and the walk reads
-    them from the class. Refused where that reading differs from Python's."""
+    """A list, set or dict comprehension in a class body is inlined (PEP 709), so the symbol table merges its names
+    into the class's; yet outside its first iterable it does not see the class's names, and the walk reads them from
+    the class. Refused where that reading differs from Python's."""
     tables: dict[tuple[str, int], symtable.SymbolTable] = {}
     pending = [module.table]
     while pending:
@@ -700,7 +698,7 @@ def _class_comprehension_refusals(module: PyModule) -> list[str]:
 def _class_scope_comprehensions(node: ast.ClassDef) -> list[Comprehension]:
     """The comprehensions the class body evaluates in its own scope: not inside a def, lambda or generator expression
     (each a scope of its own; their defaults and a generator's first iterable are the class's), a nested class's body,
-    or an annotation scope (P-ANNOTATION's)."""
+    or an annotation scope."""
     found: list[Comprehension] = []
     pending: list[ast.AST] = list(node.body)
     while pending:
@@ -786,7 +784,7 @@ def class_node(tree: ast.Module, path: tuple[str, ...]) -> ast.ClassDef | None:
 
 
 class Hierarchy:
-    """Every repo class's repo bases and method resolution order, each module's names resolved once (§3.4 step 2). A
+    """Every repo class's repo bases and method resolution order, each module's names resolved once. A
     class is named by its Binding (the scope that binds it and its name)."""
 
     def __init__(self, index: dict[str, PyModule]) -> None:
@@ -922,7 +920,7 @@ def references(
 ) -> dict[ast.expr, Reference]:
     """Every ast.Name of the module (load, store and delete) mapped to what it denotes: a Binding (a module-level name,
     a class member, a nested def or class, or a parameter or local of a function with its holder), a RepoModule (a
-    name an import binds to a tracked module) or an Unresolved name. Every ast.Attribute X.attr (§3.4): X a repo
+    name an import binds to a tracked module) or an Unresolved name. Every ast.Attribute X.attr: X a repo
     module M → M:attr when M binds attr at module level, RepoModule(M.attr) when that is a repo module (or a package
     prefix of one), absent otherwise; X a repo class C, or self/cls (the first parameter of a method of C) → the
     member of the first class in C's MRO that defines attr; X a name bound outside the repo (a builtin, an external
@@ -964,7 +962,7 @@ def references(
     return found
 
 
-# A rename reached through a module that imports the object again (D-REIMPORT): `from a import old` in b makes b.old a
+# A rename reached through a module that imports the object again: `from a import old` in b makes b.old a
 # name of b's own, which a correct rename spells b.new. Its spelling follows the object's only where b's module scope
 # binds the name by that import alone and the new spelling is free there; anything else keeps its own name.
 

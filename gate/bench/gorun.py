@@ -1,11 +1,11 @@
-"""Run a go command in a session of its own, and parse `go test -bench` lines (S1.1c-6 design note §3).
+"""Run a go command in a session of its own, and parse `go test -bench` lines.
 
 The child starts in a new session under term.critical(), so a first TERM never lands between its start and our
 hold on it. Its output goes to files, never pipes; stdin is /dev/null. On the wall-clock limit the whole group gets
 TERM, a grace, then KILL, and is reaped; a group left behind by a leader that exited is killed too. A TERM or an
 interrupt of the caller kills the child's group before the stop goes on. The group's KILL is sent from a `finally`
 with SIGINT and SIGTERM held, so neither a stop after the leader exits nor a second interrupt in the grace leaves
-the group running; a stop held meanwhile is raised once the KILL is sent (owner, 2026-11-19, BK-L1, BK-L2).
+the group running; a stop held meanwhile is raised once the KILL is sent.
 Its wait for the child is term.wait_for_exit's slices, so a stop handled just before it began is acted on within one.
 """
 

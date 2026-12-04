@@ -1,12 +1,12 @@
-"""The Python rename proof's edit scope (S1.1c-12 fix round F-SCOPE, the Go proof's editscope.go): a literals or
-edits entry may rename a run only where the leftover scan would flag the unedited old spelling, so the edits and the
-scan judge the same set of places. Each renamed run old → new (a run position whose before and after runs differ)
-must be covered by a needle of an object renamed old → new: a qualified needle occurring in the entry's from over the
-run, a distinctive bare needle, or a bare needle the scan applies at the run's place in the before file
-(rename_scan.needle_applies with the object's fixed set; in a .py file, rename_strings.spelled_offsets with the
-object's spelling scope). A moved file's needles cover any run inside them (its pattern and fragment needles in a .py
-file inside a string part the string scan searches, _string_part_segments). scan_refusals, the leftover scan's
-refusals with the edit scope's after them, sits here, above rename_scan."""
+"""The Python rename proof's edit scope (the Go proof's editscope.go): a literals or edits entry may rename a run only
+where the leftover scan would flag the unedited old spelling, so the edits and the scan judge the same set of places.
+Each renamed run old → new (a run position whose before and after runs differ) must be covered by a needle of an object
+renamed old → new: a qualified needle occurring in the entry's from over the run, a distinctive bare needle, or a bare
+needle the scan applies at the run's place in the before file (rename_scan.needle_applies with the object's fixed set;
+in a .py file, rename_strings.spelled_offsets with the object's spelling scope). A moved file's needles cover any run
+inside them (its pattern and fragment needles in a .py file inside a string part the string scan searches,
+_string_part_segments). scan_refusals, the leftover scan's refusals with the edit scope's after them, sits here, above
+rename_scan."""
 
 from collections.abc import Callable
 

@@ -1,5 +1,5 @@
-"""The Python rename proof (S1.1c-12 design note v4 §3): compare, the canonical forms, the scope rules and the
-command line. The rename map and its loader are gate/bench/rename_map.py (§1.3)."""
+"""The Python rename proof: compare, the canonical forms, the scope rules and the command line. The rename map and its
+loader are gate/bench/rename_map.py."""
 
 import ast
 import builtins
@@ -16,7 +16,7 @@ from collections.abc import Sequence
 
 if __name__ == "__main__":
     # -I keeps the script's directory and the working directory off sys.path: this tree's root goes first by hand, so
-    # gate.bench resolves to the pinned proof tree, never to the repo under test (DA-10).
+    # gate.bench resolves to the pinned proof tree, never to the repo under test.
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
@@ -34,13 +34,13 @@ from gate.bench import (
 )
 from gate.runner import suppressions
 
-# The pure core (design note §3.1): the refusals in order, then every compared module's canonical form (§3.2, §3.7).
+# The pure core: the refusals in order, then every compared module's canonical form.
 
 GO_MAP_REFUSAL = "the map renames Go objects; run astequal -renames"
 NOTHING_COMPARED_REFUSAL = "the map renames Python objects but no .py file differs; nothing was compared"
 STRING_RULE_MISSING_REFUSAL = "py: the string rule is not built yet; the proof cannot judge strings"
 
-# §2.4a's scope relations, as a refusal prints them (the Go proof's texts).
+# The scope relations of the new-name refusals by scope, as a refusal prints them (the Go proof's texts).
 SAME_SCOPE = "in the same scope as"
 INSIDE_SCOPE = "in a scope inside"
 ENCLOSING_SCOPE = "in a scope enclosing"
@@ -55,7 +55,7 @@ class Verdict:
     modules: int
     statements: int
     renamed: int
-    read: tuple[str, ...] = ()  # "read by the reviewers: <path>": each changed .md file (§2.9)
+    read: tuple[str, ...] = ()  # "read by the reviewers: <path>": each changed .md file
 
 
 def compare(
@@ -66,9 +66,9 @@ def compare(
     *,
     leftover_scan: bool = True,
 ) -> Verdict:
-    """The Python proof's verdict on one rename commit (§3.1): before/after map a repo-relative path to its text,
+    """The Python proof's verdict on one rename commit: before/after map a repo-relative path to its text,
     changed is every path that differs. Refused (every refusal, nothing compared) or the differences, module by module
-    in canonical form; else, when nothing differs, the leftover scan (§2.10) over the after side's non-.py texts: its
+    in canonical form; else, when nothing differs, the leftover scan over the after side's non-.py texts: its
     refusals, or its printed lines (checked) and the counts. Rule N's mutant compare (tie 2) passes leftover_scan
     False: its sides are Python files only, so the scan would find no file and refuse every kept entry."""
     if rmap.go:
@@ -132,7 +132,7 @@ def compare(
 def compare_mutant_sides(
     before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap, changed: frozenset[str]
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Tie 2's compare of a net's two mutant sides (rename_nets.python_mutants, DQ-10): compare with the leftover
+    """Tie 2's compare of a net's two mutant sides (rename_nets.python_mutants): compare with the leftover
     scan left to the commit's own compare (the mutant sides hold Python files only); (the refusals, the differences).
     """
     verdict = compare(before, after, rmap, changed, leftover_scan=False)
@@ -147,8 +147,8 @@ def _leftover_scan(
     changed: frozenset[str],
     resolved: list[tuple[int, rename_scopes.Binding]],
 ) -> tuple[list[str], list[str]]:
-    """The leftover scan (§2.10) over every after-side text but the commit's own map, which spells every old name by
-    construction (§2.9's table: "the map itself"); an unchanged path's before text is its after text."""
+    """The leftover scan over every after-side text but the commit's own map, which spells every old name by
+    construction (rename_others.changed_file_rule's THE_MAP row); an unchanged path's before text is its after text."""
     prefix, map_name = rename_others.MAP_DIR, rename_others.MAP_NAME
     scanned = {
         path: text
@@ -161,7 +161,7 @@ def _leftover_scan(
 
 def _literals_applied(before: dict[str, str], rmap: rename_map.RenameMap) -> tuple[dict[str, str], dict[str, int]]:
     """Each before-side .py file a literals entry edits, with every such entry applied at the span rename_strings
-    locates (fix round P-F1): a copy for the canonical compare only; the scan and kept mapping read the real before
+    locates: a copy for the canonical compare only; the scan and kept mapping read the real before
     text. An entry not located (rename_strings refuses it) is left out; of two overlapping entries, the later one in
     the file is applied and the other left out. Also each edited path's first applied entry's index."""
     spans: dict[str, list[tuple[int, int, str]]] = {}
@@ -187,8 +187,8 @@ def _literals_applied(before: dict[str, str], rmap: rename_map.RenameMap) -> tup
 def _unparsable_literal_refusals(
     rmap: rename_map.RenameMap, edited: dict[str, str], first_entry: dict[str, int]
 ) -> list[str]:
-    """A refusal for each before-side module a literals entry leaves unparsable (FP-CORE1 open item 1), naming the
-    file's first applied entry."""
+    """A refusal for each before-side module a literals entry leaves unparsable, naming the file's first applied
+    entry."""
     refusals: list[str] = []
     for path in sorted(edited):
         try:
@@ -204,7 +204,7 @@ def _unparsable_literal_refusals(
 
 
 def _module_moves(rmap: rename_map.RenameMap) -> dict[str, str]:
-    """Every files[] entry of a .py module: its before module → its after module (K4p, §3.7)."""
+    """Every files[] entry of a .py module: its before module → its after module."""
     return {
         rename_scopes.module_of_path(f.from_): rename_scopes.module_of_path(f.to)
         for f in rmap.files
@@ -235,7 +235,7 @@ def _modules_spelling_members(
     index: dict[str, rename_scopes.PyModule], resolved: list[tuple[int, rename_scopes.Binding]]
 ) -> set[str]:
     """The modules that spell a renamed class member's old name as an attribute, a call keyword or a class pattern's
-    keyword (fix round P-E9): an instance reaches a module that imports nothing from the member's module."""
+    keyword: an instance reaches a module that imports nothing from the member's module."""
     hierarchy = rename_scopes.Hierarchy(index)
     spellings = {binding.name for _, binding in resolved if _is_class_member(hierarchy, binding)}
     if not spellings:
@@ -260,8 +260,8 @@ def _compared_modules(
     resolved: list[tuple[int, rename_scopes.Binding]],
 ) -> list[tuple[str, str]]:
     """(before module, after module) of every changed .py module, every module that imports, directly or not, a module
-    declaring a renamed object (§3.2), and every module that spells a renamed member's old name (P-E9); a files[] entry
-    pairs its before module with its after module (§3.7); a module on one side only is paired with "". Sorted."""
+    declaring a renamed object, and every module that spells a renamed member's old name; a files[] entry pairs its
+    before module with its after module; a module on one side only is paired with "". Sorted."""
     moves = _module_moves(rmap)
     declaring = {binding.module for _, binding in resolved} | (moves.keys() & before_index.keys())
     importers: dict[str, set[str]] = {}
@@ -309,7 +309,7 @@ def _canonical_forms(
     moves: dict[str, str],
 ) -> dict[str, list[tuple[str, str]]]:
     """Each module's top-level statements as (label, ast.dump) with docstrings removed (kept in a module whose code
-    reads them, fix round P-E2) and every binding and reference rewritten to its symbolic key under spellings (§3.2).
+    reads them) and every binding and reference rewritten to its symbolic key under spellings.
     Every module's rewrites are computed before any tree is changed, since resolving one module's references reads
     other modules' trees."""
     hierarchy = rename_scopes.Hierarchy(index)
@@ -348,7 +348,7 @@ DOCSTRING_READERS = frozenset({"__doc__", "getdoc", "shortDescription"})
 
 def _reads_docstrings(tree: ast.Module) -> bool:
     """Whether the module's code names __doc__, getdoc (inspect.getdoc) or shortDescription (unittest's verbose
-    output), as a name or an attribute: its docstrings are then values the program reads (break-it P-E2)."""
+    output), as a name or an attribute: its docstrings are then values the program reads."""
     return any(
         (isinstance(node, ast.Name) and node.id in DOCSTRING_READERS)
         or (isinstance(node, ast.Attribute) and node.attr in DOCSTRING_READERS)
@@ -356,7 +356,7 @@ def _reads_docstrings(tree: ast.Module) -> bool:
     )
 
 
-# The words that make a comment a directive Python or a tool reads (break-it P-E1): FIX-ROUND.md's list plus the
+# The words that make a comment a directive Python or a tool reads: the Python tools' markers below, plus the
 # suppression grammar's git grep patterns (gate/runner/suppressions.py PREFILTER) but Go's "line ", which in a Python
 # comment is prose.
 DIRECTIVE_WORDS = ("noqa", "type:", "pragma", "fmt:", "isort:", "ruff:", "mypy:", "pyright:")
@@ -382,7 +382,7 @@ def _directive_comments(text: str) -> list[str]:
 
 
 def _directive_comment_difference(before: str, after: str, rmap: rename_map.RenameMap) -> str:
-    """The first directive comment the rename changed beyond renaming (break-it P-E1): "" when both sides hold the
+    """The first directive comment the rename changed beyond renaming: "" when both sides hold the
     same number and each pair is equal or passes the token rule with the text outside the runs equal byte for byte."""
     pairs = rename_pairing.rename_pairs(rmap)
     old, new = _directive_comments(before), _directive_comments(after)
@@ -412,8 +412,8 @@ def _remove_docstrings(tree: ast.Module) -> None:
 
 class _Rewrites:
     """One module's rewrites to symbolic keys: (node, field, key) for every name, resolved or unresolved attribute,
-    def and class name, parameter, import, global and except name, and every keyword the map renames (§3.3-§3.5), a
-    class pattern's too."""
+    def and class name, parameter, import, global and except name, and every keyword the map renames, a class
+    pattern's too."""
 
     def __init__(
         self,
@@ -463,8 +463,7 @@ class _Rewrites:
 
     def pattern_keyword(self, cls: rename_scopes.Reference | None, name: str) -> str:
         """A class pattern's keyword, which reads the attribute name: the member of the repo class cls resolves to; of
-        any other class (an untyped one, a base that lacks it, object) an unresolved ?.name, renamed with the member
-        (P-E9)."""
+        any other class (an untyped one, a base that lacks it, object) an unresolved ?.name, renamed with the member."""
         member = (
             self.hierarchy.lookup(cls, name)
             if isinstance(cls, rename_scopes.Binding) and self.hierarchy.is_class(cls)
@@ -498,7 +497,7 @@ class _Rewrites:
                     self.walk(child, inner, "class" if isinstance(node, ast.ClassDef) else "function")
                 return
             case ast.Lambda():
-                return  # a lambda's parameters keep their spelling (never renamed: §3.5)
+                return  # a lambda's parameters keep their spelling (a lambda parameter is never renamed)
             case ast.Import():
                 for alias in node.names:
                     self.found.append((alias, "name", self.dotted(alias.name)))
@@ -534,7 +533,7 @@ class _Rewrites:
                 self.found.append((alias, "name", to))
 
     def reimported(self, callee: rename_scopes.Reference | None) -> tuple[rename_scopes.Reference | None, bool]:
-        """The object a module's own from-import binds the name to, through any number of modules (D-REIMPORT), and
+        """The object a module's own from-import binds the name to, through any number of modules, and
         whether each module binds the name by that import alone: a keyword of an uncertain callee differs either way."""
         seen: set[rename_scopes.Binding] = set()
         is_certain = True
@@ -557,7 +556,7 @@ class _Rewrites:
     def keywords(self, call: ast.Call, refs: dict[ast.expr, rename_scopes.Reference], is_replace: bool) -> None:
         """A keyword the map renames: a parameter of the function the callee resolves to; a field (or an __init__
         parameter) of the class it resolves to; a renamed member's old spelling in a call is_replace marks, one to
-        dataclasses.replace through the module's imports or to an attribute ._replace (fix round P-E8): any other
+        dataclasses.replace through the module's imports or to an attribute ._replace: any other
         callee spelled replace keeps its keywords."""
         callee, is_certain = self.reimported(refs.get(call.func))
         for argument in call.keywords:
@@ -582,8 +581,8 @@ class _Rewrites:
                 self.found.append((argument, "arg", to if is_certain else f"{argument.arg} or {to}"))
 
 
-# §2.4a's new-name refusal by scope, rules 1-4, for Python (symtable scopes, Python's own rules): over the before side
-# with the whole map applied, so a swap or a chain is judged on its result. Members follow §3.4 (rename_members).
+# The new-name refusal by scope, rules 1-4, for Python (symtable scopes, Python's own rules): over the before side
+# with the whole map applied, so a swap or a chain is judged on its result. Class members are rename_members'.
 
 
 def scope_refusals(
@@ -709,10 +708,10 @@ def _binding_line(tree: ast.Module, table: symtable.SymbolTable, name: str) -> i
     return min(lines) if lines else start
 
 
-# The command line (design note §3.1): `python3.15 -I -B <proof-worktree>/gate/bench/renamecheck.py <map.json>
+# The command line: `python3.15 -I -B <proof-worktree>/gate/bench/renamecheck.py <map.json>
 # <before-rev> [<after-rev>]` with the repo under test as the working directory. The after side is <after-rev>, or the
 # work tree when it is absent. The adapter is git: rev-parse, diff --name-only --no-renames -z, ls-tree or ls-files -z,
-# and show; no worktree (Python needs no build). Every line is printed with "renamecheck: " (§2.12): the refusals then
+# and show; no worktree (Python needs no build). Every line is printed with "renamecheck: ": the refusals then
 # "refused" (exit 2), the differences (exit 1), else the linked, checked and read lines and the counts (exit 0). A
 # revision that names no commit or a git failure prints on stderr with exit 2, as any other exception does.
 
@@ -753,7 +752,7 @@ def _changed_paths(repo: str, before: str, after: str) -> frozenset[str]:
 
 def _mode_refusals(repo: str, before: str, after: str) -> list[str]:
     """Every path on both sides whose git mode differs (an exec bit, a symlink), in path order: the texts alone do not
-    show it (D-MODE). An added or deleted path has one mode, 000000 on the other side."""
+    show it. An added or deleted path has one mode, 000000 on the other side."""
     fields = _git(repo, "diff", "--raw", "--no-renames", "-z", before, *([after] if after else [])).split("\0")
     modes = {path: meta.lstrip(":").split(" ")[:2] for meta, path in zip(fields[::2], fields[1::2], strict=False)}
     return [
@@ -797,8 +796,9 @@ def _side_texts(repo: str, rev: str, changed: frozenset[str], *, every_text: boo
 def _load_after_map(
     repo: str, map_path: str, before: str, after: str, changed: frozenset[str]
 ) -> tuple[rename_map.RenameMap | None, list[str]]:
-    """The map read from the after side and loaded; the refusals are its own error (§1.3) and "the map is not in the
-    commit" when the after side does not add it: absent there, present at before, or not among the changed paths."""
+    """The map read from the after side and loaded; the refusals are its own error (the loader's MapError) and "the map
+    is not in the commit" when the after side does not add it: absent there, present at before, or not among the changed
+    paths."""
     data: bytes | None = None
     if not after:
         full = os.path.join(repo, *map_path.split("/"))
@@ -837,7 +837,7 @@ def rename_verdict(repo: str, map_path: str, before: str, after: str) -> Verdict
 
 
 def verdict_lines(verdict: Verdict) -> tuple[int, list[str]]:
-    """The exit code and the lines of a verdict, each prefixed "renamecheck: " (§2.12)."""
+    """The exit code and the lines of a verdict, each prefixed "renamecheck: "."""
     if verdict.refused:
         code, lines = 2, [*verdict.refused, "refused"]
     elif verdict.differ:

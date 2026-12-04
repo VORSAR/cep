@@ -1,6 +1,5 @@
-"""The Python rename proof's strings (S1.1c-12 design note v4 §2.8, §3.6 "Strings"): the string constants that spell
-an old name, the literals entries the token rule (rename_pairing.py) judges, and the kept strings a non-literal lookup
-could reach."""
+"""The Python rename proof's strings: the string constants that spell an old name, the literals entries the token rule
+(rename_pairing.py) judges, and the kept strings a non-literal lookup could reach."""
 
 import ast
 import dataclasses
@@ -25,7 +24,7 @@ CLI_CHANGE = "a CLI change is not a rename"
 EVERY_LINE = (1, 1 << 62)  # a bare scope's line range covering a whole module
 
 
-# The string scan (design note §3.6 "Strings"), the literals entries (§2.8) and the kept strings (§2.8, NR-3).
+# The string scan, the literals entries and the kept strings.
 
 
 @dataclasses.dataclass(frozen=True)
@@ -51,7 +50,7 @@ class SpellingScope:
     to: str
     bare_lines: dict[str, tuple[int, int]]
     dotted: re.Pattern[str] | None
-    moved_from: str = ""  # a moved file's old path: its base name is searched as a path (E-1)
+    moved_from: str = ""  # a moved file's old path: its base name is searched as a path
 
 
 @dataclasses.dataclass(frozen=True)
@@ -70,7 +69,7 @@ def string_refusals(
     before_texts: dict[str, str],
     after_texts: dict[str, str],
 ) -> list[str]:
-    """The string refusals of design note §3.6 and §2.8, in order: each resolved py[] entry's old spelling left in an
+    """The string refusals, in order: each resolved py[] entry's old spelling left in an
     after-side string that is neither kept nor in a checked document, each .py literals entry not located, not inside
     one string token or not a rename under the token rule, each source kept entry not unchanged or in a module that
     performs a lookup its string could feed, and each one whose string spells no old name (scankept.go's
@@ -202,9 +201,9 @@ def _glob_refusals(
     before: _SourceSide, after: _SourceSide, rmap: rename_map.RenameMap, kept_parts: set[tuple[str, int, int]]
 ) -> list[str]:
     """Each moved file's pattern or fragment left in an after-side .py string that is neither kept, in a docstring
-    nor in a checked document, by module and line (decisions.md, S1.1c-12's PR 1 review, answer 5): `leftover
-    <path>:<line>: "<token>" (pattern|fragment)`, as the leftover scan of non-.py files prints it. A pattern token
-    written for the new name is no leftover (rename_scan.written_for_new_name, GLOB-GO deviation 1)."""
+    nor in a checked document, by module and line: `leftover <path>:<line>: "<token>" (pattern|fragment)`, as the
+    leftover scan of non-.py files prints it. A pattern token written for the new name is no leftover
+    (rename_scan.written_for_new_name)."""
     needles = _glob_needles(rmap)
     if not needles:
         return []
@@ -262,7 +261,7 @@ def spelling_scopes(
     scopes: list[SpellingScope] = []
     for i, binding in resolved:
         lines = _bare_scope(hierarchy, side_index, references, binding, names)
-        # the fixed set's .py drivers (§2.10): a driver naming the module only as a string is searched whole
+        # the fixed set's .py drivers: a driver naming the module only as a string is searched whole
         drivers = rename_scan.drivers_naming_module(before_index, before_texts, binding.module)
         for name, module in sorted(side_index.items()):
             path = module.path if side_index is before_index else before_path(rmap, module.path)
@@ -299,7 +298,7 @@ def spelled_offsets(scope: SpellingScope, module: str, part: StringPart) -> list
 
 def _base_name_offsets(old_path: str, part: StringPart) -> list[int]:
     """The offset in the part's text of each moved file's old base name (with its extension) as a whole path segment
-    (fix round E-1; the Go proof's baseNameOccurrences, byte for byte): no name byte touches either end, and the
+    (the Go proof's baseNameOccurrences, byte for byte): no name byte touches either end, and the
     directory spelled before it and the old directory end in the same whole segments; nothing known before it (a whole
     token, a computed part) agrees with every directory."""
     return [found.start() for found in rename_scan.base_name_occurrences(part.text, *_directory_and_base(old_path))]
@@ -311,7 +310,7 @@ def _directory_and_base(old_path: str) -> tuple[str, str]:
 
 
 def _moved_module_pattern(old_path: str) -> re.Pattern[str]:
-    """A moved module's qualified spellings (design note §2.10 row 1, §3.7), each ending on its old bare name and
+    """A moved module's qualified spellings, each ending on its old bare name and
     searched in every module's strings: the dotted module name, the old path (before its .py) and the import source
     text `from <package> import <name>`; never a part of a longer dotted name, path or word."""
     module = rename_scopes.module_of_path(old_path)
@@ -326,7 +325,7 @@ def _moved_module_pattern(old_path: str) -> re.Pattern[str]:
 
 
 def _qualified_pattern(binding: rename_scopes.Binding, aliases: set[str]) -> re.Pattern[str] | None:
-    """The object's qualified spellings (design note §2.10 row 1), each ending on its old name and searched in every
+    """The object's qualified spellings, each ending on its old name and searched in every
     module's strings: <module>.<scope…>.<old> under the dotted module name, its last segment and every name an import
     binds the module to; for a member, <Class>.<old> after any prefix; for a module-level object, the import source text
     `from <module> import <old>`. A local has none."""
@@ -350,8 +349,8 @@ def _bare_scope(
     binding: rename_scopes.Binding,
     moved: dict[str, str],
 ) -> dict[str, tuple[int, int]]:
-    """The modules of side_index, and the line range in each, whose strings the bare old spelling is searched in
-    (design note §2.10, widened by the coordinator): a local's function; a module-level object's module and every
+    """The modules of side_index, and the line range in each, whose strings the bare old spelling is searched in: a
+    local's function; a module-level object's module and every
     module that refers to that module (an import of it, used or not, or a name or dotted reference into it); a
     member's module and every module that refers to its class or a class of its hierarchy (an import of it, too), or
     has an unresolved attribute access of its old spelling. moved gives a moved module's name on that side."""
@@ -425,7 +424,7 @@ def _literal_refusals(before: _SourceSide, rmap: rename_map.RenameMap) -> list[s
 
 
 def _is_cli_string(text: str, start: int) -> bool:
-    """Whether the before text's offset lies in a flag, dest or choices string of an add_argument (§3.6 argparse)."""
+    """Whether the before text's offset lies in a flag, dest or choices string of an add_argument."""
     try:
         tree = ast.parse(text)
     except SyntaxError:
@@ -593,7 +592,7 @@ def _lookup_names(call: ast.Call) -> tuple[list[ast.expr], bool]:
 
 
 def _lookups(tree: ast.Module) -> tuple[list[int], set[tuple[int, int]]]:
-    """The lines of every non-literal attribute lookup (NR-3), and the (line, column) of every literal name a lookup
+    """The lines of every non-literal attribute lookup, and the (line, column) of every literal name a lookup
     call is given."""
     computed: list[int] = []
     literal_names: set[tuple[int, int]] = set()

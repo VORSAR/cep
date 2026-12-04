@@ -1,8 +1,8 @@
-"""The Python rename proof's glob name matcher (decisions.md, S1.1c-12's PR 1 review, answer 5): Go path.Match's
-results, so both proofs read the shared table gate/bench/tests/testdata/renamecheck/name_patterns.json alike. '*' is
-any run of characters but '/', '?' one character but '/', '[...]' a class with ranges, '[^...]' its negation ('!' is
-no negation: '[!a]' is the class of '!' and 'a'), '\\' escapes the next character; a malformed pattern ('['
-unclosed, a range with no end, a trailing '\\') matches no name (fnmatch differs on each of these, so it is not used).
+"""The Python rename proof's glob name matcher: Go path.Match's results, so both proofs read the shared table
+gate/bench/tests/testdata/renamecheck/name_patterns.json alike. '*' is any run of characters but '/', '?' one character
+but '/', '[...]' a class with ranges, '[^...]' its negation ('!' is no negation: '[!a]' is the class of '!' and 'a'),
+'\\' escapes the next character; a malformed pattern ('[' unclosed, a range with no end, a trailing '\\') matches no
+name (fnmatch differs on each of these, so it is not used).
 """
 
 

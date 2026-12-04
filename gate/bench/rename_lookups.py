@@ -1,7 +1,6 @@
-"""The Python proof's lookup refusals (design note §3.6): exception classes (the owner's strict rule), printed names
-(DQ-9), objects used as a value (D-VALUE), computed attribute lookups (NR-5) and a top-level name looked up on its
-module, hooks and dunders, argparse dests, and a star import, relative import or module __getattr__ in a module that
-refers to a renamed object."""
+"""The Python proof's lookup refusals: exception classes (never renamed), printed names, objects used as a value,
+computed attribute lookups and a top-level name looked up on its module, hooks and dunders, argparse dests, and a star
+import, relative import or module __getattr__ in a module that refers to a renamed object."""
 
 import ast
 import builtins
@@ -43,7 +42,7 @@ def lookup_refusals(
     rmap: rename_map.RenameMap,
     resolved: list[tuple[int, rename_scopes.Binding]],
 ) -> list[str]:
-    """The §3.6 refusals of every resolved py[] entry, in entry order: exception class, printed name or value use,
+    """The lookup refusals of every resolved py[] entry, in entry order: exception class, printed name or value use,
     computed lookup (member, then module), hook or dunder, argparse dest, refused import."""
     repo = _repo_classes(index)
     lookups = sorted(lookup for name in sorted(index) for lookup in _lookups(repo, index[name]))
@@ -250,7 +249,7 @@ def _type_evidence(repo: rename_repo.RepoClasses, module: str) -> dict[rename_sc
     return evidence
 
 
-# Computed attribute lookups (NR-5).
+# Computed attribute lookups.
 
 
 def _pattern(expr: ast.expr) -> tuple[str, str]:
@@ -423,7 +422,7 @@ def _argparse_dests(tree: ast.Module) -> set[str]:
 
 
 def argparse_cli_strings(tree: ast.Module) -> list[ast.Constant]:
-    """Every string of the module's command lines (design note §3.6 argparse): each add_argument's flag or positional
+    """Every string of the module's argparse command lines: each add_argument's flag or positional
     name, its dest= and each string of its choices= (a literal tuple, list or set, or one string)."""
     found: list[ast.Constant] = []
     for node in ast.walk(tree):
