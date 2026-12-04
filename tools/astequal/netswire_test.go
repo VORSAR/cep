@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// The wired rule-N tests' world: p/a.go declares state.admStream, renamed to admitStream; G5-58 plants into drain's
-// assignment on line 8, its pkg the bare p.
+// The wired rule-N tests' world: p/a.go declares state.admStream, renamed to admitStream; the net G5-58 plants
+// into drain's assignment on line 8, its pkg the bare p.
 const (
 	wiredSourceBefore = "package p\n\ntype state struct {\n\tadmStream int\n}\n\nfunc drain(s *state) {\n" +
 		"\ts.admStream = 0\n}\n"
@@ -17,7 +17,7 @@ const (
 		"\ts.admitStream = 0\n}\n"
 )
 
-// wiredNet is G5-58 planted into p/a.go, each value overridden by changes (drainNet's rules).
+// wiredNet is the net G5-58 planted into p/a.go, each value overridden by changes (drainNet's rules).
 func wiredNet(changes map[string]string) string {
 	values := map[string]string{"file": "p/a.go", "pkg": "p"}
 	maps.Copy(values, changes)
@@ -39,9 +39,9 @@ func TestRenamedNetMutantRenamedEqual(t *testing.T) {
 	wantMapVerdict(t, wiredAdmStreamMap(drainEdits()...), before, after, 0)
 }
 
-// TestRenamedNetMutantOntoSameSpelledObjectUnequal is G5-1's what shape: the package variable count is renamed to
-// total, and the after replace renames count to total by spelling inside a replace that declares its own total, so
-// the after mutant reads the local where the before mutant read the package variable.
+// TestRenamedNetMutantOntoSameSpelledObjectUnequal: a replace renaming by spelling onto another object. The package
+// variable count is renamed to total, and the after replace renames count to total by spelling inside a replace that
+// declares its own total, so the after mutant reads the local where the before mutant read the package variable.
 func TestRenamedNetMutantOntoSameSpelledObjectUnequal(t *testing.T) {
 	t.Parallel()
 	source := "package p\n\nvar count = 1\n\ntype state struct {\n\tadmStream int\n}\n\n" +
@@ -91,7 +91,7 @@ func TestRenamedNetMutantNotTypeCheckingAfterRefused(t *testing.T) {
 		"net G5-58: the mutant does not type-check at after; prove it by nets-anchors and list it for the reviewers")
 }
 
-// drainNetCompareRefusal is one line of a refused rename compare of G5-58's mutants, as the proof writes it.
+// drainNetCompareRefusal is one refusal line of the net G5-58's mutant compare, as the proof writes it.
 func drainNetCompareRefusal(line string) string {
 	return "net G5-58: the mutant compare refused: " + line
 }
@@ -106,8 +106,8 @@ func sumSource(base string, totalFirst bool) string {
 	return "package p\n\n" + baseDecl + "\n" + totalDecl
 }
 
-// sumNet is G5-58 planted at the "// sum" line: the planted total no longer reads base, so a mutant's initialisation
-// order is its declaration order.
+// sumNet is the net G5-58 planted at the "// sum" line: the planted total no longer reads base, so a mutant's
+// initialisation order is its declaration order.
 func sumNet(base, reanchored string) string {
 	return wiredNet(map[string]string{"find": "// sum\nvar total = " + base + " + 2\n",
 		"replace": "// sum\nvar total = 2\n", "reanchored": reanchored})
@@ -230,7 +230,7 @@ func TestSourceLineMapFollowsTheDiff(t *testing.T) {
 	}
 }
 
-// TestRuleNAcceptsTheCommittedNetsFile is the §10 rule for a committed data file the code parses: the real
+// TestRuleNAcceptsTheCommittedNetsFile loads the committed data file the code parses, not only fixtures: the real
 // gate/nets.json against itself under an empty map passes rule N, and no net's mutant is compared.
 func TestRuleNAcceptsTheCommittedNetsFile(t *testing.T) {
 	t.Parallel()

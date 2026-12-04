@@ -22,7 +22,7 @@ func globMovedWith(extra ...string) (before, after []string) {
 }
 
 // TestRenamesMovedFilePatternLeftRefused: a glob pattern whose match a move changes, or a word-boundary fragment of
-// the old base name the new one does not share, is a leftover (decisions.md, S1.1c-12's PR 1 review, answer 5).
+// the old base name the new one does not share, is a leftover.
 func TestRenamesMovedFilePatternLeftRefused(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ text, line string }{

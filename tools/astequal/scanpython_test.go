@@ -24,7 +24,7 @@ func expectLeftovers(t *testing.T, w leftoverWorld, want []string) {
 }
 
 // TestBarePythonCodeNotSearched spells Pending as a Python identifier before the one string on the last line, the
-// witness that the file is searched (§2.10: the bare spelling is searched in Python string constants only).
+// witness that the file is searched (the bare spelling is searched in Python string constants only).
 func TestBarePythonCodeNotSearched(t *testing.T) {
 	t.Parallel()
 	for _, code := range []string{"Pending = 1\n", "def run(Pending): run(Pending=1)\n", "queue.Pending = [0]\n",

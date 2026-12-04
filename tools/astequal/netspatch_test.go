@@ -7,8 +7,8 @@ func registryPatch(enclosingFunction string) string {
 	return "--- a/x.go\n+++ b/x.go\n@@ -111,7 +111,7 @@ " + enclosingFunction + "\n-\tx := 0\n+\tx := 1\n"
 }
 
-// TestNetsPatchTokenRuleReadsHunkContext is F-NETS: a rename in a hunk header's context alone is a rename, and a
-// change there that is no pair is refused for that word.
+// TestNetsPatchTokenRuleReadsHunkContext: a patch edit's token text holds each hunk header's context, so a rename
+// there alone is a rename, and a change there that is no pair is refused for that word.
 func TestNetsPatchTokenRuleReadsHunkContext(t *testing.T) {
 	t.Parallel()
 	pairs := map[string][]string{"Registry": {"Catalog"}}
@@ -28,8 +28,8 @@ func TestNetsPatchTokenRuleReadsHunkContext(t *testing.T) {
 	}
 }
 
-// TestNetsPatchTokenRuleKeepsBlocksApart is F-NETS: a block whose last line has no newline does not merge its last
-// word with the next block's first; here the old block ends in b and the new block starts with a.
+// TestNetsPatchTokenRuleKeepsBlocksApart: in a patch edit's token text a block whose last line has no newline does
+// not merge its last word with the next block's first; here the old block ends in b and the new block starts with a.
 func TestNetsPatchTokenRuleKeepsBlocksApart(t *testing.T) {
 	t.Parallel()
 	const before, after = "@@ -1,2 +1,2 @@\n-z := 0\n+a := 0\n b", "@@ -1,2 +1,2 @@\n-z := 0\n+c := 0\n b"
@@ -51,8 +51,8 @@ func TestNetsPatchTokenRuleKeepsBlocksApart(t *testing.T) {
 	}
 }
 
-// TestNetsPatchTokenTextJoinsWithNewlines is F-NETS's text: the frame, then each hunk's context, old block and new
-// block, joined with one newline; the second hunk has no context.
+// TestNetsPatchTokenTextJoinsWithNewlines: a patch edit's token text is the frame, then each hunk's context, old
+// block and new block, joined with one newline; the second hunk has no context.
 func TestNetsPatchTokenTextJoinsWithNewlines(t *testing.T) {
 	t.Parallel()
 	const patch = "--- a/x.go\n+++ b/x.go\n@@ -3,2 +3,2 @@ func drain\n-x\n+y\n k\n@@ -9 +9 @@\n-p\n+q\n"
@@ -63,7 +63,8 @@ func TestNetsPatchTokenTextJoinsWithNewlines(t *testing.T) {
 	}
 }
 
-// TestNetsPatchTokenTextLeavesOutHunkNumbers: DA-9's own rule judges a header's numbers, the token rule does not.
+// TestNetsPatchTokenTextLeavesOutHunkNumbers: rule N's hunk-count rule judges a header's numbers, the token rule
+// does not.
 func TestNetsPatchTokenTextLeavesOutHunkNumbers(t *testing.T) {
 	t.Parallel()
 	const want = "\n func drain\nx\n\ny\n"
@@ -75,8 +76,8 @@ func TestNetsPatchTokenTextLeavesOutHunkNumbers(t *testing.T) {
 	}
 }
 
-// TestRenamedNetHunkContextEditJudged is F-NETS end to end: the enclosing function's line alone is edited, as the
-// map renames it or otherwise.
+// TestRenamedNetHunkContextEditJudged: rule N judges a patch's hunk context end to end: the enclosing function's
+// line alone is edited, as the map renames it or otherwise.
 func TestRenamedNetHunkContextEditJudged(t *testing.T) {
 	t.Parallel()
 	const body = "-package plan\n+package plan9\n"

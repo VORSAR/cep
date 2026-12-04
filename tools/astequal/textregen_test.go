@@ -32,7 +32,7 @@ func ruleRBeforeSide() side {
 }
 
 // wantRuleR runs rule R for text[0] in tree and wants refusal ("" wants the proof), then wants the tree's golden to
-// hold the after bytes again and git status to be clean, as it was (F-R step 4).
+// hold the after bytes again and git status to be clean, as it was: rule R always puts the after bytes back.
 func wantRuleR(t *testing.T, tree string, text textFile, before side, refusal string) {
 	t.Helper()
 	if got := textRegenerationRefusal(tree, 0, text, before); got != refusal {
@@ -46,14 +46,14 @@ func wantRuleR(t *testing.T, tree string, text textFile, before side, refusal st
 	}
 }
 
-// TestRuleRMissingTestRefused is G-E2: a text entry naming a test the package lacks is refused before any run.
+// TestRuleRMissingTestRefused: a text entry naming a test the package lacks is refused before any run.
 func TestRuleRMissingTestRefused(t *testing.T) {
 	t.Parallel()
 	wantRuleR(t, regenTree(t), textFile{file: regenGoldenPath, test: "TestNoSuchTest", flag: "-update"}, ruleRBeforeSide(),
 		"text[0]: TestNoSuchTest is not a test of ./q")
 }
 
-// TestRuleRTestThatDoesNotWriteRefused is G-E2b: a real test that passes but never writes the file, run with a
+// TestRuleRTestThatDoesNotWriteRefused: a real test that passes but never writes the file, run with a
 // test-binary flag, leaves the before bytes, which are not the committed ones.
 func TestRuleRTestThatDoesNotWriteRefused(t *testing.T) {
 	t.Parallel()

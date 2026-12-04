@@ -30,8 +30,7 @@ func wantLinkLines(t *testing.T, what string, got, want []string) {
 	}
 }
 
-// countedShape is case 8's shape (internal/plan/plan.go:73's Counted, Stats() Stats), asserted on a module
-// interface operand.
+// countedShape is internal/plan/plan.go:73's Counted (Stats() Stats), asserted on a module interface operand.
 const countedShape = "package p\n\ntype Stats struct{ N int }\n\ntype Counted interface{ Stats() Stats }\n\n" +
 	"type Source interface{ Name() string }\n\ntype T struct{}\n\nfunc (T) Name() string { return \"t\" }\n\n" +
 	"func (T) Stats() Stats { return Stats{} }\n\n" +
@@ -58,7 +57,7 @@ func TestLinkConcreteMethodWithInterfaceListedAllowed(t *testing.T) {
 	})
 }
 
-// flushShape is case 9's shape (internal/playback/recorder.go:228): a literal interface asserted on an io.Writer.
+// flushShape is internal/playback/recorder.go:228's shape: a literal interface asserted on an io.Writer.
 const flushShape = "package p\n\nimport \"io\"\n\ntype Recorder struct{ w io.Writer }\n\n" +
 	"func (r *Recorder) Flush() error {\n\tif f, ok := r.w.(interface{ Flush() error }); ok {\n" +
 	"\t\treturn f.Flush()\n\t}\n\treturn nil\n}\n"
@@ -135,7 +134,7 @@ func TestLinkEmbeddedInterfaceMethodAllowed(t *testing.T) {
 	})
 }
 
-// noTimersShape is case 12's shape (G6-21's NoTimers, embedded in plan's state and twState), one by pointer.
+// noTimersShape is a type NoTimers embedded in state and twState, one by pointer.
 const noTimersShape = "package p\n\ntype NoTimers struct{}\n\ntype state struct {\n\tNoTimers\n\tn int\n}\n\n" +
 	"type twState struct {\n\t*NoTimers\n}\n\n" +
 	"func F(s state, w twState) (NoTimers, *NoTimers) { return s.NoTimers, w.NoTimers }\n"
@@ -169,8 +168,9 @@ func TestLinkLinkedEmbeddedFieldMissingRefused(t *testing.T) {
 	wantLinkLines(t, "linked (another to)", linked, []string{"linked example.com/m/p.twState.NoTimers -> Quiet"})
 }
 
-// sourceShape opens every rule 6 shape: a module interface the assertions are made on, so no assertion is on an
-// outside or empty operand (§2.5 step 5 (b)).
+// sourceShape opens every interface-satisfaction shape: a module interface the assertions are made on, so no
+// assertion is on an operand of an interface declared outside the module or of the empty interface:
+// outsideAssertions refuses those on its own.
 const sourceShape = "package p\n\ntype Source interface{ Kind() int }\n\n"
 
 // assertedShape asserts v.(<iface>) at line 4 of its own text.
@@ -226,8 +226,8 @@ func TestLinkPromotedMethodSatisfiesInterfaceRefused(t *testing.T) {
 		"go[0]: example.com/m/p.T.Name → Label makes E satisfy Labeler, tested at p/a.go:19"})
 }
 
-// nr1Shape is NR-1's shape: Labeler.Label and T.Label, a third type U with the method other (line 13), asserted at
-// line 16 and converted at line 20.
+// nr1Shape is the satisfaction shape over every module type: Labeler.Label and T.Label, a third type U with the
+// method other (line 13), asserted at line 16 and converted at line 20.
 func nr1Shape(other string) string {
 	return sourceShape + "type Labeler interface{ Label() string }\n\ntype T struct{}\n\n" +
 		"func (T) Label() string { return \"t\" }\n\ntype U struct{}\n\n" +

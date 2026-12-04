@@ -65,7 +65,8 @@ func TestScopeOntoPredeclaredRefused(t *testing.T) {
 	wantScopeRefusals(t, got, []string{`go[0]: "len" is predeclared`})
 }
 
-// eventShape is internal/event's skipSpace shape (design note §2.4a, the worked table's first row).
+// eventShape is internal/event's skipSpace shape: a package function skipSpace, so renaming a package-level object
+// to skipSpace collides in the same scope, and renaming a local to it collides in an enclosing scope.
 const eventShape = "package p\n\nfunc skipSpace(s string) string { return s }\n\n" +
 	"func parse(s string) string { return skipSpace(s) }\n\nfunc G(n string) string { return n }\n"
 

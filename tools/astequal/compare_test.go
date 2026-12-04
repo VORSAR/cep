@@ -109,7 +109,7 @@ func TestRenamedLiteralRunOutsideDirectiveEqual(t *testing.T) {
 
 func TestRenamedMessageChangeRefused(t *testing.T) {
 	t.Parallel()
-	// G6-23's shape: a reworded message is not a rename, even beside a run the map renames.
+	// A reworded message is not a rename, even beside a run the map renames.
 	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 5, "Old is bad", "New is invalid"),
 		literalSide("Old", `"Old is bad"`), literalSide("New", `"New is invalid"`), 2,
 		`literals[0]: "Old is bad" → "New is invalid" is not a rename under this map (bad → invalid is not a pair `+
@@ -124,7 +124,7 @@ func TestRenamedListedLiteralRenameEqual(t *testing.T) {
 
 func TestRenamedLiteralRewrappedEqual(t *testing.T) {
 	t.Parallel()
-	// DA-9: the space between the runs becomes a line break.
+	// The space between the runs becomes a line break: spacing between runs may change in amount and kind.
 	wantMapVerdict(t, withLiterals(goRenamesOfP("Old", "New"), 5, "Old count", `New\ncount`),
 		literalSide("Old", `"Old count"`), literalSide("New", `"New\ncount"`), 0)
 }
@@ -295,7 +295,7 @@ func TestRenamedMovedNonGoFileRefused(t *testing.T) {
 }
 
 // TestRenamedGoLiteralsOverlapRefused lists two entries on overlapping bytes of one Go string literal: each alone is
-// a rename, together they are refused with rule T's overlap line (design note §2.8, §2.12 item 9).
+// a rename, together they are refused with rule T's overlap line.
 func TestRenamedGoLiteralsOverlapRefused(t *testing.T) {
 	t.Parallel()
 	m := withLiterals(goRenamesOfP("Old", "New"), 5, `"Old`, `"New`, 5, "Old count", "New count")
@@ -304,7 +304,7 @@ func TestRenamedGoLiteralsOverlapRefused(t *testing.T) {
 }
 
 // TestRenamedLiteralInUnchangedFileRefused lists literals in a Go file the commit does not change and in one at
-// neither side: both refused (design note §2.8).
+// neither side: both refused, since a literals entry edits only a file the commit changes.
 func TestRenamedLiteralInUnchangedFileRefused(t *testing.T) {
 	t.Parallel()
 	m := goRenamesOfP("Old", "New")
@@ -324,7 +324,7 @@ func TestRenamedLiteralInUnchangedFileRefused(t *testing.T) {
 }
 
 // TestRenamedLiteralInUnchangedNonGoFileRefused lists literals in a driver and a text file the commit does not
-// change: refused like a Go file's, whatever the file kind (design note §2.8).
+// change: refused like a Go file's, whatever the file kind.
 func TestRenamedLiteralInUnchangedNonGoFileRefused(t *testing.T) {
 	t.Parallel()
 	m := goRenamesOfP("Old", "New")
@@ -345,7 +345,7 @@ func TestRenamedLiteralInUnchangedNonGoFileRefused(t *testing.T) {
 }
 
 // TestRenamedLiteralInFileNotCompiledBeforeRefused lists a literal in p/b.go, which the commit adds (paired by a
-// files entry) and so no unit compiles at the before side: refused, the proof cannot locate it (design note §2.8).
+// files entry) and so no unit compiles at the before side: refused, the proof cannot locate it.
 func TestRenamedLiteralInFileNotCompiledBeforeRefused(t *testing.T) {
 	t.Parallel()
 	m := goRenamesOfP("Old", "New")
@@ -364,8 +364,8 @@ func renamedGoldenSides(beforeGolden, afterGolden string) (before, after []strin
 		[]string{"p/p.go", strings.Replace(twoStructs, "Alpha", "Gamma", 1), goldenPath, afterGolden}
 }
 
-// TestRenamedGoldenProjectedEqual is design note §6's public rename with the golden updated: rule G projects the
-// before golden per object and the after golden holds exactly the projected entries.
+// TestRenamedGoldenProjectedEqual is a public rename with the golden updated: rule G projects the before golden per
+// object and the after golden holds exactly the projected entries.
 func TestRenamedGoldenProjectedEqual(t *testing.T) {
 	t.Parallel()
 	before, after := renamedGoldenSides(twoStructsGolden,

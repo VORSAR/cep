@@ -99,8 +99,8 @@ func fixedSetUnder(t *testing.T, m *renameMap, before, after []string) map[strin
 	return scanFixedSet(compared.before, compared.moved, compared.renames, compared.targets)
 }
 
-// TestRenamedNetMutantBesideAnExternalTestPackageEqual is G5-149's shape (D-MOVES-2-report.md, Wave E): a net planted
-// in a file a files entry moves, its package holding an external test package that no net mutates.
+// TestRenamedNetMutantBesideAnExternalTestPackageEqual: a net planted in a file a files entry moves, its package
+// holding an external test package that no net mutates.
 func TestRenamedNetMutantBesideAnExternalTestPackageEqual(t *testing.T) {
 	t.Parallel()
 	const external = "package p_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/p\"\n)\n\n" +

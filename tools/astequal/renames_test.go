@@ -14,15 +14,15 @@ import (
 	"time"
 )
 
-// renamesMapPath is the rename commit's map, named as design note §1.2 names a lane's maps.
+// renamesMapPath is the rename commit's map, named as mapNamePattern requires.
 const renamesMapPath = "docs/sprints/s1-1c-12-renames/TG-1.json"
 
 // renamesMapBody renames example.com/m/p's Old to New.
 const renamesMapBody = `{"schema": 1, "commit": "refactor(p): Old -> New", ` +
 	`"go": [{"pkg": "example.com/m/p", "object": "Old", "to": "New"}]}` + "\n"
 
-// renamesConsistentLine is §2.12's exit-0 tail for renamesBase → renamesRenamed("<"): the leftover scan's report
-// (Old is distinctive: no other identifier of the module spells it, §2.10), then the counts, counted by hand: the
+// renamesConsistentLine is the exit-0 tail for renamesBase → renamesRenamed("<"): the leftover scan's report
+// (Old is distinctive: no other identifier of the module spells it), then the counts, counted by hand: the
 // compared files p/a.go and q/q.go; the declarations func New, q's import of p and func Q; the after side's
 // identifiers with an object, New a b int bool a b in p/a.go and Q bool p New in q/q.go (package clauses have none);
 // one object renamed, none linked.
@@ -80,14 +80,14 @@ func TestRenamesUsageExit2(t *testing.T) {
 				stderr)
 		}
 	}
-	// A revision that names no commit is git's error, refused on either side (§2.12 item 10).
+	// A revision that names no commit is git's error, a broken run refused on either side.
 	wantRenamesBroken(t, dir, "astequal: git rev-parse --verify no-such-rev^{commit}: ",
 		renamesMapPath, "no-such-rev", after)
 	wantRenamesBroken(t, dir, "astequal: git rev-parse --verify no-such-rev^{commit}: ",
 		renamesMapPath, before, "no-such-rev")
 }
 
-// wantRenamesBroken checks a broken run's refusal (§2.12 item 10): exit 2, nothing on stderr, and on stdout one line
+// wantRenamesBroken checks a broken run's refusal: exit 2, nothing on stderr, and on stdout one line
 // starting with prefix and saying more, then "astequal: refused".
 func wantRenamesBroken(t *testing.T, dir, prefix string, args ...string) {
 	t.Helper()
@@ -125,7 +125,7 @@ func TestRenamedMapNotInCommitRefused(t *testing.T) {
 	wantRenamesExit(t, dir, 2, refused, "", renamesMapPath, before, after)
 	// A map at neither side.
 	wantRenamesExit(t, dir, 2, refused, "", "docs/sprints/s1-1c-12-renames/TG-2.json", before, after)
-	// A map the commit adds is loaded: its errors are refusals too (design note §1.3).
+	// A map the commit adds is loaded: its errors are refusals too.
 	dir, before, after = renamesRepo(t, src(renamesMapPath, `{"schema": 2}`))
 	wantRenamesExit(t, dir, 2, "astequal: map "+renamesMapPath+": schema must be 1\nastequal: refused\n", "",
 		renamesMapPath, before, after)
@@ -246,7 +246,7 @@ func renamesMapWith(members ...string) string {
 }
 
 // renamesOtherFilesBase is renamesBase with one of a planting driver, the registry and a note, each spelling Old:
-// the one named other (a file left spelling Old would be a leftover, design note §2.10).
+// the one named other (a file left spelling Old would be a leftover).
 func renamesOtherFilesBase(other string) map[string][]byte {
 	base := renamesBase()
 	base[other] = map[string][]byte{
@@ -274,8 +274,8 @@ const driverLiteral = `"literals": [{"file": "` + plantedDriver + `", "line": 1,
 // registryNoteEdit is the edits entry for the registry's note.
 const registryNoteEdit = `"edits": [{"file": "gate/registry.json", "pointer": "/rows/0/note", "from": "Old", "to": "New"}]`
 
-// TestRenamesOtherFilesBothSidesFilled runs the other-file rules through the command line (design note §2.9, §2.13
-// item 5): the driver's string under rule T, the registry under rule J, at a revision and in the work tree.
+// TestRenamesOtherFilesBothSidesFilled runs the other-file rules through the command line, each side's changed files
+// read in full: the driver's string under rule T, the registry under rule J, at a revision and in the work tree.
 func TestRenamesOtherFilesBothSidesFilled(t *testing.T) {
 	t.Parallel()
 	const driverAfter = "NAME = \"New\"\n"
@@ -316,7 +316,7 @@ func TestRenamesOtherFilesBothSidesFilled(t *testing.T) {
 	}
 }
 
-// TestRenamesReadByReviewersPrinted checks §2.12's exit 0: a changed .md is listed as read before the counts line.
+// TestRenamesReadByReviewersPrinted checks the exit-0 report: a changed .md is listed as read before the counts line.
 func TestRenamesReadByReviewersPrinted(t *testing.T) {
 	t.Parallel()
 	dir := gitRepo(t, renamesOtherFilesBase("docs/notes.md"))
@@ -405,7 +405,7 @@ func scanRenamesRepo(t *testing.T, extra, afterExtra map[string][]byte) (dir, be
 	return dir, before, commitFiles(t, dir, after)
 }
 
-// TestRenamedLeftInDriverStringThroughCLIRefused is the leftover scan's string needle (design note §2.10): Old is
+// TestRenamedLeftInDriverStringThroughCLIRefused is the leftover scan's string needle: Old is
 // scoped (r declares another Old), and a driver naming p/a.go is in p's fixed set, so its string "Old" is a hit.
 func TestRenamedLeftInDriverStringThroughCLIRefused(t *testing.T) {
 	t.Parallel()
@@ -435,7 +435,7 @@ func TestRenamedConsistentRenameScanCleanEqual(t *testing.T) {
 }
 
 // TestRenamedCrossesImportFenceThroughCLIRefused: the before side's tools/importcheck/rules.json lets q select from p
-// only names starting "Ol"; New does not, so the rename crosses the fence (design note §2.10). The prefix is not the
+// only names starting "Ol"; New does not, so the rename crosses the fence. The prefix is not the
 // whole word Old, so the file holds no leftover.
 func TestRenamedCrossesImportFenceThroughCLIRefused(t *testing.T) {
 	t.Parallel()

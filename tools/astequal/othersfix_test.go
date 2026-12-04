@@ -14,13 +14,13 @@ func structTagSide(field, tag, name, lit string) []string {
 }
 
 // structTagMap renames the field report.Shapes and the variable shapes, so shapes → forms is a pair of the map and a
-// tag edit passes the token rule (break-it G-E1's shape).
+// tag edit passes the token rule, leaving the struct-tag refusal alone to stop it.
 func structTagMap() *renameMap {
 	return goRenamesOfP("report.Shapes", "Forms", "shapes", "forms")
 }
 
 // TestRenamedLiteralOnStructTagRefused: a literals entry on a struct field's tag is refused, even when its runs are a
-// pair of the map; a tag names a JSON, XML or grammar key, never an object (FIX-ROUND F-OTHERS).
+// pair of the map; a tag names a JSON, XML or grammar key, never an object.
 func TestRenamedLiteralOnStructTagRefused(t *testing.T) {
 	t.Parallel()
 	m := structTagMap()
@@ -45,7 +45,7 @@ func TestRenamedLiteralBesideStructTagEqual(t *testing.T) {
 
 // TestChangedMarkdownReadByCodeIsRuleT: a changed .md whose repo path the before side's code holds in a Go string
 // token or a JSON string value is rule T; one named only in a Go comment, a JSON key, a rename map or the sidecar, or
-// not named at all, is still read by the reviewers (FIX-ROUND F-OTHERS, break-it P-E3).
+// not named at all, is still read by the reviewers.
 func TestChangedMarkdownReadByCodeIsRuleT(t *testing.T) {
 	t.Parallel()
 	files := map[string][]byte{
@@ -87,8 +87,8 @@ func TestChangedMarkdownReadByCodeIsRuleT(t *testing.T) {
 }
 
 // TestChangedMarkdownReadByCodeThroughAnEscape: a string that spells docs/x/table.md with an escape holds the path; a
-// raw string, a docstring and a comment spelling the same characters do not (FIX-ROUND F-OTHERS: the code reads the
-// decoded value). A \N{NAME} escape of Python stands for any one character (FIX-ROUND D-MD).
+// raw string, a docstring and a comment spelling the same characters do not, since the code reads the decoded
+// value. A \N{NAME} escape of Python stands for any one character.
 func TestChangedMarkdownReadByCodeThroughAnEscape(t *testing.T) {
 	t.Parallel()
 	const table = "docs/x/table.md"
@@ -139,7 +139,7 @@ func TestDecodedPythonStrings(t *testing.T) {
 }
 
 // TestJSONTexts: a JSON text's texts outside its keys, each string token as it stands and decoded, the text between
-// the tokens too, whether the text is one value or not (FIX-ROUND D-MD).
+// the tokens too, whether the text is one value or not.
 func TestJSONTexts(t *testing.T) {
 	t.Parallel()
 	source := `{"k\"1" : "\ud83d\ude00\u002f\/|\b\f\n\r\t\"\\|\q"} x "open`
@@ -165,7 +165,7 @@ func TestChangedMarkdownReadByCodeFromTheAfterSide(t *testing.T) {
 }
 
 // TestRenamedMarkdownReadByCodeComparedEndToEnd: compareRenamed judges a changed .md that a Go string token names by
-// rule T (FIX-ROUND F-MD wiring): its literal applied, line 2 still differs, so the proof exits 1.
+// rule T: its literal applied, line 2 still differs, so the proof exits 1.
 func TestRenamedMarkdownReadByCodeComparedEndToEnd(t *testing.T) {
 	t.Parallel()
 	reader := "package p\n\nconst tablePath = \"docs/x/table.md\"\n"
@@ -177,7 +177,7 @@ func TestRenamedMarkdownReadByCodeComparedEndToEnd(t *testing.T) {
 }
 
 // keyRename renames the package variable key to finding_key and puts conf/a.yaml in the scan's fixed set, so the bare
-// spelling key is one the edit scope covers there (FIX-ROUND F-BOUND's shape: key is also the end of monkey).
+// spelling key is one the edit scope covers there; key is also the end of the longer word monkey.
 func keyRename(literals ...literalEdit) *renameMap {
 	m := goRenamesOfP("key", "finding_key")
 	m.scan = []string{"conf/a.yaml"}
@@ -191,7 +191,7 @@ func keySide(name, label, yaml string) []string {
 }
 
 // TestRenamedLiteralInsideLongerWordRefused: a literals entry never edits a part of a longer word of a rule-T file
-// (FIX-ROUND F-BOUND: monkey became monfinding_key and the proof exited 0).
+// (key located inside monkey would turn it into monfinding_key).
 func TestRenamedLiteralInsideLongerWordRefused(t *testing.T) {
 	t.Parallel()
 	wantMapVerdict(t, keyRename(literalEdit{file: "conf/a.yaml", line: 1, from: "key", to: "finding_key"}),

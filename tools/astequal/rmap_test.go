@@ -13,7 +13,8 @@ import (
 	"testing"
 )
 
-// fixtureDir holds the shared rename-map fixtures both loaders test against (design note §1.4).
+// fixtureDir holds the shared rename-map fixtures that both loaders, this Go one and the Python proof's, test
+// against.
 var fixtureDir = filepath.Join("testdata", "renamemap")
 
 func readFixture(t *testing.T, path string) []byte {
@@ -34,7 +35,7 @@ func globFixtures(t *testing.T, kind string) []string {
 	return paths
 }
 
-// goFullWant is valid/go-full.json, the design note §1.2 example without py, written out by hand.
+// goFullWant is valid/go-full.json, a map holding every field but py, written out by hand.
 func goFullWant() *renameMap {
 	cep := "github.com/vorsar/cep"
 	return &renameMap{
@@ -154,7 +155,8 @@ func TestRenameMapInvalidFixturesRefused(t *testing.T) {
 	}
 }
 
-// mapNamePattern is design note §1.1's map name pattern.
+// mapNamePattern is a rename map's file name: TG, TP, L1 to L6 or X, a dash, a decimal from 1 without leading
+// zeros, then .json.
 var mapNamePattern = regexp.MustCompile(`^(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json$`)
 
 // mapDirProblems loads every *.json in dir as a rename map and names each one that is misnamed or refused; a

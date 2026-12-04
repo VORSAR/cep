@@ -9,7 +9,7 @@ const reflectiveJSONKeyLine = "is an untagged field of example.com/m/q.T, which 
 	"references; a rename can change encoded keys"
 
 // wantReflectiveRefusals type-checks the module, resolves the go[] pairs and checks reflectiveRefusals' lines, in
-// order; each expected line is written by hand from design note §2.11 and the brief's texts.
+// order; each expected line is written by hand from the reflective-consumer rule and its refusal texts.
 func wantReflectiveRefusals(t *testing.T, sources, entries []string, want ...string) {
 	t.Helper()
 	wantReflectiveRefusalsFor(t, sources, goMap(entries...), want...)

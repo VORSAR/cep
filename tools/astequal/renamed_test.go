@@ -334,7 +334,7 @@ func TestRenamedConsistentWithBothTestPackagesEqual(t *testing.T) {
 	}
 }
 
-// swapSide is §2.4's swap: a declared 1, b declared 2, f returning the uses.
+// swapSide is a swap of two names: a declared 1, b declared 2, f returning the uses.
 func swapSide(first, second, uses string) []string {
 	return []string{"p/p.go",
 		"package p\n\nvar " + first + " = 1\n\nvar " + second + " = 2\n\nfunc f() int { return " + uses + " }\n"}
@@ -404,7 +404,7 @@ func TestRenamedUnkeyedLiteralEqual(t *testing.T) {
 	wantRenamedSelfEqual(t, "T.f", "f", "g", "package p\n\ntype T struct{ f int }\n\nvar v = T{1}\n\nvar w = v.f\n")
 }
 
-// siblingScopes is §2.4's sibling-scope example, the second block's local spelled second.
+// siblingScopes holds a local in each of two sibling block scopes, the second block's local spelled second.
 func siblingScopes(second string) []string {
 	return []string{"p/a.go", "package p\n\nfunc use(int) {}\n\nfunc F() {\n\t{\n\t\tx := 1\n\t\tuse(x)\n\t}\n\t{\n\t\t" +
 		second + " := 2\n\t\tuse(" + second + ")\n\t}\n}\n"}

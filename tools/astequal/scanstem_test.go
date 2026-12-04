@@ -19,7 +19,7 @@ func stemMovedWith(extra ...string) (before, after []string) {
 }
 
 // TestRenamesMovedFileStemLeftRefused: a string holding a moved .go file's old stem as a whole token, its spelled
-// directory agreeing with the move's old one, is a leftover (the owner's decision of 2026-12-01, WA-2).
+// directory agreeing with the move's old one, is a leftover.
 func TestRenamesMovedFileStemLeftRefused(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, text, line string }{

@@ -21,7 +21,8 @@ func TestRenamedFlaggedUnexportEqual(t *testing.T) {
 	wantCompareAndScanEqual(t, m, sources, respelled(sources, "Anchor", "anchor"))
 }
 
-// startNet is G5-43's shape: its replace spells start twice, the source's call and a string that is not the object.
+// startNet is the net G5-43 as the fixture spells it: its replace spells start twice, the source's call and a
+// string that is not the object.
 func startNet(find, replace, reanchored string) string {
 	return netsText(drainRetired, drainNet(map[string]string{"id": "G5-43", "file": "p/p.go", "find": find,
 		"replace": replace, "pkg": "p", "test": "TestN", "guards": "N", "reanchored": reanchored}))

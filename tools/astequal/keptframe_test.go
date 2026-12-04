@@ -31,7 +31,7 @@ func frameRefusal(i int, text, frame, object string) string {
 }
 
 const (
-	// runtimeMethod is the G5-146 shape: a pointer-receiver method of Runtime, renamed to requestWaiting.
+	// runtimeMethod is a pointer-receiver method of Runtime, renamed to requestWaiting.
 	runtimeMethod  = "package p\n\ntype Runtime struct{}\n\nfunc (r *Runtime) requestQueued() bool { return true }\n\n"
 	runtimeRenamed = "package p\n\ntype Runtime struct{}\n\nfunc (r *Runtime) requestWaiting() bool { return true }\n\n"
 	// runtimeFrame is line 7: the frame a lifecycle test matches against goroutine stacks.
@@ -42,8 +42,8 @@ const (
 		"var Message = \"requestQueued = %q\"\n"
 )
 
-// TestKeptFramePointerMethodRefused is G5-146's planned kept entry: the renamed method's frame, kept, would leave the
-// lifecycle tests matching a frame no goroutine prints.
+// TestKeptFramePointerMethodRefused: a kept entry on a renamed pointer method's stack-frame string is refused, since
+// the frame, kept, would leave the lifecycle tests matching a frame no goroutine prints.
 func TestKeptFramePointerMethodRefused(t *testing.T) {
 	t.Parallel()
 	kept := keptEntry("p/p.go", 7, 0, `"internal/runtime.(*Runtime).requestQueued("`)
@@ -177,16 +177,16 @@ func TestKeptFrameNestedClosureRefused(t *testing.T) {
 }
 
 const (
-	// recQTypes is the G5-145 shape: a type with a pointer and a value method, and an unrenamed type Runtime with a
-	// method of its own; recQTypesRenamed renames recQ to recordQueue.
+	// recQTypes is a type with a pointer and a value method, and an unrenamed type Runtime with a method of its own;
+	// recQTypesRenamed renames recQ to recordQueue.
 	recQTypes = "package p\n\ntype recQ struct{ q []int }\n\nfunc (r *recQ) run() {}\n\n" +
 		"func (r recQ) size() int { return len(r.q) }\n\ntype Runtime struct{}\n\nfunc (r *Runtime) run() {}\n\n"
 	recQTypesRenamed = "package p\n\ntype recordQueue struct{ q []int }\n\nfunc (r *recordQueue) run() {}\n\n" +
 		"func (r recordQueue) size() int { return len(r.q) }\n\ntype Runtime struct{}\n\nfunc (r *Runtime) run() {}\n\n"
 )
 
-// TestKeptFrameTypeMethodRefused is G5-145's planned kept entry: a renamed type's method frames print the type's new
-// name, through a pointer receiver ((*T).m() and a value receiver (.T.m().
+// TestKeptFrameTypeMethodRefused: kept entries on a renamed type's method frames are refused, since the frames print
+// the type's new name, through a pointer receiver ((*T).m() and a value receiver (.T.m().
 func TestKeptFrameTypeMethodRefused(t *testing.T) {
 	t.Parallel()
 	const frames = "var Pointer = \"internal/runtime.(*recQ).run(\"\n\nvar Value = \"example.com/m/p.recQ.size(\"\n"

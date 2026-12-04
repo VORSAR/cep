@@ -143,7 +143,8 @@ func TestRenamedOtherReflectImportRefused(t *testing.T) {
 		"go[0]: example.com/m/q.Pending is read by name by reflect (p/p.go:4)")
 }
 
-// canonicalEncoder is internal/model's canonical.go: a reflect walker (§2.11's listed consumer).
+// canonicalEncoder is internal/model's canonical.go: a reflect walker, one of the reflective consumers that read
+// field names at run time.
 const canonicalEncoder = "package model\n\nimport \"reflect\"\n\nfunc fields(v any) int { return reflect.TypeOf(v).NumField() }\n"
 
 func TestRenamedCanonicalEncoderFieldRefused(t *testing.T) {

@@ -11,8 +11,8 @@ import (
 // sidecarPath is the sidecar the -project-golden mode reads at <head>, named as the sprint names it.
 const sidecarPath = "docs/sprints/s1-1c-12-renames.json"
 
-// typeConstsSource is G6-40's shape: the consts String and Int of type Type, and an interface whose methods spell
-// String and Int as other objects.
+// typeConstsSource is the sidecar row G6-40's shape: the consts String and Int of type Type, and an interface whose
+// methods spell String and Int as other objects.
 const typeConstsSource = "package p\n\ntype Type int\n\nconst (\n\tString Type = iota\n\tInt\n)\n\n" +
 	"type Reader interface {\n\tString(attr int) (string, bool)\n\tInt(attr int) (int64, bool)\n}\n"
 
@@ -100,7 +100,7 @@ func TestProjectGoldenModeMissingEntryUnequal(t *testing.T) {
 
 func TestProjectGoldenModeSameSpelledEqual(t *testing.T) {
 	t.Parallel()
-	// G6-40's shape: the consts are renamed, the interface's same-spelled methods are other objects and stay.
+	// The row G6-40: the consts are renamed, the interface's same-spelled methods are other objects and stay.
 	dir, base, head := projectGoldenRepo(t, typeConstsSource, typeConstsGolden, typeConstsRenamedSource,
 		typeConstsRenamedGolden, typeConstsSidecar)
 	wantProjectGolden(t, dir, 0, "astequal: golden: 4 entries equal\n", "", sidecarPath, base, head)
@@ -108,7 +108,7 @@ func TestProjectGoldenModeSameSpelledEqual(t *testing.T) {
 
 func TestProjectGoldenModeResolutionRefused(t *testing.T) {
 	t.Parallel()
-	// The sidecar's one go entry names no object at <base>: §2.12's refusal, then "refused".
+	// The sidecar's one go entry names no object at <base>: the map's resolution refusal, then "refused".
 	dir, base, head := projectGoldenRepo(t, alphaBetaSource, alphaBetaGolden, alphaBetaSource, alphaBetaGolden,
 		sidecarOneRename("Missing", "Present"))
 	wantProjectGolden(t, dir, 2,

@@ -36,7 +36,7 @@ const registryBefore = `{"schema": 1, "rows": [{"id": "unit", "timeout_s": 120, 
 const registryAfterEdited = `{"schema": 1, "rows": [{"id": "unit", "timeout_s": 120, "blocking": true, "needs": null,
  "guards": "admitStream 0 holds after a drain"}]}`
 
-// TestRenamedRegistryTimeoutChangedUnequal is design note §6 case 23 (rule J): a number changed beside a rename.
+// TestRenamedRegistryTimeoutChangedUnequal: under rule J a number changed beside a rename is a difference.
 func TestRenamedRegistryTimeoutChangedUnequal(t *testing.T) {
 	t.Parallel()
 	after := `{"schema": 1, "rows": [{"id": "unit", "timeout_s": 240, "blocking": true, "needs": null,
@@ -46,7 +46,7 @@ func TestRenamedRegistryTimeoutChangedUnequal(t *testing.T) {
 		[]string{"gate/registry.json: /rows/0/timeout_s: 120 → 240, want 120"}, nil)
 }
 
-// TestRenamedLawCodeChangedUnequal is design note §6 case 23 (rule J): a law entry's string changed with no edit.
+// TestRenamedLawCodeChangedUnequal: under rule J a law entry's string changed with no edit is a difference.
 func TestRenamedLawCodeChangedUnequal(t *testing.T) {
 	t.Parallel()
 	before := `{"schema": 1, "paths": [{"path": "gate/nets.json", "kind": "nets"}, {"path": "api/", "kind": "golden"}]}`

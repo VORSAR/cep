@@ -130,7 +130,7 @@ func TestRenamedReflectNameNotComparedEqual(t *testing.T) {
 	wantMapVerdict(t, reflectNameMap(), sides("Name"), sides("Title"), 0)
 }
 
-// TestRenamedReflectNameComparedThroughCLIRefused is the audit's q/z/r shape: Name is scoped (z declares another), so
+// TestRenamedReflectNameComparedThroughCLIRefused is the q/z/r shape: Name is scoped (z declares another), so
 // the leftover scan does not read r's string.
 func TestRenamedReflectNameComparedThroughCLIRefused(t *testing.T) {
 	t.Parallel()
@@ -205,7 +205,7 @@ func TestRenamedReflectNameImportPathEqual(t *testing.T) {
 }
 
 // TestRenamedReflectNameUnreachableEqual: a test reading a reflect name in a package that does not import the
-// renamed field's package, directly or through others, cannot reach it (TG-3's internal/model shape).
+// renamed field's package, directly or through others, cannot reach it.
 func TestRenamedReflectNameUnreachableEqual(t *testing.T) {
 	t.Parallel()
 	sides := func(field string) []string {
@@ -215,9 +215,9 @@ func TestRenamedReflectNameUnreachableEqual(t *testing.T) {
 	wantMapVerdict(t, reflectNameMap(), sides("Name"), sides("Title"), 0)
 }
 
-// TestRenamedGrammarTypeKeyMissedUnequal is §2.11's participle row: a grammar type renamed while its productionWords key
-// is left is a difference (exit 1) with the note's line, also when a kept entry names the key; so is an expects
-// argument left, called as a method or as a plain function.
+// TestRenamedGrammarTypeKeyMissedUnequal: a participle grammar type renamed while its productionWords key is left
+// is a difference (exit 1) with a "participle type … renamed" line, also when a kept entry names the key; so is an
+// expects argument left, called as a method or as a plain function.
 func TestRenamedGrammarTypeKeyMissedUnequal(t *testing.T) {
 	t.Parallel()
 	key, expected := grammarLiterals()

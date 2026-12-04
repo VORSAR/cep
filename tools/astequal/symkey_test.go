@@ -124,7 +124,7 @@ func TestKeyLocalTypeMember(t *testing.T) {
 	})
 }
 
-// siblingLocals is the note's second worked example: two locals spelled x in sibling scopes (x at 7:3 and 11:3).
+// siblingLocals is two locals spelled x in sibling scopes (x at 7:3 and 11:3).
 const siblingLocals = "package p\n\nfunc use(int) {}\n\nfunc F() {\n\t{\n\t\tx := 1\n\t\tuse(x)\n\t}\n\t{\n\t\t%s := 2\n\t\tuse(%s)\n\t}\n}\n"
 
 func TestKeyLocalOrdinalsCountNewSpellings(t *testing.T) {
