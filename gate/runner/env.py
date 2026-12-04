@@ -3,6 +3,8 @@
 import os
 from collections.abc import Iterable, Mapping
 
+from gate.runner import workers
+
 GO_ALLOWED = frozenset({"GOCACHE", "GOMODCACHE", "GOPATH", "GOPROXY", "GOSUMDB", "GOPRIVATE", "GONOPROXY", "GONOSUMDB"})
 PINNED = {"GOTOOLCHAIN": "local", "GOENV": "off", "GOFLAGS": "", "GOWORK": "off", "CGO_ENABLED": "0"}
 
@@ -26,5 +28,11 @@ def clean_env(base: Mapping[str, str], path_dirs: Iterable[str]) -> dict[str, st
     return env
 
 
-def row_env(clean: Mapping[str, str], *, tier: str, row: str, run_dir: str, row_dir: str) -> dict[str, str]:
-    return {**clean, "GATE_TIER": tier, "GATE_ROW": row, "GATE_RUN_DIR": run_dir, "GATE_ROW_DIR": row_dir}
+def row_env(clean: Mapping[str, str], *, tier: str, row: str, run_dir: str, row_dir: str, cpus: int) -> dict[str, str]:
+    """The row's environment: the clean one plus the four GATE_* variables and the row's CPUs.
+
+    The CPUs go to a Python row as its worker count and to a Go row as GOMAXPROCS (which also sets `go test -p`), over
+    any value the caller had.
+    """
+    gate = {"GATE_TIER": tier, "GATE_ROW": row, "GATE_RUN_DIR": run_dir, "GATE_ROW_DIR": row_dir}
+    return {**clean, **gate, workers.NAME: str(cpus), "GOMAXPROCS": str(cpus)}

@@ -22,6 +22,8 @@ class Context:
     run_dir: str
     tier: str
     clean_env: Mapping[str, str]
+    share: int  # the CPUs of a row that may run beside others
+    cpus: int  # the run's CPUs, all of them for an exclusive row, which runs alone
 
 
 @dataclass(frozen=True)
@@ -59,7 +61,8 @@ def row_dir(run_dir: str, row: Row) -> str:
 def execute(row: Row, group: Group, ctx: Context) -> Outcome:
     directory = row_dir(ctx.run_dir, row)
     os.makedirs(directory)
-    row_env = env.row_env(ctx.clean_env, tier=ctx.tier, row=row.id, run_dir=ctx.run_dir, row_dir=directory)
+    cpus = ctx.cpus if row.exclusive else ctx.share
+    row_env = env.row_env(ctx.clean_env, tier=ctx.tier, row=row.id, run_dir=ctx.run_dir, row_dir=directory, cpus=cpus)
     try:
         expansion = scope.expand(
             row.expected_scope, group=group, cwd=ctx.repo, env=row_env, row_dir=directory, staged=ctx.tier == "T0"
