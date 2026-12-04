@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from gate.runner import env, records, step, summary, verdict
+from gate.runner import workers as cpu_split
 from gate.runner.clock import NS_PER_MS, Clock, Timer, Timers
 from gate.runner.proc import Group, Spawn
 from gate.runner.registry import PARITY_ID, Row
@@ -146,7 +147,10 @@ class Runner:
         self._tier = tier
         self._label = job or ALL_JOBS
         self._jobs = list(dict.fromkeys(r.job for r in rows))
+        # `workers` is the run's CPUs. Rows that may run beside others run a few at a time, each with a fixed share;
+        # an exclusive row runs alone, with all of them.
         self._workers = workers
+        self._at_once, self._share = cpu_split.split(workers, sum(1 for r in rows if not r.exclusive))
         self._run_dir = run_dir
         self._run_id = run_id
         self._commit = commit
@@ -162,7 +166,7 @@ class Runner:
         self._install_signals = install_signals
         self._parity_handoff = parity_handoff  # --parity-handoff: an outer run's verified trees (design note §3.3)
         self._clean = env.clean_env(environ, toolchain.path_dirs())
-        self._context = step.Context(repo, run_dir, tier, self._clean)
+        self._context = step.Context(repo, run_dir, tier, self._clean, share=self._share, cpus=self._workers)
         self._q: queue.SimpleQueue[tuple] = queue.SimpleQueue()
         self._pending = list(rows)
         self._running: dict[str, _Live] = {}
@@ -366,7 +370,7 @@ class Runner:
                 self._start(exclusive)
             return
         for row in ready:
-            if len(self._running) >= self._workers:
+            if len(self._running) >= self._at_once:
                 return
             self._start(row)
         if not self._running and self._pending:
