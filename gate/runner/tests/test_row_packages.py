@@ -69,7 +69,7 @@ class GoRowPackages(unittest.TestCase):
                         path = os.path.join(support.REPO, pkg[2:])
                         self.assertTrue(os.path.isdir(path), f"{row.id}: {pkg}: no directory {path}")
                         self.assertTrue(has_test_go(path), f"{row.id}: {pkg}: no *_test.go in {path}")
-        # Positive witness: the check had its chance on every Go row module the brief names.
+        # Positive witness: the check had its chance on every Go row module in GO_ROW_MODULES.
         self.assertEqual(sorted(seen_modules), sorted(GO_ROW_MODULES))
         self.assertGreater(checked, 0)
 
