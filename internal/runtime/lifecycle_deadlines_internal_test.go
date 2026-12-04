@@ -226,7 +226,7 @@ func TestDrainOfAnActiveAppWithAnExpiredContextLeavesItActive(t *testing.T) {
 }
 
 // Drain waits for the router's barrier answer until its deadline: the shard holds an event in its body, so the barrier
-// never answers, and Drain returns ctx.Err() — the barrier is queued, so the app stays draining (no revert, I2).
+// never answers, and Drain returns ctx.Err() — the barrier is queued, so the app stays draining, not reverted.
 func TestDrainGivesUpAtItsDeadlineBeforeTheBarrierAnswers(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
