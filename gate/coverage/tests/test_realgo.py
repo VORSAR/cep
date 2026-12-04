@@ -79,15 +79,15 @@ class RealGo(support.CoverageTest):
         self.assertEqual(
             out,
             [
-                "FAIL ex.com/r/internal/build build failed",  # C28 (b)
+                "FAIL ex.com/r/internal/build build failed",  # the test build failed
                 "FAIL ex.com/r/internal/crashed missing from the profile",  # a test passed, then the binary died
                 "FAIL ex.com/r/internal/eightnine 88.88% (8/9) < 90%",
                 "PASS ex.com/r/internal/gen 100.00% (1/1) >= 90%",  # gen.go's five statements are out of both sides
                 "PASS ex.com/r/internal/ninety 90.00% (9/10) >= 90%",
-                "FAIL ex.com/r/internal/notests no tests",  # C28 (c)
+                "FAIL ex.com/r/internal/notests no tests",  # no run event
                 "PASS ex.com/r/internal/onlyx n/a (0 statements)",  # external tests only
-                "FAIL ex.com/r/internal/skipped no test ran",  # C31
-                "PASS ex.com/r/internal/zero n/a (0 statements)",  # C28 (a)
+                "FAIL ex.com/r/internal/skipped no test ran",  # every test skipped
+                "PASS ex.com/r/internal/zero n/a (0 statements)",  # 0 statements and a test passed
                 "fix: each FAIL package needs tests that build, run and cover at least 90% of its statements "
                 "(ADR-0015 §2.2)",
                 "GATE_COVERED 9",

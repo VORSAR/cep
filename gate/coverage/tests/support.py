@@ -22,7 +22,7 @@ HIDDEN = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "VORSAR_CEP_WORKERS")
 
 
 def fixture(name: str) -> bytes:
-    """A committed fixture. `.out` is git-ignored, so a fixture named that way never reaches a clean clone (C33)."""
+    """A committed fixture. `.out` is git-ignored, so a fixture named that way never reaches a clean clone."""
     if name.endswith(".out"):
         raise AssertionError(f"fixture {name}: .gitignore hides *.out, so a clean clone would not have it")
     with open(os.path.join(TESTDATA, name), "rb") as f:
