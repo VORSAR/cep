@@ -1,19 +1,19 @@
-// Command archcheck holds Go code to ARCHITECTURE §3's rules (sprint S1.1b, slim; owner 2026-11-04).
+// Command archcheck holds Go code to ARCHITECTURE §3's rules.
 //
 //	go run ./tools/archcheck <files.nul>
 //	go run ./tools/archcheck -tests <files.nul>
 //	go run ./tools/archcheck -cases <file>...
 //
-// The named exceptions are read from tools/allowlists/ (purity.json, clock.json, testhygiene.json; S1.1c-2; and
-// generated.json, the fix round's BK-S6), the one allowlist grammar's files: archcheck reads each entry's target, and
-// the suppressions row validates the rest.
+// The named exceptions are read from tools/allowlists/ (purity.json, clock.json, testhygiene.json and
+// generated.json), the one allowlist grammar's files: archcheck reads each entry's target, and the suppressions row
+// validates the rest.
 //
 // Four checks, by reading each file's syntax with the standard library only:
 //   - imports: a package imports only the module packages tools/importcheck/rules.json lists for it
-//     (exhaustive, owner 2026-11-02), and third-party packages only where listed; where rules.json
-//     fences an import, the package uses only the listed identifiers of that import (owner 2026-11-04:
-//     expr reads the model's expression node, never its params, streams or tables; S3.1-2: expr reads table
-//     snapshots, and only its tests may also build tables, through test_fences);
+//     (the list is exhaustive), and third-party packages only where listed; where rules.json
+//     fences an import, the package uses only the listed identifiers of that import (for example, expr
+//     reads the model's expression node, never its params, streams or tables; expr reads table snapshots,
+//     and only its tests may also build tables, through test_fences);
 //   - clock: the wall-clock calls stay in internal/runtime, io, internal/playback and cmd; operator
 //     packages do not import time, except the files clock.json lists;
 //   - purity (non-test files): go statements and channels stay in internal/runtime, io/* and cmd;
@@ -30,7 +30,7 @@
 // time.Sleep, After, AfterFunc, Tick, NewTimer or NewTicker, and no dot-import of time, outside the files
 // testhygiene.json lists.
 //
-// With -cases it lists, for the teeth (S1.1c-2 design §4.2, §11), each named _test.go file's planted cases and the
+// With -cases it lists, for the teeth (gate/runner/teeth.py), each named _test.go file's planted cases and the
 // cases that assert nothing, as Cases reads them: "<path>: case <name>" and "<path>: fault <name>: <why>" lines, file
 // by
 // file in argument order, and exits 0; the gate's Python pin judges the listing.
@@ -38,7 +38,7 @@
 // The first two modes print one "failed: <file>:<line>: <check>: <message>" line per finding, then, sorted, one
 // "failed: tools/allowlists/<name>.json: <target>: does not exist (a stale target)" line per target of the lists
 // that mode reads whose package directory or file is gone and one "…: <target>: waives nothing (an unused target)"
-// line per target that exists but waives nothing (BK-S3), then GATE_COVERED with the number of files read, and
+// line per target that exists but waives nothing, then GATE_COVERED with the number of files read, and
 // exits 1 if anything failed, 2 on an internal error.
 package main
 
@@ -72,14 +72,14 @@ type Rules struct {
 	Imports  map[string][]string            `json:"imports"`
 	External map[string][]string            `json:"external"`
 	Fences   map[string]map[string][]string `json:"fences"` // package -> imported package -> allowed identifier prefixes
-	// TestImports are extra imports a package's _test.go files may have, never its production files (owner,
-	// 2026-11-04, S2.2b: internal/validate's tests read .cep programs through internal/parser).
+	// TestImports are extra imports a package's _test.go files may have, never its production files (for example
+	// internal/validate's tests read .cep programs through internal/parser).
 	TestImports map[string][]string `json:"test_imports"`
 	// TestFences are extra identifier prefixes a package's _test.go files may use from a fenced import, never its
-	// production files (owner, 2026-11-04, S3.1-2: internal/expr's tests build tables with table.New).
+	// production files (for example internal/expr's tests build tables with table.New).
 	TestFences map[string]map[string][]string `json:"test_fences"`
-	// TestExternal are third-party packages a package's _test.go files may import, never its production files (owner,
-	// 2026-11-06, S3.2b's plan check Q6: goleak is test-only).
+	// TestExternal are third-party packages a package's _test.go files may import, never its production files (for
+	// example goleak, which is test-only).
 	TestExternal map[string][]string `json:"test_external"`
 }
 
@@ -103,22 +103,21 @@ var (
 	clockCalls = []string{"Now", "Since", "Until", "Tick", "After", "AfterFunc", "NewTimer", "NewTicker", "Sleep"}
 	operators  = []string{"internal/pattern", "internal/window", "internal/expr", "internal/text", "internal/table",
 		"internal/partition"}
-	// testWaits are the calls the sleep fence bans in a test (testing.md rule 1; design S1.1c-2 §3).
+	// testWaits are the calls the sleep fence bans in a test (testing.md rule 1).
 	testWaits = []string{"Sleep", "After", "AfterFunc", "Tick", "NewTimer", "NewTicker"}
 )
 
 // Lists is archcheck's reading of tools/allowlists/: Purity is ADR-0015 §2's named purity exceptions (package ->
 // import path -> the only identifiers it may use from it: the only packages outside internal/runtime, io and cmd
 // that may import sync or sync/atomic); Clock is the files of an operator package that may import time; Tests is the
-// test files the sleep fence skips; Generated is the generated files the globals check skips (BK-S6; owner,
-// 2026-11-12, S1.1c-2's review and break-it 3).
+// test files the sleep fence skips; Generated is the generated files the globals check skips.
 type Lists struct {
 	Purity                  map[string]map[string][]string
 	Clock, Tests, Generated map[string]bool
 }
 
 // listFile is one allowlist as archcheck reads it: its rule and each entry's target. The grammar's other fields are
-// the suppressions row's to validate, so they are ignored here (design S1.1c-2 §3, A-L2).
+// the suppressions row's to validate, so they are ignored here.
 type listFile struct {
 	Rule    string `json:"rule"`
 	Entries []struct {
@@ -245,7 +244,7 @@ func StaleTargetLines(lists *Lists, root string) []string {
 }
 
 // UnusedTargetLines gives one finding per target whose package directory or file exists under root but which waives
-// nothing (BK-S3), sorted: "tools/allowlists/<name>.json: <target>: waives nothing (an unused target)". A purity target
+// nothing, sorted: "tools/allowlists/<name>.json: <target>: waives nothing (an unused target)". A purity target
 // is used when a non-test Go file of its package selects <identifier> on a name the file gives <import path> (a package
 // directory with no Go file at all is not judged: see holdsGo); a clock
 // target when its file is in an operator package and imports time; a testhygiene target when the sleep fence would
@@ -426,7 +425,7 @@ func (c *checker) report(pos token.Pos, format string, args ...any) {
 // CheckSources runs every check over files[path]; the other entries of files are the rest of its package,
 // which the globals check reads to see whether a package-level var is ever written. lists holds the named purity
 // and clock exceptions and the generated files: a file generated marks is skipped by the globals check only if
-// lists.Generated holds it, and is a "generated: …" finding on line 1 if not (BK-S6).
+// lists.Generated holds it, and is a "generated: …" finding on line 1 if not.
 func CheckSources(rules *Rules, lists *Lists, path string, files map[string]string) ([]string, error) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, path, files[path], parser.ParseComments)
@@ -530,7 +529,8 @@ func (c *checker) fences() {
 }
 
 // localNames are every name a file imports a package under ("." for a dot-import), blank imports left out: Go
-// accepts one path imported twice under two names, and each name must be checked (S3.1-2 break-it B1, B2, B7).
+// accepts one path imported twice under two names, and each name must be checked, or a use through the second name
+// would go unchecked.
 func (c *checker) localNames(p string) []string {
 	var names []string
 	for _, spec := range c.file.Imports {
@@ -663,7 +663,7 @@ func exceptionList(named map[string][]string) string {
 }
 
 // isGenerated reports a file marked generated by Go's own rule (go/ast.IsGenerated): a `// Code generated … DO NOT
-// EDIT.` line in a comment before the package clause; a line after it marks nothing (BK-S6). The file must be parsed
+// EDIT.` line in a comment before the package clause; a line after it marks nothing. The file must be parsed
 // with its comments. Whether the mark exempts anything is generated.json's to say (CheckSources).
 func isGenerated(file *ast.File) bool {
 	return ast.IsGenerated(file)
@@ -834,17 +834,17 @@ func CheckTest(lists *Lists, path, src string) []string {
 	return c.findings
 }
 
-// The fault texts of Cases (S1.1c-2 design §11; the fix round's BK-B4).
+// The fault texts of Cases.
 const (
 	noVerdict   = "calls no Fatal, Fatalf, Error, Errorf or FailNow"
 	cannotCount = "t.Run over a table -cases cannot count"
 	notCompiled = "a build-constrained proof file is not always compiled"
 )
 
-// verdicts are the *testing.T methods that fail a test (S1.1c-2 design §4.2, DA-S12).
+// verdicts are the *testing.T methods that fail a test.
 var verdicts = []string{"Fatal", "Fatalf", "Error", "Errorf", "FailNow"}
 
-// stops are the *testing.T methods after which nothing in the same statement list runs (BK-S1).
+// stops are the *testing.T methods after which nothing in the same statement list runs.
 var stops = []string{"Fatal", "Fatalf", "FailNow", "Skip", "Skipf", "SkipNow"}
 
 // caseReader is Cases' reading of one _test.go file.
@@ -860,7 +860,7 @@ type caseReader struct {
 	faults  []string
 }
 
-// Cases counts the planted cases of one _test.go file for the teeth (S1.1c-2 design §4.2, §11): a case per top-level
+// Cases counts the planted cases of one _test.go file for the teeth: a case per top-level
 // func Test<X>(t *testing.T); a case <parent>/<literal> per t.Run("<literal>", …), nested names joined with "/"; and
 // for a for … range <x> whose body calls t.Run with a non-literal name, a case <parent>/<ident>[<i>] per element of
 // <x> when <x> is an inline slice, array or map literal or an identifier bound to one earlier in the same function by
@@ -870,12 +870,12 @@ type caseReader struct {
 // count, a three-clause for, two ranges, or no loop — is the fault "<parent>: t.Run over a table -cases cannot count".
 // A case whose body (its t.Run closures included) calls none of Fatal, Fatalf, Error, Errorf or FailNow on a
 // *testing.T, directly or through one same-file function that calls one on the T it is passed, is listed and is the
-// fault "<case>: calls no Fatal, Fatalf, Error, Errorf or FailNow". Only a call in live code counts (BK-S1, the Python
+// fault "<case>: calls no Fatal, Fatalf, Error, Errorf or FailNow". Only a call in live code counts (as in the Python
 // strength rule's live-code clause): markDead names what is dead; a t.Run in dead code is listed and is that fault.
 // A file that does not parse is the one fault
 // ": <parse error>"; a file go test may not compile — a //go:build or // +build line in any comment, or a name go/build
 // ignores or limits to a GOOS or GOARCH (x_linux_test.go, _x_test.go) — lists no case and is the one fault
-// ": a build-constrained proof file is not always compiled" (BK-B4). Cases and faults are in source order.
+// ": a build-constrained proof file is not always compiled". Cases and faults are in source order.
 func Cases(path, src string) (cases, faults []string) {
 	file, err := parser.ParseFile(token.NewFileSet(), path, src, parser.ParseComments|parser.SkipObjectResolution)
 	if err != nil {
@@ -924,7 +924,7 @@ func Cases(path, src string) (cases, faults []string) {
 	return r.cases, r.faults
 }
 
-// markDead marks the roots of the code no run reaches (BK-S1): the body of an if or a for whose condition folds to
+// markDead marks the roots of the code no run reaches: the body of an if or a for whose condition folds to
 // false, the else of an if whose condition folds to true, the body of a range over an empty literal; in a statement
 // list, every statement after a terminating one up to the next label; and then a closure bound by :=, = or var to _ or
 // to a name that no call outside the dead code calls or passes on.
@@ -1667,7 +1667,7 @@ func staleOrUnusedTargetLines(lists *Lists, root string, names ...string) ([]str
 
 // listCases is -cases: per file in argument order, Cases' cases then its faults, one line each as
 // "<path>: case <name>" and "<path>: fault <name>: <why>"; a file that cannot be read is one "<path>: fault : <error>"
-// line, as one that does not parse is (S1.1c-2 design §11). It judges nothing: the teeth pin reads the listing.
+// line, as one that does not parse is. It judges nothing: the teeth pin reads the listing.
 func listCases(root string, files []string, out *report) {
 	for _, path := range files {
 		var cases, faults []string
