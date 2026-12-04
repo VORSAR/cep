@@ -2,7 +2,7 @@
 // its test, so it sits just under the 90% floor (88.88%, truncated).
 package below
 
-// Clamp limits v to the range [lo, hi]; it reports lo > hi as an error.
+// Clamp limits v to the range [lo, hi] and returns true; when lo > hi it returns 0 and false.
 func Clamp(v, lo, hi int) (int, bool) {
 	if lo > hi {
 		return 0, false
