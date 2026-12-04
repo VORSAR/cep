@@ -1,4 +1,4 @@
-"""The coverage fixtures reach a clean clone (plan check C33, QA Q28): tracked, never ignored, never `*.out`.
+"""The coverage fixtures reach a clean clone: tracked, never ignored, never `*.out`.
 
 .gitignore hides `*.out`, so a fixture named that way passes in the worktree that made it and is absent everywhere
 else; a test that skipped a missing fixture would then pass vacuously.

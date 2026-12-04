@@ -1,8 +1,8 @@
-"""The coverage-inclusion row in the real runner, after the real unit row (design note §5; plan check S3d, S4).
+"""The coverage-inclusion row in the real runner, after the real unit row.
 
 The runner's live expansion of the row's scope is the expected count, so the instrument's own scope is checked
-against it on every run (QA Q16). `needs: unit` orders the two rows and never stops this one: a unit row that wrote
-nothing still lets it run, and it names unit (design-QA counter-example 34).
+against it on every run. `needs: unit` orders the two rows and never stops this one: a unit row that wrote
+nothing still lets it run, and it names unit.
 """
 
 import os

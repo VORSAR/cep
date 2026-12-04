@@ -1,4 +1,4 @@
-"""The cover profile: strict parsing, and duplicate blocks folded keeping the higher count (plan check S6)."""
+"""The cover profile: strict parsing, and duplicate blocks folded keeping the higher count."""
 
 from gate.coverage import coverprofile
 from gate.coverage.coverprofile import Block, ProfileError

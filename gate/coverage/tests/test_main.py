@@ -1,4 +1,4 @@
-"""The coverage-inclusion command line (plan check S6, design note §5): flags, defaults, scope and exit codes.
+"""The coverage-inclusion command line: flags, defaults, scope and exit codes.
 
 The scope is `go list` over ./internal/... . ./rule/... ./io/... in --module-dir, so each test writes a small module.
 """
@@ -32,7 +32,7 @@ class Command(support.CoverageTest):
             self.write(f"m/{rel}/{file}", f"{head}package {name}\n\nfunc F() int {{ return 1 }}\n")
 
     def list_generated(self, *paths: str) -> None:
-        """The module's tools/allowlists/generated.json, listing these files (BK-S6: a generated file is listed)."""
+        """The module's tools/allowlists/generated.json, listing these files."""
         entries = [
             {
                 "target": path,
@@ -52,7 +52,7 @@ class Command(support.CoverageTest):
     def main(
         self, *args: str, module_dir: str | None = None, floor: str | None = "90", **env: str
     ) -> tuple[int, list[str]]:
-        # --floor is required (S1.1c-2 design §4.4): the registry passes --floor 90; floor=None leaves it out.
+        # --floor is required: the registry passes --floor 90; floor=None leaves it out.
         argv = [sys.executable, "-I", "-B", "-X", "utf8", support.MAIN, *args]
         if floor is not None and "--floor" not in args:
             argv += ["--floor", floor]
@@ -108,7 +108,7 @@ class Defaults(Command):
         )
 
     def test_a_missing_floor_is_the_usage_error(self):
-        # S1.1c-2 design §4.4: no default floor; a missing --floor is the module's usage error, exit 2.
+        # No default floor: a missing --floor is the module's usage error, exit 2.
         unit, mine = self.row_dirs()
         self.write(os.path.join(unit, "cover.prof"), PROFILE_A)
         self.write(os.path.join(unit, "test.json"), EVENTS_A)
@@ -212,10 +212,9 @@ class Scope(Command):
 
 
 class Generated(Command):
-    """ADR-0015 §2.1 as closed at S1.1c-2's fix round (BK-S6; owner, 2026-11-12, S1.1c-2's review and break-it 3): a
-    file is out of both sides only if a `// Code generated <generator> DO NOT EDIT.` line precedes its package clause
-    (Go's own rule, go/ast.IsGenerated: any comment before the clause, a trailing carriage return stripped) and
-    tools/allowlists/generated.json lists it by path."""
+    """ADR-0015 §2.1: a file is out of both sides only if a `// Code generated <generator> DO NOT EDIT.` line precedes
+    its package clause (Go's own rule, go/ast.IsGenerated: any comment before the clause, a trailing carriage return
+    stripped) and tools/allowlists/generated.json lists it by path."""
 
     PROFILE = "mode: set\nex.com/m/internal/a/a.go:3.16,3.26 1 1\nex.com/m/internal/a/g.go:3.16,3.26 1 0\n"
     EXCLUDED = "PASS ex.com/m/internal/a 100.00% (1/1) >= 90%"
