@@ -81,7 +81,7 @@ func shapes(app *model.App) []string {
 	return out
 }
 
-// keyShapes appends each partition key as `(key S a)` or `(group S a b)` (S3.2b-2, review F8: the keys first).
+// keyShapes appends each partition key as `(key S a)` or `(group S a b)`; shapes puts a rule's keys before its body.
 func keyShapes(out []string, keys []model.PartitionKey) []string {
 	for _, k := range keys {
 		form := "key"
