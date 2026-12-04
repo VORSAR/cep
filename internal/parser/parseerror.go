@@ -87,7 +87,7 @@ func (s *failSite) filterError() error {
 			if err == nil {
 				if _, err = filterGrammar.ParseFromLexer(peek); err != nil {
 					// The filter ended early: the token there is its `]`, not an end of input the user never
-					// wrote (F7).
+					// wrote.
 					if ute, ok := errors.AsType[*participle.UnexpectedTokenError](err); ok && ute.Unexpected.EOF() {
 						ute.Unexpected = s.toks[close]
 					}
@@ -143,9 +143,8 @@ func (s *failSite) arrowMistake(name string) *Error {
 		return nil
 	}
 	switch {
-	// Decision 19 of S1.1c-2's plan check: an absence after a `->` is E-PAT-005 at what follows the `->`, with the
-	// owner's wording (decision 2 of "S1.1c-3's design, after the reviews"); a `->` with no step after it is too
-	// (F5, decision 4), `-> and` with no not among them (decision 3 of "S1.1c-3's review and break-it").
+	// An absence after a `->` is E-PAT-005 at what follows the `->`, with a message that says how to write it; a `->`
+	// with no step after it is too, `-> and` with no not after it included.
 	case next.Value == "and" && s.tok(s.at+2).Value == "not":
 		return newError(name, "E-PAT-005", next.Pos, "an absence follows its step directly: drop the -> before and not")
 	case next.Value == "not":
@@ -231,8 +230,8 @@ func (s *failSite) missingClause(name string) *Error {
 	return nil
 }
 
-// bareDurationMistake is F3's E-DUR-001: participle stopped at an abandoned clause's first word because of a bare
-// number in its duration slot, which a unit mends; nil otherwise.
+// bareDurationMistake is the bare-duration check's E-DUR-001: participle stopped at an abandoned clause's first
+// word because of a bare number in its duration slot, which a unit mends; nil otherwise.
 func (s *failSite) bareDurationMistake(name string) *Error {
 	cur := s.tok(s.at)
 	if abandonedClause[cur.Value] {
@@ -244,14 +243,14 @@ func (s *failSite) bareDurationMistake(name string) *Error {
 }
 
 // endsTheChain reports whether t, the token after a `->`, ends the chain instead of beginning a step: another `->`,
-// the end of the statement, or a keyword, and included (F5; decision 3 of "S1.1c-3's review and break-it").
+// the end of the statement, or a keyword, and included.
 func endsTheChain(t Token) bool {
 	return t.Value == "->" || t.Value == ";" || t.EOF() || tokenTypeName(t.Type) == "Keyword"
 }
 
-// abandonedClause are the first words of the optional clauses whose duration slot F3 reads: participle backs out of
-// the clause and stops at its first word (decision 3 of "S1.1c-3's design, after the reviews"). A stop anywhere
-// else is an earlier mistake, and F3 does not apply (break-it BK-S4, review CA-S1).
+// abandonedClause are the first words of the optional clauses whose duration slot the bare-duration check reads:
+// participle backs out of the clause and stops at its first word. A stop anywhere else is an earlier mistake, and
+// the check does not apply.
 var abandonedClause = map[string]bool{"time": true, "idle": true, "window": true}
 
 // unitMends reports whether the bare number at toks[i] is what stopped the parse: with a unit written after it,
@@ -279,7 +278,7 @@ func unitMends(toks []Token, i int) bool {
 
 // bareDurationIndex is the index of the first number standing alone in a duration slot, from toks[at] to the
 // statement's end — `bounded 1`, `idle after 5`, `delay(5)`: the optional clause around it was abandoned, so
-// participle stopped before the clause (F3, decision 3 of "S1.1c-3's design, after the reviews"); -1 if none.
+// participle stopped before the clause; -1 if none.
 func bareDurationIndex(toks []Token, at int) int {
 	for i := at; i < len(toks) && toks[i].Value != ";"; i++ {
 		if tokenTypeName(toks[i].Type) == "Number" && unitMillis[tokenValue(toks, i+1)] == 0 && inDurationSlot(toks, i) {

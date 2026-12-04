@@ -2,11 +2,12 @@ package parser
 
 import "slices"
 
-// keywords is grammar.lark's NAME exclusion list: every reserved word of SPEC §§2–5 and the §2.6 future list.
-// It is the one keyword table (ADR-0002 §3); keywords_test.go pins it equal to grammar.lark, so the two cannot
-// drift. Keywords are lowercase-only (SPEC §2.1): an identifier that spells one in any other case is reserved too.
+// isKeyword says word is in keywordList, compared exactly.
 func isKeyword(word string) bool { return slices.Contains(keywordList, word) }
 
+// keywordList is grammar.lark's NAME exclusion list: every reserved word of SPEC §§2–5 and the §2.6 future list.
+// It is the one keyword table (ADR-0002 §3); keywords_test.go pins it equal to grammar.lark, so the two cannot
+// drift. Keywords are lowercase-only (SPEC §2.1): an identifier that spells one in any other case is reserved too.
 var keywordList = []string{
 	"language", "param", "stream", "table", "rule", "intent", "partition", "by", "of", "ttl", "from", "every",
 	"once", "within", "for", "after", "match", "skip", "past", "last", "late", "events", "drop", "allow", "route",

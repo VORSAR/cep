@@ -1,8 +1,8 @@
-// Package parser turns a rule file into the rule model (ADR-0002, as amended 2026-11-04: participle v2).
+// Package parser turns a rule file into the rule model (ADR-0002: participle v2).
 //
 // Parse gives the model.App of a valid file, or one *Error carrying a catalogue code, a line and a column in
 // runes, and the fix text (docs/language/errors.md). A Result also keeps every token and every comment as
-// positioned trivia, so the canonical printer (S6.2) can reproduce the source byte for byte.
+// positioned trivia, so a canonical printer can reproduce the source byte for byte.
 package parser
 
 import (
@@ -26,7 +26,7 @@ type Result struct {
 	Trivia []Token // every comment and run of whitespace, in order
 }
 
-// Reassemble writes the tokens and trivia back in source order: the lossless round trip (card exit line 3).
+// Reassemble writes the tokens and trivia back in source order: the lossless round trip.
 func (r *Result) Reassemble() string {
 	var b strings.Builder
 	i, j := 0, 0
@@ -58,7 +58,7 @@ var filterGrammar = participle.MustBuild[Expr](
 // Parse parses one source. A leading UTF-8 BOM is ignored (SPEC §2.1). The error, if any, is a *Error.
 func Parse(name, src string) (*Result, error) {
 	src = strings.TrimPrefix(src, "\xEF\xBB\xBF")
-	if at := invalidUTF8(src); at.Line > 0 { // SPEC §2.1: source is UTF-8 (the S3.3-2 break-it's Q-L5)
+	if at := invalidUTF8(src); at.Line > 0 { // SPEC §2.1: source is UTF-8
 		return nil, newError(name, "E-SYN-001", at, "the source is not UTF-8: this byte starts no character")
 	}
 	tokens, trivia, err := lexAll(name, src)

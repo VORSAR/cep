@@ -54,7 +54,7 @@ var fixes = map[string]string{
 }
 
 // LoweringCodes are the [static] codes a grammar-valid file can still fail with in the lowering (lower.go): facts
-// about a token's text that the model cannot hold, so no later stage could see them (S2.2b). The grammar accepts
+// about a token's text that the model cannot hold, so no later stage could see them. The grammar accepts
 // such a file, so the differential compares it by verdict only (tools/shape).
 var LoweringCodes = []string{"E-DUR-002", "E-STR-002", "E-TYPE-001", "E-WIN-004"}
 
@@ -86,9 +86,9 @@ var clauseStart = []struct{ word, code string }{
 }
 
 // productionWords are the rule words for each grammar.go production participle can name in what it expected, so a
-// message a user reads names the construct, never a Go type (confirm (a) of 2026-11-12; design s1-1c-3 §2.2). An
-// alternation's words name all its branches. The productions embedded in another are never named (participle
-// flattens them into their parent) and have no entry; TestProductionWordsCoversEveryGrammarType pins both lists.
+// message a user reads names the construct, never a Go type. An alternation's words name all its branches. The
+// productions embedded in another are never named (participle flattens them into their parent) and have no entry;
+// TestProductionWordsCoversEveryGrammarType pins both lists.
 var productionWords = map[string]string{
 	"AndExpr":         "an expression",
 	"AnnItem":         "an annotation item, <name> = <literal> or a nested annotation",
