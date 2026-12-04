@@ -7,8 +7,8 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// The walk's phases at one instant: released events, then inclusive timers, then strict ones. Owner D1 of S3.2a-1:
-// the phases order one instant only; the whole instant is finalized once the clock is past it.
+// The walk's phases at one instant: released events, then inclusive timers, then strict ones. The phases order one
+// instant only; the whole instant is finalized once the clock is past it.
 const (
 	phaseEvents = iota
 	phaseInclusive
@@ -126,9 +126,9 @@ func (rc *RuleClock) Free(in *Instance) {
 	in.freed = true
 }
 
-// Advance walks every pending item before the clock, forward in event time (owner D1 of S3.1-1): by instant; within
+// Advance walks every pending item before the clock, forward in event time: by instant; within
 // one, events in event.Compare order, then the inclusive timers due, then the strict ones. An instant is finalized
-// only once the clock is past it (owner D1 of S3.2a-1): a watermark promises only that nothing earlier will arrive,
+// only once the clock is past it: a watermark promises only that nothing earlier will arrive,
 // so an event exactly at the clock can still come, and it is processed before that instant's timers. So when the
 // walk runs never changes a result. A timer a callback schedules joins the walk in order.
 //
@@ -158,7 +158,7 @@ func (rc *RuleClock) Advance(cb Callbacks) {
 	}
 }
 
-// past says the clock is past instant t (owner D1 of S3.2a-1); +∞ is past every instant.
+// past says the clock is past instant t, which finalizes t; +∞ is past every instant.
 func (rc *RuleClock) past(t int64) bool { return t < rc.clock || rc.clock == math.MaxInt64 }
 
 // nextEvent is the earliest buffered event's instant when the clock is past it.
@@ -169,7 +169,7 @@ func (rc *RuleClock) nextEvent() (int64, bool) {
 	return rc.events[0].e.Ts, true
 }
 
-// nextTimer is the earliest timer whose due the clock is past, of any kind (owner D1 of S3.2a-1).
+// nextTimer is the earliest timer whose due the clock is past, of any kind.
 func (rc *RuleClock) nextTimer() *timer {
 	if len(rc.timers) == 0 || !rc.past(rc.timers[0].due) {
 		return nil
@@ -334,8 +334,7 @@ func (in *Instance) bear() {
 }
 
 // Buffer holds an admitted event until the walk releases it, or reports it construct-late: behind the rule's clock.
-// No instant at or above the clock is finalized (owner D1 of S3.2a-1, which retired S3.1-1's D7 seal), so nothing
-// else can make it late. A construct-late event is not kept.
+// No instant at or above the clock is finalized, so nothing else can make it late. A construct-late event is not kept.
 func (in *Instance) Buffer(e event.Event) (constructLate bool) {
 	if e.Ts < in.rc.clock {
 		return true
@@ -381,7 +380,7 @@ func (in *Instance) CancelAll() {
 	in.born = false
 }
 
-// Timers appends the key's pending timers in walk order (design note s3-2a-1 §4.2). Cold path.
+// Timers appends the key's pending timers in walk order. Cold path.
 func (in *Instance) Timers(dst []Timer) []Timer {
 	ts := make([]*timer, 0, len(in.timers))
 	for _, t := range in.timers {
@@ -402,7 +401,7 @@ func (in *Instance) Timers(dst []Timer) []Timer {
 	return dst
 }
 
-// Events appends the key's buffered events in event.Compare order (design note s3-2a-1 §4.2). Cold path: it scans
+// Events appends the key's buffered events in event.Compare order. Cold path: it scans
 // the rule clock's buffer.
 func (in *Instance) Events(dst []event.Event) []event.Event {
 	start := len(dst)
@@ -416,10 +415,10 @@ func (in *Instance) Events(dst []event.Event) []event.Event {
 }
 
 // Birth is the key's place in the walk's order across keys at one instant; born is false before its first released
-// event or timer, and again after CancelAll (design note s3-2a-1 §4.2).
+// event or timer, and again after CancelAll.
 func (in *Instance) Birth() (birth uint64, born bool) { return in.birth, in.born }
 
-// RuleState is a rule clock's own state (design note s3-2a-1 §4.2).
+// RuleState is a rule clock's own state.
 type RuleState struct {
 	Inputs        []int
 	Contributions []int64

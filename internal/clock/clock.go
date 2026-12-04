@@ -1,8 +1,7 @@
-// Package clock is the engine's one clock service (ADR-0004 as annotated at S3.1-1): the per-app stream registry,
+// Package clock is the engine's one clock service (ADR-0004 as annotated): the per-app stream registry,
 // written by ingest or the playback driver, and the per-rule construct clock, shared by the rule's keys on one
 // shard, with each key's release buffer and timers. RuleClock.Advance walks pending work forward in event time —
 // the only place that order exists. All times are int64 milliseconds; no time.Time and no clock read appear here.
-// Design: docs/sprints/s3-1-1-design.md (v2).
 package clock
 
 import (
@@ -57,7 +56,7 @@ type stream struct {
 	floor       int64 // live: the quiet floor
 	vfloor      int64 // playback: the virtual floor
 	punct       int64 // derived: the latest punctuation
-	drain       int64 // Stop's drain: one past the largest admitted event time (owner D1 of S3.2a-1)
+	drain       int64 // Stop's drain: one past the largest admitted event time
 	ended       bool
 	contrib     int64
 }
@@ -110,7 +109,7 @@ func (r *StreamRegistry) ObserveEvent(sid int, ts, arrival int64) (streamLate bo
 }
 
 // ObserveTick moves every quiet stream's floor to its own last event time plus the wall time since that event
-// arrived, minus its bound (live; owner D3, D5). A stream is quiet once IdleAfter has elapsed since its last arrival.
+// arrived, minus its bound (live). A stream is quiet once IdleAfter has elapsed since its last arrival.
 func (r *StreamRegistry) ObserveTick(now int64, buf []WMAdvance) []WMAdvance {
 	for sid := range r.streams {
 		s := &r.streams[sid]
@@ -166,12 +165,12 @@ func (r *StreamRegistry) EndOfInput(buf []WMAdvance) []WMAdvance {
 func (r *StreamRegistry) Contribution(sid int) int64 { return r.streams[sid].contrib }
 
 // Admission is a stream's admission watermark: max(own admitted event times) − d, moved by nothing else (SEMANTICS
-// §2.1). An on-arrival rule's keys expire on it (owner D1 of S3.2b-1).
+// §2.1). An on-arrival rule's keys expire on it.
 func (r *StreamRegistry) Admission(sid int) int64 { return r.streams[sid].adm }
 
 // Drain raises every stream's contribution to one past the largest event time admitted on any of the app's streams
-// (ADR-0012 §3's Stop under owner D1 of S3.2a-1: that instant is complete once the sources are stopped, so it
-// finalizes; any deadline after it stays unfired). Nothing admitted: no advance.
+// (ADR-0012 §3's Stop: the largest admitted instant is complete once the sources are stopped, and the clock one past
+// it finalizes it; any deadline after it stays unfired). Nothing admitted: no advance.
 func (r *StreamRegistry) Drain(buf []WMAdvance) []WMAdvance {
 	m := int64(math.MinInt64)
 	for i := range r.streams {
@@ -190,7 +189,7 @@ func (r *StreamRegistry) Drain(buf []WMAdvance) []WMAdvance {
 	return buf
 }
 
-// StreamState is one stream's registry state, as Walk yields it (ADR-0006 §2(b); design note s3-2a-1 §4.2).
+// StreamState is one stream's registry state, as Walk yields it (ADR-0006 §2(b)).
 type StreamState struct {
 	MaxTs        int64 // the largest admitted event time
 	Admission    int64 // the admission watermark
@@ -205,7 +204,7 @@ type StreamState struct {
 }
 
 // Walk yields each stream's state, component "stream" and key its name, in declaration order: the registry is a
-// state holder (ADR-0006 §2(b); design note s3-2a-1 §4.2).
+// state holder (ADR-0006 §2(b)).
 func (r *StreamRegistry) Walk(fn func(component, key string, state any)) {
 	for i := range r.streams {
 		s := &r.streams[i]
