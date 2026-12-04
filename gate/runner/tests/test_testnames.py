@@ -159,7 +159,7 @@ class Golden(support.GateTest):
         self.write("pkg/test_broken.py", "def test_holds(:\n    pass\n")
         code, out, err = run_tool(self.repo, "pkg/test_good.py")
         self.assertEqual((code, err), (0, ""), out)
-        self.assertEqual(out, "testnames: 1 files, 2 names; 0 hits in 0 files (report only)\n")
+        self.assertEqual(out, "testnames: 1 files, 2 names; 0 hits in 0 files\n")
         code, out, err = run_tool(self.repo, "pkg/test_good.py", "pkg/test_broken.py")
         self.assertEqual((code, err), (2, ""), out)
         self.assertRegex(out.splitlines()[-1], r"^error: pkg/test_broken\.py: ")
@@ -175,13 +175,13 @@ class Golden(support.GateTest):
         self.write("e_test.go", go)  # on disk, never added: git does not list it
         out_json = os.path.join(self.root, "hits.json")
         code, out, err = run_tool(self.repo, "--json", out_json)
-        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual((code, err), (1, ""), out)
         self.assertEqual(
             out.splitlines(),
             [
                 f"a_test.go:3: func bkHelper: {PREFIX}",
                 f"pkg/test_d.py:1: func bk_helper: {PREFIX}",
-                "testnames: 2 files, 4 names; 2 hits in 2 files (report only)",
+                "testnames: 2 files, 4 names; 2 hits in 2 files",
             ],
         )
         want = [
@@ -193,6 +193,46 @@ class Golden(support.GateTest):
         pinned = json.dumps(want, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n"
         self.assertEqual(data, pinned.encode())
         self.assertEqual(sorted(os.listdir(self.root)), ["hits.json", "repo", "run"])  # no temporary file left
+
+
+class Exit(support.GateTest):
+    """The failing exit: 1 with a hit, 0 with none, 2 as before; --report keeps 0 with hits."""
+
+    HIT = "def bk_helper():\n    pass\n"
+    CLEAN = "def test_holds():\n    pass\n"
+
+    def test_main_exits_1_on_a_hit(self) -> None:
+        self.write("pkg/test_d.py", self.HIT)
+        code, out, err = run_tool(self.repo, "pkg/test_d.py")
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertEqual(
+            out.splitlines(),
+            [f"pkg/test_d.py:1: func bk_helper: {PREFIX}", "testnames: 1 files, 2 names; 1 hits in 1 files"],
+        )
+
+    def test_main_exits_0_on_a_clean_tree(self) -> None:
+        self.track("a_test.go", "package a\n\nfunc TestHolds(t *testing.T) {}\n")
+        self.track("pkg/test_d.py", self.CLEAN)
+        code, out, err = run_tool(self.repo)
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(out, "testnames: 2 files, 4 names; 0 hits in 0 files\n")
+        # The witness that the same listing would have failed: one history name added to the tree is exit 1.
+        self.track("pkg/test_e.py", self.HIT)
+        code, out, err = run_tool(self.repo)
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertEqual(out.splitlines()[-1], "testnames: 3 files, 6 names; 1 hits in 1 files")
+
+    def test_report_keeps_exit_0_with_hits(self) -> None:
+        self.write("pkg/test_d.py", self.HIT)
+        code, out, err = run_tool(self.repo, "--report", "pkg/test_d.py")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(
+            out.splitlines(),
+            [
+                f"pkg/test_d.py:1: func bk_helper: {PREFIX}",
+                "testnames: 1 files, 2 names; 1 hits in 1 files (report only)",
+            ],
+        )
 
 
 if __name__ == "__main__":
