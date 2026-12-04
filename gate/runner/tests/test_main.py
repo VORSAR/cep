@@ -112,14 +112,15 @@ class Cli(support.GateTest):
         self.assertRefused(self.cli("--tier", "T2", "--registry", self.reg(), environ=env), "VORSAR_CEP_WORKERS")
 
     def test_workers_reach_the_scheduler(self):
-        # Two rows that meet through two FIFOs finish only side by side. With one worker the first row waits forever;
-        # its real watchdog (30 s, a ceiling that breaks the hang, never a measure) turns that into a named timeout.
+        # Two rows that meet through two FIFOs finish only side by side. With one row at a time the first row waits
+        # forever; its real watchdog (30 s, a ceiling that breaks the hang, never a measure) turns that into a named
+        # timeout. 4 workers run 2 rows at once (isqrt 4); 2 workers would run 1.
         f1, f2 = self.fifo("f1"), self.fifo("f2")
         rows = (
             self.good("x", "openw", f1, "openr", f2, timeout_s=30),
             self.good("y", "openr", f1, "openw", f2, timeout_s=30),
         )
-        env = dict(support.base_env(), VORSAR_CEP_WORKERS="2")
+        env = dict(support.base_env(), VORSAR_CEP_WORKERS="4")
         code = self.cli(
             "--tier",
             "T2",

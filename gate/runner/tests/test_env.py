@@ -64,12 +64,25 @@ class CleanEnv(unittest.TestCase):
 
 class RowEnv(unittest.TestCase):
     def test_adds_the_four_row_variables_over_any_inherited_ones(self):
-        got = env.row_env({"HOME": "/h", "GATE_ROW": "outer"}, tier="T2", row="vet", run_dir="/r", row_dir="/r/x")
+        clean = {"HOME": "/h", "GATE_ROW": "outer"}
+        got = env.row_env(clean, tier="T2", row="vet", run_dir="/r", row_dir="/r/x", cpus=4)
         self.assertEqual(got["GATE_TIER"], "T2")
         self.assertEqual(got["GATE_ROW"], "vet")
         self.assertEqual(got["GATE_RUN_DIR"], "/r")
         self.assertEqual(got["GATE_ROW_DIR"], "/r/x")
         self.assertEqual(got["HOME"], "/h")
+
+    def test_a_row_gets_its_cpus_as_its_worker_count_and_gomaxprocs(self):
+        clean = {"HOME": "/h", "VORSAR_CEP_WORKERS": "14", "GOMAXPROCS": "14"}
+        got = env.row_env(clean, tier="T2", row="vet", run_dir="/r", row_dir="/r/x", cpus=4)
+        self.assertEqual((got["VORSAR_CEP_WORKERS"], got["GOMAXPROCS"]), ("4", "4"))
+        self.assertEqual(clean["GOMAXPROCS"], "14")  # the clean environment is not changed
+
+    def test_the_callers_gomaxprocs_never_reaches_a_row(self):
+        clean = env.clean_env({"PATH": "/usr/bin", "GOMAXPROCS": "64", "VORSAR_CEP_WORKERS": "64"}, [])
+        self.assertNotIn("GOMAXPROCS", clean)  # the witness: clean_env drops it before the row's value is added
+        got = env.row_env(clean, tier="T2", row="vet", run_dir="/r", row_dir="/r/x", cpus=3)
+        self.assertEqual((got["VORSAR_CEP_WORKERS"], got["GOMAXPROCS"]), ("3", "3"))
 
 
 if __name__ == "__main__":

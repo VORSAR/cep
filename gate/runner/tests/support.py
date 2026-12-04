@@ -364,7 +364,7 @@ class GateTest(unittest.TestCase):
             "rows": rows,
             "tier": "T2",
             "job": None,
-            "workers": 4,
+            "workers": 16,  # up to 4 rows at once (isqrt 16)
             "run_dir": self.run_dir,
             "run_id": RUN_ID,
             "commit": COMMIT,
