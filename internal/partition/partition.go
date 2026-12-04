@@ -1,7 +1,6 @@
 // Package partition holds one rule's per-key state on one shard (ADR-0006 §2, §3): its instances, the TTL purge and
 // its re-arm, the state registry and the timer-derivability invariant. It drives the clock's walk for its rule and
 // hands each key's items to the rule body. Pure: no goroutines, no locks, no I/O; one goroutine uses a Rule.
-// Design: docs/sprints/s3-2a-1-design.md §3.
 package partition
 
 import (
@@ -32,12 +31,13 @@ type NoTimers struct{}
 // Timers implies nothing.
 func (NoTimers) Timers(dst []clock.Timer) []clock.Timer { return dst }
 
-// TimerFree is embedded by a Body whose states imply no timers (a plain body's): OnTimers, OnDiscard and OnPurge do
-// nothing, so a package that may not import clock can still implement Body.
+// TimerFree is embedded by a Body whose states imply no timers (a plain body's): OnDiscard and OnPurge do nothing,
+// and OnTimers panics, since no timer is scheduled for such a body. A package that may not import clock can still
+// implement Body.
 type TimerFree struct{}
 
 // OnTimers is a fault: no timer is ever scheduled for such a body, so one reaching it panics, which partition counts
-// as the body's panic and resets the key — never dropped in silence (combined review C9 of S3.2b-1).
+// as the body's panic and resets the key — never dropped in silence.
 func (TimerFree) OnTimers(*Instance, []clock.Timer, any) {
 	panic("partition: a timer reached a body that holds none") //nolint:forbidigo,lll // PERMANENT reason="a timer reaching a TimerFree body is a fault partition recovers as the body's panic, resetting the key" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 }
@@ -48,7 +48,7 @@ func (TimerFree) OnDiscard(*Instance, []uint64) {}
 // OnPurge does nothing: such a body's state has nothing to retract.
 func (TimerFree) OnPurge(*Instance) {}
 
-// Body is a rule body's per-key logic: patterns (S4.1), windows (S8), test doubles now. A Body MUST NOT schedule
+// Body is a rule body's per-key logic. A Body MUST NOT schedule
 // clock.TTLPurge, and MUST NOT keep an Instance's clock past OnPurge.
 type Body interface {
 	// NewState is the key's state at its birth: its first released event, and again after a purge.
@@ -56,18 +56,18 @@ type Body interface {
 	// OnEvent is a released event, after LastActivity and the TTL re-arm.
 	OnEvent(in *Instance, e event.Event)
 	// OnTimers is a group of inclusive timers, never TTLPurge; tables is the snapshot of the arrival whose walk
-	// fired them (design note §2).
+	// fired them.
 	OnTimers(in *Instance, fires []clock.Timer, tables any)
 	// OnDiscard is a group of within-overrun discards.
 	OnDiscard(in *Instance, refs []uint64)
-	// OnPurge comes just before a TTL purge resets the key (a changelog window's retractions, S8).
+	// OnPurge comes just before a TTL purge resets the key (where a changelog window retracts).
 	OnPurge(in *Instance)
 }
 
-// Key is a partition key (SPEC §4.4, rev 5): one value per part, in the clause's order. First holds part 1 inline, so
+// Key is a partition key (SPEC §4.4): one value per part, in the clause's order. First holds part 1 inline, so
 // a single-part key is a plain value and costs no allocation; Rest holds parts 2..n, nil for a single-part key. Rest
 // is read-only here: one event's Rest may be shared by several rules' offers, and normalising a float zero part is
-// the router's alone (design s3-2b-2 §2.6, MUST 16).
+// the router's alone.
 type Key struct {
 	First event.Value
 	Rest  []event.Value
@@ -89,13 +89,13 @@ func (k Key) Part(i int) event.Value {
 
 // Instance is one key of one rule on one shard.
 type Instance struct {
-	Key   Key             // the first event's key; a float zero part is stored as +0.0 (break-it K1)
+	Key   Key             // the first event's key; a float zero part is stored as +0.0
 	Clock *clock.Instance // the key's release buffer and timers
 	Op    OpState         // nil until birth, and from a purge until rebirth
 	// the event time of the key's last released event (on arrival: the largest seen); math.MinInt64 before any
 	LastActivity int64
 
-	pending bool // listed for freeing after a purge (once: review F10)
+	pending bool // listed for freeing after a purge (once)
 }
 
 // Config describes one rule to its partitions.
@@ -105,8 +105,8 @@ type Config struct {
 	KeyTypes []event.Type
 	TTL      int64 // ms, > 0; 0 only for a key-less rule, which is never purged
 	Body     Body
-	// OnArrival: the body sees each event at Offer, never buffered and never construct-late; exactly one input
-	// (owner Q1 of S3.2b; design s3-2b-1 v2 §3). Its clock is fed its stream's admission watermark (D1): the runtime's.
+	// OnArrival: the body sees each event at Offer, never buffered and never construct-late; exactly one input.
+	// Its clock is fed its stream's admission watermark: the runtime's.
 	OnArrival bool
 }
 
@@ -114,7 +114,7 @@ type Config struct {
 type Stats struct {
 	ConstructLate uint64
 	Purged        uint64
-	Panics        uint64 // a body's panics, each of which reset its key (owner F10 of S3.2a-2)
+	Panics        uint64 // a body's panics, each of which reset its key
 }
 
 // InstanceState is what Rule.Walk yields, as a value, for one instance (component "instance", key its Ordinal in
@@ -139,16 +139,16 @@ type Rule struct {
 	byClock  map[*clock.Instance]*Instance
 	pending  []*Instance // purged in a walk; freed after it once they hold nothing
 	stats    Stats
-	tables   any // the snapshot of the walk in progress (owner D5): what its timers read
+	tables   any // the snapshot of the walk in progress: what its timers read
 	cb       clock.Callbacks
 	arrival  bool // Config.OnArrival
 }
 
-// keyT is a key as a map key: part 1 in the type's own field, so a single-part lookup allocates nothing, and float
-// keys compare with ==, the expression engine's equality: -0.0 and +0.0 are one key. m encodes parts 2..n (design
-// s3-2b-2 §2.6): per part its kind byte, then a string's uvarint length and bytes, an int, timestamp or duration's 8
-// bytes little-endian, a float's 8 bits after -0.0 → +0.0, a bool's byte. Injective per rule: each position has one
-// type and strings are length-prefixed. A multi-part key allocates its m (owner, S3.2b-1's break-it).
+// keyT is a key as a map key: part 1 in the type's own field, so a single-part lookup allocates nothing, and float keys
+// compare with ==, the expression engine's equality: -0.0 and +0.0 are one key. m encodes parts 2..n: per part its kind
+// byte, then a string's uvarint length and bytes, an int, timestamp or duration's 8 bytes little-endian, a float's 8
+// bits after -0.0 → +0.0, a bool's byte. Injective per rule: each position has one type and strings are
+// length-prefixed. A multi-part key allocates its m.
 type keyT struct {
 	s string
 	n int64
@@ -252,14 +252,14 @@ func NewRule(cfg Config) (*Rule, error) {
 	return r, nil
 }
 
-// Apply takes one stream's advance without walking (design note §1, step 1); advanced says the rule's construct
+// Apply takes one stream's advance without walking; advanced says the rule's construct
 // clock moved.
 func (r *Rule) Apply(a clock.WMAdvance) (advanced bool) {
 	_, advanced = r.clock.ApplyAdvance(a)
 	return advanced
 }
 
-// Offer buffers e under key (design note §1, step 2), creating the key's instance when it has none. It panics on a
+// Offer buffers e under key, creating the key's instance when it has none. It panics on a
 // part count other than the rule's, a null part, a part of another type or a NaN part: the router checks first.
 func (r *Rule) Offer(key Key, e event.Event) (constructLate bool) {
 	if key.NumParts() != len(r.keyTypes) {
@@ -279,13 +279,13 @@ func (r *Rule) Offer(key Key, e event.Event) (constructLate bool) {
 	in, resident := r.byKey[k]
 	if !resident {
 		if key.First.Kind == event.TFloat && key.First.F == 0 {
-			// -0.0 and +0.0 are one key, stored as +0.0, whichever arrives first (break-it K1); Rest is the router's
+			// -0.0 and +0.0 are one key, stored as +0.0, whichever arrives first; Rest is the router's
 			key.First.F = 0
 		}
 		in = &Instance{Key: key, Clock: r.clock.NewInstance(), LastActivity: math.MinInt64}
 	}
 	if r.arrival {
-		if !resident { // in both maps before the body runs, so a panic's reset and free find it (review F11)
+		if !resident { // in both maps before the body runs, so a panic's reset and free find it
 			r.byKey[k] = in
 			r.byClock[in.Clock] = in
 		}
@@ -306,8 +306,8 @@ func (r *Rule) Offer(key Key, e event.Event) (constructLate bool) {
 	return false
 }
 
-// Advance walks everything before the clock (design note §1, step 3), then frees purged keys that hold nothing.
-// tables is the snapshot the walk's timers read (owner D5).
+// Advance walks everything before the clock, then frees purged keys that hold nothing. tables is the snapshot the
+// walk's timers read.
 func (r *Rule) Advance(tables any) {
 	r.tables = tables
 	r.clock.Advance(r.cb)
@@ -328,7 +328,7 @@ func (r *Rule) onEvent(ci *clock.Instance, e event.Event) {
 	r.body.OnEvent(in, e)
 }
 
-// arrive is an on-arrival rule's event (owner Q1 of S3.2b; design s3-2b-1 v2 §3 step 4): never buffered, never
+// arrive is an on-arrival rule's event: never buffered, never
 // construct-late; LastActivity is the largest event time seen, and the key's one TTL timer is re-armed from it.
 func (r *Rule) arrive(in *Instance, e event.Event) {
 	defer r.recoverBody(in)
@@ -364,8 +364,8 @@ func (r *Rule) onDiscard(ci *clock.Instance, refs []uint64) {
 	r.body.OnDiscard(in, refs)
 }
 
-// onPurge lets the body see a purged key first, with its state and its other timers (S8's retractions). A panic there
-// is counted, and the purge still completes (owner F10 of S3.2a-2).
+// onPurge lets the body see a purged key first, with its state and its other timers (where a changelog window
+// retracts). A panic there is counted, and the purge still completes.
 func (r *Rule) onPurge(in *Instance) {
 	defer func() {
 		if recover() != nil {
@@ -375,8 +375,8 @@ func (r *Rule) onPurge(in *Instance) {
 	r.body.OnPurge(in)
 }
 
-// recoverBody, deferred around a body call, turns the body's panic into a reset of its key (owner F10 of S3.2a-2):
-// counted, and the walk goes on for every other key (review F1). The key's buffered events stay and start it fresh.
+// recoverBody, deferred around a body call, turns the body's panic into a reset of its key: counted, and the walk
+// goes on for every other key. The key's buffered events stay and start it fresh.
 func (r *Rule) recoverBody(in *Instance) {
 	if recover() != nil {
 		r.stats.Panics++
@@ -446,7 +446,7 @@ func (r *Rule) Walk(fn func(component, key string, state any)) {
 	fn("clock", "", r.clock.State())
 	for _, in := range r.ordered() {
 		birth, born := in.Clock.Birth()
-		// a key-less on-arrival key schedules nothing, so the clock never bears it (review F11)
+		// a key-less on-arrival key schedules nothing, so the clock never bears it
 		born = born || (r.arrival && in.Op != nil)
 		fn("instance", strconv.FormatUint(in.Clock.Ordinal(), 10), InstanceState{
 			Key: in.Key, LastActivity: in.LastActivity, Birth: birth, Born: born,
@@ -495,7 +495,7 @@ func cmpTimer(a, b clock.Timer) int {
 func (r *Rule) Stats() Stats { return r.stats }
 
 // Pending is the number of pending timers over every resident key, TTL timers excepted: what a drain leaves unfired
-// (drained_pending; design s3-2a-2 §1b). Cold path.
+// (drained_pending). Cold path.
 func (r *Rule) Pending() int {
 	n := 0
 	for _, in := range r.byKey { // a count: the map's order cannot show
