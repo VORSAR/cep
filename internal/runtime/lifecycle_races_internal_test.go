@@ -1,8 +1,8 @@
 package runtime
 
-// The lifecycle's scheduling-only branches (S1.1c-6 design §4.3): each is reachable only when two goroutines
-// interleave in one window, so each test repeats the race ldRounds times and asserts what every interleaving must
-// give. Run at -cpu 1,4 under -race. Prefix: ld.
+// The lifecycle's scheduling-only branches: each is reachable only when two goroutines interleave in one window, so
+// each test repeats the race ldRounds times and asserts what every interleaving must give. Run at -cpu 1,4 under -race.
+// Prefix: ld.
 
 import (
 	"context"

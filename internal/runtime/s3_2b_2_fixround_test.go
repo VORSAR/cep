@@ -1,6 +1,7 @@
 package runtime_test
 
-// S3.2b-2's fix round (owner decisions of 2026-11-06, "S3.2b-2's review and break-it"; review C4; break-it S2).
+// A recorded app at its edges: a Drain whose recorder is stuck waits for the recording only until its deadline, and
+// Tick refuses a time a recording cannot write.
 
 import (
 	"context"
@@ -13,8 +14,8 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestDrainWaitsForTheRecordingOnlyUntilItsDeadline (owner, 2026-11-06, decision 1): with a recorder stuck in a write,
-// the drain still delivers every alert and returns success at its deadline, the recording marked failed.
+// TestDrainWaitsForTheRecordingOnlyUntilItsDeadline: with a recorder stuck in a write, the drain still delivers every
+// alert and returns success at its deadline, the recording marked failed.
 func TestDrainWaitsForTheRecordingOnlyUntilItsDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -38,8 +39,8 @@ func TestDrainWaitsForTheRecordingOnlyUntilItsDeadline(t *testing.T) {
 	}
 }
 
-// TestTickRefusesATimeARecordingCannotWrite (break-it S2; owner D1 of S3.2b-2's design): a tick is an entry point too;
-// a time outside the years 0000-9999 is refused with an error to the caller.
+// TestTickRefusesATimeARecordingCannotWrite: the Go entry points refuse every value a recording cannot copy, and a tick
+// is an entry point too; a time outside the years 0000-9999 is refused with an error to the caller.
 func TestTickRefusesATimeARecordingCannotWrite(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)

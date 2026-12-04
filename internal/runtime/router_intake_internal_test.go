@@ -289,8 +289,9 @@ func igQueued(a *appState) []recItem {
 	}
 }
 
-// Known issue S3.3-1-3 as it stands: a batch end queued between Stop (the caller's phase is draining) and the drain
-// item is taken by the router, which reads its own a.drained (still false): counted in Batches and recorded.
+// Known issue S3.3-1-3 (docs/product/known-issues.md) as it stands: a batch end queued between Stop (the caller's
+// phase is draining) and the drain item is taken by the router, which reads its own a.drained (still false): counted
+// in Batches and recorded.
 func TestRouterTakesABatchEndBeforeItsDrainItem(t *testing.T) {
 	t.Parallel()
 	w := igBuild(t, 1, 1, func(app *App) { app.Recorder = igRec{} })
@@ -565,7 +566,7 @@ func TestBroadcastCarriesNoAdmission(t *testing.T) {
 }
 
 // Sync.End, replay's final walk, is broadcast's third caller: its one shard's message carries no admission either
-// (admStream -1). The final walk itself reaches the on-arrival rule (owner D1 of S3.2b-1), so its clock is at the end
+// (admStream -1). The final walk itself reaches the on-arrival rule, so its clock is at the end
 // whatever the admission was, and only the message's field shows a missing admission.
 func TestSyncEndBroadcastsAWalkWithNoAdmission(t *testing.T) {
 	t.Parallel()
@@ -586,7 +587,7 @@ func TestSyncEndBroadcastsAWalkWithNoAdmission(t *testing.T) {
 }
 
 // A never-activated app's drain is answered at once with an empty result: nothing was delivered, so no barrier goes to
-// the shards (design s3-3-1 §2.4, MUST 8).
+// the shards.
 func TestRouterDrainsANeverActivatedAppWithoutABarrier(t *testing.T) {
 	t.Parallel()
 	w := igNew(t, 1)
@@ -643,7 +644,7 @@ func (b *rgCount) NewState(*partition.Instance) partition.OpState { *b.births++;
 func (b *rgCount) OnEvent(in *partition.Instance, _ event.Event)  { in.Op.(*rgState).n++ }
 
 // A key whose TTL purge fell due before its next event is purged first: the event starts a fresh state. Offered first,
-// the event would land in the stale state and re-arm its TTL, and the purge would never fire (design s3-2b-1 v2 §3).
+// the event would land in the stale state and re-arm its TTL, and the purge would never fire.
 func TestShardPurgesADueKeyBeforeItsNextEvent(t *testing.T) {
 	t.Parallel()
 	const ttl = 1_000

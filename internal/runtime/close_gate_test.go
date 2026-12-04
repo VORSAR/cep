@@ -1,7 +1,6 @@
 package runtime
 
-// Known issue S3.3-1-2 (design docs/sprints/s3-3-2-design.md v2, §9.1): Add and Activate run inside the in-flight
-// gate; Close closes it first and waits, bounded by its ctx, for the calls inside to leave, then drains and removes
+// Add and Activate run inside the in-flight gate; Close closes it first and waits, bounded by its ctx, for the calls inside to leave, then drains and removes
 // every app. Run under -race. Internal: the gate is unexported, and an Add in flight is observed through it. Prefix: cg.
 
 import (
@@ -156,7 +155,7 @@ func (g *inflightGate) cgRead() (closing bool, n int) {
 func TestInflightGateRefusesAfterClose(t *testing.T) {
 	defer func() {
 		if v := recover(); v != nil {
-			t.Fatalf("the gate panicked: %v", v) // the step-1 stub: not built
+			t.Fatalf("the gate panicked: %v", v) // a panicking gate is not built
 		}
 	}()
 	closed := func(ch <-chan struct{}) bool {
@@ -196,9 +195,9 @@ func TestInflightGateRefusesAfterClose(t *testing.T) {
 	}
 }
 
-// B2, A1: Close behind a router that waits on a blocked sink (a Write that ignores its context) returns its ctx's
-// error at its deadline. A guard today (Close's drain is bounded by its ctx); red against a barrier awaited through
-// requestCommitted, which waits whatever ctx does.
+// Close behind a router that waits on a blocked sink (a Write that ignores its context) returns its ctx's error at
+// its deadline: Close's drain is bounded by its ctx, so a barrier awaited through requestCommitted, which waits
+// whatever ctx does, would fail this test.
 func TestCloseReturnsAtDeadlineBehindABlockedSink(t *testing.T) {
 	ctx := cgCtx(t)
 	r := cgRuntime(t)
@@ -245,11 +244,11 @@ func TestCloseDrainsAnAppActivatedBeforeItBegan(t *testing.T) {
 	}
 }
 
-// A3b, S3: an Add in flight when Close begins — its install held inside the router (the addHold seam). Close closes
+// An Add in flight when Close begins — its install held inside the router (the addHold seam). Close closes
 // the gate and waits; once the hold is released the Add returns its id, and Close drains and removes both apps and
-// returns nil. (Fixture edit, named in the record: QA's first form held the install behind another app's blocked
-// sink, which lost the race about 1 run in 9 under -count=50 -cpu 1,4 — the router still reads handoffs while it
-// waits on a sink, so an Add read just before the wait completed at once. The seam holds it deterministically.)
+// returns nil. The seam holds the install deterministically: holding it behind another app's blocked sink loses the
+// race about 1 run in 9 under -count=50 -cpu 1,4, since the router still reads handoffs while it waits on a sink, so
+// an Add read just before the wait completes at once.
 func TestCloseWaitsForAnAddInFlight(t *testing.T) {
 	ctx := cgCtx(t)
 	r := cgRuntime(t)
@@ -272,7 +271,7 @@ func TestCloseWaitsForAnAddInFlight(t *testing.T) {
 		id, err := r.Add(ctx, cgApp(t, func(event.Event) error { return nil }))
 		add <- added{id, err}
 	}()
-	// The gate's two steps take no lock the router holds: 10 s only breaks a hang (and bounds today's red run).
+	// The gate's two steps take no lock the router holds: 10 s only breaks a hang.
 	gctx, gcancel := context.WithTimeout(ctx, 10*time.Second)
 	defer gcancel()
 	if !cgUntil(gctx, func() bool { _, n := r.inflight.cgRead(); return n == 1 }) {
@@ -315,8 +314,7 @@ func TestCloseWaitsForAnAddInFlight(t *testing.T) {
 	}
 }
 
-// A3: a Remove that fails with a non-ctx error appears in Close's result, never dropped (QA lane 2's test; the seam is
-// removeFault).
+// A Remove that fails with a non-ctx error appears in Close's result, never dropped (the seam is removeFault).
 func TestCloseReportsARemoveError(t *testing.T) {
 	ctx := cgCtx(t)
 	r := cgRuntime(t)
@@ -330,9 +328,8 @@ func TestCloseReportsARemoveError(t *testing.T) {
 	}
 }
 
-// The combined review's R-S3: an Activate the router answered, held before its tail while Close gives up at its
-// deadline, returns ErrClosed and starts nothing once released (it used to start its flushers, set the phase and
-// return nil on a closed runtime).
+// An Activate the router answered, held before its tail while Close gives up at its deadline, returns ErrClosed and
+// starts nothing once released: no flushers, no phase change, no nil on a closed runtime.
 func TestActivateAfterCloseGaveUpIsErrClosed(t *testing.T) {
 	ctx := cgCtx(t)
 	r := cgRuntime(t)

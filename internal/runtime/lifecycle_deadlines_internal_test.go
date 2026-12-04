@@ -1,7 +1,8 @@
 package runtime
 
 // The lifecycle's waits at their deadline and at Close: each Drain, Remove and Close wait gives up at its own ctx or
-// ends when Close stops the runtime, with the error its contract names (lifecycle.go's Drain, Remove and Close docs).
+// ends when Close stops the runtime, with the error its contract names (drain.go's Drain, shutdown.go's Remove and
+// Close docs).
 // Internal: the deadline is a cancel fired once the caller is parked in the wait under test (its goroutine's stack),
 // or by the held fixture itself, never by a timer. Prefix: ld.
 
@@ -179,8 +180,8 @@ func ldErr(t *testing.T, ctx context.Context, ch <-chan error, what string) erro
 
 // ---- Drain ----
 
-// A Drain whose ctx has ended queues nothing (enqueue refuses an expired ctx): the never-activated app is not drained
-// (QA Q15; break-it R1) — its phase reverts to inactive and the drain flag clears, so it activates and takes input.
+// A Drain whose ctx has ended queues nothing (enqueue refuses an expired ctx): the never-activated app is not drained —
+// its phase reverts to inactive and the drain flag clears, so it activates and takes input.
 func TestDrainOfAnInactiveAppWithAnExpiredContextLeavesItInactive(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
@@ -206,7 +207,7 @@ func TestDrainOfAnInactiveAppWithAnExpiredContextLeavesItInactive(t *testing.T) 
 }
 
 // A Drain of an active app whose ctx has ended queues nothing (the quiet item is refused): the app stays active and
-// takes input (break-it R1).
+// takes input.
 func TestDrainOfAnActiveAppWithAnExpiredContextLeavesItActive(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
@@ -279,7 +280,7 @@ func TestDrainWaitingOnASinkIsErrClosedWhenCloseGivesUp(t *testing.T) {
 }
 
 // Drain waiting on the recording returns once Close has given up: the stopped arm ends the wait without the deadline's
-// cut, so the recording is not marked incomplete by this Drain (owner, 2026-11-06: waited for only until the deadline).
+// cut, so the recording is not marked incomplete by this Drain (the recording is waited for only until the deadline).
 func TestDrainWaitingOnTheRecordingReturnsWhenCloseGivesUp(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
@@ -486,8 +487,8 @@ func TestCloseCallsOnRemovedOfAnAppItCouldNotRemove(t *testing.T) {
 	}
 }
 
-// A second Close waits for the goroutines the first left running only until its own deadline: ctx.Err() while a sink
-// is held, nil once it is released (break-it S2).
+// A second Close waits for the goroutines the first left running only until its own deadline: ctx.Err() while a sink is
+// held, nil once it is released.
 func TestASecondCloseWaitsUntilItsOwnDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
@@ -627,9 +628,8 @@ func TestAddKeepsTheFirstShardsError(t *testing.T) {
 	}
 }
 
-// Activate returns, and Close after it returns: Activate's tail releases the in-flight lock that its own deferred
-// leave and Close's stop take (R-S3). Each runs on its own goroutine, so a lock never released fails this test at its
-// own deadline.
+// Activate returns, and Close after it returns: Activate's tail releases the in-flight lock that its own deferred leave
+// and Close's stop take. Each runs on its own goroutine, so a lock never released fails this test at its own deadline.
 func TestCloseReturnsAfterAnActivation(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
@@ -666,8 +666,8 @@ func TestRemoveOfAnAppRemovedAfterItsLookupIsErrRemoved(t *testing.T) {
 }
 
 // Activate once Close has begun — the in-flight gate closing while an Add is inside, the runtime not yet stopped — is
-// ErrClosed, refused by the gate alone (S3.3-1-2). Activate runs on its own goroutine: a refusal the gate misses
-// leaves it waiting on the held router, and this test fails at its own deadline.
+// ErrClosed, refused by the gate alone. Activate runs on its own goroutine: a refusal the gate misses leaves it waiting
+// on the held router, and this test fails at its own deadline.
 func TestActivateIsErrClosedOnceCloseHasBegun(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)

@@ -1,6 +1,6 @@
 package runtime_test
 
-// The per-app lifecycle (design s3-3-1 §2; QA's table T1–T7 and §2.5's MUST tests). Every test drives the real API:
+// The per-app lifecycle: each entry point alone, racing the others and under load. Every test drives the real API:
 // New, Add, Activate, Run, Send, BatchEnd, Drain, Remove, Close, Stats. Rules (testing.md): no sleep; every wait is
 // on a state under rtCeiling; each test owns its runtime; every goroutine a test starts, it stops.
 
@@ -41,7 +41,7 @@ func lcApp(t testing.TB, sinks ...runtime.Sink) runtime.App {
 	a := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("S", 0), rtDerived("O")},
 		Schemas: []event.Schema{rtSchema(t, "S", rtA("k", event.TString)), rtSchema(t, "O", rtA("k", event.TString))},
-		Rules: []runtime.Rule{{Name: "Fwd", Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, OnArrival: true, // S3.3-1 build: as plan's plain rules are, so one event reaches the sink (a fixture fix, named in the record)
+		Rules: []runtime.Rule{{Name: "Fwd", Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, OnArrival: true, // on arrival, as plan's plain rules are, so one event reaches the sink
 			NewBody: func(emit runtime.Emit) partition.Body { return &lcFwd{emit: emit} }}},
 	}
 	for _, s := range sinks {
@@ -107,7 +107,7 @@ func lcRemove(t testing.TB, ctx context.Context, r *runtime.Runtime, app runtime
 	}
 }
 
-// lcRec is a Recorder double logging each call's kind and the header's stamp; hold, when set, parks every call.
+// lcRec is a Recorder double logging each call's kind and the header's stamp.
 type lcRec struct {
 	mu     sync.Mutex
 	calls  []string
@@ -138,7 +138,7 @@ func (d *lcRec) Table(int, runtime.TableOp, [][]event.Value) error { return d.ad
 func (d *lcRec) Stop() error                                       { return d.add("stop") }
 func (d *lcRec) BatchEnd(int, string) error                        { return d.add("batch_end") }
 
-// TestAddRemoveSendUnderLoadHasNoRace (T1; MUST 1): apps come and go on four goroutines while a fifth reads Stats;
+// TestAddRemoveSendUnderLoadHasNoRace: apps come and go on four goroutines while a fifth reads Stats;
 // under -race no write to the app list, a shard's state or the routes is shared. Every Send returns nil or a state
 // error, never another; each app's sink saw exactly its events.
 func TestAddRemoveSendUnderLoadHasNoRace(t *testing.T) {
@@ -208,7 +208,7 @@ func TestAddRemoveSendUnderLoadHasNoRace(t *testing.T) {
 	}
 }
 
-// TestSendRightAfterAddIsRoutedOrRefused (T2; MUST 1): no event reaches a half-installed app — before Activate a
+// TestSendRightAfterAddIsRoutedOrRefused: no event reaches a half-installed app — before Activate a
 // Send is ErrInactive; after it, the event is processed and no panic is counted.
 func TestSendRightAfterAddIsRoutedOrRefused(t *testing.T) {
 	t.Parallel()
@@ -230,7 +230,7 @@ func TestSendRightAfterAddIsRoutedOrRefused(t *testing.T) {
 	}
 }
 
-// TestRemovedAppKeepsItsSlot (T3; MUST 2): ids are dense and never reused; a removed app's slot stays, as zero rows
+// TestRemovedAppKeepsItsSlot: ids are dense and never reused; a removed app's slot stays, as zero rows
 // in Stats; its entry points answer ErrRemoved; Tick after a Remove never panics.
 func TestRemovedAppKeepsItsSlot(t *testing.T) {
 	t.Parallel()
@@ -256,7 +256,7 @@ func TestRemovedAppKeepsItsSlot(t *testing.T) {
 	if len(st.Streams) != 3 || len(st.Rules) != 3 {
 		t.Fatalf("Stats has %d stream rows, %d rule rows; want 3 and 3", len(st.Streams), len(st.Rules))
 	}
-	if len(st.Streams[a]) != 2 || st.Streams[a][0] != (runtime.StreamStats{}) || st.Rules[a][0] != (runtime.RuleStats{}) { // S3.3-1 build: A declares two streams (a fixture fix, named)
+	if len(st.Streams[a]) != 2 || st.Streams[a][0] != (runtime.StreamStats{}) || st.Rules[a][0] != (runtime.RuleStats{}) { // A declares two streams
 		t.Errorf("A's rows after Remove: %+v %+v; want zero rows of A's length", st.Streams[a], st.Rules[a])
 	}
 	if err := r.Send(ctx, a, rtEv(0, rtAt(2), rtStr("a"))); !errors.Is(err, runtime.ErrRemoved) {
@@ -271,7 +271,7 @@ func TestRemovedAppKeepsItsSlot(t *testing.T) {
 	}
 }
 
-// TestAppStateErrors (T4; MUST 3, with §9's rows): every entry point reads the phase on the caller's goroutine.
+// TestAppStateErrors: every entry point reads the phase on the caller's goroutine.
 func TestAppStateErrors(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -297,7 +297,7 @@ func TestAppStateErrors(t *testing.T) {
 	}
 	check("before Activate", runtime.ErrInactive)
 	if err := r.Remove(ctx, id); err != nil {
-		// an inactive app may be removed (§2.1); undo by re-adding is impossible (ids never reuse), so use a second app
+		// an inactive app may be removed; undo by re-adding is impossible (ids never reuse), so use a second app
 		t.Fatalf("Remove of an inactive app: %v; want nil", err)
 	}
 	id = lcAdd(t, ctx, r, lcApp(t, func(event.Event) error { return nil }))
@@ -326,7 +326,7 @@ func TestAppStateErrors(t *testing.T) {
 	}
 }
 
-// TestClosedRuntimeIsErrClosedFirst (MUST 3's last clause): on a closed runtime every entry point is ErrClosed.
+// TestClosedRuntimeIsErrClosedFirst: on a closed runtime every entry point is ErrClosed.
 func TestClosedRuntimeIsErrClosedFirst(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -355,14 +355,14 @@ func TestClosedRuntimeIsErrClosedFirst(t *testing.T) {
 	}
 }
 
-// TestAddStartsNoGoroutine (T5; MUST 4): Add starts nothing; Activate starts the flushers and the recorder, whose
+// TestAddStartsNoGoroutine: Add starts nothing; Activate starts the flushers and the recorder, whose
 // header is the recording's first record; Run starts the sources.
 func TestAddStartsNoGoroutine(t *testing.T) {
 	ctx := rtCeiling(t)
 	d := &lcRec{}
 	r := lcNew(t, runtime.Config{Shards: 1})
 	// The goroutines started since this snapshot, by id: a goroutine an earlier test left behind, exiting meanwhile,
-	// moves nothing (S3.3-2, main's CI: the count read 19 for 20; goroutines_s3_3_2_test.go).
+	// moves nothing, where a bare count would read one short (the gr helpers: goroutines_s3_3_2_test.go).
 	base := grTake()
 	app := lcApp(t, func(event.Event) error { return nil }, func(event.Event) error { return nil })
 	app.Recorder = d
@@ -382,7 +382,7 @@ func TestAddStartsNoGoroutine(t *testing.T) {
 	}
 }
 
-// lcSeqSink appends (app, seq) to log on every Write; seq is a shared atomic so orders compare across apps.
+// lcSeq numbers every sink call across apps; seq is a shared atomic so orders compare across apps.
 type lcSeq struct {
 	mu   sync.Mutex
 	seq  atomic.Int64
@@ -411,11 +411,11 @@ func (l *lcSeq) lastOf(app int) int64 {
 
 func (l *lcSeq) count(app int) int { l.mu.Lock(); defer l.mu.Unlock(); return len(l.last[app]) }
 
-// TestCloseStopsAppsInReverseAddOrder (T6; MUST 5): Close drains and removes in reverse id order, every queued output
+// TestCloseStopsAppsInReverseAddOrder: Close drains and removes in reverse id order, every queued output
 // reaches its sink before Close returns, and every goroutine has returned (goleak at TestMain).
 func TestCloseStopsAppsInReverseAddOrder(t *testing.T) {
-	// S3.3-1 build: the order is observed through outputs the barrier releases, so these apps' rules are not
-	// on-arrival (lcApp's are); a fixture fix, named in the record.
+	// The order is observed through outputs the barrier releases, so these apps' rules are not on-arrival (lcApp's
+	// are).
 	t.Parallel()
 	ctx := rtCeiling(t)
 	l := &lcSeq{last: map[int][]int64{}}
@@ -444,7 +444,7 @@ func TestCloseStopsAppsInReverseAddOrder(t *testing.T) {
 	}
 }
 
-// TestCloseHonoursTheDeadline (T7; §2.1 Close): with a sink held, Close past its deadline returns the ctx error and
+// TestCloseHonoursTheDeadline: with a sink held, Close past its deadline returns the ctx error and
 // keeps the flusher; once freed, a second Close returns nil and every goroutine returns.
 func TestCloseHonoursTheDeadline(t *testing.T) {
 	t.Parallel()
@@ -470,7 +470,7 @@ func TestCloseHonoursTheDeadline(t *testing.T) {
 	}
 }
 
-// TestRemoveDeliversNothingAfterTheFlush (MUST 6): a queue is never closed; the last marker travels behind every
+// TestRemoveDeliversNothingAfterTheFlush: a queue is never closed; the last marker travels behind every
 // output queued before it, so a Remove after a Drain delivers every output and the flusher returns.
 func TestRemoveDeliversNothingAfterTheFlush(t *testing.T) {
 	t.Parallel()
@@ -488,7 +488,7 @@ func TestRemoveDeliversNothingAfterTheFlush(t *testing.T) {
 	}
 }
 
-// TestRemoveWhileOutputsAreInFlight (MUST 6): a Remove whose markers race a flusher still parked in Write never
+// TestRemoveWhileOutputsAreInFlight: a Remove whose markers race a flusher still parked in Write never
 // races a send; every output is written exactly once and Remove returns when the flusher has.
 func TestRemoveWhileOutputsAreInFlight(t *testing.T) {
 	t.Parallel()
@@ -520,8 +520,8 @@ func TestRemoveWhileOutputsAreInFlight(t *testing.T) {
 	}
 }
 
-// TestAddRollsBackWhenOneShardFails (MUST 7): a NewBody that panics on one shard fails the Add; nothing is
-// installed, the id is consumed (a nil slot), and the next Add works.
+// TestAddRollsBackWhenOneShardFails: a NewBody that panics on one shard fails the Add; nothing is installed, the id
+// is consumed (the slot holds a removed app's tombstone), and the next Add works.
 func TestAddRollsBackWhenOneShardFails(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -555,7 +555,7 @@ func TestAddRollsBackWhenOneShardFails(t *testing.T) {
 	}
 }
 
-// TestCloseWithAnInactiveApp (MUST 8): a Drain of a never-activated app returns at once with DrainResult{} and
+// TestCloseWithAnInactiveApp: a Drain of a never-activated app returns at once with DrainResult{} and
 // records nothing; Close with such an app returns nil within the ceiling even under a 5 s deadline.
 func TestCloseWithAnInactiveApp(t *testing.T) {
 	t.Parallel()
@@ -588,7 +588,7 @@ func TestCloseWithAnInactiveApp(t *testing.T) {
 	}
 }
 
-// TestDrainCancelsTheSourcesBeforeTheBarrier (MUST 9): Drain cancels the source context and awaits every run before
+// TestDrainCancelsTheSourcesBeforeTheBarrier: Drain cancels the source context and awaits every run before
 // the barrier; a run's return is in DrainResult.Runs (context.Canceled read as nil); input from a cancelled run is
 // refused (the app is draining).
 func TestDrainCancelsTheSourcesBeforeTheBarrier(t *testing.T) {
@@ -629,13 +629,13 @@ func TestDrainCancelsTheSourcesBeforeTheBarrier(t *testing.T) {
 	}
 }
 
-// TestDrainWithARunThatIgnoresCancel (MUST 9): a run that does not return by the deadline: the first Drain wraps
+// TestDrainWithARunThatIgnoresCancel: a run that does not return by the deadline: the first Drain wraps
 // context.DeadlineExceeded and names 1 stuck goroutine without the barrier; Send is ErrDrained; a second Drain with
 // a fresh ctx runs the barrier and returns its result.
 func TestDrainWithARunThatIgnoresCancel(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
-	release := make(chan struct{}) // closed once, before Remove (S3.3-1 build: a fixture fix, named in the record)
+	release := make(chan struct{}) // closed once, before Remove
 	var n atomic.Int64
 	r := lcNew(t, runtime.Config{Shards: 2})
 	id := lcStarted(t, ctx, r, lcApp(t, lcCount(&n)))
@@ -643,8 +643,7 @@ func TestDrainWithARunThatIgnoresCancel(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	rtSend(t, ctx, r, id, rtEv(0, rtAt(1), rtStr("a")))
-	// S3.3-1 build: a live short deadline, not an expired context — an expired one queues nothing and leaves the app
-	// live by the owner's R1 (a fixture fix, named in the record)
+	// a live short deadline, not an expired context: an expired one queues nothing and leaves the app live
 	expired, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 	defer cancel()
 	res, err := r.Drain(expired, id)
@@ -668,7 +667,7 @@ func TestDrainWithARunThatIgnoresCancel(t *testing.T) {
 	lcRemove(t, ctx, r, id)
 }
 
-// TestAddedAppStartIsItsHeaders (MUST 10): the router stamps the app at install; the header carries that stamp
+// TestAddedAppStartIsItsHeaders: the router stamps the app at install; the header carries that stamp
 // (t0+1h at Add, not t0 at New).
 func TestAddedAppStartIsItsHeaders(t *testing.T) {
 	t.Parallel()
@@ -693,7 +692,7 @@ func TestAddedAppStartIsItsHeaders(t *testing.T) {
 	}
 }
 
-// TestRecorderRecordsBatchEnd (MUST 11): BatchEnd is recorded in intake order (header, event, batch_end, stop),
+// TestRecorderRecordsBatchEnd: BatchEnd is recorded in intake order (header, event, batch_end, stop),
 // counted in StreamStats.Batches, refused with an empty id, refused after the drain and counted in AfterDrain.
 func TestRecorderRecordsBatchEnd(t *testing.T) {
 	t.Parallel()
@@ -771,7 +770,7 @@ func TestABatchEndOnADerivedStreamOnceStopBeganIsNeitherTakenNorCounted(t *testi
 	}
 }
 
-// TestBatchEndReplaysToTheSameStats (MUST 11; §2.8): Sync.BatchEnd counts as the live router does, so a replay's
+// TestBatchEndReplaysToTheSameStats: Sync.BatchEnd counts as the live router does, so a replay's
 // StreamStats.Batches equals live's.
 func TestBatchEndReplaysToTheSameStats(t *testing.T) {
 	t.Parallel()
@@ -806,7 +805,7 @@ func TestBatchEndReplaysToTheSameStats(t *testing.T) {
 	}
 }
 
-// TestStopQuietsTicksBeforeSources (§2.6; S3.1-1's D3): a Drain quiets the app's ticks before it cancels the
+// TestStopQuietsTicksBeforeSources: a Drain quiets the app's ticks before it cancels the
 // sources, so a tick a source issues on its way out is not recorded; the tick before the drain is (the witness).
 func TestStopQuietsTicksBeforeSources(t *testing.T) {
 	t.Parallel()

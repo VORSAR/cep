@@ -1,7 +1,7 @@
 package runtime_test
 
-// Exit 3 of S3.2a (design v2 §2, §3, §8): progress with a full mailbox at a shard whose handoff is pending, plus a
-// slow sink and a bursty source. The coordinator runs it 50 times under -race with a CPU hog.
+// Progress under saturation: a full mailbox at a shard whose handoff is pending, a slow sink and a bursty source; the
+// router and shards keep progressing and every output is delivered.
 
 import (
 	"fmt"
@@ -21,25 +21,25 @@ import (
 // every event lies within 210 s). Its body emits Burst = 8 outputs on "out" per released event: [key, stream, seq,
 // j], j = 0..7. One sink records each output under its key; the test can arm it to hold its next call on a channel
 // (the slow sink: never a sleep). Config: Shards 2, Mailbox 1, Intake 1, SinkQueue 1; the handoff channel holds
-// Shards = 2 outboxes (design §3). The rule's clock is min over its inputs' contributions (Delay 0: each stream's max
-// ts); every event raises its stream's contribution, so every event sends a message to BOTH shards (design §4.4).
+// Shards = 2 outboxes. The rule's clock is min over its inputs' contributions (Delay 0: each stream's max
+// ts); every event raises its stream's contribution, so every event sends a message to BOTH shards.
 //
-// Phase 1 — the saturated park, forced (F16). Round 1 sends ts 0 s on s0..s3 (keys w0..w3), round 2 ts 1 s (same
+// Phase 1 — the saturated park, forced. Round 1 sends ts 0 s on s0..s3 (keys w0..w3), round 2 ts 1 s (same
 // keys): round 2's s3 event moves the clock to 1 s and releases round 1. The body of w0, on its first release, emits
 // its burst and then HOLDS until the test releases it (state: bodyHeld). Shard X (w0's) is then stuck mid-message
 // with a non-empty outbox. The test sends E1, E2, E3 = s0, s1, s2 @ 2 s, key x, from its own goroutine. With Intake 1,
 // Send E3 can return only once the router has taken E2 from the intake, and the router reads the intake only with
-// nothing pending (design §3), so every message of E1 was sent — including E1's to X, which sits in X's mailbox: it is
-// full (capacity 1, X is held). (This reads Send as returning once enqueued: v1 §2 "waits on the intake queue only";
-// gap Q10.) The test releases the body: X finishes with a non-empty outbox and a full mailbox, and parks:
-// SaturatedParks[X] ≥ 1. This is the exit-3 moment: a naive shard blocked on its handoff and a naive router blocked
+// nothing pending, so every message of E1 was sent — including E1's to X, which sits in X's mailbox: it is
+// full (capacity 1, X is held). (This relies on Send returning once its event is queued: Send waits on the intake
+// queue only.) The test releases the body: X finishes with a non-empty outbox and a full mailbox, and parks:
+// SaturatedParks[X] ≥ 1. This is the saturated moment: a naive shard blocked on its handoff and a naive router blocked
 // on X's mailbox would deadlock here.
 // Phase 2 — the slow sink. The test arms the sink hold and sends s3 @ 2 s (key x): the clock moves to 2 s and
 // releases round 2 (four keys at 1 s, ≥ 16 outputs from at least one shard in one handoff); the sink's next call
 // holds (state: entered). The router's FIFO head is now a sink-queue send that cannot complete; it must keep
 // receiving handoffs.
 // Phase 3 — the bursty source. G goroutines; goroutine g sends M = 200 events on stream g, ts 3 s + i s, key
-// s<g>-k<i mod 5>. One sender per stream keeps each stream monotone: no event is stream-late or construct-late (Q9).
+// s<g>-k<i mod 5>. One sender per stream keeps each stream monotone: no event is stream-late or construct-late.
 // The test releases the sink, joins the senders, then Drains: max ts + 1 ms releases every event.
 //
 // Expected, by hand:
@@ -79,7 +79,7 @@ func TestSaturationProgress(t *testing.T) {
 	// round1 closes when round 1's G × Burst outputs have reached the sink. Phase 2 arms the hold only then, so the hold
 	// catches a round-2 output: arming earlier could catch a round-1 output still in flight, and the router (rightly)
 	// reads no intake while its sink send is held, so the test's own Send in phase 2 would wait on a hold only the test
-	// releases (coordinator, 2026-11-05: the first real run hung here).
+	// releases.
 	round1 := make(chan struct{})
 	var round1Once sync.Once
 	sink := func(e event.Event) error {

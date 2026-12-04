@@ -1,9 +1,9 @@
 package runtime
 
-// The hot path's exact allocation pins (S1.1c-6 design §4.3, "Performance"; owner decision 1 of the plan check,
-// 2026-11-15: "allocations equal (AllocsPerRun pins and -benchmem)"): each step driven in place on the test
-// goroutine (R1a's igBuild world, no goroutines) and its allocations per call pinned exactly, each one named where
-// it comes from. TestHandoffAllocationBudget stays the live path's ceiling. Prefix: hp (the bench file's world).
+// The hot path's exact allocation pins: each step driven in place on the test goroutine (igBuild's in-place router
+// world, no goroutines) and its allocations per call pinned exactly, each one named where it comes from, so a change
+// that adds or removes an allocation fails here as well as in -benchmem. TestHandoffAllocationBudget stays the live
+// path's ceiling. Prefix: hp (the bench file's world).
 //
 // Not parallel: testing.AllocsPerRun counts every goroutine's allocations (runtime.MemStats.Mallocs), so a parallel
 // test running beside a pin would add its own. Each pin runs while the package's sequential tests run, before any

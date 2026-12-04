@@ -1,10 +1,10 @@
 package runtime_test
 
-// The coordinator's tests for S3.2a-2's fix round (2026-11-05), each red before its fix:
-//   - the owner's decision on the break-it's question: a retried Drain waits for the same flush;
-//   - two gaps the breaker noted without a test: a schema whose stream name differs from its stream's, and a NewBody
-//     that panics inside Start;
-//   - Send refuses a NaN or infinite float (S3.1-2's D2: the Go API refuses non-finite floats).
+// Drain, Start and Send at their edges:
+//   - a retried Drain waits for the same flush;
+//   - Start refuses a schema whose stream name differs from its stream's, and recovers a NewBody that panics inside
+//     Start into an error;
+//   - Send refuses a NaN or infinite float: the Go API refuses non-finite floats.
 
 import (
 	"context"
@@ -34,10 +34,10 @@ func fxApp(t *testing.T, sink runtime.Sink) runtime.App {
 	}
 }
 
-// TestRetriedDrainWaitsForTheSameFlush (owner, 2026-11-05): the first Drain is cancelled while its flush is held at a
-// slow sink; a second Drain started then returns only after the flush, with the same Pending, and every output is
-// through the sink when it returns. By hand: a@1 s, a@2 s, a@3 s; the drain (to 3.001 s) releases all three: three
-// outputs; Pending 0 (no body timers).
+// TestRetriedDrainWaitsForTheSameFlush: the first Drain is cancelled while its flush is held at a slow sink; a second
+// Drain started then returns only after the flush, with the same Pending, and every output is through the sink when it
+// returns. By hand: a@1 s, a@2 s, a@3 s; the drain (to 3.001 s) releases all three: three outputs; Pending 0 (no body
+// timers).
 func TestRetriedDrainWaitsForTheSameFlush(t *testing.T) {
 	ctx := rtCeiling(t)
 	out := newRTLog()
@@ -106,8 +106,7 @@ func TestStartRecoversNewBodyPanic(t *testing.T) {
 	}
 }
 
-// TestSendRefusesNonFiniteFloat: NaN and ±Inf are never values (S3.1-2's D2); Send refuses them in any float
-// attribute, key or not.
+// TestSendRefusesNonFiniteFloat: NaN and ±Inf are never values; Send refuses them in any float attribute, key or not.
 func TestSendRefusesNonFiniteFloat(t *testing.T) {
 	ctx := rtCeiling(t)
 	app := runtime.App{

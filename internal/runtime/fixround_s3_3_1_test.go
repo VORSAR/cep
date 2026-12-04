@@ -1,8 +1,8 @@
 package runtime_test
 
-// S3.3-1's fix round: the combined review's findings that QA's break-it did not already pin (docs/reviews/
-// s3-3-1-combined-architecture.md B1, S1, S2, S4; the owner's decision of 2026-11-08, 1: an app's clock starts at
-// Start). Prefix: fx.
+// An app's lifecycle at its edges: an Activate racing a Drain of a never-started app, ticks before Activate (an app's
+// clock starts at its Start), an Add whose context ends after its item is queued, and a SendPayload racing Remove.
+// Prefix: fx.
 
 import (
 	"context"
@@ -15,10 +15,10 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestActivateRacesNeverStartedDrain (review B1): Activate and Drain of one inactive app with a Recorder, on two
-// goroutines (the facade's Start and Stop at once). Either the router took the drain first — Activate is refused and
-// the recorder is never called — or the activation first — the recording is whole (header … stop). A recording with
-// a header and no stop, or a recorder goroutine Remove cannot stop, is the race the review found.
+// TestActivateRacesNeverStartedDrain: Activate and Drain of one inactive app with a Recorder, on two goroutines (the
+// facade's Start and Stop at once). Either the router took the drain first — Activate is refused and the recorder is
+// never called — or the activation first — the recording is whole (header … stop). A recording with a header and no
+// stop, or a recorder goroutine Remove cannot stop, fails the test.
 func TestActivateRacesNeverStartedDrain(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -48,7 +48,7 @@ func TestActivateRacesNeverStartedDrain(t *testing.T) {
 	}
 }
 
-// TestInactiveAppGetsNoTicks (review S1; owner, 2026-11-08, 1): ticks before Activate never reach an app, so its
+// TestInactiveAppGetsNoTicks: an app's clock starts at its Start: ticks before Activate never reach an app, so its
 // recording holds no tick from before its Start.
 func TestInactiveAppGetsNoTicks(t *testing.T) {
 	t.Parallel()
@@ -72,8 +72,8 @@ func TestInactiveAppGetsNoTicks(t *testing.T) {
 	}
 }
 
-// TestAddWhoseContextEndsAfterQueuingReturnsItsID (review S2): once Add's item is queued, Add returns the router's
-// answer whatever its context does, so an installed app always has an id its caller holds.
+// TestAddWhoseContextEndsAfterQueuingReturnsItsID: once Add's item is queued, Add returns the router's answer whatever
+// its context does, so an installed app always has an id its caller holds.
 func TestAddWhoseContextEndsAfterQueuingReturnsItsID(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -105,8 +105,8 @@ func TestAddWhoseContextEndsAfterQueuingReturnsItsID(t *testing.T) {
 	lcRemove(t, ctx, r, res.id)
 }
 
-// TestSendPayloadRacesRemove (review S4): a payload sent while its app is drained and removed is refused or
-// accepted, never a race on the app's decoders (run under -race).
+// TestSendPayloadRacesRemove: a payload sent while its app is drained and removed is refused or accepted, never a race
+// on the app's decoders (run under -race).
 func TestSendPayloadRacesRemove(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)

@@ -1,6 +1,6 @@
 package runtime_test
 
-// QA's break-it on S3.3-1's combined build (step 7): the per-app lifecycle's entry points called at once.
+// The per-app lifecycle's entry points called at once.
 
 import (
 	"context"
@@ -13,11 +13,9 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestBreakitTwoRemovesAtOnce (design s3-3-1 §2.4: "removing twice is ErrRemoved"): two Remove calls on one drained
-// app, at once, both return before a short deadline, one nil and the other nil or ErrRemoved. Today router.remove
-// refuses a second remove only once installAck has cleared a.ing, so both pass; the second installAck pushes a second
-// set of last markers into queues whose flushers already returned on the first, and its Remove waits on them until
-// its ctx ends (lifecycle.go:268).
+// TestBreakitTwoRemovesAtOnce (removing twice is ErrRemoved): two Remove calls on one drained app, at once, both
+// return before a short deadline, one nil and the other nil or ErrRemoved; neither waits on sink queues whose
+// flushers the first removal already ended.
 func TestBreakitTwoRemovesAtOnce(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -44,12 +42,9 @@ func TestBreakitTwoRemovesAtOnce(t *testing.T) {
 }
 
 // TestBreakitActivateRacesRemove (run under -race, as T4 does): Activate and Remove of one inactive app at once.
-// Activate's phase CAS (lifecycle.go:65) can win after router.remove read a.started false and before installAck
-// stores phaseRemoved; installAck then clears a.rec and a.sinks (lifecycle.go:414) while Activate reads a.rec and
-// starts the flushers (lifecycle.go:78-84): a data race, flushers started for a removed app with no last marker, and,
-// when a.rec is read non-nil then nil, a nil recorder's goroutine. Want: Activate either wins (the app is active and
-// Remove refuses it with ErrActive, or ErrDrainIncomplete from the router once it activated the app first) or loses
-// (ErrRemoved), never both.
+// Activate either wins (the app is active and Remove refuses it with ErrActive, or ErrDrainIncomplete from the router
+// once it activated the app first) or loses (ErrRemoved), never both: no flushers start for a removed app, and the
+// race detector sees no race between Activate reading the recorder and the removal clearing it.
 func TestBreakitActivateRacesRemove(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)

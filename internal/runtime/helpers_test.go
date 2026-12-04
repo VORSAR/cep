@@ -1,16 +1,16 @@
 package runtime_test
 
-// Shared helpers for internal/runtime's tests (design note docs/sprints/s3-2a-2-design.md v1, §8). The tests drive
-// the real API only: Start, Send, Tick, Drain, Stats, Close. Rules (testing.md):
+// Shared helpers for internal/runtime's external tests. Rules (testing.md):
 //   - no sleeps, and no wall clock except through Config.Now, which every test injects (rtNow: a fixed instant);
 //   - every wait is on a state (a channel, a returned call) under rtCeiling's context deadline, which names the state;
 //   - each test owns its world: its own runtime, its own bodies and sinks, no package globals;
 //   - every goroutine a test starts, it stops (Send goroutines take the ceiling's ctx, so a hang ends them).
 //
 // Times are int64 ms since the Unix epoch. rtT0 is 2026-01-01T10:00:00Z (a fixed date: no wall clock is read).
-// Owner D1 of S3.2a-1: a walk releases an event when Ts < clock and fires a timer when due < clock. Every source
-// stream here has IdleAfter 0, so a live tick never moves it, and Delay as stated per test; with Delay 0 an event at
-// ts makes its stream's contribution ts, which releases every earlier event of a rule reading only that stream.
+// An instant is final only once the clock is past it: a walk releases an event when Ts < clock and fires a timer when
+// due < clock. Every source stream here has IdleAfter 0, so a live tick never moves it, and Delay as stated per test;
+// with Delay 0 an event at ts makes its stream's contribution ts, which releases every earlier event of a rule reading
+// only that stream.
 
 import (
 	"context"
@@ -66,10 +66,9 @@ func rtSrc(name string, d int64) clock.StreamSpec { return clock.StreamSpec{Name
 // rtDerived is a derived stream: a rule's outputs, bound to sinks.
 func rtDerived(name string) clock.StreamSpec { return clock.StreamSpec{Name: name, Derived: true} }
 
-// rtSchema is a `time arrival` schema (no time attribute among the values: Send takes e.Ts as given, design §2) with
-// the attributes attrs. App.Schemas is aligned with App.Streams (design v2 §2).
-// The schema is event-time: its last attribute is `ts timestamp`, the time attribute, which rtEv fills from the
-// event's Ts (an arrival-time schema would have the live intake stamp every event: S3.2b-2's item 3).
+// rtSchema is an event-time schema with the attributes attrs and, last, `ts timestamp`, its time attribute, which rtEv
+// fills from the event's Ts (an arrival-time schema would have the live intake stamp every event). App.Schemas is
+// aligned with App.Streams.
 func rtSchema(t testing.TB, name string, attrs ...event.Attr) event.Schema {
 	t.Helper()
 	s, err := event.NewSchema(name, append(append([]event.Attr(nil), attrs...), rtA("ts", event.TTimestamp)), len(attrs))

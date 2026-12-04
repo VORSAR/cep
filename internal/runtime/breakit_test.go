@@ -1,7 +1,7 @@
 package runtime_test
 
-// Break-it tests for S3.2a-2's runtime core (docs/sprints/s3-2a-2-design.md v2). Red tests name the defect; guard
-// tests are named TestBkGuard*. Helpers are prefixed bk.
+// The runtime core under hostile inputs and timings. A test not named TestBkGuard* is named for the defect it rules
+// out, and its doc states the rule it holds; guard tests are named TestBkGuard*. Helpers are prefixed bk.
 
 import (
 	"context"
@@ -45,11 +45,11 @@ func bkExpired() (context.Context, context.CancelFunc) {
 	return context.WithDeadline(context.Background(), time.Unix(0, 0))
 }
 
-// ---- red: a failed second Drain reopens a drained app's Send fast path ----
+// ---- a failed second Drain and a drained app's Send fast path ----
 
-// Design §2: after an app's drain, Send returns ErrDrained (owner F5). Drain sets the draining flag, and clears it
-// when its own enqueue fails (QA Q15) - even when an earlier Drain already drained the app. Send then passes the
-// fast path, returns nil, and the router drops the event into AfterDrain.
+// After an app's drain, Send returns ErrDrained, and a second Drain that fails on an expired context keeps it so: the
+// failed Drain queued nothing, and releaseDraining leaves the app draining because the first Drain queued the quiet
+// item, so Send still refuses the event.
 func TestBkFailedRedrainReopensSend(t *testing.T) {
 	ctx := rtCeiling(t)
 	r := rtStart(t, runtime.Config{Shards: 2}, bkApp(t, 0, 1, func(event.Event) error { return nil }))
@@ -70,12 +70,12 @@ func TestBkFailedRedrainReopensSend(t *testing.T) {
 	}
 }
 
-// ---- red: a body's Emit on a stream that is not one of the app's crashes the process ----
+// ---- a body's Emit on a stream that is not one of the app's ----
 
-// Design §4 "The outbox" / §7: a body's panic is recovered and counted (owner F10), and the router never panics on a
-// caller's or body's input. An Emit whose StreamID is out of range indexes the router's per-stream sink table and
-// panics the router goroutine, which kills the process. The child process runs the scenario; the parent checks it
-// survived.
+// A body's Emit on a stream that is not one of the app's derived streams is the body's fault: the emit panics inside
+// the body's call, partition recovers it and resets the key, and the router never sees the event, so the process
+// survives. The child process runs the scenario (the body emits on stream 7 of an app with two streams); the parent
+// checks the child exits cleanly.
 func TestBkEmitOnUnknownStreamCrashesProcess(t *testing.T) {
 	if os.Getenv("BK_CHILD") == "emit-unknown-stream" { //nolint:forbidigo // PERMANENT reason="the child-process marker: the child runs the crashing scenario" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 		ctx := rtCeiling(t)
@@ -98,11 +98,13 @@ func TestBkEmitOnUnknownStreamCrashesProcess(t *testing.T) {
 	}
 }
 
-// ---- red (later): Close keeps delivering queued outputs after stop ----
+// ---- Close and queued outputs after stop ----
 
-// Design §6 Close step 5: flushers finish their current Sink call, then exit, dropping the rest. The flusher's
-// select{queue, stopped} picks at random, so with items queued it keeps calling the Sink after stop about half the
-// time per item.
+// Once Close has stopped the runtime, each flusher finishes its current Sink call and drops the outputs queued behind
+// it. Each of 12 tries holds a sink in its first call with the rest of its outputs queued, runs Close under an expired
+// context, releases the hold and closes again: the held sink must have been called exactly once. The flusher checks
+// for the stop again after taking an item, so a select that picks its queue over the stop signal still delivers
+// nothing after stop.
 func TestBkCloseDeliversAfterStop(t *testing.T) {
 	const tries = 12
 	extra := 0
@@ -148,10 +150,10 @@ func TestBkCloseDeliversAfterStop(t *testing.T) {
 	}
 }
 
-// ---- red (later): Send admits a null in a non-optional attribute ----
+// ---- Send and a null in a non-optional attribute ----
 
-// Design §2: Send checks each value against its schema (review F9). The decoder refuses a null in a non-optional
-// attribute (event.DecodeNull); Send checks only the Kind, so the null reaches the bodies.
+// Send refuses a null in a non-optional attribute, as the decoder does (event.DecodeNull): a value is checked against
+// its schema's optionality as well as its kind, so the null never reaches a body.
 func TestBkSendAdmitsNullInRequiredAttribute(t *testing.T) {
 	ctx := rtCeiling(t)
 	r := rtStart(t, runtime.Config{Shards: 1}, bkApp(t, 0, 1))
@@ -194,7 +196,7 @@ func TestBkGuardAfterCloseAndLeaks(t *testing.T) {
 				defer wg.Done()
 				for i := 0; ; i++ {
 					if err := r.Send(ctx, runtime.AppID(a), rtEv(0, rtAt(float64(i)), rtStr(fmt.Sprint(i%7)))); err != nil {
-						// S3.3-1 (design v2 §2.7): Close drains and removes each app before it stops, so a Send during Close
+						// Close drains and removes each app before it stops, so a Send during Close
 						// sees ErrDrained, then ErrRemoved, for either app before ErrClosed.
 						if !errors.Is(err, runtime.ErrClosed) && !errors.Is(err, runtime.ErrDrained) && !errors.Is(err, runtime.ErrRemoved) {
 							t.Errorf("Send during Close: %v, want ErrClosed, ErrDrained or ErrRemoved", err)

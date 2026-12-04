@@ -65,9 +65,9 @@ func rrApp(t *testing.T, rec runtime.Recorder, sink runtime.Sink) runtime.App {
 
 const rrGood = `{"k":"a","ts":"2026-01-01T10:00:01Z"}`
 
-// TestRecorderRecordsTheIntake (design s3-2b-2 §7, MUST 9): the recorder goroutine gets the header, then one call per
-// intake item in intake order — an event, a rejected payload, a table write that succeeded, a tick — and the stop at
-// the drain; Records counts every line; a drained app's later payloads count in AfterDrain, recorded or not.
+// TestRecorderRecordsTheIntake: the recorder goroutine gets the header, then one call per intake item in intake order —
+// an event, a rejected payload, a table write that succeeded, a tick — and the stop at the drain; Records counts every
+// line; a drained app's later payloads count in AfterDrain, recorded or not.
 func TestRecorderRecordsTheIntake(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -103,8 +103,8 @@ func TestRecorderRecordsTheIntake(t *testing.T) {
 	}
 }
 
-// TestRecorderErrorEndsTheRecording (owner Q2 of S3.2b-2; MUST 9): the recorder's first error ends the recording —
-// it is never called again — and the app goes on.
+// TestRecorderErrorEndsTheRecording: the recorder's first error ends the recording — it is never called again — and the
+// app goes on.
 func TestRecorderErrorEndsTheRecording(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
@@ -126,10 +126,9 @@ func TestRecorderErrorEndsTheRecording(t *testing.T) {
 	}
 }
 
-// TestRecorderQueueFullEndsTheRecording (owner D2 of S3.2b-2's design; MUST 13): a recorder that does not keep up
-// holds the router at most 100 ms at a full queue (owner, 2026-12-02), then ends the recording, named; the records
-// already queued are still written and flushed (review C3), and Close stops the goroutine once the recorder returns;
-// Close flushes a recorder that has Flush.
+// TestRecorderQueueFullEndsTheRecording: a recorder that does not keep up holds the router at most 100 ms at a full
+// queue, then ends the recording, named; the records already queued are still written and flushed, and Close stops the
+// goroutine once the recorder returns; Close flushes a recorder that has Flush.
 func TestRecorderQueueFullEndsTheRecording(t *testing.T) {
 	t.Parallel()
 	d := &rrDouble{hold: make(chan struct{})}
@@ -169,9 +168,9 @@ func TestRecorderQueueFullEndsTheRecording(t *testing.T) {
 	}
 }
 
-// TestSyncReplaysARecordingsSteps (design s3-2b-2 §6, §7): the replay loop takes a recording's steps — the header's
-// start, events with their decode report, a rejected record, a tick, a table write, the stop — and counts as live
-// ingest does; a drained Sync counts what follows in AfterDrain.
+// TestSyncReplaysARecordingsSteps: the replay loop takes a recording's steps — the header's start, events with their
+// decode report, a rejected record, a tick, a table write, the stop — and counts as live ingest does; a drained Sync
+// counts what follows in AfterDrain.
 func TestSyncReplaysARecordingsSteps(t *testing.T) {
 	t.Parallel()
 	var outs []event.Event

@@ -13,11 +13,10 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-// TestRecorderGetsATurnAtOneCPU (design s1-1c-7-design-starvation; owner, 2026-12-02, design
-// s1-1c-12-design-recorder-wait): on one P, a caller that feeds the router in a tight loop does not end the recording:
-// at a full queue the router waits for the recorder goroutine to take a record. The deadline never passes here, so
-// only a wait that the recorder's take did not end could end the recording: the test passes whatever the scheduler
-// picks. Not parallel: it sets GOMAXPROCS for the whole process.
+// TestRecorderGetsATurnAtOneCPU: on one P, a caller that feeds the router in a tight loop does not end the recording:
+// at a full queue the router waits for the recorder goroutine to take a record. The deadline never passes here, so only
+// a wait that the recorder's take did not end could end the recording: the test passes whatever the scheduler picks.
+// Not parallel: it sets GOMAXPROCS for the whole process.
 func TestRecorderGetsATurnAtOneCPU(t *testing.T) {
 	defer goruntime.GOMAXPROCS(goruntime.GOMAXPROCS(1))
 	const queue, n = 64, 64 * 1024
@@ -110,8 +109,8 @@ func (h *rtHeld) Table(int, TableOp, [][]event.Value) error {
 	return nil
 }
 
-// rwNever is a full queue's deadline that never passes (design s1-1c-12-design-recorder-wait §3.2): a wait under it
-// ends only when the recorder goroutine takes a record or Close stops the runtime. waits counts the waits begun.
+// rwNever is a full queue's deadline that never passes: a wait under it ends only when the recorder goroutine takes a
+// record or Close stops the runtime. waits counts the waits begun.
 func rwNever(waits *atomic.Int64) recTimer {
 	return func(time.Duration) (<-chan time.Time, func() bool) {
 		waits.Add(1)
@@ -249,13 +248,12 @@ func rwReply(ctx context.Context, t *testing.T, done <-chan reply, state string)
 }
 
 // rwQueueFull is the text that ends a recording at a full queue after 6 records were queued (the header, the held
-// write's record and the 4 queued behind it): the same text as before the wait (design §3.3).
+// write's record and the 4 queued behind it), whether the router's wait ended at its deadline or at Close.
 const rwQueueFull = "runtime: recording queue full after record 6: the recording stopped; detection goes on"
 
-// TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline (owner, 2026-12-02: D2 of S3.2b-2's design as
-// annotated; design s1-1c-12-design-recorder-wait): at a full queue behind a Recorder held inside its call, the router
-// waits one deadline of 100 ms (the owner's D, written here, not read from recWait), and the recording ends then,
-// once, with the queue-full text; the write returns, so detection goes on.
+// TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline: at a full queue behind a Recorder held inside its
+// call, the router waits one deadline of 100 ms (written here, not read from recWait, so the test pins the value), and
+// the recording ends then, once, with the queue-full text; the write returns, so detection goes on.
 func TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
@@ -289,10 +287,9 @@ func TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline(t *testin
 	}
 }
 
-// TestARecorderThatIsBehindIsWaitedFor (owner, 2026-12-02; design s1-1c-12-design-recorder-wait): at a full queue the
-// router waits for the recorder goroutine, not for the scheduler: a Recorder held inside its call while the clock
-// never moves keeps the router waiting, and once it is let go its first take queues the waiting record; nothing is
-// lost and the recording does not end.
+// TestARecorderThatIsBehindIsWaitedFor: at a full queue the router waits for the recorder goroutine, not for the
+// scheduler: a Recorder held inside its call while the clock never moves keeps the router waiting, and once it is let
+// go its first take queues the waiting record; nothing is lost and the recording does not end.
 func TestARecorderThatIsBehindIsWaitedFor(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
@@ -324,8 +321,8 @@ func TestARecorderThatIsBehindIsWaitedFor(t *testing.T) {
 	}
 }
 
-// TestCloseEndsARoutersWaitAtAFullQueue (design s1-1c-12-design-recorder-wait §3.4): Close stops a router waiting at a
-// full queue at once, whatever its deadline; the recording ends as at a deadline, with the same text.
+// TestCloseEndsARoutersWaitAtAFullQueue: Close stops a router waiting at a full queue at once, whatever its deadline;
+// the recording ends as at a deadline, with the same text.
 func TestCloseEndsARoutersWaitAtAFullQueue(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)

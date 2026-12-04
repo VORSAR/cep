@@ -1,8 +1,9 @@
 package runtime
 
-// The recorder-drain fix (owner, 2026-11-11: the flake in TestARecordingThatOverflowsStaysReadable is fixed at its
-// root). Internal: the gate on the Recorder opens only once Drain waits for the recording, through the recordingWait
-// seam, which a test outside the package cannot set. Prefix: rd.
+// Drain and a stopped recording's queue: Drain waits for the records queued before the recording stopped, so a
+// recording that overflowed is whole once Drain returns (internal/playback's TestARecordingThatOverflowsStaysReadable
+// reads one back). Internal: the gate on the Recorder opens only once Drain waits for the recording, through the
+// recordingWait seam, which a test outside the package cannot set. Prefix: rd.
 
 import (
 	"context"
@@ -64,10 +65,9 @@ func (w *rdGated) written() (lines, flushedAt int) {
 	return w.lines, w.flushedAt
 }
 
-// TestDrainWaitsForAStoppedRecordingsQueuedRecords (owner D2 of S3.2b-2's design; review C3; the S3.2b-2 fix round's
-// TestARecordingThatOverflowsStaysReadable, flaky under load): when the queue fills, the recording ends after the
-// records already queued; the recorder still writes every one of them and flushes, and Drain returns only once it
-// has, so Stats after Drain counts them. The timing is forced: the Recorder is held inside its first write while the
+// TestDrainWaitsForAStoppedRecordingsQueuedRecords: when the queue fills, the recording ends after the records already
+// queued; the recorder still writes every one of them and flushes, and Drain returns only once it has, so Stats after
+// Drain counts them. The timing is forced: the Recorder is held inside its first write while the
 // router fills the queue past its 64 records, and the gate opens only once Drain waits for the recording (the seam)
 // or, with a Drain that does not wait, after the Stats cut — then Records reads 0 against the 65 lines the recorder
 // writes before Close returns.
@@ -103,11 +103,11 @@ func TestDrainWaitsForAStoppedRecordingsQueuedRecords(t *testing.T) {
 	}
 }
 
-// TestDrainMarksAStoppedRecordingIncompleteAtItsDeadline (owner, 2026-11-11, relayed by the coordinator: at the
-// drain's deadline a stopped recording still flushing is marked incomplete like a live one; the drain succeeds): the
-// recording stopped on a full queue and the writer is never let through before the Stats cut; Drain with its own
-// deadline returns nil; Stats then reads Failed, an error naming the full queue and the deadline's cut, and Records =
-// the lines written at the cut, none. Close still waits for the recorder, let through at the end.
+// TestDrainMarksAStoppedRecordingIncompleteAtItsDeadline: at the drain's deadline a stopped recording still flushing is
+// marked incomplete like a live one, and the drain succeeds. The recording stopped on a full queue and the writer is
+// never let through before the Stats cut; Drain with its own deadline returns nil; Stats then reads Failed, an error
+// naming the full queue and the deadline's cut, and Records = the lines written at the cut, none. Close still waits for
+// the recorder, let through at the end.
 func TestDrainMarksAStoppedRecordingIncompleteAtItsDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)

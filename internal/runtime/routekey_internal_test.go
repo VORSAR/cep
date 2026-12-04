@@ -7,9 +7,9 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// TestRouteKeyParts (design s3-2b-2 §2.5; QA G3: a NaN part cannot reach the router through Send or SendPayload, so
-// this guard is tested here): part i is the event's value of attrs[i]; a null or NaN in any part is a key error; a
-// float zero part is stored as +0.0; a key-less route is the pseudo-key ""; each key's Rest is its own.
+// TestRouteKeyParts (a NaN part cannot reach the router through Send or SendPayload, so this guard is tested here,
+// directly): part i is the event's value of attrs[i]; a null or NaN in any part is a key error; a float zero part is
+// stored as +0.0; a key-less route is the pseudo-key ""; each key's Rest is its own.
 func TestRouteKeyParts(t *testing.T) {
 	t.Parallel()
 	s := func(v string) event.Value { return event.Value{Kind: event.TString, Str: v} }

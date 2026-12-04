@@ -1,6 +1,6 @@
 package runtime
 
-// The defensive spots kept unreachable (owner, G1 2026-11-16, decision 3), each guarded by a test of the contract that
+// The defensive spots kept unreachable, each guarded by a test of the contract that
 // makes it unreachable: if the contract changes, the test fails before the guard matters.
 //   - SendPayload's !errors.As conversion (boundary.go): every error event.Decoder.Decode returns is an
 //     *event.DecodeError.
