@@ -219,8 +219,8 @@ class LeaveAlone(unittest.TestCase):
         self.assert_nothing_started(world)
 
 
-# --------------------------------------------------------------------------------------------- the restart (2026-11-11)
-# Owner, 2026-11-11 ("the GitNexus hook"): every re-index left an open `gitnexus mcp` server on a stale handle; after a
+# ---------------------------------------------------------------------------------------------------------- the restart
+# Every re-index would leave an open `gitnexus mcp` server on a stale handle; after a
 # forced re-index the hook's follow-up restarts the servers Claude Code runs, which restart them on their next call.
 
 CLAUDE = "/Users/u/.vscode/extensions/anthropic.claude-code-2.1.319-darwin-arm64/resources/native-binary/claude"

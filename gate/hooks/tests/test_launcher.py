@@ -1,4 +1,4 @@
-"""The hook launchers (gate design §12.4): standalone, any python3 starts them, and they find Python 3.12 or newer.
+"""The hook launchers: standalone, any python3 starts them, and they find Python 3.12 or newer.
 
 Held to Python 3.12: the pyfloor row runs this module under the pinned 3.12.16.
 """
@@ -28,7 +28,7 @@ class Launcher(unittest.TestCase):
         self.launcher = load(LAUNCHER, "launcher")
 
     def test_the_pinned_path_is_the_guards(self):
-        # BA9's rule: a copied computation is pinned equal to its original by a test.
+        # A copied computation is pinned equal to its original by a test.
         sys.path.insert(0, os.path.join(REPO, "gate"))
         self.addCleanup(sys.path.remove, os.path.join(REPO, "gate"))
         run = load(os.path.join(REPO, "gate", "run.py"), "gate_run")
@@ -50,7 +50,7 @@ class Launcher(unittest.TestCase):
         self.assertEqual(self.launcher.interpreter(REPO, {}, "/x/python3", (3, 12, 0)), "/x/python3")
 
     def test_without_either_there_is_none(self):
-        # QA N36: the hook then refuses, naming make tools.
+        # The hook then refuses, naming make tools.
         self.launcher.pinned_python = lambda repo, environ: "/nonexistent/python3.15"
         self.assertEqual(self.launcher.interpreter(REPO, {}, "/usr/bin/python3", (3, 9, 6)), "")
 
