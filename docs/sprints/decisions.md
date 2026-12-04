@@ -2205,3 +2205,7 @@ After the blind re-reviews of [the design note](s1-1c-13-design.md) v2 (architec
    - Rejected: rewriting every file under `docs/`; touching nothing under `docs/`.
 4. **The merged comments branch `s1-1c-13/comments` and the worktrees used only for it are deleted.**
    - Rejected: keeping them until the sprint closes.
+
+*Agent count, the owner, 2026-12-04 (later the same day): "go parallel up to 15 agents" — up to 15 agents at once for S1.1c-13, replacing the six-agent allowance; ground rule 17's other parts (a fresh agent per job, one owner per file) stand.*
+
+*TP's first steps start before G1, the owner, 2026-12-04 (asked as a multiple-choice question, answered as recommended): the shared map fixtures and the v2 map loaders (Go and Python), test-first; the other W1 lanes wait for G1. Rejected: also starting TG-a and TR; waiting for G1.*
