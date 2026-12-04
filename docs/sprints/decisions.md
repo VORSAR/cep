@@ -2231,3 +2231,5 @@ With [the design note](s1-1c-13-design.md) v3 complete and its blind re-reviews 
    - Rejected: listing their words as topics.
 8. **About 50 constants named for ids used as data are renamed for what they hold.**
    - Rejected: narrowing the word list.
+
+*G1's close, the owner, 2026-12-04 (asked as a multiple-choice question, answered as recommended): G1 passes when both blind re-reviews of the design note v3 report no blocker; every W1 lane then starts at once and the re-reviews' should-fix findings are fixed in the note in parallel. A blocker goes to the owner first. Rejected: an explicit G1 approval after the re-reviews.*
