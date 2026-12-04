@@ -41,7 +41,7 @@ func (m *renameMap) testIDs() []string {
 	return ids
 }
 
-// historyPathspecs is the history set (design note §5.9), git pathspecs of the files that record history and are
+// historyPathspecs is the history set, git pathspecs of the files that record history and are
 // never edited to follow a rename; gate/bench/rename_map.py's HISTORY holds the same list.
 var historyPathspecs = []string{
 	":(glob)docs/sprints/s[0-9]*.md",

@@ -244,7 +244,7 @@ func TestRenameMapCommittedMapsLoad(t *testing.T) {
 // v2MapDir is the directory of the schema-2 maps, relative to the repository.
 const v2MapDir = "docs/sprints/s1-1c-13-renames"
 
-// v2MapNamePattern is a schema-2 map's file name (design note §1.1), written out here so the test does not read the
+// v2MapNamePattern is a schema-2 map's file name, written out here so the test does not read the
 // table it checks.
 var v2MapNamePattern = regexp.MustCompile(`^(TG|TP|TR|TS|G[1-6]|W2s|S4|P[1-5]|W3s|X)-[1-9][0-9]*\.json$`)
 
@@ -335,7 +335,7 @@ func errorText(err error) string {
 	return err.Error()
 }
 
-// historySet is the history set of design note §5.9, written out by hand: the git pathspecs whose files a schema-2
+// historySet is the history set, written out by hand: the git pathspecs whose files a schema-2
 // map's checked may name.
 var historySet = []string{
 	":(glob)docs/sprints/s[0-9]*.md",

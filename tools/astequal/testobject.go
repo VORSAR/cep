@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// testObject is a parsed test object path, [<dir>/]<package>.<Name>[.<Member>] (design note §1.2): a top-level
+// testObject is a parsed test object path, [<dir>/]<package>.<Name>[.<Member>]: a top-level
 // declaration of a test file, or a method of one of its types.
 type testObject struct {
 	dir    string // the module-relative directory; "." for the root
@@ -110,5 +110,5 @@ func isDottedPy(s string) bool {
 // pyModulePattern is a dotted Python module of two or more identifiers; neither "." nor a Go directory matches it.
 var pyModulePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$`)
 
-// isPyModule reports whether a moves side names a Python module (design note settlement 2).
+// isPyModule reports whether a moves side names a Python module: two or more dotted identifiers.
 func isPyModule(s string) bool { return pyModulePattern.MatchString(s) }

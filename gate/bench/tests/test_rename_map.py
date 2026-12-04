@@ -188,7 +188,7 @@ def _refusal(data: bytes) -> str:
 
 
 class SchemaTwoRulesTest(unittest.TestCase):
-    """One map per message of §1.3's schema-2 rules, each beside a map that loads."""
+    """One map per message of the schema-2 rules, each beside a map that loads."""
 
     def assertRefused(self, cases: list[tuple[bytes, str]]) -> None:
         for data, want in cases:
