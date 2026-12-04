@@ -1,5 +1,5 @@
 // Command apipartition prints a package's exported surface as law text and diffs it against a golden file
-// (ADR-0015 §3's apipartition row; design s3-3-1 §6.1). Stdlib only; no type-checking: the text of each exported
+// (ADR-0015 §3's apipartition row). Stdlib only; no type-checking: the text of each exported
 // declaration, printed with its positions cleared so a reflow never changes a line.
 //
 //	go run ./tools/apipartition [--write] <golden> <package dir>...
@@ -181,7 +181,7 @@ func surface(dir string) ([]entry, error) {
 }
 
 // funcIdent is a function's name, or a method's `<Type>.<Method>`: the receiver's type without its star and type
-// parameters (known issue S3.3-1-1; design s3-3-2 §9.2), so two types' methods of one name are two entries.
+// parameters, so two types' methods of one name are two entries.
 func funcIdent(d *ast.FuncDecl) string {
 	if d.Recv == nil || len(d.Recv.List) == 0 {
 		return d.Name.Name
@@ -234,7 +234,7 @@ func fileSurface(fset *token.FileSet, pkg string, f *ast.File, fname string, hid
 					ts := *s
 					ts.Doc, ts.Comment = nil, nil
 					// an exported alias of an unexported type of this package: print the type it stands for, so its
-					// exported fields are part of the surface (S3.3-1's break-it S3)
+					// exported fields are part of the surface and a change to one of them changes it
 					if id, ok := ts.Type.(*ast.Ident); ok && ts.Assign.IsValid() && hidden[id.Name] != nil {
 						ts.Type = hidden[id.Name].Type
 					}
@@ -248,7 +248,7 @@ func fileSurface(fset *token.FileSet, pkg string, f *ast.File, fname string, hid
 					typ, values := s.Type, s.Values
 					if d.Tok == token.CONST {
 						// a const spec with no type and no value repeats the last explicit one (the Go spec's implicit
-						// repetition); its iota is its index in the block (S3.3-1's break-it S3)
+						// repetition); its iota is its index in the block, so each name prints with its type and value
 						if typ == nil && len(values) == 0 {
 							typ, values = lastType, lastValues
 						} else {
