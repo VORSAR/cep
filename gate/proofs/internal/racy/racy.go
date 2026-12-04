@@ -1,5 +1,5 @@
-// Package racy is the race row's planted defect (gate/proofs/drivers/test_race_planted.py): two goroutines write one
-// counter with no synchronisation.
+// Package racy is the race row's planted defect (gate/proofs/drivers/test_race_planted.py): Count's n goroutines
+// (two in its test) write one counter with no synchronisation.
 package racy
 
 import "sync"
