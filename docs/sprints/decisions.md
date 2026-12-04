@@ -181,6 +181,7 @@
 | 2026-12-04 | [S1.1c-13's comments PR and the table reviews](#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews) |
 | 2026-12-04 | [S1.1c-13's early W1](#owner-decisions-2026-12-04--s11c-13s-early-w1) |
 | 2026-12-04 | [S1.1c-13's W3 floors and the wider early W1](#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1) |
+| 2026-12-04 | [S1.1c-13's design re-review and the sprint's size](#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size) |
 
 ## The decisions
 
@@ -2191,3 +2192,16 @@ After the table's content fixes, which moved about 420 Python rows into the seri
    - Rejected: one serial lane for every count-changing Python commit (simplest, but most of W3 runs alone); lanes re-cut so each owns one row's floor (two lanes would edit the same law files, against one owner per file).
 2. **More of W1 starts before G1, since its content is already decided:** the coordinator's first W1 commits (the scenario package's `doc.go`; goleak `TestMain`s for `conformance`, `conformance/scenario`, `internal/validate`, `internal/event` and `internal/plan`; their import-rule entries; their nightly 20-run race rows with planted drivers) and lane TS's test that pins the scenario package's import rule. The test-list comparer waits, because it reads the map format G1 approves. Anything G1 changes in them is applied test-first afterwards.
    - Rejected: waiting for G1.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's design re-review and the sprint's size
+
+After the blind re-reviews of [the design note](s1-1c-13-design.md) v2 (architecture: 3 blockers, 12 should-fix, 4 later; QA: 1 blocker, 12 should-fix, 7 later), with W1 measured at about 20 SP against the plan's 6 and the sprint at about 49 SP. Asked as multiple-choice questions, the recommendation first. Four answers, all as recommended.
+
+1. **One sprint; the two W1 lanes over the 8-day cap are split before they start:** TG into TG-a (the move and rename proofs) and TG-b (removals, merges and body changes), and TP into TP (the map loader, the test-list comparer and the rows) and a new lane TL (the ledger). The pace is recorded as it is.
+   - Rejected: cutting the sprint after PR 1 and the comments pull requests (a mid-sprint split, against ground rule 6); moving the 68 body changes to a later sprint.
+2. **Every test-body change carries at least one plant,** red before and after (an added assertion red after only), as [the W0 table's answer 1](#owner-decisions-2026-12-04--s11c-13s-w0-table) says. The design's no-plant path for a change that touches no assertion is withdrawn.
+   - Rejected: keeping that path behind a check that the computation is unchanged.
+3. **The history ids in `docs/language/checks/executor.py` and `docs/language/checks/test_semantics.py` are fixed** in a comment-only commit; `docs/language/review/**` and the earlier sprints' plant scripts stay as records.
+   - Rejected: rewriting every file under `docs/`; touching nothing under `docs/`.
+4. **The merged comments branch `s1-1c-13/comments` and the worktrees used only for it are deleted.**
+   - Rejected: keeping them until the sprint closes.

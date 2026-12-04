@@ -26,6 +26,8 @@ The full plan is [s1-1c-13-plan-check.md](s1-1c-13-plan-check.md) (v2), drafted 
 
 **W3 floors and the wider early W1 — the owner, 2026-12-04** ([decisions](decisions.md#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1); two answers, both as recommended): W3's lanes stay parallel and the coordinator moves each pytests floor as it picks their commits; the coordinator's first W1 commits (goleak and nightly race rows for conformance, the scenario package, validate, event and plan) and lane TS start before G1.
 
+**Design re-review and the sprint's size — the owner, 2026-12-04** ([decisions](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size); four answers, all as recommended): one sprint, with TG split into TG-a and TG-b and TP into TP and TL; every body change carries a plant; `executor.py` and `test_semantics.py` lose their history ids; the merged comments branch is deleted.
+
 **Outside the sprint, the same day:** the 15 `golangci-lint` entries of `tools/allowlists/vulns.json` (expiry 2026-12-14) are not renewed now; upstream's latest release is still v2.15.0.
 
 **At G0 — 2026-12-04:** the marker commit 579511a3; main's CI green on #81's merge 6072b817 (the owner's report).
@@ -47,6 +49,8 @@ As [the plan check §1](s1-1c-13-plan-check.md#1-routine-shape-waves): W0 (the t
 - **2026-12-04, during W0** ([owner](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table)): in — the findings that change a test's body (about 20, each with a plant proof), every history id in test comments (about 845 lines, beyond the 169 G7 ids), `conformance/`'s goleak and nightly race checks. Size ≈ 26 → ≈ 31 SP (inferred); nothing moved out.
 - **2026-12-04, during W0, the second batch** ([owner](decisions.md#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch)): in — history ids in test failure messages and table labels (string edits); the table counts 68 body changes, not about 20. Size ≈ 31 → ≈ 35 SP (inferred); PR 3 may be cut in two before its wave.
 - **2026-12-04, the comments PR and table reviews** ([owner](decisions.md#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews)): in — history ids in production comments (from S1.1c-15); goleak and nightly race rows for validate, event and plan; a fifth pull request for the comment fixes. S1.1c-15 shrinks by the production comments.
+
+- **2026-12-04, design re-review** ([owner](decisions.md#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size)): W1 measured at ≈ 20 SP (plan ≈ 6); the sprint ≈ 35 → ≈ 49 SP (inferred); TG and TP split before they start; in — the history ids of `docs/language/checks/executor.py` and `test_semantics.py`.
 
 ## Findings
 
