@@ -11,7 +11,7 @@ import (
 )
 
 // TestRunExpectsReportsAPanicOutsideTheRule: a panic outside the rule's recovered body — here firstDivergence's match reading
-// attribute 99 of an output of 4 — is runBlock's error, named by rule and block (expect.go:54-58), and RunExpects
+// attribute 99 of an output of 4 — is runBlock's error, named by rule and block (runBlock's recover), and RunExpects
 // returns no results.
 func TestRunExpectsReportsAPanicOutsideTheRule(t *testing.T) {
 	t.Parallel()
@@ -26,7 +26,7 @@ func TestRunExpectsReportsAPanicOutsideTheRule(t *testing.T) {
 }
 
 // TestRunExpectsReportsASandboxThatCannotBeBuilt: a sandbox NewDriverWithOutputs refuses is runBlock's error, named by rule
-// and block, with the driver's own error (expect.go:61-64).
+// and block, with the driver's own error (runBlock's driver build).
 func TestRunExpectsReportsASandboxThatCannotBeBuilt(t *testing.T) {
 	t.Parallel()
 	p := &plan.App{Streams: []plan.Stream{{}}, Rules: []plan.Rule{{Name: "R"}}, Expects: []plan.Expect{{Block: 1}}}
@@ -37,9 +37,9 @@ func TestRunExpectsReportsASandboxThatCannotBeBuilt(t *testing.T) {
 	}
 }
 
-// TestRunExpectsCountsAStreamsLateEventsOnce: two lists of one stream (expect.go:92-98's `!given`, false for the second
-// list) count the stream's stream-late drops once; the merge (expect.go:74-88) runs every operand of :77 — the first
-// candidate, a later head that loses, an earlier head that wins, an exhausted list. l1 = [a 10:10, late 10:00,
+// TestRunExpectsCountsAStreamsLateEventsOnce: two lists of one stream (blockCounts' `!given`, false for the second
+// list) count the stream's stream-late drops once; the merge (feedGivenLists through nextGiven) runs every operand of
+// nextGiven's condition — the first candidate, a later head that loses, an earlier head that wins, an exhausted list. l1 = [a 10:10, late 10:00,
 // c 10:30], l2 = [b 10:20]: the merge gives a, late (behind 10:10 less S's bound of 1 min: dropped), b, c.
 func TestRunExpectsCountsAStreamsLateEventsOnce(t *testing.T) {
 	t.Parallel()

@@ -1,12 +1,10 @@
 package playback_test
 
-// S3.2b-2's exit 9 (design note docs/sprints/s3-2b-2-design.md v1, §1.1, §2.5, §2.6, §10 MUST 3 and 4, §11): multi-part
-// partition keys through program text — live (runtime.Start, several shard counts) and in replay (NewDriverWithOutputs,
-// whose Stats are runtime.Sync's). Owner, S3.2b-1's review and break-it: "Each combination of key parts is its own
-// key: its own rate limit, state and expiry; a null in any part drops the event for that rule, counted; parts may
-// differ in type, matched position by position across streams." On the stub the parser accepts only `k of S`, so
-// every test here is red at its program's parse. Only plain (one-stream) bodies build until S4.1, so worked
-// examples 3 and 4 (two streams) are proven statically, in internal/validate's tests (report G1).
+// Multi-part partition keys through program text — live (runtime.Start, several shard counts) and in replay
+// (NewDriverWithOutputs, whose Stats are runtime.Sync's): "Each combination of key parts is its own key: its own rate
+// limit, state and expiry; a null in any part drops the event for that rule, counted; parts may differ in type,
+// matched position by position across streams." Only plain (one-stream) bodies build, so worked examples 3 and 4
+// (two streams) are proven statically, in internal/validate's tests.
 
 import (
 	"fmt"
@@ -19,9 +17,9 @@ import (
 )
 
 // mkSrc: Grants keyed by (tenantId, userId) — worked examples 1 and 2 —; Attempts keyed by three parts of three
-// types (PerTriple) and by a string and an optional float (PerScore: -0.0 and +0.0 are one value, MUST 4). Each
+// types (PerTriple) and by a string and an optional float (PerScore: -0.0 and +0.0 are one value). Each
 // rule projects its key parts as p1, p2, … (a key part is never null where its rule runs: E-NULL-003's exemption
-// covers every part, design §1.3).
+// covers every part).
 const mkSrc = `language cep/0.1;
 
 stream Grants (tenantId string, userId string optional, ts timestamp)
@@ -109,8 +107,8 @@ func mkWant(at int64, parts ...string) string {
 	return fmt.Sprintf("%v@%s", parts, ldRFC(ldT0+at))
 }
 
-// mkGot renders a run's outputs on stream name as mkWant does, per key part names p1..pn, in emission order of
-// each key; keys are sorted so several shards compare.
+// mkGot renders a run's outputs on stream name as mkWant does, per key part names p1..pn, then sorts the lines by
+// their text — key parts first, then ts — so several shards compare.
 func mkGot(t *testing.T, p *plan.App, res *q2Run, name string, n int) []string {
 	t.Helper()
 	var got []string
@@ -135,7 +133,7 @@ type mkCase struct {
 	suppress map[string]int64    // per rule
 }
 
-// mkCases are worked examples 1 and 2 (design §1.1) and the per-part identity rules, each derived by hand from
+// mkCases are worked examples 1 and 2 and the per-part identity rules, each derived by hand from
 // SEMANTICS §8 (`first every 5 min`: an output at t ≤ anchor + 5 min is suppressed, per key) and §9 as rev 5 states
 // it (a key is the tuple of its parts, equal part by part).
 func mkCases() []mkCase {
@@ -177,7 +175,7 @@ func mkCases() []mkCase {
 			suppress: map[string]int64{"PerTriple": 1},
 		},
 		{
-			// A float part: -0.0 and 0.0 are one value (MUST 4) → (ag, -0.0) at 10:00 emits, (ag, 0.0) at 10:01 is the
+			// A float part: -0.0 and 0.0 are one value → (ag, -0.0) at 10:00 emits, (ag, 0.0) at 10:01 is the
 			// same key → suppressed; (ag, 1.5) at 10:02 → output. PerTriple: (ag, 1, true) ×3 → one output, 2
 			// suppressed. The stored zero part is +0.0, so the first output's p2 renders as 0 (AppendValue's form).
 			name: "a float part, -0.0 equal to +0.0",
@@ -213,8 +211,7 @@ func mkCheck(t *testing.T, p *plan.App, c mkCase, res *q2Run, how string) {
 	}
 }
 
-// TestMultiPartKeysWorkedExamples is exit 9's first three clauses: design §1.1's worked examples 1 and 2 and the
-// identity rules of §1.1 and MUST 3, 4 — in replay (a fixture through NewDriverWithOutputs) and live on 1, 2, 4 and 7
+// TestMultiPartKeysWorkedExamples: worked examples 1 and 2 and the per-part identity rules — in replay (a fixture through NewDriverWithOutputs) and live on 1, 2, 4 and 7
 // shards — each against outputs derived by hand.
 func TestMultiPartKeysWorkedExamples(t *testing.T) {
 	t.Parallel()
@@ -298,8 +295,7 @@ func (c *mkPop) now() int64 {
 	return c.next
 }
 
-// TestMultiPartKeysLiveEqualsReplay extends S3.2b's exit 1 to two- and three-part keys (exit 9's fourth clause;
-// design §11): 50 seeds × 1, 2, 4, 7 shards, the same recording live and replayed gives identical per-key output on
+// TestMultiPartKeysLiveEqualsReplay: two- and three-part keys, 50 seeds × 1, 2, 4, 7 shards: the same recording live and replayed gives identical per-key output on
 // every rule and equal KeyErrors, Suppressed, ConstructLate, Purged and Errored, and equal stream-late counts. Over
 // all seeds the recordings must exercise a null part, a suppression and a stream-late event.
 func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {

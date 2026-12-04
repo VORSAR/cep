@@ -1,6 +1,6 @@
 package playback_test
 
-// The corpus the gate's tripwire and two-OS determinism rows run (design s3-2b-2 v2 §8, §9; review F10, F11):
+// The corpus the gate's tripwire and two-OS determinism rows run:
 // examples 07, 09 and 10 and the equivalence test's app, each fed seeded recordings — seeds 1 to 20 — written by
 // cgGenerate (the examples) or eqGenerate (the equivalence app).
 
@@ -184,7 +184,7 @@ func cgLive(t testing.TB, p *plan.App, recs []playback.Record) (runtime.Stats, r
 	return st, drained
 }
 
-// twCeiling is one metric's entry in gate/tripwire.json (design s3-2b-2 §8; ADR-0015 §3.11 as annotated): a ceiling
+// twCeiling is one metric's entry in gate/tripwire.json (ADR-0015 §3.11): a ceiling
 // (a number, or "none" with a reason), blocking or advisory, and per-rule overrides.
 type twCeiling struct {
 	Ceiling  any              `json:"ceiling"`
@@ -196,7 +196,7 @@ type twCeiling struct {
 // twTracked are the metrics the tripwire tracks; each MUST have an entry (zero-config-is-failure).
 var twTracked = []string{"outbox", "sink-depth", "drained_pending", "partial-count"}
 
-// TestTripwire is the T4 tripwire row (S3.2b's item 7, exit 6; design s3-2b-2 §8): every tracked metric has a
+// TestTripwire is the T4 tripwire row: every tracked metric has a
 // ceiling, and on a live run of the corpus no high-water mark is over a blocking ceiling; one over an advisory
 // ceiling is reported. The ceilings are gate/tripwire.json's; the gate's proofs plant that file in their world.
 func TestTripwire(t *testing.T) {
@@ -275,10 +275,6 @@ func TestTripwire(t *testing.T) {
 	}
 }
 
-// TestDeterminismGolden is the T4 determinism row (S3.2b's item 8, exit 7; design s3-2b-2 §9): the corpus replayed
-// through the plan driver gives, byte for byte, the committed golden — on Linux in CI and on macOS, the second OS
-// (owner Q5). The -update flag rewrites the golden; determinismPlant, set true, plants a nondeterminism in this
-// path — 64 keys in map iteration order — for the gate's proof (review F11).
 // update rewrites the determinism golden: go test ./internal/playback -run TestDeterminismGolden -args -update.
 var update = flag.Bool("update", false, "rewrite testdata/determinism.golden from the corpus")
 
@@ -286,6 +282,9 @@ var update = flag.Bool("update", false, "rewrite testdata/determinism.golden fro
 // (gate/proofs/drivers/test_tripwire_planted.py, test_determinism_macos_planted.py).
 const determinismPlant = false
 
+// TestDeterminismGolden is the T4 determinism row: the corpus replayed through NewDriverWithOutputs gives, byte for
+// byte, the committed golden — on Linux in CI and on macOS. The -update flag rewrites the golden; determinismPlant,
+// set true, plants a nondeterminism in this path — 64 keys in map iteration order — for the gate's proof.
 func TestDeterminismGolden(t *testing.T) {
 	var b strings.Builder
 	for _, prog := range cgCorpus(t) {

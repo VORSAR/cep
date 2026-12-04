@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// TestTraceNamesAnUnknownTableByItsId: the operands of trace.go:95's `s.Table >= 0 && s.Table < len(...)` — a table
+// TestTraceNamesAnUnknownTableByItsId: the operands of tableEntry's `s.Table >= 0 && s.Table < len(...)` — a table
 // id outside the app is written "#<id>", a known one by its name.
 func TestTraceNamesAnUnknownTableByItsId(t *testing.T) {
 	t.Parallel()

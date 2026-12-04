@@ -95,7 +95,7 @@ func cnCheckFaults(t *testing.T, cases []cnFaultCase) {
 }
 
 // TestNewReaderRefusesATableItCannotDecode: a table event.NewSchema refuses (no attributes) is refused with the
-// schema's error (reader.go:122-125).
+// schema's error (addTable).
 func TestNewReaderRefusesATableItCannotDecode(t *testing.T) {
 	t.Parallel()
 	_, err := NewReader(strings.NewReader(""), &App{Tables: []Table{{Name: "T"}}})
@@ -106,7 +106,7 @@ func TestNewReaderRefusesATableItCannotDecode(t *testing.T) {
 	}
 }
 
-// TestNewReaderRefusesAKeyColumnNotDeclared: a key naming no column is refused (reader.go:135-137).
+// TestNewReaderRefusesAKeyColumnNotDeclared: a key naming no column is refused (addTable).
 func TestNewReaderRefusesAKeyColumnNotDeclared(t *testing.T) {
 	t.Parallel()
 	app := &App{Tables: []Table{{Name: "T", Attrs: []event.Attr{{Name: "k", Type: event.TString}}, Key: []string{"z"}}}}
@@ -118,7 +118,7 @@ func TestNewReaderRefusesAKeyColumnNotDeclared(t *testing.T) {
 }
 
 // TestNewReaderRefusesAKeyNamedTwice: a key naming one column twice builds a key schema with a duplicate attribute,
-// which event.NewSchema refuses (reader.go:139-142).
+// which event.NewSchema refuses (addTable's key schema).
 func TestNewReaderRefusesAKeyNamedTwice(t *testing.T) {
 	t.Parallel()
 	app := &App{Tables: []Table{{Name: "T", Attrs: []event.Attr{{Name: "k", Type: event.TString}},
@@ -131,7 +131,7 @@ func TestNewReaderRefusesAKeyNamedTwice(t *testing.T) {
 	}
 }
 
-// TestNewReaderRefusesAnAppItCannotRead: validateApp's refusals in their order (reader.go:151-179), with both
+// TestNewReaderRefusesAnAppItCannotRead: validateApp's refusals in their order (validateStreams, then validateTables), with both
 // operands of each `||`.
 func TestNewReaderRefusesAnAppItCannotRead(t *testing.T) {
 	t.Parallel()
@@ -181,7 +181,7 @@ func (r *cnEndless) Read(p []byte) (int, error) {
 }
 
 // TestReaderStopsAnEndlessLine: a line that never ends is refused once it passes maxLine+2 bytes
-// (reader.go:220-222): a LoadError at line 1, never the reader's own error, which comes only after twice maxLine.
+// (rawLine's maxLine+2 check): a LoadError at line 1, never the reader's own error, which comes only after twice maxLine.
 func TestReaderStopsAnEndlessLine(t *testing.T) {
 	t.Parallel()
 	rd, err := NewReader(&cnEndless{limit: 2 * maxLine}, cnReaderApp(t))
@@ -210,8 +210,8 @@ func (r *cnFailing) Read(p []byte) (int, error) {
 }
 
 // TestReaderReturnsAReadError: a read error that is not io.EOF is Next's error itself, not a LoadError
-// (reader.go:231-233), after the lines before it, whether it cuts a line or comes at a line's end with nothing read
-// (reader.go:228's io.EOF operand); Next returns it again.
+// (readLine), after the lines before it, whether it cuts a line or comes at a line's end with nothing read
+// (readLine's io.EOF operand); Next returns it again.
 func TestReaderReturnsAReadError(t *testing.T) {
 	t.Parallel()
 	line := `{"table":"T","op":"put","row":{"k":"a","v":1}}` + "\n"
@@ -232,7 +232,7 @@ func TestReaderReturnsAReadError(t *testing.T) {
 	}
 }
 
-// TestReaderReadsEachLineEnding: readLine's operands (reader.go:228-239) — io.EOF with nothing left; io.EOF after a
+// TestReaderReadsEachLineEnding: readLine's operands — io.EOF with nothing left; io.EOF after a
 // last line with no newline; "\n" alone (an empty line); "\r\n"; a final "\r" with no "\n".
 func TestReaderReadsEachLineEnding(t *testing.T) {
 	t.Parallel()
@@ -270,7 +270,7 @@ func TestReaderReadsEachLineEnding(t *testing.T) {
 	}
 }
 
-// TestReaderNamesTheFirstFaultOfALine: two-fault lines in record's order (reader.go:262-294) — a decode fault, an
+// TestReaderNamesTheFirstFaultOfALine: two-fault lines in record's order — a decode fault, an
 // unknown key, a record after the stop, no choosing key, a key the kind does not allow, then the kind's own checks.
 func TestReaderNamesTheFirstFaultOfALine(t *testing.T) {
 	t.Parallel()
@@ -294,7 +294,7 @@ func cnRej(stream, fault, arrival string) string {
 	return `{"rejected":` + fault + `,"stream":"` + stream + `","arrival":"` + arrival + `"}`
 }
 
-// TestReaderRefusesAMalformedRejectedRecord: every refusal of rejectedRecord (reader.go:315-348), with both operands of
+// TestReaderRefusesAMalformedRejectedRecord: every refusal of rejectedRecord, with both operands of
 // `!present(eStream) || !present(eArrival)`, and the valid forms.
 func TestReaderRefusesAMalformedRejectedRecord(t *testing.T) {
 	t.Parallel()
@@ -346,7 +346,7 @@ func TestReaderRefusesAMalformedRejectedRecord(t *testing.T) {
 }
 
 // TestReaderNamesTheFirstFaultOfARejectedRecord: one two-fault case per adjacent boundary of the rejected record's
-// checks (design s1-1c-6 P.2: the stream, then rejectedFault's decode fault, unknown key, reason, and its two
+// checks (the checks keep their written order: the stream, then rejectedFault's decode fault, unknown key, reason, and its two
 // attribute rules, then advance).
 func TestReaderNamesTheFirstFaultOfARejectedRecord(t *testing.T) {
 	t.Parallel()
@@ -367,22 +367,22 @@ func TestReaderNamesTheFirstFaultOfARejectedRecord(t *testing.T) {
 }
 
 // TestReaderRefusesAPutRowWithAnUndeclaredColumn: a put row with a column the table does not declare
-// (reader.go:398-403, the put side).
+// (tableRow, the put side).
 func TestReaderRefusesAPutRowWithAnUndeclaredColumn(t *testing.T) {
 	t.Parallel()
 	cnCheckFaults(t, []cnFaultCase{{"undeclared column", `{"table":"T","op":"put","row":{"k":"a","v":1,"z":2}}`, 1,
 		`table "T": the row has a column the table does not declare`}})
 }
 
-// TestReaderRefusesAnEventWithAnEmptyBatch: a present but empty batch id is refused (reader.go:485-486).
+// TestReaderRefusesAnEventWithAnEmptyBatch: a present but empty batch id is refused (eventKeys).
 func TestReaderRefusesAnEventWithAnEmptyBatch(t *testing.T) {
 	t.Parallel()
 	cnCheckFaults(t, []cnFaultCase{{"empty batch", `{"stream":"S","attrs":{"k":"a","ts":"` + cnT0 + `"},"batch":""}`, 1,
 		"an empty batch id"}})
 }
 
-// TestReaderChecksAnEventsKeys: every operand of eventRecord's seven-case switch (reader.go:471-487), refused and
-// accepted.
+// TestReaderChecksAnEventsKeys: every operand of the seven checks in eventKeys and arrivalKeys, refused
+// and accepted.
 func TestReaderChecksAnEventsKeys(t *testing.T) {
 	t.Parallel()
 	h := cnHeader + "\n"
@@ -417,7 +417,7 @@ func TestReaderChecksAnEventsKeys(t *testing.T) {
 	}
 }
 
-// TestReaderNamesTheFirstFaultOfAnEvent: an event's checks keep their written order (design s1-1c-6 P.2) — one
+// TestReaderNamesTheFirstFaultOfAnEvent: an event's checks keep their written order — one
 // two-fault case per adjacent boundary of the stream check, eventKeys, arrivalKeys, the payload and the arrival.
 func TestReaderNamesTheFirstFaultOfAnEvent(t *testing.T) {
 	t.Parallel()

@@ -23,7 +23,7 @@ func cnTableApp() *plan.App {
 	}}
 }
 
-// TestRecorderTableRefusesAnUnknownTable: the operands of recorder.go:151's `table < 0 || table >= len(...)`.
+// TestRecorderTableRefusesAnUnknownTable: the operands of Recorder.Table's `table < 0 || table >= len(...)`.
 func TestRecorderTableRefusesAnUnknownTable(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -42,7 +42,7 @@ func TestRecorderTableRefusesAnUnknownTable(t *testing.T) {
 	}
 }
 
-// TestRecorderTableWritesADeleteAsItsKeyColumns: a delete row holds the key columns in key order (recorder.go:156-164).
+// TestRecorderTableWritesADeleteAsItsKeyColumns: a delete row holds the key columns in key order (Recorder.Table's delete branch).
 func TestRecorderTableWritesADeleteAsItsKeyColumns(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
@@ -74,7 +74,7 @@ func TestRecorderTableWritesEveryColumnOfAPut(t *testing.T) {
 	}
 }
 
-// TestRecorderTableRefusesARowOfTheWrongWidth: a row whose width is not its op's column count (recorder.go:167-170).
+// TestRecorderTableRefusesARowOfTheWrongWidth: a row whose width is not its op's column count (tableRows' width check).
 func TestRecorderTableRefusesARowOfTheWrongWidth(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -99,7 +99,7 @@ func TestRecorderTableRefusesARowOfTheWrongWidth(t *testing.T) {
 }
 
 // TestRecorderTableRefusesAnUnencodableValue: a column AppendValue refuses fails the call with the column named
-// (recorder.go:182-184), and nothing is written.
+// (tableRows' AppendValue), and nothing is written.
 func TestRecorderTableRefusesAnUnencodableValue(t *testing.T) {
 	t.Parallel()
 	app := &plan.App{Tables: []plan.Table{{Name: "F", Attrs: []event.Attr{{Name: "k", Type: event.TString},
@@ -117,7 +117,7 @@ func TestRecorderTableRefusesAnUnencodableValue(t *testing.T) {
 }
 
 // TestRecorderTableStopsAtTheFirstFailedWrite: a failed write is the call's error, and no later row is tried
-// (recorder.go:188-190).
+// (tableRows' line write).
 func TestRecorderTableStopsAtTheFirstFailedWrite(t *testing.T) {
 	t.Parallel()
 	w := &cnFailWriter{err: errCnWrite}

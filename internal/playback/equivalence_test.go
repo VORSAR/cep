@@ -1,14 +1,13 @@
 package playback_test
 
-// S3.2b's exit 1 (design note docs/sprints/s3-2b-1-design.md v1, §5, with the architecture review's changes): the
-// same recording run live (runtime.Start, N shards, Config.Now popping the recording's arrival stamps, TickEvery 0)
+// Live equals replay: the same recording run live (runtime.Start, N shards, Config.Now popping the recording's arrival stamps, TickEvery 0)
 // and in replay (NewDriverWithOutputs; and runtime.Sync directly, for the counters the driver does not expose) gives, per
 // rule and key, the identical output sequence, and equal stream-late, construct-late, suppressed, purged, errored
 // and key-error counts. The construct-late count is compared but not exercised: no seed drops an event
 // construct-late, and TestLiveEqualsReplay's coverage guard does not ask for one. Each rule has its own derived
-// stream with the key projected into it, so an output names its rule and key. No `time arrival` stream (its stamping
-// is S3.2b-2's). Teeth: a planted body whose output depends on the shard that built it turns the comparison red for
-// N > 1.
+// stream with the key projected into it, so an output names its rule and key. No stream here is `time arrival`:
+// arrival stamping is pinned in s3_2b_2_recorder_test.go. Teeth: a planted body whose output depends on the shard
+// that built it turns the comparison red for N > 1.
 
 import (
 	"context"
@@ -77,7 +76,8 @@ type eqState struct{ timers []clock.Timer }
 func (s *eqState) Walk(fn func(component, key string, state any)) { fn("op", "", len(s.timers)) }
 func (s *eqState) Timers(dst []clock.Timer) []clock.Timer         { return append(dst, s.timers...) }
 
-// eqDouble is S3.2a's buffered test-double body: per released event a Completion at Ts + 20 s (Ref its Seq); on
+// eqDouble is a buffered test-double body: per released event a Completion at Ts + 20 s (Ref = Seq·10 + stream id,
+// unique across A and B); on
 // fire, one OD output (k, n = Ref + plant·shard·1000, ts = due).
 type eqDouble struct {
 	emit  func(event.Event)
@@ -192,7 +192,7 @@ func (r *eqResult) add(e event.Event) {
 }
 
 // eqLive runs recs through runtime.Start with n shards. Config.Now pops the header's start, then each event's
-// arrival: the router reads it once at Start and once per event (design §7.8), so any other read fails the test.
+// arrival: the router reads it once at Start and once per event, so any other read fails the test.
 func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult, error) {
 	t.Helper()
 	res := &eqResult{out: map[string][]string{}}
@@ -376,7 +376,7 @@ func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) 
 	return "", log
 }
 
-// TestLiveEqualsReplay is exit 1: 200 seeds × N ∈ {1, 2, 4, 7}. Over all seeds the recordings must exercise what
+// TestLiveEqualsReplay: 200 seeds × N ∈ {1, 2, 4, 7}. Over all seeds the recordings must exercise what
 // the comparison is about: every rule emits, the rate limits suppress, the division errors, a key is null, an
 // event is stream-late, a key purges.
 func TestLiveEqualsReplay(t *testing.T) {

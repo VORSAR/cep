@@ -1,10 +1,7 @@
 package playback_test
 
-// S3.2c's exit 3, live and replayed (the sprint card in docs/sprints/sprint-plan.md), written by QA before the build,
-// red against today's wrapping arithmetic. The owner's decision (docs/sprints/decisions.md, 2026-11-06):
-//
-//	"Integer overflow is an expression error for that rule (known issue S3.2b-1-1): as division by zero is, the
-//	event is dropped for that rule only and counted; other rules see it. No rule acts on a wrong number."
+// Integer overflow, live and replayed: an overflow is an expression error for that rule, as division by zero is —
+// the event is dropped for that rule only and counted; other rules see it. No rule acts on a wrapped number.
 //
 // SEMANTICS §10: an expression error makes the event erroneous for that rule's evaluation only — dropped from that
 // rule, counted (RuleStats.Errored); every other rule sees the event normally. Prefix: ov.
@@ -19,8 +16,8 @@ import (
 )
 
 // ovSrc: one source stream S read by three rules. Scale projects n * 10^12 (its select overflows for |n| ≥ 9223373);
-// Wrapped keeps the events whose n * 10^12 is negative (its filter overflows on the same events — today the wrapped
-// product of a large positive n is negative, so the rule acts on a wrong number); Plain projects n and is the
+// Wrapped keeps the events whose n * 10^12 is negative (its filter overflows on the same events, so it drops them
+// rather than act on a wrapped number); Plain projects n and is the
 // witness that an event the other two drop still reaches it.
 const ovSrc = `language cep/0.1;
 

@@ -10,8 +10,8 @@ import (
 )
 
 // TestRunExpectsReportsAGivenTableRowTheTableRefuses: a given table row the sandbox's table refuses (two values for
-// T's one column) is runBlock's error, named by rule, block and table, wrapping the table's own error (expect.go:
-// 65-71), and RunExpects returns no results.
+// T's one column) is runBlock's error, named by rule, block and table, wrapping the table's own error (seedGivenTables),
+// and RunExpects returns no results.
 func TestRunExpectsReportsAGivenTableRowTheTableRefuses(t *testing.T) {
 	t.Parallel()
 	given := []plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{xpStr("a"), xpInt(1)}}}}

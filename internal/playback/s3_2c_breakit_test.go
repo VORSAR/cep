@@ -1,9 +1,8 @@
 package playback_test
 
-// S3.2c break-it (QA, short, as the owner asked), live and replayed: the duration and timestamp operations of the
-// owner's decision (docs/sprints/decisions.md, 2026-11-06) — "every 64-bit operation: ints, durations and timestamps
-// alike" — reached from a stream's duration attribute, in a filter and in a select, with four rules on one stream.
-// QA's s3_2c_overflow_test.go covers int × int; this covers timestamp + duration, unary - on a duration and duration
+// Duration and timestamp overflow, live and replayed: every 64-bit operation — ints, durations and timestamps alike —
+// overflows as an expression error, reached here from a stream's duration attribute, in a filter and in a select,
+// with four rules on one stream. s3_2c_overflow_test.go covers int × int; this covers timestamp + duration, unary - on a duration and duration
 // × int, each overflowing on a different event, so each rule drops a different one. Prefix: ox.
 
 import (

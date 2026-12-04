@@ -1,6 +1,7 @@
 package playback_test
 
-// QA break-it of S3.3-2 on the expect sandbox (design s3-3-2 §5). Prefix: bk.
+// Edge cases of the expect sandbox: a large failing block's memory, and the drop reason in the another-order case.
+// Prefix: bk.
 
 import (
 	"fmt"
@@ -27,9 +28,9 @@ func bkBigBlock(n int) plan.Expect {
 }
 
 // TestLargeBlockDivergenceIsNotQuadraticInMemory: a block of n events and n then-records that fails at its last
-// record allocates the alignment's full (n+1)×(n+1) table of ints (8 bytes each) to report one divergence: 3,000
-// events cost about 72 MB, 20,000 about 3.2 GB — a Deploy of a long but ordinary block can exhaust the process. The
-// sandbox's own run of 3,000 events costs a few MB; the bound here is 32 MB.
+// record reports its divergence without the alignment's full (n+1)×(n+1) table of ints (8 bytes each), which would
+// cost about 72 MB at 3,000 events and 3.2 GB at 20,000, so a Deploy of a long but ordinary block cannot exhaust the
+// process. The sandbox's own run of 3,000 events costs a few MB; the bound here is 32 MB.
 func TestLargeBlockDivergenceIsNotQuadraticInMemory(t *testing.T) {
 	const n = 3000
 	p := xpPlan(t, bkBigBlock(n))
@@ -49,9 +50,9 @@ func TestLargeBlockDivergenceIsNotQuadraticInMemory(t *testing.T) {
 	}
 }
 
-// TestAnotherOrderNamesTheDrops: design s3-3-2 §5.4 case 4 — when a drop count is non-zero the divergence text ends
-// with its reason. The order case (2) returns without it: three events, the third's key null (a key error), the
-// then-list naming the two outputs in another order.
+// TestAnotherOrderNamesTheDrops: when a drop count is non-zero the divergence text ends with its reason, in the
+// another-order case too: three events, the third's key null (a key error), the then-list naming the two outputs in
+// another order.
 func TestAnotherOrderNamesTheDrops(t *testing.T) {
 	null := plan.GivenEvent{Ts: xpAt(2 * time.Second), Values: []event.Value{xpNull(event.TString), xpInt(1), xpFlt(0.5), xpTs(xpAt(2 * time.Second))}}
 	b := xpBlock(xpR, 1, nil, []plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{

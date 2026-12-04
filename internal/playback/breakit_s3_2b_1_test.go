@@ -1,6 +1,7 @@
 package playback_test
 
-// Break-it of S3.2b-1 (QA): red tests for what the build gets wrong, and guards that held. Prefix: bk.
+// Edge cases of the replay path: a non-matching resident key's allocations as time advances, a partition clause
+// keying one stream twice, and the rate limit's boundaries. Prefix: bk.
 
 import (
 	"fmt"
@@ -36,9 +37,9 @@ func bkS(k string, n, ts int64) event.Event {
 	return event.Event{StreamID: 0, Ts: ts, Values: []event.Value{ldStr(k), {Kind: event.TInt, I: n}, {Kind: event.TTimestamp, T: ts}}}
 }
 
-// TestBreakitNoMatchResidentKeyAdvancingAllocs: design v2 §7.10 — the replay path's event step MUST NOT allocate for
-// a non-matching event of a resident key. QA's test holds the event time still (no watermark moves); here each event
-// is 1 ms later, so the stream's admission and the virtual floor move every step, as in any real recording.
+// TestBreakitNoMatchResidentKeyAdvancingAllocs: the replay path's event step allocates nothing for a non-matching
+// event of a resident key. TestSyncNoMatchAllocatesNothing holds the event time still (no watermark moves); here each
+// event is 1 ms later, so the stream's admission and the virtual floor move every step, as in any real recording.
 func TestBreakitNoMatchResidentKeyAdvancingAllocs(t *testing.T) {
 	p := pbBuild(t, "bk-keyed.cep", bkKeyedSrc)
 	outs := 0
@@ -76,9 +77,9 @@ rule Pair
   insert into O;
 `
 
-// TestBreakitPartitionKeyNotDropped: a partition clause naming two keys of one stream is refused at deploy (SPEC rev 4:
-// a stream named twice in a partition clause is refused, E-PART-004): validate.Check returns no app and that one
-// diagnostic, so no plan ever keeps one key of the two and drops the other.
+// TestBreakitPartitionKeyNotDropped: a partition clause naming two keys of one stream is refused at deploy (a stream
+// named twice in a partition clause is refused, E-PART-004): validate.Check returns no app and that one diagnostic,
+// so no plan ever keeps one key of the two and drops the other.
 func TestBreakitPartitionKeyNotDropped(t *testing.T) {
 	t.Parallel()
 	res, err := parser.Parse("bk-twokeys.cep", bkTwoKeysSrc)
@@ -91,8 +92,8 @@ func TestBreakitPartitionKeyNotDropped(t *testing.T) {
 	}
 }
 
-// TestBreakitGuardRateLimitEdges: SEMANTICS §8 with Q1's arrival order, on the Sync path, one key, `first every 5 min`
-// (bkKeyedSrc; n > 100 matches; every event inside S's 1-min bound). 10:00 emits; a tie at 10:00 and an older
+// TestBreakitGuardRateLimitEdges: SEMANTICS §8, outputs reaching the rate limit in arrival order, on the Sync path,
+// one key, `first every 5 min` (bkKeyedSrc; n > 100 matches; every event inside S's 1-min bound). 10:00 emits; a tie at 10:00 and an older
 // 09:59:30 (behind the anchor, accepted by the stream) are suppressed and never re-anchor; another key at 10:00:10
 // emits (per key); 10:05:00.000 (= t_out + D) is suppressed; 10:05:00.001 emits and re-anchors; 10:10:00.001 is again
 // exactly t_out + D: suppressed. Suppressed counts 4.

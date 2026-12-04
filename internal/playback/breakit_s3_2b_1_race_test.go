@@ -1,7 +1,7 @@
 package playback_test
 
-// Break-it of S3.2b-1 (QA): the live runtime with several shards and on-arrival rules under concurrent senders, table
-// writes, ticks and stats scrapes — run under -race (the gate's race row). Prefix: bk.
+// The live runtime with several shards and on-arrival rules under concurrent senders, table writes, ticks and stats
+// scrapes — run under -race (the gate's race row). Prefix: bk.
 
 import (
 	"context"

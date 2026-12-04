@@ -1,7 +1,6 @@
 package playback_test
 
-// S3.2a-1 break-it (QA): attacks on the reader, the driver, the encoder, the trace and Replay. A red test names its
-// defect; a guard test (TestBreakitGuard...) records an attack that held. A JSON escape is written as bkBS+"u…" so
+// Edge cases of the reader, the driver, the encoder, the trace and Replay. A JSON escape is written as bkBS+"u…" so
 // no escape sequence is ever typed into this file.
 
 import (
@@ -84,10 +83,10 @@ func bkClean(t *testing.T, app *playback.App, what, log string, n int) []playbac
 	return recs
 }
 
-// TestBreakitTimestampOffsetOutsideEncodableYears: the reader accepts an RFC 3339 time whose offset puts the instant
-// before 0000-01-01T00:00:00Z or after 9999-12-31T23:59:59.999Z, and the encoder refuses it. Design §5.4's round
-// trip: "for every event a Reader accepts, AppendEvent gives a line the Reader reads back". The same event's trace
-// entry ("ts") makes Trace.Bytes fail.
+// TestBreakitTimestampOffsetOutsideEncodableYears: an RFC 3339 time whose offset puts the instant before
+// 0000-01-01T00:00:00Z or after 9999-12-31T23:59:59.999Z is refused by the reader, or read into an event that
+// AppendEvent encodes into a line the Reader reads back with the same Ts. The encoder's round trip: "for every event a
+// Reader accepts, AppendEvent gives a line the Reader reads back".
 func TestBreakitTimestampOffsetOutsideEncodableYears(t *testing.T) {
 	app := bkApp(t)
 	for _, ts := range []string{"0000-01-01T00:00:00+00:01", "9999-12-31T23:59:59.999-00:01"} {
@@ -110,9 +109,8 @@ func TestBreakitTimestampOffsetOutsideEncodableYears(t *testing.T) {
 	}
 }
 
-// TestBreakitGuardEndAtTheLastRecordsLine: break-it K3 (later), dispositioned by the design: the end entry's "at" is
-// the last record's line + 1 (design §5.3, §5.5 as annotated), not the last line's: trailing blank lines are not
-// steps. A log whose last lines are blank ends at its record's line + 1.
+// TestBreakitGuardEndAtTheLastRecordsLine: the end entry's "at" is the last record's line + 1, not the last line's:
+// trailing blank lines are not steps. A log whose last lines are blank ends at its record's line + 1.
 func TestBreakitGuardEndAtTheLastRecordsLine(t *testing.T) {
 	app := bkApp(t)
 	log := `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a"}}` + "\n\n  \n"
@@ -138,7 +136,7 @@ func TestBreakitGuardEndAtTheLastRecordsLine(t *testing.T) {
 	}
 }
 
-// TestBreakitGuardReaderEdges: line-level and envelope edges of design §5.2 that held.
+// TestBreakitGuardReaderEdges: the reader's line-level and envelope edges.
 func TestBreakitGuardReaderEdges(t *testing.T) {
 	app := bkApp(t)
 	ev := `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a"}}`
@@ -201,7 +199,7 @@ func TestBreakitGuardLongLines(t *testing.T) {
 	}
 }
 
-// TestBreakitGuardRecordsAreFresh: design §5.2 MUST: every slice in a Record is fresh (no aliasing between records).
+// TestBreakitGuardRecordsAreFresh: every slice in a Record is fresh (no aliasing between records).
 func TestBreakitGuardRecordsAreFresh(t *testing.T) {
 	app := bkApp(t)
 	log := `{"stream":"A","attrs":{"ts":"2026-01-01T10:00:00Z","k":"a","x":"p"}}` + "\n" +
@@ -327,7 +325,7 @@ func bkRandValue(rng *rand.Rand, ty event.Type) string {
 	panic(ty) //nolint:forbidigo // PERMANENT reason="a test fixture's own invariant: a wrong fixture, never the code under test" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 }
 
-// TestBreakitGuardRoundTripRandom: design §5.4's round trip over randomized lines of every type, nulls, escapes,
+// TestBreakitGuardRoundTripRandom: the encoder's round trip over randomized lines of every type, nulls, escapes,
 // malformed UTF-8, float and timestamp edges and messy objects: the Reader's event, encoded, reads back equal, and
 // encoding is a fixed point (the second encoding is byte-identical).
 func TestBreakitGuardRoundTripRandom(t *testing.T) {

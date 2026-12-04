@@ -1,12 +1,11 @@
 package playback_test
 
-// Design note docs/sprints/s3-2b-1-design.md v1, §4 and §8.4–§8.6, §8.8, through playback.NewDriverWithOutputs (replay
-// through the runtime on one shard) and runtime.Sync: owner Q1's lone event, S3.1's exit 4 and S3.2a's exit 2 with
-// example 07's table, the per-rule error, a purge's fresh anchor, no allocation on a non-matching event. Programs
-// are read through the parser and the validator (test_imports, owner 2026-11-06). Prefix: pb.
+// playback.NewDriverWithOutputs (replay through the runtime on one shard) and runtime.Sync: a lone event's output at
+// its own step, a table record from the next event with example 07's table, the per-rule error, a purge's fresh
+// anchor, no allocation on a non-matching event. Programs are read through the parser (a test-only import:
+// tools/importcheck/rules.json's test_imports) and the validator. Prefix: pb.
 //
-// The architecture review's changes: playback.App, Stream and Table become aliases of plan's (pbApp copies the
-// fields, which compiles either way); Sync.Event takes *event.Event (pbSyncEvent is the one line to change).
+// playback.App, Stream and Table are aliases of plan's; pbApp copies the stream and table fields into a fresh App.
 
 import (
 	"fmt"
@@ -27,7 +26,7 @@ import (
 	"github.com/vorsar/cep/internal/validate"
 )
 
-// pbBuild is parse → validate.Check → plan.Build; a stub's panic fails the test with its value.
+// pbBuild is parse → validate.Check → plan.Build; a panic in plan.Build fails the test with its value.
 func pbBuild(t testing.TB, name, src string) (p *plan.App) {
 	t.Helper()
 	res, err := parser.Parse(name, src)
@@ -127,8 +126,7 @@ func pbGrant(at int64, tenant, app, extra string) string {
 	return fmt.Sprintf(`{"stream":"ConsentGrants","attrs":{%s}%s}`, attrs, extra)
 }
 
-// TestPlanDriverLoneEventOutputAtItsStep: owner Q1 (sprint-plan §5, 2026-11-06) — a plain rule's alert goes out as
-// soon as its stream accepts the event: one grant on 07's quiet stream (no `idle after`), no later event, and the
+// TestPlanDriverLoneEventOutputAtItsStep: a plain rule's alert goes out as soon as its stream accepts the event: one grant on 07's quiet stream (no `idle after`), no later event, and the
 // alert is emitted during that event's own step, before End — in a fixture and in a recording without a stop.
 func TestPlanDriverLoneEventOutputAtItsStep(t *testing.T) {
 	t.Parallel()
@@ -145,10 +143,9 @@ func TestPlanDriverLoneEventOutputAtItsStep(t *testing.T) {
 	}
 }
 
-// TestPlanDriverTableFromNextEvent re-runs S3.1's exit 4 (a table write is visible to the next evaluation, never
-// the current one) and S3.2a's exit 2 (a table record takes effect from the next event; SEMANTICS §4, §10) with
-// example 07's RegisteredApps, through NewDriverWithOutputs. Grants 10 min apart (07's `first every 5 min` suppresses
-// none):
+// TestPlanDriverTableFromNextEvent: a table write is visible to the next evaluation, never the current one, and a
+// table record takes effect from the next event (SEMANTICS §4, §10), with example 07's RegisteredApps, through
+// NewDriverWithOutputs. Grants 10 min apart (07's `first every 5 min` suppresses none):
 //
 //	L1 grant rogue @0      → alert (not registered)       L2 put rogue
 //	L3 grant rogue @10 min → no alert (registered)        L4 delete rogue
@@ -198,8 +195,7 @@ func pbS(at int64, k string, n, d int64) string {
 	return fmt.Sprintf(`{"stream":"S","attrs":{"k":%q,"n":%d,"d":%d,"ts":%q}}`, k, n, d, ldRFC(ldT0+at))
 }
 
-// TestPlanDriverErrorIsPerRule: S3.2b's exit 2's first half, in this sprint's scope (design §7.9) — one event with
-// d = 0: Divide drops it (division by zero) and counts it in its Errored; Plain still fires on it. Through
+// TestPlanDriverErrorIsPerRule: one event with d = 0: Divide drops it (division by zero) and counts it in its Errored; Plain still fires on it. Through
 // NewDriverWithOutputs for the outputs, and through runtime.Sync for the counters.
 func TestPlanDriverErrorIsPerRule(t *testing.T) {
 	t.Parallel()
@@ -239,7 +235,7 @@ func pbSync(t testing.TB, p *plan.App, out func(event.Event)) *runtime.Sync {
 	return s
 }
 
-// pbSyncEvent is one Sync event step; with the review's pointer form this line becomes s.Event(e, arrival).
+// pbSyncEvent is one Sync event step, with an empty event.Decoded.
 func pbSyncEvent(s *runtime.Sync, e *event.Event, arrival int64) (bool, []clock.WMAdvance) {
 	return s.Event(e, arrival, event.Decoded{})
 }
@@ -285,8 +281,8 @@ rule Keyed
 
 // TestRatePurgeStartsFreshAnchor: SEMANTICS §8, §9 — the anchor is per-key state and dies with the purge. The
 // built rule on one partition.Rule (single input, driven by hand): a@0 emits; the clock passes 0 + TTL and a purges
-// (Purged 1); a@5 min, behind the clock, reaches the on-arrival body (design §3) and must alert: inside 0 + 10 min a
-// surviving anchor would suppress it. (Design O1: this needs an event behind the clock.)
+// (Purged 1); a@5 min, behind the clock, reaches the on-arrival body and must alert: inside 0 + 10 min a
+// surviving anchor would suppress it. (The case needs an event behind the clock.)
 func TestRatePurgeStartsFreshAnchor(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "qa-rate.cep", qaPBRateSrc)
@@ -312,10 +308,10 @@ func TestRatePurgeStartsFreshAnchor(t *testing.T) {
 	}
 }
 
-// TestSyncNoMatchAllocatesNothing: design §7.10 and §8.8 — a non-matching event through the Sync path allocates
-// nothing. Steady state: one key-less rule (09's shape, filter false for this event), the same event time every step,
-// so no watermark moves (the keyed path, with moving watermarks, is the break-it guard's; combined review C7). Not parallel: AllocsPerRun measures the process. See the report's gap on what "the Sync
-// path" covers in S3.2b-1.
+// TestSyncNoMatchAllocatesNothing: a non-matching event through the Sync path allocates nothing. Steady state: one
+// key-less rule (09's shape, filter false for this event), the same event time every step, so no watermark moves;
+// the keyed path with moving watermarks is TestBreakitNoMatchResidentKeyAdvancingAllocs. Not parallel: AllocsPerRun
+// measures the process.
 func TestSyncNoMatchAllocatesNothing(t *testing.T) {
 	p := pbBuild(t, "09", pbExample(t, "09-params-and-quoting.cep"))
 	outs := 0
