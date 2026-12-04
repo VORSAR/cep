@@ -1,12 +1,11 @@
-"""`make vulndb`: fetch a copy of the Go vulnerability database for the vulns row (S1.1c-4 design note §2.3; owner
-2026-11-13, S1.1c-4's plan check, decision 2). The network edge, beside the installer; it never gives a gate verdict.
+"""`make vulndb`: fetch a copy of the Go vulnerability database for the vulns row. The network edge, beside the
+installer; it never gives a gate verdict.
 
-One GET of vulndb.CANONICAL_URL with the installer's read timeout, every redirect hop kept on https (owner
-2026-11-13, S1.1c-4's review and break-it, decision 3), streamed into a temporary file in the copy's directory and
-stopped past vulndb.FETCH_CAP; validated before it replaces anything: every member read (ZipFile.testzip) and the
-row's own format check, vulndb.check_format (reviews CA-B1, CA-S2); then vulndb.zip and stamp.json each by
-os.replace, the earlier zip kept as a hard link until the stamp is written and put back if it is not (reviews BK-S2,
-CA-L8), and fetch-error.txt removed. On any failure the earlier zip and stamp stay exactly as they were, no temporary
+One GET of vulndb.CANONICAL_URL with the installer's read timeout, every redirect hop kept on https, streamed into a
+temporary file in the copy's directory and stopped past vulndb.FETCH_CAP; validated before it replaces anything:
+every member read (ZipFile.testzip) and the row's own format check, vulndb.check_format; then vulndb.zip and
+stamp.json each by os.replace, the earlier zip kept as a hard link until the stamp is written and put back if it is
+not, and fetch-error.txt removed. On any failure the earlier zip and stamp stay exactly as they were, no temporary
 file is left, and fetch-error.txt names the failure, for the row to read; an interrupt restores them too.
 """
 
@@ -40,8 +39,7 @@ class FetchError(Exception):
 
 
 class Redirected(Exception):
-    """A redirect hop off https: the database carries no digest, so a downgraded hop could serve a doctored copy
-    (owner 2026-11-13, S1.1c-4's review and break-it, decision 3)."""
+    """A redirect hop off https: the database carries no digest, so a downgraded hop could serve a doctored copy."""
 
     def __init__(self, url: str, to: str) -> None:
         super().__init__(f"{url} redirected to a non-https URL {to}: refused")
@@ -112,12 +110,12 @@ def _write_json(root: str, name: str, value: object) -> None:
 
 def _validated_modified_time(path: str) -> str:
     """index/db.json's `modified` from the downloaded zip; FetchError when the body is not the database: not a zip,
-    a member that cannot be read, or a fault of the row's own format check (reviews CA-B1, CA-S2)."""
+    a member that cannot be read, or a fault of the row's own format check."""
     if not zipfile.is_zipfile(path):
         raise FetchError("the body is not a zip")
     with zipfile.ZipFile(path) as z:
         names = sorted(set(z.namelist()))
-        faults = vulndb.check_format(vulndb.Members(z).read, names)  # TOTAL_CAP counted (review BK2-S3)
+        faults = vulndb.check_format(vulndb.Members(z).read, names)  # TOTAL_CAP counted
         if faults:
             more = f" (and {len(faults) - 1} more)" if len(faults) > 1 else ""
             first = faults[0].removeprefix("vulns: ").removesuffix(": run make vulndb")
@@ -148,8 +146,8 @@ def _keep_earlier_zip(zip_path: str) -> str | None:
 
 def fetch(root: str, *, get: Get, now: Callable[[], datetime]) -> str:
     """Fetch, validate and install the copy under `root`; return the line to print. Raises FetchError after writing
-    fetch-error.txt, leaving any earlier zip and stamp exactly as they were, a failed stamp write included (design
-    §2.3; reviews BK-S2, CA-L8); an interrupt (BaseException) restores them too and propagates."""
+    fetch-error.txt, leaving any earlier zip and stamp exactly as they were, a failed stamp write included; an
+    interrupt (BaseException) restores them too and propagates."""
     os.makedirs(root, exist_ok=True)
     zip_path = os.path.join(root, ZIP)
     kept: str | None = None
