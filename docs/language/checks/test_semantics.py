@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """L2 validation harness: every worked example in docs/language/SEMANTICS.md encoded
-as an executable assertion, each check naming its section — plus the RT-labeled
-regression checks for defects the amended spec fixed (their labels name the defect
-in docs/language/review/redteam-semantics.md).
+as an executable assertion, each check naming its section — plus the regression
+checks whose labels carry an RT tag, each pinning a behaviour where executor.py
+departs from or adds to its base executor (executor.py's docstring lists them).
 
 Run:  python3 docs/language/checks/test_semantics.py
 Prints one line per check (section - description - OK); exits non-zero on failure.
