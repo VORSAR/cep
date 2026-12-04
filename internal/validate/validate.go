@@ -1,4 +1,4 @@
-// Package validate is the static checker (S2.2b; design: docs/sprints/s2-2b-design.md): every [static] code of
+// Package validate is the static checker: every [static] code of
 // docs/language/errors.md that a model can show, each at its source position with the catalogue's fix text.
 //
 // Check runs in phases — pragma, names and connectors, params, graph and time, partition and bounds, expressions
@@ -32,7 +32,7 @@ type Options struct {
 	Overrides map[string]model.Literal // param overrides, already parsed by the caller
 }
 
-// Override records a deployment override for name (design s3-3-1 §3.3): the facade calls it with
+// Override records a deployment override for name: the facade calls it with
 // parser.ParseLiteral's result without naming model.Literal, so it never imports the model.
 func (o *Options) Override(name string, lit model.Literal) {
 	if o.Overrides == nil {
@@ -87,7 +87,7 @@ type checker struct {
 
 	poisoned map[*model.Rule]bool            // its from, a step or an absence names an unknown stream
 	noTarget map[*model.Rule]bool            // its insert-into stream is unknown
-	badTs    map[*model.Stream]bool          // a derived stream whose ts was reported (owner D3 of S3.2b-1)
+	badTs    map[*model.Stream]bool          // a derived stream whose ts was reported
 	badKey   map[*model.PartitionKey]bool    // already reported: an unknown stream or attribute
 	skipExpr map[*model.Expr]bool            // a filter or select item a finding already explains
 	skipDur  map[*model.DurationOrParam]bool // a duration slot whose param did not resolve
@@ -233,7 +233,7 @@ func attrNames(attrs []model.Attr) []string {
 	return out
 }
 
-// declared lists the names of a declaration list, in order.
+// streamNames lists the streams' names, in declaration order.
 func streamNames(ss []model.Stream) []string {
 	out := make([]string, len(ss))
 	for i, s := range ss {

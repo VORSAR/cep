@@ -21,8 +21,8 @@ type connectors struct {
 	Maps    []string // @map(type = …)
 }
 
-// builtin is ADR-0008's Phase 1 slice. Every source marks batches (owner, 2026-11-04: E-WIN-002 is unreachable in
-// v0.1). The keys are provisional until the connectors are built: each is named by ADR-0008 or the corpus.
+// builtin is ADR-0008's Phase 1 slice. Every source marks batches, so E-WIN-002 is unreachable in v0.1. The keys
+// are provisional until the connectors are built: each is named by ADR-0008 or the corpus.
 var builtin = connectors{
 	Sources: []connector{
 		{Name: "http", Keys: []string{"port", "path"}, Punctuates: true}, // §4: one listener; a POST body is one batch

@@ -39,10 +39,10 @@ func (c *checker) partition(r *model.Rule) {
 		return // a key already reported may have been meant for any stream the rule reads
 	}
 	c.unkeyedReads(r)
-	// The spelling and the shape, in design s3-2b-2 v2 §1.3's order: a group naming an attribute twice (E-PART-006), a
-	// stream keyed twice (E-PART-004), then — over the keys left — the part count (E-PART-007, once, at `partition`)
-	// before the bracket spelling (E-PART-005), so the first fix offered settles the clause (review F12); then the types,
-	// position by position (E-PART-003).
+	// The spelling and the shape, in this order: a group naming an attribute twice (E-PART-006), a stream keyed twice
+	// (E-PART-004), then — over the keys left — the part count (E-PART-007, once, at `partition`) before the bracket
+	// spelling (E-PART-005), so the first fix offered settles the clause; then the types, position by position
+	// (E-PART-003).
 	live := c.liveKeys(r)
 	if len(live) == 0 || c.partCounts(r, live) {
 		return
@@ -113,7 +113,7 @@ func (c *checker) repeatedAttrs(r *model.Rule, bad map[*model.PartitionKey]bool)
 // repeatedStreams: a stream is keyed once (E-PART-004 at each later key); each later key is bad.
 func (c *checker) repeatedStreams(r *model.Rule, bad map[*model.PartitionKey]bool) {
 	keys := r.Partition.Keys
-	first := map[string]*model.PartitionKey{} // a stream keyed twice: never drop a declared key (break-it B1 of S3.2b-1)
+	first := map[string]*model.PartitionKey{} // a stream keyed twice: never drop a declared key
 	for i := range keys {
 		k := &keys[i]
 		f, twice := first[k.Stream]
@@ -180,7 +180,7 @@ func (c *checker) keyTypes(r *model.Rule, live []*model.PartitionKey) {
 	}
 }
 
-// objectKeys is E-PART-008 (S3.2a-1's D7; SPEC rev 7 §4.4): a key part is a scalar; an object cannot key a partition.
+// objectKeys is E-PART-008 (SPEC §4.4): a key part is a scalar; an object cannot key a partition.
 func (c *checker) objectKeys(r *model.Rule, live []*model.PartitionKey) {
 	for _, k := range live {
 		for i, a := range k.Attrs {
@@ -209,8 +209,7 @@ func attrNamesOf(k *model.PartitionKey) []string {
 }
 
 // zeroDurations: within, for, ttl, delay and output first every take a duration > 0 (`idle after` above; `allow`
-// is E-LATE-002 whatever its value). Source writes no negative duration; an override or a model built in Go can
-// (S3.2c break-it K1).
+// is E-LATE-002 whatever its value). Source writes no negative duration; an override or a model built in Go can.
 func (c *checker) zeroDurations(r *model.Rule) {
 	for _, d := range boundSlots(r) {
 		if !c.skipDur[d] && (d.Ms < 0 || d.Ms == 0 && present(*d)) {
@@ -275,7 +274,7 @@ func ttlBounds(r *model.Rule) []ttlBound {
 			}
 		}
 	case model.BodyWindow:
-		// sort and batch have no time extent; cron's is its longest bucket, checked with cron (S9.1).
+		// sort and batch have no time extent; cron's is its longest bucket, to be checked when cron windows are built.
 		if r.Body.Window.Kind == model.WindowDelay {
 			bs = append(bs, ttlBound{"window extent `delay`", &r.Body.Window.Delay})
 		}

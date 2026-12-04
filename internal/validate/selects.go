@@ -121,7 +121,7 @@ func (c *checker) itemValue(r *model.Rule, sc *scope, item *model.SelectItem, ty
 func (c *checker) outputTs(target *model.Stream) {
 	if ts := attrOf(target, "ts"); ts != nil && target.Time.Kind == model.TimeNone && ts.Type != event.TTimestamp &&
 		!c.badTs[target] {
-		c.badTs[target] = true // once per stream, at the attribute itself (owner, S3.2b-1's review: D3's position)
+		c.badTs[target] = true // once per stream, at the attribute itself
 		c.report("E-TYPE-001", ts.Pos, "%s.ts is filled with the output timestamp: declare it timestamp, not %s", target.Name,
 			ts.Type)
 	}

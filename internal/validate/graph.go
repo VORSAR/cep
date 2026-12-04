@@ -8,7 +8,7 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// graph is phase 4: the rule–stream graph and the time clauses (SPEC §3.3, §4.2; owner A2, 2026-11-04). A stream
+// graph is phase 4: the rule–stream graph and the time clauses (SPEC §3.3, §4.2). A stream
 // is classified two ways. By its time clause: a stream with one is a source and never derived (E-GRAPH-002,
 // E-GRAPH-004, E-IDLE-001). By its producers: a stream no rule inserts into is a source, one with no time clause
 // and a producer is derived (E-TIME-001, E-TIME-002, E-GRAPH-003).
@@ -154,7 +154,7 @@ func (c *checker) unexplainedCycle(graphFound bool) {
 }
 
 // namedFault says whether a rule of cyc (indexes into the rules) has a name finding already reported: an unknown
-// source stream (poisoned) or an unknown target (noTarget) (owner, 2026-11-16, S1.1c-6 lane V, decision 3).
+// source stream (poisoned) or an unknown target (noTarget), which explains the cycle.
 func (c *checker) namedFault(cyc []int) bool {
 	return slices.ContainsFunc(cyc, func(i int) bool {
 		r := &c.app.Rules[i]
@@ -163,7 +163,7 @@ func (c *checker) namedFault(cyc []int) bool {
 }
 
 // invisiblesDecl: a stream may declare `text_invisibles` only as a non-optional bool, the engine's flag's type; any
-// other declaration is E-TYPE-001 at it (S3.2b's Q3), since every read of the name returns the flag.
+// other declaration is E-TYPE-001 at it, since every read of the name returns the flag.
 func (c *checker) invisiblesDecl(s *model.Stream) {
 	a := attrOf(s, event.InvisiblesAttr)
 	switch {
@@ -187,7 +187,7 @@ func (c *checker) timeAttr(s *model.Stream) {
 	case a.Type != event.TTimestamp:
 		c.report("E-TIME-003", s.Time.AttrPos, "the time attribute %s of %s is declared %s, not timestamp", a.Name, s.Name,
 			a.Type)
-	case a.Optional: // owner, 2026-11-09, design 7: live ingest refuses an event without a time, whatever optional says
+	case a.Optional: // live ingest refuses an event without a time, whatever optional says
 		c.report("E-TIME-003", s.Time.AttrPos, "the time attribute %s of %s is declared optional: every event needs a time",
 			a.Name, s.Name)
 	}

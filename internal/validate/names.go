@@ -69,7 +69,7 @@ func (c *checker) primaryKey(t *model.Table) {
 	}
 }
 
-// keyColumn is E-TBL-002 (S3.1-2's D3; SPEC rev 7 §4.3): a key column is neither optional nor an object.
+// keyColumn is E-TBL-002 (SPEC §4.3): a key column is neither optional nor an object.
 func (c *checker) keyColumn(t *model.Table, k string) {
 	for ai := range t.Attrs {
 		a := &t.Attrs[ai]
