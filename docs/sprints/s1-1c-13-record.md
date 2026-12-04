@@ -40,6 +40,8 @@ As [the plan check §1](s1-1c-13-plan-check.md#1-routine-shape-waves): W0 (the t
 
 *(filled as the waves land: each acceptance line's proof, as a number)*
 
+- **The new nightly race rows' walls** (20 race runs of one package, the first nightly on the branch, run 47351544949; the local provisional walls in brackets): race-stress-conformance 16.9 s (5.7), race-stress-validate 60.8 s (89), race-stress-event 981.9 s (776), race-stress-plan 25.3 s (42). Each go timeout is at least 3 × its wall: event's rises from 39m to 50m (timeout_s 3180); the others keep 5m (480). The run's `pytests` job was never given a macOS runner (GitHub's capacity notice), so its failed jobs were re-run.
+
 ## Test material
 
 *(filled in W0 and W1: the table, the maps, the planted cases)*

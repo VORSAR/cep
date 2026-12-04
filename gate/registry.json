@@ -1712,7 +1712,7 @@
         "nightly"
       ],
       "blocking": true,
-      "timeout_s": 2520,
+      "timeout_s": 3180,
       "needs": [],
       "scope": [
         "prod",
@@ -1733,7 +1733,7 @@
         "utf8",
         "gate/runner/rows/race.py",
         "--repeat=20",
-        "--timeout=39m",
+        "--timeout=50m",
         "./internal/event"
       ]
     },

@@ -48,10 +48,10 @@ SLOWEST_CI_S = {
     "race-stress-partition": 21.9,
     "race-stress-playback": 976.4,
     "race-stress-root": 71.7,
-    "race-stress-conformance": 5.7,
-    "race-stress-validate": 89,
-    "race-stress-event": 776,
-    "race-stress-plan": 42,
+    "race-stress-conformance": 16.9,
+    "race-stress-validate": 60.8,
+    "race-stress-event": 981.9,
+    "race-stress-plan": 25.3,
 }
 # The pytests row's slowest recorded run in the nightly test job on macOS, in seconds (run 46124883543). It has no go
 # -timeout: its row watchdog (timeout_s) must be at least 3 x this.

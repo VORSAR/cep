@@ -110,11 +110,11 @@ io/                                       package io (cepio) — the public conn
 io/http, io/stdin, io/inmemory, io/smtp, io/log, io/jsonmap, io/textmap   one package per built-in connector; each imports cep + io only (owner decision 2026-11-02 — breaks the cep↔io cycle)
 cmd/cepd/                                 the binary runner (rule files + config per ADR-0008 §5); serves /metrics (Prometheus text) + /healthz (round-2 F16)
 cmd/cep/                                  the CLI: validate / test / fmt
-internal/event/                           canonical event + schema (value union, flags, seq)
+internal/event/                           canonical event + schema (value union, flags, seq) (goleak TestMain; ×20 by the nightly race-stress-event)
 internal/model/                           the rule-model IR (single source of truth, ADR-0003)
 internal/parser/                          lexer, goyacc grammar (cep.y), AST, AST→model lowering, and the canonical printer (SPEC §9 formatter; round-trip law parse→print→parse; drives `cep fmt`; *placement amended at the approved Phase-1 decomposition, 2026-11-02:* the lexer keeps comments as positioned trivia in sprint S2.1, and the printer + `cep fmt` land in sprint S6.2 — round-2 F10) *(annotated 2026-11-04, owner: participle v2 struct-tag grammar (`grammar.go`), no `cep.y`, no generated file; ADR-0002 as amended)*
-internal/validate/                        static checks; the error catalog as a data table
-internal/plan/                            model → executable graph (operators wired per rule)
+internal/validate/                        static checks; the error catalog as a data table (goleak TestMain; ×20 by the nightly race-stress-validate)
+internal/plan/                            model → executable graph (operators wired per rule) (goleak TestMain; ×20 by the nightly race-stress-plan)
 internal/clock/                           watermarks: admission/contribution, punctuations, timers (ADR-0004)
 internal/runtime/                         shards, mailboxes, key router, engine loop (ADR-0006)
 internal/partition/                       key extraction, instance lifecycle, TTL purge
