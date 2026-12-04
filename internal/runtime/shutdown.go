@@ -140,7 +140,7 @@ func (r *Runtime) awaitGoroutines(ctx context.Context, first error, failed []err
 	select {
 	case <-done:
 		if first == nil {
-			return errors.Join(failed...) // a Remove that failed without ctx is reported, never dropped (A3)
+			return errors.Join(failed...) // a Remove that failed without ctx is reported, never dropped
 		}
 		return first
 	case <-ctx.Done():
