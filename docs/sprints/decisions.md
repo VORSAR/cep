@@ -178,6 +178,7 @@
 | 2026-12-04 | [S1.1c-13's W0 table](#owner-decisions-2026-12-04--s11c-13s-w0-table) |
 | 2026-12-04 | [S1.1c-13's W0 table, the second batch](#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch) |
 | 2026-12-04 | [S1.1c-13's design note](#owner-decisions-2026-12-04--s11c-13s-design-note) |
+| 2026-12-04 | [S1.1c-13's comments PR and the table reviews](#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews) |
 
 ## The decisions
 
@@ -2156,3 +2157,18 @@ After [the design note](s1-1c-13-design.md) v1 and its blind reviews ([architect
    - Rejected: widening `race-stress-root` and one row over both packages, which relaxes the pin and grows the root row's time limit.
 2. **An assertion a body change adds is proven red after only:** its plant is marked `added`, must be red against the changed test and not caught before, and is allowed only where the proof shows the assertion is absent from the old body, so a weakened assertion cannot pass as added. This refines [the W0 table's answer 1](#owner-decisions-2026-12-04--s11c-13s-w0-table).
    - Rejected: requiring every plant to be red before and after, which an added assertion cannot meet.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's comments PR and the table reviews
+
+With every history id in test comments fixed (54 comment-only commits, each proven by the comment checker) and the table's blind reviews in ([architecture](../reviews/s1-1c-13-table-architecture.md), [QA](../reviews/s1-1c-13-table-qa.md)). Asked as multiple-choice questions, the recommendation first. Five answers, all as recommended.
+
+1. **History ids in PRODUCTION comments are fixed in this sprint too,** pulled forward from S1.1c-15: comment-only commits per directory, proven by the same checker; a docstring code reads, a directive and a pointer to a living document stay.
+   - Rejected: keeping them in S1.1c-15.
+2. **The comment commits are squashed to one per package or directory,** each re-proven by the checker.
+   - Rejected: one commit per pull request; keeping every commit.
+3. **The comment-only fixes land in their own pull request now,** a fifth for the sprint, before the rename waves; the comment-accuracy reviews are its blind review, and the owner merges it.
+   - Rejected: carrying them in PRs 2–4; adding them to PR 1.
+4. **`internal/validate`, `internal/event` and `internal/plan` gain a goleak `TestMain` (with its import-rule entry) and a nightly 20-run race row each,** so the three playback tests the level rule moves there lose no check.
+   - Rejected: a listed loss for single-goroutine tests; keeping the three in playback.
+5. **PR 4 is cut in two before its wave if its commit plan passes 85 commits** — PR 4a (the support modules and lanes P1, P2) and PR 4b (P3, P4, P5, the serial lane and the two rows turned on), stacked — and the owner is told.
+   - Rejected: asking before the cut.
