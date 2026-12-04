@@ -1,10 +1,9 @@
 package parser_test
 
-// S3.2c break-it (QA, short): the smallest int, -9223372036854775808, is an in-range int64 — the owner's overflow
-// decision names it ("the smallest int divided by −1", docs/sprints/decisions.md, 2026-11-06) — yet a rule cannot
-// write it: the lowering parses the digits without the sign, and 9223372036854775808 alone is outside int64, so the
-// source is refused with E-TYPE-001 "integer 9223372036854775808 is out of range". A param default (a signed literal,
-// no expression allowed) has no workaround in the source. Prefix: ox.
+// The smallest int, -9223372036854775808, is an in-range int64 and a writable literal: a minus sign written directly
+// before an integer literal belongs to it where the number fits only with its sign, so the lowering does not read
+// 9223372036854775808 alone, which is outside int64 (E-TYPE-001 "integer 9223372036854775808 is out of range"). A
+// param default takes a signed literal and no expression, so it has no other way to write the value. Prefix: ox.
 
 import (
 	"math"

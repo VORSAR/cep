@@ -10,7 +10,7 @@ import (
 	"github.com/vorsar/cep/internal/parser"
 )
 
-// FuzzParse is the parser's fuzz target (S2.2a; the nightly fuzz row). Any input either parses, in which case its
+// FuzzParse is the parser's fuzz target (the nightly fuzz row). Any input either parses, in which case its
 // tokens and trivia reproduce it and its model encodes, or yields one catalogue error with a position. A panic,
 // a hang or a wrong round trip is a crash. The corpus is the seed.
 func FuzzParse(f *testing.F) {

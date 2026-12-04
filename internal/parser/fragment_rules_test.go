@@ -1,13 +1,12 @@
 package parser
 
-// The rule-fragment test's tables (S1.1c-3 plan check §2 S1, §6 [3] (1)-(9), (11)-(13), (15), (19), (21);
-// decisions of 2026-11-12, 2 and confirm (b)): synthetic Markdown through checkMarkdown, one fragment per kind
-// through parseFragment, and the placeholder vocabulary through bindPlaceholders. The faults are asserted by the
+// The rule-fragment test's tables: synthetic Markdown through checkMarkdown, one fragment per kind through
+// parseFragment, and the placeholder vocabulary through bindPlaceholders. The faults are asserted by the
 // contract's words: "untagged fence", "mark its kind", "unknown kind", "malformed marker", "unknown placeholder
 // <name>", "not a listed invalid example", "documented as invalid, but parses", "listed invalid example not found",
 // "-> before and/not", "fails at <stage>, listed at <stage>", "unknown fence tag <t>", "text marker on grammar
 // tokens: mark its kind", "unknown stage <s>"; a parse failure names the kind and participle's line:col. Each fault
-// begins file:line: (design note v2 §2.3).
+// begins `file:line:`.
 
 import (
 	"regexp"
@@ -39,7 +38,7 @@ var fragCases = []fragCase{
 		want: []fragFault{{0, "program"}}},
 	{name: "(2) a cep fence that parses", md: "```cep\nlanguage cep/0.1;\nstream S (a string, ts timestamp);\n```\n"},
 	{name: "(2) a cep-chain fence that parses", md: "```cep-chain\nevery a = A -> b = B\n```\n"},
-	// (3) the incident marked cep-meta:chain: red at the and; corrected: green
+	// (3) the incident marked cep-meta:chain: a fault at the and; corrected, no fault
 	{name: "(3) incident cep-meta:chain", md: "The rule `every a = A[pred] -> and not B[pred] for D`<!--cep-meta:chain--> fires.\n",
 		want: []fragFault{{1, `"and"`}}},
 	{name: "(3) incident corrected", md: "The rule `every a = A[pred] and not B[pred] for D`<!--cep-meta:chain--> fires.\n"},
@@ -83,12 +82,12 @@ var fragCases = []fragCase{
 	{name: "(8) an unknown stage", md: "Wrong: `select *`<!--cep-invalid:select-->.\n",
 		invalid: []invalidExample{{fragDoc, "select *", "parse"}},
 		want:    []fragFault{{0, "unknown stage parse"}}},
-	// DQ-S10: a marker on a span the detector would not select (no keyword) is honoured and judged at its kind
+	// a marker on a span the detector would not select (no keyword) is honoured and judged at its kind
 	{name: "(8) a marked span the detector skips, listed", md: "Wrong: `x <> 5`<!--cep-invalid:expr-->.\n",
 		invalid: []invalidExample{{fragDoc, "x <> 5", "grammar"}}},
 	{name: "(8) a marked span the detector skips, unlisted", md: "Wrong: `x <> 5`<!--cep-invalid:expr-->.\n",
 		want: []fragFault{{1, "not a listed invalid example"}}},
-	// the register is the one way a span of the incident's shape stands: E-PAT-005's new Rule line (§2.2)
+	// the register is the one way a span of the incident's shape stands, as in E-PAT-005's Rule line
 	{name: "(8) the incident's shape listed", md: "Rule: an absence follows its step directly (`-> and not`<!--cep-invalid:chain--> is not a form).\n",
 		invalid: []invalidExample{{fragDoc, "-> and not", "grammar"}}},
 	{name: "(8) another file's entry is not this file's", md: "Right: `within 5 min`<!--cep:within-->.\n",
@@ -127,7 +126,7 @@ var fragCases = []fragCase{
 		want: []fragFault{{1, "within"}}, notWant: []string{"E-PRAG-001"}},
 	// (19) a Fix line with markers is clean
 	{name: "(19) a Fix line with markers", md: "Fix: add `within <duration>`<!--cep-meta:within--> after the last pattern element (e.g. `within 5 min`<!--cep:within-->).\n"},
-	// (21) fences (DA-B1): a closed tag set; a go fence's rule text is not judged, but the incident's shape is checked
+	// (21) fences: a closed tag set; a go fence's rule text is not judged, but the incident's shape is checked
 	// in every fence; a text fence is judged line by line under the inline text rule
 	{name: "(21) a go fence is not read", md: "```go\nfrom S select * insert into T\n```\n"},
 	{name: "(21) a text fence line with a notation token", md: "```text\nselect 'unclosed\n```\n"},
@@ -141,7 +140,7 @@ var fragCases = []fragCase{
 		want: []fragFault{{1, "unknown fence tag sql"}}},
 	{name: "the incident in a plain prose line", md: "Intro.\nNever write a -> and not B[x == 1] for 5 min in a rule.\n",
 		want: []fragFault{{2, "-> before and/not"}}},
-	// path-like spans are not rule-like (DQ-L1)
+	// path-like spans are not rule-like
 	{name: "a path-like span: a package", md: "See `internal/partition` for the keys.\n"},
 	{name: "a path-like span: a document", md: "See `docs/language/SPEC.md` for the language.\n"},
 	{name: "a path-like span: a module", md: "See `rows/aging.py` for the row.\n"},
@@ -156,7 +155,7 @@ var fragCases = []fragCase{
 		want: []fragFault{{1, "within"}}},
 }
 
-// TestFragmentRules: synthetic Markdown through checkMarkdown (§6 [3]); the case count is what the teeth pin.
+// TestFragmentRules: synthetic Markdown through checkMarkdown; the case count is what the teeth pin.
 func TestFragmentRules(t *testing.T) {
 	for _, c := range fragCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -197,7 +196,7 @@ var fragKinds = []struct {
 	{kindStatements, "stream S (a string); table T (a string) primary key (a);", "language cep/0.1;"},
 	{kindRule, "rule R intent 'x' from S select a insert into T;", "rule R from S select a insert into T;"},
 	{kindBody, "from S", "from"},
-	{kindPattern, "from every a = A -> b = B within 5 min after match skip past last late events drop", "from every a = A -> b = B within 5 min"}, // PatternHead: from is the pattern's (DA-S4)
+	{kindPattern, "from every a = A -> b = B within 5 min after match skip past last late events drop", "from every a = A -> b = B within 5 min"}, // PatternHead: from is the pattern's
 	{kindChain, "every a = A -> b = B", "a = A -> b = B"},
 	{kindChainElem, "and not B[x == 1] for 5 min", "-> and not B[x == 1] for 5 min"},
 	{kindPosElem, "(a = A and b = B)", "and not B"},
@@ -234,7 +233,7 @@ var fragKinds = []struct {
 var angleLeft = regexp.MustCompile(`<[A-Za-z][A-Za-z0-9 _'-]*>`)
 
 // TestParseFragmentKinds: every kind has an entry point; trailing tokens are refused; the lowering runs where the
-// lowerer takes the sub-tree; an error at the first token carries participle's own position (§6 [3] (15)).
+// lowerer takes the sub-tree; an error at the first token carries participle's own position.
 func TestParseFragmentKinds(t *testing.T) {
 	if len(fragKinds) != 36 {
 		t.Fatalf("the table holds %d kinds; fragment_test.go declares 36", len(fragKinds))
@@ -251,7 +250,7 @@ func TestParseFragmentKinds(t *testing.T) {
 			}
 		})
 		t.Run(string(k.kind)+"/trailing tokens", func(t *testing.T) {
-			// The ")" goes on its own line: after a "--" comment a same-line ")" is comment text (lane B2, S1.1c-3).
+			// The ")" goes on its own line: after a "--" comment a same-line ")" is comment text.
 			if err := parseFragment(k.kind, k.good+"\n)"); err == nil || err == errFragmentNotBuilt {
 				t.Errorf("parseFragment(%s, %q) = %v; want trailing tokens refused", k.kind, k.good+"\n)", err)
 			}
@@ -276,7 +275,8 @@ func TestParseFragmentKinds(t *testing.T) {
 	})
 }
 
-// fragBindings: R-F3's vocabulary and R-F2's nine forms; each bound text must parse at kind (not an exact string).
+// fragBindings: the angle placeholders and the bare forms the documents use; each bound text must parse at kind (not
+// an exact string).
 var fragBindings = []struct {
 	src  string
 	kind fragmentKind
@@ -291,9 +291,9 @@ var fragBindings = []struct {
 	{"from every <step>…", kindFrom},
 	{"sort(<n>, <attr>, <dir>)", kindWindowKind},
 	{"cron('0 0 * * *', <tz>)", kindWindowKind},
-	{"cron(<cron>, <tz>)", kindWindowKind}, // SPEC:170's corrected form (§5): <cron> binds to a cron string (DQ-S2)
-	// Two notations errors.md's pinned fix texts use (owner, 2026-11-13, during S1.1c-3's build): a list continued
-	// with a bare … before ttl, and a clause shown with its leading comma.
+	{"cron(<cron>, <tz>)", kindWindowKind}, // SPEC's cron(<cron>, <tz>) form: <cron> binds to a cron string
+	// Two notations errors.md's pinned fix texts use: a list continued with a bare … before ttl, and a clause shown
+	// with its leading comma.
 	{"partition by <key> of <Stream> … ttl <duration>", kindPartition},
 	{", <key> of <ThatStream>", kindPartKey},
 	{"rule <Name>", kindRuleHead},
@@ -318,7 +318,7 @@ func TestBindPlaceholders(t *testing.T) {
 			if err != nil {
 				t.Fatalf("bindPlaceholders(%q) = %v", b.src, err)
 			}
-			// A placeholder survives as an <angle name> or an ellipsis; the ">" of a "->" is not one (lane B2, S1.1c-3).
+			// A placeholder survives as an <angle name> or an ellipsis; the ">" of a "->" is not one.
 			if (angleLeft.MatchString(bound) || strings.Contains(bound, "…")) && b.kind != kindExpr {
 				t.Errorf("bindPlaceholders(%q) = %q: a placeholder survived", b.src, bound)
 			}

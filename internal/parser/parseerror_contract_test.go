@@ -1,10 +1,9 @@
 package parser
 
-// The parseError contract (S1.1c-3 plan check §2 S1, §6 [3] (16) and (18); decisions of 2026-11-12, 2 and confirm
-// (a)): one whole-program input per branch of parseError (parse.go), and of lexError's, reached through each
-// wrapped clause — for, output first every, within, after match, late events, the partition keys and ttl — with
-// the code, the line:col and the message Parse gives. A production that renames what participle expects moves a
-// key parseError reads; this table is what sees it.
+// The parseError contract: one whole-program input per branch of parseError (parseerror.go) and of lexError
+// (parse.go), reached through Parse and through each wrapped clause — for, output first every, within, after match,
+// late events, the partition keys and ttl — with the code, the line:col and the message Parse gives. A production
+// that renames what participle expects moves a key parseError reads; this table is what sees it.
 
 import (
 	"errors"
@@ -46,7 +45,7 @@ const pecWindow = "language cep/0.1;\n" +
 	"  select a\n" +
 	"  insert into T;\n"
 
-// pecIncident is the 2026-11-07 incident's rule as the brief writes it: the absence after a `->` (line 7).
+// pecIncident is the incident's rule: an absence written after a `->` (line 7).
 const pecIncident = "language cep/0.1;\n" +
 	"stream A (x int, ts timestamp) time ts watermark bounded 1 min;\n" +
 	"stream B (x int, ts timestamp);\n" +
@@ -87,9 +86,9 @@ type pecRow struct {
 	msg       string
 }
 
-// pecContract pins today's answers (6417bbe). Rows whose message names a grammar.go type are marked in their name
-// with "(names a type)": TestParseErrorMessagesNameNoGrammarType is red on them until the fallback names what was
-// expected in rule words (confirm (a)); their msg then moves here with it, in the same commit.
+// pecContract is one row per branch, with the code, position and message Parse gives. Rows marked "(names a type)"
+// in their name are the fallbacks where participle's own message names a grammar.go type: ruleWords gives what was
+// expected in rule words, and TestParseErrorMessagesNameNoGrammarType checks that no type name is left.
 func pecContract(t testing.TB) []pecRow {
 	return []pecRow{
 		// The valid programs the rows edit (no error).
@@ -191,10 +190,9 @@ func pecContract(t testing.TB) []pecRow {
 			"E-ORD-001", 7, 52, "clauses are out of order: emit comes before late"},
 		{"E-ORD-001/ttl after from", pecEdit(t, pecPattern, " ttl 1 hour\n", "\n", "  within 5 min\n", "  within 5 min ttl 1 hour\n"),
 			"E-ORD-001", 7, 3, "clauses are out of order: ttl comes before from"},
-		// A malformed chain (`-> ->`, a trailing `->`, `-> not`) and a broken filter (`S[a == ]`) moved to
-		// pecG1Rows, pecIncidentRows and TestParseErrorFilterPlacedAtTheBracket (decisions 2 and 4 of "S1.1c-3's
-		// design, after the reviews"): today's answers there were E-ORD-001 at the `->` and E-SYN-001 at 7:25.
-		// the E-SYN-001 fallback (parse.go:201), through each wrapped clause
+		// A malformed chain (`-> ->`, a trailing `->`, `-> not`) and a broken filter (`S[a == ]`) are pinned in
+		// pecG1Rows, pecIncidentRows and TestParseErrorFilterPlacedAtTheBracket.
+		// parseError's ruleWords fallback (E-SYN-001), through each wrapped clause
 		{"E-SYN-001 fallback/within (names a type)", pecEdit(t, pecPattern, "  within 5 min", "  within min"),
 			"E-SYN-001", 8, 10, `unexpected token "min"; expected a duration or ${param}`},
 		{"E-SYN-001 fallback/for (names a type)", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "and not S[a == 'y'] for min"),
@@ -217,10 +215,9 @@ func pecContract(t testing.TB) []pecRow {
 			"E-SYN-001", 6, 18, `unexpected token "S"; expected of`},
 		{"E-SYN-001 fallback/partition key group (names a type)", pecEdit(t, pecPattern, "partition by a of S", "partition by (a, ) of S"),
 			"E-SYN-001", 6, 3, `unexpected token "partition"; expected from`},
-		// Bare integers where a duration is taken outside the rule body moved to pecG1Rows (F3; decision 3 of
-		// "S1.1c-3's design, after the reviews"): today they are E-SYN-001 at an earlier token.
+		// Bare integers where a duration is taken outside the rule body are pinned in pecG1Rows.
 
-		// lexError (parse.go:91-113): the character at the refused position says why; else the fallback (:112).
+		// lexError (parse.go): the character at the refused position says why; else the ruleWords fallback.
 		{"lexError E-STR-001/single quote", pecEdit(t, pecPattern, "  select e1.a\n", "  select 'x\n"),
 			"E-STR-001", 11, 10, "a single-quoted string does not end on its line"},
 		{"lexError E-STR-001/double quote", pecEdit(t, pecPattern, "a == 'x'", "a == \"x"),
@@ -251,7 +248,7 @@ func pecCheck(t *testing.T, r pecRow) {
 }
 
 // TestParseErrorContract pins, for one input per parseError branch through each wrapped clause, the code, the
-// position and the message Parse gives (§6 [3] (16)). Green at 6417bbe.
+// position and the message Parse gives.
 func TestParseErrorContract(t *testing.T) {
 	for _, r := range pecContract(t) {
 		t.Run(r.name, func(t *testing.T) { pecCheck(t, r) })
@@ -284,11 +281,11 @@ func TestParseErrorContract(t *testing.T) {
 	})
 }
 
-// pecIncidentRows are §6 [3] (18): decision 19 of S1.1c-2's plan check (the incident's whole program is E-PAT-005 at
-// the `and`) with the message decision 3 of S1.1c-3's plan check asks for, and the neighbours that must not move.
+// pecIncidentRows: the incident's whole program is E-PAT-005 at the `and`, with a message that says to drop the `->`;
+// `-> not` with no and is the same mistake; and the neighbours that must not move.
 func pecIncidentRows(t testing.TB) []pecRow {
 	return []pecRow{
-		// Red at 6417bbe (E-ORD-001 at the `->`, "clauses are out of order: within comes before ->").
+		// `-> and not`: E-PAT-005 at the `and`, before any out-of-order clause after it.
 		{"the incident", pecIncident,
 			"E-PAT-005", 7, 31, "an absence follows its step directly: drop the -> before and not"},
 		{"the incident at the second ->", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "-> e2 = S[a == 'y'] -> and not S[a == 'z'] for 5 min"),
@@ -296,22 +293,20 @@ func pecIncidentRows(t testing.TB) []pecRow {
 		{"the incident, then an out-of-order clause: the incident wins", pecEdit(t, pecIncident,
 			"  within 5 min\n  after match skip past last\n", "  after match skip past last\n  within 5 min\n"),
 			"E-PAT-005", 7, 31, "an absence follows its step directly: drop the -> before and not"},
-		// `-> not`, no and: the same mistake (QA W0 F4; DQ-S3), at the `not`, with decision 2's second message. Red at
-		// 6417bbe (E-ORD-001 at the `->`, "clauses are out of order: within comes before ->").
+		// `-> not`, no and: the same mistake, at the `not`, with the message that says to write and not.
 		{"-> not, no and", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "-> not S[a == 'y'] for 5 min"),
 			"E-PAT-005", 7, 34, "an absence is written and not, straight after its step: write and not instead of -> not"},
 		{"the incident without its and", pecEdit(t, pecIncident, "-> and not", "-> not"),
 			"E-PAT-005", 7, 31, "an absence is written and not, straight after its step: write and not instead of -> not"},
-		// Green at 6417bbe; they must stay so.
+		// An out-of-order clause before the incident is named first.
 		{"an out-of-order clause, then the incident: the clause wins", pecEdit(t, pecIncident,
 			"  intent 'x'\n  partition by x of A ttl 1 hour\n", "  partition by x of A ttl 1 hour\n  intent 'x'\n"),
 			"E-ORD-001", 5, 3, "clauses are out of order: intent comes before partition"},
 	}
 }
 
-// TestParseErrorIncidentForms is §6 [3] (18): red at 6417bbe on its first three rows and the two `-> not` rows,
-// which lane B's branch (after the productions) turns green; the e-pat-005 file keeps E-PAT-005 at 8:14 with
-// today's message.
+// TestParseErrorIncidentForms pins pecIncidentRows; the e-pat-005 file, an absence with no positive step, keeps
+// E-PAT-005 at 8:14 with its own message.
 func TestParseErrorIncidentForms(t *testing.T) {
 	for _, r := range pecIncidentRows(t) {
 		t.Run(r.name, func(t *testing.T) { pecCheck(t, r) })
@@ -325,33 +320,30 @@ func TestParseErrorIncidentForms(t *testing.T) {
 	})
 }
 
-// pecG1Rows are F3 and F5 as the owner decided them at G1 (decisions 3 and 4 of "S1.1c-3's design, after the
-// reviews"): a bare number where a duration belongs outside the rule body is E-DUR-001 at the number; a `->` with no
-// step after it is E-PAT-005 "a step must follow ->" at the token after the `->`. All red at 6417bbe.
+// pecG1Rows: a bare number where a duration belongs outside the rule body is E-DUR-001 at the number; a `->` with
+// no step after it is E-PAT-005 "a step must follow ->" at the token after the `->`.
 func pecG1Rows(t testing.TB) []pecRow {
 	return []pecRow{
-		// F3. Today: E-SYN-001 at 2:35 `unexpected token "time" (expected ";")`.
+		// A bare number as the watermark's bound.
 		{"F3/watermark bounded 1", pecEdit(t, pecPattern, "bounded 1 min", "bounded 1"),
 			"E-DUR-001", 2, 61, "1 has no unit"},
-		// F3. Today: E-SYN-001 at 2:67 `unexpected token "idle" (expected ";")`.
+		// A bare number after idle after.
 		{"F3/idle after 5", pecEdit(t, pecPattern, "bounded 1 min;", "bounded 1 min idle after 5;"),
 			"E-DUR-001", 2, 78, "5 has no unit"},
-		// F3. Today: E-SYN-001 at 7:20 at the `window`, the message naming SelectClause, DurationOrParam and NameTok.
+		// A bare number in a window's delay.
 		{"F3/window delay(5)", pecEdit(t, pecWindow, "cron('0 0 * * *', 'UTC') emit on close", "delay(5) emit on due"),
 			"E-DUR-001", 7, 33, "5 has no unit"},
-		// F5. Today: E-ORD-001 at 7:31 "clauses are out of order: within comes before ->".
+		// A `->` straight after a `->`: E-PAT-005 at the second.
 		{"F5/-> ->", pecEdit(t, pecPattern, "-> e2 = S", "-> -> e2 = S"),
 			"E-PAT-005", 7, 34, "a step must follow ->"},
-		// F5. Today: E-ORD-001 at 7:31, the same message.
+		// A trailing `->`: E-PAT-005 at the clause after it.
 		{"F5/a trailing -> before within", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "->"),
 			"E-PAT-005", 8, 3, "a step must follow ->"},
-		// `-> and S[…]`, no not (decision 3 of "S1.1c-3's review and break-it"; review CA-S3): the same answer at the and.
-		// Today: E-ORD-001 at 7:28 "clauses are out of order: within comes before ->".
+		// `-> and S[…]`, no not: the same answer at the and.
 		{"F5/-> and, no not", pecEdit(t, pecIncident, "-> and not B[x == 1] for 5 min", "-> and B[x == 1]"),
 			"E-PAT-005", 7, 31, "a step must follow ->"},
-		// F3 only where participle stopped at the clause it backed out of, and only when a unit after the number lets
-		// the parse get past it (break-it BK-S4, review CA-S1): an earlier mistake is named first. Today: E-DUR-001 at
-		// the number.
+		// A bare number is named only where participle stopped at the clause it backed out of, and only when a unit
+		// after the number lets the parse get past it: an earlier mistake is named first.
 		{"F3/a missing comma before bounded 1", pecEdit(t, pecPattern, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1;"),
 			"E-SYN-001", 2, 20, `unexpected token "ts"; expected )`},
 		{"F3/a missing comma before idle after 5", pecEdit(t, pecPattern, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1 min idle after 5;"),
@@ -361,17 +353,16 @@ func pecG1Rows(t testing.TB) []pecRow {
 	}
 }
 
-// TestParseErrorFixedAtG1 pins F3 and F5 (pecG1Rows); red at 6417bbe on every row.
+// TestParseErrorFixedAtG1 pins pecG1Rows: bare numbers in a duration slot outside the rule body, and a `->` with no
+// step after it.
 func TestParseErrorFixedAtG1(t *testing.T) {
 	for _, r := range pecG1Rows(t) {
 		t.Run(r.name, func(t *testing.T) { pecCheck(t, r) })
 	}
 }
 
-// TestParseErrorFilterPlacedAtTheBracket is F7 (decision 4 of "S1.1c-3's design, after the reviews"): a broken
-// filter is placed at its `]`, keeping E-SYN-001, and the message names the `]` rather than an end of input the user
-// never wrote. The message's expected part is lane B's (rule words); it is not pinned here. Today: E-SYN-001 one
-// column early, `unexpected token "<EOF>" (expected (<ident> | <backticked>))`.
+// TestParseErrorFilterPlacedAtTheBracket: a broken filter is E-SYN-001 at its `]`, and the message names the `]`,
+// never an end of input the user did not write. The message's expected part (ruleWords') is not pinned here.
 func TestParseErrorFilterPlacedAtTheBracket(t *testing.T) {
 	for _, r := range []pecRow{
 		{"a pattern step's filter", pecEdit(t, pecPattern, "a == 'x'", "a == "), "E-SYN-001", 7, 26, ""},
@@ -394,18 +385,18 @@ func TestParseErrorFilterPlacedAtTheBracket(t *testing.T) {
 }
 
 // pecVerbatimRows: a failing program whose unexpected token is a name spelled like a grammar.go type (Step, Source,
-// Record, Duration). The message keeps the token as written — ruleWords rewrites the expected part only (DA-S5) —
-// and names no grammar type outside quotes. msg is a prefix, or the whole message where today's is already clean.
+// Record, Duration). The message keeps the token as written — ruleWords rewrites the expected part only — and
+// names no grammar type outside quotes. msg is the whole message, or a prefix when it ends in "; expected ".
 func pecVerbatimRows(t testing.TB) []pecRow {
 	return []pecRow{
-		// Today `unexpected token "Step" (expected "of" NameTok)`: red on NameTok.
+		// participle's expected part names NameTok; the message says of, and keeps Step as written.
 		{"Step after a partition key", pecEdit(t, pecPattern, "partition by a of S", "partition by a Step"),
 			"E-SYN-001", 6, 18, `unexpected token "Step"; expected of`},
-		// Today's message is clean; it must stay as it is.
+		// participle expects a keyword only; the message keeps Source as written.
 		{"Source after skip past", pecEdit(t, pecPattern, "after match skip past last", "after match skip past Source"),
 			"E-SYN-001", 9, 25, `unexpected token "Source"; expected last`},
-		// A declared stream named Record where a duration belongs. Today the expected part names DurationOrParam and
-		// LateClause: red.
+		// A declared stream named Record where a duration belongs: participle's expected part names DurationOrParam
+		// and LateClause; the message says a duration or ${param}.
 		{"Record, a declared stream, after within", pecEdit(t, pecPattern, "stream T (", "stream Record (", "insert into T;", "insert into Record;", "  within 5 min", "  within Record"),
 			"E-SYN-001", 8, 10, `unexpected token "Record"; expected a duration or ${param}`},
 		// A name spelled like the type the expected part names: replacing whole names in the whole message would
@@ -415,7 +406,7 @@ func pecVerbatimRows(t testing.TB) []pecRow {
 	}
 }
 
-// TestParseErrorKeepsTheTokenVerbatim: pecVerbatimRows (DA-S5).
+// TestParseErrorKeepsTheTokenVerbatim: pecVerbatimRows; ruleWords rewrites the expected part, never the token.
 func TestParseErrorKeepsTheTokenVerbatim(t *testing.T) {
 	types := pecGrammarTypes(t)
 	for _, r := range pecVerbatimRows(t) {
@@ -475,9 +466,8 @@ func pecTypesIn(msg string, types []string) []string {
 	return found
 }
 
-// TestParseErrorMessagesNameNoGrammarType: no message a user reads names a grammar.go type (confirm (a) of
-// 2026-11-12) — over every documented invalid file and this file's inputs. Red at 6417bbe on the rows marked
-// "(names a type)" in pecContract.
+// TestParseErrorMessagesNameNoGrammarType: no message a user reads names a grammar.go type, over every documented
+// invalid file and this file's inputs.
 func TestParseErrorMessagesNameNoGrammarType(t *testing.T) {
 	types := pecGrammarTypes(t)
 	type input struct{ name, src string }
@@ -510,8 +500,8 @@ func TestParseErrorMessagesNameNoGrammarType(t *testing.T) {
 	}
 }
 
-// TestParseErrorTypeReaderSeesTypes keeps the message test honest: the reader finds the types a leaking message
-// names today, and ignores a quoted token that happens to share a type's name.
+// TestParseErrorTypeReaderSeesTypes keeps the message test honest: the reader finds the type names a leaking message
+// holds outside quotes, and ignores a quoted token that happens to share a type's name.
 func TestParseErrorTypeReaderSeesTypes(t *testing.T) {
 	types := pecGrammarTypes(t)
 	for _, want := range []string{"DurationOrParam", "LateClause", "NameTok", "Body", "SelectClause", "Extra"} {

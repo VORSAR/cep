@@ -1,7 +1,7 @@
 package parser
 
-// joinPragma's nets (S1.1c-6 design Q.3): each operand of its three compound conditions (lexer.go:134-135, :139-141,
-// :154-155) has the row that decides it, and the relex failure (lexer.go:161-163) is reached with hand-built tokens.
+// joinPragma's nets: each operand of its three compound conditions (pragmaLead's condition, pragmaID's shape check,
+// pragmaRest's name check) has the row that decides it, and relex's failure is reached with hand-built tokens.
 
 import (
 	"errors"
@@ -30,8 +30,7 @@ func jpShape(toks []Token) []string {
 // TestJoinPragmaReportsARelexFailure: a number whose rest after the version holds a character no lexer rule takes is
 // refused by relex, and joinPragma returns that error and no tokens. Through Parse this block stays unreachable: the
 // rest relex is given is what the Number rule took after the version (digits, `.`, `e`, a sign) plus a name written
-// straight after it (letters, digits, `_`), all lexable, so the call is white-box and joinPragma keeps its signature
-// (owner, G1 2026-11-16, design §10 Q3 list (a)).
+// straight after it (letters, digits, `_`), all lexable, so the call is white-box and joinPragma keeps its signature.
 func TestJoinPragmaReportsARelexFailure(t *testing.T) {
 	t.Parallel()
 	code := []Token{
@@ -64,18 +63,18 @@ func TestJoinPragmaEachOperand(t *testing.T) {
 		name, src string
 		want      []string
 	}{
-		// lexer.go:134-135: a keyword lead, in any letter case, spelling language, with three tokens after it.
+		// pragmaLead's condition: a keyword lead, in any letter case, spelling language, with three tokens after it.
 		{"language joins", "language cep/0.1", []string{"Keyword:language", "Pragma:cep/0.1"}},
 		{"LANGUAGE joins", "LANGUAGE cep/0.1", []string{"MixedKeyword:LANGUAGE", "Pragma:cep/0.1"}},
 		{"another keyword does not join", "select a/1.5", []string{"Keyword:select", "Ident:a", "Punct:/", "Number:1.5"}},
 		{"two tokens after language", "language cep/", []string{"Keyword:language", "Ident:cep", "Punct:/"}},
-		// lexer.go:139-141: a name or a keyword, a "/", a number, each straight after the last.
+		// pragmaID's shape check: a name or a keyword, a "/", a number, each straight after the last.
 		{"a keyword as the id", "language from/0.1", []string{"Keyword:language", "Pragma:from/0.1"}},
 		{"a space before the slash", "language cep /0.1", []string{"Keyword:language", "Ident:cep", "Punct:/", "Number:0.1"}},
 		{"a space after the slash", "language cep/ 0.1", []string{"Keyword:language", "Ident:cep", "Punct:/", "Number:0.1"}},
-		// lexer.go:145-148: the joined text must still be pragmaPattern (a lowercase name).
+		// pragmaID's prefix check: the joined text must begin with a pragma id (pragmaPrefix, a lowercase name).
 		{"an id the pattern refuses", "language Cep/0.1", []string{"Keyword:language", "Ident:Cep", "Punct:/", "Number:0.1"}},
-		// lexer.go:154-155: a name, a keyword or a mixed-case keyword straight after the number joins its rest.
+		// pragmaRest's name check: a name, a keyword or a mixed-case keyword straight after the number joins its rest.
 		{"a name after the rest", "language cep/0.1e5x", []string{"Keyword:language", "Pragma:cep/0.1", "Ident:e5x"}},
 		{"a keyword after the rest", "language cep/0.1e5and", []string{"Keyword:language", "Pragma:cep/0.1", "Ident:e5and"}},
 		{"a mixed-case keyword after the rest", "language cep/0.1e5AND", []string{"Keyword:language", "Pragma:cep/0.1", "Ident:e5AND"}},

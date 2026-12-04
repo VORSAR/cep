@@ -1,8 +1,8 @@
 package parser
 
-// firstExpected on a notation that is only whitespace (S1.1c-6 design Q.6, commit Q-P1b): its fallback indexed the
-// first of strings.Fields(s), which is empty for such a notation, and panicked (index out of range); fixed by the
-// owner's G1 decision 7 of 2026-11-16. It returns "", as it does for the empty notation.
+// firstExpected of a whitespace-only notation other than spaces alone, such as a tab or a newline, returns "", as it
+// does for the empty notation: strings.Fields gives it no first item. A notation of spaces alone is returned as
+// written.
 
 import "testing"
 

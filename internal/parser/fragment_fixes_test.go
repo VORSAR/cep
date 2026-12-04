@@ -1,9 +1,9 @@
 package parser
 
-// S1.1c-3's fix round (lane B): the fragment checker's behaviour the break-it's tests do not pin on their own — a
-// fence never closed, the incident's shape as a reader sees it through entities, strikethrough and a zero-width
-// space, the texts prose is read in, an HTML block after a heading, an unbound placeholder in an unmarked span, and
-// one register entry per occurrence (the checker and the validator re-run alike).
+// The fragment checker's behaviour the TestBreakit… cases do not pin on their own — a fence never closed, the
+// incident's shape as a reader sees it through entities, strikethrough and a zero-width space, the texts prose is
+// read in, an HTML block after a heading, an unbound placeholder in an unmarked span, and one register entry per
+// occurrence (the checker and the validator re-run alike).
 
 import (
 	"os"
@@ -64,7 +64,7 @@ func TestFragmentFixRules(t *testing.T) {
 }
 
 // TestFragmentValidatorCasesReadEachOccurrence: two validator entries for one span take its two occurrences, each
-// with the kind its own marker names (break-it BK-S6's related half).
+// with the kind its own marker names, as the checker takes one register entry per occurrence.
 func TestFragmentValidatorCasesReadEachOccurrence(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

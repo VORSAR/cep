@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// markerComment is one of the four marker forms the rule-fragment test reads after a span (design note v2 §2.3):
+// markerComment is one of the four marker forms the rule-fragment test reads after a span:
 // <!--cep:<kind>-->, <!--cep-meta:<kind>-->, <!--cep-invalid:<kind>-->, <!--text-->.
 var markerComment = regexp.MustCompile(`<!--(?:(?:cep|cep-meta|cep-invalid):[a-z]+|text)-->`)
 

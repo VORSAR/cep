@@ -23,7 +23,7 @@ const corpusRoot = "../../docs/language"
 // The code and the hand-derived line:col are the oracle; the parser is not.
 var expectLine = regexp.MustCompile(`^-- expect: (E-[A-Z]+-\d{3}) \(.*\) @ (\d+):(\d+)$`)
 
-// TestInvalidCorpus proves S2.1 exit line 2: each invalid file yields exactly its [parse] code at
+// TestInvalidCorpus: each invalid file yields exactly its [parse] code at
 // exactly its @ line:col, with fix text.
 func TestInvalidCorpus(t *testing.T) {
 	t.Parallel()
@@ -50,7 +50,7 @@ func TestInvalidCorpus(t *testing.T) {
 	}
 }
 
-// TestValidCorpus proves the parse half of S2.1 exit line 1: every example, torture and generated
+// TestValidCorpus proves the parse half of the corpus check: every example, torture and generated
 // eval file parses with no error.
 func TestValidCorpus(t *testing.T) {
 	t.Parallel()
@@ -59,7 +59,7 @@ func TestValidCorpus(t *testing.T) {
 		filepath.Join(corpusRoot, "examples", "*.cep"),
 		filepath.Join(corpusRoot, "examples", "torture", "*.cep"),
 		filepath.Join(corpusRoot, "eval", "generated", "*.cep"),
-		filepath.Join(corpusRoot, "eval", "generated", "rev5", "*.cep"), // SPEC rev 5's grouped-key evaluation (S3.2b-2)
+		filepath.Join(corpusRoot, "eval", "generated", "rev5", "*.cep"), // SPEC rev 5's grouped-key evaluation
 	} {
 		files = append(files, glob(t, pattern)...)
 	}
