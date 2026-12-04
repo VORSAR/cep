@@ -1,4 +1,4 @@
-"""Planted: a test failing exactly at its 3rd of 5 runs, by a counter file in $TMPDIR (N5 item 4)."""
+"""Planted: a test failing exactly at its 3rd of 5 runs, by a counter file in $TMPDIR."""
 
 import os
 import unittest
