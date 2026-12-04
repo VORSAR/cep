@@ -43,9 +43,8 @@ func corpusFiles(t *testing.T) []string {
 	return files
 }
 
-// TestShapeCorpusGolden pins every corpus file's report (design s1-1c-5 §7.5, DQ-S11): a characterisation of the
-// engine side before its refactor. The differential row compares the same shapes against lark's independent
-// rendering (gate/differential/shapes.py), so the golden is the agreed shape, not the engine's alone.
+// TestShapeCorpusGolden pins every corpus file's report. The differential row compares the same shapes against lark's
+// independent rendering (gate/differential/shapes.py), so the golden is the agreed shape, not the engine's alone.
 func TestShapeCorpusGolden(t *testing.T) {
 	t.Parallel()
 	var got bytes.Buffer
@@ -134,7 +133,7 @@ func TestShapeEachConstructKind(t *testing.T) {
 	}
 }
 
-// TestShapesEachBodyKind has one row per arm of shapes' switch, with keys of both forms and an unfiltered source.
+// TestShapesEachBodyKind has one row per arm of bodyShapes' switch, with keys of both forms and an unfiltered source.
 func TestShapesEachBodyKind(t *testing.T) {
 	t.Parallel()
 	f := func(e model.Expr) model.Source { return model.Source{Stream: "S", Filter: e} }
