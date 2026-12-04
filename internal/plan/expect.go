@@ -8,7 +8,7 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// Expect is one expect block of a rule, as values (SPEC §6.8; design s3-3-2 §4). Build fills it from a checked
+// Expect is one expect block of a rule, as values (SPEC §6.8). Build fills it from a checked
 // model: every name is declared and every value has its field's type (E-EXP-002).
 type Expect struct {
 	Rule      int // the owning rule's index in App.Rules
@@ -17,7 +17,7 @@ type Expect struct {
 	ThenLine  int // `then`
 	ThenCol   int
 	Tables    []GivenTable // in written order; seeded before any event
-	Lists     []GivenList  // in written order; at most one per stream (E-EXP-002 X9)
+	Lists     []GivenList  // in written order; at most one per stream, as E-EXP-002 checks
 	Then      []ThenRecord // the rule's outputs, in order; empty: nothing fires
 }
 
@@ -34,7 +34,7 @@ type GivenList struct {
 	Events []GivenEvent
 }
 
-// GivenEvent is one given event; Ts is its time attribute's value (never null: E-EXP-002 X4, E-TIME-003).
+// GivenEvent is one given event; Ts is its time attribute's value (never null: E-EXP-002, E-TIME-003).
 type GivenEvent struct {
 	Ts     int64
 	Values []event.Value
@@ -47,7 +47,7 @@ type ThenRecord struct {
 	Values    []event.Value
 }
 
-// expects converts every rule's blocks into values (design s3-3-2 §4), rule by rule in declaration order, block by
+// expects converts every rule's blocks into values, rule by rule in declaration order, block by
 // block in written order. app is a checked model: a name it cannot resolve, or a value that does not fit, is an error
 // naming the rule and the block (Build is given only a checked model).
 func expects(app *model.App, p *App, streams map[string]int) ([]Expect, error) {
@@ -186,7 +186,7 @@ func schemaIndex(s event.Schema, name string) int {
 }
 
 // values is one given record in its stream's or table's attribute order: an omitted attribute null, the
-// text_invisibles slot false (the ingest step computes it); timeIdx is the time attribute, never null (E-EXP-002 X4).
+// text_invisibles slot false (the ingest step computes it); timeIdx is the time attribute, never null (E-EXP-002).
 func values(attrs []model.Attr, rec model.Record, timeIdx int) ([]event.Value, error) {
 	out := make([]event.Value, len(attrs))
 	for i, a := range attrs {
@@ -229,7 +229,7 @@ func value(l model.Literal, t event.Type) (event.Value, error) {
 	switch {
 	case l.Kind == model.LitNull:
 		return event.Value{Kind: t, Null: true}, nil
-	// its JSON text, in the boundary's stored form (owner, 2026-11-10)
+	// its JSON text, in the boundary's stored form
 	case l.Kind == model.LitString && t == event.TObject:
 		return event.Value{Kind: t, Obj: event.CleanObject([]byte(strings.TrimSpace(l.Str)))}, nil
 	}
