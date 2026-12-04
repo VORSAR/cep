@@ -1,11 +1,7 @@
 package main
 
-// Known issue S3.3-1-1 (design docs/sprints/s3-3-2-design.md v2, §9.2; A11): a method's entry is named
-// <Type>.<Method>. QA's first form of this file proved the goldens' rewrite format-only once — every entry of the
-// goldens at 4501d6c, mapped through the new rule, equalled the tool's --write output line for line (green at build
-// step 10, both goldens; the record holds the run). That proof pinned a base, so the first later API change would
-// have turned it red; the lasting rule below replaces it (fixture edit, named in the record): in both committed
-// goldens, every method entry's name is its signature's receiver type and method name, and nothing else has a dot.
+// In both committed goldens, api/exports.golden and api/clock.golden, every method entry is named <Type>.<Method> by
+// its signature's receiver type, and no other entry's name holds a dot.
 
 import (
 	"os"

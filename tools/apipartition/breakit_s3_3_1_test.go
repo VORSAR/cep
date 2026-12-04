@@ -1,6 +1,7 @@
 package main
 
-// QA's break-it on S3.3-1's API gate (step 7): declarations whose API meaning the printed text can lose.
+// Declarations whose API meaning the printed text could lose: each must still change the surface when its meaning
+// changes.
 
 import (
 	"os"
@@ -19,10 +20,10 @@ func pkgDir(t *testing.T, src string) string {
 	return dir
 }
 
-// TestBreakitIotaRepetitionKeepsTypeAndValue (design s3-3-1 §6.1: "var, const: every exported name with its type or
-// value as written"): a const block with iota and implicit repetition prints each name with its type and value, so
-// swapping two repeated names (their values change: cepio.String would no longer equal event.TString) changes the
-// surface. Today a repeated name prints as a bare `const B`, and the swap leaves the text, and the gate, unchanged.
+// TestBreakitIotaRepetitionKeepsTypeAndValue: every exported var and const prints with its type or value as written,
+// so a const block with iota and implicit repetition prints each name with its type and its iota value, and swapping
+// two repeated names, whose values change (cepio.String would no longer equal event.TString), changes the surface. A
+// repeated name printed as a bare `const B` would leave the text, and the gate, unchanged by the swap.
 func TestBreakitIotaRepetitionKeepsTypeAndValue(t *testing.T) {
 	t.Parallel()
 	before := surfaceOf(t, pkgDir(t, "package p\n\ntype T uint8\n\nconst (\n\tA T = iota\n\tB\n\tC\n)\n"))
@@ -36,8 +37,8 @@ func TestBreakitIotaRepetitionKeepsTypeAndValue(t *testing.T) {
 }
 
 // TestBreakitAliasOfAnUnexportedTypeShowsItsFields: an exported alias of an unexported struct exposes that struct's
-// exported fields; changing one's type changes the API. Today the alias prints as `type Public = hidden` and the
-// unexported struct is skipped, so the change is invisible to the surface.
+// exported fields, so changing one field's type changes the API and must change the surface. Printing only
+// `type Public = hidden` and skipping the unexported struct would hide the change.
 func TestBreakitAliasOfAnUnexportedTypeShowsItsFields(t *testing.T) {
 	t.Parallel()
 	before := surfaceOf(t, pkgDir(t, "package p\n\ntype Public = hidden\n\ntype hidden struct{ X int }\n"))
@@ -47,7 +48,7 @@ func TestBreakitAliasOfAnUnexportedTypeShowsItsFields(t *testing.T) {
 	}
 }
 
-// TestBreakitGenericTypeAndTagsArePrinted (guard): an exported generic type with a method prints its type
+// TestBreakitGenericTypeAndTagsArePrinted: an exported generic type with a method prints its type
 // parameters on both; a struct tag change changes the surface.
 func TestBreakitGenericTypeAndTagsArePrinted(t *testing.T) {
 	t.Parallel()

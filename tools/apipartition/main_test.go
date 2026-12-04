@@ -1,6 +1,6 @@
 package main
 
-// The tool over testdata/ (design s3-3-1 §6.1; QA's T33). Stdlib only. The binary is built once per run and executed
+// The tool over testdata/. Stdlib only. The binary is built once per run and executed
 // per test, so each test reads the tool's real exit code: `go run` folds every non-zero exit into 1, and the
 // refusal's 2 would be lost through it. Each test owns its golden under t.TempDir(); every run has a ceiling.
 
@@ -21,7 +21,7 @@ const ceiling = 60 * time.Second
 
 // wantFixture is testdata/fixture's exact surface: sorted by line; no doc text, no bodies, nothing from the
 // _test.go (FromTest); Handle's unexported field (hidden) absent and its fields aligned; the unexported type's
-// exported method (priv.Reach) present, each method named <Type>.<Method> (S3.3-1-1); the alias keeping its "=";
+// exported method (priv.Reach) present, each method named <Type>.<Method>; the alias keeping its "=";
 // the generic func's type parameters printed.
 const wantFixture = "fixture Added func func Added()\n" +
 	"fixture Alias type type Alias = Handle\n" +
@@ -155,7 +155,7 @@ func TestCanonicalAcrossReflow(t *testing.T) {
 	}
 }
 
-// TestAliasKeepsEquals: `type Alias = Handle` keeps its "=" (a position-free marker; §6.1's canon).
+// TestAliasKeepsEquals: `type Alias = Handle` keeps its "=", the mark that tells an alias from a definition.
 func TestAliasKeepsEquals(t *testing.T) {
 	t.Parallel()
 	got := surfaceOf(t, fixture)
