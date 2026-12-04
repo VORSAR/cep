@@ -10,14 +10,12 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-// ---- shards ----
-
 type shard struct {
 	id      int
 	mailbox chan message
 	rules   [][]*partition.Rule // [app][rule]
 	bodies  [][]partition.Body  // [app][rule]: for their plan.Counted
-	arrival [][]bool            // [app][rule]: an on-arrival rule (owner Q1 and D1 of S3.2b)
+	arrival [][]bool            // [app][rule]: an on-arrival rule
 	reads   [][][]int           // [app][stream]: the rules reading it
 	panics  [][]int64           // [app][rule]
 	outbox  []outItem
@@ -38,7 +36,7 @@ func (sh *shard) grow(app AppID) {
 	}
 }
 
-// install builds the shard's slot for app (design s3-3-1 §2.4: each shard builds its own state on mAdd); an error
+// install builds the shard's slot for app (each shard builds its own state on mAdd); an error
 // leaves the slot freed.
 func (sh *shard) install(app AppID, a *App) (err error) {
 	sh.grow(app)
@@ -57,8 +55,7 @@ func (sh *shard) install(app AppID, a *App) (err error) {
 		streams, name := a.Streams, rule.Name
 		emit := func(e event.Event) {
 			if e.StreamID < 0 || e.StreamID >= len(streams) || !streams[e.StreamID].Derived {
-				// a body's fault: partition recovers it and resets the key (owner F10); the router never sees it
-				// (break-it B1)
+				// a body's fault: partition recovers it and resets the key; the router never sees it
 				panic(fmt.Sprintf( //nolint:forbidigo,lll // PERMANENT reason="a body emitting on a stream that is not derived is a fault partition recovers, resetting the key (owner F10)" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 					"runtime: rule %q emitted on stream %d, which is not a derived stream of app %d", name, e.StreamID, app))
 			}
@@ -86,7 +83,7 @@ func (sh *shard) install(app AppID, a *App) (err error) {
 	return nil
 }
 
-// uninstall frees the slot; indexes never shift (design s3-3-1 §2.4).
+// uninstall frees the slot; indexes never shift.
 func (sh *shard) uninstall(app AppID) {
 	sh.grow(app)
 	ai := int(app)
@@ -94,7 +91,7 @@ func (sh *shard) uninstall(app AppID) {
 	sh.panics[ai], sh.burst[ai], sh.outHigh[ai] = nil, nil, nil
 }
 
-// newBody calls a rule's NewBody; its panic is Start's error, never its caller's panic.
+// newBody calls a rule's NewBody; its panic is the install's error (Add's, or NewSync's), never its caller's panic.
 func newBody(rule Rule, emit Emit) (b partition.Body, err error) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -104,7 +101,7 @@ func newBody(rule Rule, emit Emit) (b partition.Body, err error) {
 	return rule.NewBody(emit), nil
 }
 
-// run is a shard's loop: it waits only on its mailbox and, with a non-empty outbox, the handoff (design §3).
+// run is a shard's loop: it waits only on its mailbox and, with a non-empty outbox, the handoff.
 func (sh *shard) run(r *Runtime) {
 	defer r.wg.Done()
 	for {
@@ -115,7 +112,7 @@ func (sh *shard) run(r *Runtime) {
 		if len(sh.outbox) > 0 {
 			ho = r.handoff
 			if len(sh.mailbox) == cap(sh.mailbox) {
-				sh.parks++ // the moment exit 3 must reach: a full mailbox while the handoff is pending (review F16)
+				sh.parks++ // saturation: a full mailbox while the handoff is pending (Stats.SaturatedParks)
 			}
 		}
 		select {
@@ -129,9 +126,9 @@ func (sh *shard) run(r *Runtime) {
 	}
 }
 
-// applyMessage applies one message (design §4): apply, walk the on-arrival rules offered, offer, then walk every rule
-// of the app with the message's snapshot (design s3-2b-1 v2 §3). An on-arrival rule's clock takes only its stream's
-// admission watermark, and a drain's or the end's advances (owner D1 of S3.2b-1).
+// applyMessage applies one message: apply, walk the on-arrival rules offered, offer, then walk every rule
+// of the app with the message's snapshot. An on-arrival rule's clock takes only its stream's
+// admission watermark, and a drain's or the end's advances.
 func (sh *shard) applyMessage(m message) {
 	defer sh.foldBursts()
 	switch m.kind {
@@ -166,7 +163,7 @@ func (sh *shard) applyMessage(m message) {
 }
 
 // applyAdvances applies a message's advances to the rules reading each stream: an on-arrival rule only at a drain or
-// the end (owner D1 of S3.2b-1).
+// the end.
 func (sh *shard) applyAdvances(app AppID, adv []clock.WMAdvance, final bool) {
 	rules, arrival := sh.rules[app], sh.arrival[app]
 	for _, a := range adv {
@@ -195,7 +192,7 @@ func (sh *shard) applyAdmission(app AppID, stream int, adm int64) {
 func (sh *shard) offerAll(app AppID, offers []offer, ev event.Event, tables *table.Snapshot) {
 	arrival := sh.arrival[app]
 	for _, o := range offers {
-		if arrival[o.rule] { // a purge that fell due before this event comes first (design s3-2b-1 v2 §3)
+		if arrival[o.rule] { // a purge that fell due before this event comes first
 			sh.advance(app, o.rule, tables)
 		}
 	}
@@ -232,7 +229,7 @@ func (sh *shard) offer(app AppID, o offer, e event.Event) {
 }
 
 // advance walks one rule; a panic partition did not catch is the shard boundary's last resort: counted, and the walk
-// is resumed until it returns (each panic consumed one item; review F1), with a cap against a panic that consumes none.
+// is resumed until it returns (each panic consumed one item), with a cap against a panic that consumes none.
 func (sh *shard) advance(app AppID, ri int, tables *table.Snapshot) {
 	for range 1 << 16 {
 		if sh.tryAdvance(app, ri, tables) {

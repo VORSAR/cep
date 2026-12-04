@@ -12,16 +12,16 @@ type itemKind uint8
 
 const (
 	iEvent  itemKind = iota + 1
-	iReject          // a payload that failed its schema or the format's limits (owner Q1 of S3.2b-2)
+	iReject          // a payload that failed its schema or the format's limits
 	iTick
 	iWrite
 	iDrain
 	iStats
-	iAdd      // design s3-3-1 §2.3: register an app, inactive
+	iAdd      // register an app, inactive
 	iRemove   // unregister a drained or inactive app
-	iQuiet    // the ticks stop for the app (S3.1-1's D3)
+	iQuiet    // the ticks stop for the app
 	iBatchEnd // a source's batch-close signal
-	iActivate // design s3-3-1 §2.4 as fixed: the router decides the activation in intake order (review B1)
+	iActivate // the router decides the activation in intake order
 )
 
 type item struct {
@@ -46,8 +46,7 @@ type reply struct {
 	id      AppID // iAdd's
 	pending int64
 	markers []chan struct{}
-	// a drain's recording stop, or an ended recording's queued records, waited for only until the drain's deadline (owner,
-	// 2026-11-06)
+	// a drain's recording stop, or an ended recording's queued records, waited for only until the drain's deadline
 	recMarker chan struct{}
 	stats     Stats
 }
@@ -58,7 +57,7 @@ const (
 	mWalk msgKind = iota + 1 // advances, and an event's offers
 	mDrain
 	mStats
-	mAdd    // design s3-3-1 §2.3: build the app's slot on this shard; acked
+	mAdd    // build the app's slot on this shard; acked
 	mRemove // free it; acked
 )
 
@@ -70,7 +69,7 @@ type message struct {
 	ev        event.Event
 	offers    []offer
 	token     uint64
-	admStream int   // an event message: its stream, whose admission watermark is adm (owner D1 of S3.2b-1); -1: none
+	admStream int   // an event message: its stream, whose admission watermark is adm; -1: none
 	adm       int64 // what an on-arrival rule's clock takes, in place of the stream's advances
 	final     bool  // a drain or the end: on-arrival rules take the advances too, as nothing arrives after them
 	add       *App  // mAdd
@@ -78,7 +77,7 @@ type message struct {
 
 type offer struct {
 	rule int
-	key  partition.Key // Rest fresh per event, read-only (design s3-2b-2 §2.6)
+	key  partition.Key // Rest fresh per event, read-only
 }
 
 type outKind uint8

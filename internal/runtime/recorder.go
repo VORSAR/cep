@@ -19,10 +19,10 @@ const (
 	rTable
 	rStop
 	rMarker   // a drain's flush marker: closed when every record before it has been handed to the Recorder
-	rBatchEnd // a source's batch-close signal (design s3-3-1 §2.4)
+	rBatchEnd // a source's batch-close signal
 )
 
-// recItem is one record on an app's recording queue (design s3-2b-2 §7). Everything in it is immutable once put: the
+// recItem is one record on an app's recording queue. Everything in it is immutable once put: the
 // Event is a copy whose Values the router and the shards only read; payload and rows are the record's own.
 type recItem struct {
 	kind    recKind
@@ -38,17 +38,17 @@ type recItem struct {
 	batch   string // rBatchEnd
 }
 
-// recQ is one app's recording (owner D2 of S3.2b-2's design as annotated 2026-12-02; review F2; MUST 13): a bounded
+// recQ is one app's recording: a bounded
 // queue the router puts records on, waiting at a full queue at most recWait for the recorder goroutine to take one
 // (wait), drained in order by the app's recorder goroutine, the only caller of the Recorder. A full queue the recorder
 // does not empty within recWait, or the Recorder's first error or panic ends the recording for good: the app goes on.
 // After a full queue the goroutine still writes every record already queued, then flushes, so the file holds whole
-// lines (review C3), and a drain waits for that through settled, so Stats after a drain counts them.
+// lines, and a drain waits for that through settled, so Stats after a drain counts them.
 type recQ struct {
 	q        chan recItem
 	rec      Recorder
 	overflow chan int64    // the router's one signal that the queue filled: the records queued before it
-	stop     chan struct{} // closed by Remove's router step: write what is queued, flush, return (design s3-3-1 §2.4)
+	stop     chan struct{} // closed by Remove's router step: write what is queued, flush, return
 	returned chan struct{} // closed by the goroutine when it returns
 	// closed by the goroutine once an ended recording's output is final: the records queued before a full queue written
 	// and flushed, or the Recorder's failure
@@ -72,16 +72,16 @@ type recQ struct {
 	cutOff  bool // a drain's deadline cut the recording off while it still had writes to make (cut, once)
 }
 
-// recWait is the longest the router waits at a full recording queue for one record (owner, 2026-12-02: D2 of S3.2b-2's
-// design as annotated; design s1-1c-12-design-recorder-wait): it parks on the queue until the recorder goroutine takes
-// a record, which queues this one, or until recWait has passed, when the recording ends. A Recorder blocked on disk or
-// network costs one recWait, once: the recording has then ended and every later put returns at once. A Recorder that
-// keeps taking records, however slowly, is waited for record by record: the router then runs at its pace.
+// recWait is the longest the router waits at a full recording queue for one record: it parks on the queue until the
+// recorder goroutine takes a record, which queues this one, or until recWait has passed, when the recording ends. A
+// Recorder blocked on disk or network costs one recWait, once: the recording has then ended and every later put returns
+// at once. A Recorder that keeps taking records, however slowly, is waited for record by record: the router then runs
+// at its pace.
 const recWait = 100 * time.Millisecond
 
-// recTimer arms one wait's deadline at a full recording queue (owner, 2026-12-02; design
-// s1-1c-12-design-recorder-wait §3.2): expired receives once d has passed; release frees the timer early and reports
-// whether it stopped it. The runtime's is wallTimer; the package's tests set Runtime.recTimer to their own.
+// recTimer arms one wait's deadline at a full recording queue: expired receives once d has passed; release frees the
+// timer early and reports whether it stopped it. The runtime's is wallTimer; the package's tests set Runtime.recTimer
+// to their own.
 type recTimer func(d time.Duration) (expired <-chan time.Time, release func() bool)
 
 // wallTimer is the runtime's recTimer: a wall-clock timer. time.NewTimer, not time.After, which the package does not
@@ -99,7 +99,7 @@ func newRecQ(rec Recorder, capacity int, timer recTimer, halted <-chan struct{})
 // drainStop is the router's drain step: it queues the recording's stop and a marker closed once the stop is written,
 // and returns the marker for Drain to wait on. A recording that has ended (a full queue, the Recorder's failure) takes
 // neither; Drain then waits on settled, so a stopped recording's queued records are written and flushed before Drain
-// returns and Stats counts every one of them (owner D2 of S3.2b-2's design; review C3). Nil: no recording.
+// returns and Stats counts every one of them. Nil: no recording.
 func (q *recQ) drainStop() chan struct{} {
 	if q == nil {
 		return nil
@@ -139,7 +139,7 @@ func (q *recQ) put(it recItem) bool {
 	}
 }
 
-// wait is put's step at a full queue (owner, 2026-12-02; design s1-1c-12-design-recorder-wait): the router parks on
+// wait is put's step at a full queue: the router parks on
 // the send until the recorder goroutine takes a record — that receive moves this record into the freed slot and wakes
 // the router — or until recWait has passed, or until Close stops the runtime. While it waits the router is not
 // runnable, so a runnable recorder gets the processor whatever the scheduler picks. False: the record was not queued.
@@ -166,7 +166,7 @@ func (q *recQ) fail(msg string) {
 }
 
 // cut is a drain's deadline passing while the recording still has writes to make — a live one its stop, an ended one
-// the records queued before its end (owner, 2026-11-06, decision 1; 2026-11-11): the recording is marked incomplete,
+// the records queued before its end: the recording is marked incomplete,
 // once. An ended recording keeps its cause, the cut appended; Records stays what was written at the cut. fail is the
 // router's and the Recorder's, and keeps its first-wins meaning.
 func (q *recQ) cut() {
@@ -214,13 +214,13 @@ func (q *recQ) run(r *Runtime) {
 		case <-q.stop: // Remove: every record queued before it is in q (the router put them first): write, flush, return
 			q.drainQueue()
 			q.flush()
-			// The queue is released here, on the Remove path only (owner, 2026-11-25; PR 2's review PR2A-3, PR2Q-10):
+			// The queue is released here, on the Remove path only:
 			// the router's last write to it came before its close(stop), which came before this receive, and the
 			// tombstone keeps q for Stats, which reads the counters under mu and never the queue. Not on the Close
 			// path below: there the router may still be running.
 			q.q = nil
 			return
-		case <-q.overflow: // every record queued before the overflow is in q: write them, then flush (review C3)
+		case <-q.overflow: // every record queued before the overflow is in q: write them, then flush
 			q.drainQueue()
 			q.flush()
 			q.settle() // the output is final: nothing is put after a full queue; a drain waiting for it goes on
@@ -284,7 +284,7 @@ func (q *recQ) flush() {
 	}
 }
 
-// call hands one record to the Recorder; a panic is the recording's failure, never the process's (break-it B4), as a
+// call hands one record to the Recorder; a panic is the recording's failure, never the process's, as a
 // sink's is counted.
 func (q *recQ) call(it recItem) (err error) {
 	defer func() {

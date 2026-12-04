@@ -11,18 +11,16 @@ type sinkQ struct {
 	sink     Sink
 	errors   atomic.Int64
 	high     int           // the router's: the longest q has been after a send
-	returned chan struct{} // closed by the flusher when it returns (design s3-3-1 §2.4)
+	returned chan struct{} // closed by the flusher when it returns
 }
 
 type sinkItem struct {
 	ev     event.Event
 	marker chan struct{} // non-nil: a drain's flush marker, closed on reaching it
-	last   bool          // with marker: the flusher returns after closing it (Remove; design s3-3-1 §2.4)
+	last   bool          // with marker: the flusher returns after closing it (Remove)
 }
 
-// ---- sink flushers ----
-
-// run is a flusher's loop: it waits only on its queue and its own sink (design §3); a marker is a close.
+// run is a flusher's loop: it waits only on its queue and its own sink; a marker is a close.
 func (q *sinkQ) run(r *Runtime) {
 	defer r.wg.Done()
 	defer close(q.returned)
@@ -32,12 +30,12 @@ func (q *sinkQ) run(r *Runtime) {
 		}
 		select {
 		case it := <-q.q:
-			if r.stopping() { // stop won the race: drop the rest (design §6)
+			if r.stopping() { // stop won the race: drop the rest
 				return
 			}
 			if it.marker != nil {
 				close(it.marker)
-				if it.last { // Remove's last marker: nothing follows (design s3-3-1 §2.4; the queue is never closed)
+				if it.last { // Remove's last marker: nothing follows (the queue is never closed)
 					return
 				}
 				continue
@@ -49,7 +47,7 @@ func (q *sinkQ) run(r *Runtime) {
 	}
 }
 
-// call delivers one event; an error or a panic is counted (review F8).
+// call delivers one event; an error or a panic is counted.
 func (q *sinkQ) call(e event.Event) {
 	defer func() {
 		if recover() != nil {

@@ -2,8 +2,6 @@ package runtime
 
 import "github.com/vorsar/cep/internal/clock"
 
-// ---- the router ----
-
 type send struct {
 	shard int // -1: a sink send
 	msg   message
@@ -26,7 +24,7 @@ type statsWait struct {
 	reply chan reply
 }
 
-// installWait is a pending mAdd or mRemove (design s3-3-1 §2.3): acked by every shard, then completed in take.
+// installWait is a pending mAdd or mRemove: acked by every shard, then completed in take.
 type installWait struct {
 	app      *appState
 	acks     int
@@ -46,7 +44,7 @@ type router struct {
 	drains      map[uint64]*drainWait
 	installs    map[uint64]*installWait
 	stats       map[uint64]*statsWait
-	offers      [][]offer // per shard, reused: a message's offers are a view into it until delivered (review F4)
+	offers      [][]offer // per shard, reused: a message's offers are a view into it until delivered
 	// deliver hands one shard its message; the message's adv and offers are views valid only during the call. Live:
 	// send, which copies them; Sync: the shard's step, in place.
 	deliver func(shard int, m message)
@@ -134,15 +132,15 @@ func (rt *router) pop() {
 	}
 }
 
-// raiseStamp raises the monotone wall stamp shared by arrivals and ticks to at least t and returns it (review F6).
+// raiseStamp raises the monotone wall stamp shared by arrivals and ticks to at least t and returns it.
 func (rt *router) raiseStamp(t int64) int64 {
 	rt.stamp = max(rt.stamp, t)
 	return rt.stamp
 }
 
-// broadcast delivers one advance-only (or drain) message to every shard, with the app's snapshot (owner D5 of
-// S3.2a-1); m.final marks a drain or the end, whose advances on-arrival rules take too (owner D1 of S3.2b-1). It
-// carries no admission: broadcast sets m.admStream to -1 itself.
+// broadcast delivers one advance-only (or drain) message to every shard, with the app's snapshot; m.final marks a drain
+// or the end, whose advances on-arrival rules take too. It carries no admission: broadcast sets m.admStream to -1
+// itself.
 func (rt *router) broadcast(m message) {
 	m.admStream = -1
 	for sid := range rt.r.shards {
