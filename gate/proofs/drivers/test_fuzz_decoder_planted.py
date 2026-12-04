@@ -1,5 +1,4 @@
-"""The fuzz-decoder row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: every row
-without a planted proof gets one).
+"""The fuzz-decoder row's planted proof.
 
 A seed alone cannot fail a correct target, so the plant is a pair: a decoder that panics on one payload, and that
 payload committed as a seed of FuzzDecode under the package's testdata/fuzz/. `go test -fuzz` runs the seeds before

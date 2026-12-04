@@ -1,11 +1,9 @@
-"""The metric tripwire's and the two-OS determinism proof's planted failures (S3.2b's exits 6 and 7; design s3-2b-2
-§8, §9; ADR-0015 §3.11 and §4).
+"""The metric tripwire's and the two-OS determinism proof's planted failures (ADR-0015 §3.11 and §4).
 
 The world holds the gate, the engine with its tests, the corpus's example programs and gate/tripwire.json. Planted:
 an outbox ceiling of 0, so the corpus's first output is one over it (a single Advance emitting past the ceiling); a
 ceilings file with no entry for sink-depth (zero-config-is-failure); and, in the determinism test's own path, 64 keys
-written in map iteration order, which no golden can match (the reviewer measured 3,000 orders in 3,000 runs at 64
-keys; review F11).
+written in map iteration order, which no golden can match (3,000 runs at 64 keys gave 3,000 orders).
 """
 
 import json
@@ -25,7 +23,7 @@ class TripwireAndDeterminismPlanted(support.DriverTest):
         self.world.copy_gate()
         for rel in ("go.mod", "go.sum", "gate/tripwire.json", "docs/language/SPEC.md"):
             self.world.copy(rel)
-        # SPEC.md and the baselines let the row's other test, TestBaseline, pass beside the plant (S1.1c-2 W0, QA F2).
+        # SPEC.md and the baselines let the row's other test, TestBaseline, pass beside the plant.
         for prefix in ("internal", "docs/language/examples", "conformance/baseline"):
             for rel in self.world.tracked(prefix):
                 self.world.copy(rel)
@@ -48,7 +46,7 @@ class TripwireAndDeterminismPlanted(support.DriverTest):
         record = run.record("test", "tripwire")
         self.assertEqual(record["verdict"], "fail", run.stdout)
         self.assertIn("TestTripwire", record["reason"], record)
-        self.assertRed(run, "test", "tripwire", TRIPWIRE_RED)  # the exact reason (S1.1c-2 W0)
+        self.assertRed(run, "test", "tripwire", TRIPWIRE_RED)  # the exact reason
         self.assertIn("over its blocking ceiling 0", run.row_file("test", "tripwire", "test.json"))
 
     def test_a_metric_without_a_ceiling_is_red(self):
@@ -57,7 +55,7 @@ class TripwireAndDeterminismPlanted(support.DriverTest):
         run = self.run_row("test", "tripwire")
         record = run.record("test", "tripwire")
         self.assertEqual(record["verdict"], "fail", run.stdout)
-        self.assertRed(run, "test", "tripwire", TRIPWIRE_RED)  # the exact reason (S1.1c-2 W0)
+        self.assertRed(run, "test", "tripwire", TRIPWIRE_RED)  # the exact reason
         self.assertIn("no ceiling configured for sink-depth", run.row_file("test", "tripwire", "test.json"))
 
     def test_a_map_order_nondeterminism_is_red_against_the_golden(self):
@@ -67,7 +65,7 @@ class TripwireAndDeterminismPlanted(support.DriverTest):
         self.assertEqual(text.count(PLANT_SWITCH), 1, "the plant's anchor moved")
         self.world.write(CORPUS_TEST, text.replace(PLANT_SWITCH, PLANTED))
         run = self.run_row("determinism", "determinism")
-        # The exact reason: TestDeterminismGolden alone is red (S1.1c-2 W0, QA F2: a world without SPEC.md and the
+        # The exact reason: TestDeterminismGolden alone is red (a world without SPEC.md and the
         # conformance baseline made TestBaseline red as well, so a bare "fail" proved nothing about the plant).
         self.assertRed(run, "determinism", "determinism", f"exit 1: {PLAYBACK}: TestDeterminismGolden")
         self.assertIn(

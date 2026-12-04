@@ -1,4 +1,4 @@
-"""The doclinks row's proof (owner, 2026-11-06): a planted broken link and a planted broken anchor turn the row red.
+"""The doclinks row's proof: a planted broken link and a planted broken anchor turn the row red.
 
 The world holds a copy of every file the repository tracks, so the real docs' links resolve there as they do here.
 Its clean run covers every Markdown file the row's real scope lists; a link to a file that does not exist, planted in

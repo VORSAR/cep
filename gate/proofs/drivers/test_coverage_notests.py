@@ -1,4 +1,4 @@
-"""Coverage proof 2 of 2, inclusion (design note §8; plan check C28 (c); QA Q15, Q16).
+"""Coverage proof 2 of 2, inclusion.
 
 Planted: gate/proofs/internal/notests, code with no _test.go at all, beside the fully covered internal/control (so
 the unit row has a test to run and passes). go test reports the package as passed with no `run` event; only the

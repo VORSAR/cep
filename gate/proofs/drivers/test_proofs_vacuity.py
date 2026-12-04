@@ -1,5 +1,4 @@
-"""The proofs row's planted proofs (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: `proofs` gets a
-planted proof of its own).
+"""The proofs row's planted proofs.
 
 The world holds the gate, the real gate/proofs/row.py and a clean driver that passes. Planted, one per run: a driver
 that runs no test; a driver whose one test is skipped; a driver whose one test fails. Each run's proofs row fails

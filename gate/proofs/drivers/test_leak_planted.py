@@ -1,4 +1,4 @@
-"""Leak proof (ADR-0015 §4 "the leak step (goleak, owner-approved) catches a planted leak"; S3.2b's item 7, owner Q6).
+"""Leak proof (ADR-0015 §4 "the leak step (goleak, owner-approved) catches a planted leak").
 
 Planted: gate/proofs/internal/leaky, whose test starts a goroutine that never ends and passes, under a TestMain that
 runs goleak.VerifyTestMain, as internal/runtime's and internal/playback's do; beside internal/control. The unit row
@@ -21,4 +21,4 @@ class LeakPlanted(support.DriverTest):
         record = run.record("test", "unit")
         self.assertEqual(record["verdict"], "fail", run.stdout)
         self.assertIn(LEAKY, record["reason"], record)
-        self.assertRed(run, "test", "unit", f"exit 1: {LEAKY}: package failed")  # the exact reason (S1.1c-2 W0)
+        self.assertRed(run, "test", "unit", f"exit 1: {LEAKY}: package failed")  # the exact reason

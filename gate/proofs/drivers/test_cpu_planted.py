@@ -1,5 +1,4 @@
-"""The cpu row's planted proof (S1.1c-11, lane C; plan check counter-example 20: a test that fails only at one
-GOMAXPROCS value).
+"""The cpu row's planted proof: a test that fails only at one GOMAXPROCS value.
 
 Planted: internal/clock, a package whose test calls t.Fatal when runtime.GOMAXPROCS(0) is 1, beside the passing
 internal/control. Run through the real cpu row at the nightly tier, it fails naming -cpu 1 and that test, and no

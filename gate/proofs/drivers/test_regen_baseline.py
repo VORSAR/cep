@@ -1,18 +1,18 @@
-"""The regen tool's proofs (exit 6; design s3-3-2 §8.3; QA T50): a refused class writes nothing, an addition records.
+"""The regen tool's proofs: a refused class writes nothing, an addition records.
 
 The world holds the gate, the module (go.mod, go.sum and every main-module package `go list -deps -test` names for
 ./conformance and ./internal/playback), the corpus, SPEC.md, the semantics harness (Tier 1's second row) and the
 committed baselines, conformance/baseline/. The tool runs as a developer would run it, by path under the pinned
 python from the world's root, with the pinned go first on PATH.
 
-Where the plants go. A block's key is its content (§8.1; the owner's decision 4 of 2026-11-09 in
-docs/sprints/decisions.md: "a new example is recorded as an addition; a removed one is recorded only when its corpus
-file changed"). Any edit of a block's given or then list in the corpus is therefore a new key and a gone key in a
-changed file: additive-new-block and block-removed, both recorded, exit 0. So §8.3's three refused plants, written as
-corpus edits, could never be refused. A refused class needs the same key with other outputs: what an engine change
-under an unchanged corpus gives. Each refused plant below edits the stored baseline instead, the old side of the
-comparison, so the corpus (and so Tier 1, and every key) is untouched and the fresh run differs from it in exactly
-the named way. The addition is a corpus edit, as §8.3 has it.
+Where the plants go. A block's key is its content: a new example is recorded as an addition; a removed one is recorded
+only when its corpus file changed (regen.classify: a key gone from a file whose source_sha256 is unchanged is
+block-vanished, refused). Any edit of a block's given or then list in the corpus is therefore a new key and a gone key
+in a changed file: additive-new-block and block-removed, both recorded, exit 0. So the three refused plants, written as
+corpus edits, could never be refused. A refused class needs the same key with other outputs: what an engine change under
+an unchanged corpus gives. Each refused plant below edits the stored baseline instead, the old side of the comparison,
+so the corpus (and so Tier 1, and every key) is untouched and the fresh run differs from it in exactly the named way.
+The addition is a corpus edit.
 """
 
 import hashlib
@@ -22,7 +22,7 @@ import re
 
 from gate.proofs.drivers import support
 
-ROW = "baseline"  # the row its red cases land on: teeth.red_rows ties this proof to it (BK-S7)
+ROW = "baseline"  # the row this proof is tied to (teeth.red_rows)
 BASELINE = "conformance/baseline"
 EX09 = "docs/language/examples/09-params-and-quoting.cep"
 EX10 = "10-grouped-keys.cep"
@@ -69,7 +69,7 @@ def go_bin() -> str:
 
 
 def canonical(value: dict) -> str:
-    """§8.1's line form: keys sorted, no spaces. Equal to the stored text for 10's lines (ASCII strings only)."""
+    """The baseline line form: keys sorted, no spaces. Equal to the stored text for 10's lines (ASCII strings only)."""
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -250,7 +250,7 @@ class RegenBaseline(support.DriverTest):
         self.assertEqual((new["rule"], new["block"], len(new["outputs"])), ("StagingRisk", 1, 1))
         self.assertEqual(new["counts"], {"errored": 0, "key_errors": 0, "late": 0, "panics": 0})
         # The gate's own reader of the baseline accepts what was recorded: the baseline row (TestBaseline, with the
-        # world's blWantBlocks at 16) passes on the recorded tree (S1.1c-2 design §4.2: a pass on a row, not the
+        # world's blWantBlocks at 16) passes on the recorded tree (a pass on a row, not the
         # tool's word alone).
         self.world.commit()
         run = self.world.run(registry=self.world.registry(support.registry_row("baseline")))

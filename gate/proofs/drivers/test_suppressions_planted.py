@@ -1,20 +1,18 @@
-"""The suppressions row's planted proofs (S1.1c-2 lane A; design §2.3, §2.4, §2.8; QA's W0 "on integration").
+"""The suppressions row's planted proofs.
 
 The world holds the gate with its tests (tools/allowlists/ruff.json names test files: a world without them would be
 red for a stale target), tools/allowlists/, ruff.toml and every tracked Markdown file under docs/, which the refs
 resolve against. Each case plants one exemption in that otherwise green world and runs the real row from
 gate/registry.json: a bare `//nolint` and a `// nolint:` with a space (both honoured by golangci-lint, so red with
 the canonical form's text), a canonical `//nolint:gosec` with full metadata (red: gosec is not enabled in
-.golangci.toml, S1.1c-5), an allowlist entry whose ref names no heading, a TEMP entry 5 days past its expiry (green
+.golangci.toml), an allowlist entry whose ref names no heading, a TEMP entry 5 days past its expiry (green
 at T2, red at T4 and at the nightly), `# fmt: skip -- …` (a form ruff ignores) and an inline `# noqa` (ruff runs
---ignore-noqa). S1.1c-5 (design §4.2, §8 2.10) adds a revive directive, a `#nosec` and a `//line` directive (each
+--ignore-noqa). Also planted: a revive directive, a `#nosec` and a `//line` directive (each
 red: only //nolint waives) and the policy's accepted `//nolint:lll` (green).
 
-Nothing here is a calendar date, the marker or a count of existing exemptions (design DQ-S9, DQ-S10): the expiry is
+Nothing here is a calendar date, the marker or a count of existing exemptions: the expiry is
 computed from today in UTC, 5 days from the expiry boundary, and the marker, a known issue id and a resolving ref
-are read from the world's own copies. Until lane A lands every case is red on the G0 stub's
-`exit 1: suppressions: not built yet (lane A)`; until the coordinator adds `nightly` to the row's tiers, the nightly
-case is red too (the runner refuses a tier with no rows).
+are read from the world's own copies.
 """
 
 import json
@@ -35,10 +33,10 @@ CLOCK_FILE = "internal/planted/clock.go"
 CLOCK_TARGET = f"{CLOCK_FILE}: time"
 EXPIRED_DAYS = 5  # 5 days from the boundary (expiry == today), so a run across midnight UTC changes nothing
 NO_HEADING = "no-such-heading-planted"
-# design §2.8, exactly
-NOT_CANONICAL = "write //nolint:<linter> exactly (two slashes, no space, lower case, one list)"  # S1.1c-5 §4.2
-NOT_ENABLED = "//nolint:gosec: gosec is not enabled in .golangci.toml"  # S1.1c-5 design §4.2
-# S1.1c-5 design §4.2: only //nolint waives.
+# the row's texts, exactly
+NOT_CANONICAL = "write //nolint:<linter> exactly (two slashes, no space, lower case, one list)"
+NOT_ENABLED = "//nolint:gosec: gosec is not enabled in .golangci.toml"
+# Only //nolint waives.
 FOREIGN = "{linter} honours this form; the only waiver is //nolint:{linter} // PERMANENT|TEMP …"
 LINE_DIRECTIVE = "a //line directive moves findings between files; not allowed"
 RUFF_IGNORES = "ruff ignores this form; write # fmt: skip  # <reason>"
@@ -46,7 +44,7 @@ NOQA = "ruff runs --ignore-noqa: this comment waives nothing; remove it"
 
 
 def line(text: str) -> str:
-    """A failed line as the row prints it: the row's prefix, then design §2.8's text."""
+    """A failed line as the row prints it: the row's prefix, then the row's text."""
     return f"{ROW}: {text}"
 
 
@@ -56,7 +54,7 @@ class SuppressionsPlanted(support.DriverTest):
         self.world.copy_gate(tests=True)
         for rel in self.world.tracked("tools/allowlists"):
             self.world.copy(rel)
-        if os.path.exists(os.path.join(support.REPO, ".golangci.toml")):  # the enabled set (§4.2; lane A's file)
+        if os.path.exists(os.path.join(support.REPO, ".golangci.toml")):  # the enabled set
             self.world.copy(".golangci.toml")
         for rel in self.world.tracked("docs"):
             if rel.endswith(".md"):
@@ -131,7 +129,7 @@ class SuppressionsPlanted(support.DriverTest):
 
     def test_a_nolint_with_a_space_is_red_with_the_canonical_form(self):
         self.go(f"// nolint:errcheck // {self.metadata()}")
-        # design §10.8: the text carries the linters as written; only a bare //nolint keeps <linter> literal.
+        # The text carries the linters as written; only a bare //nolint keeps <linter> literal.
         spaced = NOT_CANONICAL.replace("<linter>", "errcheck")
         self.assertSuppressionsRed(self.run_row(), f"{GO}:{GO_LINE}: {spaced}", f"{GO}:{GO_LINE}: ")
 
@@ -174,7 +172,8 @@ class SuppressionsPlanted(support.DriverTest):
         self.world.write(PY, "import os  # noqa: F401\n")
         self.assertSuppressionsRed(self.run_row(), f"{PY}:{PY_LINE}: {NOQA}", f"{PY}:{PY_LINE}: ")
 
-    # S1.1c-5 design §4.2, §8 2.10: only //nolint waives (9 → 13).
+    # Only //nolint waives: a revive directive, a #nosec and a //line directive are red; an accepted //nolint:lll
+    # with its metadata is green.
 
     def test_a_revive_directive_is_red(self):
         self.go("//revive:disable-line:argument-limit")

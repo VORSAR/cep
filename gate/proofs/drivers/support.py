@@ -1,15 +1,16 @@
-"""What the proof drivers share (design note §8; QA DQ1, DQ24): a world of real copies, and the real runner at T2.
+"""What the proof drivers share: a world of real copies, and the real runner at the tier each driver names.
 
 Every driver:
 - works on real copies in its own temporary directory, never hard links, and never writes the shared tool cache:
   a temporary cache links to the real, read-only tool directories, and copies only what it must change;
-- runs the real runner, gate/run.py under the pinned python3.15 with -I -B -X utf8, at the tier each names (T2 for most;
-T4 for the notbuilt expiry's) (so it can
-  never recurse into `proofs`), with a new run directory;
-- asserts the red verdict, its exact reason, `GATE FAILED` and `exit: 1`, and, outside the parity drivers, a parity
-  PASS in the same run;
+- runs the real runner, gate/run.py under the pinned python3.15 with -I -B -X utf8, at the tier each names (T2 for
+  most), with a new run directory. A run given no registry is at T2 and reads the world's copied registry, whose T2
+  rows never include `proofs`; a T1, T4 or nightly run is given a world registry of the rows under test only, so a
+  nested `proofs` row runs the world's own planted drivers alone and nothing recurses;
+- asserts the red verdict, its exact reason, `GATE FAILED` and `exit: 1`, and, in most drivers, a parity PASS in the
+  same run;
 - inside a full-tree proofs row, hands each nested T2-T4 run the outer run's verified tree digests
-  (`--parity-handoff`; proof-world speed-up design §3.6), and checks every passing parity names that reuse. The parity
+  (`--parity-handoff`), and checks every passing parity names that reuse. The parity
   drivers never pass it: they hash for real.
 """
 
@@ -35,7 +36,7 @@ CEILING_S = 900  # one driver test, under the stress harness's CPU hogs
 RUN_CAP_S = 600  # one nested gate run
 GRACE_S = 5
 NESTED_GRACE_S = 2  # under the runner's 5 s grace, so the driver's own cleanups run after it
-RECOVER = "run make clean-tools tools"  # the fix every parity reason but "not installed" names (Lane B's strings)
+RECOVER = "run make clean-tools tools"  # the fix every parity reason but "not installed" names
 # The scheduler's full-tree tiers (gate/runner/scheduler.py), written out so the drivers never take from the code they
 # prove when a nested run reads a hand-off.
 FULL_TREE_TIERS = frozenset({"T2", "T3", "T4"})
@@ -45,7 +46,7 @@ HIDDEN = (
     "GIT_INDEX_FILE",
     "VORSAR_CEP_WORKERS",
     "VORSAR_CEP_TOOLS_CACHE",
-    "VORSAR_CEP_VULNDB",  # S1.1c-4 design §2.3: a world reads only the copy it plants
+    "VORSAR_CEP_VULNDB",  # a world reads only the vulndb copy it plants
 )
 GIT_IDENTITY = ("-c", "user.name=gate proofs", "-c", "user.email=proofs@gate.invalid", "-c", "commit.gpgsign=false")
 # git's own config, through its environment, for every git a world starts (the nested runner's too): a commit
@@ -105,7 +106,7 @@ PROOFS_ROW = registry_row("proofs")
 
 def handoff() -> str | None:
     """The outer run's parity hand-off, `<GATE_RUN_DIR>/parity/handoff.json`, when this driver runs inside a full-tree
-    gate row; None for a driver run on its own (design §3.6, QB-L2)."""
+    gate row; None for a driver run on its own."""
     run_dir = os.environ.get("GATE_RUN_DIR", "")
     if os.environ.get("GATE_TIER") in FULL_TREE_TIERS and run_dir:
         return os.path.join(run_dir, "parity", "handoff.json")
@@ -121,7 +122,7 @@ def _given(wanted: bool | str, tier: str) -> str | None:
 
 def handoff_run_id(path: str) -> str:
     """The run id of the parity hand-off at `path`, which must exist and list every tool of tools(); otherwise an
-    AssertionError naming the path and what is missing (design §3.6, CA-S7, QB-S2a)."""
+    AssertionError naming the path and what is missing."""
     try:
         with open(path, "rb") as f:
             doc = json.loads(f.read())
@@ -147,7 +148,7 @@ def run_process(argv: list[str], *, cwd: str, env: dict[str, str], out: str, err
     """Run to completion in its own group, output to files; then kill whatever of the group is left.
 
     Stopped while waiting (the shim's TERM, or Ctrl-C), it passes a TERM on first: a nested gate then stops its own
-    rows, each in a session of its own, which a KILL of its group would leave running (review BA1). It waits
+    rows, each in a session of its own, which a KILL of its group would leave running. It waits
     NESTED_GRACE_S for that, inside the runner's own grace, so this driver's cleanups still run before the KILL.
     Its waits that a stop must cut short are term.wait_for_exit's slices: one long wait slept through a TERM handled
     just before it began, until the nested gate ended. The grace waits stay one wait: the group has its TERM then.
@@ -192,8 +193,8 @@ class Run:
     handoff_run_id: str = ""
 
     def parity_reason(self) -> str:
-        """What this run's parity says on a pass: every tool covered, and, given a hand-off, every tree taken from it
-        (design §3.6)."""
+        """What this run's parity says on a pass: every tool covered, and, given a hand-off, every tree taken from
+        it."""
         n = len(tools())
         return f"covered {n}; {n} trees taken from run {self.handoff_run_id}" if self.handoff else f"covered {n}"
 
@@ -241,7 +242,7 @@ class Run:
 
 
 def _check_parity_reason(run: Run) -> None:
-    """Every passing parity record of a recorded run says what Run.parity_reason says (design §3.6, QB-S2b): with a
+    """Every passing parity record of a recorded run says what Run.parity_reason says: with a
     hand-off, every tree taken from it, so a reuse that vanished is red, not just slow."""
     if not os.path.exists(os.path.join(run.run_dir, "run.json")):
         return
@@ -298,13 +299,13 @@ class World:
             self.copy(rel)
         self.copy("tools.json")
         self.copy("ruff.toml")
-        self.copy(".golangci.toml")  # the smells row reads it at T0-T4 (S1.1c-5)
+        self.copy(".golangci.toml")  # the smells row reads it at T0-T4
 
     def copy_proofs_module(self, *packages: str) -> None:
         """gate/proofs's go.mod and the named planted packages, at this repository's root: the coverage rows then
-        run exactly as registered, and their real default scope (./internal/...) sees the plants (QA Q16)."""
+        run exactly as registered, and their real default scope (./internal/...) sees the plants."""
         self.copy("gate/proofs/go.mod", "go.mod")
-        if self.tracked("gate/proofs/go.sum"):  # goleak's sums, for the leak proof (S3.2b-2)
+        if self.tracked("gate/proofs/go.sum"):  # goleak's sums, for the leak proof
             self.copy("gate/proofs/go.sum", "go.sum")
         for package in packages:
             prefix = f"gate/proofs/internal/{package}/"
@@ -378,9 +379,9 @@ class World:
         tier: str = TIER,
         handoff: bool | str = True,
     ) -> Run:
-        """The real runner, at T2 unless a test of a T4 row says otherwise, in a new run directory.
+        """The real runner, at the tier the caller names (TIER by default), in a new run directory.
 
-        `handoff` (design §3.6): True gives a full-tree run the outer run's hand-off when this driver runs inside a
+        `handoff`: True gives a full-tree run the outer run's hand-off when this driver runs inside a
         full-tree gate row (`handoff()`); False gives none (the parity proofs hash for real); a path is passed as
         given, at any tier. A run given a hand-off must take every tree from it. Whenever parity passes, its reason is
         checked here against `Run.parity_reason`.
@@ -434,7 +435,7 @@ class DriverTest(unittest.TestCase):
         self.assertRow(run, job, row_id, False, reason)
 
     def assertRefusedAtLoad(self, run: Run, reason: str) -> None:
-        """The runner refused before any row ran (S1.1c-2 design §4.2): exit 2, `reason` as the first line of its
+        """The runner refused before any row ran: exit 2, `reason` as the first line of its
         output, `GATE FAILED` and `exit: 2` as its last two, and no record of any row."""
         lines = run.stdout.split("\n")[:-1]
         self.assertEqual((run.code, lines[-2:]), (2, ["GATE FAILED", "exit: 2"]), run.stdout)
@@ -443,7 +444,7 @@ class DriverTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(run.run_dir, "run.json")), f"a run was recorded:\n{run.stdout}")
 
     def assertHookRefused(self, result: tuple[int, str], reason: str) -> None:
-        """A git hook refused the commit or the push (S1.1c-2 design §4.2): git's exit 1, the hook's `GATE FAILED` and
+        """A git hook refused the commit or the push: git's exit 1, the hook's `GATE FAILED` and
         `exit: 1` as the output's last two lines, and `reason` either as one whole line (a hook's own refusal, before
         any row) or as the reason of exactly one FAIL row of the hook's gate run, with no other row failing."""
         code, out = result
@@ -457,7 +458,7 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(failed, [reason], out)
 
     def assertRegenRefused(self, result: tuple[int, str], reason: str) -> None:
-        """gate/baseline/regen.py refused (S1.1c-2 design §4.2): exit 1, `reason` as its last `refused: ` line, and no
+        """gate/baseline/regen.py refused: exit 1, `reason` as its last `refused: ` line, and no
         line saying it wrote anything (`recorded <n> block(s)`, `no change…`)."""
         code, out = result
         lines = out.split("\n")
@@ -472,7 +473,7 @@ class ParityDriver(DriverTest):
     """A parity proof: one planted defect, exactly one reason, and nothing but parity ever starts."""
 
     def assertParityStops(self, run: Run, reason: str, *, planted: str) -> None:
-        """Parity alone ran and failed with `reason`; the witness that it hashed for real (design §3.6, CA-B1, QB-B1):
+        """Parity alone ran and failed with `reason`; the witness that it hashed for real:
         every tool but the `planted` one has its tree child's output, whose digest line is that tool's pin."""
         self.assertFalse(run.handoff, "a parity proof hashes for real: it is never given a hand-off")
         self.assertIn(planted, [t.name for t in tools()])
@@ -499,9 +500,9 @@ class ParityDriver(DriverTest):
 
 def copy_hooks(world: World) -> list[str]:
     """The tracked .githooks/ launchers, gate/hooks/ (no tests) and the Makefile, byte for byte with their modes, so
-    the hook proofs run the real hooks (QA Q2). Also what the registry's T0 rows run: go.mod and tools/archcheck with
-    its rules (S1.1b added archcheck at T0; without them its row fails in the world), and tools/allowlists/, which
-    archcheck reads from S1.1c-2 on (design §3, DQ-S5). Gives the copied paths."""
+    the hook proofs run the real hooks. Also what the registry's T0 rows run: go.mod and tools/archcheck with its
+    rules (archcheck is a T0 row; without them its row fails in the world), and tools/allowlists/, which archcheck
+    reads. Gives the copied paths."""
     copied = []
     t0 = [
         *world.tracked("tools/archcheck"),
@@ -522,7 +523,7 @@ def copy_hooks(world: World) -> list[str]:
 
 def make_purity_targets(world: World) -> None:
     """An empty directory for each package tools/allowlists/purity.json names, so archcheck's stale-target check sees
-    the lists as live in a world that holds only some packages (S1.1c-2 lane C's open item 1; design §3). Stale reads
+    the lists as live in a world that holds only some packages. Stale reads
     the file system, so an empty directory is enough, and it adds no file to any row's scope."""
     with open(os.path.join(world.repo, "tools", "allowlists", "purity.json"), encoding="utf-8") as f:
         targets = [entry["target"] for entry in json.load(f)["entries"]]

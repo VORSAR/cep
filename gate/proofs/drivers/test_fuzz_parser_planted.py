@@ -1,5 +1,4 @@
-"""The fuzz-parser row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: every row
-without a planted proof gets one).
+"""The fuzz-parser row's planted proof.
 
 A seed alone cannot fail a correct target, so the plant is a pair: a parser that panics on one input, and that input
 committed as a seed of FuzzParse under the package's testdata/fuzz/. `go test -fuzz` runs the seeds before it

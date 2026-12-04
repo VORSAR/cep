@@ -1,13 +1,13 @@
-"""The conformance row's proofs (exit 2; design s3-3-2 §7, §5.4; QA T45, T46): a planted wrong expect is red, naming it.
+"""The conformance row's proofs: a planted wrong expect is red, naming it.
 
-The world holds the gate, the module (go.mod, go.sum and every package `go list -deps -test ./conformance` names in
-the main module, each with the files directly in its directory) and the corpus, docs/language/examples/. Its clean
-run passes; each plant is one anchored edit of example 09 or 07, its anchor found exactly once, and turns the row red
-with E-EXP-001 and §5.4's text for its case in the row's test.json. Values in a text are AppendValue's: a float 1.0
-is `1`, a string `"t1"`, a timestamp `"2026-01-01T10:00:00.000Z"`. A record's `{…}` is not pinned here, only the
+The world holds the gate, the module (go.mod, go.sum and every package `go list -deps -test ./conformance` names in the
+main module, each with the files directly in its directory) and the corpus, docs/language/examples/. Its clean run
+passes; each plant is one anchored edit of example 09 or 07, its anchor found exactly once, and turns the row red with
+E-EXP-001 and the expect mismatch text for its case in the row's test.json. Values in a text are AppendValue's: a float
+1.0 is `1`, a string `"t1"`, a timestamp `"2026-01-01T10:00:00.000Z"`. A record's `{…}` is not pinned here, only the
 text around it (the internal/playback tests own its form).
 
-Every case below is worked out by hand from §5.4's rules:
+Every case below is worked out by hand from the expect mismatch rules:
 - wrong value, 09 block 1: math:round(0.9) is 1.0; the then-record now says 2.0. n = m = 1, nothing matches, so not
   case 2; the alignment's first edit is then-record 1 with output 1 left (i < n), and `scaled` is the first
   attribute in written order that differs.
@@ -90,7 +90,7 @@ class ExpectPlanted(support.DriverTest):
         return [json.loads(line) for line in text.split("\n") if line.startswith("{")]
 
     def assertDiverged(self, run: support.Run, corpus_file: str, rule: str, block: int, start: str, end: str):
-        """The row red; only the planted file's sub-test failed; its E-EXP-001 line holds §5.4's text."""
+        """The row red; only the planted file's sub-test failed; its E-EXP-001 line holds the mismatch text."""
         self.assertParityPassed(run, "test")
         self.assertRed(run, "test", "conformance", RED)
         events = self.events(run)
@@ -105,7 +105,7 @@ class ExpectPlanted(support.DriverTest):
     def test_the_clean_corpus_passes(self):
         run = self.run_conformance()
         self.assertParityPassed(run, "test")
-        # covered counts packages, as the unit row does (gotest.py, S3.3-2's build; QA's first form read 1 + 12 tests)
+        # covered counts packages, as the unit row does (gotest.py), not as 1 + 12 tests
         self.assertRow(run, "test", "conformance", True, "covered 1")
 
     def test_wrong_value(self):

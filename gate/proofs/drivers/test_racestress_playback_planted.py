@@ -1,4 +1,4 @@
-"""The race-stress-playback row's planted proof (S1.1c-11).
+"""The race-stress-playback row's planted proof.
 
 Planted: the race row's own racy package (gate/proofs/internal/racy, two goroutines writing one counter
 unsynchronised; its test passes without the race detector), copied to internal/playback, the one package the row

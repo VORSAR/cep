@@ -1,9 +1,7 @@
-"""The docsync row's planted proof, part (a) (S1.1c-2 lane D; design §4.1): a Go package ARCHITECTURE §3 does not
-list is red, naming it.
+"""The docsync row's planted proof, part (a): a Go package ARCHITECTURE §3 does not list is red, naming it.
 
 The world holds the gate, the module's go.mod and go.sum, and docs/architecture/ARCHITECTURE.md. Planted: a new
-package internal/newpkg (red), and, as the control, a file in internal/event, a package §3 lists (green). Until lane D
-lands every case is red on the G0 stub's `exit 1: docsync: not built yet (lane D)`.
+package internal/newpkg (red), and, as the control, a file in internal/event, a package §3 lists (green).
 """
 
 from gate.proofs.drivers import support
@@ -13,7 +11,7 @@ JOB = "lint"
 ARCHITECTURE = "docs/architecture/ARCHITECTURE.md"
 NEWPKG = "internal/newpkg"
 LISTED = "internal/event"
-# design §4.1, exactly
+# the row's text, exactly
 NEWPKG_RED = f"docsync: {NEWPKG} is a Go package and ARCHITECTURE §3 does not list it"
 
 

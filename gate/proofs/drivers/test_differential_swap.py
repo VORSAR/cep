@@ -1,4 +1,4 @@
-"""The grammar differential's proof (S2.2a exit line 1): a precedence swap planted in the engine's grammar is red.
+"""The grammar differential's proof: a precedence swap planted in the engine's grammar is red.
 
 Planted: in a world holding the gate, the engine's parser packages, the shape tool and the corpus, the participle
 grammar's `+ -` and `* / %` levels are exchanged (internal/parser/grammar.go: SumRest and TermRest swap their
@@ -59,7 +59,7 @@ class DifferentialSwap(support.DriverTest):
         self.assertEqual(record["verdict"], "fail", run.stdout)
         stderr = run.row_file("test", "differential", "stderr")
         self.assertTrue(record["reason"].startswith("exit 1: docs/language/"), f"{record['reason']}\n{stderr}")
-        self.assertRed(run, "test", "differential", SWAP_RED)  # the exact reason (S1.1c-2 W0)
+        self.assertRed(run, "test", "differential", SWAP_RED)  # the exact reason
         self.assertEqual((record["covered"], record["expected"]), (74, 74), record)  # every file was judged
         failed = [line for line in run.row_stdout("test", "differential").split("\n") if line.startswith("failed: ")]
         self.assertIn(f"failed: {T09}: expression 1 differs: lark {LARK} / engine {SWAPPED}", failed)
@@ -67,7 +67,7 @@ class DifferentialSwap(support.DriverTest):
         self.assertEqual([line for line in failed if "/invalid/" in line], [], failed)
 
     def test_a_grouped_key_shaped_as_a_single_key_is_red(self):
-        # S3.2b-2 (review F8): the differential compares partition keys. Planted: the engine side shapes every group
+        # The differential compares partition keys. Planted: the engine side shapes every group
         # `(a, b) of S` as `(key S a b)`; the lark side still says `(group S a b)`, so every grouped key differs.
         self.engine_world()
         path = os.path.join(self.world.repo, SHAPE)
@@ -81,7 +81,7 @@ class DifferentialSwap(support.DriverTest):
         self.assertParityPassed(run, "test")
         record = run.record("test", "differential")
         self.assertEqual(record["verdict"], "fail", run.stdout)
-        self.assertRed(run, "test", "differential", GROUP_RED)  # the exact reason (S1.1c-2 W0)
+        self.assertRed(run, "test", "differential", GROUP_RED)  # the exact reason
         failed = [line for line in run.row_stdout("test", "differential").split("\n") if line.startswith("failed: ")]
         self.assertIn(
             f"failed: {EX10}: expression 1 differs: "

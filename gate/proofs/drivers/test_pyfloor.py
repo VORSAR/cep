@@ -1,4 +1,4 @@
-"""The pyfloor proof (design note §8; QA DQ7; re-check L3): code the 3.12 floor cannot run is red under 3.12.16.
+"""The pyfloor proof: code the 3.12 floor cannot run is red under 3.12.16.
 
 Planted, one run each, into the copied gate/toolchain/install.py: an `except ValueError, TypeError:` (3.14 syntax),
 and a call to `copy.replace` (a 3.13 API) on a path its tests run. The fixture registry holds only parity and

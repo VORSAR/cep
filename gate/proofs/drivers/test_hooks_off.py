@@ -1,15 +1,15 @@
-"""The hooks-off proof (exit line 10; design §12.7; plan check S4, N1, N2, N29).
+"""The hooks-off proof: the hooks row fails when the hooks are off.
 
 The real registry's `hooks` row, in a world holding real copies of the gate and the launchers: with the hooks off,
 or `core.hooksPath` pointing anywhere but this repository's .githooks, the row fails naming `make setup`. With the
-hooks on, by the relative path `make setup` writes or by the absolute path, it passes (QA Q11: no false red).
+hooks on, by the relative path `make setup` writes or by the absolute path, it passes: no false red.
 """
 
 import os
 
 from gate.proofs.drivers import support
 
-ROW = "hooks"  # the row its red cases land on: teeth.red_rows ties this proof to it (BK-S7)
+ROW = "hooks"  # the row its red cases land on: teeth.red_rows ties this proof to it
 OFF = "the hooks are off: run make setup"
 
 
@@ -36,8 +36,8 @@ class HooksOff(support.DriverTest):
         run = self.world.run(registry=self.registry)
         self.assertParityPassed(run, "lint")
         self.assertEqual(run.record("lint", "hooks")["verdict"], "pass", run.stdout)
-        # A pass on the row under test, its covered count from the world by the row's own pathspecs (S1.1c-2
-        # design §4.2: parity's pass alone never counts).
+        # A pass on the row under test, its covered count from the world by the row's own pathspecs
+        # (parity's pass alone never counts).
         hooks = support.registry_row("hooks")
         self.assertEqual(hooks["expected_scope"][0], "git")
         in_scope = [p for p in self.world.git("ls-files", "-z", "--", *hooks["expected_scope"][1:]).split("\0") if p]

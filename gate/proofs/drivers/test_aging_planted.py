@@ -1,5 +1,4 @@
-"""The aging row's planted proofs (S1.1c-3 plan check §2 S2, §6 [3] "Aging" driver (1)-(5); owner 2026-11-12,
-S1.1c-2's plan check, decisions 5 and 6 as annotated; S1.1c-3's plan check, decisions 8 and 9).
+"""The aging row's planted proofs.
 
 The world holds the gate (with gate/known-issues.json, gate/sprints.json and gate/current-sprint) and every tracked
 Markdown file under docs/, which the entries' decisions resolve against. Each case plants one entry in the world's
@@ -9,15 +8,13 @@ with no decision (red, rule 1: "closed rows since"); one whose decision resolves
 opened 35 days ago (red, rule 3: "correctness issue open"); and the real tree with no plant (green).
 
 The green case's covered count is the files the row's expected_scope selects in the world, not "the file plus its
-entries" (§2 S2): the runner passes a row only when covered equals that count (`gate/runner/verdict.py`, "covered N
+entries": the runner passes a row only when covered equals that count (`gate/runner/verdict.py`, "covered N
 ≠ expected M"; `step.py` takes `expected` from the scope's expansion), so file-plus-entries would be red whenever
-the list does not hold exactly three entries. Flagged to the design.
+the list does not hold exactly three entries.
 
 Nothing here is a calendar date, a count of existing entries or a hard-coded heading: the 35 days are counted back
 from today in UTC, 5 days from the 30-day boundary, so a run across midnight UTC changes nothing; the marker, a
-resolving decision and the entries are read from the world's own copies. Until lane E2 lands, every red case is red
-on the W0 stub's `exit 1: aging: not built yet (S1.1c-3 lane E2)`, which names no planted id, and the green case is
-red on the same line.
+resolving decision and the entries are read from the world's own copies.
 """
 
 import json
@@ -41,7 +38,7 @@ class AgingPlanted(support.DriverTest):
     def setUp(self) -> None:
         super().setUp()
         self.world.copy_gate()
-        self.world.copy("tools/allowlists/smells.json")  # the aging row's part-level check reads it (S1.1c-5 §3.5)
+        self.world.copy("tools/allowlists/smells.json")  # the aging row's part-level check reads it
         for rel in self.world.tracked("docs"):
             if rel.endswith(".md"):
                 self.world.copy(rel)
@@ -70,7 +67,7 @@ class AgingPlanted(support.DriverTest):
 
     def run_row(self) -> support.Run:
         self.world.commit()
-        # The world as a branch just cut from main: the part-level check reads its merge base (S1.1c-5 §3.5).
+        # The world as a branch just cut from main: the part-level check reads its merge base.
         self.world.git("update-ref", "refs/heads/main", "HEAD")
         return self.world.run(registry=self.world.registry(support.registry_row(ROW)), tier=TIER)
 

@@ -1,4 +1,4 @@
-"""The ruff proof of the sleep ban (design note §8; QA DQ6): an inline `noqa` waives nothing.
+"""The ruff proof of the sleep ban: an inline `noqa` waives nothing.
 
 Planted: a temporary tracked gate/plant_sleep.py holding `time.sleep(0)  # noqa: TID251`, in an otherwise clean copy
 of the gate. The row runs `ruff check --ignore-noqa`, so ruff.toml is the only waiver and the plant is red.

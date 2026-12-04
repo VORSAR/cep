@@ -1,4 +1,4 @@
-"""The API gate's planted defects (design s3-3-1 §6.5; QA's T34 and T35): an unlisted export turns apipartition
+"""The API gate's planted defects: an unlisted export turns apipartition
 red with the delta naming it; one parameter more on a clock function turns clockgolden red naming it twice (one
 entry removed, one added); a signature change without api/exports.golden changing turns apidiff red at T4; the same
 change with the golden regenerated passes, the report printed in the row's output.

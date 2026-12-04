@@ -1,14 +1,14 @@
-"""Parity proof 4 of 4, the executables' hashes (design note §8; QA DQ1, DQ24; design-QA counter-example 9).
+"""Parity proof 4 of 4, the executables' hashes.
 
 Planted: a tool cache whose go directory holds real copies (never hard links) of the ten executables tools.json
 hashes, with one byte flipped in pkg/tool/<os>_<arch>/compile; everything else links to the real tree. The copies of
 bin/go, bin/gofmt, asm and cgo, which parity hashes first, are byte-identical, so the one reason names compile.
 Afterwards the real cache re-hashes unchanged.
 
-Beside it, design-QA counter-example 8: a tools.json whose go entry hashes nothing would make this check verify
+Beside it: a tools.json whose go entry hashes nothing would make this check verify
 nothing, so the real runner refuses it at load, exit 2, and parity never runs, let alone passes.
 
-And the hand-off (proof-world speed-up design §4, test 20; QB-S3, CA-L6): a cache holding a real, writable copy of
+And the hand-off: a cache holding a real, writable copy of
 lark and links to the other five. Run A, given no hand-off, hashes all six and writes its own; run B, given A's, takes
 all six; then one .py file of the copy outside the lark package (never imported by the version probe, never
 content-hashed on its own) is rewritten with the same size and its mtime restored, and run C, given A's hand-off,
@@ -122,7 +122,7 @@ class ParityHash(support.ParityDriver):
         self.assertEqual((run.code, lines[-2:]), (2, ["GATE FAILED", "exit: 2"]), run.stdout)
         self.assertIn(f"(go) {platform}: field 'exec_sha256' is empty: parity would verify nothing", lines[0])
         self.assertFalse(os.path.exists(os.path.join(run.run_dir, "records")), "parity ran")
-        # The whole line, exactly: the world's tools.json, the go entry's index, the platform (S1.1c-2 W0).
+        # The whole line, exactly: the world's tools.json, the go entry's index, the platform.
         reason = f"{path}: tools[{index}] (go) {platform}: field 'exec_sha256' is empty: parity would verify nothing"
         self.assertRefusedAtLoad(run, reason)
 

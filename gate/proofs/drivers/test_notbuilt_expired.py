@@ -1,10 +1,9 @@
-"""The notbuilt row's proofs (S1.1c-1, plan check v2 section 6 "The expiry"; ADR-0005 section 4 as annotated): a
-corpus file listed for a sprint the marker has reached is red at T4 naming the file, its construct and the sprint;
-the marker at today's row passes; a missing marker, a marker naming no row, an entry naming no row and an entry
-naming a part are each a FAIL, never a pass.
+"""The notbuilt row's proofs (ADR-0005 section 4 as annotated): a corpus file listed for a sprint the marker has reached
+is red at T4 naming the file, its construct and the sprint; the marker at the current row passes; a missing marker, a
+marker naming no row, an entry naming no row and an entry naming a part are each a FAIL, never a pass.
 
 The world holds the gate (with gate/sprints.json and gate/current-sprint) and conformance/notbuilt.json: no engine,
-seconds (review QA (d)). The row runs at T4, the tier the registry gives it.
+seconds. The row runs at T4, the tier the registry gives it.
 """
 
 import json
@@ -12,7 +11,7 @@ import os
 
 from gate.proofs.drivers import support
 
-ROW = "notbuilt"  # the row its red cases land on: teeth.red_rows ties this proof to it (BK-S7)
+ROW = "notbuilt"  # the row its red cases land on: teeth.red_rows ties this proof to it
 MARKER = "gate/current-sprint"
 NOTBUILT = "conformance/notbuilt.json"
 SPRINTS = "gate/sprints.json"
@@ -57,7 +56,7 @@ class NotBuiltExpired(support.DriverTest):
 
     def assertExpired(self, run: support.Run, sprint: str, expired: dict[str, str]) -> None:
         """Red; one failed line per expired file naming it, its construct and the marker's sprint; no other file."""
-        self.assertGateFailed(run)  # directly, one helper level from the test (S1.1c-2 design §4.2)
+        self.assertGateFailed(run)  # directly, one helper level from the test
         record = self.assertFailReason(run)
         self.assertTrue(any(name in record["reason"] for name in expired), record)
         failed = self.failed_lines(run)
