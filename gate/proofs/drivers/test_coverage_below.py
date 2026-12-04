@@ -1,4 +1,4 @@
-"""Coverage proof 1 of 2, the floor (design note §8; plan check §7 lane C; QA Q16).
+"""Coverage proof 1 of 2, the floor.
 
 Planted: gate/proofs/internal/below, nine statements with a test covering eight, beside internal/control, which is
 fully covered. They sit at the root of this world's module, so unit and coverage-inclusion run exactly as registered

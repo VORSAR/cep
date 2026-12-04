@@ -1,5 +1,4 @@
-"""The race-stress row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10:
-`race-stress` gets a planted proof of its own).
+"""The race-stress row's planted proof.
 
 Planted: the race row's own racy package (gate/proofs/internal/racy, two goroutines writing one counter
 unsynchronised; its test passes without the race detector), copied to internal/runtime, the one package the row

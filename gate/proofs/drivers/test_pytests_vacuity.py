@@ -1,4 +1,4 @@
-"""The pytests proof (design note §8; plan check C10; QA DQ8, DQ17): five ways a test module could pass vacuously.
+"""The pytests proof: five ways a test module could pass vacuously.
 
 Five runs, one plant each: an import error; every test skipped; no tests; an untracked test_x.py; a tracked
 runner_test.py. Each run also holds a clean module, which passes in the same run, and a sixth run holds the clean

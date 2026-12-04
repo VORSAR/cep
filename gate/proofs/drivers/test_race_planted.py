@@ -1,5 +1,4 @@
-"""Race proof (owner, 2026-11-05: the race row pulled forward from S3.2b; ADR-0015 §3.4 "the race step catches a
-planted race").
+"""Race proof (ADR-0015 §3.4 "the race step catches a planted race").
 
 Planted: gate/proofs/internal/racy, two goroutines writing one counter unsynchronised, whose test passes without the
 race detector, beside internal/control. The unit row runs both green; the race row, with -race and cgo on for itself,

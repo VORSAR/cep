@@ -1,8 +1,7 @@
-"""The ci-fresh row's planted proofs (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: every row
-without a planted proof gets one).
+"""The ci-fresh row's planted proofs.
 
 The world holds the gate with its real registry and generator, and the real workflows, which the registry generates
-byte for byte (the weekly canary's among them since S1.1c-4). Planted: a hand edit to one line of
+byte for byte (the weekly canary's among them). Planted: a hand edit to one line of
 .github/workflows/gate.yml; and, in a second world, nightly.yml never tracked. The ci-fresh row fails naming the
 workflow and the fix.
 """

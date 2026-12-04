@@ -1,11 +1,9 @@
-"""The testhygiene row's planted proofs (S1.1c-2 lane C; design §3; testing.md rule 1).
+"""The testhygiene row's planted proofs (testing.md rule 1).
 
 The world holds the gate, the module's go.mod and go.sum, archcheck's sources with the import law it reads, and
 tools/allowlists/ (its testhygiene list). Planted: a `_test.go` under internal/runtime/ calling time.Sleep (red with
-design §3's text, naming the file and the line); the same call in bench/x_test.go, which the row's scope excludes and
-so never reads; and a test that waits only on a context.WithTimeout cap (green). Until lane C lands and the
-coordinator points the row at `go run ./tools/archcheck -tests {files}`, every case is red on the G0 stub's
-`exit 1: testhygiene: not built yet (lane C)`.
+the row's text, naming the file and the line); the same call in bench/x_test.go, which the row's scope excludes and
+so never reads; and a test that waits only on a context.WithTimeout cap (green).
 """
 
 from gate.proofs.drivers import support
@@ -28,7 +26,7 @@ CAP_SRC = (
     "\tdefer cancel()\n"
     "\tselect {\n\tcase <-ctx.Done():\n\t}\n}\n"
 )
-# design §3, exactly (archcheck prints it after `failed: `)
+# the row's text, exactly (archcheck prints it after `failed: `)
 SLEEP_RED = (
     f"{SLEEP_TEST}:{SLEEP_LINE}: testhygiene: time.Sleep in a test: wait for a state, cap it with a context, "
     "yield on every pass of a poll (testing.md rule 1)"

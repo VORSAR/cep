@@ -1,25 +1,21 @@
-"""The vulns row's planted proofs (S1.1c-4 design note v1.1 §2.4-§2.5, §5 W0b; plan check §6 "The scan"; owner
-2026-11-13, S1.1c-4's plan check, decisions 1 and 2): a known vulnerability in a module a package builds, the standard
+"""The vulns row's planted proofs: a known vulnerability in a module a package builds, the standard
 library or the toolchain is red by its id; one in a module the register marks never built is green and named; the
-copy's availability, age and integrity faults are red by name; the waivers silence exactly what §2.5 says.
+copy's availability, age and integrity faults are red by name; the waivers silence exactly what they name.
 
-The world is the real tree: every tracked file, copied, with two plants the row needs before the coordinator lands
-them on integration (§1's law table): the registry row of §2.5, run from a world registry, and
-tools/allowlists/vulns.json, empty, rule `vulns`. Each case builds its own copy of the database, a zip of synthetic
-entries (ids GO-2099-NNNN, which no real entry holds) with the index files §2.4 requires, and its own stamp.json, in
-a directory the world passes as VORSAR_CEP_VULNDB; nothing is fetched. The built modules and their versions are read
-from the world by the pinned go itself (`go list` over both platforms, the `tool` pattern in gate/proofs), an oracle
-independent of the row's loader, so no module list or version is hard-coded.
+The world is the real tree: every tracked file, copied, with tools/allowlists/vulns.json overwritten by an empty
+allowlist (rule `vulns`), so each case starts with no waiver; the row runs from a world registry holding the registered
+vulns row (PLANTED_ROW only if gate/registry.json has none). Each case builds its own copy of the database, a zip of
+synthetic entries (ids GO-2099-NNNN, which no real entry holds) with the index files the database layout requires, and
+its own stamp.json, in a directory the world passes as VORSAR_CEP_VULNDB; nothing is fetched. The built modules and
+their versions are read from the world by the pinned go itself (`go list` over both platforms, the `tool` pattern in
+gate/proofs), an oracle independent of the row's loader, so no module list or version is hard-coded.
 
 Dates: every date is counted from today in UTC. A green copy is fetched 2 days ago and its database modified 25 days
 ago, 5 days inside each limit (7 and 30), so a run across midnight UTC changes nothing. The red ages sit one day past
 each limit (8 and 31): time only moves forward, so a midnight crossing ages them further and they stay red. A
-waiver expires 20 days ahead (allowlists.AHEAD_MAX is 90). The row runs at T4, its first tier (§2.5).
+waiver expires 20 days ahead (allowlists.AHEAD_MAX is 90). The row runs at T4, its first tier.
 
-Until lane E1 lands, every red case is red on the W0 stub's `exit 1: vulns: not built yet (S1.1c-4 lane E1)`, which
-names no planted id, and every green case is red on the same line.
-
-Declared binaries (S1.1c-5 design note §6, §8 row 5.6; owner, 2026-11-14, during S1.1c-5's W1, decision 2): the
+Declared binaries: the
 world's tools.json declares no Go-built tool unless a case says so, since the real golangci-lint's own build lists
 x/tools, x/mod and others at versions the world does not choose, and a planted module entry would hit it too; the row
 counts tools.json once, whatever it declares, so every world is covered 7. A case that declares one sets
@@ -37,10 +33,11 @@ from datetime import UTC, datetime, timedelta
 
 from gate.proofs.drivers import support
 
-ROW = "vulns"  # the row its red cases land on (teeth.red_rows, BK-S7)
+ROW = "vulns"  # the row its red cases land on (teeth.red_rows)
 JOB = "lint"
 TIER = "T4"
-# Design §2.5's registry row, planted until the coordinator registers it; then the real row is read instead.
+# A fallback vulns registry row, used only when gate/registry.json has none; the registered row is read whenever
+# it exists.
 PLANTED_ROW = {
     "id": "vulns",
     "job": "lint",
@@ -64,7 +61,7 @@ PLANTED_ROW = {
     "exclusive": False,
     "command": ["python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/vulns.py"],
 }
-COVERED = 7  # the six files the row reads (§2.5) and tools.json once (owner, 2026-11-14, during S1.1c-5's W1, 2)
+COVERED = 7  # the six files the row reads and tools.json once
 TOOL = "golangci-lint"  # the real tools.json's one declared binary (test_manifest.py GoBuilt)
 WAIVERS = "tools/allowlists/vulns.json"
 REGISTER = "tools/deps-allowlist.json"
@@ -83,7 +80,7 @@ NOT_IN_TREE = "example.com/not-in-the-tree"  # a clean database's one entry affe
 X_EXP = "golang.org/x/exp"  # built through gate/proofs' apidiff tool line
 X_MOD = "golang.org/x/mod"
 X_TOOLS = "golang.org/x/tools"
-X_NET = "golang.org/x/net"  # in both build lists, compiled by no package (plan check §0.15)
+X_NET = "golang.org/x/net"  # in both build lists, compiled by no package
 
 
 def stamp_time(moment: datetime) -> str:
@@ -99,7 +96,7 @@ def next_patch(version: str) -> str:
 
 
 def osv(id: str, *affected: tuple[str, list[dict]], modified: str) -> dict:
-    """One OSV entry in the database's shape (§0.1): each affected block a module and its SEMVER events."""
+    """One OSV entry in the database's shape: each affected block a module and its SEMVER events."""
     return {
         "schema_version": "1.3.1",
         "id": id,
@@ -126,7 +123,7 @@ def fixed_at(fixed: str) -> list[dict]:
 
 
 def database(entries: list[dict], *, modified: str, extra: dict[str, bytes] | None = None) -> bytes:
-    """A zip in the database's layout (§2.4): index/db.json, index/modules.json and index/vulns.json agreeing with
+    """A zip in the database's layout: index/db.json, index/modules.json and index/vulns.json agreeing with
     the ID/<id>.json members, plus any `extra` member."""
     modules: dict[str, list[dict]] = {}
     for e in entries:
@@ -232,7 +229,7 @@ class VulnsPlanted(support.DriverTest):
         return [{"introduced": version.removeprefix("go")}, {"fixed": next_patch(version)}]
 
     def versions(self) -> dict[str, str]:
-        """path -> version over both build lists, the root's first (§2.1), the main modules aside."""
+        """path -> version over both build lists, the root's first, the main modules aside."""
         found: dict[str, str] = {}
         for mod in ("gate/proofs", "."):
             for line in self.go(
@@ -247,7 +244,7 @@ class VulnsPlanted(support.DriverTest):
         """Every module a package, a test or a tool line compiles on either platform, by the pinned go itself."""
         template = "{{if .Module}}{{if not .Module.Main}}{{.Module.Path}}{{end}}{{end}}"
         paths: set[str] = set()
-        # The packages and their tests; a tool line's packages without their tests (design §2.1: `-deps tool`) —
+        # The packages and their tests; a tool line's packages without their tests (`-deps tool`) —
         # x/tools' own tests import go-cmp, which nothing in the repository compiles.
         for goos, goarch in PLATFORMS:
             for mod, flags, patterns in (
@@ -306,7 +303,7 @@ class VulnsPlanted(support.DriverTest):
         self.world.write(WAIVERS, json.dumps(data, indent=2) + "\n")
 
     def mark_never_built(self, module: str) -> None:
-        """The register's `"built": false` on one entry (§2.6; decision 1)."""
+        """The register's `"built": false` on one entry."""
         path = os.path.join(self.world.repo, REGISTER)
         data = json.loads(support.read_text(path))
         found = [e for e in data["modules"] if e["module"] == module]
@@ -344,7 +341,7 @@ class VulnsPlanted(support.DriverTest):
         try:
             row = support.registry_row(ROW)
         except AssertionError:
-            row = PLANTED_ROW  # not yet registered (§1: the coordinator's W0 commit)
+            row = PLANTED_ROW  # gate/registry.json has no vulns row
         return self.world.run(registry=self.world.registry(row), tier=TIER)
 
     def failed_lines(self, run: support.Run) -> list[str]:
@@ -376,7 +373,7 @@ class VulnsPlanted(support.DriverTest):
         self.assertParityPassed(run, JOB)
 
     def assertScannedGreen(self, run: support.Run, *needles: str) -> None:
-        """Green at covered 7, the gate passed, and each needle in the row's own output (its reason, §2.5)."""
+        """Green at covered 7, the gate passed, and each needle in the row's own output (its reason)."""
         self.assertRow(run, JOB, "vulns", True, f"covered {COVERED}")
         self.assertParityPassed(run, JOB)
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
@@ -387,7 +384,7 @@ class VulnsPlanted(support.DriverTest):
     # ------------------------------------------------------------------------------------------- the findings
 
     def test_a_planted_entry_per_built_module_and_stdlib_and_toolchain_is_red_by_id(self):
-        # (1): each built module, stdlib and toolchain at the pinned go, each its own id, each red by name.
+        # Each built module, stdlib and toolchain at the pinned go, each its own id, each red by name.
         targets = {**self.built(), "stdlib": self.go_version, "toolchain": self.go_version}
         entries, expected = [], []
         for n, (module, version) in enumerate(sorted(targets.items()), start=1):
@@ -398,7 +395,7 @@ class VulnsPlanted(support.DriverTest):
         self.assertRedLines(self.run_row(), expected, exactly=True)
 
     def test_a_finding_in_a_module_marked_never_built_is_green_and_named(self):
-        # (1b), decision 1: x/net is in both build lists and compiled by nothing; the register marks it.
+        # x/net is in both build lists and compiled by nothing; the register marks it.
         version = self.versions()[X_NET]
         fixed = next_patch(version)
         entry = osv("GO-2099-0201", (X_NET, fixed_at(fixed)), modified=self.modified())
@@ -407,8 +404,8 @@ class VulnsPlanted(support.DriverTest):
         self.assertScannedGreen(self.run_row(), f"never built: GO-2099-0201 {X_NET} {version} fixed {fixed}")
 
     def test_a_built_module_missing_from_the_module_cache_is_red(self):
-        # (1c), review A-B1: x/exp (the apidiff tool's module) absent from the world's module cache; the loader names
-        # the package it could not load, never dropping the module from the compiled set.
+        # x/exp (the apidiff tool's module) absent from the world's module cache; the loader names the package it
+        # could not load, never dropping the module from the compiled set.
         version = self.versions()[X_EXP]
         self.world.env["GOMODCACHE"] = self.module_cache_without(X_EXP, version)
         self.plant_copy(self.clean_db())
@@ -422,7 +419,7 @@ class VulnsPlanted(support.DriverTest):
         self.assertRedLines(self.run_row(), [line])
 
     def test_x_exp_introduced_0_with_no_fix_is_red(self):
-        # (1f): every version of x/exp affected, no fix yet.
+        # Every version of x/exp affected, no fix yet.
         version = self.versions()[X_EXP]
         entry = osv("GO-2099-0301", (X_EXP, [{"introduced": "0"}]), modified=self.modified())
         self.plant_copy(database([entry], modified=self.modified()))
@@ -473,7 +470,7 @@ class VulnsPlanted(support.DriverTest):
         return at
 
     def test_a_failed_fetch_newer_than_the_stamp_with_no_zip_is_red_with_its_text(self):
-        # §2.5 (v2; reviews DA-S11, DQ-S11): "newer" is the times inside the files; with no usable zip it is red.
+        # "Newer" is the times inside the files; with no usable zip it is red.
         self.plant_copy(None)  # the stamp of an earlier fetch (2 days old), its zip gone
         at = self.plant_fetch_error(1)
         self.assertRedLines(
@@ -481,7 +478,7 @@ class VulnsPlanted(support.DriverTest):
         )
 
     def test_a_failed_refetch_with_a_usable_copy_is_green_and_named(self):
-        # §2.5 (v2; review DQ-S11): decision 2 makes the copy's age the red; a failed re-fetch beside a 2-day-old copy
+        # The copy's age is the red; a failed re-fetch beside a 2-day-old copy
         # is named in the reason.
         self.plant_copy(self.clean_db())
         at = self.plant_fetch_error(1)
@@ -497,12 +494,12 @@ class VulnsPlanted(support.DriverTest):
         self.assertNotIn("last fetch failed", run.row_stdout(JOB, ROW))
 
     def test_an_empty_zip_is_red_index_missing(self):
-        # Card line 1's empty copy (review DQ-S6).
+        # An empty copy.
         self.plant_copy(zip_of({}))
         self.assertRedLines(self.run_row(), ["vulns: index/db.json is missing or malformed"])
 
     def test_a_zip_holding_only_an_entry_is_red_index_missing(self):
-        # Card line 1's index-less copy (review DQ-S6).
+        # A copy without its index files.
         entry = osv("GO-2099-0601", (NOT_IN_TREE, fixed_at("1.0.1")), modified=self.modified())
         self.plant_copy(zip_of({"ID/GO-2099-0601.json": json.dumps(entry).encode()}))
         self.assertRedLines(self.run_row(), ["vulns: index/db.json is missing or malformed"])
@@ -528,7 +525,7 @@ class VulnsPlanted(support.DriverTest):
         self.assertRedLines(self.run_row(), [expected], exactly=True)
 
     def test_an_id_module_waiver_silences_that_pairs_findings_fault(self):
-        # §2.5 (review DA-S1): an unknown range event in one entry for one module is that pair's fault; the waiver
+        # An unknown range event in one entry for one module is that pair's fault; the waiver
         # silences it and is named; the same fault in another entry stays red.
         events = [{"introduced": "0"}, {"last_affected": "9.9.9"}]
         entries = [
@@ -552,7 +549,7 @@ class VulnsPlanted(support.DriverTest):
         self.assertRedLines(self.run_row(), ['vulns: GO-2099-0600: not "<id> <module>" or "vulndb"'], exactly=True)
 
     def test_an_expired_waiver_silences_nothing_and_is_not_stale(self):
-        # §2.5 (review DQ-S4c): the row treats an expired entry as absent; the suppressions row reds it.
+        # The row treats an expired entry as absent; the suppressions row reds it.
         version = self.versions()[X_MOD]
         entry = osv("GO-2099-0604", (X_MOD, fixed_at(next_patch(version))), modified=self.modified())
         self.plant_copy(database([entry], modified=self.modified()))
@@ -563,7 +560,7 @@ class VulnsPlanted(support.DriverTest):
         )
 
     def test_waivers_are_not_judged_stale_when_the_index_is_malformed(self):
-        # §2.5 (review DQ-S4a): staleness only on a completed scan.
+        # Staleness only on a completed scan.
         members = {
             "index/db.json": json.dumps({"modified": self.modified()}).encode(),
             "index/modules.json": json.dumps([{"path": NOT_IN_TREE, "vulns": []}]).encode(),
@@ -575,7 +572,7 @@ class VulnsPlanted(support.DriverTest):
         self.assertFalse([line for line in failed if "matches nothing" in line], failed)
 
     def test_a_directory_replacement_is_not_matched_and_is_named(self):
-        # §2.2 (review DA-S2): a replace to a local directory is not matched, and the reason names it. x/net, in both
+        # A replace to a local directory is not matched, and the reason names it. x/net, in both
         # build lists and compiled by nothing, is replaced in the root by a go.mod-only directory; an entry naming its
         # build-list version would be red without the replace.
         version = self.versions()[X_NET]
@@ -592,7 +589,7 @@ class VulnsPlanted(support.DriverTest):
         self.assertRedLines(self.run_row(), [f"vulns: GO-2099-0402 {X_MOD} matches nothing: remove it"], exactly=True)
 
     def test_a_permanent_waiver_is_red_and_silences_nothing(self):
-        # Review A-L3: a vulnerability exemption is TEMP; a refused entry silences nothing, so its finding stays red.
+        # A vulnerability exemption is TEMP; a refused entry silences nothing, so its finding stays red.
         version = self.versions()[X_MOD]
         entry = osv("GO-2099-0403", (X_MOD, fixed_at(next_patch(version))), modified=self.modified())
         self.plant_copy(database([entry], modified=self.modified()))
@@ -606,7 +603,7 @@ class VulnsPlanted(support.DriverTest):
         )
 
     def test_the_vulndb_waiver_silences_an_old_copy_but_not_its_findings(self):
-        # Decision 2, review DA-B3: a readable copy is always scanned, whatever its age.
+        # A readable copy is always scanned, whatever its age.
         version = self.versions()[X_MOD]
         entry = osv("GO-2099-0404", (X_MOD, fixed_at(next_patch(version))), modified=self.modified(MODIFIED_DAYS))
         self.plant_copy(database([entry], modified=self.modified(MODIFIED_DAYS)), fetched_days=OLD_DAYS)
@@ -637,7 +634,7 @@ class VulnsPlanted(support.DriverTest):
     # --------------------------------------------------------------------------------------------- the real tree
 
     def test_the_real_tree_with_a_clean_database_is_green(self):
-        # (23): the real tree's modules, stdlib and toolchain, and its one declared binary against a clean database:
+        # The real tree's modules, stdlib and toolchain, and its one declared binary against a clean database:
         # green, covered 7 (the six files and tools.json).
         self.world.copy("tools.json")
         self.plant_copy(self.clean_db())
@@ -654,7 +651,7 @@ class VulnsPlanted(support.DriverTest):
     # ------------------------------------------------------------------------------------ the declared binaries
 
     def test_a_declared_binary_with_a_stdlib_advisory_is_red(self):
-        # S1.1c-5 §6, §8 5.6: stdlib at the binary's own go, not the engine's: red, the pair naming the tool.
+        # Stdlib at the binary's own go, not the engine's: red, the pair naming the tool.
         self.declare(TOOL)
         version = self.binary_go()
         entry = osv("GO-2099-0701", ("stdlib", self.binary_range(version)), modified=self.modified())

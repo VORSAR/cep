@@ -1,6 +1,5 @@
-"""The nets row's planted proof (S1.1c-11, lane A; design note N1.6 and D7, plan check counter-examples 4, 5, 11 and 12:
-an escaped net, a test red without its plant, a stale net beside a live one, a tolerance net that fails, the budget
-running out, a sibling subtest failing; and a green case, two nets caught).
+"""The nets row's planted proof: an escaped net, a test red without its plant, a stale net beside a live one, a
+tolerance net that fails, the budget running out, a sibling subtest failing; and a green case, two nets caught.
 
 Each world: the copied gate, the control proofs module's go.mod, a tiny package internal/clock with its test, and a
 gate/nets.json of one or two nets. The real nets row runs at the nightly tier, its --budget lowered in a copy of its

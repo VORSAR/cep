@@ -1,4 +1,4 @@
-"""Parity proof 2 of 4, not installed (design note §8; QA DQ1; design-QA counter-example 5).
+"""Parity proof 2 of 4, not installed.
 
 Planted: a tool cache holding python, python-floor, golangci-lint, ruff and lark (links to the real, read-only
 tool directories) and no go directory at all. The runner is started directly, so the failure is the runner's exit 1,

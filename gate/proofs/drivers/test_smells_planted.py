@@ -1,7 +1,7 @@
-"""The smells row's planted proofs (S1.1c-5 design note §2, §8 row 1.13 and "the 30 cases").
+"""The smells row's planted proofs.
 
 Each case is one world: the gate's real files, a go.mod with no requirement, the planted Go files, and a registry
-holding the `smells` row in §2.5's shape (ROW_DEF, read from gate/registry.json). The world's
+holding the `smells` row in the registry's shape (ROW_DEF, read from gate/registry.json). The world's
 tool cache links every pinned tool, so the row's lint cache (`<tool cache>/golangci-lint-cache`) is new per world.
 One real gate run per case at T2: the real pinned golangci-lint under linux and darwin. A red case names the plant
 past the bound by file and line (`smells: <file>:<line>:`) and does not name the one at the bound; a green part of a
@@ -154,8 +154,8 @@ class SmellsPlanted(support.DriverTest):
         self.assertSmellsRed(self.run_row(), [f"{LIB}/p.go:7:"], [f"{LIB}/p.go:{n}:" for n in (4, 5, 6)])
 
     def test_reflect_red_in_l2_green_in_l3_green_in_a_test(self):
-        # ADR-0015 §2 smells: forbidigo bans `reflect` in L0-L2, which the §2.1 config's path-except rule does; the
-        # design's §8 case name (red in L3, green in L2) is the other way round, reported to the coordinator.
+        # ADR-0015 §2 smells: forbidigo bans `reflect` in L0-L2, which the config's path-except rule does, so it is
+        # red in L2 and green in L3.
         use = lines('import "reflect"', "", "func F() {", "\t_ = reflect.TypeOf(0)", "}")
         self.go(f"{LIB}/p.go", HEAD + use)
         self.go("internal/event/e.go", "package event\n\n" + use)
@@ -217,7 +217,7 @@ class SmellsPlanted(support.DriverTest):
     def test_a_waiver_on_the_wrong_line_is_red_and_the_finding_stays(self):
         # The line just above: golangci-lint v2.15.0 widens the //nolint (column 8) to the next line's node that starts
         # at column 8, the "x" literal, so the panic is silenced and nolintlint is quiet; the row reads the nolint
-        # filter's record and names the panic (coordinator, during S1.1c-5's W1).
+        # filter's record and names the panic.
         waiver = '\t_ = 1 //nolint:forbidigo // PERMANENT reason="on the wrong line"'
         self.go(f"{LIB}/p.go", HEAD + lines("func F() {", waiver, '\tpanic("x")', "}"))
         silenced = f"{LIB}/p.go:5:2: forbidigo: silenced by the //nolint on line 4; a //nolint waives only its own line"

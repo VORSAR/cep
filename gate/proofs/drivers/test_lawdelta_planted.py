@@ -1,11 +1,11 @@
-"""The lawdelta row's proofs (S1.1c-1, plan check v2 section 6 "LAW Δ"; ADR-0015 section 1.3): the LAW Δ
-block is the summary's first line, a planted law edit appears with its semantic one-liner, an empty delta says
-`none`, a world with no `main` is a FAIL (never a silent pass, risk 1), an untracked listed path is a FAIL naming
-it, a HEAD that is `main` says so, and a registry without the row says `not run`.
+"""The lawdelta row's proofs (ADR-0015 section 1.3): the LAW Δ block is the summary's first line, a planted law edit
+appears with its semantic one-liner, an empty delta says `none`, a world with no `main` is a FAIL (never a silent pass,
+risk 1), an untracked listed path is a FAIL naming it, a HEAD that is `main` says so, and a registry without the row
+says `not run`.
 
 The world holds the gate and every tracked file under every path gate/law.json lists, so the row's liveness check
 reads the real manifest against a real tree. Branches are named explicitly: `main` before the first commit, the
-change on `change` after it, so the merge base is the copied tree (test_api_planted's shape; review QA-5).
+change on `change` after it, so the merge base is the copied tree (test_api_planted's shape).
 """
 
 import json
@@ -13,7 +13,7 @@ import os
 
 from gate.proofs.drivers import support
 
-ROW = "lawdelta"  # the row its red cases land on: teeth.red_rows ties this proof to it (BK-S7)
+ROW = "lawdelta"  # the row its red cases land on: teeth.red_rows ties this proof to it
 LAW = "gate/law.json"
 RULES = "tools/importcheck/rules.json"
 MARKER = "gate/current-sprint"
@@ -152,8 +152,8 @@ class LawDeltaPlanted(support.DriverTest):
         self.law_world()
         self.on_main()
         self.on_change()
-        # The marker as the sprint's G0 set it, read from the world's copy: a hard-coded "S1.1c-1" went red when
-        # S1.1c-2's G0 moved the marker (S1.1c-2 W0, QA F1).
+        # The marker as the sprint's G0 set it, read from the world's copy: a hard-coded sprint id would go red
+        # when the marker moves.
         old = support.read_text(os.path.join(self.world.repo, MARKER)).strip()
         new = "S4.2" if old == "S4.1" else "S4.1"
         self.plant(MARKER, f"{old}\n", f"{new}\n")
@@ -172,7 +172,7 @@ class LawDeltaPlanted(support.DriverTest):
         cells = run.summary("lint", "ruff")
         self.assertEqual(cells[2], "PASS", run.stdout)
         # The row that did run passed over every file of its scope, counted from the world by the row's own
-        # pathspecs, never a hard-coded count (S1.1c-2 W0; design §4.2: a pass on the row run).
+        # pathspecs, never a hard-coded count (a pass on the row run).
         ruff = support.registry_row("ruff")
         self.assertEqual(ruff["expected_scope"][0], "git")
         in_scope = [p for p in self.world.git("ls-files", "-z", "--", *ruff["expected_scope"][1:]).split("\0") if p]
@@ -180,7 +180,7 @@ class LawDeltaPlanted(support.DriverTest):
         self.assertRow(run, "lint", "ruff", True, f"covered {len(in_scope)}")
 
     def test_a_dirty_law_file_is_named_on_a_last_line_and_the_row_passes(self):
-        # owner, 2026-11-11 (design 2): at a local tier the block ends with the count of uncommitted law edits.
+        # At a local tier the block ends with the count of uncommitted law edits.
         self.law_world()
         self.on_main()
         self.on_change()
@@ -191,7 +191,7 @@ class LawDeltaPlanted(support.DriverTest):
         run = self.run_committed()
         self.assertRow(run, "lint", "lawdelta", True, "covered 1")
         block = self.assertBlockFirst(run)
-        # Relations, not counts (design DQ-S10): none, the always-printed exemption line (design §2.6) and any
+        # Relations, not counts: none, the always-printed exemption line and any
         # notice of an exemption near its expiry under it, then the edits last. The notices come and go with the
         # calendar: a fixed index for the edits line failed once an exemption came within its warning window.
         self.assertEqual(block[0], NONE, run.stdout)

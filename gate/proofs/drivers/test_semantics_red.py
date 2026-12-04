@@ -1,4 +1,4 @@
-"""The semantics row's proof (S3.1-1; owner 2026-11-04): a planted failing check turns the row red, naming it.
+"""The semantics row's proof: a planted failing check turns the row red, naming it.
 
 The world holds the gate and a real copy of the reference executor and its harness (docs/language/checks/). Its clean
 run covers the harness; a check planted to fail — inserted before the harness's runner — turns the row red, and the

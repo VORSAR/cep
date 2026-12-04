@@ -1,4 +1,4 @@
-"""Parity proof 3 of 4, the path check (design note §8; QA DQ1; design-QA counter-example 6).
+"""Parity proof 3 of 4, the path check.
 
 Planted: a tool cache whose go directory lacks bin/go, and a marker-writing `go` first on the caller's PATH. The
 runner puts the cache first on PATH, so the only go it can find is the one outside the cache: parity names it and

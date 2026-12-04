@@ -1,5 +1,4 @@
-"""The archcheck row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: every row
-without a planted proof gets one).
+"""The archcheck row's planted proof.
 
 Planted: internal/event, which tools/importcheck/rules.json lets import no module package, importing internal/model.
 The world holds the real tools/archcheck, its rules and the allowlists, the root go.mod, and a clean internal/model

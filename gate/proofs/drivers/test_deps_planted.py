@@ -1,7 +1,7 @@
-"""The deps row's proofs (S1.1c-1, plan check v2 section 6 "deps"; ADR-0009 section 1, ADR-0001 section 1): a
-module in the graph that the allowlist does not list, a listed module whose licence file is unknown, missing or
-disagrees with its `license` field, an allowlist entry in no graph, a third tracked go.mod, and (S1.1c-4) a wrong
-licence on the module of a second `tool` line that the apidiff tool never reaches are each red, named.
+"""The deps row's proofs (ADR-0009 section 1, ADR-0001 section 1): a module in the graph that the allowlist does not
+list, a listed module whose licence file is unknown, missing or disagrees with its `license` field, an allowlist entry
+in no graph, a third tracked go.mod, and a wrong licence on the module of a second `tool` line that the apidiff tool
+never reaches are each red, named.
 
 One world per case. The world holds the gate, copies of go.mod, go.sum, gate/proofs/go.mod and go.sum and of
 tools/deps-allowlist.json (edited per case), a package in each module, and a planted module `example.com/planted`
@@ -10,20 +10,20 @@ tracked go.mod) with `require example.com/planted v1.0.0`: a replace to a direct
 entry (proven by a scratch run under the pinned go, GOPROXY=off, GOFLAGS=-mod=readonly, before this driver).
 
 The world's go.mod copies lose the `tool golang.org/x/exp/cmd/apidiff` directive (whichever module holds it:
-go.mod today, gate/proofs/go.mod after decision 7 of 2026-11-11) and keep every require, so the world's module graph
-is the repository's own and the real allowlist copy fits it; the design's stripping of the tool's four requires too
-re-selects versions (x/text's go.mod pulls x/tools v0.51.0 with a graph of its own) that no copy of the allowlist
+go.mod or gate/proofs/go.mod) and keep every require, so the world's module graph
+is the repository's own and the real allowlist copy fits it; stripping the tool's four requires too would
+re-select versions (x/text's go.mod pulls x/tools v0.51.0 with a graph of its own) that no copy of the allowlist
 can list. No package of the world imports anything but the plant; the tool's four modules count as imported through
 `go list -deps` of the tool, as on the real tree, and read their licence files from the module cache. Each case
-asserts the row's `failed:` lines are exactly its one planted line (design note section 5.4). Each entry names its
-sprint and a ref into docs/sprints/decisions.md (S1.1c-2 design section 4.6a), so the world copies that document;
+asserts the row's `failed:` lines are exactly its one planted line. Each entry names its
+sprint and a ref into docs/sprints/decisions.md, so the world copies that document;
 the planted entries borrow the first real entry's sprint and ref.
 
-The tidy line (S1.1c-4 design §3.1, review DQ-S2) is red in every world: the world's root has no package importing
+The tidy line is red in every world: the world's root has no package importing
 participle, goleak or x/text, and its gate/proofs loses the tool line, so `go mod tidy` would drop requires in both.
 The cases above filter it out by its prefix; the tidy case plants an unused require at the top of go.mod, the first
 change in the diff's order, and asserts the root's tidy line names it. The T4 case edits go.sum after the world's
-commit and is red by the `go.sum` line (design §3.2; owner, 2026-11-13, the design's decision 3).
+commit and is red by the `go.sum` line.
 """
 
 import json
@@ -31,7 +31,7 @@ import os
 
 from gate.proofs.drivers import support
 
-ROW = "deps"  # the row its red cases land on: teeth.red_rows ties this proof to it (BK-S7)
+ROW = "deps"  # the row its red cases land on: teeth.red_rows ties this proof to it
 ALLOWLIST = "tools/deps-allowlist.json"
 DECISIONS = "docs/sprints/decisions.md"
 PLANTED = "example.com/planted"
@@ -60,7 +60,7 @@ ENTRY = {
     "license": "MIT",
     "approved": "2026-11-11",
     "why": "the deps proof's planted module",
-    "replace": "../planted",  # the replace is approved in the world (owner, 2026-11-11, the fix round)
+    "replace": "../planted",  # the replace is approved in the world
 }
 PLANTED_GO = (
     "// Package planted is the proof's planted dependency.\npackage planted\n\n"
@@ -68,9 +68,9 @@ PLANTED_GO = (
 )
 GONE = {**ENTRY, "module": "example.com/gone", "why": "the deps proof's stale entry"}
 TOOL = "golang.org/x/exp/cmd/apidiff"
-TIDY = "deps: go mod tidy "  # the tidy line's prefix (design §3.1)
+TIDY = "deps: go mod tidy "  # the tidy line's prefix
 TIDY_PROOFS = "deps: go mod tidy would change gate/proofs: "
-# S1.1c-4 design §2.1, §2.7 (plan check §6 "The register" (2)): a second `tool` line in gate/proofs/go.mod, its module
+# A second `tool` line in gate/proofs/go.mod, its module
 # a directory beside the repository that the apidiff tool never reaches; the licence fingerprint covers every module
 # the tool lines build, so its register entry's wrong licence field is red.
 SECOND_TOOL = "example.com/plantedtool"
@@ -164,8 +164,8 @@ class DepsPlanted(support.DriverTest):
 
     def test_a_second_tool_lines_module_has_its_licence_read(self):
         # The world's gate/proofs/go.mod gets the apidiff line back and a second tool line; the second tool's module
-        # holds a BSD-3-Clause LICENSE while its entry says MIT. Red on today's rows/deps.py, which reads one TOOL
-        # constant (the apidiff package), so the second tool's module stays graph-only and its licence unread.
+        # holds a BSD-3-Clause LICENSE while its entry says MIT. A row reading one TOOL constant (the apidiff
+        # package) would leave the second tool's module graph-only and its licence unread.
         self.deps_world(license_text=MIT, entries=[ENTRY, SECOND_TOOL_ENTRY])
         w = self.world
         tool_dir = os.path.join(w.root, "plantedtool")

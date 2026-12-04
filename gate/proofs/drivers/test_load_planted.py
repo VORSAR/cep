@@ -1,9 +1,8 @@
-"""The load row's planted proof (S1.1c-11, lane L; plan check counter-examples 21 and 22: a test failing once in N
-runs, and a listed name that selects nothing).
+"""The load row's planted proof: a test failing once in N runs, and a listed name that selects nothing.
 
-Planted: internal/clock, whose tests count their own runs in a package-level counter, so -count=5 inside one test
-binary fails or panics at a fixed run without a random draw. Each case lists its tests in gate/timing.json and runs
-the real load row at the nightly tier, with --hogs 0 (design note N5 item 3: no CPU hogs in proofs).
+Planted: internal/clock, whose tests count their own runs in a package-level counter, so -count=5 inside one test binary
+fails or panics at a fixed run without a random draw. Each case lists its tests in gate/timing.json and runs the real
+load row at the nightly tier, with --hogs 0: no CPU hogs in proofs.
 """
 
 import json

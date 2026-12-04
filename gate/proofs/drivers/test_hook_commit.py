@@ -1,4 +1,4 @@
-"""The hook proof (exit line 5; design §12.1, §12.4; plan check §7, QA Q2, N8, N9, N27, N35).
+"""The hook proof: the pre-commit hook refuses an unformatted Go file.
 
 The world holds real, byte-for-byte copies of the gate, the .githooks/ launchers, gate/hooks/ and the Makefile, and
 turns the hooks on through its real `make setup`. Every commit is a real `git commit` in an isolated git: no
@@ -13,14 +13,14 @@ import stat
 
 from gate.proofs.drivers import support
 
-ROW = "gofmt"  # the row its red cases land on: teeth.red_rows ties this proof to it (BK-S7)
-# Planted in a package the import law lists, so archcheck (a T0 row since S1.1b) passes them and only gofmt judges.
+ROW = "gofmt"  # the row its red cases land on: teeth.red_rows ties this proof to it
+# Planted in a package the import law lists, so archcheck (a T0 row) passes them and only gofmt judges.
 BAD = "internal/event/bad.go"
 GOOD = "internal/event/good.go"
 UNFORMATTED = "package event\nfunc  F( ) {\n}\n"
 FORMATTED = "package event\n\nfunc G() {}\n"
 GUARD = "has unstaged changes: stage them or stash them"
-# The gofmt row's reason and the guard's line, exactly (S1.1c-2 W0: a refusal is asserted by its reason).
+# The gofmt row's reason and the guard's line, exactly: a refusal is asserted by its reason.
 GOFMT_REASON = f"exit 1: {BAD} is not formatted: fix it with gofmt -w {BAD}"
 GUARD_LINE = f"{BAD} {GUARD}, so the check sees what you commit"
 
@@ -128,7 +128,7 @@ class HookCommit(support.DriverTest):
         self.assertTrue(cells[4].startswith("skip: nothing staged in scope ("), out)
         self.assertIn("GATE PASSED", out)
         # The skip is the scope's, not a dead row: the same hooks still refuse an unformatted file staged next
-        # (S1.1c-2 design §4.2: a skip alone proves no row works).
+        # (a skip alone proves no row works).
         self.world.track(BAD, UNFORMATTED)
         self.assertRefusedUnformatted()
 
@@ -145,7 +145,7 @@ class HookCommit(support.DriverTest):
         self.assertEqual(self.snapshot(), before)
 
     def test_a_no_op_pre_commit_hook_fails_this_proof(self):
-        """N27: the refusal assertion is a real witness: with the launcher replaced by `exit 0` it must go red."""
+        """The refusal assertion is a real witness: with the launcher replaced by `exit 0` it must go red."""
         launcher = os.path.join(self.world.repo, ".githooks", "pre-commit")
         with open(launcher, "rb") as f, open(os.path.join(support.REPO, ".githooks", "pre-commit"), "rb") as g:
             real = g.read()
@@ -158,7 +158,7 @@ class HookCommit(support.DriverTest):
             self.assertRefusedUnformatted()
         self.assertEqual(self.world.git("ls-tree", "--name-only", "HEAD", "--", BAD).strip(), BAD)
         # The witness both ways: with the real launcher back, the next unformatted change is refused again. This is
-        # the case's red verdict; the one under assertRaises above never counts (S1.1c-2's fix round, BK-B3).
+        # the case's red verdict; the one under assertRaises above never counts.
         with open(launcher, "wb") as f:
             f.write(real)
         self.world.track(BAD, UNFORMATTED + "\n// staged again\n")

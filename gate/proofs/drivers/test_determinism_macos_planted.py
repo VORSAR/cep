@@ -1,9 +1,8 @@
-"""The determinism-macos row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10:
-`determinism-macos` gets a planted proof of its own).
+"""The determinism-macos row's planted proof.
 
-The row runs the determinism row's command on the second OS (owner Q5), so it is planted as that row's proof plants
+The row runs the determinism row's command on the second OS (macOS), so it is planted as that row's proof plants
 it (test_tripwire_planted.py): in TestDeterminismGolden's own path, 64 keys written in map iteration order, which no
-golden can match (review F11). The world holds the gate, the engine with its tests, the corpus's example programs,
+golden can match. The world holds the gate, the engine with its tests, the corpus's example programs,
 the conformance baseline and SPEC.md, so the row's other test, TestBaseline, passes beside the plant. Run through the
 real determinism-macos row at T4, the row fails naming the golden test and only it.
 """

@@ -1,6 +1,5 @@
-"""The nets-anchors row's planted proof (S1.1c-11, lane A; design note N3, plan check counter-examples 13-17: an edit
-that stales a net, a renamed test or subtest, a plant neither a net nor retired, a retirement with no reason, a net
-deleted without a retirement).
+"""The nets-anchors row's planted proof: an edit that stales a net, a renamed test or subtest, a plant neither a net nor
+retired, a retirement with no reason, a net deleted without a retirement.
 
 Each world: the copied gate, a tiny Go package p, a plants batch docs/sprints/x-plants/A.json and a gate/nets.json of
 two nets made from it, then the one change the case plants. The real nets-anchors row runs at T2. The anchors are

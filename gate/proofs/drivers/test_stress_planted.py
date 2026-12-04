@@ -1,10 +1,9 @@
-"""The stress row's planted proof (S1.1c-11, lane L; plan check counter-examples 21 and 22: a Python test failing
-once in N runs, and a listed id that selects nothing).
+"""The stress row's planted proof: a Python test failing once in N runs, and a listed id that selects nothing.
 
-Planted: the package planted/, whose tests count their own runs in a file next to their module, so the once test
-fails at a fixed run without a random draw: every stress run is its own process, and the file stays in the world.
-Each case lists its ids in gate/timing.json and runs the real stress row at the nightly tier, with --no-hogs (design
-note N5 item 3: no CPU hogs in proofs).
+Planted: the package planted/, whose tests count their own runs in a file next to their module, so the once test fails
+at a fixed run without a random draw: every stress run is its own process, and the file stays in the world. Each case
+lists its ids in gate/timing.json and runs the real stress row at the nightly tier, with --no-hogs: no CPU hogs in
+proofs.
 """
 
 import json

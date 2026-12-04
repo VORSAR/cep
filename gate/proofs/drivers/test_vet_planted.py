@@ -1,7 +1,6 @@
-"""The vet row's planted proof (S1.1c-2 W0; owner, 2026-11-12, S1.1c-2's plan check, decision 10: every row without a
-planted proof gets one).
+"""The vet row's planted proof.
 
-Planted: a package whose fmt.Printf gives a %d verb a string argument. It compiles, so only vet sees it; go1.27.3's
+Planted: a package whose fmt.Printf gives a %d verb a string argument. It compiles, so only vet sees it; the pinned go's
 `go vet -json` exits 0 with the diagnostic in its output, and the vet row fails naming the file, line, column and
 vet's message. internal/control beside it vets clean, so the reason names the plant alone.
 """
