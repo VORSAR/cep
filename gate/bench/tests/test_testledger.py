@@ -1264,6 +1264,30 @@ class Pinned(unittest.TestCase):
         with open(v1, "rb") as f:
             rename_map.load_map(v1, f.read())  # schema 1: a live checked document still loads
 
+    def test_the_history_annotated_and_law_sets_match_as_git_pathspecs(self):
+        cases = {
+            "docs/sprints/s1-1c-13-design.md": (True, False, True),
+            "docs/sprints/s1-1c-13-tests.json": (True, False, False),
+            "docs/sprints/s1-1c-13-renames/TG-1.json": (True, False, False),
+            "docs/sprints/decisions.md": (True, False, True),
+            "docs/sprints/sprint-plan.md": (False, False, True),
+            "docs/reviews/s1-1c-13/qa.md": (True, False, True),
+            "docs/development/testing.md": (False, False, True),
+            "docs/architecture/adr/ADR-0015-build-enforcement-hostile-gate.md": (False, True, True),
+            "docs/architecture/ARCHITECTURE.md": (False, False, True),
+            "gate/registry.json": (False, False, True),
+            "gate/testtopics.json": (False, False, True),
+            "tools/importcheck/rules.json": (False, False, True),
+            "gate/nets.json": (False, False, False),
+            "internal/runtime/breakit_test.go": (False, False, False),
+        }
+        for path, (history, annotated, law) in cases.items():
+            with self.subTest(path=path):
+                self.assertEqual(testledger.in_history(path), history)
+                self.assertEqual(testledger.in_history(path), rename_map.in_history(path))
+                self.assertEqual(testledger.in_annotated(path), annotated)
+                self.assertEqual(testledger.is_law_path(path), law)
+
     def test_check_helpers_are_the_pinned_list(self):
         self.assertEqual(
             testledger.CHECK_HELPERS,

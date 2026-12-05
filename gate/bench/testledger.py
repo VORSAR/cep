@@ -26,7 +26,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
-from gate.bench import gorun, renamecheck
+from gate.bench import gorun, rename_map, renamecheck
 from gate.runner import suppressions
 
 GIT_TIMEOUT_S = 60.0
@@ -45,6 +45,19 @@ HISTORY = (
     "docs/sprints/history.md",
     "docs/sprints/decisions.md",
     ":(glob)docs/reviews/**",
+)
+# The annotated set: documents whose old names stay when a paragraph annotates them (`*(annotated YYYY-MM-DD:`).
+ANNOTATED = (":(glob)docs/architecture/adr/*.md", ":(glob)docs/architecture/review/*.md")
+# A law commit's paths: the law files the owner reviews, and any Markdown file.
+LAW_PATHS = (
+    "gate/registry.json",
+    "gate/law.json",
+    "gate/timing.json",
+    "gate/testtopics.json",
+    "tools/importcheck/rules.json",
+    "docs/architecture/ARCHITECTURE.md",
+    ":(glob)docs/architecture/adr/*.md",
+    ":(glob)**/*.md",
 )
 # Python check helpers: a call to one is an assertion unit, red when it raises its exception at the unit's line.
 # (resolved callee, exception class); a helper added here is a law-reviewed change.
@@ -149,6 +162,21 @@ def parse_proof_lines(text: str) -> ProofLines:
 
 def _split(joined: str | None) -> tuple[str, ...]:
     return () if joined is None else tuple(joined.split(","))
+
+
+def in_history(path: str) -> bool:
+    """Whether a repository path is in the history set, by git's pathspec rules."""
+    return rename_map.in_pathspecs(path, HISTORY)
+
+
+def in_annotated(path: str) -> bool:
+    """Whether a repository path is in the annotated set."""
+    return rename_map.in_pathspecs(path, ANNOTATED)
+
+
+def is_law_path(path: str) -> bool:
+    """Whether a path may be in a law commit."""
+    return rename_map.in_pathspecs(path, LAW_PATHS)
 
 
 def slice_bounds(k: int, n_slices: int, n: int) -> tuple[int, int]:
