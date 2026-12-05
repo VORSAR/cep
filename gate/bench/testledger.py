@@ -403,6 +403,178 @@ def _id_order(finding: str) -> tuple[str, int, str]:
     return (group, int(n), "") if n.isdigit() else (finding, -1, finding)
 
 
+_SLICE_KEYS = (
+    "base",
+    "commits",
+    "head",
+    "n",
+    "proof_bin_modified",
+    "proof_bin_revision",
+    "results",
+    "schema",
+    "tools_clean",
+    "tools_revision",
+)
+_RESULT_KEYS = ("findings", "index", "kind", "plants", "proofs", "sha")
+_RANGE = re.compile(r"(0|[1-9][0-9]*):(0|[1-9][0-9]*)")
+
+
+@dataclasses.dataclass(frozen=True)
+class SliceResult:
+    """One --prove run's result file: commits i … j-1 of the range, each result a commit's proofs and findings."""
+
+    path: str
+    base: str
+    head: str
+    i: int
+    j: int
+    n: int
+    proof_bin_revision: str
+    proof_bin_modified: bool
+    tools_revision: str
+    tools_clean: bool
+    results: tuple[Mapping[str, object], ...]
+
+
+def parse_slice(path: str, text: str) -> SliceResult:
+    """A slice result file; raises Unreadable("slice <path>: …")."""
+    try:
+        top = strict_json(text)
+        if not isinstance(top, dict) or sorted(top) != list(_SLICE_KEYS) or top["schema"] != 1:
+            raise Unreadable("the top level is not a slice result")
+        m = _RANGE.fullmatch(top["commits"]) if isinstance(top["commits"], str) else None
+        if m is None or int(m[1]) > int(m[2]):
+            raise Unreadable(f"commits is not <i>:<j>: {top['commits']!r}")
+        strings = ("base", "head", "proof_bin_revision", "tools_revision")
+        flags = ("proof_bin_modified", "tools_clean")
+        if not all(isinstance(top[k], str) for k in strings) or not all(isinstance(top[k], bool) for k in flags):
+            raise Unreadable("base, head and the revisions are strings, the two flags booleans")
+        if not _typed(top["n"], _INT) or not isinstance(top["results"], list):
+            raise Unreadable("n is an integer and results an array")
+        for r in top["results"]:
+            if not (
+                isinstance(r, dict)
+                and sorted(r) == list(_RESULT_KEYS)
+                and _typed(r["index"], _INT)
+                and isinstance(r["sha"], str)
+                and isinstance(r["kind"], str)
+                and isinstance(r["proofs"], list)
+                and isinstance(r["plants"], list)
+                and _typed(r["findings"], _STRS)
+            ):
+                raise Unreadable(f"a result is not {{{', '.join(_RESULT_KEYS)}}}")
+    except Unreadable as e:
+        raise Unreadable(f"slice {path}: {e}") from None
+    return SliceResult(
+        path,
+        top["base"],
+        top["head"],
+        int(m[1]),
+        int(m[2]),
+        top["n"],
+        top["proof_bin_revision"],
+        top["proof_bin_modified"],
+        top["tools_revision"],
+        top["tools_clean"],
+        tuple(top["results"]),
+    )
+
+
+def parse_rows(text: str) -> Mapping[str, str]:
+    """The dry run's --rows file: each key's expectation, "pass" or a finding expected on its commit; raises
+    Unreadable("rows: …")."""
+    top = strict_json(text)
+    if not isinstance(top, dict) or sorted(top) != ["rows", "schema"] or top["schema"] != 1:
+        raise Unreadable("rows: the top level is exactly schema 1 and rows")
+    rows = top["rows"]
+    if not isinstance(rows, dict) or not all(
+        isinstance(v, dict) and list(v) == ["expect"] and isinstance(v["expect"], str) and v["expect"]
+        for v in rows.values()
+    ):
+        raise Unreadable('rows: each row is {"expect": "pass" or a finding}')
+    return {key: rows[key]["expect"] for key in sorted(rows)}
+
+
+def pinned_build(sidecar_build: str | None, flag: str | None) -> str | None:
+    """The build every slice is held to: the sidecar's proof_build, or --proof-build's while that is null."""
+    if flag is None:
+        return sidecar_build
+    if sidecar_build is not None:
+        raise Unreadable(f"--proof-build is for a sidecar with no proof_build; the sidecar names {sidecar_build[:12]}")
+    return flag
+
+
+def collect_findings(
+    slices: Sequence[SliceResult],
+    base: str,
+    head: str,
+    shas: Sequence[str],
+    proof_build: str | None,
+    rows: Mapping[str, str] | None,
+    row_commits: Mapping[str, Sequence[int]],
+) -> list[str]:
+    """The collect, pure: the slices tile 0:n of one range at one base and head, all at the pinned build from a clean
+    tree; then the dry rows (each key's one commit judged by its expectation alone); then every other finding the
+    slices wrote, each line once."""
+    findings: list[str] = []
+    n = len(shas)
+    if proof_build is None:
+        findings.append("collect: the sidecar has no proof_build")
+    cover = [0] * n
+    by_index: dict[int, list[str]] = {}
+    for s in slices:
+        if s.base != base:
+            findings.append(f"collect: {s.path} is for base {s.base}, not {base}")
+        if s.head != head:
+            findings.append(f"collect: {s.path} is for head {s.head}, not {head}")
+        if s.n != n:
+            findings.append(f"collect: {s.path}: n {s.n}, not the range's {n}")
+        for r in s.results:
+            k, sha = int(r["index"]), str(r["sha"])
+            if 0 <= k < n and sha != shas[k]:
+                findings.append(f"collect: {s.path}: commit {k} is {sha[:12]}, not {shas[k][:12]}")
+            by_index.setdefault(k, []).extend(str(f) for f in r["findings"])
+        if proof_build is not None:
+            for rev in dict.fromkeys((s.proof_bin_revision, s.tools_revision)):
+                if rev != proof_build:
+                    findings.append(
+                        f"collect: {s.path} proved with {rev[:12]}, not the pinned build {proof_build[:12]}"
+                    )
+        if s.proof_bin_modified:
+            findings.append(f"collect: {s.path}: the proof build was modified")
+        if not s.tools_clean:
+            findings.append(f"collect: {s.path}: the proof tools' tree was not clean")
+        for k in range(s.i, min(s.j, n)):
+            cover[k] += 1
+    k = 0
+    while k < n:
+        if cover[k] == 0:
+            end = k
+            while end < n and cover[end] == 0:
+                end += 1
+            findings.append(f"collect: commits {k}:{end} are in no slice")
+            k = end
+            continue
+        if cover[k] > 1:
+            findings.append(f"collect: commit {k} is in two slices")
+        k += 1
+    judged: set[int] = set()
+    for key, expect in (rows or {}).items():
+        named = list(row_commits.get(key, ()))
+        if len(named) != 1:
+            findings.append(f"dry: {key}: names {len(named)} commits of {base}..{head}")
+            continue
+        judged.add(named[0])
+        got = by_index.get(named[0], [])
+        ok = not got if expect == "pass" else len(got) == 1 and expect in got[0]
+        if not ok:
+            findings.append(f'dry: {key}: expected "{expect}", got {json.dumps(got, ensure_ascii=False)}')
+    for k in sorted(by_index):
+        if k not in judged:
+            findings += by_index[k]
+    return list(dict.fromkeys(findings))
+
+
 def range_shas(repo: str, base: str, head: str) -> list[str]:
     """The commits of <base>..<head>, indexed 0 … n-1 in first-parent order, oldest first."""
     argv = ["git", "rev-list", "--reverse", "--first-parent", f"{base}..{head}"]

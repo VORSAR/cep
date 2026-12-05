@@ -340,6 +340,182 @@ class FindingIds(unittest.TestCase):
         self.assertEqual(self.findings(s), [])
 
 
+BASE, HEAD = "b" * 40, "c" * 40
+BUILD = "d" * 40
+SHAS = tuple(f"{k:040x}" for k in range(1, 7))  # a range of six commits
+
+
+def slice_of(i: int, j: int, **changes: object) -> dict:
+    """A slice result proving commits i … j-1 of SHAS at BUILD, each with no finding, as --prove writes it."""
+    results = [
+        {"index": k, "sha": SHAS[k], "kind": "docs", "proofs": [], "plants": [], "findings": []} for k in range(i, j)
+    ]
+    out = {
+        "schema": 1,
+        "base": BASE,
+        "head": HEAD,
+        "commits": f"{i}:{j}",
+        "n": len(SHAS),
+        "proof_bin_revision": BUILD,
+        "proof_bin_modified": False,
+        "tools_revision": BUILD,
+        "tools_clean": True,
+        "results": results,
+    }
+    out.update(changes)
+    return out
+
+
+class Collect(unittest.TestCase):
+    def findings(
+        self, *slices: dict, build: str | None = BUILD, rows: dict | None = None, row_commits: dict | None = None
+    ) -> list[str]:
+        parsed = [testledger.parse_slice(f"ledger-{k}.json", json.dumps(s)) for k, s in enumerate(slices, 1)]
+        dry = None if rows is None else testledger.parse_rows(json.dumps(rows))
+        return testledger.collect_findings(parsed, BASE, HEAD, SHAS, build, dry, row_commits or {})
+
+    def test_collect_of_a_complete_tiling_passes(self):
+        self.assertEqual(self.findings(slice_of(0, 3), slice_of(3, 6)), [])
+
+    def test_collect_with_a_gap_between_slices_is_named(self):
+        self.assertEqual(self.findings(slice_of(0, 2), slice_of(4, 6)), ["collect: commits 2:4 are in no slice"])
+
+    def test_collect_with_overlapping_slices_is_named(self):
+        self.assertEqual(self.findings(slice_of(0, 4), slice_of(3, 6)), ["collect: commit 3 is in two slices"])
+
+    def test_collect_for_another_head_is_named(self):
+        got = self.findings(slice_of(0, 3), slice_of(3, 6, head="e" * 40))
+        self.assertEqual(got, [f"collect: ledger-2.json is for head {'e' * 40}, not {HEAD}"])
+        got = self.findings(slice_of(0, 3, base="e" * 40), slice_of(3, 6))
+        self.assertEqual(got, [f"collect: ledger-1.json is for base {'e' * 40}, not {BASE}"])
+
+    def test_collect_with_another_count_or_commit_is_named(self):
+        self.assertEqual(
+            self.findings(slice_of(0, 3, n=7), slice_of(3, 6)), ["collect: ledger-1.json: n 7, not the range's 6"]
+        )
+        moved = slice_of(3, 6)
+        moved["results"][1]["sha"] = "f" * 40
+        self.assertEqual(
+            self.findings(slice_of(0, 3), moved),
+            [f"collect: ledger-2.json: commit 4 is {'f' * 12}, not {SHAS[4][:12]}"],
+        )
+
+    def test_collect_with_another_proof_build_is_named(self):
+        got = self.findings(slice_of(0, 3, proof_bin_revision="e" * 40), slice_of(3, 6, tools_revision="a" * 40))
+        self.assertEqual(
+            got,
+            [
+                f"collect: ledger-1.json proved with {'e' * 12}, not the pinned build {BUILD[:12]}",
+                f"collect: ledger-2.json proved with {'a' * 12}, not the pinned build {BUILD[:12]}",
+            ],
+        )
+
+    def test_collect_with_a_modified_build_is_named(self):
+        got = self.findings(slice_of(0, 3, proof_bin_modified=True), slice_of(3, 6, tools_clean=False))
+        self.assertEqual(
+            got,
+            [
+                "collect: ledger-1.json: the proof build was modified",
+                "collect: ledger-2.json: the proof tools' tree was not clean",
+            ],
+        )
+
+    def test_collect_before_the_proof_build_is_recorded_is_named(self):
+        self.assertEqual(
+            self.findings(slice_of(0, 3), slice_of(3, 6), build=None), ["collect: the sidecar has no proof_build"]
+        )
+
+    def test_collect_reports_a_range_finding_once(self):
+        one, two = slice_of(0, 3), slice_of(3, 6)
+        line = "gate/nets.json:12: TestA still selects go:internal/x.TestA after the re-anchor 0123456789ab"
+        one["results"][0]["findings"] = [line]
+        two["results"][2]["findings"] = [line, "commit 000000000006: another"]
+        self.assertEqual(self.findings(one, two), [line, "commit 000000000006: another"])
+
+    def test_unreadable_slice_is_refused(self):
+        for text, message in (
+            ("{", "not JSON"),
+            (json.dumps({**slice_of(0, 3), "extra": 1}), "the top level is not a slice result"),
+            (json.dumps(slice_of(0, 3, commits="3-0")), "commits is not <i>:<j>"),
+        ):
+            with self.subTest(message=message):
+                with self.assertRaises(Unreadable) as caught:
+                    testledger.parse_slice("ledger-1.json", text)
+                self.assertTrue(str(caught.exception).startswith(f"slice ledger-1.json: {message}"), caught.exception)
+
+    def test_collect_with_proof_build_while_the_sidecar_has_none_passes(self):
+        self.assertEqual(testledger.pinned_build(None, BUILD), BUILD)
+        self.assertEqual(self.findings(slice_of(0, 6), build=testledger.pinned_build(None, BUILD)), [])
+
+    def test_collect_with_proof_build_while_the_sidecar_has_one_is_refused(self):
+        with self.assertRaises(Unreadable) as caught:
+            testledger.pinned_build("e" * 40, BUILD)
+        self.assertEqual(
+            str(caught.exception),
+            f"--proof-build is for a sidecar with no proof_build; the sidecar names {'e' * 12}",
+        )
+
+
+class DryRows(unittest.TestCase):
+    NEGATIVE = "commit 000000000003: not a kind the ledger knows"
+
+    def judged(self, rows: dict, findings_at: dict, row_commits: dict) -> list[str]:
+        one, two = slice_of(0, 3), slice_of(3, 6)
+        for k, lines in findings_at.items():
+            (one if k < 3 else two)["results"][k % 3]["findings"] = lines
+        parsed = [testledger.parse_slice(f"ledger-{n}.json", json.dumps(s)) for n, s in enumerate((one, two), 1)]
+        return testledger.collect_findings(
+            parsed, BASE, HEAD, SHAS, BUILD, testledger.parse_rows(json.dumps({"schema": 1, "rows": rows})), row_commits
+        )
+
+    def test_dry_negative_row_with_its_expected_finding_passes(self):
+        rows = {"test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"}}
+        self.assertEqual(self.judged(rows, {2: [self.NEGATIVE]}, {"test:go:internal/x.TestA": [2]}), [])
+
+    def test_collect_with_rows_judges_negative_rows_from_slice_results(self):
+        rows = {
+            "test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"},
+            "commit:docs": {"expect": "pass"},
+        }
+        got = self.judged(rows, {2: [self.NEGATIVE]}, {"test:go:internal/x.TestA": [2], "commit:docs": [4]})
+        self.assertEqual(got, [])
+
+    def test_dry_negative_row_without_its_finding_is_named(self):
+        rows = {"test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"}}
+        got = self.judged(rows, {}, {"test:go:internal/x.TestA": [2]})
+        self.assertEqual(got, ['dry: test:go:internal/x.TestA: expected "not a kind the ledger knows", got []'])
+
+    def test_collect_with_rows_negative_finding_on_another_commit_is_named(self):
+        rows = {"test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"}}
+        got = self.judged(rows, {4: [self.NEGATIVE]}, {"test:go:internal/x.TestA": [2]})
+        self.assertEqual(
+            got,
+            ['dry: test:go:internal/x.TestA: expected "not a kind the ledger knows", got []', self.NEGATIVE],
+        )
+
+    def test_dry_negative_row_with_a_second_finding_on_its_commit_is_named(self):
+        rows = {"test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"}}
+        other = "commit 000000000003: adds 2 maps"
+        both = [self.NEGATIVE, other]
+        got = self.judged(rows, {2: both}, {"test:go:internal/x.TestA": [2]})
+        self.assertEqual(
+            got,
+            [f'dry: test:go:internal/x.TestA: expected "not a kind the ledger knows", got {json.dumps(both)}'],
+        )
+
+    def test_dry_pass_key_with_a_finding_is_named(self):
+        got = self.judged({"commit:docs": {"expect": "pass"}}, {4: ["commit 000000000005: x"]}, {"commit:docs": [4]})
+        self.assertEqual(got, ['dry: commit:docs: expected "pass", got ["commit 000000000005: x"]'])
+
+    def test_dry_key_naming_no_commit_is_named(self):
+        got = self.judged({"commit:nothing": {"expect": "pass"}}, {}, {"commit:nothing": []})
+        self.assertEqual(got, [f"dry: commit:nothing: names 0 commits of {BASE}..{HEAD}"])
+
+    def test_dry_key_naming_two_commits_is_named(self):
+        got = self.judged({"commit:docs": {"expect": "pass"}}, {}, {"commit:docs": [1, 4]})
+        self.assertEqual(got, [f"dry: commit:docs: names 2 commits of {BASE}..{HEAD}"])
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (
