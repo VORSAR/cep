@@ -102,6 +102,7 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	movedNodes := declNodes(bc, mp.pairs)
 	for _, p := range mp.pairs {
 		refused = append(refused, reachRefusals(bc, mp.kb, p, movedNodes)...)
+		refused = append(refused, embedRefusal(bc, p))
 		if !p.copied {
 			refused = append(refused, landingRefusal(bc, p))
 		} else {

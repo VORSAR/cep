@@ -84,3 +84,20 @@ func buildOf(c *typeCheckedSide, obj types.Object) string {
 	stem := strings.TrimSuffix(strings.TrimSuffix(path.Base(name), ".go"), "_test")
 	return strings.Join(append([]string{cmpOr(build, "none")}, platform(stem)...), " ")
 }
+
+// embedRefusal refuses a moved or copied declaration whose file holds a //go:embed directive: the embedded files
+// belong to the from directory, and a move cannot carry them.
+func embedRefusal(c *typeCheckedSide, p movedPair) string {
+	if p.before == nil {
+		return ""
+	}
+	name := c.fset.Position(p.before.Pos()).Filename
+	for _, group := range c.files[name].Comments {
+		for _, comment := range group.List {
+			if strings.HasPrefix(comment.Text, "//go:embed ") {
+				return fmt.Sprintf("%s %s embeds files; a move cannot carry them", p.at, name)
+			}
+		}
+	}
+	return ""
+}
