@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"maps"
 	"path"
@@ -48,12 +49,19 @@ type graphBuilder struct {
 	methods map[string][]string       // a type's node → its methods' nodes
 }
 
-// addDecl adds a node for each object a top-level declaration declares.
+// addDecl adds a node for each object a top-level declaration declares, with the objects its own part of the
+// declaration uses (declParts), so the names of one grouped var or const block do not share their uses.
 func (b *graphBuilder) addDecl(decl ast.Decl, info *types.Info) {
-	for _, obj := range declaredObjects(decl, info) {
+	for _, part := range declParts(decl) {
+		obj := info.Defs[part.name]
+		if obj == nil {
+			continue
+		}
 		key := b.k.key(obj)
 		b.g.edges[key] = map[string]bool{}
-		b.uses[key] = append(b.uses[key], usedObjects(decl, info)...)
+		for _, n := range part.nodes {
+			b.uses[key] = append(b.uses[key], usedObjects(n, info)...)
+		}
 		if recv := receiverTypeName(obj); recv != nil {
 			b.methods[b.k.key(recv)] = append(b.methods[b.k.key(recv)], key)
 		}
@@ -61,6 +69,71 @@ func (b *graphBuilder) addDecl(decl ast.Decl, info *types.Info) {
 			b.g.tests[key] = true
 		}
 	}
+}
+
+// declPart is one name a top-level declaration declares and the syntax that declares it: a function or method the
+// whole declaration, a type its spec, a var or const name its spec's type and the value it is given.
+type declPart struct {
+	name  *ast.Ident
+	nodes []ast.Node
+}
+
+// declParts are the parts of a top-level declaration, in source order; a blank name and an import declare none. A
+// var or const name takes the value of its own index when the spec has one value per name, else every value (a
+// call returning several); a const spec with no values takes the first preceding spec's type and values, as the Go
+// spec's implicit repetition does.
+func declParts(decl ast.Decl) []declPart {
+	switch d := decl.(type) {
+	case *ast.FuncDecl:
+		return []declPart{{name: d.Name, nodes: []ast.Node{d}}}
+	case *ast.GenDecl:
+		var parts []declPart
+		var repeated *ast.ValueSpec
+		for _, spec := range d.Specs {
+			switch s := spec.(type) {
+			case *ast.TypeSpec:
+				parts = append(parts, declPart{name: s.Name, nodes: []ast.Node{s}})
+			case *ast.ValueSpec:
+				source := s
+				if d.Tok == token.CONST && len(s.Values) == 0 && repeated != nil {
+					source = repeated
+				} else {
+					repeated = s
+				}
+				parts = append(parts, valueSpecParts(s.Names, source)...)
+			}
+		}
+		return parts
+	}
+	return nil
+}
+
+// valueSpecParts are the parts of the names of a var or const spec whose type and values are source's.
+func valueSpecParts(names []*ast.Ident, source *ast.ValueSpec) []declPart {
+	var parts []declPart
+	for i, n := range names {
+		if n.Name == "_" {
+			continue
+		}
+		var nodes []ast.Node
+		if source.Type != nil {
+			nodes = append(nodes, source.Type)
+		}
+		if len(source.Values) == len(names) {
+			nodes = append(nodes, source.Values[i])
+		} else {
+			for _, v := range source.Values {
+				nodes = append(nodes, v)
+			}
+		}
+		parts = append(parts, declPart{name: n, nodes: nodes})
+	}
+	return parts
+}
+
+// holds reports whether the part's syntax holds the node n.
+func (p declPart) holds(n ast.Node) bool {
+	return slices.ContainsFunc(p.nodes, func(m ast.Node) bool { return m.Pos() <= n.Pos() && n.End() <= m.End() })
 }
 
 // addEdges adds an edge from each node to every other node its declaration uses, and to every method of a type it
@@ -106,10 +179,10 @@ func declaredObjects(decl ast.Decl, info *types.Info) []types.Object {
 	return slices.DeleteFunc(objs, func(obj types.Object) bool { return obj == nil })
 }
 
-// usedObjects are the objects a declaration's identifiers use, in source order.
-func usedObjects(decl ast.Decl, info *types.Info) []types.Object {
+// usedObjects are the objects the identifiers of a piece of syntax use, in source order.
+func usedObjects(node ast.Node, info *types.Info) []types.Object {
 	var objs []types.Object
-	ast.Inspect(decl, func(n ast.Node) bool {
+	ast.Inspect(node, func(n ast.Node) bool {
 		if id, ok := n.(*ast.Ident); ok && info.Uses[id] != nil {
 			objs = append(objs, info.Uses[id])
 		}

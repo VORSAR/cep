@@ -44,7 +44,8 @@ func literalTestChecks(c *typeCheckedSide, before side, located []goLiteral) (pr
 }
 
 // literalRunners are the test ids that run the literal l, sorted: the test function whose body holds it, else every
-// test function of the reference graph that reaches the top-level declaration holding it.
+// test function of the reference graph that reaches a name whose own part of the top-level declaration holds it (one
+// spec's name of a grouped var block, not its neighbours).
 func literalRunners(c *typeCheckedSide, keyer *symbolicKeyer, g *referenceGraph, l goLiteral) []string {
 	info := c.typeInfoOfFile(l.edit.file)
 	i := slices.IndexFunc(c.files[l.edit.file].Decls, func(d ast.Decl) bool {
@@ -55,7 +56,11 @@ func literalRunners(c *typeCheckedSide, keyer *symbolicKeyer, g *referenceGraph,
 	}
 	decl := c.files[l.edit.file].Decls[i]
 	var ids []string
-	for _, obj := range declaredObjects(decl, info) {
+	for _, part := range declParts(decl) {
+		obj := info.Defs[part.name]
+		if obj == nil || !part.holds(l.lit) {
+			continue
+		}
 		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && isRunTestName(obj.Name()) {
 			return []string{testIDOfKey(keyer.key(obj))}
 		}

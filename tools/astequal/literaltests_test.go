@@ -96,6 +96,28 @@ func TestLiteralInAPackageTableNamesEveryTestThatRunsIt(t *testing.T) {
 	}
 }
 
+func TestLiteralInAGroupedVarBlockNamesTheTestsOfItsOwnSpec(t *testing.T) {
+	t.Parallel()
+	files := []string{"p/a_test.go", `package p
+
+import "testing"
+
+var (
+	casesA = []string{"old"}
+	casesB = []string{"x"}
+)
+
+func TestA(t *testing.T) { _ = casesA }
+
+func TestB(t *testing.T) { _ = casesB }
+`}
+	printed, refused := literalTestsOf(t, "p/a_test.go", []string{"go:example.com/m/p.TestA"}, files...)
+	want := []string{"subtest old -> new run by go:example.com/m/p.TestA"}
+	if len(refused) > 0 || !slices.Equal(printed, want) {
+		t.Fatalf("printed %q, refused %q; want printed %q and nothing refused", printed, refused, want)
+	}
+}
+
 func TestLiteralInAHelperReachedThroughAFakeMethodNamesItsTests(t *testing.T) {
 	t.Parallel()
 	files := []string{"p/a_test.go", `package p

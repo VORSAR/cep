@@ -87,3 +87,52 @@ func TestReachersAreTheTestFunctionsThatReachADeclaration(t *testing.T) {
 		}
 	}
 }
+
+func TestGroupedSpecNamesAreNodesWithTheirOwnUses(t *testing.T) {
+	t.Parallel()
+	fset := token.NewFileSet()
+	c, err := checkSide(module(t, fset, "p/p.go", "package p\n", "p/a_test.go", `package p
+
+import "testing"
+
+var label = "x"
+
+func pair() (int, int) { return 1, 2 }
+
+var (
+	tableA         = []string{label}
+	tableB, tableC = len(label), 1
+	tableD, tableE = pair()
+)
+
+const base = "b"
+
+const (
+	k1 = len(base) + iota
+	k2
+)
+
+func TestC(t *testing.T) { _ = tableC }
+
+func TestE(t *testing.T) { _ = tableE }
+
+func TestK2(t *testing.T) { _ = k2 }
+`), fset)
+	if err != nil {
+		t.Fatalf("checkSide: %v", err)
+	}
+	g := newReferenceGraph(c, map[string]bool{"p": true})
+	const p = "example.com/m/p."
+	for test, want := range map[string][]string{
+		"TestC":  {p + "TestC", p + "tableC"},
+		"TestE":  {p + "TestE", p + "pair", p + "tableE"},
+		"TestK2": {p + "TestK2", p + "base", p + "k2"},
+	} {
+		if got := slices.Sorted(maps.Keys(g.reached(p + test))); !slices.Equal(got, want) {
+			t.Errorf("reached(%s) = %q, want %q", test, got, want)
+		}
+	}
+	if got, want := g.reachers(p+"label"), []string(nil); !slices.Equal(got, want) {
+		t.Errorf("reachers(label) = %q, want none (only tableA and tableB use it)", got)
+	}
+}
