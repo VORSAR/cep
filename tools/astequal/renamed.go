@@ -354,7 +354,8 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 		refused = append(refused, nothingComparedRefusal)
 	}
 	literals, literalRefused := locateGoLiterals(bc, before, after, m)
-	refused = slices.Concat(refused, literalRefused, others.refused, reshaped.refused)
+	refused = slices.Concat(refused, literalRefused, others.refused, reshaped.refused,
+		minWantsPairRefusals(original.files[registryPath], original.files[lawFilePath], m.edits))
 	kept := renamedSides{before: bc, moved: before, renames: m, targets: targets, printed: reshaped.printed}
 	if len(refused) > 0 {
 		return verdict{refused: refused}, kept, nil
