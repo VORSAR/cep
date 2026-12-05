@@ -159,3 +159,39 @@ func TestV2RenamePrintsTheTestsThatRunItsLiterals(t *testing.T) {
 		t.Fatalf("schema 1: printed %q, refused %q, err %v; want none", o.printed, o.refused, err)
 	}
 }
+
+// literalsOnlyRepo commits a test file whose failure message is message, then the file with afterMessage and a
+// literals-only map listing entries, and runs the rename mode over the two commits.
+func literalsOnlyRepo(t *testing.T, afterMessage, entries string) (int, string) {
+	t.Helper()
+	file := func(message string) string {
+		return "package p_test\n\nimport \"testing\"\n\nfunc TestX(t *testing.T) {\n\tt.Fatal(\"" + message +
+			"\")\n}\n\nfunc TestY(t *testing.T) {\n\tt.Fatal(\"second G8-41 check\")\n}\n"
+	}
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", "p/x_test.go", file("check G8-41 failed")))
+	before := gitIn(t, dir, "rev-parse", "HEAD")
+	mapBody := `{"schema": 2, "commit": "test(p): failure messages without history ids", "literals": [` + entries +
+		"]}\n"
+	after := commitFiles(t, dir, src("p/x_test.go", file(afterMessage), kindMapPath, mapBody))
+	code, stdout, stderr := renamesIn(dir, kindMapPath, before, after)
+	return code, stdout + stderr
+}
+
+func TestLiteralsOnlyMapAllowsEachListedEdit(t *testing.T) {
+	t.Parallel()
+	code, out := literalsOnlyRepo(t, "check the drain failed",
+		`{"file": "p/x_test.go", "line": 6, "from": "G8-41", "to": "the drain"}`)
+	if code != 0 || !strings.Contains(out, "astequal: subtest check G8-41 failed -> check the drain failed run by "+
+		"go:example.com/m/p.TestX\n") {
+		t.Fatalf("exit %d, output %q; want 0 with the literal's line", code, out)
+	}
+}
+
+func TestLiteralsOnlyMapUnlistedEditDiffers(t *testing.T) {
+	t.Parallel()
+	code, out := literalsOnlyRepo(t, "check the drain failed now",
+		`{"file": "p/x_test.go", "line": 6, "from": "G8-41", "to": "the drain"}`)
+	if code != 1 || !strings.Contains(out, "func example.com/m/p_test.TestX differs") {
+		t.Fatalf("exit %d, output %q; want 1, TestX differs", code, out)
+	}
+}

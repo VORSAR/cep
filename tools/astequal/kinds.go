@@ -346,3 +346,7 @@ func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string
 	slices.Sort(refused)
 	return slices.Compact(refused)
 }
+
+// isLiteralsOnly reports a string-only commit's map: literals and no rename-group key, so each listed literal edit is
+// itself the change it allows.
+func (m *renameMap) isLiteralsOnly() bool { return len(m.literals) > 0 && !m.hasGroupKey() }

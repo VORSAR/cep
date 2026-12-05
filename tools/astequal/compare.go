@@ -246,7 +246,8 @@ func locateGoLiterals(bc *typeCheckedSide, before, after side, m *renameMap) ([]
 		offset, refusal := locateLiteral(i, edit, src)
 		if refusal == "" {
 			var l goLiteral
-			if l, refusal = (goLiteralSource{bc.fset, file, src}).locate(i, offset, edit, pairs); refusal == "" {
+			source := goLiteralSource{bc.fset, file, src, m.isLiteralsOnly()}
+			if l, refusal = source.locate(i, offset, edit, pairs); refusal == "" {
 				located = append(located, l)
 			}
 		}
@@ -280,11 +281,13 @@ func overlappingGoLiterals(located []goLiteral) []string {
 	return refused
 }
 
-// goLiteralSource is one type-checked Go file of the before side: its syntax tree, in fset, and its bytes.
+// goLiteralSource is one type-checked Go file of the before side: its syntax tree, in fset, and its bytes; editAllowed
+// is set for a literals-only map, whose listed edit is itself the change the token check allows.
 type goLiteralSource struct {
-	fset *token.FileSet
-	file *ast.File
-	src  []byte
+	fset        *token.FileSet
+	file        *ast.File
+	src         []byte
+	editAllowed bool
 }
 
 // locate checks literals entry i, found at offset of the file's bytes, and returns its string literal.
@@ -306,7 +309,7 @@ func (g goLiteralSource) locate(i, offset int, edit literalEdit, pairs map[strin
 	if err != nil || !isOneStringToken(edited) {
 		return goLiteral{}, fmt.Sprintf(`literals[%d]: "%s" does not keep one string literal`, i, edit.to)
 	}
-	if reason, ok := applyTokenRule(beforeValue, afterValue, pairs); !ok {
+	if reason, ok := applyTokenRule(beforeValue, afterValue, pairs); !ok && !g.editAllowed {
 		return goLiteral{}, fmt.Sprintf(`literals[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from,
 			edit.to, reason)
 	}
