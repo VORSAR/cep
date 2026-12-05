@@ -16,7 +16,7 @@ import keyword
 import re
 import typing
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 NETS_FILE = "gate/nets.json"
 REGISTRY_FILE = "gate/registry.json"
@@ -1188,6 +1188,12 @@ def _pathspec(spec: str) -> re.Pattern[str]:
 _HISTORY_PATTERNS = tuple(_pathspec(spec) for spec in HISTORY)
 
 
+def in_pathspecs(path: str, specs: Sequence[str]) -> bool:
+    """Whether git would match a repository path by one of the pathspecs (the :(glob) and plain forms _pathspec
+    reads)."""
+    return any(_pathspec(spec).fullmatch(path) for spec in specs)
+
+
 def in_history(path: str) -> bool:
     """Whether a repository path lies in the history set."""
     return any(p.fullmatch(path) for p in _HISTORY_PATTERNS)
@@ -1547,7 +1553,7 @@ _TEST_ID_MODULE = "github.com/vorsar/cep"
 _MODULE_PACKAGE = re.compile(r"github\.com/vorsar/cep(/[A-Za-z0-9._~+-]*[A-Za-z0-9_~+-])*")
 
 
-def _test_id_problem(tid: str) -> str:
+def test_id_problem(tid: str) -> str:
     """Rule 17.1 on one test id. A go: id is go:<import path>.<Name>, the import path _TEST_ID_MODULE's or a package's
     under it and Name an identifier go test runs as a test, other than TestMain; a py: id is
     py:<dotted module>.<Class>.<method>, identifiers only, the method starting test, as unittest's TestCase.id() gives
@@ -1616,7 +1622,7 @@ def _check_removed(m: RenameMap) -> str:
 
 
 def _removal_problem(r: Removal, seen: set[str]) -> str:
-    if msg := _test_id_problem(r.id):
+    if msg := test_id_problem(r.id):
         return msg
     if r.what not in ("test", "inherited-run"):
         return "what must be test or inherited-run"
@@ -1653,10 +1659,10 @@ def _check_changed(m: RenameMap) -> str:
 
 
 def _change_problem(c: Change, seen: set[str], ids: set[str], removed: set[str]) -> str:
-    if msg := _test_id_problem(c.id):
+    if msg := test_id_problem(c.id):
         return msg
     for k, t in enumerate(c.into):
-        if msg := _test_id_problem(t):
+        if msg := test_id_problem(t):
             return f"into[{k}]: {msg}"
     if c.finding == "" or any(_go_is_space(ch) for ch in c.finding):
         return "finding must name one finding id"
@@ -1722,7 +1728,7 @@ def _check_literal_tests(m: RenameMap) -> str:
     for i, lit in enumerate(m.literals):
         seen: set[str] = set()
         for k, t in enumerate(lit.test):
-            if msg := _test_id_problem(t):
+            if msg := test_id_problem(t):
                 return f"literals[{i}]: test[{k}]: {msg}"
             if t in seen:
                 return f"literals[{i}]: test[{k}]: {t} listed twice"

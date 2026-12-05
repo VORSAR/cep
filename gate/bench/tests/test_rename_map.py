@@ -208,6 +208,44 @@ class GroupTest(unittest.TestCase):
                 self.assertFalse(rename_map.is_test_module(s))
 
 
+class SharedHelpersTest(unittest.TestCase):
+    """The loader's matching that the ledger and the test-list comparer read rather than copy."""
+
+    def test_in_pathspecs_reads_git_pathspecs(self) -> None:
+        specs = (":(glob)**/test_*.py", "docs/sprints/history.md", ":(glob)docs/reviews/**", ":(glob)a/*/b.py")
+        for path, want in (
+            ("test_x.py", True),
+            ("gate/runner/tests/test_x.py", True),
+            ("gate/runner/tests/support_x.py", False),
+            ("docs/sprints/history.md", True),
+            ("docs/sprints/history.md/x", True),
+            ("docs/sprints/history.mdx", False),
+            ("docs/reviews/a/b.md", True),
+            ("docs/reviews", False),
+            ("a/x/b.py", True),
+            ("a/x/y/b.py", False),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(rename_map.in_pathspecs(path, specs), want)
+        self.assertFalse(rename_map.in_pathspecs("test_x.py", ()))
+        for path in ("docs/sprints/s1-1c-7-record.md", "docs/reviews/x.md", "gate/runner/law.py"):
+            with self.subTest(history=path):
+                self.assertEqual(rename_map.in_pathspecs(path, rename_map.HISTORY), rename_map.in_history(path))
+
+    def test_test_id_problem_is_rule_17_1(self) -> None:
+        for tid in (f"go:{CEP}/internal/runtime.TestX", f"go:{CEP}.TestX", "py:a.B.test_c", "py:a.b.C.test_d"):
+            with self.subTest(tid=tid):
+                self.assertEqual(rename_map.test_id_problem(tid), "")
+        for tid, want in (
+            ("go:internal/runtime.TestX", "go:internal/runtime.TestX names no package of github.com/vorsar/cep"),
+            (f"go:{CEP}/x.helper", f"go:{CEP}/x.helper names no test function"),
+            ("py:a.test_b", "py:a.test_b names no test method"),
+            ("TestX", "id must start go: or py:"),
+        ):
+            with self.subTest(tid=tid):
+                self.assertEqual(rename_map.test_id_problem(tid), want)
+
+
 class ReshapesTestMovesAndExceptionsTest(unittest.TestCase):
     """Reshapes, the Python test move, a proof's exceptions and the empty from or to of a subtest edit, as the loader
     holds them and beside the other keys; rmap_forms_test.go holds the same cases for the Go loader."""
