@@ -8,19 +8,25 @@ proof line) or a git, worktree or tool failure. Every line starts `testledger: `
 """
 
 import argparse
+import ast
 import collections
 import dataclasses
+import io
 import json
 import os
 import re
 import signal
 import sys
-from collections.abc import Collection, Mapping, Sequence
+import tarfile
+import tempfile
+import tokenize
+from collections.abc import Callable, Collection, Mapping, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
 from gate.bench import gorun
+from gate.runner import suppressions
 
 GIT_TIMEOUT_S = 60.0
 SLICE = re.compile(r"([1-9][0-9]*)/([1-9][0-9]*)")
@@ -669,6 +675,155 @@ def _python_named(
     return False
 
 
+# History ids a test's comment may still hold, by kind; the sprint id's second form is gate/testnames.json's token
+# form (s3_3_1, s11c4) at a boundary that is not a letter or digit.
+HISTORY_ID_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("sprint id", re.compile(r"\bS\d+(?:\.\d+)+[a-z]?(?:-\d+)?\b")),
+    ("sprint id", re.compile(r"(?<![A-Za-z0-9])[sS]\d+(?:_\d+[a-z]?(?:_\d+)?|c\d+(?:_\d+)?)(?![A-Za-z0-9])")),
+    ("review step", re.compile(r"\bbreak[- ]?its?\b|\bfix[- ]rounds?\b|\bretro\b")),
+    ("decision id", re.compile(r"\bD\d+\b")),
+    ("finding id", re.compile(r"\b(?:G\d+[a-z]?|RA|RQ|DA|DQ|NR|WA|BA|PR\d+Q)-\d+\b|\b(?:QB|QA|BK|PQ|PA|CV)\d+\b")),
+    ("lane or wave", re.compile(r"\bW\d[a-z]?\b|\blane [A-Z]\d?\b")),
+    ("owner date", re.compile(r"\b20\d\d-\d\d-\d\d\b")),
+)
+# A suppression's metadata value: key=value, the value quoted or one token.
+_METADATA_VALUE = re.compile(rf"\b(?:{'|'.join(sorted(suppressions.KEYS))})=(\"[^\"]*\"|\S*)")
+REVIEWED_HEADING = "## Reviewed history-id hits"
+
+
+def _go_comments(text: str) -> list[tuple[int, str]]:
+    """Each line's piece of every Go comment, (line, text after // or inside /* */), by go/scanner's rules: no
+    comment inside an interpreted, raw or rune literal."""
+    out: list[tuple[int, str]] = []
+    i, line, n = 0, 1, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\n":
+            line += 1
+            i += 1
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            out.append((line, text[i + 2 : end]))
+            i = end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end
+            for k, piece in enumerate(text[i + 2 : end].split("\n")):
+                out.append((line + k, piece))
+            line += text.count("\n", i, end)
+            i = end + 2
+        elif c == "`":
+            end = text.find("`", i + 1)
+            end = n if end < 0 else end
+            line += text.count("\n", i, end)
+            i = end + 1
+        elif c in "\"'":
+            i += 1
+            while i < n and text[i] not in (c, "\n"):
+                i += 2 if text[i] == "\\" else 1
+            i += 1
+        else:
+            i += 1
+    return out
+
+
+def _py_comments(text: str) -> list[tuple[int, str]]:
+    """Every Python comment, but one holding noqa or fmt: skip, and every docstring line, as (line, text)."""
+    out: list[tuple[int, str]] = []
+    lines = text.split("\n")
+    for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        if token.type != tokenize.COMMENT:
+            continue
+        if suppressions.NOQA.search(token.string) or any(s in token.string for s in suppressions.SKIPS):
+            continue
+        out.append((token.start[0], token.string))
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            constant = isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+            if constant and isinstance(first.value.value, str):
+                end = first.end_lineno or first.lineno
+                out += [(k, lines[k - 1]) for k in range(first.lineno, end + 1)]
+    return out
+
+
+def comment_history_ids(path: str, text: str) -> list[tuple[int, str, str]]:
+    """Every history id in the comments and docstrings of one test file or support module: (line, kind, the source
+    line stripped), in line and column order. On a Go //nolint comment the suppression metadata's values are data
+    that stays, and are not read."""
+    pieces = _go_comments(text) if path.endswith(".go") else _py_comments(text)
+    lines = text.split("\n")
+    hits: list[tuple[int, int, str, str]] = []
+    for line, piece in pieces:
+        if path.endswith(".go") and suppressions.HONOURED.match(piece):
+            piece = _METADATA_VALUE.sub(lambda m: m[0][: m.start(1) - m.start(0)], piece)
+        for kind, pattern in HISTORY_ID_PATTERNS:
+            for m in pattern.finditer(piece):
+                hits.append((line, m.start(), kind, lines[line - 1].strip()))
+    return [(line, kind, source) for line, _, kind, source in sorted(set(hits))]
+
+
+def _cells(row: str) -> list[str]:
+    """A Markdown table row's cells, split at each | not escaped as \\|."""
+    cells = re.split(r"(?<!\\)\|", row.strip())
+    return [c.strip().replace("\\|", "|") for c in cells[1:-1]]
+
+
+def reviewed_hits(record: str) -> frozenset[tuple[str, str]]:
+    """The record's reviewed history-id hits, (file, line text), from the table under its heading: the rows after
+    the header and its separator, up to the next heading."""
+    lines = record.split("\n")
+    if REVIEWED_HEADING not in lines:
+        return frozenset()
+    rows: list[list[str]] = []
+    for line in lines[lines.index(REVIEWED_HEADING) + 1 :]:
+        if line.startswith("#"):
+            break
+        if line.strip().startswith("|"):
+            rows.append(_cells(line))
+    return frozenset((r[0], r[1]) for r in rows[2:] if len(r) >= 3)
+
+
+def comment_ids_report(repo: str, head: str, record: str | None) -> tuple[list[str], int]:
+    """--comment-ids: each hit not reviewed in the record, and the count of the reviewed ones."""
+    reviewed = reviewed_hits(record) if record is not None else frozenset()
+    printed: list[str] = []
+    skipped = 0
+    for path, text in sorted(_tree_texts(repo, head, _is_test_or_support).items()):
+        for line, kind, source in comment_history_ids(path, text):
+            if (path, source) in reviewed:
+                skipped += 1
+            else:
+                printed.append(f"{path}:{line}: {kind}: {source}")
+    return printed, skipped
+
+
+def _is_test_or_support(path: str) -> bool:
+    """A test file or support module outside any testdata directory."""
+    base = path.rsplit("/", 1)[-1]
+    python = base.endswith(".py") and (base.startswith(("test_", "support_")) or base == "support.py")
+    return (base.endswith("_test.go") or python) and "testdata" not in path.split("/")[:-1]
+
+
+def _tree_texts(repo: str, rev: str, keep: Callable[[str], bool]) -> dict[str, str]:
+    """The text of every file at `rev` whose path `keep` accepts, read from one git archive."""
+    with tempfile.TemporaryDirectory(prefix="testledger-") as tmp:
+        tar = os.path.join(tmp, "tree.tar")
+        result = gorun.run(["git", "archive", "--format=tar", "-o", tar, rev], cwd=repo, timeout_s=GIT_TIMEOUT_S)
+        if result.exit != 0 or result.timed_out:
+            first = (result.stderr.strip().splitlines() or [""])[0]
+            raise Unreadable(f"git archive {rev}: exit {result.exit}: {first}")
+        texts: dict[str, str] = {}
+        with tarfile.open(tar) as archive:
+            for member in archive.getmembers():
+                if member.isfile() and keep(member.name):
+                    data = archive.extractfile(member)
+                    assert data is not None
+                    texts[member.name] = data.read().decode("utf-8", errors="replace")
+        return texts
+
+
 def range_shas(repo: str, base: str, head: str) -> list[str]:
     """The commits of <base>..<head>, indexed 0 … n-1 in first-parent order, oldest first."""
     argv = ["git", "rev-list", "--reverse", "--first-parent", f"{base}..{head}"]
@@ -679,28 +834,57 @@ def range_shas(repo: str, base: str, head: str) -> list[str]:
     return result.stdout.split()
 
 
+def _parser(mode: str) -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog=f"testledger.py {mode}", exit_on_error=False)
+    match mode:
+        case "--slice":
+            ap.add_argument("slice")
+            ap.add_argument("base")
+            ap.add_argument("head")
+        case "--comment-ids":
+            ap.add_argument("head")
+            ap.add_argument("--since")
+    return ap
+
+
+def run_mode(argv: Sequence[str], repo: str) -> tuple[list[str], int]:
+    """One mode of the command line: the lines to print and the exit code. Every line takes the prefix but
+    --slice's `i:j`, which a CI step reads whole."""
+    mode = argv[0] if argv else ""
+    if mode not in ("--slice", "--comment-ids"):
+        raise Unreadable(f"no mode {mode!r}: --slice or --comment-ids")
+    args = _parser(mode).parse_args(list(argv[1:]))
+    if mode == "--slice":
+        m = SLICE.fullmatch(args.slice)
+        if m is None or int(m[1]) > int(m[2]):
+            raise Unreadable(f"--slice {args.slice}: not <k>/<N> with 1 <= k <= N")
+        i, j = slice_bounds(int(m[1]), int(m[2]), len(range_shas(repo, args.base, args.head)))
+        return [f"{i}:{j}"], 0
+    record = None
+    if args.since is not None:
+        with open(args.since, encoding="utf-8") as f:
+            record = f.read()
+    printed, reviewed = comment_ids_report(repo, args.head, record)
+    count = f"{len(printed)} history ids in test comments, {reviewed} reviewed before (report only)"
+    return [PREFIX + line for line in [*printed, count]], 0
+
+
 def main(argv: Sequence[str]) -> int:
     """The repository under test is the working directory."""
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     term.install()
     try:
-        ap = argparse.ArgumentParser(prog="testledger.py", exit_on_error=False)
-        ap.add_argument("--slice", required=True)
-        ap.add_argument("base")
-        ap.add_argument("head")
-        args = ap.parse_args(list(argv))
-        m = SLICE.fullmatch(args.slice)
-        if m is None or int(m[1]) > int(m[2]):
-            raise Unreadable(f"--slice {args.slice}: not <k>/<N> with 1 <= k <= N")
-        i, j = slice_bounds(int(m[1]), int(m[2]), len(range_shas(os.getcwd(), args.base, args.head)))
+        lines, code = run_mode(argv, os.getcwd())
     except Unreadable as e:
         print(f"{PREFIX}error: {e}", flush=True)
         return 2
     except BaseException as e:  # every other failure, a stop included, is exit 2 with its reason, never exit 1
         print(f"{PREFIX}error: internal error: {type(e).__name__}: {e}", flush=True)
         raise SystemExit(2) from e
-    print(f"{i}:{j}", flush=True)
-    return 0
+    for line in lines:
+        print(line)
+    sys.stdout.flush()
+    return code
 
 
 if __name__ == "__main__":

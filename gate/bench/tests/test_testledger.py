@@ -175,6 +175,172 @@ class SliceMode(unittest.TestCase):
             self.assertEqual(got, ["0:1\n", "1:3\n"])  # three commits after base: floor(3/2) = 1
 
 
+class RepoCase(unittest.TestCase):
+    """A git repository of the test's own, and testledger.py run in it as the CLI runs."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = tmp.name
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@invalid",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@invalid",
+        }
+        self.git("init", "-q")
+
+    def git(self, *argv: str) -> str:
+        done = subprocess.run(["git", *argv], cwd=self.repo, env=self.env, check=True, capture_output=True)
+        return done.stdout.decode().strip()
+
+    def commit(self, files: dict[str, str | None], subject: str) -> str:
+        """Write (or, for None, delete) each file and commit them all: the new commit's id."""
+        for path, text in files.items():
+            full = os.path.join(self.repo, path)
+            if text is None:
+                os.remove(full)
+                continue
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", subject)
+        return self.git("rev-parse", "HEAD")
+
+    def ledger(self, *argv: str) -> tuple[int, list[str]]:
+        script = os.path.join(REPO, "gate", "bench", "testledger.py")
+        done = subprocess.run(
+            [sys.executable, "-I", "-B", script, *argv],
+            cwd=self.repo,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=120,
+        )
+        return done.returncode, (done.stdout + done.stderr).decode("utf-8", errors="replace").splitlines()
+
+
+GO_COMMENTS = """\
+package x
+
+// TestA covers G3-12 from the S1.1c-7 break-it.
+func TestA(t *testing.T) {
+	s := "// W2 is a string, not a comment"
+	r := `/* D4 in a raw string */`
+	_ = '/'
+	/* a block comment
+		naming fix-round 2 and S1.1c-13 */
+	//nolint:x // PERMANENT reason="kept since 2026-11-20" ref=G3-1 sprint=S1.1c-5
+	_, _ = s, r // lane T named, and W3
+}
+"""
+PY_COMMENTS = """\
+\"\"\"The tests of x, from the retro.\"\"\"
+
+import unittest
+
+
+class X(unittest.TestCase):
+    def test_a(self):
+        \"\"\"Checks the case from 2026-12-04.\"\"\"
+        x = "G8-3 in a string"  # QA12 found this
+        y = 1  # noqa: E501 G4-7
+        z = 2  # fmt: skip D9
+        return x, y, z
+"""
+
+
+class CommentIds(unittest.TestCase):
+    def test_go_comments_are_read_by_the_scanners_rules(self):
+        self.assertEqual(
+            testledger.comment_history_ids("x/x_test.go", GO_COMMENTS),
+            [
+                (3, "finding id", "// TestA covers G3-12 from the S1.1c-7 break-it."),
+                (3, "sprint id", "// TestA covers G3-12 from the S1.1c-7 break-it."),
+                (3, "review step", "// TestA covers G3-12 from the S1.1c-7 break-it."),
+                (9, "review step", "naming fix-round 2 and S1.1c-13 */"),
+                (9, "sprint id", "naming fix-round 2 and S1.1c-13 */"),
+                (11, "lane or wave", "_, _ = s, r // lane T named, and W3"),
+                (11, "lane or wave", "_, _ = s, r // lane T named, and W3"),
+            ],
+        )
+
+    def test_python_comments_and_docstrings_are_read(self):
+        self.assertEqual(
+            testledger.comment_history_ids("x/tests/test_x.py", PY_COMMENTS),
+            [
+                (1, "review step", '"""The tests of x, from the retro."""'),
+                (8, "owner date", '"""Checks the case from 2026-12-04."""'),
+                (9, "finding id", 'x = "G8-3 in a string"  # QA12 found this'),
+            ],
+        )
+
+    def test_comment_ids_skip_the_suppression_grammar(self):
+        line = '//nolint:x // PERMANENT reason="…" ref=G3-1 sprint=S1.1c-5'
+        self.assertEqual(testledger.comment_history_ids("x/x_test.go", f"package x\n\n{line}\n"), [])
+        self.assertEqual(
+            testledger.comment_history_ids("x/x_test.go", "package x\n\n// ref=G3-1 outside a nolint comment\n"),
+            [(3, "finding id", "// ref=G3-1 outside a nolint comment")],
+        )
+
+    def test_reviewed_hits_are_the_records_table(self):
+        record = (
+            "# The record\n\n## Reviewed history-id hits\n\n| File | Line text | Reason |\n|---|---|---|\n"
+            "| x/x_test.go | // TestA covers G3-12 | a finding id the test checks \\| really |\n"
+            "| x/tests/test_x.py | x = 1  # a \\| b | data |\n\n## Next\n\n| a | b | c |\n"
+        )
+        self.assertEqual(
+            testledger.reviewed_hits(record),
+            frozenset({("x/x_test.go", "// TestA covers G3-12"), ("x/tests/test_x.py", "x = 1  # a | b")}),
+        )
+        self.assertEqual(testledger.reviewed_hits("# The record\n"), frozenset())
+
+
+class CommentIdsMode(RepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.commit(
+            {
+                "x/x_test.go": GO_COMMENTS,
+                "x/x.go": "package x\n\n// G3-99 in production code is not read\n",
+                "x/testdata/y_test.go": "// G3-98 in data\n",
+                "x/tests/test_x.py": PY_COMMENTS,
+                "x/tests/support.py": "# G4-1 in a support module\n",
+            },
+            "c",
+        )
+
+    def test_comment_history_ids_are_listed_and_exit_0(self):
+        code, out = self.ledger("--comment-ids", "HEAD")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out[-1], "testledger: 11 history ids in test comments, 0 reviewed before (report only)")
+        self.assertEqual(
+            out[:3],
+            [
+                "testledger: x/tests/support.py:1: finding id: # G4-1 in a support module",
+                'testledger: x/tests/test_x.py:1: review step: """The tests of x, from the retro."""',
+                'testledger: x/tests/test_x.py:8: owner date: """Checks the case from 2026-12-04."""',
+            ],
+        )
+        self.assertFalse(any("G3-99" in line or "G3-98" in line for line in out), out)
+
+    def test_comment_ids_since_the_record_print_only_new_hits(self):
+        record = os.path.join(self.repo, "record.md")
+        with open(record, "w", encoding="utf-8") as f:
+            f.write(
+                "## Reviewed history-id hits\n\n| File | Line text | Reason |\n|---|---|---|\n"
+                "| x/x_test.go | // TestA covers G3-12 from the S1.1c-7 break-it. | the case's own name |\n"
+                "| x/tests/support.py | # G4-1 in a support module | data |\n"
+            )
+        code, out = self.ledger("--comment-ids", "HEAD", "--since", record)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out[-1], "testledger: 7 history ids in test comments, 4 reviewed before (report only)")
+        self.assertFalse(any("G4-1" in line or "G3-12" in line for line in out[:-1]), out)
+
+
 def fixture() -> dict:
     """The fixture sidecar, a complete one: every row kind, a split, a removal, a done row and each disposition form."""
     with open(SIDECAR, encoding="utf-8") as f:
