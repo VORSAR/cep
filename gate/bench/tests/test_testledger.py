@@ -1006,6 +1006,113 @@ class Names(unittest.TestCase):
             testledger.parse_topics('{"schema": 1, "topics": [{"word": "x"}]}')
 
 
+def registry(*rows: tuple[str, int, list[str], str]) -> str:
+    """A registry holding a race.py --repeat row per (id, count, tiers, package)."""
+    script = ["python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/race.py"]
+    return json.dumps(
+        {
+            "schema": 1,
+            "rows": [
+                {"id": i, "tiers": tiers, "command": [*script, f"--repeat={n}", "--timeout=5m", pkg]}
+                for i, n, tiers, pkg in rows
+            ],
+        }
+    )
+
+
+ROOT_ROW = ("race-stress-root", 20, ["nightly"], ".")
+SCENARIO = Deferral("conformance/scenario", 20, ("nightly",))
+MOVE, NEXT = "a" * 40, "e" * 40
+
+
+class Deferrals(unittest.TestCase):
+    def findings(self, deferred: tuple[Deferral, ...], after: str | None) -> list[str]:
+        following = None if after is None else (NEXT, "the scenario row", registry(ROOT_ROW), after)
+        return testledger.deferral_findings(MOVE, "move snapshot", deferred, following, span="b..c")
+
+    def test_deferred_first_move_followed_by_its_registration_passes(self):
+        after = registry(ROOT_ROW, ("race-stress-scenario", 20, ["nightly"], "./conformance/scenario"))
+        self.assertEqual(self.findings((SCENARIO,), after), [])
+
+    def missed(self, deferral: Deferral) -> str:
+        return (
+            f'commit {MOVE[:12]} "move snapshot": defers race-repeat for {deferral.to}, and the next commit '
+            f'{NEXT[:12]} "the scenario row" does not register a --repeat row of count at least {deferral.count} and '
+            f"tiers [{' '.join(deferral.tiers)}] over exactly ./{deferral.to}"
+        )
+
+    def test_deferred_first_move_followed_by_another_commit_is_named(self):
+        self.assertEqual(self.findings((SCENARIO,), registry(ROOT_ROW)), [self.missed(SCENARIO)])
+
+    def test_deferred_first_move_registering_a_weaker_row_is_named(self):
+        for row in (
+            ("race-stress-scenario", 10, ["nightly"], "./conformance/scenario"),  # a lower count
+            ("race-stress-scenario", 20, ["T4"], "./conformance/scenario"),  # other tiers
+            ("race-stress-scenario", 20, ["nightly"], "./conformance"),  # another package
+            ("race-stress-root", 20, ["nightly"], "./conformance/scenario"),  # a changed row, not an added one
+        ):
+            with self.subTest(row=row):
+                rows = [ROOT_ROW, row] if row[0] != ROOT_ROW[0] else [row]
+                self.assertEqual(self.findings((SCENARIO,), registry(*rows)), [self.missed(SCENARIO)])
+
+    def test_deferred_first_move_as_the_last_commit_is_named(self):
+        self.assertEqual(
+            self.findings((SCENARIO,), None),
+            [
+                f'commit {MOVE[:12]} "move snapshot": defers race-repeat for conformance/scenario, and no commit '
+                "follows it in b..c"
+            ],
+        )
+
+    def test_two_deferrals_in_one_commit_need_both_rows(self):
+        other = Deferral("conformance", 20, ("nightly",))
+        after = registry(ROOT_ROW, ("race-stress-scenario", 20, ["nightly"], "./conformance/scenario"))
+        self.assertEqual(self.findings((SCENARIO, other), after), [self.missed(other)])
+
+    def test_a_commit_with_no_deferral_has_no_finding(self):
+        self.assertEqual(self.findings((), None), [])
+
+
+class Tree(unittest.TestCase):
+    def sidecar(self) -> testledger.Sidecar:
+        return testledger.parse_sidecar(text_of(fixture()))
+
+    def tracked(self, *extra: str) -> list[str]:
+        return ["conformance/scenario/lifecycle_test.go", "conformance/scenario/scenario.go", *extra]
+
+    def test_the_fixture_tree_passes(self):
+        self.assertEqual(testledger.check_tree(self.sidecar(), self.tracked(), (), (), ROWS, TOPICS, "W2"), [])
+
+    def test_test_file_without_a_row_is_named(self):
+        got = testledger.check_tree(self.sidecar(), self.tracked("x/x.go", "x/x_test.go"), (), (), ROWS, TOPICS, "W2")
+        self.assertEqual(got, ["tree x/x_test.go: no file row"])
+
+    def test_file_row_not_in_the_tree_is_named(self):
+        got = testledger.check_tree(self.sidecar(), ["conformance/scenario/scenario.go"], (), (), ROWS, TOPICS, "W2")
+        self.assertEqual(got, ["row file:lifecycle_test.go: conformance/scenario/lifecycle_test.go is not in the tree"])
+
+    def test_a_later_waves_file_is_judged_at_its_old_path(self):
+        tracked = ["lifecycle_test.go", "lifecycle.go", "internal/expr/old_test.go", "internal/expr/old.go"]
+        got = testledger.check_tree(self.sidecar(), tracked, (), (), ROWS, TOPICS, "W1")
+        self.assertEqual(got, [])
+
+    def test_a_file_named_for_nothing_is_named_in_the_tree_check(self):
+        tracked = self.tracked("x/x.go", "x/breakit_test.go")
+        sidecar = fixture()
+        sidecar["rows"].append({**sidecar["rows"][1], "old_path": "x/breakit_test.go", "new_path": "x/breakit_test.go"})
+        got = testledger.check_tree(testledger.parse_sidecar(text_of(sidecar)), tracked, (), (), ROWS, TOPICS, "W2")
+        self.assertEqual(got, ["name x/breakit_test.go: breakit names no file of its directory and no listed topic"])
+
+    def test_sidecar_topics_not_the_topics_file_are_named(self):
+        topics = json.dumps({"schema": 1, "topics": [{"word": "lifecycle", "why": "another reason"}]})
+        self.assertEqual(
+            testledger.check_topics(self.sidecar(), topics, "c" * 40),
+            [f"sidecar topics: not gate/testtopics.json's at {'c' * 40}"],
+        )
+        same = json.dumps({"schema": 1, "topics": fixture()["topics"]})
+        self.assertEqual(testledger.check_topics(self.sidecar(), same, "c" * 40), [])
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (

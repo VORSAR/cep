@@ -583,6 +583,11 @@ def collect_findings(
 
 def parse_topics(text: str) -> tuple[str, ...]:
     """gate/testtopics.json's words, in file order; raises Unreadable("topics: …")."""
+    return tuple(word for word, _ in parse_topic_pairs(text))
+
+
+def parse_topic_pairs(text: str) -> tuple[tuple[str, str], ...]:
+    """gate/testtopics.json's (word, why) pairs, in file order; raises Unreadable("topics: …")."""
     top = strict_json(text)
     if (
         not isinstance(top, dict)
@@ -595,7 +600,7 @@ def parse_topics(text: str) -> tuple[str, ...]:
         )
     ):
         raise Unreadable('topics: not {"schema": 1, "topics": [{"word", "why"}]}')
-    return tuple(t["word"] for t in top["topics"])
+    return tuple((t["word"], t["why"]) for t in top["topics"])
 
 
 # Go test files every directory may hold, whatever its production files.
@@ -941,6 +946,100 @@ def comment_commit_findings(repo: str, base: str, head: str, astequal: str) -> t
             if reason:
                 findings.append(f"commit {sha[:12]}: {path}: {reason}")
     return findings, skipped
+
+
+RACE_SCRIPT = "gate/runner/rows/race.py"
+_REPEAT = re.compile(r"--repeat=([1-9][0-9]*)")
+
+
+def _repeat_rows(registry_text: str) -> dict[str, tuple[int, frozenset[str], tuple[str, ...]]]:
+    """Each race.py --repeat row of a registry: its id, then (count, tiers, packages)."""
+    top = strict_json(registry_text)
+    rows = top.get("rows") if isinstance(top, dict) else None
+    if not isinstance(rows, list):
+        raise Unreadable("registry: no rows array")
+    found = {}
+    for row in rows:
+        command = row.get("command") if isinstance(row, dict) else None
+        if not isinstance(command, list) or RACE_SCRIPT not in command:
+            continue
+        args = [str(a) for a in command[command.index(RACE_SCRIPT) + 1 :]]
+        counts = [int(m[1]) for a in args if (m := _REPEAT.fullmatch(a))]
+        if counts:
+            packages = tuple(a for a in args if not a.startswith("-"))
+            found[str(row.get("id"))] = (counts[0], frozenset(row.get("tiers") or ()), packages)
+    return found
+
+
+def deferral_findings(
+    sha: str,
+    subject: str,
+    deferred: Sequence[Deferral],
+    next_commit: tuple[str, str, str, str] | None,
+    *,
+    span: str,
+) -> list[str]:
+    """The deferral check, pure: each race-repeat a move commit defers must be met by the next commit on the range,
+    which adds a race.py --repeat row of at least its count, holding its tiers, over exactly ./<to>. next_commit is
+    (sha, subject, registry at its parent, registry at it), None when none follows; span names the range."""
+    findings = []
+    for d in deferred:
+        head = f'commit {sha[:12]} "{subject}": defers race-repeat for {d.to}, and '
+        if next_commit is None:
+            findings.append(f"{head}no commit follows it in {span}")
+            continue
+        next_sha, next_subject, before, after = next_commit
+        old = _repeat_rows(before)
+        added = [v for k, v in _repeat_rows(after).items() if k not in old]
+        if not any(n >= d.count and set(d.tiers) <= tiers and pkgs == (f"./{d.to}",) for n, tiers, pkgs in added):
+            findings.append(
+                f'{head}the next commit {next_sha[:12]} "{next_subject}" does not register a --repeat row of count at '
+                f"least {d.count} and tiers [{' '.join(d.tiers)}] over exactly ./{d.to}"
+            )
+    return findings
+
+
+_WAVE = re.compile(r"W([0-9])")
+
+
+def _landed(row: Mapping[str, object], through: str) -> bool:
+    """Whether a row's change is in the tree judged: a done row, or a wave at most --through."""
+    wave = row.get("wave")
+    if wave is None:
+        return True
+    m, limit = _WAVE.match(str(wave)), _WAVE.match(through)
+    return m is not None and limit is not None and int(m[1]) <= int(limit[1])
+
+
+def check_tree(
+    sidecar: Sidecar,
+    tracked: Sequence[str],
+    head_ids: Collection[str],
+    base_ids: Collection[str],
+    registry_rows: Collection[str],
+    topics: Collection[str],
+    through: str,
+) -> list[str]:
+    """Check 8, its file and name parts: the tracked test files and support modules equal the file rows' paths (a
+    row of a wave after --through at its old path), and each is named by the naming rule. The test-id part reads
+    head_ids and base_ids through the canonical id form, which this check does not hold yet."""
+    expected: dict[str, str] = {}
+    for row in sidecar.rows:
+        if row["kind"] != "file":
+            continue
+        path = row["new_path"] if _landed(row, through) else row["old_path"]
+        if path is not None:
+            expected[str(path)] = f"file:{row['old_path']}"
+    files = sorted(p for p in tracked if _is_test_or_support(p))
+    findings = [f"tree {p}: no file row" for p in files if p not in expected]
+    held = set(files)
+    findings += [f"row {key}: {path} is not in the tree" for path, key in sorted(expected.items()) if path not in held]
+    return findings + name_faults(tracked, topics, registry_rows)
+
+
+def check_topics(sidecar: Sidecar, topics_text: str, head: str) -> list[str]:
+    """During the sprint the sidecar's topics equal gate/testtopics.json's at <head>, word and why."""
+    return [] if sidecar.topics == parse_topic_pairs(topics_text) else [f"sidecar topics: not {TOPICS}'s at {head}"]
 
 
 def _read(path: str) -> str:
