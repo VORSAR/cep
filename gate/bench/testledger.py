@@ -10,6 +10,7 @@ proof line) or a git, worktree or tool failure. Every line starts `testledger: `
 import argparse
 import ast
 import collections
+import contextlib
 import dataclasses
 import io
 import json
@@ -685,7 +686,7 @@ def _python_named(
 HISTORY_ID_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("sprint id", re.compile(r"\bS\d+(?:\.\d+)+[a-z]?(?:-\d+)?\b")),
     ("sprint id", re.compile(r"(?<![A-Za-z0-9])[sS]\d+(?:_\d+[a-z]?(?:_\d+)?|c\d+(?:_\d+)?)(?![A-Za-z0-9])")),
-    ("review step", re.compile(r"\bbreak[- ]?its?\b|\bfix[- ]rounds?\b|\bretro\b")),
+    ("review step", re.compile(r"\bbreak[- ]?its?\b|\bfix[- ]rounds?\b|\bretro\b", re.IGNORECASE)),
     ("decision id", re.compile(r"\bD\d+\b")),
     ("finding id", re.compile(r"\b(?:G\d+[a-z]?|RA|RQ|DA|DQ|NR|WA|BA|PR\d+Q)-\d+\b|\b(?:QB|QA|BK|PQ|PA|CV)\d+\b")),
     ("lane or wave", re.compile(r"\bW\d[a-z]?\b|\blane [A-Z]\d?\b")),
@@ -1042,6 +1043,65 @@ def check_topics(sidecar: Sidecar, topics_text: str, head: str) -> list[str]:
     return [] if sidecar.topics == parse_topic_pairs(topics_text) else [f"sidecar topics: not {TOPICS}'s at {head}"]
 
 
+VIEW_TITLE = "# The S1.1c-13 test table"
+VIEW_NOTE = f"Rendered from `{SIDECAR}` by `gate/bench/testledger.py --render`; edit the sidecar and re-render."
+
+
+def _cell(value: object) -> str:
+    """One table cell: null as `null`, an array as its items joined by `, `, `|` escaped and a newline a space."""
+    match value:
+        case None:
+            text = "null"
+        case list():
+            text = ", ".join(str(v) for v in value)
+        case _:
+            text = str(value)
+    return text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ").replace("|", "\\|")
+
+
+def render(sidecar: Sidecar) -> str:
+    """The view, docs/sprints/s1-1c-13-tests.md, from the sidecar alone. Layout: the title line `# The S1.1c-13 test
+    table`, a blank line, the note naming the sidecar and this command, a blank line; then the counts, one list item
+    each: `proof_build: <40 hex or null>`, `topics: <n>`, `rows: <n>`, and `<kind> rows: <n>` for the six kinds in the
+    schema's order (file, test, subtest, helper, comment, disposition). Then per kind, in that order, a `## <kind>
+    rows` heading and one Markdown table: the kind's own fields as columns in the schema's order (done_in last for
+    every kind but disposition), its rows in the sidecar's order, a table with no row kept as its header. A cell
+    holds null as `null`, an array's items joined by `, `, `|` escaped as `\\|` and a newline as a space. Sections
+    are separated by one blank line and the text ends with one newline."""
+    counts = collections.Counter(str(row["kind"]) for row in sidecar.rows)
+    lines = [VIEW_TITLE, "", VIEW_NOTE, ""]
+    lines.append(f"- proof_build: {sidecar.proof_build or 'null'}")
+    lines.append(f"- topics: {len(sidecar.topics)}")
+    lines.append(f"- rows: {len(sidecar.rows)}")
+    lines += [f"- {kind} rows: {counts[kind]}" for kind in ROW_FIELDS]
+    for kind, fields in ROW_FIELDS.items():
+        columns = [name for name, _ in fields] + (["done_in"] if kind != "disposition" else [])
+        lines += ["", f"## {kind} rows", "", "| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)]
+        for row in sidecar.rows:
+            if row["kind"] == kind:
+                lines.append("| " + " | ".join(_cell(row[c]) if c in row else "" for c in columns) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def check_view(sidecar: Sidecar, view: str) -> list[str]:
+    """Check 2: the committed view is byte for byte what render writes from the committed sidecar."""
+    return [] if view == render(sidecar) else ["table: not what --render writes from the sidecar; re-render it"]
+
+
+def write_atomically(path: str, text: str) -> None:
+    """The file written under a temporary name in its own directory, then renamed over `path`."""
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=".testledger-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.rename(tmp, path)
+    except BaseException:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(tmp)
+        raise
+
+
 def _read(path: str) -> str:
     try:
         with open(path, encoding="utf-8") as f:
@@ -1090,6 +1150,9 @@ def _parser(mode: str) -> argparse.ArgumentParser:
             ap.add_argument("base")
             ap.add_argument("head")
             ap.add_argument("--astequal", required=True)
+        case "--render":
+            ap.add_argument("sidecar")
+            ap.add_argument("out")
         case "--collect":
             ap.add_argument("base")
             ap.add_argument("head")
@@ -1103,9 +1166,12 @@ def run_mode(argv: Sequence[str], repo: str) -> tuple[list[str], int]:
     """One mode of the command line: the lines to print and the exit code. Every line takes the prefix but
     --slice's `i:j`, which a CI step reads whole."""
     mode = argv[0] if argv else ""
-    if mode not in ("--slice", "--comment-ids", "--comment-commits", "--collect"):
-        raise Unreadable(f"no mode {mode!r}: --slice, --comment-ids, --comment-commits or --collect")
+    if mode not in ("--slice", "--comment-ids", "--comment-commits", "--collect", "--render"):
+        raise Unreadable(f"no mode {mode!r}: --slice, --comment-ids, --comment-commits, --collect or --render")
     args = _parser(mode).parse_args(list(argv[1:]))
+    if mode == "--render":
+        write_atomically(args.out, render(parse_sidecar(_read(args.sidecar))))
+        return [], 0
     if mode == "--collect":
         findings = collect_mode(repo, args.base, args.head, args.results, args.rows, args.proof_build)
         return [PREFIX + line for line in findings], 1 if findings else 0

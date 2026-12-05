@@ -278,6 +278,13 @@ class CommentIds(unittest.TestCase):
             ],
         )
 
+    def test_review_words_count_in_any_case(self):
+        text = "package x\n\n// Break-it found it; the break-it again.\n// Fix-Round 2, then the Retro.\n"
+        self.assertEqual(
+            [(line, kind) for line, kind, _ in testledger.comment_history_ids("x/x_test.go", text)],
+            [(3, "review step"), (3, "review step"), (4, "review step"), (4, "review step")],
+        )
+
     def test_comment_ids_skip_the_suppression_grammar(self):
         line = '//nolint:x // PERMANENT reason="…" ref=G3-1 sprint=S1.1c-5'
         self.assertEqual(testledger.comment_history_ids("x/x_test.go", f"package x\n\n{line}\n"), [])
@@ -1111,6 +1118,125 @@ class Tree(unittest.TestCase):
         )
         same = json.dumps({"schema": 1, "topics": fixture()["topics"]})
         self.assertEqual(testledger.check_topics(self.sidecar(), same, "c" * 40), [])
+
+
+SMALL = {
+    "schema": 1,
+    "proof_build": None,
+    "topics": [{"word": "lifecycle", "why": "the app lifecycle tests"}],
+    "rows": [
+        {
+            "kind": "file",
+            "old_path": "a_test.go",
+            "new_path": "b/a_test.go",
+            "level": "unit",
+            "proof": "K4",
+            "ids": ["G3-1", "G3-2"],
+            "why": "a | b\nc",
+            "lane": "G1",
+            "wave": "W2",
+            "pr": 2,
+            "commit_group": "g",
+        },
+        {
+            "kind": "comment",
+            "where": "x_test.go:3",
+            "ids": [],
+            "fix": "delete",
+            "why": "old",
+            "lane": "G4",
+            "wave": None,
+            "pr": None,
+            "done_in": "#83",
+        },
+        {"kind": "disposition", "id": "G3-1", "disposition": "fixed by file:a_test.go"},
+        {"kind": "disposition", "id": "G3-2", "disposition": "rejected: kept"},
+    ],
+}
+# The view of SMALL, written by hand from the layout: the counts, then one table per row kind in the schema's order.
+SMALL_VIEW = """\
+# The S1.1c-13 test table
+
+Rendered from `docs/sprints/s1-1c-13-tests.json` by `gate/bench/testledger.py --render`; edit the sidecar and re-render.
+
+- proof_build: null
+- topics: 1
+- rows: 4
+- file rows: 1
+- test rows: 0
+- subtest rows: 0
+- helper rows: 0
+- comment rows: 1
+- disposition rows: 2
+
+## file rows
+
+| old_path | new_path | level | proof | ids | why | lane | wave | pr | commit_group | done_in |
+|---|---|---|---|---|---|---|---|---|---|---|
+| a_test.go | b/a_test.go | unit | K4 | G3-1, G3-2 | a \\| b c | G1 | W2 | 2 | g |  |
+
+## test rows
+
+TEST_COLUMNS
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+## subtest rows
+
+| old | new | where | ids | lane | wave | pr | done_in |
+|---|---|---|---|---|---|---|---|
+
+## helper rows
+
+| old | new | old_file | new_file | proof | callers | ids | lane | wave | pr | done_in |
+|---|---|---|---|---|---|---|---|---|---|---|
+
+## comment rows
+
+| where | ids | fix | why | lane | wave | pr | done_in |
+|---|---|---|---|---|---|---|---|
+| x_test.go:3 |  | delete | old | G4 | null | null | #83 |
+
+## disposition rows
+
+| id | disposition |
+|---|---|
+| G3-1 | fixed by file:a_test.go |
+| G3-2 | rejected: kept |
+"""
+
+
+TEST_COLUMNS = (
+    "| old_id | new_id | old_file | new_file | level | proof | ids | asserts | coupled | rows_before | rows_after "
+    "| lane | wave | pr | commit_group | done_in |"
+)
+SMALL_VIEW = SMALL_VIEW.replace("TEST_COLUMNS", TEST_COLUMNS)
+
+
+class View(unittest.TestCase):
+    def test_render_writes_the_layout(self):
+        self.assertEqual(testledger.render(testledger.parse_sidecar(json.dumps(SMALL))), SMALL_VIEW)
+
+    def test_rendered_view_passes(self):
+        sidecar = testledger.parse_sidecar(text_of(fixture()))
+        self.assertEqual(testledger.check_view(sidecar, testledger.render(sidecar)), [])
+
+    def test_view_not_rendered_from_the_sidecar_is_named(self):
+        sidecar = testledger.parse_sidecar(json.dumps(SMALL))
+        edited = SMALL_VIEW.replace("| G3-2 | rejected: kept |", "| G3-2 | rejected: kept, by hand |")
+        self.assertEqual(
+            testledger.check_view(sidecar, edited), ["table: not what --render writes from the sidecar; re-render it"]
+        )
+
+
+class RenderMode(RepoCase):
+    def test_render_mode_writes_the_view_file(self):
+        sidecar = os.path.join(self.repo, "s.json")
+        with open(sidecar, "w", encoding="utf-8") as f:
+            json.dump(SMALL, f)
+        out = os.path.join(self.repo, "view.md")
+        self.assertEqual(self.ledger("--render", sidecar, out), (0, []))
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(f.read(), SMALL_VIEW)
 
 
 class Pinned(unittest.TestCase):
