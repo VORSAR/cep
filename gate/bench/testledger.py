@@ -852,16 +852,16 @@ def comment_only_py(before: str, after: str) -> str:
         trees = [ast.parse(before), ast.parse(after)]
     except SyntaxError as e:
         return f"{NOT_COMMENT_ONLY}does not parse: {e.msg} at line {e.lineno}"
-    if not any(renamecheck._reads_docstrings(tree) for tree in trees):
+    if not any(renamecheck.reads_docstrings(tree) for tree in trees):
         for tree in trees:
-            renamecheck._remove_docstrings(tree)
+            renamecheck.remove_docstrings(tree)
     old, new = (tree.body for tree in trees)
     if ast.dump(trees[0], include_attributes=False) != ast.dump(trees[1], include_attributes=False):
-        labels = renamecheck._statement_labels(old if len(old) >= len(new) else new)
+        labels = renamecheck.statement_labels(old if len(old) >= len(new) else new)
         for k, label in enumerate(labels):
             if k >= len(old) or k >= len(new) or ast.dump(old[k]) != ast.dump(new[k]):
                 return NOT_COMMENT_ONLY + label
-    if renamecheck._directive_comments(before) != renamecheck._directive_comments(after):
+    if renamecheck.directive_comments(before) != renamecheck.directive_comments(after):
         return DIRECTIVE_CHANGED
     return ""
 

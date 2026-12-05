@@ -404,12 +404,12 @@ def _canonical_forms(
     forms: dict[str, list[tuple[str, str]]] = {}
     for module in modules:
         tree = index[module].tree
-        reads_docstrings = _reads_docstrings(tree)
-        labels = _statement_labels(tree.body if reads_docstrings else _without_docstring(tree.body))
+        keeps_docstrings = reads_docstrings(tree)
+        labels = statement_labels(tree.body if keeps_docstrings else _without_docstring(tree.body))
         for node, field, text in rewrites[module]:
             setattr(node, field, text)
-        if not reads_docstrings:
-            _remove_docstrings(tree)
+        if not keeps_docstrings:
+            remove_docstrings(tree)
         dumps = [ast.dump(statement, include_attributes=False) for statement in tree.body]
         forms[module] = list(zip(labels, dumps, strict=True))
     return forms
@@ -423,7 +423,7 @@ def _without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
     return body[1:] if is_docstring else body
 
 
-def _statement_labels(body: list[ast.stmt]) -> list[str]:
+def statement_labels(body: list[ast.stmt]) -> list[str]:
     return [
         s.name if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else f"statement {k}"
         for k, s in enumerate(body, 1)
@@ -433,7 +433,7 @@ def _statement_labels(body: list[ast.stmt]) -> list[str]:
 DOCSTRING_READERS = frozenset({"__doc__", "getdoc", "shortDescription"})
 
 
-def _reads_docstrings(tree: ast.Module) -> bool:
+def reads_docstrings(tree: ast.Module) -> bool:
     """Whether the module's code names __doc__, getdoc (inspect.getdoc) or shortDescription (unittest's verbose
     output), as a name or an attribute: its docstrings are then values the program reads."""
     return any(
@@ -450,7 +450,7 @@ DIRECTIVE_WORDS = ("noqa", "type:", "pragma", "fmt:", "isort:", "ruff:", "mypy:"
 CODING_COMMENT = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+", re.ASCII)
 
 
-def _directive_comments(text: str) -> list[str]:
+def directive_comments(text: str) -> list[str]:
     """The module's comments Python or a tool reads, in order: a #! comment on line 1, a coding comment (PEP 263) on
     line 1 or 2, and every comment holding a directive word or a suppression pattern."""
     words = DIRECTIVE_WORDS + tuple(w for w in suppressions.PREFILTER if w != "line ")
@@ -472,7 +472,7 @@ def _directive_comment_difference(before: str, after: str, rmap: rename_map.Rena
     """The first directive comment the rename changed beyond renaming: "" when both sides hold the
     same number and each pair is equal or passes the token rule with the text outside the runs equal byte for byte."""
     pairs = rename_pairing.rename_pairs(rmap)
-    old, new = _directive_comments(before), _directive_comments(after)
+    old, new = directive_comments(before), directive_comments(after)
     for k in range(max(len(old), len(new))):
         if k >= len(old) or k >= len(new):
             return f"directive comment {k + 1}"
@@ -490,7 +490,7 @@ def _outside_runs(comment: str) -> list[str]:
     return [comment[span.start : span.end] for span in between]
 
 
-def _remove_docstrings(tree: ast.Module) -> None:
+def remove_docstrings(tree: ast.Module) -> None:
     """The first statement of the module's, every class's and every function's body when it is a string constant."""
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
