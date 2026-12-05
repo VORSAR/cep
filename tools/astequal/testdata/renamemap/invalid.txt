@@ -1,6 +1,11 @@
 array.json	the top level is not an object
 changed-also-removed.json	changed[0]: go:github.com/vorsar/cep/internal/expr.TestCompareNulls is also removed
 changed-covered.json	changed[0]: proof names plants
+changed-exception-extra-key.json	changed[0]: exceptions[0]: unknown key "by"
+changed-exception-no-reason.json	changed[0]: exceptions[0]: reason must be a non-empty string
+changed-exception-no-unit.json	changed[0]: exceptions[0]: missing "unit"
+changed-exception-unit-number.json	changed[0]: exceptions[0]: unit must be a string
+changed-exceptions-empty.json	changed[0]: exceptions must be a non-empty array of objects
 changed-finding-number.json	changed[0]: finding must be a string
 changed-finding-space.json	changed[0]: finding must name one finding id
 changed-into-empty.json	changed[0]: into must be a non-empty array of test ids
@@ -11,6 +16,7 @@ changed-into-twice.json	changed[0]: into[1]: go:github.com/vorsar/cep/internal/e
 changed-into-unlisted.json	changed[0]: into[1]: go:github.com/vorsar/cep/internal/expr.TestCompareNullsOrdering is not a changed entry of this map
 changed-no-plants.json	changed[0]: plants must be a non-empty array of plant files
 changed-no-proof.json	changed[0]: missing "proof"
+changed-not-array.json	changed must be an array
 changed-plant-outside-dir.json	changed[0]: plant "docs/sprints/x.json" is not under docs/sprints/s1-1c-13-plants/
 changed-plant-twice.json	changed[0]: plant "docs/sprints/s1-1c-13-plants/G5-7.json" listed twice
 changed-plants-not-array.json	changed[0]: plants must be a non-empty array of plant files
@@ -22,6 +28,8 @@ checked-not-string.json	checked[0]: not a string
 checked-source.json	checked[0]: gate/runner/law.py is live; fix the leftover or keep it
 checked-twice.json	checked: "docs/sprints/s1-1c-7-record.md" listed twice
 commit-empty.json	commit must be one non-empty line
+copies-element-not-string.json	moves[0]: copies[0]: from must be a string
+copies-missing-to.json	moves[0]: copies[0]: missing "to"
 duplicate-key.json	duplicate key "schema"
 edit-id.json	edits[0]: field id is not editable in a rename
 edit-line-overflow.json	edits[0]: line must be a positive integer
@@ -120,16 +128,21 @@ pymoves-same-module.json	moves[0]: from and to are the same module
 pymoves-split-not-copied.json	moves[0]: split[0]: Other is not copied
 pymoves-split-twice.json	moves[0]: split[1]: Scan listed twice
 pymoves-two-copies-onto-one.json	moves[0]: copies[1]: two objects copy onto gate.runner.tests.support_rows:wrapper
+reanchor-empty-from-on-test.json	edits[0]: only subtest is added or dropped by an empty from or to
+reanchor-empty-to-on-pkg.json	edits[0]: only subtest is added or dropped by an empty from or to
 reanchor-with-literals.json	a re-anchor map holds gate/nets.json edits only
 removed-bad-prefix.json	removed[0]: id must start go: or py:
+removed-covered-with-exceptions.json	removed[0]: proof names plants or covered
 removed-covered-word.json	removed[0]: covered must be "unchanged"
 removed-entry-not-object.json	removed[0]: not an object
+removed-exception-no-reason.json	removed[0]: exceptions[0]: reason must be a non-empty string
 removed-go-id-space.json	removed[0]: go:github.com/vorsar/cep/internal/parser.TestParseErrorOperands peoOperandRows names no test function
 removed-go-path-space.json	removed[0]: go:github.com/vorsar/cep/internal/my parser.TestParseErrorOperands names no package of github.com/vorsar/cep
 removed-go-repo-dir.json	removed[0]: go:internal/validate.TestValidCorpus names no package of github.com/vorsar/cep
 removed-go-subtest.json	removed[0]: go:github.com/vorsar/cep/internal/validate.TestValidCorpus/clean names no test function
 removed-inherited-go.json	removed[0]: an inherited run is Python's
 removed-not-a-test.json	removed[0]: go:github.com/vorsar/cep/internal/plan.helper names no test function
+removed-not-array.json	removed must be an array
 removed-plant-outside-dir.json	removed[0]: plant "docs/sprints/x.json" is not under docs/sprints/s1-1c-13-plants/
 removed-plant-twice.json	removed[0]: plant "docs/sprints/s1-1c-13-plants/G5-7.json" listed twice
 removed-plants-empty.json	removed[0]: plants must be a non-empty array of plant files
@@ -140,11 +153,27 @@ removed-py-two-parts.json	removed[0]: py:test_nets.test_a_net names no test meth
 removed-testmain.json	removed[0]: go:github.com/vorsar/cep/internal/plan.TestMain names no test function
 removed-twice.json	removed[1]: go:github.com/vorsar/cep/internal/validate.TestValidCorpus listed twice
 removed-what.json	removed[0]: what must be test or inherited-run
+reshapes-dir-dotdot.json	reshapes[0]: "../x" is not a clean repo-relative directory
+reshapes-dir-number.json	reshapes[0]: dir must be a string
+reshapes-extra-key.json	reshapes[0]: unknown key "why"
+reshapes-from-string.json	reshapes[0]: from and to must be non-empty arrays of file names
+reshapes-ignored-file.json	reshapes[0]: "_x_test.go" is a file go ignores
+reshapes-name-twice.json	reshapes[1]: internal/event/s3_2b_2_test.go listed twice
+reshapes-not-a-test-file.json	reshapes[0]: "decode.go" is not a test file name
+reshapes-not-array.json	reshapes must be an array
+reshapes-path-in-name.json	reshapes[0]: "x/decode_test.go" is not a test file name
+reshapes-python-name.json	reshapes[0]: reshapes is Go's; a Python module split is a test move
+reshapes-schema-1.json	reshapes needs schema 2
+reshapes-to-empty.json	reshapes[0]: from and to must be non-empty arrays of file names
+reshapes-to-twice.json	reshapes[0]: ./b_test.go listed twice
 scan-twice.json	scan: "gate/proofs/drivers/test_api_planted.py" listed twice
 scan-unclean.json	scan[0]: "gate//x.py" is not a clean repo-relative path
 schema-3.json	schema must be 1 or 2
 split-beside-a-plain-move.json	a move and a removal in one map; split the commit
 split-removes-a-test.json	removed[0]: a split removes inherited runs only
+test-move-from-a-support-module.json	moves[0]: a test move takes tests from a test module
+test-move-no-decls.json	moves[0]: a move into a test module names what it moves
+test-move-with-split.json	moves[0]: split is a support module's
 text-empty-test.json	text[0]: test must be non-empty
 text-empty-why.json	text[0]: why must be non-empty
 text-python.json	text[0]: gate/bench/tests/testdata/x.txt is Python-owned; no Python test regenerates a file

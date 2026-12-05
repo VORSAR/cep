@@ -11,12 +11,12 @@ import (
 	"unicode/utf8"
 )
 
-// nothingToRenameRefusal is rule 5: something to prove. Schema 2 also proves moves, merges, removals and body
-// changes, a string-only commit (literals alone) and a re-anchor (gate/nets.json edits alone).
+// nothingToRenameRefusal is rule 5: something to prove. Schema 2 also proves reshapes, moves, merges, removals and
+// body changes, a string-only commit (literals alone) and a re-anchor (gate/nets.json edits alone).
 func nothingToRenameRefusal(m *renameMap) string {
 	n := len(m.goNames) + len(m.pyNames) + len(m.files) + len(m.packages)
 	if m.schema == 2 {
-		n += len(m.moves) + len(m.merges) + len(m.removed) + len(m.changed) + len(m.literals)
+		n += len(m.reshapes) + len(m.moves) + len(m.merges) + len(m.removed) + len(m.changed) + len(m.literals)
 		if m.isReanchor() {
 			n++
 		}
@@ -49,7 +49,7 @@ func languageRefusal(m *renameMap) string {
 // languages reports whether the map renames Go and whether it renames Python: a files entry's language is its from
 // path's, a moves entry's its sides', a test id's its prefix.
 func (m *renameMap) languages() (isGo, isPy bool) {
-	isGo = len(m.goNames) > 0 || len(m.packages) > 0 || len(m.merges) > 0 ||
+	isGo = len(m.goNames)+len(m.packages)+len(m.reshapes)+len(m.merges) > 0 ||
 		slices.ContainsFunc(m.files, func(f pathMove) bool { return strings.HasSuffix(f.from, ".go") }) ||
 		slices.ContainsFunc(m.moves, testMove.isGoMove)
 	isPy = len(m.pyNames) > 0 ||
@@ -411,7 +411,8 @@ func editsRefusal(m *renameMap) string {
 
 // v2EditRefusal is one schema-2 edit's refusal. An integer edit: the min_wants form (a registry or law pointer
 // ending min_wants), the edit's target, no line, then from = to. A string edit: the target (a nets.json edit may also
-// re-anchor test, subtest and py), a nets.json edit in a re-anchor map only, then from = to and the line.
+// re-anchor test, subtest and py), a nets.json edit in a re-anchor map only, an empty from or to only on subtest
+// (adding or dropping the field), then from = to and the line.
 func v2EditRefusal(e lawEdit, reanchor bool) string {
 	if e.isInt {
 		return integerEditRefusal(e)
@@ -421,6 +422,9 @@ func v2EditRefusal(e lawEdit, reanchor bool) string {
 	}
 	if e.file == netsFile && !reanchor {
 		return netsFile + " is edited only in the coordinator's re-anchor map"
+	}
+	if e.file == netsFile && (e.from == "" || e.to == "") && e.field != "subtest" {
+		return "only subtest is added or dropped by an empty from or to"
 	}
 	return editRefusal(e, v2EditableFields)
 }

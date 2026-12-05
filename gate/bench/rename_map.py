@@ -1,5 +1,5 @@
 """The rename map's loader: one commit's rename map, parsed and validated in order by rules 1 to 13 and, for a
-schema-2 map, by their schema-2 amendments and rules 14 to 20. A
+schema-2 map, by their schema-2 amendments and rules 14 to 21. A
 schema-1 map lives under docs/sprints/s1-1c-12-renames/, a schema-2 map under docs/sprints/s1-1c-13-renames/ (MAP_DIRS);
 a schema-1 map loads exactly as before schema 2 existed. It gives the same verdict and the same message as the Go loader
 (tools/astequal/rmap.go, rmapcheck.go) for every input; the shared fixtures under tools/astequal/testdata/renamemap/
@@ -26,7 +26,7 @@ LAW_FILE = "gate/law.json"
 MAP_LISTS = ("go", "py", "files", "packages", "literals", "edits", "kept", "scan", "text", "checked")
 
 # The list keys only a schema-2 map may hold.
-SCHEMA_2_LISTS = ("moves", "merges", "removed", "changed")
+SCHEMA_2_LISTS = ("moves", "merges", "removed", "changed", "reshapes")
 
 # The one directory a removal's or a body change's plant files live in.
 PLANTS_DIR = "docs/sprints/s1-1c-13-plants/"
@@ -60,6 +60,9 @@ HISTORY = (
 
 # A Python module in a moves entry: two or more dotted identifiers, so neither "." nor a Go directory is one.
 PY_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
+
+# The package whose every module is a test module (the planted drivers), whatever its name.
+DRIVERS_PACKAGE = "gate.proofs.drivers"
 
 # Go's 25 keywords (The Go Programming Language Specification, "Keywords").
 GO_KEYWORDS = frozenset(
@@ -242,13 +245,24 @@ class Merge:
 
 
 @dataclasses.dataclass(frozen=True)
+class PlantException:
+    """One proof.exceptions[] entry: an assertion unit no repository mutation can reach (<file>:<line>), and why."""
+
+    unit: str
+    reason: str
+
+
+@dataclasses.dataclass(frozen=True)
 class Proof:
     """A removed[] or changed[] entry's proof: its keys in source order, its plants (None when not an array of
-    strings) and its covered value ("" when not a string)."""
+    strings), its covered value ("" when not a string) and its exceptions (the object entries of the exceptions
+    array; rules 17 and 18 judge the array as written, kept in exceptions_json)."""
 
     keys: tuple[str, ...]
     plants: tuple[str, ...] | None = None
     covered: str = ""
+    exceptions: tuple[PlantException, ...] = ()
+    exceptions_json: object = dataclasses.field(default=None, compare=False, repr=False)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -271,6 +285,16 @@ class Change:
 
 
 @dataclasses.dataclass(frozen=True)
+class Reshape:
+    """One reshapes[] entry: Go declarations moved between the _test.go files of one package directory. from_ and to
+    are () when not a non-empty array of strings (rule 21 refuses them)."""
+
+    dir: str
+    from_: tuple[str, ...]
+    to: tuple[str, ...]
+
+
+@dataclasses.dataclass(frozen=True)
 class RenameMap:
     schema: int
     commit: str
@@ -288,6 +312,7 @@ class RenameMap:
     merges: tuple[Merge, ...] = ()
     removed: tuple[Removal, ...] = ()
     changed: tuple[Change, ...] = ()
+    reshapes: tuple[Reshape, ...] = ()
 
 
 def load_map(name: str, data: bytes) -> RenameMap:
@@ -303,6 +328,12 @@ def load_map(name: str, data: bytes) -> RenameMap:
 def is_py_module(s: str) -> bool:
     """Whether a moves entry's from or to names a Python module rather than a Go directory."""
     return PY_MODULE.fullmatch(s) is not None
+
+
+def is_test_module(module: str) -> bool:
+    """Whether a dotted module is a test module (rule 16.7): its last element starts test_, or it lies under the
+    planted drivers' package."""
+    return module.rpartition(".")[2].startswith("test_") or module.startswith(DRIVERS_PACKAGE + ".")
 
 
 def map_dir_of(name: str) -> MapDir | None:
@@ -361,6 +392,7 @@ def _parse_map(name: str, data: bytes) -> tuple[RenameMap | None, str]:
             _check_changed,
             _check_one_kind,
             _check_literal_tests,
+            _check_reshapes,
         ]
     for rule in rules:
         if msg := rule(m):
@@ -681,6 +713,8 @@ def _entry_schema(name: str, e: JSONObject, schema: int) -> tuple[tuple[str, ...
             return ("id", "what", "proof"), ()
         case "changed":
             return ("id", "finding", "proof"), ("into",)
+        case "reshapes":
+            return ("dir", "from", "to"), ()
     if e.string("file") == NETS_FILE:
         return ("file", "net", "field", "index", "context"), ()
     return ("file", "line", "index", "text"), ()
@@ -727,6 +761,8 @@ def _check_value_type(name: str, k: str, v: object, e: JSONObject, schema: int) 
             return "" if isinstance(v, JSONObject) else "proof must be an object"
         case "literals", "test":
             return "" if _is_strings(v, True) else "test must be a non-empty array of test ids"
+        case "reshapes", "from" | "to":
+            return ""  # rule 21 types them
     return "" if isinstance(v, str) else f"{k} must be a string"
 
 
@@ -756,10 +792,16 @@ def _proof(v: object) -> Proof:
     if not isinstance(v, JSONObject):
         return Proof(())
     plants = v.vals.get("plants")
+    exceptions = v.vals.get("exceptions")
+    entries = exceptions if isinstance(exceptions, list) else []
     return Proof(
         tuple(v.keys),
         plants=tuple(typing.cast(list[str], plants)) if _is_strings(plants, False) else None,
         covered=v.string("covered"),
+        exceptions=tuple(
+            PlantException(x.string("unit"), x.string("reason")) for x in entries if isinstance(x, JSONObject)
+        ),
+        exceptions_json=exceptions,
     )
 
 
@@ -852,7 +894,16 @@ def _convert_map(top: JSONObject, schema: int) -> RenameMap:
             Change(e.string("id"), e.string("finding"), _proof(e.vals.get("proof")), tuple(e.list("into")))
             for e in top.list("changed")
         ),
+        reshapes=tuple(
+            Reshape(e.string("dir"), _file_names(e.vals.get("from")), _file_names(e.vals.get("to")))
+            for e in top.list("reshapes")
+        ),
     )
+
+
+def _file_names(v: object) -> tuple[str, ...]:
+    """A reshapes entry's from or to: its names when a non-empty array of strings, else ()."""
+    return tuple(typing.cast(list[str], v)) if _is_strings(v, True) else ()
 
 
 def parse_object_path(obj: str) -> ObjectPath:
@@ -887,10 +938,11 @@ def _declaration_ordinal(s: str) -> int:
 
 
 def _check_not_empty(m: RenameMap) -> str:
-    """Rule 5; schema 2 also proves a move, merge, removal or body change, a string-only commit and a re-anchor."""
+    """Rule 5; schema 2 also proves a reshape, move, merge, removal or body change, a string-only commit and a
+    re-anchor."""
     if m.go or m.py or m.files or m.packages:
         return ""
-    if m.schema == 2 and (m.moves or m.merges or m.removed or m.changed or m.literals):
+    if m.schema == 2 and (m.reshapes or m.moves or m.merges or m.removed or m.changed or m.literals):
         return ""
     if m.schema == 2 and m.edits and all(e.file == NETS_FILE for e in m.edits):
         return ""
@@ -908,7 +960,7 @@ def _check_language(m: RenameMap) -> str:
     py_moves = [is_py_module(mv.from_) and is_py_module(mv.to) for mv in m.moves]
     go_moves = [not is_py_module(mv.from_) and not is_py_module(mv.to) for mv in m.moves]
     ids = _test_ids(m)
-    is_go = bool(m.go or m.packages or m.merges) or any(f.from_.endswith(".go") for f in m.files)
+    is_go = bool(m.go or m.packages or m.reshapes or m.merges) or any(f.from_.endswith(".go") for f in m.files)
     is_go = is_go or any(go_moves) or any(t.startswith("go:") for t in ids)
     is_py = bool(m.py) or any(f.from_.endswith(".py") for f in m.files)
     is_py = is_py or any(py_moves) or any(t.startswith("py:") for t in ids)
@@ -1227,10 +1279,11 @@ def _edit_target(e: LawEdit, fields: tuple[str, ...] = EDITABLE_FIELDS) -> str:
 
 
 def _is_reanchor(m: RenameMap) -> bool:
-    """Whether every edit is on gate/nets.json and the map holds no rename, move, merge, removal or body change."""
+    """Whether every edit is on gate/nets.json and the map holds no rename, reshape, move, merge, removal or body
+    change."""
     if not m.edits or any(e.file != NETS_FILE for e in m.edits):
         return False
-    return not (m.go or m.py or m.files or m.packages or m.moves or m.merges or m.removed or m.changed)
+    return not (m.go or m.py or m.files or m.packages or m.reshapes or m.moves or m.merges or m.removed or m.changed)
 
 
 def _check_edits(m: RenameMap) -> str:
@@ -1259,6 +1312,8 @@ def _check_edits(m: RenameMap) -> str:
             msg = _edit_target(e, EDITABLE_FIELDS_2)
             if not msg and e.file == NETS_FILE and not reanchor:
                 msg = "gate/nets.json is edited only in the coordinator's re-anchor map"
+            if not msg and e.file == NETS_FILE and "" in (e.from_, e.to) and e.field != "subtest":
+                msg = "only subtest is added or dropped by an empty from or to"
             if not msg and e.from_ == e.to:
                 msg = "from and to are the same"
             if not msg and e.line < 0:
@@ -1464,6 +1519,13 @@ def _py_move_problem(mv: Move) -> str:
         if cls in split:
             return f"split[{k}]: {cls} listed twice"
         split.add(cls)
+    if is_test_module(mv.to):
+        if not mv.decls:
+            return "a move into a test module names what it moves"
+        if mv.split:
+            return "split is a support module's"
+        if not is_test_module(mv.from_):
+            return "a test move takes tests from a test module"
     return ""
 
 
@@ -1519,6 +1581,26 @@ def _plants_problem(plants: tuple[str, ...] | None) -> str:
     return ""
 
 
+def _exceptions_problem(proof: Proof) -> str:
+    """Rules 17.3 and 18.3 on a proof's exceptions, when present: a non-empty array of objects with exactly unit, a
+    string, and reason, a non-empty string."""
+    if "exceptions" not in proof.keys:
+        return ""
+    v = proof.exceptions_json
+    if not isinstance(v, list) or not v or not all(isinstance(x, JSONObject) for x in v):
+        return "exceptions must be a non-empty array of objects"
+    for k, x in enumerate(typing.cast(list[JSONObject], v)):
+        if msg := _check_entry_keys(x, ("unit", "reason"), (), _exception_value_type):
+            return f"exceptions[{k}]: {msg}"
+    return ""
+
+
+def _exception_value_type(k: str, v: object) -> str:
+    if k == "reason":
+        return "" if isinstance(v, str) and v != "" else "reason must be a non-empty string"
+    return "" if isinstance(v, str) else f"{k} must be a string"
+
+
 def _check_removed(m: RenameMap) -> str:
     """Rule 17, entry by entry."""
     seen: set[str] = set()
@@ -1536,12 +1618,13 @@ def _removal_problem(r: Removal, seen: set[str]) -> str:
         return "what must be test or inherited-run"
     if r.what == "inherited-run" and not r.id.startswith("py:"):
         return "an inherited run is Python's"
-    if r.proof.keys not in (("plants",), ("covered",)):
+    keys = set(r.proof.keys)
+    if keys not in ({"plants"}, {"plants", "exceptions"}, {"covered"}):
         return "proof names plants or covered"
-    if r.proof.keys == ("covered",):
+    if keys == {"covered"}:
         if r.proof.covered != "unchanged":
             return 'covered must be "unchanged"'
-    elif msg := _plants_problem(r.proof.plants):
+    elif msg := _exceptions_problem(r.proof) or _plants_problem(r.proof.plants):
         return msg
     if r.id in seen:
         return f"{r.id} listed twice"
@@ -1573,9 +1656,9 @@ def _change_problem(c: Change, seen: set[str], ids: set[str], removed: set[str])
             return f"into[{k}]: {msg}"
     if c.finding == "" or any(_go_is_space(ch) for ch in c.finding):
         return "finding must name one finding id"
-    if c.proof.keys != ("plants",):
+    if set(c.proof.keys) not in ({"plants"}, {"plants", "exceptions"}):
         return "proof names plants"
-    if msg := _plants_problem(c.proof.plants):
+    if msg := _exceptions_problem(c.proof) or _plants_problem(c.proof.plants):
         return msg
     if c.id in seen:
         return f"{c.id} listed twice"
@@ -1596,7 +1679,7 @@ def _change_problem(c: Change, seen: set[str], ids: set[str], removed: set[str])
 def _groups(m: RenameMap) -> list[str]:
     """The non-empty groups of rule 19's table but the re-anchor, in the table's order."""
     split = [bool(mv.split) for mv in m.moves]
-    renames = bool(m.go or m.py or m.files or m.packages)
+    renames = bool(m.go or m.py or m.files or m.packages or m.reshapes)
     others = bool(m.moves or m.merges or m.removed or m.changed)
     named = {
         "rename": renames or (bool(m.literals) and not others),
@@ -1612,7 +1695,7 @@ def _groups(m: RenameMap) -> list[str]:
 def _check_one_kind(m: RenameMap) -> str:
     """Rule 19: a re-anchor holds nets edits only; a split's removals are inherited runs; one group per map."""
     if m.edits and all(e.file == NETS_FILE for e in m.edits):
-        if m.go or m.py or m.files or m.packages or m.literals or m.kept or m.scan or m.text or m.checked:
+        if m.go or m.py or m.files or m.packages or m.reshapes or m.literals or m.kept or m.scan or m.text or m.checked:
             return "a re-anchor map holds gate/nets.json edits only"
         if m.moves or m.merges or m.removed or m.changed:
             return "a re-anchor map holds gate/nets.json edits only"
@@ -1640,4 +1723,35 @@ def _check_literal_tests(m: RenameMap) -> str:
             if t in seen:
                 return f"literals[{i}]: test[{k}]: {t} listed twice"
             seen.add(t)
+    return ""
+
+
+def _check_reshapes(m: RenameMap) -> str:
+    """Rule 21, entry by entry: a clean directory; from and to non-empty arrays of _test.go base names go reads;
+    no (dir, name) twice across the entries' from lists, nor across their to lists."""
+    froms: set[tuple[str, str]] = set()
+    tos: set[tuple[str, str]] = set()
+    for i, r in enumerate(m.reshapes):
+        if msg := _reshape_problem(r, froms, tos):
+            return f"reshapes[{i}]: {msg}"
+    return ""
+
+
+def _reshape_problem(r: Reshape, froms: set[tuple[str, str]], tos: set[tuple[str, str]]) -> str:
+    if r.dir != "." and not _clean_path(r.dir):
+        return f"{go_quote(r.dir)} is not a clean repo-relative directory"
+    if not r.from_ or not r.to:
+        return "from and to must be non-empty arrays of file names"
+    for f in (*r.from_, *r.to):
+        if f.endswith(".py"):
+            return "reshapes is Go's; a Python module split is a test move"
+        if not f.endswith("_test.go") or "/" in f:
+            return f"{go_quote(f)} is not a test file name"
+        if f.startswith(("_", ".")):
+            return f"{go_quote(f)} is a file go ignores"
+    for names, seen in ((r.from_, froms), (r.to, tos)):
+        for f in names:
+            if (r.dir, f) in seen:
+                return f"{r.dir}/{f} listed twice"
+            seen.add((r.dir, f))
     return ""

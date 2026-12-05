@@ -242,7 +242,23 @@ func pyMoveRefusal(mv testMove) string {
 		seen[d] = true
 	}
 	return cmp.Or(pyCopiesRefusal(mv, seen), refusedUnless(len(mv.qualifiers) == 0, "qualifiers is Go's"),
-		pySplitRefusal(mv))
+		pySplitRefusal(mv), pyTestMoveRefusal(mv))
+}
+
+// pyTestMoveRefusal is rules 16.7 to 16.9: a move into a test module names what it moves, splits nothing and takes
+// its tests from a test module.
+func pyTestMoveRefusal(mv testMove) string {
+	switch {
+	case !isPyTestModule(mv.to):
+		return ""
+	case len(mv.decls) == 0:
+		return "a move into a test module names what it moves"
+	case len(mv.split) > 0:
+		return "split is a support module's"
+	case !isPyTestModule(mv.from):
+		return "a test move takes tests from a test module"
+	}
+	return ""
 }
 
 // pyCopiesRefusal is rule 16.4: each copy <from>:<name> onto <to>:<name>, no moved name copied, no two copies onto

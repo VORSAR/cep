@@ -120,3 +120,24 @@ func TestPyModuleFormIsTellable(t *testing.T) {
 		}
 	}
 }
+
+func TestPyTestModuleIsTellable(t *testing.T) {
+	t.Parallel()
+	// Rule 16.7: a test module's last element starts test_, or it lies under gate.proofs.drivers.
+	for in, want := range map[string]bool{
+		"gate.runner.tests.test_deps":          true,
+		"test_x.test_y":                        true,
+		"gate.proofs.drivers.test_api_planted": true,
+		"gate.proofs.drivers.helpers":          true,
+		"gate.runner.tests.support_rows":       false,
+		"gate.runner.tests.tests_x":            false,
+		"gate.runner.tests.test":               false,
+		"gate.proofs.drivers":                  false,
+		"gate.proofs.driversx.y":               false,
+		"test_x.support":                       false,
+	} {
+		if got := isPyTestModule(in); got != want {
+			t.Errorf("isPyTestModule(%q) = %v, want %v", in, got, want)
+		}
+	}
+}

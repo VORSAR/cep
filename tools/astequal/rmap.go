@@ -15,7 +15,7 @@ import (
 
 // renameMap is one commit's rename map, a file of a mapDirs directory (schema 1 under docs/sprints/s1-1c-12-renames/,
 // 2 under docs/sprints/s1-1c-13-renames/), loaded and validated by loadMap. An absent list is nil; moves, merges,
-// removed and changed are schema 2's.
+// removed, changed and reshapes are schema 2's.
 type renameMap struct {
 	schema   int
 	commit   string
@@ -33,6 +33,7 @@ type renameMap struct {
 	merges   []testMerge
 	removed  []removedTest
 	changed  []changedTest
+	reshapes []reshapeEntry
 }
 
 // objectPath is a parsed object, <scope>[#<local>[@<ordinal>][.<member>…]]: row.put#what has the scope [row put] and
@@ -102,7 +103,7 @@ const netsFile = "gate/nets.json"
 // mapLists are the map's list keys in schema order, schema 1's then schema 2's (v2Lists); checked and scan are lists
 // of strings.
 var mapLists = []string{"go", "py", "files", "packages", "literals", "edits", "kept", "scan", "text", "checked",
-	"moves", "merges", "removed", "changed"}
+	"moves", "merges", "removed", "changed", "reshapes"}
 
 // jsonObject is a decoded JSON object with its keys in source order.
 type jsonObject struct {
@@ -127,7 +128,7 @@ func loadMap(name string, data []byte) (*renameMap, error) {
 	return m, nil
 }
 
-// parseMap applies the map's validation rules 1–13 in order, then a schema-2 map's rules 14–20; the first failing
+// parseMap applies the map's validation rules 1–13 in order, then a schema-2 map's rules 14–21; the first failing
 // rule's message is returned. name places the map: under a mapDirs directory it must carry that directory's schema.
 func parseMap(name string, data []byte) (*renameMap, string) {
 	top, msg := decodeMap(data)
@@ -145,7 +146,7 @@ func parseMap(name string, data []byte) (*renameMap, string) {
 		oneToOneRefusal, exportednessRefusal, pathsRefusal, literalsRefusal, editsRefusal, textRefusal}
 	if m.schema == 2 {
 		rules = append(rules, testObjectsRefusal, goMovesRefusal, mergesRefusal, pyMovesRefusal, removedRefusal,
-			changedRefusal, kindsRefusal, literalTestsRefusal)
+			changedRefusal, kindsRefusal, literalTestsRefusal, reshapesRefusal)
 	}
 	for _, rule := range rules {
 		if msg := rule(m); msg != "" {
@@ -337,6 +338,7 @@ var entryKeys = map[string][2][]string{
 	"merges":   {{"keep", "drop"}, nil},
 	"removed":  {{"id", "what", "proof"}, nil},
 	"changed":  {{"id", "finding", "proof"}, {"into"}},
+	"reshapes": {{"dir", "from", "to"}, nil},
 }
 
 // entrySchema returns a list entry's required and optional keys; kept has a source and a nets.json form, and a

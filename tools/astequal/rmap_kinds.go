@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-// hasGroupKey reports whether the map holds a list that is a rule-19 group of its own: a rename, a move, a merge, a
-// removal or a body change.
+// hasGroupKey reports whether the map holds a list that is a rule-19 group of its own: a rename (reshapes
+// included), a move, a merge, a removal or a body change.
 func (m *renameMap) hasGroupKey() bool {
-	return len(m.goNames)+len(m.pyNames)+len(m.files)+len(m.packages)+len(m.moves)+len(m.merges)+len(m.removed)+
-		len(m.changed) > 0
+	return len(m.goNames)+len(m.pyNames)+len(m.files)+len(m.packages)+len(m.reshapes)+len(m.moves)+len(m.merges)+
+		len(m.removed)+len(m.changed) > 0
 }
 
 // isReanchor reports a schema-2 re-anchor map: edits every one of which is on gate/nets.json, and no group key.
@@ -92,7 +92,7 @@ var mapGroups = []struct{ name string }{
 func (m *renameMap) groups() []string {
 	split := m.allMovesSplit()
 	has := map[string]bool{
-		"rename": len(m.goNames)+len(m.pyNames)+len(m.files)+len(m.packages) > 0 ||
+		"rename": len(m.goNames)+len(m.pyNames)+len(m.files)+len(m.packages)+len(m.reshapes) > 0 ||
 			len(m.literals) > 0 && !m.hasGroupKey(),
 		"move":        slices.ContainsFunc(m.moves, func(mv testMove) bool { return len(mv.split) == 0 }),
 		"split":       slices.ContainsFunc(m.moves, func(mv testMove) bool { return len(mv.split) > 0 }),

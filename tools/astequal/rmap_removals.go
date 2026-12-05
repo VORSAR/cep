@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -66,15 +68,44 @@ func removedEntryRefusal(r removedTest, seen map[string]bool) string {
 	return ""
 }
 
-// removedProofRefusal is rule 17.3: the proof names plants or covered, covered "unchanged", plants plant files.
+// removedProofRefusal is rule 17.3: the proof names plants (with exceptions beside them, or none) or covered alone,
+// covered "unchanged", the exceptions in rule 18.3's form, plants plant files.
 func removedProofRefusal(proof *jsonObject) string {
-	switch {
-	case len(proof.keys) != 1 || !proof.has("plants") && !proof.has("covered"):
-		return "proof names plants or covered"
-	case proof.has("covered"):
+	if len(proof.keys) == 1 && proof.has("covered") {
 		return refusedUnless(proof.vals["covered"] == "unchanged", `covered must be "unchanged"`)
 	}
-	return plantsRefusal(proof.vals["plants"])
+	if !plantsProofKeys(proof) {
+		return "proof names plants or covered"
+	}
+	return cmp.Or(exceptionsRefusal(proof), plantsRefusal(proof.vals["plants"]))
+}
+
+// plantsProofKeys reports a proof whose keys are plants and, at most, exceptions.
+func plantsProofKeys(proof *jsonObject) bool {
+	for _, k := range proof.keys {
+		if k != "plants" && k != "exceptions" {
+			return false
+		}
+	}
+	return proof.has("plants")
+}
+
+// exceptionsRefusal is rules 17.3 and 18.3 on a proof's exceptions, when present: a non-empty array of objects with
+// exactly unit, a string, and reason, a non-empty string.
+func exceptionsRefusal(proof *jsonObject) string {
+	if !proof.has("exceptions") {
+		return ""
+	}
+	arr, _ := proof.vals["exceptions"].([]any)
+	if len(arr) == 0 || slices.ContainsFunc(arr, func(v any) bool { _, ok := v.(*jsonObject); return !ok }) {
+		return "exceptions must be a non-empty array of objects"
+	}
+	for k, v := range arr {
+		if msg := entryKeysRefusal("exceptions", v.(*jsonObject), []string{"unit", "reason"}, nil, 2); msg != "" {
+			return fmt.Sprintf("exceptions[%d]: %s", k, msg)
+		}
+	}
+	return ""
 }
 
 // changedRefusal is rule 18, each entry's checks in the written order.
@@ -104,10 +135,10 @@ func changedEntryRefusal(c changedTest, seen, ids, removed map[string]bool) stri
 	switch {
 	case c.finding == "" || strings.ContainsFunc(c.finding, unicode.IsSpace):
 		return "finding must name one finding id"
-	case len(c.proof.keys) != 1 || !c.proof.has("plants"):
+	case !plantsProofKeys(c.proof):
 		return "proof names plants"
 	}
-	if msg := plantsRefusal(c.proof.vals["plants"]); msg != "" {
+	if msg := cmp.Or(exceptionsRefusal(c.proof), plantsRefusal(c.proof.vals["plants"])); msg != "" {
 		return msg
 	}
 	switch {

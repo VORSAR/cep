@@ -3,6 +3,7 @@ schema-2 maps, the group a map belongs to, the Python and Go forms of a moves en
 each written from the design note's text (§1.1 to §1.3) before the loader held them. The shared fixtures under
 tools/astequal/testdata/renamemap/ run through test_renamecheck.py's LoadMapTest."""
 
+import dataclasses
 import json
 import tempfile
 import unittest
@@ -63,6 +64,9 @@ FLOOR_EDITS = [
 ]
 LITERAL = {"file": "gate/timing.json", "from": "internal/playback", "to": "internal/runtime", "line": 3}
 DRAIN = f"go:{CEP}/internal/runtime.TestDrainBarrier"
+RESHAPE = {"dir": "internal/event", "from": ["s3_2b_2_test.go"], "to": ["decode_test.go", "object_test.go"]}
+TEST_MOVE = {"from": "gate.runner.tests.test_gomods", "to": "gate.runner.tests.test_deps", "decls": ["BuiltMark"]}
+EXCEPTION = {"unit": "internal/expr/compare_test.go:41", "reason": "no repository mutation reaches it"}
 
 
 def _bytes(schema: int = 2, **lists: object) -> bytes:
@@ -154,6 +158,10 @@ class GroupTest(unittest.TestCase):
                 _bytes(files=[{"from": "gate/a/tests/test_x.py", "to": "gate/b/tests/test_x.py"}], edits=FLOOR_EDITS),
                 "rename",
             ),
+            (_bytes(reshapes=[RESHAPE]), "rename"),
+            (_bytes(reshapes=[RESHAPE], literals=[LITERAL]), "rename"),
+            (_bytes(moves=[TEST_MOVE]), "move"),
+            (_bytes(moves=[TEST_MOVE, PY_COPY]), "move"),
         ]
         for data, group in cases:
             with self.subTest(map=data.decode()):
@@ -177,6 +185,152 @@ class GroupTest(unittest.TestCase):
                 self.assertEqual(_refusal(_bytes(moves=[move], **{same_key: [same]})), two_kinds)
                 self.assertEqual(_refusal(_bytes(moves=[move], **{other_key: [other]})), one_language)
                 self.assertEqual(rename_map.map_group(_load("m.json", _bytes(moves=[move]))), "move")
+
+    def test_a_test_module_is_told_from_a_support_module(self) -> None:
+        # Rule 16.7: a test module's last element starts test_, or it lies under gate.proofs.drivers.
+        for s in (
+            "gate.runner.tests.test_deps",
+            "test_x.test_y",
+            "gate.proofs.drivers.test_api_planted",
+            "gate.proofs.drivers.helpers",
+        ):
+            with self.subTest(s=s):
+                self.assertTrue(rename_map.is_test_module(s))
+        for s in (
+            "gate.runner.tests.support_rows",
+            "gate.runner.tests.tests_x",
+            "gate.runner.tests.test",
+            "gate.proofs.drivers",
+            "gate.proofs.driversx.y",
+            "test_x.support",
+        ):
+            with self.subTest(s=s):
+                self.assertFalse(rename_map.is_test_module(s))
+
+
+class ReshapesTestMovesAndExceptionsTest(unittest.TestCase):
+    """Reshapes, the Python test move, a proof's exceptions and the empty from or to of a subtest edit, as the loader
+    holds them and beside the other keys; rmap_forms_test.go holds the same cases for the Go loader."""
+
+    def test_reshapes_and_exceptions_are_held_as_written(self) -> None:
+        m = _load("m.json", _bytes(reshapes=[RESHAPE, {**RESHAPE, "dir": "."}]))
+        want = rename_map.Reshape("internal/event", ("s3_2b_2_test.go",), ("decode_test.go", "object_test.go"))
+        self.assertEqual(m.reshapes, (want, dataclasses.replace(want, dir=".")))
+        proof = {"plants": [PLANT], "exceptions": [EXCEPTION, {**EXCEPTION, "unit": "a_test.go:7"}]}
+        held = (
+            rename_map.PlantException("internal/expr/compare_test.go:41", "no repository mutation reaches it"),
+            rename_map.PlantException("a_test.go:7", "no repository mutation reaches it"),
+        )
+        changed = _load("m.json", _bytes(changed=[{"id": NULLS, "finding": "G8-41", "proof": proof}]))
+        self.assertEqual(changed.changed[0].proof.exceptions, held)
+        self.assertEqual(changed.changed[0].proof.plants, (PLANT,))
+        removed = _load("m.json", _bytes(removed=[{**REMOVED, "proof": proof}]))
+        self.assertEqual(removed.removed[0].proof.exceptions, held)
+        self.assertEqual(_load("m.json", _bytes(changed=CHANGED)).changed[0].proof.exceptions, ())
+
+    def test_reshapes_beside_the_other_keys(self) -> None:
+        cases = [
+            (_bytes(reshapes=[]), "nothing to rename"),
+            (_bytes(reshapes=[RESHAPE], py=[PY_RENAME]), "a map renames in one language; split the commit"),
+            (_bytes(reshapes=[RESHAPE], go=[GO_RENAME]), "loads"),
+            (_bytes(reshapes=[RESHAPE], moves=[GO_MOVE]), "a rename and a move in one map; split the commit"),
+            (
+                _bytes(reshapes=[RESHAPE], edits=[NETS_EDIT]),
+                "edits[0]: gate/nets.json is edited only in the coordinator's re-anchor map",
+            ),
+            (
+                _bytes(reshapes=[{**RESHAPE, "dir": "../x", "from": "x"}]),
+                'reshapes[0]: "../x" is not a clean repo-relative directory',
+            ),
+            (
+                _bytes(reshapes=[{**RESHAPE, "from": ["x.py", "y.go"]}]),
+                "reshapes[0]: reshapes is Go's; a Python module split is a test move",
+            ),
+            (_bytes(reshapes=[{**RESHAPE, "from": ["y.go", "x.py"]}]), 'reshapes[0]: "y.go" is not a test file name'),
+            (_bytes(reshapes=[{**RESHAPE, "to": [".x_test.go"]}]), 'reshapes[0]: ".x_test.go" is a file go ignores'),
+            (_bytes(reshapes=[{**RESHAPE, "to": ["_test.go"]}]), 'reshapes[0]: "_test.go" is a file go ignores'),
+            (_bytes(reshapes=[{**RESHAPE, "to": ["s3_2b_2_test.go"]}]), "loads"),
+            (
+                _bytes(reshapes=[RESHAPE, {**RESHAPE, "from": ["x_test.go"]}]),
+                "reshapes[1]: internal/event/decode_test.go listed twice",
+            ),
+            (
+                _bytes(
+                    reshapes=[
+                        {"dir": "a", "from": ["x_test.go"], "to": ["y_test.go"]},
+                        {"dir": "b", "from": ["x_test.go"], "to": ["y_test.go"]},
+                    ]
+                ),
+                "loads",
+            ),
+            (_bytes(1, reshapes=[RESHAPE], go=[GO_RENAME]), "reshapes needs schema 2"),
+        ]
+        for data, want in cases:
+            with self.subTest(map=data.decode()):
+                self.assertEqual(_refusal(data), want if want == "loads" else f"map m.json: {want}")
+
+    def test_test_moves_and_exceptions_beside_the_other_keys(self) -> None:
+        nets_test = {**NETS_EDIT, "field": "test", "from": "TestA", "to": "TestB"}
+        cases = [
+            (_bytes(moves=[TEST_MOVE]), "loads"),
+            (_bytes(moves=[{**TEST_MOVE, "to": "gate.proofs.drivers.helpers"}]), "loads"),
+            (_bytes(moves=[{**TEST_MOVE, "from": "gate.proofs.drivers.helpers"}]), "loads"),
+            (
+                _bytes(moves=[{**TEST_MOVE, "from": "gate.runner.tests.support_deps"}]),
+                "moves[0]: a test move takes tests from a test module",
+            ),
+            (
+                _bytes(moves=[{**TEST_MOVE, "decls": ["BuiltMark", "BuiltMark"]}]),
+                "moves[0]: decls[1]: BuiltMark listed twice",
+            ),
+            (_bytes(moves=[{**TEST_MOVE, "qualifiers": {"a": ""}}]), "moves[0]: qualifiers is Go's"),
+            (_bytes(edits=[{**nets_test, "field": "subtest", "from": "", "to": "race"}]), "loads"),
+            (_bytes(edits=[{**nets_test, "field": "subtest", "from": "race", "to": ""}]), "loads"),
+            (
+                _bytes(edits=[{**nets_test, "field": "subtest", "from": "", "to": ""}]),
+                "edits[0]: from and to are the same",
+            ),
+            (
+                _bytes(edits=[{**nets_test, "from": ""}]),
+                "edits[0]: only subtest is added or dropped by an empty from or to",
+            ),
+            (
+                _bytes(edits=[{**nets_test, "field": "py", "to": ""}]),
+                "edits[0]: only subtest is added or dropped by an empty from or to",
+            ),
+            (_bytes(changed=[{**CHANGED[1], "proof": {"exceptions": [EXCEPTION], "plants": [PLANT]}}]), "loads"),
+            (_bytes(changed=[{**CHANGED[1], "proof": {"exceptions": [EXCEPTION]}}]), "changed[0]: proof names plants"),
+            (
+                _bytes(changed=[{**CHANGED[1], "proof": {"plants": [], "exceptions": [{**EXCEPTION, "reason": ""}]}}]),
+                "changed[0]: exceptions[0]: reason must be a non-empty string",
+            ),
+            (
+                _bytes(changed=[{**CHANGED[1], "proof": {"plants": [PLANT], "exceptions": [EXCEPTION, "x"]}}]),
+                "changed[0]: exceptions must be a non-empty array of objects",
+            ),
+            (
+                _bytes(changed=[{**CHANGED[1], "proof": {"plants": [PLANT], "exceptions": {}}}]),
+                "changed[0]: exceptions must be a non-empty array of objects",
+            ),
+            (
+                _bytes(
+                    changed=[{**CHANGED[1], "proof": {"plants": [PLANT], "exceptions": [{**EXCEPTION, "reason": 1}]}}]
+                ),
+                "changed[0]: exceptions[0]: reason must be a non-empty string",
+            ),
+            (_bytes(removed=[{**REMOVED, "proof": {"plants": [PLANT], "exceptions": [EXCEPTION]}}]), "loads"),
+            (
+                _bytes(removed=[{**REMOVED, "proof": {"plants": [PLANT], "covered": "unchanged"}}]),
+                "removed[0]: proof names plants or covered",
+            ),
+            (
+                _bytes(removed=[{**REMOVED, "proof": {"exceptions": [EXCEPTION]}}]),
+                "removed[0]: proof names plants or covered",
+            ),
+        ]
+        for data, want in cases:
+            with self.subTest(map=data.decode()):
+                self.assertEqual(_refusal(data), want if want == "loads" else f"map m.json: {want}")
 
 
 def _refusal(data: bytes) -> str:

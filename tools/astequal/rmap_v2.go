@@ -22,10 +22,11 @@ type testMerge struct {
 
 // removedTest is one removed[] entry; its proof names plants or covered.
 type removedTest struct {
-	id, what string
-	proof    *jsonObject
-	plants   []string // the proof's plant files; nil for a covered proof
-	covered  string   // the proof's covered word; "" for a plants proof
+	id, what   string
+	proof      *jsonObject
+	plants     []string         // the proof's plant files; nil for a covered proof
+	covered    string           // the proof's covered word; "" for a plants proof
+	exceptions []plantException // the proof's exceptions; nil when absent
 }
 
 // changedTest is one changed[] entry; into is nil when absent.
@@ -34,10 +35,22 @@ type changedTest struct {
 	into        []string
 	proof       *jsonObject
 	plants      []string
+	exceptions  []plantException // the proof's exceptions; nil when absent
+}
+
+// plantException is one proof.exceptions[] entry: an assertion unit no repository mutation can reach
+// (<file>:<line>), and why.
+type plantException struct{ unit, reason string }
+
+// reshapeEntry is one reshapes[] entry: Go declarations moved between the _test.go files of one package directory.
+// from and to are nil when not a non-empty array of strings (rule 21 refuses them).
+type reshapeEntry struct {
+	dir      string
+	from, to []string
 }
 
 // v2Lists are the list keys only a schema-2 map may hold.
-var v2Lists = []string{"moves", "merges", "removed", "changed"}
+var v2Lists = []string{"moves", "merges", "removed", "changed", "reshapes"}
 
 // schemaOf is the map's schema, 1 or 2; 0 when the schema key is anything else.
 func schemaOf(top *jsonObject) int {
@@ -60,8 +73,8 @@ func valueTypeRefusal(list, k string, e *jsonObject, schema int) string {
 	if list == "edits" && schema == 2 && (k == "from" || k == "to") {
 		return integerEditTypeRefusal(e)
 	}
-	if list == "moves" && k == "copies" {
-		return copiesTypeRefusal(v)
+	if msg, done := listKeyTypeRefusal(list, k, v); done {
+		return msg
 	}
 	if rule, ok := valueRules[[2]string{list, k}]; ok {
 		return refusedUnless(rule.ok(v), rule.msg)
@@ -70,6 +83,21 @@ func valueTypeRefusal(list, k string, e *jsonObject, schema int) string {
 		return k + " must be a string"
 	}
 	return ""
+}
+
+// listKeyTypeRefusal is valueTypeRefusal for a moves entry's copies, a reshapes entry's from and to (rule 21 types
+// them) and an exception's reason; done is false for another list's key.
+func listKeyTypeRefusal(list, k string, v any) (msg string, done bool) {
+	switch {
+	case list == "moves" && k == "copies":
+		return copiesTypeRefusal(v), true
+	case list == "reshapes" && (k == "from" || k == "to"):
+		return "", true
+	case list == "exceptions" && k == "reason":
+		s, _ := v.(string)
+		return refusedUnless(s != "", "reason must be a non-empty string"), true
+	}
+	return "", false
 }
 
 // fixedKeyTypeRefusal is valueTypeRefusal for the keys whose type is the same in every list; done is false for
@@ -189,14 +217,43 @@ func convertV2Lists(m *renameMap, top *jsonObject) {
 		e := v.(*jsonObject)
 		proof := e.vals["proof"].(*jsonObject)
 		m.removed = append(m.removed, removedTest{id: e.stringAt("id"), what: e.stringAt("what"), proof: proof,
-			plants: plantList(proof), covered: proof.stringAt("covered")})
+			plants: plantList(proof), covered: proof.stringAt("covered"), exceptions: exceptionList(proof)})
 	}
 	for _, v := range top.listAt("changed") {
 		e := v.(*jsonObject)
 		proof := e.vals["proof"].(*jsonObject)
 		m.changed = append(m.changed, changedTest{id: e.stringAt("id"), finding: e.stringAt("finding"),
-			into: e.stringListAt("into"), proof: proof, plants: plantList(proof)})
+			into: e.stringListAt("into"), proof: proof, plants: plantList(proof), exceptions: exceptionList(proof)})
 	}
+	for _, v := range top.listAt("reshapes") {
+		e := v.(*jsonObject)
+		m.reshapes = append(m.reshapes, reshapeEntry{dir: e.stringAt("dir"), from: fileNames(e.vals["from"]),
+			to: fileNames(e.vals["to"])})
+	}
+}
+
+// exceptionList is a proof's exceptions, the object entries of its exceptions array; nil when absent (rules 17 and
+// 18 judge the array as written).
+func exceptionList(proof *jsonObject) []plantException {
+	var out []plantException
+	for _, v := range proof.listAt("exceptions") {
+		if o, ok := v.(*jsonObject); ok {
+			out = append(out, plantException{unit: o.stringAt("unit"), reason: o.stringAt("reason")})
+		}
+	}
+	return out
+}
+
+// fileNames is a reshapes entry's from or to: its names when a non-empty array of strings, else nil.
+func fileNames(v any) []string {
+	if !isNonEmptyStringArray(v) {
+		return nil
+	}
+	var out []string
+	for _, s := range v.([]any) {
+		out = append(out, s.(string))
+	}
+	return out
 }
 
 // plantList is a proof's plants when they are an array of strings; nil otherwise (rules 17 and 18 refuse it).
