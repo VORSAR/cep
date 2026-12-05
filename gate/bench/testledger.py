@@ -1175,6 +1175,136 @@ def write_atomically(path: str, text: str) -> None:
         raise
 
 
+def _braced(ids: Collection[str]) -> str:
+    return "{" + ", ".join(sorted(ids)) + "}"
+
+
+@dataclasses.dataclass
+class _MapIds:
+    """What the maps do to the base's test ids, each change with the map that made it; keyed by base id."""
+
+    renamed: dict[str, tuple[str, str]] = dataclasses.field(default_factory=dict)
+    removed: dict[str, str] = dataclasses.field(default_factory=dict)
+    changed: dict[str, str] = dataclasses.field(default_factory=dict)
+    successors: dict[str, frozenset[str]] = dataclasses.field(default_factory=dict)
+    literals: dict[tuple[str, str], tuple[str, str]] = dataclasses.field(default_factory=dict)
+
+
+def _map_ids(ordered: Sequence[tuple[str, rename_map.RenameMap]], before_ids: Collection[str]) -> _MapIds:
+    """testlist.id_map_of over each map in turn, the ids each map reads being the earlier maps' result."""
+    out = _MapIds()
+    origin = {i: i for i in before_ids}  # each current id -> its base id
+    for path, m in ordered:
+        try:
+            idmap = testlist.id_map_of([(path, m)], set(origin))
+        except testlist.Failure as e:
+            raise Unreadable(str(e)) from None
+        for old, new in idmap.renamed.items():
+            out.renamed[origin.get(old, old)] = (new, path)
+        origin = {idmap.renamed.get(i, i): o for i, o in origin.items()}
+        for i in idmap.removed:
+            out.removed[origin.pop(i, i)] = path
+        for i in idmap.changed:
+            out.changed[origin.get(i, i)] = path
+        for i, into in idmap.successors.items():
+            out.successors[origin.get(i, i)] = into
+            base = origin.get(i, i)
+            if i not in into:
+                origin.pop(i, None)
+            for s in into:
+                origin.setdefault(s, base if s == i else s)
+        for i in idmap.changed:
+            origin.setdefault(i, i)
+        for lit in m.literals:
+            for test in lit.test:
+                pair = (
+                    f"{test}/{testlist._literal_contents(lit.from_)}",
+                    f"{test}/{testlist._literal_contents(lit.to)}",
+                )
+                out.literals[pair] = (path, f"{lit.file}:{lit.line}")
+    return out
+
+
+def check_maps(
+    sidecar: Sidecar,
+    maps: Mapping[str, rename_map.RenameMap],
+    added: Mapping[str, tuple[str, str]],
+    on_base: Mapping[str, rename_map.RenameMap],
+    through: str,
+    before_ids: Collection[str],
+) -> list[str]:
+    """Check 3, its test-id, subtest and commit parts: the maps of the range, after those already on <base>, against
+    the sidecar's test and subtest rows. A row of a wave at most --through (or a done row) must have its map entry;
+    every map entry must have a row, of any wave. `added` gives each map of the range its commit (sha, subject)."""
+    findings = [
+        f'map {path}: commit "{m.commit}" is not the subject of {added[path][0][:12]}'
+        for path, m in sorted(maps.items())
+        if m.commit != added[path][1]
+    ]
+    ids = _map_ids([*on_base.items(), *maps.items()], before_ids)
+    in_range = set(maps)
+    tests = [row for row in sidecar.rows if row["kind"] == "test"]
+    landed = [row for row in tests if _landed(row, through)]
+
+    def renames(rows: Sequence[Mapping[str, object]]) -> set[tuple[str, str]]:
+        return {
+            (str(r["old_id"]), str(r["new_id"]))
+            for r in rows
+            if r["proof"] not in ("K2-del", "changed") and r["old_id"] and r["new_id"] and r["old_id"] != r["new_id"]
+        }
+
+    def changed(rows: Sequence[Mapping[str, object]]) -> dict[str, set[str]]:
+        out: dict[str, set[str]] = {}
+        for r in rows:
+            if r["proof"] == "changed":
+                out.setdefault(str(r["old_id"] if r["old_id"] is not None else r["new_id"]), set()).add(
+                    str(r["new_id"])
+                )
+        return out
+
+    side = renames(landed)
+    for old, new in sorted(side):
+        if ids.renamed.get(old, ("", ""))[0] != new:
+            findings.append(f"sidecar {old}: → {new} has no map")
+    for old in sorted(str(r["old_id"]) for r in landed if r["new_id"] is None):
+        if old not in ids.removed:
+            findings.append(f"sidecar {old}: removed has no removed entry")
+    for old, news in sorted(changed(landed).items()):
+        if old not in ids.changed:
+            findings.append(f"sidecar {old}: changed has no changed entry")
+            continue
+        into = ids.successors.get(old, frozenset({old}))
+        if news != into and len(news | into) > 1:
+            findings.append(f"sidecar {old}: successors {_braced(news)} are not the map's into {_braced(into)}")
+        for new in sorted(news - {old}):
+            if new not in ids.changed:
+                findings.append(f"sidecar {new}: changed has no changed entry")
+    every_rename, every_changed = renames(tests), changed(tests)
+    named = set(every_changed) | {n for news in every_changed.values() for n in news}
+    removed_rows = {str(r["old_id"]) for r in tests if r["new_id"] is None}
+    for old, (new, path) in sorted(ids.renamed.items()):
+        if path in in_range and (old, new) not in every_rename:
+            findings.append(f"map {path}: {old} → {new} is not in the sidecar")
+    for i, path in sorted(ids.removed.items()):
+        if path in in_range and i not in removed_rows:
+            findings.append(f"map {path}: removed {i} is not in the sidecar")
+    for i, path in sorted(ids.changed.items()):
+        if path in in_range and i not in named:
+            findings.append(f"map {path}: changed {i} is not in the sidecar")
+    subtests = [(str(r["old"]), str(r["new"])) for r in sidecar.rows if r["kind"] == "subtest"]
+    for row in sidecar.rows:
+        if (
+            row["kind"] == "subtest"
+            and _landed(row, through)
+            and (str(row["old"]), str(row["new"])) not in ids.literals
+        ):
+            findings.append(f"sidecar subtest {row['old']}: no literals entry")
+    for pair, (path, place) in sorted(ids.literals.items()):
+        if path in in_range and pair not in subtests:
+            findings.append(f"map {path}: literals {place} renames a subtest no row lists")
+    return findings
+
+
 def _read(path: str) -> str:
     try:
         with open(path, encoding="utf-8") as f:

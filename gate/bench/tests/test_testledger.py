@@ -1293,6 +1293,135 @@ class RenderMode(RepoCase):
             self.assertEqual(f.read(), SMALL_VIEW)
 
 
+GO_EXPR = "go:github.com/vorsar/cep/internal/expr."
+PROOF = {"covered": "unchanged"}
+PLANTS = {"plants": ["docs/sprints/s1-1c-13-plants/G4-7.json"]}
+SPLIT_MAP = {
+    "schema": 2,
+    "commit": "test(expr): TestCompareNulls splits by side",
+    "changed": [
+        {
+            "id": GO_EXPR + "TestCompareNulls",
+            "finding": "G4-7",
+            "into": [GO_EXPR + "TestCompareNullsLeft", GO_EXPR + "TestCompareNullsRight"],
+            "proof": PLANTS,
+        },
+        {"id": GO_EXPR + "TestCompareNullsLeft", "finding": "G4-7", "proof": PLANTS},
+        {"id": GO_EXPR + "TestCompareNullsRight", "finding": "G4-7", "proof": PLANTS},
+    ],
+}
+REMOVAL_MAP = {
+    "schema": 2,
+    "commit": "test(expr): TestOld is removed",
+    "removed": [{"id": GO_EXPR + "TestOld", "what": "test", "proof": PROOF}],
+}
+LITERAL_MAP = {
+    "schema": 2,
+    "commit": "test(expr): the table's case drops its history id",
+    "literals": [
+        {
+            "file": "internal/expr/table_test.go",
+            "line": 40,
+            "from": '"G3-12 case"',
+            "to": '"null case"',
+            "test": [GO_EXPR + "TestTable"],
+        }
+    ],
+}
+RENAME_MAP = {
+    "schema": 2,
+    "commit": "test(expr): TestKeep -> TestKept",
+    "go": [{"pkg": "github.com/vorsar/cep/internal/expr", "object": "TestKeep", "to": "TestKept"}],
+}
+MAP_DIR = "docs/sprints/s1-1c-13-renames/"
+BEFORE_IDS = tuple(GO_EXPR + n for n in ("TestCompareNulls", "TestOld", "TestTable", "TestKeep"))
+
+
+def load(name: str, data: dict) -> rename_map.RenameMap:
+    return rename_map.load_map(MAP_DIR + name, json.dumps(data).encode())
+
+
+class Maps(unittest.TestCase):
+    def findings(self, maps: dict[str, dict], sidecar: dict | None = None, subjects: dict | None = None) -> list[str]:
+        loaded = {MAP_DIR + name: load(name, data) for name, data in maps.items()}
+        added = {MAP_DIR + name: ("f" * 40, (subjects or {}).get(name, data["commit"])) for name, data in maps.items()}
+        parsed = testledger.parse_sidecar(text_of(sidecar or fixture()))
+        return testledger.check_maps(parsed, loaded, added, {}, "W2", BEFORE_IDS)
+
+    def all_maps(self) -> dict[str, dict]:
+        return {"G4-1.json": SPLIT_MAP, "G4-2.json": REMOVAL_MAP, "G3-1.json": LITERAL_MAP}
+
+    def test_maps_matching_the_sidecar_pass(self):
+        self.assertEqual(self.findings(self.all_maps()), [])
+
+    def test_sidecar_rename_without_a_map_is_named(self):
+        s = fixture()
+        s["rows"].append(
+            {
+                **s["rows"][4],
+                "old_id": GO_EXPR + "TestKeep",
+                "new_id": GO_EXPR + "TestKept",
+                "new_file": "internal/expr/old_test.go",
+                "proof": "K3",
+            }
+        )
+        self.assertEqual(
+            self.findings(self.all_maps(), s), [f"sidecar {GO_EXPR}TestKeep: → {GO_EXPR}TestKept has no map"]
+        )
+
+    def test_map_rename_not_in_the_sidecar_is_named(self):
+        self.assertEqual(
+            self.findings({**self.all_maps(), "G4-3.json": RENAME_MAP}),
+            [f"map {MAP_DIR}G4-3.json: {GO_EXPR}TestKeep → {GO_EXPR}TestKept is not in the sidecar"],
+        )
+
+    def test_subtest_row_without_its_literal_is_named(self):
+        maps = self.all_maps()
+        del maps["G3-1.json"]
+        self.assertEqual(self.findings(maps), [f"sidecar subtest {GO_EXPR}TestTable/G3-12 case: no literals entry"])
+
+    def test_map_literal_no_row_lists_is_named(self):
+        s = fixture()
+        del s["rows"][5]
+        self.assertEqual(
+            self.findings(self.all_maps(), s),
+            [f"map {MAP_DIR}G3-1.json: literals internal/expr/table_test.go:40 renames a subtest no row lists"],
+        )
+
+    def test_removed_row_without_its_entry_is_named(self):
+        maps = self.all_maps()
+        del maps["G4-2.json"]
+        self.assertEqual(self.findings(maps), [f"sidecar {GO_EXPR}TestOld: removed has no removed entry"])
+
+    def test_changed_row_without_its_entry_is_named(self):
+        maps = self.all_maps()
+        del maps["G4-1.json"]
+        self.assertEqual(self.findings(maps), [f"sidecar {GO_EXPR}TestCompareNulls: changed has no changed entry"])
+
+    def test_split_successors_not_the_maps_into_are_named(self):
+        other = GO_EXPR + "TestCompareNullsOther"
+        split = json.loads(json.dumps(SPLIT_MAP))
+        split["changed"][0]["into"] = [GO_EXPR + "TestCompareNullsLeft", other]
+        split["changed"][2]["id"] = other
+        maps = {**self.all_maps(), "G4-1.json": split}
+        left, right = GO_EXPR + "TestCompareNullsLeft", GO_EXPR + "TestCompareNullsRight"
+        self.assertEqual(
+            self.findings(maps),
+            [
+                f"sidecar {GO_EXPR}TestCompareNulls: successors {{{left}, {right}}} are not the map's into "
+                f"{{{left}, {other}}}",
+                f"sidecar {right}: changed has no changed entry",
+                f"map {MAP_DIR}G4-1.json: changed {other} is not in the sidecar",
+            ],
+        )
+
+    def test_map_commit_not_its_commits_subject_is_named(self):
+        got = self.findings(self.all_maps(), subjects={"G4-2.json": "test(expr): another subject"})
+        self.assertEqual(
+            got, [f'map {MAP_DIR}G4-2.json: commit "test(expr): TestOld is removed" is not the subject of {"f" * 12}']
+        )
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (
