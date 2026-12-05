@@ -1,2 +1,437 @@
 """The Python proof's moves (the design note's §3.3, §3.3a and §3.4): a copy into a support module, a re-point of the
 borrowers onto it, a test move between test modules, and a base split with the inherited runs it removes."""
+
+import ast
+import dataclasses
+from collections.abc import Callable
+
+from gate.bench import rename_map, rename_scopes
+
+# The canonical forms a move compares (renamecheck.object_forms): (index, modules, objects) → each module's top-level
+# statements as (label, dump), every reference to an object <module>:<name> of objects keyed as the object it maps to.
+Forms = Callable[[dict[str, rename_scopes.PyModule], list[str], dict[str, str]], dict[str, list[tuple[str, str]]]]
+FirstDifference = Callable[[list[tuple[str, str]], list[tuple[str, str]]], str]
+# What every rule module's compare returns: (refused, differ, printed, modules, statements, objects).
+Result = tuple[list[str], list[str], list[str], int, int, int]
+
+HARNESS_FUNCTIONS = ("setUpModule", "tearDownModule", "load_tests")
+DRIVERS = "gate.proofs.drivers."
+
+
+def is_test_module(module: str) -> bool:
+    """Whether a dotted module is a test module: its last element starts test_, or it lies under gate.proofs.drivers
+    (rule 16.7's test move)."""
+    return module.rpartition(".")[2].startswith("test_") or module.startswith(DRIVERS)
+
+
+def bound_names(statement: ast.stmt) -> frozenset[str]:
+    """The module-level names a top-level statement binds: a def's or class's name, a plain assignment's names, an
+    import's names."""
+    match statement:
+        case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+            return frozenset({statement.name})
+        case ast.Assign():
+            return frozenset(n.id for t in statement.targets for n in ast.walk(t) if isinstance(n, ast.Name))
+        case ast.AnnAssign(target=ast.Name(id=name)) | ast.AugAssign(target=ast.Name(id=name)):
+            return frozenset({name})
+        case ast.Import() | ast.ImportFrom():
+            return frozenset((a.asname or a.name).partition(".")[0] for a in statement.names)
+    return frozenset()
+
+
+def _is_docstring(statement: ast.stmt) -> bool:
+    return (
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Constant)
+        and isinstance(statement.value.value, str)
+    )
+
+
+@dataclasses.dataclass(frozen=True)
+class _Plan:
+    """The map's moves read as objects: (from module, name) → to module for what leaves its module (a re-point's and a
+    test move's decls), and for what is copied (copies); the names each module gains."""
+
+    leaves: dict[tuple[str, str], str]
+    copied: dict[tuple[str, str], str]
+    gains: dict[str, frozenset[str]]
+
+    def objects(self, *, with_copies: bool) -> dict[str, str]:
+        pairs = {**self.leaves, **(self.copied if with_copies else {})}
+        return {f"{a}:{x}": f"{to}:{x}" for (a, x), to in sorted(pairs.items())}
+
+
+def _plan(rmap: rename_map.RenameMap) -> _Plan:
+    leaves: dict[tuple[str, str], str] = {}
+    copied: dict[tuple[str, str], str] = {}
+    gains: dict[str, set[str]] = {}
+    for move in rmap.moves:
+        for name in move.decls:
+            leaves[(move.from_, name)] = move.to
+            if is_test_module(move.to):  # a re-point's to holds its name at both sides
+                gains.setdefault(move.to, set()).add(name)
+        for copy in move.copies:
+            copied[(move.from_, copy.from_.partition(":")[2])] = move.to
+            gains.setdefault(move.to, set()).add(copy.to.partition(":")[2])
+    return _Plan(leaves, copied, {m: frozenset(n) for m, n in gains.items()})
+
+
+def _declared(index: dict[str, rename_scopes.PyModule], module: str) -> dict[str, ast.stmt]:
+    """Each module-level name a module's top-level statements bind, but by an import, mapped to its statement."""
+    if module not in index:
+        return {}
+    return {
+        name: s
+        for s in index[module].tree.body
+        if not isinstance(s, (ast.Import, ast.ImportFrom))
+        for name in sorted(bound_names(s))
+    }
+
+
+def _entry_refusals(
+    i: int, move: rename_map.Move, before: dict[str, rename_scopes.PyModule], after: dict[str, rename_scopes.PyModule]
+) -> list[str]:
+    """An entry's exit-2 refusals: its modules, its names at their two places, and its copies' names."""
+    a, to = move.from_, move.to
+    test_move = is_test_module(to)
+    present = (
+        a in before and (test_move or a in after) and to in after and (test_move or not move.decls or to in before)
+    )
+    if not present:
+        return [f"moves[{i}]: {a} and {to} are not Python modules of this map's side"]
+    refused: list[str] = []
+    at_a, at_to = _declared(before, a), _declared(before, to)
+    for j, name in enumerate(move.decls):
+        if name not in at_a:
+            refused.append(f"moves[{i}]: decls[{j}]: {name} is not declared in {a}")
+        elif test_move and name in at_to:
+            refused.append(f"moves[{i}]: decls[{j}]: {name} is already declared in {to}")
+    for j, copy in enumerate(move.copies):
+        old, new = copy.from_.partition(":")[2], copy.to.partition(":")[2]
+        if old != new:
+            refused.append(f"moves[{i}]: copies[{j}]: {copy.from_} copies onto {copy.to}; rename it in place first")
+        elif old not in at_a:
+            refused.append(f"moves[{i}]: copies[{j}]: {old} is not declared in {a}")
+        elif new in at_to:
+            refused.append(f"moves[{i}]: {copy.to} exists before the copy; a copy adds a name")
+    return refused
+
+
+def _closure_refusals(
+    i: int, move: rename_map.Move, index: dict[str, rename_scopes.PyModule], plan: _Plan
+) -> list[str]:
+    """A copied or test-moved object of A that refers to an object of A which neither moves nor is copied."""
+    a = move.from_
+    names = [*([] if not is_test_module(move.to) else move.decls), *(c.from_.partition(":")[2] for c in move.copies)]
+    if not names:
+        return []
+    moving = {x for (m, x) in (*plan.leaves, *plan.copied) if m == a}
+    declared = _declared(index, a)
+    references = rename_scopes.references(index, a, rename_scopes.Hierarchy(index))
+    refused: list[str] = []
+    for name in names:
+        statement = declared[name]
+        seen: set[str] = set()
+        for node, reference in sorted(references.items(), key=lambda item: (item[0].lineno, item[0].col_offset)):
+            if not (statement.lineno <= node.lineno <= (statement.end_lineno or statement.lineno)):
+                continue
+            if not isinstance(reference, rename_scopes.Binding) or reference.module != a:
+                continue
+            top = reference.scope[0] if reference.scope else reference.name
+            if top not in moving and top in declared and top not in seen:
+                seen.add(top)
+                refused.append(
+                    f"moves[{i}]: {a}:{name} refers to {a}:{top}, which does not move; add it to decls or copies"
+                )
+    return refused
+
+
+def _support_import_refusals(i: int, move: rename_map.Move, after: dict[str, rename_scopes.PyModule]) -> list[str]:
+    """A support module (a copy's or a re-point's to) that imports a test module (D8)."""
+    if is_test_module(move.to) or move.to not in after:
+        return []
+    imported: list[str] = []
+    for node in ast.walk(after[move.to].tree):
+        if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            imported += [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
+        elif isinstance(node, ast.Import):
+            imported += [alias.name for alias in node.names]
+    tests = sorted({m for m in imported if m in after and is_test_module(m)})
+    return [f"moves[{i}]: {move.to} imports the test module {m}" for m in tests]
+
+
+@dataclasses.dataclass
+class _Side:
+    """One side's forms of a set of modules, each statement with the names it binds and its rewritten node."""
+
+    index: dict[str, rename_scopes.PyModule]
+    forms: dict[str, list[tuple[str, str]]]
+    names: dict[str, list[frozenset[str]]]
+    nodes: dict[str, list[ast.stmt]]
+    imports: dict[str, list[bool]]
+
+
+def _side(texts: dict[str, str], modules: list[str], objects: dict[str, str], forms: Forms) -> _Side:
+    """The canonical forms of modules (each present in texts), with each statement's bound names read before the
+    rewrite: a statement the forms drop (the docstring) is the body's first."""
+    index = rename_scopes.index_modules(texts)
+    present = sorted(m for m in modules if m in index)
+    # the names are read before the forms rewrite every name to its key
+    original = {
+        m: [(bound_names(s), isinstance(s, (ast.Import, ast.ImportFrom))) for s in index[m].tree.body] for m in present
+    }
+    computed = forms(index, present, objects)
+    names: dict[str, list[frozenset[str]]] = {}
+    imports: dict[str, list[bool]] = {}
+    for m in present:
+        kept = original[m][len(original[m]) - len(computed[m]) :]
+        names[m] = [n for n, _ in kept]
+        imports[m] = [i for _, i in kept]
+    nodes = {m: list(index[m].tree.body) for m in present}
+    return _Side(index, computed, names, nodes, imports)
+
+
+def _statement_at(side: _Side, module: str, name: str) -> tuple[str, ast.stmt] | None:
+    for k, names in enumerate(side.names.get(module, [])):
+        if name in names and not side.imports[module][k]:
+            return side.forms[module][k][1], side.nodes[module][k]
+    return None
+
+
+def _inner_label(old: ast.stmt, new: ast.stmt, name: str) -> str:
+    """The first differing statement of two declarations' bodies, labelled as a top-level one is (a def's or class's
+    name, else statement <k>); the declaration's name when the bodies agree and the header differs."""
+    old_body = getattr(old, "body", None)
+    new_body = getattr(new, "body", None)
+    if not isinstance(old_body, list) or not isinstance(new_body, list):
+        return name
+    for k in range(max(len(old_body), len(new_body))):
+        o = old_body[k] if k < len(old_body) else None
+        n = new_body[k] if k < len(new_body) else None
+        if o is None or n is None or ast.dump(o) != ast.dump(n):
+            s = n if n is not None else o
+            if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                return s.name.rpartition(":")[2].rpartition(".")[2]
+            return f"statement {k + 1}"
+    return name
+
+
+def _harness(index: dict[str, rename_scopes.PyModule], module: str) -> dict[str, str]:
+    """A module's harness, the module docstring excluded: setUpModule, tearDownModule and load_tests by name, and each
+    module-level expression statement (an addModuleCleanup call among them) as expression <k>; name → its text."""
+    if module not in index:
+        return {}
+    harness: dict[str, str] = {}
+    expressions = 0
+    for k, statement in enumerate(index[module].tree.body):
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) and statement.name in HARNESS_FUNCTIONS:
+            harness[statement.name] = ast.unparse(statement).replace("\n", " ")
+        elif isinstance(statement, ast.Expr) and not (k == 0 and _is_docstring(statement)):
+            expressions += 1
+            harness[f"expression {expressions}"] = ast.unparse(statement)
+    return harness
+
+
+def _harness_differences(a: str, b: str, old: dict[str, str], new: dict[str, str]) -> list[str]:
+    return [
+        f"harness {a} -> {b}: {name}: before {old.get(name, 'none')}; after {new.get(name, 'none')}"
+        for name in sorted(old.keys() | new.keys())
+        if old.get(name) != new.get(name)
+    ]
+
+
+Target = tuple[str, str, str]  # ("object", module, name) or ("module", module, "")
+
+
+def _import_table(
+    index: dict[str, rename_scopes.PyModule], module: str, modules: frozenset[str]
+) -> tuple[dict[str, Target], dict[int, set[str]]]:
+    """The names a module's top-level imports of the moves' modules bind (local name → what it names), and each such
+    import statement's position → its local names."""
+    table: dict[str, Target] = {}
+    at: dict[int, set[str]] = {}
+    for k, statement in enumerate(index[module].tree.body):
+        if isinstance(statement, ast.ImportFrom) and statement.module and not statement.level:
+            for alias in statement.names:
+                full = f"{statement.module}.{alias.name}"
+                if full in modules:
+                    target: Target = ("module", full, "")
+                elif statement.module in modules:
+                    target = ("object", statement.module, alias.name)
+                else:
+                    continue
+                table[alias.asname or alias.name] = target
+                at.setdefault(k, set()).add(alias.asname or alias.name)
+        elif isinstance(statement, ast.Import):
+            for alias in statement.names:
+                if alias.name in modules and alias.asname:
+                    table[alias.asname] = ("module", alias.name, "")
+                    at.setdefault(k, set()).add(alias.asname)
+    return table, at
+
+
+def _attributes_of(tree: ast.Module, local: str) -> set[str]:
+    return {
+        node.attr
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == local
+    }
+
+
+def _import_differences(module: str, before: _Side, after: _Side, plan: _Plan, modules: frozenset[str]) -> list[str]:
+    """The re-point's import clauses (the design note's §3.1): each name of a decls entry imported from its module may
+    be imported from the entry's to instead, a module-form import switched with its alias when every use through it is a
+    re-pointed name, and the module a name leaves may import it back from its new home; anything else differs at the
+    first import statement that does not match."""
+    old, old_at = _import_table(before.index, module, modules)
+    new, new_at = _import_table(after.index, module, modules)
+    expected: dict[str, Target] = {}
+    for local, (kind, source, name) in old.items():
+        to = plan.leaves.get((source, name)) if kind == "object" else None
+        expected[local] = ("object", to, name) if to else (kind, source, name)
+    for (source, name), to in plan.leaves.items():
+        if source == module and name not in expected and new.get(name) == ("object", to, name):
+            expected[name] = ("object", to, name)
+    for local, (kind, source, _) in old.items():
+        if kind != "module" or new.get(local, ("", "", ""))[0] != "module":
+            continue
+        switched = new[local][1]
+        uses = _attributes_of(after.index[module].tree, local)
+        if uses and all(plan.leaves.get((source, use)) == switched for use in uses):
+            expected[local] = ("module", switched, "")
+    wrong = {local for local in expected.keys() | new.keys() if expected.get(local) != new.get(local)}
+    added = sum(1 for k in new_at if k not in old_at)
+    if not wrong and added <= len({to for to in plan.leaves.values()}):
+        return []
+    for k, locals_ in sorted(new_at.items()):
+        if locals_ & wrong:
+            return [f"{module}: statement {k + 1} differs"]
+    for k, locals_ in sorted(old_at.items()):
+        if locals_ & wrong:
+            return [f"{module}: statement {k + 1} differs"]
+    return [f"{module}: statement {max(new_at, default=0) + 1} differs"]
+
+
+def _module_differences(
+    module: str,
+    before: _Side,
+    after: _Side,
+    plan: _Plan,
+    still: set[tuple[str, str]],
+    first_difference: FirstDifference,
+) -> list[str]:
+    """One compared module's statements, as in a rename, with the move's exemptions taken out: what leaves it at the
+    before side, what it gains at the after side, and every import of the moves' modules (judged by the import
+    clauses). A module on one side only is accounted when it holds nothing but the move's objects, imports, __all__ and
+    its docstring."""
+    leaving = {x for (m, x) in plan.leaves if m == module}
+    gains = plan.gains.get(module, frozenset()) | {x for (m, x) in still if m == module}
+
+    def kept(side: _Side, exempt: frozenset[str] | set[str], skip_imports: bool) -> list[tuple[str, str]]:
+        return [
+            form
+            for form, names, is_import in zip(side.forms[module], side.names[module], side.imports[module], strict=True)
+            if not (names and names <= exempt) and not (skip_imports and is_import)
+        ]
+
+    if module not in before.forms or module not in after.forms:
+        side, exempt = (after, gains | {"__all__"}) if module in after.forms else (before, leaving)
+        rest = kept(side, exempt, skip_imports=True)
+        return [f"{module}: {rest[0][0]} differs"] if rest else []
+    old = kept(before, leaving, skip_imports=True)
+    new = kept(after, gains, skip_imports=True)
+    difference = first_difference(old, new)
+    return [f"{module}: {difference} differs"] if difference else []
+
+
+def compare_moves(
+    before: dict[str, str],
+    after: dict[str, str],
+    rmap: rename_map.RenameMap,
+    changed: frozenset[str],
+    *,
+    forms: Forms,
+    first_difference: FirstDifference,
+) -> Result:
+    """The move group's verdict (the design note's §3.3, §3.3a): each entry routed by its form (a test move when its to
+    is a test module, else its copies and its re-pointed decls), every other statement of the compared modules compared
+    as in a rename. Returns (refused, differ, printed, modules, statements, objects)."""
+    plan = _plan(rmap)
+    before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
+    refused: list[str] = []
+    for i, move in enumerate(rmap.moves):
+        entry = _entry_refusals(i, move, before_index, after_index)
+        refused += entry or [
+            *_closure_refusals(i, move, before_index, plan),
+            *_support_import_refusals(i, move, after_index),
+        ]
+    if refused:
+        return refused, [], [], 0, 0, 0
+    modules_of_moves = frozenset(m for move in rmap.moves for m in (move.from_, move.to))
+    compared = sorted({rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")} | modules_of_moves)
+    copies = _side(before, sorted({m.from_ for m in rmap.moves}), plan.objects(with_copies=True), forms)
+    old = _side(before, compared, plan.objects(with_copies=False), forms)
+    new = _side(after, compared, {}, forms)
+    differ: list[str] = []
+    still: set[tuple[str, str]] = set()
+    for i, move in enumerate(rmap.moves):
+        test_move = is_test_module(move.to)
+        at_a_after = _declared(after_index, move.from_)
+        for name in move.decls:
+            if name in at_a_after:
+                still.add((move.from_, name))
+                text = "is still declared after the move" if test_move else ""
+                differ.append(
+                    f"moves[{i}]: {move.from_}:{name} {text}"
+                    if test_move
+                    else f"moves[{i}]: a re-point leaves {move.from_}:{name} in place"
+                )
+        for name in (*move.decls, *(c.from_.partition(":")[2] for c in move.copies)):
+            source = _statement_at(copies, move.from_, name)
+            target = _statement_at(new, move.to, name)
+            assert source is not None
+            if target is None:
+                differ.append(f"moves[{i}]: {move.to}:{name} is not a copy of {move.from_}:{name}: {name}")
+            elif source[0] != target[0]:
+                label = _inner_label(source[1], target[1], name)
+                differ.append(f"moves[{i}]: {move.to}:{name} is not a copy of {move.from_}:{name}: {label}")
+        for path in sorted(after):
+            module = rename_scopes.module_of_path(path) if path.endswith(".py") else ""
+            if module not in after_index:
+                continue
+            for node in ast.walk(after_index[module].tree):
+                if isinstance(node, ast.ImportFrom) and node.module == move.from_ and not node.level:
+                    for alias in node.names:
+                        if alias.name in move.decls and (move.from_, alias.name) not in still:
+                            differ.append(
+                                f"moves[{i}]: {move.from_}:{alias.name} is deleted but {path}:{node.lineno} "
+                                f"still imports it from {move.from_}"
+                            )
+        if test_move:
+            a_old, b_old = _harness(before_index, move.from_), _harness(before_index, move.to)
+            a_new, b_new = _harness(after_index, move.from_), _harness(after_index, move.to)
+            differ += _harness_differences(move.from_, move.to, a_old, b_new)
+            if move.from_ in after_index:
+                differ += _harness_differences(move.from_, move.from_, a_old, a_new)
+            if move.to in before_index:
+                differ += _harness_differences(move.to, move.to, b_old, b_new)
+    importing = set()
+    for line in differ:
+        if " still imports it from " in line:
+            importing.add(line.rpartition(" but ")[2].partition(":")[0])
+    for module in compared:
+        differ += _module_differences(module, old, new, plan, still, first_difference)
+        if module in old.forms and module in new.forms and _path_of(new, module) not in importing:
+            differ += _import_differences(module, old, new, plan, modules_of_moves)
+    statements = sum(len(new.forms[m]) for m in new.forms)
+    objects = len(plan.leaves) + len(plan.copied)
+    return [], _unique(differ), [], len(compared), statements, objects
+
+
+def _path_of(side: _Side, module: str) -> str:
+    return side.index[module].path
+
+
+def _unique(lines: list[str]) -> list[str]:
+    seen: set[str] = set()
+    return [line for line in lines if not (line in seen or seen.add(line))]
