@@ -285,6 +285,15 @@ def _attributes_of(tree: ast.Module, local: str) -> set[str]:
     }
 
 
+def _from_imports(tree: ast.Module, module: str) -> list[int]:
+    """The positions of a module's top-level `from <module> import …` statements."""
+    return [
+        k
+        for k, statement in enumerate(tree.body)
+        if isinstance(statement, ast.ImportFrom) and statement.module == module and not statement.level
+    ]
+
+
 def _import_differences(module: str, before: _Side, after: _Side, plan: _Plan, modules: frozenset[str]) -> list[str]:
     """The re-point's import clauses (the design note's §3.1): each name of a decls entry imported from its module may
     be imported from the entry's to instead, a module-form import switched with its alias when every use through it is a
@@ -307,8 +316,13 @@ def _import_differences(module: str, before: _Side, after: _Side, plan: _Plan, m
         if uses and all(plan.leaves.get((source, use)) == switched for use in uses):
             expected[local] = ("module", switched, "")
     wrong = {local for local in expected.keys() | new.keys() if expected.get(local) != new.get(local)}
-    added = sum(1 for k in new_at if k not in old_at)
-    if not wrong and added <= len({to for to in plan.leaves.values()}):
+    # at most one new import statement per support module a name moves to; one statement may serve several entries
+    for to in sorted(set(plan.leaves.values())):
+        at_before = _from_imports(before.index[module].tree, to)
+        at_after = _from_imports(after.index[module].tree, to)
+        if len(at_after) > len(at_before) + 1:
+            return [f"{module}: statement {at_after[len(at_before) + 1] + 1} differs"]
+    if not wrong:
         return []
     for k, locals_ in sorted(new_at.items()):
         if locals_ & wrong:

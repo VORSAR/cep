@@ -158,6 +158,26 @@ class RepointTest(unittest.TestCase):
         code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
         self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 1 differs"]))
 
+    def test_repoint_import_label_counts_after_the_module_docstring(self) -> None:
+        s_text = S_TEXT + "\n\nEXTRA = 1\n"
+        b_before = '"""Tests of b."""\n\n' + B_FROM_A
+        b_after = '"""Tests of b."""\n\n' + B_FROM_S.replace("import helper\n", "import EXTRA, helper\n")
+        before = {A: A_NOT_USING, S: s_text, B: b_before}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: s_text, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 2 differs"]))
+
+    def test_two_new_imports_from_one_support_module_are_unequal(self) -> None:
+        a2 = "gate/zz/tests/test_a2.py"
+        a2_before = "def other(case):\n    case.assertTrue(case)\n"
+        s_text = S_TEXT + "\n\n" + a2_before
+        b_before = B_FROM_A.replace("import helper\n", "import helper\nfrom gate.zz.tests.test_a2 import other\n")
+        b_after = B_FROM_A.replace(f"from {MA} import helper\n", f"from {MS} import helper\nfrom {MS} import other\n")
+        before = {A: A_NOT_USING, a2: a2_before + "\n\nY = 1\n", S: s_text, B: b_before}
+        after = {A: A_WITHOUT_HELPER, a2: "Y = 1\n", S: s_text, B: b_after}
+        moves = _moves(_repoint("helper"), _repoint("other", frm="gate.zz.tests.test_a2"))
+        code, lines = _verdict(before, after, moves)
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 3 differs"]))
+
     def test_one_import_serving_two_repoints_is_equal(self) -> None:
         a2 = "gate/zz/tests/test_a2.py"
         a2_before = "def other(case):\n    case.assertTrue(case)\n"
