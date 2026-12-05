@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/types"
@@ -142,10 +143,10 @@ func oneIfZero(n int) int {
 }
 
 // runPatternChecks is the run-pattern rule of a schema-2 rename over the before side's patterns: a pattern selecting a
-// renamed test function must be a located literals entry, and a listed one must select at the after side what it
-// selected before under the rename.
+// test function its directory's test binary renames must be a located literals entry, and a listed one must select at
+// the after side what it selected before under the rename.
 func runPatternChecks(bc, ac *typeCheckedSide, m *renameMap, located []goLiteral) (printed, differ, refused []string) {
-	renamed := renamedTestFunctions(m)
+	renamed := renamedTestFunctions(bc, m)
 	for _, p := range runPatterns(bc) {
 		at := fmt.Sprintf("%s:%d", p.file, p.line)
 		re, err := regexp.Compile(firstRunElement(p.pattern))
@@ -153,16 +154,17 @@ func runPatternChecks(bc, ac *typeCheckedSide, m *renameMap, located []goLiteral
 			printed = append(printed, "run pattern at "+at+" does not compile; not judged")
 			continue
 		}
+		dir := path.Dir(p.file)
 		i := slices.IndexFunc(located, func(l goLiteral) bool {
 			return l.edit.file == p.file && p.expr.Pos() <= l.lit.Pos() && l.lit.End() <= p.expr.End()
 		})
 		if i < 0 {
-			refused = append(refused, staleRunPatternRefusals(m, renamed, re, p, at)...)
+			refused = append(refused, staleRunPatternRefusals(renamed, dir, re, p, at)...)
 			continue
 		}
 		afterValue := strings.Replace(p.value, decodedLiteral(located[i], false), decodedLiteral(located[i], true), 1)
-		before := selectedTests(bc, path.Dir(p.file), re, renamed)
-		after := selectedTests(ac, path.Dir(p.file), afterPatternRegexp(afterValue, p), nil)
+		before := selectedTests(bc, dir, re, renamedIn(renamed, dir))
+		after := selectedTests(ac, dir, afterPatternRegexp(afterValue, p), nil)
 		if !slices.Equal(before, after) {
 			differ = append(differ, fmt.Sprintf("run pattern at %s: selects %v, before %v", at, after, before))
 		}
@@ -170,25 +172,53 @@ func runPatternChecks(bc, ac *typeCheckedSide, m *renameMap, located []goLiteral
 	return printed, differ, refused
 }
 
-// renamedTestFunctions maps each test function a go entry renames, by its old name, to its new name.
-func renamedTestFunctions(m *renameMap) map[string]string {
-	renamed := map[string]string{}
-	for _, e := range m.goNames {
-		if len(e.path.scope) == 1 && !e.path.hasLocal && isRunTestName(e.path.lastName()) {
-			renamed[e.path.lastName()] = e.to
+// renamedTest is a test function a go entry renames, in the directory whose test binary runs it.
+type renamedTest struct {
+	entry   int    // the go entry's index
+	dir     string // its test file's directory
+	old, to string // its name and the entry's new name
+}
+
+// renamedTestFunctions are the test functions the map's go entries rename, resolved at the side c, in map order; an
+// entry naming no package-level function of a _test.go file renames none (the rename path refuses one it cannot
+// resolve).
+func renamedTestFunctions(c *typeCheckedSide, m *renameMap) []renamedTest {
+	var renamed []renamedTest
+	for k, e := range m.goNames {
+		if len(e.path.scope) != 1 || e.path.hasLocal || !isRunTestName(e.path.lastName()) {
+			continue
+		}
+		obj, _, _ := c.resolveEntry(e)
+		fn, ok := obj.(*types.Func)
+		if !ok || fn.Pkg() == nil || fn.Parent() != fn.Pkg().Scope() {
+			continue
+		}
+		if file := c.fset.Position(fn.Pos()).Filename; strings.HasSuffix(file, "_test.go") {
+			renamed = append(renamed, renamedTest{entry: k, dir: path.Dir(file), old: fn.Name(), to: e.to})
 		}
 	}
 	return renamed
 }
 
-// staleRunPatternRefusals refuses an unlisted pattern for each renamed test function it selects, in map order.
-func staleRunPatternRefusals(m *renameMap, renamed map[string]string, re *regexp.Regexp, p runPattern,
-	at string) []string {
+// renamedIn maps each test function renamed in directory dir, by its old name, to its new name.
+func renamedIn(renamed []renamedTest, dir string) map[string]string {
+	names := map[string]string{}
+	for _, r := range renamed {
+		if r.dir == dir {
+			names[r.old] = r.to
+		}
+	}
+	return names
+}
+
+// staleRunPatternRefusals refuses an unlisted pattern of directory dir for each test function of that directory it
+// selects that the map renames, in map order.
+func staleRunPatternRefusals(renamed []renamedTest, dir string, re *regexp.Regexp, p runPattern, at string) []string {
 	var refused []string
-	for k, e := range m.goNames {
-		if old := e.path.lastName(); renamed[old] != "" && re.MatchString(old) {
+	for _, r := range renamed {
+		if r.dir == dir && re.MatchString(r.old) {
 			refused = append(refused, fmt.Sprintf(`go[%d]: the run pattern "%s" at %s selects %s; list its rename in `+
-				"literals", k, p.value, at, old))
+				"literals", r.entry, p.value, at, r.old))
 		}
 	}
 	return refused
@@ -219,18 +249,10 @@ func selectedTests(c *typeCheckedSide, dir string, re *regexp.Regexp, renamed ma
 		for _, d := range f.Decls {
 			if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && isRunTestName(fn.Name.Name) &&
 				re.MatchString(fn.Name.Name) {
-				selected = append(selected, cmpOr(renamed[fn.Name.Name], fn.Name.Name))
+				selected = append(selected, cmp.Or(renamed[fn.Name.Name], fn.Name.Name))
 			}
 		}
 	}
 	slices.Sort(selected)
 	return selected
-}
-
-// cmpOr is a when it is not empty, else b.
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }

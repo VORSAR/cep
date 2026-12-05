@@ -112,3 +112,40 @@ func TestRunPatternSelectsTopLevelTestsAsGoTestSplitsIt(t *testing.T) {
 		}
 	}
 }
+
+// v2PatternChecks runs a schema-2 map's checks over the files before and after, the map renaming each of renames'
+// test functions of package p (old, new pairs) and listing literals.
+func v2PatternChecks(t *testing.T, renames []string, literals []literalEdit, before, after []string) renameOutcome {
+	t.Helper()
+	fset := token.NewFileSet()
+	m := &renameMap{schema: 2, literals: literals}
+	for i := 0; i < len(renames); i += 2 {
+		m.goNames = append(m.goNames, goRename{pkg: pkgP, object: renames[i], path: parseObjectPath(renames[i]),
+			to: renames[i+1]})
+	}
+	o, err := withRenameV2Checks(verdict{}, module(t, fset, before...), module(t, fset, after...), m, fset)
+	if err != nil {
+		t.Fatalf("withRenameV2Checks: %v", err)
+	}
+	return o
+}
+
+// oneTestFile is package p's test file declaring the test function name alone.
+func oneTestFile(name string) string {
+	return "package p\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {}\n"
+}
+
+func TestRunPatternOfAnotherDirectoryIsNotJudgedByARenameInThisOne(t *testing.T) {
+	t.Parallel()
+	const qFile = "package q\n\nimport \"testing\"\n\nfunc run(args ...string) {}\n\n" +
+		"func TestQ(t *testing.T) {\n\trun(\"-test.run=^TestOld$\")\n}\n\nfunc TestOld(t *testing.T) {}\n"
+	side := func(pTest string) []string {
+		return []string{"p/p.go", "package p\n", "p/x_test.go", oneTestFile(pTest), "q/q.go", "package q\n",
+			"q/x_test.go", qFile}
+	}
+	o := v2PatternChecks(t, []string{"TestOld", "TestNew"}, nil, side("TestOld"), side("TestNew"))
+	if len(o.refused)+len(o.differ) > 0 {
+		t.Fatalf("refused %q, differ %q; want neither (q's binary runs q's TestOld, which no entry renames)",
+			o.refused, o.differ)
+	}
+}
