@@ -95,6 +95,31 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(lines[0], f"renamecheck: moves[0]: {MS} imports the test module {MA}")
 
 
+HELPER_OS = "def helper(case, x):\n    case.assertEqual(x, os.sep)\n"
+A_OS = '"""Tests of a."""\n\nimport os\nimport unittest\n\n\n' + HELPER_OS
+S_EXISTING = '"""Helpers of the a tests."""\n\nX = 1\n'
+
+
+class ExtendedSupportTest(unittest.TestCase):
+    """A copy into a support module that exists before: it may also gain the imports only the copied objects use."""
+
+    def test_copy_into_an_existing_support_module_with_its_import_is_equal(self) -> None:
+        after = S_EXISTING.replace('"""\n\n', '"""\n\nimport os\n\n') + "\n\n" + HELPER_OS
+        code, lines = _verdict({A: A_OS, S: S_EXISTING}, {A: A_OS, S: after}, _moves(_copy("helper")))
+        self.assertEqual(code, 0, lines)
+
+    def test_copy_import_another_statement_of_the_support_module_uses_is_unequal(self) -> None:
+        after = S_EXISTING.replace('"""\n\nX = 1', '"""\n\nimport os\n\nX = os.sep') + "\n\n" + HELPER_OS
+        code, lines = _verdict({A: A_OS, S: S_EXISTING}, {A: A_OS, S: after}, _moves(_copy("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MS}: statement 1 differs"]))
+
+    def test_copy_import_colliding_with_a_name_of_the_support_module_is_unequal(self) -> None:
+        before = S_EXISTING.replace("X = 1", "os = None")
+        after = before.replace('"""\n\nos = None', '"""\n\nimport os\n\nos = None') + "\n\n" + HELPER_OS
+        code, lines = _verdict({A: A_OS, S: before}, {A: A_OS, S: after}, _moves(_copy("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MS}: statement 1 differs"]))
+
+
 class RepointTest(unittest.TestCase):
     """The re-point (the design note's §3.3 and §3.1's re-point row): the borrowers import the support module's copy and
     the test module's definition is deleted."""

@@ -3,7 +3,7 @@ borrowers onto it, a test move between test modules, and a base split with the i
 
 import ast
 import dataclasses
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from gate.bench import rename_map, rename_scopes
 
@@ -165,6 +165,7 @@ class _Side:
     names: dict[str, list[frozenset[str]]]
     nodes: dict[str, list[ast.stmt]]
     imports: dict[str, list[bool]]
+    uses: dict[str, list[frozenset[str]]]  # the names each statement reads, before the rewrite
 
 
 def _imports_moved(statement: ast.stmt, moved: frozenset[str]) -> bool:
@@ -182,16 +183,45 @@ def _side(
     index = rename_scopes.index_modules(texts)
     present = sorted(m for m in modules if m in index)
     # the names are read before the forms rewrite every name to its key
-    original = {m: [(bound_names(s), _imports_moved(s, moved)) for s in index[m].tree.body] for m in present}
+    original = {
+        m: [(bound_names(s), _imports_moved(s, moved), _names_read(s)) for s in index[m].tree.body] for m in present
+    }
     computed = forms(index, present, objects)
     names: dict[str, list[frozenset[str]]] = {}
     imports: dict[str, list[bool]] = {}
+    uses: dict[str, list[frozenset[str]]] = {}
     for m in present:
         kept = original[m][len(original[m]) - len(computed[m]) :]
-        names[m] = [n for n, _ in kept]
-        imports[m] = [i for _, i in kept]
+        names[m] = [n for n, _, _ in kept]
+        imports[m] = [i for _, i, _ in kept]
+        uses[m] = [u for _, _, u in kept]
     nodes = {m: list(index[m].tree.body) for m in present}
-    return _Side(index, computed, names, nodes, imports)
+    return _Side(index, computed, names, nodes, imports, uses)
+
+
+def _names_read(statement: ast.stmt) -> frozenset[str]:
+    return frozenset(node.id for node in ast.walk(statement) if isinstance(node, ast.Name))
+
+
+def _copies_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> set[int]:
+    """The positions of the imports an existing support module gains for its copies: each binds no name the module
+    held before, and only the copied objects read what it binds."""
+    copied = {x for (_, x), to in plan.copied.items() if to == module}
+    if not copied:
+        return set()
+    held = set().union(*before.names[module])
+    allowed: set[int] = set()
+    for k, node in enumerate(after.nodes[module]):
+        bound = after.names[module][k]
+        if not isinstance(node, (ast.Import, ast.ImportFrom)) or after.imports[module][k] or bound & held:
+            continue
+        readers = [j for j, read in enumerate(after.uses[module]) if j != k and bound & read]
+        if readers and all(
+            after.names[module][j] <= copied and not isinstance(after.nodes[module][j], (ast.Import, ast.ImportFrom))
+            for j in readers
+        ):
+            allowed.add(k)
+    return allowed
 
 
 def _statement_at(side: _Side, module: str, name: str) -> tuple[str, ast.stmt] | None:
@@ -344,11 +374,15 @@ def _module_differences(
     leaving = {x for (m, x) in plan.leaves if m == module}
     gains = plan.gains.get(module, frozenset()) | {x for (m, x) in still if m == module}
 
-    def kept(side: _Side, exempt: frozenset[str] | set[str], skip_imports: bool) -> list[tuple[str, str]]:
+    def kept(
+        side: _Side, exempt: frozenset[str] | set[str], skip_imports: bool, skip: Collection[int] = ()
+    ) -> list[tuple[str, str]]:
         return [
             form
-            for form, names, is_import in zip(side.forms[module], side.names[module], side.imports[module], strict=True)
-            if not (names and names <= exempt) and not (skip_imports and is_import)
+            for k, (form, names, is_import) in enumerate(
+                zip(side.forms[module], side.names[module], side.imports[module], strict=True)
+            )
+            if not (names and names <= exempt) and not (skip_imports and is_import) and k not in skip
         ]
 
     if module not in before.forms or module not in after.forms:
@@ -360,7 +394,7 @@ def _module_differences(
         ]  # a module on one side only may hold any import
         return [f"{module}: {rest[0][0]} differs"] if rest else []
     old = kept(before, leaving, skip_imports=True)
-    new = kept(after, gains, skip_imports=True)
+    new = kept(after, gains, skip_imports=True, skip=_copies_imports(module, before, after, plan))
     difference = first_difference(old, new)
     return [f"{module}: {difference} differs"] if difference else []
 
