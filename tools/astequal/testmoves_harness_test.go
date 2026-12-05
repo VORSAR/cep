@@ -22,7 +22,7 @@ func TestMoveChangingAHarnessDiffers(t *testing.T) {
 	bc, ac, b, a = movedSidesWithDestination(t, destinationMain("m.Run()"), destinationMain("m.Run()"),
 		moveTestFile("q_test", "1"))
 	_, _, differ, _ = proveTestMoves(bc, ac, b, a, testAMove(nil, helperCopy))
-	if slices.ContainsFunc(differ, func(s string) bool { return strings.HasPrefix(s, "harness") }) {
-		t.Fatalf("an unchanged harness: differ %q, want no harness line", differ)
+	if slices.ContainsFunc(differ, func(s string) bool { return strings.HasSuffix(s, "changed in a move commit") }) {
+		t.Fatalf("an unchanged harness: differ %q, want no harness-change line", differ)
 	}
 }

@@ -1,14 +1,18 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 )
 
-// harnessChangeDiffer is K5's harness check 3: a move commit changes no harness, so H of each move's from and to is
-// equal at both sides, the flags of the moved and copied flag variables left out (check 2 judges those).
-func (mp *moveProof) harnessChangeDiffer() []string {
+// harnessLines are K5's harness checks over H of each move's from and to at both sides: check 1, from's testmain,
+// init and blank vars before equal to's after, adding goleak's VerifyTestMain allowed (stricter); check 2, each flag
+// the moved code reads keeps its flag call and is registered once at to; check 3, a move commit changes no harness,
+// the moved and copied flag variables left out.
+func (mp *moveProof) harnessLines() (printed, differ, refused []string) {
 	dirs := map[string]bool{}
 	for _, mv := range mp.m.moves {
 		dirs[mv.from], dirs[mv.to] = true, true
@@ -17,18 +21,87 @@ func (mp *moveProof) harnessChangeDiffer() []string {
 	rb, ra := rewriteToSymbolicKeys(mp.bc, kb, dirs), rewriteToSymbolicKeys(mp.ac, ka, dirs)
 	defer restoreSpellings(rb)
 	defer restoreSpellings(ra)
-	moved := map[string]bool{} // the moved and copied declarations' package-relative keys
+	hb, ha := map[string]harness{}, map[string]harness{}
+	for dir := range dirs {
+		hb[dir], ha[dir] = harnessOf(rb, dir), harnessOf(ra, dir)
+	}
+	moved := map[string]string{} // a moved or copied flag variable's before key → its after key
 	for _, p := range mp.pairs {
-		if p.before != nil {
-			moved[packageRelative(kb.key(p.before), p.before.Pkg().Path())] = true
+		if p.before != nil && p.after != nil {
+			moved[packageRelative(kb.key(p.before), p.before.Pkg().Path())] =
+				packageRelative(ka.key(p.after), p.after.Pkg().Path())
 		}
-		if p.after != nil {
-			moved[packageRelative(ka.key(p.after), p.after.Pkg().Path())] = true
+	}
+	for _, mv := range mp.m.moves {
+		p, d, r := entryHarnessLines(mv, hb[mv.from], ha[mv.to], moved)
+		printed, differ, refused = append(printed, p...), append(differ, d...), append(refused, r...)
+	}
+	return printed, append(differ, harnessChangeLines(dirs, hb, ha, moved)...), refused
+}
+
+// entryHarnessLines are checks 1 and 2 for one move: from's harness before (b) against to's after (a).
+func entryHarnessLines(mv testMove, b, a harness, moved map[string]string) (printed, differ, refused []string) {
+	at := fmt.Sprintf("harness %s -> %s: ", mv.from, mv.to)
+	if mv.from != mv.to {
+		switch {
+		case b.testmain == a.testmain:
+		case b.testmain == "absent" && a.goleakOnly:
+			printed = append(printed, at+"adds goleak's VerifyTestMain (stricter)")
+		default:
+			differ = append(differ, fmt.Sprintf("%stestmain: before %s; after %s", at, b.testmainSource,
+				a.testmainSource))
 		}
+		if !slices.Equal(b.inits, a.inits) {
+			differ = append(differ, fmt.Sprintf("%sinit: before %s; after %s", at, listSource(b.initSources),
+				listSource(a.initSources)))
+		}
+		if !slices.Equal(b.blanks, a.blanks) {
+			differ = append(differ, fmt.Sprintf("%sblank vars: before %s; after %s", at, listSource(b.blankSources),
+				listSource(a.blankSources)))
+		}
+	}
+	for _, before := range slices.Sorted(maps.Keys(b.flags)) {
+		after, isMoved := moved[before]
+		if isMoved && b.flags[before] != a.flags[after] {
+			differ = append(differ, fmt.Sprintf("%sflag %s: before %s; after %s", at, strings.TrimPrefix(before, "§."),
+				b.flagSources[before], cmp.Or(a.flagSources[after], "absent")))
+		}
+	}
+	return printed, differ, registeredTwice(mv.to, a)
+}
+
+// registeredTwice refuses a flag name two variables of to's binary register after the move.
+func registeredTwice(to string, a harness) []string {
+	count := map[string]int{}
+	for _, name := range a.flagNames {
+		count[name]++
+	}
+	var refused []string
+	for _, name := range slices.Sorted(maps.Keys(count)) {
+		if count[name] > 1 {
+			refused = append(refused, fmt.Sprintf("harness %s: flag %s is registered twice after the move", to, name))
+		}
+	}
+	return refused
+}
+
+// listSource prints a part's sources, "none" for none.
+func listSource(sources []string) string {
+	if len(sources) == 0 {
+		return "none"
+	}
+	return strings.Join(sources, " | ")
+}
+
+// harnessChangeLines is check 3: H of each directory equal at both sides, the moved and copied flags left out.
+func harnessChangeLines(dirs map[string]bool, hb, ha map[string]harness, moved map[string]string) []string {
+	exempt := map[string]bool{}
+	for before, after := range moved {
+		exempt[before], exempt[after] = true, true
 	}
 	var differ []string
 	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
-		for _, part := range harnessParts(harnessOf(rb, dir), harnessOf(ra, dir), moved) {
+		for _, part := range harnessParts(hb[dir], ha[dir], exempt) {
 			differ = append(differ, fmt.Sprintf("harness %s: %s changed in a move commit", dir, part))
 		}
 	}

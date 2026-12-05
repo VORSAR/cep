@@ -115,9 +115,13 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	if refused = slices.DeleteFunc(refused, func(s string) bool { return s == "" }); len(refused) > 0 {
 		return exemptions{}, nil, nil, refused
 	}
+	harnessPrinted, harnessDiffer, harnessRefused := mp.harnessLines()
+	if len(harnessRefused) > 0 {
+		return exemptions{}, harnessPrinted, nil, harnessRefused
+	}
 	moved := movedOnly(mp.kappa, mp.kb, mp.pairs) // before the pairwise compare, whose rewrite remaps kb's keys
-	differ = slices.Concat(mp.existingCopyDiffer(), mp.buildDiffer(), mp.harnessChangeDiffer(), mp.pairwiseDiffer())
-	return mp.exemptions(moved), nil, differ, nil
+	differ = slices.Concat(mp.existingCopyDiffer(), mp.buildDiffer(), harnessDiffer, mp.pairwiseDiffer())
+	return mp.exemptions(moved), harnessPrinted, differ, nil
 }
 
 // movedOnly is κ without the copies: the whole compare reads the moved declarations at their after keys, while a

@@ -17,6 +17,12 @@ type harness struct {
 	inits    []string          // the init functions' texts, sorted: a multiset
 	blanks   []string          // the package-level var _ = … specs' texts, sorted: a multiset
 	flags    map[string]string // a flag variable's package-relative key → the text of the flag call registering it
+	// The same parts as source, for messages: TestMain's body ("absent" without one), the init functions' bodies and
+	// the blank var specs, sorted, and each flag variable's flag call and flag name, by key.
+	testmainSource            string
+	initSources, blankSources []string
+	flagSources, flagNames    map[string]string
+	goleakOnly                bool // TestMain's body is one call goleak.VerifyTestMain(<its parameter>), with no option
 }
 
 // flagFuncs are the flag package's functions that register a flag and return its variable; the *Var forms register
@@ -26,7 +32,8 @@ var flagFuncs = []string{"Bool", "String", "Int", "Int64", "Uint", "Float64", "D
 // harnessOf is H(dir) at the side r was rewritten from; r must hold dir among its compared directories, its
 // identifiers rewritten to their symbolic keys and its comments not yet stripped by canonicalForm.
 func harnessOf(r *rewrittenSide, dir string) harness {
-	h := harness{testmain: "absent", flags: map[string]string{}}
+	h := harness{testmain: "absent", flags: map[string]string{}, testmainSource: "absent",
+		flagSources: map[string]string{}, flagNames: map[string]string{}}
 	for _, name := range r.names {
 		if path.Dir(name) != dir || !strings.HasSuffix(name, "_test.go") {
 			continue
@@ -35,10 +42,13 @@ func harnessOf(r *rewrittenSide, dir string) harness {
 		pkgPath := strings.TrimSuffix(unitPathOf(r.side, name), "_test")
 		for _, decl := range r.side.files[name].Decls {
 			h.add(decl, info, pkgPath)
+			h.addSource(r, decl, info, pkgPath)
 		}
 	}
 	slices.Sort(h.inits)
 	slices.Sort(h.blanks)
+	slices.Sort(h.initSources)
+	slices.Sort(h.blankSources)
 	return h
 }
 
