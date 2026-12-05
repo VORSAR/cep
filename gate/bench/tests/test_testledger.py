@@ -341,6 +341,145 @@ class CommentIdsMode(RepoCase):
         self.assertFalse(any("G4-1" in line or "G3-12" in line for line in out[:-1]), out)
 
 
+class CommentOnlyPython(unittest.TestCase):
+    BEFORE = 'import os\n\n\ndef f():\n    """Old words."""\n    # a comment\n    return os.sep\n'
+
+    def test_docstring_only_python_commit_passes(self):
+        after = self.BEFORE.replace("Old words.", "New words.").replace("# a comment", "# another comment")
+        self.assertEqual(testledger.comment_only_py(self.BEFORE, after), "")
+
+    def test_code_change_is_named_at_its_first_statement(self):
+        after = self.BEFORE.replace("os.sep", "os.pathsep")
+        self.assertEqual(testledger.comment_only_py(self.BEFORE, after), "not a comment-only change: f")
+
+    def test_docstring_change_in_a_module_that_reads_docstrings_is_named(self):
+        before = self.BEFORE + "\nDOC = f.__doc__\n"
+        after = before.replace("Old words.", "New words.")
+        self.assertEqual(testledger.comment_only_py(before, after), "not a comment-only change: f")
+
+    def test_python_noqa_comment_changed_is_named(self):
+        before = self.BEFORE.replace("# a comment", "# noqa: E501")
+        after = self.BEFORE.replace("# a comment", "# noqa: E731")
+        self.assertEqual(testledger.comment_only_py(before, after), "a directive comment changed")
+
+
+# A fake Go proof: it logs its arguments, then for a file named in OUTCOMES prints that line and exits with that code.
+FAKE_PROOF = """\
+import sys
+OUTCOMES = {outcomes!r}
+with open({log!r}, "a", encoding="utf-8") as f:
+    f.write(" ".join(sys.argv[1:]) + "\\n")
+code, line = OUTCOMES.get(sys.argv[-1], (0, ""))
+print(line)
+sys.exit(code)
+"""
+GO_FILE = "package x\n\n// F returns one.\nfunc F() int { return 1 }\n"
+HOOK = "#!/usr/bin/env python3\n# The hook.\nimport sys\n\nsys.exit(0)\n"
+GO_MOD = "module example.com/x\n\n// The module.\ngo 1.27\n\nrequire example.com/y v1.0.0 // indirect\n"
+
+
+class CommentCommits(RepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.base = self.commit(
+            {"x/x.go": GO_FILE, "x/y.go": GO_FILE, "hooks/pre-commit": HOOK, "go.mod": GO_MOD, "a.py": "x = 1\n"},
+            "base",
+        )
+        tools = tempfile.TemporaryDirectory()
+        self.addCleanup(tools.cleanup)
+        self.tools = tools.name
+        self.log = os.path.join(self.tools, "proof.log")
+
+    def proof(self, outcomes: dict[str, tuple[int, str]] | None = None) -> str:
+        path = os.path.join(self.tools, "astequal")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"#!{sys.executable} -I -B\n" + FAKE_PROOF.format(outcomes=outcomes or {}, log=self.log))
+        os.chmod(path, 0o755)
+        return path
+
+    def run_mode(self, proof: str) -> tuple[int, list[str]]:
+        return self.ledger("--comment-commits", self.base, self.git("rev-parse", "HEAD"), "--astequal", proof)
+
+    def logged(self) -> list[str]:
+        with open(self.log, encoding="utf-8") as f:
+            return f.read().splitlines()
+
+    def test_comment_only_go_commit_runs_the_plain_mode_and_passes(self):
+        sha = self.commit({"x/x.go": GO_FILE.replace("returns one", "gives one")}, "go comment")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.logged(), [f"{self.base} {sha} x/x.go"])
+        self.assertEqual(out, ["testledger: comment-commits: 1 proven, 0 skipped ()"])
+
+    def test_comment_only_go_commit_whose_plain_mode_exits_1_is_named(self):
+        sha = self.commit({"x/x.go": GO_FILE.replace("return 1", "return 2")}, "go code")
+        code, out = self.run_mode(self.proof({"x/x.go": (1, "astequal: x/x.go: func F differs")}))
+        self.assertEqual(code, 1, out)
+        self.assertEqual(
+            out,
+            [
+                f"testledger: commit {sha[:12]}: x/x.go: not a comment-only change: astequal: x/x.go: func F differs",
+                "testledger: comment-commits: 1 proven, 0 skipped ()",
+            ],
+        )
+
+    def test_comment_only_go_commit_whose_plain_mode_exits_2_is_named(self):
+        sha = self.commit({"x/x.go": GO_FILE + "func G(\n"}, "go broken")
+        code, out = self.run_mode(self.proof({"x/x.go": (2, "astequal: x/x.go: does not parse")}))
+        self.assertEqual(code, 1, out)
+        self.assertEqual(
+            out[0],
+            f"testledger: commit {sha[:12]}: x/x.go: not a comment-only change: astequal: x/x.go: does not parse",
+        )
+
+    def test_comment_commits_mode_proves_each_comment_commit_and_lists_the_others(self):
+        self.commit({"x/x.go": GO_FILE.replace("returns one", "gives one")}, "go comment")
+        self.commit({"README.md": "# x\n"}, "docs")
+        self.commit({"a.py": "x = 1  # one\n"}, "py comment")
+        self.commit({"x/z.go": GO_FILE}, "a new file")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, ["testledger: comment-commits: 2 proven, 2 skipped (docs; a new file)"])
+
+    def test_comment_commits_with_a_directive_changed_is_named(self):
+        sha = self.commit({"a.py": "x = 1  # noqa: E501\n"}, "py directive")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 1, out)
+        self.assertEqual(out[0], f"testledger: commit {sha[:12]}: a.py: a directive comment changed")
+
+    def test_comment_commits_prove_a_shebang_hook_as_python(self):
+        self.commit({"hooks/pre-commit": HOOK.replace("The hook.", "The commit hook.")}, "hook comment")
+        sha = self.commit({"hooks/pre-commit": HOOK.replace("exit(0)", "exit(1)")}, "hook code")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 1, out)
+        self.assertEqual(
+            out,
+            [
+                f"testledger: commit {sha[:12]}: hooks/pre-commit: not a comment-only change: statement 2",
+                "testledger: comment-commits: 2 proven, 0 skipped ()",
+            ],
+        )
+        self.assertFalse(os.path.exists(self.log))  # the hook is never handed to the Go proof
+
+    def test_comment_commits_range_counts_a_hook_only_commit_as_proven(self):
+        self.commit({"hooks/pre-commit": HOOK.replace("The hook.", "The commit hook.")}, "hook comment")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, ["testledger: comment-commits: 1 proven, 0 skipped ()"])
+
+    def test_comment_commits_go_mod_comment_only_passes(self):
+        self.commit({"go.mod": GO_MOD.replace("The module.", "The engine's module.")}, "go.mod comment")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, ["testledger: comment-commits: 1 proven, 0 skipped ()"])
+
+    def test_comment_commits_go_mod_indirect_marker_changed_is_named(self):
+        sha = self.commit({"go.mod": GO_MOD.replace(" // indirect", "")}, "go.mod marker")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 1, out)
+        self.assertEqual(out[0], f"testledger: commit {sha[:12]}: go.mod: a directive comment changed")
+
+
 def fixture() -> dict:
     """The fixture sidecar, a complete one: every row kind, a split, a removal, a done row and each disposition form."""
     with open(SIDECAR, encoding="utf-8") as f:

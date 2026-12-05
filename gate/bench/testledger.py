@@ -25,7 +25,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
-from gate.bench import gorun
+from gate.bench import gorun, renamecheck
 from gate.runner import suppressions
 
 GIT_TIMEOUT_S = 60.0
@@ -834,6 +834,115 @@ def range_shas(repo: str, base: str, head: str) -> list[str]:
     return result.stdout.split()
 
 
+PROOF_TIMEOUT_S = 600.0  # the plain mode type-checks nothing: it parses two versions of one file
+NOT_COMMENT_ONLY = "not a comment-only change: "
+DIRECTIVE_CHANGED = "a directive comment changed"
+
+
+def comment_only_py(before: str, after: str) -> str:
+    """ "" when a Python change touches only comments and docstrings: the modules' ASTs equal with the docstrings
+    removed (kept as code when either side reads docstrings), and the directive comments equal in order. Else the
+    finding's text: the first differing statement, or a directive change."""
+    try:
+        trees = [ast.parse(before), ast.parse(after)]
+    except SyntaxError as e:
+        return f"{NOT_COMMENT_ONLY}does not parse: {e.msg} at line {e.lineno}"
+    if not any(renamecheck._reads_docstrings(tree) for tree in trees):
+        for tree in trees:
+            renamecheck._remove_docstrings(tree)
+    old, new = (tree.body for tree in trees)
+    if ast.dump(trees[0], include_attributes=False) != ast.dump(trees[1], include_attributes=False):
+        labels = renamecheck._statement_labels(old if len(old) >= len(new) else new)
+        for k, label in enumerate(labels):
+            if k >= len(old) or k >= len(new) or ast.dump(old[k]) != ast.dump(new[k]):
+                return NOT_COMMENT_ONLY + label
+    if renamecheck._directive_comments(before) != renamecheck._directive_comments(after):
+        return DIRECTIVE_CHANGED
+    return ""
+
+
+def _go_mod_lines(text: str) -> tuple[list[str], list[str]]:
+    """A go.mod's code lines, comments stripped and spaces normalised, and the lines go reads a comment of: each
+    `// indirect` requirement."""
+    code, indirect = [], []
+    for line in text.split("\n"):
+        body, _, comment = line.partition("//")
+        words = " ".join(body.split())
+        if words:
+            code.append(words)
+            if comment.strip() == "indirect" or comment.strip().startswith("indirect;"):
+                indirect.append(words)
+    return code, indirect
+
+
+def comment_only_go_mod(before: str, after: str) -> str:
+    """ "" when a go.mod change touches only comments; else the finding's text."""
+    (old, old_marks), (new, new_marks) = _go_mod_lines(before), _go_mod_lines(after)
+    if old != new:
+        first = next((a for a, b in zip(old, new, strict=False) if a != b), (old + new)[min(len(old), len(new))])
+        return NOT_COMMENT_ONLY + first
+    return DIRECTIVE_CHANGED if old_marks != new_marks else ""
+
+
+def comment_only_go(astequal: str, parent: str, sha: str, files: Sequence[str]) -> list[str]:
+    """Each changed Go file through the Go proof's plain mode, `<astequal> <parent> <sha> <file>` in the working
+    directory: its exit 1 or 2 is a finding with the proof's first line."""
+    findings = []
+    for file in files:
+        result = gorun.run([astequal, parent, sha, file], cwd=os.getcwd(), timeout_s=PROOF_TIMEOUT_S)
+        if result.timed_out or result.exit not in (0, 1, 2):
+            raise Unreadable(f"{astequal} {parent[:12]} {sha[:12]} {file}: exit {result.exit}")
+        if result.exit != 0:
+            first = (result.stdout.strip().splitlines() or result.stderr.strip().splitlines() or [""])[0]
+            findings.append(f"commit {sha[:12]}: {file}: {NOT_COMMENT_ONLY}{first}")
+    return findings
+
+
+def _git_text(repo: str, *argv: str) -> str:
+    result = gorun.run(["git", *argv], cwd=repo, timeout_s=GIT_TIMEOUT_S)
+    if result.exit != 0 or result.timed_out:
+        first = (result.stderr.strip().splitlines() or [""])[0]
+        raise Unreadable(f"git {' '.join(argv)}: exit {result.exit}: {first}")
+    return result.stdout
+
+
+def _python_shebang(text: str) -> bool:
+    first = text.split("\n", 1)[0]
+    return first.startswith("#!") and "python" in first
+
+
+def comment_commit_findings(repo: str, base: str, head: str, astequal: str) -> tuple[list[str], list[str]]:
+    """--comment-commits: every commit of <base>..<head> that only modifies .go files, .py files, Python-shebang
+    files and go.mod files is proven comment-only; the subjects of the others (any other path, or a path added or
+    deleted) are skipped. (findings, skipped subjects), in range order."""
+    findings: list[str] = []
+    skipped: list[str] = []
+    for sha in range_shas(repo, base, head):
+        parent = _git_text(repo, "rev-parse", "--verify", f"{sha}^1").strip()
+        status = _git_text(repo, "diff-tree", "-r", "--no-renames", "--name-status", parent, sha).splitlines()
+        changes = [tuple(line.split("\t", 1)) for line in status if line]
+        texts: dict[str, tuple[str, str]] = {}
+        provable = all(kind == "M" for kind, _ in changes)
+        for _, path in changes if provable else ():
+            if path.endswith(".go"):
+                continue
+            pair = (_git_text(repo, "show", f"{parent}:{path}"), _git_text(repo, "show", f"{sha}:{path}"))
+            if not (path.endswith(".py") or path.rsplit("/", 1)[-1] == "go.mod" or _python_shebang(pair[1])):
+                provable = False
+                break
+            texts[path] = pair
+        if not provable:
+            skipped.append(_git_text(repo, "log", "-1", "--format=%s", sha).strip())
+            continue
+        findings += comment_only_go(astequal, parent, sha, sorted(p for _, p in changes if p.endswith(".go")))
+        for path, (before, after) in sorted(texts.items()):
+            go_mod = path.rsplit("/", 1)[-1] == "go.mod"
+            reason = comment_only_go_mod(before, after) if go_mod else comment_only_py(before, after)
+            if reason:
+                findings.append(f"commit {sha[:12]}: {path}: {reason}")
+    return findings, skipped
+
+
 def _parser(mode: str) -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog=f"testledger.py {mode}", exit_on_error=False)
     match mode:
@@ -844,6 +953,10 @@ def _parser(mode: str) -> argparse.ArgumentParser:
         case "--comment-ids":
             ap.add_argument("head")
             ap.add_argument("--since")
+        case "--comment-commits":
+            ap.add_argument("base")
+            ap.add_argument("head")
+            ap.add_argument("--astequal", required=True)
     return ap
 
 
@@ -851,9 +964,14 @@ def run_mode(argv: Sequence[str], repo: str) -> tuple[list[str], int]:
     """One mode of the command line: the lines to print and the exit code. Every line takes the prefix but
     --slice's `i:j`, which a CI step reads whole."""
     mode = argv[0] if argv else ""
-    if mode not in ("--slice", "--comment-ids"):
-        raise Unreadable(f"no mode {mode!r}: --slice or --comment-ids")
+    if mode not in ("--slice", "--comment-ids", "--comment-commits"):
+        raise Unreadable(f"no mode {mode!r}: --slice, --comment-ids or --comment-commits")
     args = _parser(mode).parse_args(list(argv[1:]))
+    if mode == "--comment-commits":
+        findings, skipped = comment_commit_findings(repo, args.base, args.head, args.astequal)
+        n = len(range_shas(repo, args.base, args.head))
+        summary = f"comment-commits: {n - len(skipped)} proven, {len(skipped)} skipped ({'; '.join(skipped)})"
+        return [PREFIX + line for line in [*findings, summary]], 1 if findings else 0
     if mode == "--slice":
         m = SLICE.fullmatch(args.slice)
         if m is None or int(m[1]) > int(m[2]):
