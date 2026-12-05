@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/types"
@@ -82,7 +83,7 @@ func buildOf(c *typeCheckedSide, obj types.Object) string {
 	name := c.fset.Position(obj.Pos()).Filename
 	build, _ := fileDirectives(c.files[name])
 	stem := strings.TrimSuffix(strings.TrimSuffix(path.Base(name), ".go"), "_test")
-	return strings.Join(append([]string{cmpOr(build, "none")}, platform(stem)...), " ")
+	return strings.Join(append([]string{cmp.Or(build, "none")}, platform(stem)...), " ")
 }
 
 // embedRefusal refuses a moved or copied declaration whose file holds a //go:embed directive: the embedded files
