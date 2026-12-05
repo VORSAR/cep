@@ -147,7 +147,8 @@ func proveKind(bc, ac *typeCheckedSide, before, after side, m *renameMap) rename
 	}
 	ex, printed, differ, refused := kindStepsOf[k](bc, ac, before, after, m)
 	others := judgeKindOtherFiles(before, after, m, ex.accounted)
-	refused = slices.Concat(refused, others.refused, regeneratedRefusals(k, before, after, m))
+	refused = slices.Concat(refused, others.refused, regeneratedRefusals(k, before, after, m),
+		minWantsPairRefusals(before.files[registryPath], before.files[lawFilePath], m.edits))
 	if len(refused) > 0 {
 		return renameOutcome{refused: refused, kind: k}
 	}
