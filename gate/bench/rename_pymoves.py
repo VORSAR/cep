@@ -171,15 +171,22 @@ class _Side:
     imports: dict[str, list[bool]]
 
 
-def _side(texts: dict[str, str], modules: list[str], objects: dict[str, str], forms: Forms) -> _Side:
+def _imports_moved(statement: ast.stmt, moved: frozenset[str]) -> bool:
+    """Whether a statement is an import of one of the moves' modules (judged by the import clauses, not in order)."""
+    if isinstance(statement, ast.ImportFrom) and statement.module and not statement.level:
+        return statement.module in moved or any(f"{statement.module}.{a.name}" in moved for a in statement.names)
+    return isinstance(statement, ast.Import) and any(a.name in moved for a in statement.names)
+
+
+def _side(
+    texts: dict[str, str], modules: list[str], objects: dict[str, str], forms: Forms, moved: frozenset[str]
+) -> _Side:
     """The canonical forms of modules (each present in texts), with each statement's bound names read before the
     rewrite: a statement the forms drop (the docstring) is the body's first."""
     index = rename_scopes.index_modules(texts)
     present = sorted(m for m in modules if m in index)
     # the names are read before the forms rewrite every name to its key
-    original = {
-        m: [(bound_names(s), isinstance(s, (ast.Import, ast.ImportFrom))) for s in index[m].tree.body] for m in present
-    }
+    original = {m: [(bound_names(s), _imports_moved(s, moved)) for s in index[m].tree.body] for m in present}
     computed = forms(index, present, objects)
     names: dict[str, list[frozenset[str]]] = {}
     imports: dict[str, list[bool]] = {}
@@ -193,7 +200,7 @@ def _side(texts: dict[str, str], modules: list[str], objects: dict[str, str], fo
 
 def _statement_at(side: _Side, module: str, name: str) -> tuple[str, ast.stmt] | None:
     for k, names in enumerate(side.names.get(module, [])):
-        if name in names and not side.imports[module][k]:
+        if name in names and not isinstance(side.nodes[module][k], (ast.Import, ast.ImportFrom)):
             return side.forms[module][k][1], side.nodes[module][k]
     return None
 
@@ -336,7 +343,11 @@ def _module_differences(
 
     if module not in before.forms or module not in after.forms:
         side, exempt = (after, gains | {"__all__"}) if module in after.forms else (before, leaving)
-        rest = kept(side, exempt, skip_imports=True)
+        rest = [
+            form
+            for form, names, node in zip(side.forms[module], side.names[module], side.nodes[module], strict=True)
+            if not (names and names <= exempt) and not isinstance(node, (ast.Import, ast.ImportFrom))
+        ]  # a module on one side only may hold any import
         return [f"{module}: {rest[0][0]} differs"] if rest else []
     old = kept(before, leaving, skip_imports=True)
     new = kept(after, gains, skip_imports=True)
@@ -368,10 +379,11 @@ def compare_moves(
     if refused:
         return refused, [], [], 0, 0, 0
     modules_of_moves = frozenset(m for move in rmap.moves for m in (move.from_, move.to))
+    moved = modules_of_moves
     compared = sorted({rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")} | modules_of_moves)
-    copies = _side(before, sorted({m.from_ for m in rmap.moves}), plan.objects(with_copies=True), forms)
-    old = _side(before, compared, plan.objects(with_copies=False), forms)
-    new = _side(after, compared, {}, forms)
+    copies = _side(before, sorted({m.from_ for m in rmap.moves}), plan.objects(with_copies=True), forms, moved)
+    old = _side(before, compared, plan.objects(with_copies=False), forms, moved)
+    new = _side(after, compared, {}, forms, moved)
     differ: list[str] = []
     still: set[tuple[str, str]] = set()
     for i, move in enumerate(rmap.moves):

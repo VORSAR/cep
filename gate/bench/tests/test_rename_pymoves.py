@@ -152,6 +152,12 @@ class RepointTest(unittest.TestCase):
         code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: s_text, B: b_after}, _moves(_repoint("helper")))
         self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 2 differs"]))
 
+    def test_repoint_adding_an_unrelated_import_is_unequal(self) -> None:
+        b_after = B_FROM_S.replace("import unittest\n", "import os\nimport unittest\n")
+        before = {A: A_NOT_USING, S: S_TEXT, B: B_FROM_A}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 1 differs"]))
+
     def test_one_import_serving_two_repoints_is_equal(self) -> None:
         a2 = "gate/zz/tests/test_a2.py"
         a2_before = "def other(case):\n    case.assertTrue(case)\n"
