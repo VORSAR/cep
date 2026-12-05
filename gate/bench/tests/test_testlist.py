@@ -456,3 +456,121 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(
             (code, out.getvalue()), (2, "testlist: the subtest runs are not built; a map needs --no-subtests\n")
         )
+
+
+GT = f"go:{CEP}/internal/parser"
+
+
+def _subtests(maps: list[rename_map.RenameMap], before: list[tuple[str, str]], after: list[tuple[str, str]]):
+    ids = sorted({t for t, _ in before})
+    idmap = testlist.id_map_of([(f"m{i}.json", m) for i, m in enumerate(maps)], ids, before_rev="B")
+    return testlist.subtest_lines(before, after, idmap)
+
+
+def _literal(tests: list[str], old: str = '"old case"', new: str = '"new case"') -> dict[str, object]:
+    return {"file": "internal/parser/fragment_test.go", "line": 9, "from": old, "to": new, "test": tests}
+
+
+class Subtests(unittest.TestCase):
+    def test_go_run_events_are_the_elements(self) -> None:
+        events = "\n".join(
+            json.dumps(e)
+            for e in (
+                {"Action": "start", "Package": f"{CEP}/internal/parser"},
+                {"Action": "run", "Package": f"{CEP}/internal/parser", "Test": "TestX"},
+                {"Action": "run", "Package": f"{CEP}/internal/parser", "Test": "TestX/a_b"},
+                {"Action": "run", "Package": f"{CEP}/internal/parser", "Test": "TestX/a_b/deeper#01"},
+                {"Action": "output", "Package": f"{CEP}/internal/parser", "Test": "TestX", "Output": "x\n"},
+                {"Action": "pass", "Package": f"{CEP}/internal/parser", "Test": "TestX"},
+                {"Action": "skip", "Package": f"{CEP}/internal/parser", "Test": "TestY"},
+            )
+        )
+        elements, failed = testlist.go_run_elements("build note\n" + events + "\n")
+        self.assertEqual(elements, [(f"{GT}.TestX", ""), (f"{GT}.TestX", "a_b"), (f"{GT}.TestX", "a_b/deeper#01")])
+        self.assertEqual(failed, [f"{GT}.TestY"])
+
+    def test_python_sub_path_is_the_subtest_ids_tail(self) -> None:
+        tid = "gate.x.tests.test_x.X.test_a"
+        for tail in ("[case a] (n=1)", "[msg]", "(n=1)", "(<subtest>)"):
+            with self.subTest(tail=tail):
+                self.assertEqual(testlist.py_sub_path(tid, f"{tid} {tail}"), tail)
+        with self.assertRaises(testlist.Failure):
+            testlist.py_sub_path(tid, "gate.x.tests.test_x.X.test_b [msg]")
+
+    def test_k3s_literal_renames_one_subtest_is_equal(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX"])])
+        before = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "old_case"), (f"{GT}.TestX", "kept")]
+        after = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "new_case"), (f"{GT}.TestX", "kept")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_same_literal_changed_in_a_second_test_is_named(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX"])])
+        before = [(f"{GT}.TestX", "old_case"), (f"{GT}.TestY", "old_case")]
+        after = [(f"{GT}.TestX", "new_case"), (f"{GT}.TestY", "new_case")]
+        self.assertEqual(
+            _subtests([m], before, after),
+            ([f"testlist: - {GT}.TestY/old_case", f"testlist: + {GT}.TestY/new_case"], []),
+        )
+
+    def test_k3s_literal_in_a_package_level_table_maps_each_test_that_runs_it(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX", f"{GT}.TestY"])])
+        before = [(f"{GT}.TestX", "old_case"), (f"{GT}.TestY", "old_case")]
+        after = [(f"{GT}.TestX", "new_case"), (f"{GT}.TestY", "new_case")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_moved_table_test_running_one_subtest_fewer_is_named(self) -> None:
+        m = _map(moves=[{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestT"]}])
+        moved = f"go:{CEP}/conformance/scenario.TestT"
+        before = [(f"go:{CEP}.TestT", ""), (f"go:{CEP}.TestT", "a"), (f"go:{CEP}.TestT", "b")]
+        self.assertEqual(_subtests([m], before, [(moved, ""), (moved, "a")]), ([f"testlist: - {moved}/b"], []))
+
+    def test_moved_table_test_with_the_same_subtests_is_equal(self) -> None:
+        m = _map(moves=[{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestT"]}])
+        moved = f"go:{CEP}/conformance/scenario.TestT"
+        before = [(f"go:{CEP}.TestT", ""), (f"go:{CEP}.TestT", "a"), (f"go:{CEP}.TestT", "b")]
+        self.assertEqual(_subtests([m], before, [(moved, ""), (moved, "a"), (moved, "b")]), ([], []))
+
+    def test_body_change_dropping_a_table_case_prints_the_lost_subtest(self) -> None:
+        m = _map(changed=[_changed(f"{GT}.TestX")])
+        before = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "case_1"), (f"{GT}.TestX", "case_2")]
+        after = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "case_1")]
+        self.assertEqual(_subtests([m], before, after), ([], [f"testlist: lost {GT}.TestX/case_2"]))
+
+    def test_body_change_keeping_every_case_prints_nothing_lost(self) -> None:
+        m = _map(changed=[_changed(f"{GT}.TestX")])
+        before = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "case_1"), (f"{GT}.TestX", "case_2")]
+        self.assertEqual(_subtests([m], before, list(reversed(before))), ([], []))
+
+    def test_split_group_compares_its_old_tests_with_its_successors(self) -> None:
+        a1, a2 = f"{GT}.TestA1", f"{GT}.TestA2"
+        m = _map(changed=[_changed(f"{GT}.TestA", [a1, a2]), _changed(a1), _changed(a2)])
+        before = [(f"{GT}.TestA", "x"), (f"{GT}.TestA", "y"), (f"{GT}.TestA", "z")]
+        after = [(a1, "x"), (a2, "y"), (a2, "w")]
+        self.assertEqual(
+            _subtests([m], before, after),
+            ([], [f"testlist: lost {GT}.TestA/z", f"testlist: gained {a2}/w"]),
+        )
+
+    def test_go_subtest_names_follow_go_rewrite_and_ordinals(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX"], '"a b"', '"c d"')])
+        before = [(f"{GT}.TestX", "a_b"), (f"{GT}.TestX", "a_b#01"), (f"{GT}.TestX", "a_b/a_b")]
+        after = [(f"{GT}.TestX", "c_d"), (f"{GT}.TestX", "c_d#01"), (f"{GT}.TestX", "c_d/c_d")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_python_subtest_literal_maps_its_message_and_parameter(self) -> None:
+        py = "py:gate.x.tests.test_x.X.test_a"
+        m = _map(literals=[{"file": "gate/x/tests/test_x.py", "from": "'old'", "to": "'new'", "test": [py]}])
+        before = [(py, "[old]"), (py, "(case='old')"), (py, "[kept] (n=1)")]
+        after = [(py, "[new]"), (py, "(case='new')"), (py, "[kept] (n=1)")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_python_subtest_dropped_by_a_move_is_named(self) -> None:
+        m = _map(files=[{"from": "gate/a/tests/test_x.py", "to": "gate/b/tests/test_x.py"}])
+        old, new = "py:gate.a.tests.test_x.X.test_a", "py:gate.b.tests.test_x.X.test_a"
+        before = [(old, ""), (old, "[one]"), (old, "[two]")]
+        self.assertEqual(_subtests([m], before, [(new, ""), (new, "[one]")]), ([f"testlist: - {new}/[two]"], []))
+
+    def test_removed_tests_elements_are_dropped(self) -> None:
+        removed = {"id": f"{GT}.TestGone", "what": "test", "proof": {"covered": "unchanged"}}
+        before = [(f"{GT}.TestGone", ""), (f"{GT}.TestGone", "a"), (f"{GT}.TestX", "b")]
+        self.assertEqual(_subtests([_map(removed=[removed])], before, [(f"{GT}.TestX", "b")]), ([], []))

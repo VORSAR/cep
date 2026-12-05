@@ -274,6 +274,113 @@ def successor_findings(after: Sequence[str], idmap: IdMap) -> list[str]:
     return lines
 
 
+# One run element: a test id and the path of a subtest under it ("" for the test itself). A Go path is go test's
+# (TestX/a_b/c#01 after its top level); a Python path is unittest's _subDescription(), "[msg]", "(k=v)" or both.
+Element = tuple[str, str]
+_GO_ORDINAL = re.compile(r"(.*?)(#[0-9]+)?", re.DOTALL)
+
+
+def go_run_elements(output: str) -> tuple[list[Element], list[str]]:
+    """The elements of go test -json output, one per "run" event (its Test under its Package), and the tests that
+    failed or were skipped; a line that is not an event (build output) is skipped."""
+    elements: list[Element] = []
+    failed: list[str] = []
+    for line in output.splitlines():
+        if not line.startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError as e:
+            raise Failure(f"go test -json: not an event: {line!r}") from e
+        test = event.get("Test")
+        if not test:
+            continue
+        if event.get("Action") == "run":
+            top, _, sub = test.partition("/")
+            elements.append((f"go:{event['Package']}.{top}", sub))
+        elif event.get("Action") in ("fail", "skip"):
+            failed.append(f"go:{event['Package']}.{test}")
+    return elements, failed
+
+
+def py_sub_path(test_id: str, subtest_id: str) -> str:
+    """A Python subtest's path: the text after "<test id> " in its id(), verbatim."""
+    prefix = test_id + " "
+    if not subtest_id.startswith(prefix):
+        raise Failure(f"subtest {subtest_id!r} is not under {test_id}")
+    return subtest_id.removeprefix(prefix)
+
+
+def _mapped_sub(test: str, mapped: str, sub: str, idmap: IdMap) -> str:
+    """A subtest path with the test's subtest literals (K3s pairs) applied: a Go level equal to go test's spelling of
+    a pair's from, any #NN kept, takes its to's; a Python [msg] or k=<repr> naming a from takes its to."""
+    pairs = idmap.literals.get(test) or idmap.literals.get(mapped) or ()
+    if not pairs or not sub:
+        return sub
+    if test.startswith("py:"):
+        for old, new in pairs:
+            sub = sub.replace(f"[{old}]", f"[{new}]").replace(f"={old!r}", f"={new!r}")
+        return sub
+    levels = []
+    for level in sub.split("/"):
+        m = _GO_ORDINAL.fullmatch(level)
+        assert m is not None
+        base, ordinal = m[1], m[2] or ""
+        for old, new in pairs:
+            if base == mutate.go_rewrite(old):
+                base = mutate.go_rewrite(new)
+                break
+        levels.append(base + ordinal)
+    return "/".join(levels)
+
+
+def _groups_of(idmap: IdMap) -> dict[str, str]:
+    """Each changed id's split group, named by its least id: an id with its successors, a merge's olds with their
+    common successor, a plain changed id alone."""
+    parent = {i: i for i in idmap.changed}
+
+    def root(i: str) -> str:
+        while parent[i] != i:
+            i = parent[i]
+        return i
+
+    for x, into in sorted(idmap.successors.items()):
+        for s in sorted(into):
+            parent.setdefault(s, s)
+            a, b = sorted((root(x), root(s)))
+            parent[b] = a
+    return {i: root(i) for i in parent}
+
+
+def subtest_lines(before: Sequence[Element], after: Sequence[Element], idmap: IdMap) -> tuple[list[str], list[str]]:
+    """The subtest verdict: the mapped before subtests (removed tests' dropped) against the after ones outside the
+    changed tests, each difference a "-" or "+" line (exit 1); within each split group of changed tests, the sub
+    paths of its old tests against those of its successors, a "lost" or "gained" line each (printed, exit 0). The
+    tests themselves are the id comparison's."""
+    groups = _groups_of(idmap)
+    mapped = [
+        (idmap.renamed.get(t, t), _mapped_sub(t, idmap.renamed.get(t, t), sub, idmap))
+        for t, sub in before
+        if t not in idmap.removed
+    ]
+    plain_b = collections.Counter(e for e in mapped if e[1] and e[0] not in groups)
+    plain_a = collections.Counter(e for e in after if e[1] and e[0] not in groups)
+    differences = [f"testlist: - {t}/{sub}" for t, sub in sorted((plain_b - plain_a).elements())]
+    differences += [f"testlist: + {t}/{sub}" for t, sub in sorted((plain_a - plain_b).elements())]
+    printed: list[str] = []
+    for group in sorted(set(groups.values())):
+        old = sorted(e for e in mapped if e[1] and groups.get(e[0]) == group)
+        new = sorted(e for e in after if e[1] and groups.get(e[0]) == group)
+        lost = collections.Counter(sub for _, sub in old) - collections.Counter(sub for _, sub in new)
+        gained = collections.Counter(sub for _, sub in new) - collections.Counter(sub for _, sub in old)
+        for side, word, count in ((old, "lost", lost), (new, "gained", gained)):
+            for t, sub in side:
+                if count[sub] > 0:
+                    count[sub] -= 1
+                    printed.append(f"testlist: {word} {t}/{sub}")
+    return differences, printed
+
+
 def mapped_verdict(
     removed: Sequence[str], added: Sequence[str], findings: Sequence[str], go_n: int = 0, py_n: int = 0
 ) -> tuple[int, list[str]]:
