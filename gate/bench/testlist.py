@@ -112,7 +112,8 @@ def _under(ids: Collection[str], prefix: str, new_prefix: str) -> dict[str, str]
 
 
 def _stage_renames(m: rename_map.RenameMap, current: Collection[str]) -> tuple[dict[str, str], list[str]]:
-    """One map's id renames over the current ids, and the old ids it names one by one (each must be a test)."""
+    """One map's id renames over the current ids, and the old ids it names one by one (each must be a test). A
+    packages entry moves every test of the package and of each package under it."""
     renames: dict[str, str] = {}
     named: list[str] = []
     for g in m.go:
@@ -122,6 +123,10 @@ def _stage_renames(m: rename_map.RenameMap, current: Collection[str]) -> tuple[d
             old = f"go:{pkg}.{g.object}"
             renames[old] = f"go:{pkg}.{g.to}"
             named.append(old)
+    for pkg in m.packages:
+        old_path, new_path = _go_import_path(pkg.from_), _go_import_path(pkg.to)
+        renames |= _under(current, f"go:{old_path}.", f"go:{new_path}.")
+        renames |= _under(current, f"go:{old_path}/", f"go:{new_path}/")
     for p in m.py:
         if not rename_map.is_test_module(p.module) or p.path.has_local:
             continue

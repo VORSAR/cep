@@ -411,6 +411,24 @@ class IdMapCompare(unittest.TestCase):
         idmap = testlist.id_map_of([("m.json", _map(literals=[literal]))], [f"{RT}.TestDrain"], before_rev="B")
         self.assertEqual(dict(idmap.literals), {f"{RT}.TestDrain": (("G2-98: the barrier", "the barrier"),)})
 
+    def test_package_move_maps_every_test_under_its_import_path(self) -> None:
+        m = _map(packages=[{"from": "internal/io", "to": "internal/cepio"}])
+        before = [f"go:{CEP}/internal/io.TestA", f"go:{CEP}/internal/io/sub.TestB", f"go:{CEP}/internal/iox.TestC"]
+        after = [f"go:{CEP}/internal/cepio.TestA", f"go:{CEP}/internal/cepio/sub.TestB", f"go:{CEP}/internal/iox.TestC"]
+        self.assertEqual(_compare([m], before, after)[0], 0)
+        self.assertEqual(
+            _compare([m], before, before),
+            (
+                1,
+                [
+                    f"testlist: - go:{CEP}/internal/cepio.TestA",
+                    f"testlist: - go:{CEP}/internal/cepio/sub.TestB",
+                    f"testlist: + go:{CEP}/internal/io.TestA",
+                    f"testlist: + go:{CEP}/internal/io/sub.TestB",
+                ],
+            ),
+        )
+
     def test_reshapes_change_no_id(self) -> None:
         reshape = {"dir": "internal/event", "from": ["a_test.go"], "to": ["b_test.go"]}
         idmap = testlist.id_map_of(
