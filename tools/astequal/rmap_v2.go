@@ -8,11 +8,12 @@ import (
 // testMove is one moves[] entry: Go declarations moved between test packages (from and to are directories), or a
 // Python copy, re-point or base split (from and to are dotted modules).
 type testMove struct {
-	from, to   string
-	decls      []string
-	qualifiers map[string]string // Go only; empty when absent
-	copies     []pathMove        // each {from, to}: a test object path (Go) or <module>:<name> (Python)
-	split      []string          // Python only: the copied classes that are base splits
+	from, to      string
+	decls         []string
+	qualifiers    map[string]string // Go only; empty when absent
+	qualifierKeys []string          // the qualifiers' keys in source order
+	copies        []pathMove        // each {from, to}: a test object path (Go) or <module>:<name> (Python)
+	split         []string          // Python only: the copied classes that are base splits
 }
 
 // testMerge is one merges[] entry: the drop copies of a Go helper merged into keep.
@@ -212,6 +213,7 @@ func convertV2Lists(m *renameMap, top *jsonObject) {
 		if q, ok := e.vals["qualifiers"].(*jsonObject); ok {
 			for _, k := range q.keys {
 				mv.qualifiers[k] = q.stringAt(k)
+				mv.qualifierKeys = append(mv.qualifierKeys, k)
 			}
 		}
 		m.moves = append(m.moves, mv)

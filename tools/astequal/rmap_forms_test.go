@@ -100,7 +100,7 @@ func TestRenameMapReshapesTestMovesAndExceptionsBesideTheOtherKeys(t *testing.T)
 		{`"moves": [{"from": "gate.runner.tests.test_gomods", "to": "gate.proofs.drivers.helpers", ` +
 			`"decls": ["BuiltMark"]}]`, ""},
 		{`"moves": [{"from": "gate.proofs.drivers.helpers", "to": "gate.runner.tests.test_deps", ` +
-			`"decls": ["BuiltMark"]}]`, ""},
+			`"decls": ["BuiltMark"]}]`, "moves[0]: a test move takes tests from a test module"},
 		{`"moves": [{"from": "gate.runner.tests.support_deps", "to": "gate.runner.tests.test_deps", ` +
 			`"decls": ["BuiltMark"]}]`, "moves[0]: a test move takes tests from a test module"},
 		{`"moves": [{"from": "gate.runner.tests.test_gomods", "to": "gate.runner.tests.test_deps", ` +

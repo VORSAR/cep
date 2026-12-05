@@ -187,12 +187,11 @@ class GroupTest(unittest.TestCase):
                 self.assertEqual(rename_map.map_group(_load("m.json", _bytes(moves=[move]))), "move")
 
     def test_a_test_module_is_told_from_a_support_module(self) -> None:
-        # Rule 16.7: a test module's last element starts test_, or it lies under gate.proofs.drivers.
+        # Rule 16.7: a test module's last element starts test_; a planted driver's support module is not one.
         for s in (
             "gate.runner.tests.test_deps",
             "test_x.test_y",
             "gate.proofs.drivers.test_api_planted",
-            "gate.proofs.drivers.helpers",
         ):
             with self.subTest(s=s):
                 self.assertTrue(rename_map.is_test_module(s))
@@ -201,6 +200,8 @@ class GroupTest(unittest.TestCase):
             "gate.runner.tests.tests_x",
             "gate.runner.tests.test",
             "gate.proofs.drivers",
+            "gate.proofs.drivers.helpers",
+            "gate.proofs.drivers.support",
             "gate.proofs.driversx.y",
             "test_x.support",
         ):
@@ -312,7 +313,10 @@ class ReshapesTestMovesAndExceptionsTest(unittest.TestCase):
         cases = [
             (_bytes(moves=[TEST_MOVE]), "loads"),
             (_bytes(moves=[{**TEST_MOVE, "to": "gate.proofs.drivers.helpers"}]), "loads"),
-            (_bytes(moves=[{**TEST_MOVE, "from": "gate.proofs.drivers.helpers"}]), "loads"),
+            (
+                _bytes(moves=[{**TEST_MOVE, "from": "gate.proofs.drivers.helpers"}]),
+                "moves[0]: a test move takes tests from a test module",
+            ),
             (
                 _bytes(moves=[{**TEST_MOVE, "from": "gate.runner.tests.support_deps"}]),
                 "moves[0]: a test move takes tests from a test module",

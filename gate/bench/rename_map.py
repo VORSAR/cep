@@ -6,9 +6,10 @@ a schema-1 map loads exactly as before schema 2 existed. It gives the same verdi
 hold both to it. Every error is MapError("map <name>: <message>"). Standard library only; it imports nothing from
 `gate` (a leaf).
 
-The loaders may differ only on non-ASCII text: identifiers (Python's str.isidentifier against Go's
-token.IsIdentifier), an upper-case first letter and the quoting of a message's %q use each language's Unicode
-tables."""
+The loaders may differ in two places only. On input that is not JSON, the message's `not JSON:` prefix is shared and
+the detail after it is each decoder's own, on ASCII input too (the fixtures pin the prefix only). On non-ASCII text,
+identifiers (Python's str.isidentifier against Go's token.IsIdentifier), an upper-case first letter and the quoting of
+a message's %q use each language's Unicode tables."""
 
 import dataclasses
 import json.decoder
@@ -60,9 +61,6 @@ HISTORY = (
 
 # A Python module in a moves entry: two or more dotted identifiers, so neither "." nor a Go directory is one.
 PY_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
-
-# The package whose every module is a test module (the planted drivers), whatever its name.
-DRIVERS_PACKAGE = "gate.proofs.drivers"
 
 # Go's 25 keywords (The Go Programming Language Specification, "Keywords").
 GO_KEYWORDS = frozenset(
@@ -331,9 +329,8 @@ def is_py_module(s: str) -> bool:
 
 
 def is_test_module(module: str) -> bool:
-    """Whether a dotted module is a test module (rule 16.7): its last element starts test_, or it lies under the
-    planted drivers' package."""
-    return module.rpartition(".")[2].startswith("test_") or module.startswith(DRIVERS_PACKAGE + ".")
+    """Whether a dotted module is a test module (rule 16.7): its file name, the last element, starts test_."""
+    return module.rpartition(".")[2].startswith("test_")
 
 
 def map_dir_of(name: str) -> MapDir | None:
@@ -1307,7 +1304,8 @@ def _check_edits(m: RenameMap) -> str:
     reanchor = _is_reanchor(m)
     for i, e in enumerate(m.edits):
         if isinstance(e.from_, int):
-            min_wants = e.has_pointer and e.pointer.rpartition("/")[2] == "min_wants"
+            _, slash, last = e.pointer.rpartition("/")
+            min_wants = e.has_pointer and slash == "/" and last == "min_wants"
             msg = "" if e.file in (REGISTRY_FILE, LAW_FILE) and min_wants else "an integer edit changes a min_wants"
             msg = msg or _edit_target(e, EDITABLE_FIELDS_2)
             if not msg and e.line != 0:

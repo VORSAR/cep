@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -149,9 +148,10 @@ func goMoveMethodsRefusal(mv testMove) string {
 	return ""
 }
 
-// goMoveQualifiersRefusal is rule 15.7: qualifiers map package names to "" or a package name.
+// goMoveQualifiersRefusal is rule 15.7, in the qualifiers' source order: qualifiers map package names to "" or a
+// package name.
 func goMoveQualifiersRefusal(mv testMove) string {
-	for _, k := range slices.Sorted(maps.Keys(mv.qualifiers)) {
+	for _, k := range mv.qualifierKeys {
 		if !isGoIdentifier(k) {
 			return fmt.Sprintf("qualifiers: %q is not a package name", k)
 		}

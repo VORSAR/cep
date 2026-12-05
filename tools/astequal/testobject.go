@@ -127,12 +127,8 @@ var pyModulePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-
 // isPyModule reports whether a moves side names a Python module: two or more dotted identifiers.
 func isPyModule(s string) bool { return pyModulePattern.MatchString(s) }
 
-// driversPackage is the Python package whose every module is a test module (the planted drivers), whatever its name.
-const driversPackage = "gate.proofs.drivers"
-
-// isPyTestModule reports whether a dotted module is a test module (rule 16.7): its last element starts test_, or it
-// lies under driversPackage.
+// isPyTestModule reports whether a dotted module is a test module (rule 16.7): its file name, the last element,
+// starts test_.
 func isPyTestModule(module string) bool {
-	last := module[strings.LastIndex(module, ".")+1:]
-	return strings.HasPrefix(last, "test_") || strings.HasPrefix(module, driversPackage+".")
+	return strings.HasPrefix(module[strings.LastIndex(module, ".")+1:], "test_")
 }
