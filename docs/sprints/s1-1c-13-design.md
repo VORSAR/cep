@@ -2693,3 +2693,10 @@ The code wins where it and this note disagree (ground rule 21); these lines say 
 - **§5.2, check 1:** the finding ids are the sidecar's own, so `row <key>: <id> has no disposition row` and `id <id>: not a finding id of this sprint` cannot fire and are not built; a missing disposition prints `id <id> missing` once.
 - **§4.3:** `id_map_of` takes the before revision as a keyword (its refusal names it); `successor_findings` and `mapped_verdict` hold the changed-id findings; a `packages` entry maps every test id under its old import path to the new one.
 - **§4, lanes:** `refgraph.go`, `literaltests.go`, `runpatterns.go`, `testfuncs.go` and `directivelist.go` pass from TG-a to TG-d for the W1 code review's fixes, then back; one owner at a time.
+- **§2.2, the reference graph:** each name of a var or const spec is its own node, with its own type and value (an implicit const repetition takes the preceding values); a literal's runners are the tests reaching the name whose part holds it.
+- **§2.3a, run patterns:** renamed tests are matched by (directory, name); an unlisted pattern in a directory with a renamed test is compared before and after; a pattern spelled through a named constant is listed by that constant's literal.
+- **§2.9, directive lists:** the generated marker is matched untrimmed, and a block-comment marker line before the package clause and `/*line …*/` are listed too.
+- **§2.5, removals:** an absent declaration goes with a removed test when a removed test reaches it and nothing kept reaches it (a type and its methods reach each other); `coveredVerdict` takes the revisions and prints its count line.
+- **§3.2:** `__file__` passes only as a binding's whole value or inside an evaluated path form; any other use (`open(__file__)`, slicing, f-strings) is refused.
+- **§3.7:** `runner_rows` and the floors check live in `gate/bench/rename_rows.py`, tested by `test_rename_rows.py`.
+- **§5.5.2:** a unit's line is the first line of the statement holding the assertion call; plants and exceptions name that line.
