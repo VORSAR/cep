@@ -216,3 +216,14 @@ func TestKindVerdictPrintsItsLinesWithoutTheRenameCounts(t *testing.T) {
 		t.Fatalf("printOutcome: %q; want exit 1 and %q", out.String(), want)
 	}
 }
+
+func TestRenameVerdictPrintsItsSchemaTwoLinesBeforeTheCounts(t *testing.T) {
+	t.Parallel()
+	var out bytes.Buffer
+	o := renameOutcome{verdict: verdict{files: 1, decls: 2, idents: 3, renamed: 1}, printed: []string{"subtest a -> b"}}
+	want := "astequal: subtest a -> b\nastequal: 1 files, 2 declarations, 3 identifiers equal; 1 objects renamed " +
+		"(0 linked)\n"
+	if printOutcome(o, &out) != 0 || out.String() != want {
+		t.Fatalf("printOutcome: %q; want exit 0 and %q", out.String(), want)
+	}
+}

@@ -65,14 +65,22 @@ type renameOutcome struct {
 	printed []string
 }
 
-// printOutcome prints a rename map's verdict as printRenameVerdict does, and another kind's with its own exit-0 lines
-// (the reviewers' read lines, then the kind's) in place of the rename counts.
+// printOutcome prints a refused or differing verdict as printRenameVerdict does; at exit 0 a rename map's verdict
+// with its schema-2 lines first, and another kind's with its own lines (the reviewers' read lines, then the kind's)
+// in place of the rename counts.
 func printOutcome(o renameOutcome, stdout io.Writer) int {
-	if o.kind == kindRename || len(o.refused) > 0 || len(o.differ) > 0 {
+	if len(o.refused) > 0 || len(o.differ) > 0 {
 		return printRenameVerdict(o.verdict, stdout)
 	}
-	for _, line := range slices.Concat(o.read, o.printed) {
+	lines := slices.Concat(o.read, o.printed)
+	if o.kind == kindRename {
+		lines = o.printed
+	}
+	for _, line := range lines {
 		_, _ = fmt.Fprintln(stdout, "astequal:", line)
+	}
+	if o.kind == kindRename {
+		return printRenameVerdict(o.verdict, stdout)
 	}
 	return 0
 }
