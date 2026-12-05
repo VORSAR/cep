@@ -116,10 +116,11 @@ func withRenameV2Checks(v verdict, before, after side, m *renameMap, fset *token
 	return o, nil
 }
 
-// renameV2Checks are the schema-2 checks of a rename map: the literals' test keys (literalTestChecks); it returns
-// printed lines (exit 0 too), differing lines and refusals.
-func renameV2Checks(bc, _ *typeCheckedSide, before, after side, m *renameMap) (printed, differ, refused []string) {
+// renameV2Checks are the schema-2 checks of a rename map: the literals' test keys (literalTestChecks) and the run
+// patterns (runPatternChecks); it returns printed lines (exit 0 too), differing lines and refusals.
+func renameV2Checks(bc, ac *typeCheckedSide, before, after side, m *renameMap) (printed, differ, refused []string) {
 	located, _ := locateGoLiterals(bc, before, after, m) // the rename path has refused an entry it cannot locate
 	printed, refused = literalTestChecks(bc, before, located)
-	return printed, nil, refused
+	patternsPrinted, differ, patternsRefused := runPatternChecks(bc, ac, m, located)
+	return slices.Concat(printed, patternsPrinted), differ, slices.Concat(refused, patternsRefused)
 }

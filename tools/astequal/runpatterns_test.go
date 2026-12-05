@@ -1,0 +1,95 @@
+package main
+
+import (
+	"go/token"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// selfRunFile is package p's test file whose TEST re-runs itself by the pattern PATTERN, beside TestOldX.
+const selfRunFile = "package p\n\nimport \"testing\"\n\nfunc run(args ...string) {}\n\n" +
+	"func TEST(t *testing.T) {\n\trun(\"-test.run=PATTERN\")\n}\n\nfunc TestOldX(t *testing.T) {}\n"
+
+// selfRunChecks renames TestOld to TestNew under a schema-2 map with the given literals over two sides whose
+// patterns are before and after, and returns the outcome of the schema-2 checks.
+func selfRunChecks(t *testing.T, before, after string, literals ...literalEdit) renameOutcome {
+	t.Helper()
+	fset := token.NewFileSet()
+	file := func(test, pattern string) string {
+		return strings.NewReplacer("TEST", test, "PATTERN", pattern).Replace(selfRunFile)
+	}
+	b := module(t, fset, "p/p.go", "package p\n", "p/x_test.go", file("TestOld", before))
+	a := module(t, fset, "p/p.go", "package p\n", "p/x_test.go", file("TestNew", after))
+	m := &renameMap{schema: 2, literals: literals,
+		goNames: []goRename{{pkg: pkgP, object: "TestOld", path: parseObjectPath("TestOld"), to: "TestNew"}}}
+	o, err := withRenameV2Checks(verdict{}, b, a, m, fset)
+	if err != nil {
+		t.Fatalf("withRenameV2Checks: %v", err)
+	}
+	return o
+}
+
+// patternEntry is the literals entry renaming TestOld in the pattern on line 8.
+var patternEntry = literalEdit{file: "p/x_test.go", line: 8, from: "TestOld", to: "TestNew"}
+
+func TestRunPatternLiteralLeftStaleIsRefused(t *testing.T) {
+	t.Parallel()
+	o := selfRunChecks(t, "^TestOld$", "^TestOld$")
+	want := []string{`go[0]: the run pattern "-test.run=^TestOld$" at p/x_test.go:8 selects TestOld; ` +
+		"list its rename in literals"}
+	if !slices.Equal(o.refused, want) {
+		t.Fatalf("refused %q, differ %q; want refused %q", o.refused, o.differ, want)
+	}
+}
+
+func TestRunPatternListedSelectsTheRenamedTest(t *testing.T) {
+	t.Parallel()
+	o := selfRunChecks(t, "^TestOld$", "^TestNew$", patternEntry)
+	if len(o.refused)+len(o.differ) > 0 {
+		t.Fatalf("refused %q, differ %q; want neither", o.refused, o.differ)
+	}
+}
+
+func TestRunPatternListedButSelectingAnotherSetDiffers(t *testing.T) {
+	t.Parallel()
+	o := selfRunChecks(t, "^TestOld", "^TestNew", patternEntry)
+	want := []string{"run pattern at p/x_test.go:8: selects [TestNew], before [TestNew TestOldX]"}
+	if len(o.refused) > 0 || !slices.Equal(o.differ, want) {
+		t.Fatalf("refused %q, differ %q; want differ %q", o.refused, o.differ, want)
+	}
+}
+
+func TestRunPatternThatDoesNotCompileIsNotJudged(t *testing.T) {
+	t.Parallel()
+	o := selfRunChecks(t, "(", "(")
+	want := "run pattern at p/x_test.go:8 does not compile; not judged"
+	if len(o.refused)+len(o.differ) > 0 || !slices.Contains(o.printed, want) {
+		t.Fatalf("printed %q, refused %q, differ %q; want the not-judged line", o.printed, o.refused, o.differ)
+	}
+}
+
+func TestRunPatternFormsAreFound(t *testing.T) {
+	t.Parallel()
+	c := checkedModule(t, "p/x_test.go", `package p
+
+import "testing"
+
+func run(args ...string) {}
+
+func TestForms(t *testing.T) {
+	run("-test.run=^A$", "-run=^B$")
+	run("-test.run", "^C$")
+	_ = []string{"-run", "^D$"}
+	run("-test.run=" + "^E$")
+	run("-test.run=^" + t.Name() + "$")
+}
+`)
+	var got []string
+	for _, p := range runPatterns(c) {
+		got = append(got, p.pattern)
+	}
+	if want := []string{"^A$", "^B$", "^C$", "^D$", "^E$"}; !slices.Equal(got, want) {
+		t.Fatalf("patterns %q, want %q", got, want)
+	}
+}

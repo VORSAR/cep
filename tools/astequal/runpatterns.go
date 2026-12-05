@@ -1,0 +1,203 @@
+package main
+
+import (
+	"fmt"
+	"go/ast"
+	"go/types"
+	"maps"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// runPattern is a constant string a test passes to go test's -run flag: "-test.run=<re>" or "-run=<re>", or the
+// element right after a constant "-test.run" or "-run" in one argument list or composite literal.
+type runPattern struct {
+	pattern string   // <re>
+	value   string   // the constant string holding it
+	expr    ast.Expr // the constant expression
+	file    string
+	line    int
+}
+
+// runPatterns lists the run patterns of every file of the side c, in file and source order: a constant string (a +
+// chain of constants included, t.Name() not) that is an argument of a call or an element of a composite literal.
+func runPatterns(c *typeCheckedSide) []runPattern {
+	var found []runPattern
+	for _, name := range slices.Sorted(maps.Keys(c.files)) {
+		info := c.typeInfoOfFile(name)
+		if info == nil {
+			continue
+		}
+		ast.Inspect(c.files[name], func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.CallExpr:
+				found = append(found, c.patternsIn(name, info, x.Args)...)
+			case *ast.CompositeLit:
+				var values []ast.Expr
+				for _, e := range x.Elts {
+					if kv, ok := e.(*ast.KeyValueExpr); ok {
+						e = kv.Value
+					}
+					values = append(values, e)
+				}
+				found = append(found, c.patternsIn(name, info, values)...)
+			}
+			return true
+		})
+	}
+	return found
+}
+
+// patternsIn are the run patterns of one argument list or literal's elements.
+func (c *typeCheckedSide) patternsIn(name string, info *types.Info, elems []ast.Expr) []runPattern {
+	var found []runPattern
+	for i, e := range elems {
+		s, ok := constantString(info, e)
+		if !ok {
+			continue
+		}
+		pattern, isPattern := strings.CutPrefix(s, "-test.run=")
+		if !isPattern {
+			pattern, isPattern = strings.CutPrefix(s, "-run=")
+		}
+		if (s == "-test.run" || s == "-run") && i+1 < len(elems) {
+			if next, isConstant := constantString(info, elems[i+1]); isConstant {
+				pattern, isPattern, s, e = next, true, next, elems[i+1]
+			}
+		}
+		if isPattern {
+			found = append(found, runPattern{pattern: pattern, value: s, expr: e, file: name,
+				line: c.fset.Position(e.Pos()).Line})
+		}
+	}
+	return found
+}
+
+// firstRunElement is the first element of a -run pattern split as go test splits it, on each / outside brackets and
+// parentheses.
+func firstRunElement(re string) string {
+	brackets, parens := 0, 0
+	for i := 0; i < len(re); i++ {
+		switch re[i] {
+		case '\\':
+			i++
+		case '[':
+			brackets++
+		case ']':
+			brackets = max(brackets-1, 0)
+		case '(':
+			parens += oneIfZero(brackets)
+		case ')':
+			parens -= oneIfZero(brackets)
+		case '/':
+			if brackets == 0 && parens == 0 {
+				return re[:i]
+			}
+		}
+	}
+	return re
+}
+
+// oneIfZero is 1 when n is 0, else 0.
+func oneIfZero(n int) int {
+	if n == 0 {
+		return 1
+	}
+	return 0
+}
+
+// runPatternChecks is the run-pattern rule of a schema-2 rename over the before side's patterns: a pattern selecting a
+// renamed test function must be a located literals entry, and a listed one must select at the after side what it
+// selected before under the rename.
+func runPatternChecks(bc, ac *typeCheckedSide, m *renameMap, located []goLiteral) (printed, differ, refused []string) {
+	renamed := renamedTestFunctions(m)
+	for _, p := range runPatterns(bc) {
+		at := fmt.Sprintf("%s:%d", p.file, p.line)
+		re, err := regexp.Compile(firstRunElement(p.pattern))
+		if err != nil {
+			printed = append(printed, "run pattern at "+at+" does not compile; not judged")
+			continue
+		}
+		i := slices.IndexFunc(located, func(l goLiteral) bool {
+			return l.edit.file == p.file && p.expr.Pos() <= l.lit.Pos() && l.lit.End() <= p.expr.End()
+		})
+		if i < 0 {
+			refused = append(refused, staleRunPatternRefusals(m, renamed, re, p, at)...)
+			continue
+		}
+		afterValue := strings.Replace(p.value, decodedLiteral(located[i], false), decodedLiteral(located[i], true), 1)
+		before := selectedTests(bc, path.Dir(p.file), re, renamed)
+		after := selectedTests(ac, path.Dir(p.file), afterPatternRegexp(afterValue, p), nil)
+		if !slices.Equal(before, after) {
+			differ = append(differ, fmt.Sprintf("run pattern at %s: selects %v, before %v", at, after, before))
+		}
+	}
+	return printed, differ, refused
+}
+
+// renamedTestFunctions maps each test function a go entry renames, by its old name, to its new name.
+func renamedTestFunctions(m *renameMap) map[string]string {
+	renamed := map[string]string{}
+	for _, e := range m.goNames {
+		if len(e.path.scope) == 1 && !e.path.hasLocal && isRunTestName(e.path.lastName()) {
+			renamed[e.path.lastName()] = e.to
+		}
+	}
+	return renamed
+}
+
+// staleRunPatternRefusals refuses an unlisted pattern for each renamed test function it selects, in map order.
+func staleRunPatternRefusals(m *renameMap, renamed map[string]string, re *regexp.Regexp, p runPattern,
+	at string) []string {
+	var refused []string
+	for k, e := range m.goNames {
+		if old := e.path.lastName(); renamed[old] != "" && re.MatchString(old) {
+			refused = append(refused, fmt.Sprintf(`go[%d]: the run pattern "%s" at %s selects %s; list its rename in `+
+				"literals", k, p.value, at, old))
+		}
+	}
+	return refused
+}
+
+// afterPatternRegexp compiles the first element of the after side's pattern, the value the literals entry makes of
+// p's; a pattern that no longer compiles selects nothing.
+func afterPatternRegexp(afterValue string, p runPattern) *regexp.Regexp {
+	pattern := afterValue
+	if p.value != p.pattern {
+		pattern = strings.TrimPrefix(strings.TrimPrefix(afterValue, "-test.run="), "-run=")
+	}
+	re, err := regexp.Compile(firstRunElement(pattern))
+	if err != nil {
+		return regexp.MustCompile(`^\b$`) // matches no name
+	}
+	return re
+}
+
+// selectedTests are the test functions of directory dir's test files at the side c that re matches, each named as
+// renamed renames it, sorted.
+func selectedTests(c *typeCheckedSide, dir string, re *regexp.Regexp, renamed map[string]string) []string {
+	selected := []string{}
+	for name, f := range c.files {
+		if path.Dir(name) != dir || !strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		for _, d := range f.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && isRunTestName(fn.Name.Name) &&
+				re.MatchString(fn.Name.Name) {
+				selected = append(selected, cmpOr(renamed[fn.Name.Name], fn.Name.Name))
+			}
+		}
+	}
+	slices.Sort(selected)
+	return selected
+}
+
+// cmpOr is a when it is not empty, else b.
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
