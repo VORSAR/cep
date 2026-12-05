@@ -134,6 +134,14 @@ class Forms(unittest.TestCase):
         )
         self.assertEqual(self.lines(text), [hit(6, "import_module", "gate.x.tests.test_w")])
 
+    def test_import_module_of_an_f_string_with_a_conversion_or_a_format_spec_is_not_judged(self):
+        # A conversion or a format spec computes the text from the value, so neither name is read as a constant.
+        text = (
+            "importlib.import_module(f\"{'gate.x.tests.test_y'!s}\")\n"
+            "importlib.import_module(f\"{'gate.x.tests.test_z':s}\")\n"
+        )
+        self.assertEqual(self.lines(text + WITNESS), [witnessed(3)])
+
     def test_a_file_that_does_not_parse_is_named_with_its_line(self):
         self.assertEqual(self.lines("x = 1\ndef f(:\n"), [f"{PATH}: does not parse: invalid syntax (line 2)"])
 
