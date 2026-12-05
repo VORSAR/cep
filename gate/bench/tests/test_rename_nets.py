@@ -7,7 +7,7 @@ import json
 import os
 import unittest
 
-from gate.bench import rename_map, rename_nets, renamecheck
+from gate.bench import rename_map, rename_nets, renamecheck, testlist
 from gate.bench.rename_map import GoRename, LawEdit, RenameMap
 from gate.bench.rename_nets import NetsSources
 
@@ -734,3 +734,202 @@ class RuleNWiredTest(unittest.TestCase):
         """A changed block of equal length maps line by line; of another length, only its first line."""
         self.assertEqual(rename_nets.source_line_map("a\nb\nc\n", "a\nB\nc\n"), {1: 1, 2: 2, 3: 3, 4: 4})
         self.assertEqual(rename_nets.source_line_map("a\nb\nc\n", "a\nb1\nb2\nc\n"), {1: 1, 2: 2, 3: 4, 4: 5})
+
+
+# The re-anchor of Python nets: the committed maps' id pairs (testlist.id_map_of over each prefix of the maps), each py
+# edit one of them, every net's py a test at the after side, the Go fields left to the Go proof.
+
+REANCHOR_MODULE = "gate.zz.test_m"
+REANCHOR_IDS = (f"py:{REANCHOR_MODULE}.C.test_a", f"py:{REANCHOR_MODULE}.C.test_c", "go:github.com/vorsar/cep.TestX")
+
+
+def v2_map(**keys: object) -> RenameMap:
+    return rename_map.load_map("test", json.dumps({"schema": 2, "commit": "test: a commit", **keys}).encode())
+
+
+def committed_pairs(*maps: RenameMap) -> dict[str, frozenset[str]]:
+    """The pairs of the maps committed in order, over REANCHOR_IDS."""
+    entries = [(f"docs/sprints/s1-1c-13-renames/TR-{k + 1}.json", m) for k, m in enumerate(maps)]
+    steps = [testlist.id_map_of(entries[: k + 1], REANCHOR_IDS) for k in range(len(entries))]
+    return rename_nets.reanchor_pairs(steps)
+
+
+def py_nets(*nets: tuple[str, str]) -> bytes:
+    """gate/nets.json with one Python net per (id, py value)."""
+    body = ",".join(
+        f'{{"id":"{net}","file":"gate/zz/x.py","find":"a","replace":"b","py":"{py}","expect":"caught"}}'
+        for net, py in nets
+    )
+    return f'{{"retired":[],"nets":[{body}]}}'.encode()
+
+
+def reanchor_map(*edits: tuple[str, str, str, str]) -> RenameMap:
+    """A re-anchor map of (net, field, from, to) edits on gate/nets.json."""
+    return v2_map(edits=[{"file": NETS, "net": n, "field": f, "from": a, "to": b} for n, f, a, b in edits])
+
+
+NETS = rename_map.NETS_FILE
+RENAME_A_TO_B = {"py": [{"module": REANCHOR_MODULE, "object": "C.test_a", "to": "test_b"}]}
+SPLIT_A = {
+    "changed": [
+        {
+            "id": f"py:{REANCHOR_MODULE}.C.test_a",
+            "finding": "G8-1",
+            "into": [f"py:{REANCHOR_MODULE}.C.test_a", f"py:{REANCHOR_MODULE}.C.test_a2"],
+            "proof": {"plants": ["docs/sprints/s1-1c-13-plants/TR-1.json"]},
+        },
+        {
+            "id": f"py:{REANCHOR_MODULE}.C.test_a2",
+            "finding": "G8-1",
+            "proof": {"plants": ["docs/sprints/s1-1c-13-plants/TR-1.json"]},
+        },
+    ]
+}
+
+
+class ReanchorTest(unittest.TestCase):
+    """The design note's §8.5: the Python twins of the Go re-anchor cases."""
+
+    def test_reanchor_of_a_renamed_python_tests_net_is_equal(self) -> None:
+        pairs = committed_pairs(v2_map(**RENAME_A_TO_B))
+        rmap = reanchor_map(("G2-1", "py", "gate.zz.test_m.C.test_a", "gate.zz.test_m.C.test_b"))
+        verdict = rename_nets.compare_reanchor(
+            py_nets(("G2-1", "gate.zz.test_m.C.test_a")),
+            py_nets(("G2-1", "gate.zz.test_m.C.test_b")),
+            rmap,
+            pairs,
+            {"py:gate.zz.test_m.C.test_b"},
+        )
+        self.assertEqual(verdict, ([], []))
+
+    def test_reanchor_of_a_moved_python_module_net_is_equal(self) -> None:
+        pairs = committed_pairs(v2_map(files=[{"from": "gate/zz/test_m.py", "to": "gate/yy/test_m.py"}]))
+        rmap = reanchor_map(("G2-1", "py", "gate.zz.test_m.C.test_c", "gate.yy.test_m.C.test_c"))
+        verdict = rename_nets.compare_reanchor(
+            py_nets(("G2-1", "gate.zz.test_m.C.test_c")),
+            py_nets(("G2-1", "gate.yy.test_m.C.test_c")),
+            rmap,
+            pairs,
+            {"py:gate.yy.test_m.C.test_c"},
+        )
+        self.assertEqual(verdict, ([], []))
+
+    def test_a_chain_of_renames_pairs_each_earlier_name_with_each_later(self) -> None:
+        second = {"py": [{"module": REANCHOR_MODULE, "object": "C.test_b", "to": "test_d"}]}
+        pairs = committed_pairs(v2_map(**RENAME_A_TO_B), v2_map(**second))
+        a, b, d = (f"py:{REANCHOR_MODULE}.C.{name}" for name in ("test_a", "test_b", "test_d"))
+        self.assertEqual({k: pairs[k] for k in (a, b)}, {a: frozenset({b, d}), b: frozenset({d})})
+
+    def test_reanchor_of_a_python_net_onto_an_unmapped_id_is_refused(self) -> None:
+        pairs = committed_pairs(v2_map(**RENAME_A_TO_B))
+        rmap = reanchor_map(("G2-1", "py", "gate.zz.test_m.C.test_c", "gate.zz.test_m.C.test_b"))
+        verdict = rename_nets.compare_reanchor(
+            py_nets(("G2-1", "gate.zz.test_m.C.test_c")),
+            py_nets(("G2-1", "gate.zz.test_m.C.test_b")),
+            rmap,
+            pairs,
+            {"py:gate.zz.test_m.C.test_b"},
+        )
+        self.assertEqual(
+            verdict,
+            (
+                [],
+                [
+                    "edits[0]: net G2-1: py:gate.zz.test_m.C.test_c -> py:gate.zz.test_m.C.test_b is not a rename, "
+                    "move or split of a committed map"
+                ],
+            ),
+        )
+
+    def test_python_net_naming_no_test_after_differs(self) -> None:
+        pairs = committed_pairs(v2_map(**RENAME_A_TO_B))
+        rmap = reanchor_map(("G2-1", "py", "gate.zz.test_m.C.test_a", "gate.zz.test_m.C.test_b"))
+        verdict = rename_nets.compare_reanchor(
+            py_nets(("G2-1", "gate.zz.test_m.C.test_a"), ("G2-2", "gate.zz.test_m.C.test_a")),
+            py_nets(("G2-1", "gate.zz.test_m.C.test_b"), ("G2-2", "gate.zz.test_m.C.test_a")),
+            rmap,
+            pairs,
+            {"py:gate.zz.test_m.C.test_b", "py:gate.zz.test_m.C.test_c"},
+        )
+        self.assertEqual(verdict, (["net G2-2: py:gate.zz.test_m.C.test_a names no test at the after side"], []))
+
+    def test_python_net_changed_without_an_edit_differs(self) -> None:
+        pairs = committed_pairs(v2_map(**RENAME_A_TO_B))
+        verdict = rename_nets.compare_reanchor(
+            py_nets(("G2-1", "gate.zz.test_m.C.test_a"), ("G2-2", "gate.zz.test_m.C.test_a")),
+            py_nets(("G2-1", "gate.zz.test_m.C.test_b"), ("G2-2", "gate.zz.test_m.C.test_b")),
+            reanchor_map(("G2-1", "py", "gate.zz.test_m.C.test_a", "gate.zz.test_m.C.test_b")),
+            pairs,
+            {"py:gate.zz.test_m.C.test_b"},
+        )
+        self.assertEqual(
+            verdict,
+            (
+                ['net G2-2: py: "gate.zz.test_m.C.test_a" → "gate.zz.test_m.C.test_b", want "gate.zz.test_m.C.test_a"'],
+                [],
+            ),
+        )
+
+    def test_reanchor_onto_a_split_successor_is_equal(self) -> None:
+        pairs = committed_pairs(v2_map(**SPLIT_A))
+        rmap = reanchor_map(("G2-1", "py", "gate.zz.test_m.C.test_a", "gate.zz.test_m.C.test_a2"))
+        verdict = rename_nets.compare_reanchor(
+            py_nets(("G2-1", "gate.zz.test_m.C.test_a")),
+            py_nets(("G2-1", "gate.zz.test_m.C.test_a2")),
+            rmap,
+            pairs,
+            {"py:gate.zz.test_m.C.test_a", "py:gate.zz.test_m.C.test_a2"},
+        )
+        self.assertEqual(verdict, ([], []))
+
+    def test_reanchor_onto_a_test_outside_the_split_is_refused(self) -> None:
+        pairs = committed_pairs(v2_map(**SPLIT_A))
+        rmap = reanchor_map(("G2-1", "py", "gate.zz.test_m.C.test_a", "gate.zz.test_m.C.test_c"))
+        verdict = rename_nets.compare_reanchor(
+            py_nets(("G2-1", "gate.zz.test_m.C.test_a")),
+            py_nets(("G2-1", "gate.zz.test_m.C.test_c")),
+            rmap,
+            pairs,
+            {"py:gate.zz.test_m.C.test_c"},
+        )
+        self.assertEqual(
+            verdict,
+            (
+                [],
+                [
+                    "edits[0]: net G2-1: py:gate.zz.test_m.C.test_a -> py:gate.zz.test_m.C.test_c is not a rename, "
+                    "move or split of a committed map"
+                ],
+            ),
+        )
+
+    def test_reanchor_go_fields_are_left_to_the_go_proof(self) -> None:
+        before = (
+            b'{"retired":[],"nets":[{"id":"G2-9","file":"x.go","find":"a","replace":"b","pkg":".","test":"TestA"}]}'
+        )
+        after = (
+            b'{"retired":[],"nets":[{"id":"G2-9","file":"x.go","find":"a","replace":"b","pkg":"conformance/scenario",'
+            b'"test":"TestB"}]}'
+        )
+        rmap = reanchor_map(("G2-9", "pkg", ".", "conformance/scenario"), ("G2-9", "test", "TestA", "TestB"))
+        self.assertEqual(rename_nets.compare_reanchor(before, after, rmap, {}, set()), ([], []))
+        self.assertEqual(
+            rename_nets.reanchor_printed(rmap),
+            [
+                "re-anchor: net G2-9: pkg judged by astequal -renames",
+                "re-anchor: net G2-9: test judged by astequal -renames",
+            ],
+        )
+
+    def test_schema_1_map_still_refuses_a_py_edit(self) -> None:
+        data = json.dumps(
+            {
+                "schema": 1,
+                "commit": "test: a commit",
+                **RENAME_A_TO_B,
+                "edits": [{"file": NETS, "net": "G2-1", "field": "py", "from": "a.B.test_c", "to": "a.B.test_d"}],
+            }
+        )
+        with self.assertRaises(rename_map.MapError) as caught:
+            rename_map.load_map("test", data.encode())
+        self.assertEqual(str(caught.exception), "map test: edits[0]: field py is not editable in a rename")
