@@ -11,17 +11,21 @@ import (
 
 // compareTestMoves is K5 for every Go moves entry: the declarations resolved at both sides, the closure map, the moved
 // and copied declarations compared pairwise under it, the qualifiers, the harness, the row kinds and the path literals.
-// The resolution at the before side is built: a move it refuses is refused; any other move is refused as not built
-// yet, so no move passes unproven.
-func compareTestMoves(bc, _ *typeCheckedSide, _, _ side, m *renameMap) (
+// The resolution at both sides is built: a move the before side's resolution refuses is refused there; any other
+// move carries its after side's lines and is refused as not built yet, so no move passes unproven.
+func compareTestMoves(bc, ac *typeCheckedSide, _, _ side, m *renameMap) (
 	ex exemptions, printed, differ, refused []string) {
 	for i, mv := range m.moves {
 		refused = append(refused, moveResolutionRefusals(bc, i, mv)...)
 	}
-	if len(refused) == 0 {
-		refused = []string{"move is not built"}
+	if len(refused) > 0 {
+		return exemptions{}, nil, nil, refused
 	}
-	return exemptions{}, nil, nil, refused
+	for i, mv := range m.moves {
+		d, r := moveAfterSideLines(ac, i, mv)
+		differ, refused = append(differ, d...), append(refused, r...)
+	}
+	return exemptions{}, nil, differ, append(refused, "move is not built")
 }
 
 // moveResolutionRefusals resolves a move's decls and its copies' from at the before side c: each names a top-level
@@ -159,4 +163,50 @@ func valueSpecDeclaring(c *typeCheckedSide, obj types.Object) *ast.ValueSpec {
 		}
 	}
 	return nil
+}
+
+// moveAfterSideLines resolves move i at the after side c: each moved declaration declared in exactly one package of
+// the move's to and no longer at its before place, and each copy's to declared in a test file of to.
+func moveAfterSideLines(c *typeCheckedSide, i int, mv testMove) (differ, refused []string) {
+	for j, d := range mv.decls {
+		o, ok := parseTestObject(d)
+		if !ok {
+			continue
+		}
+		switch pkgs := packagesDeclaring(c, mv.to, o); {
+		case len(pkgs) == 0:
+			differ = append(differ, fmt.Sprintf("moves[%d]: %s is not declared in %s after the move", i, d, mv.to))
+		case len(pkgs) > 1:
+			refused = append(refused, fmt.Sprintf("moves[%d]: decls[%d]: %s is declared in both %s and %s of %s", i, j,
+				o.name, pkgs[0], pkgs[1], mv.to))
+		}
+		if lookupTestObject(c, o) != nil {
+			differ = append(differ, fmt.Sprintf("moves[%d]: %s is still declared at %s after the move (a duplicate of "+
+				"the test or helper)", i, d, mv.from))
+		}
+	}
+	for j, cp := range mv.copies {
+		o, ok := parseTestObject(cp.to)
+		if obj := lookupTestObject(c, o); ok && (obj == nil ||
+			!strings.HasSuffix(c.fset.Position(obj.Pos()).Filename, "_test.go")) {
+			differ = append(differ, fmt.Sprintf("moves[%d]: copies[%d]: %s is not declared after the move", i, j, cp.to))
+		}
+	}
+	return differ, refused
+}
+
+// packagesDeclaring are the package names of directory dir's units at the side c whose scope declares o's name (and
+// member) under any package name, sorted.
+func packagesDeclaring(c *typeCheckedSide, dir string, o testObject) []string {
+	var pkgs []string
+	for _, cu := range c.units {
+		if len(cu.unit.files) == 0 || path.Dir(cu.unit.files[0]) != dir || slices.Contains(pkgs, cu.pkg.Name()) {
+			continue
+		}
+		if lookupTestObject(c, testObject{dir: dir, pkg: cu.pkg.Name(), name: o.name, member: o.member}) != nil {
+			pkgs = append(pkgs, cu.pkg.Name())
+		}
+	}
+	slices.Sort(pkgs)
+	return pkgs
 }

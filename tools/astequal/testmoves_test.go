@@ -82,3 +82,77 @@ func TestMoveOfTestMainIsRefused(t *testing.T) {
 		t.Fatalf("refused %q, want %q", got, want)
 	}
 }
+
+// afterMoveLines type-checks an after side of files and runs the after-side resolution of a move from p to q of
+// decls with copies.
+func afterMoveLines(t *testing.T, mv testMove, files ...string) (differ, refused []string) {
+	t.Helper()
+	fset := token.NewFileSet()
+	c, err := checkSide(module(t, fset, files...), fset)
+	if err != nil {
+		t.Fatalf("checkSide: %v", err)
+	}
+	return moveAfterSideLines(c, 0, mv)
+}
+
+// movedTo is TestA and its helper in q's test file of package pkg, after the move.
+func movedTo(pkg string) string {
+	return "package " + pkg + "\n\nimport \"testing\"\n\nfunc help() {}\n\nfunc TestA(t *testing.T) { help() }\n"
+}
+
+func TestMoveThatLeavesTheTestBehindDiffers(t *testing.T) {
+	t.Parallel()
+	mv := testMove{from: "p", to: "q", decls: []string{"p/p.TestA"}}
+	differ, refused := afterMoveLines(t, mv, "p/a_test.go", movedTo("p"), "q/b_test.go", movedTo("q"))
+	want := []string{"moves[0]: p/p.TestA is still declared at p after the move (a duplicate of the test or helper)"}
+	if !slices.Equal(differ, want) || len(refused) > 0 {
+		t.Fatalf("differ %q, refused %q; want differ %q", differ, refused, want)
+	}
+}
+
+func TestMoveNotDeclaredInItsDestinationDiffers(t *testing.T) {
+	t.Parallel()
+	mv := testMove{from: "p", to: "q", decls: []string{"p/p.TestA"}}
+	differ, _ := afterMoveLines(t, mv, "q/b_test.go", "package q\n")
+	want := []string{"moves[0]: p/p.TestA is not declared in q after the move"}
+	if !slices.Equal(differ, want) {
+		t.Fatalf("differ %q; want %q", differ, want)
+	}
+}
+
+func TestMoveDeclaredInBothDestinationPackagesIsRefused(t *testing.T) {
+	t.Parallel()
+	mv := testMove{from: "p", to: "q", decls: []string{"p/p.TestA"}}
+	_, refused := afterMoveLines(t, mv, "q/b_test.go", movedTo("q"), "q/c_test.go", movedTo("q_test"))
+	want := []string{"moves[0]: decls[0]: TestA is declared in both q and q_test of q"}
+	if !slices.Equal(refused, want) {
+		t.Fatalf("refused %q; want %q", refused, want)
+	}
+}
+
+func TestCopyNotDeclaredAfterDiffers(t *testing.T) {
+	t.Parallel()
+	mv := testMove{from: "p", to: "q", decls: []string{"p/p.TestA"},
+		copies: []pathMove{{from: "p/p.help", to: "q/q.help"}, {from: "p/p.other", to: "q/q.other"}}}
+	differ, _ := afterMoveLines(t, mv, "q/b_test.go", movedTo("q"))
+	want := []string{"moves[0]: copies[1]: q/q.other is not declared after the move"}
+	if !slices.Equal(differ, want) {
+		t.Fatalf("differ %q; want %q", differ, want)
+	}
+}
+
+func TestMovePastItsResolutionIsJudgedAtTheAfterSideAndIsNotYetPassed(t *testing.T) {
+	t.Parallel()
+	fset := token.NewFileSet()
+	b := module(t, fset, moveFixture...)
+	a := module(t, fset, slices.Concat(moveFixture, []string{"q/b_test.go", movedTo("q"), "q/c_test.go",
+		movedTo("q_test")})...)
+	b.changed = []string{"p/a_test.go", "q/b_test.go", "q/c_test.go"}
+	a.changed = b.changed
+	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p.TestA"}}}}
+	o, err := compareKindSides(b, a, m, fset)
+	want := []string{"moves[0]: decls[0]: TestA is declared in both q and q_test of q", "move is not built"}
+	if err != nil || !slices.Equal(o.refused, want) {
+		t.Fatalf("refused %q, err %v; want %q", o.refused, err, want)
+	}
+}
