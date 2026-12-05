@@ -30,6 +30,8 @@ The full plan is [s1-1c-13-plan-check.md](s1-1c-13-plan-check.md) (v2), drafted 
 
 **G1 questions, the first batch — the owner, 2026-12-04** ([decisions](decisions.md#owner-decisions-2026-12-04--s11c-13s-g1-questions-the-first-batch); eight answers, seven as recommended): every kept assertion beside changed code planted; **G3-164 rewritten with 23 plants (≠ R)**; the dry run a sample plus negative rows, its branches pushed; naming rules 11–14 and the level rule approved; five name forms and 124 topics; the four W1 test modules renamed; about 50 data-named constants renamed.
 
+**G1 passed — 2026-12-05** (the owner's rule: no blocker after the last fix; [decisions](decisions.md)): the design note v6.1 after five blind review rounds (v1–v5 architecture and QA; a narrow check of v6's four blocker fixes; its one blocker N1 fixed in v6.1 by the owner's answer). Every blocker went to the owner; the should-fix findings are fixed in the note. Lasting rules: docs/development/naming.md (rules 11–14) and testing.md ("Where a test lives"), approved at G1.
+
 **Outside the sprint, the same day:** the 15 `golangci-lint` entries of `tools/allowlists/vulns.json` (expiry 2026-12-14) are not renewed now; upstream's latest release is still v2.15.0.
 
 **At G0 — 2026-12-04:** the marker commit 579511a3; main's CI green on #81's merge 6072b817 (the owner's report).
@@ -73,8 +75,8 @@ Entry (G0)   ☑ card complete and approved (the plan check §12; decisions 2026
              ☑ plan check reviewed (architect, QA) and answered by the owner
              ☑ test material exists, or making it is an item (the table and the tools are W0/W1 items)
              ☑ `gate/current-sprint` set, the first commit (579511a3)
-Design (G1)  ☐ architecture + the-fool findings resolved ☐ QA testability findings resolved
-             ☐ owner decisions recorded ☐ ADRs written for lasting decisions
+Design (G1)  ☑ architecture + the-fool findings resolved ☑ QA testability findings resolved
+             ☑ owner decisions recorded ☐ ADRs written for lasting decisions (none written: the lasting rules are naming.md and testing.md; the owner to confirm at G5)
 Build (G2)   ☐ every lane at T2 ☐ T3 combine-check exit 0
              ☐ conformance cases for every construct shipped or changed
              ☐ tests on the real code ☐ every breaker's red test committed
