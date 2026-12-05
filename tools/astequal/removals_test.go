@@ -308,3 +308,20 @@ func TestRemovalTakingATypeWithItsMethodIsEqual(t *testing.T) {
 		"removed with go:example.com/m/p.TestDup: p [test]: type example.com/m/p.logger",
 		"removed with go:example.com/m/p.TestDup: p [test]: method (example.com/m/p.logger).example.com/m/p.logger.Fatal")
 }
+
+func TestRemovalWithAnExceptionLoads(t *testing.T) {
+	t.Parallel()
+	const mapBody = `{"schema": 2, "commit": "test(p): TestDup is removed", "removed": [{` +
+		`"id": "go:github.com/vorsar/cep/p.TestDup", "what": "test", "proof": {` +
+		`"plants": ["docs/sprints/s1-1c-13-plants/TG-1.json"], "exceptions": [` +
+		`{"unit": "p/dup_test.go:14", "reason": "the check reads a value no repository file holds"}]}}]}` + "\n"
+	dir := gitRepo(t, src("go.mod", "module github.com/vorsar/cep\n\ngo 1.27\n", "p/p.go", "package p\n",
+		"p/a_test.go", removalKeepFile, "p/dup_test.go", removalDupFile))
+	before := gitIn(t, dir, "rev-parse", "HEAD")
+	after := commitFiles(t, dir, src(kindMapPath, mapBody, plantPath, "{}\n"), "p/dup_test.go")
+	code, stdout, stderr := renamesIn(dir, kindMapPath, before, after)
+	if want := "astequal: touched go:github.com/vorsar/cep/p.TestDup p/dup_test.go:14\n"; code != 0 ||
+		!strings.Contains(stdout, want) {
+		t.Fatalf("exit %d, stdout %q, stderr %q; want 0 and %q", code, stdout, stderr, want)
+	}
+}
