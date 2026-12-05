@@ -1728,6 +1728,324 @@ class Plants(unittest.TestCase):
         self.assertRefused('not JSON: duplicate key "schema"', text='{"schema": 1, "schema": 1, "plants": []}')
 
 
+RACE_PY = ["python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/race.py"]
+RACE_ROW = {
+    "id": "race",
+    "tiers": ["T4"],
+    "blocking": True,
+    "timeout_s": 900,
+    "expected_scope": ["go", "."],
+    "command": [*RACE_PY, "."],
+}
+PROOFS_ROW = {"id": "proofs", "tiers": ["T4"], "blocking": True, "min_wants": 17, "command": ["proofs.py"]}
+ROOT_STRESS = {
+    "id": "race-stress-root",
+    "tiers": ["nightly"],
+    "blocking": True,
+    "timeout_s": 480,
+    "command": [*RACE_PY, "--repeat=20", "--timeout=5m", "."],
+}
+SCENARIO_STRESS = {
+    "id": "race-stress-scenario",
+    "tiers": ["nightly"],
+    "blocking": True,
+    "timeout_s": 480,
+    "command": [*RACE_PY, "--repeat=20", "--timeout=5m", "./conformance/scenario"],
+}
+SCENARIO_DRIVER = "gate/proofs/drivers/test_racestress_scenario_planted.py"
+
+
+def registry_text(*rows: dict) -> str:
+    return json.dumps({"schema": 1, "rows": list(rows)})
+
+
+def instrument(ident: str, lands_in: str = "S1.1c-13", proofs: tuple[str, ...] = (), min_wants: int = 0) -> dict:
+    return {
+        "id": ident,
+        "row": ident,
+        "lands_in": lands_in,
+        "proofs": [{"path": p, "cases": 1} for p in proofs],
+        "min_wants": min_wants,
+    }
+
+
+def law_text(*instruments: dict) -> str:
+    return json.dumps({"schema": 1, "paths": [], "instruments": list(instruments)})
+
+
+ROWS_GO = """\
+import unittest
+
+SLOWEST_CI_S = {"race-stress-root": 120.0}
+STRESS_ROWS = ["race-stress-root"]
+
+
+class RaceStressBudget(unittest.TestCase):
+    def test_race_stress_root_fits(self):
+        self.assertTrue(STRESS_ROWS)
+"""
+ROWS_GO_SCENARIO = ROWS_GO.replace(
+    '{"race-stress-root": 120.0}', '{"race-stress-root": 120.0, "race-stress-scenario": 20.0}'
+).replace('["race-stress-root"]', '["race-stress-root", "race-stress-scenario"]') + (
+    "\n    def test_race_stress_scenario_fits(self):\n        self.assertTrue(STRESS_ROWS)\n"
+)
+BASE_REGISTRY = registry_text(RACE_ROW, PROOFS_ROW, ROOT_STRESS)
+BASE_LAW = law_text(instrument("race"), instrument("proofs", min_wants=17), instrument("race-stress-root", "S1.1c-11"))
+NIGHTLY = ".github/workflows/nightly.yml"
+MAP_A, MAP_B = "docs/sprints/s1-1c-13-renames/G4-1.json", "docs/sprints/s1-1c-13-renames/G4-2.json"
+SHA = "9" * 40
+REANCHOR_MAP = {
+    "schema": 2,
+    "commit": "chore(nets): re-anchor G2-135",
+    "edits": [
+        {"file": "gate/nets.json", "net": "G2-135", "field": "test", "from": "TestUpsertRace", "to": "TestUpserts"}
+    ],
+}
+
+
+class Kinds(unittest.TestCase):
+    def kind(
+        self,
+        changes: dict[str, tuple[str | None, str | None]],
+        rmap: dict | None = None,
+        generated: dict[str, str] | None = None,
+    ) -> tuple[str, list[str]]:
+        """commit_kind of one commit: each path with its (before, after) text, None for absent."""
+        status = {p: "A" if b is None else "D" if a is None else "M" for p, (b, a) in changes.items()}
+        loaded = (
+            None if rmap is None else load(next(p for p in changes if p.startswith(MAP_DIR)).rsplit("/", 1)[1], rmap)
+        )
+        return testledger.commit_kind(
+            SHA, "the subject", [(s, p) for p, s in sorted(status.items())], loaded, changes, generated or {}
+        )
+
+    def unknown(self) -> list[str]:
+        return [f'commit {SHA[:12]} "the subject": not a kind the ledger knows']
+
+    def test_docs_commit_passes(self):
+        self.assertEqual(self.kind({"docs/x.md": ("a", "b"), "README.md": ("a", "b")}), ("docs", []))
+        self.assertEqual(self.kind({testledger.SIDECAR: ("{}", "{}"), testledger.TABLE: ("a", "b")}), ("docs", []))
+
+    def test_marker_commit_passes(self):
+        self.assertEqual(
+            self.kind({"gate/current-sprint": ("a", "b"), "gate/sprints.json": ("{}", "{}")}), ("marker", [])
+        )
+
+    def test_law_commit_passes(self):
+        self.assertEqual(self.kind({"gate/timing.json": ("{}", "{}"), "docs/x.md": ("a", "b")}), ("law", []))
+
+    def test_topics_edit_is_a_law_commit(self):
+        self.assertEqual(self.kind({"gate/testtopics.json": ("{}", "{}")}), ("law", []))
+
+    def test_commit_of_no_known_kind_is_named(self):
+        self.assertEqual(
+            self.kind({"internal/x/x.go": ("a", "b"), "gate/nets.json": ("{}", "{}")}), ("", self.unknown())
+        )
+
+    def test_commit_adding_two_maps_is_named(self):
+        got = self.kind({MAP_A: (None, json.dumps(RENAME_MAP)), MAP_B: (None, json.dumps(RENAME_MAP))}, RENAME_MAP)
+        self.assertEqual(got, ("", [f'commit {SHA[:12]} "the subject": adds 2 maps']))
+
+    def test_a_map_commit_is_its_maps_group(self):
+        self.assertEqual(
+            self.kind({MAP_A: (None, "{}"), "internal/expr/x_test.go": ("a", "b")}, RENAME_MAP), ("rename", [])
+        )
+
+    def test_reanchor_commit_with_its_map_is_its_own_kind(self):
+        nets = {"gate/nets.json": ("{}", "{}")}
+        self.assertEqual(rename_map.map_group(load("X-1.json", REANCHOR_MAP)), "re-anchor")  # the witness
+        got = self.kind({**nets, "docs/sprints/s1-1c-13-renames/X-1.json": (None, "{}")}, REANCHOR_MAP)
+        self.assertEqual(got, ("re-anchor", []))
+        got = self.kind(
+            {**nets, "docs/x.md": ("a", "b"), "docs/sprints/s1-1c-13-renames/X-1.json": (None, "{}")}, REANCHOR_MAP
+        )
+        self.assertEqual(got, ("", self.unknown()))
+
+    def body_change(self, extra: dict) -> tuple[str, list[str]]:
+        files = {
+            MAP_A: (None, "{}"),
+            "internal/expr/compare_test.go": ("a", "b"),
+            "docs/sprints/s1-1c-13-plants/G4-7.json": (None, "{}"),
+            **extra,
+        }
+        return self.kind(files, SPLIT_MAP)
+
+    def test_body_change_commit_with_its_tests_plants_and_map_passes(self):
+        self.assertEqual(self.body_change({}), ("body change", []))
+
+    def test_body_change_commit_with_another_path_is_named(self):
+        self.assertEqual(
+            self.body_change({"internal/expr/compare.go": ("a", "b")}),
+            ("body change", [f'commit {SHA[:12]} "the subject": a body-change commit changes only the tests it lists']),
+        )
+
+    def registration(self, **changes: tuple[str | None, str | None]) -> dict[str, tuple[str | None, str | None]]:
+        files: dict[str, tuple[str | None, str | None]] = {
+            testledger.REGISTRY: (BASE_REGISTRY, registry_text(RACE_ROW, PROOFS_ROW, ROOT_STRESS, SCENARIO_STRESS)),
+            testledger.LAW: (
+                BASE_LAW,
+                law_text(
+                    *json.loads(BASE_LAW)["instruments"], instrument("race-stress-scenario", proofs=(SCENARIO_DRIVER,))
+                ),
+            ),
+            SCENARIO_DRIVER: (None, "import unittest\n"),
+            testledger.TEST_ROWS_GO: (ROWS_GO, ROWS_GO_SCENARIO),
+            NIGHTLY: ("old", "new"),
+            "docs/sprints/s1-1c-13-record.md": ("a", "b"),
+        }
+        files.update(changes)
+        return files
+
+    def test_row_registration_commit_passes(self):
+        self.assertEqual(self.kind(self.registration(), generated={NIGHTLY: "new"}), ("row registration", []))
+
+    def test_workflow_not_what_generate_py_writes_is_named(self):
+        got = self.kind(self.registration(), generated={NIGHTLY: "other"})
+        self.assertEqual(got, ("row registration", [f"commit {SHA[:12]}: {NIGHTLY}: not what generate.py writes"]))
+
+    def test_driver_edit_outside_a_registration_is_named(self):
+        other = "gate/proofs/drivers/test_race_planted.py"
+        got = self.kind(self.registration(**{other: ("a", "b")}), generated={NIGHTLY: "new"})
+        self.assertEqual(
+            got, ("row registration", [f"commit {SHA[:12]}: {other} is no proof of an instrument this commit adds"])
+        )
+
+    def test_row_registration_landing_in_another_sprint_is_named(self):
+        law = law_text(
+            *json.loads(BASE_LAW)["instruments"], instrument("race-stress-scenario", "S2.1", (SCENARIO_DRIVER,))
+        )
+        got = self.kind(self.registration(**{testledger.LAW: (BASE_LAW, law)}), generated={NIGHTLY: "new"})
+        self.assertEqual(
+            got, ("row registration", [f"commit {SHA[:12]}: race-stress-scenario lands in S2.1, not S1.1c-13"])
+        )
+
+    def test_row_registration_changing_an_existing_row_is_named(self):
+        root = {**ROOT_STRESS, "timeout_s": 600}
+        registry = registry_text(RACE_ROW, PROOFS_ROW, root, SCENARIO_STRESS)
+        got = self.kind(
+            self.registration(**{testledger.REGISTRY: (BASE_REGISTRY, registry)}), generated={NIGHTLY: "new"}
+        )
+        self.assertEqual(
+            got,
+            (
+                "row registration",
+                [f"commit {SHA[:12]}: gate/registry.json: a row registration changes race-stress-root"],
+            ),
+        )
+
+    def test_row_registration_widening_race_and_moving_the_proofs_floor_passes(self):
+        race = {
+            **RACE_ROW,
+            "command": [*RACE_PY, ".", "./conformance/scenario"],
+            "expected_scope": ["go", ".", "./conformance/scenario"],
+        }
+        registry = registry_text(race, {**PROOFS_ROW, "min_wants": 18}, ROOT_STRESS, SCENARIO_STRESS)
+        instruments = [
+            i if i["id"] != "proofs" else {**i, "min_wants": 18} for i in json.loads(BASE_LAW)["instruments"]
+        ]
+        law = law_text(*instruments, instrument("race-stress-scenario", proofs=(SCENARIO_DRIVER,)))
+        changes = self.registration(**{testledger.REGISTRY: (BASE_REGISTRY, registry), testledger.LAW: (BASE_LAW, law)})
+        self.assertEqual(self.kind(changes, generated={NIGHTLY: "new"}), ("row registration", []))
+
+    def test_row_registration_of_a_non_blocking_stress_row_is_named(self):
+        registry = registry_text(RACE_ROW, PROOFS_ROW, ROOT_STRESS, {**SCENARIO_STRESS, "blocking": False})
+        got = self.kind(
+            self.registration(**{testledger.REGISTRY: (BASE_REGISTRY, registry)}), generated={NIGHTLY: "new"}
+        )
+        self.assertEqual(
+            got,
+            ("row registration", [f"commit {SHA[:12]}: race-stress-scenario: a stress row registered non-blocking"]),
+        )
+
+    def test_row_registration_changing_test_rows_go_beyond_its_rows_is_named(self):
+        beyond = ROWS_GO_SCENARIO.replace("120.0", "150.0")
+        got = self.kind(self.registration(**{testledger.TEST_ROWS_GO: (ROWS_GO, beyond)}), generated={NIGHTLY: "new"})
+        self.assertEqual(
+            got,
+            (
+                "row registration",
+                [
+                    f"commit {SHA[:12]}: {testledger.TEST_ROWS_GO}: a row registration changes more than its "
+                    "rows' entries"
+                ],
+            ),
+        )
+
+    def stress_wall(self, registry: str, rows_go: str) -> tuple[str, list[str]]:
+        changes = {
+            testledger.REGISTRY: (BASE_REGISTRY, registry),
+            testledger.TEST_ROWS_GO: (ROWS_GO, rows_go),
+            NIGHTLY: ("old", "new"),
+        }
+        return self.kind(changes, generated={NIGHTLY: "new"})
+
+    def test_stress_wall_commit_passes(self):
+        root = {**ROOT_STRESS, "timeout_s": 900, "command": [*RACE_PY, "--repeat=20", "--timeout=10m", "."]}
+        got = self.stress_wall(registry_text(RACE_ROW, PROOFS_ROW, root), ROWS_GO.replace("120.0", "190.0"))
+        self.assertEqual(got, ("stress wall", []))
+
+    def test_stress_wall_commit_changing_a_command_beyond_its_timeout_is_named(self):
+        root = {**ROOT_STRESS, "command": [*RACE_PY, "--repeat=10", "--timeout=5m", "."]}
+        got = self.stress_wall(registry_text(RACE_ROW, PROOFS_ROW, root), ROWS_GO)
+        self.assertEqual(
+            got,
+            ("stress wall", [f"commit {SHA[:12]}: a stress-wall commit changes more than walls and stress timeouts"]),
+        )
+
+    def test_stress_wall_changing_test_rows_go_beyond_walls_is_named(self):
+        got = self.stress_wall(BASE_REGISTRY, ROWS_GO.replace("assertTrue", "assertFalse"))
+        self.assertEqual(
+            got,
+            ("stress wall", [f"commit {SHA[:12]}: a stress-wall commit changes more than walls and stress timeouts"]),
+        )
+
+    def turn_on(self, **changes: tuple[str | None, str | None]) -> tuple[str, list[str]]:
+        driver = "gate/proofs/drivers/test_testnames_planted.py"
+        before = 'ROW = "testnames"\nROW_SPEC = {"id": ROW}\n\n\ndef run(world):\n    return world.registry(ROW_SPEC)\n'
+        after = 'ROW = "testnames"\n\n\ndef run(world):\n    return world.registry(support.registry_row(ROW))\n'
+        ledger_before = "import unittest\n\n\nclass A(unittest.TestCase):\n    pass\n"
+        ledger_after = ledger_before + "\n\nclass TreeNames(unittest.TestCase):\n    pass\n"
+        files = {
+            testledger.REGISTRY: (
+                BASE_REGISTRY,
+                registry_text(RACE_ROW, PROOFS_ROW, ROOT_STRESS, {"id": "testnames"}, {"id": "testimports"}),
+            ),
+            testledger.LAW: (
+                BASE_LAW,
+                law_text(*json.loads(BASE_LAW)["instruments"], instrument("testnames"), instrument("testimports")),
+            ),
+            driver: (before, after),
+            testledger.LEDGER_TESTS: (ledger_before, ledger_after),
+        }
+        files.update(changes)
+        return self.kind(files)
+
+    def test_turn_on_swapping_row_spec_only_passes(self):
+        self.assertEqual(self.turn_on(), ("turn-on", []))
+
+    def test_turn_on_changing_a_driver_beyond_row_spec_is_named(self):
+        driver = "gate/proofs/drivers/test_testnames_planted.py"
+        before = 'ROW = "testnames"\nROW_SPEC = {"id": ROW}\n\n\ndef run(world):\n    return world.registry(ROW_SPEC)\n'
+        after = 'ROW = "testnames"\n\n\ndef run(world):\n    return world.other(support.registry_row(ROW))\n'
+        got = self.turn_on(**{driver: (before, after)})
+        self.assertEqual(got, ("turn-on", [f"commit {SHA[:12]}: {driver}: the turn-on changes more than ROW_SPEC"]))
+
+    def test_turn_on_changing_another_row_is_named(self):
+        registry = registry_text(
+            RACE_ROW, {**PROOFS_ROW, "min_wants": 3}, ROOT_STRESS, {"id": "testnames"}, {"id": "testimports"}
+        )
+        got = self.turn_on(**{testledger.REGISTRY: (BASE_REGISTRY, registry)})
+        self.assertEqual(got, ("turn-on", [f"commit {SHA[:12]}: gate/registry.json: the turn-on changes proofs"]))
+
+    def test_turn_on_adding_more_than_tree_names_to_the_ledger_tests_is_named(self):
+        before = "import unittest\n\n\nclass A(unittest.TestCase):\n    pass\n"
+        after = before.replace("pass", "x = 1") + "\n\nclass TreeNames(unittest.TestCase):\n    pass\n"
+        got = self.turn_on(**{testledger.LEDGER_TESTS: (before, after)})
+        self.assertEqual(
+            got, ("turn-on", [f"commit {SHA[:12]}: {testledger.LEDGER_TESTS}: the turn-on adds more than TreeNames"])
+        )
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (

@@ -38,6 +38,11 @@ TABLE = "docs/sprints/s1-1c-13-tests.md"
 TOPICS = "gate/testtopics.json"
 MAPS = "docs/sprints/s1-1c-13-renames/"
 PLANTS = "docs/sprints/s1-1c-13-plants/"
+REGISTRY = "gate/registry.json"
+LAW = "gate/law.json"
+TEST_ROWS_GO = "gate/runner/tests/test_rows_go.py"
+TEST_ROWS_PY = "gate/runner/tests/test_rows_py.py"
+LEDGER_TESTS = "gate/bench/tests/test_testledger.py"
 # The history set: git pathspecs of the files that record the past; a leftover there is never a finding.
 HISTORY = (
     ":(glob)docs/sprints/s[0-9]*.md",
@@ -1778,6 +1783,283 @@ def _plant(k: int, raw: object) -> Plant:
         successor=raw.get("successor"),
         parent_find=raw.get("parent_find"),
     )
+
+
+WORKFLOWS = (":(glob).github/workflows/*.yml",)
+MARKER_PATHS = ("gate/current-sprint", "gate/sprints.json")
+TURN_ON_ROWS = ("testimports", "testnames")
+TURN_ON_DRIVERS = ("gate/proofs/drivers/test_testimports_planted.py", "gate/proofs/drivers/test_testnames_planted.py")
+DRIVERS_DIR = "gate/proofs/drivers/"
+SPRINT = "S1.1c-13"
+
+
+def _entries(text: str | None, key: str) -> dict[str, dict]:
+    """A registry's rows or a law file's instruments, by id; {} for an absent file."""
+    if text is None:
+        return {}
+    top = strict_json(text)
+    entries = top.get(key) if isinstance(top, dict) else None
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        raise Unreadable(f"no {key} array")
+    return {str(e.get("id")): e for e in entries}
+
+
+def _is_repeat_row(row: Mapping[str, object]) -> bool:
+    command = row.get("command")
+    return isinstance(command, list) and RACE_SCRIPT in command and any(_REPEAT.fullmatch(str(a)) for a in command)
+
+
+def _gains_packages(before: object, after: object) -> bool:
+    """A list that keeps its items in order and only gains package arguments after them."""
+    if not isinstance(before, list) or not isinstance(after, list) or after[: len(before)] != before:
+        return False
+    return all(isinstance(a, str) and not a.startswith("-") for a in after[len(before) :])
+
+
+def _registration_keeps(ident: str, before: Mapping[str, object], after: Mapping[str, object]) -> bool:
+    """An entry a row registration may change only so: race's command and expected_scope gain packages, proofs'
+    min_wants moves (the floor pin holds its count); every other entry is unchanged."""
+    loose = {"race": ("command", "expected_scope"), "proofs": ("min_wants",)}.get(ident, ())
+    if {k: v for k, v in before.items() if k not in loose} != {k: v for k, v in after.items() if k not in loose}:
+        return False
+    if ident == "race":
+        return all(_gains_packages(before.get(k), after.get(k)) for k in loose if k in before or k in after)
+    return True
+
+
+def _without_rows(text: str, rows: Collection[str]) -> str:
+    """test_rows_go.py's dump with the added rows taken out: their SLOWEST_CI_S entries, the RaceStressBudget methods
+    naming them, and their ids in every list of strings."""
+    tree = ast.parse(text)
+    names = {r.replace("-", "_") for r in rows}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            pairs = [
+                (k, v)
+                for k, v in zip(node.keys, node.values, strict=True)
+                if not (isinstance(k, ast.Constant) and k.value in rows)
+            ]
+            node.keys, node.values = [k for k, _ in pairs], [v for _, v in pairs]
+        elif isinstance(node, ast.List):
+            node.elts = [e for e in node.elts if not (isinstance(e, ast.Constant) and e.value in rows)]
+        elif isinstance(node, ast.ClassDef) and node.name == "RaceStressBudget":
+            node.body = [
+                n
+                for n in node.body
+                if not (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(m in n.name for m in names))
+            ] or [ast.Pass()]
+    return ast.dump(tree, include_attributes=False)
+
+
+def _walls_out(text: str) -> str:
+    """test_rows_go.py's dump with SLOWEST_CI_S's values blanked: a stress-wall commit changes those alone."""
+    tree = ast.parse(text)
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else []
+        if any(isinstance(x, ast.Name) and x.id == "SLOWEST_CI_S" for x in targets) and isinstance(
+            node.value, ast.Dict
+        ):
+            node.value.values = [ast.Constant(0) for _ in node.value.values]
+    return ast.dump(tree, include_attributes=False)
+
+
+def _timeouts_out(row: Mapping[str, object]) -> dict[str, object]:
+    """A --repeat row without its go timeout and its timeout_s; any other row as it is."""
+    if not _is_repeat_row(row):
+        return dict(row)
+    command = [re.sub(r"^--timeout=.*", "--timeout=", str(a)) for a in list(row.get("command") or [])]
+    return {**{k: v for k, v in row.items() if k != "timeout_s"}, "command": command}
+
+
+def _workflow_findings(short: str, paths: Sequence[str], texts: Mapping, generated: Mapping[str, str]) -> list[str]:
+    return [
+        f"{short}: {p}: not what generate.py writes"
+        for p in paths
+        if rename_map.in_pathspecs(p, WORKFLOWS) and texts[p][1] != generated.get(p)
+    ]
+
+
+def _row_spec_swapped(before: str, after: str) -> bool:
+    """A driver's turn-on: the ROW_SPEC assignment gone and each use read through support.registry_row(ROW)."""
+    old, new = ast.parse(before), ast.parse(after)
+    old.body = [
+        n
+        for n in old.body
+        if not (isinstance(n, ast.Assign) and any(isinstance(x, ast.Name) and x.id == "ROW_SPEC" for x in n.targets))
+    ]
+
+    class Swap(ast.NodeTransformer):
+        def visit_Call(self, node: ast.Call) -> ast.AST:
+            self.generic_visit(node)
+            if ast.unparse(node) == "support.registry_row(ROW)":
+                return ast.Name("ROW_SPEC", ast.Load())
+            return node
+
+    return ast.dump(Swap().visit(new), include_attributes=False) == ast.dump(old, include_attributes=False)
+
+
+def _adds_only_tree_names(before: str, after: str) -> bool:
+    new = ast.parse(after)
+    new.body = [n for n in new.body if not (isinstance(n, ast.ClassDef) and n.name == "TreeNames")]
+    return ast.dump(new, include_attributes=False) == ast.dump(ast.parse(before), include_attributes=False)
+
+
+def _body_change_allows(rmap: rename_map.RenameMap, map_path: str) -> Callable[[str], bool]:
+    """The paths a body-change commit may change: its map, the plant files it names, the registry and law with
+    integer edits, and the test and support files of the listed tests (a new test module beside them included)."""
+    plants = {p for c in rmap.changed for p in (c.proof.plants or ())}
+    edits = {REGISTRY, LAW} if rmap.edits else set()
+    go_dirs: set[str] = set()
+    py_dirs: set[str] = set()
+    for i in {c.id for c in rmap.changed} | {s for c in rmap.changed for s in c.into}:
+        if i.startswith("go:"):
+            package = i.removeprefix("go:").rpartition(".")[0]
+            go_dirs.add("." if package == testlist.GO_MODULE else package.removeprefix(testlist.GO_MODULE + "/"))
+        elif i.startswith("py:"):
+            py_dirs.add("/".join(i.removeprefix("py:").split(".")[:-3]))
+
+    def allows(path: str) -> bool:
+        directory, _, base = path.rpartition("/")
+        if path == map_path or path in plants or path in edits:
+            return True
+        if base.endswith("_test.go") and (directory or ".") in go_dirs:
+            return True
+        python = base.startswith(("test_", "support_")) or base == "support.py"
+        return base.endswith(".py") and python and directory in py_dirs
+
+    return allows
+
+
+def commit_kind(
+    sha: str,
+    subject: str,
+    changes: Sequence[tuple[str, str]],
+    rmap: rename_map.RenameMap | None,
+    texts: Mapping[str, tuple[str | None, str | None]],
+    generated: Mapping[str, str],
+) -> tuple[str, list[str]]:
+    """Check 4, pure: the one kind a commit is (§5.4), from its changed paths ((status, path) against its first
+    parent), the map it adds, each changed path's (before, after) text that a kind's rule reads, and the workflows
+    gate/ci/generate.py writes at the commit; with the findings that kind's rule makes."""
+    head, short = f'commit {sha[:12]} "{subject}"', f"commit {sha[:12]}"
+    unknown = ("", [f"{head}: not a kind the ledger knows"])
+    paths = sorted({p for _, p in changes})
+    maps = sorted(p for s, p in changes if s == "A" and p.startswith(MAPS) and p.endswith(".json"))
+    if len(maps) > 1:
+        return "", [f"{head}: adds {len(maps)} maps"]
+    if maps:
+        if rmap is None:
+            raise Unreadable(f"{maps[0]} at {sha[:12]}: not loaded")
+        group = rename_map.map_group(rmap)
+        if group == "re-anchor":
+            return ("re-anchor", []) if paths == sorted({"gate/nets.json", maps[0]}) else unknown
+        if group == "body change":
+            allows = _body_change_allows(rmap, maps[0])
+            ok = all(allows(p) for p in paths)
+            return "body change", [] if ok else [f"{head}: a body-change commit changes only the tests it lists"]
+        return group, []
+    if not paths:
+        return unknown
+    if all(p.endswith(".md") or (p == SIDECAR and TABLE in paths) for p in paths):
+        return "docs", []
+    if set(paths) <= set(MARKER_PATHS):
+        return "marker", []
+    reg = [_entries(texts.get(REGISTRY, (None, None))[k], "rows") for k in (0, 1)] if REGISTRY in paths else [{}, {}]
+    law = [_entries(texts.get(LAW, (None, None))[k], "instruments") for k in (0, 1)] if LAW in paths else [{}, {}]
+    added_rows = sorted(set(reg[1]) - set(reg[0]))
+    added = sorted(set(law[1]) - set(law[0]))
+    turn_on_paths = {REGISTRY, LAW, *TURN_ON_DRIVERS, LEDGER_TESTS}
+    turn_on_shape = all(p in turn_on_paths or p.endswith(".md") for p in paths)
+    if added_rows == list(TURN_ON_ROWS) and added == list(TURN_ON_ROWS) and turn_on_shape:
+        return "turn-on", _turn_on_findings(short, paths, texts, reg, law)
+    if added:
+        return "row registration", _registration_findings(head, short, paths, texts, generated, reg, law, added)
+    if all(is_law_path(p) for p in paths):
+        return "law", []
+    stress = {REGISTRY, TEST_ROWS_GO}
+    if all(p in stress or p.endswith(".md") or rename_map.in_pathspecs(p, WORKFLOWS) for p in paths):
+        return "stress wall", _stress_wall_findings(short, paths, texts, generated, reg)
+    if all(p.endswith((".go", ".py")) or p in (SIDECAR, TABLE) for p in paths):
+        return "comment", []
+    return unknown
+
+
+def _registration_findings(
+    head: str,
+    short: str,
+    paths: Sequence[str],
+    texts: Mapping[str, tuple[str | None, str | None]],
+    generated: Mapping[str, str],
+    reg: Sequence[dict[str, dict]],
+    law: Sequence[dict[str, dict]],
+    added: Sequence[str],
+) -> list[str]:
+    findings: list[str] = []
+    proofs = {str(p.get("path")) for i in added for p in law[1][i].get("proofs", ()) if isinstance(p, dict)}
+    allowed = {REGISTRY, LAW, TEST_ROWS_GO, TEST_ROWS_PY}
+    for p in paths:
+        if p.startswith(DRIVERS_DIR) and p not in proofs:
+            findings.append(f"{short}: {p} is no proof of an instrument this commit adds")
+        elif not (p in allowed or p in proofs or p.endswith(".md") or rename_map.in_pathspecs(p, WORKFLOWS)):
+            findings.append(f"{head}: {p} is not a path a row registration changes")
+    for i in added:
+        if law[1][i].get("lands_in") != SPRINT:
+            findings.append(f"{short}: {i} lands in {law[1][i].get('lands_in')}, not {SPRINT}")
+    added_rows = sorted(set(reg[1]) - set(reg[0]))
+    for file, (before, after) in ((REGISTRY, reg), (LAW, law)):
+        for ident in sorted(before):
+            if ident not in after or not _registration_keeps(ident, before[ident], after[ident]):
+                findings.append(f"{short}: {file}: a row registration changes {ident}")
+    if TEST_ROWS_GO in paths:
+        old, new = texts[TEST_ROWS_GO]
+        if old is None or new is None or _without_rows(new, added_rows) != _without_rows(old, ()):
+            findings.append(f"{short}: {TEST_ROWS_GO}: a row registration changes more than its rows' entries")
+    for ident in added_rows:
+        if _is_repeat_row(reg[1][ident]) and reg[1][ident].get("blocking") is not True:
+            findings.append(f"{short}: {ident}: a stress row registered non-blocking")
+    return findings + _workflow_findings(short, paths, texts, generated)
+
+
+def _stress_wall_findings(
+    short: str,
+    paths: Sequence[str],
+    texts: Mapping[str, tuple[str | None, str | None]],
+    generated: Mapping[str, str],
+    reg: Sequence[dict[str, dict]],
+) -> list[str]:
+    more = False
+    if REGISTRY in paths:
+        before, after = ({k: _timeouts_out(v) for k, v in side.items()} for side in reg)
+        more = before != after
+    if TEST_ROWS_GO in paths:
+        old, new = texts[TEST_ROWS_GO]
+        more = more or old is None or new is None or _walls_out(old) != _walls_out(new)
+    findings = [f"{short}: a stress-wall commit changes more than walls and stress timeouts"] if more else []
+    return findings + _workflow_findings(short, paths, texts, generated)
+
+
+def _turn_on_findings(
+    short: str,
+    paths: Sequence[str],
+    texts: Mapping[str, tuple[str | None, str | None]],
+    reg: Sequence[dict[str, dict]],
+    law: Sequence[dict[str, dict]],
+) -> list[str]:
+    findings: list[str] = []
+    for driver in TURN_ON_DRIVERS:
+        if driver in paths:
+            old, new = texts[driver]
+            if old is None or new is None or not _row_spec_swapped(old, new):
+                findings.append(f"{short}: {driver}: the turn-on changes more than ROW_SPEC")
+    if LEDGER_TESTS in paths:
+        old, new = texts[LEDGER_TESTS]
+        if old is None or new is None or not _adds_only_tree_names(old, new):
+            findings.append(f"{short}: {LEDGER_TESTS}: the turn-on adds more than TreeNames")
+    for file, (before, after) in ((REGISTRY, reg), (LAW, law)):
+        for ident in sorted((set(before) | set(after)) - set(TURN_ON_ROWS)):
+            if before.get(ident) != after.get(ident):
+                findings.append(f"{short}: {file}: the turn-on changes {ident}")
+    return findings
 
 
 def _read(path: str) -> str:
