@@ -149,3 +149,25 @@ func TestRunPatternOfAnotherDirectoryIsNotJudgedByARenameInThisOne(t *testing.T)
 			o.refused, o.differ)
 	}
 }
+
+func TestRunPatternUnlistedThatNewlySelectsARenamedTestDiffers(t *testing.T) {
+	t.Parallel()
+	file := func(pattern, other string) string {
+		return "package p\n\nimport \"testing\"\n\nfunc run(args ...string) {}\n\nfunc TestBkX(t *testing.T) {\n" +
+			"\trun(\"-test.run=" + pattern + "\")\n}\n\nfunc " + other + "(t *testing.T) {}\n"
+	}
+	side := func(pattern, other string) []string {
+		return []string{"p/p.go", "package p\n", "p/x_test.go", file(pattern, other)}
+	}
+	renames := []string{"TestOther", "TestBkOther"}
+	o := v2PatternChecks(t, renames, nil, side("TestBk", "TestOther"), side("TestBk", "TestBkOther"))
+	want := []string{"run pattern at p/x_test.go:8: selects [TestBkOther TestBkX], before [TestBkX]"}
+	if len(o.refused) > 0 || !slices.Equal(o.differ, want) {
+		t.Fatalf("TestBk: refused %q, differ %q; want differ %q", o.refused, o.differ, want)
+	}
+	o = v2PatternChecks(t, renames, nil, side("^TestBkX$", "TestOther"), side("^TestBkX$", "TestBkOther"))
+	if len(o.refused)+len(o.differ) > 0 {
+		t.Fatalf("^TestBkX$: refused %q, differ %q; want neither (it selects TestBkX alone at both sides)", o.refused,
+			o.differ)
+	}
+}

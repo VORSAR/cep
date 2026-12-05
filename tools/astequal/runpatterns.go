@@ -143,8 +143,9 @@ func oneIfZero(n int) int {
 }
 
 // runPatternChecks is the run-pattern rule of a schema-2 rename over the before side's patterns: a pattern selecting a
-// test function its directory's test binary renames must be a located literals entry, and a listed one must select at
-// the after side what it selected before under the rename.
+// test function its directory's test binary renames must be a located literals entry, and a listed pattern, or an
+// unlisted one of a directory where a test function is renamed, must select at the after side what it selected
+// before under the rename.
 func runPatternChecks(bc, ac *typeCheckedSide, m *renameMap, located []goLiteral) (printed, differ, refused []string) {
 	renamed := renamedTestFunctions(bc, m)
 	for _, p := range runPatterns(bc) {
@@ -155,16 +156,23 @@ func runPatternChecks(bc, ac *typeCheckedSide, m *renameMap, located []goLiteral
 			continue
 		}
 		dir := path.Dir(p.file)
+		renames := renamedIn(renamed, dir)
+		afterRe := re // an unlisted pattern is the same at the after side
 		i := slices.IndexFunc(located, func(l goLiteral) bool {
 			return l.edit.file == p.file && p.expr.Pos() <= l.lit.Pos() && l.lit.End() <= p.expr.End()
 		})
-		if i < 0 {
-			refused = append(refused, staleRunPatternRefusals(renamed, dir, re, p, at)...)
+		switch stale := staleRunPatternRefusals(renamed, dir, re, p, at); {
+		case i >= 0:
+			afterValue := strings.Replace(p.value, decodedLiteral(located[i], false),
+				decodedLiteral(located[i], true), 1)
+			afterRe = afterPatternRegexp(afterValue, p)
+		case len(stale) > 0:
+			refused = append(refused, stale...)
 			continue
+		case len(renames) == 0:
+			continue // no test of its binary is renamed, so it selects what it selected
 		}
-		afterValue := strings.Replace(p.value, decodedLiteral(located[i], false), decodedLiteral(located[i], true), 1)
-		before := selectedTests(bc, dir, re, renamedIn(renamed, dir))
-		after := selectedTests(ac, dir, afterPatternRegexp(afterValue, p), nil)
+		before, after := selectedTests(bc, dir, re, renames), selectedTests(ac, dir, afterRe, nil)
 		if !slices.Equal(before, after) {
 			differ = append(differ, fmt.Sprintf("run pattern at %s: selects %v, before %v", at, after, before))
 		}
