@@ -29,7 +29,7 @@ func compareRemovals(bc, ac *typeCheckedSide, before, after side, m *renameMap) 
 	for _, sym := range slices.Sorted(maps.Keys(accepted)) {
 		printed = append(printed, fmt.Sprintf("removed with %s: %s", accepted[sym], bi.canonAt(bi.posOf(sym))))
 	}
-	differ = append(differ, unacceptedLines(g, bi, tests, unaccepted)...)
+	differ = append(differ, unacceptedLines(g, bi, tests, unaccepted, removed)...)
 	for _, t := range tests.list {
 		if _, isRemoved := removed[t.sym]; !isRemoved && ai.posOf(t.sym) == "" {
 			differ = append(differ, t.id+" is removed and the map does not list it")
@@ -160,60 +160,33 @@ func testFunctionsOf(c *typeCheckedSide, dirs map[string]bool) testFunctions {
 	return tf
 }
 
-// removedWith is item 3's closure: a test-file declaration absent after is removed with a test when every node that
-// reaches it at the before side is a removed test or a declaration removed this way. accepted maps each to the first
-// removed test (in map order) that reaches it; unaccepted are the other absent declarations, sorted.
+// removedWith is item 3's closure: a test-file declaration absent after is removed with a test when a removed test
+// reaches it and no declaration that stays (neither removed nor absent after) does, so a type and its methods, which
+// reach each other, go together. accepted maps each to the first removed test (in map order) that reaches it;
+// unaccepted are the other absent declarations, sorted.
 func removedWith(g *referenceGraph, bi, ai *declIndex, removed map[string]string, order []string) (
 	accepted map[string]string, unaccepted []string) {
 	absent := map[string]bool{}
+	var live []string
 	for sym := range g.edges {
-		if _, isRemoved := removed[sym]; !isRemoved && bi.posOf(sym) != "" && ai.posOf(sym) == "" {
+		_, isRemoved := removed[sym]
+		switch {
+		case !isRemoved && bi.posOf(sym) != "" && ai.posOf(sym) == "":
 			absent[sym] = true
+		case !isRemoved:
+			live = append(live, sym)
 		}
 	}
-	reachersOf := g.reverseEdges()
+	byLive, byRemoved := g.reached(live...), g.reached(order...)
 	accepted = map[string]string{}
-	for changed := true; changed; {
-		changed = false
-		for _, sym := range slices.Sorted(maps.Keys(absent)) {
-			if _, done := accepted[sym]; done || !allGone(reachersOf[sym], removed, accepted) {
-				continue
-			}
-			accepted[sym], changed = firstReacher(g, sym, order, removed), true
+	for _, sym := range slices.Sorted(maps.Keys(absent)) {
+		if byRemoved[sym] && !byLive[sym] {
+			accepted[sym] = firstReacher(g, sym, order, removed)
+		} else {
+			unaccepted = append(unaccepted, sym)
 		}
 	}
-	unaccepted = slices.DeleteFunc(slices.Sorted(maps.Keys(absent)), func(sym string) bool {
-		_, ok := accepted[sym]
-		return ok
-	})
 	return accepted, unaccepted
-}
-
-// reverseEdges maps each node of g to the nodes with an edge to it.
-func (g *referenceGraph) reverseEdges() map[string][]string {
-	reachersOf := map[string][]string{}
-	for from, tos := range g.edges {
-		for to := range tos {
-			reachersOf[to] = append(reachersOf[to], from)
-		}
-	}
-	return reachersOf
-}
-
-// allGone reports whether every node of nodes is removed or accepted; a node nothing reaches is not removed with a
-// test.
-func allGone(nodes []string, removed, accepted map[string]string) bool {
-	if len(nodes) == 0 {
-		return false
-	}
-	for _, n := range nodes {
-		_, isRemoved := removed[n]
-		_, isAccepted := accepted[n]
-		if !isRemoved && !isAccepted {
-			return false
-		}
-	}
-	return true
 }
 
 // firstReacher is the id of the first removed test, in map order, from which sym is reachable.
@@ -227,11 +200,12 @@ func firstReacher(g *referenceGraph, sym string, order []string, removed map[str
 }
 
 // unacceptedLines name, for each declaration absent after that a test the map keeps reaches, that test.
-func unacceptedLines(g *referenceGraph, bi *declIndex, tests testFunctions, unaccepted []string) []string {
+func unacceptedLines(g *referenceGraph, bi *declIndex, tests testFunctions, unaccepted []string,
+	removed map[string]string) []string {
 	var lines []string
 	for _, sym := range unaccepted {
 		for _, r := range g.reachers(sym) {
-			if t, ok := tests.bySym[r]; ok && r != sym {
+			if t, ok := tests.bySym[r]; ok && removed[r] == "" {
 				lines = append(lines, fmt.Sprintf("%s is removed and reached by %s (%s)", bi.canonAt(bi.posOf(sym)),
 					t.id, t.place))
 				break

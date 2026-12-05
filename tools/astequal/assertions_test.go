@@ -457,3 +457,130 @@ func TestProofLinesMatchTheGolden(t *testing.T) {
 		t.Fatalf("lines:\n%s\nwant the golden's:\n%s", strings.Join(got, "\n"), strings.Join(lines, "\n"))
 	}
 }
+
+// linesWith are the lines of lines starting with prefix.
+func linesWith(lines []string, prefix string) []string {
+	var out []string
+	for _, l := range lines {
+		if strings.HasPrefix(l, prefix) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func TestAssertionCallsAreFound(t *testing.T) {
+	t.Parallel()
+	const file = `package p
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+)
+
+func TestA(t *testing.T) {
+	var tb testing.TB = t
+	t.Errorf("a")
+	tb.Fatal("b")
+	check(t, 1)
+	viaB(nil)
+	viaF(nil)
+	t.Run("c", func(t *testing.T) {
+		t.Fatal("c")
+	})
+	_ = fmt.Errorf("d: %w", errors.ErrUnsupported)
+	if false {
+		logger{}.Fatal("e")
+	}
+}
+
+func check(t *testing.T, n int) {
+	t.Helper()
+	if n != 1 {
+		t.Fatal("n")
+	}
+}
+
+func viaB(b *testing.B) { b.Fatalf("x") }
+
+func viaF(f *testing.F) { f.Fail() }
+
+type logger struct{}
+
+func (logger) Fatal(...any) {}
+`
+	o := kindOutcome(t, removalMap(testAID), []string{"p/p.go", "package p\n", "p/a_test.go", file},
+		[]string{"p/p.go", "package p\n", plantPath, "{}\n"})
+	const id = "touched go:example.com/m/p.TestA p/a_test.go:"
+	want := []string{id + "11", id + "12", id + "13", id + "14 reported in p/a_test.go:32-32",
+		id + "15 reported in p/a_test.go:34-34", id + "17", id + "28", id + "32", id + "34"}
+	if got := linesWith(o.printed, "touched "); exitOf(o) != 0 || !slices.Equal(got, want) {
+		t.Fatalf("exit %d, touched %q (refused %q, differ %q); want 0, %q", exitOf(o), got, o.refused, o.differ, want)
+	}
+}
+
+func TestAssertionUnitHoldsItsGuard(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, before, after string }{
+		{"if", "\tif f(1) != 1 {\n\t\tt.Fatal(\"x\")\n\t}\n", "\tif false {\n\t\tt.Fatal(\"x\")\n\t}\n"},
+		{"case", "\tswitch f(1) {\n\tcase 1:\n\t\tt.Fatal(\"x\")\n\t}\n", "\tswitch f(1) {\n\tcase 2:\n\t\tt.Fatal(\"x\")\n\t}\n"},
+		{"range", "\tfor range []int{1} {\n\t\tt.Fatal(\"x\")\n\t}\n", "\tfor range []int{2} {\n\t\tt.Fatal(\"x\")\n\t}\n"},
+	} {
+		o := changeA(t, c.before, c.after)
+		if exitOf(o) != 0 || len(linesWith(o.printed, "touched ")) != 1 || len(linesWith(o.printed, "added ")) != 1 ||
+			len(linesWith(o.printed, "kept ")) != 0 {
+			t.Errorf("%s: printed %q (refused %q, differ %q); want one touched and one added unit", c.name, o.printed,
+				o.refused, o.differ)
+		}
+	}
+	const unit = "\tif f(1) != 1 {\n\t\tt.Fatal(\"x\")\n\t}\n"
+	o := bodyChange(t, changedMap(changedEntry(testAID, testA2ID), changedEntry(testA2ID)),
+		testFile("\nfunc TestA(t *testing.T) {\n"+unit+"}\n"+helpers),
+		testFile("\nfunc TestA2(t *testing.T) {\n"+unit+"}\n"+helpers))
+	wantPrinted(t, o, []string{kept(7, 7, " (before the first change)")}, "touched ", "added ")
+}
+
+func TestUnitMovedIntoANewHelperIsTouchedAndAdded(t *testing.T) {
+	t.Parallel()
+	b := testFile("\nfunc TestA(t *testing.T) {\n\tif f(1) != 1 {\n\t\tt.Fatal(\"one\")\n\t}\n}\n" + helpers)
+	a := testFile("\nfunc TestA2(t *testing.T) {\n\th(t, 1)\n}\n" + helpers +
+		"\nfunc h(t *testing.T, n int) {\n\tt.Helper()\n\tif f(n) != n {\n\t\tt.Fatal(\"one\")\n\t}\n}\n")
+	o := bodyChange(t, changedMap(changedEntry(testAID, testA2ID), changedEntry(testA2ID)), b, a)
+	wantPrinted(t, o, []string{"touched go:example.com/m/p.TestA p/a_test.go:7",
+		"added go:example.com/m/p.TestA2 p/a_test.go:6", "added go:example.com/m/p.TestA2 p/a_test.go:18",
+		"computation go:example.com/m/p.TestA: 4 statements that are not assertions differ"})
+}
+
+func TestMergeOfNearCopiesIntoATablePrintsTouchedAndAddedUnits(t *testing.T) {
+	t.Parallel()
+	b := testFile("\nfunc TestA(t *testing.T) {\n\tif f(1) != 1 {\n\t\tt.Fatal(\"a\")\n\t}\n}\n" +
+		"\nfunc TestB(t *testing.T) {\n\tif f(2) != 2 {\n\t\tt.Fatal(\"b\")\n\t}\n}\n" + helpers)
+	a := testFile("\nfunc TestAB(t *testing.T) {\n\tfor _, c := range []int{1, 2} {\n\t\tif f(c) != c {\n" +
+		"\t\t\tt.Fatal(c)\n\t\t}\n\t}\n}\n" + helpers)
+	const ab = "go:example.com/m/p.TestAB"
+	o := bodyChange(t, changedMap(changedEntry(testAID, ab), changedEntry("go:example.com/m/p.TestB", ab),
+		changedEntry(ab)), b, a)
+	wantPrinted(t, o, []string{"touched go:example.com/m/p.TestA p/a_test.go:7",
+		"touched go:example.com/m/p.TestB p/a_test.go:13", "added " + ab + " p/a_test.go:8"})
+	if added, comp := linesWith(o.printed, "added "), linesWith(o.printed, "computation "); len(added) != 1 ||
+		len(comp) != 1 {
+		t.Fatalf("printed %q; want one added line and one computation line", o.printed)
+	}
+}
+
+func TestTwoShadowedErrChecksOneGuardChangedKeepOneUnit(t *testing.T) {
+	t.Parallel()
+	const check = "\tif err := error(nil); err != nil%s {\n\t\tt.Fatal(err)\n\t}\n"
+	plain, changed := strings.Replace(check, "%s", "", 1), strings.Replace(check, "%s", " && f(1) == 1", 1)
+	for _, c := range []struct{ name, after string }{
+		{"the second changed", plain + changed},
+		{"the first changed", changed + plain},
+	} {
+		o := changeA(t, plain+plain, c.after)
+		touched, keptLines := linesWith(o.printed, "touched "), linesWith(o.printed, "kept ")
+		if exitOf(o) != 0 || len(touched) != 1 || len(keptLines) != 1 || len(linesWith(o.printed, "added ")) != 1 {
+			t.Errorf("%s: printed %q; want one touched, one kept and one added unit", c.name, o.printed)
+		}
+	}
+}
