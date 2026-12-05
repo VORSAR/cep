@@ -17,23 +17,23 @@ import (
 // 2 under docs/sprints/s1-1c-13-renames/), loaded and validated by loadMap. An absent list is nil; moves, merges,
 // removed, changed and reshapes are schema 2's.
 type renameMap struct {
-	schema   int
-	commit   string
-	goNames  []goRename
-	pyNames  []pyRename
-	files    []pathMove
-	packages []pathMove
-	literals []literalEdit
-	edits    []lawEdit
-	kept     []keptString
-	scan     []string
-	text     []textFile
-	checked  []string
-	moves    []testMove
-	merges   []testMerge
-	removed  []removedTest
-	changed  []changedTest
-	reshapes []testReshape
+	schema       int
+	path, commit string // path: where the adapter loaded the map from ("" for a map a test builds)
+	goNames      []goRename
+	pyNames      []pyRename
+	files        []pathMove
+	packages     []pathMove
+	literals     []literalEdit
+	edits        []lawEdit
+	kept         []keptString
+	scan         []string
+	text         []textFile
+	checked      []string
+	moves        []testMove
+	merges       []testMerge
+	removed      []removedTest
+	changed      []changedTest
+	reshapes     []testReshape
 }
 
 // objectPath is a parsed object, <scope>[#<local>[@<ordinal>][.<member>…]]: row.put#what has the scope [row put] and

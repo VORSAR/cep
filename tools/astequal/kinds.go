@@ -129,7 +129,7 @@ func compareKindSides(before, after side, m *renameMap, fset *token.FileSet) (re
 	if _, isPy := m.languages(); isPy || k == kindPyMove || k == kindSplit {
 		return renameOutcome{refused: []string{pythonMapRefusal}, kind: k}, nil
 	}
-	if refused := kindPathRefusals(k, slices.Concat(before.changed, after.changed)); len(refused) > 0 {
+	if refused := kindPathRefusals(m, slices.Concat(before.changed, after.changed)); len(refused) > 0 {
 		return renameOutcome{refused: refused, kind: k}, nil
 	}
 	before.fileSet, after.fileSet = fset, fset
@@ -180,16 +180,21 @@ func compareKindRevisions(b, a side, m *renameMap, fset *token.FileSet, revs [2]
 	return v, nil
 }
 
-// kindPathRefusals is step 1 of every kind but a rename: every changed .go path is a test file; a re-anchor changes
-// gate/nets.json and its map only.
-func kindPathRefusals(k mapKind, changed []string) []string {
+// kindPathRefusals is step 1 of every kind but a rename: every changed .go path is a test file, and no rename map but
+// the map being proven (m.path) changes; a re-anchor changes gate/nets.json and its own map only.
+func kindPathRefusals(m *renameMap, changed []string) []string {
+	k := m.kind()
 	var refused []string
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(changed))) {
 		switch {
+		case p == m.path:
 		case k == kindReanchor:
-			if _, _, isMap := mapDirOf(p); p != netsFile && !isMap {
+			if p != netsFile {
 				refused = append(refused, fmt.Sprintf("re-anchor: %s is not %s or its map", p, netsFile))
 			}
+		case isUnderMapDir(p):
+			refused = append(refused, fmt.Sprintf("%s: %s is a rename map; a %s commit changes no map but its own",
+				k, p, k))
 		case strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go"):
 			refused = append(refused, fmt.Sprintf("%s: %s is not a test file; a %s changes test files only", k, p, k))
 		}
@@ -225,13 +230,10 @@ func regeneratedRefusals(k mapKind, before, after side, m *renameMap) []string {
 }
 
 // judgeKindOtherFiles is judgeOtherFiles with the added and deleted _test.go files and the plant files the kind
-// accounts for, and the map itself (a mapDirs path), taken out of both sides' changed lists, so unpairedPaths refuses
-// only a path the map does not explain; every other path is judged by v1's rule for it.
+// accounts for taken out of both sides' changed lists, so unpairedPaths refuses only a path the map does not explain;
+// every other path is judged by v1's rule for it, the map being proven as the map (step 1 refused any other).
 func judgeKindOtherFiles(before, after side, m *renameMap, accounted map[string]bool) otherFilesJudgement {
-	drop := func(p string) bool {
-		_, _, isMap := mapDirOf(p)
-		return accounted[p] || isMap
-	}
+	drop := func(p string) bool { return accounted[p] }
 	before.changed = slices.DeleteFunc(slices.Clone(before.changed), drop)
 	after.changed = slices.DeleteFunc(slices.Clone(after.changed), drop)
 	return judgeOtherFiles(before, after, m)

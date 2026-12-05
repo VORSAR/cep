@@ -194,6 +194,8 @@ func loadRenameMap(dir, mapPath, before, after string, changed []string) (*renam
 	if found {
 		if m, err = loadMap(mapPath, data); err != nil {
 			refused = append(refused, err.Error())
+		} else {
+			m.path = mapPath
 		}
 	}
 	atBefore, err := gitPaths(dir, "ls-tree", "-z", "--name-only", before, "--", mapPath)

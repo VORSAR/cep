@@ -37,3 +37,22 @@ func TestRenameOutcomePrintsItsSchemaTwoLinesOnEveryExit(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeDeletingAHistoryMapIsRefused(t *testing.T) {
+	t.Parallel()
+	const historyMap = "docs/sprints/s1-1c-12-renames/TG-1.json"
+	o := kindOutcome(t, mergeMap, append(mergeBefore("s + Prod()"), historyMap, "{}\n"), mergeAfter("", "strV"))
+	wantOutcome(t, o, 2, "merge: "+historyMap+" is a rename map; a merge commit changes no map but its own")
+}
+
+func TestReanchorCommitChangingAnotherMapIsRefused(t *testing.T) {
+	t.Parallel()
+	const historyMap = "docs/sprints/s1-1c-12-renames/TG-1.json"
+	m := &renameMap{schema: 2, edits: []lawEdit{{file: netsFile, net: "G2-1", field: "pkg", from: "p", to: "q"}},
+		path: "docs/sprints/s1-1c-13-renames/X-1.json"}
+	got := kindPathRefusals(m, []string{netsFile, m.path, historyMap})
+	want := []string{"re-anchor: " + historyMap + " is not gate/nets.json or its map"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("kindPathRefusals = %q, want %q", got, want)
+	}
+}
