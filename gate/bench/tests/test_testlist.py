@@ -606,3 +606,93 @@ class PythonSubtestRun(unittest.TestCase):
             [(a, ""), (a, "(n=1)"), (a, "[one]"), ("py:test_sub.X.test_b", ""), ("py:test_sub.X.test_b", "[bad]")],
         )
         self.assertEqual(failed, ["py:test_sub.X.test_b/[bad]"])
+
+
+def _spellings(old: str, new: list[str], before: list[str], after: list[str]) -> list[tuple[str, str, str | None]]:
+    return [(s.text, s.kind, s.near) for s in testlist.selector_spellings(old, new, before, after)]
+
+
+NETS = "py:gate.bench.tests.test_nets"
+
+
+class Spellings(unittest.TestCase):
+    def test_go_renamed_test_is_its_name_as_a_word(self) -> None:
+        old = f"{RT}.TestOld"
+        self.assertEqual(_spellings(old, [f"{RT}.TestNew"], [old], [f"{RT}.TestNew"]), [("TestOld", "word", None)])
+
+    def test_go_name_another_package_shares_is_near_its_directory(self) -> None:
+        old, other = f"{RT}.TestOld", f"go:{CEP}/internal/plan.TestOld"
+        self.assertEqual(_spellings(old, [], [old, other], [other]), [("TestOld", "word", "internal/runtime")])
+
+    def test_go_moved_test_is_its_name_near_the_old_directory(self) -> None:
+        old, new = f"go:{CEP}.TestTwo", f"go:{CEP}/conformance/scenario.TestTwo"
+        self.assertEqual(_spellings(old, [new], [old], [new]), [("TestTwo", "moved", ".")])
+        moved = f"{RT}.TestTwo"
+        self.assertEqual(_spellings(moved, [new], [moved], [new]), [("TestTwo", "moved", "internal/runtime")])
+
+    def test_go_subtest_literal_is_spelled_under_its_test(self) -> None:
+        old = f"{RT}.TestX/a b"
+        self.assertEqual(_spellings(old, [f"{RT}.TestX/c d"], [], []), [("TestX/a_b", "subtest", None)])
+
+    def test_module_keeping_other_tests_is_no_stale_selector(self) -> None:
+        old = f"{NETS}.NetsTest.test_a"
+        before = [old, f"{NETS}.NetsTest.test_b", f"{NETS}.Other.test_a"]
+        after = [f"{NETS}.NetsTest.test_b", f"{NETS}.Other.test_a"]
+        self.assertEqual(
+            _spellings(old, [], before, after), [("gate.bench.tests.test_nets.NetsTest.test_a", "dotted", None)]
+        )
+        unique = f"{NETS}.NetsTest.test_only_here"
+        self.assertEqual(
+            _spellings(unique, [], [*before, unique], before),
+            [
+                ("gate.bench.tests.test_nets.NetsTest.test_only_here", "dotted", None),
+                ("test_only_here", "word", None),
+            ],
+        )
+
+    def test_module_renamed_whole_leaves_its_dotted_name_stale(self) -> None:
+        old, new = f"{NETS}.NetsTest.test_a", "py:gate.bench.tests.test_nets_rows.NetsTest.test_a"
+        self.assertEqual(
+            _spellings(old, [new], [old], [new]),
+            [("gate.bench.tests.test_nets", "dotted", None), ("gate/bench/tests/test_nets.py", "path", None)],
+        )
+
+    def test_class_moved_whole_is_spelled_as_module_and_class(self) -> None:
+        old, new = f"{NETS}.NetsTest.test_a", "py:gate.bench.tests.test_rows.NetsTest.test_a"
+        before, after = [old, f"{NETS}.Other.test_b"], [new, f"{NETS}.Other.test_b"]
+        self.assertEqual(
+            _spellings(old, [new], before, after), [("gate.bench.tests.test_nets.NetsTest", "dotted", None)]
+        )
+
+    def test_reshape_deleted_path_is_a_spelling(self) -> None:
+        m = _map(
+            reshapes=[
+                {
+                    "dir": "internal/event",
+                    "from": ["s3_2b_2_test.go", "keep_test.go"],
+                    "to": ["keep_test.go", "decode_test.go"],
+                }
+            ]
+        )
+        self.assertEqual(
+            [(old, s.text, s.kind, s.near) for old, s in testlist.map_spellings(m)],
+            [
+                ("internal/event/s3_2b_2_test.go", "internal/event/s3_2b_2_test.go", "path", None),
+                ("internal/event/s3_2b_2_test.go", "s3_2b_2_test.go", "path", "internal/event"),
+            ],
+        )
+
+    def test_test_move_spells_each_moved_name_under_its_old_module(self) -> None:
+        move = {
+            "from": "gate.runner.tests.test_gomods",
+            "to": "gate.runner.tests.test_deps",
+            "decls": ["BuiltMark"],
+            "copies": [{"from": "gate.runner.tests.test_gomods:helper", "to": "gate.runner.tests.test_deps:helper"}],
+        }
+        self.assertEqual(
+            [(old, s.text, s.kind, s.near) for old, s in testlist.map_spellings(_map(moves=[move]))],
+            [
+                ("gate.runner.tests.test_gomods.BuiltMark", "gate.runner.tests.test_gomods.BuiltMark", "dotted", None),
+                ("gate.runner.tests.test_gomods.helper", "gate.runner.tests.test_gomods.helper", "dotted", None),
+            ],
+        )

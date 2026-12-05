@@ -433,6 +433,88 @@ def subtest_lines(before: Sequence[Element], after: Sequence[Element], idmap: Id
     return differences, printed
 
 
+@dataclasses.dataclass(frozen=True)
+class Spelling:
+    """A text that can still select an old test in a tracked file. kind "word": the text with no [A-Za-z0-9_] on
+    either side, a hit counting only in a file that also spells near (a directory) when near is set; "moved": a word
+    whose hit counts only where the same JSON object or array, or else the same line, also spells near; "subtest": a
+    Go test and its subtest as go test names them, bounded as a word; "dotted": a dotted Python name not preceded by
+    [A-Za-z0-9_.] and not followed by [A-Za-z0-9_]; "path": a repository path or base name as written, near as for
+    "word"."""
+
+    text: str
+    kind: str
+    near: str | None = None
+
+
+# A go: id, its subtest path included: the shortest import path before a test name that ends the id or a "/".
+_GO_ID = re.compile(r"go:(github\.com/vorsar/cep(?:/[^/]*?)*?)\.([A-Za-z_][A-Za-z0-9_]*)(?:/(.*))?", re.DOTALL)
+
+
+def _go_directory(import_path: str) -> str:
+    return "." if import_path == GO_MODULE else import_path.removeprefix(GO_MODULE + "/")
+
+
+def _go_id_parts(test_id: str) -> tuple[str, str, str | None]:
+    m = _GO_ID.fullmatch(test_id)
+    if m is None:
+        raise Failure(f"not a test id: {test_id}")
+    return m[1], m[2], m[3]
+
+
+def selector_spellings(
+    old: str, new: Collection[str], before_ids: Collection[str], after_ids: Collection[str]
+) -> list[Spelling]:
+    """The spellings by which a tracked file may still select the old test (renamed, moved, removed, or a changed id
+    absent after; new holds its new ids, none for a removal). Go: the name as a word, near its directory when another
+    package has a test of that name before; a moved test's name near its old directory; a subtest (an old id with a
+    subtest path) as go test names it. Python: the coarsest name the commit empties, read from after_ids: the module
+    (dotted, and as its path), else the class, else the method's id, with the method's name as a word when no other
+    test before has it."""
+    if old.startswith("py:"):
+        return _py_spellings(old, before_ids, after_ids)
+    path, name, sub = _go_id_parts(old)
+    if sub is not None:
+        return [Spelling(f"{name}/{mutate.go_rewrite(sub)}", "subtest")]
+    moved = [_go_id_parts(n) for n in new if n.startswith("go:")]
+    if moved and all(n_name == name and n_path != path for n_path, n_name, _ in moved):
+        return [Spelling(name, "moved", _go_directory(path))]
+    shared = any(i.startswith("go:") and _go_id_parts(i)[1] == name and _go_id_parts(i)[0] != path for i in before_ids)
+    return [Spelling(name, "word", _go_directory(path) if shared else None)]
+
+
+def _py_spellings(old: str, before_ids: Collection[str], after_ids: Collection[str]) -> list[Spelling]:
+    body = old.removeprefix("py:")
+    module, cls, method = body.rsplit(".", 2)
+    after = [i.removeprefix("py:") for i in after_ids if i.startswith("py:")]
+    if not any(i.startswith(module + ".") for i in after):
+        return [Spelling(module, "dotted"), Spelling(module.replace(".", "/") + ".py", "path")]
+    if not any(i.startswith(f"{module}.{cls}.") for i in after):
+        return [Spelling(f"{module}.{cls}", "dotted")]
+    spellings = [Spelling(body, "dotted")]
+    if not any(i.startswith("py:") and i != old and i.rpartition(".")[2] == method for i in before_ids):
+        spellings.append(Spelling(method, "word"))
+    return spellings
+
+
+def map_spellings(m: rename_map.RenameMap) -> list[tuple[str, Spelling]]:
+    """The spellings a map makes stale that no test id carries, each with what it named: a reshape's deleted file
+    (in from and not in to), as its repository path and as its base name near its directory; and each name a
+    Python test move moves or copies, under its old module."""
+    out: list[tuple[str, Spelling]] = []
+    for r in m.reshapes:
+        for name in r.from_:
+            if name not in r.to:
+                path = name if r.dir == "." else f"{r.dir}/{name}"
+                out += [(path, Spelling(path, "path")), (path, Spelling(name, "path", r.dir))]
+    for mv in m.moves:
+        if rename_map.is_py_module(mv.from_) and rename_map.is_test_module(mv.to):
+            for name in [*mv.decls, *(c.from_.partition(":")[2] for c in mv.copies)]:
+                dotted = f"{mv.from_}.{name}"
+                out.append((dotted, Spelling(dotted, "dotted")))
+    return out
+
+
 def mapped_verdict(
     removed: Sequence[str], added: Sequence[str], findings: Sequence[str], go_n: int = 0, py_n: int = 0
 ) -> tuple[int, list[str]]:
