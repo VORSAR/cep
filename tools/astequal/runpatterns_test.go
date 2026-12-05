@@ -93,3 +93,22 @@ func TestForms(t *testing.T) {
 		t.Fatalf("patterns %q, want %q", got, want)
 	}
 }
+
+func TestRunPatternSelectsTopLevelTestsAsGoTestSplitsIt(t *testing.T) {
+	t.Parallel()
+	for re, want := range map[string]string{
+		"^TestA$":        "^TestA$",
+		"^TestA$/sub":    "^TestA$",
+		"^Test(A|B/x)$":  "^Test(A|B/x)$",
+		"[/|]x/y":        "[/|]x",
+		`A\/b/c`:         `A\/b`,
+		"A/x|B/y":        "(?:A)|(?:B)",
+		"TestA|TestB":    "(?:TestA)|(?:TestB)",
+		"]A/b":           "]A",
+		"[[]x]/y|(z/w)/": "(?:[[]x])|(?:(z/w))",
+	} {
+		if got := firstRunElement(re); got != want {
+			t.Errorf("firstRunElement(%q) = %q, want %q", re, got, want)
+		}
+	}
+}

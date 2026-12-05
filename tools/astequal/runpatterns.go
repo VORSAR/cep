@@ -75,29 +75,62 @@ func (c *typeCheckedSide) patternsIn(name string, info *types.Info, elems []ast.
 	return found
 }
 
-// firstRunElement is the first element of a -run pattern split as go test splits it, on each / outside brackets and
-// parentheses.
+// firstRunElement is the part of a -run pattern that selects top-level tests, split as go test's testing package
+// splits it: each alternative (a | outside brackets and parentheses) up to its first / outside them, several
+// alternatives joined into one alternation.
 func firstRunElement(re string) string {
-	brackets, parens := 0, 0
+	var alts []string
+	var depth runSplitDepth
+	start, cut := 0, -1
 	for i := 0; i < len(re); i++ {
-		switch re[i] {
-		case '\\':
+		switch c := re[i]; {
+		case c == '\\':
 			i++
-		case '[':
-			brackets++
-		case ']':
-			brackets = max(brackets-1, 0)
-		case '(':
-			parens += oneIfZero(brackets)
-		case ')':
-			parens -= oneIfZero(brackets)
-		case '/':
-			if brackets == 0 && parens == 0 {
-				return re[:i]
-			}
+		case depth.nests(c):
+		case c == '/' && depth.topLevel() && cut < 0:
+			cut = i
+		case c == '|' && depth.topLevel():
+			alts = append(alts, re[start:cmpCut(cut, i)])
+			start, cut = i+1, -1
 		}
 	}
-	return re
+	alts = append(alts, re[start:cmpCut(cut, len(re))])
+	if len(alts) == 1 {
+		return alts[0]
+	}
+	return "(?:" + strings.Join(alts, ")|(?:") + ")"
+}
+
+// runSplitDepth is the bracket and parenthesis depth go test's split keeps while it scans a -run pattern: a ] with
+// no [ open is a literal, and a parenthesis inside brackets does not nest.
+type runSplitDepth struct{ brackets, parens int }
+
+// nests updates the depth for the pattern's byte c and reports whether c is a bracket or a parenthesis.
+func (d *runSplitDepth) nests(c byte) bool {
+	switch c {
+	case '[':
+		d.brackets++
+	case ']':
+		d.brackets = max(d.brackets-1, 0)
+	case '(':
+		d.parens += oneIfZero(d.brackets)
+	case ')':
+		d.parens -= oneIfZero(d.brackets)
+	default:
+		return false
+	}
+	return true
+}
+
+// topLevel reports whether the scan is outside every bracket and parenthesis.
+func (d *runSplitDepth) topLevel() bool { return d.brackets == 0 && d.parens == 0 }
+
+// cmpCut is cut when an alternative's first element ended there, else end.
+func cmpCut(cut, end int) int {
+	if cut >= 0 {
+		return cut
+	}
+	return end
 }
 
 // oneIfZero is 1 when n is 0, else 0.
