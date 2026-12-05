@@ -123,13 +123,8 @@ class _Reach:
 
 HARNESS_FUNCTIONS = ("setUpModule", "tearDownModule", "load_tests")
 CLASS_HARNESS = ("setUp", "tearDown", "setUpClass", "tearDownClass", "addClassCleanup")
-DRIVERS = "gate.proofs.drivers."
 INHERITED_REFUSAL = "an inherited run is removed only by the split that causes it"
 Result = tuple[list[str], list[str], list[str], int, int, int]
-
-
-def is_test_module(module: str) -> bool:
-    return module.rpartition(".")[2].startswith("test_") or module.startswith(DRIVERS)
 
 
 def is_support_module(module: str) -> bool:
@@ -215,7 +210,7 @@ def _is_test(index: Mapping[str, rename_scopes.PyModule], test_id: str) -> bool:
 
 def _test_ids(index: Mapping[str, rename_scopes.PyModule], module: str) -> set[str]:
     """The py: ids of a test module's own test methods."""
-    if module not in index or not is_test_module(module):
+    if module not in index or not rename_map.is_test_module(module):
         return set()
     return {
         f"py:{module}.{statement.name}.{name}"
@@ -506,7 +501,7 @@ def compare_changed(
             refused.append(f"changed[{i}]: {entry.id} is at neither side")
     for path in sorted(changed):
         module = _module_of(path)
-        if module and not (is_test_module(module) or is_support_module(module)):
+        if module and not (rename_map.is_test_module(module) or is_support_module(module)):
             refused.append(f"changed: {path} is not a test file; a body change changes test files only")
     if refused:
         return refused, [], [], 0, 0, 0

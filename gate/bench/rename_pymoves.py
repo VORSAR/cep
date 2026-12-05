@@ -15,13 +15,6 @@ FirstDifference = Callable[[list[tuple[str, str]], list[tuple[str, str]]], str]
 Result = tuple[list[str], list[str], list[str], int, int, int]
 
 HARNESS_FUNCTIONS = ("setUpModule", "tearDownModule", "load_tests")
-DRIVERS = "gate.proofs.drivers."
-
-
-def is_test_module(module: str) -> bool:
-    """Whether a dotted module is a test module: its last element starts test_, or it lies under gate.proofs.drivers
-    (rule 16.7's test move)."""
-    return module.rpartition(".")[2].startswith("test_") or module.startswith(DRIVERS)
 
 
 def bound_names(statement: ast.stmt) -> frozenset[str]:
@@ -68,7 +61,7 @@ def _plan(rmap: rename_map.RenameMap) -> _Plan:
     for move in rmap.moves:
         for name in move.decls:
             leaves[(move.from_, name)] = move.to
-            if is_test_module(move.to):  # a re-point's to holds its name at both sides
+            if rename_map.is_test_module(move.to):  # a re-point's to holds its name at both sides
                 gains.setdefault(move.to, set()).add(name)
         for copy in move.copies:
             copied[(move.from_, copy.from_.partition(":")[2])] = move.to
@@ -93,7 +86,7 @@ def _entry_refusals(
 ) -> list[str]:
     """An entry's exit-2 refusals: its modules, its names at their two places, and its copies' names."""
     a, to = move.from_, move.to
-    test_move = is_test_module(to)
+    test_move = rename_map.is_test_module(to)
     present = (
         a in before and (test_move or a in after) and to in after and (test_move or not move.decls or to in before)
     )
@@ -122,7 +115,10 @@ def _closure_refusals(
 ) -> list[str]:
     """A copied or test-moved object of A that refers to an object of A which neither moves nor is copied."""
     a = move.from_
-    names = [*([] if not is_test_module(move.to) else move.decls), *(c.from_.partition(":")[2] for c in move.copies)]
+    names = [
+        *([] if not rename_map.is_test_module(move.to) else move.decls),
+        *(c.from_.partition(":")[2] for c in move.copies),
+    ]
     if not names:
         return []
     moving = {x for (m, x) in (*plan.leaves, *plan.copied) if m == a}
@@ -148,7 +144,7 @@ def _closure_refusals(
 
 def _support_import_refusals(i: int, move: rename_map.Move, after: dict[str, rename_scopes.PyModule]) -> list[str]:
     """A support module (a copy's or a re-point's to) that imports a test module (D8)."""
-    if is_test_module(move.to) or move.to not in after:
+    if rename_map.is_test_module(move.to) or move.to not in after:
         return []
     imported: list[str] = []
     for node in ast.walk(after[move.to].tree):
@@ -156,7 +152,7 @@ def _support_import_refusals(i: int, move: rename_map.Move, after: dict[str, ren
             imported += [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
         elif isinstance(node, ast.Import):
             imported += [alias.name for alias in node.names]
-    tests = sorted({m for m in imported if m in after and is_test_module(m)})
+    tests = sorted({m for m in imported if m in after and rename_map.is_test_module(m)})
     return [f"moves[{i}]: {move.to} imports the test module {m}" for m in tests]
 
 
@@ -401,7 +397,7 @@ def compare_moves(
     differ: list[str] = []
     still: set[tuple[str, str]] = set()
     for i, move in enumerate(rmap.moves):
-        test_move = is_test_module(move.to)
+        test_move = rename_map.is_test_module(move.to)
         at_a_after = _declared(after_index, move.from_)
         for name in move.decls:
             if name in at_a_after:
