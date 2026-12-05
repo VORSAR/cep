@@ -195,3 +195,33 @@ func TestLiteralsOnlyMapUnlistedEditDiffers(t *testing.T) {
 		t.Fatalf("exit %d, output %q; want 1, TestX differs", code, out)
 	}
 }
+
+// dataLiteralsOnlyRepo commits a data file whose message is "check G8-41 failed", then message under a literals-only
+// map renaming G8-41 to "the drain" there, and runs the rename mode over the two commits.
+func dataLiteralsOnlyRepo(t *testing.T, message string) (int, string) {
+	t.Helper()
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", "p/data.json",
+		`{"message": "check G8-41 failed"}`+"\n"))
+	before := gitIn(t, dir, "rev-parse", "HEAD")
+	mapBody := `{"schema": 2, "commit": "test(p): messages without history ids", "literals": [` +
+		`{"file": "p/data.json", "line": 1, "from": "G8-41", "to": "the drain"}]}` + "\n"
+	after := commitFiles(t, dir, src("p/data.json", `{"message": "`+message+`"}`+"\n", kindMapPath, mapBody))
+	code, stdout, stderr := renamesIn(dir, kindMapPath, before, after)
+	return code, stdout + stderr
+}
+
+func TestLiteralsOnlyMapAllowsEachListedDataFileEdit(t *testing.T) {
+	t.Parallel()
+	if code, out := dataLiteralsOnlyRepo(t, "check the drain failed"); code != 0 {
+		t.Fatalf("exit %d, output %q; want 0", code, out)
+	}
+}
+
+func TestLiteralsOnlyMapUnlistedDataFileEditDiffers(t *testing.T) {
+	t.Parallel()
+	code, out := dataLiteralsOnlyRepo(t, "check the drain failed now")
+	if want := "astequal: p/data.json:1: differs from the before side with its literals applied\n"; code != 1 ||
+		!strings.Contains(out, want) {
+		t.Fatalf("exit %d, output %q; want 1 with %q", code, out, want)
+	}
+}

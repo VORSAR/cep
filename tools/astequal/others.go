@@ -409,8 +409,12 @@ func splitsWord(body []byte, place int) bool {
 	return 0 < place && place < len(body) && isIdentifierByte(body[place-1]) && isIdentifierByte(body[place])
 }
 
-// literalTokenRefusal applies the token rule to the text between the literal's quotes.
+// literalTokenRefusal applies the token rule to the text between the literal's quotes; a literals-only map's listed
+// edit is itself the change it allows.
 func literalTokenRefusal(i int, edit literalEdit, m *renameMap) string {
+	if m.isLiteralsOnly() {
+		return "" // a string-only commit's listed edit is itself the change it allows
+	}
 	reason, ok := applyTokenRule(betweenQuotes(edit.from), betweenQuotes(edit.to), renamePairs(m))
 	if ok {
 		return ""
