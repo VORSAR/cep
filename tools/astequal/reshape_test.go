@@ -308,3 +308,60 @@ func TestReshapeOntoAFileGoIgnoresIsRefused(t *testing.T) {
 		"reshapes[0]: func example.com/m/p.TestB is in s_test.go before and in no file of the entry after")
 	wantReshapeExit(t, r, 2, "p/_x_test.go is added or deleted and no files or packages entry pairs it")
 }
+
+func TestReshapeFollowsADeclarationTheMapAlsoRenames(t *testing.T) {
+	t.Parallel()
+	c := splitCase("", "")
+	c.after[3] = reshapeFile(strings.ReplaceAll(reshapeHelperAndA, "helper()", "assist()"))
+	fset := token.NewFileSet()
+	before, after := reshapeSide(t, fset, nil, c.before...), reshapeSide(t, fset, nil, c.after...)
+	bc, err := checkSide(before, fset)
+	if err != nil {
+		t.Fatalf("checkSide before: %v", err)
+	}
+	ac, err := checkSide(after, fset)
+	if err != nil {
+		t.Fatalf("checkSide after: %v", err)
+	}
+	m := &renameMap{goNames: []goRename{{pkg: pkgP, object: "helper", path: parseObjectPath("helper"), to: "assist"}}}
+	targets, refused := bc.resolveTargets(m)
+	if len(refused) > 0 {
+		t.Fatalf("resolveTargets: %q", refused)
+	}
+	entries := []testReshape{c.entry}
+	_, _, _, differ, _ := proveReshapes(bc, ac, entries, newSpellings(targets, m))
+	wantReshapeLines(t, "differ under the rename", differ)
+	// The witness that the spellings decide: read with none, the renamed helper is lost and a new one appears.
+	_, _, _, differ, _ = proveReshapes(bc, ac, entries, map[string]string{})
+	wantReshapeLines(t, "differ with no spellings", differ,
+		"reshapes[0]: func example.com/m/p.helper is in s_test.go before and in no file of the entry after",
+		"reshapes[0]: func example.com/m/p.assist is in a_test.go after and in no file of the entry before")
+}
+
+func TestReshapeAcrossPackageClausesDiffers(t *testing.T) {
+	t.Parallel()
+	c := splitCase("\nfunc spare() int { return 2 }\n", "")
+	c.entry.to = append(c.entry.to, "x_test.go")
+	c.after = append(c.after, "p/x_test.go", "package p_test\n\nfunc spare() int { return 2 }\n")
+	r := c.run(t)
+	wantReshapeLines(t, "differ", r.differ,
+		"reshapes[0]: func example.com/m/p.spare is in s_test.go before and in no file of the entry after",
+		"reshapes[0]: func example.com/m/p_test.spare is in x_test.go after and in no file of the entry before")
+	wantReshapeSet(t, "accounted", r.accounted, "p/s_test.go", "p/a_test.go", "p/b_test.go", "p/x_test.go")
+}
+
+func TestReshapeMovingABlankVarIsRefusedAndATypeWithItsMethodsIsEqual(t *testing.T) {
+	t.Parallel()
+	const fake = "\ntype fake struct{ n int }\n\nfunc (f fake) Write() int { return f.n }\n\nconst ten, eleven = 10, 11\n"
+	r := splitCase(fake, fake).run(t)
+	wantReshapeLines(t, "differ", r.differ)
+	wantReshapeLines(t, "refused", r.refused)
+	wantReshapeExit(t, r, 0)
+	blank := harnessCase(reshapeHeader, "\nvar _ = One()\n").run(t)
+	const moved = "reshapes[0]: var _ is harness; a reshape does not move it"
+	wantReshapeLines(t, "refused", blank.refused, moved)
+	wantReshapeExit(t, blank, 2, moved)
+	if a, s, p, d, f := proveReshapes(r.bc, r.ac, nil, nil); len(a)+len(s)+len(p)+len(d)+len(f) > 0 {
+		t.Fatalf("no entries: %v %v %q %q %q, want nothing", a, s, p, d, f)
+	}
+}
