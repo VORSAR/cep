@@ -3,13 +3,16 @@ borrowers onto it, a test move between test modules, and a base split with the i
 
 import ast
 import dataclasses
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 
 from gate.bench import rename_map, rename_scopes
 
 # The canonical forms a move compares (renamecheck.object_forms): (index, modules, objects) → each module's top-level
 # statements as (label, dump), every reference to an object <module>:<name> of objects keyed as the object it maps to.
-Forms = Callable[[dict[str, rename_scopes.PyModule], list[str], dict[str, str]], dict[str, list[tuple[str, str]]]]
+Paths = Mapping[tuple[str, int, int], str]  # (module, line, column) of a path expression → the repository path
+Forms = Callable[
+    [dict[str, rename_scopes.PyModule], list[str], dict[str, str], Paths], dict[str, list[tuple[str, str]]]
+]
 FirstDifference = Callable[[list[tuple[str, str]], list[tuple[str, str]]], str]
 # What every rule module's compare returns: (refused, differ, printed, modules, statements, objects).
 Result = tuple[list[str], list[str], list[str], int, int, int]
@@ -176,7 +179,12 @@ def _imports_moved(statement: ast.stmt, moved: frozenset[str]) -> bool:
 
 
 def _side(
-    texts: dict[str, str], modules: list[str], objects: dict[str, str], forms: Forms, moved: frozenset[str]
+    texts: dict[str, str],
+    modules: list[str],
+    objects: dict[str, str],
+    forms: Forms,
+    moved: frozenset[str],
+    paths: Paths,
 ) -> _Side:
     """The canonical forms of modules (each present in texts), with each statement's bound names read before the
     rewrite: a statement the forms drop (the docstring) is the body's first."""
@@ -186,7 +194,7 @@ def _side(
     original = {
         m: [(bound_names(s), _imports_moved(s, moved), _names_read(s)) for s in index[m].tree.body] for m in present
     }
-    computed = forms(index, present, objects)
+    computed = forms(index, present, objects, paths)
     names: dict[str, list[frozenset[str]]] = {}
     imports: dict[str, list[bool]] = {}
     uses: dict[str, list[frozenset[str]]] = {}
@@ -431,6 +439,7 @@ def compare_moves(
     *,
     forms: Forms,
     first_difference: FirstDifference,
+    paths: tuple[Paths, Paths] = ({}, {}),
 ) -> Result:
     """The move group's verdict (the design note's §3.3, §3.3a): each entry routed by its form (a test move when its to
     is a test module, else its copies and its re-pointed decls), every other statement of the compared modules compared
@@ -449,10 +458,15 @@ def compare_moves(
     modules_of_moves = frozenset(m for move in rmap.moves for m in (move.from_, move.to))
     moved = modules_of_moves
     compared = sorted({rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")} | modules_of_moves)
-    copies = _side(before, sorted({m.from_ for m in rmap.moves}), plan.objects(with_copies=True), forms, moved)
+    copies = _side(
+        before, sorted({m.from_ for m in rmap.moves}), plan.objects(with_copies=True), forms, moved, paths[0]
+    )
     switches = _module_switches(before_index, after_index, compared, plan, moved)
-    old = _side(before, compared, plan.objects(with_copies=False) | switches, forms, moved)
-    new = _side(after, compared, {}, forms, moved)
+    # the path rule rewrites a moved object's paths for its copy compare only: a module's own statements compare
+    # with no path rewritten at either side
+    old = _side(before, compared, plan.objects(with_copies=False) | switches, forms, moved, {})
+    new = _side(after, compared, {}, forms, moved, {})
+    homes = _side(after, sorted({m.to for m in rmap.moves}), {}, forms, moved, paths[1])
     differ: list[str] = []
     still: set[tuple[str, str]] = set()
     for i, move in enumerate(rmap.moves):
@@ -469,7 +483,7 @@ def compare_moves(
                 )
         for name in (*move.decls, *(c.from_.partition(":")[2] for c in move.copies)):
             source = _statement_at(copies, move.from_, name)
-            target = _statement_at(new, move.to, name)
+            target = _statement_at(homes, move.to, name)
             assert source is not None
             if target is None:
                 differ.append(f"moves[{i}]: {move.to}:{name} is not a copy of {move.from_}:{name}: {name}")

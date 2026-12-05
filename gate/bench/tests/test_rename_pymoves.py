@@ -348,3 +348,26 @@ class TestMoveTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+SUPPORT_UP = "gate/zz/support_a.py"
+MSU = "gate.zz.support_a"
+DATA = 'def data():\n    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata")\n'
+A_DATA = '"""Tests of a."""\n\nimport os\n\n\n' + DATA
+
+
+class CopyPathsTest(unittest.TestCase):
+    """A copy into a module of another directory compares the repository paths its objects build (§3.2 under §3.3)."""
+
+    def test_copy_into_another_directory_rebases_its_paths(self) -> None:
+        rebased = DATA.replace('"testdata"', '"tests", "testdata"')
+        after = {A: A_DATA, SUPPORT_UP: '"""Helpers."""\n\nimport os\n\n\n' + rebased}
+        code, lines = _verdict({A: A_DATA}, after, _moves(_copy("data", to=MSU)))
+        self.assertEqual(code, 0, lines)
+
+    def test_copy_into_another_directory_with_an_unrebased_path_is_unequal(self) -> None:
+        after = {A: A_DATA, SUPPORT_UP: '"""Helpers."""\n\nimport os\n\n\n' + DATA}
+        code, lines = _verdict({A: A_DATA}, after, _moves(_copy("data", to=MSU)))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: moves[0]: {MSU}:data is not a copy of {MA}:data: statement 1"])
+        )

@@ -12,7 +12,7 @@ import signal
 import symtable
 import sys
 import tokenize
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 if __name__ == "__main__":
     # -I keeps the script's directory and the working directory off sys.path: this tree's root goes first by hand, so
@@ -29,6 +29,7 @@ from gate.bench import (
     rename_nets,
     rename_others,
     rename_pairing,
+    rename_paths,
     rename_pybodies,
     rename_pymoves,
     rename_repo,
@@ -107,8 +108,15 @@ def compare_group(
     group_compare = getattr(module, name, None)
     if group_compare is None:
         return Verdict((not_built_refusal(group),), (), (), (), 0, 0, 0, group=group)
+    extra: dict[str, object] = {}
+    if group == "move":
+        # §3.2's path rule for the moves across directories: its refusals, and each side's path targets
+        before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
+        if path_refused := rename_paths.path_refusals(before_index, after_index, rmap):
+            return Verdict(tuple(path_refused), (), (), (), 0, 0, 0, group=group)
+        extra["paths"] = rename_paths.rebased_targets(before_index, after_index, rmap)
     refused, differ, printed, modules, statements, objects = group_compare(
-        before, after, rmap, changed, forms=object_forms, first_difference=_first_difference
+        before, after, rmap, changed, forms=object_forms, first_difference=_first_difference, **extra
     )
     # every other changed path takes the rules it takes in a rename; the group's own .py modules and the plant files
     # the map names are accounted for by the group's compare
@@ -137,11 +145,14 @@ GROUP_COMPARES = {
 
 
 def object_forms(
-    index: dict[str, rename_scopes.PyModule], modules: list[str], objects: dict[str, str]
+    index: dict[str, rename_scopes.PyModule],
+    modules: list[str],
+    objects: dict[str, str],
+    paths: Mapping[tuple[str, int, int], str] | None = None,
 ) -> dict[str, list[tuple[str, str]]]:
     """_canonical_forms with no spelling, every reference to a top-level object <module>:<name> of objects keyed as
     the object it maps to: the forms a move compares, the rule modules' one way to the canonical form."""
-    return _canonical_forms(index, modules, {}, {}, objects=objects)
+    return _canonical_forms(index, modules, {}, {}, objects=objects, paths=paths)
 
 
 def compare(
@@ -170,6 +181,7 @@ def compare(
     member_refused, linked = rename_members.member_refusals(before_index, rmap, resolved)
     refused += member_refused
     refused += rename_lookups.lookup_refusals(before_index, rmap, resolved)
+    refused += rename_paths.path_refusals(before_index, after_index, rmap)
     string_rule = getattr(rename_strings, "string_refusals", None)
     if string_rule is None:
         refused.append(STRING_RULE_MISSING_REFUSAL)
@@ -192,8 +204,10 @@ def compare(
     compared_index = {**before_index, **rename_scopes.index_modules(edited)}
     compared_before = {**before, **edited}
     spellings |= rename_scopes.reimported_spellings(compared_index, spellings)
-    before_forms = _canonical_forms(compared_index, [b for b, _ in pairs if b], spellings, moves)
-    after_forms = _canonical_forms(after_index, [a for _, a in pairs if a], {}, {})
+    # the path rule reads the trees the forms rewrite, so its targets are taken first
+    before_paths, after_paths = rename_paths.rebased_targets(before_index, after_index, rmap)
+    before_forms = _canonical_forms(compared_index, [b for b, _ in pairs if b], spellings, moves, paths=before_paths)
+    after_forms = _canonical_forms(after_index, [a for _, a in pairs if a], {}, {}, paths=after_paths)
     differ: list[str] = []
     statements = 0
     for before_name, after_name in pairs:
@@ -390,11 +404,14 @@ def _canonical_forms(
     moves: dict[str, str],
     *,
     objects: dict[str, str] | None = None,
+    paths: Mapping[tuple[str, int, int], str] | None = None,
 ) -> dict[str, list[tuple[str, str]]]:
     """Each module's top-level statements as (label, ast.dump) with docstrings removed (kept in a module whose code
     reads them) and every binding and reference rewritten to its symbolic key under spellings; objects maps a
     top-level object's key <module>:<name> to the key it is written as (a move's object at its new home), and
-    <importer>|<module> to the module a reference to <module> in <importer> is written as.
+    <importer>|<module> to the module a reference to <module> in <importer> is written as; paths maps the
+    (module, line, column) of each path expression the path rule evaluated to the repository path it names, written
+    as __repo_path__("<target>").
     Every module's rewrites are computed before any tree is changed, since resolving one module's references reads
     other modules' trees."""
     hierarchy = rename_scopes.Hierarchy(index)
@@ -408,11 +425,46 @@ def _canonical_forms(
         labels = statement_labels(tree.body if keeps_docstrings else without_docstring(tree.body))
         for node, field, text in rewrites[module]:
             setattr(node, field, text)
+        if at := {(line, col): target for (m, line, col), target in (paths or {}).items() if m == module}:
+            _PathCalls(at).visit(tree)
         if not keeps_docstrings:
             remove_docstrings(tree)
         dumps = [ast.dump(statement, include_attributes=False) for statement in tree.body]
         forms[module] = list(zip(labels, dumps, strict=True))
     return forms
+
+
+# The call forms and attributes of a path expression (rename_paths' table): at a position the path rule names, the
+# outermost node of these forms is the expression, so a call holding it (str(p).endswith(…)) keeps its own text.
+PATH_CALLS = frozenset({"abspath", "realpath", "normpath", "fspath", "dirname", "join", "resolve", "absolute"})
+PATH_CALLS |= frozenset({"joinpath", "str", "Path"})
+
+
+def _is_path_form(node: ast.expr) -> bool:
+    match node:
+        case ast.Name() | ast.BinOp(op=ast.Div()):
+            return True
+        case ast.Attribute(attr="__file__" | "parent"):
+            return True
+        case ast.Subscript(value=ast.Attribute(attr="parents")):
+            return True
+        case ast.Call(func=ast.Name(id=name)) | ast.Call(func=ast.Attribute(attr=name)):
+            return name in PATH_CALLS
+    return False
+
+
+class _PathCalls(ast.NodeTransformer):
+    """Each path expression at a position of at replaced by __repo_path__("<target>")."""
+
+    def __init__(self, at: dict[tuple[int, int], str]) -> None:
+        self.at = at
+
+    def visit(self, node: ast.AST) -> ast.AST:
+        if isinstance(node, ast.expr) and _is_path_form(node):
+            target = self.at.get((node.lineno, node.col_offset))
+            if target is not None:
+                return ast.Call(ast.Name("__repo_path__", ast.Load()), [ast.Constant(target)], [])
+        return self.generic_visit(node)
 
 
 def without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
