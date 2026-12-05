@@ -327,17 +327,19 @@ def _judge(
         if harness:
             refused.append(f"{module}: {harness} is harness; a {kind} does not change it")
             continue
-        if element.kind == "test" or (element.kind == "import" and old is not None and new is not None):
-            reported.add(key)
-            if kind == "body change" and element.kind == "test" and key not in listed[0] | listed[1]:
-                differ.append(f"{module}: {element.label} differs and changed does not list it")
-            elif element.kind == "import" or old is not None and new is not None:
-                differ.append(f"{module}: {element.label} differs")
-            continue
         if element.kind in ("import", "statement"):
-            if element.kind == "statement" or (old if old is not None else new) is None:
+            # keyed by position: in a module at both sides the order check judges them; a module on one side only may
+            # hold any import and no other statement
+            if element.kind == "statement" and (module not in sides.elements[0] or module not in sides.elements[1]):
                 differ.append(f"{module}: {element.label} differs")
                 reported.add(key)
+            continue
+        if element.kind == "test":
+            reported.add(key)
+            if kind == "body change" and key not in listed[0] | listed[1]:
+                differ.append(f"{module}: {element.label} differs and changed does not list it")
+            elif old is not None and new is not None:
+                differ.append(f"{module}: {element.label} differs")
             continue
         judged = [side for side, at in ((0, old), (1, new)) if at is not None]
         is_reached = kind == "body change" or key in reach[0][0]
@@ -358,19 +360,60 @@ def _judge(
     return refused, differ, accepted, reported
 
 
+def _import_names(statement: ast.Import | ast.ImportFrom) -> list[str]:
+    """The names an import statement binds, in its order."""
+    return [(alias.asname or alias.name).partition(".")[0] for alias in statement.names]
+
+
+def _without_unused_imports(
+    elements: list[_Element], after: ast.Module, module: str
+) -> tuple[list[tuple[str, str]], list[str]]:
+    """A before side's elements as (label, text) with every imported name that the module neither imports nor uses at
+    the after side taken out of its import (the whole statement when it binds no other name), and the printed line of
+    each name taken out."""
+    imported_after = {
+        name for s in after.body if isinstance(s, (ast.Import, ast.ImportFrom)) for name in _import_names(s)
+    }
+    used_after = {node.id for node in ast.walk(after) if isinstance(node, ast.Name)}
+    kept: list[tuple[str, str]] = []
+    printed: list[str] = []
+    for element in elements:
+        node = element.node
+        if element.kind != "import" or not isinstance(node, (ast.Import, ast.ImportFrom)):
+            kept.append((element.label, element.dump))
+            continue
+        names = _import_names(node)
+        dropped = [n for n in names if n not in imported_after and n not in used_after]
+        if not dropped:
+            kept.append((element.label, element.dump))
+            continue
+        printed += [f"{module}: import {name} dropped; nothing uses it after" for name in dropped]
+        reduced = copy.deepcopy(node)
+        reduced.names = [alias for alias, name in zip(node.names, names, strict=True) if name not in dropped]
+        if reduced.names:
+            kept.append((element.label, _dump(reduced)))
+    return kept, printed
+
+
 def _order_differences(
     sides: _Sides, skip: set[str], first_difference: Callable[[list[tuple[str, str]], list[tuple[str, str]]], str]
-) -> list[str]:
-    """Each module present at both sides whose elements, those judged above taken out, are not equal in order."""
+) -> tuple[list[str], list[str]]:
+    """Each module present at both sides whose elements, those judged above taken out, are not equal in order, an
+    import name nothing uses after dropped from the before side (printed); (differ, printed)."""
     differ: list[str] = []
+    printed: list[str] = []
     for module in sides.modules:
         if module not in sides.elements[0] or module not in sides.elements[1]:
             continue
-        old = [(e.label, e.dump) for e in sides.elements[0][module] if e.key not in skip]
+        old, dropped = _without_unused_imports(
+            [e for e in sides.elements[0][module] if e.key not in skip], sides.index[1][module].tree, module
+        )
         new = [(e.label, e.dump) for e in sides.elements[1][module] if e.key not in skip]
         if difference := first_difference(old, new):
             differ.append(f"{module}: {difference} differs")
-    return differ
+        else:
+            printed += dropped
+    return differ, printed
 
 
 def compare_removed(
@@ -430,12 +473,16 @@ def compare_removed(
     for module in modules:
         for test_id in sorted(_test_ids(before_index, module) - _test_ids(after_index, module) - listed_ids):
             differ.append(f"{test_id} is removed and the map does not list it")
-    differ += _order_differences(sides, exempt_before | set(accepted) | reported | still, first_difference)
+    order_differ, dropped = _order_differences(
+        sides, exempt_before | set(accepted) | reported | still, first_difference
+    )
+    differ += order_differ
     printed = []
     for entry in rmap.removed:
         reached = sides.reach[0].from_keys({keys[entry.id]})
         for helper in sorted(h for h in accepted if h in reached):
             printed.append(f"removed with {entry.id}: {helper.replace(':', '.', 1)}")
+    printed += dropped
     statements = sum(len(elements) for elements in sides.elements[1].values())
     return [], _unique(differ), _unique(printed), len(modules), statements, len(rmap.removed)
 
@@ -477,9 +524,10 @@ def compare_changed(
     found, differ, accepted, reported = _judge(sides, listed, listed, "body change")
     if found:
         return found, [], [], 0, 0, 0
-    differ += _order_differences(sides, (keys[0] ^ keys[1]) | set(accepted) | reported, first_difference)
+    order_differ, dropped = _order_differences(sides, (keys[0] ^ keys[1]) | set(accepted) | reported, first_difference)
+    differ += order_differ
     statements = sum(len(elements) for elements in sides.elements[1].values())
-    return [], _unique(differ), [], len(modules), statements, len(rmap.changed)
+    return [], _unique(differ), dropped, len(modules), statements, len(rmap.changed)
 
 
 def _unique(lines: list[str]) -> list[str]:

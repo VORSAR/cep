@@ -318,3 +318,44 @@ class BodyChangeTest(unittest.TestCase):
         after = {A: BODY.replace("shared(2), 4", "shared(3), 6"), PLANT: "{}\n"}
         code, lines = _verdict({A: BODY}, after, _changed(f"py:{MA}.OneTest.test_two"))
         self.assertEqual(code, 0, lines)
+
+
+class UnusedImportTest(unittest.TestCase):
+    """An import, or a name in one, that nothing in the module uses after a removal or body change may be dropped, and
+    the proof prints it; every other import change differs."""
+
+    WITH_OS = BODY.replace("import unittest\n", "import os\nimport unittest\n").replace(
+        "self.assertEqual(only_one(1), 2)", "self.assertEqual(only_one(1), 2)\n        self.assertTrue(os.sep)"
+    )
+
+    def test_removal_dropping_an_import_only_removed_code_used_is_equal_and_printed(self) -> None:
+        one = TEST_ONE.replace("2)\n        self", "2)\n        self.assertTrue(os.sep)\n        self")
+        after = _without(_without(_without(self.WITH_OS, one), ONLY_ONE), "import os\n")
+        code, lines = _verdict({A: self.WITH_OS}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: import os dropped; nothing uses it after", lines)
+
+    def test_removal_dropping_an_import_still_used_is_unequal(self) -> None:
+        before = self.WITH_OS.replace("shared(2), 4)", "shared(2), 4)\n        self.assertTrue(os.sep)")
+        one = TEST_ONE.replace("2)\n        self", "2)\n        self.assertTrue(os.sep)\n        self")
+        after = _without(_without(_without(before, one), ONLY_ONE), "import os\n")
+        code, lines = _verdict({A: before}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 1 differs"]))
+
+    def test_body_change_adding_an_import_is_unequal(self) -> None:
+        after = BODY.replace("import unittest\n", "import os\nimport unittest\n").replace(
+            "self.assertEqual(shared(2), 4)", "self.assertTrue(os.sep)"
+        )
+        code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 1 differs"]))
+
+    def test_body_change_dropping_one_name_of_a_from_import_is_equal_and_printed(self) -> None:
+        before = BODY.replace("import unittest\n", "import unittest\nfrom os import path, sep\n").replace(
+            "self.assertEqual(shared(2), 4)", "self.assertTrue(sep)\n        self.assertTrue(path)"
+        )
+        after = before.replace("from os import path, sep\n", "from os import path\n").replace(
+            "self.assertTrue(sep)\n        ", ""
+        )
+        code, lines = _verdict({A: before}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: import sep dropped; nothing uses it after", lines)
