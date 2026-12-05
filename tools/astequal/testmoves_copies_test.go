@@ -66,3 +66,15 @@ func movedSidesWithDestination(t *testing.T, earlier, later, moved string) (bc, 
 // movedTestAOnly is TestA moved into q_test, where an earlier move already copied helper.
 const movedTestAOnly = "package q_test\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif helper() != 1 {\n" +
 	"\t\tt.Fatal(\"bad\")\n\t}\n}\n"
+
+func TestMoveChangingABuildConstraintDiffers(t *testing.T) {
+	t.Parallel()
+	bc, ac, b, a := movedSides(t, "//go:build !race\n\n"+moveTestFile("q_test", "1"), stayBehindFile)
+	_, _, differ, _ := proveTestMoves(bc, ac, b, a, testAMove(nil, helperCopy))
+	for _, want := range []string{"harness p/p_test.TestA: build: before none; after !race",
+		"harness p/p_test.helper: build: before none; after !race"} {
+		if !slices.Contains(differ, want) {
+			t.Fatalf("differ %q, want it to hold %q", differ, want)
+		}
+	}
+}

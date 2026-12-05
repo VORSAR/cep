@@ -115,7 +115,7 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 		return exemptions{}, nil, nil, refused
 	}
 	moved := movedOnly(mp.kappa, mp.kb, mp.pairs) // before the pairwise compare, whose rewrite remaps kb's keys
-	differ = slices.Concat(mp.existingCopyDiffer(), mp.pairwiseDiffer())
+	differ = slices.Concat(mp.existingCopyDiffer(), mp.buildDiffer(), mp.harnessChangeDiffer(), mp.pairwiseDiffer())
 	return mp.exemptions(moved), nil, differ, nil
 }
 
@@ -427,56 +427,4 @@ func accountedFiles(c *typeCheckedSide, s, other side, objs []types.Object) []st
 		}
 	}
 	return files
-}
-
-// copyUseRefusal refuses a copy whose from has no use left at the after side in its directory's test files: such a
-// declaration moves (decls) instead.
-func copyUseRefusal(ac *typeCheckedSide, p movedPair) string {
-	from := mustTestObject(p.path)
-	obj := lookupTestObject(ac, from)
-	if obj != nil && hasUseOutside(ac, from.dir, obj) {
-		return ""
-	}
-	return fmt.Sprintf("%s %s has no use left in %s; move it (decls) instead of copying it", p.at, p.path, from.dir)
-}
-
-// hasUseOutside reports whether a test file of dir at the side c uses obj outside obj's own declaration.
-func hasUseOutside(c *typeCheckedSide, dir string, obj types.Object) bool {
-	own := declNodeOf(c, obj)
-	for name, file := range c.files {
-		if path.Dir(name) != dir || !strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		info := c.typeInfoOfFile(name)
-		used := false
-		ast.Inspect(file, func(n ast.Node) bool {
-			id, ok := n.(*ast.Ident)
-			used = used || ok && info.Uses[id] == obj && (own == nil || !within(id.Pos(), []ast.Node{own}))
-			return !used
-		})
-		if used {
-			return true
-		}
-	}
-	return false
-}
-
-// existingCopyDiffer judges each copy whose to the before side already declares (a copy an earlier move made): the
-// commit leaves it unchanged, so a copy cannot re-sync a helper the destination's earlier tests already use.
-func (mp *moveProof) existingCopyDiffer() []string {
-	var differ []string
-	for _, p := range mp.pairs {
-		if !p.copied || p.after == nil {
-			continue
-		}
-		held := lookupTestObject(mp.bc, mustTestObject(p.afterPath))
-		if held == nil {
-			continue
-		}
-		if unqualifiedText(mp.bc, declNodeOf(mp.bc, held)) != unqualifiedText(mp.ac, declNodeOf(mp.ac, p.after)) {
-			differ = append(differ, fmt.Sprintf("%s %s changes in a move commit; a body change first", p.at,
-				p.afterPath))
-		}
-	}
-	return differ
 }
