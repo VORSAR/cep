@@ -235,12 +235,7 @@ def _leftover_scan(
 ) -> tuple[list[str], list[str]]:
     """The leftover scan over every after-side text but the commit's own map, which spells every old name by
     construction (rename_others.changed_file_rule's THE_MAP row); an unchanged path's before text is its after text."""
-    prefix, map_name = rename_others.MAP_DIR, rename_others.MAP_NAME
-    scanned = {
-        path: text
-        for path, text in after.items()
-        if not (path in changed and path.startswith(prefix) and map_name.fullmatch(path.removeprefix(prefix)))
-    }
+    scanned = {path: text for path, text in after.items() if not (path in changed and rename_others.is_map_path(path))}
     unchanged = {path: text for path, text in after.items() if path not in changed}
     return rename_editscope.scan_refusals(before_index, {**unchanged, **before}, scanned, rmap, resolved)
 
