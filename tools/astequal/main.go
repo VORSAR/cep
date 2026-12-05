@@ -77,7 +77,11 @@ func run(dir string, args []string, stdout, stderr io.Writer) int {
 	for _, key := range keys {
 		_, _ = fmt.Fprintf(stdout, "astequal: %s differs\n", key)
 	}
-	if len(keys) > 0 {
+	directives := directiveListDiffers(parsedGoFiles(before), parsedGoFiles(after))
+	for _, line := range directives {
+		_, _ = fmt.Fprintln(stdout, "astequal:", line)
+	}
+	if len(keys)+len(directives) > 0 {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "astequal: %d files, %d declarations equal\n", countFiles(before, after), decls)

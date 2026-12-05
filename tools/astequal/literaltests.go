@@ -116,11 +116,25 @@ func withRenameV2Checks(v verdict, before, after side, m *renameMap, fset *token
 	return o, nil
 }
 
-// renameV2Checks are the schema-2 checks of a rename map: the literals' test keys (literalTestChecks) and the run
-// patterns (runPatternChecks); it returns printed lines (exit 0 too), differing lines and refusals.
+// renameV2Checks are the schema-2 checks of a rename map: the literals' test keys (literalTestChecks), the run
+// patterns (runPatternChecks) and the directive lists of the changed Go files; it returns printed lines (exit 0 too),
+// differing lines and refusals.
 func renameV2Checks(bc, ac *typeCheckedSide, before, after side, m *renameMap) (printed, differ, refused []string) {
 	located, _ := locateGoLiterals(bc, before, after, m) // the rename path has refused an entry it cannot locate
 	printed, refused = literalTestChecks(bc, before, located)
 	patternsPrinted, differ, patternsRefused := runPatternChecks(bc, ac, m, located)
+	changed := slices.Concat(before.changed, after.changed)
+	differ = append(differ, directiveListDiffers(changedGoFiles(bc, changed), changedGoFiles(ac, changed))...)
 	return slices.Concat(printed, patternsPrinted), differ, slices.Concat(refused, patternsRefused)
+}
+
+// changedGoFiles are the side's parsed .go files among changed.
+func changedGoFiles(c *typeCheckedSide, changed []string) map[string]*ast.File {
+	files := map[string]*ast.File{}
+	for _, p := range changed {
+		if f := c.files[p]; f != nil && strings.HasSuffix(p, ".go") {
+			files[p] = f
+		}
+	}
+	return files
 }
