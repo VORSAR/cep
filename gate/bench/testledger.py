@@ -11,6 +11,7 @@ import argparse
 import ast
 import collections
 import contextlib
+import copy
 import dataclasses
 import io
 import json
@@ -1303,6 +1304,236 @@ def check_maps(
         if path in in_range and pair not in subtests:
             findings.append(f"map {path}: literals {place} renames a subtest no row lists")
     return findings
+
+
+ASSERTION_WITHS = frozenset(
+    {"assertRaises", "assertRaisesRegex", "assertWarns", "assertWarnsRegex", "assertLogs", "assertNoLogs"}
+)
+FUNCTION_BODY = "func(…){…}"  # a nested def's or lambda's body in its statement's text
+
+
+@dataclasses.dataclass(frozen=True)
+class Unit:
+    """One assertion unit of a test: its statement's first line, its canonical text (each guard header, then the
+    statement), and its mark ("whole test" for a test with no assertion call)."""
+
+    line: int
+    text: str
+    mark: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class UnitSplit:
+    """A group's units: the before units no after unit has the text of, the after units no before unit has, and each
+    kept before unit with every after unit of its text."""
+
+    touched: tuple[Unit, ...]
+    added: tuple[Unit, ...]
+    kept: tuple[tuple[Unit, tuple[Unit, ...]], ...]
+
+
+def _text(node: ast.AST) -> str:
+    """A node's canonical text: ast.dump without positions, each nested def's or lambda's body a placeholder."""
+    copied = copy.deepcopy(node)
+    for inner in ast.walk(copied):
+        if isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            inner.body = [ast.Expr(ast.Constant(FUNCTION_BODY))]
+        elif isinstance(inner, ast.Lambda):
+            inner.body = ast.Constant(FUNCTION_BODY)
+    return ast.dump(copied, include_attributes=False)
+
+
+def _classes(texts: Sequence[str]) -> dict[str, ast.ClassDef]:
+    """Every top-level class of the modules, by name (the first module's first)."""
+    found: dict[str, ast.ClassDef] = {}
+    for text in texts:
+        for node in ast.parse(text).body:
+            if isinstance(node, ast.ClassDef):
+                found.setdefault(node.name, node)
+    return found
+
+
+def _base_name(base: ast.expr) -> str:
+    return base.attr if isinstance(base, ast.Attribute) else base.id if isinstance(base, ast.Name) else ""
+
+
+def _check_helper_names(tree: ast.Module) -> tuple[frozenset[str], frozenset[str]]:
+    """How the module spells the pinned check helpers: the bare names imported from their module, and the dotted
+    callee texts (`wait.until`, `gate.wait.until`)."""
+    bare: set[str] = set()
+    dotted: set[str] = set()
+    for helper, _ in CHECK_HELPERS:
+        module, _, name = helper.rpartition(".")
+        package, _, last = module.rpartition(".")
+        dotted.add(helper)
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom) and node.module == module:
+                bare |= {a.asname or a.name for a in node.names if a.name == name}
+            if isinstance(node, ast.ImportFrom) and node.module == package:
+                dotted |= {f"{a.asname or a.name}.{name}" for a in node.names if a.name == last}
+    return frozenset(bare), frozenset(dotted)
+
+
+class _Asserts:
+    """Which calls are assertion calls, for one test class: self.assert*/self.fail, a call passing self, a pinned
+    check helper, or self.<m>() where <m> resolves in the class's bases to a method holding one, transitively."""
+
+    def __init__(self, tree: ast.Module, classes: Mapping[str, ast.ClassDef], cls: ast.ClassDef) -> None:
+        self.bare, self.dotted = _check_helper_names(tree)
+        self.order: list[ast.ClassDef] = []
+        pending = [cls]
+        while pending:
+            c = pending.pop(0)
+            if c not in self.order:
+                self.order.append(c)
+                pending += [classes[n] for b in c.bases if (n := _base_name(b)) in classes]
+        self.memo: dict[str, bool] = {}
+
+    def method(self, name: str) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+        for c in self.order:
+            for node in c.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
+                    return node
+        return None
+
+    def asserts(self, name: str) -> bool:
+        if name not in self.memo:
+            self.memo[name] = False  # a cycle holds no assertion through itself
+            found = self.method(name)
+            self.memo[name] = found is not None and any(self.is_call(n) for n in ast.walk(found))
+        return self.memo[name]
+
+    def is_call(self, node: ast.AST) -> bool:
+        if not isinstance(node, ast.Call):
+            return False
+        func = node.func
+        on_self = isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "self"
+        if on_self and (func.attr.startswith("assert") or func.attr == "fail"):
+            return True
+        args = [*node.args, *(k.value for k in node.keywords)]
+        if any(isinstance(a, ast.Name) and a.id == "self" for a in args):
+            return True
+        if isinstance(func, ast.Name) and func.id in self.bare:
+            return True
+        if isinstance(func, ast.Attribute) and ast.unparse(func) in self.dotted:
+            return True
+        return on_self and self.asserts(func.attr)
+
+    def holds(self, node: ast.AST) -> bool:
+        return any(self.is_call(n) for n in ast.walk(node))
+
+
+def _is_assertion_with(node: ast.stmt) -> bool:
+    if not isinstance(node, (ast.With, ast.AsyncWith)):
+        return False
+    for item in node.items:
+        call = item.context_expr
+        func = call.func if isinstance(call, ast.Call) else None
+        on_self = isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "self"
+        if on_self and func.attr in ASSERTION_WITHS:
+            return True
+    return False
+
+
+def _children(node: ast.stmt) -> list[tuple[list[ast.stmt], str | None]]:
+    """A compound statement's bodies, each with the guard header it adds (None: no header)."""
+    match node:
+        case ast.If():
+            test = _text(node.test)
+            return [(node.body, f"if:then:{test}"), (node.orelse, f"if:else:{test}")]
+        case ast.For() | ast.AsyncFor():
+            loop = f"for:{_text(node.target)}:{_text(node.iter)}"
+            return [(node.body, loop), (node.orelse, f"{loop}:else")]
+        case ast.While():
+            return [(node.body, f"while:{_text(node.test)}"), (node.orelse, f"while:{_text(node.test)}:else")]
+        case ast.With() | ast.AsyncWith():
+            return [(node.body, "with:" + ";".join(_text(item) for item in node.items))]
+        case ast.Try() | ast.TryStar():
+            out: list[tuple[list[ast.stmt], str | None]] = [(node.body, None)]
+            out += [(h.body, f"except:{_text(h.type) if h.type else ''}:{h.name or ''}") for h in node.handlers]
+            return out + [(node.orelse, "try:else"), (node.finalbody, "try:finally")]
+        case ast.Match():
+            subject = _text(node.subject)
+            return [
+                (c.body, f"case:{subject}:{_text(c.pattern)}:{_text(c.guard) if c.guard else ''}") for c in node.cases
+            ]
+        case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+            return [(node.body, None)]
+    return []
+
+
+def _header(node: ast.stmt) -> ast.stmt:
+    """A compound statement with its bodies emptied: the part a call in its header belongs to."""
+    copied = copy.copy(node)
+    for field in ("body", "orelse", "finalbody", "handlers", "cases"):
+        if hasattr(copied, field):
+            setattr(copied, field, [])
+    return copied
+
+
+def assertion_units(module_text: str, qualname: str, support: Mapping[str, str]) -> list[Unit]:
+    """A Python test's assertion units (§5.5.2): each statement holding an assertion call, with its guard (the
+    headers of every enclosing if/else, for, while, with, except clause and match case up to the method's body); an
+    assertion `with` (assertRaises and its kin) is one unit, its body included; a nested def or lambda adds no header
+    and is walked in place. support maps each support module the test module imports (repo path) to its text, for the
+    base classes' methods. A test with no assertion call is its own unit at its def line, marked "whole test"."""
+    tree = ast.parse(module_text)
+    cls_name, _, method = qualname.partition(".")
+    classes = _classes([module_text, *(support[p] for p in sorted(support))])
+    cls = classes.get(cls_name)
+    test = (
+        None
+        if cls is None
+        else next(
+            (n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == method), None
+        )
+    )
+    if cls is None or test is None:
+        raise Unreadable(f"{qualname} is no test method of the module")
+    asserts = _Asserts(tree, classes, cls)
+    units: list[Unit] = []
+
+    def walk(body: Sequence[ast.stmt], guards: tuple[str, ...]) -> None:
+        for node in body:
+            if _is_assertion_with(node):
+                units.append(Unit(node.lineno, "\n".join([*guards, _text(node)])))
+                continue
+            children = _children(node)
+            if not children:
+                if asserts.holds(node):
+                    units.append(Unit(node.lineno, "\n".join([*guards, _text(node)])))
+                continue
+            header = _header(node)
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and asserts.holds(header):
+                units.append(Unit(node.lineno, "\n".join([*guards, _text(header)])))
+            for inner, guard in children:
+                walk(inner, guards if guard is None else (*guards, guard))
+
+    walk(test.body, ())
+    return units or [Unit(test.lineno, "(whole test)", "whole test")]
+
+
+def classify_units(before: Sequence[Unit], after: Sequence[Unit]) -> UnitSplit:
+    """Touched, added and kept units by canonical text (§2.6.3): a before unit is kept when an after unit has its
+    text; a text with more before units than after leaves the last before units touched, one with more after units
+    the last after units added."""
+    after_by: dict[str, list[Unit]] = {}
+    for u in after:
+        after_by.setdefault(u.text, []).append(u)
+    before_by: dict[str, list[Unit]] = {}
+    for u in before:
+        before_by.setdefault(u.text, []).append(u)
+    touched, kept = [], []
+    for text, units in before_by.items():
+        n = len(after_by.get(text, []))
+        kept += [(u, tuple(after_by[text])) for u in units[:n]]
+        touched += units[n:]
+    added = [u for text, units in after_by.items() for u in units[len(before_by.get(text, [])) :]]
+    return UnitSplit(
+        tuple(sorted(touched, key=lambda u: u.line)),
+        tuple(sorted(added, key=lambda u: u.line)),
+        tuple(sorted(kept, key=lambda pair: pair[0].line)),
+    )
 
 
 def _read(path: str) -> str:

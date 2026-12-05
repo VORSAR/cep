@@ -1422,6 +1422,107 @@ class Maps(unittest.TestCase):
         )
 
 
+UNITS_MODULE = """\
+import unittest
+
+from gate import wait
+from gate.bench.tests import support
+
+
+def check(case, value):
+    case.assertTrue(value)
+
+
+class T(support.Base):
+    def quiet(self):
+        return 1
+
+    def asserting(self):
+        self.assertEqual(self.quiet(), 1)
+
+    def test_a(self):
+        x = self.quiet()
+        if x:
+            self.assertEqual(x, 1)
+        self.asserting()
+        self.based()
+        check(self, x)
+        wait.until("x is set", lambda: x, cap_s=1)
+        with self.assertRaises(ValueError):
+            int("x")
+            self.assertEqual(x, 2)
+        for k in range(2):
+            with self.subTest(k=k):
+                self.assertGreater(k, -1)
+
+    def test_nothing(self):
+        self.quiet()
+"""
+SUPPORT = {
+    "gate/bench/tests/support.py": "import unittest\n\n\nclass Base(unittest.TestCase):\n"
+    "    def based(self):\n        self.fail('no')\n"
+}
+
+
+def unit_lines(module: str, qualname: str) -> list[tuple[int, str]]:
+    return [(u.line, u.mark) for u in testledger.assertion_units(module, qualname, SUPPORT)]
+
+
+class PythonUnits(unittest.TestCase):
+    def test_python_assertion_calls_and_their_units(self):
+        # line 21: the guarded assertEqual; 22: a self method that asserts; 23: a base method in a support module that
+        # asserts; 24: a call passing self; 25: a check helper; 26: the assertRaises with, its body included; 31: under
+        # a for and a subTest
+        self.assertEqual(
+            unit_lines(UNITS_MODULE, "T.test_a"), [(21, ""), (22, ""), (23, ""), (24, ""), (25, ""), (26, ""), (31, "")]
+        )
+
+    def test_python_helper_that_never_asserts_is_no_unit(self):
+        self.assertNotIn(19, [line for line, _ in unit_lines(UNITS_MODULE, "T.test_a")])  # x = self.quiet()
+
+    def test_python_statements_under_assert_raises_belong_to_the_unit(self):
+        units = testledger.assertion_units(UNITS_MODULE, "T.test_a", SUPPORT)
+        raising = next(u for u in units if u.line == 26)
+        self.assertIn("assertRaises", raising.text)
+        self.assertIn("Constant(value=2)", raising.text)  # the body's assertEqual(x, 2) is the unit's text
+        self.assertNotIn(28, [u.line for u in units])
+
+    def test_python_test_with_no_assertion_is_its_own_unit(self):
+        self.assertEqual(unit_lines(UNITS_MODULE, "T.test_nothing"), [(33, "whole test")])
+
+    def test_python_assertion_units_include_the_guard(self):
+        before = testledger.assertion_units(UNITS_MODULE, "T.test_a", SUPPORT)
+        after = testledger.assertion_units(
+            UNITS_MODULE.replace("        if x:\n", "        if not x:\n"), "T.test_a", SUPPORT
+        )
+        split = testledger.classify_units(before, after)
+        self.assertEqual([u.line for u in split.touched], [21])
+        self.assertEqual([u.line for u in split.added], [21])
+
+    def test_assert_raises_body_changed_is_touched(self):
+        before = testledger.assertion_units(UNITS_MODULE, "T.test_a", SUPPORT)
+        after = testledger.assertion_units(UNITS_MODULE.replace('int("x")', 'int("y")'), "T.test_a", SUPPORT)
+        self.assertEqual([u.line for u in testledger.classify_units(before, after).touched], [26])
+
+    def test_assert_raises_body_unchanged_is_kept(self):
+        before = testledger.assertion_units(UNITS_MODULE, "T.test_a", SUPPORT)
+        after = testledger.assertion_units(
+            UNITS_MODULE.replace("        x = self.quiet()\n", "        x = 1\n"), "T.test_a", SUPPORT
+        )
+        split = testledger.classify_units(before, after)
+        self.assertEqual((split.touched, split.added), ((), ()))
+        self.assertIn((26, (26,)), [(b.line, tuple(a.line for a in afters)) for b, afters in split.kept])
+
+    def test_more_before_units_of_one_text_leave_the_last_touched(self):
+        one = "class T:\n    def test_a(self):\n        self.fail('x')\n        self.fail('x')\n"
+        after = "class T:\n    def test_a(self):\n        self.fail('x')\n"
+        split = testledger.classify_units(
+            testledger.assertion_units(one, "T.test_a", {}), testledger.assertion_units(after, "T.test_a", {})
+        )
+        self.assertEqual([u.line for u in split.touched], [4])
+        self.assertEqual([(b.line, [a.line for a in afters]) for b, afters in split.kept], [(3, [3])])
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (
