@@ -393,7 +393,8 @@ def _canonical_forms(
 ) -> dict[str, list[tuple[str, str]]]:
     """Each module's top-level statements as (label, ast.dump) with docstrings removed (kept in a module whose code
     reads them) and every binding and reference rewritten to its symbolic key under spellings; objects maps a
-    top-level object's key <module>:<name> to the key it is written as (a move's object at its new home).
+    top-level object's key <module>:<name> to the key it is written as (a move's object at its new home), and
+    <importer>|<module> to the module a reference to <module> in <importer> is written as.
     Every module's rewrites are computed before any tree is changed, since resolving one module's references reads
     other modules' trees."""
     hierarchy = rename_scopes.Hierarchy(index)
@@ -529,7 +530,9 @@ class _Rewrites:
                     return f"{moved}{rest[len(top) :]}"
                 return f"{self.moves.get(module, module)}:{rest}"
             case rename_scopes.RepoModule():
-                return self.moves.get(reference.module, reference.module)
+                # a module reference one importer switches to another module (an import's alias kept)
+                switched = self.objects.get(f"{self.module}|{reference.module}")
+                return switched if switched is not None else self.moves.get(reference.module, reference.module)
             case rename_scopes.Unresolved(spelling=spelling, kind="attribute"):
                 return self.members.get(spelling, spelling)
             case rename_scopes.Unresolved(spelling=spelling):

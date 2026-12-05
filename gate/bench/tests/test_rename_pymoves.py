@@ -203,6 +203,26 @@ class RepointTest(unittest.TestCase):
         code, lines = _verdict(before, after, moves)
         self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 3 differs"]))
 
+    B_ROWS = (
+        "import unittest\n\nfrom gate.zz.tests import test_a as rows\n\n\n"
+        "class BTest(unittest.TestCase):\n    def test_b(self):\n        rows.helper(self, 1)\n"
+    )
+
+    def test_module_form_import_switched_with_the_same_alias_is_equal(self) -> None:
+        b_after = self.B_ROWS.replace("import test_a as rows", "import support_a as rows")
+        before = {A: A_NOT_USING, S: S_TEXT, B: self.B_ROWS}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual(code, 0, lines)
+
+    def test_module_form_import_switched_while_it_reads_an_unmoved_name_is_unequal(self) -> None:
+        b_before = self.B_ROWS.replace("rows.helper(self, 1)", "rows.helper(self, rows.LIMIT)")
+        b_after = b_before.replace("import test_a as rows", "import support_a as rows")
+        before = {A: A_NOT_USING, S: S_TEXT, B: b_before}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: {MB}: BTest differs", f"renamecheck: {MB}: statement 2 differs"])
+        )
+
     def test_one_import_serving_two_repoints_is_equal(self) -> None:
         a2 = "gate/zz/tests/test_a2.py"
         a2_before = "def other(case):\n    case.assertTrue(case)\n"

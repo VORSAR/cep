@@ -320,7 +320,35 @@ def _from_imports(tree: ast.Module, module: str) -> list[int]:
     ]
 
 
-def _import_differences(module: str, before: _Side, after: _Side, plan: _Plan, modules: frozenset[str]) -> list[str]:
+def _module_switches(
+    before: dict[str, rename_scopes.PyModule],
+    after: dict[str, rename_scopes.PyModule],
+    modules: list[str],
+    plan: _Plan,
+    moved: frozenset[str],
+) -> dict[str, str]:
+    """<importer>|<A> → <S> for each module-form import of A whose alias an importer keeps while it imports S instead,
+    every name it reads through the alias at the after side a name re-pointed from A to S (read from the unrewritten
+    trees)."""
+    switches: dict[str, str] = {}
+    for module in modules:
+        if module not in before or module not in after:
+            continue
+        old, _ = _import_table(before, module, moved)
+        new, _ = _import_table(after, module, moved)
+        for local, (kind, source, _) in sorted(old.items()):
+            kind_after, target, _ = new.get(local, ("", "", ""))
+            if kind != "module" or kind_after != "module" or target == source:
+                continue
+            uses = _attributes_of(after[module].tree, local)
+            if uses and all(plan.leaves.get((source, use)) == target for use in uses):
+                switches[f"{module}|{source}"] = target
+    return switches
+
+
+def _import_differences(
+    module: str, before: _Side, after: _Side, plan: _Plan, modules: frozenset[str], switches: dict[str, str]
+) -> list[str]:
     """The re-point's import clauses (the design note's §3.1): each name of a decls entry imported from its module may
     be imported from the entry's to instead, a module-form import switched with its alias when every use through it is a
     re-pointed name, and the module a name leaves may import it back from its new home; anything else differs at the
@@ -335,12 +363,8 @@ def _import_differences(module: str, before: _Side, after: _Side, plan: _Plan, m
         if source == module and name not in expected and new.get(name) == ("object", to, name):
             expected[name] = ("object", to, name)
     for local, (kind, source, _) in old.items():
-        if kind != "module" or new.get(local, ("", "", ""))[0] != "module":
-            continue
-        switched = new[local][1]
-        uses = _attributes_of(after.index[module].tree, local)
-        if uses and all(plan.leaves.get((source, use)) == switched for use in uses):
-            expected[local] = ("module", switched, "")
+        if kind == "module" and new.get(local) == ("module", switches.get(f"{module}|{source}"), ""):
+            expected[local] = new[local]
     wrong = {local for local in expected.keys() | new.keys() if expected.get(local) != new.get(local)}
     # at most one new import statement per support module a name moves to; one statement may serve several entries
     for to in sorted(set(plan.leaves.values())):
@@ -426,7 +450,8 @@ def compare_moves(
     moved = modules_of_moves
     compared = sorted({rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")} | modules_of_moves)
     copies = _side(before, sorted({m.from_ for m in rmap.moves}), plan.objects(with_copies=True), forms, moved)
-    old = _side(before, compared, plan.objects(with_copies=False), forms, moved)
+    switches = _module_switches(before_index, after_index, compared, plan, moved)
+    old = _side(before, compared, plan.objects(with_copies=False) | switches, forms, moved)
     new = _side(after, compared, {}, forms, moved)
     differ: list[str] = []
     still: set[tuple[str, str]] = set()
@@ -478,7 +503,7 @@ def compare_moves(
     for module in compared:
         differ += _module_differences(module, old, new, plan, still, first_difference)
         if module in old.forms and module in new.forms and _path_of(new, module) not in importing:
-            differ += _import_differences(module, old, new, plan, modules_of_moves)
+            differ += _import_differences(module, old, new, plan, modules_of_moves, switches)
     statements = sum(len(new.forms[m]) for m in new.forms)
     objects = len(plan.leaves) + len(plan.copied)
     return [], _unique(differ), [], len(compared), statements, objects
