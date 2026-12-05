@@ -147,6 +147,8 @@ class SeedTargets(unittest.TestCase):
             "FuzzDecode\npanic: boom\nok  \tex.com/m/p\t0.1s\n",
             "FuzzDecode\n",
             "TestDecode\nok  \tp\t0s\n",
+            "FuzzDecode\nok  \tex.com/m/p\t0.1s\nFuzzLate\n",  # a name after the closing line
+            "FuzzDecode\n?   \tex.com/m/p\t[no test files]\n",  # no test files, yet names before it
         ):
             with self.subTest(stdout=stdout), self.assertRaises(ValueError):
                 gofuzz.listed_names(stdout)
