@@ -943,6 +943,40 @@ def comment_commit_findings(repo: str, base: str, head: str, astequal: str) -> t
     return findings, skipped
 
 
+def _read(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise Unreadable(f"{path}: {e}") from None
+
+
+def collect_mode(
+    repo: str, base: str, head: str, results: Sequence[str], rows_path: str | None, proof_build: str | None
+) -> list[str]:
+    """--collect: the slices against the range <base>..<head>, the sidecar's proof_build read at <head> (or
+    --proof-build's while that is null), and the dry run's rows when given. A row key names its commits by subject
+    (`commit:<subject>`); a sidecar row key needs the maps' reading, which this mode does not hold yet."""
+    if proof_build is not None and not _COMMIT_ID.fullmatch(proof_build):
+        raise Unreadable(f"--proof-build {proof_build}: not a 40-hex commit id")
+    base_id = _git_text(repo, "rev-parse", "--verify", f"{base}^{{commit}}").strip()
+    head_id = _git_text(repo, "rev-parse", "--verify", f"{head}^{{commit}}").strip()
+    sidecar = parse_sidecar(_git_text(repo, "show", f"{head_id}:{SIDECAR}"))
+    build = pinned_build(sidecar.proof_build, proof_build)
+    slices = [parse_slice(path, _read(path)) for path in results]
+    shas = range_shas(repo, base_id, head_id)
+    rows = None if rows_path is None else parse_rows(_read(rows_path))
+    row_commits: dict[str, list[int]] = {}
+    if rows is not None:
+        subjects = _git_text(repo, "log", "--reverse", "--first-parent", "--format=%s", f"{base_id}..{head_id}")
+        lines = subjects.split("\n")[: len(shas)]
+        for key in rows:
+            if not key.startswith("commit:"):
+                raise Unreadable(f"rows: {key}: a sidecar row key needs the maps' reading, not built in --collect")
+            row_commits[key] = [k for k, s in enumerate(lines) if s == key.removeprefix("commit:")]
+    return collect_findings(slices, base_id, head_id, shas, build, rows, row_commits)
+
+
 def _parser(mode: str) -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog=f"testledger.py {mode}", exit_on_error=False)
     match mode:
@@ -957,6 +991,12 @@ def _parser(mode: str) -> argparse.ArgumentParser:
             ap.add_argument("base")
             ap.add_argument("head")
             ap.add_argument("--astequal", required=True)
+        case "--collect":
+            ap.add_argument("base")
+            ap.add_argument("head")
+            ap.add_argument("results", nargs="+")
+            ap.add_argument("--rows")
+            ap.add_argument("--proof-build")
     return ap
 
 
@@ -964,9 +1004,12 @@ def run_mode(argv: Sequence[str], repo: str) -> tuple[list[str], int]:
     """One mode of the command line: the lines to print and the exit code. Every line takes the prefix but
     --slice's `i:j`, which a CI step reads whole."""
     mode = argv[0] if argv else ""
-    if mode not in ("--slice", "--comment-ids", "--comment-commits"):
-        raise Unreadable(f"no mode {mode!r}: --slice, --comment-ids or --comment-commits")
+    if mode not in ("--slice", "--comment-ids", "--comment-commits", "--collect"):
+        raise Unreadable(f"no mode {mode!r}: --slice, --comment-ids, --comment-commits or --collect")
     args = _parser(mode).parse_args(list(argv[1:]))
+    if mode == "--collect":
+        findings = collect_mode(repo, args.base, args.head, args.results, args.rows, args.proof_build)
+        return [PREFIX + line for line in findings], 1 if findings else 0
     if mode == "--comment-commits":
         findings, skipped = comment_commit_findings(repo, args.base, args.head, args.astequal)
         n = len(range_shas(repo, args.base, args.head))

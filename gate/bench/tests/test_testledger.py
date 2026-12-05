@@ -480,6 +480,89 @@ class CommentCommits(RepoCase):
         self.assertEqual(out[0], f"testledger: commit {sha[:12]}: go.mod: a directive comment changed")
 
 
+class CollectMode(RepoCase):
+    """--collect in a repository: the sidecar read at <head>, the slices from files, the range from git."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.base = self.commit({"a.txt": "a\n"}, "base")
+
+    def range_of(self, build: str | None) -> tuple[str, list[str]]:
+        sidecar = fixture()
+        sidecar["proof_build"] = build
+        self.commit({"docs/sprints/s1-1c-13-tests.json": json.dumps(sidecar)}, "the sidecar")
+        head = self.commit({"b.txt": "b\n"}, "docs only")
+        return head, self.git("rev-list", "--reverse", "--first-parent", f"{self.base}..{head}").split()
+
+    def slice_file(self, name: str, head: str, shas: list[str], i: int, j: int, findings: dict | None = None) -> str:
+        results = [
+            {
+                "index": k,
+                "sha": shas[k],
+                "kind": "docs",
+                "proofs": [],
+                "plants": [],
+                "findings": (findings or {}).get(k, []),
+            }
+            for k in range(i, j)
+        ]
+        data = {
+            "schema": 1,
+            "base": self.base,
+            "head": head,
+            "commits": f"{i}:{j}",
+            "n": len(shas),
+            "proof_bin_revision": BUILD,
+            "proof_bin_modified": False,
+            "tools_revision": BUILD,
+            "tools_clean": True,
+            "results": results,
+        }
+        path = os.path.join(self.repo, name)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        return path
+
+    def test_collect_mode_with_proof_build_while_the_sidecar_has_none_exits_0(self):
+        head, shas = self.range_of(None)
+        one, two = self.slice_file("s1.json", head, shas, 0, 1), self.slice_file("s2.json", head, shas, 1, 2)
+        code, out = self.ledger("--collect", self.base, head, one, two, "--proof-build", BUILD)
+        self.assertEqual((code, out), (0, []))
+        code, out = self.ledger("--collect", self.base, head, one, two)
+        self.assertEqual((code, out), (1, ["testledger: collect: the sidecar has no proof_build"]))
+
+    def test_collect_mode_with_proof_build_while_the_sidecar_has_one_exits_2(self):
+        head, shas = self.range_of(BUILD)
+        one = self.slice_file("s1.json", head, shas, 0, 2)
+        self.assertEqual(self.ledger("--collect", self.base, head, one), (0, []))
+        code, out = self.ledger("--collect", self.base, head, one, "--proof-build", BUILD)
+        self.assertEqual(code, 2, out)
+        self.assertEqual(
+            out,
+            [f"testledger: error: --proof-build is for a sidecar with no proof_build; the sidecar names {BUILD[:12]}"],
+        )
+
+    def test_collect_mode_judges_a_commit_key_by_its_subject(self):
+        head, shas = self.range_of(BUILD)
+        finding = f'commit {shas[1][:12]} "docs only": not a kind the ledger knows'
+        one = self.slice_file("s1.json", head, shas, 0, 2, {1: [finding]})
+        rows = os.path.join(self.repo, "rows.json")
+        with open(rows, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "rows": {"commit:docs only": {"expect": "not a kind the ledger knows"}}}, f)
+        self.assertEqual(self.ledger("--collect", self.base, head, one, "--rows", rows), (0, []))
+        code, out = self.ledger("--collect", self.base, head, one)
+        self.assertEqual((code, out), (1, [f"testledger: {finding}"]))
+
+    def test_collect_mode_with_an_unreadable_slice_exits_2(self):
+        head, _ = self.range_of(BUILD)
+        bad = os.path.join(self.repo, "bad.json")
+        with open(bad, "w", encoding="utf-8") as f:
+            f.write("{")
+        code, out = self.ledger("--collect", self.base, head, bad)
+        self.assertEqual(code, 2, out)
+        self.assertTrue(out[0].startswith(f"testledger: error: slice {bad}: not JSON"), out)
+
+
 def fixture() -> dict:
     """The fixture sidecar, a complete one: every row kind, a split, a removal, a done row and each disposition form."""
     with open(SIDECAR, encoding="utf-8") as f:
