@@ -11,9 +11,9 @@ import (
 
 // compareTestMoves is K5 for every Go moves entry: the declarations resolved at both sides, the closure map, the moved
 // and copied declarations compared pairwise under it, the qualifiers, the harness, the row kinds and the path literals.
-// The resolution at both sides is built: a move the before side's resolution refuses is refused there; any other
-// move carries its after side's lines and is refused as not built yet, so no move passes unproven.
-func compareTestMoves(bc, ac *typeCheckedSide, _, _ side, m *renameMap) (
+// Built: both resolutions, κ, what the moved code reaches, the pairwise compare and the exemptions; the harness, the
+// row kinds and the path literals are not, so every move is still refused as not built and none passes unproven.
+func compareTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	ex exemptions, printed, differ, refused []string) {
 	for i, mv := range m.moves {
 		refused = append(refused, moveResolutionRefusals(bc, i, mv)...)
@@ -25,7 +25,10 @@ func compareTestMoves(bc, ac *typeCheckedSide, _, _ side, m *renameMap) (
 		d, r := moveAfterSideLines(ac, i, mv)
 		differ, refused = append(differ, d...), append(refused, r...)
 	}
-	return exemptions{}, nil, differ, append(refused, "move is not built")
+	if len(refused) == 0 && len(differ) == 0 {
+		ex, printed, differ, refused = proveTestMoves(bc, ac, before, after, m)
+	}
+	return ex, printed, differ, append(refused, "move is not built")
 }
 
 // moveResolutionRefusals resolves a move's decls and its copies' from at the before side c: each names a top-level

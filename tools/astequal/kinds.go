@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"go/ast"
 	"go/token"
+	"go/types"
 	"io"
 	"maps"
 	"path"
@@ -91,6 +93,7 @@ func printOutcome(o renameOutcome, stdout io.Writer) int {
 // test functions left out of both run orders.
 type exemptions struct {
 	absentAfter, addedAfter, mayDiffer map[string]bool // canonical declaration keys, "<ctx>: <decl key>"
+	absentObjects, addedObjects        []types.Object  // declarations absent after or added after, by object
 	accounted                          map[string]bool // repo paths
 	beforeKey                          func(string) string
 	orderSkip                          map[string]bool // test function keys left out of both run orders
@@ -236,10 +239,12 @@ func compareUnderExemptions(bc, ac *typeCheckedSide, before, after side, ex exem
 	remapKeys(b, ex.beforeKey)
 	refused = kindOrderRefusals(b, a, dirs, ex.orderSkip)
 	bHeads, aHeads := fileHeads(b), fileHeads(a)
+	absent, added := declKeysHolding(b, ex.absentObjects), declKeysHolding(a, ex.addedObjects)
 	bForm, aForm := b.canonicalForm(before), a.canonicalForm(after)
 	for _, form := range []map[string]string{bForm, aForm} {
 		maps.DeleteFunc(form, func(key, _ string) bool {
-			return ex.absentAfter[key] || ex.addedAfter[key] || ex.mayDiffer[key] || isComparedImportFree(key)
+			return ex.absentAfter[key] || ex.addedAfter[key] || ex.mayDiffer[key] || absent[key] || added[key] ||
+				isComparedImportFree(key)
 		})
 	}
 	excuseAccountedHeads(bForm, aForm, bHeads, aHeads, ex.accounted)
@@ -251,7 +256,8 @@ func compareUnderExemptions(bc, ac *typeCheckedSide, before, after side, ex exem
 	return differ, refused
 }
 
-// remapKeys sets each rewritten identifier of r to beforeKey of its key; a nil beforeKey is the identity.
+// remapKeys sets each rewritten identifier of r, and each key its keyer gives (which the run orders read), to
+// beforeKey of its key; a nil beforeKey is the identity.
 func remapKeys(r *rewrittenSide, beforeKey func(string) string) {
 	if beforeKey == nil {
 		return
@@ -259,6 +265,23 @@ func remapKeys(r *rewrittenSide, beforeKey func(string) string) {
 	for id := range r.oldSpellings {
 		id.Name = beforeKey(id.Name)
 	}
+	for obj, key := range r.keyer.keys {
+		r.keyer.keys[obj] = beforeKey(key)
+	}
+	r.decls = map[string]ast.Node{}
+	r.indexDecls()
+}
+
+// declKeysHolding are the canonical declaration keys of r whose declaration or spec holds one of objs.
+func declKeysHolding(r *rewrittenSide, objs []types.Object) map[string]bool {
+	keys := map[string]bool{}
+	for key, node := range r.decls {
+		holds := func(obj types.Object) bool { return node.Pos() <= obj.Pos() && obj.Pos() < node.End() }
+		if slices.ContainsFunc(objs, holds) {
+			keys[key] = true
+		}
+	}
+	return keys
 }
 
 // isComparedImportFree reports an import key the kinds' compare leaves out: every import but a blank or a dot one,
