@@ -171,3 +171,35 @@ func TestRunPatternUnlistedThatNewlySelectsARenamedTestDiffers(t *testing.T) {
 			o.differ)
 	}
 }
+
+func TestRunPatternFromANamedConstantIsListedByItsDeclaration(t *testing.T) {
+	t.Parallel()
+	const sameFile = "package p\n\nimport \"testing\"\n\nconst pattern = \"-test.run=^NAME$\"\n\n" +
+		"func run(args ...string) {}\n\nfunc NAME(t *testing.T) {\n\trun(pattern)\n}\n"
+	const chained = "package p\n\nimport \"testing\"\n\nfunc run(args ...string) {}\n\n" +
+		"func NAME(t *testing.T) {\n\trun(\"-test.run=\" + name)\n}\n"
+	for _, tc := range []struct {
+		name  string
+		files []string // path, source pairs, NAME the test's name
+		entry literalEdit
+	}{
+		{"same file", []string{"p/x_test.go", sameFile},
+			literalEdit{file: "p/x_test.go", line: 5, from: "TestOld", to: "TestNew"}},
+		{"another file", []string{"p/x_test.go", chained, "p/names_test.go", "package p\n\nconst name = \"^NAME$\"\n"},
+			literalEdit{file: "p/names_test.go", line: 3, from: "TestOld", to: "TestNew"}},
+	} {
+		side := func(test string) []string {
+			files := []string{"p/p.go", "package p\n"}
+			for _, f := range tc.files {
+				files = append(files, strings.ReplaceAll(f, "NAME", test))
+			}
+			return files
+		}
+		o := v2PatternChecks(t, []string{"TestOld", "TestNew"}, []literalEdit{tc.entry}, side("TestOld"),
+			side("TestNew"))
+		if len(o.refused)+len(o.differ) > 0 {
+			t.Errorf("%s: refused %q, differ %q; want neither (the constant's literal is listed)", tc.name, o.refused,
+				o.differ)
+		}
+	}
+}

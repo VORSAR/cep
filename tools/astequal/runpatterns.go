@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"maps"
 	"path"
@@ -15,11 +16,20 @@ import (
 // runPattern is a constant string a test passes to go test's -run flag: "-test.run=<re>" or "-run=<re>", or the
 // element right after a constant "-test.run" or "-run" in one argument list or composite literal.
 type runPattern struct {
-	pattern string   // <re>
-	value   string   // the constant string holding it
-	expr    ast.Expr // the constant expression
+	pattern string     // <re>
+	value   string     // the constant string holding it
+	expr    ast.Expr   // the constant expression
+	sources []ast.Node // the syntax its value is spelled in: expr and the declarations of the constants it names
 	file    string
 	line    int
+}
+
+// spells reports whether the located literal l is part of the syntax the pattern's value is spelled in, at the side
+// c: in its expression or in the declaration of a named constant it uses, in any file.
+func (p runPattern) spells(c *typeCheckedSide, l goLiteral) bool {
+	return slices.ContainsFunc(p.sources, func(n ast.Node) bool {
+		return c.fset.Position(n.Pos()).Filename == l.edit.file && n.Pos() <= l.lit.Pos() && l.lit.End() <= n.End()
+	})
 }
 
 // runPatterns lists the run patterns of every file of the side c, in file and source order: a constant string (a +
@@ -69,11 +79,56 @@ func (c *typeCheckedSide) patternsIn(name string, info *types.Info, elems []ast.
 			}
 		}
 		if isPattern {
-			found = append(found, runPattern{pattern: pattern, value: s, expr: e, file: name,
-				line: c.fset.Position(e.Pos()).Line})
+			found = append(found, runPattern{pattern: pattern, value: s, expr: e, sources: c.constantSources(e),
+				file: name, line: c.fset.Position(e.Pos()).Line})
 		}
 	}
 	return found
+}
+
+// constantSources are the syntax a constant expression's value is spelled in: e itself and, for each named constant it
+// uses, the value its declaration gives it, followed through constants declared from constants.
+func (c *typeCheckedSide) constantSources(e ast.Expr) []ast.Node {
+	sources := []ast.Node{e}
+	seen := map[types.Object]bool{}
+	for i := 0; i < len(sources); i++ {
+		info := c.typeInfoOfFile(c.fset.Position(sources[i].Pos()).Filename)
+		if info == nil {
+			continue
+		}
+		ast.Inspect(sources[i], func(n ast.Node) bool {
+			if id, ok := n.(*ast.Ident); ok {
+				if k, isConst := info.Uses[id].(*types.Const); isConst && !seen[k] {
+					seen[k] = true
+					sources = append(sources, c.constantDeclaration(k)...)
+				}
+			}
+			return true
+		})
+	}
+	return sources
+}
+
+// constantDeclaration is the syntax that gives the named constant k its value, its part of its const declaration
+// (declParts, implicit repetition included); none for a constant declared outside the side's parsed files.
+func (c *typeCheckedSide) constantDeclaration(k *types.Const) []ast.Node {
+	f := c.files[c.fset.Position(k.Pos()).Filename]
+	if f == nil {
+		return nil
+	}
+	var nodes []ast.Node
+	ast.Inspect(f, func(n ast.Node) bool {
+		if d, ok := n.(*ast.GenDecl); ok && d.Tok == token.CONST {
+			for _, part := range declParts(d) {
+				if part.name.Pos() == k.Pos() {
+					nodes = part.nodes
+				}
+			}
+			return false
+		}
+		return nodes == nil
+	})
+	return nodes
 }
 
 // firstRunElement is the part of a -run pattern that selects top-level tests, split as go test's testing package
@@ -158,9 +213,7 @@ func runPatternChecks(bc, ac *typeCheckedSide, m *renameMap, located []goLiteral
 		dir := path.Dir(p.file)
 		renames := renamedIn(renamed, dir)
 		afterRe := re // an unlisted pattern is the same at the after side
-		i := slices.IndexFunc(located, func(l goLiteral) bool {
-			return l.edit.file == p.file && p.expr.Pos() <= l.lit.Pos() && l.lit.End() <= p.expr.End()
-		})
+		i := slices.IndexFunc(located, func(l goLiteral) bool { return p.spells(bc, l) })
 		switch stale := staleRunPatternRefusals(renamed, dir, re, p, at); {
 		case i >= 0:
 			afterValue := strings.Replace(p.value, decodedLiteral(located[i], false),
