@@ -2678,3 +2678,18 @@ Each red first by the lane that owns its file; later findings add rows.
 7. **D11, "a merged helper … every caller re-pointed":** in Python, S4's copy leaves two live copies until a lane's re-point; the plan's "every commit holds" needs the copy form (§3.3).
 8. **Exit criterion 1 and D13, "every test":** `testlist.py:7` lists `gate/**/test_*.py` only; `docs/language/checks/test_semantics.py` is outside it (§4.2 widens it).
 9. **§4's W1 lanes, "new drivers inside the proofs glob, so no proofs row changes":** each pytests and proofs row's floor is exact (`test_rows_py.py:133`, `:576`, `:725`), so every new module or driver moves a floor in its own commit (§6.6).
+
+## As built in W1 (where the code settles what this note left open)
+
+The code wins where it and this note disagree (ground rule 21); these lines say where W1's code settled a point.
+
+- **§1.2, rule 16.7:** a Python module is a test module only when its file name starts `test_` (the owner, 2026-12-05); `gate/proofs/drivers/support.py` is a support module.
+- **§1.3, rules 12 and 15a, message order:** both loaders check a nets edit's field before its re-anchor test, and a merge's method clause after the package clause; shared fixtures pin that order.
+- **§2.3, §2.4.4, κ:** the whole compare reads the before side through κ restricted to the moved declarations; the pairwise compare reads the full κ, copies included (a copy's `from` stays used at `from`). Exemptions are filled by object and turned into canonical keys inside the compare.
+- **§2.3, step 5:** every kind runs the directive-list compare over its changed `.go` files present at both sides, as the rename path does.
+- **Rule T under a literals-only map:** each listed data-file literal edit is itself the allowed change, as ruling 2 makes each listed Go literal edit.
+- **§3.5, §3.6:** an import, or a name in one, that nothing in the module uses after a removal or body change may be dropped and is printed; every other import change differs (the owner, 2026-12-05).
+- **§5.1, the view:** the counts first, then one table per row kind with that kind's own fields as columns, rows in the sidecar's order (the owner, 2026-12-05).
+- **§5.2, check 1:** the finding ids are the sidecar's own, so `row <key>: <id> has no disposition row` and `id <id>: not a finding id of this sprint` cannot fire and are not built; a missing disposition prints `id <id> missing` once.
+- **§4.3:** `id_map_of` takes the before revision as a keyword (its refusal names it); `successor_findings` and `mapped_verdict` hold the changed-id findings; a `packages` entry maps every test id under its old import path to the new one.
+- **§4, lanes:** `refgraph.go`, `literaltests.go`, `runpatterns.go`, `testfuncs.go` and `directivelist.go` pass from TG-a to TG-d for the W1 code review's fixes, then back; one owner at a time.
