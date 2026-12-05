@@ -2261,3 +2261,5 @@ With [the design note](s1-1c-13-design.md) v3 complete and its blind re-reviews 
 *Agent count, the owner, 2026-12-05: up to 6 agents at once (raised from 2) — TG-a and TR now, TG-c and TL's first steps once the design note's v6.1 lands.*
 
 *Agent count, the owner, 2026-12-05: up to 10 agents at once (raised from 6).*
+
+*Agent count, the owner, 2026-12-05: up to 15 agents at once (raised from 10), adding rolling blind code reviews of the W1 code as it lands.*
