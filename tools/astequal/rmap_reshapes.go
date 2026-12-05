@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"path"
 	"strings"
 )
 
@@ -53,7 +54,7 @@ func reshapeTwiceRefusal(dir string, names []string, seen map[[2]string]bool) st
 	for _, f := range names {
 		key := [2]string{dir, f}
 		if seen[key] {
-			return fmt.Sprintf("%s/%s listed twice", dir, f)
+			return path.Join(dir, f) + " listed twice"
 		}
 		seen[key] = true
 	}

@@ -129,6 +129,24 @@ func TestRenameMapReshapesTestMovesAndExceptionsBesideTheOtherKeys(t *testing.T)
 			`"reason": 1}]}}]`, "changed[0]: exceptions[0]: reason must be a non-empty string"},
 		{`"removed": [{` + formRemoved + `, "proof": {"plants": [` + formPlant + `], "exceptions": [` + formException + `]}}]`,
 			""},
+		{`"changed": [{` + formChanged + `, "proof": {"plants": [` + formPlant + `], "exceptions": [{"unit": "a_test.go:7", ` +
+			`"reason": "r"}]}}]`, ""},
+		{`"changed": [{` + formChanged + `, "proof": {"plants": [` + formPlant + `], "exceptions": [{"unit": "internal/x/a_test.go:120", ` +
+			`"reason": "r"}]}}]`, ""},
+		{`"changed": [{` + formChanged + `, "proof": {"plants": [` + formPlant + `], "exceptions": [{"unit": "a_test.go", ` +
+			`"reason": "r"}]}}]`, "changed[0]: exceptions[0]: unit must be <file>:<line>"},
+		{`"changed": [{` + formChanged + `, "proof": {"plants": [` + formPlant + `], "exceptions": [{"unit": "a_test.go:0", ` +
+			`"reason": "r"}]}}]`, "changed[0]: exceptions[0]: unit must be <file>:<line>"},
+		{`"changed": [{` + formChanged + `, "proof": {"plants": [` + formPlant + `], "exceptions": [{"unit": "a_test.go:07", ` +
+			`"reason": "r"}]}}]`, "changed[0]: exceptions[0]: unit must be <file>:<line>"},
+		{`"changed": [{` + formChanged + `, "proof": {"plants": [` + formPlant + `], "exceptions": [{"unit": "a_test.go:x", ` +
+			`"reason": "r"}]}}]`, "changed[0]: exceptions[0]: unit must be <file>:<line>"},
+		{`"changed": [{` + formChanged + `, "proof": {"plants": [` + formPlant + `], "exceptions": [{"unit": ":7", ` +
+			`"reason": "r"}]}}]`, "changed[0]: exceptions[0]: unit must be <file>:<line>"},
+		{`"changed": [{` + formChanged + `, "proof": {"plants": [` + formPlant + `], "exceptions": [{"unit": "../a_test.go:7", ` +
+			`"reason": "r"}]}}]`, "changed[0]: exceptions[0]: unit must be <file>:<line>"},
+		{`"changed": [{` + formChanged + `, "proof": {"plants": [` + formPlant + `], "exceptions": [{"unit": "a_test.go:7:", ` +
+			`"reason": "r"}]}}]`, "changed[0]: exceptions[0]: unit must be <file>:<line>"},
 		{`"removed": [{` + formRemoved + `, "proof": {"plants": [` + formPlant + `], "covered": "unchanged"}}]`,
 			"removed[0]: proof names plants or covered"},
 		{`"removed": [{` + formRemoved + `, "proof": {"exceptions": [` + formException + `]}}]`,

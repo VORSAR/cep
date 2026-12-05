@@ -4,6 +4,7 @@ changed-covered.json	changed[0]: proof names plants
 changed-exception-extra-key.json	changed[0]: exceptions[0]: unknown key "by"
 changed-exception-no-reason.json	changed[0]: exceptions[0]: reason must be a non-empty string
 changed-exception-no-unit.json	changed[0]: exceptions[0]: missing "unit"
+changed-exception-unit-form.json	changed[0]: exceptions[0]: unit must be <file>:<line>
 changed-exception-unit-number.json	changed[0]: exceptions[0]: unit must be a string
 changed-exceptions-empty.json	changed[0]: exceptions must be a non-empty array of objects
 changed-finding-number.json	changed[0]: finding must be a string
@@ -165,7 +166,7 @@ reshapes-path-in-name.json	reshapes[0]: "x/decode_test.go" is not a test file na
 reshapes-python-name.json	reshapes[0]: reshapes is Go's; a Python module split is a test move
 reshapes-schema-1.json	reshapes needs schema 2
 reshapes-to-empty.json	reshapes[0]: from and to must be non-empty arrays of file names
-reshapes-to-twice.json	reshapes[0]: ./b_test.go listed twice
+reshapes-to-twice.json	reshapes[0]: b_test.go listed twice
 scan-twice.json	scan: "gate/proofs/drivers/test_api_planted.py" listed twice
 scan-unclean.json	scan[0]: "gate//x.py" is not a clean repo-relative path
 schema-3.json	schema must be 1 or 2

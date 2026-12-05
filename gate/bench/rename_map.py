@@ -1598,7 +1598,11 @@ def _exceptions_problem(proof: Proof) -> str:
 def _exception_value_type(k: str, v: object) -> str:
     if k == "reason":
         return "" if isinstance(v, str) and v != "" else "reason must be a non-empty string"
-    return "" if isinstance(v, str) else f"{k} must be a string"
+    if not isinstance(v, str):
+        return f"{k} must be a string"
+    # unit is <file>:<line>: a clean repo-relative path, then a line number of at least 1 without leading zeros.
+    file, colon, line = v.rpartition(":")
+    return "" if colon and _clean_path(file) and _declaration_ordinal(line) > 0 else "unit must be <file>:<line>"
 
 
 def _check_removed(m: RenameMap) -> str:
@@ -1752,6 +1756,6 @@ def _reshape_problem(r: Reshape, froms: set[tuple[str, str]], tos: set[tuple[str
     for names, seen in ((r.from_, froms), (r.to, tos)):
         for f in names:
             if (r.dir, f) in seen:
-                return f"{r.dir}/{f} listed twice"
+                return f"{f if r.dir == '.' else f'{r.dir}/{f}'} listed twice"
             seen.add((r.dir, f))
     return ""

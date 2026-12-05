@@ -320,6 +320,105 @@ class ReshapesTestMovesAndExceptionsTest(unittest.TestCase):
             ),
             (_bytes(removed=[{**REMOVED, "proof": {"plants": [PLANT], "exceptions": [EXCEPTION]}}]), "loads"),
             (
+                _bytes(
+                    changed=[
+                        {
+                            **CHANGED[1],
+                            "proof": {"plants": [PLANT], "exceptions": [{"unit": "a_test.go:7", "reason": "r"}]},
+                        }
+                    ]
+                ),
+                "loads",
+            ),
+            (
+                _bytes(
+                    changed=[
+                        {
+                            **CHANGED[1],
+                            "proof": {
+                                "plants": [PLANT],
+                                "exceptions": [{"unit": "internal/x/a_test.go:120", "reason": "r"}],
+                            },
+                        }
+                    ]
+                ),
+                "loads",
+            ),
+            (
+                _bytes(
+                    changed=[
+                        {
+                            **CHANGED[1],
+                            "proof": {"plants": [PLANT], "exceptions": [{"unit": "a_test.go", "reason": "r"}]},
+                        }
+                    ]
+                ),
+                "changed[0]: exceptions[0]: unit must be <file>:<line>",
+            ),
+            (
+                _bytes(
+                    changed=[
+                        {
+                            **CHANGED[1],
+                            "proof": {"plants": [PLANT], "exceptions": [{"unit": "a_test.go:0", "reason": "r"}]},
+                        }
+                    ]
+                ),
+                "changed[0]: exceptions[0]: unit must be <file>:<line>",
+            ),
+            (
+                _bytes(
+                    changed=[
+                        {
+                            **CHANGED[1],
+                            "proof": {"plants": [PLANT], "exceptions": [{"unit": "a_test.go:07", "reason": "r"}]},
+                        }
+                    ]
+                ),
+                "changed[0]: exceptions[0]: unit must be <file>:<line>",
+            ),
+            (
+                _bytes(
+                    changed=[
+                        {
+                            **CHANGED[1],
+                            "proof": {"plants": [PLANT], "exceptions": [{"unit": "a_test.go:x", "reason": "r"}]},
+                        }
+                    ]
+                ),
+                "changed[0]: exceptions[0]: unit must be <file>:<line>",
+            ),
+            (
+                _bytes(
+                    changed=[
+                        {**CHANGED[1], "proof": {"plants": [PLANT], "exceptions": [{"unit": ":7", "reason": "r"}]}}
+                    ]
+                ),
+                "changed[0]: exceptions[0]: unit must be <file>:<line>",
+            ),
+            (
+                _bytes(
+                    changed=[
+                        {
+                            **CHANGED[1],
+                            "proof": {"plants": [PLANT], "exceptions": [{"unit": "../a_test.go:7", "reason": "r"}]},
+                        }
+                    ]
+                ),
+                "changed[0]: exceptions[0]: unit must be <file>:<line>",
+            ),
+            (
+                _bytes(
+                    changed=[
+                        {
+                            **CHANGED[1],
+                            "proof": {"plants": [PLANT], "exceptions": [{"unit": "a_test.go:7:", "reason": "r"}]},
+                        }
+                    ]
+                ),
+                "changed[0]: exceptions[0]: unit must be <file>:<line>",
+            ),
+            (
                 _bytes(removed=[{**REMOVED, "proof": {"plants": [PLANT], "covered": "unchanged"}}]),
                 "removed[0]: proof names plants or covered",
             ),

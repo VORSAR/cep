@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 )
 
 // testMove is one moves[] entry: Go declarations moved between test packages (from and to are directories), or a
@@ -86,7 +87,7 @@ func valueTypeRefusal(list, k string, e *jsonObject, schema int) string {
 }
 
 // listKeyTypeRefusal is valueTypeRefusal for a moves entry's copies, a reshapes entry's from and to (rule 21 types
-// them) and an exception's reason; done is false for another list's key.
+// them) and an exception's unit and reason; done is false for another list's key.
 func listKeyTypeRefusal(list, k string, v any) (msg string, done bool) {
 	switch {
 	case list == "moves" && k == "copies":
@@ -96,8 +97,21 @@ func listKeyTypeRefusal(list, k string, v any) (msg string, done bool) {
 	case list == "exceptions" && k == "reason":
 		s, _ := v.(string)
 		return refusedUnless(s != "", "reason must be a non-empty string"), true
+	case list == "exceptions" && k == "unit":
+		return exceptionUnitRefusal(v), true
 	}
 	return "", false
+}
+
+// exceptionUnitRefusal refuses an exception's unit unless it is <file>:<line>: a clean repo-relative path, then a
+// line number of at least 1 written without leading zeros.
+func exceptionUnitRefusal(v any) string {
+	s, ok := v.(string)
+	if !ok {
+		return "unit must be a string"
+	}
+	file, line, ok := strings.CutLast(s, ":")
+	return refusedUnless(ok && isCleanPath(file) && declarationOrdinal(line) > 0, "unit must be <file>:<line>")
 }
 
 // fixedKeyTypeRefusal is valueTypeRefusal for the keys whose type is the same in every list; done is false for
