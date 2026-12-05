@@ -110,9 +110,20 @@ def compare_group(
     refused, differ, printed, modules, statements, objects = group_compare(
         before, after, rmap, changed, forms=object_forms, first_difference=_first_difference
     )
-    if refused:
-        return Verdict(tuple(refused), (), (), (), 0, 0, 0, group=group)
-    return Verdict((), tuple(differ), (), tuple(printed), modules, statements, objects, group=group)
+    # every other changed path takes the rules it takes in a rename; the group's own .py modules and the plant files
+    # the map names are accounted for by the group's compare
+    plants = {plant for entry in (*rmap.removed, *rmap.changed) for plant in entry.proof.plants or ()}
+    others = rename_others.judge_other_files(
+        before,
+        after,
+        rmap,
+        frozenset(p for p in changed if not p.endswith(".py") and p not in plants),
+        compare_mutant_sides,
+    )
+    if refused or others.refused:
+        return Verdict((*refused, *others.refused), (), (), (), 0, 0, 0, group=group)
+    differ = [*differ, *others.differ]
+    return Verdict((), tuple(differ), (), tuple(printed), modules, statements, objects, others.read, group=group)
 
 
 # Each Python group's compare (the design note's §3.1), looked up when called, so a group whose compare this build lacks

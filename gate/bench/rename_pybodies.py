@@ -2,9 +2,11 @@
 shares: which helpers only the listed tests reach."""
 
 import ast
-from collections.abc import Collection, Mapping
+import copy
+import dataclasses
+from collections.abc import Callable, Collection, Mapping
 
-from gate.bench import rename_scopes
+from gate.bench import rename_map, rename_scopes
 
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
@@ -58,34 +60,428 @@ def reached_helpers(modules: Mapping[str, str], roots: Collection[str]) -> froze
     resolves to (through imports, to the module that defines it); a use of a class reaches every member of it, so a
     fake's method is reached by every test that builds the fake; each reached object's own references are followed."""
     index = rename_scopes.index_modules(dict(modules))
-    hierarchy = rename_scopes.Hierarchy(index)
-    references: dict[str, dict[ast.expr, rename_scopes.Reference]] = {}
-    start = sorted({root_key(index, root) for root in roots})
-    reached: set[str] = set()
-    pending = [key for key in start if object_node(index, key) is not None]
-    walked: set[str] = set()
-    while pending:
-        key = pending.pop()
-        if key in walked:
+    start = {root_key(index, root) for root in roots}
+    return frozenset(_Reach(index).from_keys(start) - start)
+
+
+class _Reach:
+    """The reference graph of one side: which objects a key or a statement reaches."""
+
+    def __init__(self, index: Mapping[str, rename_scopes.PyModule]) -> None:
+        self.index = dict(index)
+        self.hierarchy = rename_scopes.Hierarchy(self.index)
+        self.found: dict[str, dict[ast.expr, rename_scopes.Reference]] = {}
+
+    def references(self, module: str) -> dict[ast.expr, rename_scopes.Reference]:
+        if module not in self.found:
+            self.found[module] = rename_scopes.references(self.index, module, self.hierarchy)
+        return self.found[module]
+
+    def direct(self, module: str, nodes: list[ast.AST]) -> list[tuple[str, int]]:
+        """The objects the references inside nodes resolve to, each with the line of its reference, in source order."""
+        found = self.references(module)
+        targets: list[tuple[str, int]] = []
+        for node in nodes:
+            for inner in ast.walk(node):
+                reference = found.get(inner) if isinstance(inner, ast.expr) else None
+                if isinstance(reference, rename_scopes.Binding) and reference.holder < 0:
+                    target = f"{reference.module}:{'.'.join((*reference.scope, reference.name))}"
+                    if object_node(self.index, target) is not None:
+                        targets.append((target, inner.lineno))
+        return sorted(targets, key=lambda t: t[1])
+
+    def from_keys(self, keys: Collection[str], nodes: Collection[tuple[str, ast.AST]] = ()) -> set[str]:
+        """Every object reached from the keys' statements and from the (module, node) statements, a reached class with
+        every member; a key is in the result only when something reaches it."""
+        reached: set[str] = set()
+        pending: list[tuple[str, list[ast.AST], bool]] = []
+        for key in sorted(keys):
+            node = object_node(self.index, key)
+            if node is not None:
+                pending.append((key, [node], False))
+        pending += [(f"{module}:", [node], False) for module, node in nodes]
+        walked: set[str] = set()
+        while pending:
+            key, statements, is_reached_class = pending.pop()
+            targets = {target for target, _ in self.direct(key.partition(":")[0], statements)}
+            node = statements[0]
+            if is_reached_class and isinstance(node, ast.ClassDef):
+                targets |= {f"{key}.{name}" for name in definitions(node.body)}
+            for target in sorted(targets):
+                reached.add(target)
+                if target not in walked:
+                    walked.add(target)
+                    target_node = object_node(self.index, target)
+                    assert target_node is not None
+                    pending.append((target, [target_node], True))
+        return reached
+
+
+# The compares of a removal and a body change: each changed module's statements as elements — a module-level def,
+# class header, class member, assignment, import or other statement — compared as in a rename, with each kind's
+# exemptions.
+
+HARNESS_FUNCTIONS = ("setUpModule", "tearDownModule", "load_tests")
+CLASS_HARNESS = ("setUp", "tearDown", "setUpClass", "tearDownClass", "addClassCleanup")
+DRIVERS = "gate.proofs.drivers."
+INHERITED_REFUSAL = "an inherited run is removed only by the split that causes it"
+Result = tuple[list[str], list[str], list[str], int, int, int]
+
+
+def is_test_module(module: str) -> bool:
+    return module.rpartition(".")[2].startswith("test_") or module.startswith(DRIVERS)
+
+
+def is_support_module(module: str) -> bool:
+    return module.rpartition(".")[2].startswith("support")
+
+
+@dataclasses.dataclass(frozen=True)
+class _Element:
+    key: str  # <module>:<qualname>, or <module>:#<label> for a statement that binds no object
+    label: str  # how a difference names it: the qualname, "statement <k>" or "expression <k>"
+    dump: str
+    node: ast.AST
+    kind: str  # "object", "class", "member", "test", "import", "expression", "statement"
+
+
+def _strip_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
+    first = body[0] if body else None
+    is_doc = (
+        isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str)
+    )
+    return body[1:] if is_doc else body
+
+
+def _dump(node: ast.AST) -> str:
+    """A statement's text with every docstring inside it removed."""
+    copied = copy.deepcopy(node)
+    for inner in ast.walk(copied):
+        if isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            inner.body = _strip_docstring(inner.body) or [ast.Pass()]
+    return ast.dump(copied, include_attributes=False)
+
+
+def _elements(module: rename_scopes.PyModule, name: str, blanked: Collection[str]) -> list[_Element]:
+    """A module's elements in source order; a test whose key is in blanked has its body replaced by pass."""
+    elements: list[_Element] = []
+    expressions = 0
+    for k, statement in enumerate(_strip_docstring(module.tree.body), 1):
+        if isinstance(statement, ast.ClassDef):
+            header = copy.copy(statement)
+            header.body = []
+            elements.append(_Element(f"{name}:{statement.name}", statement.name, _dump(header), statement, "class"))
+            for member_name, member in definitions(_strip_docstring(statement.body)).items():
+                key = f"{name}:{statement.name}.{member_name}"
+                is_test = isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)) and member_name.startswith("test")
+                text = "pass" if key in blanked else _dump(member)
+                kind = "test" if is_test else "member"
+                elements.append(_Element(key, f"{statement.name}.{member_name}", text, member, kind))
+            for j, member in enumerate(_strip_docstring(statement.body), 1):
+                if isinstance(member, ast.Expr):
+                    key = f"{name}:{statement.name}.#expression {j}"
+                    label = f"{statement.name}.expression {j}"
+                    elements.append(_Element(key, label, _dump(member), member, "member"))
+        elif isinstance(statement, (ast.Import, ast.ImportFrom)):
+            elements.append(_Element(f"{name}:#statement {k}", f"statement {k}", _dump(statement), statement, "import"))
+        elif isinstance(statement, ast.Expr):
+            expressions += 1
+            label = f"expression {expressions}"
+            elements.append(_Element(f"{name}:#{label}", label, _dump(statement), statement, "expression"))
+        elif names := sorted(definitions([statement])):
+            elements.append(_Element(f"{name}:{names[0]}", names[0], _dump(statement), statement, "object"))
+        else:
+            elements.append(
+                _Element(f"{name}:#statement {k}", f"statement {k}", _dump(statement), statement, "statement")
+            )
+    return elements
+
+
+def _test_id_key(index: Mapping[str, rename_scopes.PyModule], test_id: str) -> tuple[str, str] | None:
+    """A py: test id as (module, Class.method) with the module a module of the side; None when no prefix is one."""
+    key = root_key(index, test_id)
+    module, _, qualname = key.partition(":")
+    return (module, qualname) if module in index and qualname.count(".") == 1 else None
+
+
+def _is_test(index: Mapping[str, rename_scopes.PyModule], test_id: str) -> bool:
+    found = _test_id_key(index, test_id)
+    if found is None:
+        return False
+    module, qualname = found
+    node = object_node(index, f"{module}:{qualname}")
+    return isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test")
+
+
+def _test_ids(index: Mapping[str, rename_scopes.PyModule], module: str) -> set[str]:
+    """The py: ids of a test module's own test methods."""
+    if module not in index or not is_test_module(module):
+        return set()
+    return {
+        f"py:{module}.{statement.name}.{name}"
+        for statement in index[module].tree.body
+        if isinstance(statement, ast.ClassDef)
+        for name, member in definitions(statement.body).items()
+        if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)) and name.startswith("test")
+    }
+
+
+def _harness_name(element: _Element, classes_with_kept_tests: set[str]) -> str:
+    """The harness name of an element a removal or body change may not change, "" when it is none."""
+    module, _, qualname = element.key.partition(":")
+    if element.kind == "expression" or (element.kind == "object" and qualname in HARNESS_FUNCTIONS):
+        return element.label
+    owner, _, member = qualname.partition(".")
+    is_class_harness = member in CLASS_HARNESS or member.startswith("#expression")
+    if element.kind == "member" and is_class_harness and f"{module}:{owner}" in classes_with_kept_tests:
+        return element.label
+    return ""
+
+
+class _Sides:
+    """Both sides' modules, elements and reach for a removal or a body change."""
+
+    def __init__(self, before: dict[str, str], after: dict[str, str], modules: list[str], blanked: Collection[str]):
+        self.index = (rename_scopes.index_modules(before), rename_scopes.index_modules(after))
+        self.modules = modules
+        self.paths = {**{m: p.path for m, p in self.index[0].items()}, **{m: p.path for m, p in self.index[1].items()}}
+        self.elements = tuple(
+            {m: _elements(index[m], m, blanked) for m in modules if m in index} for index in self.index
+        )
+        self.reach = (_Reach(self.index[0]), _Reach(self.index[1]))
+
+    def keyed(self, side: int) -> dict[str, _Element]:
+        return {e.key: e for m in sorted(self.elements[side]) for e in self.elements[side][m]}
+
+    def others_reach(self, side: int, listed: set[str]) -> tuple[set[str], set[str]]:
+        """(what the listed tests reach, what every other element reaches) at a side; the other elements are every
+        element the listed tests neither are nor reach, and every statement that binds no object."""
+        reach = self.reach[side]
+        keyed = self.keyed(side)
+        of_listed = reach.from_keys(listed & keyed.keys())
+        others = {
+            k
+            for k, e in keyed.items()
+            if k not in listed and k not in of_listed and ":#" not in k and e.kind != "class"
+        }
+        # a statement that binds no object, and a class header's bases, keywords and decorators (its members are
+        # elements of their own)
+        loose: list[tuple[str, ast.AST]] = [(k.partition(":")[0], e.node) for k, e in keyed.items() if ":#" in k]
+        for k, e in keyed.items():
+            if e.kind == "class" and k not in of_listed and isinstance(e.node, ast.ClassDef):
+                header = [*e.node.bases, *e.node.keywords, *e.node.decorator_list]
+                loose += [(k.partition(":")[0], node) for node in header]
+        return of_listed, reach.from_keys(others, loose)
+
+    def user(self, side: int, helper: str, listed: set[str], accepted: set[str]) -> tuple[str, int] | None:
+        """The first element outside the listed tests and the accepted helpers that refers to the helper (or to its
+        class, for a member), with the line of the reference."""
+        owner = helper.rpartition(".")[0] if helper.count(".") > helper.partition(":")[0].count(".") else ""
+        wanted = {helper, owner} - {""}
+        for key, element in sorted(
+            self.keyed(side).items(), key=lambda item: (item[0].partition(":")[0], item[1].node.lineno)
+        ):
+            if key in listed or key in accepted or key in wanted or (owner and key.startswith(owner + ".")):
+                continue
+            nodes = (
+                element.node.bases + element.node.decorator_list
+                if isinstance(element.node, ast.ClassDef)
+                else [element.node]
+            )
+            for target, line in self.reach[side].direct(key.partition(":")[0], list(nodes)):
+                if target in wanted:
+                    return key, line
+        return None
+
+
+def _module_of(path: str) -> str:
+    return rename_scopes.module_of_path(path) if path.endswith(".py") else ""
+
+
+def _judge(
+    sides: _Sides, listed: tuple[set[str], set[str]], exempt: tuple[set[str], set[str]], kind: str
+) -> tuple[list[str], list[str], dict[str, int], set[str]]:
+    """The compare both kinds share: (refused, differ, the accepted helpers each with the side they were judged at, the
+    keys reported). listed are the listed tests' keys per side (blanked to pass), exempt the keys a side may lack."""
+    keyed = (sides.keyed(0), sides.keyed(1))
+    refused: list[str] = []
+    differ: list[str] = []
+    kept_classes = [
+        {k.rpartition(".")[0] for k, e in keyed[side].items() if e.kind == "test" and k not in listed[side]}
+        for side in (0, 1)
+    ]
+    reach = [sides.others_reach(side, listed[side]) for side in (0, 1)]
+    accepted: dict[str, int] = {}
+    reported: set[str] = set()
+    for key in sorted(keyed[0].keys() | keyed[1].keys()):
+        old, new = keyed[0].get(key), keyed[1].get(key)
+        if (old is None and key in exempt[1]) or (new is None and key in exempt[0]):
             continue
-        walked.add(key)
-        node = object_node(index, key)
-        if node is None:
+        if old is not None and new is not None and old.dump == new.dump:
             continue
+        element = new or old
+        assert element is not None
         module = key.partition(":")[0]
-        if module not in references:
-            references[module] = rename_scopes.references(dict(index), module, hierarchy)
-        found = references[module]
-        targets: set[str] = set()
-        if isinstance(node, ast.ClassDef) and key not in start:
-            targets |= {f"{key}.{name}" for name in definitions(node.body)}
-        for inner in ast.walk(node):
-            reference = found.get(inner) if isinstance(inner, ast.expr) else None
-            if isinstance(reference, rename_scopes.Binding) and reference.holder < 0:
-                target = f"{reference.module}:{'.'.join((*reference.scope, reference.name))}"
-                if object_node(index, target) is not None:
-                    targets.add(target)
-        for target in sorted(targets - walked):
-            reached.add(target)
-            pending.append(target)
-    return frozenset(reached - set(start))
+        harness = _harness_name(old, kept_classes[0]) if old else ""
+        harness = harness or (_harness_name(new, kept_classes[1]) if new else "")
+        if harness:
+            refused.append(f"{module}: {harness} is harness; a {kind} does not change it")
+            continue
+        if element.kind == "test" or (element.kind == "import" and old is not None and new is not None):
+            reported.add(key)
+            if kind == "body change" and element.kind == "test" and key not in listed[0] | listed[1]:
+                differ.append(f"{module}: {element.label} differs and changed does not list it")
+            elif element.kind == "import" or old is not None and new is not None:
+                differ.append(f"{module}: {element.label} differs")
+            continue
+        if element.kind in ("import", "statement"):
+            if element.kind == "statement" or (old if old is not None else new) is None:
+                differ.append(f"{module}: {element.label} differs")
+                reported.add(key)
+            continue
+        judged = [side for side, at in ((0, old), (1, new)) if at is not None]
+        is_reached = kind == "body change" or key in reach[0][0]
+        if is_reached and all(key not in reach[side][1] for side in judged):
+            accepted[key] = judged[0]
+            continue
+        reported.add(key)
+        found = next((u for side in judged if (u := sides.user(side, key, listed[side], set(accepted)))), None)
+        if kind == "body change" and found is not None:
+            user, line = found
+            path = sides.paths[user.partition(":")[0]]
+            differ.append(
+                f"{key.replace(':', '.', 1)} differs and is used by {user.replace(':', '.', 1)} ({path}:{line}); "
+                "list every test it changes"
+            )
+        else:
+            differ.append(f"{module}: {element.label} differs")
+    return refused, differ, accepted, reported
+
+
+def _order_differences(
+    sides: _Sides, skip: set[str], first_difference: Callable[[list[tuple[str, str]], list[tuple[str, str]]], str]
+) -> list[str]:
+    """Each module present at both sides whose elements, those judged above taken out, are not equal in order."""
+    differ: list[str] = []
+    for module in sides.modules:
+        if module not in sides.elements[0] or module not in sides.elements[1]:
+            continue
+        old = [(e.label, e.dump) for e in sides.elements[0][module] if e.key not in skip]
+        new = [(e.label, e.dump) for e in sides.elements[1][module] if e.key not in skip]
+        if difference := first_difference(old, new):
+            differ.append(f"{module}: {difference} differs")
+    return differ
+
+
+def compare_removed(
+    before: dict[str, str],
+    after: dict[str, str],
+    rmap: rename_map.RenameMap,
+    changed: frozenset[str],
+    *,
+    forms: object = None,
+    first_difference: Callable[[list[tuple[str, str]], list[tuple[str, str]]], str],
+) -> Result:
+    """The removal group's verdict (the design note's §3.5): each listed test gone, the helpers only the removed tests
+    reached free to go with it (each printed), the harness unchanged, every lost test id listed."""
+    del forms  # a removal compares the modules' own text: no name moves or is renamed
+    before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
+    refused: list[str] = []
+    for i, entry in enumerate(rmap.removed):
+        if entry.what == "inherited-run":
+            refused.append(f"removed[{i}]: {INHERITED_REFUSAL}")
+        elif not _is_test(before_index, entry.id):
+            refused.append(f"removed[{i}]: {entry.id} is not a test at the before side")
+    if refused:
+        return refused, [], [], 0, 0, 0
+    keys = {entry.id: "{}:{}".format(*_test_id_key(before_index, entry.id) or ("", "")) for entry in rmap.removed}
+    modules = sorted({_module_of(p) for p in changed} - {""} | {k.partition(":")[0] for k in keys.values()})
+    sides = _Sides(before, after, modules, ())
+    differ: list[str] = []
+    still: set[str] = set()
+    for i, entry in enumerate(rmap.removed):
+        module, _, qualname = keys[entry.id].partition(":")
+        owner, _, method = qualname.partition(".")
+        cls = rename_scopes.Binding(module, (), owner)
+        hierarchy = rename_scopes.Hierarchy(after_index)
+        if module in after_index and hierarchy.is_class(cls) and hierarchy.lookup(cls, method) is not None:
+            differ.append(f"removed[{i}]: {entry.id} is still a test after")
+            still.add(keys[entry.id])
+    listed = set(keys.values()) - still
+    removed_classes = {
+        k.rpartition(".")[0]
+        for k in listed
+        if k.rpartition(".")[0] not in sides.keyed(1)
+        and all(
+            t in listed
+            for t, e in sides.keyed(0).items()
+            if e.kind == "test" and t.startswith(k.rpartition(".")[0] + ".")
+        )
+    }
+    exempt_before = listed | {
+        k for k in sides.keyed(0) if k.partition(".")[0] in removed_classes or k in removed_classes
+    }
+    found, differences, accepted, reported = _judge(sides, (listed, set()), (exempt_before, set()), "removal")
+    refused += found
+    if refused:
+        return refused, [], [], 0, 0, 0
+    differ += differences
+    listed_ids = {entry.id for entry in rmap.removed}
+    for module in modules:
+        for test_id in sorted(_test_ids(before_index, module) - _test_ids(after_index, module) - listed_ids):
+            differ.append(f"{test_id} is removed and the map does not list it")
+    differ += _order_differences(sides, exempt_before | set(accepted) | reported | still, first_difference)
+    printed = []
+    for entry in rmap.removed:
+        reached = sides.reach[0].from_keys({keys[entry.id]})
+        for helper in sorted(h for h in accepted if h in reached):
+            printed.append(f"removed with {entry.id}: {helper.replace(':', '.', 1)}")
+    statements = sum(len(elements) for elements in sides.elements[1].values())
+    return [], _unique(differ), _unique(printed), len(modules), statements, len(rmap.removed)
+
+
+def compare_changed(
+    before: dict[str, str],
+    after: dict[str, str],
+    rmap: rename_map.RenameMap,
+    changed: frozenset[str],
+    *,
+    forms: object = None,
+    first_difference: Callable[[list[tuple[str, str]], list[tuple[str, str]]], str],
+) -> Result:
+    """The body-change group's verdict (the design note's §3.6): the listed tests' bodies replaced by pass at both
+    sides, the helpers only listed tests reach free to differ, the harness unchanged, test files only."""
+    del forms  # a body change compares the modules' own text: no name moves or is renamed
+    before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
+    refused: list[str] = []
+    for i, entry in enumerate(rmap.changed):
+        if not (_is_test(before_index, entry.id) or _is_test(after_index, entry.id)):
+            refused.append(f"changed[{i}]: {entry.id} is at neither side")
+    for path in sorted(changed):
+        module = _module_of(path)
+        if module and not (is_test_module(module) or is_support_module(module)):
+            refused.append(f"changed: {path} is not a test file; a body change changes test files only")
+    if refused:
+        return refused, [], [], 0, 0, 0
+    keys = [
+        {
+            "{}:{}".format(*found)
+            for entry in rmap.changed
+            if _is_test(index, entry.id) and (found := _test_id_key(index, entry.id))
+        }
+        for index in (before_index, after_index)
+    ]
+    modules = sorted({_module_of(p) for p in changed} - {""} | {k.partition(":")[0] for side in keys for k in side})
+    sides = _Sides(before, after, modules, keys[0] | keys[1])
+    listed = (keys[0], keys[1])
+    found, differ, accepted, reported = _judge(sides, listed, listed, "body change")
+    if found:
+        return found, [], [], 0, 0, 0
+    differ += _order_differences(sides, (keys[0] ^ keys[1]) | set(accepted) | reported, first_difference)
+    statements = sum(len(elements) for elements in sides.elements[1].values())
+    return [], _unique(differ), [], len(modules), statements, len(rmap.changed)
+
+
+def _unique(lines: list[str]) -> list[str]:
+    seen: set[str] = set()
+    return [line for line in lines if not (line in seen or seen.add(line))]
