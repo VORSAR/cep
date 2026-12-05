@@ -1,0 +1,12 @@
+{
+ "schema": 2,
+ "commit": "test(plan): strValue merges into strV",
+ "merges": [
+  {
+   "keep": "cep_test.T.M",
+   "drop": [
+    "x/cep_test.b"
+   ]
+  }
+ ]
+}

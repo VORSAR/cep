@@ -1,0 +1,361 @@
+"""The Python proof's removals and body changes (gate/bench/rename_pybodies.py), and the reach the test ledger shares,
+on in-memory module sets."""
+
+import json
+import unittest
+
+from gate.bench import rename_map, rename_pybodies, renamecheck
+
+A = "gate/zz/tests/test_a.py"
+S = "gate/zz/tests/support_a.py"
+MA, MS = "gate.zz.tests.test_a", "gate.zz.tests.support_a"
+
+REACH_A = '''"""Tests of a."""
+
+import unittest
+
+from gate.zz.tests.support_a import shared
+
+TABLE = [1, 2]
+OTHER_TABLE = [3]
+
+
+class Fake:
+    def write(self, x):
+        return norm(x)
+
+    def unused(self):
+        return 0
+
+
+def norm(x):
+    return x
+
+
+def only_b():
+    return OTHER_TABLE
+
+
+class ATest(unittest.TestCase):
+    def check(self, x):
+        self.assertEqual(x, 1)
+
+    def test_a(self):
+        f = Fake()
+        self.check(f.write(TABLE[0]) + shared())
+
+    def test_b(self):
+        self.assertTrue(only_b())
+'''
+REACH_S = "def shared():\n    return inner()\n\n\ndef inner():\n    return 0\n\n\ndef unrelated():\n    return 1\n"
+
+
+class ReachTest(unittest.TestCase):
+    """reached_helpers: every module-level name and method a root reaches, a class's methods through any use of it."""
+
+    def test_reached_helpers_follows_a_class_to_its_methods(self) -> None:
+        reached = rename_pybodies.reached_helpers({A: REACH_A, S: REACH_S}, [f"{MA}:ATest.test_a"])
+        self.assertEqual(
+            reached,
+            {
+                f"{MA}:ATest.check",
+                f"{MA}:Fake",
+                f"{MA}:Fake.unused",
+                f"{MA}:Fake.write",
+                f"{MA}:TABLE",
+                f"{MA}:norm",
+                f"{MS}:inner",
+                f"{MS}:shared",
+            },
+        )
+
+    def test_a_root_may_be_a_test_id(self) -> None:
+        reached = rename_pybodies.reached_helpers({A: REACH_A, S: REACH_S}, [f"py:{MA}.ATest.test_b"])
+        self.assertEqual(reached, {f"{MA}:OTHER_TABLE", f"{MA}:only_b"})
+
+    def test_a_root_naming_nothing_reaches_nothing(self) -> None:
+        self.assertEqual(rename_pybodies.reached_helpers({A: REACH_A}, [f"{MA}:ATest.test_none"]), frozenset())
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+B = "gate/zz/tests/test_b.py"
+MB = "gate.zz.tests.test_b"
+PLANT = "docs/sprints/s1-1c-13-plants/TR-1.json"
+
+BODY = '''"""Tests of a."""
+
+import unittest
+
+
+def only_one(x):
+    return x + 1
+
+
+def shared(x):
+    return x * 2
+
+
+class Fake:
+    def write(self, x):
+        return x
+
+
+class OneTest(unittest.TestCase):
+    def setUp(self):
+        self.n = 1
+
+    def test_one(self):
+        self.assertEqual(only_one(1), 2)
+        self.assertEqual(shared(1), 2)
+
+    def test_two(self):
+        self.assertEqual(shared(2), 4)
+
+    def test_three(self):
+        self.assertEqual(Fake().write(3), 3)
+'''
+
+
+def _map(**keys: object) -> rename_map.RenameMap:
+    data = {"schema": 2, "commit": "test: a body", **keys}
+    return rename_map.load_map("test", json.dumps(data).encode())
+
+
+def _removed(*ids: str, what: str = "test") -> rename_map.RenameMap:
+    return _map(removed=[{"id": i, "what": what, "proof": {"plants": [PLANT]}} for i in ids])
+
+
+def _changed(*ids: str) -> rename_map.RenameMap:
+    return _map(changed=[{"id": i, "finding": "G8-1", "proof": {"plants": [PLANT]}} for i in ids])
+
+
+def _verdict(before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap) -> tuple[int, list[str]]:
+    changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    return renamecheck.verdict_lines(renamecheck.compare_group(before, after, rmap, changed))
+
+
+def _without(text: str, block: str) -> str:
+    assert block in text, block
+    return text.replace(block, "", 1)
+
+
+TEST_ONE = (
+    "    def test_one(self):\n        self.assertEqual(only_one(1), 2)\n        self.assertEqual(shared(1), 2)\n\n"
+)
+ONLY_ONE = "def only_one(x):\n    return x + 1\n\n\n"
+
+
+class RemovalTest(unittest.TestCase):
+    """compare_removed (the design note's §3.5)."""
+
+    def test_removed_test_with_its_only_helper_is_equal(self) -> None:
+        after = _without(_without(BODY, TEST_ONE), ONLY_ONE)
+        code, lines = _verdict({A: BODY}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: removed with py:{MA}.OneTest.test_one: {MA}.only_one", lines)
+
+    def test_removed_test_still_defined_is_unequal(self) -> None:
+        after = _without(BODY, ONLY_ONE).replace("only_one(1), 2", "2, 2")
+        code, lines = _verdict({A: BODY}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 1)
+        self.assertIn(f"renamecheck: removed[0]: py:{MA}.OneTest.test_one is still a test after", lines)
+
+    def test_removal_dropping_a_helper_another_test_uses_is_unequal(self) -> None:
+        after = _without(_without(_without(BODY, TEST_ONE), ONLY_ONE), "def shared(x):\n    return x * 2\n\n\n")
+        code, lines = _verdict({A: BODY}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual((code, lines[-1]), (1, f"renamecheck: {MA}: shared differs"))
+
+    def test_test_removed_without_an_entry_is_named(self) -> None:
+        after = _without(
+            _without(BODY, TEST_ONE), "    def test_two(self):\n        self.assertEqual(shared(2), 4)\n\n"
+        )
+        code, lines = _verdict({A: BODY}, {A: _without(after, ONLY_ONE)}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 1)
+        self.assertIn(f"renamecheck: py:{MA}.OneTest.test_two is removed and the map does not list it", lines)
+
+    def test_removal_changing_setupmodule_is_refused(self) -> None:
+        after = _without(_without(BODY, TEST_ONE), ONLY_ONE) + "\n\ndef setUpModule():\n    pass\n"
+        code, lines = _verdict({A: BODY}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(
+            (code, lines[0]), (2, f"renamecheck: {MA}: setUpModule is harness; a removal does not change it")
+        )
+
+    def test_removal_dropping_a_module_level_call_is_refused(self) -> None:
+        before = BODY + "\n\nunittest.addModuleCleanup(print)\n"
+        after = _without(_without(BODY, TEST_ONE), ONLY_ONE)
+        code, lines = _verdict({A: before}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(
+            (code, lines[0]), (2, f"renamecheck: {MA}: expression 1 is harness; a removal does not change it")
+        )
+
+    def test_removal_changing_setup_of_a_class_with_a_kept_test_is_refused(self) -> None:
+        after = _without(_without(BODY, TEST_ONE), ONLY_ONE).replace("self.n = 1", "self.n = 2")
+        code, lines = _verdict({A: BODY}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(
+            (code, lines[0]), (2, f"renamecheck: {MA}: OneTest.setUp is harness; a removal does not change it")
+        )
+
+    def test_inherited_run_removed_outside_a_split_is_refused(self) -> None:
+        code, lines = _verdict({A: BODY}, {A: BODY}, _removed(f"py:{MA}.OneTest.test_one", what="inherited-run"))
+        self.assertEqual(
+            (code, lines[0]),
+            (2, "renamecheck: removed[0]: an inherited run is removed only by the split that causes it"),
+        )
+
+    def test_removed_id_not_a_test_before_is_refused(self) -> None:
+        code, lines = _verdict({A: BODY}, {A: BODY}, _removed(f"py:{MA}.OneTest.test_none"))
+        self.assertEqual(
+            (code, lines[0]),
+            (2, f"renamecheck: removed[0]: py:{MA}.OneTest.test_none is not a test at the before side"),
+        )
+
+    def test_removal_with_plant_files_is_not_refused_as_unpaired(self) -> None:
+        after = {A: _without(_without(BODY, TEST_ONE), ONLY_ONE), PLANT: "{}\n"}
+        code, lines = _verdict({A: BODY}, after, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 0, lines)
+
+    def test_unnamed_plant_directory_file_is_refused_as_unpaired(self) -> None:
+        other = "docs/sprints/s1-1c-13-plants/TR-9.json"
+        after = {A: _without(_without(BODY, TEST_ONE), ONLY_ONE), PLANT: "{}\n", other: "{}\n"}
+        code, lines = _verdict({A: BODY}, after, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 2)
+        self.assertIn(f"renamecheck: {other} is added or deleted and no files or packages entry pairs it", lines)
+
+
+class BodyChangeTest(unittest.TestCase):
+    """compare_changed (the design note's §3.6)."""
+
+    def test_changed_test_body_listed_is_equal(self) -> None:
+        after = BODY.replace("self.assertEqual(shared(2), 4)", "self.assertEqual(shared(3), 6)")
+        code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(code, 0, lines)
+
+    def test_body_change_outside_the_changed_tests_is_unequal(self) -> None:
+        after = BODY.replace("self.assertEqual(shared(2), 4)", "self.assertEqual(shared(3), 6)").replace(
+            "return x * 2", "return x + x"
+        )
+        code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            lines[0],
+            f"renamecheck: {MA}.shared differs and is used by {MA}.OneTest.test_one ({A}:25); "
+            "list every test it changes",
+        )
+
+    def test_unlisted_test_body_changed_is_named(self) -> None:
+        after = BODY.replace("self.assertEqual(shared(2), 4)", "self.assertEqual(shared(3), 6)").replace(
+            "write(3), 3", "write(4), 4"
+        )
+        code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: {MA}: OneTest.test_three differs and changed does not list it"])
+        )
+
+    def test_body_change_editing_a_fake_method_another_test_builds_is_unequal(self) -> None:
+        before = BODY.replace("self.assertEqual(shared(2), 4)", "self.assertEqual(Fake().write(2), 2)")
+        after = before.replace("        return x\n", "        return x + 0\n").replace("write(2), 2", "write(5), 5")
+        code, lines = _verdict({A: before}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            lines[0],
+            f"renamecheck: {MA}.Fake.write differs and is used by {MA}.OneTest.test_three ({A}:31); "
+            "list every test it changes",
+        )
+
+    def test_body_change_adding_a_module_level_call_is_refused(self) -> None:
+        after = BODY + "\n\nunittest.addModuleCleanup(print)\n"
+        code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(
+            (code, lines[0]), (2, f"renamecheck: {MA}: expression 1 is harness; a body change does not change it")
+        )
+
+    def test_body_change_editing_setup_of_a_class_with_an_unlisted_test_is_refused(self) -> None:
+        after = BODY.replace("self.n = 1", "self.n = 2")
+        code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(
+            (code, lines[0]), (2, f"renamecheck: {MA}: OneTest.setUp is harness; a body change does not change it")
+        )
+
+    def test_split_into_a_new_module_listing_every_test_is_equal(self) -> None:
+        new = (
+            '"""Split tests."""\n\nimport unittest\n\nfrom gate.zz.tests.test_a import shared\n\n\n'
+            "class TwoTest(unittest.TestCase):\n    def test_two_a(self):\n        self.assertEqual(shared(2), 4)\n"
+        )
+        rmap = _map(
+            changed=[
+                {
+                    "id": f"py:{MA}.OneTest.test_two",
+                    "finding": "G8-1",
+                    "into": [f"py:{MB}.TwoTest.test_two_a"],
+                    "proof": {"plants": [PLANT]},
+                },
+                {"id": f"py:{MB}.TwoTest.test_two_a", "finding": "G8-1", "proof": {"plants": [PLANT]}},
+            ]
+        )
+        after = _without(BODY, "    def test_two(self):\n        self.assertEqual(shared(2), 4)\n\n")
+        code, lines = _verdict({A: BODY}, {A: after, B: new}, rmap)
+        self.assertEqual(code, 0, lines)
+
+    def test_body_change_in_a_production_module_is_refused(self) -> None:
+        prod = "gate/zz/thing.py"
+        after = {A: BODY.replace("shared(2), 4", "shared(3), 6"), prod: "X = 2\n"}
+        code, lines = _verdict({A: BODY, prod: "X = 1\n"}, after, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(
+            (code, lines[0]),
+            (2, f"renamecheck: changed: {prod} is not a test file; a body change changes test files only"),
+        )
+
+    def test_changed_id_at_neither_side_is_refused(self) -> None:
+        code, lines = _verdict({A: BODY}, {A: BODY}, _changed(f"py:{MA}.OneTest.test_none"))
+        self.assertEqual(
+            (code, lines[0]), (2, f"renamecheck: changed[0]: py:{MA}.OneTest.test_none is at neither side")
+        )
+
+    def test_body_change_with_plant_files_is_not_refused_as_unpaired(self) -> None:
+        after = {A: BODY.replace("shared(2), 4", "shared(3), 6"), PLANT: "{}\n"}
+        code, lines = _verdict({A: BODY}, after, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(code, 0, lines)
+
+
+class UnusedImportTest(unittest.TestCase):
+    """An import, or a name in one, that nothing in the module uses after a removal or body change may be dropped, and
+    the proof prints it; every other import change differs."""
+
+    WITH_OS = BODY.replace("import unittest\n", "import os\nimport unittest\n").replace(
+        "self.assertEqual(only_one(1), 2)", "self.assertEqual(only_one(1), 2)\n        self.assertTrue(os.sep)"
+    )
+
+    def test_removal_dropping_an_import_only_removed_code_used_is_equal_and_printed(self) -> None:
+        one = TEST_ONE.replace("2)\n        self", "2)\n        self.assertTrue(os.sep)\n        self")
+        after = _without(_without(_without(self.WITH_OS, one), ONLY_ONE), "import os\n")
+        code, lines = _verdict({A: self.WITH_OS}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: import os dropped; nothing uses it after", lines)
+
+    def test_removal_dropping_an_import_still_used_is_unequal(self) -> None:
+        before = self.WITH_OS.replace("shared(2), 4)", "shared(2), 4)\n        self.assertTrue(os.sep)")
+        one = TEST_ONE.replace("2)\n        self", "2)\n        self.assertTrue(os.sep)\n        self")
+        after = _without(_without(_without(before, one), ONLY_ONE), "import os\n")
+        code, lines = _verdict({A: before}, {A: after}, _removed(f"py:{MA}.OneTest.test_one"))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 1 differs"]))
+
+    def test_body_change_adding_an_import_is_unequal(self) -> None:
+        after = BODY.replace("import unittest\n", "import os\nimport unittest\n").replace(
+            "self.assertEqual(shared(2), 4)", "self.assertTrue(os.sep)"
+        )
+        code, lines = _verdict({A: BODY}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 1 differs"]))
+
+    def test_body_change_dropping_one_name_of_a_from_import_is_equal_and_printed(self) -> None:
+        before = BODY.replace("import unittest\n", "import unittest\nfrom os import path, sep\n").replace(
+            "self.assertEqual(shared(2), 4)", "self.assertTrue(sep)\n        self.assertTrue(path)"
+        )
+        after = before.replace("from os import path, sep\n", "from os import path\n").replace(
+            "self.assertTrue(sep)\n        ", ""
+        )
+        code, lines = _verdict({A: before}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"renamecheck: {MA}: import sep dropped; nothing uses it after", lines)

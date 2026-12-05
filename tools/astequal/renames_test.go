@@ -126,18 +126,18 @@ func TestRenamedMapNotInCommitRefused(t *testing.T) {
 	// A map at neither side.
 	wantRenamesExit(t, dir, 2, refused, "", "docs/sprints/s1-1c-12-renames/TG-2.json", before, after)
 	// A map the commit adds is loaded: its errors are refusals too.
-	dir, before, after = renamesRepo(t, src(renamesMapPath, `{"schema": 2}`))
-	wantRenamesExit(t, dir, 2, "astequal: map "+renamesMapPath+": schema must be 1\nastequal: refused\n", "",
+	dir, before, after = renamesRepo(t, src(renamesMapPath, `{"schema": 3}`))
+	wantRenamesExit(t, dir, 2, "astequal: map "+renamesMapPath+": schema must be 1 or 2\nastequal: refused\n", "",
 		renamesMapPath, before, after)
 	// A map at <before> that does not load: both refusals print, the map's first.
 	dir = gitRepo(t, renamesBase())
-	before = commitFiles(t, dir, src(renamesMapPath, `{"schema": 2}`))
+	before = commitFiles(t, dir, src(renamesMapPath, `{"schema": 3}`))
 	after = commitFiles(t, dir, renamesRenamed("<"), renamesMapPath)
 	wantRenamesExit(t, dir, 2, "astequal: the map is not in the commit\nastequal: refused\n", "",
 		renamesMapPath, before, after)
-	writeFiles(t, dir, src(renamesMapPath, `{"schema": 2}`))
+	writeFiles(t, dir, src(renamesMapPath, `{"schema": 3}`))
 	after = commitFiles(t, dir, nil)
-	wantRenamesExit(t, dir, 2, "astequal: map "+renamesMapPath+": schema must be 1\n"+refused, "",
+	wantRenamesExit(t, dir, 2, "astequal: map "+renamesMapPath+": schema must be 1 or 2\n"+refused, "",
 		renamesMapPath, before, after)
 }
 

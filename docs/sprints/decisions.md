@@ -170,6 +170,19 @@
 | 2026-12-03 | [PR 3's review](#owner-decisions-2026-12-03--pr-3s-review) |
 | 2026-12-03 | [S1.1c-12's close-out](#owner-decisions-2026-12-03--s11c-12s-close-out) |
 | 2026-12-03 | [the gate's wall time](#owner-decisions-2026-12-03--the-gates-wall-time) |
+| 2026-12-04 | [the nightly's red race-stress](#owner-decisions-2026-12-04--the-nightlys-red-race-stress) |
+| 2026-12-04 | [pushing commits and pull requests](#owner-decisions-2026-12-04--pushing-commits-and-pull-requests) |
+| 2026-12-04 | [sharing the machine's CPUs between rows](#owner-decisions-2026-12-04--sharing-the-machines-cpus-between-rows) |
+| 2026-12-04 | [the rest of the wall-time work](#owner-decisions-2026-12-04--the-rest-of-the-wall-time-work) |
+| 2026-12-04 | [S1.1c-13's plan check](#owner-decisions-2026-12-04--s11c-13s-plan-check) |
+| 2026-12-04 | [S1.1c-13's W0 table](#owner-decisions-2026-12-04--s11c-13s-w0-table) |
+| 2026-12-04 | [S1.1c-13's W0 table, the second batch](#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch) |
+| 2026-12-04 | [S1.1c-13's design note](#owner-decisions-2026-12-04--s11c-13s-design-note) |
+| 2026-12-04 | [S1.1c-13's comments PR and the table reviews](#owner-decisions-2026-12-04--s11c-13s-comments-pr-and-the-table-reviews) |
+| 2026-12-04 | [S1.1c-13's early W1](#owner-decisions-2026-12-04--s11c-13s-early-w1) |
+| 2026-12-04 | [S1.1c-13's W3 floors and the wider early W1](#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1) |
+| 2026-12-04 | [S1.1c-13's design re-review and the sprint's size](#owner-decisions-2026-12-04--s11c-13s-design-re-review-and-the-sprints-size) |
+| 2026-12-04 | [S1.1c-13's G1 questions, the first batch](#owner-decisions-2026-12-04--s11c-13s-g1-questions-the-first-batch) |
 
 ## The decisions
 
@@ -2000,7 +2013,7 @@ The pull-request gate had grown from about 2.5 minutes (early November) to about
 5. **Free runners only.**
 6. **Planned sprints keep all three review stages and their paperwork as they are.**
    - Rejected: fewer review stages; lighter records.
-7. **A job's Go cache is saved by runs on main only; pull requests restore main's and save none** (the architecture review's A1). The store stays under its 10 GB limit and main's caches are never pushed out by a pull request's; the cost is that a long pull request rebuilds what it changed on every push. The coordinator compares the second push of the next real pull request with run 47035393773 and reports.
+7. **A job's Go cache is saved by runs on main only; pull requests restore main's and save none** (the architecture review's A1). The store stays under its 10 GB limit and main's caches are never pushed out by a pull request's; the cost is that a long pull request rebuilds what it changed on every push. The coordinator compares the second push of the next real pull request with run 47035393773 and reports. *(Annotated 2026-12-04: the comparison is dropped, [the rest of the wall-time work](#owner-decisions-2026-12-04--the-rest-of-the-wall-time-work), answer 1.)*
    - Rejected: every push saving (about eight caches a push fill the store in a few pushes).
 8. **The `pytests` row's floor is exact, 132, as the other two floors of this change are** (30 and 49; the reviews' A5 and L2): a test module that stops running in the row needs a visible edit in the registry and its instrument. *(Annotated the same day: the rows were divided, answers 11 to 16, and every floor stays exact: 46, 86 and 30 test modules; 11, 10, 10, 10 and 10 drivers.)*
    - Rejected: keeping 82, the count measured when the floor was set.
@@ -2023,19 +2036,19 @@ The pull-request gate had grown from about 2.5 minutes (early November) to about
 
 *(Annotated 2026-12-03, after the second CI run, 47076219739: green in 4 min 24 s, with `proofs-3` 3 min 47 s and `pytests-runner` 3 min 10 s. The owner merged #75 at that state (main 586ce298), before the blind reviews of its last ten commits came back; they found no blocker, and their findings are fixed in the pull request that follows. Three more answers.)* *(Annotated the same day: fixed or forwarded. One later finding, the race wrapper's own copy of the registry reading, went to the [backlog](../product/backlog.md), forwarded by the coordinator; no answer here holds it.)*
 
-16. **One more round toward answer 11, to about 2 min 50 s:** the proof drivers in five rows (`proofs` to `proofs-5`), and the `test_rows_*` modules of `gate/runner/tests/` in a row of their own, `pytests-rows`, at the same tiers as the other three and on macOS at night. The estimates under answer 12 came from a job that ran every driver together; drivers grouped by weight slow each other on a 4-vCPU runner (1,243 s of driver work in the second run against 1,022 s in the first), so the five rows are balanced from the second run's records. A run under 3 minutes needs every job done in about 2 min 20 s, since the closing job adds about 35 s; runner speed varies by about a fifth, so some runs will pass 3 minutes. *(Annotated the same day: the five proofs rows are in the second pull request; `pytests-rows` waits, answer 18.)*
+16. **One more round toward answer 11, to about 2 min 50 s:** the proof drivers in five rows (`proofs` to `proofs-5`), and the `test_rows_*` modules of `gate/runner/tests/` in a row of their own, `pytests-rows`, at the same tiers as the other three and on macOS at night. The estimates under answer 12 came from a job that ran every driver together; drivers grouped by weight slow each other on a 4-vCPU runner (1,243 s of driver work in the second run against 1,022 s in the first), so the five rows are balanced from the second run's records. A run under 3 minutes needs every job done in about 2 min 20 s, since the closing job adds about 35 s; runner speed varies by about a fifth, so some runs will pass 3 minutes. *(Annotated the same day: the five proofs rows are in the second pull request; `pytests-rows` waits, answer 18.)* *(Annotated 2026-12-04: `pytests-rows` is not built, [the rest of the wall-time work](#owner-decisions-2026-12-04--the-rest-of-the-wall-time-work), answer 2.)*
    - Rejected: stopping at 4 min 24 s; one new row only (about 3 min 20 s).
    - Not built, on the coordinator's finding: the closing job fetching every job's records in one step. At its pinned version the download action unpacks a lone matching artifact without its directory, so a run in which one job alone uploaded would report that job's rows as missing; the step per job stays, at about 15 s.
 17. **The three largest drivers stay whole** (`test_hook_commit`, `test_smells_planted` and `test_vulns_planted`: 126 s, 115 s and 86 s in the second run), each in a different proofs row. Split in two files, the halves would share the helpers that assert the red verdict, and the law's teeth read a verdict only in the driver's own file.
    - Rejected: teaching the teeth to read a helper module beside the driver, in this pull request (the owner decides from the next run's times whether it is worth a change of its own); a copy of the helpers in each half.
-18. **The second pull request ships without `pytests-rows`; the root is fixed next, then the row goes in.** With the fourth row built, a full local T4 at default settings was red from its own load: every row that runs beside others starts one worker per CPU, so four rows of test modules, the race rows and the rest ask for several times the machine's CPUs, and a subprocess in `test_rows_smells` crossed its 60 s cap. The row alone passed in 75 s; the same T4 with 7 workers a row passed, with that module at 178 s against 65 s alone. CI is not affected: each job has a runner of its own. The order: the second pull request with the review fixes and the five proofs rows (the longest job stays `pytests-runner`, about 3 min 10 s); then a small change of its own in which the gate shares the machine's CPUs between the rows it runs together, tests first, with a full T4 at default settings green; then `pytests-rows`.
+18. **The second pull request ships without `pytests-rows`; the root is fixed next, then the row goes in.** With the fourth row built, a full local T4 at default settings was red from its own load: every row that runs beside others starts one worker per CPU, so four rows of test modules, the race rows and the rest ask for several times the machine's CPUs, and a subprocess in `test_rows_smells` crossed its 60 s cap. The row alone passed in 75 s; the same T4 with 7 workers a row passed, with that module at 178 s against 65 s alone. CI is not affected: each job has a runner of its own. The order: the second pull request with the review fixes and the five proofs rows (the longest job stays `pytests-runner`, about 3 min 10 s); then a small change of its own in which the gate shares the machine's CPUs between the rows it runs together, tests first, with a full T4 at default settings green; then `pytests-rows`. *(Annotated 2026-12-04: the CPU sharing is in (#80); `pytests-rows` is not built, [the rest of the wall-time work](#owner-decisions-2026-12-04--the-rest-of-the-wall-time-work), answer 2.)*
    - Rejected: fixing the root in the second pull request (it would grow into a change of how the runner schedules every row); shipping as built, with local runs set to 7 workers (a plain `make strict-gate` on a fresh checkout could go red from its own load).
 
 *(Annotated 2026-12-03, after #76: the owner merged it (main 9c6242a3) while its own CI run still waited for a macOS runner, so the closing job had not run (the other 13 jobs were green), and before its blind reviews came back. In that run `proofs-4` took 3 min 45 s, the other four proofs jobs between 1 min 23 s and 2 min 7 s, and `pytests-runner` 2 min 27 s. `proofs-4` and `proofs-5` were new job names with no Go cache yet, and every driver in `proofs-4` ran about 1.6 times slower than in the run before; whether the missing cache explains it is not shown, since the row is also the slowest locally. The reviews found no blocker. Three more answers.)*
 
 19. **The floor of each proofs row and of each row of test modules is held exact by a test:** it equals the number of tracked files the row's scope lists. Both reviews of #76 found that a floor was only a minimum: a driver added (12 run against a floor of 11, green) and another deleted later (11 run, green) left nothing red, and the same held for the rows of test modules. A new test module or driver now needs its row's floor raised in the registry and the law, which changes answer 13's "a new driver runs without an edit" and is what answer 8 asked for: a file that stops running needs a visible edit.
    - Rejected: exact for the `proofs` row only; floors left as minimums.
-20. **A check that each row's planted proof holds a green case on its row is built, in a change of its own,** after the gate shares the machine's CPUs and `pytests-rows` is in. The QA review of #76 found that removing the green case of `proofs-5` or of `pytests-runner` from its driver left every check green, while removing the red case was caught: the rule of a green case in every row's driver had no instrument.
+20. **A check that each row's planted proof holds a green case on its row is built, in a change of its own,** after the gate shares the machine's CPUs and `pytests-rows` is in. The QA review of #76 found that removing the green case of `proofs-5` or of `pytests-runner` from its driver left every check green, while removing the red case was caught: the rule of a green case in every row's driver had no instrument. *(Annotated 2026-12-04: to the backlog instead, [the rest of the wall-time work](#owner-decisions-2026-12-04--the-rest-of-the-wall-time-work), answer 3.)*
    - Rejected: the backlog; no check.
 21. **The other findings of #76's reviews go in a small fix pull request of their own, first,** before the change to how the gate shares CPUs, so that change is reviewed alone. Fixed there, each with a test: the rows of test modules are held at T4 by a direct assertion; the proofs rows' ids are pinned; the test of the proofs rows' scopes also names a driver in two rows, an exclusion that is not one driver's, and a narrowed first pathspec (each form that loses or doubles a driver was already red in the rows themselves at T4, which the coordinator checked by running one; a harmless form, such as an exclusion that matches nothing, is named only by this test); the race rows' pin uses the wrapper's own selection; an assertion that could not fail is replaced by one that can.
    - Rejected: inside the CPU-sharing pull request.
@@ -2068,3 +2081,195 @@ Answer 18 of [the gate's wall time](#owner-decisions-2026-12-03--the-gates-wall-
 
 1. **Each row gets a fixed share.** The gate runs fewer rows at once and divides the CPUs between them, about 3 rows of 4 CPUs on 14. A Python row gets its share as its worker count; a Go row as Go's own limit (`GOMAXPROCS`, which also sets `go test -p`). A CI job that runs one row keeps all its CPUs, and so does an exclusive row, which always runs alone.
    - Rejected: a shared pool of CPU slots, as `make -j` hands out (the biggest change: slots shared across processes must come back when a row crashes, and Go rows would still need a fixed count); sharing only the Python test pools (the Go race rows would still use every CPU beside them); not now (a plain `make strict-gate` could still go red from its own load, and CI jobs with several rows overload their four CPUs).
+
+### Owner decisions, 2026-12-04 — the rest of the wall-time work
+
+With the parity probe's reason fixed (#81, answer 9 of [the gate's wall time](#owner-decisions-2026-12-03--the-gates-wall-time)), three items of that work were still open: the cache measurement (answer 7), the `pytests-rows` row (answers 16 and 18) and the green-case check (answer 20). The owner: "I don't need #4. I don't want 1-2 if we can get away not doing it. Im ok with the build speed for now." Three answers; S1.1c-13 starts next.
+
+1. **The cache measurement is dropped** (the owner). Caches are still saved by runs on `main` only (answer 7); no comparison is reported.
+2. **`pytests-rows` is not built** (as recommended). The row was for speed only and the owner accepts the gate's time as it is; the `test_rows_*` modules stay in `pytests-runner`.
+   - Rejected: building the row as planned (answers 16 and 18).
+3. **The green-case check goes to the [backlog](../product/backlog.md)** (as recommended). A driver without its green case can hide only a row that can never pass, and such a row is red on its first real run; a driver without its red case, which would hide a row that always passes, is already caught. The rule of a green case in every row's driver ([S1.1c-11's close-out](#owner-decisions-2026-11-29--s11c-11s-close-out), answer 2) stays, held by review.
+   - Rejected: the check now, in a change of its own (answer 20).
+
+### Owner decisions, 2026-12-04 — S1.1c-13's plan check
+
+After [the plan check](s1-1c-13-plan-check.md) v1 and its blind reviews ([architecture](../reviews/s1-1c-13-plan-check-architecture.md), [QA](../reviews/s1-1c-13-plan-check-qa.md); three blockers between them — merges and removals with no proof, a move proof that compared only the moved code, and coarse stress ids a split empties silently; every finding dispositioned in v2's §10). Asked as multiple-choice questions, the recommendation first. Twelve answers; ten as recommended. Answers 1–12 are v2's Q1–Q8 and Q11–Q14, in order.
+
+1. **The full loop without the semantics panel** (as recommended).
+   - Rejected: with the panel; the lighter routine.
+2. **One sprint, four pull requests** (as recommended): the tools; the root, io, runtime and playback tests; the other Go tests; the Python tests. A pull request planned past 85 commits is cut again before its wave, and the owner is told.
+   - Rejected: three sprints, S1.1c-16 to S1.1c-18.
+3. **A semantics or document check that needs an internal package stays in that package,** in a file named for the clause or document it checks; only checks that need public packages alone go to `conformance/` (as recommended).
+   - Rejected: `conformance`'s tests importing internal packages; moving `errorcounts_test.go` alone.
+4. **`io/inmemory`'s five tests that drive a real app stay as its unit tests** (as recommended): their assertions check the source's and sink's contract.
+   - Rejected: moving them, with unit tests added first to keep the package over 90 %.
+5. **The two root tests that replay a recording stay in the root package as unit tests of the recording facade** (as recommended).
+   - Rejected: rewriting them as scenarios once a public replay exists.
+6. **All 169 comment findings in test files (G7) are fixed in this sprint** (not the recommendation, which fixed only those in files the sprint renames or moves).
+   - Rejected: only the files the sprint touches; none.
+7. **A test name that uses a sprint id as data is renamed for the behaviour,** the id kept in the body (as recommended).
+   - Rejected: an allow-list beside the naming row.
+8. **The coordinator re-anchors `gate/nets.json`** (not the recommendation, which repeated [S1.1c-12's narrow exception](#owner-decisions-2026-11-29--s11c-12s-plan-check), decision 5): the file keeps one owner. A lane's rename commit that stales a net is followed by the coordinator's re-anchor commit when the lane is combined, so `nets-anchors` is red on the commits between and every pushed head is green.
+   - Rejected: each lane editing the entries of its own packages.
+9. **Runtime's tests may import parser, validate and plan** (`tools/importcheck/rules.json`'s `test_imports`; ARCHITECTURE §3 annotated), so the three playback test files that test runtime move to it; runtime's tests still may not import playback (as recommended).
+   - Rejected: they stay in playback.
+10. **G6-31 is closed: `runtime.NewIngest` stays exported** (as recommended). Runtime's own code calls it (`internal/runtime/app.go:66`, `sync.go:38`, `:63`), and `TestIngestMatchesDriver` needs it from playback, where the import law keeps that test.
+    - Rejected: unexporting it, with the two tests that use it rewritten.
+11. **Test helpers copied across packages stay,** their G8 findings closed with the reason (Go shares test code across packages only through a production package); copies within one package are merged (as recommended).
+    - Rejected: a shared test-support package.
+12. **The scenario package gets the root's checks:** a goleak `TestMain`, a race row, and the nightly `race-stress-root` widened to run it (as recommended). *(Annotated 2026-12-04: one nightly row per package instead, [the design note](#owner-decisions-2026-12-04--s11c-13s-design-note), answer 1.)*
+    - Rejected: concurrency stories kept in the root package.
+
+Outside the sprint, the same day: **the 15 `golangci-lint` entries of `tools/allowlists/vulns.json`, which expire on 2026-12-14, are not renewed now** (the owner: "nope. lets stick to our sprint."). Upstream's latest release is still v2.15.0 (2026-10-16), built with go1.27.0. The `vulns` row (T4, nightly) turns red on that date unless a fixed release appears first; it comes back to the owner then.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's W0 table
+
+While the classification table was being built (W0), its lanes found three scope points the plan check had not settled: about 20 findings that change a test's body, the checks of `conformance/` once root tests move into it, and about 845 comment lines in test files that carry history ids (a rough scan; the survey listed 169). Asked as multiple-choice questions, the recommendation first. Three answers; two as recommended.
+
+1. **The findings that change a test's body are done in this sprint, each with a plant proof** (not the recommendation, which forwarded them to S1.1c-15): a split, a merge of near-copies, dropped cases, inline code replaced by a helper. Each lands in its own commit, never inside a rename or move commit, with one plant per assertion it touches, red against the test before and against the changed test after ([2026-11-20's decision 4](#owner-decisions-2026-11-20--s11c-7s-plan-check)'s form); the rename map lists it as a `changed` entry. *(Annotated 2026-12-04: an assertion the change adds is proven red after only, [the design note](#owner-decisions-2026-12-04--s11c-13s-design-note), answer 2.)*
+   - Rejected: forwarding them to S1.1c-15.
+2. **`conformance/` gets the root package's checks** (as recommended): a goleak `TestMain` with its `test_external` entry, and a nightly `--repeat=20` race row over `./conformance` and `./conformance/scenario`, landed in the coordinator's first W1 commit, so the root tests that move there lose nothing. *(Annotated 2026-12-04: one nightly row per package, and the scenario package's row lands after the first move into it, [the design note](#owner-decisions-2026-12-04--s11c-13s-design-note), answer 1.)*
+   - Rejected: the expect-block tests kept in the root; moving them without those checks.
+3. **Every history id in a test comment is fixed in this sprint** (as recommended), lane by lane, beyond the survey's 169 (this widens [the plan check's answer 6](#owner-decisions-2026-12-04--s11c-13s-plan-check)). Comment-only edits are outside both rename proofs' comparison, so review checks them; a scan at the combine lists any left.
+   - Rejected: a gate check banning history ids in test comments; the survey's 169 only.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's W0 table, the second batch
+
+The table's lanes, its open-row and cross-lane passes and [the design note](s1-1c-13-design.md) left seven points for the owner. Asked as multiple-choice questions, the recommendation first. Seven answers, all as recommended.
+
+1. **The rename map's `edits` may change an integer `min_wants`,** so a pytests row's exact floor moves in the same commit as the merge or move that changes its module count and every commit stays green (the design note's settlement 8).
+   - Rejected: adjacent coordinator commits with one red at the exact-floor test between.
+2. **`TestRatePurgeStartsFreshAnchor` moves to `internal/plan`'s `body_test.go`, beside its sibling,** and plan's tests may import `internal/clock` (`tools/importcheck/rules.json`'s `test_imports`; one line, like [the plan check's answer 9](#owner-decisions-2026-12-04--s11c-13s-plan-check)).
+   - Rejected: moving it to `internal/runtime`, whose code it does not call; keeping it in playback.
+3. **History ids in test failure messages and table labels are fixed in this sprint,** as string-only edits in their own commits, proven by the rename map's `literals` entries, lane by lane.
+   - Rejected: leaving them until S1.1c-15.
+4. **If the commit plan puts PR 3 past 85 commits, it is cut in two before its wave** — PR 3a (validate, plan, partition, clock, expr, table, text, model, metrics) and PR 3b (parser, event, conformance, the tools), stacked — and the owner is told.
+   - Rejected: asking before the cut.
+5. **The weaker of the two race tests is removed: the internal `TestActivateRacingRemoveOfAnInactiveApp`,** with its K2-del proof; `TestBreakitActivateRacesRemove`, which holds all its checks and three more, is kept and renamed. The survey's carried-G2-111 had the two the other way round.
+   - Rejected: keeping both.
+6. **The comment-only commit on `docs/language/checks/test_semantics.py` is kept;** it lands with the Python pull request and shows in its LAW Δ block.
+   - Rejected: leaving `docs/language/**` untouched this sprint.
+7. **The proofs wrapper's tests from `gate/runner/tests` and `gate/coverage/tests` land in one `gate/proofs/tests/test_row.py`,** beside `gate/proofs/row.py`, with the clashing names renamed; the pytests rows' floors end at `pytests` 38, `pytests-runner` 78 and `pytests-bench` 31.
+   - Rejected: the runner's tests kept as `test_proofs_row.py`; two modules in `gate/proofs/tests/`.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's design note
+
+After [the design note](s1-1c-13-design.md) v1 and its blind reviews ([architecture](../reviews/s1-1c-13-design-architecture.md): 4 blockers, 11 should-fix, 4 later; [QA](../reviews/s1-1c-13-design-qa.md): 4 blockers, 13 should-fix, 4 later). Both reviews found that two of the coordinator's settlements departed from recorded answers. Asked as multiple-choice questions. Two answers, both as recommended; the other findings are fixed in the note's v2.
+
+1. **The nightly 20-run race coverage of the moved tests is one row per package:** `race-stress-conformance` (`./conformance`) and `race-stress-scenario` (`./conformance/scenario`); `race-stress-root` and the one-package pin of `gate/runner/tests/test_rows_go.py` stay as they are, since Go's `-timeout` bounds one test binary. The scenario package's row lands in the first commit after a test moves into it, so no nightly runs it empty. This changes [the plan check's answer 12](#owner-decisions-2026-12-04--s11c-13s-plan-check) and [the W0 table's answer 2](#owner-decisions-2026-12-04--s11c-13s-w0-table).
+   - Rejected: widening `race-stress-root` and one row over both packages, which relaxes the pin and grows the root row's time limit.
+2. **An assertion a body change adds is proven red after only:** its plant is marked `added`, must be red against the changed test and not caught before, and is allowed only where the proof shows the assertion is absent from the old body, so a weakened assertion cannot pass as added. This refines [the W0 table's answer 1](#owner-decisions-2026-12-04--s11c-13s-w0-table).
+   - Rejected: requiring every plant to be red before and after, which an added assertion cannot meet.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's comments PR and the table reviews
+
+With every history id in test comments fixed (54 comment-only commits, each proven by the comment checker) and the table's blind reviews in ([architecture](../reviews/s1-1c-13-table-architecture.md), [QA](../reviews/s1-1c-13-table-qa.md)). Asked as multiple-choice questions, the recommendation first. Five answers, all as recommended.
+
+1. **History ids in PRODUCTION comments are fixed in this sprint too,** pulled forward from S1.1c-15: comment-only commits per directory, proven by the same checker; a docstring code reads, a directive and a pointer to a living document stay.
+   - Rejected: keeping them in S1.1c-15.
+2. **The comment commits are squashed to one per package or directory,** each re-proven by the checker.
+   - Rejected: one commit per pull request; keeping every commit.
+3. **The comment-only fixes land in their own pull request now,** a fifth for the sprint, before the rename waves; the comment-accuracy reviews are its blind review, and the owner merges it.
+   - Rejected: carrying them in PRs 2–4; adding them to PR 1.
+4. **`internal/validate`, `internal/event` and `internal/plan` gain a goleak `TestMain` (with its import-rule entry) and a nightly 20-run race row each,** so the three playback tests the level rule moves there lose no check.
+   - Rejected: a listed loss for single-goroutine tests; keeping the three in playback.
+5. **PR 4 is cut in two before its wave if its commit plan passes 85 commits** — PR 4a (the support modules and lanes P1, P2) and PR 4b (P3, P4, P5, the serial lane and the two rows turned on), stacked — and the owner is told.
+   - Rejected: asking before the cut.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's early W1
+
+The design note's v2 and G1 were still ahead; the tools that do not depend on the move proof both design reviews flagged drew no objection. One answer, as recommended.
+
+1. **Four W1 tools are built now, before G1, test-first, each on its own branch:** the pytests rule that accepts `support_<topic>.py` (design §6.5), the fuzz seed check (§6.3, D12), the cross-import row's code and planted driver (§6.2, D8), and the naming row's failing exit with its word-list pin (§6.1, D7); their registry and law registration stays at the combine, as decided. Anything G1 changes in them is applied test-first afterwards. The map, K5 and ledger tools wait for G1. This lifts the sprint model's "no code for the parts the design covers before G1" for these four only.
+   - Rejected: waiting for G1.
+   - *Widened the same day ([S1.1c-13's W3 floors and the wider early W1](#owner-decisions-2026-12-04--s11c-13s-w3-floors-and-the-wider-early-w1), 2): the coordinator's first W1 commits and lane TS start before G1 too.*
+
+### Owner decisions, 2026-12-04 — S1.1c-13's W3 floors and the wider early W1
+
+After the table's content fixes, which moved about 420 Python rows into the serial lane W3s because every count-changing commit moves an exact `min_wants` floor, and with the four early W1 tools landed (their floors moved by the coordinator as each commit was picked). Asked as multiple-choice questions, the recommendation first. Two answers, both as recommended.
+
+1. **W3's Python lanes stay parallel and never edit `gate/registry.json` or `gate/law.json`; the coordinator moves each floor as it picks the lane's commits onto the pull request in order,** recounting the row's scope in that commit's tree and writing the floor (and the rename map's integer `min_wants` edit) inside the same commit, so every commit stays exact and is proven by its hook and CI. A lane branch fails the floor pin until its commits are picked. This applies [the second batch's answer 1](#owner-decisions-2026-12-04--s11c-13s-w0-table-the-second-batch) unchanged: the floor still moves in the commit that changes the count.
+   - Rejected: one serial lane for every count-changing Python commit (simplest, but most of W3 runs alone); lanes re-cut so each owns one row's floor (two lanes would edit the same law files, against one owner per file).
+2. **More of W1 starts before G1, since its content is already decided:** the coordinator's first W1 commits (the scenario package's `doc.go`; goleak `TestMain`s for `conformance`, `conformance/scenario`, `internal/validate`, `internal/event` and `internal/plan`; their import-rule entries; their nightly 20-run race rows with planted drivers) and lane TS's test that pins the scenario package's import rule. The test-list comparer waits, because it reads the map format G1 approves. Anything G1 changes in them is applied test-first afterwards.
+   - Rejected: waiting for G1.
+
+### Owner decisions, 2026-12-04 — S1.1c-13's design re-review and the sprint's size
+
+After the blind re-reviews of [the design note](s1-1c-13-design.md) v2 (architecture: 3 blockers, 12 should-fix, 4 later; QA: 1 blocker, 12 should-fix, 7 later), with W1 measured at about 20 SP against the plan's 6 and the sprint at about 49 SP. Asked as multiple-choice questions, the recommendation first. Four answers, all as recommended.
+
+1. **One sprint; the two W1 lanes over the 8-day cap are split before they start:** TG into TG-a (the move and rename proofs) and TG-b (removals, merges and body changes), and TP into TP (the map loader, the test-list comparer and the rows) and a new lane TL (the ledger). The pace is recorded as it is.
+   - Rejected: cutting the sprint after PR 1 and the comments pull requests (a mid-sprint split, against ground rule 6); moving the 68 body changes to a later sprint.
+2. **Every test-body change carries at least one plant,** red before and after (an added assertion red after only), as [the W0 table's answer 1](#owner-decisions-2026-12-04--s11c-13s-w0-table) says. The design's no-plant path for a change that touches no assertion is withdrawn.
+   - Rejected: keeping that path behind a check that the computation is unchanged.
+3. **The history ids in `docs/language/checks/executor.py` and `docs/language/checks/test_semantics.py` are fixed** in a comment-only commit; `docs/language/review/**` and the earlier sprints' plant scripts stay as records.
+   - Rejected: rewriting every file under `docs/`; touching nothing under `docs/`.
+4. **The merged comments branch `s1-1c-13/comments` and the worktrees used only for it are deleted.**
+   - Rejected: keeping them until the sprint closes.
+
+*Agent count, the owner, 2026-12-04 (later the same day): "go parallel up to 15 agents" — up to 15 agents at once for S1.1c-13, replacing the six-agent allowance; ground rule 17's other parts (a fresh agent per job, one owner per file) stand.*
+
+*TP's first steps start before G1, the owner, 2026-12-04 (asked as a multiple-choice question, answered as recommended): the shared map fixtures and the v2 map loaders (Go and Python), test-first; the other W1 lanes wait for G1. Rejected: also starting TG-a and TR; waiting for G1.*
+
+### Owner decisions, 2026-12-04 — S1.1c-13's G1 questions, the first batch
+
+With [the design note](s1-1c-13-design.md) v3 complete and its blind re-reviews running. Asked as multiple-choice questions, the recommendation first. Eight answers, seven as recommended.
+
+1. **Every assertion kept beside changed non-assertion code carries its own plant,** red before and after, so no kept assertion is weakened unseen.
+   - Rejected: planting only the assertions a changed variable feeds (effects through the engine, a fake or a channel leave no variable link).
+2. **G3-164 is done: the 23 `bkFault`/`bkClean` calls become a table, proven with 23 plants (≠ R).**
+   - Rejected: keeping the 23 calls as they are (recommended).
+3. **The dry run proves a sample — one row per kind and package — plus one negative row per kind that must go red;** every real commit is still proven by the ledger in CI before it merges. This replaces the plan check's "every planned row" (D14).
+   - Rejected: every planned row.
+4. **The dry-run scratch branches may be pushed to GitHub,** so CI runs the ledger on them; they are never merged and are deleted afterwards.
+   - Rejected: a local-only dry run.
+5. **The test naming rules 11–14 (`docs/development/naming.md`) and the level rule (`docs/development/testing.md`, "Where a test lives") are approved as written.**
+   - Rejected: holding G1 for comments.
+6. **The file-name check gains five name forms** (Python `test_<module>_<topic>.py`, `test_<sub>_<mod>.py`, `test_support[_<topic>].py`, a driver named for its registry row, Go `helpers_internal_test.go` and `example_test.go`), **with a word index of 124 topics.**
+   - Rejected: no new forms and 183 words.
+7. **The four W1 test modules that fail the file-name rule are renamed now,** each for its module and a listed topic.
+   - Rejected: listing their words as topics.
+8. **About 50 constants named for ids used as data are renamed for what they hold.**
+   - Rejected: narrowing the word list.
+
+*G1's close, the owner, 2026-12-04 (asked as a multiple-choice question, answered as recommended): G1 passes when both blind re-reviews of the design note v3 report no blocker; every W1 lane then starts at once and the re-reviews' should-fix findings are fixed in the note in parallel. A blocker goes to the owner first. Rejected: an explicit G1 approval after the re-reviews.*
+
+*The design re-review of v3, the owner, 2026-12-04 (two multiple-choice questions, both answered as recommended): (1) the body-change check compares the test's statements with their structure — each statement carries the blocks and branches it sits in, and every statement kind counts (break, continue, case labels) — so a statement moved into a branch or a loop's flow changed counts as a change; rejected: planting every kept check on any change. (2) The "plant every kept check" answer is narrowed soundly: a check that runs before the first changed statement (outside function literals and defers) needs no plant, a plant may change a testdata/ file, and a check no fault can reach comes to the owner as a named exception; rejected: keeping it literal and dropping unprovable body changes; reviewing unreachable checks by hand.*
+
+*The QA re-review of v3, the owner, 2026-12-04 (two multiple-choice questions, both answered as recommended): (1) a plant on a dropped table case counts when the run reports exactly that subtest as failed with an error inside it (Go's -json events; Python's FAIL block); rejected: forbidding body changes that drop table cases. (2) A test with no assertion line has a defined check: an Example's `// Output:` block, and a no-panic or no-leak test is its own check, red when the test fails (a planted panic counts only there); rejected: refusing body changes to such tests.*
+
+*The file-name rule's reading, the owner, 2026-12-04 (a multiple-choice question, answered as recommended): the name `test_<module>_<topic>.py` reads LOOSE — a test file's name starts with a module name or a listed topic and any further words describe it freely (the naming row still refuses history ids), as Go's `x_<word>_test.go` files do; the 123-topic index is complete and minimal under this reading. Rejected: the strict reading (every word after the module a listed topic), which would rename or merge about 35 more Python files.*
+
+*The dry run's size, the owner, 2026-12-04 (a multiple-choice question, answered as recommended): one positive row per kind per language — the hardest case of each — plus one negative row per kind, about 35 commits; this narrows "one row per kind and package" (answer 3 of the G1 first batch), which measured 149 commits against about 194 real ones. Rejected: per kind and package; per kind and lane.*
+
+*The final re-review of v4 and the plant cost, the owner, 2026-12-04 (four multiple-choice questions, all answered as recommended): (1) every block header — if, for, switch and case conditions, guard headers included — stays in the compared statement structure with its full text, so a changed guard is a change; rejected: accepting the gap. (2) The body changes that need more than 30 plants are dropped and their tests stay as they are: G8-95, G8-38, run_rows, G8-60, G8-26 and failure_reasons (Python), G3-141 and G8-131 (Go), about 565 plants; G3-164 stays; rejected: doing them all; moving them to a later sprint. (3) A plant may change any tracked non-test data file the test reads, since it runs only in a scratch copy; rejected: testdata/ only. (4) The exceptions found so far are approved and recorded in the sprint record — G8-61 (git's own exit status and tracked-file lists), G8-91 (the real tool cache), G8-97 (manifest checks behind an earlier check), G8-121 (a check that reads test code only), G8-160, G4-195 and G4-210 (schema-builder calls reached first by an earlier identical call); new ones come to the owner as a batch at the dry run; rejected: reviewing each one.*
+
+*The map-form gaps, the owner, 2026-12-04 (three multiple-choice questions, all answered as recommended): (1) a Python "test move" form — named classes and helpers move from one test module to another, their test ids follow, and the proof checks each moved test is unchanged — which also covers module splits and merges; rejected: whole-module moves only. (2) A Go "reshapes" form in the rename group for declarations moving between files of one package, test ids unchanged; rejected: keeping Go files as they are. (3) A Python re-point proves the removed helper equals the support copy; rejected: no re-point form.*
+
+*PR 4's cut, the dry run's size and the unwritable tidy-ups, the owner, 2026-12-04 (three multiple-choice questions, all answered as recommended): (1) PR 4 is cut balanced — 4a holds the support_vulns copy, P1 and P2's parallel work, all of P3 and P5; 4b holds all of P4, P1 and P2's serial parts and the turn-on last; about 55 commits each — replacing the pre-approved 4a/4b split, which made 4a depend on a module only 4b creates; rejected: the pre-approved split with one fix (about 28 against 85). (2) The dry run keeps every positive and negative, about 60 commits; rejected: trimming to about 50 or 35. (3) The planned tidy-ups no map form can write — Python helpers merged method by method into a base class or written as prose, and Go's rtEqual replaced by slices.Equal — are closed with their reason and the duplicates stay; rejected: doing them as body changes with plants.*
+
+*The G1 re-review of v5, the owner, 2026-12-04 (three multiple-choice questions, all answered as recommended): (1) an assertion call that does work — an assertion helper such as fcDeploy, or an assert whose arguments make a call — stays in the compared structure, so a changed argument or a dropped call is a change and later checks need plants; rejected: accepting the gap. (2) The Go reshape proof is wired through the rename path by lane TG-a, and a Python re-point may add or trim exactly the import of the re-pointed helper; rejected: seeing the details first. (3) The plant runner runs `go test -json` without `-v` and hands back the raw events, so a plant is judged at its line; rejected: matching the failure line in text. G1 is then gated by one narrow blind check of the four blocker fixes; rejected: a full re-review; no further review.*
+
+*W1 lanes before G1, the owner, 2026-12-04 (a multiple-choice question, answered as recommended): lanes TP (both loaders' v5 rules and fixtures, then the test-list comparer), TG-a (dispatch, schema-2 renames and the K5 move proof, without the reshape wiring) and TR's base (dispatch, moves, the test move, the base split, K3s) start now from the design note v5; TG-b, TG-c, TL and TR's removals, body changes and re-point start at G1. Rejected: starting every lane now; waiting for G1.*
+
+*Agent count, the owner, 2026-12-04 (late): "keep the agent limit at 2" — two agents at once, replacing the limit of 15. The three W1 lanes just started (TP, TG-a, TR's base) were stopped before any commit and run again as slots free: the design note's v6 and the table run first.*
+
+*The plant runner's change, the owner, 2026-12-05 (a multiple-choice question after GitNexus rated `run_side` CRITICAL, answered as recommended): only the new raw path — `run_side(…, raw=True)`, used by the plant check — runs `go test -json` without `-v` and returns the raw events; every existing caller keeps `-v` and today's output byte for byte. Rejected: dropping `-v` everywhere.*
+
+*G1's last blocker and two build findings, the owner, 2026-12-05 (three multiple-choice questions, all answered as recommended): (1) the narrow check's blocker N1 — a Python re-point may widen an existing import of the support module by exactly the re-pointed names, one import may serve several re-points in one commit, and a whole-module import switches to the support module under the same alias — is fixed with the one-line fixes N2–N6, and G1 then passes with no further review round; rejected: another narrow check. (2) Lane TG-a may edit isRenameMap (wiring.go, HIGH), judgeOtherFiles in compareRenamedSides (renamed.go, HIGH) and compareRewritten (compare.go, CRITICAL) behaviour-preserving: every existing test stays green, compareRewritten only delegates to a new inner function with no skip list, and the schema-1 replay re-proves the old maps; rejected: a reviewed proposal per change. (3) In a literals-only map each listed literal edit is itself an allowed change and anything else still differs, so the Go literal commits can pass; rejected: dropping Go literal edits.*
+
+*Agent count, the owner, 2026-12-05: up to 6 agents at once (raised from 2) — TG-a and TR now, TG-c and TL's first steps once the design note's v6.1 lands.*
+
+*Agent count, the owner, 2026-12-05: up to 10 agents at once (raised from 6).*
+
+*Agent count, the owner, 2026-12-05: up to 15 agents at once (raised from 10), adding rolling blind code reviews of the W1 code as it lands.*
+
+*The exception batch, the owner, 2026-12-05 (multiple-choice questions): (1) counted plants — a fault that fires only on a given call, so an earlier identical call passes — are accepted, as plan.go:80's already is; the seven Go checks that looked unreachable get counted or ordinary plants, run red at their line; rejected: exceptions instead. (2) G8-97's test_toolchain_lines.py:74 and :84 switch from exception to their run-verified data plants; rejected: keeping them as exceptions. (3) The other nine candidates are shown to the owner one by one before approval.*
+
+*The exception batch, the rest, the owner, 2026-12-05 (four multiple-choice questions after each check was shown, all answered as recommended): approved as exceptions — the three Go checks that run only under the test-only `-update` flag (tools/shape/shape_test.go:68; internal/parser/golden_test.go:47, :50); the two Python fixture witnesses test_parity_hash.py:167 and :170; test_parity_hash.py:183 and :184, which an earlier check of the same value catches first; and test_bootstrap.py:288, unreachable because the broken stand-in cannot compile. test_parity_handoff.py:200 keeps its run-verified plant C200 (a tree hash that changes what it hashes).*
+
+*W1 build questions, the owner, 2026-12-05 (three multiple-choice questions, all answered as recommended): (1) the tests table's view `docs/sprints/s1-1c-13-tests.md` holds every row, grouped by row kind: the counts first, then one table per kind with that kind's own fields as columns, rows in the sidecar's order; rejected: one table per lane with shared columns, and counts only. (2) In a Python removal or body change, an import (or a name in one) that nothing in the module uses after the change may be dropped, and the proof prints it; every other import change is still refused; rejected: standard-library imports only, and refusing every import change. (3) A Python module is a test module only when its file name starts `test_`; the drivers' `gate/proofs/drivers/support.py` is a support module like the others (rule 16.7 and §1.2 change in both loaders); rejected: every module under `gate/proofs/drivers` a test module, as built.*
+
+*Plant exceptions and keyed plants, the owner, 2026-12-05 (three multiple-choice questions, all answered as recommended): (1) approved as exceptions — eleven checks that fail only on a missing or unreadable tracked file or a corpus-count floor (internal/parser trivia_test.go:39, :42; golden_test.go:20, :23, :56; corpus_test.go:64, :69 and the added corpusFiles(t) check; tools/shape/shape_test.go:54, :59, :73); (2) approved as exceptions — twenty-four checks that fail only on an OS error in the test's own temporary directory (tools/archcheck archcheck_test.go's cliRoot calls :693, :699, :706, :714, :722, :730, :741, :749, :1402, :1410, :1423, :1435, :1443, :1451, :1459, :1467, :1475, the t.Fatal(err) at :751 and :1425, runCLI at :762 and :1485; breakit_s11c2_test.go:41, :42, :43); (3) keyed plants — a fault that fires only for one input the test feeds (a table row, a file name, a fixture label) — are accepted, as counted plants are; rejected: showing each check one by one, reworking the tests, and whole-fault plants only.*
+
+*PR 1's size, the owner, 2026-12-05 (one multiple-choice question, answered as recommended): at W1's end each fix commit is folded into the commit it repairs, so every commit is green, the docs commits are condensed to one per document stage, and the branch is cut at a green commit into two stacked pull requests of at most 100 commits each (PR 1a from main, PR 1b on 1a); `s1-1c-13/integration` is rewritten for this with force-with-lease. Rejected: squashing each lane step into one commit to keep one pull request; splitting now by prefix without the rewrite.*

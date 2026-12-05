@@ -1,0 +1,1794 @@
+"""testledger.py: the Go proof's lines it reads, the slices of a range, and the pinned lists.
+
+Expected values are written from the design note's forms (the Go proof's printed lines, the slice formula, the
+history set, the check helpers and the decision-link slug), never from a run of the code under test.
+"""
+
+import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from gate.bench import rename_map, testledger
+from gate.bench.testledger import Computation, Deferral, UnitLine, Unreadable
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+# The Go proof's goldens; each line of a golden present is parsed (TG-b writes units.txt, TG-a deferred.txt).
+SIDECAR = os.path.join(REPO, "gate", "bench", "tests", "testdata", "testledger", "sidecar.json")
+GOLDENS = ("tools/astequal/testdata/lines/units.txt", "tools/astequal/testdata/lines/deferred.txt")
+
+EXPR = "internal/expr/compare_test.go"
+# One line of each form the Go proof prints for the ledger, with every optional part, drafted from its templates.
+DRAFTED = {
+    f"astequal: touched go:internal/expr.TestCompareNulls {EXPR}:88": UnitLine(
+        "touched", "go:internal/expr.TestCompareNulls", f"{EXPR}:88"
+    ),
+    (
+        "astequal: touched go:internal/runtime.TestBkEmit internal/runtime/breakit_test.go:95 reported in "
+        "internal/runtime/helpers_test.go:40-52,internal/runtime/helpers_test.go:60-70"
+    ): UnitLine(
+        "touched",
+        "go:internal/runtime.TestBkEmit",
+        "internal/runtime/breakit_test.go:95",
+        spans=("internal/runtime/helpers_test.go:40-52", "internal/runtime/helpers_test.go:60-70"),
+    ),
+    f"astequal: added go:internal/expr.TestCompareNullsOnBothSides {EXPR}:91": UnitLine(
+        "added", "go:internal/expr.TestCompareNullsOnBothSides", f"{EXPR}:91"
+    ),
+    f"astequal: kept go:internal/expr.TestCompareNulls {EXPR}:96 as {EXPR}:101,{EXPR}:120": UnitLine(
+        "kept", "go:internal/expr.TestCompareNulls", f"{EXPR}:96", kept_as=(f"{EXPR}:101", f"{EXPR}:120")
+    ),
+    f"astequal: kept go:internal/expr.TestCompareNulls {EXPR}:80 as {EXPR}:84 (before the first change)": UnitLine(
+        "kept", "go:internal/expr.TestCompareNulls", f"{EXPR}:80", kept_as=(f"{EXPR}:84",), before_first_change=True
+    ),
+    (
+        "astequal: kept go:internal/expr.TestX internal/expr/x_test.go:10 as internal/expr/x_test.go:12 reported in "
+        "internal/expr/h_test.go:3-9 (before the first change) (whole test)"
+    ): UnitLine(
+        "kept",
+        "go:internal/expr.TestX",
+        "internal/expr/x_test.go:10",
+        kept_as=("internal/expr/x_test.go:12",),
+        spans=("internal/expr/h_test.go:3-9",),
+        before_first_change=True,
+        mark="whole test",
+    ),
+    "astequal: touched go:internal/expr.ExampleCompare internal/expr/example_test.go:30 (example output)": UnitLine(
+        "touched", "go:internal/expr.ExampleCompare", "internal/expr/example_test.go:30", mark="example output"
+    ),
+    f"astequal: added go:internal/expr.TestNoPanic {EXPR}:140 (whole test)": UnitLine(
+        "added", "go:internal/expr.TestNoPanic", f"{EXPR}:140", mark="whole test"
+    ),
+}
+COMPUTATION = "astequal: computation go:internal/expr.TestCompareNulls: 3 statements that are not assertions differ"
+DEFERRED = (
+    "astequal: rows go:..TestSnapshot -> go:conformance/scenario.TestSnapshot: race-repeat count=20 tiers=[nightly] "
+    "deferred: conformance/scenario has no --repeat row yet; the next commit registers one"
+)
+
+
+class ProofLines(unittest.TestCase):
+    def test_proof_lines_golden_parse(self):
+        got = testledger.parse_proof_lines("\n".join([*DRAFTED, COMPUTATION, DEFERRED]) + "\n")
+        self.assertEqual(got.units, tuple(DRAFTED.values()))
+        self.assertEqual(got.computations, (Computation("go:internal/expr.TestCompareNulls", 3),))
+        self.assertEqual(got.deferrals, (Deferral("conformance/scenario", 20, ("nightly",)),))
+        two_tiers = DEFERRED.replace("tiers=[nightly]", "tiers=[T4 nightly]")
+        self.assertEqual(testledger.parse_proof_lines(two_tiers).deferrals[0].tiers, ("T4", "nightly"))
+        for golden in GOLDENS:
+            path = os.path.join(REPO, golden)
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                lines = [line for line in f.read().splitlines() if line]
+            for line in lines:
+                with self.subTest(golden=golden, line=line):
+                    got = testledger.parse_proof_lines(line)
+                    self.assertEqual(len(got.units) + len(got.computations) + len(got.deferrals), 1, line)
+
+    def assertRefused(self, line: str) -> None:
+        with self.assertRaises(Unreadable) as caught:
+            testledger.parse_proof_lines(f"astequal: other line\n{line}\n")
+        self.assertEqual(str(caught.exception), f'proof line "{line}" does not parse')
+
+    def test_deferred_line_that_does_not_parse_is_refused(self):
+        self.assertRefused(DEFERRED.replace("count=20", "count=twenty"))
+        self.assertRefused(DEFERRED.replace("tiers=[nightly]", "tiers=nightly"))
+
+    def test_unparsable_touched_kept_and_computation_lines_are_refused(self):
+        for line in (
+            f"astequal: touched go:internal/expr.TestCompareNulls {EXPR}",  # no line number
+            f"astequal: touched internal/expr.TestCompareNulls {EXPR}:88",  # no go: id
+            f"astequal: added go:internal/expr.TestA {EXPR}:91 reported in {EXPR}:7",  # a span with no range
+            f"astequal: kept go:internal/expr.TestCompareNulls {EXPR}:96",  # no as list
+            f"astequal: kept go:internal/expr.TestCompareNulls {EXPR}:96 as go:internal/expr.TestB {EXPR}:101",
+            f"astequal: kept go:internal/expr.TestA {EXPR}:80 as {EXPR}:84 (whole test) (before the first change)",
+            "astequal: computation go:internal/expr.TestCompareNulls: some statements differ",
+            "astequal: computation go:internal/expr.TestCompareNulls: 0 statements that are not assertions differ",
+        ):
+            with self.subTest(line=line):
+                self.assertRefused(line)
+
+    def test_subtest_literal_holding_kept_is_not_a_proof_line(self):
+        text = "\n".join(
+            (
+                'astequal: literals internal/expr/compare_test.go:12: "kept" -> "kept as is"',
+                f"  astequal: kept go:internal/expr.TestA {EXPR}:1",  # not at the line's start
+                "astequal: rows go:internal/expr.TestA -> go:internal/eval.TestA: race tiers=[T4]",  # no deferral
+                "astequal: keptx go:internal/expr.TestA",
+            )
+        )
+        got = testledger.parse_proof_lines(text)
+        self.assertEqual((got.units, got.computations, got.deferrals), ((), (), ()))
+
+
+class Slices(unittest.TestCase):
+    def test_slice_bounds_tile_the_range(self):
+        # i = floor((k-1)*n/8), j = floor(k*n/8), worked by hand.
+        want = {
+            0: [(0, 0)] * 8,
+            7: [(0, 0), (0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7)],
+            8: [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8)],
+            123: [(0, 15), (15, 30), (30, 46), (46, 61), (61, 76), (76, 92), (92, 107), (107, 123)],
+        }
+        for n, bounds in want.items():
+            with self.subTest(n=n):
+                self.assertEqual([testledger.slice_bounds(k, 8, n) for k in range(1, 9)], bounds)
+
+
+class SliceMode(unittest.TestCase):
+    def test_slice_mode_prints_the_kth_slice_of_the_first_parent_range(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@invalid",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@invalid",
+            }
+
+            def git(*argv: str) -> str:
+                done = subprocess.run(["git", *argv], cwd=tmp, env=env, check=True, capture_output=True)
+                return done.stdout.decode().strip()
+
+            git("init", "-q")
+            for n in range(4):
+                git("commit", "-q", "--allow-empty", "-m", f"c{n}")
+            base, head = git("rev-list", "--max-parents=0", "HEAD"), git("rev-parse", "HEAD")
+            script = os.path.join(REPO, "gate", "bench", "testledger.py")
+            got = []
+            for k in (1, 2):
+                done = subprocess.run(
+                    [sys.executable, "-I", "-B", script, "--slice", f"{k}/2", base, head],
+                    cwd=tmp,
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    timeout=60,
+                )
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                got.append(done.stdout.decode())
+            self.assertEqual(got, ["0:1\n", "1:3\n"])  # three commits after base: floor(3/2) = 1
+
+
+class RepoCase(unittest.TestCase):
+    """A git repository of the test's own, and testledger.py run in it as the CLI runs."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = tmp.name
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@invalid",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@invalid",
+        }
+        self.git("init", "-q")
+
+    def git(self, *argv: str) -> str:
+        done = subprocess.run(["git", *argv], cwd=self.repo, env=self.env, check=True, capture_output=True)
+        return done.stdout.decode().strip()
+
+    def commit(self, files: dict[str, str | None], subject: str) -> str:
+        """Write (or, for None, delete) each file and commit them all: the new commit's id."""
+        for path, text in files.items():
+            full = os.path.join(self.repo, path)
+            if text is None:
+                os.remove(full)
+                continue
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", subject)
+        return self.git("rev-parse", "HEAD")
+
+    def ledger(self, *argv: str) -> tuple[int, list[str]]:
+        script = os.path.join(REPO, "gate", "bench", "testledger.py")
+        done = subprocess.run(
+            [sys.executable, "-I", "-B", script, *argv],
+            cwd=self.repo,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=120,
+        )
+        return done.returncode, (done.stdout + done.stderr).decode("utf-8", errors="replace").splitlines()
+
+
+GO_COMMENTS = """\
+package x
+
+// TestA covers G3-12 from the S1.1c-7 break-it.
+func TestA(t *testing.T) {
+	s := "// W2 is a string, not a comment"
+	r := `/* D4 in a raw string */`
+	_ = '/'
+	/* a block comment
+		naming fix-round 2 and S1.1c-13 */
+	//nolint:x // PERMANENT reason="kept since 2026-11-20" ref=G3-1 sprint=S1.1c-5
+	_, _ = s, r // lane T named, and W3
+}
+"""
+PY_COMMENTS = """\
+\"\"\"The tests of x, from the retro.\"\"\"
+
+import unittest
+
+
+class X(unittest.TestCase):
+    def test_a(self):
+        \"\"\"Checks the case from 2026-12-04.\"\"\"
+        x = "G8-3 in a string"  # QA12 found this
+        y = 1  # noqa: E501 G4-7
+        z = 2  # fmt: skip D9
+        return x, y, z
+"""
+
+
+class CommentIds(unittest.TestCase):
+    def test_go_comments_are_read_by_the_scanners_rules(self):
+        self.assertEqual(
+            testledger.comment_history_ids("x/x_test.go", GO_COMMENTS),
+            [
+                (3, "finding id", "// TestA covers G3-12 from the S1.1c-7 break-it."),
+                (3, "sprint id", "// TestA covers G3-12 from the S1.1c-7 break-it."),
+                (3, "review step", "// TestA covers G3-12 from the S1.1c-7 break-it."),
+                (9, "review step", "naming fix-round 2 and S1.1c-13 */"),
+                (9, "sprint id", "naming fix-round 2 and S1.1c-13 */"),
+                (11, "lane or wave", "_, _ = s, r // lane T named, and W3"),
+                (11, "lane or wave", "_, _ = s, r // lane T named, and W3"),
+            ],
+        )
+
+    def test_python_comments_and_docstrings_are_read(self):
+        self.assertEqual(
+            testledger.comment_history_ids("x/tests/test_x.py", PY_COMMENTS),
+            [
+                (1, "review step", '"""The tests of x, from the retro."""'),
+                (8, "owner date", '"""Checks the case from 2026-12-04."""'),
+                (9, "finding id", 'x = "G8-3 in a string"  # QA12 found this'),
+            ],
+        )
+
+    def test_review_words_count_in_any_case(self):
+        text = "package x\n\n// Break-it found it; the break-it again.\n// Fix-Round 2, then the Retro.\n"
+        self.assertEqual(
+            [(line, kind) for line, kind, _ in testledger.comment_history_ids("x/x_test.go", text)],
+            [(3, "review step"), (3, "review step"), (4, "review step"), (4, "review step")],
+        )
+
+    def test_comment_ids_skip_the_suppression_grammar(self):
+        line = '//nolint:x // PERMANENT reason="…" ref=G3-1 sprint=S1.1c-5'
+        self.assertEqual(testledger.comment_history_ids("x/x_test.go", f"package x\n\n{line}\n"), [])
+        self.assertEqual(
+            testledger.comment_history_ids("x/x_test.go", "package x\n\n// ref=G3-1 outside a nolint comment\n"),
+            [(3, "finding id", "// ref=G3-1 outside a nolint comment")],
+        )
+
+    def test_reviewed_hits_are_the_records_table(self):
+        record = (
+            "# The record\n\n## Reviewed history-id hits\n\n| File | Line text | Reason |\n|---|---|---|\n"
+            "| x/x_test.go | // TestA covers G3-12 | a finding id the test checks \\| really |\n"
+            "| x/tests/test_x.py | x = 1  # a \\| b | data |\n\n## Next\n\n| a | b | c |\n"
+        )
+        self.assertEqual(
+            testledger.reviewed_hits(record),
+            frozenset({("x/x_test.go", "// TestA covers G3-12"), ("x/tests/test_x.py", "x = 1  # a | b")}),
+        )
+        self.assertEqual(testledger.reviewed_hits("# The record\n"), frozenset())
+
+
+class CommentIdsMode(RepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.commit(
+            {
+                "x/x_test.go": GO_COMMENTS,
+                "x/x.go": "package x\n\n// G3-99 in production code is not read\n",
+                "x/testdata/y_test.go": "// G3-98 in data\n",
+                "x/tests/test_x.py": PY_COMMENTS,
+                "x/tests/support.py": "# G4-1 in a support module\n",
+            },
+            "c",
+        )
+
+    def test_comment_history_ids_are_listed_and_exit_0(self):
+        code, out = self.ledger("--comment-ids", "HEAD")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out[-1], "testledger: 11 history ids in test comments, 0 reviewed before (report only)")
+        self.assertEqual(
+            out[:3],
+            [
+                "testledger: x/tests/support.py:1: finding id: # G4-1 in a support module",
+                'testledger: x/tests/test_x.py:1: review step: """The tests of x, from the retro."""',
+                'testledger: x/tests/test_x.py:8: owner date: """Checks the case from 2026-12-04."""',
+            ],
+        )
+        self.assertFalse(any("G3-99" in line or "G3-98" in line for line in out), out)
+
+    def test_comment_ids_since_the_record_print_only_new_hits(self):
+        record = os.path.join(self.repo, "record.md")
+        with open(record, "w", encoding="utf-8") as f:
+            f.write(
+                "## Reviewed history-id hits\n\n| File | Line text | Reason |\n|---|---|---|\n"
+                "| x/x_test.go | // TestA covers G3-12 from the S1.1c-7 break-it. | the case's own name |\n"
+                "| x/tests/support.py | # G4-1 in a support module | data |\n"
+            )
+        code, out = self.ledger("--comment-ids", "HEAD", "--since", record)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out[-1], "testledger: 7 history ids in test comments, 4 reviewed before (report only)")
+        self.assertFalse(any("G4-1" in line or "G3-12" in line for line in out[:-1]), out)
+
+
+class CommentOnlyPython(unittest.TestCase):
+    BEFORE = 'import os\n\n\ndef f():\n    """Old words."""\n    # a comment\n    return os.sep\n'
+
+    def test_docstring_only_python_commit_passes(self):
+        after = self.BEFORE.replace("Old words.", "New words.").replace("# a comment", "# another comment")
+        self.assertEqual(testledger.comment_only_py(self.BEFORE, after), "")
+
+    def test_code_change_is_named_at_its_first_statement(self):
+        after = self.BEFORE.replace("os.sep", "os.pathsep")
+        self.assertEqual(testledger.comment_only_py(self.BEFORE, after), "not a comment-only change: f")
+
+    def test_docstring_change_in_a_module_that_reads_docstrings_is_named(self):
+        before = self.BEFORE + "\nDOC = f.__doc__\n"
+        after = before.replace("Old words.", "New words.")
+        self.assertEqual(testledger.comment_only_py(before, after), "not a comment-only change: f")
+
+    def test_python_noqa_comment_changed_is_named(self):
+        before = self.BEFORE.replace("# a comment", "# noqa: E501")
+        after = self.BEFORE.replace("# a comment", "# noqa: E731")
+        self.assertEqual(testledger.comment_only_py(before, after), "a directive comment changed")
+
+
+# A fake Go proof: it logs its arguments, then for a file named in OUTCOMES prints that line and exits with that code.
+FAKE_PROOF = """\
+import sys
+OUTCOMES = {outcomes!r}
+with open({log!r}, "a", encoding="utf-8") as f:
+    f.write(" ".join(sys.argv[1:]) + "\\n")
+code, line = OUTCOMES.get(sys.argv[-1], (0, ""))
+print(line)
+sys.exit(code)
+"""
+GO_FILE = "package x\n\n// F returns one.\nfunc F() int { return 1 }\n"
+HOOK = "#!/usr/bin/env python3\n# The hook.\nimport sys\n\nsys.exit(0)\n"
+GO_MOD = "module example.com/x\n\n// The module.\ngo 1.27\n\nrequire example.com/y v1.0.0 // indirect\n"
+
+
+class CommentCommits(RepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.base = self.commit(
+            {"x/x.go": GO_FILE, "x/y.go": GO_FILE, "hooks/pre-commit": HOOK, "go.mod": GO_MOD, "a.py": "x = 1\n"},
+            "base",
+        )
+        tools = tempfile.TemporaryDirectory()
+        self.addCleanup(tools.cleanup)
+        self.tools = tools.name
+        self.log = os.path.join(self.tools, "proof.log")
+
+    def proof(self, outcomes: dict[str, tuple[int, str]] | None = None) -> str:
+        path = os.path.join(self.tools, "astequal")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"#!{sys.executable} -I -B\n" + FAKE_PROOF.format(outcomes=outcomes or {}, log=self.log))
+        os.chmod(path, 0o755)
+        return path
+
+    def run_mode(self, proof: str) -> tuple[int, list[str]]:
+        return self.ledger("--comment-commits", self.base, self.git("rev-parse", "HEAD"), "--astequal", proof)
+
+    def logged(self) -> list[str]:
+        with open(self.log, encoding="utf-8") as f:
+            return f.read().splitlines()
+
+    def test_comment_only_go_commit_runs_the_plain_mode_and_passes(self):
+        sha = self.commit({"x/x.go": GO_FILE.replace("returns one", "gives one")}, "go comment")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.logged(), [f"{self.base} {sha} x/x.go"])
+        self.assertEqual(out, ["testledger: comment-commits: 1 proven, 0 skipped ()"])
+
+    def test_comment_only_go_commit_whose_plain_mode_exits_1_is_named(self):
+        sha = self.commit({"x/x.go": GO_FILE.replace("return 1", "return 2")}, "go code")
+        code, out = self.run_mode(self.proof({"x/x.go": (1, "astequal: x/x.go: func F differs")}))
+        self.assertEqual(code, 1, out)
+        self.assertEqual(
+            out,
+            [
+                f"testledger: commit {sha[:12]}: x/x.go: not a comment-only change: astequal: x/x.go: func F differs",
+                "testledger: comment-commits: 1 proven, 0 skipped ()",
+            ],
+        )
+
+    def test_comment_only_go_commit_whose_plain_mode_exits_2_is_named(self):
+        sha = self.commit({"x/x.go": GO_FILE + "func G(\n"}, "go broken")
+        code, out = self.run_mode(self.proof({"x/x.go": (2, "astequal: x/x.go: does not parse")}))
+        self.assertEqual(code, 1, out)
+        self.assertEqual(
+            out[0],
+            f"testledger: commit {sha[:12]}: x/x.go: not a comment-only change: astequal: x/x.go: does not parse",
+        )
+
+    def test_comment_commits_mode_proves_each_comment_commit_and_lists_the_others(self):
+        self.commit({"x/x.go": GO_FILE.replace("returns one", "gives one")}, "go comment")
+        self.commit({"README.md": "# x\n"}, "docs")
+        self.commit({"a.py": "x = 1  # one\n"}, "py comment")
+        self.commit({"x/z.go": GO_FILE}, "a new file")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, ["testledger: comment-commits: 2 proven, 2 skipped (docs; a new file)"])
+
+    def test_comment_commits_with_a_directive_changed_is_named(self):
+        sha = self.commit({"a.py": "x = 1  # noqa: E501\n"}, "py directive")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 1, out)
+        self.assertEqual(out[0], f"testledger: commit {sha[:12]}: a.py: a directive comment changed")
+
+    def test_comment_commits_prove_a_shebang_hook_as_python(self):
+        self.commit({"hooks/pre-commit": HOOK.replace("The hook.", "The commit hook.")}, "hook comment")
+        sha = self.commit({"hooks/pre-commit": HOOK.replace("exit(0)", "exit(1)")}, "hook code")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 1, out)
+        self.assertEqual(
+            out,
+            [
+                f"testledger: commit {sha[:12]}: hooks/pre-commit: not a comment-only change: statement 2",
+                "testledger: comment-commits: 2 proven, 0 skipped ()",
+            ],
+        )
+        self.assertFalse(os.path.exists(self.log))  # the hook is never handed to the Go proof
+
+    def test_comment_commits_range_counts_a_hook_only_commit_as_proven(self):
+        self.commit({"hooks/pre-commit": HOOK.replace("The hook.", "The commit hook.")}, "hook comment")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, ["testledger: comment-commits: 1 proven, 0 skipped ()"])
+
+    def test_comment_commits_go_mod_comment_only_passes(self):
+        self.commit({"go.mod": GO_MOD.replace("The module.", "The engine's module.")}, "go.mod comment")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out, ["testledger: comment-commits: 1 proven, 0 skipped ()"])
+
+    def test_comment_commits_go_mod_indirect_marker_changed_is_named(self):
+        sha = self.commit({"go.mod": GO_MOD.replace(" // indirect", "")}, "go.mod marker")
+        code, out = self.run_mode(self.proof())
+        self.assertEqual(code, 1, out)
+        self.assertEqual(out[0], f"testledger: commit {sha[:12]}: go.mod: a directive comment changed")
+
+
+class CollectMode(RepoCase):
+    """--collect in a repository: the sidecar read at <head>, the slices from files, the range from git."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.base = self.commit({"a.txt": "a\n"}, "base")
+
+    def range_of(self, build: str | None) -> tuple[str, list[str]]:
+        sidecar = fixture()
+        sidecar["proof_build"] = build
+        self.commit({"docs/sprints/s1-1c-13-tests.json": json.dumps(sidecar)}, "the sidecar")
+        head = self.commit({"b.txt": "b\n"}, "docs only")
+        return head, self.git("rev-list", "--reverse", "--first-parent", f"{self.base}..{head}").split()
+
+    def slice_file(self, name: str, head: str, shas: list[str], i: int, j: int, findings: dict | None = None) -> str:
+        results = [
+            {
+                "index": k,
+                "sha": shas[k],
+                "kind": "docs",
+                "proofs": [],
+                "plants": [],
+                "findings": (findings or {}).get(k, []),
+            }
+            for k in range(i, j)
+        ]
+        data = {
+            "schema": 1,
+            "base": self.base,
+            "head": head,
+            "commits": f"{i}:{j}",
+            "n": len(shas),
+            "proof_bin_revision": BUILD,
+            "proof_bin_modified": False,
+            "tools_revision": BUILD,
+            "tools_clean": True,
+            "results": results,
+        }
+        path = os.path.join(self.repo, name)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        return path
+
+    def test_collect_mode_with_proof_build_while_the_sidecar_has_none_exits_0(self):
+        head, shas = self.range_of(None)
+        one, two = self.slice_file("s1.json", head, shas, 0, 1), self.slice_file("s2.json", head, shas, 1, 2)
+        code, out = self.ledger("--collect", self.base, head, one, two, "--proof-build", BUILD)
+        self.assertEqual((code, out), (0, []))
+        code, out = self.ledger("--collect", self.base, head, one, two)
+        self.assertEqual((code, out), (1, ["testledger: collect: the sidecar has no proof_build"]))
+
+    def test_collect_mode_with_proof_build_while_the_sidecar_has_one_exits_2(self):
+        head, shas = self.range_of(BUILD)
+        one = self.slice_file("s1.json", head, shas, 0, 2)
+        self.assertEqual(self.ledger("--collect", self.base, head, one), (0, []))
+        code, out = self.ledger("--collect", self.base, head, one, "--proof-build", BUILD)
+        self.assertEqual(code, 2, out)
+        self.assertEqual(
+            out,
+            [f"testledger: error: --proof-build is for a sidecar with no proof_build; the sidecar names {BUILD[:12]}"],
+        )
+
+    def test_collect_mode_judges_a_commit_key_by_its_subject(self):
+        head, shas = self.range_of(BUILD)
+        finding = f'commit {shas[1][:12]} "docs only": not a kind the ledger knows'
+        one = self.slice_file("s1.json", head, shas, 0, 2, {1: [finding]})
+        rows = os.path.join(self.repo, "rows.json")
+        with open(rows, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "rows": {"commit:docs only": {"expect": "not a kind the ledger knows"}}}, f)
+        self.assertEqual(self.ledger("--collect", self.base, head, one, "--rows", rows), (0, []))
+        code, out = self.ledger("--collect", self.base, head, one)
+        self.assertEqual((code, out), (1, [f"testledger: {finding}"]))
+
+    def test_collect_mode_with_an_unreadable_slice_exits_2(self):
+        head, _ = self.range_of(BUILD)
+        bad = os.path.join(self.repo, "bad.json")
+        with open(bad, "w", encoding="utf-8") as f:
+            f.write("{")
+        code, out = self.ledger("--collect", self.base, head, bad)
+        self.assertEqual(code, 2, out)
+        self.assertTrue(out[0].startswith(f"testledger: error: slice {bad}: not JSON"), out)
+
+
+def fixture() -> dict:
+    """The fixture sidecar, a complete one: every row kind, a split, a removal, a done row and each disposition form."""
+    with open(SIDECAR, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def text_of(sidecar: dict) -> str:
+    return json.dumps(sidecar, ensure_ascii=False)
+
+
+class Sidecar(unittest.TestCase):
+    def assertRefused(self, sidecar: dict | str, message: str) -> None:
+        with self.assertRaises(Unreadable) as caught:
+            testledger.parse_sidecar(sidecar if isinstance(sidecar, str) else text_of(sidecar))
+        self.assertEqual(str(caught.exception), f"sidecar: {message}")
+
+    def test_the_fixture_sidecar_parses(self):
+        got = testledger.parse_sidecar(text_of(fixture()))
+        self.assertIsNone(got.proof_build)
+        self.assertEqual(got.topics, (("lifecycle", "the app lifecycle tests of the root package"),))
+        self.assertEqual(len(got.rows), 16)
+
+    def test_sidecar_row_of_an_unknown_kind_is_refused(self):
+        s = fixture()
+        s["rows"][2]["kind"] = "tests"
+        self.assertRefused(s, 'row 2: kind "tests" unknown')
+
+    def test_sidecar_row_missing_a_field_of_its_kind_is_refused(self):
+        s = fixture()
+        del s["rows"][5]["where"]
+        self.assertRefused(s, 'row 5: missing "where"')
+        s = fixture()
+        s["rows"][6]["level"] = "unit"
+        self.assertRefused(s, 'row 6: unknown key "level"')
+
+    def test_sidecar_key_listed_twice_is_refused(self):
+        s = fixture()
+        s["rows"].append(copy.deepcopy(s["rows"][6]))
+        self.assertRefused(s, "row 16: helper:helpers_test.go:fcOld listed twice")
+
+    def test_sidecar_proof_build_not_a_commit_id_is_refused(self):
+        for value in ("abc123", "A" * 40, 7):
+            with self.subTest(value=value):
+                s = fixture()
+                s["proof_build"] = value
+                self.assertRefused(s, "proof_build must be null or a 40-hex commit id")
+        s = fixture()
+        s["proof_build"] = "0123456789abcdef0123456789abcdef01234567"
+        self.assertEqual(testledger.parse_sidecar(text_of(s)).proof_build, s["proof_build"])
+
+    def test_sidecar_duplicate_json_key_is_refused(self):
+        text = text_of(fixture()).replace('"schema": 1', '"schema": 1, "schema": 1', 1)
+        self.assertRefused(text, 'not JSON: duplicate key "schema"')
+
+    def test_sidecar_value_of_the_wrong_type_or_set_is_refused(self):
+        s = fixture()
+        s["rows"][6]["callers"] = "3"
+        self.assertRefused(s, "row 6: callers must be an integer")
+        s = fixture()
+        s["rows"][0]["proof"] = "K3"
+        self.assertRefused(s, 'row 0: proof "K3" is not one of none, K4, K4p, K5, merge, split')
+        s = fixture()
+        s["rows"][2]["level"] = "fixture"  # a file's level, not a test's
+        self.assertRefused(s, 'row 2: level "fixture" is not one of unit, semantics, scenario, proof-driver')
+
+    def test_sidecar_test_id_not_canonical_is_refused(self):
+        s = fixture()
+        s["rows"][4]["old_id"] = "go:internal/expr.TestOld"  # a directory, not the import path
+        self.assertRefused(s, "row 4: go:internal/expr.TestOld is not a test id")
+        s = fixture()
+        s["rows"][2]["new_id"] = "py:gate.bench.tests.test_x.X.check_a"
+        self.assertRefused(s, "row 2: py:gate.bench.tests.test_x.X.check_a is not a test id")
+
+    def test_test_row_with_both_ids_null_is_refused(self):
+        s = fixture()
+        s["rows"][4]["old_id"] = None
+        self.assertRefused(s, "row 4: a test row names an old or a new id")
+
+    def test_done_row_with_a_pr_is_refused(self):
+        s = fixture()
+        s["rows"][7]["pr"] = 2
+        self.assertRefused(s, "row 7: a done row has no pr or wave")
+
+    def test_done_in_not_a_pull_request_number_is_refused(self):
+        s = fixture()
+        s["rows"][7]["done_in"] = "83"
+        self.assertRefused(s, "row 7: done_in must be a pull request #<n>")
+
+    def test_split_successor_row_key_is_old_then_new(self):
+        got = testledger.parse_sidecar(text_of(fixture()))
+        self.assertEqual(
+            got.keys[2:5],
+            (
+                "test:go:github.com/vorsar/cep/internal/expr.TestCompareNulls>go:github.com/vorsar/cep/internal/expr.TestCompareNullsLeft",
+                "test:go:github.com/vorsar/cep/internal/expr.TestCompareNulls>go:github.com/vorsar/cep/internal/expr.TestCompareNullsRight",
+                "test:go:github.com/vorsar/cep/internal/expr.TestOld",
+            ),
+        )
+        self.assertEqual(got.keys[0], "file:lifecycle_test.go")
+        self.assertEqual(
+            got.keys[5:9],
+            (
+                "subtest:go:github.com/vorsar/cep/internal/expr.TestTable/G3-12 case",
+                "helper:helpers_test.go:fcOld",
+                "comment:internal/expr/compare_test.go:5",
+                "comment:internal/expr/compare_test.go:9",
+            ),
+        )
+        self.assertIsNone(got.keys[9])  # a disposition row has no key
+
+    def test_file_row_with_every_test_removed_has_no_new_path(self):
+        got = testledger.parse_sidecar(text_of(fixture()))
+        self.assertIsNone(got.rows[1]["new_path"])
+        self.assertEqual(got.rows[1]["proof"], "none")
+
+
+class FindingIds(unittest.TestCase):
+    def findings(self, s: dict) -> list[str]:
+        return testledger.check_ids(testledger.parse_sidecar(text_of(s)))
+
+    def disposition(self, s: dict, finding: str) -> dict:
+        return next(r for r in s["rows"] if r["kind"] == "disposition" and r["id"] == finding)
+
+    def test_the_fixture_sidecar_has_no_finding(self):
+        self.assertEqual(self.findings(fixture()), [])
+
+    def test_missing_id_is_named(self):
+        s = fixture()
+        s["rows"].remove(self.disposition(s, "G3-12"))
+        self.assertEqual(self.findings(s), ["id G3-12 missing"])
+
+    def test_doubled_id_is_named(self):
+        s = fixture()
+        s["rows"].append(copy.deepcopy(self.disposition(s, "G8-3")))
+        self.assertEqual(self.findings(s), ["id G8-3 doubled"])
+
+    def test_fixed_by_a_row_that_does_not_list_it_is_named(self):
+        s = fixture()
+        self.disposition(s, "G3-12")["disposition"] = "fixed by helper:helpers_test.go:fcOld"
+        self.assertEqual(
+            self.findings(s), ["id G3-12: fixed by helper:helpers_test.go:fcOld, which does not list it in ids"]
+        )
+        self.disposition(s, "G3-12")["disposition"] = "fixed by file:nowhere_test.go"
+        self.assertEqual(self.findings(s), ["id G3-12: fixed by file:nowhere_test.go, which is no row"])
+
+    def test_rejected_without_a_reason_is_named(self):
+        s = fixture()
+        self.disposition(s, "G8-3")["disposition"] = "rejected: "
+        self.assertEqual(self.findings(s), ["id G8-3: rejected without a reason"])
+
+    def test_forwarded_without_a_sprint_and_a_reason_is_named(self):
+        s = fixture()
+        self.disposition(s, "G4-9")["disposition"] = "forwarded: S4.1"
+        self.assertEqual(self.findings(s), ["id G4-9: forwarded without a sprint and a reason"])
+
+    def test_disposition_of_another_form_is_named(self):
+        s = fixture()
+        self.disposition(s, "G8-3")["disposition"] = "won't fix"
+        self.assertEqual(
+            self.findings(s), ['id G8-3: disposition "won\'t fix" is not fixed by, rejected:, forwarded: or gone:']
+        )
+
+    def test_g7_id_in_tests_without_a_disposition_is_named(self):
+        s = fixture()
+        s["rows"].remove(self.disposition(s, "G7-1"))
+        self.assertEqual(self.findings(s), ["id G7-1 missing"])
+
+    def test_comment_row_beyond_g7_with_no_ids_needs_no_disposition(self):
+        s = fixture()
+        self.assertEqual(s["rows"][8]["ids"], [])  # the witness: the row is there, with no id
+        self.assertEqual(self.findings(s), [])
+
+
+BASE, HEAD = "b" * 40, "c" * 40
+BUILD = "d" * 40
+SHAS = tuple(f"{k:040x}" for k in range(1, 7))  # a range of six commits
+
+
+def slice_of(i: int, j: int, **changes: object) -> dict:
+    """A slice result proving commits i … j-1 of SHAS at BUILD, each with no finding, as --prove writes it."""
+    results = [
+        {"index": k, "sha": SHAS[k], "kind": "docs", "proofs": [], "plants": [], "findings": []} for k in range(i, j)
+    ]
+    out = {
+        "schema": 1,
+        "base": BASE,
+        "head": HEAD,
+        "commits": f"{i}:{j}",
+        "n": len(SHAS),
+        "proof_bin_revision": BUILD,
+        "proof_bin_modified": False,
+        "tools_revision": BUILD,
+        "tools_clean": True,
+        "results": results,
+    }
+    out.update(changes)
+    return out
+
+
+class Collect(unittest.TestCase):
+    def findings(
+        self, *slices: dict, build: str | None = BUILD, rows: dict | None = None, row_commits: dict | None = None
+    ) -> list[str]:
+        parsed = [testledger.parse_slice(f"ledger-{k}.json", json.dumps(s)) for k, s in enumerate(slices, 1)]
+        dry = None if rows is None else testledger.parse_rows(json.dumps(rows))
+        return testledger.collect_findings(parsed, BASE, HEAD, SHAS, build, dry, row_commits or {})
+
+    def test_collect_of_a_complete_tiling_passes(self):
+        self.assertEqual(self.findings(slice_of(0, 3), slice_of(3, 6)), [])
+
+    def test_collect_with_a_gap_between_slices_is_named(self):
+        self.assertEqual(self.findings(slice_of(0, 2), slice_of(4, 6)), ["collect: commits 2:4 are in no slice"])
+
+    def test_collect_with_overlapping_slices_is_named(self):
+        self.assertEqual(self.findings(slice_of(0, 4), slice_of(3, 6)), ["collect: commit 3 is in two slices"])
+
+    def test_collect_for_another_head_is_named(self):
+        got = self.findings(slice_of(0, 3), slice_of(3, 6, head="e" * 40))
+        self.assertEqual(got, [f"collect: ledger-2.json is for head {'e' * 40}, not {HEAD}"])
+        got = self.findings(slice_of(0, 3, base="e" * 40), slice_of(3, 6))
+        self.assertEqual(got, [f"collect: ledger-1.json is for base {'e' * 40}, not {BASE}"])
+
+    def test_collect_with_another_count_or_commit_is_named(self):
+        self.assertEqual(
+            self.findings(slice_of(0, 3, n=7), slice_of(3, 6)), ["collect: ledger-1.json: n 7, not the range's 6"]
+        )
+        moved = slice_of(3, 6)
+        moved["results"][1]["sha"] = "f" * 40
+        self.assertEqual(
+            self.findings(slice_of(0, 3), moved),
+            [f"collect: ledger-2.json: commit 4 is {'f' * 12}, not {SHAS[4][:12]}"],
+        )
+
+    def test_collect_with_another_proof_build_is_named(self):
+        got = self.findings(slice_of(0, 3, proof_bin_revision="e" * 40), slice_of(3, 6, tools_revision="a" * 40))
+        self.assertEqual(
+            got,
+            [
+                f"collect: ledger-1.json proved with {'e' * 12}, not the pinned build {BUILD[:12]}",
+                f"collect: ledger-2.json proved with {'a' * 12}, not the pinned build {BUILD[:12]}",
+            ],
+        )
+
+    def test_collect_with_a_modified_build_is_named(self):
+        got = self.findings(slice_of(0, 3, proof_bin_modified=True), slice_of(3, 6, tools_clean=False))
+        self.assertEqual(
+            got,
+            [
+                "collect: ledger-1.json: the proof build was modified",
+                "collect: ledger-2.json: the proof tools' tree was not clean",
+            ],
+        )
+
+    def test_collect_before_the_proof_build_is_recorded_is_named(self):
+        self.assertEqual(
+            self.findings(slice_of(0, 3), slice_of(3, 6), build=None), ["collect: the sidecar has no proof_build"]
+        )
+
+    def test_collect_reports_a_range_finding_once(self):
+        one, two = slice_of(0, 3), slice_of(3, 6)
+        line = "gate/nets.json:12: TestA still selects go:internal/x.TestA after the re-anchor 0123456789ab"
+        one["results"][0]["findings"] = [line]
+        two["results"][2]["findings"] = [line, "commit 000000000006: another"]
+        self.assertEqual(self.findings(one, two), [line, "commit 000000000006: another"])
+
+    def test_unreadable_slice_is_refused(self):
+        for text, message in (
+            ("{", "not JSON"),
+            (json.dumps({**slice_of(0, 3), "extra": 1}), "the top level is not a slice result"),
+            (json.dumps(slice_of(0, 3, commits="3-0")), "commits is not <i>:<j>"),
+        ):
+            with self.subTest(message=message):
+                with self.assertRaises(Unreadable) as caught:
+                    testledger.parse_slice("ledger-1.json", text)
+                self.assertTrue(str(caught.exception).startswith(f"slice ledger-1.json: {message}"), caught.exception)
+
+    def test_collect_with_proof_build_while_the_sidecar_has_none_passes(self):
+        self.assertEqual(testledger.pinned_build(None, BUILD), BUILD)
+        self.assertEqual(self.findings(slice_of(0, 6), build=testledger.pinned_build(None, BUILD)), [])
+
+    def test_collect_with_proof_build_while_the_sidecar_has_one_is_refused(self):
+        with self.assertRaises(Unreadable) as caught:
+            testledger.pinned_build("e" * 40, BUILD)
+        self.assertEqual(
+            str(caught.exception),
+            f"--proof-build is for a sidecar with no proof_build; the sidecar names {'e' * 12}",
+        )
+
+
+class DryRows(unittest.TestCase):
+    NEGATIVE = "commit 000000000003: not a kind the ledger knows"
+
+    def judged(self, rows: dict, findings_at: dict, row_commits: dict) -> list[str]:
+        one, two = slice_of(0, 3), slice_of(3, 6)
+        for k, lines in findings_at.items():
+            (one if k < 3 else two)["results"][k % 3]["findings"] = lines
+        parsed = [testledger.parse_slice(f"ledger-{n}.json", json.dumps(s)) for n, s in enumerate((one, two), 1)]
+        return testledger.collect_findings(
+            parsed, BASE, HEAD, SHAS, BUILD, testledger.parse_rows(json.dumps({"schema": 1, "rows": rows})), row_commits
+        )
+
+    def test_dry_negative_row_with_its_expected_finding_passes(self):
+        rows = {"test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"}}
+        self.assertEqual(self.judged(rows, {2: [self.NEGATIVE]}, {"test:go:internal/x.TestA": [2]}), [])
+
+    def test_collect_with_rows_judges_negative_rows_from_slice_results(self):
+        rows = {
+            "test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"},
+            "commit:docs": {"expect": "pass"},
+        }
+        got = self.judged(rows, {2: [self.NEGATIVE]}, {"test:go:internal/x.TestA": [2], "commit:docs": [4]})
+        self.assertEqual(got, [])
+
+    def test_dry_negative_row_without_its_finding_is_named(self):
+        rows = {"test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"}}
+        got = self.judged(rows, {}, {"test:go:internal/x.TestA": [2]})
+        self.assertEqual(got, ['dry: test:go:internal/x.TestA: expected "not a kind the ledger knows", got []'])
+
+    def test_collect_with_rows_negative_finding_on_another_commit_is_named(self):
+        rows = {"test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"}}
+        got = self.judged(rows, {4: [self.NEGATIVE]}, {"test:go:internal/x.TestA": [2]})
+        self.assertEqual(
+            got,
+            ['dry: test:go:internal/x.TestA: expected "not a kind the ledger knows", got []', self.NEGATIVE],
+        )
+
+    def test_dry_negative_row_with_a_second_finding_on_its_commit_is_named(self):
+        rows = {"test:go:internal/x.TestA": {"expect": "not a kind the ledger knows"}}
+        other = "commit 000000000003: adds 2 maps"
+        both = [self.NEGATIVE, other]
+        got = self.judged(rows, {2: both}, {"test:go:internal/x.TestA": [2]})
+        self.assertEqual(
+            got,
+            [f'dry: test:go:internal/x.TestA: expected "not a kind the ledger knows", got {json.dumps(both)}'],
+        )
+
+    def test_dry_pass_key_with_a_finding_is_named(self):
+        got = self.judged({"commit:docs": {"expect": "pass"}}, {4: ["commit 000000000005: x"]}, {"commit:docs": [4]})
+        self.assertEqual(got, ['dry: commit:docs: expected "pass", got ["commit 000000000005: x"]'])
+
+    def test_dry_key_naming_no_commit_is_named(self):
+        got = self.judged({"commit:nothing": {"expect": "pass"}}, {}, {"commit:nothing": []})
+        self.assertEqual(got, [f"dry: commit:nothing: names 0 commits of {BASE}..{HEAD}"])
+
+    def test_dry_key_naming_two_commits_is_named(self):
+        got = self.judged({"commit:docs": {"expect": "pass"}}, {}, {"commit:docs": [1, 4]})
+        self.assertEqual(got, [f"dry: commit:docs: names 2 commits of {BASE}..{HEAD}"])
+
+
+TREE = (
+    "internal/runtime/runtime.go",
+    "internal/runtime/doc.go",
+    "internal/runtime/runtime_test.go",
+    "internal/runtime/runtime_send_test.go",
+    "internal/runtime/lifecycle_test.go",
+    "internal/runtime/lifecycle_helpers_test.go",
+    "internal/runtime/helpers_test.go",
+    "internal/runtime/helpers_internal_test.go",
+    "internal/runtime/example_test.go",
+    "internal/runtime/main_test.go",
+    "internal/runtime/testdata/breakit_test.go",
+    "gate/bench/mutate.py",
+    "gate/bench/tests/support.py",
+    "gate/bench/tests/support_fixtures.py",
+    "gate/bench/tests/test_mutate_runs.py",
+    "gate/bench/tests/test_support.py",
+    "gate/bench/tests/test_support_fixtures.py",
+    "gate/runner/rows/pytests.py",
+    "gate/runner/tests/test_rows_pytests_misplaced.py",
+    "gate/proofs/drivers/test_racestress_root_planted.py",
+    "gate/proofs/drivers/test_determinism_macos_planted.py",
+)
+TOPICS = ("lifecycle", "fixtures")
+ROWS = ("race-stress-root", "determinism-macos", "unit")
+
+
+class Names(unittest.TestCase):
+    def faults(self, *extra: str) -> list[str]:
+        return testledger.name_faults([*TREE, *extra], TOPICS, ROWS)
+
+    def test_the_fixture_tree_is_named(self):
+        self.assertEqual(self.faults(), [])
+
+    def test_breakit_test_go_named_for_no_file_or_topic_is_named(self):
+        self.assertEqual(
+            self.faults("internal/runtime/breakit_test.go"),
+            ["name internal/runtime/breakit_test.go: breakit names no file of its directory and no listed topic"],
+        )
+
+    def test_file_named_for_its_production_file_passes(self):
+        self.assertEqual(self.faults("internal/runtime/doc_test.go", "internal/runtime/runtime_close_test.go"), [])
+
+    def test_file_named_for_a_listed_topic_passes(self):
+        self.assertEqual(self.faults("internal/runtime/lifecycle_stop_order_test.go"), [])
+
+    def test_helpers_test_go_passes(self):
+        self.assertIn("internal/runtime/helpers_test.go", TREE)  # the witness: judged in the tree above
+        self.assertEqual(self.faults(), [])
+
+    def test_helpers_internal_test_go_passes(self):
+        self.assertIn("internal/runtime/helpers_internal_test.go", TREE)
+        self.assertEqual(self.faults("internal/expr/helpers_internal_test.go"), [])
+
+    def test_example_test_go_passes(self):
+        self.assertEqual(self.faults("internal/expr/example_test.go"), [])
+
+    def test_python_file_named_for_a_module_and_free_words_passes(self):
+        self.assertEqual(self.faults("gate/bench/tests/test_mutate_any_free_words.py"), [])
+
+    def test_python_file_named_for_a_sub_package_module_passes(self):
+        self.assertIn("gate/runner/tests/test_rows_pytests_misplaced.py", TREE)
+        self.assertEqual(self.faults("gate/runner/tests/test_rows.py"), [])
+
+    def test_sub_package_form_naming_no_module_is_named(self):
+        self.assertEqual(
+            self.faults(path := "gate/runner/tests/test_rows_nosuch.py"),
+            [f"name {path}: rows_nosuch names no module of gate/runner and no listed topic"],
+        )
+
+    def test_support_tests_named_for_their_support_module_pass(self):
+        self.assertEqual(self.faults(), [])
+        self.assertEqual(self.faults("gate/bench/tests/test_support_other_words.py"), [])  # the loose reading
+        self.assertEqual(
+            self.faults("gate/runner/tests/test_support.py"),  # no support.py beside it
+            ["name gate/runner/tests/test_support.py: support names no module of gate/runner and no listed topic"],
+        )
+
+    def test_driver_named_for_its_registry_row_passes(self):
+        self.assertEqual(self.faults("gate/proofs/drivers/test_unit_split.py"), [])
+
+    def test_driver_named_for_no_registry_row_is_named(self):
+        self.assertEqual(
+            self.faults(path := "gate/proofs/drivers/test_shim_forged_pass.py"),
+            [f"name {path}: shim_forged_pass names no registry row and no listed topic"],
+        )
+
+    def test_support_module_named_for_no_topic_is_named(self):
+        self.assertEqual(
+            self.faults("gate/bench/tests/support_nosuch.py"),
+            ["name gate/bench/tests/support_nosuch.py: nosuch is no listed topic"],
+        )
+
+    def test_the_topics_file_parses(self):
+        with open(os.path.join(REPO, testledger.TOPICS), encoding="utf-8") as f:
+            topics = testledger.parse_topics(f.read())
+        self.assertEqual(len(topics), 123)
+        self.assertIn("lifecycle", topics)
+        with self.assertRaises(Unreadable):
+            testledger.parse_topics('{"schema": 1, "topics": [{"word": "x"}]}')
+
+
+def registry(*rows: tuple[str, int, list[str], str]) -> str:
+    """A registry holding a race.py --repeat row per (id, count, tiers, package)."""
+    script = ["python3.15", "-I", "-B", "-X", "utf8", "gate/runner/rows/race.py"]
+    return json.dumps(
+        {
+            "schema": 1,
+            "rows": [
+                {"id": i, "tiers": tiers, "command": [*script, f"--repeat={n}", "--timeout=5m", pkg]}
+                for i, n, tiers, pkg in rows
+            ],
+        }
+    )
+
+
+ROOT_ROW = ("race-stress-root", 20, ["nightly"], ".")
+SCENARIO = Deferral("conformance/scenario", 20, ("nightly",))
+MOVE, NEXT = "a" * 40, "e" * 40
+
+
+class Deferrals(unittest.TestCase):
+    def findings(self, deferred: tuple[Deferral, ...], after: str | None) -> list[str]:
+        following = None if after is None else (NEXT, "the scenario row", registry(ROOT_ROW), after)
+        return testledger.deferral_findings(MOVE, "move snapshot", deferred, following, span="b..c")
+
+    def test_deferred_first_move_followed_by_its_registration_passes(self):
+        after = registry(ROOT_ROW, ("race-stress-scenario", 20, ["nightly"], "./conformance/scenario"))
+        self.assertEqual(self.findings((SCENARIO,), after), [])
+
+    def missed(self, deferral: Deferral) -> str:
+        return (
+            f'commit {MOVE[:12]} "move snapshot": defers race-repeat for {deferral.to}, and the next commit '
+            f'{NEXT[:12]} "the scenario row" does not register a --repeat row of count at least {deferral.count} and '
+            f"tiers [{' '.join(deferral.tiers)}] over exactly ./{deferral.to}"
+        )
+
+    def test_deferred_first_move_followed_by_another_commit_is_named(self):
+        self.assertEqual(self.findings((SCENARIO,), registry(ROOT_ROW)), [self.missed(SCENARIO)])
+
+    def test_deferred_first_move_registering_a_weaker_row_is_named(self):
+        for row in (
+            ("race-stress-scenario", 10, ["nightly"], "./conformance/scenario"),  # a lower count
+            ("race-stress-scenario", 20, ["T4"], "./conformance/scenario"),  # other tiers
+            ("race-stress-scenario", 20, ["nightly"], "./conformance"),  # another package
+            ("race-stress-root", 20, ["nightly"], "./conformance/scenario"),  # a changed row, not an added one
+        ):
+            with self.subTest(row=row):
+                rows = [ROOT_ROW, row] if row[0] != ROOT_ROW[0] else [row]
+                self.assertEqual(self.findings((SCENARIO,), registry(*rows)), [self.missed(SCENARIO)])
+
+    def test_deferred_first_move_as_the_last_commit_is_named(self):
+        self.assertEqual(
+            self.findings((SCENARIO,), None),
+            [
+                f'commit {MOVE[:12]} "move snapshot": defers race-repeat for conformance/scenario, and no commit '
+                "follows it in b..c"
+            ],
+        )
+
+    def test_two_deferrals_in_one_commit_need_both_rows(self):
+        other = Deferral("conformance", 20, ("nightly",))
+        after = registry(ROOT_ROW, ("race-stress-scenario", 20, ["nightly"], "./conformance/scenario"))
+        self.assertEqual(self.findings((SCENARIO, other), after), [self.missed(other)])
+
+    def test_a_commit_with_no_deferral_has_no_finding(self):
+        self.assertEqual(self.findings((), None), [])
+
+
+class Tree(unittest.TestCase):
+    def sidecar(self) -> testledger.Sidecar:
+        return testledger.parse_sidecar(text_of(fixture()))
+
+    def tracked(self, *extra: str) -> list[str]:
+        return ["conformance/scenario/lifecycle_test.go", "conformance/scenario/scenario.go", *extra]
+
+    def test_the_fixture_tree_passes(self):
+        self.assertEqual(
+            testledger.check_tree(self.sidecar(), self.tracked(), (), (), ROWS, TOPICS, "W2", head=HEAD), []
+        )
+
+    def test_test_file_without_a_row_is_named(self):
+        got = testledger.check_tree(
+            self.sidecar(), self.tracked("x/x.go", "x/x_test.go"), (), (), ROWS, TOPICS, "W2", head=HEAD
+        )
+        self.assertEqual(got, ["tree x/x_test.go: no file row"])
+
+    def test_file_row_not_in_the_tree_is_named(self):
+        got = testledger.check_tree(
+            self.sidecar(), ["conformance/scenario/scenario.go"], (), (), ROWS, TOPICS, "W2", head=HEAD
+        )
+        self.assertEqual(got, ["row file:lifecycle_test.go: conformance/scenario/lifecycle_test.go is not in the tree"])
+
+    def test_a_later_waves_file_is_judged_at_its_old_path(self):
+        tracked = ["lifecycle_test.go", "lifecycle.go", "internal/expr/old_test.go", "internal/expr/old.go"]
+        got = testledger.check_tree(self.sidecar(), tracked, (), (), ROWS, TOPICS, "W1", head=HEAD)
+        self.assertEqual(got, [])
+
+    def test_a_file_named_for_nothing_is_named_in_the_tree_check(self):
+        tracked = self.tracked("x/x.go", "x/breakit_test.go")
+        sidecar = fixture()
+        sidecar["rows"].append({**sidecar["rows"][1], "old_path": "x/breakit_test.go", "new_path": "x/breakit_test.go"})
+        got = testledger.check_tree(
+            testledger.parse_sidecar(text_of(sidecar)), tracked, (), (), ROWS, TOPICS, "W2", head=HEAD
+        )
+        self.assertEqual(got, ["name x/breakit_test.go: breakit names no file of its directory and no listed topic"])
+
+    EXPR_ID = "go:github.com/vorsar/cep/internal/expr."
+    BASE_IDS = (EXPR_ID + "TestCompareNulls", EXPR_ID + "TestOld", EXPR_ID + "TestKeep")
+    HEAD_IDS = (EXPR_ID + "TestCompareNullsLeft", EXPR_ID + "TestCompareNullsRight", EXPR_ID + "TestKeep")
+
+    def ids(self, head_ids: tuple[str, ...], through: str = "W2") -> list[str]:
+        files = (
+            self.tracked()
+            if through == "W2"
+            else ["lifecycle_test.go", "internal/expr/old_test.go", "internal/expr/old.go"]
+        )
+        return testledger.check_tree(self.sidecar(), files, head_ids, self.BASE_IDS, ROWS, TOPICS, through, head=HEAD)
+
+    def test_head_ids_mapped_from_the_base_through_the_rows_pass(self):
+        self.assertEqual(self.ids(self.HEAD_IDS), [])
+
+    def test_head_id_not_the_tables_new_id_is_named(self):
+        extra = self.EXPR_ID + "TestNew"
+        self.assertEqual(self.ids((*self.HEAD_IDS, extra)), [f"tree {extra}: not the table's new id"])
+        removed = self.EXPR_ID + "TestOld"
+        self.assertEqual(self.ids((*self.HEAD_IDS, removed)), [f"tree {removed}: not the table's new id"])
+
+    def test_row_new_id_absent_at_head_is_named(self):
+        right = self.EXPR_ID + "TestCompareNullsRight"
+        self.assertEqual(
+            self.ids(tuple(i for i in self.HEAD_IDS if i != right)),
+            [f"row test:{self.EXPR_ID}TestCompareNulls>{right}: {right} is not a test at {HEAD}"],
+        )
+
+    def test_base_id_gone_with_no_row_is_named(self):
+        keep = self.EXPR_ID + "TestKeep"
+        self.assertEqual(
+            self.ids(tuple(i for i in self.HEAD_IDS if i != keep)),
+            [f"tree {keep}: not a test at {HEAD}, and no row removes it"],
+        )
+
+    def test_a_later_waves_test_rows_are_not_applied(self):
+        self.assertEqual(self.ids(self.BASE_IDS, through="W1"), [])
+
+    def test_sidecar_topics_not_the_topics_file_are_named(self):
+        topics = json.dumps({"schema": 1, "topics": [{"word": "lifecycle", "why": "another reason"}]})
+        self.assertEqual(
+            testledger.check_topics(self.sidecar(), topics, "c" * 40),
+            [f"sidecar topics: not gate/testtopics.json's at {'c' * 40}"],
+        )
+        same = json.dumps({"schema": 1, "topics": fixture()["topics"]})
+        self.assertEqual(testledger.check_topics(self.sidecar(), same, "c" * 40), [])
+
+
+SMALL = {
+    "schema": 1,
+    "proof_build": None,
+    "topics": [{"word": "lifecycle", "why": "the app lifecycle tests"}],
+    "rows": [
+        {
+            "kind": "file",
+            "old_path": "a_test.go",
+            "new_path": "b/a_test.go",
+            "level": "unit",
+            "proof": "K4",
+            "ids": ["G3-1", "G3-2"],
+            "why": "a | b\nc",
+            "lane": "G1",
+            "wave": "W2",
+            "pr": 2,
+            "commit_group": "g",
+        },
+        {
+            "kind": "comment",
+            "where": "x_test.go:3",
+            "ids": [],
+            "fix": "delete",
+            "why": "old",
+            "lane": "G4",
+            "wave": None,
+            "pr": None,
+            "done_in": "#83",
+        },
+        {"kind": "disposition", "id": "G3-1", "disposition": "fixed by file:a_test.go"},
+        {"kind": "disposition", "id": "G3-2", "disposition": "rejected: kept"},
+    ],
+}
+# The view of SMALL, written by hand from the layout: the counts, then one table per row kind in the schema's order.
+SMALL_VIEW = """\
+# The S1.1c-13 test table
+
+Rendered from `docs/sprints/s1-1c-13-tests.json` by `gate/bench/testledger.py --render`; edit the sidecar and re-render.
+
+- proof_build: null
+- topics: 1
+- rows: 4
+- file rows: 1
+- test rows: 0
+- subtest rows: 0
+- helper rows: 0
+- comment rows: 1
+- disposition rows: 2
+
+## file rows
+
+| old_path | new_path | level | proof | ids | why | lane | wave | pr | commit_group | done_in |
+|---|---|---|---|---|---|---|---|---|---|---|
+| a_test.go | b/a_test.go | unit | K4 | G3-1, G3-2 | a \\| b c | G1 | W2 | 2 | g |  |
+
+## test rows
+
+TEST_COLUMNS
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+## subtest rows
+
+| old | new | where | ids | lane | wave | pr | done_in |
+|---|---|---|---|---|---|---|---|
+
+## helper rows
+
+| old | new | old_file | new_file | proof | callers | ids | lane | wave | pr | done_in |
+|---|---|---|---|---|---|---|---|---|---|---|
+
+## comment rows
+
+| where | ids | fix | why | lane | wave | pr | done_in |
+|---|---|---|---|---|---|---|---|
+| x_test.go:3 |  | delete | old | G4 | null | null | #83 |
+
+## disposition rows
+
+| id | disposition |
+|---|---|
+| G3-1 | fixed by file:a_test.go |
+| G3-2 | rejected: kept |
+"""
+
+
+TEST_COLUMNS = (
+    "| old_id | new_id | old_file | new_file | level | proof | ids | asserts | coupled | rows_before | rows_after "
+    "| lane | wave | pr | commit_group | done_in |"
+)
+SMALL_VIEW = SMALL_VIEW.replace("TEST_COLUMNS", TEST_COLUMNS)
+
+
+class View(unittest.TestCase):
+    def test_render_writes_the_layout(self):
+        self.assertEqual(testledger.render(testledger.parse_sidecar(json.dumps(SMALL))), SMALL_VIEW)
+
+    def test_rendered_view_passes(self):
+        sidecar = testledger.parse_sidecar(text_of(fixture()))
+        self.assertEqual(testledger.check_view(sidecar, testledger.render(sidecar)), [])
+
+    def test_view_not_rendered_from_the_sidecar_is_named(self):
+        sidecar = testledger.parse_sidecar(json.dumps(SMALL))
+        edited = SMALL_VIEW.replace("| G3-2 | rejected: kept |", "| G3-2 | rejected: kept, by hand |")
+        self.assertEqual(
+            testledger.check_view(sidecar, edited), ["table: not what --render writes from the sidecar; re-render it"]
+        )
+
+
+class RenderMode(RepoCase):
+    def test_render_mode_writes_the_view_file(self):
+        sidecar = os.path.join(self.repo, "s.json")
+        with open(sidecar, "w", encoding="utf-8") as f:
+            json.dump(SMALL, f)
+        out = os.path.join(self.repo, "view.md")
+        self.assertEqual(self.ledger("--render", sidecar, out), (0, []))
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(f.read(), SMALL_VIEW)
+
+
+GO_EXPR = "go:github.com/vorsar/cep/internal/expr."
+PROOF = {"covered": "unchanged"}
+PLANTS = {"plants": ["docs/sprints/s1-1c-13-plants/G4-7.json"]}
+SPLIT_MAP = {
+    "schema": 2,
+    "commit": "test(expr): TestCompareNulls splits by side",
+    "changed": [
+        {
+            "id": GO_EXPR + "TestCompareNulls",
+            "finding": "G4-7",
+            "into": [GO_EXPR + "TestCompareNullsLeft", GO_EXPR + "TestCompareNullsRight"],
+            "proof": PLANTS,
+        },
+        {"id": GO_EXPR + "TestCompareNullsLeft", "finding": "G4-7", "proof": PLANTS},
+        {"id": GO_EXPR + "TestCompareNullsRight", "finding": "G4-7", "proof": PLANTS},
+    ],
+}
+REMOVAL_MAP = {
+    "schema": 2,
+    "commit": "test(expr): TestOld is removed",
+    "removed": [{"id": GO_EXPR + "TestOld", "what": "test", "proof": PROOF}],
+}
+LITERAL_MAP = {
+    "schema": 2,
+    "commit": "test(expr): the table's case drops its history id",
+    "literals": [
+        {
+            "file": "internal/expr/table_test.go",
+            "line": 40,
+            "from": '"G3-12 case"',
+            "to": '"null case"',
+            "test": [GO_EXPR + "TestTable"],
+        }
+    ],
+}
+RENAME_MAP = {
+    "schema": 2,
+    "commit": "test(expr): TestKeep -> TestKept",
+    "go": [{"pkg": "github.com/vorsar/cep/internal/expr", "object": "TestKeep", "to": "TestKept"}],
+}
+MAP_DIR = "docs/sprints/s1-1c-13-renames/"
+BEFORE_IDS = tuple(GO_EXPR + n for n in ("TestCompareNulls", "TestOld", "TestTable", "TestKeep"))
+
+
+def load(name: str, data: dict) -> rename_map.RenameMap:
+    return rename_map.load_map(MAP_DIR + name, json.dumps(data).encode())
+
+
+class Maps(unittest.TestCase):
+    def findings(self, maps: dict[str, dict], sidecar: dict | None = None, subjects: dict | None = None) -> list[str]:
+        loaded = {MAP_DIR + name: load(name, data) for name, data in maps.items()}
+        added = {MAP_DIR + name: ("f" * 40, (subjects or {}).get(name, data["commit"])) for name, data in maps.items()}
+        parsed = testledger.parse_sidecar(text_of(sidecar or fixture()))
+        return testledger.check_maps(parsed, loaded, added, {}, "W2", BEFORE_IDS)
+
+    def all_maps(self) -> dict[str, dict]:
+        return {"G4-1.json": SPLIT_MAP, "G4-2.json": REMOVAL_MAP, "G3-1.json": LITERAL_MAP}
+
+    def test_maps_matching_the_sidecar_pass(self):
+        self.assertEqual(self.findings(self.all_maps()), [])
+
+    def test_sidecar_rename_without_a_map_is_named(self):
+        s = fixture()
+        s["rows"].append(
+            {
+                **s["rows"][4],
+                "old_id": GO_EXPR + "TestKeep",
+                "new_id": GO_EXPR + "TestKept",
+                "new_file": "internal/expr/old_test.go",
+                "proof": "K3",
+            }
+        )
+        self.assertEqual(
+            self.findings(self.all_maps(), s), [f"sidecar {GO_EXPR}TestKeep: → {GO_EXPR}TestKept has no map"]
+        )
+
+    def test_map_rename_not_in_the_sidecar_is_named(self):
+        self.assertEqual(
+            self.findings({**self.all_maps(), "G4-3.json": RENAME_MAP}),
+            [f"map {MAP_DIR}G4-3.json: {GO_EXPR}TestKeep → {GO_EXPR}TestKept is not in the sidecar"],
+        )
+
+    def test_subtest_row_without_its_literal_is_named(self):
+        maps = self.all_maps()
+        del maps["G3-1.json"]
+        self.assertEqual(self.findings(maps), [f"sidecar subtest {GO_EXPR}TestTable/G3-12 case: no literals entry"])
+
+    def test_map_literal_no_row_lists_is_named(self):
+        s = fixture()
+        del s["rows"][5]
+        self.assertEqual(
+            self.findings(self.all_maps(), s),
+            [f"map {MAP_DIR}G3-1.json: literals internal/expr/table_test.go:40 renames a subtest no row lists"],
+        )
+
+    def test_removed_row_without_its_entry_is_named(self):
+        maps = self.all_maps()
+        del maps["G4-2.json"]
+        self.assertEqual(self.findings(maps), [f"sidecar {GO_EXPR}TestOld: removed has no removed entry"])
+
+    def test_changed_row_without_its_entry_is_named(self):
+        maps = self.all_maps()
+        del maps["G4-1.json"]
+        self.assertEqual(self.findings(maps), [f"sidecar {GO_EXPR}TestCompareNulls: changed has no changed entry"])
+
+    def test_split_successors_not_the_maps_into_are_named(self):
+        other = GO_EXPR + "TestCompareNullsOther"
+        split = json.loads(json.dumps(SPLIT_MAP))
+        split["changed"][0]["into"] = [GO_EXPR + "TestCompareNullsLeft", other]
+        split["changed"][2]["id"] = other
+        maps = {**self.all_maps(), "G4-1.json": split}
+        left, right = GO_EXPR + "TestCompareNullsLeft", GO_EXPR + "TestCompareNullsRight"
+        self.assertEqual(
+            self.findings(maps),
+            [
+                f"sidecar {GO_EXPR}TestCompareNulls: successors {{{left}, {right}}} are not the map's into "
+                f"{{{left}, {other}}}",
+                f"sidecar {right}: changed has no changed entry",
+                f"map {MAP_DIR}G4-1.json: changed {other} is not in the sidecar",
+            ],
+        )
+
+    def test_map_commit_not_its_commits_subject_is_named(self):
+        got = self.findings(self.all_maps(), subjects={"G4-2.json": "test(expr): another subject"})
+        self.assertEqual(
+            got, [f'map {MAP_DIR}G4-2.json: commit "test(expr): TestOld is removed" is not the subject of {"f" * 12}']
+        )
+
+
+UNITS_MODULE = """\
+import unittest
+
+from gate import wait
+from gate.bench.tests import support
+
+
+def check(case, value):
+    case.assertTrue(value)
+
+
+class T(support.Base):
+    def quiet(self):
+        return 1
+
+    def asserting(self):
+        self.assertEqual(self.quiet(), 1)
+
+    def test_a(self):
+        x = self.quiet()
+        if x:
+            self.assertEqual(x, 1)
+        self.asserting()
+        self.based()
+        check(self, x)
+        wait.until("x is set", lambda: x, cap_s=1)
+        with self.assertRaises(ValueError):
+            int("x")
+            self.assertEqual(x, 2)
+        for k in range(2):
+            with self.subTest(k=k):
+                self.assertGreater(k, -1)
+
+    def test_nothing(self):
+        self.quiet()
+"""
+SUPPORT = {
+    "gate/bench/tests/support.py": "import unittest\n\n\nclass Base(unittest.TestCase):\n"
+    "    def based(self):\n        self.fail('no')\n"
+}
+
+
+def unit_lines(module: str, qualname: str) -> list[tuple[int, str]]:
+    return [(u.line, u.mark) for u in testledger.assertion_units(module, qualname, SUPPORT)]
+
+
+class PythonUnits(unittest.TestCase):
+    def test_python_assertion_calls_and_their_units(self):
+        # line 21: the guarded assertEqual; 22: a self method that asserts; 23: a base method in a support module that
+        # asserts; 24: a call passing self; 25: a check helper; 26: the assertRaises with, its body included; 31: under
+        # a for and a subTest
+        self.assertEqual(
+            unit_lines(UNITS_MODULE, "T.test_a"), [(21, ""), (22, ""), (23, ""), (24, ""), (25, ""), (26, ""), (31, "")]
+        )
+
+    def test_python_helper_that_never_asserts_is_no_unit(self):
+        self.assertNotIn(19, [line for line, _ in unit_lines(UNITS_MODULE, "T.test_a")])  # x = self.quiet()
+
+    def test_python_statements_under_assert_raises_belong_to_the_unit(self):
+        units = testledger.assertion_units(UNITS_MODULE, "T.test_a", SUPPORT)
+        raising = next(u for u in units if u.line == 26)
+        self.assertIn("assertRaises", raising.text)
+        self.assertIn("Constant(value=2)", raising.text)  # the body's assertEqual(x, 2) is the unit's text
+        self.assertNotIn(28, [u.line for u in units])
+
+    def test_python_test_with_no_assertion_is_its_own_unit(self):
+        self.assertEqual(unit_lines(UNITS_MODULE, "T.test_nothing"), [(33, "whole test")])
+
+    def test_python_assertion_units_include_the_guard(self):
+        before = testledger.assertion_units(UNITS_MODULE, "T.test_a", SUPPORT)
+        after = testledger.assertion_units(
+            UNITS_MODULE.replace("        if x:\n", "        if not x:\n"), "T.test_a", SUPPORT
+        )
+        split = testledger.classify_units(before, after)
+        self.assertEqual([u.line for u in split.touched], [21])
+        self.assertEqual([u.line for u in split.added], [21])
+
+    def test_assert_raises_body_changed_is_touched(self):
+        before = testledger.assertion_units(UNITS_MODULE, "T.test_a", SUPPORT)
+        after = testledger.assertion_units(UNITS_MODULE.replace('int("x")', 'int("y")'), "T.test_a", SUPPORT)
+        self.assertEqual([u.line for u in testledger.classify_units(before, after).touched], [26])
+
+    def test_assert_raises_body_unchanged_is_kept(self):
+        before = testledger.assertion_units(UNITS_MODULE, "T.test_a", SUPPORT)
+        after = testledger.assertion_units(
+            UNITS_MODULE.replace("        x = self.quiet()\n", "        x = 1\n"), "T.test_a", SUPPORT
+        )
+        split = testledger.classify_units(before, after)
+        self.assertEqual((split.touched, split.added), ((), ()))
+        self.assertIn((26, (26,)), [(b.line, tuple(a.line for a in afters)) for b, afters in split.kept])
+
+    def test_more_before_units_of_one_text_leave_the_last_touched(self):
+        one = "class T:\n    def test_a(self):\n        self.fail('x')\n        self.fail('x')\n"
+        after = "class T:\n    def test_a(self):\n        self.fail('x')\n"
+        split = testledger.classify_units(
+            testledger.assertion_units(one, "T.test_a", {}), testledger.assertion_units(after, "T.test_a", {})
+        )
+        self.assertEqual([u.line for u in split.touched], [4])
+        self.assertEqual([(b.line, [a.line for a in afters]) for b, afters in split.kept], [(3, [3])])
+
+
+SEQ_PATH = "gate/x/tests/test_seq.py"
+SEQ_MODULE = """\
+import unittest
+
+CASES = [(1, 2), (3, 4)]
+
+
+def run(case, n):
+    return n + 1
+
+
+class T(unittest.TestCase):
+    def build(self):
+        return run(self, 1)
+
+    def test_a(self):
+        got = run(self, 2)
+        for a, b in CASES:
+            if a:
+                got += b
+            else:
+                got -= b
+        with self.assertRaises(ValueError):
+            int("x")
+        self.assertEqual(got, 10, "the sum")
+        self.assertEqual(len(CASES), 2)
+        self.assertRaises(ValueError, int, "x")
+        self.build()
+"""
+
+
+def sequence(module: str = SEQ_MODULE) -> tuple[tuple[str, str], ...]:
+    return testledger.statement_sequence(module, "T.test_a", {}, path=SEQ_PATH)
+
+
+class Sequence(unittest.TestCase):
+    def changed(self, old: str, new: str) -> bool:
+        self.assertEqual(SEQ_MODULE.count(old), 1, old)  # the witness: the edit applies once
+        return sequence() != sequence(SEQ_MODULE.replace(old, new))
+
+    def test_the_paths_of_the_sequence(self):
+        paths = [path for path, _ in sequence()]
+        self.assertEqual(
+            paths,
+            [
+                "test",
+                "test",
+                "test/for#1:body",
+                "test/for#1:body/if#1:then",
+                "test/for#1:body/if#1:else",
+                "test",
+                "test/with#1:body",
+                "test",
+                "test",
+                "test",
+                "helper:gate.x.tests.test_seq:T.build",  # its def line (name, arguments, decorators)
+                "helper:gate.x.tests.test_seq:T.build",
+                "helper:gate.x.tests.test_seq:run",
+                "helper:gate.x.tests.test_seq:run",
+                "pkg:gate.x.tests.test_seq:CASES",
+            ],
+        )
+
+    def test_python_reworded_assert_message_keeps_the_sequence(self):
+        self.assertFalse(self.changed('"the sum"', '"the total"'))
+
+    def test_python_changed_call_inside_an_assert_changes_the_sequence(self):
+        self.assertTrue(self.changed("len(CASES), 2)", "len(CASES), 3)"))
+
+    def test_python_changed_assert_raises_body_changes_the_sequence(self):
+        self.assertTrue(self.changed('int("x")\n        self.assertEqual', 'int("y")\n        self.assertEqual'))
+
+    def test_python_callable_form_assert_raises_stays_in_the_sequence(self):
+        self.assertTrue(self.changed('int, "x")', 'int, "y")'))
+
+    def test_python_changed_argument_of_a_self_passing_helper_changes_the_sequence(self):
+        self.assertTrue(self.changed("run(self, 2)", "run(self, 3)"))
+
+    def test_python_guard_header_changed_around_a_statement_changes_the_sequence(self):
+        self.assertTrue(self.changed("            if a:\n", "            if a and b:\n"))
+
+    def test_python_statement_moved_into_a_branch_changes_the_sequence(self):
+        self.assertTrue(
+            self.changed(
+                "                got += b\n            else:\n",
+                "                pass\n            else:\n                got += b\n",
+            )
+        )
+
+    def test_python_else_clause_changed_changes_the_sequence(self):
+        self.assertTrue(self.changed("got -= b", "got -= a"))
+
+    def test_python_break_before_a_kept_unit_changes_the_sequence(self):
+        self.assertTrue(self.changed("                got += b\n", "                got += b\n                break\n"))
+
+    def test_python_swapped_statements_change_the_sequence(self):
+        self.assertTrue(
+            self.changed(
+                '        self.assertRaises(ValueError, int, "x")\n        self.build()\n',
+                '        self.build()\n        self.assertRaises(ValueError, int, "x")\n',
+            )
+        )
+
+    def test_python_dropped_row_of_a_module_table_changes_the_sequence(self):
+        self.assertTrue(self.changed("CASES = [(1, 2), (3, 4)]", "CASES = [(1, 2)]"))
+
+    def test_python_changed_helper_body_changes_the_sequence(self):
+        self.assertTrue(self.changed("return n + 1", "return n + 2"))
+
+
+PLANT_FILE = "docs/sprints/s1-1c-13-plants/G5-7.json"
+GO_PLANT = {
+    "id": "G5-7#0",
+    "assertion": "internal/expr/compare_test.go:88",
+    "file": "internal/expr/compare.go",
+    "find": "a < b",
+    "replace": "a <= b",
+    "before": {"pkg": "internal/expr", "test": "TestCompareNulls"},
+    "after": {"pkg": "internal/expr", "test": "TestCompareNullsOnBothSides"},
+    "timeout": "120s",
+}
+ADDED_PLANT = {
+    "id": "G2-3#1",
+    "assertion": "internal/runtime/breakit_test.go:95",
+    "added": True,
+    "file": "internal/runtime/breakit_test.go",
+    "find": "x",
+    "replace": "y",
+    "parent_find": "z",
+    "after": {"pkg": "internal/runtime", "test": "TestBkEmitOnUnknownStreamCrashesProcess"},
+}
+PY_PLANT = {
+    "id": "G8-1#0",
+    "assertion": "subtest:py:gate.bench.tests.test_x.X.test_a/[case a]",
+    "patch": "--- a/gate/bench/x.py\n+++ b/gate/bench/x.py\n",
+    "before": {"py": "gate.bench.tests.test_x.X.test_a", "subtest": "[case a]"},
+    "after": {"py": "gate.bench.tests.test_x.X.test_b"},
+}
+
+
+class Plants(unittest.TestCase):
+    def parse(self, *plants: dict) -> list:
+        return testledger.parse_plants(PLANT_FILE, json.dumps({"schema": 1, "plants": list(plants)}))
+
+    def assertRefused(self, message: str, *plants: dict, text: str | None = None) -> None:
+        with self.assertRaises(Unreadable) as caught:
+            if text is None:
+                self.parse(*plants)
+            else:
+                testledger.parse_plants(PLANT_FILE, text)
+        self.assertEqual(str(caught.exception), f"plant file {PLANT_FILE}: {message}")
+
+    def test_the_three_forms_parse(self):
+        go, added, py = self.parse(GO_PLANT, ADDED_PLANT, PY_PLANT)
+        self.assertEqual(
+            (go.id, go.before.test, go.after.pkg, go.timeout), ("G5-7#0", "TestCompareNulls", "internal/expr", "120s")
+        )
+        self.assertEqual((added.added, added.before, added.timeout, added.parent_find), (True, None, "120s", "z"))
+        self.assertEqual(
+            (py.before.py, py.before.subtest, py.patch[:5]), ("gate.bench.tests.test_x.X.test_a", "[case a]", "--- a")
+        )
+
+    def test_plant_file_unknown_key_is_refused(self):
+        self.assertRefused('plant 0: unknown key "note"', {**GO_PLANT, "note": "x"})
+
+    def test_plant_missing_a_key_is_refused(self):
+        self.assertRefused('plant 1: missing "after"', GO_PLANT, {k: v for k, v in PY_PLANT.items() if k != "after"})
+
+    def test_added_plant_with_a_before_target_is_refused(self):
+        self.assertRefused(
+            "plant 0: an added plant has no before target", {**ADDED_PLANT, "before": GO_PLANT["before"]}
+        )
+
+    def test_plant_without_before_and_not_added_is_refused(self):
+        self.assertRefused(
+            "plant 0: before is missing; only an added plant has none",
+            {k: v for k, v in GO_PLANT.items() if k != "before"},
+        )
+
+    def test_plant_mutation_of_two_forms_or_none_is_refused(self):
+        self.assertRefused("plant 0: the mutation is file, find and replace, or patch", {**GO_PLANT, "patch": "x"})
+        self.assertRefused(
+            "plant 0: the mutation is file, find and replace, or patch",
+            {k: v for k, v in GO_PLANT.items() if k != "find"},
+        )
+
+    def test_parent_find_on_a_plant_not_added_is_refused(self):
+        self.assertRefused("plant 0: parent_find is for an added plant with a find", {**GO_PLANT, "parent_find": "z"})
+
+    def test_plant_id_listed_twice_is_refused(self):
+        self.assertRefused("plant 1: id G5-7#0 listed twice", GO_PLANT, {**PY_PLANT, "id": "G5-7#0"})
+
+    def test_plant_target_of_neither_form_is_refused(self):
+        self.assertRefused(
+            "plant 0: after names a Go test (pkg, test) or a Python id (py)",
+            {**GO_PLANT, "after": {"pkg": "internal/expr", "py": "x.Y.test_a"}},
+        )
+
+    def test_plant_file_top_level_is_refused(self):
+        self.assertRefused(
+            "the top level is exactly schema 1 and plants, a non-empty array", text='{"schema": 1, "plants": []}'
+        )
+        self.assertRefused('not JSON: duplicate key "schema"', text='{"schema": 1, "schema": 1, "plants": []}')
+
+
+class Pinned(unittest.TestCase):
+    def test_the_history_set_is_the_approved_list(self):
+        approved = (
+            ":(glob)docs/sprints/s[0-9]*.md",
+            ":(glob)docs/sprints/s[0-9]*.json",
+            ":(glob)docs/sprints/s[0-9]*/**",
+            "docs/sprints/history.md",
+            "docs/sprints/decisions.md",
+            ":(glob)docs/reviews/**",
+        )
+        self.assertEqual(testledger.HISTORY, approved)
+        self.assertEqual(rename_map.HISTORY, approved)
+        fixtures = os.path.join(REPO, "tools", "astequal", "testdata", "renamemap")
+        live = os.path.join(fixtures, "invalid", "checked-live-doc.json")
+        with open(live, "rb") as f:
+            data = f.read()
+        with self.assertRaises(rename_map.MapError) as caught:
+            rename_map.load_map(live, data)
+        self.assertIn(
+            "checked[0]: docs/development/testing.md is live; fix the leftover or keep it", str(caught.exception)
+        )
+        v1 = os.path.join(fixtures, "valid", "v1-checked-live-doc-still-loads.json")
+        with open(v1, "rb") as f:
+            rename_map.load_map(v1, f.read())  # schema 1: a live checked document still loads
+
+    def test_the_history_annotated_and_law_sets_match_as_git_pathspecs(self):
+        cases = {
+            "docs/sprints/s1-1c-13-design.md": (True, False, True),
+            "docs/sprints/s1-1c-13-tests.json": (True, False, False),
+            "docs/sprints/s1-1c-13-renames/TG-1.json": (True, False, False),
+            "docs/sprints/decisions.md": (True, False, True),
+            "docs/sprints/sprint-plan.md": (False, False, True),
+            "docs/reviews/s1-1c-13/qa.md": (True, False, True),
+            "docs/development/testing.md": (False, False, True),
+            "docs/architecture/adr/ADR-0015-build-enforcement-hostile-gate.md": (False, True, True),
+            "docs/architecture/ARCHITECTURE.md": (False, False, True),
+            "gate/registry.json": (False, False, True),
+            "gate/testtopics.json": (False, False, True),
+            "tools/importcheck/rules.json": (False, False, True),
+            "gate/nets.json": (False, False, False),
+            "internal/runtime/breakit_test.go": (False, False, False),
+        }
+        for path, (history, annotated, law) in cases.items():
+            with self.subTest(path=path):
+                self.assertEqual(testledger.in_history(path), history)
+                self.assertEqual(testledger.in_history(path), rename_map.in_history(path))
+                self.assertEqual(testledger.in_annotated(path), annotated)
+                self.assertEqual(testledger.is_law_path(path), law)
+
+    def test_check_helpers_are_the_pinned_list(self):
+        self.assertEqual(
+            testledger.CHECK_HELPERS,
+            (("gate.wait.until", "gate.wait.WaitTimeout"), ("gate.wait.get", "gate.wait.WaitTimeout")),
+        )
+
+    def test_decision_slug_of_a_real_heading(self):
+        heading = "Owner decisions, 2026-12-04 — S1.1c-13's G1 questions, the first batch"
+        self.assertEqual(
+            testledger.decision_slug(heading), "owner-decisions-2026-12-04--s11c-13s-g1-questions-the-first-batch"
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

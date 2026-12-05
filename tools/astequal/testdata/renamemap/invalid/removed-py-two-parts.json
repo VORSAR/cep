@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "test(validate): TestValidCorpus is removed; TestCorpusClean covers it",
+ "removed": [
+  {
+   "id": "py:test_nets.test_a_net",
+   "what": "test",
+   "proof": {
+    "covered": "unchanged"
+   }
+  }
+ ]
+}

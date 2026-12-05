@@ -786,6 +786,16 @@ class ImportGraphTest(unittest.TestCase):
     def test_rename_repo_imports_only_rename_map_and_rename_scopes(self) -> None:
         self.assertLessEqual(self.bench_imports()["rename_repo"], {"rename_map", "rename_scopes"})
 
+    def test_the_schema_2_rule_modules_import_only_the_map_scopes_and_pairing(self) -> None:
+        """The moves', removals' and body changes' rule modules (and the path rule's, once it lands) read the map, the
+        scopes and the pairing only, so renamecheck can import each of them."""
+        graph = self.bench_imports()
+        modules = sorted({"rename_pybodies", "rename_paths", "rename_pymoves"} & graph.keys())
+        self.assertGreaterEqual(set(modules), {"rename_pybodies", "rename_pymoves"})
+        for name in modules:
+            with self.subTest(module=name):
+                self.assertLessEqual(graph[name], {"rename_map", "rename_scopes", "rename_pairing"})
+
     def test_no_module_reads_another_modules_private_name(self) -> None:
         """A gate.bench name another gate/bench module reads is public: no module (tests excluded) reads a
         leading-underscore, non-dunder attribute of a module it binds by `from gate.bench import X`."""
@@ -813,3 +823,140 @@ class ImportGraphTest(unittest.TestCase):
         for name in rule_modules:
             with self.subTest(module=name):
                 self.assertNotIn("renamecheck", graph[name])
+
+
+def _v2(**keys: object) -> RenameMap:
+    """A schema-2 map of the given keys, read by the loader."""
+    import json
+
+    return rename_map.load_map("test", json.dumps({"schema": 2, "commit": "test: a kind", **keys}).encode())
+
+
+PY_MOVE = {"from": "gate.zz.test_a", "to": "gate.zz.support_a", "decls": ["helper"]}
+GROUP_MAPS = {
+    "move": {"moves": [PY_MOVE]},
+    "split": {
+        "moves": [
+            {
+                "from": "gate.zz.test_a",
+                "to": "gate.zz.support_a",
+                "decls": [],
+                "copies": [{"from": "gate.zz.test_a:Scan", "to": "gate.zz.support_a:Scan"}],
+                "split": ["Scan"],
+            }
+        ]
+    },
+    "removal": {"removed": [{"id": "py:gate.zz.test_a.C.test_x", "what": "test", "proof": {"covered": "unchanged"}}]},
+    "body change": {
+        "changed": [
+            {
+                "id": "py:gate.zz.test_a.C.test_x",
+                "finding": "G8-1",
+                "proof": {"plants": ["docs/sprints/s1-1c-13-plants/TR-1.json"]},
+            }
+        ]
+    },
+    "re-anchor": {
+        "edits": [{"file": "gate/nets.json", "net": "G2-1", "field": "py", "from": "a.B.test_c", "to": "a.B.test_d"}]
+    },
+}
+# The table of the design note's §3.1: the group → (the rule module, the compare it calls).
+GROUP_COMPARES = {
+    "move": ("rename_pymoves", "compare_moves"),
+    "split": ("rename_pymoves", "compare_split"),
+    "removal": ("rename_pybodies", "compare_removed"),
+    "body change": ("rename_pybodies", "compare_changed"),
+    "re-anchor": ("rename_nets", "compare_reanchor"),
+}
+
+
+class GroupDispatchTest(unittest.TestCase):
+    """A schema-2 map's group picks its compare (the design note's §3.1); a schema-1 map and the rename group take
+    compare unchanged, and a Go kind is refused."""
+
+    def test_each_group_selects_its_compare(self) -> None:
+        import importlib
+        from unittest import mock
+
+        from gate.bench import renamecheck
+
+        for group, keys in sorted(GROUP_MAPS.items()):
+            with self.subTest(group=group):
+                rmap = _v2(**keys)
+                self.assertEqual(rename_map.map_group(rmap), group)
+                module_name, function = GROUP_COMPARES[group]
+                module = importlib.import_module(f"gate.bench.{module_name}")
+                # every rule module's compare returns (refused, differ, printed, modules, statements, objects); the
+                # re-anchor's is rename_nets' (differ, refused)
+                result = ([], []) if group == "re-anchor" else ([], [], ["printed"], 3, 7, 1)
+                with (
+                    mock.patch.object(module, function, create=True, return_value=result) as called,
+                    mock.patch.object(renamecheck, "compare") as rename_compare,
+                ):
+                    verdict = renamecheck.compare_group({}, {}, rmap, frozenset())
+                called.assert_called_once()
+                rename_compare.assert_not_called()
+                self.assertEqual(verdict.group, group)
+                self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+                code, lines = renamecheck.verdict_lines(verdict)
+                self.assertEqual(code, 0)
+                counts = "0 modules, 0 statements" if group == "re-anchor" else "3 modules, 7 statements"
+                self.assertEqual(lines[-1], f"renamecheck: {counts} equal; {group}: 1 objects")
+
+    def test_a_schema_1_map_and_the_rename_group_take_compare(self) -> None:
+        from unittest import mock
+
+        from gate.bench import renamecheck
+
+        rename = {"py": [{"module": "gate.zz.a", "object": "old", "to": "new"}]}
+        for schema in (1, 2):
+            with self.subTest(schema=schema):
+                import json
+
+                rmap = rename_map.load_map("test", json.dumps({"schema": schema, "commit": "c", **rename}).encode())
+                verdict = renamecheck.Verdict((), (), (), (), 1, 2, 1)
+                with mock.patch.object(renamecheck, "compare", return_value=verdict) as rename_compare:
+                    self.assertIs(renamecheck.compare_group({}, {}, rmap, frozenset()), verdict)
+                rename_compare.assert_called_once()
+
+    def test_a_go_kind_under_renamecheck_is_refused(self) -> None:
+        from gate.bench import renamecheck
+
+        go_kinds = {
+            "move": {"moves": [{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestX"]}]},
+            "merge": {"merges": [{"keep": "internal/plan/plan_test.strV", "drop": ["internal/plan/plan_test.strW"]}]},
+            "removal": {
+                "removed": [
+                    {
+                        "id": "go:github.com/vorsar/cep/internal/plan.TestX",
+                        "what": "test",
+                        "proof": {"covered": "unchanged"},
+                    }
+                ]
+            },
+            "body change": {
+                "changed": [
+                    {
+                        "id": "go:github.com/vorsar/cep/internal/plan.TestX",
+                        "finding": "G8-1",
+                        "proof": {"plants": ["docs/sprints/s1-1c-13-plants/TR-1.json"]},
+                    }
+                ]
+            },
+        }
+        for group, keys in sorted(go_kinds.items()):
+            with self.subTest(group=group):
+                rmap = _v2(**keys)
+                self.assertEqual(rename_map.map_group(rmap), group)
+                verdict = renamecheck.compare_group({}, {}, rmap, frozenset())
+                self.assertEqual(verdict.refused, (renamecheck.GO_MAP_REFUSAL,))
+                self.assertEqual(renamecheck.verdict_lines(verdict)[0], 2)
+
+    def test_rows_print_after_checked(self) -> None:
+        from gate.bench import renamecheck
+
+        verdict = renamecheck.Verdict((), (), (), ("checked: x",), 1, 1, 1, rows=("a -> b: pytests: p -> q",))
+        self.assertEqual(
+            renamecheck.verdict_lines(verdict)[1][:2],
+            ["renamecheck: checked: x", "renamecheck: rows a -> b: pytests: p -> q"],
+        )

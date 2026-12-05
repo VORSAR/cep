@@ -26,8 +26,11 @@ from gate.bench import (
     rename_lookups,
     rename_map,
     rename_members,
+    rename_nets,
     rename_others,
     rename_pairing,
+    rename_pybodies,
+    rename_pymoves,
     rename_repo,
     rename_scopes,
     rename_strings,
@@ -56,6 +59,89 @@ class Verdict:
     statements: int
     renamed: int
     read: tuple[str, ...] = ()  # "read by the reviewers: <path>": each changed .md file
+    rows: tuple[str, ...] = ()  # "<p> -> <p'>: <kind>: <before rows> -> <after rows>": the rows that run a moved module
+    group: str = "rename"  # the map's group (rename_map.map_group), which picked the compare
+
+
+def not_built_refusal(group: str) -> str:
+    """The refusal of a group whose compare is not in this build: nothing is compared, so nothing passes."""
+    return f"{group}: the Python proof of this kind is not built yet"
+
+
+def _is_go_kind(rmap: rename_map.RenameMap) -> bool:
+    """Whether a schema-2 map's group is a Go kind: a Go moves entry, a merge, or a go: id removed or changed."""
+    return (
+        bool(rmap.merges)
+        or any(not rename_map.is_py_module(move.from_) for move in rmap.moves)
+        or any(entry.id.startswith("go:") for entry in (*rmap.removed, *rmap.changed))
+    )
+
+
+def compare_group(
+    before: dict[str, str],
+    after: dict[str, str],
+    rmap: rename_map.RenameMap,
+    changed: frozenset[str],
+    *,
+    reanchor_pairs: dict[str, frozenset[str]] | None = None,
+    after_py_ids: frozenset[str] = frozenset(),
+) -> Verdict:
+    """The verdict of one commit under its map's group (rule 19): a schema-1 map and the rename group take compare; a Go
+    kind is the Go proof's; every other group its rule module's compare, which returns (refused, differ, printed,
+    modules, statements, objects), the re-anchor's (differ, refused) over gate/nets.json with the committed maps' pairs
+    and the after side's Python test ids. A compare this build lacks is refused, never passed."""
+    group = rename_map.map_group(rmap)
+    if group == "rename":
+        return compare(before, after, rmap, changed)
+    if _is_go_kind(rmap):
+        return Verdict((GO_MAP_REFUSAL,), (), (), (), 0, 0, 0, group=group)
+    if group == "re-anchor":
+        reanchor = getattr(rename_nets, "compare_reanchor", None)
+        if reanchor is None:
+            return Verdict((not_built_refusal(group),), (), (), (), 0, 0, 0, group=group)
+        nets_before = before.get(rename_map.NETS_FILE, "").encode()
+        nets_after = after.get(rename_map.NETS_FILE, "").encode()
+        differ, refused = reanchor(nets_before, nets_after, rmap, reanchor_pairs or {}, after_py_ids)
+        return Verdict(tuple(refused), tuple(differ), (), (), 0, 0, len(rmap.edits), group=group)
+    module, name = GROUP_COMPARES[group]
+    group_compare = getattr(module, name, None)
+    if group_compare is None:
+        return Verdict((not_built_refusal(group),), (), (), (), 0, 0, 0, group=group)
+    refused, differ, printed, modules, statements, objects = group_compare(
+        before, after, rmap, changed, forms=object_forms, first_difference=_first_difference
+    )
+    # every other changed path takes the rules it takes in a rename; the group's own .py modules and the plant files
+    # the map names are accounted for by the group's compare
+    plants = {plant for entry in (*rmap.removed, *rmap.changed) for plant in entry.proof.plants or ()}
+    others = rename_others.judge_other_files(
+        before,
+        after,
+        rmap,
+        frozenset(p for p in changed if not p.endswith(".py") and p not in plants),
+        compare_mutant_sides,
+    )
+    if refused or others.refused:
+        return Verdict((*refused, *others.refused), (), (), (), 0, 0, 0, group=group)
+    differ = [*differ, *others.differ]
+    return Verdict((), tuple(differ), (), tuple(printed), modules, statements, objects, others.read, group=group)
+
+
+# Each Python group's compare (the design note's §3.1), looked up when called, so a group whose compare this build lacks
+# is refused by name.
+GROUP_COMPARES = {
+    "move": (rename_pymoves, "compare_moves"),
+    "split": (rename_pymoves, "compare_split"),
+    "removal": (rename_pybodies, "compare_removed"),
+    "body change": (rename_pybodies, "compare_changed"),
+}
+
+
+def object_forms(
+    index: dict[str, rename_scopes.PyModule], modules: list[str], objects: dict[str, str]
+) -> dict[str, list[tuple[str, str]]]:
+    """_canonical_forms with no spelling, every reference to a top-level object <module>:<name> of objects keyed as
+    the object it maps to: the forms a move compares, the rule modules' one way to the canonical form."""
+    return _canonical_forms(index, modules, {}, {}, objects=objects)
 
 
 def compare(
@@ -149,12 +235,7 @@ def _leftover_scan(
 ) -> tuple[list[str], list[str]]:
     """The leftover scan over every after-side text but the commit's own map, which spells every old name by
     construction (rename_others.changed_file_rule's THE_MAP row); an unchanged path's before text is its after text."""
-    prefix, map_name = rename_others.MAP_DIR, rename_others.MAP_NAME
-    scanned = {
-        path: text
-        for path, text in after.items()
-        if not (path in changed and path.startswith(prefix) and map_name.fullmatch(path.removeprefix(prefix)))
-    }
+    scanned = {path: text for path, text in after.items() if not (path in changed and rename_others.is_map_path(path))}
     unchanged = {path: text for path, text in after.items() if path not in changed}
     return rename_editscope.scan_refusals(before_index, {**unchanged, **before}, scanned, rmap, resolved)
 
@@ -307,28 +388,34 @@ def _canonical_forms(
     modules: list[str],
     spellings: dict[rename_scopes.Binding, str],
     moves: dict[str, str],
+    *,
+    objects: dict[str, str] | None = None,
 ) -> dict[str, list[tuple[str, str]]]:
     """Each module's top-level statements as (label, ast.dump) with docstrings removed (kept in a module whose code
-    reads them) and every binding and reference rewritten to its symbolic key under spellings.
+    reads them) and every binding and reference rewritten to its symbolic key under spellings; objects maps a
+    top-level object's key <module>:<name> to the key it is written as (a move's object at its new home), and
+    <importer>|<module> to the module a reference to <module> in <importer> is written as.
     Every module's rewrites are computed before any tree is changed, since resolving one module's references reads
     other modules' trees."""
     hierarchy = rename_scopes.Hierarchy(index)
-    rewrites = {module: _Rewrites(index, module, spellings, moves, hierarchy).collect() for module in modules}
+    rewrites = {
+        module: _Rewrites(index, module, spellings, moves, hierarchy, objects or {}).collect() for module in modules
+    }
     forms: dict[str, list[tuple[str, str]]] = {}
     for module in modules:
         tree = index[module].tree
-        reads_docstrings = _reads_docstrings(tree)
-        labels = _statement_labels(tree.body if reads_docstrings else _without_docstring(tree.body))
+        keeps_docstrings = reads_docstrings(tree)
+        labels = statement_labels(tree.body if keeps_docstrings else without_docstring(tree.body))
         for node, field, text in rewrites[module]:
             setattr(node, field, text)
-        if not reads_docstrings:
-            _remove_docstrings(tree)
+        if not keeps_docstrings:
+            remove_docstrings(tree)
         dumps = [ast.dump(statement, include_attributes=False) for statement in tree.body]
         forms[module] = list(zip(labels, dumps, strict=True))
     return forms
 
 
-def _without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
+def without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
     first = body[0] if body else None
     is_docstring = (
         isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str)
@@ -336,7 +423,7 @@ def _without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
     return body[1:] if is_docstring else body
 
 
-def _statement_labels(body: list[ast.stmt]) -> list[str]:
+def statement_labels(body: list[ast.stmt]) -> list[str]:
     return [
         s.name if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else f"statement {k}"
         for k, s in enumerate(body, 1)
@@ -346,7 +433,7 @@ def _statement_labels(body: list[ast.stmt]) -> list[str]:
 DOCSTRING_READERS = frozenset({"__doc__", "getdoc", "shortDescription"})
 
 
-def _reads_docstrings(tree: ast.Module) -> bool:
+def reads_docstrings(tree: ast.Module) -> bool:
     """Whether the module's code names __doc__, getdoc (inspect.getdoc) or shortDescription (unittest's verbose
     output), as a name or an attribute: its docstrings are then values the program reads."""
     return any(
@@ -363,7 +450,7 @@ DIRECTIVE_WORDS = ("noqa", "type:", "pragma", "fmt:", "isort:", "ruff:", "mypy:"
 CODING_COMMENT = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+", re.ASCII)
 
 
-def _directive_comments(text: str) -> list[str]:
+def directive_comments(text: str) -> list[str]:
     """The module's comments Python or a tool reads, in order: a #! comment on line 1, a coding comment (PEP 263) on
     line 1 or 2, and every comment holding a directive word or a suppression pattern."""
     words = DIRECTIVE_WORDS + tuple(w for w in suppressions.PREFILTER if w != "line ")
@@ -385,7 +472,7 @@ def _directive_comment_difference(before: str, after: str, rmap: rename_map.Rena
     """The first directive comment the rename changed beyond renaming: "" when both sides hold the
     same number and each pair is equal or passes the token rule with the text outside the runs equal byte for byte."""
     pairs = rename_pairing.rename_pairs(rmap)
-    old, new = _directive_comments(before), _directive_comments(after)
+    old, new = directive_comments(before), directive_comments(after)
     for k in range(max(len(old), len(new))):
         if k >= len(old) or k >= len(new):
             return f"directive comment {k + 1}"
@@ -403,11 +490,11 @@ def _outside_runs(comment: str) -> list[str]:
     return [comment[span.start : span.end] for span in between]
 
 
-def _remove_docstrings(tree: ast.Module) -> None:
+def remove_docstrings(tree: ast.Module) -> None:
     """The first statement of the module's, every class's and every function's body when it is a string constant."""
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-            node.body = _without_docstring(node.body)
+            node.body = without_docstring(node.body)
 
 
 class _Rewrites:
@@ -422,11 +509,13 @@ class _Rewrites:
         spellings: dict[rename_scopes.Binding, str],
         moves: dict[str, str],
         hierarchy: rename_scopes.Hierarchy,
+        objects: dict[str, str],
     ) -> None:
         self.index = index
         self.module = module
         self.spellings = spellings
         self.moves = moves
+        self.objects = objects
         self.hierarchy = hierarchy
         self.found: list[tuple[ast.AST, str, str]] = []
         # A renamed member's old spelling → its new one: an unresolved ?.m and a replace(…, m=…) rename with it.
@@ -436,9 +525,14 @@ class _Rewrites:
         match reference:
             case rename_scopes.Binding():
                 module, _, rest = rename_scopes.binding_key(self.index, reference, self.spellings).partition(":")
+                top = re.split(r"[.#]", rest, maxsplit=1)[0]  # the top-level object a member or a local lies in
+                if (moved := self.objects.get(f"{module}:{top}")) is not None:
+                    return f"{moved}{rest[len(top) :]}"
                 return f"{self.moves.get(module, module)}:{rest}"
             case rename_scopes.RepoModule():
-                return self.moves.get(reference.module, reference.module)
+                # a module reference one importer switches to another module (an import's alias kept)
+                switched = self.objects.get(f"{self.module}|{reference.module}")
+                return switched if switched is not None else self.moves.get(reference.module, reference.module)
             case rename_scopes.Unresolved(spelling=spelling, kind="attribute"):
                 return self.members.get(spelling, spelling)
             case rename_scopes.Unresolved(spelling=spelling):
@@ -833,7 +927,7 @@ def rename_verdict(repo: str, map_path: str, before: str, after: str) -> Verdict
     if refused or rmap is None:
         return Verdict(tuple(refused), (), (), (), 0, 0, 0)
     before_texts = _side_texts(repo, before, changed)
-    return compare(before_texts, _side_texts(repo, after, changed, every_text=True), rmap, changed)
+    return compare_group(before_texts, _side_texts(repo, after, changed, every_text=True), rmap, changed)
 
 
 def verdict_lines(verdict: Verdict) -> tuple[int, list[str]]:
@@ -843,11 +937,13 @@ def verdict_lines(verdict: Verdict) -> tuple[int, list[str]]:
     elif verdict.differ:
         code, lines = 1, list(verdict.differ)
     else:
-        counts = (
-            f"{verdict.modules} modules, {verdict.statements} statements equal; "
+        counts = f"{verdict.modules} modules, {verdict.statements} statements equal; " + (
             f"{verdict.renamed} objects renamed ({len(verdict.linked)} linked)"
+            if verdict.group == "rename"
+            else f"{verdict.group}: {verdict.renamed} objects"
         )
-        code, lines = 0, [*verdict.linked, *verdict.checked, *verdict.read, counts]
+        rows = [f"rows {row}" for row in verdict.rows]
+        code, lines = 0, [*verdict.linked, *verdict.checked, *rows, *verdict.read, counts]
     return code, [f"renamecheck: {line}" for line in lines]
 
 

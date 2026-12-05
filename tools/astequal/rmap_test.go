@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -163,6 +164,12 @@ var mapNamePattern = regexp.MustCompile(`^(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json$`)
 // missing directory holds no maps.
 func mapDirProblems(t *testing.T, dir string) []string {
 	t.Helper()
+	return mapDirProblemsAt(t, dir, mapNamePattern, 1)
+}
+
+// mapDirProblemsAt is mapDirProblems for a directory whose maps match pattern and carry schema.
+func mapDirProblemsAt(t *testing.T, dir string, pattern *regexp.Regexp, schema int) []string {
+	t.Helper()
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -175,12 +182,16 @@ func mapDirProblems(t *testing.T, dir string) []string {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		if !mapNamePattern.MatchString(e.Name()) {
+		if !pattern.MatchString(e.Name()) {
 			problems = append(problems, e.Name()+": not <lane>-<n>.json")
 		}
 		path := filepath.Join(dir, e.Name())
-		if _, err := loadMap(path, readFixture(t, path)); err != nil {
+		m, err := loadMap(path, readFixture(t, path))
+		switch {
+		case err != nil:
 			problems = append(problems, err.Error())
+		case m.schema != schema:
+			problems = append(problems, fmt.Sprintf("%s: schema %d, want %d", e.Name(), m.schema, schema))
 		}
 	}
 	return problems
@@ -228,4 +239,165 @@ func TestRenameMapCommittedMapsLoad(t *testing.T) {
 			t.Errorf("got %q\nwant %q", got, want)
 		}
 	})
+}
+
+// v2MapDir is the directory of the schema-2 maps, relative to the repository.
+const v2MapDir = "docs/sprints/s1-1c-13-renames"
+
+// v2MapNamePattern is a schema-2 map's file name, written out here so the test does not read the
+// table it checks.
+var v2MapNamePattern = regexp.MustCompile(`^(TG|TP|TR|TS|G[1-6]|W2s|S4|P[1-5]|W3s|X)-[1-9][0-9]*\.json$`)
+
+func writeMapFile(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// asSchemaTwo is a schema-1 fixture's bytes with its schema made 2.
+func asSchemaTwo(t *testing.T, data []byte) []byte {
+	t.Helper()
+	out := strings.Replace(string(data), `"schema": 1`, `"schema": 2`, 1)
+	if out == string(data) {
+		t.Fatal(`the fixture holds no "schema": 1`)
+	}
+	return []byte(out)
+}
+
+func TestRenameMapCommittedV2MapsLoad(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(repoRoot(t), filepath.FromSlash(v2MapDir))
+	if problems := mapDirProblemsAt(t, dir, v2MapNamePattern, 2); len(problems) > 0 {
+		t.Errorf("committed schema-2 rename maps:\n%s", strings.Join(problems, "\n"))
+	}
+	t.Run("a misnamed map and a schema-1 map are named", func(t *testing.T) {
+		t.Parallel()
+		dir := filepath.Join(t.TempDir(), filepath.FromSlash(v2MapDir))
+		v1 := readFixture(t, filepath.Join(fixtureDir, "valid", "go-minimal.json"))
+		v2 := asSchemaTwo(t, v1)
+		writeMapFile(t, filepath.Join(dir, "G7-1.json"), v2)
+		writeMapFile(t, filepath.Join(dir, "TR-1.json"), v2)
+		writeMapFile(t, filepath.Join(dir, "W2s-3.json"), v1)
+		want := []string{
+			"G7-1.json: not <lane>-<n>.json",
+			"map " + filepath.Join(dir, "W2s-3.json") + ": a map under docs/sprints/s1-1c-13-renames/ is schema 2",
+		}
+		if got := mapDirProblemsAt(t, dir, v2MapNamePattern, 2); !slices.Equal(got, want) {
+			t.Errorf("got %q\nwant %q", got, want)
+		}
+	})
+}
+
+func TestRenameMapDirDecidesTheSchema(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	v1 := readFixture(t, filepath.Join(fixtureDir, "valid", "go-minimal.json"))
+	v2 := asSchemaTwo(t, v1)
+	cases := []struct {
+		path string
+		data []byte
+		want string
+	}{
+		{"docs/sprints/s1-1c-13-renames/TG-1.json", v1, "a map under docs/sprints/s1-1c-13-renames/ is schema 2"},
+		{"docs/sprints/s1-1c-12-renames/TG-1.json", v2, "a map under docs/sprints/s1-1c-12-renames/ is schema 1"},
+		{"docs/sprints/s1-1c-13-renames/TG-2.json", v2, ""},
+		{"docs/sprints/s1-1c-12-renames/TG-2.json", v1, ""},
+		{"elsewhere/TG-1.json", v1, ""},
+		{"elsewhere/TG-2.json", v2, ""},
+	}
+	for _, c := range cases {
+		path := filepath.Join(root, filepath.FromSlash(c.path))
+		writeMapFile(t, path, c.data)
+		_, err := loadMap(path, readFixture(t, path))
+		want := ""
+		if c.want != "" {
+			want = "map " + path + ": " + c.want
+		}
+		if got := errorText(err); got != want {
+			t.Errorf("%s:\n got %q\nwant %q", c.path, got, want)
+		}
+	}
+	// A repo-relative path, as the proof passes it, is placed the same way.
+	if _, err := loadMap("docs/sprints/s1-1c-13-renames/X-1.json", v1); errorText(err) !=
+		"map docs/sprints/s1-1c-13-renames/X-1.json: a map under docs/sprints/s1-1c-13-renames/ is schema 2" {
+		t.Errorf("repo-relative schema-1 map under the schema-2 directory: got %v", err)
+	}
+}
+
+func errorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+// historySet is the history set, written out by hand: the git pathspecs whose files a schema-2
+// map's checked may name.
+var historySet = []string{
+	":(glob)docs/sprints/s[0-9]*.md",
+	":(glob)docs/sprints/s[0-9]*.json",
+	":(glob)docs/sprints/s[0-9]*/**",
+	"docs/sprints/history.md",
+	"docs/sprints/decisions.md",
+	":(glob)docs/reviews/**",
+}
+
+// pythonTupleItems reads the string items of the module-level tuple name = (...) from a Python source: the
+// assignment's line through the closing parenthesis that starts a line (an item may hold a parenthesis, as
+// ":(glob)" does), each item a double-quoted string literal with no escapes.
+func pythonTupleItems(t *testing.T, src, name string) []string {
+	t.Helper()
+	start := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(name) + `(?:: [^=]+)? = \(`).FindStringIndex(src)
+	if start == nil {
+		t.Fatalf("no module-level tuple %s", name)
+	}
+	body, _, ok := strings.Cut(src[start[1]:], "\n)")
+	if !ok {
+		t.Fatalf("%s: no closing parenthesis", name)
+	}
+	var items []string
+	for _, m := range regexp.MustCompile(`"([^"\\]*)"`).FindAllStringSubmatch(body, -1) {
+		items = append(items, m[1])
+	}
+	return items
+}
+
+func TestHistoryPathspecsEqualPythons(t *testing.T) {
+	t.Parallel()
+	if !slices.Equal(historyPathspecs, historySet) {
+		t.Errorf("historyPathspecs = %q\nwant §5.9's %q", historyPathspecs, historySet)
+	}
+	src := string(readFixture(t, filepath.Join(repoRoot(t), "gate", "bench", "rename_map.py")))
+	if got := pythonTupleItems(t, src, "HISTORY"); !slices.Equal(got, historySet) {
+		t.Errorf("rename_map.HISTORY = %q\nwant §5.9's %q", got, historySet)
+	}
+}
+
+func TestHistoryPathspecsMatch(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[string]bool{
+		"docs/sprints/s1-1c-12-design.md":             true,
+		"docs/sprints/s1-1c-13-tests.json":            true,
+		"docs/sprints/s1-1c-13-plants/G5-7.json":      true,
+		"docs/sprints/s1-1c-12-renames/TG-1.json":     true,
+		"docs/sprints/history.md":                     true,
+		"docs/sprints/decisions.md":                   true,
+		"docs/reviews/s1-1c-13-design-qa.md":          true,
+		"docs/reviews/old/x.md":                       true,
+		"docs/development/testing.md":                 false,
+		"docs/sprints/sprint-plan.md":                 false,
+		"docs/sprints/00-sprint-model.md":             false,
+		"docs/sprints/s1-1c-12-renames":               false,
+		"docs/sprints/history.md/x":                   true,
+		"docs/sprints/sub/s1-design.md":               false,
+		"docs/sprints/s1-1c-12-renames/sub/TG-1.json": true,
+	} {
+		if got := isHistoryPath(p); got != want {
+			t.Errorf("isHistoryPath(%q) = %v, want %v", p, got, want)
+		}
+	}
 }

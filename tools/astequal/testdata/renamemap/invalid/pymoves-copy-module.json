@@ -1,0 +1,17 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the row helpers copied to support_rows",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_rows_go",
+   "to": "gate.runner.tests.support_rows",
+   "decls": [],
+   "copies": [
+    {
+     "from": "gate.x.tests.test_y:wrapper",
+     "to": "gate.runner.tests.support_rows:wrapper"
+    }
+   ]
+  }
+ ]
+}

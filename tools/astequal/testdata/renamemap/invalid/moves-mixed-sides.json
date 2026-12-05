@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the wrapper moves",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_x",
+   "to": "gate/runner",
+   "decls": [
+    "wrapper"
+   ]
+  }
+ ]
+}

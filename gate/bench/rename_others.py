@@ -17,9 +17,7 @@ from collections.abc import Iterator
 
 from gate.bench import rename_lawfiles, rename_map, rename_nets, rename_pairing, rename_scan, rename_strings
 
-MAP_DIR = "docs/sprints/s1-1c-12-renames/"
 SIDECAR_FILE = "docs/sprints/s1-1c-12-renames.json"  # its strings, like a map's, never make a .md file data
-MAP_NAME = re.compile(r"(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json")
 NETS_FILE = "gate/nets.json"
 LAW_FILES = ("gate/law.json", "gate/registry.json", "tools/importcheck/rules.json")
 EXPORTS_GOLDEN = "api/exports.golden"
@@ -65,6 +63,13 @@ class OtherFilesJudgement:
     read: tuple[str, ...]
 
 
+def is_map_path(path: str) -> bool:
+    """Whether a repository path is a rename map: in a rename_map.MAP_DIRS directory, its base name that directory's
+    pattern."""
+    directory, _, base = path.rpartition("/")
+    return any(directory + "/" == row.dir and row.name.fullmatch(base) for row in rename_map.MAP_DIRS)
+
+
 def judge_other_files(
     before: dict[str, str],
     after: dict[str, str],
@@ -76,7 +81,7 @@ def judge_other_files(
     paths (sorted). A path on one side only is judged by its kind's refusal or read line, never compared. compare_python
     is tie 2's compare for rule N (rename_nets.PythonCompare)."""
     paths = sorted(changed)
-    map_path = next((p for p in paths if p.startswith(MAP_DIR) and MAP_NAME.fullmatch(p.removeprefix(MAP_DIR))), "")
+    map_path = next((p for p in paths if is_map_path(p)), "")
     refused = unpaired_paths(before, after, rmap, paths, map_path)
     differ: list[str] = []
     read: list[str] = []
@@ -129,7 +134,7 @@ def markdown_read_by_code(markdown: list[str], texts: dict[str, str]) -> list[st
     strings = [
         string
         for path, text in texts.items()
-        if not path.startswith(MAP_DIR) and path != SIDECAR_FILE
+        if not any(path.startswith(row.dir) for row in rename_map.MAP_DIRS) and path != SIDECAR_FILE
         for string in _code_strings(path, text, markdown)
     ]
     return sorted(path for path in markdown if any(_holds_path(string, path) for string in strings))
