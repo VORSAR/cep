@@ -157,9 +157,12 @@ func TestV2RenameOutOfTheTestNamespaceIsRefused(t *testing.T) {
 
 func TestV2RenameAcrossTestKindsIsRefused(t *testing.T) {
 	t.Parallel()
-	got := v2TestRenameRefusals(t, []string{"TestX", "BenchmarkX"}, testRenameSource("TestX", ""))
+	got := v2TestRenameRefusals(t, []string{"TestX", "BenchmarkX", "TestY", "TestMain"},
+		testRenameSource("TestX", "")+"\nfunc TestY(t *testing.T) {}\n")
 	wantScopeRefusals(t, got, []string{
-		"go[0]: example.com/m/p_test.TestX: TestX → BenchmarkX changes what kind of test it is"})
+		"go[0]: example.com/m/p_test.TestX: TestX → BenchmarkX changes what kind of test it is",
+		"go[1]: example.com/m/p_test.TestY: TestY → TestMain changes what kind of test it is",
+	})
 }
 
 func TestV2TestMainAndExamplesAreNotRenamed(t *testing.T) {
