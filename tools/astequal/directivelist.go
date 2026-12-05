@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"maps"
 	"slices"
 	"strconv"
@@ -19,13 +20,20 @@ var directivePrefixes = []string{
 var spacedDirectivePrefixes = []string{"nolint", "revive:", "nosec", "#nosec", "gosec:", "gocyclo:", "+build"}
 
 // directiveComments lists a Go file's directive comments in source order: those starting with a directivePrefixes
-// entry, "// +build" lines and the generated-file marker, which change what a linter, the compiler or cgo does though
-// go/ast reads them as comments. Each is its text with trailing spaces trimmed.
+// entry, "// +build" lines, the block form of the compiler's line directive (/*line …*/) and the generated-file
+// marker, which change what a linter, the compiler or cgo does though go/ast reads them as comments. Each is its text
+// with trailing spaces trimmed, except the marker, which go reads only with its exact suffix, so a trailing space
+// that turns it off changes the list.
 func directiveComments(file *ast.File) []string {
 	var list []string
 	for _, group := range file.Comments {
 		for _, c := range group.List {
-			if text := strings.TrimRight(c.Text, " \t"); isDirectiveComment(text) {
+			switch text := strings.TrimRight(c.Text, " \t"); {
+			case isGeneratedMarker(c.Text):
+				list = append(list, c.Text)
+			case strings.HasPrefix(c.Text, "/*"):
+				list = append(list, blockDirectives(c, file.Package)...)
+			case isDirectiveComment(text):
 				list = append(list, text)
 			}
 		}
@@ -33,14 +41,36 @@ func directiveComments(file *ast.File) []string {
 	return list
 }
 
-// isDirectiveComment reports whether a comment's text is a directive comment (directiveComments).
+// blockDirectives are the directives of a block comment: the whole comment when it is a line directive (/*line …*/),
+// else, before the package clause at pkg, each of its lines that is the generated-file marker (go/ast.IsGenerated
+// reads a block comment's lines too).
+func blockDirectives(c *ast.Comment, pkg token.Pos) []string {
+	if strings.HasPrefix(c.Text, "/*line ") {
+		return []string{c.Text}
+	}
+	var markers []string
+	if c.Pos() < pkg {
+		for line := range strings.SplitSeq(c.Text, "\n") {
+			if isGeneratedMarker(line) {
+				markers = append(markers, line)
+			}
+		}
+	}
+	return markers
+}
+
+// isGeneratedMarker reports whether text is Go's generated-file marker line: "// Code generated " then " DO NOT
+// EDIT." ending it exactly (gate/runner/suppressions.py's GENERATED).
+func isGeneratedMarker(text string) bool {
+	return strings.HasPrefix(text, "// Code generated ") && strings.HasSuffix(text, " DO NOT EDIT.")
+}
+
+// isDirectiveComment reports whether a line comment's text, trailing spaces trimmed, starts with a directive prefix
+// (directiveComments).
 func isDirectiveComment(text string) bool {
 	rest, isLine := strings.CutPrefix(text, "//")
 	if !isLine {
 		return false
-	}
-	if strings.HasPrefix(text, "// Code generated ") && strings.HasSuffix(text, " DO NOT EDIT.") {
-		return true
 	}
 	hasPrefix := func(prefixes []string, s string) bool {
 		return slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(s, p) })
