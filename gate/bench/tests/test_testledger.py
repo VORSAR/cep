@@ -635,6 +635,14 @@ class Sidecar(unittest.TestCase):
         s["rows"][2]["level"] = "fixture"  # a file's level, not a test's
         self.assertRefused(s, 'row 2: level "fixture" is not one of unit, semantics, scenario, proof-driver')
 
+    def test_sidecar_test_id_not_canonical_is_refused(self):
+        s = fixture()
+        s["rows"][4]["old_id"] = "go:internal/expr.TestOld"  # a directory, not the import path
+        self.assertRefused(s, "row 4: go:internal/expr.TestOld is not a test id")
+        s = fixture()
+        s["rows"][2]["new_id"] = "py:gate.bench.tests.test_x.X.check_a"
+        self.assertRefused(s, "row 2: py:gate.bench.tests.test_x.X.check_a is not a test id")
+
     def test_test_row_with_both_ids_null_is_refused(self):
         s = fixture()
         s["rows"][4]["old_id"] = None
@@ -655,16 +663,16 @@ class Sidecar(unittest.TestCase):
         self.assertEqual(
             got.keys[2:5],
             (
-                "test:go:internal/expr.TestCompareNulls>go:internal/expr.TestCompareNullsLeft",
-                "test:go:internal/expr.TestCompareNulls>go:internal/expr.TestCompareNullsRight",
-                "test:go:internal/expr.TestOld",
+                "test:go:github.com/vorsar/cep/internal/expr.TestCompareNulls>go:github.com/vorsar/cep/internal/expr.TestCompareNullsLeft",
+                "test:go:github.com/vorsar/cep/internal/expr.TestCompareNulls>go:github.com/vorsar/cep/internal/expr.TestCompareNullsRight",
+                "test:go:github.com/vorsar/cep/internal/expr.TestOld",
             ),
         )
         self.assertEqual(got.keys[0], "file:lifecycle_test.go")
         self.assertEqual(
             got.keys[5:9],
             (
-                "subtest:go:internal/expr.TestTable/G3-12 case",
+                "subtest:go:github.com/vorsar/cep/internal/expr.TestTable/G3-12 case",
                 "helper:helpers_test.go:fcOld",
                 "comment:internal/expr/compare_test.go:5",
                 "comment:internal/expr/compare_test.go:9",
@@ -1088,27 +1096,73 @@ class Tree(unittest.TestCase):
         return ["conformance/scenario/lifecycle_test.go", "conformance/scenario/scenario.go", *extra]
 
     def test_the_fixture_tree_passes(self):
-        self.assertEqual(testledger.check_tree(self.sidecar(), self.tracked(), (), (), ROWS, TOPICS, "W2"), [])
+        self.assertEqual(
+            testledger.check_tree(self.sidecar(), self.tracked(), (), (), ROWS, TOPICS, "W2", head=HEAD), []
+        )
 
     def test_test_file_without_a_row_is_named(self):
-        got = testledger.check_tree(self.sidecar(), self.tracked("x/x.go", "x/x_test.go"), (), (), ROWS, TOPICS, "W2")
+        got = testledger.check_tree(
+            self.sidecar(), self.tracked("x/x.go", "x/x_test.go"), (), (), ROWS, TOPICS, "W2", head=HEAD
+        )
         self.assertEqual(got, ["tree x/x_test.go: no file row"])
 
     def test_file_row_not_in_the_tree_is_named(self):
-        got = testledger.check_tree(self.sidecar(), ["conformance/scenario/scenario.go"], (), (), ROWS, TOPICS, "W2")
+        got = testledger.check_tree(
+            self.sidecar(), ["conformance/scenario/scenario.go"], (), (), ROWS, TOPICS, "W2", head=HEAD
+        )
         self.assertEqual(got, ["row file:lifecycle_test.go: conformance/scenario/lifecycle_test.go is not in the tree"])
 
     def test_a_later_waves_file_is_judged_at_its_old_path(self):
         tracked = ["lifecycle_test.go", "lifecycle.go", "internal/expr/old_test.go", "internal/expr/old.go"]
-        got = testledger.check_tree(self.sidecar(), tracked, (), (), ROWS, TOPICS, "W1")
+        got = testledger.check_tree(self.sidecar(), tracked, (), (), ROWS, TOPICS, "W1", head=HEAD)
         self.assertEqual(got, [])
 
     def test_a_file_named_for_nothing_is_named_in_the_tree_check(self):
         tracked = self.tracked("x/x.go", "x/breakit_test.go")
         sidecar = fixture()
         sidecar["rows"].append({**sidecar["rows"][1], "old_path": "x/breakit_test.go", "new_path": "x/breakit_test.go"})
-        got = testledger.check_tree(testledger.parse_sidecar(text_of(sidecar)), tracked, (), (), ROWS, TOPICS, "W2")
+        got = testledger.check_tree(
+            testledger.parse_sidecar(text_of(sidecar)), tracked, (), (), ROWS, TOPICS, "W2", head=HEAD
+        )
         self.assertEqual(got, ["name x/breakit_test.go: breakit names no file of its directory and no listed topic"])
+
+    EXPR_ID = "go:github.com/vorsar/cep/internal/expr."
+    BASE_IDS = (EXPR_ID + "TestCompareNulls", EXPR_ID + "TestOld", EXPR_ID + "TestKeep")
+    HEAD_IDS = (EXPR_ID + "TestCompareNullsLeft", EXPR_ID + "TestCompareNullsRight", EXPR_ID + "TestKeep")
+
+    def ids(self, head_ids: tuple[str, ...], through: str = "W2") -> list[str]:
+        files = (
+            self.tracked()
+            if through == "W2"
+            else ["lifecycle_test.go", "internal/expr/old_test.go", "internal/expr/old.go"]
+        )
+        return testledger.check_tree(self.sidecar(), files, head_ids, self.BASE_IDS, ROWS, TOPICS, through, head=HEAD)
+
+    def test_head_ids_mapped_from_the_base_through_the_rows_pass(self):
+        self.assertEqual(self.ids(self.HEAD_IDS), [])
+
+    def test_head_id_not_the_tables_new_id_is_named(self):
+        extra = self.EXPR_ID + "TestNew"
+        self.assertEqual(self.ids((*self.HEAD_IDS, extra)), [f"tree {extra}: not the table's new id"])
+        removed = self.EXPR_ID + "TestOld"
+        self.assertEqual(self.ids((*self.HEAD_IDS, removed)), [f"tree {removed}: not the table's new id"])
+
+    def test_row_new_id_absent_at_head_is_named(self):
+        right = self.EXPR_ID + "TestCompareNullsRight"
+        self.assertEqual(
+            self.ids(tuple(i for i in self.HEAD_IDS if i != right)),
+            [f"row test:{self.EXPR_ID}TestCompareNulls>{right}: {right} is not a test at {HEAD}"],
+        )
+
+    def test_base_id_gone_with_no_row_is_named(self):
+        keep = self.EXPR_ID + "TestKeep"
+        self.assertEqual(
+            self.ids(tuple(i for i in self.HEAD_IDS if i != keep)),
+            [f"tree {keep}: not a test at {HEAD}, and no row removes it"],
+        )
+
+    def test_a_later_waves_test_rows_are_not_applied(self):
+        self.assertEqual(self.ids(self.BASE_IDS, through="W1"), [])
 
     def test_sidecar_topics_not_the_topics_file_are_named(self):
         topics = json.dumps({"schema": 1, "topics": [{"word": "lifecycle", "why": "another reason"}]})

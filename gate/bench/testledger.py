@@ -26,7 +26,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
-from gate.bench import gorun, rename_map, renamecheck
+from gate.bench import gorun, rename_map, renamecheck, testlist
 from gate.runner import suppressions
 
 GIT_TIMEOUT_S = 60.0
@@ -381,6 +381,9 @@ def _check_row(i: int, row: object) -> None:
             raise Unreadable(f"row {i}: a done row has no pr or wave")
     if kind == "test" and row["old_id"] is None and row["new_id"] is None:
         raise Unreadable(f"row {i}: a test row names an old or a new id")
+    for name in ("old_id", "new_id") if kind == "test" else ():
+        if row[name] is not None and rename_map.test_id_problem(str(row[name])):
+            raise Unreadable(f"row {i}: {row[name]} is not a test id")
 
 
 _FIXED_BY = "fixed by "
@@ -1048,10 +1051,13 @@ def check_tree(
     registry_rows: Collection[str],
     topics: Collection[str],
     through: str,
+    *,
+    head: str,
 ) -> list[str]:
-    """Check 8, its file and name parts: the tracked test files and support modules equal the file rows' paths (a
-    row of a wave after --through at its old path), and each is named by the naming rule. The test-id part reads
-    head_ids and base_ids through the canonical id form, which this check does not hold yet."""
+    """Check 8: the tracked test files and support modules equal the file rows' paths (a row of a wave after
+    --through at its old path); the test ids listed at <head> equal the ids listed at <base> mapped through the test
+    rows of waves at most --through (a rename or move to its new id, a split to its successors, a removal dropped, a
+    new test added); and each file is named by the naming rule."""
     expected: dict[str, str] = {}
     for row in sidecar.rows:
         if row["kind"] != "file":
@@ -1063,7 +1069,46 @@ def check_tree(
     findings = [f"tree {p}: no file row" for p in files if p not in expected]
     held = set(files)
     findings += [f"row {key}: {path} is not in the tree" for path, key in sorted(expected.items()) if path not in held]
+    findings += _id_findings(sidecar, head_ids, base_ids, through, head)
     return findings + name_faults(tracked, topics, registry_rows)
+
+
+def _id_findings(
+    sidecar: Sidecar, head_ids: Collection[str], base_ids: Collection[str], through: str, head: str
+) -> list[str]:
+    """Check 8's test-id part: each id at <head> is the table's, and each id the table expects is at <head>."""
+    try:
+        listed = {testlist.canonical_id(i) for i in head_ids}
+        base = sorted(testlist.canonical_id(i) for i in base_ids)
+    except testlist.Failure as e:
+        raise Unreadable(str(e)) from None
+    moves: dict[str, list[tuple[str, str]]] = {}
+    removed: set[str] = set()
+    expected: dict[str, str | None] = {}  # id -> the key of the row giving it, None for an id no row touches
+    for row, key in zip(sidecar.rows, sidecar.keys, strict=True):
+        if row["kind"] != "test" or not _landed(row, through):
+            continue
+        old, new = row["old_id"], row["new_id"]
+        if old is None:
+            expected[str(new)] = key
+        elif new is None:
+            removed.add(str(old))
+        else:
+            moves.setdefault(str(old), []).append((str(new), str(key)))
+    for i in base:
+        if i in removed:
+            continue
+        for new, key in moves.get(i, [(i, None)]):
+            expected[new] = key
+    findings = [f"tree {i}: not the table's new id" for i in sorted(listed - expected.keys())]
+    for i in sorted(expected.keys() - listed):
+        key = expected[i]
+        findings.append(
+            f"row {key}: {i} is not a test at {head}"
+            if key
+            else f"tree {i}: not a test at {head}, and no row removes it"
+        )
+    return findings
 
 
 def check_topics(sidecar: Sidecar, topics_text: str, head: str) -> list[str]:
