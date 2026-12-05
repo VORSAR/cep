@@ -405,7 +405,7 @@ def _canonical_forms(
     for module in modules:
         tree = index[module].tree
         keeps_docstrings = reads_docstrings(tree)
-        labels = statement_labels(tree.body if keeps_docstrings else _without_docstring(tree.body))
+        labels = statement_labels(tree.body if keeps_docstrings else without_docstring(tree.body))
         for node, field, text in rewrites[module]:
             setattr(node, field, text)
         if not keeps_docstrings:
@@ -415,7 +415,7 @@ def _canonical_forms(
     return forms
 
 
-def _without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
+def without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
     first = body[0] if body else None
     is_docstring = (
         isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str)
@@ -494,7 +494,7 @@ def remove_docstrings(tree: ast.Module) -> None:
     """The first statement of the module's, every class's and every function's body when it is a string constant."""
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-            node.body = _without_docstring(node.body)
+            node.body = without_docstring(node.body)
 
 
 class _Rewrites:

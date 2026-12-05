@@ -1219,8 +1219,8 @@ def _map_ids(ordered: Sequence[tuple[str, rename_map.RenameMap]], before_ids: Co
         for lit in m.literals:
             for test in lit.test:
                 pair = (
-                    f"{test}/{testlist._literal_contents(lit.from_)}",
-                    f"{test}/{testlist._literal_contents(lit.to)}",
+                    f"{test}/{testlist.literal_contents(lit.from_)}",
+                    f"{test}/{testlist.literal_contents(lit.to)}",
                 )
                 out.literals[pair] = (path, f"{lit.file}:{lit.line}")
     return out
@@ -1602,7 +1602,7 @@ def statement_sequence(
     if test is None:
         raise Unreadable(f"{qualname} is no test method of {path}")
     out: list[tuple[str, str]] = []
-    _walk_sequence(renamecheck._without_docstring(test.body), "test", out)
+    _walk_sequence(renamecheck.without_docstring(test.body), "test", out)
     modules = {path: module_text, **support}
     module = path.removesuffix(".py").replace("/", ".")
     reached = rename_pybodies.reached_helpers(modules, [f"{module}:{qualname}"])
@@ -1612,7 +1612,7 @@ def statement_sequence(
         node = rename_pybodies.object_node(index, key)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             out.append((f"helper:{key}", _text(_header(node))))
-            _walk_sequence(renamecheck._without_docstring(node.body), f"helper:{key}", out)
+            _walk_sequence(renamecheck.without_docstring(node.body), f"helper:{key}", out)
         elif node is not None and not isinstance(node, ast.ClassDef):
             objects.append((f"pkg:{key}", _text(node)))
     return (*out, *objects)

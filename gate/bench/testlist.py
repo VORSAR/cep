@@ -184,7 +184,7 @@ def _stage_refusal(
     return ""
 
 
-def _literal_contents(text: str) -> str:
+def literal_contents(text: str) -> str:
     """A string literal's contents (Go's raw `...` or an interpreted or Python literal); the text itself otherwise."""
     if len(text) >= 2 and text[0] == text[-1] == "`":
         return text[1:-1]
@@ -234,7 +234,7 @@ def id_map_of(
             origin.setdefault(c.id, c.id)
         for lit in m.literals:
             for t in lit.test:
-                literals[t].append((_literal_contents(lit.from_), _literal_contents(lit.to)))
+                literals[t].append((literal_contents(lit.from_), literal_contents(lit.to)))
     return IdMap(
         renamed={o: i for o, i in latest.items() if o != i},
         removed=removed,
