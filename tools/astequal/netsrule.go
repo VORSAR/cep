@@ -425,3 +425,10 @@ func netsLineCount(text string) int {
 	}
 	return count
 }
+
+// compareReanchor is rule N's schema-2 part: the pairs of every committed schema-2 map, each nets edit checked to be
+// one, and every Go net naming a test at the after side.
+func compareReanchor(_, _ *typeCheckedSide, _, _ side, _ *renameMap) (
+	ex exemptions, printed, differ, refused []string) {
+	return exemptions{}, nil, nil, []string{"re-anchor is not built"}
+}
