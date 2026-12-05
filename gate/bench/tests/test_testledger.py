@@ -1523,6 +1523,116 @@ class PythonUnits(unittest.TestCase):
         self.assertEqual([(b.line, [a.line for a in afters]) for b, afters in split.kept], [(3, [3])])
 
 
+SEQ_PATH = "gate/x/tests/test_seq.py"
+SEQ_MODULE = """\
+import unittest
+
+CASES = [(1, 2), (3, 4)]
+
+
+def run(case, n):
+    return n + 1
+
+
+class T(unittest.TestCase):
+    def build(self):
+        return run(self, 1)
+
+    def test_a(self):
+        got = run(self, 2)
+        for a, b in CASES:
+            if a:
+                got += b
+            else:
+                got -= b
+        with self.assertRaises(ValueError):
+            int("x")
+        self.assertEqual(got, 10, "the sum")
+        self.assertEqual(len(CASES), 2)
+        self.assertRaises(ValueError, int, "x")
+        self.build()
+"""
+
+
+def sequence(module: str = SEQ_MODULE) -> tuple[tuple[str, str], ...]:
+    return testledger.statement_sequence(module, "T.test_a", {}, path=SEQ_PATH)
+
+
+class Sequence(unittest.TestCase):
+    def changed(self, old: str, new: str) -> bool:
+        self.assertEqual(SEQ_MODULE.count(old), 1, old)  # the witness: the edit applies once
+        return sequence() != sequence(SEQ_MODULE.replace(old, new))
+
+    def test_the_paths_of_the_sequence(self):
+        paths = [path for path, _ in sequence()]
+        self.assertEqual(
+            paths,
+            [
+                "test",
+                "test",
+                "test/for#1:body",
+                "test/for#1:body/if#1:then",
+                "test/for#1:body/if#1:else",
+                "test",
+                "test/with#1:body",
+                "test",
+                "test",
+                "test",
+                "helper:gate.x.tests.test_seq:T.build",  # its def line (name, arguments, decorators)
+                "helper:gate.x.tests.test_seq:T.build",
+                "helper:gate.x.tests.test_seq:run",
+                "helper:gate.x.tests.test_seq:run",
+                "pkg:gate.x.tests.test_seq:CASES",
+            ],
+        )
+
+    def test_python_reworded_assert_message_keeps_the_sequence(self):
+        self.assertFalse(self.changed('"the sum"', '"the total"'))
+
+    def test_python_changed_call_inside_an_assert_changes_the_sequence(self):
+        self.assertTrue(self.changed("len(CASES), 2)", "len(CASES), 3)"))
+
+    def test_python_changed_assert_raises_body_changes_the_sequence(self):
+        self.assertTrue(self.changed('int("x")\n        self.assertEqual', 'int("y")\n        self.assertEqual'))
+
+    def test_python_callable_form_assert_raises_stays_in_the_sequence(self):
+        self.assertTrue(self.changed('int, "x")', 'int, "y")'))
+
+    def test_python_changed_argument_of_a_self_passing_helper_changes_the_sequence(self):
+        self.assertTrue(self.changed("run(self, 2)", "run(self, 3)"))
+
+    def test_python_guard_header_changed_around_a_statement_changes_the_sequence(self):
+        self.assertTrue(self.changed("            if a:\n", "            if a and b:\n"))
+
+    def test_python_statement_moved_into_a_branch_changes_the_sequence(self):
+        self.assertTrue(
+            self.changed(
+                "                got += b\n            else:\n",
+                "                pass\n            else:\n                got += b\n",
+            )
+        )
+
+    def test_python_else_clause_changed_changes_the_sequence(self):
+        self.assertTrue(self.changed("got -= b", "got -= a"))
+
+    def test_python_break_before_a_kept_unit_changes_the_sequence(self):
+        self.assertTrue(self.changed("                got += b\n", "                got += b\n                break\n"))
+
+    def test_python_swapped_statements_change_the_sequence(self):
+        self.assertTrue(
+            self.changed(
+                '        self.assertRaises(ValueError, int, "x")\n        self.build()\n',
+                '        self.build()\n        self.assertRaises(ValueError, int, "x")\n',
+            )
+        )
+
+    def test_python_dropped_row_of_a_module_table_changes_the_sequence(self):
+        self.assertTrue(self.changed("CASES = [(1, 2), (3, 4)]", "CASES = [(1, 2)]"))
+
+    def test_python_changed_helper_body_changes_the_sequence(self):
+        self.assertTrue(self.changed("return n + 1", "return n + 2"))
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (

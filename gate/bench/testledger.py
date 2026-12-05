@@ -27,7 +27,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
-from gate.bench import gorun, rename_map, renamecheck, testlist
+from gate.bench import gorun, rename_map, rename_pybodies, rename_scopes, renamecheck, testlist
 from gate.runner import suppressions
 
 GIT_TIMEOUT_S = 60.0
@@ -1511,6 +1511,111 @@ def assertion_units(module_text: str, qualname: str, support: Mapping[str, str])
 
     walk(test.body, ())
     return units or [Unit(test.lineno, "(whole test)", "whole test")]
+
+
+CALLABLE_FORMS = {"assertRaises": 2, "assertWarns": 2, "assertRaisesRegex": 3, "assertWarnsRegex": 3}
+
+
+def _is_bare_check(node: ast.stmt) -> bool:
+    """A self.assert*(…) or self.fail(…) expression statement whose arguments hold no call (a builtin or a conversion
+    is a call), and not a callable form (assertRaises(E, f, …) and its kin call f)."""
+    call = node.value if isinstance(node, ast.Expr) else None
+    if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+        return False
+    func = call.func
+    if not (isinstance(func.value, ast.Name) and func.value.id == "self"):
+        return False
+    if not (func.attr.startswith("assert") or func.attr == "fail"):
+        return False
+    if func.attr in CALLABLE_FORMS and len(call.args) >= CALLABLE_FORMS[func.attr]:
+        return False
+    args = [*call.args, *(k.value for k in call.keywords)]
+    return not any(isinstance(inner, ast.Call) for a in args for inner in ast.walk(a))
+
+
+def _labelled(node: ast.stmt) -> tuple[str, list[tuple[str, list[ast.stmt], ast.AST | None]]]:
+    """A compound statement's kind and its bodies, each with its path label and the clause header of its own (an
+    except clause, a match case) that is an element too."""
+    match node:
+        case ast.If():
+            return "if", [("then", node.body, None), ("else", node.orelse, None)]
+        case ast.For() | ast.AsyncFor():
+            return "for", [("body", node.body, None), ("else", node.orelse, None)]
+        case ast.While():
+            return "while", [("body", node.body, None), ("else", node.orelse, None)]
+        case ast.With() | ast.AsyncWith():
+            return "with", [("body", node.body, None)]
+        case ast.Try() | ast.TryStar():
+            handlers = [(f"except#{j}", h.body, _header(h)) for j, h in enumerate(node.handlers, 1)]
+            return "try", [
+                ("body", node.body, None),
+                *handlers,
+                ("else", node.orelse, None),
+                ("finally", node.finalbody, None),
+            ]
+        case ast.Match():
+            return "match", [(f"case#{j}", c.body, c.pattern) for j, c in enumerate(node.cases, 1)]
+        case ast.FunctionDef() | ast.AsyncFunctionDef():
+            return "func", [("body", node.body, None)]
+        case ast.ClassDef():
+            return "class", [("body", node.body, None)]
+    return "", []
+
+
+def _walk_sequence(body: Sequence[ast.stmt], path: str, out: list[tuple[str, str]]) -> None:
+    """S's elements of one body, in source order: every statement but a bare check, every header with its text, each
+    nested body under its path element."""
+    counts: collections.Counter[str] = collections.Counter()
+    for node in body:
+        kind, bodies = _labelled(node)
+        if not kind:
+            if not _is_bare_check(node):
+                out.append((path, _text(node)))
+            continue
+        counts[kind] += 1
+        out.append((path, _text(_header(node))))
+        for label, inner, clause in bodies:
+            where = f"{path}/{kind}#{counts[kind]}:{label}"
+            if clause is not None:
+                guard = node.cases[int(label.partition("#")[2]) - 1].guard if isinstance(node, ast.Match) else None
+                out.append((where, _text(clause) + ("" if guard is None else f" if {_text(guard)}")))
+            _walk_sequence(inner, where, out)
+
+
+def statement_sequence(
+    module_text: str, qualname: str, support: Mapping[str, str], *, path: str
+) -> tuple[tuple[str, str], ...]:
+    """S of one Python test (§5.5.2, §2.6.3): (path, text) of every element of its body (root `test`), then of every
+    function and method rename_pybodies.reached_helpers gives (root `helper:<key>`, its def line first) in key order,
+    then every other module-level object it reaches (`pkg:<key>`, a table) in key order. A text is ast.dump without
+    positions, a nested def's or lambda's body a placeholder; path is the test module's repository path."""
+    tree = ast.parse(module_text)
+    cls_name, _, method = qualname.partition(".")
+    cls = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls_name), None)
+    test = (
+        None
+        if cls is None
+        else next(
+            (n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == method), None
+        )
+    )
+    if test is None:
+        raise Unreadable(f"{qualname} is no test method of {path}")
+    out: list[tuple[str, str]] = []
+    _walk_sequence(renamecheck._without_docstring(test.body), "test", out)
+    modules = {path: module_text, **support}
+    module = path.removesuffix(".py").replace("/", ".")
+    reached = rename_pybodies.reached_helpers(modules, [f"{module}:{qualname}"])
+    index = rename_scopes.index_modules(dict(modules))
+    objects: list[tuple[str, str]] = []
+    for key in sorted(reached):
+        node = rename_pybodies.object_node(index, key)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            out.append((f"helper:{key}", _text(_header(node))))
+            _walk_sequence(renamecheck._without_docstring(node.body), f"helper:{key}", out)
+        elif node is not None and not isinstance(node, ast.ClassDef):
+            objects.append((f"pkg:{key}", _text(node)))
+    return (*out, *objects)
 
 
 def classify_units(before: Sequence[Unit], after: Sequence[Unit]) -> UnitSplit:
