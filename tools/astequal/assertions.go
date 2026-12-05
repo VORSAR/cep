@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/types"
@@ -214,7 +215,7 @@ func (f *assertionFinder) spans(calls []*ast.CallExpr, info *types.Info) []strin
 		}
 		seen[obj] = true
 		fd := f.decls[obj]
-		if !beginsWithHelper(fd) {
+		if !beginsWithHelper(fd, f.infoOf(fd)) {
 			from, to := f.c.fset.Position(fd.Pos()), f.c.fset.Position(fd.End())
 			spans = append(spans, fmt.Sprintf("%s:%d-%d", from.Filename, from.Line, to.Line))
 		}
@@ -230,8 +231,8 @@ func (f *assertionFinder) spans(calls []*ast.CallExpr, info *types.Info) []strin
 	return slices.Compact(spans)
 }
 
-// beginsWithHelper reports a body whose first statement is <x>.Helper().
-func beginsWithHelper(fd *ast.FuncDecl) bool {
+// beginsWithHelper reports a body whose first statement is a call of the testing package's Helper method.
+func beginsWithHelper(fd *ast.FuncDecl, info *types.Info) bool {
 	if len(fd.Body.List) == 0 {
 		return false
 	}
@@ -243,6 +244,109 @@ func beginsWithHelper(fd *ast.FuncDecl) bool {
 	if !ok || len(call.Args) != 0 {
 		return false
 	}
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	return ok && sel.Sel.Name == "Helper"
+	fn, ok := calleeOf(call, info).(*types.Func)
+	return ok && fn.Name() == "Helper" && fn.Pkg() != nil && fn.Pkg().Path() == "testing"
+}
+
+// sequenceDifference compares S, the sequence without the bare checks: the multiset difference both ways, at least
+// 1 when the sequences differ in order only.
+func sequenceDifference(b, a *groupSeq) (int, bool) {
+	s := func(g *groupSeq) []string {
+		var out []string
+		for _, e := range g.elems {
+			if !e.bare {
+				out = append(out, e.path+"\x00"+e.text)
+			}
+		}
+		return out
+	}
+	sb, sa := s(b), s(a)
+	if slices.Equal(sb, sa) {
+		return 0, false
+	}
+	count := map[string]int{}
+	for _, e := range sb {
+		count[e]++
+	}
+	for _, e := range sa {
+		count[e]--
+	}
+	n := 0
+	for _, c := range count {
+		n += max(c, -c)
+	}
+	return max(n, 1), true
+}
+
+// pairUnits prints the before side's units, touched or kept, in sequence order, then the after side's added units: a
+// text's before units kept up to the number of its after units (the rest touched, the last in source order), its
+// after units beyond the number of its before units added.
+func pairUnits(b, a *groupSeq, d int) []string {
+	afterOf := map[string][]*unitSite{}
+	for _, u := range a.units {
+		afterOf[u.text] = append(afterOf[u.text], u)
+	}
+	seen := map[string]int{}
+	var lines []string
+	for _, u := range b.units {
+		i := seen[u.text]
+		seen[u.text]++
+		afters := afterOf[u.text]
+		if i >= len(afters) {
+			lines = append(lines, "touched "+u.id+" "+u.place()+u.suffix()+markSuffix(u.mark))
+			continue
+		}
+		places := make([]assertionUnit, len(afters))
+		for j, au := range afters {
+			places[j] = au.assertionUnit
+		}
+		slices.SortFunc(places, func(x, y assertionUnit) int {
+			return cmp.Or(cmp.Compare(x.file, y.file), cmp.Compare(x.line, y.line))
+		})
+		as := make([]string, len(places))
+		for j, p := range places {
+			as[j] = p.place()
+		}
+		cut := ""
+		if b.beforeTheCut(u, d) {
+			cut = " (before the first change)"
+		}
+		lines = append(lines, "kept "+u.id+" "+u.place()+" as "+strings.Join(as, ",")+u.suffix()+cut+markSuffix(u.mark))
+	}
+	added := map[string]int{}
+	for _, u := range a.units {
+		added[u.text]++
+		if added[u.text] > seen[u.text] {
+			lines = append(lines, "added "+u.id+" "+u.place()+u.suffix()+markSuffix(u.mark))
+		}
+	}
+	return lines
+}
+
+// markSuffix is " (<mark>)" for a marked unit; "" otherwise.
+func markSuffix(mark string) string {
+	if mark == "" {
+		return ""
+	}
+	return " (" + mark + ")"
+}
+
+// beforeTheCut reports a kept unit that needs no plant: its statement before d, in no function literal and no
+// defer, in no loop whose body holds an element at or after d, its body holding no goto and no label.
+func (s *groupSeq) beforeTheCut(u *unitSite, d int) bool {
+	if u.elem < 0 || u.elem >= d {
+		return false
+	}
+	e := s.elems[u.elem]
+	if e.inLit || e.deferFn != "" || s.noCut[e.root] {
+		return false
+	}
+	for _, loop := range e.loops {
+		for j := d; j < len(s.elems); j++ {
+			if p := s.elems[j].path; p == loop || strings.HasPrefix(p, loop+"/") {
+				return false
+			}
+		}
+	}
+	return true
 }

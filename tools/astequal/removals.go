@@ -146,7 +146,7 @@ func testFunctionsOf(c *typeCheckedSide, dirs map[string]bool) testFunctions {
 		info := c.typeInfoOfFile(name)
 		for _, decl := range c.files[name].Decls {
 			fd, ok := decl.(*ast.FuncDecl)
-			if !ok || fd.Recv != nil || info.Defs[fd.Name] == nil || !isRunTestName(fd.Name.Name) {
+			if !ok || fd.Recv != nil || info.Defs[fd.Name] == nil || !isRunTestName(info.Defs[fd.Name].Name()) {
 				continue
 			}
 			obj := info.Defs[fd.Name]
@@ -292,11 +292,4 @@ func harnessRefusals(k mapKind, bi, ai *declIndex, dirs map[string]bool) []strin
 		}
 	}
 	return refused
-}
-
-// compareChanged proves each changed entry with a go: id: only listed tests and the helpers only they reach differ,
-// and the assertion units each group touches, adds and keeps printed for the ledger's plants.
-func compareChanged(_, _ *typeCheckedSide, _, _ side, _ *renameMap) (
-	ex exemptions, printed, differ, refused []string) {
-	return exemptions{}, nil, nil, []string{"body change is not built"}
 }
