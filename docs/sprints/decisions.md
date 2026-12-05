@@ -2263,3 +2263,5 @@ With [the design note](s1-1c-13-design.md) v3 complete and its blind re-reviews 
 *Agent count, the owner, 2026-12-05: up to 10 agents at once (raised from 6).*
 
 *Agent count, the owner, 2026-12-05: up to 15 agents at once (raised from 10), adding rolling blind code reviews of the W1 code as it lands.*
+
+*The exception batch, the owner, 2026-12-05 (multiple-choice questions): (1) counted plants — a fault that fires only on a given call, so an earlier identical call passes — are accepted, as plan.go:80's already is; the seven Go checks that looked unreachable get counted or ordinary plants, run red at their line; rejected: exceptions instead. (2) G8-97's test_toolchain_lines.py:74 and :84 switch from exception to their run-verified data plants; rejected: keeping them as exceptions. (3) The other nine candidates are shown to the owner one by one before approval.*
