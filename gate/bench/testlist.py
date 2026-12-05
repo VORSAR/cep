@@ -6,24 +6,32 @@ while the worktrees are made from the repo under test. In each revision's worktr
 the root module and in gate/proofs (a name line belongs to the next `ok` line's package: `go:<pkg>.<Test>`),
 then every tracked gate/**/test_*.py loaded by unittest and walked to each `TestCase.id()` (`py:<id>`).
 
-Exit 0: the lists are equal. Exit 1: one `testlist: - <id>` / `testlist: + <id>` line per id, removed first. Exit 2:
-a listing could not be made (a go test -list that failed, an unparsable line, a module that does not import, a git or
-worktree failure, an empty list at either side), or any other failure, as `testlist: <reason>`.
+With `--map <map.json>`... (each read with rename_map.load_map at <after-rev>, several composed in the order given),
+the before ids are mapped first: renamed and moved tests take their new ids, removed tests and inherited runs are
+dropped, and a changed test's listed successors replace it (id_map_of, compare_ids, successor_findings). The runs of
+each test's subtests are not built yet, so a map needs --no-subtests.
+
+Exit 0: the lists are equal. Exit 1: one `testlist: - <id>` / `testlist: + <id>` line per id, removed first, then
+each changed test's finding. Exit 2: a listing could not be made (a go test -list that failed, an unparsable line, a
+module that does not import, a git or worktree failure, an empty list at either side), a map the comparer refuses
+(`testlist: map <path>: <text>`), or any other failure, as `testlist: <reason>`.
 """
 
+import ast
 import collections
+import dataclasses
 import json
 import os
 import re
 import signal
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
-from gate.bench import gorun, mutate
+from gate.bench import gorun, mutate, rename_map
 from gate.runner import env
 
 GO_TIMEOUT_S = 900.0  # a cold build of every test binary of a module
@@ -61,8 +69,214 @@ os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 """
 
 
+# The module whose packages a go: test id names; a Go directory's import path is this module's path joined to it.
+GO_MODULE = "github.com/vorsar/cep"
+
+
 class Failure(Exception):
-    """Exit 2: a listing could not be made."""
+    """Exit 2: a listing could not be made, or a map the comparer refuses."""
+
+
+def canonical_id(test_id: str) -> str:
+    """The id itself when it holds rule 17.1's canonical form (rename_map.test_id_problem: go:<import path of
+    GO_MODULE>.<test function>, py:<module>.<Class>.<test method>); else a Failure."""
+    if rename_map.test_id_problem(test_id):
+        raise Failure(f"not a test id: {test_id}")
+    return test_id
+
+
+@dataclasses.dataclass(frozen=True)
+class IdMap:
+    """What a sequence of maps does to the before ids: each renamed or moved id's new id (keyed by the before id), each
+    removed id's what, every id a changed entry names, a changed id's successors (its into), and the (old, new)
+    contents of each subtest literal a test id runs."""
+
+    renamed: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    removed: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    changed: frozenset[str] = frozenset()
+    successors: Mapping[str, frozenset[str]] = dataclasses.field(default_factory=dict)
+    literals: Mapping[str, tuple[tuple[str, str], ...]] = dataclasses.field(default_factory=dict)
+
+
+def _go_import_path(directory: str) -> str:
+    return GO_MODULE if directory == "." else f"{GO_MODULE}/{directory}"
+
+
+def _go_test_name(name: str) -> bool:
+    return rename_map.is_test_function_name(name) and name != "TestMain"
+
+
+def _under(ids: Collection[str], prefix: str, new_prefix: str) -> dict[str, str]:
+    """Each id starting prefix, with prefix replaced by new_prefix."""
+    return {i: new_prefix + i.removeprefix(prefix) for i in ids if i.startswith(prefix)}
+
+
+def _stage_renames(m: rename_map.RenameMap, current: Collection[str]) -> tuple[dict[str, str], list[str]]:
+    """One map's id renames over the current ids, and the old ids it names one by one (each must be a test)."""
+    renames: dict[str, str] = {}
+    named: list[str] = []
+    for g in m.go:
+        head, _, last = g.pkg.rpartition("/")
+        pkg = f"{head}/{last.removesuffix('_test')}" if head else last.removesuffix("_test")
+        if len(g.path.scope) == 1 and not g.path.has_local and _go_test_name(g.object):
+            old = f"go:{pkg}.{g.object}"
+            renames[old] = f"go:{pkg}.{g.to}"
+            named.append(old)
+    for p in m.py:
+        if not rename_map.is_test_module(p.module) or p.path.has_local:
+            continue
+        if len(p.path.scope) == 1:
+            renames |= _under(current, f"py:{p.module}.{p.object}.", f"py:{p.module}.{p.to}.")
+        elif len(p.path.scope) == 2 and p.path.scope[1].startswith("test"):
+            old = f"py:{p.module}.{p.object}"
+            renames[old] = f"py:{p.module}.{p.path.scope[0]}.{p.to}"
+            named.append(old)
+    for f in m.files:
+        if f.from_.endswith(".py"):
+            old_mod, new_mod = (x.removesuffix(".py").replace("/", ".") for x in (f.from_, f.to))
+            renames |= _under(current, f"py:{old_mod}.", f"py:{new_mod}.")
+    for mv in m.moves:
+        if rename_map.is_py_module(mv.from_):
+            if rename_map.is_test_module(mv.to):
+                for c in mv.decls:
+                    renames |= _under(current, f"py:{mv.from_}.{c}.", f"py:{mv.to}.{c}.")
+            continue
+        for d in mv.decls:
+            name = d.rpartition("/")[2].partition(".")[2]
+            if "." not in name and _go_test_name(name):
+                old = f"go:{_go_import_path(mv.from_)}.{name}"
+                renames[old] = f"go:{_go_import_path(mv.to)}.{name}"
+                named.append(old)
+    return renames, named
+
+
+def _stage_refusal(
+    m: rename_map.RenameMap, current: set[str], renames: Mapping[str, str], named: Sequence[str], before_rev: str
+) -> str:
+    """The id map's refusals of one map, in order: two ids onto one, a named id that is no test, a renamed id also
+    removed, a changed id also renamed, a successor the map does not list."""
+    sources: dict[str, list[str]] = collections.defaultdict(list)
+    for i in current:
+        sources[renames.get(i, i)].append(i)
+    for target in sorted(sources):
+        if len(sources[target]) > 1:
+            a, b = sorted(sources[target])[:2]
+            return f"{a} and {b} both map onto {target}"
+    for i in [*named, *(r.id for r in m.removed)]:
+        if i not in current:
+            return f"{i} is not a test at {before_rev}"
+    for r in m.removed:
+        if r.id in renames:
+            return f"{r.id} is renamed and removed"
+    changed = {c.id for c in m.changed}
+    for c in m.changed:
+        if c.id in renames or c.id in renames.values():
+            return f"{c.id} is changed and renamed; a body change is its own commit"
+    for c in m.changed:
+        for s in c.into:
+            if s != c.id and s not in changed:
+                return f"changed {c.id}: into {s} is not a changed entry of this map"
+    return ""
+
+
+def _literal_contents(text: str) -> str:
+    """A string literal's contents (Go's raw `...` or an interpreted or Python literal); the text itself otherwise."""
+    if len(text) >= 2 and text[0] == text[-1] == "`":
+        return text[1:-1]
+    try:
+        value = ast.literal_eval(text)
+    except ValueError, SyntaxError:
+        return text
+    return value if isinstance(value, str) else text
+
+
+def id_map_of(
+    maps: Sequence[tuple[str, rename_map.RenameMap]],
+    before_ids: Collection[str],
+    *,
+    before_rev: str = "the before revision",
+) -> IdMap:
+    """The id map of maps applied in order to before_ids (a later map reads the earlier maps' result); a map the
+    comparer refuses is a Failure naming it."""
+    latest = {i: i for i in before_ids}  # before id -> its id now, dropped ids included
+    origin = {i: i for i in before_ids}  # each current id -> its before id
+    removed: dict[str, str] = {}
+    changed: set[str] = set()
+    successors: dict[str, frozenset[str]] = {}
+    literals: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
+    for path, m in maps:
+        current = set(origin)
+        renames, named = _stage_renames(m, current)
+        if msg := _stage_refusal(m, current, renames, named, before_rev):
+            raise Failure(f"map {path}: {msg}")
+        for i in [*(r.id for r in m.removed), *(c.id for c in m.changed), *(t for c in m.changed for t in c.into)]:
+            canonical_id(i)
+        origin = {renames.get(i, i): o for i, o in origin.items()}
+        for i, o in origin.items():
+            latest[o] = i
+        changed = {renames.get(i, i) for i in changed}
+        successors = {renames.get(k, k): frozenset(renames.get(s, s) for s in v) for k, v in successors.items()}
+        for r in m.removed:
+            removed[r.id] = r.what
+            origin.pop(r.id, None)
+        for c in m.changed:
+            changed.add(c.id)
+            if c.into:
+                successors[c.id] = frozenset(c.into)
+                if c.id not in c.into:
+                    origin.pop(c.id, None)
+        for c in m.changed:
+            origin.setdefault(c.id, c.id)
+        for lit in m.literals:
+            for t in lit.test:
+                literals[t].append((_literal_contents(lit.from_), _literal_contents(lit.to)))
+    return IdMap(
+        renamed={o: i for o, i in latest.items() if o != i},
+        removed=removed,
+        changed=frozenset(changed),
+        successors=successors,
+        literals={t: tuple(pairs) for t, pairs in literals.items()},
+    )
+
+
+def compare_ids(before: Sequence[str], after: Sequence[str], idmap: IdMap) -> tuple[list[str], list[str]]:
+    """diff_ids of the mapped before ids and the after ids: each before id renamed, the removed ones dropped, a changed
+    id with successors dropped unless it is one of them; every changed id is taken out of both results (a successor,
+    a new test or a split's old id), successor_findings judging them."""
+    mapped = [idmap.renamed.get(i, i) for i in before]
+    mapped = [
+        i for i in mapped if i not in idmap.removed and not (i in idmap.successors and i not in idmap.successors[i])
+    ]
+    removed, added = diff_ids(mapped, after)
+    return [i for i in removed if i not in idmap.changed], [i for i in added if i not in idmap.changed]
+
+
+def successor_findings(after: Sequence[str], idmap: IdMap) -> list[str]:
+    """Each changed id's finding at the after side: a split's old id still present though into does not keep it, a
+    successor missing, a changed id with no into (and no other entry's successor) missing."""
+    present = set(after)
+    succeeding = {s for v in idmap.successors.values() for s in v}
+    lines: list[str] = []
+    for x in sorted(idmap.changed):
+        into = idmap.successors.get(x)
+        if into is None:
+            if x not in present and x not in succeeding:
+                lines.append(f"testlist: changed {x} is missing")
+            continue
+        if x in present and x not in into:
+            lines.append(f"testlist: changed {x} is still present; into does not keep it")
+        lines += [f"testlist: changed {x}: successor {s} is missing" for s in sorted(into) if s not in present]
+    return lines
+
+
+def mapped_verdict(
+    removed: Sequence[str], added: Sequence[str], findings: Sequence[str], go_n: int = 0, py_n: int = 0
+) -> tuple[int, list[str]]:
+    """comparison_verdict of a mapped comparison, with the changed tests' findings after the id lines."""
+    code, lines = comparison_verdict(removed, added, go_n, py_n)
+    if not findings:
+        return code, lines
+    return 1, [*(lines if code else []), *findings]
 
 
 def diff_ids(before: Sequence[str], after: Sequence[str]) -> tuple[list[str], list[str]]:
@@ -150,21 +364,64 @@ def ids_at_revision(trees: mutate.Worktrees, rev: str) -> tuple[list[str], list[
     return go, py
 
 
-def compare_revisions(before: str, after: str) -> tuple[int, list[str]]:
+def map_at(rev: str, path: str) -> rename_map.RenameMap:
+    """The rename map at path in rev, loaded; a map the loader refuses is a Failure with its message."""
+    shown = gorun.run(["git", "show", f"{rev}:{path}"], cwd=os.getcwd(), timeout_s=GIT_TIMEOUT_S)
+    if shown.exit != 0 or shown.timed_out:
+        raise Failure(f"map {path}: git show at {rev}: exit {shown.exit}: {_first_output_line(shown)}")
+    try:
+        return rename_map.load_map(path, shown.stdout.encode("utf-8"))
+    except rename_map.MapError as e:
+        raise Failure(str(e)) from e
+
+
+def compare_revisions(
+    before: str, after: str, maps: Sequence[str] = (), subtests: bool = True
+) -> tuple[int, list[str]]:
+    if maps and subtests:
+        raise Failure("the subtest runs are not built; a map needs --no-subtests")
+    loaded = [(path, map_at(after, path)) for path in maps]
     with mutate.Worktrees() as trees:
         go_b, py_b = ids_at_revision(trees, before)
         go_a, py_a = ids_at_revision(trees, after)
-    removed, added = diff_ids([*go_b, *py_b], [*go_a, *py_a])
-    return comparison_verdict(removed, added, len(go_a), len(py_a))
+    if not maps:
+        removed, added = diff_ids([*go_b, *py_b], [*go_a, *py_a])
+        return comparison_verdict(removed, added, len(go_a), len(py_a))
+    idmap = id_map_of(loaded, [*go_b, *py_b], before_rev=before)
+    removed, added = compare_ids([*go_b, *py_b], [*go_a, *py_a], idmap)
+    return mapped_verdict(removed, added, successor_findings([*go_a, *py_a], idmap), len(go_a), len(py_a))
+
+
+USAGE = "usage: testlist.py <before-rev> <after-rev> [--map <map.json>]... [--no-subtests]"
+
+
+def parse_args(argv: Sequence[str]) -> tuple[str, str, list[str], bool]:
+    """The before and after revisions, the maps in order and whether subtests run; a Failure naming the usage."""
+    revs: list[str] = []
+    maps: list[str] = []
+    subtests = True
+    args = list(argv)
+    while args:
+        arg = args.pop(0)
+        if arg == "--map" and args:
+            maps.append(args.pop(0))
+        elif arg == "--no-subtests":
+            subtests = False
+        elif arg.startswith("-"):
+            raise Failure(USAGE)
+        else:
+            revs.append(arg)
+    if len(revs) != 2:
+        raise Failure(USAGE)
+    return revs[0], revs[1], maps, subtests
 
 
 def main(argv: Sequence[str]) -> int:
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     term.install()
     try:
-        if len(argv) != 2:
-            raise Failure("usage: testlist.py <before-rev> <after-rev>")
-        code, lines = compare_revisions(argv[0], argv[1])
+        before, after, maps, subtests = parse_args(argv)
+        code, lines = compare_revisions(before, after, maps, subtests)
     except (Failure, mutate.Internal) as e:
         code, lines = 2, [f"testlist: {e}"]
     except BaseException as e:  # every other failure, a stop included, is exit 2 with its reason
