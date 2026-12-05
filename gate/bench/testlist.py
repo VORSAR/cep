@@ -303,6 +303,58 @@ def go_run_elements(output: str) -> tuple[list[Element], list[str]]:
     return elements, failed
 
 
+# Run in the worktree as `python3.15 -I -B -c PY_SUBTEST_PROGRAM <result-file> <dotted>...`: each module's tests run
+# with a result that records every test at its start and every subtest, a passing one included (unittest calls
+# addSubTest with outcome None), and the tests or subtests that failed; the result is a file, as for the listing.
+PY_SUBTEST_PROGRAM = """\
+import json, os, sys, unittest
+sys.path.insert(0, os.getcwd())
+ran, failed = [], []
+class Result(unittest.TestResult):
+    def startTest(self, test):
+        super().startTest(test)
+        ran.append([test.id(), ""])
+    def addSubTest(self, test, subtest, outcome):
+        super().addSubTest(test, subtest, outcome)
+        ran.append([test.id(), subtest.id()])
+        if outcome is not None:
+            failed.append([test.id(), subtest.id()])
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+        failed.append([test.id(), ""])
+    def addError(self, test, err):
+        super().addError(test, err)
+        failed.append([test.id(), ""])
+    def addSkip(self, test, reason):
+        super().addSkip(test, reason)
+        failed.append([test.id(), ""])
+suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(name) for name in sys.argv[2:])
+suite.run(Result())
+with open(sys.argv[1] + ".tmp", "w", encoding="utf-8") as f:
+    json.dump({"ran": ran, "failed": failed}, f)
+os.rename(sys.argv[1] + ".tmp", sys.argv[1])
+"""
+
+
+def py_run_elements(wt: str, modules: Sequence[str], rev: str) -> tuple[list[Element], list[str]]:
+    """The elements of a run of the Python test modules in wt (PY_SUBTEST_PROGRAM), and each test or subtest that
+    failed, errored or was skipped."""
+    with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
+        out = os.path.join(tmp, "ran.json")
+        argv = [mutate.PYTHON, "-I", "-B", "-c", PY_SUBTEST_PROGRAM, out, *modules]
+        result = gorun.run(argv, cwd=wt, env={**os.environ, "PWD": wt}, timeout_s=PY_TIMEOUT_S)
+        if result.timed_out or not os.path.exists(out):
+            raise Failure(f"the Python subtest run at {rev}: exit {result.exit}: {_first_output_line(result)}")
+        with open(out, "rb") as f:
+            data = json.loads(f.read().decode("utf-8", errors="replace"))
+
+    def element(test: str, sub: str) -> Element:
+        return f"py:{test}", py_sub_path(test, sub) if sub else ""
+
+    failed = [element(t, sub) for t, sub in data["failed"]]
+    return [element(t, sub) for t, sub in data["ran"]], [f"{t}/{sub}" if sub else t for t, sub in failed]
+
+
 def py_sub_path(test_id: str, subtest_id: str) -> str:
     """A Python subtest's path: the text after "<test id> " in its id(), verbatim."""
     prefix = test_id + " "

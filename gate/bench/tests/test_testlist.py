@@ -574,3 +574,35 @@ class Subtests(unittest.TestCase):
         removed = {"id": f"{GT}.TestGone", "what": "test", "proof": {"covered": "unchanged"}}
         before = [(f"{GT}.TestGone", ""), (f"{GT}.TestGone", "a"), (f"{GT}.TestX", "b")]
         self.assertEqual(_subtests([_map(removed=[removed])], before, [(f"{GT}.TestX", "b")]), ([], []))
+
+
+SUB_MODULE = """import unittest
+
+
+class X(unittest.TestCase):
+    def test_a(self):
+        with self.subTest("one"):
+            pass
+        with self.subTest(n=1):
+            pass
+
+    def test_b(self):
+        with self.subTest("bad"):
+            self.fail("planted")
+"""
+
+
+class PythonSubtestRun(unittest.TestCase):
+    def test_python_passing_subtests_are_recorded(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "test_sub.py"), "w", encoding="utf-8") as f:
+                f.write(SUB_MODULE)
+            elements, failed = testlist.py_run_elements(tmp, ["test_sub"], "rev")
+        a = "py:test_sub.X.test_a"
+        self.assertEqual(
+            sorted(elements),
+            [(a, ""), (a, "(n=1)"), (a, "[one]"), ("py:test_sub.X.test_b", ""), ("py:test_sub.X.test_b", "[bad]")],
+        )
+        self.assertEqual(failed, ["py:test_sub.X.test_b/[bad]"])
