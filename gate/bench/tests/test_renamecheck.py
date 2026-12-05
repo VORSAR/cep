@@ -786,6 +786,16 @@ class ImportGraphTest(unittest.TestCase):
     def test_rename_repo_imports_only_rename_map_and_rename_scopes(self) -> None:
         self.assertLessEqual(self.bench_imports()["rename_repo"], {"rename_map", "rename_scopes"})
 
+    def test_the_schema_2_rule_modules_import_only_the_map_scopes_and_pairing(self) -> None:
+        """The moves', removals' and body changes' rule modules (and the path rule's, once it lands) read the map, the
+        scopes and the pairing only, so renamecheck can import each of them."""
+        graph = self.bench_imports()
+        modules = sorted({"rename_pybodies", "rename_paths", "rename_pymoves"} & graph.keys())
+        self.assertGreaterEqual(set(modules), {"rename_pybodies", "rename_pymoves"})
+        for name in modules:
+            with self.subTest(module=name):
+                self.assertLessEqual(graph[name], {"rename_map", "rename_scopes", "rename_pairing"})
+
     def test_no_module_reads_another_modules_private_name(self) -> None:
         """A gate.bench name another gate/bench module reads is public: no module (tests excluded) reads a
         leading-underscore, non-dunder attribute of a module it binds by `from gate.bench import X`."""
