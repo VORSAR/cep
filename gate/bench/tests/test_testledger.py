@@ -516,6 +516,108 @@ class DryRows(unittest.TestCase):
         self.assertEqual(got, [f"dry: commit:docs: names 2 commits of {BASE}..{HEAD}"])
 
 
+TREE = (
+    "internal/runtime/runtime.go",
+    "internal/runtime/doc.go",
+    "internal/runtime/runtime_test.go",
+    "internal/runtime/runtime_send_test.go",
+    "internal/runtime/lifecycle_test.go",
+    "internal/runtime/lifecycle_helpers_test.go",
+    "internal/runtime/helpers_test.go",
+    "internal/runtime/helpers_internal_test.go",
+    "internal/runtime/example_test.go",
+    "internal/runtime/main_test.go",
+    "internal/runtime/testdata/breakit_test.go",
+    "gate/bench/mutate.py",
+    "gate/bench/tests/support.py",
+    "gate/bench/tests/support_fixtures.py",
+    "gate/bench/tests/test_mutate_runs.py",
+    "gate/bench/tests/test_support.py",
+    "gate/bench/tests/test_support_fixtures.py",
+    "gate/runner/rows/pytests.py",
+    "gate/runner/tests/test_rows_pytests_misplaced.py",
+    "gate/proofs/drivers/test_racestress_root_planted.py",
+    "gate/proofs/drivers/test_determinism_macos_planted.py",
+)
+TOPICS = ("lifecycle", "fixtures")
+ROWS = ("race-stress-root", "determinism-macos", "unit")
+
+
+class Names(unittest.TestCase):
+    def faults(self, *extra: str) -> list[str]:
+        return testledger.name_faults([*TREE, *extra], TOPICS, ROWS)
+
+    def test_the_fixture_tree_is_named(self):
+        self.assertEqual(self.faults(), [])
+
+    def test_breakit_test_go_named_for_no_file_or_topic_is_named(self):
+        self.assertEqual(
+            self.faults("internal/runtime/breakit_test.go"),
+            ["name internal/runtime/breakit_test.go: breakit names no file of its directory and no listed topic"],
+        )
+
+    def test_file_named_for_its_production_file_passes(self):
+        self.assertEqual(self.faults("internal/runtime/doc_test.go", "internal/runtime/runtime_close_test.go"), [])
+
+    def test_file_named_for_a_listed_topic_passes(self):
+        self.assertEqual(self.faults("internal/runtime/lifecycle_stop_order_test.go"), [])
+
+    def test_helpers_test_go_passes(self):
+        self.assertIn("internal/runtime/helpers_test.go", TREE)  # the witness: judged in the tree above
+        self.assertEqual(self.faults(), [])
+
+    def test_helpers_internal_test_go_passes(self):
+        self.assertIn("internal/runtime/helpers_internal_test.go", TREE)
+        self.assertEqual(self.faults("internal/expr/helpers_internal_test.go"), [])
+
+    def test_example_test_go_passes(self):
+        self.assertEqual(self.faults("internal/expr/example_test.go"), [])
+
+    def test_python_file_named_for_a_module_and_free_words_passes(self):
+        self.assertEqual(self.faults("gate/bench/tests/test_mutate_any_free_words.py"), [])
+
+    def test_python_file_named_for_a_sub_package_module_passes(self):
+        self.assertIn("gate/runner/tests/test_rows_pytests_misplaced.py", TREE)
+        self.assertEqual(self.faults("gate/runner/tests/test_rows.py"), [])
+
+    def test_sub_package_form_naming_no_module_is_named(self):
+        self.assertEqual(
+            self.faults(path := "gate/runner/tests/test_rows_nosuch.py"),
+            [f"name {path}: rows_nosuch names no module of gate/runner and no listed topic"],
+        )
+
+    def test_support_tests_named_for_their_support_module_pass(self):
+        self.assertEqual(self.faults(), [])
+        self.assertEqual(self.faults("gate/bench/tests/test_support_other_words.py"), [])  # the loose reading
+        self.assertEqual(
+            self.faults("gate/runner/tests/test_support.py"),  # no support.py beside it
+            ["name gate/runner/tests/test_support.py: support names no module of gate/runner and no listed topic"],
+        )
+
+    def test_driver_named_for_its_registry_row_passes(self):
+        self.assertEqual(self.faults("gate/proofs/drivers/test_unit_split.py"), [])
+
+    def test_driver_named_for_no_registry_row_is_named(self):
+        self.assertEqual(
+            self.faults(path := "gate/proofs/drivers/test_shim_forged_pass.py"),
+            [f"name {path}: shim_forged_pass names no registry row and no listed topic"],
+        )
+
+    def test_support_module_named_for_no_topic_is_named(self):
+        self.assertEqual(
+            self.faults("gate/bench/tests/support_nosuch.py"),
+            ["name gate/bench/tests/support_nosuch.py: nosuch is no listed topic"],
+        )
+
+    def test_the_topics_file_parses(self):
+        with open(os.path.join(REPO, testledger.TOPICS), encoding="utf-8") as f:
+            topics = testledger.parse_topics(f.read())
+        self.assertEqual(len(topics), 123)
+        self.assertIn("lifecycle", topics)
+        with self.assertRaises(Unreadable):
+            testledger.parse_topics('{"schema": 1, "topics": [{"word": "x"}]}')
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (

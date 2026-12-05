@@ -575,6 +575,100 @@ def collect_findings(
     return list(dict.fromkeys(findings))
 
 
+def parse_topics(text: str) -> tuple[str, ...]:
+    """gate/testtopics.json's words, in file order; raises Unreadable("topics: …")."""
+    top = strict_json(text)
+    if (
+        not isinstance(top, dict)
+        or sorted(top) != ["schema", "topics"]
+        or top["schema"] != 1
+        or not isinstance(top["topics"], list)
+        or not all(
+            isinstance(t, dict) and sorted(t) == ["why", "word"] and _typed(list(t.values()), _STRS)
+            for t in top["topics"]
+        )
+    ):
+        raise Unreadable('topics: not {"schema": 1, "topics": [{"word", "why"}]}')
+    return tuple(t["word"] for t in top["topics"])
+
+
+# Go test files every directory may hold, whatever its production files.
+GO_FIXED_NAMES = frozenset({"helpers", "helpers_internal", "main", "doc", "example"})
+DRIVERS = "gate/proofs/drivers"
+
+
+def _prefixes(stem: str) -> list[tuple[str, str]]:
+    """Each split of a snake_case name into a leading name and the free words after it."""
+    words = stem.split("_")
+    return [("_".join(words[:k]), "_".join(words[k:])) for k in range(1, len(words) + 1)]
+
+
+def name_faults(tracked: Sequence[str], topics: Collection[str], registry_rows: Collection[str]) -> list[str]:
+    """Check 8's naming rule, the loose reading: a test file's name starts with a module of its package (Go: a file of
+    its directory), a listed topic or, for a proof driver, a registry row id (its dashes dropped or made underscores);
+    any words after it are free (a driver's leading words, joined, spell the row id with its dashes dropped:
+    racestress_root for race-stress-root). Go also allows helpers, helpers_internal, main, doc and example; a Python
+    `test_<sub>_…` with <sub> a sub-package needs a module of it next; support modules beside a test count as modules,
+    and a support_<topic>.py needs its topic listed. Files under a testdata directory are data."""
+    files = sorted(p for p in tracked if "testdata" not in p.split("/"))
+    in_dir: dict[str, set[str]] = {}
+    subdirs: dict[str, set[str]] = {}
+    for path in files:
+        directory, _, base = path.rpartition("/")
+        in_dir.setdefault(directory, set()).add(base)
+        parts = directory.split("/") if directory else []
+        for k in range(len(parts)):
+            subdirs.setdefault("/".join(parts[:k]), set()).add(parts[k])
+    rows = {r.replace("-", "") for r in registry_rows}  # a driver's words spell a row id with its dashes dropped
+    faults = []
+    for path in files:
+        directory, _, base = path.rpartition("/")
+        if base.endswith("_test.go"):
+            stem = base.removesuffix("_test.go")
+            files_here = {b.removesuffix(".go") for b in in_dir[directory] if b.endswith(".go")}
+            files_here = {b for b in files_here if not b.endswith("_test")}
+            if stem not in GO_FIXED_NAMES and not any(p in files_here or p in topics for p, _ in _prefixes(stem)):
+                faults.append(f"name {path}: {stem} names no file of its directory and no listed topic")
+        elif base.startswith("support_") and base.endswith(".py"):
+            stem = base.removeprefix("support_").removesuffix(".py")
+            if not any(p in topics for p, _ in _prefixes(stem)):
+                faults.append(f"name {path}: {stem} is no listed topic")
+        elif base.startswith("test_") and base.endswith(".py"):
+            stem = base.removeprefix("test_").removesuffix(".py")
+            if directory == DRIVERS:
+                if not any(p.replace("_", "") in rows or p in topics for p, _ in _prefixes(stem)):
+                    faults.append(f"name {path}: {stem} names no registry row and no listed topic")
+                continue
+            pkg = directory.removesuffix("/tests") if directory.endswith("/tests") else directory
+            if not _python_named(stem, pkg, directory, in_dir, subdirs, topics):
+                faults.append(f"name {path}: {stem} names no module of {pkg} and no listed topic")
+    return faults
+
+
+def _modules(directory: str, in_dir: Mapping[str, set[str]]) -> set[str]:
+    return {b.removesuffix(".py") for b in in_dir.get(directory, ()) if b.endswith(".py") and b != "__init__.py"}
+
+
+def _python_named(
+    stem: str,
+    pkg: str,
+    directory: str,
+    in_dir: Mapping[str, set[str]],
+    subdirs: Mapping[str, set[str]],
+    topics: Collection[str],
+) -> bool:
+    modules = _modules(pkg, in_dir) | {m for m in _modules(directory, in_dir) if m.startswith("support")}
+    subs = subdirs.get(pkg, set()) - {"tests"}
+    for name, rest in _prefixes(stem):
+        if name in modules or name in topics:
+            return True
+        if name in subs:
+            inner = _modules(f"{pkg}/{name}" if pkg else name, in_dir)
+            if not rest or any(p in inner for p, _ in _prefixes(rest)):
+                return True
+    return False
+
+
 def range_shas(repo: str, base: str, head: str) -> list[str]:
     """The commits of <base>..<head>, indexed 0 … n-1 in first-parent order, oldest first."""
     argv = ["git", "rev-list", "--reverse", "--first-parent", f"{base}..{head}"]
