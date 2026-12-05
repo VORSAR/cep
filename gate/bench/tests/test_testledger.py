@@ -4,6 +4,8 @@ Expected values are written from the design note's forms (the Go proof's printed
 history set, the check helpers and the decision-link slug), never from a run of the code under test.
 """
 
+import copy
+import json
 import os
 import subprocess
 import sys
@@ -15,6 +17,7 @@ from gate.bench.testledger import Computation, Deferral, UnitLine, Unreadable
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 # The Go proof's goldens; each line of a golden present is parsed (TG-b writes units.txt, TG-a deferred.txt).
+SIDECAR = os.path.join(REPO, "gate", "bench", "tests", "testdata", "testledger", "sidecar.json")
 GOLDENS = ("tools/astequal/testdata/lines/units.txt", "tools/astequal/testdata/lines/deferred.txt")
 
 EXPR = "internal/expr/compare_test.go"
@@ -170,6 +173,171 @@ class SliceMode(unittest.TestCase):
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
                 got.append(done.stdout.decode())
             self.assertEqual(got, ["0:1\n", "1:3\n"])  # three commits after base: floor(3/2) = 1
+
+
+def fixture() -> dict:
+    """The fixture sidecar, a complete one: every row kind, a split, a removal, a done row and each disposition form."""
+    with open(SIDECAR, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def text_of(sidecar: dict) -> str:
+    return json.dumps(sidecar, ensure_ascii=False)
+
+
+class Sidecar(unittest.TestCase):
+    def assertRefused(self, sidecar: dict | str, message: str) -> None:
+        with self.assertRaises(Unreadable) as caught:
+            testledger.parse_sidecar(sidecar if isinstance(sidecar, str) else text_of(sidecar))
+        self.assertEqual(str(caught.exception), f"sidecar: {message}")
+
+    def test_the_fixture_sidecar_parses(self):
+        got = testledger.parse_sidecar(text_of(fixture()))
+        self.assertIsNone(got.proof_build)
+        self.assertEqual(got.topics, (("lifecycle", "the app lifecycle tests of the root package"),))
+        self.assertEqual(len(got.rows), 16)
+
+    def test_sidecar_row_of_an_unknown_kind_is_refused(self):
+        s = fixture()
+        s["rows"][2]["kind"] = "tests"
+        self.assertRefused(s, 'row 2: kind "tests" unknown')
+
+    def test_sidecar_row_missing_a_field_of_its_kind_is_refused(self):
+        s = fixture()
+        del s["rows"][5]["where"]
+        self.assertRefused(s, 'row 5: missing "where"')
+        s = fixture()
+        s["rows"][6]["level"] = "unit"
+        self.assertRefused(s, 'row 6: unknown key "level"')
+
+    def test_sidecar_key_listed_twice_is_refused(self):
+        s = fixture()
+        s["rows"].append(copy.deepcopy(s["rows"][6]))
+        self.assertRefused(s, "row 16: helper:helpers_test.go:fcOld listed twice")
+
+    def test_sidecar_proof_build_not_a_commit_id_is_refused(self):
+        for value in ("abc123", "A" * 40, 7):
+            with self.subTest(value=value):
+                s = fixture()
+                s["proof_build"] = value
+                self.assertRefused(s, "proof_build must be null or a 40-hex commit id")
+        s = fixture()
+        s["proof_build"] = "0123456789abcdef0123456789abcdef01234567"
+        self.assertEqual(testledger.parse_sidecar(text_of(s)).proof_build, s["proof_build"])
+
+    def test_sidecar_duplicate_json_key_is_refused(self):
+        text = text_of(fixture()).replace('"schema": 1', '"schema": 1, "schema": 1', 1)
+        self.assertRefused(text, 'not JSON: duplicate key "schema"')
+
+    def test_sidecar_value_of_the_wrong_type_or_set_is_refused(self):
+        s = fixture()
+        s["rows"][6]["callers"] = "3"
+        self.assertRefused(s, "row 6: callers must be an integer")
+        s = fixture()
+        s["rows"][0]["proof"] = "K3"
+        self.assertRefused(s, 'row 0: proof "K3" is not one of none, K4, K4p, K5, merge, split')
+        s = fixture()
+        s["rows"][2]["level"] = "fixture"  # a file's level, not a test's
+        self.assertRefused(s, 'row 2: level "fixture" is not one of unit, semantics, scenario, proof-driver')
+
+    def test_test_row_with_both_ids_null_is_refused(self):
+        s = fixture()
+        s["rows"][4]["old_id"] = None
+        self.assertRefused(s, "row 4: a test row names an old or a new id")
+
+    def test_done_row_with_a_pr_is_refused(self):
+        s = fixture()
+        s["rows"][7]["pr"] = 2
+        self.assertRefused(s, "row 7: a done row has no pr or wave")
+
+    def test_done_in_not_a_pull_request_number_is_refused(self):
+        s = fixture()
+        s["rows"][7]["done_in"] = "83"
+        self.assertRefused(s, "row 7: done_in must be a pull request #<n>")
+
+    def test_split_successor_row_key_is_old_then_new(self):
+        got = testledger.parse_sidecar(text_of(fixture()))
+        self.assertEqual(
+            got.keys[2:5],
+            (
+                "test:go:internal/expr.TestCompareNulls>go:internal/expr.TestCompareNullsLeft",
+                "test:go:internal/expr.TestCompareNulls>go:internal/expr.TestCompareNullsRight",
+                "test:go:internal/expr.TestOld",
+            ),
+        )
+        self.assertEqual(got.keys[0], "file:lifecycle_test.go")
+        self.assertEqual(
+            got.keys[5:9],
+            (
+                "subtest:go:internal/expr.TestTable/G3-12 case",
+                "helper:helpers_test.go:fcOld",
+                "comment:internal/expr/compare_test.go:5",
+                "comment:internal/expr/compare_test.go:9",
+            ),
+        )
+        self.assertIsNone(got.keys[9])  # a disposition row has no key
+
+    def test_file_row_with_every_test_removed_has_no_new_path(self):
+        got = testledger.parse_sidecar(text_of(fixture()))
+        self.assertIsNone(got.rows[1]["new_path"])
+        self.assertEqual(got.rows[1]["proof"], "none")
+
+
+class FindingIds(unittest.TestCase):
+    def findings(self, s: dict) -> list[str]:
+        return testledger.check_ids(testledger.parse_sidecar(text_of(s)))
+
+    def disposition(self, s: dict, finding: str) -> dict:
+        return next(r for r in s["rows"] if r["kind"] == "disposition" and r["id"] == finding)
+
+    def test_the_fixture_sidecar_has_no_finding(self):
+        self.assertEqual(self.findings(fixture()), [])
+
+    def test_missing_id_is_named(self):
+        s = fixture()
+        s["rows"].remove(self.disposition(s, "G3-12"))
+        self.assertEqual(self.findings(s), ["id G3-12 missing"])
+
+    def test_doubled_id_is_named(self):
+        s = fixture()
+        s["rows"].append(copy.deepcopy(self.disposition(s, "G8-3")))
+        self.assertEqual(self.findings(s), ["id G8-3 doubled"])
+
+    def test_fixed_by_a_row_that_does_not_list_it_is_named(self):
+        s = fixture()
+        self.disposition(s, "G3-12")["disposition"] = "fixed by helper:helpers_test.go:fcOld"
+        self.assertEqual(
+            self.findings(s), ["id G3-12: fixed by helper:helpers_test.go:fcOld, which does not list it in ids"]
+        )
+        self.disposition(s, "G3-12")["disposition"] = "fixed by file:nowhere_test.go"
+        self.assertEqual(self.findings(s), ["id G3-12: fixed by file:nowhere_test.go, which is no row"])
+
+    def test_rejected_without_a_reason_is_named(self):
+        s = fixture()
+        self.disposition(s, "G8-3")["disposition"] = "rejected: "
+        self.assertEqual(self.findings(s), ["id G8-3: rejected without a reason"])
+
+    def test_forwarded_without_a_sprint_and_a_reason_is_named(self):
+        s = fixture()
+        self.disposition(s, "G4-9")["disposition"] = "forwarded: S4.1"
+        self.assertEqual(self.findings(s), ["id G4-9: forwarded without a sprint and a reason"])
+
+    def test_disposition_of_another_form_is_named(self):
+        s = fixture()
+        self.disposition(s, "G8-3")["disposition"] = "won't fix"
+        self.assertEqual(
+            self.findings(s), ['id G8-3: disposition "won\'t fix" is not fixed by, rejected:, forwarded: or gone:']
+        )
+
+    def test_g7_id_in_tests_without_a_disposition_is_named(self):
+        s = fixture()
+        s["rows"].remove(self.disposition(s, "G7-1"))
+        self.assertEqual(self.findings(s), ["id G7-1 missing"])
+
+    def test_comment_row_beyond_g7_with_no_ids_needs_no_disposition(self):
+        s = fixture()
+        self.assertEqual(s["rows"][8]["ids"], [])  # the witness: the row is there, with no id
+        self.assertEqual(self.findings(s), [])
 
 
 class Pinned(unittest.TestCase):

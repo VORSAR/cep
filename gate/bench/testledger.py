@@ -8,12 +8,14 @@ proof line) or a git, worktree or tool failure. Every line starts `testledger: `
 """
 
 import argparse
+import collections
 import dataclasses
+import json
 import os
 import re
 import signal
 import sys
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -152,6 +154,253 @@ def decision_slug(heading: str) -> str:
     `_` dropped, each space made `-`."""
     kept = "".join(c for c in heading.lower() if c.isalnum() or c in " -_")
     return kept.replace(" ", "-")
+
+
+# Each row kind's fields: (name, type); a done row also holds done_in.
+_STR, _STR_OR_NULL, _INT, _INT_OR_NULL, _STRS = (
+    "a string",
+    "a string or null",
+    "an integer",
+    "an integer or null",
+    ("an array of strings"),
+)
+_PLAN = (("lane", _STR), ("wave", _STR_OR_NULL), ("pr", _INT_OR_NULL))
+ROW_FIELDS: Mapping[str, tuple[tuple[str, str], ...]] = {
+    "file": (
+        ("old_path", _STR),
+        ("new_path", _STR_OR_NULL),
+        ("level", _STR),
+        ("proof", _STR),
+        ("ids", _STRS),
+        ("why", _STR),
+        *_PLAN,
+        ("commit_group", _STR),
+    ),
+    "test": (
+        ("old_id", _STR_OR_NULL),
+        ("new_id", _STR_OR_NULL),
+        ("old_file", _STR_OR_NULL),
+        ("new_file", _STR_OR_NULL),
+        ("level", _STR),
+        ("proof", _STR),
+        ("ids", _STRS),
+        ("asserts", _STR),
+        ("coupled", _STRS),
+        ("rows_before", _STRS),
+        ("rows_after", _STRS),
+        *_PLAN,
+        ("commit_group", _STR),
+    ),
+    "subtest": (("old", _STR), ("new", _STR), ("where", _STR), ("ids", _STRS), *_PLAN),
+    "helper": (
+        ("old", _STR),
+        ("new", _STR),
+        ("old_file", _STR),
+        ("new_file", _STR),
+        ("proof", _STR),
+        ("callers", _INT),
+        ("ids", _STRS),
+        *_PLAN,
+    ),
+    "comment": (("where", _STR), ("ids", _STRS), ("fix", _STR), ("why", _STR), *_PLAN),
+    "disposition": (("id", _STR), ("disposition", _STR)),
+}
+# Each enumerated field's set, by row kind, in the order the messages print it.
+ROW_SETS: Mapping[tuple[str, str], tuple[str, ...]] = {
+    ("file", "level"): ("unit", "semantics", "scenario", "mixed", "proof-driver", "support", "fixture"),
+    ("file", "proof"): ("none", "K4", "K4p", "K5", "merge", "split"),
+    ("test", "level"): ("unit", "semantics", "scenario", "proof-driver"),
+    ("test", "proof"): ("none", "K3", "K3s", "K4", "K4p", "K5", "K2-del", "merge", "changed"),
+    ("helper", "proof"): ("K3", "K4", "K4p", "K5", "merge", "copy", "repoint", "split"),
+}
+_COMMIT_ID = re.compile(r"[0-9a-f]{40}")
+_DONE_IN = re.compile(r"#[0-9]+")
+
+
+@dataclasses.dataclass(frozen=True)
+class Sidecar:
+    """The sidecar as parsed: its rows in file order, and each row's key (None for a disposition row)."""
+
+    proof_build: str | None
+    topics: tuple[tuple[str, str], ...]
+    rows: tuple[Mapping[str, object], ...]
+    keys: tuple[str | None, ...]
+
+
+def _no_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            raise Unreadable(f"not JSON: duplicate key {json.dumps(key, ensure_ascii=False)}")
+        out[key] = value
+    return out
+
+
+def _no_constant(name: str) -> object:
+    raise Unreadable(f"not JSON: {name}")
+
+
+def strict_json(text: str) -> object:
+    """JSON with no duplicate key at any depth and no NaN or Infinity; raises Unreadable("not JSON: …")."""
+    try:
+        return json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
+    except ValueError as e:
+        raise Unreadable(f"not JSON: {e}") from None
+
+
+def _typed(value: object, kind: str) -> bool:
+    match kind:
+        case "a string":
+            return isinstance(value, str)
+        case "a string or null":
+            return value is None or isinstance(value, str)
+        case "an integer":
+            return isinstance(value, int) and not isinstance(value, bool)
+        case "an integer or null":
+            return value is None or (isinstance(value, int) and not isinstance(value, bool))
+        case _:
+            return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def row_key(row: Mapping[str, object], split_olds: Collection[str]) -> str | None:
+    """A row's key, what a disposition's `fixed by` names: a split successor's (a changed test row sharing its old
+    id with another) is `test:<old_id>><new_id>`."""
+    match row["kind"]:
+        case "file":
+            return f"file:{row['old_path']}"
+        case "test":
+            if row["proof"] == "changed" and row["old_id"] in split_olds:
+                return f"test:{row['old_id']}>{row['new_id']}"
+            return f"test:{row['old_id'] if row['old_id'] is not None else row['new_id']}"
+        case "subtest":
+            return f"subtest:{row['old']}"
+        case "helper":
+            return f"helper:{row['old_file']}:{row['old']}"
+        case "comment":
+            return f"comment:{row['where']}"
+    return None
+
+
+def parse_sidecar(text: str) -> Sidecar:
+    """The sidecar, every row checked against its kind's fields, types and sets; raises Unreadable("sidecar: …"),
+    the first failing rule deciding."""
+    try:
+        return _parse_sidecar(text)
+    except Unreadable as e:
+        raise Unreadable(f"sidecar: {e}") from None
+
+
+def _parse_sidecar(text: str) -> Sidecar:
+    top = strict_json(text)
+    if not isinstance(top, dict) or sorted(top) != ["proof_build", "rows", "schema", "topics"] or top["schema"] != 1:
+        raise Unreadable("the top level is exactly schema 1, proof_build, topics and rows")
+    build = top["proof_build"]
+    if build is not None and not (isinstance(build, str) and _COMMIT_ID.fullmatch(build)):
+        raise Unreadable("proof_build must be null or a 40-hex commit id")
+    topics = top["topics"]
+    if not isinstance(topics, list) or not all(
+        isinstance(t, dict) and sorted(t) == ["why", "word"] and _typed(list(t.values()), _STRS) for t in topics
+    ):
+        raise Unreadable('topics must be an array of {"word", "why"} strings')
+    rows = top["rows"]
+    if not isinstance(rows, list):
+        raise Unreadable("rows must be an array")
+    for i, row in enumerate(rows):
+        _check_row(i, row)
+    olds = collections.Counter(r["old_id"] for r in rows if r["kind"] == "test" and r["proof"] == "changed")
+    split_olds = {old for old, n in olds.items() if n > 1}
+    keys = tuple(row_key(row, split_olds) for row in rows)
+    seen: set[str] = set()
+    for i, key in enumerate(keys):
+        if key is not None and key in seen:
+            raise Unreadable(f"row {i}: {key} listed twice")
+        if key is not None:
+            seen.add(key)
+    return Sidecar(build, tuple((t["word"], t["why"]) for t in topics), tuple(rows), keys)
+
+
+def _check_row(i: int, row: object) -> None:
+    if not isinstance(row, dict):
+        raise Unreadable(f"row {i}: not an object")
+    kind = row.get("kind")
+    if kind not in ROW_FIELDS:
+        raise Unreadable(f"row {i}: kind {json.dumps(kind, ensure_ascii=False)} unknown")
+    fields = dict(ROW_FIELDS[kind])
+    allowed = {"kind", *fields, *(("done_in",) if kind != "disposition" else ())}
+    for name in fields:
+        if name not in row:
+            raise Unreadable(f'row {i}: missing "{name}"')
+    for name in row:
+        if name not in allowed:
+            raise Unreadable(f'row {i}: unknown key "{name}"')
+    for name, typ in fields.items():
+        if not _typed(row[name], typ):
+            raise Unreadable(f"row {i}: {name} must be {typ}")
+    for (k, name), values in ROW_SETS.items():
+        if k == kind and row[name] not in values:
+            raise Unreadable(f'row {i}: {name} "{row[name]}" is not one of {", ".join(values)}')
+    if "done_in" in row:
+        if not (isinstance(row["done_in"], str) and _DONE_IN.fullmatch(row["done_in"])):
+            raise Unreadable(f"row {i}: done_in must be a pull request #<n>")
+        if row["pr"] is not None or row["wave"] is not None:
+            raise Unreadable(f"row {i}: a done row has no pr or wave")
+    if kind == "test" and row["old_id"] is None and row["new_id"] is None:
+        raise Unreadable(f"row {i}: a test row names an old or a new id")
+
+
+_FIXED_BY = "fixed by "
+
+
+def check_ids(sidecar: Sidecar) -> list[str]:
+    """Check 1: every finding id the sidecar names, in a row's ids or a disposition row, has exactly one disposition
+    of a known form, and a `fixed by` names a row listing the id. A comment row with no id needs none."""
+    findings: list[str] = []
+    listed: dict[str, set[str]] = {}  # row key -> its ids
+    named: set[str] = set()
+    dispositions: dict[str, list[str]] = {}
+    for row, key in zip(sidecar.rows, sidecar.keys, strict=True):
+        if row["kind"] == "disposition":
+            dispositions.setdefault(str(row["id"]), []).append(str(row["disposition"]))
+        else:
+            assert key is not None
+            ids = {str(i) for i in row["ids"]}
+            listed[key] = ids
+            named |= ids
+    for finding in sorted(named | set(dispositions), key=_id_order):
+        given = dispositions.get(finding, [])
+        if not given:
+            findings.append(f"id {finding} missing")
+            continue
+        if len(given) > 1:
+            findings.append(f"id {finding} doubled")
+        for d in given:
+            findings += _disposition_findings(finding, d, listed)
+    return findings
+
+
+def _disposition_findings(finding: str, d: str, listed: Mapping[str, set[str]]) -> list[str]:
+    if d.startswith(_FIXED_BY):
+        key = d.removeprefix(_FIXED_BY)
+        if key not in listed:
+            return [f"id {finding}: fixed by {key}, which is no row"]
+        if finding not in listed[key]:
+            return [f"id {finding}: fixed by {key}, which does not list it in ids"]
+        return []
+    if d.startswith("rejected:"):
+        return [] if d.removeprefix("rejected:").strip() else [f"id {finding}: rejected without a reason"]
+    if d.startswith("forwarded:"):
+        sprint, _, reason = d.removeprefix("forwarded:").partition(":")
+        ok = sprint.strip() and reason.strip()
+        return [] if ok else [f"id {finding}: forwarded without a sprint and a reason"]
+    if d.startswith("gone:"):
+        return []
+    return [f'id {finding}: disposition "{d}" is not fixed by, rejected:, forwarded: or gone:']
+
+
+def _id_order(finding: str) -> tuple[str, int, str]:
+    """G3-9 before G3-10: the group, then the number."""
+    group, _, n = finding.rpartition("-")
+    return (group, int(n), "") if n.isdigit() else (finding, -1, finding)
 
 
 def range_shas(repo: str, base: str, head: str) -> list[str]:
