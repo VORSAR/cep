@@ -163,3 +163,53 @@ func TestMoveIntoAnotherPackageKeepingAnUnexportedNameIsRefused(t *testing.T) {
 		t.Fatalf("refused %q, want %q", refused, want)
 	}
 }
+
+// internalMoveRefusals moves an in-package test of p calling Exported unqualified into q_test, where it calls
+// p.Exported, under qualifiers, and returns proveTestMoves' differ and refused lines.
+func internalMoveRefusals(t *testing.T, qualifiers map[string]string) (differ, refused []string) {
+	t.Helper()
+	fset := token.NewFileSet()
+	const body = "(t *testing.T) {\n\tif QExported() != 1 {\n\t\tt.Fatal(\"bad\")\n\t}\n}\n"
+	b := module(t, fset, "p/p.go", moveProd, "p/a_test.go", "package p\n\nimport \"testing\"\n\nfunc TestA"+
+		strings.ReplaceAll(body, "Q", ""))
+	a := module(t, fset, "p/p.go", moveProd, "q/a_test.go", "package q_test\n\nimport (\n\t\"testing\"\n\n"+
+		"\t\"example.com/m/p\"\n)\n\nfunc TestA"+strings.ReplaceAll(body, "Q", "p."))
+	b.changed, a.changed = []string{"p/a_test.go", "q/a_test.go"}, []string{"p/a_test.go", "q/a_test.go"}
+	bc, err := checkSide(b, fset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ac, err := checkSide(a, fset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p.TestA"},
+		qualifiers: qualifiers}}}
+	_, _, differ, refused = proveTestMoves(bc, ac, b, a, m)
+	return differ, refused
+}
+
+func TestMoveOutOfThePackageWithItsQualifiersAddedIsEqual(t *testing.T) {
+	t.Parallel()
+	if differ, refused := internalMoveRefusals(t, map[string]string{"p": "p"}); len(differ)+len(refused) > 0 {
+		t.Fatalf("differ %q, refused %q; want neither", differ, refused)
+	}
+}
+
+func TestMoveWithAnUnlistedQualifierChangeIsRefused(t *testing.T) {
+	t.Parallel()
+	_, refused := internalMoveRefusals(t, map[string]string{})
+	want := []string{"moves[0]: qualifiers: p is written unqualified before and p after; list it"}
+	if !slices.Equal(refused, want) {
+		t.Fatalf("refused %q, want %q", refused, want)
+	}
+}
+
+func TestMoveWithAQualifierThatChangesNothingIsRefused(t *testing.T) {
+	t.Parallel()
+	_, refused := internalMoveRefusals(t, map[string]string{"p": "p", "testing": "testing"})
+	want := []string{`moves[0]: qualifiers: "testing" changes no qualifier`}
+	if !slices.Equal(refused, want) {
+		t.Fatalf("refused %q, want %q", refused, want)
+	}
+}

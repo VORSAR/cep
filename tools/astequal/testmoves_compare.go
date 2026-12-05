@@ -106,6 +106,9 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 			refused = append(refused, landingRefusal(bc, p))
 		}
 	}
+	for i, mv := range m.moves {
+		refused = append(refused, mp.qualifierRefusals(i, mv)...)
+	}
 	if refused = slices.DeleteFunc(refused, func(s string) bool { return s == "" }); len(refused) > 0 {
 		return exemptions{}, nil, nil, refused
 	}
