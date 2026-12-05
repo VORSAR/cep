@@ -25,11 +25,21 @@ type typedSides struct {
 // the before side's under spellings, the two canonical forms compared, a differing key followed by its identifier
 // lines, and the counts of the exit-0 line. When nothing differs, a differing order (orderRefusals) is the refusal.
 func compareRewritten(sides typedSides, targets []target, spellings map[string]string) verdict {
+	return compareRewrittenSkipping(sides, targets, spellings, nil)
+}
+
+// compareRewrittenSkipping is compareRewritten with the test functions of orderSkip (symbolic keys) left out of both
+// sides' run orders, as a rename map's reshapes ask; a nil orderSkip judges every order as orderRefusals does.
+func compareRewrittenSkipping(sides typedSides, targets []target, spellings map[string]string,
+	orderSkip map[string]bool) verdict {
 	bc, ac := sides.beforeTypeChecked, sides.afterTypeChecked
 	dirs := comparedPackageDirs(bc, slices.Concat(sides.before.changed, sides.after.changed), targets)
 	b := rewriteToSymbolicKeys(bc, newSymbolicKeyer(bc, spellings), dirs)
 	a := rewriteToSymbolicKeys(ac, newSymbolicKeyer(ac, map[string]string{}), dirs)
 	orders := orderRefusals(b, a, dirs)
+	if orderSkip != nil {
+		orders = kindOrderRefusals(b, a, dirs, orderSkip)
+	}
 	differ, decls := compareCanon(b.canonicalForm(sides.before), a.canonicalForm(sides.after))
 	if len(differ) == 0 && len(orders) > 0 {
 		return verdict{refused: orders}

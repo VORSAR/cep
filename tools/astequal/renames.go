@@ -106,7 +106,9 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 		v.refused = afterTreeRefusals(afterTree, b, a, m)
 	}
 	nameRevisions(v.refused, before, after)
-	return withRenameV2Checks(v, b, a, m, fset)
+	o, err := withRenameV2Checks(v, b, a, m, fset)
+	o.printed = slices.Concat(compared.printed, o.printed)
+	return o, err
 }
 
 // nameRevisions rewrites the nothing-compared refusal among refused to name the two revisions, and a move target's to

@@ -45,6 +45,8 @@ type reshapeCase struct {
 
 // reshapeRun is one case's sides, type-checked, and proveReshapes' results.
 type reshapeRun struct {
+	entry                    testReshape
+	fset                     *token.FileSet
 	before, after            side
 	bc, ac                   *typeCheckedSide
 	accounted, orderSkip     map[string]bool
@@ -73,6 +75,8 @@ func (c reshapeCase) run(t *testing.T) reshapeRun {
 	t.Helper()
 	fset := token.NewFileSet()
 	r := reshapeRun{
+		entry:  c.entry,
+		fset:   fset,
 		before: reshapeSide(t, fset, c.changedBefore, c.before...),
 		after:  reshapeSide(t, fset, c.changedAfter, c.after...),
 	}
@@ -126,10 +130,25 @@ func wantReshapeLines(t *testing.T, what string, got []string, want ...string) {
 	}
 }
 
-// wantExit fails unless the verdict's exit is exit and its lines hold every line of want.
+// renamePathVerdict runs the rename path over the run's sides under a schema-2 map holding the run's entry alone, and
+// returns its exit class and the lines of that class.
+func (r reshapeRun) renamePathVerdict(t *testing.T) (exit int, lines []string) {
+	t.Helper()
+	v, err := compareRenamed(r.before, r.after, &renameMap{schema: 2, reshapes: []testReshape{r.entry}}, r.fset)
+	if err != nil {
+		t.Fatalf("compareRenamed: %v", err)
+	}
+	if exit = renamedExit(v); exit == 2 {
+		return exit, v.refused
+	}
+	return exit, v.differ
+}
+
+// wantExit fails unless the rename path's verdict over the run's sides has exit exit and its lines hold every line of
+// want.
 func wantReshapeExit(t *testing.T, r reshapeRun, exit int, want ...string) {
 	t.Helper()
-	got, lines := r.verdict(r.orderSkip)
+	got, lines := r.renamePathVerdict(t)
 	if got != exit {
 		t.Fatalf("exit %d with %q, want %d", got, lines, exit)
 	}

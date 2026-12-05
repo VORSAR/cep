@@ -69,6 +69,16 @@ func proveReshapes(bc, ac *typeCheckedSide, entries []testReshape, spellings map
 	return accounted, orderSkip, printed, differ, refused
 }
 
+// compareReshapes proves rule 21's entries of a rename map: each entry's declarations stay in its files with their
+// build context and harness in place; it returns the deleted and added files the rename path must not refuse as
+// unpaired, and the moved test functions its order check must skip. The declarations the map renames are followed by
+// their new spellings.
+func compareReshapes(bc, ac *typeCheckedSide, m *renameMap) (
+	accounted, orderSkip map[string]bool, printed, differ, refused []string) {
+	targets, _ := bc.resolveTargets(m) // the rename path refuses an entry that resolves to no object
+	return proveReshapes(bc, ac, m.reshapes, newSpellings(targets, m))
+}
+
 // addAccounted adds the entry's from files the after side no longer compiles and its to files the before side did not:
 // the deleted and added files the entry explains.
 func addAccounted(accounted map[string]bool, e testReshape, b, a reshapedFiles) {

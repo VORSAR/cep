@@ -260,3 +260,38 @@ func TestMapUnderEitherMapDirectoryIsTheMap(t *testing.T) {
 		}
 	}
 }
+
+// reshapeRepo commits package p with s_test.go holding TestA and TestB, then splits it into a_test.go and b_test.go
+// under a reshape map whose entry adds to, with extra files added beside, and runs the rename mode.
+func reshapeRepo(t *testing.T, to string, extra ...string) (int, string) {
+	t.Helper()
+	const header = "package p\n\nimport \"testing\"\n"
+	const testA, testB = "\nfunc TestA(t *testing.T) {}\n", "\nfunc TestB(t *testing.T) {}\n"
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", "p/s_test.go", header+testA+testB))
+	before := gitIn(t, dir, "rev-parse", "HEAD")
+	mapBody := `{"schema": 2, "commit": "test(p): s_test.go splits", "reshapes": [{"dir": "p", ` +
+		`"from": ["s_test.go"], "to": [` + to + `]}]}` + "\n"
+	files := src(append([]string{"p/a_test.go", header + testA, "p/b_test.go", header + testB, kindMapPath, mapBody},
+		extra...)...)
+	after := commitFiles(t, dir, files, "p/s_test.go")
+	code, stdout, stderr := renamesIn(dir, kindMapPath, before, after)
+	return code, stdout + stderr
+}
+
+func TestRenameMapWithReshapesTakesTheReshapeExemptions(t *testing.T) {
+	t.Parallel()
+	code, out := reshapeRepo(t, `"a_test.go", "b_test.go"`)
+	for _, want := range []string{
+		"astequal: reshapes[0]: example.com/m/p.TestA moved s_test.go -> a_test.go; the run order skips it\n",
+		"astequal: reshapes[0]: example.com/m/p.TestB moved s_test.go -> b_test.go; the run order skips it\n",
+	} {
+		if code != 0 || !strings.Contains(out, want) {
+			t.Fatalf("exit %d, output %q; want 0 with %q", code, out, want)
+		}
+	}
+	code, out = reshapeRepo(t, `"a_test.go", "b_test.go"`, "p/c_test.go", "package p\n\nfunc spare() {}\n")
+	if want := "astequal: p/c_test.go is added or deleted and no files or packages entry pairs it\n"; code != 2 ||
+		!strings.Contains(out, want) {
+		t.Fatalf("with an unlisted file: exit %d, output %q; want 2 with %q", code, out, want)
+	}
+}
