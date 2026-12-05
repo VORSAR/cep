@@ -1633,6 +1633,101 @@ class Sequence(unittest.TestCase):
         self.assertTrue(self.changed("return n + 1", "return n + 2"))
 
 
+PLANT_FILE = "docs/sprints/s1-1c-13-plants/G5-7.json"
+GO_PLANT = {
+    "id": "G5-7#0",
+    "assertion": "internal/expr/compare_test.go:88",
+    "file": "internal/expr/compare.go",
+    "find": "a < b",
+    "replace": "a <= b",
+    "before": {"pkg": "internal/expr", "test": "TestCompareNulls"},
+    "after": {"pkg": "internal/expr", "test": "TestCompareNullsOnBothSides"},
+    "timeout": "120s",
+}
+ADDED_PLANT = {
+    "id": "G2-3#1",
+    "assertion": "internal/runtime/breakit_test.go:95",
+    "added": True,
+    "file": "internal/runtime/breakit_test.go",
+    "find": "x",
+    "replace": "y",
+    "parent_find": "z",
+    "after": {"pkg": "internal/runtime", "test": "TestBkEmitOnUnknownStreamCrashesProcess"},
+}
+PY_PLANT = {
+    "id": "G8-1#0",
+    "assertion": "subtest:py:gate.bench.tests.test_x.X.test_a/[case a]",
+    "patch": "--- a/gate/bench/x.py\n+++ b/gate/bench/x.py\n",
+    "before": {"py": "gate.bench.tests.test_x.X.test_a", "subtest": "[case a]"},
+    "after": {"py": "gate.bench.tests.test_x.X.test_b"},
+}
+
+
+class Plants(unittest.TestCase):
+    def parse(self, *plants: dict) -> list:
+        return testledger.parse_plants(PLANT_FILE, json.dumps({"schema": 1, "plants": list(plants)}))
+
+    def assertRefused(self, message: str, *plants: dict, text: str | None = None) -> None:
+        with self.assertRaises(Unreadable) as caught:
+            if text is None:
+                self.parse(*plants)
+            else:
+                testledger.parse_plants(PLANT_FILE, text)
+        self.assertEqual(str(caught.exception), f"plant file {PLANT_FILE}: {message}")
+
+    def test_the_three_forms_parse(self):
+        go, added, py = self.parse(GO_PLANT, ADDED_PLANT, PY_PLANT)
+        self.assertEqual(
+            (go.id, go.before.test, go.after.pkg, go.timeout), ("G5-7#0", "TestCompareNulls", "internal/expr", "120s")
+        )
+        self.assertEqual((added.added, added.before, added.timeout, added.parent_find), (True, None, "120s", "z"))
+        self.assertEqual(
+            (py.before.py, py.before.subtest, py.patch[:5]), ("gate.bench.tests.test_x.X.test_a", "[case a]", "--- a")
+        )
+
+    def test_plant_file_unknown_key_is_refused(self):
+        self.assertRefused('plant 0: unknown key "note"', {**GO_PLANT, "note": "x"})
+
+    def test_plant_missing_a_key_is_refused(self):
+        self.assertRefused('plant 1: missing "after"', GO_PLANT, {k: v for k, v in PY_PLANT.items() if k != "after"})
+
+    def test_added_plant_with_a_before_target_is_refused(self):
+        self.assertRefused(
+            "plant 0: an added plant has no before target", {**ADDED_PLANT, "before": GO_PLANT["before"]}
+        )
+
+    def test_plant_without_before_and_not_added_is_refused(self):
+        self.assertRefused(
+            "plant 0: before is missing; only an added plant has none",
+            {k: v for k, v in GO_PLANT.items() if k != "before"},
+        )
+
+    def test_plant_mutation_of_two_forms_or_none_is_refused(self):
+        self.assertRefused("plant 0: the mutation is file, find and replace, or patch", {**GO_PLANT, "patch": "x"})
+        self.assertRefused(
+            "plant 0: the mutation is file, find and replace, or patch",
+            {k: v for k, v in GO_PLANT.items() if k != "find"},
+        )
+
+    def test_parent_find_on_a_plant_not_added_is_refused(self):
+        self.assertRefused("plant 0: parent_find is for an added plant with a find", {**GO_PLANT, "parent_find": "z"})
+
+    def test_plant_id_listed_twice_is_refused(self):
+        self.assertRefused("plant 1: id G5-7#0 listed twice", GO_PLANT, {**PY_PLANT, "id": "G5-7#0"})
+
+    def test_plant_target_of_neither_form_is_refused(self):
+        self.assertRefused(
+            "plant 0: after names a Go test (pkg, test) or a Python id (py)",
+            {**GO_PLANT, "after": {"pkg": "internal/expr", "py": "x.Y.test_a"}},
+        )
+
+    def test_plant_file_top_level_is_refused(self):
+        self.assertRefused(
+            "the top level is exactly schema 1 and plants, a non-empty array", text='{"schema": 1, "plants": []}'
+        )
+        self.assertRefused('not JSON: duplicate key "schema"', text='{"schema": 1, "schema": 1, "plants": []}')
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (

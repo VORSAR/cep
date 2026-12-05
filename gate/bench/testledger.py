@@ -1641,6 +1641,145 @@ def classify_units(before: Sequence[Unit], after: Sequence[Unit]) -> UnitSplit:
     )
 
 
+PLANT_KEYS = (
+    "id",
+    "assertion",
+    "file",
+    "find",
+    "replace",
+    "patch",
+    "before",
+    "after",
+    "timeout",
+    "added",
+    "successor",
+    "parent_find",
+)
+_GO_DURATION = re.compile(r"(?:[0-9]+(?:\.[0-9]+)?(?:ns|us|µs|ms|s|m|h))+")
+_PLACE_FORM = re.compile(r"[^\s:]+:[1-9][0-9]*")
+
+
+@dataclasses.dataclass(frozen=True)
+class PlantTarget:
+    """A plant's before or after run: a Go test (pkg, test) or a Python id (py), and a subtest when given."""
+
+    pkg: str | None = None
+    test: str | None = None
+    py: str | None = None
+    subtest: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class Plant:
+    """One plant of a plant file (§5.5.1): its mutation (file, find and replace, or patch), the assertion unit it
+    targets, its runs' targets, and its marks."""
+
+    id: str
+    assertion: str
+    after: PlantTarget
+    before: PlantTarget | None = None
+    file: str | None = None
+    find: str | None = None
+    replace: str | None = None
+    patch: str | None = None
+    timeout: str = "120s"
+    added: bool = False
+    successor: str | None = None
+    parent_find: str | None = None
+
+
+def _target(value: object) -> PlantTarget | None:
+    if not isinstance(value, dict) or not all(isinstance(v, str) and v for v in value.values()):
+        return None
+    keys = set(value) - {"subtest"}
+    if keys == {"pkg", "test"}:
+        return PlantTarget(pkg=value["pkg"], test=value["test"], subtest=value.get("subtest"))
+    if keys == {"py"}:
+        return PlantTarget(py=value["py"], subtest=value.get("subtest"))
+    return None
+
+
+def parse_plants(path: str, text: str) -> list[Plant]:
+    """A plant file, every plant checked; raises Unreadable("plant file <path>: …"), the first failing rule
+    deciding."""
+    try:
+        return _parse_plants(text)
+    except Unreadable as e:
+        raise Unreadable(f"plant file {path}: {e}") from None
+
+
+def _parse_plants(text: str) -> list[Plant]:
+    top = strict_json(text)
+    if not isinstance(top, dict) or sorted(top) != ["plants", "schema"] or top["schema"] != 1:
+        raise Unreadable("the top level is exactly schema 1 and plants, a non-empty array")
+    if not isinstance(top["plants"], list) or not top["plants"]:
+        raise Unreadable("the top level is exactly schema 1 and plants, a non-empty array")
+    plants: list[Plant] = []
+    seen: set[str] = set()
+    for k, raw in enumerate(top["plants"]):
+        plant = _plant(k, raw)
+        if plant.id in seen:
+            raise Unreadable(f"plant {k}: id {plant.id} listed twice")
+        seen.add(plant.id)
+        plants.append(plant)
+    return plants
+
+
+def _plant(k: int, raw: object) -> Plant:
+    if not isinstance(raw, dict):
+        raise Unreadable(f"plant {k}: not an object")
+    for key in sorted(raw):
+        if key not in PLANT_KEYS:
+            raise Unreadable(f'plant {k}: unknown key "{key}"')
+    for key in ("id", "assertion", "after"):
+        if key not in raw:
+            raise Unreadable(f'plant {k}: missing "{key}"')
+    for key in ("id", "assertion", "file", "find", "replace", "patch", "timeout", "successor", "parent_find"):
+        if key in raw and not isinstance(raw[key], str):
+            raise Unreadable(f"plant {k}: {key} must be a string")
+    triple = [key for key in ("file", "find", "replace") if key in raw]
+    if not ((len(triple) == 3 and "patch" not in raw) or (not triple and "patch" in raw)):
+        raise Unreadable(f"plant {k}: the mutation is file, find and replace, or patch")
+    if "added" in raw and raw["added"] is not True:
+        raise Unreadable(f"plant {k}: added is true or absent")
+    added = raw.get("added") is True
+    if added and "before" in raw:
+        raise Unreadable(f"plant {k}: an added plant has no before target")
+    if not added and "before" not in raw:
+        raise Unreadable(f"plant {k}: before is missing; only an added plant has none")
+    if "parent_find" in raw and not (added and "find" in raw):
+        raise Unreadable(f"plant {k}: parent_find is for an added plant with a find")
+    targets: dict[str, PlantTarget | None] = {}
+    for side in ("before", "after"):
+        if side in raw:
+            targets[side] = _target(raw[side])
+            if targets[side] is None:
+                raise Unreadable(f"plant {k}: {side} names a Go test (pkg, test) or a Python id (py)")
+    if not re.fullmatch(r"\S+", raw["id"]):
+        raise Unreadable(f"plant {k}: id is one printable token")
+    timeout = raw.get("timeout", "120s")
+    if not _GO_DURATION.fullmatch(timeout):
+        raise Unreadable(f"plant {k}: timeout {timeout} is not a Go duration")
+    if "successor" in raw and not _PLACE_FORM.fullmatch(raw["successor"]):
+        raise Unreadable(f"plant {k}: successor is <file>:<line>")
+    after = targets["after"]
+    assert after is not None
+    return Plant(
+        id=raw["id"],
+        assertion=raw["assertion"],
+        after=after,
+        before=targets.get("before"),
+        file=raw.get("file"),
+        find=raw.get("find"),
+        replace=raw.get("replace"),
+        patch=raw.get("patch"),
+        timeout=timeout,
+        added=added,
+        successor=raw.get("successor"),
+        parent_find=raw.get("parent_find"),
+    )
+
+
 def _read(path: str) -> str:
     try:
         with open(path, encoding="utf-8") as f:
