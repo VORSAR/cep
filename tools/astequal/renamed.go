@@ -7,7 +7,6 @@ import (
 	"go/token"
 	"go/types"
 	"maps"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -367,11 +366,6 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	v.linked, v.read = linked, others.read
 	return v, kept, nil
 }
-
-// renameMapDir is where the maps live; renameMapName is the pattern for a map's file name.
-const renameMapDir = "docs/sprints/s1-1c-12-renames/"
-
-var renameMapName = regexp.MustCompile(`^(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json$`)
 
 // otherFilesJudgement is the changed-file table over every changed path that is not a compared Go file of the main
 // module.

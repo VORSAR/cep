@@ -153,7 +153,7 @@ func codeFilesReadingMarkdown(before, after side) []string {
 // isCodeReadingMarkdown reports a .go, .json or .py file that is neither a rename map nor the sidecar.
 func isCodeReadingMarkdown(name string) bool {
 	return (strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".json") || strings.HasSuffix(name, ".py")) &&
-		!strings.HasPrefix(name, renameMapDir) && name != renameSidecarFile
+		!isUnderMapDir(name) && name != renameSidecarFile
 }
 
 // isUnchangedAtBefore reports a path the before side tracks and neither side's changed list names.

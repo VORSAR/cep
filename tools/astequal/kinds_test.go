@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"go/token"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -225,5 +226,37 @@ func TestRenameVerdictPrintsItsSchemaTwoLinesBeforeTheCounts(t *testing.T) {
 		"(0 linked)\n"
 	if printOutcome(o, &out) != 0 || out.String() != want {
 		t.Fatalf("printOutcome: %q; want exit 0 and %q", out.String(), want)
+	}
+}
+
+func TestSchemaTwoRenameTakesTheV1Path(t *testing.T) {
+	t.Parallel()
+	const v2Map = `{"schema": 2, "commit": "refactor(p): Old -> New", ` +
+		`"go": [{"pkg": "example.com/m/p", "object": "Old", "to": "New"}]}` + "\n"
+	files := renamesRenamed("<")
+	delete(files, renamesMapPath)
+	files[kindMapPath] = []byte(v2Map)
+	dir, before, after := renamesRepo(t, files)
+	wantRenamesExit(t, dir, 0, renamesConsistentLine, "", kindMapPath, before, after)
+	dir1, before1, after1 := renamesRepo(t, renamesRenamed("<"))
+	wantRenamesExit(t, dir1, 0, renamesConsistentLine, "", renamesMapPath, before1, after1)
+}
+
+func TestMapUnderEitherMapDirectoryIsTheMap(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]bool{
+		"docs/sprints/s1-1c-12-renames/TG-1.json":   true,
+		"docs/sprints/s1-1c-13-renames/TG-1.json":   true,
+		"docs/sprints/s1-1c-13-renames/L1-1.json":   false,
+		"x/docs/sprints/s1-1c-13-renames/TG-1.json": false,
+		"docs/sprints/s1-1c-13-renames/notes.md":    false,
+	} {
+		if got := isRenameMap(name); got != want {
+			t.Errorf("isRenameMap(%q) = %v, want %v", name, got, want)
+		}
+		underMapDir := !strings.HasPrefix(name, "x/")
+		if got := isCodeReadingMarkdown(name); got == underMapDir && strings.HasSuffix(name, ".json") {
+			t.Errorf("isCodeReadingMarkdown(%q) = %v; a .json file under a map directory is left out", name, got)
+		}
 	}
 }

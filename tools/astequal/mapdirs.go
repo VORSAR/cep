@@ -43,3 +43,13 @@ func mapDirRefusal(name string, top *jsonObject) string {
 	}
 	return ""
 }
+
+// isUnderMapDir reports a repo-relative path under one of the mapDirs directories.
+func isUnderMapDir(name string) bool {
+	for _, row := range mapDirs {
+		if strings.HasPrefix(name, row.dir) {
+			return true
+		}
+	}
+	return false
+}
