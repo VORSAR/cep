@@ -43,13 +43,6 @@ type changedTest struct {
 // (<file>:<line>), and why.
 type plantException struct{ unit, reason string }
 
-// reshapeEntry is one reshapes[] entry: Go declarations moved between the _test.go files of one package directory.
-// from and to are nil when not a non-empty array of strings (rule 21 refuses them).
-type reshapeEntry struct {
-	dir      string
-	from, to []string
-}
-
 // v2Lists are the list keys only a schema-2 map may hold.
 var v2Lists = []string{"moves", "merges", "removed", "changed", "reshapes"}
 
@@ -241,7 +234,7 @@ func convertV2Lists(m *renameMap, top *jsonObject) {
 	}
 	for _, v := range top.listAt("reshapes") {
 		e := v.(*jsonObject)
-		m.reshapes = append(m.reshapes, reshapeEntry{dir: e.stringAt("dir"), from: fileNames(e.vals["from"]),
+		m.reshapes = append(m.reshapes, testReshape{dir: e.stringAt("dir"), from: fileNames(e.vals["from"]),
 			to: fileNames(e.vals["to"])})
 	}
 }

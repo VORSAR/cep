@@ -33,7 +33,7 @@ type renameMap struct {
 	merges   []testMerge
 	removed  []removedTest
 	changed  []changedTest
-	reshapes []reshapeEntry
+	reshapes []testReshape
 }
 
 // objectPath is a parsed object, <scope>[#<local>[@<ordinal>][.<member>…]]: row.put#what has the scope [row put] and

@@ -32,7 +32,7 @@ func TestRenameMapHoldsReshapesAndExceptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []reshapeEntry{
+	want := []testReshape{
 		{dir: "internal/event", from: []string{"s3_2b_2_test.go"}, to: []string{"decode_test.go", "object_test.go"}},
 		{dir: ".", from: []string{"s3_2b_2_test.go"}, to: []string{"decode_test.go", "object_test.go"}},
 	}

@@ -12,7 +12,8 @@ import (
 )
 
 // testReshape is one reshapes[] entry of a rename map: declarations moved between the _test.go files of one package
-// directory, test ids unchanged. A name in both from and to is a file that keeps part of its declarations.
+// directory, test ids unchanged. A name in both from and to is a file that keeps part of its declarations. The loader
+// leaves from or to nil when it is not a non-empty array of strings, which rule 21 refuses.
 type testReshape struct {
 	dir      string   // "." for the root, else a clean repo-relative directory
 	from, to []string // _test.go base names

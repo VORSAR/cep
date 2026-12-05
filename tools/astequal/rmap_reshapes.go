@@ -21,7 +21,7 @@ func reshapesRefusal(m *renameMap) string {
 
 // reshapeRefusal is rule 21 on one entry, its items in order; froms and tos hold the (dir, name) pairs of the
 // entries before it.
-func reshapeRefusal(r reshapeEntry, froms, tos map[[2]string]bool) string {
+func reshapeRefusal(r testReshape, froms, tos map[[2]string]bool) string {
 	if !isMoveDir(r.dir) {
 		return fmt.Sprintf("%q is not a clean repo-relative directory", r.dir)
 	}
