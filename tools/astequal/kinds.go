@@ -67,16 +67,16 @@ type renameOutcome struct {
 	printed []string
 }
 
-// printOutcome prints a refused or differing verdict as printRenameVerdict does; at exit 0 a rename map's verdict
-// with its schema-2 lines first, and another kind's with its own lines (the reviewers' read lines, then the kind's)
-// in place of the rename counts.
+// printOutcome prints a rename map's verdict with its schema-2 lines first, on every exit, as printRenameVerdict
+// prints the rest; another kind's refused or differing verdict as printRenameVerdict does, and at exit 0 its own
+// lines (the reviewers' read lines, then the kind's) in place of the rename counts.
 func printOutcome(o renameOutcome, stdout io.Writer) int {
-	if len(o.refused) > 0 || len(o.differ) > 0 {
-		return printRenameVerdict(o.verdict, stdout)
-	}
-	lines := slices.Concat(o.read, o.printed)
-	if o.kind == kindRename {
-		lines = o.printed
+	lines := o.printed
+	if o.kind != kindRename {
+		if len(o.refused) > 0 || len(o.differ) > 0 {
+			return printRenameVerdict(o.verdict, stdout)
+		}
+		lines = slices.Concat(o.read, o.printed)
 	}
 	for _, line := range lines {
 		_, _ = fmt.Fprintln(stdout, "astequal:", line)
@@ -85,6 +85,13 @@ func printOutcome(o renameOutcome, stdout io.Writer) int {
 		return printRenameVerdict(o.verdict, stdout)
 	}
 	return 0
+}
+
+// bothSides keeps, of two sides' files, those both hold: the files whose directive lists a kind compares.
+func bothSides(before, after map[string]*ast.File) (map[string]*ast.File, map[string]*ast.File) {
+	maps.DeleteFunc(before, func(name string, _ *ast.File) bool { return after[name] == nil })
+	maps.DeleteFunc(after, func(name string, _ *ast.File) bool { return before[name] == nil })
+	return before, after
 }
 
 // exemptions are what a kind's own steps have proven, so the whole compare skips them: declarations (canonical keys)
@@ -145,6 +152,8 @@ func proveKind(bc, ac *typeCheckedSide, before, after side, m *renameMap) rename
 	if refused := goLiteralKindRefusals(m); len(refused) > 0 {
 		return renameOutcome{refused: refused, kind: k}
 	}
+	changed := slices.Concat(before.changed, after.changed)
+	directives := directiveListDiffers(bothSides(changedGoFiles(bc, changed), changedGoFiles(ac, changed)))
 	ex, printed, differ, refused := kindStepsOf[k](bc, ac, before, after, m)
 	others := judgeKindOtherFiles(before, after, m, ex.accounted)
 	refused = slices.Concat(refused, others.refused, regeneratedRefusals(k, before, after, m),
@@ -153,7 +162,7 @@ func proveKind(bc, ac *typeCheckedSide, before, after side, m *renameMap) rename
 		return renameOutcome{refused: refused, kind: k}
 	}
 	compareDiffer, orderRefused := compareUnderExemptions(bc, ac, before, after, ex)
-	differ = slices.Concat(differ, compareDiffer, others.differ)
+	differ = slices.Concat(differ, compareDiffer, others.differ, directives)
 	if len(differ) == 0 && len(orderRefused) > 0 {
 		return renameOutcome{refused: orderRefused, kind: k}
 	}
