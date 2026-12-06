@@ -111,16 +111,18 @@ def compare_group(
     group_compare = getattr(module, name, None)
     if group_compare is None:
         return Verdict((not_built_refusal(group),), (), (), (), 0, 0, 0, group=group)
-    extra: dict[str, object] = {}
     if group == "move":
         # §3.2's path rule for the moves across directories: its refusals, and each side's path targets
         before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
         if path_refused := rename_paths.path_refusals(before_index, after_index, rmap):
             return Verdict(tuple(path_refused), (), (), (), 0, 0, 0, group=group)
-        extra["paths"] = rename_paths.rebased_targets(before_index, after_index, rmap)
-    refused, differ, printed, modules, statements, objects = group_compare(
-        before, after, rmap, changed, forms=object_forms, first_difference=_first_difference, **extra
-    )
+        paths = rename_paths.rebased_targets(before_index, after_index, rmap)
+        result = group_compare(
+            before, after, rmap, changed, forms=object_forms, first_difference=_first_difference, paths=paths
+        )
+    else:
+        result = group_compare(before, after, rmap, changed, forms=object_forms, first_difference=_first_difference)
+    refused, differ, printed, modules, statements, objects = result
     # every other changed path takes the rules it takes in a rename; the group's own .py modules and the plant files
     # the map names are accounted for by the group's compare
     plants = {plant for entry in (*rmap.removed, *rmap.changed) for plant in entry.proof.plants or ()}
