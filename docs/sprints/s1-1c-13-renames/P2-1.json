@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the runner's break-it and fix-round test classes are named for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_apidiff_breakit",
+      "object": "ApidiffBreakit",
+      "to": "ApidiffPackageRemovalAndModuleRename"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit2_s11c4",
+      "object": "BreakIt2",
+      "to": "EntriesReadUnderADecompressionBomb"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c1",
+      "object": "LawDeltaRow",
+      "to": "DirectoryEntryLiveness"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c1",
+      "object": "DepsGather",
+      "to": "LoadModules"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c4",
+      "object": "BreakIt",
+      "to": "VulnsRowOnHostileCopies"
+    },
+    {
+      "module": "gate.runner.tests.test_fix_s11c4",
+      "object": "Findings",
+      "to": "FindingsEdgeCases"
+    },
+    {
+      "module": "gate.runner.tests.test_deps_lane_d",
+      "object": "Register",
+      "to": "RegisterSprintAndRef"
+    },
+    {
+      "module": "gate.runner.tests.test_parts",
+      "object": "Base",
+      "to": "NoMergeBase"
+    },
+    {
+      "module": "gate.runner.tests.test_gomods",
+      "object": "Run",
+      "to": "GomodsRun"
+    },
+    {
+      "module": "gate.runner.tests.test_stress",
+      "object": "Stopping",
+      "to": "StopRequested"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-20",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_apidiff_breakit.ApidiffBreakit.test_renamed_module_is_compared_not_a_tool_failure\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-1-breakit-qa.md",
+    "docs/reviews/s1-1c-4-breakit-qa.md",
+    "docs/reviews/s1-1c-4-design-architecture.md",
+    "docs/reviews/s1-1c-4-design-qa.md",
+    "docs/reviews/s1-1c-4-plan-check-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-4-design.md",
+    "docs/sprints/s1-1c-7-design-a1a.md",
+    "docs/sprints/s1-1c-7-plants/A1-4a.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
