@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): TestCvStartRefusesMore keeps only the nil-body case; the three cases TestValidateAppRefusesEachMalformedRule holds are dropped",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestCvStartRefusesMore",
+      "finding": "G4-195",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-8.json"
+        ]
+      }
+    }
+  ]
+}

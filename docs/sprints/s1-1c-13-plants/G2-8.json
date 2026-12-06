@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-8#0",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/runtime.TestCvStartRefusesMore/schemas_not_aligned",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvStartRefusesMore"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule",
+        "subtest": "schema_count"
+      },
+      "timeout": "120s",
+      "patch": "diff --git a/internal/runtime/build.go b/internal/runtime/build.go\nindex d8f36128..56cee198 100644\n--- a/internal/runtime/build.go\n+++ b/internal/runtime/build.go\n@@ -98,7 +98,7 @@ func validateApp(i int, a *App) error {\n \n // checkSchemas checks that the app has one schema per stream, each describing its stream.\n func checkSchemas(i int, a *App) error {\n-\tif len(a.Schemas) != len(a.Streams) {\n+\tif false && len(a.Schemas) != len(a.Streams) {\n \t\treturn fmt.Errorf(\"runtime: app %d: %d schemas for %d streams\", i, len(a.Schemas), len(a.Streams))\n \t}\n \tfor sid, sch := range a.Schemas {\n@@ -180,6 +180,9 @@ func checkRuleInputs(a *App, rule Rule, ruleError func(format string, args ...an\n // checkKeyAttrs checks input stream sid's key attributes: one per key part, each an attribute of the part's type.\n func checkKeyAttrs(a *App, sid int, attrs []int, types []event.Type,\n \truleError func(format string, args ...any) error) error {\n+\tif sid >= len(a.Schemas) {\n+\t\treturn nil\n+\t}\n \tif len(attrs) != len(types) {\n \t\treturn ruleError(\"stream %d's key has %d parts, the rule's %d\", sid, len(attrs), len(types))\n \t}\n"
+    },
+    {
+      "id": "G2-8#1",
+      "assertion": "internal/runtime/coverage_test.go:294",
+      "successor": "internal/runtime/coverage_test.go:291",
+      "file": "internal/partition/partition.go",
+      "find": "case cfg.Body == nil:",
+      "replace": "case false:",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvStartRefusesMore"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvStartRefusesMore",
+        "subtest": "nil_body"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-8#2",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/runtime.TestCvStartRefusesMore/no_inputs",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvStartRefusesMore"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule",
+        "subtest": "no_input"
+      },
+      "timeout": "120s",
+      "patch": "diff --git a/internal/partition/partition.go b/internal/partition/partition.go\nindex b0c527b2..d58b2d0f 100644\n--- a/internal/partition/partition.go\n+++ b/internal/partition/partition.go\n@@ -230,7 +230,7 @@ var (\n // accepted: the validator guarantees a keyed rule carries one (E-TTL-001), and a key-less rule is never purged.\n func NewRule(cfg Config) (*Rule, error) {\n \tswitch {\n-\tcase len(cfg.Inputs) == 0:\n+\tcase false && len(cfg.Inputs) == 0:\n \t\treturn nil, errNoInputs\n \tcase len(cfg.KeyTypes) == 0:\n \t\treturn nil, errNoKeyTypes\ndiff --git a/internal/runtime/build.go b/internal/runtime/build.go\nindex d8f36128..86145f93 100644\n--- a/internal/runtime/build.go\n+++ b/internal/runtime/build.go\n@@ -118,7 +118,7 @@ func checkRule(i, ri int, a *App) error {\n \t\treturn fmt.Errorf(\"runtime: app %d rule %d (%q): %s\", i, ri, rule.Name, fmt.Sprintf(format, args...))\n \t}\n \tswitch {\n-\tcase len(rule.Inputs) == 0:\n+\tcase false && len(rule.Inputs) == 0:\n \t\treturn ruleError(\"reads no stream\")\n \tcase rule.NewBody == nil:\n \t\treturn ruleError(\"has no body\")\n"
+    },
+    {
+      "id": "G2-8#3",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/runtime.TestCvStartRefusesMore/object_key",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvStartRefusesMore"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule",
+        "subtest": "key_type_object"
+      },
+      "timeout": "120s",
+      "patch": "diff --git a/internal/partition/partition.go b/internal/partition/partition.go\nindex b0c527b2..14778d7b 100644\n--- a/internal/partition/partition.go\n+++ b/internal/partition/partition.go\n@@ -234,7 +234,7 @@ func NewRule(cfg Config) (*Rule, error) {\n \t\treturn nil, errNoInputs\n \tcase len(cfg.KeyTypes) == 0:\n \t\treturn nil, errNoKeyTypes\n-\tcase slices.ContainsFunc(cfg.KeyTypes, func(t event.Type) bool { return t < event.TString || t >= event.TObject }):\n+\tcase slices.ContainsFunc(cfg.KeyTypes, func(t event.Type) bool { return t < event.TString || t > event.TObject }):\n \t\treturn nil, fmt.Errorf(\"partition: key types %v: a part of these types cannot key a partition\", cfg.KeyTypes)\n \tcase cfg.TTL < 0:\n \t\treturn nil, errNegTTL\ndiff --git a/internal/runtime/build.go b/internal/runtime/build.go\nindex d8f36128..86c16f91 100644\n--- a/internal/runtime/build.go\n+++ b/internal/runtime/build.go\n@@ -150,7 +150,7 @@ func checkKeyTypes(rule Rule, ruleError func(format string, args ...any) error)\n \tswitch {\n \tcase rule.KeyAttrs == nil && (rule.TTL != 0 || len(rule.KeyTypes) != 1 || rule.KeyTypes[0] != event.TString):\n \t\treturn ruleError(\"a key-less rule has TTL 0 and the string pseudo-key\")\n-\tcase slices.ContainsFunc(rule.KeyTypes, func(t event.Type) bool { return t < event.TString || t >= event.TObject }):\n+\tcase slices.ContainsFunc(rule.KeyTypes, func(t event.Type) bool { return t < event.TString || t > event.TObject }):\n \t\treturn ruleError(\"key types %v: a part of these types cannot key a partition\", rule.KeyTypes)\n \t}\n \treturn nil\n@@ -184,7 +184,7 @@ func checkKeyAttrs(a *App, sid int, attrs []int, types []event.Type,\n \t\treturn ruleError(\"stream %d's key has %d parts, the rule's %d\", sid, len(attrs), len(types))\n \t}\n \tfor p, attr := range attrs {\n-\t\tif attr < 0 || attr >= a.Schemas[sid].NumAttrs() || a.Schemas[sid].Attr(attr).Type != types[p] {\n+\t\tif attr < 0 || attr >= a.Schemas[sid].NumAttrs() || a.Schemas[sid].Attr(attr).Type != types[p] && types[p] != event.TObject {\n \t\t\treturn ruleError(\"key attribute %d of stream %d is not a %v attribute\", attr, sid, types[p])\n \t\t}\n \t}\n"
+    },
+    {
+      "id": "G2-8#4",
+      "assertion": "internal/runtime/coverage_test.go:271",
+      "patch": "diff --git a/internal/event/event.go b/internal/event/event.go\nindex d10379ca..14356d33 100644\n--- a/internal/event/event.go\n+++ b/internal/event/event.go\n@@ -6,8 +6,11 @@ import (\n \t\"cmp\"\n \t\"errors\"\n \t\"fmt\"\n+\t\"sync/atomic\"\n )\n \n+var plantSchemaCalls atomic.Int32\n+\n // Type is an attribute's declared type. The zero value, TInvalid, marks an unset slot:\n // it is never a declared type and never a null (a null keeps its declared type).\n type Type uint8\n@@ -94,6 +97,9 @@ var (\n // It reads attrs and never writes it. The Schema keeps its own copy, so changing attrs\n // afterwards changes nothing.\n func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n+\tif plantSchemaCalls.Add(1) == 1 {\n+\t\treturn Schema{}, errors.New(\"event: planted refusal\")\n+\t}\n \tif stream == \"\" {\n \t\treturn Schema{}, fmt.Errorf(\"event: invalid schema: %w\", errEmptyStream)\n \t}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvStartRefusesMore"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvStartRefusesMore"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
