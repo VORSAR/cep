@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(playback): TestIngestFlagDeclaredStream is removed with its declared-only program; TestIngestFlagUndeclaredStream's SD run holds its checks",
+  "removed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestIngestFlagDeclaredStream",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-2.json"
+        ]
+      }
+    }
+  ]
+}

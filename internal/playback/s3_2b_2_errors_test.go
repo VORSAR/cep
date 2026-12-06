@@ -202,22 +202,6 @@ rule FlagDeclared
   insert into OD;
 `
 
-// qeFlagSrcDeclaredOnly is qeFlagSrc's declared half alone: the validator accepts it, so its test can fail only on
-// the flag.
-const qeFlagSrcDeclaredOnly = `language cep/0.1;
-
-stream SD (k string, note string, text_invisibles bool, ts timestamp)
-  time ts watermark bounded 1 min;
-
-stream OD (k string, flag bool, ts timestamp);
-
-rule FlagDeclared
-  intent 'Each event with its declared invisible-character flag.'
-  from SD
-  select k, text_invisibles as flag
-  insert into OD;
-`
-
 // qeZWSP is U+200B ZERO WIDTH SPACE, a format character (SEMANTICS §5.1 stage 1's class): its payload form is the
 // JSON escape, so the source holds no invisible byte.
 const qeZWSP = `\u200b`
@@ -319,17 +303,10 @@ func qeCheckFlags(t *testing.T, flags map[string]string, overrides int64) {
 	}
 }
 
-// TestIngestFlagDeclaredStream: the flag on a stream declaring text_invisibles as bool — computed once in the ingest
-// step, a payload's own value ignored and counted, a caller's Invisibles
-// and declared slot overwritten.
-func TestIngestFlagDeclaredStream(t *testing.T) {
-	t.Parallel()
-	flags, overrides := qeFlagRun(t, qeFlagSrcDeclaredOnly, "SD", "OD")
-	qeCheckFlags(t, flags, overrides)
-}
-
-// TestIngestFlagUndeclaredStream: the flag on a stream that does not declare text_invisibles: the name resolves on
-// every source stream ("text_invisibles can be read on every stream"; the expression node reads Row.Invisibles()), and both rules read the same engine flag.
+// TestIngestFlagUndeclaredStream: the flag computed once in the ingest step, on a stream that does not declare
+// text_invisibles (S: the name resolves on every source stream, "text_invisibles can be read on every stream"; the
+// expression node reads Row.Invisibles()) and on one that declares it as bool (SD): a payload's own value ignored and
+// counted, a caller's Invisibles overwritten, and both rules reading the same engine flag.
 func TestIngestFlagUndeclaredStream(t *testing.T) {
 	t.Parallel()
 	flags, overrides := qeFlagRun(t, qeFlagSrc, "S", "O")
