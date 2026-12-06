@@ -103,6 +103,7 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	for _, p := range mp.pairs {
 		refused = append(refused, reachRefusals(bc, mp.kb, p, movedNodes)...)
 		refused = append(refused, embedRefusal(bc, p))
+		refused = append(refused, directoryRefusals(bc, p, before.tracked)...)
 		if !p.copied {
 			refused = append(refused, landingRefusal(bc, p))
 		} else {
@@ -276,7 +277,9 @@ func (mp *moveProof) pairwiseDiffer() []string {
 		if bNode == nil || aNode == nil {
 			continue
 		}
-		bText, aText := unqualifiedText(bc, bNode), unqualifiedText(ac, aNode)
+		bForm := &pathForm{dir: mustTestObject(p.path).dir, tracked: mp.before.tracked}
+		aForm := &pathForm{dir: mustTestObject(p.afterPath).dir, tracked: mp.after.tracked}
+		bText, aText := unqualifiedText(bc, bNode, bForm), unqualifiedText(ac, aNode, aForm)
 		if bText != aText {
 			differ = append(differ, fmt.Sprintf("%s differs from %s moved", p.afterPath, p.path))
 			differ = append(differ, firstDifferingToken(bText, aText))
@@ -293,9 +296,9 @@ func restoreSpellings(r *rewrittenSide) {
 }
 
 // unqualifiedText prints a declaration node as one token per line: each node's type with its identifier name,
-// literal value or operator, a selector on an imported package name as its object alone, comments left out, and a
-// closing line after each node's children.
-func unqualifiedText(c *typeCheckedSide, node ast.Node) string {
+// literal value or operator, a selector on an imported package name as its object alone, a path-shaped string literal
+// as form reads it (when form is set), comments left out, and a closing line after each node's children.
+func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
 	info := c.typeInfoOfFile(c.fset.Position(node.Pos()).Filename)
 	var b strings.Builder
 	ast.Inspect(node, func(n ast.Node) bool {
@@ -305,6 +308,11 @@ func unqualifiedText(c *typeCheckedSide, node ast.Node) string {
 			return false
 		case *ast.CommentGroup, *ast.Comment:
 			return false
+		case *ast.BasicLit:
+			if p, ok := form.literal(x); ok {
+				fmt.Fprintf(&b, "%T path:%s\n", x, p)
+				return true
+			}
 		case *ast.SelectorExpr:
 			if id, ok := x.X.(*ast.Ident); ok && isPackageName(info, id) {
 				fmt.Fprintf(&b, "%T %s\n)\n", x.Sel, x.Sel.Name)

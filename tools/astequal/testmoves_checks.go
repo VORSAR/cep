@@ -53,7 +53,8 @@ func (mp *moveProof) existingCopyDiffer() []string {
 		if held == nil {
 			continue
 		}
-		if unqualifiedText(mp.bc, declNodeOf(mp.bc, held)) != unqualifiedText(mp.ac, declNodeOf(mp.ac, p.after)) {
+		if unqualifiedText(mp.bc, declNodeOf(mp.bc, held), nil) != unqualifiedText(mp.ac, declNodeOf(mp.ac, p.after),
+			nil) {
 			differ = append(differ, fmt.Sprintf("%s %s changes in a move commit; a body change first", p.at,
 				p.afterPath))
 		}
