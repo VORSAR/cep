@@ -515,6 +515,122 @@ def map_spellings(m: rename_map.RenameMap) -> list[tuple[str, Spelling]]:
     return out
 
 
+def expand_entries(
+    timing: str, nets: str, ids: Collection[str], subtests: Mapping[str, Collection[str]]
+) -> dict[str, frozenset[str]]:
+    """What each coarse entry selects at one side, by key: timing:py:<id> every listed Python id equal to it or
+    under it; timing:go:<dir>.<test> the Go test; nets:<net id> a Go net's test, or with a subtest the elements under
+    <test>/<subtest> in go test's spelling (subtests: each test's sub paths), and a Python net's method."""
+    listed = set(ids)
+    out: dict[str, frozenset[str]] = {}
+    table = json.loads(timing)
+    for e in table.get("go", []):
+        out[f"timing:go:{e['pkg']}.{e['test']}"] = frozenset({f"go:{_go_import_path(e['pkg'])}.{e['test']}"} & listed)
+    for e in table.get("py", []):
+        under = f"py:{e['id']}"
+        out[f"timing:py:{e['id']}"] = frozenset(i for i in listed if i == under or i.startswith(under + "."))
+    for net in json.loads(nets).get("nets", []):
+        if "py" in net:
+            out[f"nets:{net['id']}"] = frozenset({f"py:{net['py']}"} & listed)
+        elif "test" in net:
+            test = f"go:{_go_import_path(net.get('pkg', '.'))}.{net['test']}"
+            if "subtest" not in net:
+                out[f"nets:{net['id']}"] = frozenset({test} & listed)
+                continue
+            sub = "/".join(mutate.go_rewrite(level) for level in net["subtest"].split("/"))
+            out[f"nets:{net['id']}"] = frozenset(
+                f"{test}/{s}" for s in subtests.get(test, ()) if s == sub or s.startswith(sub + "/")
+            )
+    return out
+
+
+def _mapped_set(selected: Collection[str], idmap: IdMap) -> set[str]:
+    """Ids mapped through the id map: renamed, removed ones dropped, a changed id with successors replaced by all of
+    them."""
+    out: set[str] = set()
+    for i in selected:
+        if i in idmap.removed:
+            continue
+        j = idmap.renamed.get(i, i)
+        out |= idmap.successors.get(j, frozenset({j}))
+    return out
+
+
+def _mapped_timing_key(key: str, selected: Collection[str], idmap: IdMap) -> str:
+    """The after entry's key for a before timing entry: a Go test's renamed or moved id; a Python id whose every
+    selected test moved under one new name (module, class or method level); else the key itself."""
+    if key.startswith("timing:go:"):
+        dir_name = key.removeprefix("timing:go:")
+        directory, _, name = dir_name.rpartition(".")
+        renamed = idmap.renamed.get(f"go:{_go_import_path(directory)}.{name}")
+        if renamed is None:
+            return key
+        path, new_name, _ = _go_id_parts(renamed)
+        return f"timing:go:{_go_directory(path)}.{new_name}"
+    entry = "py:" + key.removeprefix("timing:py:")
+    if not selected or any(idmap.renamed.get(i, i) == i for i in selected):
+        return key
+    names = set()
+    for i in selected:
+        suffix, new = i.removeprefix(entry), idmap.renamed[i]
+        names.add(new.removesuffix(suffix) if new.endswith(suffix) else "")
+    return f"timing:py:{names.pop().removeprefix('py:')}" if len(names) == 1 and "" not in names else key
+
+
+def timing_findings(
+    before: Mapping[str, frozenset[str]], after: Mapping[str, frozenset[str]], idmap: IdMap
+) -> list[str]:
+    """gate/timing.json's rule: each before entry has its after entry (by the mapped id), and every test its before
+    set maps to (each changed id with successors replaced by all of them, removed ids dropped) is selected by some
+    after entry; a lost test is named, one line each."""
+    selected = set().union(*(v for k, v in after.items() if k.startswith("timing:")))
+    lines: list[str] = []
+    for key in sorted(k for k in before if k.startswith("timing:")):
+        shown = key.split(":", 2)[2]
+        if _mapped_timing_key(key, before[key], idmap) not in after:
+            lines.append(f"testlist: gate/timing.json {shown}: no entry after; its tests lose the stress row")
+            continue
+        mapped = _mapped_set(before[key], idmap)
+        lost = sorted(mapped - selected)
+        n = len(mapped) - len(lost)
+        lines += [
+            f"testlist: gate/timing.json {shown}: selects {n} tests after, not the {len(mapped)} mapped from before: "
+            f"- {i}"
+            for i in lost
+        ]
+    return lines
+
+
+def _element_candidates(element: str, idmap: IdMap) -> list[str]:
+    """What a before element (a test id, or a Go test and subtest path) may be after the map: its renamed or moved
+    id, or each successor of a changed one, with its subtest's literals applied; none for a removed test."""
+    sub: str | None = None
+    top = element
+    if element.startswith("go:"):
+        path, name, sub = _go_id_parts(element)
+        top = f"go:{path}.{name}"
+    if top in idmap.removed:
+        return []
+    mapped = idmap.renamed.get(top, top)
+    tops = sorted(idmap.successors.get(mapped, frozenset({mapped})))
+    if sub is None:
+        return tops
+    return [f"{t}/{_mapped_sub(top, mapped, sub, idmap)}" for t in tops]
+
+
+def nets_findings(before: Mapping[str, frozenset[str]], after_present: Collection[str], idmap: IdMap) -> list[str]:
+    """gate/nets.json's rule, from the before side only: every element a before net selects, mapped, exists after
+    (any successor of a split's old id will do)."""
+    present = set(after_present)
+    lines: list[str] = []
+    for key in sorted(k for k in before if k.startswith("nets:")):
+        for element in sorted(before[key]):
+            if not any(c in present for c in _element_candidates(element, idmap)):
+                net = key.removeprefix("nets:")
+                lines.append(f"testlist: gate/nets.json {net}: {element} selects no test after the map")
+    return lines
+
+
 def mapped_verdict(
     removed: Sequence[str], added: Sequence[str], findings: Sequence[str], go_n: int = 0, py_n: int = 0
 ) -> tuple[int, list[str]]:

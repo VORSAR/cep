@@ -863,3 +863,131 @@ class MappedAdapter(unittest.TestCase):
         self.assertEqual(
             self.run_testlist(self.good, "HEAD", "--map", "m.json"), (0, "testlist: 2 Go and 1 Python tests equal\n")
         )
+
+
+STOP = "gate.runner.tests.test_stop_children"
+EX = f"go:{CEP}/internal/expr"
+
+
+def _timing(go: list[tuple[str, str]], py: list[str]) -> str:
+    return json.dumps(
+        {
+            "schema": 1,
+            "go": [{"pkg": p, "test": t, "count": 3, "timeout_s": 60} for p, t in go],
+            "py": [{"id": i, "runs": 20} for i in py],
+        }
+    )
+
+
+def _nets(*nets: dict[str, str]) -> str:
+    return json.dumps({"schema": 1, "nets": list(nets), "retired": []})
+
+
+def _coarse(maps: list[rename_map.RenameMap], before: tuple[str, list[str]], after: tuple[str, list[str]]) -> list[str]:
+    idmap = testlist.id_map_of([(f"m{i}.json", m) for i, m in enumerate(maps)], before[1], before_rev="B")
+    b = testlist.expand_entries(before[0], _nets(), before[1], {})
+    a = testlist.expand_entries(after[0], _nets(), after[1], {})
+    return testlist.timing_findings(b, a, idmap)
+
+
+class CoarseIds(unittest.TestCase):
+    def test_entries_expand_to_the_tests_they_select(self) -> None:
+        ids = [f"py:{STOP}.StressHarness.test_a", f"py:{STOP}.Other.test_b", f"py:{STOP}x.Y.test_c", f"{EX}.TestA"]
+        nets = _nets(
+            {"id": "G1", "test": "TestA", "pkg": "internal/expr"},
+            {"id": "G2", "test": "TestA", "subtest": "a b", "pkg": "internal/expr"},
+            {"id": "G3", "py": f"{STOP}.Other.test_b"},
+        )
+        subtests = {f"{EX}.TestA": ["a_b", "a_b/deep", "a_bc", "c"]}
+        got = testlist.expand_entries(
+            _timing([("internal/expr", "TestA"), ("internal/expr", "TestGone")], [STOP]), nets, ids, subtests
+        )
+        self.assertEqual(
+            got,
+            {
+                "timing:go:internal/expr.TestA": frozenset({f"{EX}.TestA"}),
+                "timing:go:internal/expr.TestGone": frozenset(),
+                f"timing:py:{STOP}": frozenset({f"py:{STOP}.StressHarness.test_a", f"py:{STOP}.Other.test_b"}),
+                "nets:G1": frozenset({f"{EX}.TestA"}),
+                "nets:G2": frozenset({f"{EX}.TestA/a_b", f"{EX}.TestA/a_b/deep"}),
+                "nets:G3": frozenset({f"py:{STOP}.Other.test_b"}),
+            },
+        )
+
+    def test_class_moved_out_of_a_timing_module_id_is_named(self) -> None:
+        move = {"from": STOP, "to": "gate.runner.tests.test_stress_harness", "decls": ["StressHarness"]}
+        before = [f"py:{STOP}.StressHarness.test_a", f"py:{STOP}.Other.test_b"]
+        after = ["py:gate.runner.tests.test_stress_harness.StressHarness.test_a", f"py:{STOP}.Other.test_b"]
+        self.assertEqual(
+            _coarse([_map(moves=[move])], (_timing([], [STOP]), before), (_timing([], [STOP]), after)),
+            [
+                f"testlist: gate/timing.json {STOP}: selects 1 tests after, not the 2 mapped from before: "
+                "- py:gate.runner.tests.test_stress_harness.StressHarness.test_a"
+            ],
+        )
+
+    def test_timing_module_id_renamed_with_its_module_is_equal(self) -> None:
+        m = _map(files=[{"from": "gate/runner/tests/test_stop_children.py", "to": "gate/runner/tests/test_stops.py"}])
+        before, after = [f"py:{STOP}.X.test_a"], ["py:gate.runner.tests.test_stops.X.test_a"]
+        self.assertEqual(
+            _coarse([m], (_timing([], [STOP]), before), (_timing([], ["gate.runner.tests.test_stops"]), after)), []
+        )
+
+    def test_timing_entry_dropped_is_named(self) -> None:
+        before = [f"py:{STOP}.X.test_a"]
+        self.assertEqual(
+            _coarse([], (_timing([], [STOP]), before), (_timing([], []), before)),
+            [f"testlist: gate/timing.json {STOP}: no entry after; its tests lose the stress row"],
+        )
+
+    def test_split_of_a_timed_test_keeping_its_old_id_is_named(self) -> None:
+        m = _map(changed=[_changed(f"{EX}.TestA", [f"{EX}.TestA", f"{EX}.TestA2"]), _changed(f"{EX}.TestA2")])
+        before, after = [f"{EX}.TestA"], [f"{EX}.TestA", f"{EX}.TestA2"]
+        timed = _timing([("internal/expr", "TestA")], [])
+        self.assertEqual(
+            _coarse([m], (timed, before), (timed, after)),
+            [
+                f"testlist: gate/timing.json internal/expr.TestA: selects 1 tests after, not the 2 mapped from before: "
+                f"- {EX}.TestA2"
+            ],
+        )
+
+    def test_split_with_every_successor_timed_passes(self) -> None:
+        m = _map(changed=[_changed(f"{EX}.TestA", [f"{EX}.TestA", f"{EX}.TestA2"]), _changed(f"{EX}.TestA2")])
+        before, after = [f"{EX}.TestA"], [f"{EX}.TestA", f"{EX}.TestA2"]
+        both = _timing([("internal/expr", "TestA"), ("internal/expr", "TestA2")], [])
+        self.assertEqual(_coarse([m], (_timing([("internal/expr", "TestA")], []), before), (both, after)), [])
+
+    def test_net_judged_from_the_before_side_while_stale_is_equal(self) -> None:
+        m = _map(go=[_go("internal/expr", "TestOld", "TestNew")])
+        idmap = testlist.id_map_of([("m.json", m)], [f"{EX}.TestOld"], before_rev="B")
+        nets = _nets({"id": "G1", "test": "TestOld", "pkg": "internal/expr"})
+        before = testlist.expand_entries(_timing([], []), nets, [f"{EX}.TestOld"], {})
+        self.assertEqual(testlist.nets_findings(before, [f"{EX}.TestNew"], idmap), [])
+
+    def test_net_target_gone_after_the_map_is_named(self) -> None:
+        removed = {"id": f"{EX}.TestOld", "what": "test", "proof": {"covered": "unchanged"}}
+        idmap = testlist.id_map_of([("m.json", _map(removed=[removed]))], [f"{EX}.TestOld"], before_rev="B")
+        nets = _nets({"id": "G1", "test": "TestOld", "pkg": "internal/expr"})
+        before = testlist.expand_entries(_timing([], []), nets, [f"{EX}.TestOld"], {})
+        self.assertEqual(
+            testlist.nets_findings(before, [], idmap),
+            [f"testlist: gate/nets.json G1: {EX}.TestOld selects no test after the map"],
+        )
+
+    def test_net_on_a_split_old_id_mapped_to_its_successors_is_equal(self) -> None:
+        m = _map(
+            changed=[
+                _changed(f"{EX}.TestA", [f"{EX}.TestA1", f"{EX}.TestA2"]),
+                _changed(f"{EX}.TestA1"),
+                _changed(f"{EX}.TestA2"),
+            ]
+        )
+        idmap = testlist.id_map_of([("m.json", m)], [f"{EX}.TestA"], before_rev="B")
+        nets = _nets(
+            {"id": "G1", "test": "TestA", "pkg": "internal/expr"},
+            {"id": "G2", "test": "TestA", "subtest": "case", "pkg": "internal/expr"},
+        )
+        before = testlist.expand_entries(_timing([], []), nets, [f"{EX}.TestA"], {f"{EX}.TestA": ["case"]})
+        after = [f"{EX}.TestA1", f"{EX}.TestA2", f"{EX}.TestA2/case"]
+        self.assertEqual(testlist.nets_findings(before, after, idmap), [])
