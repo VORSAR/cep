@@ -28,7 +28,7 @@ func (r *hpRepeat) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// hpLine is one of the replay path's fixed records, read against cnReaderApp: S(k string, ts timestamp) timed by ts,
+// hpLine is one of the replay path's fixed records, read against readerTestApp: S(k string, ts timestamp) timed by ts,
 // A(k string) of `time arrival`, and the table T(k string, v int) keyed by k.
 type hpLine struct {
 	name      string
@@ -41,14 +41,14 @@ type hpLine struct {
 // is not earlier than the previous one.
 func hpLines() []hpLine {
 	return []hpLine{
-		{"fixture_event", false, RecEvent, `{"attrs":{"k":"ab","ts":"` + cnT0 + `"},"stream":"S"}`},
-		{"arrival_event", false, RecEvent, `{"attrs":{"k":"ab"},"stream":"A","ts":"` + cnT0 + `"}`},
-		{"recording_event", true, RecEvent, `{"arrival":"` + cnT0 + `","attrs":{"k":"ab","ts":"` + cnT0 + `"},"stream":"S"}`},
+		{"fixture_event", false, RecEvent, `{"attrs":{"k":"ab","ts":"` + recordingStart + `"},"stream":"S"}`},
+		{"arrival_event", false, RecEvent, `{"attrs":{"k":"ab"},"stream":"A","ts":"` + recordingStart + `"}`},
+		{"recording_event", true, RecEvent, `{"arrival":"` + recordingStart + `","attrs":{"k":"ab","ts":"` + recordingStart + `"},"stream":"S"}`},
 		{"table_put", false, RecTable, `{"op":"put","row":{"k":"a","v":1},"table":"T"}`},
 		{"table_delete", false, RecTable, `{"op":"delete","row":{"k":"a"},"table":"T"}`},
 		{"batch_end", false, RecBatchEnd, `{"batch_end":"b","stream":"S"}`},
-		{"tick", true, RecTick, `{"tick":"` + cnT0 + `"}`},
-		{"rejected", true, RecRejected, `{"arrival":"` + cnT0 + `","rejected":{"attr":"k","reason":"type"},"stream":"S"}`},
+		{"tick", true, RecTick, `{"tick":"` + recordingStart + `"}`},
+		{"rejected", true, RecRejected, `{"arrival":"` + recordingStart + `","rejected":{"attr":"k","reason":"type"},"stream":"S"}`},
 	}
 }
 
@@ -57,9 +57,9 @@ func hpReader(t testing.TB, c hpLine) *Reader {
 	t.Helper()
 	prefix := ""
 	if c.recording {
-		prefix = cnHeader + "\n"
+		prefix = recordingHeader + "\n"
 	}
-	rd, err := NewReader(newHPRepeat(prefix, c.line), cnReaderApp(t))
+	rd, err := NewReader(newHPRepeat(prefix, c.line), readerTestApp(t))
 	if err != nil {
 		t.Fatalf("NewReader: %v", err)
 	}

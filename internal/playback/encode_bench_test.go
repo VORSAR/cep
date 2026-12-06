@@ -161,7 +161,7 @@ func BenchmarkRecordOneEvent(b *testing.B) {
 
 func BenchmarkTraceStepTable(b *testing.B) {
 	b.ReportAllocs()
-	tr := NewTrace(cnReaderApp(b))
+	tr := NewTrace(readerTestApp(b))
 	s := &Step{Kind: StepTable, Line: 7, Op: OpDelete, Table: 0}
 	for b.Loop() {
 		tr.buf = tr.buf[:0]
