@@ -2700,3 +2700,5 @@ The code wins where it and this note disagree (ground rule 21); these lines say 
 - **§3.2:** `__file__` passes only as a binding's whole value or inside an evaluated path form; any other use (`open(__file__)`, slicing, f-strings) is refused.
 - **§3.7:** `runner_rows` and the floors check live in `gate/bench/rename_rows.py`, tested by `test_rename_rows.py`.
 - **§5.5.2:** a unit's line is the first line of the statement holding the assertion call; plants and exceptions name that line.
+- **§1, rules 17.3/18.3, and §2.6.3, exceptions:** an exception may name `successor`, `<file>:<line>` at the after side, the unit that replaces the excepted one with the same check; that added unit is then neither an `added` unit needing a plant nor a ledger finding (the owner, 2026-12-06).
+- **§5.5.4, check helpers:** a unit whose assertion call reaches a pinned check helper (gate.wait.until, gate.wait.get), directly or through self methods, is judged by the direct rule: exit 1, 0 failures and 1 error, the pinned class with a frame at the unit's line.
