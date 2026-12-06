@@ -242,7 +242,7 @@ class Load(support.GateTest):
 CHILD = "import sys; print('out'); print('first\\nsecond', file=sys.stderr); sys.exit(int(sys.argv[1]))"
 
 
-class Run(support.GateTest):
+class GomodsRun(support.GateTest):
     """`run` keeps <name>.stdout/.stderr, returns stdout, and raises Failed outside `ok`."""
 
     def child(self, code: int, **kw: object) -> str:
