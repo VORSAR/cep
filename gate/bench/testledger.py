@@ -27,7 +27,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
-from gate.bench import gorun, rename_map, rename_pybodies, rename_scopes, renamecheck, testlist
+from gate.bench import gorun, mutate, rename_map, rename_pybodies, rename_scopes, renamecheck, testlist
 from gate.runner import suppressions
 
 GIT_TIMEOUT_S = 60.0
@@ -2060,6 +2060,131 @@ def _turn_on_findings(
             if before.get(ident) != after.get(ident):
                 findings.append(f"{short}: {file}: the turn-on changes {ident}")
     return findings
+
+
+@dataclasses.dataclass(frozen=True)
+class GroupUnits:
+    """A group's assertion units by place (`<file>:<line>`): the touched before units, the added after units, each
+    kept before unit with its same-text after places and whether it lies before the first change (no plant asked),
+    and the count of non-assertion statements that differ (0 when the statement sequence is equal)."""
+
+    touched: tuple[str, ...] = ()
+    added: tuple[str, ...] = ()
+    kept: tuple[tuple[str, tuple[str, ...], bool], ...] = ()
+    computation: int = 0
+
+
+def units_from_lines(lines: ProofLines, olds: Collection[str], news: Collection[str]) -> GroupUnits:
+    """A Go group's units from the proof's lines: touched and kept lines of its old tests, added lines of its after
+    tests, and its computation line."""
+    touched = tuple(u.place for u in lines.units if u.kind == "touched" and u.test in olds)
+    added = tuple(u.place for u in lines.units if u.kind == "added" and u.test in news)
+    kept = tuple(
+        (u.place, u.kept_as, u.before_first_change) for u in lines.units if u.kind == "kept" and u.test in olds
+    )
+    computation = sum(c.n for c in lines.computations if c.test in olds or c.test in news)
+    return GroupUnits(touched, added, kept, computation)
+
+
+def plant_target_id(target: PlantTarget) -> str:
+    """A plant target as a test id: go:<import path>.<test> or py:<id>."""
+    if target.py is not None:
+        return f"py:{target.py}"
+    package = testlist.GO_MODULE if target.pkg in (".", "") else f"{testlist.GO_MODULE}/{target.pkg}"
+    return f"go:{package}.{target.test}"
+
+
+def _test_dir(test_id: str) -> str:
+    """The directory of a test id: a Go package's repo directory, or a Python test module's directory."""
+    if test_id.startswith("go:"):
+        package = test_id.removeprefix("go:").rpartition(".")[0]
+        return "." if package == testlist.GO_MODULE else package.removeprefix(testlist.GO_MODULE + "/")
+    return "/".join(test_id.removeprefix("py:").split(".")[:-3])
+
+
+def _mutated_files(plant: Plant) -> list[str]:
+    if plant.file is not None:
+        return [plant.file]
+    return [path for path, _ in mutate.parse_patch(plant.patch or "")]
+
+
+def plant_findings(
+    entry: str,
+    kind: str,
+    olds: Collection[str],
+    news: Collection[str],
+    units: GroupUnits,
+    lost: Sequence[str],
+    plants: Sequence[Plant],
+    exceptions: Sequence[rename_map.PlantException],
+    approved: Mapping[tuple[str, str], str],
+    decision_anchors: Collection[str],
+    is_test_file: Callable[[str], bool],
+    *,
+    map_path: str,
+    mutations: Mapping[str, str],
+) -> list[str]:
+    """§5.5.3, pure, for one `changed` or `removed` entry (kind): every touched unit, every kept unit after the first
+    change when the statement sequence differs, every lost subtest and every added unit covered by its plant or an
+    owner-approved exception; each plant's targets, unit, successor and mutation judged. A plant mutating a test file
+    (but an added plant's own) raises Unreadable. mutations gives each plant's canonical mutated text; approved maps
+    the record's (map path, unit) rows to their decision link."""
+    for p in plants:
+        for file in _mutated_files(p):
+            if is_test_file(file) and not (p.added and p.assertion.rpartition(":")[0] == file):
+                raise Unreadable(f"plant {p.id}: {file} is a test file; a plant mutates the code a test checks")
+    prefix = f"{kind} {entry}: "
+    kept_places = {b for b, _, _ in units.kept}
+    units_here = set(units.touched) | kept_places | {f"subtest:{x}" for x in lost}
+    findings: list[str] = []
+    after_keys: dict[str, tuple[str, ...]] = {}
+    for p in plants:
+        if p.before is not None and plant_target_id(p.before) not in olds:
+            findings.append(f"plant {p.id}: before {plant_target_id(p.before)} is not {_braced(olds)}")
+        after = plant_target_id(p.after)
+        if after not in news:
+            where = f"a test of {_test_dir(entry)}" if kind == "removed" else _braced(news)
+            findings.append(f"plant {p.id}: after {after} is not {where}")
+        if p.added and p.assertion not in units.added:
+            findings.append(f"plant {p.id}: added, but {p.assertion} is not an assertion the change adds")
+        elif not p.added and p.assertion not in units_here:
+            findings.append(f"plant {p.id}: {p.assertion} is not an assertion unit of this change")
+        if p.successor is not None and (p.added or p.assertion not in units.touched or p.successor not in units.added):
+            findings.append(f"plant {p.id}: successor {p.successor} is not an assertion the change adds")
+        twins = next((afters for b, afters, _ in units.kept if b == p.assertion), None)
+        after_keys[p.id] = (
+            (p.successor,) if p.successor else (p.assertion,) if p.added else twins if twins is not None else (after,)
+        )
+    first_of: dict[str, str] = {}
+    for p in plants:
+        key = mutations.get(p.id, p.id)
+        if key in first_of and after_keys[first_of[key]] != after_keys[p.id]:
+            findings.append(f"plant {p.id}: the same mutation as plant {first_of[key]} covers another assertion")
+        first_of.setdefault(key, p.id)
+    exempt = {e.unit for e in exceptions}
+    covered = {p.assertion for p in plants if not p.added}
+    for place in units.touched:
+        if place not in covered and place not in exempt:
+            findings.append(f"touched assertion {place} has no plant")
+    for place, _, before_first in units.kept if units.computation else ():
+        if not before_first and place not in covered and place not in exempt:
+            findings.append(
+                f"kept assertion {place} has no plant; the change alters {units.computation} statements that are "
+                "not assertions"
+            )
+    findings += [f"lost subtest {x} has no plant" for x in lost if f"subtest:{x}" not in covered]
+    named = {p.assertion for p in plants if p.added} | {p.successor for p in plants if p.successor}
+    findings += [f"added assertion {place} has no plant" for place in units.added if place not in named]
+    for e in exceptions:
+        if e.unit in units.added or e.unit in covered or e.unit not in set(units.touched) | kept_places:
+            findings.append(f"exception {e.unit} is not a kept or touched unit without a plant")
+            continue
+        link = approved.get((map_path, e.unit))
+        if link is None:
+            findings.append(f"exception {e.unit} has no owner approval in the record")
+        elif not link.startswith("decisions.md#") or link.partition("#")[2] not in decision_anchors:
+            findings.append(f"exception {e.unit}: the record's decision link {link} names no decision")
+    return [prefix + f for f in findings]
 
 
 def _read(path: str) -> str:

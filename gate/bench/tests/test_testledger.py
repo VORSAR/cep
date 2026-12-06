@@ -2046,6 +2046,274 @@ class Kinds(unittest.TestCase):
         )
 
 
+EXPR_DIR = "internal/expr"
+F = "internal/expr/compare_test.go"
+OLD = GO_EXPR + "TestCompareNulls"
+LEFT, RIGHT = GO_EXPR + "TestCompareNullsLeft", GO_EXPR + "TestCompareNullsRight"
+MAP = "docs/sprints/s1-1c-13-renames/G4-1.json"
+DECISION = "owner-decisions-2026-12-05--s11c-13s-plant-answers"
+
+
+def plant(
+    pid: str,
+    assertion: str,
+    *,
+    before: str | None = "TestCompareNulls",
+    after: str = "TestCompareNullsLeft",
+    file: str = "internal/expr/compare.go",
+    added: bool = False,
+    successor: str | None = None,
+) -> testledger.Plant:
+    return testledger.Plant(
+        id=pid,
+        assertion=assertion,
+        file=file,
+        find="a",
+        replace="b",
+        added=added,
+        successor=successor,
+        before=None if before is None else testledger.PlantTarget(pkg=EXPR_DIR, test=before),
+        after=testledger.PlantTarget(pkg=EXPR_DIR, test=after),
+    )
+
+
+def units(touched=(), added=(), kept=(), computation=0) -> testledger.GroupUnits:
+    return testledger.GroupUnits(tuple(touched), tuple(added), tuple(kept), computation)
+
+
+class PlantFindings(unittest.TestCase):
+    def findings(
+        self,
+        group: testledger.GroupUnits,
+        plants,
+        lost=(),
+        exceptions=(),
+        approved=None,
+        mutations=None,
+        news=(LEFT, RIGHT),
+    ) -> list[str]:
+        return testledger.plant_findings(
+            OLD,
+            "changed",
+            (OLD,),
+            news,
+            group,
+            lost,
+            plants,
+            exceptions,
+            approved or {},
+            {DECISION},
+            lambda p: p.endswith("_test.go"),
+            map_path=MAP,
+            mutations=mutations or {p.id: p.id for p in plants},
+        )
+
+    def test_changed_split_dropping_an_assertion_without_its_plant_is_named(self):
+        got = self.findings(units(touched=(f"{F}:10", f"{F}:12")), [plant("p1", f"{F}:10")])
+        self.assertEqual(got, [f"changed {OLD}: touched assertion {F}:12 has no plant"])
+
+    def test_changed_plant_targeting_another_test_after_is_named(self):
+        got = self.findings(units(touched=(f"{F}:10",)), [plant("p1", f"{F}:10", after="TestOther")])
+        self.assertEqual(got, [f"changed {OLD}: plant p1: after {GO_EXPR}TestOther is not {{{LEFT}, {RIGHT}}}"])
+
+    def test_plant_before_target_outside_the_old_ids_is_named(self):
+        got = self.findings(units(touched=(f"{F}:10",)), [plant("p1", f"{F}:10", before="TestOther")])
+        self.assertEqual(got, [f"changed {OLD}: plant p1: before {GO_EXPR}TestOther is not {{{OLD}}}"])
+
+    def test_plant_in_a_test_file_is_refused(self):
+        with self.assertRaises(Unreadable) as caught:
+            self.findings(units(touched=(f"{F}:10",)), [plant("p1", f"{F}:10", file=F)])
+        self.assertEqual(str(caught.exception), f"plant p1: {F} is a test file; a plant mutates the code a test checks")
+
+    def test_added_plant_in_the_test_file_holding_its_assertion_passes(self):
+        got = self.findings(
+            units(kept=((f"{F}:5", (f"{F}:5",), False),), added=(f"{F}:20",)),
+            [plant("p1", f"{F}:20", before=None, file=F, added=True)],
+        )
+        self.assertEqual(got, [])
+
+    def test_plant_mutating_a_testdata_file_passes(self):
+        got = self.findings(
+            units(touched=(f"{F}:10",)), [plant("p1", f"{F}:10", file="internal/expr/testdata/want.txt")]
+        )
+        self.assertEqual(got, [])
+
+    def test_plant_mutating_a_non_test_data_file_passes(self):
+        self.assertEqual(
+            self.findings(units(touched=(f"{F}:10",)), [plant("p1", f"{F}:10", file="gate/registry.json")]), []
+        )
+
+    def test_added_plant_on_an_assertion_present_before_is_named(self):
+        got = self.findings(
+            units(kept=((f"{F}:10", (f"{F}:10",), False),)), [plant("p1", f"{F}:10", before=None, added=True)]
+        )
+        self.assertEqual(got, [f"changed {OLD}: plant p1: added, but {F}:10 is not an assertion the change adds"])
+
+    def test_added_assertion_without_a_plant_is_named(self):
+        got = self.findings(units(touched=(f"{F}:10",), added=(f"{F}:30",)), [plant("p1", f"{F}:10")])
+        self.assertEqual(got, [f"changed {OLD}: added assertion {F}:30 has no plant"])
+
+    def test_lost_subtest_without_a_plant_is_named(self):
+        got = self.findings(units(touched=(f"{F}:10",)), [plant("p1", f"{F}:10")], lost=(f"{OLD}/case_a",))
+        self.assertEqual(got, [f"changed {OLD}: lost subtest {OLD}/case_a has no plant"])
+        lost_plant = plant("p2", f"subtest:{OLD}/case_a")
+        self.assertEqual(
+            self.findings(units(touched=(f"{F}:10",)), [plant("p1", f"{F}:10"), lost_plant], lost=(f"{OLD}/case_a",)),
+            [],
+        )
+
+    def test_body_change_with_nothing_to_cover_and_one_plant_on_a_kept_unit_passes(self):
+        self.assertEqual(self.findings(units(kept=((f"{F}:10", (f"{F}:10",), False),)), [plant("p1", f"{F}:10")]), [])
+
+    def kept_pair(self, computation: int) -> testledger.GroupUnits:
+        return units(
+            touched=(f"{F}:8",),
+            kept=((f"{F}:10", (f"{F}:10",), False), (f"{F}:12", (f"{F}:12",), False)),
+            computation=computation,
+        )
+
+    def test_changed_computation_beside_a_planted_unit_needs_a_plant_on_every_kept_unit(self):
+        got = self.findings(self.kept_pair(2), [plant("p1", f"{F}:8"), plant("p2", f"{F}:10")])
+        self.assertEqual(
+            got,
+            [
+                f"changed {OLD}: kept assertion {F}:12 has no plant; the change alters 2 statements that are not "
+                "assertions"
+            ],
+        )
+
+    def test_changed_computation_with_every_kept_unit_planted_passes(self):
+        plants = [plant("p1", f"{F}:8"), plant("p2", f"{F}:10"), plant("p3", f"{F}:12")]
+        self.assertEqual(self.findings(self.kept_pair(2), plants), [])
+        self.assertEqual(self.findings(self.kept_pair(0), [plant("p1", f"{F}:8")]), [])  # no computation: none asked
+
+    def test_kept_unit_before_the_first_change_needs_no_plant(self):
+        group = units(touched=(f"{F}:8",), kept=((f"{F}:5", (f"{F}:5",), True),), computation=1)
+        self.assertEqual(self.findings(group, [plant("p1", f"{F}:8")]), [])
+
+    def test_reshaped_assertion_covered_by_its_successor_plant_passes(self):
+        group = units(touched=(f"{F}:10",), added=(f"{F}:40",))
+        self.assertEqual(self.findings(group, [plant("p1", f"{F}:10", successor=f"{F}:40")]), [])
+
+    def test_successor_naming_an_unchanged_unit_is_named(self):
+        group = units(touched=(f"{F}:10",), kept=((f"{F}:12", (f"{F}:12",), True),))
+        got = self.findings(group, [plant("p1", f"{F}:10", successor=f"{F}:12")])
+        self.assertEqual(got, [f"changed {OLD}: plant p1: successor {F}:12 is not an assertion the change adds"])
+
+    def test_successor_on_an_added_plant_is_named(self):
+        group = units(added=(f"{F}:40",))
+        got = self.findings(group, [plant("p1", f"{F}:40", before=None, added=True, successor=f"{F}:40")])
+        self.assertEqual(got, [f"changed {OLD}: plant p1: successor {F}:40 is not an assertion the change adds"])
+
+    def test_successor_on_a_kept_units_plant_is_named(self):
+        group = units(kept=((f"{F}:12", (f"{F}:12",), False),), added=(f"{F}:40",))
+        got = self.findings(group, [plant("p1", f"{F}:12", successor=f"{F}:40")])
+        self.assertEqual(got, [f"changed {OLD}: plant p1: successor {F}:40 is not an assertion the change adds"])
+
+    def test_plant_on_a_unit_the_change_does_not_touch_is_named(self):
+        got = self.findings(units(touched=(f"{F}:10",)), [plant("p1", f"{F}:10"), plant("p2", f"{F}:99")])
+        self.assertEqual(got, [f"changed {OLD}: plant p2: {F}:99 is not an assertion unit of this change"])
+
+    def test_two_plants_with_one_mutation_are_named(self):
+        group = units(touched=(f"{F}:10", f"{F}:12"), added=(f"{F}:40", f"{F}:42"))
+        plants = [plant("p1", f"{F}:10", successor=f"{F}:40"), plant("p2", f"{F}:12", successor=f"{F}:42")]
+        got = self.findings(group, plants, mutations={"p1": "m", "p2": "m"})
+        self.assertEqual(got, [f"changed {OLD}: plant p2: the same mutation as plant p1 covers another assertion"])
+
+    def test_inherited_runs_sharing_one_assertion_and_mutation_pass(self):
+        group = units(touched=(f"{F}:10", f"{F}:12"), added=(f"{F}:40",))
+        plants = [plant("p1", f"{F}:10", successor=f"{F}:40"), plant("p2", f"{F}:12", successor=f"{F}:40")]
+        self.assertEqual(self.findings(group, plants, mutations={"p1": "m", "p2": "m"}), [])
+
+    def exception_case(self, approved: dict, unit: str = f"{F}:12") -> list[str]:
+        group = units(touched=(f"{F}:10", f"{F}:12"))
+        exceptions = (rename_map.PlantException(unit, "a setup check no mutation reaches"),)
+        return self.findings(group, [plant("p1", f"{F}:10")], exceptions=exceptions, approved=approved)
+
+    def test_owner_exception_in_the_record_passes(self):
+        self.assertEqual(self.exception_case({(MAP, f"{F}:12"): f"decisions.md#{DECISION}"}), [])
+
+    def test_exception_without_the_owners_approval_is_named(self):
+        self.assertEqual(
+            self.exception_case({}), [f"changed {OLD}: exception {F}:12 has no owner approval in the record"]
+        )
+
+    def test_exception_whose_decision_link_names_no_decision_is_named(self):
+        got = self.exception_case({(MAP, f"{F}:12"): "decisions.md#nothing-here"})
+        self.assertEqual(
+            got,
+            [
+                f"changed {OLD}: exception {F}:12: the record's decision link decisions.md#nothing-here names no "
+                "decision"
+            ],
+        )
+
+    def test_exception_on_an_added_or_planted_unit_is_named(self):
+        got = self.exception_case({(MAP, f"{F}:10"): f"decisions.md#{DECISION}"}, unit=f"{F}:10")
+        self.assertEqual(
+            got,
+            [
+                f"changed {OLD}: touched assertion {F}:12 has no plant",
+                f"changed {OLD}: exception {F}:10 is not a kept or touched unit without a plant",
+            ],
+        )
+
+    def test_removed_entry_exception_in_the_record_passes(self):
+        removed = GO_EXPR + "TestOld"
+        keep = GO_EXPR + "TestKeep"
+        exceptions = (rename_map.PlantException(f"{F}:12", "setup"),)
+        got = testledger.plant_findings(
+            removed,
+            "removed",
+            (removed,),
+            (keep,),
+            units(touched=(f"{F}:10", f"{F}:12")),
+            (),
+            [plant("p1", f"{F}:10", before="TestOld", after="TestKeep")],
+            exceptions,
+            {(MAP, f"{F}:12"): f"decisions.md#{DECISION}"},
+            {DECISION},
+            lambda p: p.endswith("_test.go"),
+            map_path=MAP,
+            mutations={"p1": "m"},
+        )
+        self.assertEqual(got, [])
+
+    def test_removed_plant_after_target_in_another_package_is_named(self):
+        removed = GO_EXPR + "TestOld"
+        other = testledger.Plant(
+            id="p1",
+            assertion=f"{F}:10",
+            file="internal/expr/compare.go",
+            find="a",
+            replace="b",
+            before=testledger.PlantTarget(pkg=EXPR_DIR, test="TestOld"),
+            after=testledger.PlantTarget(pkg="internal/eval", test="TestKeep"),
+        )
+        got = testledger.plant_findings(
+            removed,
+            "removed",
+            (removed,),
+            (GO_EXPR + "TestKeep",),
+            units(touched=(f"{F}:10",)),
+            (),
+            [other],
+            (),
+            {},
+            set(),
+            lambda p: p.endswith("_test.go"),
+            map_path=MAP,
+            mutations={"p1": "m"},
+        )
+        self.assertEqual(
+            got,
+            [
+                f"removed {removed}: plant p1: after go:github.com/vorsar/cep/internal/eval.TestKeep is not a test "
+                "of internal/expr"
+            ],
+        )
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (
