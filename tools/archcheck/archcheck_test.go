@@ -24,8 +24,8 @@ func testRules(t *testing.T) *Rules {
 	return r
 }
 
-// check runs every rule over one file, given as source; other maps more files of the same package.
-func check(t *testing.T, path, src string, other ...string) []string {
+// checkSource runs every rule over one file, given as source; other maps more files of the same package.
+func checkSource(t *testing.T, path, src string, other ...string) []string {
 	t.Helper()
 	if len(other)%2 != 0 {
 		t.Fatalf("check: other holds %d strings, want path, source pairs", len(other))
@@ -50,9 +50,10 @@ func testLists(t *testing.T) *Lists {
 // adrNamed are ADR-0015 §2.2's two named purity exceptions as purity.json targets.
 var adrNamed = []string{"internal/event: sync.Pool", "internal/table: sync.Mutex", "internal/table: sync/atomic.Pointer"}
 
-// checkNamed is check over a fixture list holding adrNamed, not the repository's own: the named-exception tests read
-// the mechanism, and the real list may carry only the exceptions some code uses (an unused target is red).
-func checkNamed(t *testing.T, path, src string) []string {
+// checkWithNamedExceptions is checkSource over a fixture list holding adrNamed, not the repository's own: the
+// named-exception tests read the mechanism, and the real list may carry only the exceptions some code uses (an
+// unused target is red).
+func checkWithNamedExceptions(t *testing.T, path, src string) []string {
 	t.Helper()
 	return checkWith(t, loadAt(t, listRoot(t, adrNamed, nil, nil)), path, map[string]string{path: src})
 }
@@ -80,119 +81,126 @@ func wantNone(t *testing.T, got []string) {
 	}
 }
 
-const mod = "github.com/vorsar/cep/"
+const modulePrefix = "github.com/vorsar/cep/"
 
 func TestImports(t *testing.T) {
 	t.Run("an upward import from event is red", func(t *testing.T) {
-		got := check(t, "internal/event/x.go", "package event\nimport _ \""+mod+"internal/model\"\n")
+		got := checkSource(t, "internal/event/x.go", "package event\nimport _ \""+modulePrefix+"internal/model\"\n")
 		wantOne(t, got, "imports: internal/event may not import internal/model")
 	})
 	t.Run("a listed import is fine", func(t *testing.T) {
-		wantNone(t, check(t, "internal/model/x.go", "package model\nimport _ \""+mod+"internal/event\"\n"))
+		wantNone(t, checkSource(t, "internal/model/x.go", "package model\nimport _ \""+modulePrefix+"internal/event\"\n"))
 	})
 	t.Run("operators never import each other beyond the exception table", func(t *testing.T) {
-		got := check(t, "internal/pattern/x.go", "package pattern\nimport _ \""+mod+"internal/window\"\n")
+		got := checkSource(t, "internal/pattern/x.go", "package pattern\nimport _ \""+modulePrefix+"internal/window\"\n")
 		wantOne(t, got, "may not import internal/window")
-		wantNone(t, check(t, "internal/expr/x.go", "package expr\nimport _ \""+mod+"internal/text\"\n"))
+		wantNone(t, checkSource(t, "internal/expr/x.go", "package expr\nimport _ \""+modulePrefix+"internal/text\"\n"))
 	})
 	t.Run("the engine never imports its own facade", func(t *testing.T) {
-		wantOne(t, check(t, "internal/runtime/x.go", "package runtime\nimport _ \""+mod+"\"\n"), "may not import cep")
+		wantOne(t, checkSource(t, "internal/runtime/x.go", "package runtime\nimport _ \""+modulePrefix+"\"\n"), "may not import cep")
 	})
 	t.Run("connectors import cep and io only", func(t *testing.T) {
-		wantNone(t, check(t, "io/http/x.go", "package http\nimport (\n_ \""+mod+"\"\n_ \""+mod+"io\"\n)\n"))
-		wantOne(t, check(t, "io/http/x.go", "package http\nimport _ \""+mod+"internal/runtime\"\n"), "io/http may not import")
+		wantNone(t, checkSource(t, "io/http/x.go", "package http\nimport (\n_ \""+modulePrefix+"\"\n_ \""+modulePrefix+"io\"\n)\n"))
+		wantOne(t, checkSource(t, "io/http/x.go", "package http\nimport _ \""+modulePrefix+"internal/runtime\"\n"), "io/http may not import")
 	})
 	t.Run("nothing imports cmd", func(t *testing.T) {
-		wantOne(t, check(t, "cmd/cep/x.go", "package main\nimport _ \""+mod+"cmd/cepd\"\n"), "may not import cmd/cepd")
+		wantOne(t, checkSource(t, "cmd/cep/x.go", "package main\nimport _ \""+modulePrefix+"cmd/cepd\"\n"), "may not import cmd/cepd")
 	})
 	t.Run("a package not in the rules is red", func(t *testing.T) {
-		wantOne(t, check(t, "internal/newthing/x.go", "package newthing\n"), "internal/newthing is not in")
+		wantOne(t, checkSource(t, "internal/newthing/x.go", "package newthing\n"), "internal/newthing is not in")
 	})
 	t.Run("third-party imports only where listed", func(t *testing.T) {
-		wantOne(t, check(t, "internal/expr/x.go", "package expr\nimport _ \"golang.org/x/text/unicode/norm\"\n"), "third-party")
-		wantNone(t, check(t, "internal/text/x.go", "package text\nimport _ \"golang.org/x/text/unicode/norm\"\n"))
+		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\nimport _ \"golang.org/x/text/unicode/norm\"\n"), "third-party")
+		wantNone(t, checkSource(t, "internal/text/x.go", "package text\nimport _ \"golang.org/x/text/unicode/norm\"\n"))
 	})
 	t.Run("expr may use only the model's expression types", func(t *testing.T) {
 		// The edge expr -> model is allowed for the IR's expression node only.
-		wantNone(t, check(t, "internal/expr/x.go", "package expr\nimport m \""+mod+"internal/model\"\nfunc f(e m.Expr, l m.Literal, k m.ExprKind, o m.TextOperand) { _ = m.ExprAnd; _ = m.LitInt }\n"))
-		wantOne(t, check(t, "internal/expr/x.go", "package expr\nimport m \""+mod+"internal/model\"\nfunc f(a m.App) {}\n"), "fence: internal/expr may use model.Expr")
-		wantOne(t, check(t, "internal/expr/x.go", "package expr\nimport \""+mod+"internal/model\"\nvar _ = model.Param{}\n"), "fence: internal/expr may use model.Expr")
+		wantNone(t, checkSource(t, "internal/expr/x.go", "package expr\nimport m \""+modulePrefix+"internal/model\"\nfunc f(e m.Expr, l m.Literal, k m.ExprKind, o m.TextOperand) { _ = m.ExprAnd; _ = m.LitInt }\n"))
+		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\nimport m \""+modulePrefix+"internal/model\"\nfunc f(a m.App) {}\n"), "fence: internal/expr may use model.Expr")
+		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\nimport \""+modulePrefix+"internal/model\"\nvar _ = model.Param{}\n"), "fence: internal/expr may use model.Expr")
 	})
 	t.Run("validate's tests may import the parser, its production code may not", func(t *testing.T) {
 		// A test_imports edge: test files only, this one edge only.
-		parser := "import _ \"" + mod + "internal/parser\"\n"
-		wantNone(t, check(t, "internal/validate/x_test.go", "package validate_test\n"+parser))
-		wantOne(t, check(t, "internal/validate/x.go", "package validate\n"+parser), "internal/validate may not import internal/parser")
-		wantOne(t, check(t, "internal/expr/x_test.go", "package expr_test\n"+parser), "internal/expr may not import internal/parser")
-		runtime := "import _ \"" + mod + "internal/runtime\"\n"
-		wantOne(t, check(t, "internal/validate/x_test.go", "package validate_test\n"+runtime), "may not import internal/runtime")
+		parser := "import _ \"" + modulePrefix + "internal/parser\"\n"
+		wantNone(t, checkSource(t, "internal/validate/x_test.go", "package validate_test\n"+parser))
+		wantOne(t, checkSource(t, "internal/validate/x.go", "package validate\n"+parser), "internal/validate may not import internal/parser")
+		wantOne(t, checkSource(t, "internal/expr/x_test.go", "package expr_test\n"+parser), "internal/expr may not import internal/parser")
+		runtime := "import _ \"" + modulePrefix + "internal/runtime\"\n"
+		wantOne(t, checkSource(t, "internal/validate/x_test.go", "package validate_test\n"+runtime), "may not import internal/runtime")
 	})
 	t.Run("plan's and playback's tests may read .cep programs, their production code may not", func(t *testing.T) {
 		// test_imports edges, test files only: plan's tests through the parser and the
 		// validator, playback's through the parser (it may import the validator already).
-		parser := "import _ \"" + mod + "internal/parser\"\n"
-		validate := "import _ \"" + mod + "internal/validate\"\n"
-		wantNone(t, check(t, "internal/plan/x_test.go", "package plan_test\n"+parser))
-		wantNone(t, check(t, "internal/plan/x_test.go", "package plan_test\n"+validate))
-		wantNone(t, check(t, "internal/playback/x_test.go", "package playback_test\n"+parser))
-		wantOne(t, check(t, "internal/plan/x.go", "package plan\n"+parser), "internal/plan may not import internal/parser")
-		wantOne(t, check(t, "internal/plan/x.go", "package plan\n"+validate), "internal/plan may not import internal/validate")
-		wantOne(t, check(t, "internal/playback/x.go", "package playback\n"+parser), "internal/playback may not import internal/parser")
-		runtime := "import _ \"" + mod + "internal/runtime\"\n"
-		wantOne(t, check(t, "internal/plan/x_test.go", "package plan_test\n"+runtime), "may not import internal/runtime")
+		parser := "import _ \"" + modulePrefix + "internal/parser\"\n"
+		validate := "import _ \"" + modulePrefix + "internal/validate\"\n"
+		wantNone(t, checkSource(t, "internal/plan/x_test.go", "package plan_test\n"+parser))
+		wantNone(t, checkSource(t, "internal/plan/x_test.go", "package plan_test\n"+validate))
+		wantNone(t, checkSource(t, "internal/playback/x_test.go", "package playback_test\n"+parser))
+		wantOne(t, checkSource(t, "internal/plan/x.go", "package plan\n"+parser), "internal/plan may not import internal/parser")
+		wantOne(t, checkSource(t, "internal/plan/x.go", "package plan\n"+validate), "internal/plan may not import internal/validate")
+		wantOne(t, checkSource(t, "internal/playback/x.go", "package playback\n"+parser), "internal/playback may not import internal/parser")
+		runtime := "import _ \"" + modulePrefix + "internal/runtime\"\n"
+		wantOne(t, checkSource(t, "internal/plan/x_test.go", "package plan_test\n"+runtime), "may not import internal/runtime")
 	})
 	t.Run("goleak: the tests of five packages may import it, their production code may not", func(t *testing.T) {
 		// goleak is test-only: a test_external edge, test files only; a package with no entry may not import it at all.
 		goleak := "import _ \"go.uber.org/goleak\"\n"
 		for _, pkg := range []string{"runtime", "playback", "validate", "event", "plan"} {
-			wantNone(t, check(t, "internal/"+pkg+"/x_test.go", "package "+pkg+"_test\n"+goleak))
-			wantOne(t, check(t, "internal/"+pkg+"/x.go", "package "+pkg+"\n"+goleak), "third-party")
+			wantNone(t, checkSource(t, "internal/"+pkg+"/x_test.go", "package "+pkg+"_test\n"+goleak))
+			wantOne(t, checkSource(t, "internal/"+pkg+"/x.go", "package "+pkg+"\n"+goleak), "third-party")
 		}
-		wantOne(t, check(t, "internal/parser/x_test.go", "package parser_test\n"+goleak), "third-party")
+		wantOne(t, checkSource(t, "internal/parser/x_test.go", "package parser_test\n"+goleak), "third-party")
 	})
 	t.Run("expr's tests may also build tables, its production code may not", func(t *testing.T) {
 		// A test_fences entry: test files only, these identifiers only.
-		imp := "import \"" + mod + "internal/table\"\n"
+		imp := "import \"" + modulePrefix + "internal/table\"\n"
 		build := "func f() (*table.Table, error) { return table.New(\"T\", nil, nil) }\n"
-		wantNone(t, check(t, "internal/expr/x_test.go", "package expr_test\n"+imp+build))
-		wantOne(t, check(t, "internal/expr/x.go", "package expr\n"+imp+"var _ = table.New\nvar _ *table.Version\n"), "fence: internal/expr may use table.Version")
-		wantOne(t, check(t, "internal/expr/x_test.go", "package expr_test\n"+imp+"var _ = table.Walk\n"), "fence: internal/expr may use table.Version")
-		model := "import \"" + mod + "internal/model\"\nvar _ = model.Param{}\n"
-		wantOne(t, check(t, "internal/expr/x_test.go", "package expr_test\n"+model), "fence: internal/expr may use model.Expr")
+		wantNone(t, checkSource(t, "internal/expr/x_test.go", "package expr_test\n"+imp+build))
+		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\n"+imp+"var _ = table.New\nvar _ *table.Version\n"), "fence: internal/expr may use table.Version")
+		wantOne(t, checkSource(t, "internal/expr/x_test.go", "package expr_test\n"+imp+"var _ = table.Walk\n"), "fence: internal/expr may use table.Version")
+		model := "import \"" + modulePrefix + "internal/model\"\nvar _ = model.Param{}\n"
+		wantOne(t, checkSource(t, "internal/expr/x_test.go", "package expr_test\n"+model), "fence: internal/expr may use model.Expr")
 	})
 	t.Run("an external test package may import its own package", func(t *testing.T) {
-		wantNone(t, check(t, "internal/event/x_test.go", "package event_test\nimport _ \""+mod+"internal/event\"\n"))
+		wantNone(t, checkSource(t, "internal/event/x_test.go", "package event_test\nimport _ \""+modulePrefix+"internal/event\"\n"))
 	})
 }
 
 func TestClock(t *testing.T) {
 	t.Run("a wall-clock call outside the allowed packages is red", func(t *testing.T) {
-		got := check(t, "internal/clock/x.go", "package clock\nimport \"time\"\nvar _ = time.Now\n")
+		got := checkSource(t, "internal/clock/x.go", "package clock\nimport \"time\"\nvar _ = time.Now\n")
 		wantOne(t, got, "clock: time.Now")
 	})
 	t.Run("an aliased import is still caught", func(t *testing.T) {
-		got := check(t, "internal/model/x.go", "package model\nimport tm \"time\"\nfunc f() { tm.Sleep(1) }\n")
+		got := checkSource(t, "internal/model/x.go", "package model\nimport tm \"time\"\nfunc f() { tm.Sleep(1) }\n")
 		wantOne(t, got, "clock: time.Sleep")
 	})
 	t.Run("runtime may use the wall clock", func(t *testing.T) {
-		wantNone(t, check(t, "internal/runtime/x.go", "package runtime\nimport \"time\"\nfunc f() { _ = time.Now() }\n"))
+		wantNone(t, checkSource(t, "internal/runtime/x.go", "package runtime\nimport \"time\"\nfunc f() { _ = time.Now() }\n"))
 	})
 	t.Run("an operator package may not import time, except window/cron.go", func(t *testing.T) {
-		wantOne(t, check(t, "internal/table/x.go", "package table\nimport \"time\"\nfunc f(d time.Duration) time.Duration { return d }\n"), "clock: internal/table may not import time")
+		wantOne(t, checkSource(t, "internal/table/x.go", "package table\nimport \"time\"\nfunc f(d time.Duration) time.Duration { return d }\n"), "clock: internal/table may not import time")
 		// cron.go's exception comes from tools/allowlists/clock.json: see TestListsClockMembership.
 	})
 	t.Run("time types and arithmetic are fine elsewhere", func(t *testing.T) {
-		wantNone(t, check(t, "internal/clock/x.go", "package clock\nimport \"time\"\nfunc f(d time.Duration) time.Duration { return 2 * d }\n"))
+		wantNone(t, checkSource(t, "internal/clock/x.go", "package clock\nimport \"time\"\nfunc f(d time.Duration) time.Duration { return 2 * d }\n"))
 	})
+}
+
+// ADR-0015 §2.2's clock rule: a package that may import time but not read the wall clock (here internal/plan)
+// cannot read it through a second import name either: clock() checks every local name of "time".
+func TestClockChecksASecondImportName(t *testing.T) {
+	src := "package plan\nimport (\n\"time\"\nt2 \"time\"\n)\nvar _ = time.Duration(0)\nfunc f() int64 { return t2.Now().UnixNano() }\n"
+	wantSomeFindingWithAll(t, checkSource(t, "internal/plan/x.go", src), "clock:", "Now")
 }
 
 func TestPurity(t *testing.T) {
 	t.Run("a go statement outside runtime, io/* and cmd is red", func(t *testing.T) {
-		wantOne(t, check(t, "internal/plan/x.go", "package plan\nfunc f() { go f() }\n"), "purity: go statement")
-		wantNone(t, check(t, "internal/runtime/x.go", "package runtime\nfunc f() { go f() }\n"))
+		wantOne(t, checkSource(t, "internal/plan/x.go", "package plan\nfunc f() { go f() }\n"), "purity: go statement")
+		wantNone(t, checkSource(t, "internal/runtime/x.go", "package runtime\nfunc f() { go f() }\n"))
 	})
 	t.Run("channel operations are red outside them", func(t *testing.T) {
-		got := check(t, "internal/expr/x.go", "package expr\nfunc f(c chan int) { c <- 1 }\n")
+		got := checkSource(t, "internal/expr/x.go", "package expr\nfunc f(c chan int) { c <- 1 }\n")
 		has := func(want string) bool {
 			return slices.ContainsFunc(got, func(f string) bool { return strings.Contains(f, want) })
 		}
@@ -201,59 +209,59 @@ func TestPurity(t *testing.T) {
 		}
 	})
 	t.Run("sync only where named", func(t *testing.T) {
-		wantOne(t, check(t, "internal/model/x.go", "package model\nimport _ \"sync\"\n"), "purity: internal/model may not import sync")
-		wantNone(t, checkNamed(t, "internal/event/x.go", "package event\nimport _ \"sync\"\n"))
-		wantNone(t, checkNamed(t, "internal/table/x.go", "package table\nimport _ \"sync/atomic\"\n"))
+		wantOne(t, checkSource(t, "internal/model/x.go", "package model\nimport _ \"sync\"\n"), "purity: internal/model may not import sync")
+		wantNone(t, checkWithNamedExceptions(t, "internal/event/x.go", "package event\nimport _ \"sync\"\n"))
+		wantNone(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport _ \"sync/atomic\"\n"))
 	})
 	t.Run("os, net and io only at the boundary", func(t *testing.T) {
-		wantOne(t, check(t, "internal/parser/x.go", "package parser\nimport _ \"os\"\n"), "purity: internal/parser may not import os")
-		wantOne(t, check(t, "internal/model/x.go", "package model\nimport _ \"net/http\"\n"), "may not import net/http")
-		wantNone(t, check(t, "internal/playback/x.go", "package playback\nimport _ \"os\"\n"))
+		wantOne(t, checkSource(t, "internal/parser/x.go", "package parser\nimport _ \"os\"\n"), "purity: internal/parser may not import os")
+		wantOne(t, checkSource(t, "internal/model/x.go", "package model\nimport _ \"net/http\"\n"), "may not import net/http")
+		wantNone(t, checkSource(t, "internal/playback/x.go", "package playback\nimport _ \"os\"\n"))
 	})
 	t.Run("unsafe and go:linkname are red everywhere", func(t *testing.T) {
-		wantOne(t, check(t, "internal/runtime/x.go", "package runtime\nimport _ \"unsafe\"\n"), "purity: unsafe")
-		wantOne(t, check(t, "cmd/cep/x.go", "package main\n//go:linkname f runtime.f\nfunc f()\n"), "purity: //go:linkname")
+		wantOne(t, checkSource(t, "internal/runtime/x.go", "package runtime\nimport _ \"unsafe\"\n"), "purity: unsafe")
+		wantOne(t, checkSource(t, "cmd/cep/x.go", "package main\n//go:linkname f runtime.f\nfunc f()\n"), "purity: //go:linkname")
 	})
 	t.Run("tests may use os", func(t *testing.T) {
-		wantNone(t, check(t, "internal/model/x_test.go", "package model\nimport _ \"os\"\n"))
+		wantNone(t, checkSource(t, "internal/model/x_test.go", "package model\nimport _ \"os\"\n"))
 	})
 }
 
 func TestGlobals(t *testing.T) {
 	t.Run("an error sentinel is fine", func(t *testing.T) {
-		wantNone(t, check(t, "internal/model/x.go", "package model\nimport \"errors\"\nvar errX = errors.New(\"x\")\n"))
+		wantNone(t, checkSource(t, "internal/model/x.go", "package model\nimport \"errors\"\nvar errX = errors.New(\"x\")\n"))
 	})
 	t.Run("a mutable package-level var is red", func(t *testing.T) {
-		wantOne(t, check(t, "internal/model/x.go", "package model\nvar count int\n"), "globals: count")
+		wantOne(t, checkSource(t, "internal/model/x.go", "package model\nvar count int\n"), "globals: count")
 	})
 	t.Run("a lookup table never written is fine, and one written anywhere in the package is red", func(t *testing.T) {
 		table := "package model\nvar names = map[int]string{1: \"a\"}\n"
-		wantNone(t, check(t, "internal/model/x.go", table))
-		got := check(t, "internal/model/x.go", table, "internal/model/y.go", "package model\nfunc f() { names[2] = \"b\" }\n")
+		wantNone(t, checkSource(t, "internal/model/x.go", table))
+		got := checkSource(t, "internal/model/x.go", table, "internal/model/y.go", "package model\nfunc f() { names[2] = \"b\" }\n")
 		wantOne(t, got, "globals: names")
 	})
 	t.Run("a lookup table cleared anywhere in the package is red", func(t *testing.T) {
 		table := "package model\nvar names = map[int]string{1: \"a\"}\n"
-		got := check(t, "internal/model/x.go", table, "internal/model/y.go", "package model\nfunc f() { clear(names) }\n")
+		got := checkSource(t, "internal/model/x.go", table, "internal/model/y.go", "package model\nfunc f() { clear(names) }\n")
 		wantOne(t, got, "globals: names")
 	})
 	t.Run("an error sentinel or a Must-constructed value assigned again anywhere in the package is red", func(t *testing.T) {
-		sentinel := check(t, "internal/model/x.go", "package model\nimport \"errors\"\nvar errX = errors.New(\"x\")\n",
+		sentinel := checkSource(t, "internal/model/x.go", "package model\nimport \"errors\"\nvar errX = errors.New(\"x\")\n",
 			"internal/model/y.go", "package model\nimport \"errors\"\nfunc f() { errX = errors.New(\"y\") }\n")
 		wantOne(t, sentinel, "globals: errX")
-		must := check(t, "internal/model/x.go", "package model\nimport \"regexp\"\nvar re = regexp.MustCompile(\"a\")\n",
+		must := checkSource(t, "internal/model/x.go", "package model\nimport \"regexp\"\nvar re = regexp.MustCompile(\"a\")\n",
 			"internal/model/y.go", "package model\nimport \"regexp\"\nfunc f() { re = regexp.MustCompile(\"b\") }\n")
 		wantOne(t, must, "globals: re")
 	})
 	t.Run("a compiled regexp and a blank assertion are fine", func(t *testing.T) {
-		wantNone(t, check(t, "internal/model/x.go", "package model\nimport \"regexp\"\nvar re = regexp.MustCompile(\"a\")\nvar _ error = nil\n"))
+		wantNone(t, checkSource(t, "internal/model/x.go", "package model\nimport \"regexp\"\nvar re = regexp.MustCompile(\"a\")\nvar _ error = nil\n"))
 	})
 	t.Run("a Must-constructed value is fine, a plainly built one is not", func(t *testing.T) {
-		wantNone(t, check(t, "internal/parser/x.go", "package parser\nimport \"p\"\nvar g = p.MustBuild[int](1)\nvar r = p.MustSimple(2)\n"))
-		wantOne(t, check(t, "internal/parser/x.go", "package parser\nimport \"p\"\nvar g = p.Build(1)\n"), "globals: g")
+		wantNone(t, checkSource(t, "internal/parser/x.go", "package parser\nimport \"p\"\nvar g = p.MustBuild[int](1)\nvar r = p.MustSimple(2)\n"))
+		wantOne(t, checkSource(t, "internal/parser/x.go", "package parser\nimport \"p\"\nvar g = p.Build(1)\n"), "globals: g")
 	})
 	t.Run("tests may hold package-level state", func(t *testing.T) {
-		wantNone(t, check(t, "internal/model/x_test.go", "package model\nvar seen int\n"))
+		wantNone(t, checkSource(t, "internal/model/x_test.go", "package model\nvar seen int\n"))
 	})
 }
 
@@ -270,6 +278,21 @@ func wantOneAll(t *testing.T, got []string, needles ...string) {
 	}
 }
 
+// wantSomeFindingWithAll fails unless some finding holds every needle.
+func wantSomeFindingWithAll(t *testing.T, got []string, needles ...string) {
+	t.Helper()
+	for _, f := range got {
+		all := true
+		for _, n := range needles {
+			all = all && strings.Contains(f, n)
+		}
+		if all {
+			return
+		}
+	}
+	t.Fatalf("want a finding containing all of %q, got %q", needles, got)
+}
+
 // TestPurityNamedExceptions: ADR-0015 §2's named exceptions: internal/table may use only sync.Mutex and
 // atomic.Pointer, internal/event only sync.Pool; any other identifier of sync or sync/atomic there, sync/atomic in
 // internal/event, and a dot-import of either in either package are purity findings naming the allowed identifiers
@@ -278,7 +301,7 @@ func TestPurityNamedExceptions(t *testing.T) {
 	const adr = "ADR-0015 §2"
 	t.Run("table may use sync.Mutex and atomic.Pointer", func(t *testing.T) {
 		src := "package table\nimport (\n\"sync\"\n\"sync/atomic\"\n)\ntype V struct{}\ntype T struct {\nmu sync.Mutex\ncur atomic.Pointer[V]\n}\nfunc (t *T) f() *V { t.mu.Lock(); defer t.mu.Unlock(); return t.cur.Load() }\n"
-		wantNone(t, checkNamed(t, "internal/table/x.go", src))
+		wantNone(t, checkWithNamedExceptions(t, "internal/table/x.go", src))
 	})
 	t.Run("table: each other sync or sync/atomic identifier is red", func(t *testing.T) {
 		for ident, src := range map[string]string{
@@ -291,21 +314,21 @@ func TestPurityNamedExceptions(t *testing.T) {
 			"AddInt64":  "package table\nimport \"sync/atomic\"\nfunc f(p *int64) { atomic.AddInt64(p, 1) }\n",
 		} {
 			t.Run(ident, func(t *testing.T) {
-				wantOneAll(t, checkNamed(t, "internal/table/x.go", src), "purity:", ident, "Mutex", "Pointer", adr)
+				wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", src), "purity:", ident, "Mutex", "Pointer", adr)
 			})
 		}
 	})
 	t.Run("table: an allowed and a banned identifier in one file give one finding", func(t *testing.T) {
 		src := "package table\nimport \"sync\"\ntype T struct {\nmu sync.Mutex\nrw sync.RWMutex\n}\n"
-		wantOneAll(t, checkNamed(t, "internal/table/x.go", src), "purity:", "RWMutex")
+		wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", src), "purity:", "RWMutex")
 	})
 	t.Run("table: an aliased import is still read", func(t *testing.T) {
-		wantOneAll(t, checkNamed(t, "internal/table/x.go", "package table\nimport s \"sync\"\ntype T struct{ mu s.RWMutex }\n"), "purity:", "RWMutex")
-		wantNone(t, checkNamed(t, "internal/table/x.go", "package table\nimport s \"sync\"\ntype T struct{ mu s.Mutex }\n"))
+		wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport s \"sync\"\ntype T struct{ mu s.RWMutex }\n"), "purity:", "RWMutex")
+		wantNone(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport s \"sync\"\ntype T struct{ mu s.Mutex }\n"))
 	})
 	t.Run("event may use sync.Pool", func(t *testing.T) {
 		src := "package event\nimport \"sync\"\nvar pool = sync.Pool{New: func() any { return new([]byte) }}\nfunc get() any { return pool.Get() }\n"
-		wantNone(t, checkNamed(t, "internal/event/x.go", src))
+		wantNone(t, checkWithNamedExceptions(t, "internal/event/x.go", src))
 	})
 	t.Run("event: any other sync identifier is red", func(t *testing.T) {
 		for ident, src := range map[string]string{
@@ -314,19 +337,19 @@ func TestPurityNamedExceptions(t *testing.T) {
 			"WaitGroup": "package event\nimport \"sync\"\nfunc f() { var wg sync.WaitGroup; wg.Wait() }\n",
 		} {
 			t.Run(ident, func(t *testing.T) {
-				wantOneAll(t, checkNamed(t, "internal/event/x.go", src), "purity:", ident, "Pool", adr)
+				wantOneAll(t, checkWithNamedExceptions(t, "internal/event/x.go", src), "purity:", ident, "Pool", adr)
 			})
 		}
 	})
 	t.Run("event may not import sync/atomic", func(t *testing.T) {
-		wantOneAll(t, checkNamed(t, "internal/event/x.go", "package event\nimport _ \"sync/atomic\"\n"), "purity:", "sync/atomic", adr)
+		wantOneAll(t, checkWithNamedExceptions(t, "internal/event/x.go", "package event\nimport _ \"sync/atomic\"\n"), "purity:", "sync/atomic", adr)
 	})
 	t.Run("a dot-import of sync or sync/atomic is red in table and event", func(t *testing.T) {
-		wantOneAll(t, checkNamed(t, "internal/table/x.go", "package table\nimport . \"sync\"\ntype T struct{ mu Mutex }\n"), "purity:", adr)
-		wantOneAll(t, checkNamed(t, "internal/table/x.go", "package table\nimport . \"sync/atomic\"\ntype V struct{}\ntype T struct{ p Pointer[V] }\n"), "purity:", adr)
-		wantOneAll(t, checkNamed(t, "internal/event/x.go", "package event\nimport . \"sync\"\nvar pool = Pool{}\n"), "purity:", adr)
+		wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport . \"sync\"\ntype T struct{ mu Mutex }\n"), "purity:", adr)
+		wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport . \"sync/atomic\"\ntype V struct{}\ntype T struct{ p Pointer[V] }\n"), "purity:", adr)
+		wantOneAll(t, checkWithNamedExceptions(t, "internal/event/x.go", "package event\nimport . \"sync\"\nvar pool = Pool{}\n"), "purity:", adr)
 		// sync/atomic is banned in event twice over (the import and the dot); one or two findings, all purity.
-		got := checkNamed(t, "internal/event/x.go", "package event\nimport . \"sync/atomic\"\ntype T struct{ n Int64 }\n")
+		got := checkWithNamedExceptions(t, "internal/event/x.go", "package event\nimport . \"sync/atomic\"\ntype T struct{ n Int64 }\n")
 		if len(got) == 0 || len(got) > 2 {
 			t.Fatalf("want one or two purity findings, got %q", got)
 		}
@@ -337,28 +360,100 @@ func TestPurityNamedExceptions(t *testing.T) {
 		}
 	})
 	t.Run("any other package importing sync stays red", func(t *testing.T) {
-		wantOne(t, checkNamed(t, "internal/pattern/x.go", "package pattern\nimport \"sync\"\ntype T struct{ mu sync.Mutex }\n"), "purity: internal/pattern may not import sync")
-		wantOne(t, checkNamed(t, "internal/text/x.go", "package text\nimport \"sync/atomic\"\ntype V struct{}\ntype T struct{ p atomic.Pointer[V] }\n"), "purity: internal/text may not import sync/atomic")
-		wantOne(t, checkNamed(t, "internal/expr/x.go", "package expr\nimport \"sync\"\nvar _ = sync.Pool{}\n"), "purity: internal/expr may not import sync")
+		wantOne(t, checkWithNamedExceptions(t, "internal/pattern/x.go", "package pattern\nimport \"sync\"\ntype T struct{ mu sync.Mutex }\n"), "purity: internal/pattern may not import sync")
+		wantOne(t, checkWithNamedExceptions(t, "internal/text/x.go", "package text\nimport \"sync/atomic\"\ntype V struct{}\ntype T struct{ p atomic.Pointer[V] }\n"), "purity: internal/text may not import sync/atomic")
+		wantOne(t, checkWithNamedExceptions(t, "internal/expr/x.go", "package expr\nimport \"sync\"\nvar _ = sync.Pool{}\n"), "purity: internal/expr may not import sync")
 	})
 	t.Run("tests in table and event are not held to it", func(t *testing.T) {
-		wantNone(t, checkNamed(t, "internal/table/x_test.go", "package table_test\nimport \"sync\"\nfunc f() { var wg sync.WaitGroup; wg.Wait() }\n"))
-		wantNone(t, checkNamed(t, "internal/event/x_test.go", "package event_test\nimport \"sync/atomic\"\nfunc f() { var n atomic.Int64; n.Add(1) }\n"))
+		wantNone(t, checkWithNamedExceptions(t, "internal/table/x_test.go", "package table_test\nimport \"sync\"\nfunc f() { var wg sync.WaitGroup; wg.Wait() }\n"))
+		wantNone(t, checkWithNamedExceptions(t, "internal/event/x_test.go", "package event_test\nimport \"sync/atomic\"\nfunc f() { var n atomic.Int64; n.Add(1) }\n"))
 	})
+}
+
+// Every local name of an import, and the exact names a fence allows: archcheck's named purity exceptions, the expr
+// fences and the clock rule read a second import name and a dot import too, and the expr -> model fence admits no
+// prefix match (ADR-0015 §2).
+
+// ADR-0015 §2: internal/table may use only sync.Mutex and atomic.Pointer, and internal/event only sync.Pool. Go
+// accepts a second import of the same path under another name, and a blank first import, so namedSync must check
+// the selectors on every local name: sync.WaitGroup, sync.RWMutex and atomic.Int64 behind a second name are
+// findings.
+func TestNamedSyncChecksEverySecondImportName(t *testing.T) {
+	cases := []struct{ path, src, banned string }{
+		{"internal/table/x.go", "package table\nimport (\n\"sync\"\ns2 \"sync\"\n)\ntype T struct {\nmu sync.Mutex\nwg s2.WaitGroup\n}\n", "WaitGroup"},
+		{"internal/table/x.go", "package table\nimport (\n\"sync/atomic\"\na2 \"sync/atomic\"\n)\ntype V struct{}\ntype T struct {\np atomic.Pointer[V]\nn a2.Int64\n}\n", "Int64"},
+		{"internal/table/x.go", "package table\nimport (\n_ \"sync\"\ns \"sync\"\n)\ntype T struct{ wg s.WaitGroup }\n", "WaitGroup"},
+		{"internal/event/x.go", "package event\nimport (\n\"sync\"\ns2 \"sync\"\n)\nvar pool = sync.Pool{}\ntype T struct{ mu s2.RWMutex }\n", "RWMutex"},
+	}
+	for _, c := range cases {
+		t.Run(c.path+"/"+c.banned, func(t *testing.T) {
+			wantSomeFindingWithAll(t, checkWithNamedExceptions(t, c.path, c.src), "purity:", c.banned)
+		})
+	}
 }
 
 // TestExprTableFence: internal/expr reads tables through table.Version only and
 // never builds or writes one.
 func TestExprTableFence(t *testing.T) {
-	imp := "import \"" + mod + "internal/table\"\n"
+	imp := "import \"" + modulePrefix + "internal/table\"\n"
 	t.Run("table.Version is allowed", func(t *testing.T) {
-		wantNone(t, check(t, "internal/expr/x.go", "package expr\n"+imp+"func f(v *table.Version) int { return v.Len() }\n"))
+		wantNone(t, checkSource(t, "internal/expr/x.go", "package expr\n"+imp+"func f(v *table.Version) int { return v.Len() }\n"))
 	})
 	t.Run("table.New is red", func(t *testing.T) {
-		wantOne(t, check(t, "internal/expr/x.go", "package expr\n"+imp+"func f() { _, _ = table.New(\"T\", nil, nil) }\n"), "fence: internal/expr may use table.Version")
+		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\n"+imp+"func f() { _, _ = table.New(\"T\", nil, nil) }\n"), "fence: internal/expr may use table.Version")
 	})
 	t.Run("table.Table is red", func(t *testing.T) {
-		wantOne(t, check(t, "internal/expr/x.go", "package expr\n"+imp+"func f(t *table.Table) error { return t.Upsert(nil) }\n"), "fence: internal/expr may use table.Version")
+		wantOne(t, checkSource(t, "internal/expr/x.go", "package expr\n"+imp+"func f(t *table.Table) error { return t.Upsert(nil) }\n"), "fence: internal/expr may use table.Version")
+	})
+}
+
+// rules.json "fences": internal/expr's production code may use table.Version only. A second import of
+// internal/table under another name is fenced too, so expr's production code cannot build and write a table
+// through it.
+func TestFenceChecksASecondImportName(t *testing.T) {
+	src := "package expr\nimport (\n\"" + modulePrefix + "internal/table\"\nt2 \"" + modulePrefix + "internal/table\"\n)\n" +
+		"func f(v *table.Version) error {\n_ = v.Len()\ntb, _ := t2.New(\"T\", nil, nil)\nreturn tb.Upsert(nil)\n}\n"
+	wantSomeFindingWithAll(t, checkSource(t, "internal/expr/x.go", src), "fence:", "New")
+}
+
+// rules.json "fences": internal/expr reads the model's expression node only. A fence prefix "Lit" would also admit
+// model.LitValue and model.LitType, internal/model's literal helpers, so expr could convert literals through the
+// model with no finding; both are findings. model.Literal, the eight LitX constants and the ExprX constants stay
+// allowed.
+func TestExprFenceRefusesTheModelsLitHelpers(t *testing.T) {
+	t.Parallel()
+	imp := "import \"" + modulePrefix + "internal/model\"\n"
+	for _, c := range []struct{ path, ident string }{
+		{"internal/expr/x.go", "LitValue"},
+		{"internal/expr/x.go", "LitType"},
+		{"internal/expr/x_test.go", "LitValue"},
+		{"internal/expr/x_test.go", "LitType"},
+	} {
+		t.Run(c.path+"/"+c.ident, func(t *testing.T) {
+			t.Parallel()
+			src := "package expr\n" + imp + "var _ = model." + c.ident + "\n"
+			wantSomeFindingWithAll(t, checkSource(t, c.path, src), "fence:", "not model."+c.ident)
+		})
+	}
+	t.Run("Literal, the eight LitX constants and ExprAnd", func(t *testing.T) {
+		t.Parallel()
+		src := "package expr\n" + imp + "var _ = []any{model.Literal{}, model.ExprAnd, model.LitBool, model.LitDuration, " +
+			"model.LitFloat, model.LitInt, model.LitNull, model.LitParam, model.LitString, model.LitTimestamp}\n"
+		wantNone(t, checkSource(t, "internal/expr/x.go", src))
+	})
+}
+
+// rules.json "fences": a dot-import of a fenced package is fenced too. A dot-import has no qualifier for fences()
+// to match, so without this check internal/expr's production code could call table.New and write the table with no
+// finding, and model.App would pass as App under the expr -> model fence.
+func TestFenceRefusesADotImport(t *testing.T) {
+	t.Run("expr dot-imports table", func(t *testing.T) {
+		src := "package expr\nimport . \"" + modulePrefix + "internal/table\"\nfunc f() error {\ntb, _ := New(\"T\", nil, nil)\nreturn tb.Upsert(nil)\n}\n"
+		wantSomeFindingWithAll(t, checkSource(t, "internal/expr/x.go", src), "internal/table")
+	})
+	t.Run("expr dot-imports model", func(t *testing.T) {
+		src := "package expr\nimport . \"" + modulePrefix + "internal/model\"\nvar _ = App{}\n"
+		wantSomeFindingWithAll(t, checkSource(t, "internal/expr/x.go", src), "internal/model")
 	})
 }
 
@@ -741,7 +836,7 @@ func TestCLI(t *testing.T) {
 		{
 			name: "normal mode: a finding after failed:, then the files read",
 			root: func(t *testing.T) string {
-				return cliRoot(t, nil, nil, nil, map[string]string{"internal/event/planted.go": "package event\n\nimport _ \"" + mod + "internal/model\"\n"})
+				return cliRoot(t, nil, nil, nil, map[string]string{"internal/event/planted.go": "package event\n\nimport _ \"" + modulePrefix + "internal/model\"\n"})
 			},
 			files: []string{"internal/event/planted.go"}, code: 1,
 			out: "failed: internal/event/planted.go:3: imports: internal/event may not import internal/model (ARCHITECTURE §3; tools/importcheck/rules.json)\nGATE_COVERED 1\n",
@@ -1633,7 +1728,7 @@ func TestCLIWriteFailureIsExit2(t *testing.T) {
 			return root, []string{"-tests", list}
 		}},
 		{"normal mode with a finding", 1, func(t *testing.T) (string, []string) {
-			root := cliRoot(t, nil, nil, nil, map[string]string{"internal/event/planted.go": "package event\n\nimport _ \"" + mod + "internal/model\"\n"})
+			root := cliRoot(t, nil, nil, nil, map[string]string{"internal/event/planted.go": "package event\n\nimport _ \"" + modulePrefix + "internal/model\"\n"})
 			list := filepath.Join(t.TempDir(), "files.nul")
 			if err := os.WriteFile(list, []byte("internal/event/planted.go\x00"), 0o644); err != nil {
 				t.Fatal(err)
