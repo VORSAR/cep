@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-6#0",
+      "assertion": "internal/runtime/redrain_test.go:31",
+      "added": true,
+      "file": "internal/runtime/drain.go",
+      "find": "\tr.awaitRecordingStop(ctx, a, rep.recMarker)\n\treturn DrainResult{Pending: rep.pending, Runs: runs}, nil",
+      "replace": "\tr.awaitRecordingStop(ctx, a, rep.recMarker)\n\ta.runMu.Lock()\n\tif a.holds == 1 {\n\t\ta.draining.Store(false)\n\t\ta.restorePhase()\n\t}\n\ta.runMu.Unlock()\n\treturn DrainResult{Pending: rep.pending, Runs: runs}, nil",
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-6#1",
+      "assertion": "internal/runtime/redrain_test.go:36",
+      "successor": "internal/runtime/redrain_test.go:39",
+      "file": "internal/runtime/drain.go",
+      "find": "\t\ta.releaseDraining() // nothing was queued by this Drain\n",
+      "replace": "\t\ta.runMu.Lock()\n\t\ta.draining.Store(false)\n\t\ta.restorePhase()\n\t\ta.runMu.Unlock()\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-6#2",
+      "assertion": "internal/runtime/redrain_test.go:33",
+      "file": "internal/runtime/drain.go",
+      "find": "\tch, err := r.queueDrain(ctx, a, app)\n\tif err != nil {\n\t\treturn DrainResult{Runs: runs}, err\n\t}",
+      "replace": "\tch, err := r.queueDrain(ctx, a, app)\n\tif err != nil {\n\t\treturn DrainResult{Runs: runs}, nil\n\t}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-6#3",
+      "assertion": "internal/runtime/redrain_test.go:39",
+      "file": "internal/runtime/stats.go",
+      "find": "AfterDrain: a.after[i],",
+      "replace": "AfterDrain: a.after[i] + 1,",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
