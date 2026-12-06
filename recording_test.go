@@ -4,6 +4,7 @@ package cep_test
 
 import (
 	"bytes"
+	"errors"
 	"strings"
 	"testing"
 
@@ -99,3 +100,8 @@ func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 		}
 	}
 }
+
+// bkErrWriter is a recording writer that refuses every write.
+type bkErrWriter struct{}
+
+func (bkErrWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }

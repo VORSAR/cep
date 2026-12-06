@@ -468,3 +468,74 @@ func TestAStartWhoseContextEndsMidwayLeavesTheAppStartable(t *testing.T) {
 		t.Errorf("outputs %+v; want exactly b (a was in T before the first event)", recs)
 	}
 }
+
+// TestCloseRefusesADeployOnceItHasBegun: Close refuses new apps from the moment it starts,
+// before its snapshot of the apps. The window is forced: app "held" has a source that waits for its cancellation
+// and a sink whose Write holds the drain; once the source is cancelled, Close has taken its snapshot and is inside
+// held's drain, and a Deploy then must get ErrClosed, not be registered after the snapshot and never drained.
+func TestCloseRefusesADeployOnceItHasBegun(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r, err := cep.New(cep.Config{Now: fcNow})
+	if err != nil {
+		t.Fatalf("cep.New: %v", err)
+	}
+	release := make(chan struct{})
+	var once sync.Once
+	free := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(free)
+	entered := make(chan struct{}, 1)
+	sink := &fcFuncSink{mode: cepio.Append, write: func(wctx context.Context, e cepio.OutEvent) error {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+			return nil
+		case <-wctx.Done():
+			return wctx.Err()
+		}
+	}}
+	cancelled := make(chan struct{})
+	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
+		if err := emit.Emit(sctx, "", fc09("a1", 0.9, "prod", fcAt(1))); err != nil {
+			return err
+		}
+		<-sctx.Done()
+		close(cancelled)
+		return nil
+	})
+	h := fcDeploy(t, ctx, r, "held", fcExample(t, ex09), cep.WithSink("RiskAlerts", sink), cep.WithSource("agent-events", src))
+	fcStart(t, ctx, h)
+	select {
+	case <-entered: // the alert is in the sink's Write, held
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for the sink to hold the alert: %v", ctx.Err())
+	}
+	// idle is deployed and never started: Close has begun when its Start comes (the Start case).
+	idle := fcDeploy(t, ctx, r, "idle", fcExample(t, ex07))
+	closed := make(chan error, 1)
+	go func() { closed <- r.Close(ctx) }()
+	select {
+	case <-cancelled: // Close is draining held: its snapshot is taken
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for Close to cancel held's source: %v", ctx.Err())
+	}
+	late, err := r.Deploy(ctx, "late", fcExample(t, ex09))
+	if !errors.Is(err, cep.ErrClosed) || late != nil {
+		t.Errorf("Deploy while Close drains: handle %v, error %v; want ErrClosed and no handle (S3.3-1-2)", late != nil, err)
+	}
+	if err := idle.Start(ctx); !errors.Is(err, cep.ErrClosed) {
+		t.Errorf("Start while Close drains: %v; want ErrClosed (S3.3-1-2)", err)
+	}
+	free()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for Close: %v", ctx.Err())
+	}
+}

@@ -24,52 +24,14 @@ import (
 	"github.com/vorsar/cep/io/inmemory"
 )
 
-// bkFactory is a ConnectorFactory whose answers the test sets; keys records what each call was given.
-type bkFactory struct {
-	mu     sync.Mutex
-	src    cepio.Source
-	sink   cepio.Sink
-	keys   []map[string]string
-	panics bool
-}
-
-func (f *bkFactory) Source(typ string, keys map[string]string) (cepio.Source, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.keys = append(f.keys, keys)
-	return f.src, nil
-}
-
-func (f *bkFactory) Sink(typ string, keys map[string]string) (cepio.Sink, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.keys = append(f.keys, keys)
-	return f.sink, nil
-}
-
-const bkAnnotatedSrc = "language cep/0.1;\n" +
-	"param u string = 'http://x';\n" +
-	"@source(type = 'stdin')\n" +
-	"stream S (k string, ts timestamp) time ts watermark bounded 1 min;\n" +
-	"@sink(type = 'http', url = ${u}, @map(type = 'json'))\n" +
-	"stream O (k string, ts timestamp);\n" +
-	"rule F intent 'Forward.' from S select k insert into O;\n"
-
-// bkDeployNoPanic runs Deploy and turns a panic into an error the test can report.
-func bkDeployNoPanic(ctx context.Context, r *cep.Runtime, name, src string, opts ...cep.DeployOption) (h *cep.AppHandle, err error, panicked any) {
-	defer func() { panicked = recover() }()
-	h, err = r.Deploy(ctx, name, src, opts...)
-	return h, err, nil
-}
-
 // TestBreakitFactoryNilSinkIsAnError: a ConnectorFactory that returns (nil, nil) for a sink is the factory's fault,
 // and Deploy reports it as an error; it does not panic on the caller's goroutine calling Accepts on a nil interface.
 func TestBreakitFactoryNilSinkIsAnError(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
-	f := &bkFactory{src: fcFuncSource(func(ctx context.Context, _ cepio.Emitter) error { <-ctx.Done(); return nil })}
-	h, err, p := bkDeployNoPanic(ctx, r, "nilsink", bkAnnotatedSrc, cep.WithConnectors(f))
+	f := &stubFactory{src: fcFuncSource(func(ctx context.Context, _ cepio.Emitter) error { <-ctx.Done(); return nil })}
+	h, err, p := deployRecoveringPanic(ctx, r, "nilsink", annotatedSrc, cep.WithConnectors(f))
 	if p != nil {
 		t.Fatalf("Deploy with a factory whose Sink returns (nil, nil) panicked: %v; want an error naming stream O", p)
 	}
@@ -84,8 +46,8 @@ func TestBreakitFactoryNilSourceIsAnError(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
-	f := &bkFactory{sink: &inmemory.Sink{}}
-	h, err, p := bkDeployNoPanic(ctx, r, "nilsrc", bkAnnotatedSrc, cep.WithConnectors(f))
+	f := &stubFactory{sink: &inmemory.Sink{}}
+	h, err, p := deployRecoveringPanic(ctx, r, "nilsrc", annotatedSrc, cep.WithConnectors(f))
 	if p != nil {
 		t.Fatalf("Deploy panicked: %v", p)
 	}
@@ -106,12 +68,12 @@ func TestBreakitAnnotationParamIsOverridden(t *testing.T) {
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
 	for _, c := range []struct{ override, want string }{{"", "http://x"}, {"'http://y'", "http://y"}} {
-		f := &bkFactory{src: fcFuncSource(func(ctx context.Context, _ cepio.Emitter) error { <-ctx.Done(); return nil }), sink: &inmemory.Sink{}}
+		f := &stubFactory{src: fcFuncSource(func(ctx context.Context, _ cepio.Emitter) error { <-ctx.Done(); return nil }), sink: &inmemory.Sink{}}
 		opts := []cep.DeployOption{cep.WithConnectors(f)}
 		if c.override != "" {
 			opts = append(opts, cep.WithParam("u", c.override))
 		}
-		h := fcDeploy(t, ctx, r, "param", bkAnnotatedSrc, opts...)
+		h := fcDeploy(t, ctx, r, "param", annotatedSrc, opts...)
 		var got string
 		for _, k := range f.keys {
 			if v, ok := k["url"]; ok {
@@ -126,23 +88,6 @@ func TestBreakitAnnotationParamIsOverridden(t *testing.T) {
 		}
 	}
 }
-
-// bkBoundaryTableSrc: a table whose columns can carry every value the engine's boundary refuses.
-const bkBoundaryTableSrc = `language cep/0.1;
-
-stream S (k string, ts timestamp)
-  time ts watermark bounded 1 min;
-
-table T (k string, f float optional, o object optional, t timestamp optional) primary key (k);
-
-stream O (k string, ts timestamp);
-
-rule NotIn
-  intent 'Keys not in T.'
-  from S[k not in T]
-  select k
-  insert into O;
-`
 
 // TestBreakitWithTableRowsBadValueFailsTheDeploy: a starting row is checked as Table.Upsert checks it, so a NaN,
 // malformed UTF-8, an object that is not compact JSON or a timestamp past year 9999 in WithTableRows fails Deploy, not
@@ -165,7 +110,7 @@ func TestBreakitWithTableRowsBadValueFailsTheDeploy(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, bind := fcSink("O")
-			h, err := r.Deploy(ctx, "tbl", bkBoundaryTableSrc, bind, cep.WithTableRows("T", c.fill))
+			h, err := r.Deploy(ctx, "tbl", boundaryTableSrc, bind, cep.WithTableRows("T", c.fill))
 			if err != nil {
 				return // refused at Deploy: the contract
 			}
@@ -175,25 +120,6 @@ func TestBreakitWithTableRowsBadValueFailsTheDeploy(t *testing.T) {
 		})
 	}
 }
-
-// bkTwoTablesSrc: two tables, A declared first.
-const bkTwoTablesSrc = `language cep/0.1;
-
-stream S (k string, ts timestamp)
-  time ts watermark bounded 1 min;
-
-table A (k string, v int) primary key (k);
-
-table B (k string, v int) primary key (k);
-
-stream O (k string, ts timestamp);
-
-rule NotIn
-  intent 'Keys in neither table.'
-  from S[k not in A and k not in B]
-  select k
-  insert into O;
-`
 
 // TestBreakitTableRowsAreWrittenInTableOrder: starting rows are written table by table in declaration order, so the
 // recording of two identical deploys is the same bytes, A's starting rows before B's, whatever order the options came
@@ -214,7 +140,7 @@ func TestBreakitTableRowsAreWrittenInTableOrder(t *testing.T) {
 	for range runs {
 		var buf bytes.Buffer
 		_, bind := fcSink("O")
-		h := fcDeploy(t, ctx, r, "two", bkTwoTablesSrc, bind, cep.WithRecording(&buf),
+		h := fcDeploy(t, ctx, r, "two", twoTablesSrc, bind, cep.WithRecording(&buf),
 			cep.WithTableRows("B", row("b")), cep.WithTableRows("A", row("a")))
 		fcStart(t, ctx, h)
 		fcStop(t, ctx, h)
@@ -624,11 +550,6 @@ func TestBreakitWithParamNamesAndTypes(t *testing.T) {
 		}
 	}
 }
-
-// bkErrWriter is a recording writer that refuses every write.
-type bkErrWriter struct{}
-
-func (bkErrWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
 
 // TestBreakitRecordingWriterErrors (guard): a recording writer that errors marks the recording failed with its
 // reason; the app's outputs are delivered all the same, and Stop, Undeploy and Close return nil.

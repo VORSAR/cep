@@ -362,3 +362,39 @@ func TestAStartingRowWithANullKeyFailsDeployWithTheFacadesText(t *testing.T) {
 		t.Errorf("Deploy with a null key in a starting row: %v; want %q", err, want)
 	}
 }
+
+// boundaryTableSrc: a table whose columns can carry every value the engine's boundary refuses.
+const boundaryTableSrc = `language cep/0.1;
+
+stream S (k string, ts timestamp)
+  time ts watermark bounded 1 min;
+
+table T (k string, f float optional, o object optional, t timestamp optional) primary key (k);
+
+stream O (k string, ts timestamp);
+
+rule NotIn
+  intent 'Keys not in T.'
+  from S[k not in T]
+  select k
+  insert into O;
+`
+
+// twoTablesSrc: two tables, A declared first.
+const twoTablesSrc = `language cep/0.1;
+
+stream S (k string, ts timestamp)
+  time ts watermark bounded 1 min;
+
+table A (k string, v int) primary key (k);
+
+table B (k string, v int) primary key (k);
+
+stream O (k string, ts timestamp);
+
+rule NotIn
+  intent 'Keys in neither table.'
+  from S[k not in A and k not in B]
+  select k
+  insert into O;
+`
