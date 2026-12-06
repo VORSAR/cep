@@ -634,7 +634,7 @@ func TestCloseReturnsAfterAnActivation(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
 	r := ldRuntime(t)
-	id := ldAdd(t, ctx, r)
+	id := addPassThroughApp(t, ctx, r)
 	act := make(chan error, 1)
 	go func() { act <- r.Activate(ctx, id) }()
 	if err := ldErr(t, ctx, act, "Activate"); err != nil {
@@ -654,7 +654,7 @@ func TestRemoveOfAnAppRemovedAfterItsLookupIsErrRemoved(t *testing.T) {
 	ctx := cgCtx(t)
 	r := ldRuntime(t)
 	t.Cleanup(func() { ldClose(t, r) })
-	id := ldAdd(t, ctx, r)
+	id := addPassThroughApp(t, ctx, r)
 	var inner error
 	r.removeFault = func(app AppID) error { r.removeFault = nil; inner = r.Remove(ctx, app); return nil }
 	if err := r.Remove(ctx, id); !errors.Is(err, ErrRemoved) {
@@ -672,7 +672,7 @@ func TestActivateIsErrClosedOnceCloseHasBegun(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
 	r := ldRuntime(t)
-	id := ldAdd(t, ctx, r)
+	id := addPassThroughApp(t, ctx, r)
 	hold := make(chan struct{})
 	let := sync.OnceFunc(func() { close(hold) })
 	r.addHold = func() { <-hold }
