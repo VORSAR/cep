@@ -11,7 +11,7 @@ import (
 	cepio "github.com/vorsar/cep/io"
 )
 
-func fcTRow(k string, v int64) func(cepio.RowWriter) error {
+func fcTableRow(k string, v int64) func(cepio.RowWriter) error {
 	return func(w cepio.RowWriter) error {
 		w.SetString(w.AttrIndex("k"), k)
 		w.SetInt(w.AttrIndex("v"), v)
@@ -49,10 +49,10 @@ func TestTableRowsAreCheckedAsTableWriteChecksThem(t *testing.T) {
 	}); !errors.Is(err, cep.ErrNotAKeyColumn) || !strings.Contains(err.Error(), "v") {
 		t.Errorf("Delete whose key sets v: %v; want ErrNotAKeyColumn naming v", err)
 	}
-	if err := tb.Load(ctx, []func(cepio.RowWriter) error{fcTRow("k1", 1), fcTRow("k2", 2)}); err != nil {
+	if err := tb.Load(ctx, []func(cepio.RowWriter) error{fcTableRow("k1", 1), fcTableRow("k2", 2)}); err != nil {
 		t.Fatalf("Load of 2: %v", err)
 	}
-	if err := tb.Load(ctx, []func(cepio.RowWriter) error{fcTRow("k3", 3)}); err != nil {
+	if err := tb.Load(ctx, []func(cepio.RowWriter) error{fcTableRow("k3", 3)}); err != nil {
 		t.Fatalf("Load of 1: %v", err)
 	}
 	in := fcInput(t, h, "S")
