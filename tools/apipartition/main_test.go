@@ -315,10 +315,10 @@ func TestEmbeddedInterfaceIsRefused(t *testing.T) {
 	}
 }
 
-// TestDeltaMessage: a golden lacking Added and holding Gone (a name the package has not) → exit 1 and the delta
-// `API Δ: +1/−1 (fixture.Added, fixture.Gone)` (added names first, then removed; the minus is U+2212) on the
-// failed: line, which also names the golden and the --write command.
-func TestDeltaMessage(t *testing.T) {
+// TestADifferentGoldenPrintsTheAPIDelta: a golden lacking Added and holding Gone (a name the package has not) →
+// exit 1 and the delta `API Δ: +1/−1 (fixture.Added, fixture.Gone)` (added names first, then removed; the minus is
+// U+2212) on the failed: line, which also names the golden and the --write command.
+func TestADifferentGoldenPrintsTheAPIDelta(t *testing.T) {
 	t.Parallel()
 	stale := strings.Replace(wantFixture, "fixture Added func func Added()\n", "", 1) + "fixture Gone func func Gone()\n"
 	golden := writeGolden(t, stale)
