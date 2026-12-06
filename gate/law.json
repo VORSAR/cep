@@ -989,7 +989,7 @@
         "T4",
         "nightly"
       ],
-      "min_wants": 35,
+      "min_wants": 36,
       "expected_scope": [
         "git",
         ":(glob)gate/bench/**/test_*.py"

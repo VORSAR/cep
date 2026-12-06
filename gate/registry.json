@@ -830,7 +830,7 @@
         "git",
         ":(glob)gate/bench/**/test_*.py"
       ],
-      "min_wants": 35,
+      "min_wants": 36,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
