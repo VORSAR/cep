@@ -15,8 +15,8 @@ import (
 // passed returns DeadlineExceeded and leaves the app's input closed: Send returns ErrDrained to its caller and nothing
 // reaches the router. The failed Drain queued nothing; the first Drain already queued the quiet item, so
 // releaseDraining leaves the app draining.
-// Stream "in" ([k string]); rule R keyed by k. Steps: a@1 s; Drain (completes); Drain under a passed deadline →
-// DeadlineExceeded; then Send a@2 s → ErrDrained; Stats: AfterDrain [0] (nothing reached the router).
+// Stream "in" ([k string]); rule R keyed by k. Steps: a@1 s; Drain (completes); Send a@2 s → ErrDrained; Drain under a
+// passed deadline → DeadlineExceeded; then Send a@3 s → ErrDrained; Stats: AfterDrain [0] (nothing reached the router).
 func TestCvFailedRedrainKeepsTheInputEnded(t *testing.T) {
 	ctx := rtCeiling(t)
 	app := runtime.App{
@@ -27,12 +27,15 @@ func TestCvFailedRedrainKeepsTheInputEnded(t *testing.T) {
 	r := rtStart(t, runtime.Config{Shards: 2}, app)
 	rtSend(t, ctx, r, 0, rtEv(0, rtAt(1), rtStr("a")))
 	rtDrain(t, ctx, r, 0)
+	if err := r.Send(ctx, 0, rtEv(0, rtAt(2), rtStr("a"))); !errors.Is(err, runtime.ErrDrained) {
+		t.Fatalf("Send after a completed Drain: %v, want ErrDrained", err)
+	}
 	passed, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
 	defer cancel()
 	if _, err := r.Drain(passed, 0); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("a second Drain under a passed deadline: %v, want DeadlineExceeded", err)
 	}
-	if err := r.Send(ctx, 0, rtEv(0, rtAt(2), rtStr("a"))); !errors.Is(err, runtime.ErrDrained) {
+	if err := r.Send(ctx, 0, rtEv(0, rtAt(3), rtStr("a"))); !errors.Is(err, runtime.ErrDrained) {
 		t.Errorf("Send after the drain, behind a failed second Drain: %v, want ErrDrained (design v2 §2, owner F5)", err)
 	}
 	if n := rtStats(t, ctx, r).Streams[0][0].AfterDrain; n != 0 {
