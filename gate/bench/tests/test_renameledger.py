@@ -381,7 +381,7 @@ GO_182 = '{"lang":"go","object":"old5x182","pkg":"github.com/vorsar/cep","to":"n
 class Maps(unittest.TestCase):
     """Check 3: the maps added in base..head against the sidecar's rows up to --through."""
 
-    def test_w1_rows_with_their_maps_pass(self) -> None:
+    def test_rows_through_the_wave_with_their_maps_pass(self) -> None:
         sidecar, by = _git_world(("G5-181", "G5-182"))
         with tempfile.TemporaryDirectory() as tmp:
             repo = Repo(tmp)
@@ -619,7 +619,7 @@ class Commits(unittest.TestCase):
         kind, tool, got = self._walk({renameledger.SIDECAR: json.dumps(sidecar, indent=1)})
         self.assertEqual(got, (1, [_named(kind, "the kind"), _named(tool, "tool")]))
 
-    def test_w1_walks_only_map_commits(self) -> None:
+    def test_through_the_first_wave_only_map_commits_are_walked(self) -> None:
         sidecar, by = _git_world(("G5-181", "G5-182"))
         with tempfile.TemporaryDirectory() as tmp:
             repo = Repo(tmp)

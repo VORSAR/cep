@@ -343,7 +343,7 @@ class RawEvents(Base):
         self.assertEqual(timeless, want, got)
 
 
-class Terminated(Base):
+class StopMidRun(Base):
     def test_sigterm_mid_run_leaves_the_file_and_no_process_of_the_group(self):
         fifo = os.path.join(self.tmp, "hold.fifo")
         os.mkfifo(fifo)
