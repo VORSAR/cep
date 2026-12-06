@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/vorsar/cep"
 	cepio "github.com/vorsar/cep/io"
@@ -233,4 +234,119 @@ func TestRowReaderNullsAndTypes(t *testing.T) {
 		t.Errorf("sink errors %d; want 0", st.Sinks["O"][0].Errors)
 	}
 	_ = inmemory.Sink{}
+}
+
+// TestNullTimeAttributeIsRefused: an event-time stream whose time attribute is declared optional is refused at Deploy,
+// or a row whose time attribute is SetNull is refused by SendRow; it never enters with a null stamp read as 0.
+func TestNullTimeAttributeIsRefused(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	src := strings.Replace(fcFwdSrc, "t timestamp)", "t timestamp optional)", 1)
+	sink, bind := fcSink("O")
+	h, err := r.Deploy(ctx, "nt", src, bind)
+	if err != nil {
+		return // refused at Deploy: holds
+	}
+	fcStart(t, ctx, h)
+	in := fcInput(t, h, "S")
+	err = in.SendRow(ctx, "", func(w cepio.RowWriter) error {
+		w.SetString(w.AttrIndex("s"), "x")
+		w.SetInt(w.AttrIndex("i"), 1)
+		w.SetNull(w.AttrIndex("t"))
+		return nil
+	})
+	fcStop(t, ctx, h)
+	if err == nil {
+		t.Errorf("SendRow with the time attribute SetNull was accepted (outputs %d); want an error naming t", len(sink.Received()))
+	}
+}
+
+// TestExtremeValuesCrossUnchanged (guard): the smallest and largest int, timestamps at year 0000 and at the last
+// millisecond of 9999, and every optional attribute null cross SendRow into the sink unchanged.
+func TestExtremeValuesCrossUnchanged(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	sink, bind := fcSink("O")
+	h := fcDeploy(t, ctx, r, "x", fcFwdSrc, bind)
+	fcStart(t, ctx, h)
+	in := fcInput(t, h, "S")
+	const year0, year9999 = int64(-62167219200000), int64(253402300799999)
+	fcSend(t, ctx, in, fcRow("lo", math.MinInt64, year0))
+	fcSend(t, ctx, in, fcRow("hi", math.MaxInt64, year9999))
+	fcStop(t, ctx, h)
+	out := sink.Received()
+	if len(out) != 2 {
+		t.Fatalf("%d outputs; want 2", len(out))
+	}
+	for i, want := range []struct {
+		i  int64
+		ts int64
+	}{{math.MinInt64, year0}, {math.MaxInt64, year9999}} {
+		got := out[i]
+		if len(got.Values) < 4 || got.Values[1] != want.i || got.Timestamp != want.ts || got.Values[2] != nil || got.Values[3] != nil {
+			t.Errorf("output %d: values %v, ts %d, canonical %s; want i %d, ts %d, f and o null", i, got.Values, got.Timestamp, got.Canonical, want.i, want.ts)
+		}
+	}
+}
+
+// TestBoolDurationAndObjectCrossTheBoundary: bool, duration and object values cross the writer and the reader; the writer's
+// AttrType; EndBatch through the handler; Undeploy of a never-started app.
+func TestBoolDurationAndObjectCrossTheBoundary(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	sink, bind := fcSink("O")
+	h := fcDeploy(t, ctx, r, "types", cvTypesSrc, bind)
+	fcStart(t, ctx, h)
+	in := fcInput(t, h, "S")
+	err := in.SendRow(ctx, "b1", func(w cepio.RowWriter) error {
+		if w.AttrType(w.AttrIndex("b")) != cepio.Bool || w.AttrType(w.AttrIndex("d")) != cepio.Duration || w.AttrType(99) != cepio.Invalid {
+			t.Error("RowWriter.AttrType")
+		}
+		w.SetBool(w.AttrIndex("b"), true)
+		w.SetDuration(w.AttrIndex("d"), 1500)
+		w.SetObject(w.AttrIndex("o"), `{"a":1}`)
+		w.SetTimestamp(w.AttrIndex("ts"), fcAt(1))
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SendRow: %v", err)
+	}
+	if err := in.EndBatch(ctx, "b1"); err != nil {
+		t.Fatalf("EndBatch: %v", err)
+	}
+	fcStop(t, ctx, h)
+	recs := sink.Received()
+	if len(recs) != 1 || recs[0].Values[0] != true || recs[0].Values[1] != int64(1500) || recs[0].Values[2] != `{"a":1}` {
+		t.Fatalf("records %+v; want b true, d 1500, o {\"a\":1}", recs)
+	}
+	st, err := h.Stats(ctx)
+	if err != nil || st.Streams["S"].Batches != 1 {
+		t.Errorf("Stats %+v, %v; want Batches 1", st, err)
+	}
+	h2 := fcDeploy(t, ctx, r, "types2", cvTypesSrc, bind)
+	if err := h2.Undeploy(ctx); err != nil {
+		t.Errorf("Undeploy of a never-started app: %v; want nil", err)
+	}
+}
+
+// TestSendRowWithAnExpiredContextSendsNothing: an expired ctx on SendRow is its error, nothing sent.
+func TestSendRowWithAnExpiredContextSendsNothing(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{Intake: 1, SinkQueue: 1})
+	sink, bind := fcSink("O")
+	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
+	fcStart(t, ctx, h)
+	expired, cancel := context.WithDeadline(ctx, time.Unix(0, 0))
+	defer cancel()
+	if err := fcInput(t, h, "S").SendRow(expired, "", fcRow("a", 1, fcAt(1))); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("SendRow with an expired ctx: %v; want DeadlineExceeded", err)
+	}
+	fcStop(t, ctx, h)
+	if n := len(sink.Received()); n != 0 {
+		t.Errorf("%d outputs; want 0", n)
+	}
 }

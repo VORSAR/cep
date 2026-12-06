@@ -3,9 +3,11 @@ package cep_test
 // Deploy's pipeline, options and binding.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -200,8 +202,8 @@ func TestWithSinkRefusesAChangelogOnlySink(t *testing.T) {
 	}
 }
 
-// TestUnknownNames: unknown stream and table names, and the wrong stream kind, each its sentinel.
-func TestUnknownNames(t *testing.T) {
+// TestUnknownNamesAndWrongStreamKindsReturnTheirSentinels: unknown stream and table names, and the wrong stream kind, each its sentinel.
+func TestUnknownNamesAndWrongStreamKindsReturnTheirSentinels(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
@@ -398,3 +400,123 @@ rule NotIn
   select k
   insert into O;
 `
+
+// TestWithTableRowsBadValueFailsTheDeploy: a starting row is checked as Table.Upsert checks it, so a NaN,
+// malformed UTF-8, an object that is not compact JSON or a timestamp past year 9999 in WithTableRows fails Deploy, not
+// Start.
+func TestWithTableRowsBadValueFailsTheDeploy(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	key := func(w cepio.RowWriter) { w.SetString(w.AttrIndex("k"), "a") }
+	for _, c := range []struct {
+		name string
+		fill func(cepio.RowWriter) error
+	}{
+		{"NaN", func(w cepio.RowWriter) error { key(w); w.SetFloat(w.AttrIndex("f"), math.NaN()); return nil }},
+		{"+Inf", func(w cepio.RowWriter) error { key(w); w.SetFloat(w.AttrIndex("f"), math.Inf(1)); return nil }},
+		{"malformed UTF-8 key", func(w cepio.RowWriter) error { w.SetString(w.AttrIndex("k"), "\xff"); return nil }},
+		{"object not compact", func(w cepio.RowWriter) error { key(w); w.SetObject(w.AttrIndex("o"), `{ "a": 1 }`); return nil }},
+		{"object not JSON", func(w cepio.RowWriter) error { key(w); w.SetObject(w.AttrIndex("o"), `[1,`); return nil }},
+		{"year 10000", func(w cepio.RowWriter) error { key(w); w.SetTimestamp(w.AttrIndex("t"), 253402300800000); return nil }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, bind := fcSink("O")
+			h, err := r.Deploy(ctx, "tbl", boundaryTableSrc, bind, cep.WithTableRows("T", c.fill))
+			if err != nil {
+				return // refused at Deploy: the contract
+			}
+			serr := h.Start(ctx)
+			t.Errorf("Deploy accepted a starting row with %s; Start then returned %v; want Deploy to refuse it (design §3.4)", c.name, serr)
+			_ = h.Undeploy(ctx)
+		})
+	}
+}
+
+// TestStartingTableRowsAreWrittenInTableOrder: starting rows are written table by table in declaration order, so the
+// recording of two identical deploys is the same bytes, A's starting rows before B's, whatever order the options came
+// in.
+func TestStartingTableRowsAreWrittenInTableOrder(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	row := func(k string) func(cepio.RowWriter) error {
+		return func(w cepio.RowWriter) error {
+			w.SetString(w.AttrIndex("k"), k)
+			w.SetInt(w.AttrIndex("v"), 1)
+			return nil
+		}
+	}
+	bad := 0
+	const runs = 24
+	for range runs {
+		var buf bytes.Buffer
+		_, bind := fcSink("O")
+		h := fcDeploy(t, ctx, r, "two", twoTablesSrc, bind, cep.WithRecording(&buf),
+			cep.WithTableRows("B", row("b")), cep.WithTableRows("A", row("a")))
+		fcStart(t, ctx, h)
+		fcStop(t, ctx, h)
+		if err := h.Undeploy(ctx); err != nil {
+			t.Fatalf("Undeploy: %v", err)
+		}
+		rec := buf.String()
+		ia, ib := strings.Index(rec, `"table":"A"`), strings.Index(rec, `"table":"B"`)
+		if ia < 0 || ib < 0 {
+			t.Fatalf("recording has no table records for A and B:\n%s", rec)
+		}
+		if ia > ib {
+			bad++
+		}
+	}
+	if bad > 0 {
+		t.Errorf("in %d of %d identical deploys B's starting rows were recorded before A's; want A first every time (table order, design §3.5)", bad, runs)
+	}
+}
+
+// TestWithParamRefusesUndeclaredAndMistypedOverrides (SPEC §2.4): an override of a param the program does not
+// declare, and an override of the wrong literal kind, are Deploy errors; every literal kind the language writes is
+// accepted for a param of that kind; two malformed overrides are reported together, in a stable order.
+func TestWithParamRefusesUndeclaredAndMistypedOverrides(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	src := fcExampleWithoutExpects(t, "09-params-and-quoting.cep")
+	_, bind := fcSink("RiskAlerts")
+	if h, err := r.Deploy(ctx, "09", src, bind, cep.WithParam("threshhold", "0.5")); err == nil {
+		t.Errorf("WithParam of an undeclared param (threshhold, a typo of threshold) deployed; want a Deploy error naming it, not a silently ignored override")
+		_ = h.Undeploy(ctx)
+	}
+	if h, err := r.Deploy(ctx, "09", src, bind, cep.WithParam("threshold", "'high'")); err == nil {
+		t.Errorf("WithParam(threshold float, a string literal) deployed; want a Deploy error")
+		_ = h.Undeploy(ctx)
+	}
+	for _, c := range []struct{ name, lit string }{
+		{"threshold", "-0.5"}, {"threshold", "1"}, {"lookback", "5 min"}, {"lookback", "1 hour 30 min"},
+		{"label", `'it\'s'`}, {"strict", "false"},
+	} {
+		h, err := r.Deploy(ctx, "09", src, bind, cep.WithParam(c.name, c.lit))
+		if err != nil {
+			t.Errorf("WithParam(%s, %s): %v; want a handle", c.name, c.lit, err)
+			continue
+		}
+		_ = h.Undeploy(ctx)
+	}
+	var first string
+	for i := range 16 {
+		_, err := r.Deploy(ctx, "09", src, bind, cep.WithParam("threshold", "abc"), cep.WithParam("label", "x y"))
+		var de *cep.DeployError
+		if !errors.As(err, &de) || len(de.Diagnostics) != 2 {
+			t.Fatalf("two malformed overrides: %v; want one DeployError with two E-PARAM-001", err)
+		}
+		got := de.Diagnostics[0].Message + " | " + de.Diagnostics[1].Message
+		if i == 0 && strings.Contains(got, "pragma") {
+			t.Errorf("a malformed override's message: %s\nwant it to say why the text is not a literal, not that a file lacks its version pragma (parser.ParseLiteral maps the grammar's error as a file's)", got)
+		}
+		if i == 0 {
+			first = got
+		} else if got != first {
+			t.Errorf("two malformed overrides reported in a different order on deploy %d:\n%s\nfirst:\n%s\nwant one stable order (the overrides range over a map)", i, got, first)
+			break
+		}
+	}
+}
