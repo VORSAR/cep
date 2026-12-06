@@ -26,14 +26,14 @@ func TestLifecycleErrors(t *testing.T) {
 	sink, bind := fcSink("RiskAlerts")
 	h := fcDeploy(t, ctx, r, "09", fcExample(t, "09-params-and-quoting.cep"), bind)
 	in := fcInput(t, h, "agent-events")
-	if err := in.SendRow(ctx, "", fc09("a1", 0.9, "prod", fcAt(1))); !errors.Is(err, cep.ErrNotStarted) {
+	if err := in.SendRow(ctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(1))); !errors.Is(err, cep.ErrNotStarted) {
 		t.Errorf("SendRow before Start: %v; want ErrNotStarted", err)
 	}
 	fcStart(t, ctx, h)
 	if err := h.Start(ctx); !errors.Is(err, cep.ErrStarted) {
 		t.Errorf("Start twice: %v; want ErrStarted", err)
 	}
-	fcSend(t, ctx, in, fc09("a1", 0.9, "prod", fcAt(1)))
+	fcSend(t, ctx, in, fcAgentEvent("a1", 0.9, "prod", fcAt(1)))
 	rep := fcStop(t, ctx, h)
 	if rep.UnfiredTimers != 0 || len(rep.SourceErrors) != 0 {
 		t.Errorf("StopReport %+v; want UnfiredTimers 0 and no source errors", rep)
@@ -41,7 +41,7 @@ func TestLifecycleErrors(t *testing.T) {
 	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs after Stop; want 1", n)
 	}
-	if err := in.SendRow(ctx, "", fc09("a1", 0.9, "prod", fcAt(2))); !errors.Is(err, cep.ErrStopped) {
+	if err := in.SendRow(ctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(2))); !errors.Is(err, cep.ErrStopped) {
 		t.Errorf("SendRow after Stop: %v; want ErrStopped", err)
 	}
 	if err := h.Start(ctx); !errors.Is(err, cep.ErrStopped) {
@@ -53,7 +53,7 @@ func TestLifecycleErrors(t *testing.T) {
 	if err := h.Undeploy(ctx); err != nil {
 		t.Fatalf("Undeploy: %v", err)
 	}
-	if err := in.SendRow(ctx, "", fc09("a1", 0.9, "prod", fcAt(3))); !errors.Is(err, cep.ErrUndeployed) {
+	if err := in.SendRow(ctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(3))); !errors.Is(err, cep.ErrUndeployed) {
 		t.Errorf("SendRow after Undeploy: %v; want ErrUndeployed", err)
 	}
 	if err := h.Undeploy(ctx); !errors.Is(err, cep.ErrUndeployed) {
@@ -237,12 +237,12 @@ func TestStopClosesSourcesBeforeTheDrain(t *testing.T) {
 	var last atomic.Value
 	emitted := make(chan struct{})
 	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
-		if err := emit.Emit(sctx, "", fc09("a1", 0.9, "prod", fcAt(1))); err != nil {
+		if err := emit.Emit(sctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(1))); err != nil {
 			return err
 		}
 		close(emitted)
 		<-sctx.Done()
-		last.Store(emit.Emit(context.Background(), "", fc09("a2", 0.9, "prod", fcAt(2))))
+		last.Store(emit.Emit(context.Background(), "", fcAgentEvent("a2", 0.9, "prod", fcAt(2))))
 		returned.Store(true)
 		return sctx.Err()
 	})
@@ -303,7 +303,7 @@ func TestUndeployCancelsTheSinksContext(t *testing.T) {
 	}}
 	h := fcDeploy(t, ctx, r, "09", fcExample(t, "09-params-and-quoting.cep"), cep.WithSink("RiskAlerts", sink))
 	fcStart(t, ctx, h)
-	fcSend(t, ctx, fcInput(t, h, "agent-events"), fc09("a1", 0.9, "prod", fcAt(1)))
+	fcSend(t, ctx, fcInput(t, h, "agent-events"), fcAgentEvent("a1", 0.9, "prod", fcAt(1)))
 	select {
 	case <-entered:
 	case <-ctx.Done():
@@ -350,7 +350,7 @@ func TestCloseStopsAppsInReverseDeployOrder(t *testing.T) {
 		}}
 		src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
 			for j, agent := range []string{"a1", "a2", "a3"} {
-				if err := emit.Emit(sctx, "", fc09(agent, 0.9, "prod", fcAt(float64(j+1)))); err != nil {
+				if err := emit.Emit(sctx, "", fcAgentEvent(agent, 0.9, "prod", fcAt(float64(j+1)))); err != nil {
 					return err
 				}
 			}
@@ -501,7 +501,7 @@ func TestCloseRefusesADeployOnceItHasBegun(t *testing.T) {
 	}}
 	cancelled := make(chan struct{})
 	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
-		if err := emit.Emit(sctx, "", fc09("a1", 0.9, "prod", fcAt(1))); err != nil {
+		if err := emit.Emit(sctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(1))); err != nil {
 			return err
 		}
 		<-sctx.Done()
@@ -587,7 +587,7 @@ func TestDeployDuringCloseCallsNoFactory(t *testing.T) {
 	}}
 	cancelled := make(chan struct{})
 	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
-		if err := emit.Emit(sctx, "", fc09("a1", 0.9, "prod", fcAt(1))); err != nil {
+		if err := emit.Emit(sctx, "", fcAgentEvent("a1", 0.9, "prod", fcAt(1))); err != nil {
 			return err
 		}
 		<-sctx.Done()

@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the plan, type-program, inmemory-factory and expect-free-example helpers join helpers_test.go and the expect-stage factory helpers expect_helpers_test.go; the agent-event row helper is fcAgentEvent",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "bkPlan",
+      "to": "fcPlan"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "cvTypesSrc",
+      "to": "fcTypesSrc"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "cvFactory",
+      "to": "inmemoryFactory"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "fc09",
+      "to": "fcAgentEvent"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": ".",
+      "from": [
+        "breakit_s3_3_1_test.go",
+        "coverage_s3_3_1_test.go",
+        "fixture_s3_3_2_test.go",
+        "expect_facade_s3_3_2_test.go"
+      ],
+      "to": [
+        "helpers_test.go",
+        "expect_helpers_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

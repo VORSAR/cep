@@ -38,7 +38,7 @@ func TestRecordingIsOffUnlessAsked(t *testing.T) {
 		fcStart(t, ctx, h)
 		in := fcInput(t, h, "agent-events")
 		for _, e := range fcAgentEvents() {
-			fcSend(t, ctx, in, fc09(e[0].(string), e[1].(float64), e[2].(string), e[3].(int64)))
+			fcSend(t, ctx, in, fcAgentEvent(e[0].(string), e[1].(float64), e[2].(string), e[3].(int64)))
 		}
 		fcStop(t, ctx, h)
 	}
@@ -67,14 +67,14 @@ func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 	fcStart(t, ctx, h)
 	in := fcInput(t, h, "agent-events")
 	for _, e := range fcAgentEvents() {
-		fcSend(t, ctx, in, fc09(e[0].(string), e[1].(float64), e[2].(string), e[3].(int64)))
+		fcSend(t, ctx, in, fcAgentEvent(e[0].(string), e[1].(float64), e[2].(string), e[3].(int64)))
 	}
 	fcStop(t, ctx, h)
 	live := sink.Received()
 	if len(live) != 2 {
 		t.Fatalf("%d live outputs; want 2 (example 09's second expect)", len(live))
 	}
-	p := bkPlan(t, src)
+	p := fcPlan(t, src)
 	var replayed [][]byte
 	out := func(e event.Event) {
 		b, err := playback.AppendEvent(nil, p.Streams[e.StreamID].Schema, e)
@@ -173,7 +173,7 @@ func TestRecordingWithBatchesTablesAndASourceReplays(t *testing.T) {
 	if st.Recording.Failed {
 		t.Fatalf("recording failed: %+v", st.Recording)
 	}
-	p := bkPlan(t, fcTableSrc)
+	p := fcPlan(t, fcTableSrc)
 	var replayed [][]byte
 	rd, err := playback.NewReader(bytes.NewReader(buf.Bytes()), p)
 	if err != nil {
