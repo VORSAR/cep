@@ -213,3 +213,13 @@ func TestMoveWithAQualifierThatChangesNothingIsRefused(t *testing.T) {
 		t.Fatalf("refused %q, want %q", refused, want)
 	}
 }
+
+func TestMovePrintsItsCountsWhenNothingDiffers(t *testing.T) {
+	t.Parallel()
+	bc, ac, b, a := movedSides(t, moveTestFile("q_test", "1"), stayBehindFile)
+	_, printed, differ, refused := proveTestMoves(bc, ac, b, a, testAMove(nil, helperCopy))
+	want := []string{"1 declarations moved, 1 copied, 1 tests; harness, rows and paths equal"}
+	if len(differ)+len(refused) > 0 || !slices.Equal(printed, want) {
+		t.Fatalf("printed %q, differ %q, refused %q; want printed %q", printed, differ, refused, want)
+	}
+}

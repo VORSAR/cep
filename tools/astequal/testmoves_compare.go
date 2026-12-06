@@ -122,7 +122,7 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	}
 	moved := movedOnly(mp.kappa, mp.kb, mp.pairs) // before the pairwise compare, whose rewrite remaps kb's keys
 	differ = slices.Concat(mp.existingCopyDiffer(), mp.buildDiffer(), harnessDiffer, mp.pairwiseDiffer())
-	return mp.exemptions(moved), harnessPrinted, differ, nil
+	return mp.exemptions(moved), append(harnessPrinted, mp.countsLine(differ)...), differ, nil
 }
 
 // movedOnly is κ without the copies: the whole compare reads the moved declarations at their after keys, while a
@@ -440,4 +440,26 @@ func accountedFiles(c *typeCheckedSide, s, other side, objs []types.Object) []st
 		}
 	}
 	return files
+}
+
+// countsLine is K5's exit-0 line, when nothing differs: the declarations moved and copied, and the moved test
+// functions among them.
+func (mp *moveProof) countsLine(differ []string) []string {
+	if len(differ) > 0 {
+		return nil
+	}
+	var moved, copied, tests int
+	for _, p := range mp.pairs {
+		switch {
+		case p.copied:
+			copied++
+		default:
+			moved++
+			if p.before != nil && isRunTestName(p.before.Name()) {
+				tests++
+			}
+		}
+	}
+	return []string{fmt.Sprintf("%d declarations moved, %d copied, %d tests; harness, rows and paths equal", moved,
+		copied, tests)}
 }
