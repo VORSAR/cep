@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-3#0",
+      "assertion": "internal/event/decode_bench_test.go:186",
+      "file": "internal/event/scanner.go",
+      "find": "case ']':\n\t\t\ts.i++\n\t\t\ts.depth--\n\t\t\treturn nil",
+      "replace": "case ']':\n\t\t\ts.depth--\n\t\t\treturn nil",
+      "before": {
+        "pkg": "internal/event",
+        "test": "BenchmarkScannerValue"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "BenchmarkScannerValue"
+      },
+      "timeout": "120s",
+      "successor": "internal/event/decode_bench_test.go:185"
+    }
+  ]
+}

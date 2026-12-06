@@ -179,19 +179,10 @@ var leafJSONValues = [][]byte{
 	[]byte(`-0.0E-1`),
 }
 
-// BenchmarkScannerValue: (*scanner).value over leafJSONValues, a fresh scanner each.
+// BenchmarkScannerValue: (*scanner).value over each leafJSONValues input, one sub-benchmark named by the input.
 func BenchmarkScannerValue(b *testing.B) {
 	for _, in := range leafJSONValues {
-		if s := (scanner{b: in}); s.value() != nil || s.i != len(in) {
-			b.Fatalf("%q not accepted whole", in)
-		}
-	}
-	b.ReportAllocs()
-	for b.Loop() {
-		for _, in := range leafJSONValues {
-			s := scanner{b: in}
-			_ = s.value()
-		}
+		b.Run(string(in), func(b *testing.B) { benchScannerValue(b, in) })
 	}
 }
 
