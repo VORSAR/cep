@@ -333,3 +333,41 @@ class PathsTest(unittest.TestCase):
         moved = "gate/runner/tests/test_x.py", "gate/canary/tests/test_x.py"
         verdict = _compare({moved[0]: before}, {moved[1]: after}, _files_v2(moved))
         self.assertEqual((verdict.refused, verdict.differ), ((), ("gate.canary.tests.test_x: statement 2 differs",)))
+
+
+ROWS = "gate/zz/rows.py"
+USER = "gate/zz/tests/test_r.py"
+ALIAS_BEFORE = {
+    ROWS: "def run():\n    return 1\n",
+    USER: "from gate.zz import rows as rows_mod\nfrom gate.zz.rows import run as go\n\n\n"
+    "def t():\n    return rows_mod.run() + go()\n",
+}
+
+
+def _alias_map(old: str, to: str) -> RenameMap:
+    data = {
+        "schema": 2,
+        "commit": "test: an alias",
+        "py": [{"module": "gate.zz.tests.test_r", "object": old, "to": to}],
+    }
+    return rename_map.load_map("test", json.dumps(data).encode())
+
+
+class ImportAliasTest(unittest.TestCase):
+    """An import alias renamed in place (a K3 rename): the alias and every use renamed is equal; a missed use
+    differs."""
+
+    def test_module_alias_renamed_with_every_use_is_equal(self) -> None:
+        after = {**ALIAS_BEFORE, USER: ALIAS_BEFORE[USER].replace("rows_mod", "row")}
+        verdict = _compare(ALIAS_BEFORE, after, _alias_map("rows_mod", "row"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_name_alias_renamed_with_every_use_is_equal(self) -> None:
+        after = {**ALIAS_BEFORE, USER: ALIAS_BEFORE[USER].replace("as go", "as go_run").replace("go()", "go_run()")}
+        verdict = _compare(ALIAS_BEFORE, after, _alias_map("go", "go_run"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_module_alias_renamed_with_a_missed_use_differs(self) -> None:
+        text = ALIAS_BEFORE[USER].replace("as rows_mod", "as row")
+        verdict = _compare(ALIAS_BEFORE, {**ALIAS_BEFORE, USER: text}, _alias_map("rows_mod", "row"))
+        self.assertEqual(verdict.differ, ("gate.zz.tests.test_r: t differs",))

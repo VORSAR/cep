@@ -650,14 +650,24 @@ class _Rewrites:
             case ast.Import():
                 for alias in node.names:
                     self.found.append((alias, "name", self.dotted(alias.name)))
+                self.aliases(node, path, kind)
             case ast.ImportFrom():
                 self.from_import(node)
+                self.aliases(node, path, kind)
             case ast.Global():
                 node.names = [self.key(rename_scopes.Binding(self.module, (), name)) for name in node.names]
             case ast.ExceptHandler(name=str(name)):
                 self.found.append((node, "name", self.key(self.bound(path, kind, name))))
         for child in ast.iter_child_nodes(node):
             self.walk(child, path, kind)
+
+    def aliases(self, node: ast.Import | ast.ImportFrom, path: tuple[str, ...], kind: str) -> None:
+        """Each `as` name of an import spelled as the map renames its binding, so an alias renamed in place compares
+        equal and every use of it is judged by its reference."""
+        for alias in node.names:
+            if alias.asname:
+                own = self.bound(path, kind, alias.asname)
+                self.found.append((alias, "asname", self.spellings.get(own, alias.asname)))
 
     def dotted(self, name: str) -> str:
         """An imported module's dotted name, moved when a files[] entry moves it or a package prefix of it."""
