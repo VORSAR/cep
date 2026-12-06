@@ -393,14 +393,18 @@ ROWS_BASE = {
 MOVED_FROM = "gate/runner/tests/test_x.py"
 
 
-class RunnerRowsCommandLineTest(RepoCase):
-    """The rows that run a moved module and the exact floors (the design note's §3.7), end to end."""
+class RowsRepoCase(RepoCase):
+    """A repository of two pytests rows, and a commit moving gate/runner/tests/test_x.py under a map."""
 
     def move(self, to: str, rmap: dict, map_path: str, extra: dict[str, str]) -> gorun.Result:
         before = self.commit(ROWS_BASE)
         self.git("rm", "-q", MOVED_FROM)
         after = self.commit({to: "X = 1\n", map_path: json.dumps(rmap) + "\n", **extra})
         return self.run_tool(map_path, before, after)
+
+
+class RunnerRowsCommandLineTest(RowsRepoCase):
+    """The rows that run a moved module and the exact floors (the design note's §3.7), end to end."""
 
     def test_a_module_moved_out_of_every_pytests_row_is_unequal(self) -> None:
         to = "gate/other/test_x.py"
@@ -437,3 +441,64 @@ class RunnerRowsCommandLineTest(RepoCase):
         self.assertEqual(result.exit, 0, result.stdout + result.stderr)
         self.assertNotIn("renamecheck: rows ", result.stdout)
         self.assertNotIn("renamecheck: floors", result.stdout)
+
+
+FLOOR_EDITS = [
+    {"file": "gate/registry.json", "pointer": "/rows/0/min_wants", "from": 2, "to": 1},
+    {"file": "gate/law.json", "pointer": "/instruments/0/min_wants", "from": 2, "to": 1},
+    {"file": "gate/registry.json", "pointer": "/rows/1/min_wants", "from": 1, "to": 2},
+    {"file": "gate/law.json", "pointer": "/instruments/1/min_wants", "from": 1, "to": 2},
+]
+BETWEEN_ROWS = "gate/tests/test_x.py"
+
+
+class FloorEditCommandLineTest(RowsRepoCase):
+    """A module moved between two pytests rows with the integer min_wants edits that move their floors, end to end."""
+
+    def between_rows(self, edits: list[dict], runner: int, pytests: int) -> gorun.Result:
+        rmap = {"schema": 2, "commit": "test: a move", "files": [{"from": MOVED_FROM, "to": BETWEEN_ROWS}]}
+        if edits:
+            rmap["edits"] = edits
+        floors = {"gate/registry.json": _rows_registry(runner, pytests), "gate/law.json": _rows_law(runner, pytests)}
+        if (runner, pytests) == (2, 1):
+            floors = {}
+        return self.move(BETWEEN_ROWS, rmap, "docs/sprints/s1-1c-13-renames/TR-1.json", floors)
+
+    def test_a_module_moved_between_rows_with_its_floor_edits_is_equal(self) -> None:
+        result = self.between_rows(FLOOR_EDITS, 1, 2)
+        self.assertEqual(result.exit, 0, result.stdout + result.stderr)
+        line = f"renamecheck: rows {MOVED_FROM} -> {BETWEEN_ROWS}: pytests: pytests-runner -> pytests\n"
+        self.assertIn(line, result.stdout)
+
+    def test_a_module_moved_between_rows_without_its_floor_edits_is_unequal(self) -> None:
+        result = self.between_rows([], 2, 1)
+        self.assertEqual(result.exit, 1, result.stdout + result.stderr)
+        self.assertIn(
+            "renamecheck: floors: pytests-runner: its scope lists 2 files before and 1 after, and no edit moves its "
+            "min_wants\n",
+            result.stdout,
+        )
+
+    def test_a_floor_edit_to_a_count_the_scope_does_not_list_is_unequal(self) -> None:
+        edits = [*FLOOR_EDITS[:2], {**FLOOR_EDITS[2], "to": 3}, {**FLOOR_EDITS[3], "to": 3}]
+        result = self.between_rows(edits, 1, 3)
+        self.assertEqual(result.exit, 1, result.stdout + result.stderr)
+        self.assertIn(
+            "renamecheck: edits[2]: pytests min_wants 3, but its scope lists 2 tracked files after\n", result.stdout
+        )
+
+    def test_a_registry_floor_edit_without_its_law_edit_is_refused(self) -> None:
+        rmap = {
+            "schema": 2,
+            "commit": "test: a move",
+            "files": [{"from": MOVED_FROM, "to": BETWEEN_ROWS}],
+            "edits": [FLOOR_EDITS[0], FLOOR_EDITS[2]],
+        }
+        floors = {"gate/registry.json": _rows_registry(1, 2)}
+        result = self.move(BETWEEN_ROWS, rmap, "docs/sprints/s1-1c-13-renames/TR-1.json", floors)
+        self.assertEqual(result.exit, 2, result.stdout + result.stderr)
+        self.assertIn(
+            "renamecheck: edits[0]: min_wants of row pytests-runner moves 2 → 1 in gate/registry.json and not in "
+            "gate/law.json\n",
+            result.stdout,
+        )

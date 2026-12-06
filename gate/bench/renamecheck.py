@@ -24,6 +24,7 @@ from gate.bench import (
     gorun,
     mutate,
     rename_editscope,
+    rename_lawfiles,
     rename_lookups,
     rename_map,
     rename_members,
@@ -134,8 +135,9 @@ def compare_group(
         frozenset(p for p in changed if not p.endswith(".py") and p not in plants),
         compare_mutant_sides,
     )
-    if refused or others.refused:
-        return Verdict((*refused, *others.refused), (), (), (), 0, 0, 0, group=group)
+    refused = [*refused, *others.refused, *floor_pair_refusals(before, rmap)]
+    if refused:
+        return Verdict(tuple(refused), (), (), (), 0, 0, 0, group=group)
     differ = [*differ, *others.differ]
     return Verdict((), tuple(differ), (), tuple(printed), modules, statements, objects, others.read, group=group)
 
@@ -195,6 +197,7 @@ def compare(
         refused += string_rule(before_index, after_index, rmap, resolved, before, after)
     others = rename_others.judge_other_files(before, after, rmap, changed, compare_mutant_sides)
     refused += others.refused
+    refused += floor_pair_refusals(before, rmap)
     edited, edited_by = _literals_applied(before, rmap)
     refused += _unparsable_literal_refusals(rmap, edited, edited_by)
     if refused:
@@ -257,7 +260,21 @@ def _leftover_scan(
     construction (rename_others.changed_file_rule's THE_MAP row); an unchanged path's before text is its after text."""
     scanned = {path: text for path, text in after.items() if not (path in changed and rename_others.is_map_path(path))}
     unchanged = {path: text for path, text in after.items() if path not in changed}
-    return rename_editscope.scan_refusals(before_index, {**unchanged, **before}, scanned, rmap, resolved)
+    return rename_editscope.scan_refusals(before_index, {**unchanged, **before}, scanned, _text_edits(rmap), resolved)
+
+
+def floor_pair_refusals(before: dict[str, str], rmap: rename_map.RenameMap) -> list[str]:
+    """Each integer min_wants edit of a registry row without its equal edit on the row's law instrument, and the
+    reverse, read on the before side's two files (rename_lawfiles.min_wants_pair_refusals)."""
+    registry, law = (before.get(f, "").encode() for f in (rename_map.REGISTRY_FILE, rename_map.LAW_FILE))
+    return rename_lawfiles.min_wants_pair_refusals(registry, law, rmap)
+
+
+def _text_edits(rmap: rename_map.RenameMap) -> rename_map.RenameMap:
+    """The map as the text rules read it: an integer edit (a row's min_wants) holds no text, so its from and to are
+    empty there, as the Go proof holds them; every edit keeps its index."""
+    edits = tuple(dataclasses.replace(e, from_="", to="") if isinstance(e.from_, int) else e for e in rmap.edits)
+    return dataclasses.replace(rmap, edits=edits)
 
 
 def _literals_applied(before: dict[str, str], rmap: rename_map.RenameMap) -> tuple[dict[str, str], dict[str, int]]:
