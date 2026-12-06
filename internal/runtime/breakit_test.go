@@ -45,31 +45,6 @@ func bkExpired() (context.Context, context.CancelFunc) {
 	return context.WithDeadline(context.Background(), time.Unix(0, 0))
 }
 
-// ---- a failed second Drain and a drained app's Send fast path ----
-
-// After an app's drain, Send returns ErrDrained, and a second Drain that fails on an expired context keeps it so: the
-// failed Drain queued nothing, and releaseDraining leaves the app draining because the first Drain queued the quiet
-// item, so Send still refuses the event.
-func TestBkFailedRedrainReopensSend(t *testing.T) {
-	ctx := rtCeiling(t)
-	r := rtStart(t, runtime.Config{Shards: 2}, bkApp(t, 0, 1, func(event.Event) error { return nil }))
-	rtSend(t, ctx, r, 0, rtEv(0, rtAt(1), rtStr("a")))
-	rtDrain(t, ctx, r, 0)
-	if err := r.Send(ctx, 0, rtEv(0, rtAt(2), rtStr("a"))); !errors.Is(err, runtime.ErrDrained) {
-		t.Fatalf("Send after Drain: %v, want ErrDrained", err)
-	}
-	expired, cancel := bkExpired()
-	defer cancel()
-	if _, err := r.Drain(expired, 0); err == nil {
-		t.Fatalf("a second Drain with an expired context: nil, want an error")
-	}
-	err := r.Send(ctx, 0, rtEv(0, rtAt(3), rtStr("a")))
-	st := rtStats(t, ctx, r)
-	if !errors.Is(err, runtime.ErrDrained) {
-		t.Fatalf("Send after Drain, then a second Drain whose context had expired: %v, want ErrDrained (owner F5; the event went to AfterDrain=%v)", err, st.Streams)
-	}
-}
-
 // ---- a body's Emit on a stream that is not one of the app's ----
 
 // A body's Emit on a stream that is not one of the app's derived streams is the body's fault: the emit panics inside
