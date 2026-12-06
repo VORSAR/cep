@@ -2,9 +2,9 @@ package cepio
 
 import "testing"
 
-// TestModeAndTypeValues: the contract's constants are the values the spec writes down (the coverage row needs one
+// TestModeAndTypeConstantsMatchTheSpec: the contract's constants are the values the spec writes down (the coverage row needs one
 // passing test in a package with no statements).
-func TestModeAndTypeValues(t *testing.T) {
+func TestModeAndTypeConstantsMatchTheSpec(t *testing.T) {
 	t.Parallel()
 	if Append != 1 || Changelog != 2 {
 		t.Errorf("Append %d, Changelog %d; want 1, 2", Append, Changelog)
