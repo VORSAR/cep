@@ -6,10 +6,9 @@ package clock_test
 // due, kind and ref can differ); Instance.Events in event.Compare order; Instance.Birth; RuleClock.State;
 // StreamRegistry.Walk and Drain; a replacing Schedule that allocates nothing.
 //
-// This file keeps its own small helpers (prefixed v) and uses none of the package's other test files.
+// Its own helpers are prefixed v; the event helpers ev and negInf are the package's (helpers_test.go).
 
 import (
-	"math"
 	"slices"
 	"testing"
 
@@ -17,16 +16,10 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-const vNegInf int64 = math.MinInt64
-
 type vKey struct {
 	StreamID int
 	Ts       int64
 	Seq      uint64
-}
-
-func vEv(sid int, ts int64, seq uint64) event.Event {
-	return event.Event{StreamID: sid, Ts: ts, Seq: seq}
 }
 
 func vKeys(es []event.Event) []vKey {
@@ -137,14 +130,14 @@ func TestInstanceEventsInCompareOrder(t *testing.T) {
 		in *clock.Instance
 		e  event.Event
 	}{
-		{k0, vEv(1, 100, 1)}, {k1, vEv(0, 75, 4)}, {k0, vEv(0, 100, 3)}, {k1, vEv(1, 100, 2)}, {k0, vEv(0, 50, 1)},
-		{k1, vEv(0, 20, 5)}, {k0, vEv(0, 100, 2)},
+		{k0, ev(1, 100, 1)}, {k1, ev(0, 75, 4)}, {k0, ev(0, 100, 3)}, {k1, ev(1, 100, 2)}, {k0, ev(0, 50, 1)},
+		{k1, ev(0, 20, 5)}, {k0, ev(0, 100, 2)},
 	} {
 		if b.in.Buffer(b.e) {
 			t.Fatalf("Buffer(%+v) construct-late at clock −∞", b.e)
 		}
 	}
-	head := vEv(9, -1, 9)
+	head := ev(9, -1, 9)
 	got0 := vKeys(k0.Events([]event.Event{head}))
 	want0 := []vKey{{9, -1, 9}, {0, 50, 1}, {0, 100, 2}, {0, 100, 3}, {1, 100, 1}}
 	if !slices.Equal(got0, want0) {
@@ -195,7 +188,7 @@ func TestInstanceBirth(t *testing.T) {
 	if b1, born1 = k1.Birth(); !born1 || !(b1 > b0) {
 		t.Fatalf("K1 reborn: (%d, %v); want born after K0 (%d)", b1, born1, b0)
 	}
-	if k2.Buffer(vEv(0, 10, 1)) {
+	if k2.Buffer(ev(0, 10, 1)) {
 		t.Fatal("K2's event construct-late at clock −∞")
 	}
 	if _, born := k2.Birth(); born {
@@ -214,11 +207,11 @@ func TestRuleClockState(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{2, 0})
 	st := rc.State()
-	if !slices.Equal(st.Inputs, []int{2, 0}) || !slices.Equal(st.Contributions, []int64{vNegInf, vNegInf}) || st.Clock != vNegInf {
+	if !slices.Equal(st.Inputs, []int{2, 0}) || !slices.Equal(st.Contributions, []int64{negInf, negInf}) || st.Clock != negInf {
 		t.Fatalf("fresh State %+v, want Inputs [2 0], Contributions [−∞ −∞], Clock −∞", st)
 	}
 	rc.ApplyAdvance(clock.WMAdvance{StreamID: 0, Contribution: 500, Moved: true})
-	if st = rc.State(); !slices.Equal(st.Contributions, []int64{vNegInf, 500}) || st.Clock != vNegInf {
+	if st = rc.State(); !slices.Equal(st.Contributions, []int64{negInf, 500}) || st.Clock != negInf {
 		t.Fatalf("after stream 0 → 500: %+v, want [−∞ 500], clock −∞", st)
 	}
 	rc.ApplyAdvance(clock.WMAdvance{StreamID: 2, Contribution: 300, Moved: true})
@@ -341,7 +334,7 @@ func TestStreamRegistryDrainNothingAdmittedAndNeverLowers(t *testing.T) {
 	if got := empty.Drain(nil); len(got) != 0 {
 		t.Errorf("Drain with nothing admitted: %+v, want no advance", got)
 	}
-	if a, b := empty.Contribution(0), empty.Contribution(1); a != vNegInf || b != vNegInf {
+	if a, b := empty.Contribution(0), empty.Contribution(1); a != negInf || b != negInf {
 		t.Errorf("contributions %d, %d after an empty Drain, want −∞", a, b)
 	}
 	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "A", Delay: 60_000}, {Name: "B"}}, 0)
