@@ -1687,7 +1687,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_racestress_root_planted.py",
-          "cases": 1
+          "cases": 2
         }
       ],
       "tiers": [
@@ -1715,7 +1715,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_racestress_conformance_planted.py",
-          "cases": 1
+          "cases": 2
         }
       ],
       "tiers": [
@@ -1743,7 +1743,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_racestress_validate_planted.py",
-          "cases": 1
+          "cases": 2
         }
       ],
       "tiers": [
@@ -1771,7 +1771,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_racestress_event_planted.py",
-          "cases": 1
+          "cases": 2
         }
       ],
       "tiers": [
@@ -1799,7 +1799,7 @@
       "proofs": [
         {
           "path": "gate/proofs/drivers/test_racestress_plan_planted.py",
-          "cases": 1
+          "cases": 2
         }
       ],
       "tiers": [

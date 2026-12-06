@@ -45,6 +45,6 @@ class RaceStressConformancePlanted(support.DriverTest):
         run = self.run_over("control")
 
         self.assertParityPassed(run, ROW)
-        self.assertRow(run, ROW, ROW, True, "covered 1")
+        self.assertRow(run, "race-stress-conformance", "race-stress-conformance", True, "covered 1")
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
         self.assertRanTwentyTimes(run, "TestSign")
