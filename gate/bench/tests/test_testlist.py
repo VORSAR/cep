@@ -847,6 +847,19 @@ class MappedAdapter(unittest.TestCase):
             self.run_testlist(self.good, "HEAD", "--map", "m.json"), (1, f"testlist: - go:{CEP}/a.TestNew/case_two\n")
         )
 
+    def test_adapter_timing_entry_left_on_an_old_id_is_named(self) -> None:
+        stale = json.dumps(
+            {"schema": 1, "go": [{"pkg": "a", "test": "TestOld", "count": 3, "timeout_s": 60}], "py": []}
+        )
+        self.write("gate/timing.json", stale)
+        self.commit("timed")
+        self.good = self.git("rev-parse", "HEAD").strip()
+        self.go_rename('"case one", "case two"')
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"),
+            (1, "testlist: gate/timing.json a.TestOld: no entry after; its tests lose the stress row\n"),
+        )
+
     def test_adapter_python_move_with_its_map_exits_0(self) -> None:
         self.git("mv", "gate/x/tests/test_x.py", "gate/x/tests/test_y.py")
         self.write(

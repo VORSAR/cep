@@ -900,13 +900,34 @@ def compare_revisions(
             return code, lines
         dirs = go_run_dirs(changed, idmap)
         sides = []
+        coarse = []
         for rev, go, py in ((before, go_b, py_b), (after, go_a, py_a)):
             wt = trees.at(rev, ())
-            sides.append([*go_elements_at(wt, rev, dirs, go), *py_elements_at(wt, rev, changed, idmap, py)])
+            elements = [*go_elements_at(wt, rev, dirs, go), *py_elements_at(wt, rev, changed, idmap, py)]
+            sides.append(elements)
+            subs: dict[str, list[str]] = collections.defaultdict(list)
+            for t, sub in elements:
+                if sub:
+                    subs[t].append(sub)
+            coarse.append(expand_entries(_tracked_text(wt, TIMING), _tracked_text(wt, NETS), [*go, *py], subs))
     differences, printed = subtest_lines(sides[0], sides[1], idmap)
+    after_present = [*go_a, *py_a, *(f"{t}/{sub}" for t, sub in sides[1] if sub)]
+    differences += timing_findings(coarse[0], coarse[1], idmap) + nets_findings(coarse[0], after_present, idmap)
     if differences:
         return 1, [*(lines if code else []), *differences, *printed]
     return code, [*lines, *printed]
+
+
+TIMING, NETS = "gate/timing.json", "gate/nets.json"
+
+
+def _tracked_text(wt: str, path: str) -> str:
+    """A JSON file of the worktree, or an empty object when the revision has none."""
+    try:
+        with open(os.path.join(wt, path), "rb") as f:
+            return f.read().decode("utf-8", errors="replace")
+    except FileNotFoundError:
+        return "{}"
 
 
 USAGE = "usage: testlist.py <before-rev> <after-rev> [--map <map.json>]... [--no-subtests]"
