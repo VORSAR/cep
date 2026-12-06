@@ -11,9 +11,9 @@ import (
 	"testing"
 )
 
-// grEntries splits a golden into its entries: an entry starts at a line that begins with neither a tab nor a closing
-// brace or parenthesis (a multi-line signature's continuation lines do).
-func grEntries(text string) []string {
+// splitGoldenEntries splits a golden into its entries: an entry starts at a line that begins with neither a tab nor a
+// closing brace or parenthesis (a multi-line signature's continuation lines do).
+func splitGoldenEntries(text string) []string {
 	var out []string
 	for _, l := range strings.SplitAfter(text, "\n") {
 		if l == "" {
@@ -28,8 +28,8 @@ func grEntries(text string) []string {
 	return out
 }
 
-// grMethod is a method entry: `<pkg> <ident> func func (<recv> <*?Type[...]?>) <Method>(…`.
-var grMethod = regexp.MustCompile(`^\S+ (\S+) func func \((?:\w+ )?\*?(\w+)(?:\[[^\]]*\])?\) (\w+)[\[(]`)
+// methodEntryPattern is a method entry: `<pkg> <ident> func func (<recv> <*?Type[...]?>) <Method>(…`.
+var methodEntryPattern = regexp.MustCompile(`^\S+ (\S+) func func \((?:\w+ )?\*?(\w+)(?:\[[^\]]*\])?\) (\w+)[\[(]`)
 
 func TestGoldenMethodsAreNamedByTheirReceiver(t *testing.T) {
 	t.Parallel()
@@ -40,9 +40,9 @@ func TestGoldenMethodsAreNamedByTheirReceiver(t *testing.T) {
 				t.Fatal(err)
 			}
 			methods := 0
-			for _, e := range grEntries(string(data)) {
+			for _, e := range splitGoldenEntries(string(data)) {
 				ident := strings.Fields(e)[1]
-				if m := grMethod.FindStringSubmatch(e); m != nil {
+				if m := methodEntryPattern.FindStringSubmatch(e); m != nil {
 					methods++
 					if want := m[2] + "." + m[3]; ident != want {
 						t.Errorf("%s: a method entry named %q; want %q: %q", golden, ident, want, strings.TrimSpace(e))

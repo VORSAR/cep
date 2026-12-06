@@ -1,0 +1,202 @@
+{
+  "schema": 2,
+  "commit": "test(apipartition): the declaration-printing and method-entry tests join main_test.go under names that say what each asserts; the goldens' method check is golden_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/tools/apipartition",
+      "object": "TestBreakitIotaRepetitionKeepsTypeAndValue",
+      "to": "TestImplicitConstRepetitionPrintsTypeAndIota"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/apipartition",
+      "object": "TestBreakitAliasOfAnUnexportedTypeShowsItsFields",
+      "to": "TestAliasOfAnUnexportedTypeShowsItsFields"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/apipartition",
+      "object": "TestBreakitGenericTypeAndTagsArePrinted",
+      "to": "TestGenericTypeParametersAndStructTagsArePrinted"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/apipartition",
+      "object": "grEntries",
+      "to": "splitGoldenEntries"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/apipartition",
+      "object": "grMethod",
+      "to": "methodEntryPattern"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/apipartition",
+      "object": "write",
+      "to": "writeGolden"
+    }
+  ],
+  "files": [
+    {
+      "from": "tools/apipartition/golden_rewrite_s3_3_2_test.go",
+      "to": "tools/apipartition/golden_test.go"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "tools/apipartition",
+      "from": [
+        "breakit_s3_3_1_test.go",
+        "method_entry_s3_3_2_test.go"
+      ],
+      "to": [
+        "main_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-1-breakit-qa.md",
+    "docs/sprints/s1-1c-7-design-coordination.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-plants/E2-7-expect.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/precheck-2.md",
+    "docs/sprints/s1-1c-7-plants/survey-index.json",
+    "docs/sprints/s3-3-1-record.md",
+    "docs/sprints/s3-3-2-design.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-146",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestBreakitIotaRepetitionKeepsTypeAndValue\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_api_planted.py",
+      "line": 89,
+      "index": 0,
+      "text": "\"write.stdout\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_api_planted.py",
+      "line": 89,
+      "index": 0,
+      "text": "\"write.stderr\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_api_planted.py",
+      "line": 91,
+      "index": 0,
+      "text": "\"--write\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_api_planted.py",
+      "line": 93,
+      "index": 0,
+      "text": "f\"--write: exit {code}: {support.read_text(out)}{support.read_text(err)}\""
+    },
+    {
+      "file": "tools/apipartition/main.go",
+      "line": 41,
+      "index": 0,
+      "text": "\"--write\""
+    },
+    {
+      "file": "tools/apipartition/main.go",
+      "line": 45,
+      "index": 0,
+      "text": "\"usage: go run ./tools/apipartition [--write] <golden> <package dir>...\""
+    },
+    {
+      "file": "tools/apipartition/main.go",
+      "line": 76,
+      "index": 0,
+      "text": "\"failed: %s: %v (run go run ./tools/apipartition --write %s %s)\\n\""
+    },
+    {
+      "file": "tools/apipartition/main.go",
+      "line": 86,
+      "index": 0,
+      "text": "\"failed: API Δ: +%d/−%d (%s); %s differs: run go run ./tools/apipartition --write %s %s and review the \""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 102,
+      "index": 0,
+      "text": "\"--write\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 104,
+      "index": 0,
+      "text": "\"--write %s: exit %d, stdout %q; want exit 0 and GATE_COVERED 1\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 224,
+      "index": 0,
+      "text": "\"--write \""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 225,
+      "index": 0,
+      "text": "\"failed: line %q does not name the --write command for %s\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 241,
+      "index": 0,
+      "text": "\"--write \""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 242,
+      "index": 0,
+      "text": "\"no golden: exit %d, stdout %q; want exit 1 and the --write command\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 250,
+      "index": 0,
+      "text": "\"--write\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 251,
+      "index": 0,
+      "text": "\"--write: exit %d, stdout %q; want 0 and GATE_COVERED 1\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 258,
+      "index": 0,
+      "text": "\"--write wrote:\\n%s\\nwant:\\n%s\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 261,
+      "index": 0,
+      "text": "\"compare after --write: exit %d, stdout %q; want 0 and GATE_COVERED 1\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 263,
+      "index": 0,
+      "text": "\"--write\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 264,
+      "index": 0,
+      "text": "\"second --write: exit %d:\\n%s\""
+    },
+    {
+      "file": "tools/apipartition/main_test.go",
+      "line": 267,
+      "index": 0,
+      "text": "\"a second --write changed the golden\""
+    }
+  ]
+}
