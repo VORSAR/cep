@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the deploy and lifecycle failure messages say why instead of citing design sections and review ids",
+  "literals": [
+    {
+      "file": "deploy_test.go",
+      "line": 430,
+      "from": "\"Deploy accepted a starting row with %s; Start then returned %v; want Deploy to refuse it (design \u00a73.4)\"",
+      "to": "\"Deploy accepted a starting row with %s; Start then returned %v; want Deploy to refuse it: a row TableWrite would refuse fails the deploy, not the start\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestWithTableRowsBadValueFailsTheDeploy"
+      ]
+    },
+    {
+      "file": "deploy_test.go",
+      "line": 472,
+      "from": "\"in %d of %d identical deploys B's starting rows were recorded before A's; want A first every time (table order, design \u00a73.5)\"",
+      "to": "\"in %d of %d identical deploys B's starting rows were recorded before A's; want A first every time (table order)\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestStartingTableRowsAreWrittenInTableOrder"
+      ]
+    },
+    {
+      "file": "deploy_test.go",
+      "line": 253,
+      "from": "\"the same program with WithSink(O): %v; want a handle (owner, design 5)\"",
+      "to": "\"the same program with WithSink(O): %v; want a handle: a bound Go sink stands in for the unbuilt connector\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestUnbuiltConnectorAnnotation"
+      ]
+    },
+    {
+      "file": "lifecycle_test.go",
+      "line": 529,
+      "from": "\"Deploy while Close drains: handle %v, error %v; want ErrClosed and no handle (S3.3-1-2)\"",
+      "to": "\"Deploy while Close drains: handle %v, error %v; want ErrClosed and no handle\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestCloseRefusesADeployOnceItHasBegun"
+      ]
+    },
+    {
+      "file": "lifecycle_test.go",
+      "line": 532,
+      "from": "\"Start while Close drains: %v; want ErrClosed (S3.3-1-2)\"",
+      "to": "\"Start while Close drains: %v; want ErrClosed\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestCloseRefusesADeployOnceItHasBegun"
+      ]
+    },
+    {
+      "file": "lifecycle_test.go",
+      "line": 48,
+      "from": "\"Start after Stop: %v; want ErrStopped (owner, design 1)\"",
+      "to": "\"Start after Stop: %v; want ErrStopped: a stopped app does not start again\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestLifecycleErrors"
+      ]
+    },
+    {
+      "file": "lifecycle_test.go",
+      "line": 64,
+      "from": "\"Undeploy without Start: %v; want nil (\u00a73.7)\"",
+      "to": "\"Undeploy without Start: %v; want nil: an app never started undeploys\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestLifecycleErrors"
+      ]
+    },
+    {
+      "file": "lifecycle_test.go",
+      "line": 264,
+      "from": "\"the Emit after ctx ended: %v; want ErrStopped (MUST 3: draining)\"",
+      "to": "\"the Emit after ctx ended: %v; want ErrStopped (the app is draining)\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestStopClosesSourcesBeforeTheDrain"
+      ]
+    },
+    {
+      "file": "lifecycle_test.go",
+      "line": 315,
+      "from": "\"Stop with a Write that never returns: %v; want DeadlineExceeded (\u00a73.6)\"",
+      "to": "\"Stop with a Write that never returns: %v; want DeadlineExceeded: Stop ends at its deadline while the sink still blocks\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestUndeployCancelsTheSinksContext"
+      ]
+    }
+  ]
+}
