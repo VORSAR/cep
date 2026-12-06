@@ -1,0 +1,331 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G1-4#0",
+      "assertion": "recording_test.go:107",
+      "file": "internal/playback/driver.go",
+      "find": "\t\t\tst := d.End()\n\t\t\treturn fn(&st)\n",
+      "replace": "\t\t\td.End()\n\t\t\treturn io.ErrUnexpectedEOF\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#1",
+      "assertion": "recording_test.go:110",
+      "file": "internal/playback/driver.go",
+      "find": "\t\tst := d.Step(rec)\n",
+      "replace": "\t\t_ = rec\n\t\tst := Step{}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#2",
+      "assertion": "recording_test.go:114",
+      "file": "internal/playback/records.go",
+      "find": "Event: event.Event{StreamID: sid, Ts: ts",
+      "replace": "Event: event.Event{StreamID: sid, Ts: ts + 1",
+      "before": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#3",
+      "assertion": "alloc_test.go:64",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\treturn r.awaitGoroutines(ctx, first, failed)\n}",
+      "replace": "\t_ = r.awaitGoroutines(ctx, first, failed)\n\treturn ErrClosed\n}",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#4",
+      "assertion": "alloc_test.go:70",
+      "file": "internal/runtime/requests.go",
+      "find": "\tif a.draining.Load() {\n\t\treturn nil, ErrDrained\n",
+      "replace": "\tif !a.draining.Load() {\n\t\treturn nil, ErrDrained\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#5",
+      "assertion": "alloc_test.go:84",
+      "file": "input.go",
+      "find": "\treturn mapErr(h.rt.Send(ctx, h.app, e))\n",
+      "replace": "\treturn mapErr(h.rt.Send(ctx, h.app+1, e))\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#6",
+      "assertion": "alloc_test.go:99",
+      "file": "input.go",
+      "find": "\t\treturn err\n\t}\n\te := event.Event{",
+      "replace": "\t\treturn nil\n\t}\n\te := event.Event{",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#7",
+      "assertion": "alloc_test.go:132",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\t\t\treturn errors.Join(failed...)",
+      "replace": "\t\t\treturn errors.Join(append(failed, ErrClosed)...)",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#8",
+      "assertion": "alloc_test.go:148",
+      "file": "input.go",
+      "find": "\te := event.Event{StreamID: h.stream, Values: w.values, BatchID: batchID}\n",
+      "replace": "\te := event.Event{StreamID: h.stream, Values: append([]event.Value(nil), append([]event.Value(nil), append([]event.Value(nil), append([]event.Value(nil), w.values...)...)...)...), BatchID: batchID}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#9",
+      "assertion": "recording_test.go:78",
+      "successor": "recording_test.go:73",
+      "file": "internal/parser/parse.go",
+      "find": "func Parse(name, src string) (*Result, error) {\n",
+      "replace": "var plantedParses int\n\nfunc Parse(name, src string) (*Result, error) {\n\tif plantedParses++; plantedParses == 2 {\n\t\treturn nil, errors.New(\"planted\")\n\t}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#10",
+      "assertion": "alloc_test.go:116",
+      "successor": "alloc_test.go:111",
+      "file": "internal/parser/parse.go",
+      "find": "func Parse(name, src string) (*Result, error) {\n",
+      "replace": "var plantedParses int\n\nfunc Parse(name, src string) (*Result, error) {\n\tif plantedParses++; plantedParses == 2 {\n\t\treturn nil, errors.New(\"planted\")\n\t}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#11",
+      "assertion": "recording_test.go:83",
+      "successor": "recording_test.go:73",
+      "file": "internal/validate/validate.go",
+      "find": "func Check(app *model.App, opts Options) (*model.App, []Diagnostic) {\n",
+      "replace": "var plantedChecks int\n\nfunc Check(app *model.App, opts Options) (*model.App, []Diagnostic) {\n\tif plantedChecks++; plantedChecks == 2 {\n\t\treturn nil, []Diagnostic{{Code: \"E-PLANTED\"}}\n\t}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#12",
+      "assertion": "alloc_test.go:120",
+      "successor": "alloc_test.go:111",
+      "file": "internal/validate/validate.go",
+      "find": "func Check(app *model.App, opts Options) (*model.App, []Diagnostic) {\n",
+      "replace": "var plantedChecks int\n\nfunc Check(app *model.App, opts Options) (*model.App, []Diagnostic) {\n\tif plantedChecks++; plantedChecks == 2 {\n\t\treturn nil, []Diagnostic{{Code: \"E-PLANTED\"}}\n\t}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#13",
+      "assertion": "recording_test.go:88",
+      "successor": "recording_test.go:73",
+      "file": "internal/plan/plan.go",
+      "find": "func Build(app *model.App) (*App, error) {\n",
+      "replace": "var plantedBuilds int\n\nfunc Build(app *model.App) (*App, error) {\n\tif plantedBuilds++; plantedBuilds == 2 {\n\t\treturn nil, errors.New(\"planted\")\n\t}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#14",
+      "assertion": "alloc_test.go:124",
+      "successor": "alloc_test.go:111",
+      "file": "internal/plan/plan.go",
+      "find": "func Build(app *model.App) (*App, error) {\n",
+      "replace": "var plantedBuilds int\n\nfunc Build(app *model.App) (*App, error) {\n\tif plantedBuilds++; plantedBuilds == 2 {\n\t\treturn nil, errors.New(\"planted\")\n\t}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#15",
+      "assertion": "recording_test.go:94",
+      "file": "internal/playback/encode.go",
+      "find": "func AppendEvent(dst []byte, s event.Schema, e event.Event) ([]byte, error) {\n\treturn appendEvent(dst, s, e, \"\")\n",
+      "replace": "var plantedAppends int\n\nfunc AppendEvent(dst []byte, s event.Schema, e event.Event) ([]byte, error) {\n\tb, err := appendEvent(dst, s, e, \"\")\n\tif plantedAppends++; plantedAppends > 2 && err == nil {\n\t\terr = fmt.Errorf(\"playback: planted\")\n\t}\n\treturn b, err\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#16",
+      "assertion": "recording_test.go:100",
+      "file": "internal/playback/reader.go",
+      "find": "\treturn r, nil\n",
+      "replace": "\t_ = r\n\treturn nil, errors.New(\"playback: planted\")\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#17",
+      "assertion": "recording_test.go:104",
+      "file": "internal/playback/driver.go",
+      "find": "func newDriver(app *App, out func(e event.Event)) (*Driver, error) {\n\tif err := validateApp(app); err != nil {\n\t\treturn nil, err\n\t}\n",
+      "replace": "func newDriver(app *App, out func(e event.Event)) (*Driver, error) {\n\tif err := validateApp(app); err != nil {\n\t\treturn nil, err\n\t}\n\tif len(app.Expects) > 0 {\n\t\treturn nil, fmt.Errorf(\"playback: planted\")\n\t}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestRecordingReplaysToTheLiveOutputs"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#18",
+      "assertion": "alloc_test.go:128",
+      "file": "internal/runtime/runtime.go",
+      "find": "func Start(cfg Config, apps []App) (*Runtime, error) {\n",
+      "replace": "var plantedStarts int\n\nfunc Start(cfg Config, apps []App) (*Runtime, error) {\n\tif plantedStarts++; plantedStarts == 2 {\n\t\treturn nil, errors.New(\"runtime: planted\")\n\t}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-4#19",
+      "assertion": "alloc_test.go:139",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n",
+      "replace": "var plantedSends int\n\nfunc (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tif plantedSends++; plantedSends > 14002 {\n\t\treturn errors.New(\"runtime: planted\")\n\t}\n",
+      "before": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestSendRowAllocationsAboveSend"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

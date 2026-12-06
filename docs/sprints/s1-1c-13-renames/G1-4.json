@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the recording and allocation tests build their plan through the shared parse-validate-build helper",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep.TestRecordingReplaysToTheLiveOutputs",
+      "finding": "G8-1",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G1-4.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep.TestSendRowAllocationsAboveSend",
+      "finding": "G8-1",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G1-4.json"
+        ]
+      }
+    }
+  ]
+}
