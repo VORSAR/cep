@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the agent-event rows helper is named fcAgentEvents",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "fcEvents09",
+      "to": "fcAgentEvents"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
