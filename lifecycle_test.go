@@ -73,7 +73,7 @@ const (
 	fcUndeployed fcState = "undeployed"
 )
 
-func fcIn(t *testing.T, ctx context.Context, r *cep.Runtime, s fcState) *cep.AppHandle {
+func fcAppInState(t *testing.T, ctx context.Context, r *cep.Runtime, s fcState) *cep.AppHandle {
 	t.Helper()
 	_, bind := fcSink("O")
 	h := fcDeploy(t, ctx, r, "tbl-"+string(s), fcTableSrc, bind)
@@ -99,7 +99,7 @@ func TestLifecycleTable(t *testing.T) {
 	want := map[fcState]error{fcDeployed: cep.ErrNotStarted, fcStopped: cep.ErrStopped, fcUndeployed: cep.ErrUndeployed}
 	for _, s := range []fcState{fcDeployed, fcStarted, fcStopped, fcUndeployed} {
 		t.Run(string(s), func(t *testing.T) {
-			h := fcIn(t, ctx, r, s)
+			h := fcAppInState(t, ctx, r, s)
 			in, err := h.Input("S")
 			if err != nil {
 				t.Fatalf("Input in %s: %v; want the handle", s, err)
@@ -167,7 +167,7 @@ func TestLifecycleTable(t *testing.T) {
 		})
 	}
 	t.Run("deployed/Stop", func(t *testing.T) {
-		h := fcIn(t, ctx, r, fcDeployed)
+		h := fcAppInState(t, ctx, r, fcDeployed)
 		rep, err := h.Stop(ctx)
 		if err != nil || rep.UnfiredTimers != 0 || len(rep.SourceErrors) != 0 {
 			t.Errorf("Stop in deployed: %+v, %v; want StopReport{}, nil", rep, err)
@@ -177,13 +177,13 @@ func TestLifecycleTable(t *testing.T) {
 		}
 	})
 	t.Run("deployed/Undeploy", func(t *testing.T) {
-		h := fcIn(t, ctx, r, fcDeployed)
+		h := fcAppInState(t, ctx, r, fcDeployed)
 		if err := h.Undeploy(ctx); err != nil {
 			t.Errorf("Undeploy in deployed: %v; want undeployed", err)
 		}
 	})
 	t.Run("started/Undeploy", func(t *testing.T) {
-		h := fcIn(t, ctx, r, fcStarted)
+		h := fcAppInState(t, ctx, r, fcStarted)
 		if err := h.Undeploy(ctx); err != nil {
 			t.Errorf("Undeploy in started: %v; want stop, then undeployed", err)
 		}
@@ -196,7 +196,7 @@ func TestLifecycleTable(t *testing.T) {
 		if err != nil {
 			t.Fatalf("cep.New: %v", err)
 		}
-		h := fcIn(t, ctx, r2, fcStarted)
+		h := fcAppInState(t, ctx, r2, fcStarted)
 		in := fcInput(t, h, "S")
 		if err := r2.Close(ctx); err != nil {
 			t.Fatalf("Close: %v", err)
@@ -528,6 +528,90 @@ func TestCloseRefusesADeployOnceItHasBegun(t *testing.T) {
 	}
 	if err := idle.Start(ctx); !errors.Is(err, cep.ErrClosed) {
 		t.Errorf("Start while Close drains: %v; want ErrClosed (S3.3-1-2)", err)
+	}
+	free()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for Close: %v", ctx.Err())
+	}
+}
+
+// TestDeployOnAClosedRuntimeIsErrClosed: Deploy after Close is ErrClosed, whatever the program —
+// an invalid one included; the closed runtime is checked before the program is read.
+func TestDeployOnAClosedRuntimeIsErrClosed(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r, err := cep.New(cep.Config{Now: fcNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string]string{"valid": fcFwdSrc, "invalid": "language cep/0.1;\nrule R from Nowhere;\n"} {
+		if _, err := r.Deploy(ctx, name, src); !errors.Is(err, cep.ErrClosed) {
+			t.Errorf("Deploy of a %s program after Close: %v; want ErrClosed", name, err)
+		}
+	}
+}
+
+func TestDeployDuringCloseCallsNoFactory(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r, err := cep.New(cep.Config{Now: fcNow})
+	if err != nil {
+		t.Fatalf("cep.New: %v", err)
+	}
+	release := make(chan struct{})
+	var once sync.Once
+	free := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(free)
+	entered := make(chan struct{}, 1)
+	sink := &fcFuncSink{mode: cepio.Append, write: func(wctx context.Context, e cepio.OutEvent) error {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+			return nil
+		case <-wctx.Done():
+			return wctx.Err()
+		}
+	}}
+	cancelled := make(chan struct{})
+	src := fcFuncSource(func(sctx context.Context, emit cepio.Emitter) error {
+		if err := emit.Emit(sctx, "", fc09("a1", 0.9, "prod", fcAt(1))); err != nil {
+			return err
+		}
+		<-sctx.Done()
+		close(cancelled)
+		return nil
+	})
+	h := fcDeploy(t, ctx, r, "held", fcExample(t, ex09), cep.WithSink("RiskAlerts", sink), cep.WithSource("agent-events", src))
+	fcStart(t, ctx, h)
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for the sink to hold the alert: %v", ctx.Err())
+	}
+	closed := make(chan error, 1)
+	go func() { closed <- r.Close(ctx) }()
+	select {
+	case <-cancelled: // Close is in its walk, draining held
+	case <-ctx.Done():
+		t.Fatalf("ceiling hit waiting for Close to cancel held's source: %v", ctx.Err())
+	}
+	f := &efCounting{}
+	if _, err := r.Deploy(ctx, "late", efAnnotated(t), cep.WithConnectors(f)); !errors.Is(err, cep.ErrClosed) {
+		t.Errorf("Deploy during Close: %v; want ErrClosed", err)
+	}
+	if n := f.sources.Load() + f.sinks.Load(); n != 0 {
+		t.Errorf("Deploy during Close called the connector factory %d time(s); want none", n)
 	}
 	free()
 	select {
