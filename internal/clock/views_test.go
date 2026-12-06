@@ -38,24 +38,24 @@ type vFired struct {
 
 // vWalk moves a rule clock reading the given streams to c and walks it, returning the timers and discards it
 // delivered (a discard as a Discard timer due 0: OnDiscard carries no due) and the events it released.
-func vWalk(rc *clock.RuleClock, c int64, sids ...int) (fired []vFired, released []vKey) {
+func vWalk(rc *clock.RuleClock, c int64, sids ...int) (timers []vFired, events []vKey) {
 	for _, s := range sids {
 		rc.ApplyAdvance(clock.WMAdvance{StreamID: s, Contribution: c, Moved: true})
 	}
 	rc.Advance(clock.Callbacks{
-		OnEvent: func(in *clock.Instance, e event.Event) { released = append(released, vKey{e.StreamID, e.Ts, e.Seq}) },
+		OnEvent: func(in *clock.Instance, e event.Event) { events = append(events, vKey{e.StreamID, e.Ts, e.Seq}) },
 		OnTimers: func(in *clock.Instance, fs []clock.Timer) {
 			for _, f := range fs {
-				fired = append(fired, vFired{in.Ordinal(), f})
+				timers = append(timers, vFired{in.Ordinal(), f})
 			}
 		},
 		OnDiscard: func(in *clock.Instance, refs []uint64) {
 			for _, r := range refs {
-				fired = append(fired, vFired{in.Ordinal(), clock.Timer{Kind: clock.Discard, Ref: r}})
+				timers = append(timers, vFired{in.Ordinal(), clock.Timer{Kind: clock.Discard, Ref: r}})
 			}
 		},
 	})
-	return fired, released
+	return timers, events
 }
 
 // K0 (ordinal 0) and K1 (ordinal 1); K1 schedules first. K0's timers, scheduled scrambled:
@@ -97,9 +97,9 @@ func TestInstanceTimersInWalkOrder(t *testing.T) {
 	if got1 := k1.Timers(nil); !slices.Equal(got1, want1) {
 		t.Fatalf("K1.Timers %+v, want %+v", got1, want1)
 	}
-	fired, _ := vWalk(rc, 300, 0)
+	delivered, _ := vWalk(rc, 300, 0)
 	var walked []clock.Timer
-	for _, f := range fired {
+	for _, f := range delivered {
 		if f.Key == 0 {
 			if f.Timer.Kind == clock.Discard {
 				f.Timer.Due = 100 // K0's one discard is due 100
@@ -269,12 +269,12 @@ func TestScheduleReplacementKeepsWalkOrder(t *testing.T) {
 	if got := k.Timers(nil); !slices.Equal(got, want) {
 		t.Fatalf("Timers %+v, want %+v", got, want)
 	}
-	if fired, _ := vWalk(rc, 150, 0); len(fired) != 0 {
-		t.Fatalf("walk to 150 fired %v: the replaced due 100 must be gone", fired)
+	if at150, _ := vWalk(rc, 150, 0); len(at150) != 0 {
+		t.Fatalf("walk to 150 fired %v: the replaced due 100 must be gone", at150)
 	}
-	fired, _ := vWalk(rc, 301, 0)
-	if w := []vFired{{0, want[0]}, {0, want[1]}}; !slices.Equal(fired, w) {
-		t.Errorf("walk to 301: %v, want %v", fired, w)
+	at301, _ := vWalk(rc, 301, 0)
+	if w := []vFired{{0, want[0]}, {0, want[1]}}; !slices.Equal(at301, w) {
+		t.Errorf("walk to 301: %v, want %v", at301, w)
 	}
 }
 
