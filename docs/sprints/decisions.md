@@ -2298,3 +2298,5 @@ The owner judged the tool building too long and too costly for a refactor of the
    - Rejected: leaving it out of PR 1.
 8. **The tests table is not committed.** At close-out one document generated from it lists every survey finding with its end (fixed by which commit, forwarded, or rejected with the reason). Each commit's map is the record of what it did.
    - Rejected: committing the table unchecked; nothing beyond the maps.
+
+*The Python proof's count edits, the owner, 2026-12-06 (one multiple-choice question, answered as recommended): the Python law-file rule is built to accept a listed integer edit of a row's `min_wants` (in `gate/registry.json` and on its instrument in `gate/law.json`), as the Go proof does, so a Python commit that moves a module between gate rows or deletes one stays provable; one bounded task, test first, after the freeze line. Rejected: deferring those commits; deciding after the Go pull requests.*
