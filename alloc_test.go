@@ -145,6 +145,6 @@ func TestSendRowAllocationsAboveSend(t *testing.T) {
 	engine := testing.AllocsPerRun(5000, sameSend)
 	t.Logf("the same app: runtime.Send %.2f, SendRow %.2f, the facade's share %.2f (budget 3)", engine, rowAllocs, rowAllocs-engine)
 	if rowAllocs-engine > 3.0 {
-		t.Errorf("SendRow allocates %.2f above runtime.Send on the same app (%.2f); want at most 3 (MUST 13)", rowAllocs-engine, engine)
+		t.Errorf("SendRow allocates %.2f above runtime.Send on the same app (%.2f); want at most 3: the row header, its values and its set", rowAllocs-engine, engine)
 	}
 }

@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the allocation budget's failure message says what its three allocations are",
+  "literals": [
+    {
+      "file": "alloc_test.go",
+      "line": 148,
+      "from": "\"SendRow allocates %.2f above runtime.Send on the same app (%.2f); want at most 3 (MUST 13)\"",
+      "to": "\"SendRow allocates %.2f above runtime.Send on the same app (%.2f); want at most 3: the row header, its values and its set\"",
+      "test": [
+        "go:github.com/vorsar/cep.TestSendRowAllocationsAboveSend"
+      ]
+    }
+  ]
+}
