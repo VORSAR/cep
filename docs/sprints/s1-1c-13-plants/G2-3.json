@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-3#0",
+      "assertion": "internal/runtime/breakit_test.go:162",
+      "file": "internal/runtime/boundary.go",
+      "find": "case v.Null && !at.Optional:",
+      "replace": "case false && v.Null && !at.Optional:",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkSendAdmitsNullInRequiredAttribute"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestSendRefusesANullRequiredAttribute",
+        "subtest": "required"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-3#1",
+      "assertion": "internal/runtime/breakit_test.go:159",
+      "file": "internal/runtime/build.go",
+      "find": "func build(cfg Config, apps []App) (*Runtime, error) {\n\tcfg = withDefaults(cfg)",
+      "replace": "func build(cfg Config, apps []App) (*Runtime, error) {\n\tif cfg.Shards == 1 {\n\t\treturn nil, ErrClosed\n\t}\n\tcfg = withDefaults(cfg)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkSendAdmitsNullInRequiredAttribute"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestSendRefusesANullRequiredAttribute",
+        "subtest": "required"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
