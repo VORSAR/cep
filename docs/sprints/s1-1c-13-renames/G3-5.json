@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the live-equals-replay tests read their recordings through the built plan's app, not a hand copy",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplayTeeth",
+      "finding": "G8-143",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-5.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplay",
+      "finding": "G8-143",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-5.json"
+        ]
+      }
+    }
+  ]
+}

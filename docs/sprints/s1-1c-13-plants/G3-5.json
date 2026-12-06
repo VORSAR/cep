@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G3-5#0",
+      "assertion": "internal/playback/equivalence_test.go:390",
+      "file": "internal/runtime/sync.go",
+      "find": "\t\tcase oEvent:\n\t\t\ts.out(it.ev)\n",
+      "replace": "\t\tcase oEvent:\n\t\t\t_ = it.ev\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#1",
+      "assertion": "internal/playback/equivalence_test.go:393",
+      "successor": "internal/playback/equivalence_test.go:380",
+      "file": "internal/playback/reader.go",
+      "find": "func NewReader(src io.Reader, app *App) (*Reader, error) {\n",
+      "replace": "var plantedReaders int\n\nfunc NewReader(src io.Reader, app *App) (*Reader, error) {\n\tif plantedReaders++; plantedReaders == 9 {\n\t\treturn nil, errors.New(\"playback: planted\")\n\t}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#2",
+      "assertion": "internal/playback/equivalence_test.go:408",
+      "file": "internal/plan/body.go",
+      "find": "\t\tv, err := b.filter.Eval(&b.row)\n\t\tif err != nil {\n\t\t\tb.stats.Errored++\n",
+      "replace": "\t\tv, err := b.filter.Eval(&b.row)\n\t\tif err != nil {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#3",
+      "assertion": "internal/playback/equivalence_test.go:365",
+      "successor": "internal/playback/equivalence_test.go:352",
+      "file": "internal/playback/reader.go",
+      "find": "\t\tcase seen[name]:\n",
+      "replace": "\t\tcase !seen[name]:\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#4",
+      "assertion": "internal/playback/equivalence_test.go:366",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\treturn r.awaitGoroutines(ctx, first, failed)\n",
+      "replace": "\t_ = r.awaitGoroutines(ctx, first, failed)\n\treturn errors.New(\"planted: Close fails\")\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#5",
+      "assertion": "internal/playback/equivalence_test.go:368",
+      "file": "internal/runtime/requests.go",
+      "find": "\tif a.draining.Load() {\n\t\treturn nil, ErrDrained\n",
+      "replace": "\tif !a.draining.Load() {\n\t\treturn nil, ErrDrained\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#6",
+      "assertion": "internal/playback/equivalence_test.go:131",
+      "successor": "internal/playback/equivalence_test.go:352",
+      "file": "internal/event/event.go",
+      "find": "\tif stream == \"\" {\n",
+      "replace": "\tif stream == \"\" || stream == \"A\" {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplay"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#7",
+      "assertion": "internal/playback/equivalence_test.go:421",
+      "file": "internal/runtime/sink.go",
+      "find": "\t\t\tq.call(it.ev)\n\t\tcase <-r.stopped:",
+      "replace": "\t\t\tq.call(it.ev)\n\t\t\tq.call(it.ev)\n\t\tcase <-r.stopped:",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#8",
+      "assertion": "internal/playback/equivalence_test.go:428",
+      "file": "internal/runtime/build.go",
+      "find": "\tif cfg.Shards <= 0 {\n",
+      "replace": "\tcfg.Shards = 1\n\tif cfg.Shards <= 0 {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#9",
+      "assertion": "internal/playback/equivalence_test.go:365",
+      "successor": "internal/playback/equivalence_test.go:352",
+      "file": "internal/playback/reader.go",
+      "find": "\t\tcase seen[name]:\n",
+      "replace": "\t\tcase !seen[name]:\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#10",
+      "assertion": "internal/playback/equivalence_test.go:366",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\treturn r.awaitGoroutines(ctx, first, failed)\n",
+      "replace": "\t_ = r.awaitGoroutines(ctx, first, failed)\n\treturn errors.New(\"planted: Close fails\")\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#11",
+      "assertion": "internal/playback/equivalence_test.go:368",
+      "file": "internal/runtime/requests.go",
+      "find": "\tif a.draining.Load() {\n\t\treturn nil, ErrDrained\n",
+      "replace": "\tif !a.draining.Load() {\n\t\treturn nil, ErrDrained\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "timeout": "300s"
+    },
+    {
+      "id": "G3-5#12",
+      "assertion": "internal/playback/equivalence_test.go:131",
+      "successor": "internal/playback/equivalence_test.go:352",
+      "file": "internal/event/event.go",
+      "find": "\tif stream == \"\" {\n",
+      "replace": "\tif stream == \"\" || stream == \"A\" {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestLiveEqualsReplayTeeth"
+      },
+      "timeout": "300s"
+    }
+  ]
+}
