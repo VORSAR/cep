@@ -233,3 +233,24 @@ func TestCommentEditInsideAMoveIsNotADifference(t *testing.T) {
 		t.Fatalf("refused %q, differ %q; want neither (a comment is not compared)", refused, differ)
 	}
 }
+
+func TestExampleOutputEditInsideAMoveDiffers(t *testing.T) {
+	t.Parallel()
+	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.Example_embed"}}}}
+	for _, output := range []string{"\t// Output: 2\n", ""} {
+		differ, refused := movedOutcome(t, m,
+			[]string{"p/p.go", "package p\n", "p/x_test.go", exampleFile("p_test", "\t// Output: 1\n")},
+			[]string{"p/p.go", "package p\n", "q/x_test.go", exampleFile("q_test", output)})
+		if len(refused) > 0 || !slices.ContainsFunc(differ, func(d string) bool {
+			return strings.Contains(d, "Example_embed")
+		}) {
+			t.Fatalf("output %q: refused %q, differ %q; want a difference naming Example_embed", output, refused, differ)
+		}
+	}
+	differ, refused := movedOutcome(t, m,
+		[]string{"p/p.go", "package p\n", "p/x_test.go", exampleFile("p_test", "\t// Output: 1\n")},
+		[]string{"p/p.go", "package p\n", "q/x_test.go", exampleFile("q_test", "\t// Output: 1\n")})
+	if len(refused)+len(differ) > 0 {
+		t.Fatalf("an unchanged output: refused %q, differ %q; want neither", refused, differ)
+	}
+}

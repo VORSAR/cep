@@ -308,9 +308,11 @@ func restoreSpellings(r *rewrittenSide) {
 
 // unqualifiedText prints a declaration node as one token per line: each node's type with its identifier name,
 // literal value or operator, a selector on an imported package name as its object alone, a path-shaped string literal
-// as form reads it (when form is set), comments left out, and a closing line after each node's children.
+// as form reads it (when form is set), comments left out, and a closing line after each node's children; an Example's
+// output comment, which go test checks, follows as the canonical form prints it.
 func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
-	info := c.typeInfoOfFile(c.fset.Position(node.Pos()).Filename)
+	name := c.fset.Position(node.Pos()).Filename
+	info := c.typeInfoOfFile(name)
 	var b strings.Builder
 	ast.Inspect(node, func(n ast.Node) bool {
 		switch x := n.(type) {
@@ -333,6 +335,11 @@ func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
 		fmt.Fprintf(&b, "%T%s\n", n, tokenOf(n))
 		return true
 	})
+	if fn, ok := node.(*ast.FuncDecl); ok {
+		if output := exampleOutput(fn, c.files[name].Comments); output != "" {
+			b.WriteString("output comment:\n" + output)
+		}
+	}
 	return b.String()
 }
 
