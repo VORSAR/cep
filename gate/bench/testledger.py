@@ -1309,6 +1309,95 @@ def check_maps(
     for pair, (path, place) in sorted(ids.literals.items()):
         if path in in_range and pair not in subtests:
             findings.append(f"map {path}: literals {place} renames a subtest no row lists")
+    return findings + _file_and_helper_findings(sidecar, maps, on_base, through)
+
+
+def _module(path: str) -> str:
+    return path.removesuffix(".py").replace("/", ".")
+
+
+def _go_key(file: str, name: str) -> str:
+    """A Go declaration as a map's merges and copies name it: its file's path without .go, then the name."""
+    return f"{file.removesuffix('.go')}.{name}"
+
+
+def _dir(path: str) -> str:
+    return path.rpartition("/")[0] or "."
+
+
+def _file_and_helper_findings(
+    sidecar: Sidecar,
+    maps: Mapping[str, rename_map.RenameMap],
+    on_base: Mapping[str, rename_map.RenameMap],
+    through: str,
+) -> list[str]:
+    """Check 3's file and helper rows, both ways: a K4/K4p file row is a files entry, a K5 one a Go moves entry
+    between its directories, a split one a moves entry splitting its module; a helper row a go or py rename (K3), a
+    files entry (K4, K4p), a moves entry (K5), a merges drop (merge), a Python copy (copy), a moves decl (repoint) or
+    a split (split). Each files entry, merge drop and copy of the range is a row's."""
+    every = [*on_base.items(), *maps.items()]
+    files = {(f.from_, f.to) for _, m in every for f in m.files}
+    moves = [mv for _, m in every for mv in m.moves]
+    merges = {(d, mg.keep) for _, m in every for mg in m.merges for d in mg.drop}
+    copies = {(c.from_, c.to) for mv in moves for c in mv.copies}
+    renames = {(g.object, g.to) for _, m in every for g in m.go} | {(r.object, r.to) for _, m in every for r in m.py}
+    findings: list[str] = []
+    file_rows = [r for r in sidecar.rows if r["kind"] == "file"]
+    helper_rows = [r for r in sidecar.rows if r["kind"] == "helper"]
+    for r in file_rows:
+        old, new, proof = str(r["old_path"]), r["new_path"], r["proof"]
+        if not _landed(r, through) or new is None or new == old or proof in ("none", "merge"):
+            continue
+        found = {
+            "K4": (old, new) in files,
+            "K4p": (old, new) in files,
+            "K5": any((mv.from_, mv.to) == (_dir(old), _dir(str(new))) for mv in moves),
+            "split": any(mv.split and mv.from_ == _module(old) for mv in moves),
+        }.get(str(proof), True)
+        if not found:
+            findings.append(f"sidecar file {old}: → {new} has no map")
+    for r in helper_rows:
+        if not _landed(r, through):
+            continue
+        old, new, old_file, new_file = str(r["old"]), str(r["new"]), str(r["old_file"]), str(r["new_file"])
+        mod_old, mod_new = _module(old_file), _module(new_file)
+        found = {
+            "K3": (old, new) in renames,
+            "K4": (old_file, new_file) in files,
+            "K4p": (old_file, new_file) in files,
+            "K5": any((mv.from_, mv.to) == (_dir(old_file), _dir(new_file)) for mv in moves),
+            "merge": (_go_key(old_file, old), _go_key(new_file, new)) in merges,
+            "copy": (f"{mod_old}:{old}", f"{mod_new}:{new}") in copies,
+            "repoint": any(mv.from_ == mod_old and mv.to == mod_new and old in mv.decls for mv in moves),
+            "split": any(mv.from_ == mod_old and old in mv.split for mv in moves),
+        }.get(str(r["proof"]), True)
+        if not found:
+            findings.append(f"sidecar helper {old_file}:{old}: {r['proof']} → {new} has no map")
+    file_pairs = {(str(r["old_path"]), str(r["new_path"])) for r in file_rows} | {
+        (str(r["old_file"]), str(r["new_file"])) for r in helper_rows
+    }
+    merge_pairs = {
+        (_go_key(str(r["old_file"]), str(r["old"])), _go_key(str(r["new_file"]), str(r["new"])))
+        for r in helper_rows
+        if r["proof"] == "merge"
+    }
+    copy_pairs = {
+        (f"{_module(str(r['old_file']))}:{r['old']}", f"{_module(str(r['new_file']))}:{r['new']}")
+        for r in helper_rows
+        if r["proof"] == "copy"
+    }
+    for path, m in sorted(maps.items()):
+        for f in m.files:
+            if (f.from_, f.to) not in file_pairs:
+                findings.append(f"map {path}: files {f.from_} → {f.to} is not in the sidecar")
+        for mg in m.merges:
+            for d in mg.drop:
+                if (d, mg.keep) not in merge_pairs:
+                    findings.append(f"map {path}: merges {d} → {mg.keep} is not in the sidecar")
+        for mv in m.moves:
+            for c in mv.copies:
+                if (c.from_, c.to) not in copy_pairs:
+                    findings.append(f"map {path}: copies {c.from_} → {c.to} is not in the sidecar")
     return findings
 
 

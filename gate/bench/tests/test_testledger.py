@@ -1334,6 +1334,19 @@ RENAME_MAP = {
     "go": [{"pkg": "github.com/vorsar/cep/internal/expr", "object": "TestKeep", "to": "TestKept"}],
 }
 MAP_DIR = "docs/sprints/s1-1c-13-renames/"
+# The fixture sidecar's K5 file row and K3 helper row, each with its map.
+LIFECYCLE_MOVE_MAP = {
+    "schema": 2,
+    "commit": "test(scenario): the lifecycle tests move to the scenario package",
+    "moves": [
+        {"from": ".", "to": "conformance/scenario", "decls": ["cep_test.fcLifecycle"], "qualifiers": {}, "copies": []}
+    ],
+}
+HELPER_RENAME_MAP = {
+    "schema": 2,
+    "commit": "test: fcOld -> fcNew",
+    "go": [{"pkg": "github.com/vorsar/cep", "object": "fcOld", "to": "fcNew"}],
+}
 BEFORE_IDS = tuple(GO_EXPR + n for n in ("TestCompareNulls", "TestOld", "TestTable", "TestKeep"))
 
 
@@ -1349,7 +1362,13 @@ class Maps(unittest.TestCase):
         return testledger.check_maps(parsed, loaded, added, {}, "W2", BEFORE_IDS)
 
     def all_maps(self) -> dict[str, dict]:
-        return {"G4-1.json": SPLIT_MAP, "G4-2.json": REMOVAL_MAP, "G3-1.json": LITERAL_MAP}
+        return {
+            "G4-1.json": SPLIT_MAP,
+            "G4-2.json": REMOVAL_MAP,
+            "G3-1.json": LITERAL_MAP,
+            "G1-1.json": LIFECYCLE_MOVE_MAP,
+            "G1-2.json": HELPER_RENAME_MAP,
+        }
 
     def test_maps_matching_the_sidecar_pass(self):
         self.assertEqual(self.findings(self.all_maps()), [])
@@ -1414,6 +1433,132 @@ class Maps(unittest.TestCase):
                 f"map {MAP_DIR}G4-1.json: changed {other} is not in the sidecar",
             ],
         )
+
+    def rows_with(self, *rows: dict) -> dict:
+        s = fixture()
+        s["rows"] += list(rows)
+        return s
+
+    FILE_ROW = {
+        "kind": "file",
+        "old_path": "internal/expr/a_test.go",
+        "new_path": "internal/expr/compare_a_test.go",
+        "level": "unit",
+        "proof": "K4",
+        "ids": [],
+        "why": "named for its file",
+        "lane": "G4",
+        "wave": "W2",
+        "pr": 2,
+        "commit_group": "expr",
+    }
+    FILES_MAP = {
+        "schema": 2,
+        "commit": "test(expr): a_test.go is compare_a_test.go",
+        "files": [{"from": "internal/expr/a_test.go", "to": "internal/expr/compare_a_test.go"}],
+    }
+    MERGE_ROW = {
+        "kind": "helper",
+        "old": "strValue",
+        "new": "strV",
+        "old_file": "internal/plan/plan_test.go",
+        "new_file": "internal/plan/plan_test.go",
+        "proof": "merge",
+        "callers": 2,
+        "ids": [],
+        "lane": "G5",
+        "wave": "W2",
+        "pr": 2,
+    }
+    MERGE_MAP = {
+        "schema": 2,
+        "commit": "test(plan): strValue merges into strV",
+        "merges": [{"keep": "internal/plan/plan_test.strV", "drop": ["internal/plan/plan_test.strValue"]}],
+    }
+    COPY_ROW = {
+        "kind": "helper",
+        "old": "wrapper",
+        "new": "wrapper",
+        "old_file": "gate/runner/tests/test_rows_go.py",
+        "new_file": "gate/runner/tests/support_rows.py",
+        "proof": "copy",
+        "callers": 4,
+        "ids": [],
+        "lane": "TP",
+        "wave": "W2",
+        "pr": 2,
+    }
+    COPY_MAP = {
+        "schema": 2,
+        "commit": "test(runner): the row helpers copied to support_rows",
+        "moves": [
+            {
+                "from": "gate.runner.tests.test_rows_go",
+                "to": "gate.runner.tests.support_rows",
+                "decls": [],
+                "copies": [
+                    {"from": "gate.runner.tests.test_rows_go:wrapper", "to": "gate.runner.tests.support_rows:wrapper"}
+                ],
+            }
+        ],
+    }
+
+    def test_file_and_helper_rows_with_their_maps_pass(self):
+        s = self.rows_with(self.FILE_ROW, self.MERGE_ROW, self.COPY_ROW)
+        maps = {**self.all_maps(), "G4-5.json": self.FILES_MAP, "G5-1.json": self.MERGE_MAP, "TP-1.json": self.COPY_MAP}
+        self.assertEqual(self.findings(maps, s), [])
+
+    def test_sidecar_file_move_without_its_map_is_named(self):
+        got = self.findings(self.all_maps(), self.rows_with(self.FILE_ROW))
+        self.assertEqual(got, ["sidecar file internal/expr/a_test.go: → internal/expr/compare_a_test.go has no map"])
+
+    def test_map_files_entry_not_in_the_sidecar_is_named(self):
+        got = self.findings({**self.all_maps(), "G4-5.json": self.FILES_MAP})
+        self.assertEqual(
+            got,
+            [
+                f"map {MAP_DIR}G4-5.json: files internal/expr/a_test.go → internal/expr/compare_a_test.go is not in "
+                "the sidecar"
+            ],
+        )
+
+    def test_helper_merge_without_its_entry_is_named(self):
+        got = self.findings(self.all_maps(), self.rows_with(self.MERGE_ROW))
+        self.assertEqual(got, ["sidecar helper internal/plan/plan_test.go:strValue: merge → strV has no map"])
+
+    def test_map_merge_not_in_the_sidecar_is_named(self):
+        got = self.findings({**self.all_maps(), "G5-1.json": self.MERGE_MAP})
+        self.assertEqual(
+            got,
+            [
+                f"map {MAP_DIR}G5-1.json: merges internal/plan/plan_test.strValue → internal/plan/plan_test.strV "
+                "is not in the sidecar"
+            ],
+        )
+
+    def test_copy_helper_without_its_entry_is_named(self):
+        got = self.findings(self.all_maps(), self.rows_with(self.COPY_ROW))
+        self.assertEqual(got, ["sidecar helper gate/runner/tests/test_rows_go.py:wrapper: copy → wrapper has no map"])
+
+    def test_repoint_helper_without_its_entry_is_named(self):
+        row = {**self.COPY_ROW, "proof": "repoint"}
+        got = self.findings(self.all_maps(), self.rows_with(row))
+        self.assertEqual(
+            got, ["sidecar helper gate/runner/tests/test_rows_go.py:wrapper: repoint → wrapper has no map"]
+        )
+        repoint = {
+            "schema": 2,
+            "commit": "test(runner): the row tests read wrapper from support_rows",
+            "moves": [
+                {
+                    "from": "gate.runner.tests.test_rows_go",
+                    "to": "gate.runner.tests.support_rows",
+                    "decls": ["wrapper"],
+                    "copies": [],
+                }
+            ],
+        }
+        self.assertEqual(self.findings({**self.all_maps(), "TP-2.json": repoint}, self.rows_with(row)), [])
 
     def test_map_commit_not_its_commits_subject_is_named(self):
         got = self.findings(self.all_maps(), subjects={"G4-2.json": "test(expr): another subject"})
