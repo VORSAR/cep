@@ -254,3 +254,118 @@ func TestExampleOutputEditInsideAMoveDiffers(t *testing.T) {
 		t.Fatalf("an unchanged output: refused %q, differ %q; want neither", refused, differ)
 	}
 }
+
+// The reshape cases of the directive lists: package p's TestA, carrying a //nolint with the suppression grammar's
+// fields on its declaration and another inside its body, moves from a_test.go into b_test.go under one reshapes entry.
+const (
+	reshapeNolint  = `//nolint:forbidigo // PERMANENT reason="prints" ref=docs/x.md sprint=S1`
+	reshapeBodyDir = "//nolint:ineffassign"
+)
+
+// reshapeTestA is TestA with the directive above it ("" for none) and the body directive.
+func reshapeTestA(above string) string {
+	if above != "" {
+		above += "\n"
+	}
+	return "\n" + above + "func TestA(t *testing.T) {\n\tx := 1 " + reshapeBodyDir + "\n\t_ = x\n}\n"
+}
+
+// reshapeTestC is TestC with the directive above it ("" for none).
+func reshapeTestC(above string) string {
+	if above != "" {
+		above += "\n"
+	}
+	return "\n" + above + "func TestC(t *testing.T) {}\n"
+}
+
+// reshapeAB is the entry moving declarations of p from a_test.go into b_test.go.
+var reshapeAB = testReshape{dir: "p", from: []string{"a_test.go"}, to: []string{"b_test.go"}}
+
+// reshapeDirectiveLines type-checks the sides (path, source pairs) and returns the directive-list lines of a schema-2
+// map holding entry alone over the changed files of both sides.
+func reshapeDirectiveLines(t *testing.T, entry testReshape, before, after []string) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	b, a := module(t, fset, before...), module(t, fset, after...)
+	bc, err := checkSide(b, fset)
+	if err != nil {
+		t.Fatalf("checkSide before: %v", err)
+	}
+	ac, err := checkSide(a, fset)
+	if err != nil {
+		t.Fatalf("checkSide after: %v", err)
+	}
+	m := &renameMap{schema: 2, reshapes: []testReshape{entry}}
+	return reshapedDirectiveListDiffers(bc, ac, slices.Concat(b.changed, a.changed), m)
+}
+
+func TestReshapeMovingATestWithItsDirectivesIsEqual(t *testing.T) {
+	t.Parallel()
+	lines := reshapeDirectiveLines(t, reshapeAB,
+		[]string{"p/p.go", "package p\n", "p/a_test.go", reshapeFile(reshapeTestA(reshapeNolint)),
+			"p/b_test.go", reshapeFile(reshapeB)},
+		[]string{"p/p.go", "package p\n", "p/b_test.go", reshapeFile(reshapeB, reshapeTestA(reshapeNolint))})
+	if len(lines) > 0 {
+		t.Fatalf("directive lines %q; want none (each directive moved with its declaration)", lines)
+	}
+}
+
+func TestReshapeMovingATestWithoutItsDirectiveDiffers(t *testing.T) {
+	t.Parallel()
+	lines := reshapeDirectiveLines(t, reshapeAB,
+		[]string{"p/p.go", "package p\n", "p/a_test.go", reshapeFile(reshapeTestA(reshapeNolint)),
+			"p/b_test.go", reshapeFile(reshapeB)},
+		[]string{"p/p.go", "package p\n", "p/b_test.go", reshapeFile(reshapeB, reshapeTestA(""))})
+	want := []string{`reshapes[0]: func example.com/m/p.TestA: directive comments differ: before ["` +
+		strings.ReplaceAll(reshapeNolint, `"`, `\"`) + `", "` + reshapeBodyDir + `"]; after ["` + reshapeBodyDir + `"]`}
+	if !slices.Equal(lines, want) {
+		t.Fatalf("directive lines %q; want %q", lines, want)
+	}
+}
+
+func TestReshapeLeavingADirectiveOnAnotherDeclarationDiffers(t *testing.T) {
+	t.Parallel()
+	lines := reshapeDirectiveLines(t, reshapeAB,
+		[]string{"p/p.go", "package p\n", "p/a_test.go", reshapeFile(reshapeTestA(reshapeNolint), reshapeTestC("")),
+			"p/b_test.go", reshapeFile(reshapeB)},
+		[]string{"p/p.go", "package p\n", "p/a_test.go", reshapeFile(reshapeTestC(reshapeNolint)),
+			"p/b_test.go", reshapeFile(reshapeB, reshapeTestA(""))})
+	quoted := strings.ReplaceAll(reshapeNolint, `"`, `\"`)
+	want := []string{
+		`reshapes[0]: func example.com/m/p.TestA: directive comments differ: before ["` + quoted + `", "` +
+			reshapeBodyDir + `"]; after ["` + reshapeBodyDir + `"]`,
+		`reshapes[0]: func example.com/m/p.TestC: directive comments differ: before []; after ["` + quoted + `"]`,
+	}
+	if !slices.Equal(lines, want) {
+		t.Fatalf("directive lines %q; want %q", lines, want)
+	}
+}
+
+func TestReshapeDoesNotMoveABuildLine(t *testing.T) {
+	t.Parallel()
+	lines := reshapeDirectiveLines(t, reshapeAB,
+		[]string{"p/p.go", "package p\n", "p/a_test.go", "//go:build linux\n\n" + reshapeFile(reshapeTestA("")),
+			"p/b_test.go", reshapeFile(reshapeB)},
+		[]string{"p/p.go", "package p\n", "p/b_test.go", "//go:build linux\n\n" + reshapeFile(reshapeB,
+			reshapeTestA(""))})
+	want := []string{
+		`reshapes[0]: p/a_test.go: directive comments differ: before ["//go:build linux"]; after []`,
+		`reshapes[0]: p/b_test.go: directive comments differ: before []; after ["//go:build linux"]`,
+	}
+	if !slices.Equal(lines, want) {
+		t.Fatalf("directive lines %q; want %q", lines, want)
+	}
+}
+
+func TestReshapeLeavesAFileOutsideItsEntryComparedFileByFile(t *testing.T) {
+	t.Parallel()
+	lines := reshapeDirectiveLines(t, reshapeAB,
+		[]string{"p/p.go", "package p\n", "p/a_test.go", reshapeFile(reshapeTestA(reshapeNolint)),
+			"p/b_test.go", reshapeFile(reshapeB), "p/c_test.go", reshapeFile(reshapeTestC(""))},
+		[]string{"p/p.go", "package p\n", "p/b_test.go", reshapeFile(reshapeB, reshapeTestA(reshapeNolint)),
+			"p/c_test.go", reshapeFile(reshapeTestC("//nolint:errcheck"))})
+	want := []string{`p/c_test.go: directive comments differ: before []; after ["//nolint:errcheck"]`}
+	if !slices.Equal(lines, want) {
+		t.Fatalf("directive lines %q; want %q", lines, want)
+	}
+}
