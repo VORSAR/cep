@@ -35,13 +35,13 @@ func TestQuiet_AllInputsQuietClockMovesAtWallSpeedAbsenceFiresOnTime(t *testing.
 		// S0 = 60000 − 60000 = 0; S1 = 60000. clock 0 is ON the anchor's instant: not yet released.
 		{1 * minute, 0, 1 * minute, nil},
 		// S0 = 60001 − 60000 = 1; S1 = 60001. clock 1 > 0: the anchor is released, Completion due 300000.
-		{1*minute + 1, 1, 1*minute + 1, []item{E(0, 0, 0, 1)}},
+		{1*minute + 1, 1, 1*minute + 1, []item{released(0, 0, 0, 1)}},
 		// S0 = 359999 − 60000 = 299999: short.
 		{6*minute - 1, 5*minute - 1, 6*minute - 1, nil},
 		// S0 = 360000 − 60000 = 300000: ON the deadline — an approval at 10:05 could still come.
 		{6 * minute, 5 * minute, 6 * minute, nil},
 		// S0 = 360001 − 60000 = 300001 > 300000: fires on time — the first wall ms past deadline 10:05 + d.
-		{6*minute + 1, 5*minute + 1, 6*minute + 1, []item{T(0, 5*minute, clock.Completion, 1)}},
+		{6*minute + 1, 5*minute + 1, 6*minute + 1, []item{fired(0, 5*minute, clock.Completion, 1)}},
 	}
 	for _, s := range steps {
 		got := w.tick(s.now)
@@ -72,7 +72,7 @@ func TestQuiet_D5_LaggingSourceKeepsItsEvents(t *testing.T) {
 	}
 	// Tick at 602000: 602000 − 2000 = 600000 ≥ 60000 → quiet; floor = 0 + 600000 − 0 = 600000 (10:10:00).
 	// 0 < 600000: the first event is released.
-	if got, want := w.tick(10*minute+2*second), []item{E(0, 0, 0, 1)}; !slices.Equal(got, want) {
+	if got, want := w.tick(10*minute+2*second), []item{released(0, 0, 0, 1)}; !slices.Equal(got, want) {
 		t.Fatalf("tick 602000 delivered %v, want %v", got, want)
 	}
 	if got := w.reg.Contribution(0); got != 10*minute {
@@ -91,7 +91,7 @@ func TestQuiet_D5_LaggingSourceKeepsItsEvents(t *testing.T) {
 		t.Fatalf("clock 600000 delivered %v; D1: the event at 600000 waits for the floor to pass it", got)
 	}
 	// Quiet again: tick at 662000, 662000 − 602000 = 60000 ≥ 60000; floor = 600000 + 60000 − 0 = 660000 > 600000.
-	if got, want := w.tick(11*minute+2*second), []item{E(0, 0, 10*minute, 2)}; !slices.Equal(got, want) {
+	if got, want := w.tick(11*minute+2*second), []item{released(0, 0, 10*minute, 2)}; !slices.Equal(got, want) {
 		t.Fatalf("tick 662000 (clock %d) delivered %v, want %v", w.rc.Clock(), got, want)
 	}
 }
@@ -175,7 +175,7 @@ func TestEndOfInput_EverythingFires(t *testing.T) {
 	if w.reg.Contribution(0) != posInf || w.reg.Contribution(1) != posInf || w.rc.Clock() != posInf {
 		t.Fatalf("after EndOfInput: %d %d clock %d, want all +∞", w.reg.Contribution(0), w.reg.Contribution(1), w.rc.Clock())
 	}
-	want := []item{E(0, 0, 1000, 1), T(0, 5000, clock.Completion, 1), D(0, 2), T(0, 7000, clock.TTLPurge, 0)}
+	want := []item{released(0, 0, 1000, 1), fired(0, 5000, clock.Completion, 1), discarded(0, 2), fired(0, 7000, clock.TTLPurge, 0)}
 	if got := w.rec.advance(w.rc); !slices.Equal(got, want) {
 		t.Fatalf("delivered %v, want %v", got, want)
 	}

@@ -1,0 +1,500 @@
+{
+  "schema": 2,
+  "commit": "test(clock): breakit_test.go splits into walk_property_test.go and registry_model_test.go under names that say what each test asserts; the firing test joins timers_test.go; the item helpers are released, fired and discarded",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_D1_GranularityRandom",
+      "to": "TestRuleClockWalkIsTheSameWhateverTheAdvanceGranularity"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_PartialAdvanceHoldsTheRest",
+      "to": "TestRuleClockAdvanceReleasesOnlyEventsBehindTheClock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_CancelAllInsidePurgeDropsSameInstantDiscard",
+      "to": "TestInstanceCancelAllInsideAPurgeDropsTheKeysSameInstantDiscard"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_ScheduleForAnotherKeyFromACallback",
+      "to": "TestRuleClockATimerScheduledForAnotherKeyJoinsTheWalkInBirthOrder"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_D1_SealRetired_EveryKeyKeepsItsEventAtTheTimersInstant",
+      "to": "TestRuleClockEveryKeyKeepsAnEventAtAPendingTimersInstant"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_TTLOneTimerWhateverRef",
+      "to": "TestInstanceHasOneTTLTimerWhateverItsRef"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_StrictAtTheClockWaitsAndASameInstantEventGoesFirst",
+      "to": "TestRuleClockAStrictTimerAtTheClockWaitsAndASameInstantEventGoesFirst"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_D1_FreeingAnEmptyKeyLosesNothing",
+      "to": "TestRuleClockFreeingAnEmptyKeyLosesNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_KeysWalkInBirthOrder_BirthIsFirstRelease",
+      "to": "TestRuleClockWalksKeysInOrderOfFirstRelease"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_PurgedKeyIsBornAgain",
+      "to": "TestRuleClockAPurgedKeyIsBornAgainAfterLaterKeys"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_EventAtMinInt64OnAFreshKey",
+      "to": "TestInstanceKeepsAnEventAtMinInt64OnAFreshClock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_StrictTimerAtMaxInt64FiresAtEndOfInput",
+      "to": "TestRuleClockAStrictTimerDueAtMaxInt64FiresAtEndOfInput"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_RegistryMatchesTheModel",
+      "to": "TestStreamRegistryMatchesItsReferenceModel"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestBreakit_GranularityScenariosAreNonTrivial",
+      "to": "TestRuleClockRandomWalkScenariosExerciseEveryCallback"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestFiring_DueFiresOnceTheClockIsPastIt",
+      "to": "TestRuleClockFiresADueOnlyOnceTheClockIsPastIt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkRand",
+      "to": "xorshift"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkMix",
+      "to": "mixHash"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkPhaseEvent",
+      "to": "phaseEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkPhaseInclusive",
+      "to": "phaseInclusive"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkPhaseStrict",
+      "to": "phaseStrict"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkOp",
+      "to": "randomOperator"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkScenario",
+      "to": "walkScenario"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkGen",
+      "to": "randomScenario"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkRun",
+      "to": "runScenario"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "bkStreamModel",
+      "to": "streamModel"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "vWalk#fired",
+      "to": "timers"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "vWalk#released",
+      "to": "events"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestInstanceTimersInWalkOrder#fired",
+      "to": "delivered"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestScheduleReplacementKeepsWalkOrder#fired@1",
+      "to": "at150"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestScheduleReplacementKeepsWalkOrder#fired@2",
+      "to": "at301"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "E",
+      "to": "released",
+      "unexport": true
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "T",
+      "to": "fired",
+      "unexport": true
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "D",
+      "to": "discarded",
+      "unexport": true
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "to",
+      "to": "moveClockTo"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/clock",
+      "from": [
+        "breakit_test.go",
+        "harness_test.go"
+      ],
+      "to": [
+        "helpers_test.go",
+        "registry_model_test.go",
+        "walk_property_test.go",
+        "timers_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-plants/CD1-clock-K2.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-65",
+      "field": "test",
+      "index": 0,
+      "context": "TestBreakit_GranularityScenariosAreNonTrivial"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-66",
+      "field": "test",
+      "index": 0,
+      "context": "TestBreakit_D1_GranularityRandom"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-67",
+      "field": "find",
+      "index": 0,
+      "context": "to := saturatingAdd(m,"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-67",
+      "field": "replace",
+      "index": 0,
+      "context": "to := m"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-67",
+      "field": "test",
+      "index": 0,
+      "context": "TestBreakit_RegistryMatchesTheModel"
+    },
+    {
+      "file": "gate/proofs/drivers/test_cpu_planted.py",
+      "line": 16,
+      "index": 0,
+      "text": "\"func TestPlantedOnlyAtOneCPU(t *testing.T) {\\n\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_cpu_planted.py",
+      "line": 37,
+      "index": 0,
+      "text": "\"-cpu 4 did not run the planted test to a pass\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_load_planted.py",
+      "line": 13,
+      "index": 0,
+      "text": "'func TestOnce(t *testing.T) {\\n\\truns++\\n\\tif runs == 3 {\\n\\t\\tt.Fatal(\"planted: fails on run 3\")\\n\\t}\\n}\\n'"
+    },
+    {
+      "file": "gate/proofs/drivers/test_load_planted.py",
+      "line": 14,
+      "index": 0,
+      "text": "\"func TestOK(t *testing.T) {}\\n\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_load_planted.py",
+      "line": 15,
+      "index": 0,
+      "text": "\"func TestAlsoOK(t *testing.T) {}\\n\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_load_planted.py",
+      "line": 16,
+      "index": 0,
+      "text": "'func TestPanics(t *testing.T) {\\n\\truns++\\n\\tif runs == 3 {\\n\\t\\tpanic(\"planted: panics on run 3\")\\n\\t}\\n}\\n'"
+    },
+    {
+      "file": "gate/proofs/drivers/test_nets_planted.py",
+      "line": 16,
+      "index": 0,
+      "text": "'func TestX(t *testing.T) {\\n\\tif A() != 1 {\\n\\t\\tt.Fatal(\"A\")\\n\\t}\\n}\\n'"
+    },
+    {
+      "file": "gate/proofs/drivers/test_nets_planted.py",
+      "line": 17,
+      "index": 0,
+      "text": "'func TestX(t *testing.T) {\\n\\tif A() != 1 || B() != 2 {\\n\\t\\tt.Fatal(\"A or B\")\\n\\t}\\n}\\n'"
+    },
+    {
+      "file": "gate/proofs/drivers/test_nets_planted.py",
+      "line": 18,
+      "index": 0,
+      "text": "'func TestY(t *testing.T) {\\n\\tif B() != 2 {\\n\\t\\tt.Fatal(\"B\")\\n\\t}\\n}\\n'"
+    },
+    {
+      "file": "gate/proofs/drivers/test_nets_planted.py",
+      "line": 19,
+      "index": 0,
+      "text": "'func TestX(t *testing.T) {\\n\\tt.Fatal(\"planted: red at HEAD\")\\n}\\n'"
+    },
+    {
+      "file": "gate/proofs/drivers/test_nets_planted.py",
+      "line": 21,
+      "index": 0,
+      "text": "'func TestX(t *testing.T) {\\n\\tt.Run(\"a\", func(t *testing.T) {\\n\\t\\tif A() != 1 {\\n\\t\\t\\tt.Fatal(\"A\")\\n\\t\\t}\\n'"
+    },
+    {
+      "file": "gate/proofs/drivers/test_nets_planted.py",
+      "line": 22,
+      "index": 0,
+      "text": "'\\t})\\n\\tt.Run(\"b\", func(t *testing.T) {\\n\\t\\tif B() != 2 {\\n\\t\\t\\tt.Fatal(\"B\")\\n\\t\\t}\\n\\t})\\n}\\n'"
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 37,
+      "index": 0,
+      "text": "\"package x\\n\\nconst (\\n\\tbkPhaseEvent = iota\\n\\tplainPhase\\n)\\n\\nvar pqSec, pqMin = 1, 2\\n\\ntype (\\n\\tholder struct {\\n\\t\\tbkInner int\\n\\t}\\n)\\n\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 38,
+      "index": 0,
+      "text": "\"bkPhaseEvent\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 40,
+      "index": 0,
+      "text": "\"bkPhaseEvent\""
+    },
+    {
+      "file": "internal/clock/admission_test.go",
+      "line": 17,
+      "index": 0,
+      "text": "\"T\""
+    },
+    {
+      "file": "internal/clock/admission_test.go",
+      "line": 34,
+      "index": 0,
+      "text": "\"after T@500, the virtual floor, a tick and the drain: Admission %d (want 90), contribution %d (want above it)\""
+    },
+    {
+      "file": "internal/clock/firegroup_bench_test.go",
+      "line": 52,
+      "index": 0,
+      "text": "\"fired %d timers, want %d\""
+    },
+    {
+      "file": "internal/clock/floors_test.go",
+      "line": 71,
+      "index": 0,
+      "text": "\"first event: late %v %v, delivered %v; want kept, not yet released\""
+    },
+    {
+      "file": "internal/clock/floors_test.go",
+      "line": 91,
+      "index": 0,
+      "text": "\"clock 600000 delivered %v; D1: the event at 600000 waits for the floor to pass it\""
+    },
+    {
+      "file": "internal/clock/floors_test.go",
+      "line": 131,
+      "index": 0,
+      "text": "\"contribution fell to %d, want 1040000 (only rises)\""
+    },
+    {
+      "file": "internal/clock/floors_test.go",
+      "line": 136,
+      "index": 0,
+      "text": "\"tick after the event moved S0 to %d, want 1040000\""
+    },
+    {
+      "file": "internal/clock/floors_test.go",
+      "line": 141,
+      "index": 0,
+      "text": "\"quiet floor fell to %d, want 1040000\""
+    },
+    {
+      "file": "internal/clock/floors_test.go",
+      "line": 158,
+      "index": 0,
+      "text": "\"%s did not append to the caller's buffer: %v\""
+    },
+    {
+      "file": "internal/clock/harness_test.go",
+      "line": 34,
+      "index": 0,
+      "text": "\"clock 09:58 delivered %v; 10:00 is not yet released\""
+    },
+    {
+      "file": "internal/clock/harness_test.go",
+      "line": 58,
+      "index": 0,
+      "text": "\"clock 10:04 delivered %v; D1: the event at 10:04 waits for the clock to pass 10:04\""
+    },
+    {
+      "file": "internal/clock/harness_test.go",
+      "line": 154,
+      "index": 0,
+      "text": "\"[3] sl=%v cl=%v delivered %v, want kept and not yet released\""
+    },
+    {
+      "file": "internal/clock/harness_test.go",
+      "line": 353,
+      "index": 0,
+      "text": "\"%v: sl=%v cl=%v delivered %v clock %d, want kept, nothing released, clock 300000\""
+    },
+    {
+      "file": "internal/clock/quietkey_test.go",
+      "line": 70,
+      "index": 0,
+      "text": "\"wall %d: active key A got %v; its TTL is re-armed by its own released events\""
+    },
+    {
+      "file": "internal/clock/rule_test.go",
+      "line": 34,
+      "index": 0,
+      "text": "\"clock 500 delivered %v; D1: the event at 500 waits for the clock to pass 500\""
+    },
+    {
+      "file": "internal/clock/rule_test.go",
+      "line": 58,
+      "index": 0,
+      "text": "\"clock 100 delivered %v; D1: the instant 100 waits for the clock to pass it\""
+    },
+    {
+      "file": "internal/clock/rule_test.go",
+      "line": 104,
+      "index": 0,
+      "text": "\"clock 0 delivered %v; D1: the event at 0 waits for the clock to pass 0\""
+    },
+    {
+      "file": "internal/clock/timers_test.go",
+      "line": 61,
+      "index": 0,
+      "text": "\"kind %d fired at clock = due 100: %v; D1: only once the clock is past it\""
+    },
+    {
+      "file": "internal/clock/timers_test.go",
+      "line": 68,
+      "index": 0,
+      "text": "\"kind %d fired twice: %v\""
+    },
+    {
+      "file": "internal/clock/timers_test.go",
+      "line": 145,
+      "index": 0,
+      "text": "\"walk to 150 delivered\\n  %v\\nwant\\n  %v\""
+    },
+    {
+      "file": "internal/clock/timers_test.go",
+      "line": 162,
+      "index": 0,
+      "text": "\"walk to 200 delivered %v, want %v\""
+    },
+    {
+      "file": "internal/clock/timers_test.go",
+      "line": 281,
+      "index": 0,
+      "text": "\"Cancel after it fired = true\""
+    },
+    {
+      "file": "internal/clock/timers_test.go",
+      "line": 296,
+      "index": 0,
+      "text": "\"not Empty after its last event was released and its timers cancelled\""
+    },
+    {
+      "file": "internal/clock/views_test.go",
+      "line": 151,
+      "index": 0,
+      "text": "\"walk to 60 released %v, want %v\""
+    },
+    {
+      "file": "internal/clock/views_test.go",
+      "line": 154,
+      "index": 0,
+      "text": "\"K0.Events after the walk to 60: %v, want %v\""
+    },
+    {
+      "file": "internal/clock/views_test.go",
+      "line": 157,
+      "index": 0,
+      "text": "\"K1.Events after the walk to 60: %v, want %v\""
+    },
+    {
+      "file": "internal/clock/views_test.go",
+      "line": 273,
+      "index": 0,
+      "text": "\"walk to 150 fired %v: the replaced due 100 must be gone\""
+    },
+    {
+      "file": "internal/clock/views_test.go",
+      "line": 277,
+      "index": 0,
+      "text": "\"walk to 301: %v, want %v\""
+    }
+  ]
+}

@@ -18,7 +18,7 @@ func TestRuleClock_KeyBornLateStartsAtTheRuleClock(t *testing.T) {
 	rc := clock.NewRuleClock([]int{0})
 	k0 := rc.NewInstance()
 	r := &recorder{t: t}
-	to(rc, 500, 0)
+	moveClockTo(rc, 500, 0)
 	r.advance(rc)
 	k1, k2 := rc.NewInstance(), rc.NewInstance()
 	if k0.Ordinal() != 0 || k1.Ordinal() != 1 || k2.Ordinal() != 2 {
@@ -33,8 +33,8 @@ func TestRuleClock_KeyBornLateStartsAtTheRuleClock(t *testing.T) {
 	if got := r.advance(rc); len(got) != 0 {
 		t.Fatalf("clock 500 delivered %v; D1: the event at 500 waits for the clock to pass 500", got)
 	}
-	to(rc, 501, 0)
-	if got, want := r.advance(rc), []item{E(1, 0, 500, 2)}; !slices.Equal(got, want) {
+	moveClockTo(rc, 501, 0)
+	if got, want := r.advance(rc), []item{released(1, 0, 500, 2)}; !slices.Equal(got, want) {
 		t.Fatalf("clock 501 delivered %v, want %v", got, want)
 	}
 }
@@ -49,7 +49,7 @@ func TestRuleClock_D1_NoSealedInstant(t *testing.T) {
 	k0, k1 := rc.NewInstance(), rc.NewInstance()
 	r := &recorder{t: t}
 	k0.Schedule(100, clock.Completion, 1)
-	to(rc, 100, 0)
+	moveClockTo(rc, 100, 0)
 	if k0.Buffer(ev(0, 100, 1)) {
 		t.Fatalf("K0@100 at clock 100: construct-late, want kept")
 	}
@@ -65,8 +65,8 @@ func TestRuleClock_D1_NoSealedInstant(t *testing.T) {
 		t.Fatalf("K1@100 at clock 100: construct-late, want kept")
 	}
 	// Clock 101: the instant 100 — its events (K0 seq 1, K0 seq 2, K1 seq 3), then K0's inclusive timer.
-	to(rc, 101, 0)
-	want := []item{E(0, 0, 100, 1), E(0, 0, 100, 2), E(1, 0, 100, 3), T(0, 100, clock.Completion, 1)}
+	moveClockTo(rc, 101, 0)
+	want := []item{released(0, 0, 100, 1), released(0, 0, 100, 2), released(1, 0, 100, 3), fired(0, 100, clock.Completion, 1)}
 	if got := r.advance(rc); !slices.Equal(got, want) {
 		t.Fatalf("clock 101 delivered %v, want %v", got, want)
 	}
@@ -99,23 +99,23 @@ func TestRuleClock_D1_1_PurgeInsideAJumpKeepsTheBuffer(t *testing.T) {
 		}
 	}
 	k.Buffer(ev(0, 0, 1))
-	to(rc, 0, 0)
+	moveClockTo(rc, 0, 0)
 	if got := r.advance(rc); len(got) != 0 {
 		t.Fatalf("clock 0 delivered %v; D1: the event at 0 waits for the clock to pass 0", got)
 	}
-	to(rc, 1, 0)
-	if got, want := r.advance(rc), []item{E(0, 0, 0, 1)}; !slices.Equal(got, want) { // 0 < 1: released, TTL due 100
+	moveClockTo(rc, 1, 0)
+	if got, want := r.advance(rc), []item{released(0, 0, 0, 1)}; !slices.Equal(got, want) { // 0 < 1: released, TTL due 100
 		t.Fatalf("clock 1 delivered %v, want %v", got, want)
 	}
 	k.Schedule(300, clock.Completion, 9) // pending work the purge must cancel
 	k.Buffer(ev(0, 150, 2))
-	to(rc, 200, 0)                                                // one jump over the purge instant 100 and the event at 150
-	want := []item{T(0, 100, clock.TTLPurge, 0), E(0, 0, 150, 2)} // 100 < 200: the purge; 150 < 200: the event (TTL → 250)
+	moveClockTo(rc, 200, 0)                                                  // one jump over the purge instant 100 and the event at 150
+	want := []item{fired(0, 100, clock.TTLPurge, 0), released(0, 0, 150, 2)} // 100 < 200: the purge; 150 < 200: the event (TTL → 250)
 	if got := r.advance(rc); !slices.Equal(got, want) {
 		t.Fatalf("delivered %v, want %v", got, want)
 	}
-	to(rc, 400, 0) // the Completion at 300 was cancelled by the purge; the re-armed TTL 250 fires (250 < 400)
-	if got, want := r.advance(rc), []item{T(0, 250, clock.TTLPurge, 0)}; !slices.Equal(got, want) {
+	moveClockTo(rc, 400, 0) // the Completion at 300 was cancelled by the purge; the re-armed TTL 250 fires (250 < 400)
+	if got, want := r.advance(rc), []item{fired(0, 250, clock.TTLPurge, 0)}; !slices.Equal(got, want) {
 		t.Fatalf("delivered %v, want %v", got, want)
 	}
 	if !k.Empty() {
@@ -158,7 +158,7 @@ func TestRuleClock_D1_GranularityDoesNotChangeTheWalk(t *testing.T) {
 		}
 		k1.Schedule(55, clock.CronClose, 77)
 		for _, s := range stops {
-			to(rc, s, 0, 1)
+			moveClockTo(rc, s, 0, 1)
 			r.advance(rc)
 		}
 		return r.items
@@ -191,7 +191,7 @@ func TestRuleClock_D1_GranularityDoesNotChangeTheWalk(t *testing.T) {
 //	step 4: clock → 150
 //	step 5: K1 buffers e(1, 150, 2) — at the clock's instant, the instant of K1's pending Discard; clock → 200
 //
-// Walked per step: 1 → E(K0 50) (50 < 100; 100 waits); 2, 3 → nothing (100 < 100 is false: kept, not released);
+// Walked per step: 1 → released(K0 50) (50 < 100; 100 waits); 2, 3 → nothing (100 < 100 is false: kept, not released);
 // 4 → instant 100: events by (Ts, StreamID, Seq) — e(0, 100, 2) of K1 before e(1, 100, 1) of K0 — then K0's
 // Completion; 5 → instant 150: K1's event, then its Discard. Walked once: the same five instants in one walk. No
 // Buffer call is construct-late in either run (each Ts ≥ the clock at its call).
@@ -210,23 +210,23 @@ func TestRuleClock_D1_WalkTimingNeverChangesAResult(t *testing.T) {
 		k0.Schedule(100, clock.Completion, 1)
 		k1.Schedule(150, clock.Discard, 7)
 		late = append(late, k0.Buffer(ev(0, 50, 1)))
-		to(rc, 100, 0, 1)
+		moveClockTo(rc, 100, 0, 1)
 		walk()
 		late = append(late, k0.Buffer(ev(1, 100, 1)))
 		walk()
 		late = append(late, k1.Buffer(ev(0, 100, 2)))
 		walk()
-		to(rc, 150, 0, 1)
+		moveClockTo(rc, 150, 0, 1)
 		walk()
 		late = append(late, k1.Buffer(ev(1, 150, 2)))
-		to(rc, 200, 0, 1)
+		moveClockTo(rc, 200, 0, 1)
 		r.advance(rc) // the last walk runs in both
 		return r.items, late
 	}
 	want := []item{
-		E(0, 0, 50, 1),
-		E(1, 0, 100, 2), E(0, 1, 100, 1), T(0, 100, clock.Completion, 1),
-		E(1, 1, 150, 2), D(1, 7),
+		released(0, 0, 50, 1),
+		released(1, 0, 100, 2), released(0, 1, 100, 1), fired(0, 100, clock.Completion, 1),
+		released(1, 1, 150, 2), discarded(1, 7),
 	}
 	wantLate := []bool{false, false, false, false}
 	for _, each := range []bool{true, false} {

@@ -37,7 +37,7 @@ func TestEdge_MovedFalseIsNoAdvance(t *testing.T) {
 func TestEdge_ClampedMinNeverRetreats(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{0, 1})
-	to(rc, 100, 0)
+	moveClockTo(rc, 100, 0)
 	if c, _ := rc.ApplyAdvance(clock.WMAdvance{StreamID: 1, Contribution: 50, Moved: true}); c != 50 {
 		t.Fatalf("clock %d, want min(100, 50) = 50", c)
 	}
@@ -92,7 +92,7 @@ func TestEdge_AdvanceWithNothingDueCallsNothing(t *testing.T) {
 	if got := r.advance(rc); len(got) != 0 {
 		t.Fatalf("fresh rule clock delivered %v", got)
 	}
-	to(rc, 100, 0)
+	moveClockTo(rc, 100, 0)
 	k.Buffer(ev(0, 101, 1))
 	k.Schedule(101, clock.Completion, 1)
 	k.Schedule(100, clock.Discard, 2) // strict: due = clock waits

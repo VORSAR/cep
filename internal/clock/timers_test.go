@@ -52,15 +52,15 @@ func TestTimerContract_KindTable_StrictnessAndCallback(t *testing.T) {
 		k := rc.NewInstance()
 		r := &recorder{t: t}
 		k.Schedule(100, row.kind, 7)
-		want := T(0, 100, row.kind, 7)
+		want := fired(0, 100, row.kind, 7)
 		if row.cb == "discard" {
-			want = D(0, 7)
+			want = discarded(0, 7)
 		}
-		to(rc, 100, 0)
+		moveClockTo(rc, 100, 0)
 		if got := r.advance(rc); len(got) != 0 {
 			t.Errorf("kind %d fired at clock = due 100: %v; D1: only once the clock is past it", row.kind, got)
 		}
-		to(rc, 101, 0)
+		moveClockTo(rc, 101, 0)
 		if got := r.advance(rc); !slices.Equal(got, []item{want}) {
 			t.Errorf("kind %d at clock = due+1 delivered %v, want %v", row.kind, got, []item{want})
 		}
@@ -68,11 +68,11 @@ func TestTimerContract_KindTable_StrictnessAndCallback(t *testing.T) {
 			t.Errorf("kind %d fired twice: %v", row.kind, got)
 		}
 		k.Schedule(posInf, row.kind, 8)
-		wantInf := T(0, posInf, row.kind, 8)
+		wantInf := fired(0, posInf, row.kind, 8)
 		if row.cb == "discard" {
-			wantInf = D(0, 8)
+			wantInf = discarded(0, 8)
 		}
-		to(rc, posInf, 0)
+		moveClockTo(rc, posInf, 0)
 		if got := r.advance(rc); !slices.Equal(got, []item{wantInf}) {
 			t.Errorf("kind %d due +∞ at clock +∞ delivered %v, want %v", row.kind, got, []item{wantInf})
 		}
@@ -118,28 +118,28 @@ func TestTimerContract_WalkOrder(t *testing.T) {
 			t.Fatalf("Buffer(%v) construct-late at clock −∞", keyOf(b.e))
 		}
 	}
-	to(rc, 150, 0, 1)
+	moveClockTo(rc, 150, 0, 1)
 	got := r.advance(rc)
 
 	// THE EXPECTED WALK at clock 150.
 	want := []item{
 		// instant 50 (50 < 150)
-		E(1, 0, 50, 3),                 // (1) event
-		T(0, 50, clock.Completion, 11), // (2) inclusive
-		D(1, 7),                        // (3) strict
+		released(1, 0, 50, 3),              // (1) event
+		fired(0, 50, clock.Completion, 11), // (2) inclusive
+		discarded(1, 7),                    // (3) strict
 		// instant 100 (100 < 150)
-		E(0, 0, 100, 1), E(0, 0, 100, 2), E(1, 1, 100, 1), // (1) (Ts, StreamID, Seq) across keys
-		T(0, 100, clock.Completion, 10), // (2) K0 first (ordinal), then rank 1..4
-		T(0, 100, clock.CronClose, 30),
-		T(0, 100, clock.DelayDue, 40),
-		T(0, 100, clock.BatchClose, 45),
-		T(1, 100, clock.Completion, 9), //     K1: rank 1, ref 9 before ref 10
-		T(1, 100, clock.Completion, 10),
-		T(0, 100, clock.TTLPurge, 0), // (3) K0 by ref: 0, 60, 61
-		D(0, 60),
-		D(0, 61),
-		D(1, 5), //     then K1
-		// instant 150 = the clock: E(0, 1, 150, 2), Completion 12 and Discard 62 all wait (150 < 150 is false)
+		released(0, 0, 100, 1), released(0, 0, 100, 2), released(1, 1, 100, 1), // (1) (Ts, StreamID, Seq) across keys
+		fired(0, 100, clock.Completion, 10), // (2) K0 first (ordinal), then rank 1..4
+		fired(0, 100, clock.CronClose, 30),
+		fired(0, 100, clock.DelayDue, 40),
+		fired(0, 100, clock.BatchClose, 45),
+		fired(1, 100, clock.Completion, 9), //     K1: rank 1, ref 9 before ref 10
+		fired(1, 100, clock.Completion, 10),
+		fired(0, 100, clock.TTLPurge, 0), // (3) K0 by ref: 0, 60, 61
+		discarded(0, 60),
+		discarded(0, 61),
+		discarded(1, 5), //     then K1
+		// instant 150 = the clock: released(0, 1, 150, 2), Completion 12 and Discard 62 all wait (150 < 150 is false)
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("walk to 150 delivered\n  %v\nwant\n  %v", got, want)
@@ -156,8 +156,8 @@ func TestTimerContract_WalkOrder(t *testing.T) {
 	}
 
 	// Clock 200: instant 150 whole (event, inclusive, strict), then instant 151's event and timer. Then nothing.
-	to(rc, 200, 0, 1)
-	want = []item{E(0, 1, 150, 2), T(0, 150, clock.Completion, 12), D(0, 62), E(1, 0, 151, 4), T(1, 151, clock.DelayDue, 41)}
+	moveClockTo(rc, 200, 0, 1)
+	want = []item{released(0, 1, 150, 2), fired(0, 150, clock.Completion, 12), discarded(0, 62), released(1, 0, 151, 4), fired(1, 151, clock.DelayDue, 41)}
 	if got := r.advance(rc); !slices.Equal(got, want) {
 		t.Fatalf("walk to 200 delivered %v, want %v", got, want)
 	}
@@ -190,28 +190,28 @@ func TestTimerContract_CallbackScheduledTimersJoinTheWalk(t *testing.T) {
 	k.Buffer(ev(0, 100, 1))
 	k.Buffer(ev(0, 100, 2))
 	k.Buffer(ev(0, 120, 3))
-	to(rc, 200, 0)
+	moveClockTo(rc, 200, 0)
 	got := r.advance(rc)
 	// The CronClose due 50 must come after event 1 (its scheduler) and before anything at instant 120.
-	i3 := slices.Index(got, T(0, 50, clock.CronClose, 3))
-	i1 := slices.Index(got, E(0, 0, 100, 1))
-	i120 := slices.Index(got, E(0, 0, 120, 3))
+	i3 := slices.Index(got, fired(0, 50, clock.CronClose, 3))
+	i1 := slices.Index(got, released(0, 0, 100, 1))
+	i120 := slices.Index(got, released(0, 0, 120, 3))
 	if i3 < 0 || i3 < i1 || i3 > i120 {
 		t.Fatalf("CronClose due 50 scheduled at 100: delivered %v; want it after event 1 and before instant 120", got)
 	}
 	rest := slices.Delete(slices.Clone(got), i3, i3+1)
 	want := []item{
-		E(0, 0, 100, 1), E(0, 0, 100, 2),
-		T(0, 100, clock.Completion, 1),
-		D(0, 2),
-		E(0, 0, 120, 3),
-		T(0, 120, clock.DelayDue, 4),
+		released(0, 0, 100, 1), released(0, 0, 100, 2),
+		fired(0, 100, clock.Completion, 1),
+		discarded(0, 2),
+		released(0, 0, 120, 3),
+		fired(0, 120, clock.DelayDue, 4),
 	}
 	if !slices.Equal(rest, want) {
 		t.Fatalf("delivered (without the CronClose)\n  %v\nwant\n  %v", rest, want)
 	}
-	to(rc, 201, 0) // 200 < 201: the DelayDue at 200 fires
-	if got, want := r.advance(rc), []item{T(0, 200, clock.DelayDue, 5)}; !slices.Equal(got, want) {
+	moveClockTo(rc, 201, 0) // 200 < 201: the DelayDue at 200 fires
+	if got, want := r.advance(rc), []item{fired(0, 200, clock.DelayDue, 5)}; !slices.Equal(got, want) {
 		t.Fatalf("clock 201 delivered %v, want %v", got, want)
 	}
 }
@@ -230,17 +230,17 @@ func TestTimerContract_RT10_CompletionBeforeDiscard(t *testing.T) {
 		k.Schedule(5*minute, clock.Completion, 1)
 		var got []item
 		if jump {
-			to(rc, 6*minute, 0)
+			moveClockTo(rc, 6*minute, 0)
 			got = r.advance(rc)
 		} else {
-			to(rc, 5*minute, 0)
+			moveClockTo(rc, 5*minute, 0)
 			if got = r.advance(rc); len(got) != 0 {
 				t.Fatalf("clock 300000 delivered %v, want nothing (D1: 300000 is not past 300000)", got)
 			}
-			to(rc, 5*minute+1, 0)
+			moveClockTo(rc, 5*minute+1, 0)
 			got = r.advance(rc)
 		}
-		if want := []item{T(0, 5*minute, clock.Completion, 1), D(0, 1)}; !slices.Equal(got, want) {
+		if want := []item{fired(0, 5*minute, clock.Completion, 1), discarded(0, 1)}; !slices.Equal(got, want) {
 			t.Fatalf("jump=%v delivered %v, want %v", jump, got, want)
 		}
 	}
@@ -273,8 +273,8 @@ func TestTimerContract_CancelCancelAllEmpty(t *testing.T) {
 	if !k.Cancel(clock.Completion, 9) {
 		t.Fatalf("Cancel(Completion, 9) = false")
 	}
-	to(rc, 101, 0)
-	if got, want := r.advance(rc), []item{T(0, 100, clock.Completion, 10), T(1, 100, clock.Completion, 9), D(0, 8)}; !slices.Equal(got, want) {
+	moveClockTo(rc, 101, 0)
+	if got, want := r.advance(rc), []item{fired(0, 100, clock.Completion, 10), fired(1, 100, clock.Completion, 9), discarded(0, 8)}; !slices.Equal(got, want) {
 		t.Fatalf("delivered %v, want %v (K0's 7 and 9 cancelled; K1's 9 untouched)", got, want)
 	}
 	if k.Cancel(clock.Completion, 10) {
@@ -288,8 +288,8 @@ func TestTimerContract_CancelCancelAllEmpty(t *testing.T) {
 	if k.Empty() {
 		t.Fatalf("Empty after CancelAll with an event buffered; CancelAll never drops events")
 	}
-	to(rc, 400, 0)
-	if got, want := r.advance(rc), []item{E(0, 0, 200, 1)}; !slices.Equal(got, want) {
+	moveClockTo(rc, 400, 0)
+	if got, want := r.advance(rc), []item{released(0, 0, 200, 1)}; !slices.Equal(got, want) {
 		t.Fatalf("after CancelAll delivered %v, want only the event %v", got, want)
 	}
 	if !k.Empty() {
@@ -310,18 +310,39 @@ func TestTimerContract_ScheduleReplacesKindRef_ExactlyOneTTL(t *testing.T) {
 	k.Schedule(1000, clock.DelayDue, 21)
 	k.Schedule(3000, clock.DelayDue, 21) // replaces: one DelayDue 21, due 3000
 	k.Schedule(2000, clock.DelayDue, 22) // another ref: another timer
-	to(rc, 5000, 0)
-	if got, want := r.advance(rc), []item{T(0, 2000, clock.DelayDue, 22), T(0, 3000, clock.DelayDue, 21)}; !slices.Equal(got, want) {
+	moveClockTo(rc, 5000, 0)
+	if got, want := r.advance(rc), []item{fired(0, 2000, clock.DelayDue, 22), fired(0, 3000, clock.DelayDue, 21)}; !slices.Equal(got, want) {
 		t.Fatalf("clock 5000 delivered %v, want %v (TTL 1000..4000 replaced)", got, want)
 	}
-	to(rc, 20000, 0)
-	if got, want := r.advance(rc), []item{T(0, 10000, clock.TTLPurge, 0)}; !slices.Equal(got, want) {
+	moveClockTo(rc, 20000, 0)
+	if got, want := r.advance(rc), []item{fired(0, 10000, clock.TTLPurge, 0)}; !slices.Equal(got, want) {
 		t.Fatalf("clock 20000 delivered %v, want exactly one TTL purge %v", got, want)
 	}
 	k.Schedule(30000, clock.TTLPurge, 0)
 	k.Schedule(25000, clock.TTLPurge, 0) // re-armed EARLIER: still replaces
-	to(rc, 40000, 0)
-	if got, want := r.advance(rc), []item{T(0, 25000, clock.TTLPurge, 0)}; !slices.Equal(got, want) {
+	moveClockTo(rc, 40000, 0)
+	if got, want := r.advance(rc), []item{fired(0, 25000, clock.TTLPurge, 0)}; !slices.Equal(got, want) {
 		t.Fatalf("clock 40000 delivered %v, want %v", got, want)
+	}
+}
+
+// The deadline boundary (SEMANTICS §6.4: the absence holds once the clock is past the
+// deadline, so an event exactly at it can still defeat it): a Completion due 90000 does not fire at clock 89999 nor
+// at clock 90000, and fires at clock 90001.
+func TestRuleClockFiresADueOnlyOnceTheClockIsPastIt(t *testing.T) {
+	t.Parallel()
+	rc := clock.NewRuleClock([]int{0})
+	k := rc.NewInstance()
+	r := &recorder{t: t}
+	k.Schedule(90*second, clock.Completion, 1)
+	for _, c := range []int64{90*second - 1, 90 * second} {
+		moveClockTo(rc, c, 0)
+		if got := r.advance(rc); len(got) != 0 {
+			t.Fatalf("clock %d delivered %v; the due 90000 waits until the clock is past it", c, got)
+		}
+	}
+	moveClockTo(rc, 90*second+1, 0)
+	if got, want := r.advance(rc), []item{fired(0, 90*second, clock.Completion, 1)}; !slices.Equal(got, want) {
+		t.Fatalf("clock 90001 delivered %v, want %v", got, want)
 	}
 }
