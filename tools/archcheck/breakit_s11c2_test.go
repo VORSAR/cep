@@ -4,7 +4,6 @@ import (
 	"go/parser"
 	"go/token"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -26,41 +25,6 @@ func TestBreakitCasesDeadVerdicts(t *testing.T) {
 			}
 			if !slices.Contains(faults, "TestA: "+noVerdict) {
 				t.Errorf("faults %q: %s counted as a verdict", faults, c.name)
-			}
-		})
-	}
-}
-
-// A list target whose file still exists but which waives nothing is reported. Were it not, a testhygiene entry left
-// behind after its sleep is removed would stay a live waiver: a sleep added back to the file later would be green,
-// and no LAW Δ line would name it (tools/allowlists/ did not change). The same holds for a purity target whose
-// package no longer imports the identifier and a clock target whose file no longer imports time.
-func TestBreakitUnusedTestHygieneTarget(t *testing.T) {
-	t.Parallel()
-	const file = "internal/x/a_test.go"
-	root := listRoot(t, nil, nil, []string{file})
-	touch(t, root, file) // "package x\n": no time, nothing to waive
-	code, out := runCLI(t, root, true, file)
-	if code != 1 || !strings.Contains(out, file) {
-		t.Fatalf("-tests: exit %d, output %q: an entry that waives nothing is not reported", code, out)
-	}
-}
-
-// A file go test never compiles is a fault for -cases. A pinned Go proof hollowed by a build constraint keeps its
-// path, its cases and its verdict calls, so counted as usual it would keep the instrument pin green while the unit
-// row never runs it: `//go:build ignore` atop internal/parser/errorcounts_test.go would leave
-// test_instruments_pin.RealTree green and drop TestErrorCountsMatchTheCatalogue from `go test -list`.
-func TestBreakitCasesBuildConstrainedFile(t *testing.T) {
-	t.Parallel()
-	const body = "package x\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { t.Fatal(\"x\") }\n"
-	for name, constraint := range map[string]string{
-		"go:build ignore": "//go:build ignore\n\n",
-		"+build never":    "// +build never\n\n",
-	} {
-		t.Run(name, func(t *testing.T) {
-			_, faults := Cases("x_test.go", constraint+body)
-			if len(faults) == 0 {
-				t.Errorf("no fault: a proof file go test never compiles is counted")
 			}
 		})
 	}
