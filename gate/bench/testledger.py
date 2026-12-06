@@ -16,6 +16,7 @@ import dataclasses
 import io
 import json
 import os
+import posixpath
 import re
 import signal
 import sys
@@ -2185,6 +2186,131 @@ def plant_findings(
         elif not link.startswith("decisions.md#") or link.partition("#")[2] not in decision_anchors:
             findings.append(f"exception {e.unit}: the record's decision link {link} names no decision")
     return [prefix + f for f in findings]
+
+
+_GO_FAILURE = re.compile(r"^\s+(\S+\.go):([0-9]+): ", re.MULTILINE)
+_PY_FRAME = re.compile(r'^\s*File "([^"]+)", line ([0-9]+)', re.MULTILINE)
+_PY_HEADER = re.compile(r"^(FAIL|ERROR): \S+ \(([^)]+)\)(?: (.+))?$")
+_RULE = "=" * 70
+_DASHES = "-" * 70
+
+
+@dataclasses.dataclass(frozen=True)
+class Failures:
+    """Where a run failed (§5.5.4): Go, each (file base name, line) of a t.Error-form line; Python, each (repo path,
+    line) of a FAIL block's frames. The failing subtests (Go `TestX/sub`, Python `<test id>/<sub path>`), the Examples
+    failing by an output mismatch, whether anything panicked, and each Python ERROR block's (exception class,
+    frames)."""
+
+    lines: frozenset[tuple[str, int]] = frozenset()
+    subtests: frozenset[str] = frozenset()
+    examples: frozenset[str] = frozenset()
+    panicked: bool = False
+    errors: tuple[tuple[str, frozenset[tuple[str, int]]], ...] = ()
+
+
+def failed_at(language: str, output: str, worktree: str) -> Failures:
+    """Where a plant run failed, pure. Go reads the run's stdout, go test -json's events as go1.27.4 writes them (the
+    raw run: an `OutputType: "error"` event only without -v); Python reads the run's stderr, where pyshim's
+    TextTestRunner writes the FAIL: and ERROR: blocks; worktree is the prefix stripped from a frame's path."""
+    return _go_failed_at(output) if language == "go" else _py_failed_at(output, worktree)
+
+
+def _go_failed_at(output: str) -> Failures:
+    events = mutate.events(output)
+    lines: set[tuple[str, int]] = set()
+    erring: set[str] = set()
+    for e in events:
+        kind, text, test = e.get("OutputType"), str(e.get("Output", "")), str(e.get("Test") or "")
+        if e.get("Action") != "output" or kind not in ("error", "error-continue"):
+            continue
+        if kind == "error":
+            first = _GO_FAILURE.match(text)
+            found = [first.groups()] if first else []
+        else:
+            found = _GO_FAILURE.findall(text)
+        if not found and kind == "error":
+            continue
+        lines |= {(posixpath.basename(f), int(n)) for f, n in found}
+        erring.add(test)
+    failed = {str(e.get("Test")) for e in events if e.get("Action") == "fail" and e.get("Test")}
+    panicking = {
+        str(e.get("Test") or "")
+        for e in events
+        if e.get("Action") == "output" and str(e.get("Output", "")).startswith("panic: ")
+    }
+    examples = set()
+    for name in failed:
+        said = [str(e.get("Output")) for e in events if e.get("Test") == name and e.get("Action") == "output"]
+        mismatch = "got:\n" in said and "want:\n" in said[said.index("got:\n") :]
+        if name.startswith("Example") and mismatch and name not in panicking:
+            examples.add(name)
+    subtests = {name for name in failed & erring if "/" in name}
+    return Failures(frozenset(lines), frozenset(subtests), frozenset(examples), bool(panicking))
+
+
+def _py_blocks(stderr: str) -> list[tuple[str, str, str, list[str]]]:
+    """unittest's FAIL: and ERROR: blocks: (FAIL or ERROR, test id, sub path, the block's lines)."""
+    lines = stderr.split("\n")
+    blocks = []
+    k = 0
+    while k < len(lines):
+        m = _PY_HEADER.match(lines[k + 1]) if lines[k] == _RULE and k + 1 < len(lines) else None
+        if m is None:
+            k += 1
+            continue
+        body = []
+        j = k + 2
+        while (
+            j < len(lines)
+            and lines[j] != _RULE
+            and not (lines[j] == _DASHES and lines[j + 1 : j + 2] and lines[j + 1].startswith("Ran "))
+        ):
+            body.append(lines[j])
+            j += 1
+        blocks.append((m[1], m[2], m[3] or "", body))
+        k = j
+    return blocks
+
+
+def _frames(body: Sequence[str], worktree: str) -> frozenset[tuple[str, int]]:
+    prefix = worktree.rstrip("/") + "/"
+    return frozenset((f.removeprefix(prefix), int(n)) for f, n in _PY_FRAME.findall("\n".join(body)))
+
+
+def _exception_class(body: Sequence[str]) -> str:
+    """A block's exception: the class on its last unindented `Class: message` (or bare `Class`) line."""
+    named = [m[1] for line in body if (m := re.match(r"([A-Za-z_][\w.]*)(?::|$)", line)) and m[1] != "Traceback"]
+    return named[-1] if named else ""
+
+
+def _py_failed_at(stderr: str, worktree: str) -> Failures:
+    lines: set[tuple[str, int]] = set()
+    subtests: set[str] = set()
+    errors = []
+    for kind, test_id, sub, body in _py_blocks(stderr):
+        if kind == "FAIL":
+            lines |= _frames(body, worktree)
+            if sub:
+                subtests.add(f"{test_id}/{sub}")
+        else:
+            errors.append((_exception_class(body), _frames(body, worktree)))
+    return Failures(frozenset(lines), frozenset(subtests), errors=tuple(errors))
+
+
+def judge_check_helper(code: int, said: str, stderr: str, test_id: str, unit: str, worktree: str) -> str:
+    """A check helper's plant run, judged directly (§5.5.4): caught when the run exits 1, pyshim reports one error and
+    no failure, unittest ran 1 test, and the one ERROR block's exception is a pinned helper's class with a frame at
+    the unit's line; else invalid."""
+    counts = re.findall(r"^Ran (\d+) tests? in ", stderr, re.MULTILINE)
+    if code != 1 or said != f"pyshim: {test_id}: failed: 0 failures, 1 errors" or counts[-1:] != ["1"]:
+        return "invalid"
+    errors = _py_failed_at(stderr, worktree).errors
+    file, _, line = unit.rpartition(":")
+    classes = {exception for _, exception in CHECK_HELPERS}
+    if len(errors) == 1 and errors[0][0] in classes and (file, int(line)) in errors[0][1]:
+        return "caught"
+    return "invalid"
 
 
 def _read(path: str) -> str:

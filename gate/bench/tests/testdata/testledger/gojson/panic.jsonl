@@ -1,0 +1,22 @@
+{"Time":"2026-12-06T11:37:20.679944+05:30","Action":"start","Package":"example.com/probe/p"}
+{"Time":"2026-12-06T11:37:20.901279+05:30","Action":"run","Package":"example.com/probe/p","Test":"TestPanic"}
+{"Time":"2026-12-06T11:37:20.901322+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"=== RUN   TestPanic\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:20.901343+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"--- FAIL: TestPanic (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:20.905071+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"panic: assignment to entry in nil map [recovered, repanicked]\n"}
+{"Time":"2026-12-06T11:37:20.905097+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"\n"}
+{"Time":"2026-12-06T11:37:20.905099+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"goroutine 7 [running]:\n"}
+{"Time":"2026-12-06T11:37:20.905103+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"testing.tRunner.func1.2({0x1029da900, 0x102a14f30})\n"}
+{"Time":"2026-12-06T11:37:20.905105+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"\t/home/gate/.cache/vorsar/cep/tools/go-go1.27.4-91a44a2b8a71/src/testing/testing.go:2125 +0x1a0\n"}
+{"Time":"2026-12-06T11:37:20.905109+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"testing.tRunner.func1()\n"}
+{"Time":"2026-12-06T11:37:20.90511+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"\t/home/gate/.cache/vorsar/cep/tools/go-go1.27.4-91a44a2b8a71/src/testing/testing.go:2128 +0x2c8\n"}
+{"Time":"2026-12-06T11:37:20.905171+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"panic({0x1029da900?, 0x102a14f30?})\n"}
+{"Time":"2026-12-06T11:37:20.90518+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"\t/home/gate/.cache/vorsar/cep/tools/go-go1.27.4-91a44a2b8a71/src/runtime/panic.go:859 +0x120\n"}
+{"Time":"2026-12-06T11:37:20.905182+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"example.com/probe/p.TestPanic(0x350972ea4248?)\n"}
+{"Time":"2026-12-06T11:37:20.905184+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"\t/work/p/panic_test.go:7 +0x34\n"}
+{"Time":"2026-12-06T11:37:20.905185+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"testing.tRunner(0x350972ea4248, 0x1029f78e8)\n"}
+{"Time":"2026-12-06T11:37:20.905186+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"\t/home/gate/.cache/vorsar/cep/tools/go-go1.27.4-91a44a2b8a71/src/testing/testing.go:2195 +0xc4\n"}
+{"Time":"2026-12-06T11:37:20.905187+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"created by testing.(*T).Run in goroutine 1\n"}
+{"Time":"2026-12-06T11:37:20.905189+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestPanic","Output":"\t/home/gate/.cache/vorsar/cep/tools/go-go1.27.4-91a44a2b8a71/src/testing/testing.go:2260 +0x3b8\n"}
+{"Time":"2026-12-06T11:37:20.907009+05:30","Action":"fail","Package":"example.com/probe/p","Test":"TestPanic","Elapsed":0}
+{"Time":"2026-12-06T11:37:20.90702+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\texample.com/probe/p\t0.227s\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:20.907026+05:30","Action":"fail","Package":"example.com/probe/p","Elapsed":0.227}

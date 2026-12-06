@@ -2314,6 +2314,98 @@ class PlantFindings(unittest.TestCase):
         )
 
 
+CAPTURED = os.path.join(REPO, "gate", "bench", "tests", "testdata", "testledger")
+
+
+def captured(name: str) -> str:
+    """A captured run's output: gojson/<name>.jsonl, go test -json's stdout from mutate's raw argv (go test -json
+    -count=1 -run <pattern> -timeout 120s ./p) on go1.27.4 probe packages; pyerr/<name>.stderr, a pyshim run's stderr.
+    Each was captured once, the run's directory written as /work and the home directory as /home/gate."""
+    with open(os.path.join(CAPTURED, name), encoding="utf-8") as f:
+        return f.read()
+
+
+GORUN_UNIT = "gate/bench/tests/test_gorun.py:291"
+GORUN_ID = (
+    "gate.bench.tests.test_gorun.SecondInterruptInTheGrace."
+    + "test_a_second_interrupt_during_the_grace_still_kills_the_group"
+)
+
+
+class FailedAt(unittest.TestCase):
+    def go(self, name: str) -> testledger.Failures:
+        return testledger.failed_at("go", captured(f"gojson/{name}.jsonl"), "/work")
+
+    def test_failed_at_reads_a_failing_subtest_from_captured_go_json(self):
+        got = self.go("table")
+        self.assertEqual((got.lines, got.subtests, got.panicked), ({("table_test.go", 13)}, {"TestTable/two"}, False))
+
+    def test_failed_at_ignores_a_logf_line(self):
+        self.assertEqual(self.go("logf").lines, {("logf_test.go", 8)})
+
+    def test_failed_at_reads_a_childs_line_from_error_continue(self):
+        self.assertEqual(self.go("child").lines, {("child_test.go", 7), ("inner_test.go", 12)})
+
+    def test_failed_at_reads_a_child_failure_inside_the_parents_message(self):
+        self.assertIn(("inner_test.go", 12), self.go("child").lines)
+
+    def test_failed_at_ignores_panic_stack_lines(self):
+        got = self.go("panic")
+        self.assertIn("panic_test.go:7", captured("gojson/panic.jsonl"))  # the witness: the stack names the line
+        self.assertEqual((got.lines, got.panicked), (frozenset(), True))
+
+    def test_failed_at_reads_a_failing_example(self):
+        got = self.go("example")
+        self.assertEqual((got.examples, got.panicked, got.lines), ({"ExampleAdd"}, False, frozenset()))
+
+    def test_failed_at_reads_python_failures_from_stderr(self):
+        got = testledger.failed_at("py", captured("pyerr/subtest_fail.stderr"), "/work")
+        self.assertEqual(got.lines, {("gate/bench/tests/test_zz_probe.py", 8)})
+        self.assertEqual(got.subtests, {"gate.bench.tests.test_zz_probe.Probe.test_cases/(n=2)"})
+
+    def test_failed_at_strips_the_worktree_prefix(self):
+        got = testledger.failed_at("py", captured("pyerr/wait_timeout.stderr"), "/work")
+        self.assertEqual(got.lines, frozenset())  # an ERROR block is no failure line
+        self.assertEqual(
+            got.errors,
+            (
+                (
+                    "gate.wait.WaitTimeout",
+                    frozenset(
+                        {
+                            (GORUN_UNIT.rpartition(":")[0], 291),
+                            (GORUN_UNIT.rpartition(":")[0], 330),
+                            ("gate/wait.py", 43),
+                        }
+                    ),
+                ),
+            ),
+        )
+
+
+class CheckHelperJudge(unittest.TestCase):
+    SAID = f"pyshim: {GORUN_ID}: failed: 0 failures, 1 errors"
+
+    def judge(self, stderr: str, unit: str = GORUN_UNIT, code: int = 1, said: str = SAID) -> str:
+        return testledger.judge_check_helper(code, said, stderr, GORUN_ID, unit, "/work")
+
+    def test_wait_until_unit_caught_by_its_wait_timeout_through_a_self_method(self):
+        self.assertEqual(self.judge(captured("pyerr/wait_timeout.stderr")), "caught")
+
+    def test_the_same_error_with_no_frame_at_the_units_line_is_invalid(self):
+        self.assertEqual(
+            self.judge(captured("pyerr/wait_timeout.stderr"), unit="gate/bench/tests/test_gorun.py:292"), "invalid"
+        )
+
+    def test_an_error_of_another_class_is_invalid(self):
+        other = captured("pyerr/wait_timeout.stderr").replace("gate.wait.WaitTimeout:", "ValueError:")
+        self.assertEqual(self.judge(other), "invalid")
+
+    def test_a_failure_is_not_a_check_helpers_red(self):
+        said = f"pyshim: {GORUN_ID}: failed: 1 failures, 0 errors"
+        self.assertEqual(self.judge(captured("pyerr/wait_timeout.stderr"), said=said), "invalid")
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (
