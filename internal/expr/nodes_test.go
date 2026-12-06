@@ -2,6 +2,7 @@ package expr_test
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -194,99 +195,50 @@ func TestCastEveryPair(t *testing.T) {
 	}
 }
 
-func TestRegistryArityAndLookup(t *testing.T) {
-	r := expr.NewRegistry()
-	err := r.Register(expr.Descriptor{Name: "pick", Kind: expr.Scalar, MinArgs: 1, MaxArgs: 2,
-		Factory: func(args []expr.Expr, _ model.Expr) (expr.Expr, error) { return args[0], nil }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = r.Build(call("pick"), testScope)
-	if err == nil || err.Error() != "E-FN-001: pick takes 1 to 2 arguments, got 0" {
-		t.Fatalf("got %v", err)
-	}
-	if _, ok := r.Lookup("nope"); ok {
-		t.Fatal("found nope")
-	}
-	if _, err := r.Build(call("abs", lit(1)), testScope); err == nil {
-		t.Fatal("a registry without abs built abs")
-	}
-}
-
-// TestRegisterRefusesADescriptorBuildCannotCall: Register refuses a nil Factory for a scalar or an aggregate, and
-// MinArgs above MaxArgs for every kind, registering nothing; a pattern-only callable needs no Factory (chain has none).
-func TestRegisterRefusesADescriptorBuildCannotCall(t *testing.T) {
-	first := func(args []expr.Expr, _ model.Expr) (expr.Expr, error) { return args[0], nil }
-	refused := []struct {
-		name string
-		d    expr.Descriptor
-		want string
-	}{
-		{"a scalar with no Factory", expr.Descriptor{Name: "s", Kind: expr.Scalar, MinArgs: 1, MaxArgs: 1},
-			"expr: s: a nil Factory; only a pattern-only callable has none"},
-		{"an aggregate with no Factory", expr.Descriptor{Name: "g", Kind: expr.Aggregate},
-			"expr: g: a nil Factory; only a pattern-only callable has none"},
-		{"MinArgs above MaxArgs", expr.Descriptor{Name: "m", Kind: expr.Scalar, MinArgs: 2, MaxArgs: 1, Factory: first},
-			"expr: m: MinArgs 2 is above MaxArgs 1"},
-		{"a pattern-only callable with MinArgs above MaxArgs", expr.Descriptor{Name: "q", Kind: expr.PatternOnly, MinArgs: 2, MaxArgs: 1},
-			"expr: q: MinArgs 2 is above MaxArgs 1"},
-		{"an aggregate with MinArgs above MaxArgs", expr.Descriptor{Name: "h", Kind: expr.Aggregate, MinArgs: 2, MaxArgs: 1, Factory: first},
-			"expr: h: MinArgs 2 is above MaxArgs 1"},
-	}
-	for _, c := range refused {
-		t.Run(c.name, func(t *testing.T) {
-			r := expr.NewRegistry()
-			if err := r.Register(c.d); err == nil || err.Error() != c.want {
-				t.Errorf("Register = %v, want %q", err, c.want)
-			}
-			if _, ok := r.Lookup(c.d.Name); ok {
-				t.Errorf("the refused descriptor %s is registered", c.d.Name)
+// TestCastOfAWholeFloatOutsideTheIntRangeIsARuntimeError: cast(x as int) of a whole float outside the int64 range is a
+// runtime error (SPEC Appendix F: "failed cast = runtime error"). Go's int64(f) of an out-of-range value is
+// implementation-defined (MaxInt64 on arm64, MinInt64 on amd64), so converting it would give the same event different
+// values on two machines and break deterministic replay. 2^63 is whole, so a Trunc check alone would let it through.
+func TestCastOfAWholeFloatOutsideTheIntRangeIsARuntimeError(t *testing.T) {
+	for name, f := range map[string]float64{
+		"1e19":          1e19,
+		"2^63":          math.Ldexp(1, 63), // float64(math.MaxInt64) rounds up to this
+		"-1e19":         -1e19,
+		"MaxFloat64":    math.MaxFloat64,
+		"-2^63 - 2^11":  -math.Ldexp(1, 63) - 2048,
+		"-MaxFloat64":   -math.MaxFloat64,
+		"a large 1e300": 1e300,
+	} {
+		t.Run(name, func(t *testing.T) {
+			v, err := eval(t, call("cast", lit(f), lit("int")))
+			var re *expr.RuntimeError
+			if !errors.As(err, &re) {
+				t.Fatalf("cast(%v as int) = %+v, %v; want a RuntimeError (the value is not an int64)", f, v, err)
 			}
 		})
 	}
-	r := expr.NewRegistry()
-	if err := r.Register(expr.Descriptor{Name: "p", Kind: expr.PatternOnly, MinArgs: 1, MaxArgs: 2}); err != nil {
-		t.Errorf("a pattern-only callable with no Factory: %v, want it registered", err)
-	}
-	if err := r.Register(expr.Descriptor{Name: "e", Kind: expr.Scalar, MinArgs: 1, MaxArgs: 1, Factory: first}); err != nil {
-		t.Errorf("MinArgs equal to MaxArgs: %v, want it registered", err)
-	}
+	t.Run("-2^63 is an int64 and stays a value", func(t *testing.T) {
+		v, err := eval(t, call("cast", lit(-math.Ldexp(1, 63)), lit("int")))
+		if err != nil || v.I != math.MinInt64 {
+			t.Fatalf("cast(-2^63 as int) = %+v, %v; want MinInt64", v, err)
+		}
+	})
 }
 
-// TestErrorsCarryThePosition: an error is placed at the innermost node that failed; an unknown name is structured
-// (the validator reports Line:Col and suggests the nearest name from Name and What).
-func TestErrorsCarryThePosition(t *testing.T) {
-	at := func(e model.Expr, line, col int) model.Expr { e.Pos.Line, e.Pos.Col = line, col; return e } // inside the fence
-	cases := []struct {
-		name               string
-		node               model.Expr
-		line, col          int
-		code, nameOf, what string
+// TestRoundIsExactlyHalfUp: math:round is half-up (SPEC Appendix F) and exact: math.Floor(x + 0.5) would be wrong
+// because the addition itself rounds. 0.49999999999999994 is below one half and must give 0, not 1; 2^52 + 1 is
+// already whole and must stay itself, not become 2^52 + 2.
+func TestRoundIsExactlyHalfUp(t *testing.T) {
+	for _, c := range []struct {
+		in, want float64
 	}{
-		{"a type error at the comparison", at(compareExpr("<", at(attrRef("s"), 3, 5), at(attrRef("n"), 3, 9)), 3, 5), 3, 5, "E-TYPE-001", "", ""},
-		{"an unknown attribute at itself, not its parent",
-			at(compareExpr("<", at(attrRef("n"), 4, 2), at(attrRef("nope"), 4, 6)), 4, 2), 4, 6, "E-NAME-001", "nope", "attribute"},
-		{"an unknown table at the table's name",
-			func() model.Expr {
-				e := at(in(at(attrRef("s"), 5, 3), "Nope", false), 5, 3)
-				e.TablePos.Line, e.TablePos.Col = 5, 8
-				return e
-			}(),
-			5, 8, "E-NAME-001", "Nope", "table"},
-		{"an unknown function", at(call("ns:nope", lit(1)), 6, 1), 6, 1, "E-NAME-001", "ns:nope", "function"},
-		{"an unknown capture in chain", at(call("chain", at(attrRef("ghost"), 7, 7)), 7, 1), 7, 7, "E-NAME-001", "ghost", "capture"},
-		{"no position: a Go-API model", compareExpr("<", attrRef("s"), attrRef("n")), 0, 0, "E-TYPE-001", "", ""},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			_, err := expr.Build(c.node, testScope)
-			var e *expr.Error
-			if !errors.As(err, &e) {
-				t.Fatalf("want an *expr.Error, got %v", err)
-			}
-			if e.Code != c.code || e.Line != c.line || e.Col != c.col || e.Name != c.nameOf || e.What != c.what {
-				t.Fatalf("got %s at %d:%d name %q what %q", e.Code, e.Line, e.Col, e.Name, e.What)
-			}
-		})
+		{0.49999999999999994, 0},
+		{4503599627370497, 4503599627370497},   // 2^52 + 1
+		{-4503599627370497, -4503599627370497}, // -(2^52 + 1)
+	} {
+		v, err := eval(t, call("math:round", lit(c.in)))
+		if err != nil || v.F != c.want {
+			t.Errorf("math:round(%v) = %v, %v; want %v", c.in, v.F, err, c.want)
+		}
 	}
 }

@@ -14,56 +14,11 @@ import (
 
 // ---- a scope and a row for the tests: slot 0 holds the plain event ----
 
-type attrInfo struct {
-	slot, index int
-	typ         event.Type
-}
-
-type scope struct {
-	attrs    map[string]attrInfo
-	captures map[string]int
-	tables   map[string]event.Type
-}
-
-func (s scope) Attr(q, n string) (int, int, event.Type, bool) {
-	a, ok := s.attrs[key(q, n)]
-	return a.slot, a.index, a.typ, ok
-}
-
-func (s scope) Capture(n string) (int, bool) { slot, ok := s.captures[n]; return slot, ok }
-
-func (s scope) Table(t string) (int, event.Type, bool) {
-	for i, name := range []string{"Hosts", "Ports"} {
-		if name == t {
-			typ, ok := s.tables[t]
-			return i, typ, ok
-		}
-	}
-	return 0, event.TInvalid, false
-}
-
 func key(q, n string) string {
 	if q == "" {
 		return n
 	}
 	return q + "." + n
-}
-
-type row struct {
-	slots  [][]event.Value
-	tables func() []*table.Version // the snapshots the row reads, by table id; nil: none (a wiring fault)
-}
-
-func (r row) Value(slot, index int) event.Value { return r.slots[slot][index] }
-func (r row) Invisibles(int) bool               { return false }
-func (r row) Table(id int) *table.Version {
-	if r.tables == nil {
-		return nil
-	}
-	if ts := r.tables(); id >= 0 && id < len(ts) {
-		return ts[id]
-	}
-	return nil
 }
 
 // testTables are the test scope's tables as testRow reads them: Hosts (id 0, key host string) holds "abc" and
@@ -114,27 +69,6 @@ var testRow = &row{slots: [][]event.Value{{
 
 // ---- small constructors for model trees ----
 
-func attrRef(name string) model.Expr { return model.Expr{Kind: model.ExprAttr, Name: name} }
-
-func qa(q, name string) model.Expr { return model.Expr{Kind: model.ExprAttr, Qualifier: q, Name: name} }
-
-func lit(v any) model.Expr {
-	l := model.Literal{}
-	switch v := v.(type) {
-	case int:
-		l = model.Literal{Kind: model.LitInt, Int: int64(v)}
-	case float64:
-		l = model.Literal{Kind: model.LitFloat, Float: v}
-	case string:
-		l = model.Literal{Kind: model.LitString, Str: v}
-	case bool:
-		l = model.Literal{Kind: model.LitBool, Bool: v}
-	case model.Literal:
-		l = v
-	}
-	return model.Expr{Kind: model.ExprLiteral, Lit: l}
-}
-
 func dur(ms int64) model.Expr { return lit(model.Literal{Kind: model.LitDuration, Ms: ms}) }
 
 func ts(ms int64) model.Expr { return lit(model.Literal{Kind: model.LitTimestamp, Ms: ms}) }
@@ -143,30 +77,8 @@ func bin(kind model.ExprKind, op string, l, r model.Expr) model.Expr {
 	return model.Expr{Kind: kind, Op: op, Args: []model.Expr{l, r}}
 }
 
-func compareExpr(op string, l, r model.Expr) model.Expr { return bin(model.ExprCompare, op, l, r) }
-func arith(op string, l, r model.Expr) model.Expr       { return bin(model.ExprArith, op, l, r) }
-func and(l, r model.Expr) model.Expr                    { return bin(model.ExprAnd, "", l, r) }
-func or(l, r model.Expr) model.Expr                     { return bin(model.ExprOr, "", l, r) }
-func not(x model.Expr) model.Expr                       { return model.Expr{Kind: model.ExprNot, Args: []model.Expr{x}} }
-func neg(x model.Expr) model.Expr                       { return model.Expr{Kind: model.ExprNeg, Args: []model.Expr{x}} }
-func isNull(x model.Expr, negated bool) model.Expr {
-	return model.Expr{Kind: model.ExprIsNull, Negated: negated, Args: []model.Expr{x}}
-}
-
-func in(x model.Expr, table string, negated bool) model.Expr {
-	return model.Expr{Kind: model.ExprIn, Table: table, Negated: negated, Args: []model.Expr{x}}
-}
-
 func text(op string, x model.Expr, operand model.TextOperand) model.Expr {
 	return model.Expr{Kind: model.ExprText, Op: op, Operand: operand, Args: []model.Expr{x}}
-}
-
-func call(name string, args ...model.Expr) model.Expr {
-	ns, n := "", name
-	if i := indexByte(name, ':'); i >= 0 {
-		ns, n = name[:i], name[i+1:]
-	}
-	return model.Expr{Kind: model.ExprCall, Namespace: ns, Name: n, Args: args}
 }
 
 func indexByte(s string, c byte) int {
@@ -178,15 +90,6 @@ func indexByte(s string, c byte) int {
 	return -1
 }
 
-func eval(t *testing.T, node model.Expr) (event.Value, error) {
-	t.Helper()
-	e, err := expr.Build(node, testScope)
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
-	return e.Eval(testRow)
-}
-
 func must(t *testing.T, node model.Expr) event.Value {
 	t.Helper()
 	v, err := eval(t, node)
@@ -194,15 +97,6 @@ func must(t *testing.T, node model.Expr) event.Value {
 		t.Fatalf("Eval: %v", err)
 	}
 	return v
-}
-
-func wantCode(t *testing.T, node model.Expr, code string) {
-	t.Helper()
-	_, err := expr.Build(node, testScope)
-	var e *expr.Error
-	if !errors.As(err, &e) || e.Code != code {
-		t.Fatalf("want %s, got %v", code, err)
-	}
 }
 
 // ---- SPEC §5.10: one case per typing rule ----
@@ -503,5 +397,43 @@ func TestRegistryHoldsExactlyAppendixF(t *testing.T) {
 	}
 	if math.IsNaN(0) { // keep the import honest: NaN never reaches a literal (the model refuses it)
 		t.Fatal("unreachable")
+	}
+}
+
+// TestErrorsCarryThePosition: an error is placed at the innermost node that failed; an unknown name is structured
+// (the validator reports Line:Col and suggests the nearest name from Name and What).
+func TestErrorsCarryThePosition(t *testing.T) {
+	at := func(e model.Expr, line, col int) model.Expr { e.Pos.Line, e.Pos.Col = line, col; return e } // inside the fence
+	cases := []struct {
+		name               string
+		node               model.Expr
+		line, col          int
+		code, nameOf, what string
+	}{
+		{"a type error at the comparison", at(compareExpr("<", at(attrRef("s"), 3, 5), at(attrRef("n"), 3, 9)), 3, 5), 3, 5, "E-TYPE-001", "", ""},
+		{"an unknown attribute at itself, not its parent",
+			at(compareExpr("<", at(attrRef("n"), 4, 2), at(attrRef("nope"), 4, 6)), 4, 2), 4, 6, "E-NAME-001", "nope", "attribute"},
+		{"an unknown table at the table's name",
+			func() model.Expr {
+				e := at(in(at(attrRef("s"), 5, 3), "Nope", false), 5, 3)
+				e.TablePos.Line, e.TablePos.Col = 5, 8
+				return e
+			}(),
+			5, 8, "E-NAME-001", "Nope", "table"},
+		{"an unknown function", at(call("ns:nope", lit(1)), 6, 1), 6, 1, "E-NAME-001", "ns:nope", "function"},
+		{"an unknown capture in chain", at(call("chain", at(attrRef("ghost"), 7, 7)), 7, 1), 7, 7, "E-NAME-001", "ghost", "capture"},
+		{"no position: a Go-API model", compareExpr("<", attrRef("s"), attrRef("n")), 0, 0, "E-TYPE-001", "", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := expr.Build(c.node, testScope)
+			var e *expr.Error
+			if !errors.As(err, &e) {
+				t.Fatalf("want an *expr.Error, got %v", err)
+			}
+			if e.Code != c.code || e.Line != c.line || e.Col != c.col || e.Name != c.nameOf || e.What != c.what {
+				t.Fatalf("got %s at %d:%d name %q what %q", e.Code, e.Line, e.Col, e.Name, e.What)
+			}
+		})
 	}
 }
