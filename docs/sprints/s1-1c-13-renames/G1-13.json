@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(io): the constants test is named for what it asserts: the Mode and Type constants match the spec",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/io",
+      "object": "TestModeAndTypeValues",
+      "to": "TestModeAndTypeConstantsMatchTheSpec"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s3-3-1-design.md"
+  ]
+}
