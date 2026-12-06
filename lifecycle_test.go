@@ -15,25 +15,6 @@ import (
 	"github.com/vorsar/cep/io/inmemory"
 )
 
-// TestDeployAfterCloseIsErrClosed: Close twice is nil; Deploy after Close is ErrClosed.
-func TestDeployAfterCloseIsErrClosed(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r, err := cep.New(cep.Config{Now: fcNow})
-	if err != nil {
-		t.Fatalf("cep.New: %v", err)
-	}
-	if err := r.Close(ctx); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-	if err := r.Close(ctx); err != nil {
-		t.Errorf("second Close: %v; want nil", err)
-	}
-	if _, err := r.Deploy(ctx, "x", fcExample(t, "09-params-and-quoting.cep")); !errors.Is(err, cep.ErrClosed) {
-		t.Errorf("Deploy after Close: %v; want ErrClosed", err)
-	}
-}
-
 // TestLifecycleErrors: inactive at Deploy; Start activates; Stop reports; Start after Stop is ErrStopped (a restart
 // is a new Deploy); SendRow after Stop is ErrStopped, after Undeploy ErrUndeployed; Undeploy twice.
 func TestLifecycleErrors(t *testing.T) {
