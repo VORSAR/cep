@@ -43,7 +43,7 @@ func TestRuleClock_KeyBornLateStartsAtTheRuleClock(t *testing.T) {
 // ON instant 100 and K0's Completion due 100 pending, K0's events at 100 — before and after a walk at clock 100 — and
 // K1's are all kept; once the clock passes 100 they are released in event.Compare order, BEFORE K0's timer at 100. Only
 // then is an event at 100 construct-late, for every key alike (100 < 101).
-func TestRuleClock_D1_NoSealedInstant(t *testing.T) {
+func TestRuleClockConstructLateIsOnlyBehindTheClock(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{0})
 	k0, k1 := rc.NewInstance(), rc.NewInstance()
@@ -83,7 +83,7 @@ func TestRuleClock_D1_NoSealedInstant(t *testing.T) {
 // CancelAll, which leaves the key's later buffered event in place, released after it (and it starts the key fresh).
 // TTL = 100; the key's last released activity is 0 → purge due 100. The event at 0 is released only
 // once the clock is past 0.
-func TestRuleClock_D1_1_PurgeInsideAJumpKeepsTheBuffer(t *testing.T) {
+func TestRuleClockAPurgeInsideAJumpKeepsTheBufferedEvents(t *testing.T) {
 	t.Parallel()
 	const ttl = 100
 	rc := clock.NewRuleClock([]int{0})
@@ -129,7 +129,7 @@ func TestRuleClock_D1_1_PurgeInsideAJumpKeepsTheBuffer(t *testing.T) {
 
 // Determinism: the same events and timers fed as one big advance or as many small ones give the same callback
 // sequence. The operator schedules from callbacks too, so joined timers are covered.
-func TestRuleClock_D1_GranularityDoesNotChangeTheWalk(t *testing.T) {
+func TestRuleClockAdvanceGranularityDoesNotChangeTheWalk(t *testing.T) {
 	t.Parallel()
 	run := func(stops []int64) []item {
 		rc := clock.NewRuleClock([]int{0, 1})
@@ -153,7 +153,7 @@ func TestRuleClock_D1_GranularityDoesNotChangeTheWalk(t *testing.T) {
 			{k1, ev(0, 30, 4)}, {k0, ev(0, 60, 5)}, {k1, ev(1, 100, 3)},
 		} {
 			if b.in.Buffer(b.e) {
-				t.Fatalf("Buffer(%v) construct-late at −∞", keyOf(b.e))
+				t.Fatalf("Buffer(%v) construct-late at −∞", evKeyOf(b.e))
 			}
 		}
 		k1.Schedule(55, clock.CronClose, 77)
@@ -195,7 +195,7 @@ func TestRuleClock_D1_GranularityDoesNotChangeTheWalk(t *testing.T) {
 // 4 → instant 100: events by (Ts, StreamID, Seq) — e(0, 100, 2) of K1 before e(1, 100, 1) of K0 — then K0's
 // Completion; 5 → instant 150: K1's event, then its Discard. Walked once: the same five instants in one walk. No
 // Buffer call is construct-late in either run (each Ts ≥ the clock at its call).
-func TestRuleClock_D1_WalkTimingNeverChangesAResult(t *testing.T) {
+func TestRuleClockWhenTheWalkRunsNeverChangesAResult(t *testing.T) {
 	t.Parallel()
 	run := func(walkEachStep bool) ([]item, []bool) {
 		rc := clock.NewRuleClock([]int{0, 1})
