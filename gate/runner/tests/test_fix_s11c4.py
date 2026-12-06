@@ -104,7 +104,7 @@ class MemberUnreadable(support.GateTest):
         self.assertEqual(vulns.entries_of(vulns.VulndbCopy("/x", zip=mock.Mock(open=open_))), ([], False))
 
 
-class Findings(support.GateTest):
+class FindingsEdgeCases(support.GateTest):
     def test_bk_b2_one_path_at_two_versions_gives_a_finding_each(self):
         e = osv_entry("GO-2099-0301", ("example.com/z", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
         found, faults = vulndb.findings({"example.com/z": {"v1.5.0", "v1.0.0"}}, frozenset(), "go1.27.4", [e])

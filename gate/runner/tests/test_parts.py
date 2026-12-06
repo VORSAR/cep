@@ -288,7 +288,7 @@ class Caps(FixtureBound):
         self.assertEqual(self.judge(3, 2), [])
 
 
-class Base(FixtureBound):
+class NoMergeBase(FixtureBound):
     """Rule 6: no merge base; a base file absent at a resolved base is not "no base"."""
 
     NO_BASE = "aging: smells.json: no merge base with origin/main or main: forward moves not checked (decision 1)"
