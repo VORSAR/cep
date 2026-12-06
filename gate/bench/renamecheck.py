@@ -22,6 +22,7 @@ if __name__ == "__main__":
 from gate import term
 from gate.bench import (
     gorun,
+    mutate,
     rename_editscope,
     rename_lookups,
     rename_map,
@@ -35,6 +36,7 @@ from gate.bench import (
     rename_repo,
     rename_scopes,
     rename_strings,
+    testlist,
 )
 from gate.runner import suppressions
 
@@ -103,7 +105,8 @@ def compare_group(
         nets_before = before.get(rename_map.NETS_FILE, "").encode()
         nets_after = after.get(rename_map.NETS_FILE, "").encode()
         differ, refused = reanchor(nets_before, nets_after, rmap, reanchor_pairs or {}, after_py_ids)
-        return Verdict(tuple(refused), tuple(differ), (), (), 0, 0, len(rmap.edits), group=group)
+        printed = tuple(rename_nets.reanchor_printed(rmap))  # the Go test fields, judged by the Go proof
+        return Verdict(tuple(refused), tuple(differ), (), printed, 0, 0, len(rmap.edits), group=group)
     module, name = GROUP_COMPARES[group]
     group_compare = getattr(module, name, None)
     if group_compare is None:
@@ -979,7 +982,57 @@ def rename_verdict(repo: str, map_path: str, before: str, after: str) -> Verdict
     if refused or rmap is None:
         return Verdict(tuple(refused), (), (), (), 0, 0, 0)
     before_texts = _side_texts(repo, before, changed)
-    return compare_group(before_texts, _side_texts(repo, after, changed, every_text=True), rmap, changed)
+    after_texts = _side_texts(repo, after, changed, every_text=True)
+    if rename_map.map_group(rmap) != "re-anchor":
+        return compare_group(before_texts, after_texts, rmap, changed)
+    try:
+        pairs, after_ids = reanchor_inputs(repo, before, after)
+    except testlist.Failure as e:
+        return Verdict((f"re-anchor: {e}",), (), (), (), 0, 0, 0, group="re-anchor")
+    return compare_group(before_texts, after_texts, rmap, changed, reanchor_pairs=pairs, after_py_ids=after_ids)
+
+
+def committed_python_maps(repo: str, rev: str) -> list[tuple[str, str, rename_map.RenameMap]]:
+    """Every schema-2 map tracked at rev that names a Python test, as (the commit that adds it, its path, the map), in
+    commit order: the maps whose id pairs a re-anchor may name."""
+    directory = next(row.dir for row in rename_map.MAP_DIRS if row.schema == 2)
+    log = _git(repo, "log", "--reverse", "--diff-filter=A", "--format=@%H", "--name-only", rev, "--", directory)
+    found: list[tuple[str, str, rename_map.RenameMap]] = []
+    commit = ""
+    for line in log.splitlines():
+        if line.startswith("@"):
+            commit = line[1:]
+        elif line and rename_others.is_map_path(line) and _git_paths(repo, "ls-tree", "-z", "--name-only", rev, line):
+            rmap = rename_map.load_map(line, _git(repo, "show", f"{rev}:{line}").encode("utf-8"))
+            if _names_python_tests(rmap):
+                found.append((commit, line, rmap))
+    return found
+
+
+def _names_python_tests(rmap: rename_map.RenameMap) -> bool:
+    return bool(
+        rmap.py
+        or any(f.from_.endswith(".py") for f in rmap.files)
+        or any(rename_map.is_py_module(m.from_) for m in rmap.moves)
+        or any(e.id.startswith("py:") for e in (*rmap.removed, *rmap.changed))
+    )
+
+
+def reanchor_inputs(repo: str, before: str, after: str) -> tuple[dict[str, frozenset[str]], frozenset[str]]:
+    """A re-anchor's pairs and the Python test ids at its after side: testlist.id_map_of over the Python maps
+    committed by before, each step from the same before ids (the Python ids at the parent of the first such map's
+    commit), paired by rename_nets.reanchor_pairs; the ids listed in a worktree of each revision (the work tree itself
+    for an after side of ""). A listing or an id map that fails is a testlist.Failure."""
+    maps = committed_python_maps(repo, before)
+    with mutate.Worktrees() as trees:
+        after_ids = frozenset(testlist.py_ids(trees.at(after, ()) if after else repo, after or "the work tree"))
+        if not maps:
+            return {}, after_ids
+        base = f"{maps[0][0]}^"
+        before_ids = testlist.py_ids(trees.at(base, ()), base)
+    entries = [(path, rmap) for _, path, rmap in maps]
+    steps = [testlist.id_map_of(entries[: k + 1], before_ids, before_rev=base) for k in range(len(entries))]
+    return rename_nets.reanchor_pairs(steps), after_ids
 
 
 def verdict_lines(verdict: Verdict) -> tuple[int, list[str]]:

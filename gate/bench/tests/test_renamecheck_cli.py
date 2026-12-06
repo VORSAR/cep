@@ -40,8 +40,8 @@ GIT_ENV = {
 }
 
 
-class CommandLineTest(unittest.TestCase):
-    """Each test builds a repo of two commits and runs the tool on them."""
+class RepoCase(unittest.TestCase):
+    """A temporary git repository per test, and the tool run in it."""
 
     def setUp(self) -> None:
         faulthandler.dump_traceback_later(CEILING_S, exit=True)
@@ -75,6 +75,10 @@ class CommandLineTest(unittest.TestCase):
         )
         self.assertFalse(result.timed_out)
         return result
+
+
+class CommandLineTest(RepoCase):
+    """Each test builds a repo of two commits and runs the tool on them."""
 
     def test_cli_consistent_rename_exit_0(self) -> None:
         before = self.commit({MODULE: PAIR, "docs/x.md": "first\n"})
@@ -298,3 +302,50 @@ class PackageImportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+TEST_A = "gate/zz/tests/test_a.py"
+TEST_A_TEXT = "import unittest\n\n\nclass ATest(unittest.TestCase):\n    def test_old(self):\n        pass\n"
+PACKAGES = {"gate/__init__.py": "", "gate/zz/__init__.py": "", "gate/zz/tests/__init__.py": ""}
+NET = (
+    '{{"retired":[],"nets":[{{"id":"G2-1","file":"gate/zz/x.py","find":"a","replace":"b",'
+    '"py":"{py}","test":"{go}","expect":"caught"}}]}}\n'
+)
+OLD_ID, NEW_ID = "gate.zz.tests.test_a.ATest.test_old", "gate.zz.tests.test_a.ATest.test_new"
+RENAMED_MAP = {
+    "schema": 2,
+    "commit": "test: a rename",
+    "py": [{"module": "gate.zz.tests.test_a", "object": "ATest.test_old", "to": "test_new"}],
+}
+
+
+class ReanchorCommandLineTest(RepoCase):
+    """A re-anchor map end to end: the pairs from the maps committed before it, the Python ids at its after side."""
+
+    def reanchor(self, edits: list[dict[str, str]], nets_after: str) -> gorun.Result:
+        self.commit({**PACKAGES, TEST_A: TEST_A_TEXT, "gate/nets.json": NET.format(py=OLD_ID, go="TestA")})
+        renamed = TEST_A_TEXT.replace("test_old", "test_new")
+        before = self.commit(
+            {TEST_A: renamed, "docs/sprints/s1-1c-13-renames/TR-1.json": json.dumps(RENAMED_MAP) + "\n"}
+        )
+        reanchor = {"schema": 2, "commit": "chore(nets): re-anchor", "edits": edits}
+        after = self.commit(
+            {"gate/nets.json": nets_after, "docs/sprints/s1-1c-13-renames/X-1.json": json.dumps(reanchor) + "\n"}
+        )
+        return self.run_tool("docs/sprints/s1-1c-13-renames/X-1.json", before, after)
+
+    def test_reanchor_onto_the_renamed_test_exit_0_with_the_go_field_printed(self) -> None:
+        edits = [
+            {"file": "gate/nets.json", "net": "G2-1", "field": "py", "from": OLD_ID, "to": NEW_ID},
+            {"file": "gate/nets.json", "net": "G2-1", "field": "test", "from": "TestA", "to": "TestB"},
+        ]
+        result = self.reanchor(edits, NET.format(py=NEW_ID, go="TestB"))
+        self.assertEqual(result.exit, 0, result.stdout + result.stderr)
+        self.assertIn("renamecheck: re-anchor: net G2-1: test judged by astequal -renames\n", result.stdout)
+
+    def test_reanchor_onto_an_unmapped_test_exit_2(self) -> None:
+        other = "gate.zz.tests.test_a.ATest.test_other"
+        edits = [{"file": "gate/nets.json", "net": "G2-1", "field": "py", "from": OLD_ID, "to": other}]
+        result = self.reanchor(edits, NET.format(py=other, go="TestA"))
+        self.assertEqual(result.exit, 2, result.stdout + result.stderr)
+        self.assertIn(f"py:{OLD_ID} -> py:{other}", result.stdout)
