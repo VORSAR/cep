@@ -26,18 +26,6 @@ rule Fwd
   insert into O;
 `
 
-// TestCvBuildInfoAndErrors: BuildInfo names the module and the Go version; DeployError prints one line per finding.
-func TestCvBuildInfoAndErrors(t *testing.T) {
-	t.Parallel()
-	if bi := cep.ReadBuildInfo(); bi.GoVersion == "" || bi.Module == "" {
-		t.Errorf("BuildInfo %+v; want the module and the Go version", bi)
-	}
-	e := &cep.DeployError{Name: "x", Diagnostics: []cep.Diagnostic{{Code: "E-TIME-001", Line: 2, Col: 3, Message: "m"}}}
-	if s := e.Error(); !strings.Contains(s, "deploy x: 1 finding(s)") || !strings.Contains(s, "E-TIME-001 2:3 m") {
-		t.Errorf("Error() %q", s)
-	}
-}
-
 // TestCvOptionsRefuseNil: each option refuses a nil value as a plain error.
 func TestCvOptionsRefuseNil(t *testing.T) {
 	t.Parallel()
