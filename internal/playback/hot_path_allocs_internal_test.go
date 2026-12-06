@@ -162,7 +162,7 @@ func TestTraceStepAllocatesNothing(t *testing.T) {
 		{Kind: StepEnd, Line: 7},
 		{Kind: StepRejected, Line: 8},
 	}
-	tr := NewTrace(cnReaderApp(t))
+	tr := NewTrace(readerTestApp(t))
 	for i := range steps {
 		hpPin(t, "Trace.Step kind "+string(rune('0'+steps[i].Kind)), 0, func() {
 			tr.buf = tr.buf[:0]
