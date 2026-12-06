@@ -91,7 +91,8 @@ func TestMoveCallingADirectoryDependentFunctionIsRefused(t *testing.T) {
 
 func TestBareWordEqualToADirectoryIsNotAPath(t *testing.T) {
 	t.Parallel()
-	if differ, refused := pathMoveLines(t, "q", `"io"`, `"io"`, "io/x.txt"); len(differ)+len(refused) > 0 {
+	const word = `_ = strings.ToUpper("io")`
+	if differ, refused := readMoveLines(t, word, word, "io/x.txt"); len(differ)+len(refused) > 0 {
 		t.Fatalf("a bare word: differ %q, refused %q; want neither", differ, refused)
 	}
 	differ, _ := pathMoveLines(t, "q", `"io/x.txt"`, `"io/x.txt"`, "p/io/x.txt")

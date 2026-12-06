@@ -18,10 +18,11 @@ type pathForm struct {
 	tracked map[string]bool
 }
 
-// literal is a string literal's repo path when its value is path-shaped: it starts ./ or ../, is . or .., is testdata
-// or starts testdata/, or holds a / and, joined to dir, names a tracked file or directory. A bare word is never
-// path-shaped, though it may equal a directory's name. ok is false for a nil form.
-func (f *pathForm) literal(lit *ast.BasicLit) (string, bool) {
+// literal is a string literal's repo path when its value is path-shaped: it is the name a file-reading call opens
+// (read; go test runs in the package directory, so a bare name is a path there), it starts ./ or ../, is . or .., is
+// testdata or starts testdata/, or holds a / and, joined to dir, names a tracked file or directory. Any other bare word
+// is not path-shaped, though it may equal a directory's name. ok is false for a nil form.
+func (f *pathForm) literal(lit *ast.BasicLit, read bool) (string, bool) {
 	if f == nil || lit.Kind != token.STRING {
 		return "", false
 	}
@@ -31,6 +32,7 @@ func (f *pathForm) literal(lit *ast.BasicLit) (string, bool) {
 	}
 	joined := path.Join(f.dir, value)
 	switch {
+	case read:
 	case strings.HasPrefix(value, "./"), strings.HasPrefix(value, "../"), value == ".", value == "..",
 		value == "testdata", strings.HasPrefix(value, "testdata/"):
 	case strings.Contains(value, "/") && f.names(joined):
@@ -70,11 +72,12 @@ func directoryRefusals(c *typeCheckedSide, p movedPair, tracked map[string]bool)
 	form := &pathForm{dir: from, tracked: tracked}
 	info := c.typeInfoOfFile(c.fset.Position(node.Pos()).Filename)
 	testdata := path.Join(from, "testdata")
+	reads := fileReadArgs(info, node)
 	var refused []string
 	ast.Inspect(node, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.BasicLit:
-			if read, ok := form.literal(x); ok && (read == testdata || strings.HasPrefix(read, testdata+"/")) {
+			if read, ok := form.literal(x, reads[x]); ok && (read == testdata || strings.HasPrefix(read, testdata+"/")) {
 				refused = append(refused, fmt.Sprintf("%s %s reads %s (%s); a moved test does not take testdata with it",
 					p.at, p.path, read, positionOf(c, x.Pos())))
 			}
@@ -105,4 +108,28 @@ func directoryFunc(info *types.Info, call *ast.CallExpr) string {
 		return ""
 	}
 	return fn.Pkg().Name() + "." + fn.Name()
+}
+
+// fileReads are the file-reading functions whose first argument names a path relative to the working directory, by
+// package path and name.
+var fileReads = map[[2]string]bool{
+	{"os", "Open"}: true, {"os", "ReadFile"}: true, {"os", "Stat"}: true, {"os", "Lstat"}: true, {"os", "ReadDir"}: true,
+}
+
+// fileReadArgs are the string literals node passes as the first argument of a file-reading call.
+func fileReadArgs(info *types.Info, node ast.Node) map[*ast.BasicLit]bool {
+	reads := map[*ast.BasicLit]bool{}
+	ast.Inspect(node, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok || len(call.Args) == 0 {
+			return true
+		}
+		if fn := calledFunc(info, call); fn != nil && fn.Pkg() != nil && fileReads[[2]string{fn.Pkg().Path(), fn.Name()}] {
+			if lit, isLit := call.Args[0].(*ast.BasicLit); isLit {
+				reads[lit] = true
+			}
+		}
+		return true
+	})
+	return reads
 }

@@ -313,6 +313,7 @@ func restoreSpellings(r *rewrittenSide) {
 func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
 	name := c.fset.Position(node.Pos()).Filename
 	info := c.typeInfoOfFile(name)
+	reads := fileReadArgs(info, node)
 	var b strings.Builder
 	ast.Inspect(node, func(n ast.Node) bool {
 		switch x := n.(type) {
@@ -322,7 +323,7 @@ func unqualifiedText(c *typeCheckedSide, node ast.Node, form *pathForm) string {
 		case *ast.CommentGroup, *ast.Comment:
 			return false
 		case *ast.BasicLit:
-			if p, ok := form.literal(x); ok {
+			if p, ok := form.literal(x, reads[x]); ok {
 				fmt.Fprintf(&b, "%T path:%s\n", x, p)
 				return true
 			}
