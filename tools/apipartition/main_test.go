@@ -110,7 +110,17 @@ func surfaceOf(t *testing.T, dir string) string {
 	return string(b)
 }
 
-func write(t *testing.T, text string) string {
+// pkgDir writes one Go file into a fresh package directory and gives the directory.
+func pkgDir(t *testing.T, src string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "p.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func writeGolden(t *testing.T, text string) string {
 	t.Helper()
 	golden := filepath.Join(t.TempDir(), "x.golden")
 	if err := os.WriteFile(golden, []byte(text), 0o644); err != nil {
@@ -164,10 +174,110 @@ func TestAliasKeepsEquals(t *testing.T) {
 	}
 }
 
+// Declarations whose API meaning the printed text could lose: each must still change the surface when its meaning
+// changes.
+
+// TestImplicitConstRepetitionPrintsTypeAndIota: every exported var and const prints with its type or value as written,
+// so a const block with iota and implicit repetition prints each name with its type and its iota value, and swapping
+// two repeated names, whose values change (cepio.String would no longer equal event.TString), changes the surface. A
+// repeated name printed as a bare `const B` would leave the text, and the gate, unchanged by the swap.
+func TestImplicitConstRepetitionPrintsTypeAndIota(t *testing.T) {
+	t.Parallel()
+	before := surfaceOf(t, pkgDir(t, "package p\n\ntype T uint8\n\nconst (\n\tA T = iota\n\tB\n\tC\n)\n"))
+	after := surfaceOf(t, pkgDir(t, "package p\n\ntype T uint8\n\nconst (\n\tA T = iota\n\tC\n\tB\n)\n"))
+	if before == after {
+		t.Errorf("swapping B and C (B 1→2, C 2→1) left the surface unchanged:\n%s\nwant B's and C's lines to carry their type and value", before)
+	}
+	if want := "\np B const const B T = iota // iota 1\n"; !strings.Contains(before, want) {
+		t.Errorf("surface:\n%s\nwant B's line %q: its type T and its value, iota 1", before, want)
+	}
+}
+
+// TestAliasOfAnUnexportedTypeShowsItsFields: an exported alias of an unexported struct exposes that struct's
+// exported fields, so changing one field's type changes the API and must change the surface. Printing only
+// `type Public = hidden` and skipping the unexported struct would hide the change.
+func TestAliasOfAnUnexportedTypeShowsItsFields(t *testing.T) {
+	t.Parallel()
+	before := surfaceOf(t, pkgDir(t, "package p\n\ntype Public = hidden\n\ntype hidden struct{ X int }\n"))
+	after := surfaceOf(t, pkgDir(t, "package p\n\ntype Public = hidden\n\ntype hidden struct{ X string }\n"))
+	if before == after {
+		t.Errorf("changing the exported field X of the type behind the exported alias Public left the surface unchanged:\n%s", before)
+	}
+}
+
+// TestGenericTypeParametersAndStructTagsArePrinted: an exported generic type with a method prints its type
+// parameters on both; a struct tag change changes the surface.
+func TestGenericTypeParametersAndStructTagsArePrinted(t *testing.T) {
+	t.Parallel()
+	got := surfaceOf(t, pkgDir(t, "package p\n\ntype G[T any] struct{ V T }\n\nfunc (g *G[T]) Get() T { return g.V }\n"))
+	for _, want := range []string{"p G type type G[T any] struct {\n\tV T\n}\n", "p G.Get func func (g *G[T]) Get() T\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("surface:\n%s\nwant it to contain %q", got, want)
+		}
+	}
+	a := surfaceOf(t, pkgDir(t, "package p\n\ntype S struct {\n\tX int `json:\"x\"`\n}\n"))
+	b := surfaceOf(t, pkgDir(t, "package p\n\ntype S struct {\n\tX int `json:\"y\"`\n}\n"))
+	if a == b {
+		t.Errorf("a struct tag change left the surface unchanged:\n%s", a)
+	}
+}
+
+// A method's entry is named `<Type>.<Method>`, the receiver's type without its `*`, so an API Δ line says which
+// type's method changed (`cep reader.AttrIndex func …`, not `cep AttrIndex func …`). The entry's signature text is
+// unchanged.
+
+// TestMethodEntryNamesItsReceiverType: the fixture's methods, on an exported and on an unexported type, and a
+// value receiver beside a pointer receiver, each named <Type>.<Method>; no bare method name is left.
+func TestMethodEntryNamesItsReceiverType(t *testing.T) {
+	t.Parallel()
+	got := surfaceOf(t, fixture)
+	for _, want := range []string{
+		"fixture Handle.Name func func (h *Handle) Name() string\n",
+		"fixture priv.Reach func func (p *priv) Reach() int\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("surface of %s:\n%s\nwant it to contain %q", fixture, got, want)
+		}
+	}
+	for _, bare := range []string{"fixture Name func", "fixture Reach func"} {
+		if strings.Contains(got, bare) {
+			t.Errorf("surface of %s still names a method bare (%q):\n%s", fixture, bare, got)
+		}
+	}
+	two := surfaceOf(t, pkgDir(t, "package p\n\ntype A struct{}\n\ntype B struct{}\n\nfunc (a A) Get() int { return 0 }\n\nfunc (b *B) Get() int { return 1 }\n"))
+	for _, want := range []string{"p A.Get func func (a A) Get() int\n", "p B.Get func func (b *B) Get() int\n"} {
+		if !strings.Contains(two, want) {
+			t.Errorf("surface:\n%s\nwant it to contain %q (value and pointer receivers alike)", two, want)
+		}
+	}
+	if !strings.Contains(two, "p A type type A struct {\n}\n") {
+		t.Errorf("surface:\n%s\nwant the type's own entry unchanged", two)
+	}
+}
+
+// TestDeltaNamesAMethodByItsType: a changed method signature reads `<pkg>.<Type>.<Method>` in the API Δ line, once
+// removed and once added.
+func TestDeltaNamesAMethodByItsType(t *testing.T) {
+	t.Parallel()
+	golden := writeGolden(t, surfaceOf(t, pkgDir(t, "package p\n\ntype T struct{}\n\nfunc (t *T) M() int { return 0 }\n")))
+	after := pkgDir(t, "package p\n\ntype T struct{}\n\nfunc (t *T) M() string { return \"\" }\n")
+	code, out := run(t, golden, after)
+	if code != 1 {
+		t.Fatalf("exit %d, want 1:\n%s", code, out)
+	}
+	const delta = "API Δ: +1/−1 (p.T.M, p.T.M)"
+	if line := failedLine(t, out); !strings.HasPrefix(line, delta+";") {
+		t.Errorf("failed: line %q does not start with %q", line, delta)
+	}
+	if b, _ := os.ReadFile(golden); !strings.Contains(string(b), "p T.M func") {
+		t.Errorf("golden:\n%s\nwant the method entry named T.M", b)
+	}
+}
+
 // TestEmbeddedFieldIsRefused: exit 2, the failed: line naming the type, then GATE_COVERED.
 func TestEmbeddedFieldIsRefused(t *testing.T) {
 	t.Parallel()
-	golden := write(t, "")
+	golden := writeGolden(t, "")
 	code, out := run(t, golden, embed)
 	if code != 2 {
 		t.Errorf("exit %d, want 2 (refused):\n%s", code, out)
@@ -189,7 +299,7 @@ func TestEmbeddedFieldIsRefused(t *testing.T) {
 // TestEmbeddedInterfaceIsRefused: exit 2, the failed: line naming the type and the fix, and the golden untouched.
 func TestEmbeddedInterfaceIsRefused(t *testing.T) {
 	t.Parallel()
-	golden := write(t, "")
+	golden := writeGolden(t, "")
 	code, out := run(t, golden, pkgDir(t, "package p\n\ntype R interface{ Read() }\n\ntype W interface {\n\tR\n\tWrite()\n}\n"))
 	if code != 2 {
 		t.Errorf("exit %d, want 2 (refused):\n%s", code, out)
@@ -211,7 +321,7 @@ func TestEmbeddedInterfaceIsRefused(t *testing.T) {
 func TestDeltaMessage(t *testing.T) {
 	t.Parallel()
 	stale := strings.Replace(wantFixture, "fixture Added func func Added()\n", "", 1) + "fixture Gone func func Gone()\n"
-	golden := write(t, stale)
+	golden := writeGolden(t, stale)
 	code, out := run(t, golden, fixture)
 	if code != 1 {
 		t.Errorf("exit %d, want 1:\n%s", code, out)
