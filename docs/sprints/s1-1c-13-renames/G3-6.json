@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the internal reader tests' helpers are named for what they hold and do, not with a review prefix",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnT0",
+      "to": "recordingStart"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnHeader",
+      "to": "recordingHeader"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnReaderApp",
+      "to": "readerTestApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnFault",
+      "to": "firstLoadError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnFaultCase",
+      "to": "faultCase"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnBefore",
+      "to": "beforeStart"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnRecords",
+      "to": "readAllRecords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "errCnEndless",
+      "to": "errEndlessReaderDone"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "errCnRead",
+      "to": "errTestRead"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "cnRej",
+      "to": "rejectedLine"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
