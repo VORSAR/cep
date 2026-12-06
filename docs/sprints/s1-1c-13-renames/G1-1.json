@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "commit": "test(cep): TestDeployAfterCloseIsErrClosed is removed; the closed-runtime Deploy test and the stuck-sink Close test hold its checks",
+  "removed": [
+    {
+      "id": "go:github.com/vorsar/cep.TestDeployAfterCloseIsErrClosed",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G1-1.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "lifecycle_test.go:32",
+            "reason": "fails only on a missing or unreadable tracked example file; no in-place edit reaches it"
+          }
+        ]
+      }
+    }
+  ]
+}
