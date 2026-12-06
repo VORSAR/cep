@@ -530,3 +530,173 @@ def _path_of(side: _Side, module: str) -> str:
 def _unique(lines: list[str]) -> list[str]:
     seen: set[str] = set()
     return [line for line in lines if not (line in seen or seen.add(line))]
+
+
+# The base split (the design note's §3.4).
+
+CLASS_SETUP = ("setUp", "setUpClass", "tearDown", "tearDownClass")
+
+
+def _members(cls: ast.ClassDef | None) -> list[tuple[str, str, ast.stmt]]:
+    """A class's body statements, its docstring left out, as (name, text, statement): a def's or class's name, else
+    the names an assignment binds, else statement <k>."""
+    if cls is None:
+        return []
+    body = cls.body[1:] if cls.body and _is_docstring(cls.body[0]) else cls.body
+    found = []
+    for k, statement in enumerate(body, 1):
+        name = ", ".join(sorted(bound_names(statement))) or f"statement {k}"
+        found.append((name, ast.dump(statement, include_attributes=False), statement))
+    return found
+
+
+def _first_member_difference(old: list[tuple[str, str]], new: list[tuple[str, str, ast.stmt]]) -> str:
+    for k in range(max(len(old), len(new))):
+        if k >= len(old) or k >= len(new) or old[k][1] != new[k][1]:
+            return new[k][0] if k < len(new) else old[k][0]
+    return ""
+
+
+def _is_test_method(name: str, statement: ast.stmt) -> bool:
+    return isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) and name.startswith("test")
+
+
+def _class(index: dict[str, rename_scopes.PyModule], module: str, name: str) -> ast.ClassDef | None:
+    node = _declared(index, module).get(name)
+    return node if isinstance(node, ast.ClassDef) else None
+
+
+def _base_objects(index: dict[str, rename_scopes.PyModule], module: str, cls: ast.ClassDef) -> list[str]:
+    """Each base of a class as the object key it resolves to (<module>:<name>), or its text when it resolves to none."""
+    found = rename_scopes.references(index, module, rename_scopes.Hierarchy(index))
+    keys = []
+    for base in cls.bases:
+        reference = found.get(base)
+        if isinstance(reference, rename_scopes.Binding) and reference.holder < 0 and not reference.scope:
+            keys.append(f"{reference.module}:{reference.name}")
+        else:
+            keys.append(ast.dump(base, include_attributes=False))
+    return keys
+
+
+def _imports_of(statement: ast.stmt, module: str) -> bool:
+    if isinstance(statement, ast.ImportFrom):
+        return statement.module == module or any(f"{statement.module}.{a.name}" == module for a in statement.names)
+    return isinstance(statement, ast.Import) and any(a.name == module for a in statement.names)
+
+
+def compare_split(
+    before: dict[str, str],
+    after: dict[str, str],
+    rmap: rename_map.RenameMap,
+    changed: frozenset[str],
+    *,
+    forms: Forms,
+    first_difference: FirstDifference,
+    paths: tuple[Paths, Paths] = ({}, {}),
+) -> Result:
+    """The split group's verdict (the design note's §3.4): each split class's copy test-free, the test module's class
+    its tests alone on the copy, each borrower kept or rebased on the copy with its body unchanged, every inherited run
+    a rebase removes listed, and every other statement of the modules compared in order. Returns (refused, differ,
+    printed, modules, statements, objects)."""
+    del forms, paths  # the split compares the classes' own text: no name moves into another module's spelling
+    bi, ai = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
+    refused: list[str] = []
+    for i, move in enumerate(rmap.moves):
+        refused += _entry_refusals(i, move, bi, ai) or _support_import_refusals(i, move, ai)
+    if refused:
+        return refused, [], [], 0, 0, 0
+    differ: list[str] = []
+    lost: dict[str, str] = {}
+    judged: dict[str, set[str]] = {}  # module -> its classes the split judges
+    for i, move in enumerate(rmap.moves):
+        a, s = move.from_, move.to
+        for c in move.split:
+            old, base, kept = _class(bi, a, c), _class(ai, s, c), _class(ai, a, c)
+            judged.setdefault(a, set()).add(c)
+            judged.setdefault(s, set()).add(c)
+            members = _members(old)
+            tests = [(n, d) for n, d, st in members if _is_test_method(n, st)]
+            rest = [(n, d) for n, d, st in members if not _is_test_method(n, st)]
+            for name, _, statement in _members(kept):
+                if name in CLASS_SETUP or isinstance(statement, (ast.Assign, ast.AnnAssign)):
+                    refused.append(
+                        f"moves[{i}]: split {c}: {name} stays in the test module; a split moves every statement but "
+                        "the tests"
+                    )
+            if old is None or base is None or kept is None:
+                differ.append(f"moves[{i}]: split {c}: {c}")
+                continue
+            label = _first_member_difference(rest, _members(base))
+            if not label and [ast.dump(b) for b in old.bases] != [ast.dump(b) for b in base.bases]:
+                label = "bases"
+            label = label or _first_member_difference(tests, _members(kept))
+            if not label and _base_objects(ai, a, kept) != [f"{s}:{c}"]:
+                label = "bases"
+            if label:
+                differ.append(f"moves[{i}]: split {c}: {label}")
+            test_names = [n for n, _ in tests]
+            for module in sorted(bi):
+                for borrower in bi[module].tree.body:
+                    if not isinstance(borrower, ast.ClassDef) or (module, borrower.name) == (a, c):
+                        continue
+                    old_bases = _base_objects(bi, module, borrower)
+                    if f"{a}:{c}" not in old_bases:
+                        continue
+                    judged.setdefault(module, set()).add(borrower.name)
+                    now = _class(ai, module, borrower.name)
+                    new_bases = _base_objects(ai, module, now) if now is not None else []
+                    rebased = [f"{s}:{c}" if key == f"{a}:{c}" else key for key in old_bases]
+                    body = [(n, d) for n, d, _ in _members(borrower)]
+                    what = "absent" if now is None else _first_member_difference(body, _members(now))
+                    if not what and new_bases not in (old_bases, rebased):
+                        what = "bases"
+                    if what:
+                        differ.append(f"split {c}: {module}.{borrower.name}: {what}")
+                    if new_bases == rebased and rebased != old_bases:
+                        own = {n for n, _, _ in _members(borrower)}
+                        for name in test_names:
+                            if name not in own:
+                                lost[f"py:{module}.{borrower.name}.{name}"] = c
+    removed = [entry.id for entry in rmap.removed]
+    for j, test_id in enumerate(removed):
+        if test_id not in lost:
+            refused.append(f"removed[{j}]: {test_id} is not an inherited run this split removes")
+    if refused:
+        return refused, [], [], 0, 0, 0
+    differ += [
+        f"split {lost[i]}: {i} is no longer run and removed does not list it" for i in sorted(lost) if i not in removed
+    ]
+    supports = {move.to for move in rmap.moves}
+    modules = sorted({rename_scopes.module_of_path(p) for p in changed if p.endswith(".py")} | set(judged))
+    statements = 0
+    for module in modules:
+        sides = []
+        for index in (bi, ai):
+            if module not in index:
+                sides.append(None)
+                continue
+            body = index[module].tree.body
+            body = body[1:] if body and _is_docstring(body[0]) else body
+            sides.append(
+                [
+                    (
+                        f"statement {k}" if not isinstance(st, (ast.ClassDef, ast.FunctionDef)) else st.name,
+                        ast.dump(st, include_attributes=False),
+                    )
+                    for k, st in enumerate(body, 1)
+                    if not (isinstance(st, ast.ClassDef) and st.name in judged.get(module, set()))
+                    and not any(_imports_of(st, support) for support in supports)
+                ]
+            )
+        old_side, new_side = sides
+        statements += len(new_side or [])
+        if old_side is None or new_side is None:
+            # a module on one side only (the new support module) holds imports and the split classes alone
+            one_sided = new_side if new_side is not None else old_side or []
+            if rest := [label for label, text in one_sided if not text.startswith(("Import(", "ImportFrom("))]:
+                differ.append(f"{module}: {rest[0]} differs")
+            continue
+        if difference := first_difference(old_side, new_side):
+            differ.append(f"{module}: {difference} differs")
+    return [], _unique(differ), [], len(modules), statements, len(rmap.moves) + len(rmap.removed)

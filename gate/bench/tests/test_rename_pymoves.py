@@ -371,3 +371,92 @@ class CopyPathsTest(unittest.TestCase):
         self.assertEqual(
             (code, lines), (1, [f"renamecheck: moves[0]: {MSU}:data is not a copy of {MA}:data: statement 1"])
         )
+
+
+VULNS = "gate/zz/tests/test_vulns.py"
+SUP = "gate/zz/tests/support_vulns.py"
+MV, MSV = "gate.zz.tests.test_vulns", "gate.zz.tests.support_vulns"
+SCAN_BEFORE = (
+    "import unittest\n\n\nclass Scan(unittest.TestCase):\n    LIMIT = 1\n\n    def setUp(self):\n        self.n = 1\n\n"
+    "    def test_a(self):\n        self.assertEqual(self.n, 1)\n\n"
+    "    def test_b(self):\n        self.assertTrue(self.n)\n"
+    "\n\nclass Exempt(Scan):\n    def test_own(self):\n        self.assertTrue(self.LIMIT)\n"
+)
+SCAN_BASE = (
+    '"""Test-free bases."""\n\nimport unittest\n\n\nclass Scan(unittest.TestCase):\n    LIMIT = 1\n\n'
+    "    def setUp(self):\n        self.n = 1\n"
+)
+SCAN_AFTER = (
+    "import unittest\n\nfrom gate.zz.tests.support_vulns import Scan as ScanBase\n"
+    "import gate.zz.tests.support_vulns\n\n\n"
+    "class Scan(gate.zz.tests.support_vulns.Scan):\n    def test_a(self):\n        self.assertEqual(self.n, 1)\n\n"
+    "    def test_b(self):\n        self.assertTrue(self.n)\n\n\nclass Exempt(ScanBase):\n    def test_own(self):\n"
+    "        self.assertTrue(self.LIMIT)\n"
+)
+
+
+def _split(*removed: str) -> rename_map.RenameMap:
+    data = {
+        "schema": 2,
+        "commit": "test: a split",
+        "moves": [
+            {
+                "from": MV,
+                "to": MSV,
+                "decls": [],
+                "copies": [{"from": f"{MV}:Scan", "to": f"{MSV}:Scan"}],
+                "split": ["Scan"],
+            }
+        ],
+        "removed": [
+            {"id": i, "what": "inherited-run", "proof": {"plants": ["docs/sprints/s1-1c-13-plants/TR-1.json"]}}
+            for i in removed
+        ],
+    }
+    return rename_map.load_map("test", json.dumps(data).encode())
+
+
+LOST = (f"py:{MV}.Exempt.test_a", f"py:{MV}.Exempt.test_b")
+
+
+class SplitTest(unittest.TestCase):
+    """The base split (the design note's §3.4): a test-free copy of a borrowed base, the tests left on the test
+    module's class, and each borrower rebased on the copy losing the runs it inherited."""
+
+    def test_inherited_run_removed_by_rebasing_on_a_split_base_is_equal(self) -> None:
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: SCAN_BASE}, _split(*LOST))
+        self.assertEqual(code, 0, lines)
+
+    def test_base_split_leaving_setup_in_the_test_module_is_refused(self) -> None:
+        after = SCAN_AFTER.replace(
+            "support_vulns.Scan):\n", "support_vulns.Scan):\n    def setUp(self):\n        pass\n\n"
+        )
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: after, SUP: SCAN_BASE}, _split(*LOST))
+        self.assertEqual(code, 2)
+        self.assertEqual(
+            lines[0],
+            "renamecheck: moves[0]: split Scan: setUp stays in the test module; a split moves every statement but the "
+            "tests",
+        )
+
+    def test_base_split_with_a_changed_method_is_unequal(self) -> None:
+        base = SCAN_BASE.replace("self.n = 1", "self.n = 2")
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: base}, _split(*LOST))
+        self.assertEqual((code, lines), (1, ["renamecheck: moves[0]: split Scan: setUp"]))
+
+    def test_rebase_dropping_an_own_test_is_unequal(self) -> None:
+        after = SCAN_AFTER.replace("self.assertTrue(self.LIMIT)", "pass")
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: after, SUP: SCAN_BASE}, _split(*LOST))
+        self.assertEqual((code, lines), (1, [f"renamecheck: split Scan: {MV}.Exempt: test_own"]))
+
+    def test_inherited_runs_lost_without_removed_entries_are_named(self) -> None:
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: SCAN_BASE}, _split(LOST[0]))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: split Scan: {LOST[1]} is no longer run and removed does not list it"])
+        )
+
+    def test_removed_inherited_run_the_split_does_not_cause_is_refused(self) -> None:
+        stray = f"py:{MV}.Scan.test_a"
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: SCAN_BASE}, _split(*LOST, stray))
+        self.assertEqual(code, 2)
+        self.assertEqual(lines[0], f"renamecheck: removed[2]: {stray} is not an inherited run this split removes")
