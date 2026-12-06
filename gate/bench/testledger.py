@@ -28,7 +28,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from gate import term
-from gate.bench import gorun, mutate, rename_map, rename_pybodies, rename_scopes, renamecheck, testlist
+from gate.bench import gorun, mutate, nets, rename_map, rename_pybodies, rename_scopes, renamecheck, testlist
 from gate.runner import suppressions
 
 GIT_TIMEOUT_S = 60.0
@@ -2311,6 +2311,55 @@ def judge_check_helper(code: int, said: str, stderr: str, test_id: str, unit: st
     if len(errors) == 1 and errors[0][0] in classes and (file, int(line)) in errors[0][1]:
         return "caught"
     return "invalid"
+
+
+@dataclasses.dataclass(frozen=True)
+class PlantRun:
+    """One plant run (§5.5.4): the plant, the revision and target run, the control's and the plant's mutate outcomes
+    ("" when the control is not green), nets.judge's word, the failure places failed_at read (`<file>:<line>`), the
+    word expected ("caught", or "passes" for an added plant's parent run), the run's timeout, and the places a caught
+    run must fail at (any one; the unit's line and the lines inside its report spans; () when any failure counts)."""
+
+    plant: str
+    rev: str
+    target: str
+    control: str
+    outcome: str
+    word: str
+    at: tuple[str, ...] = ()
+    expect: str = "caught"
+    timeout: str = "120s"
+    wanted: tuple[str, ...] = ()
+
+
+def _at_place(found: str, wanted: str) -> bool:
+    """A failure place at a wanted place: Go prints a file's base name, Python its repository path."""
+    file, _, line = wanted.rpartition(":")
+    return found in (wanted, f"{posixpath.basename(file)}:{line}")
+
+
+def run_findings(runs: Sequence[PlantRun]) -> list[str]:
+    """§5.5.4's run findings, pure: a control not green proves nothing; a caught run must be caught at one of its
+    wanted places; an added plant's parent run must pass."""
+    findings = []
+    for r in runs:
+        rev = r.rev[:12]
+        if r.control != "green":
+            findings.append(f"plant {r.plant}: {nets.control_reason(r.target, r.control, r.timeout)} at {rev}")
+        elif r.expect == "passes":
+            if r.word == "tolerance failed":
+                findings.append(f"plant {r.plant}: added, but caught by {r.target} at {rev}; the assertion is not new")
+            elif r.word != "passes":
+                findings.append(f"plant {r.plant}: {r.target} at {rev} did not pass without its assertion: {r.word}")
+        elif r.word != "caught":
+            findings.append(f"plant {r.plant} is not caught by {r.target} at {rev}")
+        elif r.wanted and not any(_at_place(a, w) for a in r.at for w in r.wanted):
+            lines = ", ".join(r.at) or "nothing"
+            findings.append(
+                f"plant {r.plant}: {r.target} at {rev} failed, but not at {r.wanted[0]} (it failed at {lines}, or by a "
+                "panic or an error)"
+            )
+    return findings
 
 
 def _read(path: str) -> str:

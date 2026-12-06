@@ -2406,6 +2406,75 @@ class CheckHelperJudge(unittest.TestCase):
         self.assertEqual(self.judge(captured("pyerr/wait_timeout.stderr"), said=said), "invalid")
 
 
+REV, PARENT = "a" * 40, "b" * 40
+TARGET = "./internal/expr TestCompareNullsLeft"
+
+
+def plant_run(**changes: object) -> testledger.PlantRun:
+    fields: dict = {
+        "plant": "p1",
+        "rev": REV,
+        "target": TARGET,
+        "control": "green",
+        "outcome": "red",
+        "word": "caught",
+        "at": ("compare_test.go:88",),
+        "wanted": ("internal/expr/compare_test.go:88",),
+    }
+    fields.update(changes)
+    return testledger.PlantRun(**fields)
+
+
+class RunFindings(unittest.TestCase):
+    def test_a_run_caught_at_its_line_passes(self):
+        self.assertEqual(testledger.run_findings([plant_run()]), [])
+
+    def test_a_control_not_green_is_named(self):
+        got = testledger.run_findings([plant_run(control="red", outcome="", word="unjudged")])
+        self.assertEqual(got, [f"plant p1: {TARGET} fails without its plant at {REV[:12]}"])
+
+    def test_a_plant_not_caught_is_named(self):
+        got = testledger.run_findings([plant_run(outcome="green", word="escaped", at=())])
+        self.assertEqual(got, [f"plant p1 is not caught by {TARGET} at {REV[:12]}"])
+
+    def test_plant_caught_before_at_another_line_is_named(self):
+        got = testledger.run_findings([plant_run(at=("compare_test.go:90",))])
+        self.assertEqual(
+            got,
+            [
+                f"plant p1: {TARGET} at {REV[:12]} failed, but not at internal/expr/compare_test.go:88 "
+                "(it failed at compare_test.go:90, or by a panic or an error)"
+            ],
+        )
+
+    def test_plant_red_by_a_panic_is_named(self):
+        got = testledger.run_findings([plant_run(at=())])
+        self.assertEqual(
+            got,
+            [
+                f"plant p1: {TARGET} at {REV[:12]} failed, but not at internal/expr/compare_test.go:88 "
+                "(it failed at nothing, or by a panic or an error)"
+            ],
+        )
+
+    def test_plant_caught_at_its_line_through_a_helper_span_passes(self):
+        run = plant_run(
+            at=("helpers_test.go:41",), wanted=("internal/expr/compare_test.go:88", "internal/expr/helpers_test.go:41")
+        )
+        self.assertEqual(testledger.run_findings([run]), [])
+
+    def test_added_plant_caught_before_is_named(self):
+        got = testledger.run_findings([plant_run(rev=PARENT, expect="passes", word="tolerance failed", wanted=())])
+        self.assertEqual(got, [f"plant p1: added, but caught by {TARGET} at {PARENT[:12]}; the assertion is not new"])
+
+    def test_added_plant_red_after_only_passes(self):
+        runs = [plant_run(rev=PARENT, expect="passes", outcome="green", word="passes", at=(), wanted=()), plant_run()]
+        self.assertEqual(testledger.run_findings(runs), [])
+
+    def test_a_whole_test_unit_is_caught_by_any_failure(self):
+        self.assertEqual(testledger.run_findings([plant_run(at=(), wanted=())]), [])
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (
