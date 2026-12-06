@@ -13,12 +13,12 @@ from unittest import mock
 
 from gate.bench import gorun, renamecheck
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-TOOL = os.path.join(ROOT, "gate", "bench", "renamecheck.py")
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+RENAMECHECK_TOOL = os.path.join(REPO, "gate", "bench", "renamecheck.py")
 CEILING_S = 60.0
 GIT_TIMEOUT_S = 30.0
-TOOL_TIMEOUT_S = 40.0
-MAP = "docs/sprints/s1-1c-12-renames/TP-1.json"
+RENAMECHECK_TIMEOUT_S = 40.0
+RENAMECHECK_MAP_PATH = "docs/sprints/s1-1c-12-renames/TP-1.json"
 MODULE = "gate/canary/a.py"
 WORKFLOW = "conf/ci.yml"
 PAIR = "def first():\n    return 1\n\n\ndef second():\n    return 2\n\n\ndef use():\n    return first() - second()\n"
@@ -28,7 +28,7 @@ RENAME_MAP = {
     "commit": "refactor: names",
     "py": [{"module": "gate.canary.a", "object": "first", "to": "third"}],
 }
-GIT_ENV = {
+RENAMECHECK_GIT_ENV = {
     "PATH": os.environ.get("PATH", ""),
     "HOME": "/nonexistent",
     "GIT_CONFIG_GLOBAL": os.devnull,
@@ -52,7 +52,7 @@ class RepoCase(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
 
     def git(self, *args: str) -> str:
-        result = gorun.run(["git", *args], cwd=self.repo, env=GIT_ENV, timeout_s=GIT_TIMEOUT_S)
+        result = gorun.run(["git", *args], cwd=self.repo, env=RENAMECHECK_GIT_ENV, timeout_s=GIT_TIMEOUT_S)
         self.assertEqual((result.exit, result.timed_out), (0, False), result.stderr)
         return result.stdout
 
@@ -71,7 +71,10 @@ class RepoCase(unittest.TestCase):
 
     def run_tool(self, *args: str) -> gorun.Result:
         result = gorun.run(
-            [sys.executable, "-I", "-B", TOOL, *args], cwd=self.repo, env=GIT_ENV, timeout_s=TOOL_TIMEOUT_S
+            [sys.executable, "-I", "-B", RENAMECHECK_TOOL, *args],
+            cwd=self.repo,
+            env=RENAMECHECK_GIT_ENV,
+            timeout_s=RENAMECHECK_TIMEOUT_S,
         )
         self.assertFalse(result.timed_out)
         return result
@@ -82,8 +85,8 @@ class CommandLineTest(RepoCase):
 
     def test_cli_consistent_rename_exit_0(self) -> None:
         before = self.commit({MODULE: PAIR, "docs/x.md": "first\n"})
-        after = self.commit({MODULE: RENAMED, "docs/x.md": "third\n", MAP: json.dumps(RENAME_MAP)})
-        result = self.run_tool(MAP, before, after)
+        after = self.commit({MODULE: RENAMED, "docs/x.md": "third\n", RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP)})
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, after)
         self.assertEqual(
             (result.exit, result.stdout),
             (
@@ -100,8 +103,8 @@ class CommandLineTest(RepoCase):
         box = "class Box:\n    def {m}(self):\n        return 1\n\n\ndef use():\n    return Box().{m}()\n"
         member_map = dict(RENAME_MAP, py=[{"module": "gate.canary.a", "object": "Box.first", "to": "third"}])
         before = self.commit({MODULE: box.format(m="first")})
-        after = self.commit({MODULE: box.format(m="third"), MAP: json.dumps(member_map)})
-        result = self.run_tool(MAP, before, after)
+        after = self.commit({MODULE: box.format(m="third"), RENAMECHECK_MAP_PATH: json.dumps(member_map)})
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, after)
         self.assertEqual(
             (result.exit, result.stdout),
             (
@@ -144,8 +147,10 @@ class CommandLineTest(RepoCase):
             "\n\ndef until[T](state: str, make: T) -> T:\n    first()\n    return make\n\n\nclass Box[T]:\n    v: T\n"
         )
         before = self.commit({MODULE: PAIR + generic})
-        after = self.commit({MODULE: (PAIR + generic).replace("first", "third"), MAP: json.dumps(RENAME_MAP)})
-        result = self.run_tool(MAP, before, after)
+        after = self.commit(
+            {MODULE: (PAIR + generic).replace("first", "third"), RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP)}
+        )
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, after)
         self.assertEqual((result.exit, result.stderr), (0, ""), result.stdout)
         self.assertTrue(result.stdout.endswith(" 1 objects renamed (0 linked)\n"), result.stdout)
 
@@ -153,8 +158,8 @@ class CommandLineTest(RepoCase):
         """The string rule matches references made by the rule modules against this module's bindings."""
         label = '\n\nLABEL = "first"\n'  # line 13 of the module: PAIR's 10 lines, then two blank ones
         before = self.commit({MODULE: PAIR + label})
-        after = self.commit({MODULE: RENAMED + label, MAP: json.dumps(RENAME_MAP)})
-        result = self.run_tool(MAP, before, after)
+        after = self.commit({MODULE: RENAMED + label, RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP)})
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, after)
         self.assertEqual(
             (result.exit, result.stdout),
             (
@@ -167,11 +172,11 @@ class CommandLineTest(RepoCase):
 
     def test_cli_work_tree_after_side_exit_0(self) -> None:
         before = self.commit({MODULE: PAIR})
-        for path, text in ((MODULE, RENAMED), (MAP, json.dumps(RENAME_MAP))):
+        for path, text in ((MODULE, RENAMED), (RENAMECHECK_MAP_PATH, json.dumps(RENAME_MAP))):
             os.makedirs(os.path.join(self.repo, os.path.dirname(path)), exist_ok=True)
             with open(os.path.join(self.repo, path), "w", encoding="utf-8") as f:
                 f.write(text)
-        result = self.run_tool(MAP, before)
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before)
         self.assertEqual(
             (result.exit, result.stdout),
             (
@@ -185,8 +190,8 @@ class CommandLineTest(RepoCase):
     def test_cli_dotted_name_left_in_unchanged_yaml_exit_2(self) -> None:
         """The leftover scan reads every tracked text file at the after side, a file the commit leaves alone too."""
         before = self.commit({MODULE: PAIR, WORKFLOW: 'run: "gate.canary.a.first"\n'})
-        after = self.commit({MODULE: RENAMED, MAP: json.dumps(RENAME_MAP)})
-        result = self.run_tool(MAP, before, after)
+        after = self.commit({MODULE: RENAMED, RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP)})
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, after)
         self.assertEqual(
             (result.exit, result.stdout),
             (2, 'renamecheck: leftover conf/ci.yml:1: "gate.canary.a.first" (qualified)\nrenamecheck: refused\n'),
@@ -200,10 +205,10 @@ class CommandLineTest(RepoCase):
             {
                 MODULE: RENAMED,
                 WORKFLOW: 'run: "gate.canary.a.third"\n',
-                MAP: json.dumps(dict(RENAME_MAP, literals=[literal])),
+                RENAMECHECK_MAP_PATH: json.dumps(dict(RENAME_MAP, literals=[literal])),
             }
         )
-        result = self.run_tool(MAP, before, after)
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, after)
         self.assertEqual(
             (result.exit, result.stdout),
             (
@@ -217,8 +222,8 @@ class CommandLineTest(RepoCase):
     def test_cli_behaviour_change_exit_1(self) -> None:
         before = self.commit({MODULE: PAIR})
         changed = RENAMED.replace("return 1", "return 9")
-        after = self.commit({MODULE: changed, MAP: json.dumps(RENAME_MAP)})
-        result = self.run_tool(MAP, before, after)
+        after = self.commit({MODULE: changed, RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP)})
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, after)
         self.assertEqual(
             (result.exit, result.stdout), (1, "renamecheck: gate.canary.a: third differs\n"), result.stderr
         )
@@ -229,7 +234,7 @@ class CommandLineTest(RepoCase):
         self.write({MODULE: PAIR, "docs/x.md": "text\n", "run.sh": "true\n"})
         os.chmod(os.path.join(self.repo, "run.sh"), 0o755)
         before = self.commit({})
-        self.write({MODULE: RENAMED, MAP: json.dumps(RENAME_MAP)})
+        self.write({MODULE: RENAMED, RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP)})
         for path, bits in ((MODULE, 0o755), ("docs/x.md", 0o755), ("run.sh", 0o644)):
             os.chmod(os.path.join(self.repo, path), bits)
         expected = (
@@ -240,35 +245,35 @@ class CommandLineTest(RepoCase):
         )
         for revisions in ((before,), (before, self.commit({}))):
             with self.subTest(revisions=len(revisions)):
-                result = self.run_tool(MAP, *revisions)
+                result = self.run_tool(RENAMECHECK_MAP_PATH, *revisions)
                 self.assertEqual((result.exit, result.stdout), (2, expected), result.stderr)
 
     def test_cli_file_turned_into_a_symlink_exit_2(self) -> None:
         other = "gate/canary/b.py"
         before = self.commit({MODULE: PAIR, other: "X = 1\n"})
-        self.write({MODULE: RENAMED, MAP: json.dumps(RENAME_MAP)})
+        self.write({MODULE: RENAMED, RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP)})
         os.remove(os.path.join(self.repo, other))
         os.symlink("a.py", os.path.join(self.repo, other))
         expected = self.MODE_TEXT.format(other, "100644", "120000") + "renamecheck: refused\n"
         for revisions in ((before,), (before, self.commit({}))):
             with self.subTest(revisions=len(revisions)):
-                result = self.run_tool(MAP, *revisions)
+                result = self.run_tool(RENAMECHECK_MAP_PATH, *revisions)
                 self.assertEqual((result.exit, result.stdout), (2, expected), result.stderr)
 
     def test_cli_added_and_deleted_files_keep_their_verdict(self) -> None:
         before = self.commit({MODULE: PAIR, "gate/canary/b.py": "X = 1\n"})
-        self.write({MODULE: RENAMED, MAP: json.dumps(RENAME_MAP), "gate/canary/c.py": "Y = 1\n"})
+        self.write({MODULE: RENAMED, RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP), "gate/canary/c.py": "Y = 1\n"})
         os.remove(os.path.join(self.repo, "gate/canary/b.py"))
         os.chmod(os.path.join(self.repo, "gate/canary/c.py"), 0o755)
-        result = self.run_tool(MAP, before, self.commit({}))
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, self.commit({}))
         unpaired = "renamecheck: gate/canary/{}.py is added or deleted and no files or packages entry pairs it\n"
         expected = unpaired.format("b") + unpaired.format("c") + "renamecheck: refused\n"
         self.assertEqual((result.exit, result.stdout), (2, expected), result.stderr)
 
     def test_cli_map_not_in_commit_exit_2(self) -> None:
-        before = self.commit({MODULE: PAIR, MAP: json.dumps(RENAME_MAP)})
+        before = self.commit({MODULE: PAIR, RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP)})
         after = self.commit({MODULE: RENAMED})
-        result = self.run_tool(MAP, before, after)
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, after)
         self.assertEqual(
             (result.exit, result.stdout),
             (2, "renamecheck: the map is not in the commit\nrenamecheck: refused\n"),
@@ -278,9 +283,13 @@ class CommandLineTest(RepoCase):
     def test_cli_refusal_exit_2(self) -> None:
         before = self.commit({MODULE: PAIR, "internal/event/skip.go": "package event\n"})
         after = self.commit(
-            {MODULE: RENAMED, "internal/event/skip.go": "package event // first\n", MAP: json.dumps(RENAME_MAP)}
+            {
+                MODULE: RENAMED,
+                "internal/event/skip.go": "package event // first\n",
+                RENAMECHECK_MAP_PATH: json.dumps(RENAME_MAP),
+            }
         )
-        result = self.run_tool(MAP, before, after)
+        result = self.run_tool(RENAMECHECK_MAP_PATH, before, after)
         self.assertEqual(
             (result.exit, result.stdout),
             (2, "renamecheck: internal/event/skip.go: a Python map cannot change it\nrenamecheck: refused\n"),
@@ -288,7 +297,7 @@ class CommandLineTest(RepoCase):
         )
 
     def test_cli_usage_exit_2(self) -> None:
-        result = self.run_tool(MAP)
+        result = self.run_tool(RENAMECHECK_MAP_PATH)
         self.assertEqual(
             (result.exit, result.stdout, result.stderr),
             (2, "", "usage: renamecheck.py <map.json> <before-rev> [<after-rev>]\n"),
@@ -296,7 +305,7 @@ class CommandLineTest(RepoCase):
 
     def test_cli_unknown_revision_exit_2(self) -> None:
         self.commit({MODULE: PAIR})
-        result = self.run_tool(MAP, "no-such-revision", "HEAD")
+        result = self.run_tool(RENAMECHECK_MAP_PATH, "no-such-revision", "HEAD")
         self.assertEqual((result.exit, result.stdout), (2, ""))
         self.assertTrue(result.stderr.startswith("renamecheck: git rev-parse"), result.stderr)
 
@@ -313,15 +322,15 @@ class PackageImportTest(unittest.TestCase):
             return 7
 
         # Four arguments: a __main__ copy's own main would print the usage and touch no repository.
-        argv = [TOOL, MAP, "HEAD~1", "HEAD", "extra"]
+        argv = [RENAMECHECK_TOOL, RENAMECHECK_MAP_PATH, "HEAD~1", "HEAD", "extra"]
         with (
             mock.patch.object(renamecheck, "main", package_main),
             mock.patch.object(sys, "argv", argv),
             mock.patch.object(sys, "path", list(sys.path)),
             self.assertRaises(SystemExit) as stopped,
         ):
-            runpy.run_path(TOOL, run_name="__main__")
-        self.assertEqual((calls, stopped.exception.code), ([[MAP, "HEAD~1", "HEAD", "extra"]], 7))
+            runpy.run_path(RENAMECHECK_TOOL, run_name="__main__")
+        self.assertEqual((calls, stopped.exception.code), ([[RENAMECHECK_MAP_PATH, "HEAD~1", "HEAD", "extra"]], 7))
 
 
 if __name__ == "__main__":
