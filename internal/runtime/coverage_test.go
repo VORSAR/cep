@@ -263,9 +263,9 @@ func TestCvStreamLateAndRedrain(t *testing.T) {
 	}
 }
 
-// TestCvStartRefusesMore: the refusals TestStartValidation does not reach. Base: "in" ([k string]),
-// rule R keyed by k, TTL 1 h. Refused: Schemas shorter than Streams; a rule with no inputs; a key type of TObject;
-// a NewBody that returns a nil body (partition refuses it when a shard builds the rule).
+// TestCvStartRefusesMore: the refusal validateApp does not check. Base: "in" ([k string]), rule R keyed by k, TTL 1 h.
+// Refused: a NewBody that returns a nil body (partition refuses it when a shard builds the rule). Schemas shorter than
+// Streams, a rule with no inputs and a TObject key type are cases of TestValidateAppRefusesEachMalformedRule.
 func TestCvStartRefusesMore(t *testing.T) {
 	base := func(t *testing.T) runtime.App {
 		return runtime.App{
@@ -278,9 +278,6 @@ func TestCvStartRefusesMore(t *testing.T) {
 		name string
 		bad  func(a *runtime.App)
 	}{
-		{"schemas_not_aligned", func(a *runtime.App) { a.Schemas = nil }},
-		{"no_inputs", func(a *runtime.App) { a.Rules[0].Inputs = nil; a.Rules[0].KeyAttrs = nil; a.Rules[0].TTL = 0 }},
-		{"object_key", func(a *runtime.App) { a.Rules[0].KeyTypes = []event.Type{event.TObject} }},
 		{"nil_body", func(a *runtime.App) { a.Rules[0].NewBody = func(runtime.Emit) partition.Body { return nil } }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
