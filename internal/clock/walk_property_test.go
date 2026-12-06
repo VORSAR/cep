@@ -73,10 +73,10 @@ func (o *randomOperator) callbacks() clock.Callbacks {
 	return clock.Callbacks{
 		OnEvent: func(in *clock.Instance, e event.Event) {
 			if e.Ts >= o.rc.Clock() && o.rc.Clock() != math.MaxInt64 { // an instant is finalized only once the clock is past it
-				o.t.Errorf("event %+v released with Ts ≥ clock %d", keyOf(e), o.rc.Clock())
+				o.t.Errorf("event %+v released with Ts ≥ clock %d", evKeyOf(e), o.rc.Clock())
 			}
 			o.at(e.Ts, phaseEvent, "event")
-			o.seen[keyOf(e)]++
+			o.seen[evKeyOf(e)]++
 			o.nEvents++
 			o.log = append(o.log, fmt.Sprintf("E k%d s%d t%d q%d", in.Ordinal(), e.StreamID, e.Ts, e.Seq))
 			h := mixHash(in.Ordinal(), uint64(e.Ts), e.Seq)
@@ -195,7 +195,7 @@ func runScenario(t *testing.T, sc walkScenario, targets []int64) ([]string, *ran
 	op := &randomOperator{t: t, rc: rc, seen: map[evKey]int{}, discards: map[[2]uint64]int64{}}
 	for _, b := range sc.events {
 		if ins[b.key].Buffer(b.e) {
-			t.Fatalf("event %+v construct-late on a fresh clock at −∞", keyOf(b.e))
+			t.Fatalf("event %+v construct-late on a fresh clock at −∞", evKeyOf(b.e))
 		}
 	}
 	for _, tm := range sc.timers {
