@@ -621,21 +621,176 @@ def map_at(rev: str, path: str) -> rename_map.RenameMap:
         raise Failure(str(e)) from e
 
 
+def _go_test_dir(path: str) -> str | None:
+    """The directory of a _test.go path ("." at the root); None for any other path."""
+    if not path.endswith("_test.go"):
+        return None
+    return path.rpartition("/")[0] or "."
+
+
+def go_run_dirs(changed: Sequence[str], idmap: IdMap) -> list[str]:
+    """The Go package directories whose tests run at both sides: each one holding a _test.go file the commit
+    changes, and each mapped test's package (renamed or moved from and to, removed, changed), sorted."""
+    dirs = {d for d in map(_go_test_dir, changed) if d is not None}
+    mapped = [*idmap.renamed.items()]
+    ids = [*(i for pair in mapped for i in pair), *idmap.removed, *idmap.changed]
+    dirs |= {_go_directory(_go_id_parts(i)[0]) for i in ids if i.startswith("go:")}
+    return sorted(dirs)
+
+
+def _imports_of(module: str, text: str) -> set[str]:
+    """The dotted names a module's import statements name: each imported module, and for a from-import its base and
+    each base.name (a relative import resolved against the module's package)."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return set()
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            parts = module.split(".")[: -node.level] if node.level else []
+            base = ".".join([*parts, *([node.module] if node.module else [])])
+            names |= {base, *(f"{base}.{a.name}" for a in node.names)}
+    return names
+
+
+def py_importers(sources: Mapping[str, str], changed: Collection[str]) -> set[str]:
+    """The changed modules and every module that imports one of them, directly or through other modules."""
+    importers: dict[str, set[str]] = collections.defaultdict(set)
+    for module, text in sources.items():
+        for name in _imports_of(module, text):
+            if name in sources:
+                importers[name].add(module)
+    reached, todo = set(changed), list(changed)
+    while todo:
+        for module in importers[todo.pop()]:
+            if module not in reached:
+                reached.add(module)
+                todo.append(module)
+    return reached
+
+
+def ensure_passed(output: str, rev: str) -> None:
+    """A Failure naming the first test go test -json's output shows failing or skipped, with its first output line
+    that is not go test's own (=== or --- lines); nothing when every test passed."""
+    _, failed = go_run_elements(output)
+    if not failed:
+        return
+    first = sorted(failed)[0]
+    line = ""
+    for raw in output.splitlines():
+        if not raw.startswith("{"):
+            continue
+        event = json.loads(raw)
+        text = str(event.get("Output", "")).strip()
+        if (
+            event.get("Action") == "output"
+            and f"go:{event.get('Package')}.{event.get('Test')}" == first
+            and text
+            and not text.startswith(("=== ", "--- "))
+        ):
+            line = text
+            break
+    raise Failure(f"{first} did not pass at {rev}: {line}")
+
+
+def unit_timeout_s(registry: str) -> int:
+    """gate/registry.json's unit row's timeout_s, the bound of each package's go test run."""
+    for row in json.loads(registry).get("rows", []):
+        if row.get("id") == "unit":
+            return int(row["timeout_s"])
+    raise Failure("gate/registry.json has no unit row")
+
+
+def _changed_paths(before: str, after: str) -> list[str]:
+    diff = gorun.run(["git", "diff", "--name-only", "-z", before, after], cwd=os.getcwd(), timeout_s=GIT_TIMEOUT_S)
+    if diff.exit != 0 or diff.timed_out:
+        raise Failure(f"git diff {before} {after}: exit {diff.exit}: {_first_output_line(diff)}")
+    return [p for p in diff.stdout.split("\0") if p]
+
+
+def go_elements_at(wt: str, rev: str, dirs: Sequence[str], go_ids: Collection[str]) -> list[Element]:
+    """The elements of a go test -json run of each directory whose package has tests at this side, bounded by the
+    unit row's timeout; a test that fails or is skipped is a Failure."""
+    with open(os.path.join(wt, "gate", "registry.json"), "rb") as f:
+        timeout = unit_timeout_s(f.read().decode("utf-8", errors="replace"))
+    packages = {_go_id_parts(i)[0] for i in go_ids}
+    elements: list[Element] = []
+    for d in dirs:
+        if _go_import_path(d) not in packages:
+            continue
+        module, rel = (
+            ("gate/proofs", d.removeprefix("gate/proofs").lstrip("/") or ".")
+            if (d == "gate/proofs" or d.startswith("gate/proofs/"))
+            else (".", d)
+        )
+        argv = ["go", *(["-C", module] if module != "." else []), "test", "-json", "-count=1", f"-timeout={timeout}s"]
+        result = gorun.run(
+            [*argv, "./" + rel if rel != "." else "."],
+            cwd=wt,
+            env={**os.environ, **env.PINNED, "PWD": wt},
+            timeout_s=timeout + 60,
+        )
+        if result.timed_out:
+            raise Failure(f"go test of {d} at {rev}: killed by the wall clock")
+        ensure_passed(result.stdout, rev)
+        if result.exit != 0:
+            raise Failure(f"go test of {d} at {rev}: exit {result.exit}: {_first_output_line(result)}")
+        elements += go_run_elements(result.stdout)[0]
+    return elements
+
+
+def py_elements_at(wt: str, rev: str, changed: Sequence[str], idmap: IdMap, py_ids: Collection[str]) -> list[Element]:
+    """The elements of a run of each Python test module at this side that the commit changes, that imports a changed
+    module directly or through others, or that holds a mapped test; a failed test is a Failure."""
+    listed = gorun.run(["git", "ls-files", "-z", "--", "*.py"], cwd=wt, timeout_s=GIT_TIMEOUT_S)
+    if listed.exit != 0 or listed.timed_out:
+        raise Failure(f"git ls-files at {rev}: exit {listed.exit}: {_first_output_line(listed)}")
+    sources = {}
+    for path in (p for p in listed.stdout.split("\0") if p):
+        with open(os.path.join(wt, path), "rb") as f:
+            sources[path.removesuffix(".py").replace("/", ".")] = f.read().decode("utf-8", errors="replace")
+    mapped = [*(i for pair in idmap.renamed.items() for i in pair), *idmap.removed, *idmap.changed]
+    starts = {p.removesuffix(".py").replace("/", ".") for p in changed if p.endswith(".py")}
+    starts |= {i.removeprefix("py:").rsplit(".", 2)[0] for i in mapped if i.startswith("py:")}
+    tests = {i.removeprefix("py:").rsplit(".", 2)[0] for i in py_ids}
+    modules = sorted(py_importers(sources, starts & sources.keys()) | starts & tests)
+    modules = [m for m in modules if m in tests]
+    if not modules:
+        return []
+    elements, failed = py_run_elements(wt, modules, rev)
+    if failed:
+        raise Failure(f"{sorted(failed)[0]} did not pass at {rev}")
+    return elements
+
+
 def compare_revisions(
     before: str, after: str, maps: Sequence[str] = (), subtests: bool = True
 ) -> tuple[int, list[str]]:
-    if maps and subtests:
-        raise Failure("the subtest runs are not built; a map needs --no-subtests")
     loaded = [(path, map_at(after, path)) for path in maps]
+    changed = _changed_paths(before, after) if maps and subtests else []
     with mutate.Worktrees() as trees:
         go_b, py_b = ids_at_revision(trees, before)
         go_a, py_a = ids_at_revision(trees, after)
-    if not maps:
-        removed, added = diff_ids([*go_b, *py_b], [*go_a, *py_a])
-        return comparison_verdict(removed, added, len(go_a), len(py_a))
-    idmap = id_map_of(loaded, [*go_b, *py_b], before_rev=before)
-    removed, added = compare_ids([*go_b, *py_b], [*go_a, *py_a], idmap)
-    return mapped_verdict(removed, added, successor_findings([*go_a, *py_a], idmap), len(go_a), len(py_a))
+        if not maps:
+            removed, added = diff_ids([*go_b, *py_b], [*go_a, *py_a])
+            return comparison_verdict(removed, added, len(go_a), len(py_a))
+        idmap = id_map_of(loaded, [*go_b, *py_b], before_rev=before)
+        removed, added = compare_ids([*go_b, *py_b], [*go_a, *py_a], idmap)
+        code, lines = mapped_verdict(removed, added, successor_findings([*go_a, *py_a], idmap), len(go_a), len(py_a))
+        if not subtests:
+            return code, lines
+        dirs = go_run_dirs(changed, idmap)
+        sides = []
+        for rev, go, py in ((before, go_b, py_b), (after, go_a, py_a)):
+            wt = trees.at(rev, ())
+            sides.append([*go_elements_at(wt, rev, dirs, go), *py_elements_at(wt, rev, changed, idmap, py)])
+    differences, printed = subtest_lines(sides[0], sides[1], idmap)
+    if differences:
+        return 1, [*(lines if code else []), *differences, *printed]
+    return code, [*lines, *printed]
 
 
 USAGE = "usage: testlist.py <before-rev> <after-rev> [--map <map.json>]... [--no-subtests]"

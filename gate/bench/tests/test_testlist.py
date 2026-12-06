@@ -449,12 +449,13 @@ class CommandLine(unittest.TestCase):
                 testlist.parse_args(argv)
             self.assertEqual(str(caught.exception), testlist.USAGE)
 
-    def test_a_map_without_no_subtests_exits_2(self) -> None:
+    def test_a_map_that_cannot_be_read_exits_2(self) -> None:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = testlist.main(["a", "b", "--map", "x.json"])
-        self.assertEqual(
-            (code, out.getvalue()), (2, "testlist: the subtest runs are not built; a map needs --no-subtests\n")
+            code = testlist.main(["no-such-rev-a", "no-such-rev-b", "--map", "x.json"])
+        self.assertEqual(code, 2)
+        self.assertTrue(
+            out.getvalue().startswith("testlist: map x.json: git show at no-such-rev-b: exit "), out.getvalue()
         )
 
 
@@ -695,4 +696,170 @@ class Spellings(unittest.TestCase):
                 ("gate.runner.tests.test_gomods.BuiltMark", "gate.runner.tests.test_gomods.BuiltMark", "dotted", None),
                 ("gate.runner.tests.test_gomods.helper", "gate.runner.tests.test_gomods.helper", "dotted", None),
             ],
+        )
+
+
+class RunSelection(unittest.TestCase):
+    def test_importers_of_a_changed_support_module_run(self) -> None:
+        sources = {
+            "gate.x.tests.support_rows": "import json\n",
+            "gate.x.tests.helper": "from gate.x.tests import support_rows\n",
+            "gate.x.tests.test_a": "from gate.x.tests.helper import thing\n",
+            "gate.x.tests.test_b": "from . import support_rows\n",
+            "gate.x.tests.test_c": "import gate.x.tests.support_rows as s\n",
+            "gate.x.tests.test_d": "import json\n",
+        }
+        self.assertEqual(
+            testlist.py_importers(sources, {"gate.x.tests.support_rows"}),
+            {
+                "gate.x.tests.support_rows",
+                "gate.x.tests.helper",
+                "gate.x.tests.test_a",
+                "gate.x.tests.test_b",
+                "gate.x.tests.test_c",
+            },
+        )
+
+    def test_changed_packages_and_mapped_tests_are_run(self) -> None:
+        m = _map(moves=[{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestTwo"]}])
+        idmap = testlist.id_map_of([("m.json", m)], [f"go:{CEP}.TestTwo"], before_rev="B")
+        changed = [
+            "internal/plan/plan_test.go",
+            "internal/plan/plan.go",
+            "gate/x/tests/test_a.py",
+            "docs/x.md",
+            "gate/proofs/internal/control/c_test.go",
+        ]
+        self.assertEqual(
+            testlist.go_run_dirs(changed, idmap),
+            [".", "conformance/scenario", "gate/proofs/internal/control", "internal/plan"],
+        )
+
+    def test_a_test_that_fails_at_either_side_exits_2(self) -> None:
+        events = "\n".join(
+            json.dumps(e)
+            for e in (
+                {"Action": "run", "Package": f"{CEP}/internal/plan", "Test": "TestX"},
+                {"Action": "output", "Package": f"{CEP}/internal/plan", "Test": "TestX", "Output": "=== RUN   TestX\n"},
+                {
+                    "Action": "output",
+                    "Package": f"{CEP}/internal/plan",
+                    "Test": "TestX",
+                    "Output": "    x_test.go:9: boom\n",
+                },
+                {"Action": "fail", "Package": f"{CEP}/internal/plan", "Test": "TestX"},
+            )
+        )
+        with self.assertRaises(testlist.Failure) as caught:
+            testlist.ensure_passed(events, "abc123")
+        self.assertEqual(
+            str(caught.exception), f"go:{CEP}/internal/plan.TestX did not pass at abc123: x_test.go:9: boom"
+        )
+        testlist.ensure_passed(json.dumps({"Action": "run", "Package": "p", "Test": "TestY"}), "abc123")
+
+    def test_the_unit_rows_timeout_bounds_a_go_run(self) -> None:
+        registry = json.dumps({"rows": [{"id": "lint", "timeout_s": 60}, {"id": "unit", "timeout_s": 600}]})
+        self.assertEqual(testlist.unit_timeout_s(registry), 600)
+        with self.assertRaises(testlist.Failure):
+            testlist.unit_timeout_s(json.dumps({"rows": []}))
+
+
+CEP_MODULE = "module github.com/vorsar/cep\n\ngo 1.22\n"
+CEP_PROOFS = "module github.com/vorsar/cep/gate/proofs\n\ngo 1.22\n"
+CASES_TEST = """package a
+
+import "testing"
+
+func Test{name}(t *testing.T) {{
+	for _, c := range []string{{{cases}}} {{
+		t.Run(c, func(t *testing.T) {{}})
+	}}
+}}
+"""
+SUBTEST_PY = """import unittest
+
+
+class X(unittest.TestCase):
+    def test_one(self):
+        for n in (1, 2):
+            with self.subTest(n=n):
+                pass
+"""
+
+
+class MappedAdapter(unittest.TestCase):
+    """compare_revisions with a map, on a temporary repository of the github.com/vorsar/cep module: the ids mapped,
+    then each changed or mapped package and module run for its subtests at both sides."""
+
+    write = Adapter.write
+    git = Adapter.git
+    commit = Adapter.commit
+    run_testlist = Adapter.run_testlist
+
+    def setUp(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = os.path.join(tmp.name, "repo")
+        self.env = git_env()
+        files = {
+            "go.mod": CEP_MODULE,
+            "a/a.go": "package a\n",
+            "a/a_test.go": CASES_TEST.format(name="Old", cases='"case one", "case two"'),
+            "gate/proofs/go.mod": CEP_PROOFS,
+            "gate/proofs/p/p_test.go": P_TEST,
+            "gate/registry.json": json.dumps({"rows": [{"id": "unit", "timeout_s": 120}]}),
+            "gate/__init__.py": "",
+            "gate/x/__init__.py": "",
+            "gate/x/tests/__init__.py": "",
+            "gate/x/tests/test_x.py": SUBTEST_PY,
+        }
+        for name, text in files.items():
+            self.write(name, text)
+        self.git("init", "-q", "-b", "main")
+        self.commit("good")
+        self.good = self.git("rev-parse", "HEAD").strip()
+
+    def go_rename(self, cases: str) -> None:
+        self.write("a/a_test.go", CASES_TEST.format(name="New", cases=cases))
+        self.write(
+            "m.json",
+            json.dumps(
+                {
+                    "schema": 2,
+                    "commit": "test(a): TestOld is TestNew",
+                    "go": [{"pkg": f"{CEP}/a", "object": "TestOld", "to": "TestNew"}],
+                }
+            ),
+        )
+        self.commit("rename")
+
+    def test_adapter_go_rename_with_its_map_exits_0(self) -> None:
+        self.go_rename('"case one", "case two"')
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"), (0, "testlist: 2 Go and 1 Python tests equal\n")
+        )
+
+    def test_adapter_go_rename_dropping_a_subtest_is_named(self) -> None:
+        self.go_rename('"case one"')
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"), (1, f"testlist: - go:{CEP}/a.TestNew/case_two\n")
+        )
+
+    def test_adapter_python_move_with_its_map_exits_0(self) -> None:
+        self.git("mv", "gate/x/tests/test_x.py", "gate/x/tests/test_y.py")
+        self.write(
+            "m.json",
+            json.dumps(
+                {
+                    "schema": 2,
+                    "commit": "test(x): test_x is test_y",
+                    "files": [{"from": "gate/x/tests/test_x.py", "to": "gate/x/tests/test_y.py"}],
+                }
+            ),
+        )
+        self.commit("move")
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"), (0, "testlist: 2 Go and 1 Python tests equal\n")
         )
