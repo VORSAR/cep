@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G1-2#0",
+      "assertion": "coverage_s3_3_1_test.go:33",
+      "file": "cep.go",
+      "find": "GoVersion: bi.GoVersion",
+      "replace": "GoVersion: \"\"",
+      "before": {
+        "pkg": ".",
+        "test": "TestCvBuildInfoAndErrors"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestReadBuildInfoNamesTheModuleAndGoVersion"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-2#1",
+      "assertion": "coverage_s3_3_1_test.go:33",
+      "file": "cep.go",
+      "find": "Module: bi.Main.Path",
+      "replace": "Module: \"\"",
+      "before": {
+        "pkg": ".",
+        "test": "TestCvBuildInfoAndErrors"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestReadBuildInfoNamesTheModuleAndGoVersion"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-2#2",
+      "assertion": "coverage_s3_3_1_test.go:37",
+      "file": "diagnostic.go",
+      "find": "%d finding(s):",
+      "replace": "%d findings:",
+      "before": {
+        "pkg": ".",
+        "test": "TestCvBuildInfoAndErrors"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestDeployErrorPrintsOneLinePerFinding"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G1-2#3",
+      "assertion": "coverage_s3_3_1_test.go:37",
+      "file": "diagnostic.go",
+      "find": "\"\\n  %s %d:%d %s\"",
+      "replace": "\"\\n  %s %d.%d %s\"",
+      "before": {
+        "pkg": ".",
+        "test": "TestCvBuildInfoAndErrors"
+      },
+      "after": {
+        "pkg": ".",
+        "test": "TestDeployErrorPrintsOneLinePerFinding"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

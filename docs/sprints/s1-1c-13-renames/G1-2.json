@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "commit": "test(cep): TestCvBuildInfoAndErrors splits into ReadBuildInfo's test in cep_test.go and DeployError's text test in diagnostic_test.go",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep.TestCvBuildInfoAndErrors",
+      "finding": "G3-5",
+      "into": [
+        "go:github.com/vorsar/cep.TestReadBuildInfoNamesTheModuleAndGoVersion",
+        "go:github.com/vorsar/cep.TestDeployErrorPrintsOneLinePerFinding"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G1-2.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep.TestReadBuildInfoNamesTheModuleAndGoVersion",
+      "finding": "G3-5",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G1-2.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep.TestDeployErrorPrintsOneLinePerFinding",
+      "finding": "G3-5",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G1-2.json"
+        ]
+      }
+    }
+  ]
+}
