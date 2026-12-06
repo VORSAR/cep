@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G3-1#0",
+      "assertion": "internal/playback/reader_refusals_internal_test.go:380",
+      "file": "internal/playback/records.go",
+      "find": "if present(eBatch) && vals[eBatch].Str == \"\" {",
+      "replace": "if false && present(eBatch) && vals[eBatch].Str == \"\" {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestReaderRefusesAnEventWithAnEmptyBatch"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestReaderChecksAnEventsKeys",
+        "subtest": "a_present_but_empty_batch"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

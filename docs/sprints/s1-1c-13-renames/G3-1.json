@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(playback): TestReaderRefusesAnEventWithAnEmptyBatch is removed; TestReaderChecksAnEventsKeys' present-but-empty-batch case holds its check",
+  "removed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestReaderRefusesAnEventWithAnEmptyBatch",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-1.json"
+        ]
+      }
+    }
+  ]
+}
