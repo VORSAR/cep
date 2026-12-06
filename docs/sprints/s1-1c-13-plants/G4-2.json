@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-2#0",
+      "assertion": "internal/event/object_matches_reference_test.go:65",
+      "file": "internal/event/object.go",
+      "find": "out = append(out, \"\\uFFFD\"...)",
+      "replace": "out = append(out, \"?\"...)",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-2#1",
+      "assertion": "internal/event/object_matches_reference_test.go:65",
+      "file": "internal/event/object.go",
+      "find": "func cleanObject(raw []byte) string {",
+      "replace": "func cleanObject(raw []byte) string {\n\tif len(raw) == 1 {\n\t\tpanic(\"plant\")\n\t}",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-2#2",
+      "assertion": "internal/event/object_matches_reference_test.go:65",
+      "file": "internal/event/object.go",
+      "find": "n += len(\"\\uFFFD\")",
+      "replace": "n += 1",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-2#3",
+      "assertion": "internal/event/object_matches_reference_test.go:65",
+      "file": "internal/event/object.go",
+      "find": "func CleanObjectLen(raw []byte) int {",
+      "replace": "func CleanObjectLen(raw []byte) int {\n\tif len(raw) == 1 {\n\t\tpanic(\"plant\")\n\t}",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-2#4",
+      "assertion": "internal/event/object_matches_reference_test.go:67",
+      "file": "internal/event/object.go",
+      "find": "func cleanObject(raw []byte) string {",
+      "replace": "func cleanObject(raw []byte) string {\n\tif len(raw) == 0 && cap(raw) == 8 {\n\t\tpanic(\"plant\")\n\t}",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-2#5",
+      "assertion": "internal/event/object_matches_reference_test.go:71",
+      "file": "internal/event/object.go",
+      "find": "func cleanObject(raw []byte) string {",
+      "replace": "func cleanObject(raw []byte) string {\n\tif string(raw) == \"{]]\" {\n\t\tpanic(\"plant\")\n\t}",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-2#6",
+      "assertion": "internal/event/object_matches_reference_test.go:81",
+      "file": "internal/event/object.go",
+      "find": "func cleanObject(raw []byte) string {",
+      "replace": "func cleanObject(raw []byte) string {\n\tif len(raw) > 100 {\n\t\tpanic(\"plant\")\n\t}",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-2#7",
+      "assertion": "internal/event/object_matches_reference_test.go:40",
+      "file": "internal/event/object.go",
+      "find": "return end >= len(raw)",
+      "replace": "return end >= len(raw) && len(raw) != 2",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-2#8",
+      "assertion": "internal/event/object_matches_reference_test.go:45",
+      "file": "internal/event/object.go",
+      "find": "func cleanObject(raw []byte) string {",
+      "replace": "func cleanObject(raw []byte) string {\n\tif len(raw) == 2 {\n\t\treturn \"\"\n\t}",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-2#9",
+      "assertion": "internal/event/object_matches_reference_test.go:50",
+      "file": "internal/event/object.go",
+      "find": "func CleanObjectLen(raw []byte) int {",
+      "replace": "func CleanObjectLen(raw []byte) int {\n\tif len(raw) == 2 {\n\t\treturn 0\n\t}",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestWalkersMatchTheReference"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
