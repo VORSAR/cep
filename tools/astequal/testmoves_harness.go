@@ -59,6 +59,7 @@ func entryHarnessLines(mv testMove, b, a harness, moved map[string]string) (prin
 			differ = append(differ, fmt.Sprintf("%sblank vars: before %s; after %s", at, listSource(b.blankSources),
 				listSource(a.blankSources)))
 		}
+		differ = append(differ, helperLines(at, b, a)...)
 	}
 	for _, before := range slices.Sorted(maps.Keys(b.flags)) {
 		after, isMoved := moved[before]
@@ -68,6 +69,19 @@ func entryHarnessLines(mv testMove, b, a harness, moved map[string]string) (prin
 		}
 	}
 	return printed, differ, registeredTwice(mv.to, a)
+}
+
+// helperLines name each helper the two harnesses reach whose body differs, or that only one reaches.
+func helperLines(at string, b, a harness) []string {
+	keys := slices.AppendSeq(slices.Collect(maps.Keys(b.helpers)), maps.Keys(a.helpers))
+	var differ []string
+	for _, key := range slices.Compact(slices.Sorted(slices.Values(keys))) {
+		if b.helpers[key] != a.helpers[key] {
+			differ = append(differ, fmt.Sprintf("%shelper %s: before %s; after %s", at, strings.TrimPrefix(key, "§."),
+				cmp.Or(b.helperSources[key], "absent"), cmp.Or(a.helperSources[key], "absent")))
+		}
+	}
+	return differ
 }
 
 // registeredTwice refuses a flag name two variables of to's binary register after the move.
@@ -121,6 +135,12 @@ func harnessParts(b, a harness, moved map[string]bool) []string {
 		parts = append(parts, "blank vars")
 	}
 	notMoved := func(key, _ string) bool { return moved[key] }
+	bHelpers, aHelpers := maps.Clone(b.helpers), maps.Clone(a.helpers)
+	maps.DeleteFunc(bHelpers, notMoved)
+	maps.DeleteFunc(aHelpers, notMoved)
+	if !maps.Equal(bHelpers, aHelpers) {
+		parts = append(parts, "helpers")
+	}
 	bFlags, aFlags := maps.Clone(b.flags), maps.Clone(a.flags)
 	maps.DeleteFunc(bFlags, notMoved)
 	maps.DeleteFunc(aFlags, notMoved)

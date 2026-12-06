@@ -162,7 +162,8 @@ func declNodes(c *typeCheckedSide, pairs []movedPair) []ast.Node {
 }
 
 // declNodeOf is the node declaring the package-level object or method obj at the side c: its function declaration,
-// type spec or value spec; nil when no file of c declares it.
+// type spec or value spec; nil when no file of c declares it. It reads start positions only, the last declaration
+// (and spec) starting at or before obj, since a rewrite to symbolic keys lengthens names and so moves every End.
 func declNodeOf(c *typeCheckedSide, obj types.Object) ast.Node {
 	if obj == nil {
 		return nil
@@ -171,19 +172,29 @@ func declNodeOf(c *typeCheckedSide, obj types.Object) ast.Node {
 	if file == nil {
 		return nil
 	}
-	for _, decl := range file.Decls {
-		if decl.Pos() > obj.Pos() || obj.Pos() >= decl.End() {
-			continue
-		}
-		if gd, ok := decl.(*ast.GenDecl); ok {
-			i := slices.IndexFunc(gd.Specs, func(s ast.Spec) bool { return s.Pos() <= obj.Pos() && obj.Pos() < s.End() })
-			if i >= 0 {
-				return gd.Specs[i]
-			}
-		}
-		return decl
+	i := lastStartingBy(len(file.Decls), func(k int) token.Pos { return file.Decls[k].Pos() }, obj.Pos())
+	if i < 0 {
+		return nil
 	}
-	return nil
+	gd, ok := file.Decls[i].(*ast.GenDecl)
+	if !ok {
+		return file.Decls[i]
+	}
+	if j := lastStartingBy(len(gd.Specs), func(k int) token.Pos { return gd.Specs[k].Pos() }, obj.Pos()); j >= 0 {
+		return gd.Specs[j]
+	}
+	return gd
+}
+
+// lastStartingBy is the last of n nodes, in source order, whose start (at) is at or before pos; -1 for none.
+func lastStartingBy(n int, at func(int) token.Pos, pos token.Pos) int {
+	last := -1
+	for k := range n {
+		if at(k) <= pos {
+			last = k
+		}
+	}
+	return last
 }
 
 // within reports whether pos lies inside one of nodes.

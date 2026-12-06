@@ -121,3 +121,62 @@ func (cs *changeState) harnessUser(sym string) string {
 	}
 	return ""
 }
+
+// harnessHelpers are the test-file declarations of dir at the rewritten side r that its harness roots reach in the
+// reference graph, TestMain and init functions left out, by package-relative key: canonical texts and sources.
+func harnessHelpers(r *rewrittenSide, dir string) (texts, sources map[string]string) {
+	texts, sources = map[string]string{}, map[string]string{}
+	only := map[string]bool{dir: true}
+	var keys []string
+	for _, root := range harnessRoots(r.side, only) {
+		keys = append(keys, root.key)
+	}
+	if len(keys) == 0 {
+		return texts, sources
+	}
+	reached := newReferenceGraph(r.side, only).reached(keys...)
+	k := newSymbolicKeyer(r.side, map[string]string{})
+	for _, name := range slices.Sorted(maps.Keys(r.side.files)) {
+		if path.Dir(name) == dir && strings.HasSuffix(name, "_test.go") {
+			t, src := fileHelpers(r, k, name, reached)
+			maps.Copy(texts, t)
+			maps.Copy(sources, src)
+		}
+	}
+	return texts, sources
+}
+
+// fileHelpers are the reached declarations of one test file: their texts and sources, by package-relative key.
+func fileHelpers(r *rewrittenSide, k *symbolicKeyer, name string, reached map[string]bool) (texts,
+	sources map[string]string) {
+	texts, sources = map[string]string{}, map[string]string{}
+	info := r.side.typeInfoOfFile(name)
+	pkgPath := strings.TrimSuffix(unitPathOf(r.side, name), "_test")
+	for _, decl := range r.side.files[name].Decls {
+		for _, obj := range declaredObjects(decl, info) {
+			key := k.key(obj)
+			if !reached[key] || obj.Name() == "TestMain" || obj.Name() == "init" {
+				continue
+			}
+			node := declNodeOf(r.side, obj)
+			hk := packageRelative(key, pkgPath)
+			texts[hk], sources[hk] = packageRelative(declText(node), pkgPath), sourceOf(r, node)
+		}
+	}
+	return texts, sources
+}
+
+// declText is a declaration node's canonical text without its comments.
+func declText(n ast.Node) string {
+	switch d := n.(type) {
+	case *ast.FuncDecl:
+		return funcText(d)
+	case *ast.ValueSpec:
+		return specText(d)
+	case *ast.TypeSpec:
+		bare := *d
+		bare.Doc, bare.Comment = nil, nil
+		return nodeText(&bare)
+	}
+	return nodeText(n)
+}

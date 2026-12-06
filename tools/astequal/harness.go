@@ -23,6 +23,9 @@ type harness struct {
 	initSources, blankSources []string
 	flagSources, flagNames    map[string]string
 	goleakOnly                bool // TestMain's body is one call goleak.VerifyTestMain(<its parameter>), with no option
+	// helpers are the test-file declarations the harness roots reach (TestMain and init themselves left out), by
+	// package-relative key: their canonical text and their source.
+	helpers, helperSources map[string]string
 }
 
 // flagFuncs are the flag package's functions that register a flag and return its variable; the *Var forms register
@@ -49,6 +52,7 @@ func harnessOf(r *rewrittenSide, dir string) harness {
 	slices.Sort(h.blanks)
 	slices.Sort(h.initSources)
 	slices.Sort(h.blankSources)
+	h.helpers, h.helperSources = harnessHelpers(r, dir)
 	return h
 }
 
