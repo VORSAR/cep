@@ -328,7 +328,7 @@ func TestRuleClockATimerScheduledForAnotherKeyJoinsTheWalkInBirthOrder(t *testin
 	rec := &recorder{t: t, onEvent: func(in *clock.Instance, e event.Event) { k0.Schedule(5, clock.DelayDue, 3) }}
 	moveClockTo(rc, 5, 0)
 	if got := rec.advance(rc); len(got) != 0 {
-		t.Fatalf("clock 5 delivered %+v; D1: the instant 5 waits for the clock to pass it", got)
+		t.Fatalf("clock 5 delivered %+v; the instant 5 waits for the clock to pass it", got)
 	}
 	moveClockTo(rc, 6, 0)
 	got := rec.advance(rc)
@@ -355,7 +355,7 @@ func TestRuleClockEveryKeyKeepsAnEventAtAPendingTimersInstant(t *testing.T) {
 	}
 	for i, in := range []*clock.Instance{a, b, c} {
 		if in.Buffer(ev(0, 5, uint64(i+1))) {
-			t.Fatalf("key %d: event at 5 = clock construct-late; D1: kept (the seal is retired)", i)
+			t.Fatalf("key %d: event at 5 = clock construct-late; want it kept (no instant is sealed)", i)
 		}
 	}
 	moveClockTo(rc, 6, 0)
@@ -427,7 +427,7 @@ func TestRuleClockFreeingAnEmptyKeyLosesNothing(t *testing.T) {
 	rec := &recorder{t: t}
 	moveClockTo(rc, 5, 0)
 	if got := rec.advance(rc); len(got) != 0 {
-		t.Fatalf("clock 5 delivered %+v; D1: the Completion due 5 waits", got)
+		t.Fatalf("clock 5 delivered %+v; the Completion due 5 waits for the clock to pass it", got)
 	}
 	if a.Empty() {
 		t.Fatalf("Empty with its Completion due 5 pending")
@@ -440,7 +440,7 @@ func TestRuleClockFreeingAnEmptyKeyLosesNothing(t *testing.T) {
 		t.Fatalf("clock 6: got %+v, want %+v", got, want)
 	}
 	if !a.Empty() {
-		t.Fatalf("not Empty after its event and timer went (D1: no seal to keep)")
+		t.Fatalf("not Empty after its event and timer went (no instant is sealed, so nothing keeps the key)")
 	}
 	rc.Free(a)
 	reborn := rc.NewInstance()
@@ -532,7 +532,7 @@ func TestInstanceKeepsAnEventAtMinInt64OnAFreshClock(t *testing.T) {
 	a := rc.NewInstance()
 	if a.Buffer(ev(0, math.MinInt64, 1)) {
 		t.Errorf("event at Ts=MinInt64 judged construct-late on a fresh key at a fresh clock: no timer fired, " +
-			"nothing is sealed (design §2, D7)")
+			"nothing is sealed")
 	}
 }
 
