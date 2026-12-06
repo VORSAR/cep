@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "commit": "test(event): BenchmarkScannerValue runs one sub-benchmark per input through benchScannerValue, which checks each is accepted whole",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/event.BenchmarkScannerValue",
+      "finding": "G8-105",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-3.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/event/decode_bench_test.go:186",
+            "reason": "a benchmark's check: mutate runs Test functions only (it refuses --test BenchmarkScannerValue as not a top-level Test identifier), so no plant run can reach it; plant G4-3#0 (scanner.go's case ']' without s.i++) was run red by hand with go test -bench '^BenchmarkScannerValue$' -benchtime 1x: before at decode_bench_test.go:186, after at decode_bench_test.go:185"
+          }
+        ]
+      }
+    }
+  ]
+}
