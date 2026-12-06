@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G6-3#0",
+      "assertion": "tools/archcheck/breakit_s11c2_test.go:63",
+      "file": "tools/archcheck/main.go",
+      "find": "if hasConstraint(file) || !alwaysBuilt(path) {",
+      "replace": "if !alwaysBuilt(path) {",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestBreakitCasesBuildConstrainedFile"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesBuildConstraints"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-3#1",
+      "assertion": "subtest:go:github.com/vorsar/cep/tools/archcheck.TestBreakitCasesBuildConstrainedFile/go:build_ignore",
+      "file": "tools/archcheck/main.go",
+      "find": "constraint.IsGoBuild(comment.Text) || constraint.IsPlusBuild(comment.Text)",
+      "replace": "constraint.IsPlusBuild(comment.Text)",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestBreakitCasesBuildConstrainedFile",
+        "subtest": "go:build_ignore"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesBuildConstraints"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-3#2",
+      "assertion": "subtest:go:github.com/vorsar/cep/tools/archcheck.TestBreakitCasesBuildConstrainedFile/+build_never",
+      "file": "tools/archcheck/main.go",
+      "find": "constraint.IsGoBuild(comment.Text) || constraint.IsPlusBuild(comment.Text)",
+      "replace": "constraint.IsGoBuild(comment.Text)",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestBreakitCasesBuildConstrainedFile",
+        "subtest": "+build_never"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesBuildConstraints"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-3#3",
+      "assertion": "tools/archcheck/breakit_s11c2_test.go:45",
+      "file": "tools/archcheck/main.go",
+      "find": "unused(\"testhygiene\", file)",
+      "replace": "continue",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestBreakitUnusedTestHygieneTarget"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixUnusedTargets",
+        "subtest": "-tests:_a_testhygiene_target_whose_file_calls_no_banned_name"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
