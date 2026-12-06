@@ -1,0 +1,195 @@
+package clock_test
+
+// The stream registry against a direct model of its formulas, checked after every random operation.
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/vorsar/cep/internal/clock"
+)
+
+type streamModel struct {
+	spec                        clock.StreamSpec
+	hasMax                      bool
+	maxTs, lastTs, lastArrival  int64
+	floor, vfloor, punct, drain int64
+	ended                       bool
+}
+
+func (m *streamModel) contrib() int64 {
+	if m.ended {
+		return posInf
+	}
+	c := max(m.floor, m.vfloor, m.punct, m.drain)
+	if m.hasMax {
+		c = max(c, m.maxTs-m.spec.Delay)
+	}
+	return c
+}
+
+// TestStreamRegistryMatchesItsReferenceModel: random events (out of order, stream-late), ticks, virtual time,
+// punctuations and drains over random specs; after every operation each contribution equals the model's formulas
+// (admission, quiet floor from the largest event time at wall speed, virtual floor, punctuation, drain level), never falls,
+// Moved is set exactly when it rose, buffers are appended to and not reset; the rule clock is the clamped min.
+func TestStreamRegistryMatchesItsReferenceModel(t *testing.T) {
+	for seed := uint64(1); seed <= 2000; seed++ {
+		r := &xorshift{s: seed * 0x2545F4914F6CDD1D}
+		n := 1 + r.intn(3)
+		start := int64(r.intn(50)) - 25
+		specs := make([]clock.StreamSpec, n)
+		ms := make([]*streamModel, n)
+		for i := range specs {
+			specs[i] = clock.StreamSpec{Name: fmt.Sprint(i), Delay: int64(r.intn(4)), IdleAfter: int64(r.intn(4)),
+				Derived: r.intn(6) == 0}
+			ms[i] = &streamModel{spec: specs[i], lastTs: start, lastArrival: start, floor: negInf, vfloor: negInf,
+				punct: negInf, drain: negInf}
+		}
+		reg := clock.NewStreamRegistry(specs, start)
+		inputs := []int{}
+		for i := 0; i < n; i++ {
+			if r.intn(3) != 0 {
+				inputs = append(inputs, i)
+			}
+		}
+		if len(inputs) == 0 {
+			inputs = []int{0}
+		}
+		rc := clock.NewRuleClock(inputs)
+		prev := make([]int64, n)
+		for i := range prev {
+			prev[i] = negInf
+		}
+		wall := start
+		clockPrev := negInf
+		var trace []string
+		check := func(advs []clock.WMAdvance) {
+			for _, a := range advs {
+				if !a.Moved {
+					t.Fatalf("seed %d %v: an unmoved advance in buf: %+v", seed, trace, a)
+				}
+				rc.ApplyAdvance(a)
+			}
+			moved := map[int]bool{}
+			for _, a := range advs {
+				moved[a.StreamID] = true
+				if a.Contribution != reg.Contribution(a.StreamID) {
+					t.Fatalf("seed %d %v: advance %+v vs Contribution %d", seed, trace, a, reg.Contribution(a.StreamID))
+				}
+			}
+			for i, m := range ms {
+				got, want := reg.Contribution(i), m.contrib()
+				if got != want {
+					t.Fatalf("seed %d %v: stream %d contribution %d, model %d", seed, trace, i, got, want)
+				}
+				if got < prev[i] {
+					t.Fatalf("seed %d %v: stream %d contribution fell %d → %d", seed, trace, i, prev[i], got)
+				}
+				if (got > prev[i]) != moved[i] {
+					t.Fatalf("seed %d %v: stream %d rose %v but Moved %v", seed, trace, i, got > prev[i], moved[i])
+				}
+				prev[i] = got
+			}
+			want := posInf
+			for _, sid := range inputs {
+				want = min(want, ms[sid].contrib())
+			}
+			if rc.Clock() != max(clockPrev, want) {
+				t.Fatalf("seed %d %v: rule clock %d, want max(previous %d, min over inputs %d)", seed, trace,
+					rc.Clock(), clockPrev, want)
+			}
+			clockPrev = rc.Clock()
+		}
+		ops := 5 + r.intn(25)
+		for k := 0; k < ops; k++ {
+			wall += int64(r.intn(4))
+			switch op := r.intn(11); {
+			case op < 5:
+				sid := r.intn(n)
+				m := ms[sid]
+				if m.spec.Derived {
+					continue
+				}
+				ts := wall + int64(r.intn(9)) - 6
+				trace = append(trace, fmt.Sprintf("ev(s%d,t%d,a%d)", sid, ts, wall))
+				late, adv := reg.ObserveEvent(sid, ts, wall)
+				m.lastArrival = wall
+				wantLate := m.hasMax && ts < m.maxTs-m.spec.Delay
+				if !wantLate {
+					if !m.hasMax || ts > m.maxTs {
+						m.maxTs = ts
+					}
+					m.hasMax = true
+					m.lastTs = m.maxTs
+				}
+				if late != wantLate {
+					t.Fatalf("seed %d %v: streamLate %v, want %v", seed, trace, late, wantLate)
+				}
+				var advs []clock.WMAdvance
+				if adv.Moved {
+					advs = append(advs, adv)
+				}
+				check(advs)
+			case op < 8:
+				trace = append(trace, fmt.Sprintf("tick(%d)", wall))
+				for _, m := range ms {
+					if !m.spec.Derived && m.spec.IdleAfter > 0 && wall-m.lastArrival >= m.spec.IdleAfter {
+						m.floor = max(m.floor, m.lastTs+(wall-m.lastArrival)-m.spec.Delay)
+					}
+				}
+				sentinel := clock.WMAdvance{StreamID: 99, Contribution: 1, Moved: true}
+				buf := reg.ObserveTick(wall, []clock.WMAdvance{sentinel})
+				if len(buf) == 0 || buf[0] != sentinel {
+					t.Fatalf("seed %d: ObserveTick dropped the caller's buffer prefix", seed)
+				}
+				check(buf[1:])
+			case op < 9:
+				v := wall - int64(r.intn(10))
+				trace = append(trace, fmt.Sprintf("virt(%d)", v))
+				for _, m := range ms {
+					if !m.spec.Derived {
+						m.vfloor = max(m.vfloor, v-m.spec.Delay)
+					}
+				}
+				check(reg.ObserveVirtual(v, nil))
+			case op < 10:
+				sid := r.intn(n)
+				w := wall - int64(r.intn(10))
+				trace = append(trace, fmt.Sprintf("punct(s%d,%d)", sid, w))
+				ms[sid].punct = max(ms[sid].punct, w)
+				adv := reg.ObservePunctuation(sid, w)
+				var advs []clock.WMAdvance
+				if adv.Moved {
+					advs = append(advs, adv)
+				}
+				check(advs)
+			default:
+				trace = append(trace, "drain")
+				to, seen := negInf, false
+				for _, m := range ms {
+					if m.hasMax {
+						to, seen = max(to, m.maxTs+1), true
+					}
+				}
+				if seen {
+					for _, m := range ms {
+						m.drain = max(m.drain, to)
+					}
+				}
+				check(reg.Drain(nil))
+			}
+		}
+		trace = append(trace, "eoi")
+		for _, m := range ms {
+			m.ended = true
+		}
+		check(reg.EndOfInput(nil))
+		if rc.Clock() != posInf {
+			t.Fatalf("seed %d: rule clock %d after EndOfInput", seed, rc.Clock())
+		}
+		// more input after the end moves nothing
+		if _, adv := reg.ObserveEvent(0, wall+1000, wall+1000); adv.Moved {
+			t.Fatalf("seed %d: an event after EndOfInput moved a contribution", seed)
+		}
+	}
+}

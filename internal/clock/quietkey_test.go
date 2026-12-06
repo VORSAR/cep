@@ -44,13 +44,13 @@ func TestQuietKey_SilentKeyFiresAbsenceAndTTLOnTime(t *testing.T) {
 		wall  int64
 		bWant []item // what B receives in this step
 	}{
-		{1 * minute, nil},                     // clock 0: ON B's anchor: not yet released
-		{1*minute + 1, []item{E(1, 0, 0, 1)}}, // clock 1 > 0: B's anchor released; Completion 300000, TTL 600000
-		{5*minute + 50*second, nil},           // clock 290000 < 300000: waits
-		{6 * minute, nil},                     // clock 300000: ON the deadline: waits
-		{6*minute + 10*second, []item{T(1, 5*minute, clock.Completion, 1)}}, // clock 310000 > 300000: due 300000 (10:05)
+		{1 * minute, nil}, // clock 0: ON B's anchor: not yet released
+		{1*minute + 1, []item{released(1, 0, 0, 1)}}, // clock 1 > 0: B's anchor released; Completion 300000, TTL 600000
+		{5*minute + 50*second, nil},                  // clock 290000 < 300000: waits
+		{6 * minute, nil},                            // clock 300000: ON the deadline: waits
+		{6*minute + 10*second, []item{fired(1, 5*minute, clock.Completion, 1)}}, // clock 310000 > 300000: due 300000 (10:05)
 		{11 * minute, nil}, // clock 600000: wm − t_last = 600000, not > TTL
-		{11*minute + 1, []item{T(1, ttl, clock.TTLPurge, 0)}}, // clock 600001 > 600000: purged, due 600000
+		{11*minute + 1, []item{fired(1, ttl, clock.TTLPurge, 0)}}, // clock 600001 > 600000: purged, due 600000
 	}
 	for i, s := range steps {
 		got := w.tick(s.wall)
