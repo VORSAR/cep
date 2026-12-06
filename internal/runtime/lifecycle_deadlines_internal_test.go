@@ -503,7 +503,7 @@ func TestASecondCloseWaitsUntilItsOwnDeadline(t *testing.T) {
 	if err := r.Close(ldExpired()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("the first Close: %v; want context.Canceled", err)
 	}
-	past, cancel := context.WithDeadline(ctx, time.UnixMilli(cgT0))
+	past, cancel := context.WithDeadline(ctx, time.Unix(0, 0))
 	defer cancel()
 	if err := r.Close(past); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("the second Close with the sink held: %v; want context.DeadlineExceeded (its own deadline)", err)

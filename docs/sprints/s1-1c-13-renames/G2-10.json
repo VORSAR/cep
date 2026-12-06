@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the second Close's already-past deadline is the Unix epoch, not the event-time fixture read as a wall clock",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestASecondCloseWaitsUntilItsOwnDeadline",
+      "finding": "G4-213",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-10.json"
+        ]
+      }
+    }
+  ]
+}
