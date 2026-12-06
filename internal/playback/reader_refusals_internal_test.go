@@ -374,13 +374,6 @@ func TestReaderRefusesAPutRowWithAnUndeclaredColumn(t *testing.T) {
 		`table "T": the row has a column the table does not declare`}})
 }
 
-// TestReaderRefusesAnEventWithAnEmptyBatch: a present but empty batch id is refused (eventKeys).
-func TestReaderRefusesAnEventWithAnEmptyBatch(t *testing.T) {
-	t.Parallel()
-	cnCheckFaults(t, []cnFaultCase{{"empty batch", `{"stream":"S","attrs":{"k":"a","ts":"` + cnT0 + `"},"batch":""}`, 1,
-		"an empty batch id"}})
-}
-
 // TestReaderChecksAnEventsKeys: every operand of the seven checks in eventKeys and arrivalKeys, refused
 // and accepted.
 func TestReaderChecksAnEventsKeys(t *testing.T) {
