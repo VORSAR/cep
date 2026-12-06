@@ -1,0 +1,173 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the hostile-input and coverage tests join the files of what they test under names that say what each asserts",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitFactoryNilSinkIsAnError",
+      "to": "TestDeployRefusesANilSinkFromTheFactory"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitFactoryNilSourceIsAnError",
+      "to": "TestDeployRefusesANilSourceFromTheFactory"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitAnnotationParamIsOverridden",
+      "to": "TestAnnotationParamReachesTheFactoryOverridden"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitWithTableRowsBadValueFailsTheDeploy",
+      "to": "TestWithTableRowsBadValueFailsTheDeploy"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitTableRowsAreWrittenInTableOrder",
+      "to": "TestStartingTableRowsAreWrittenInTableOrder"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitSecondCloseAfterAStuckSink",
+      "to": "TestARepeatedCloseWaitsForAStuckSinkThenReturnsNil"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitConcurrentUndeployReturns",
+      "to": "TestConcurrentUndeploysBothReturn"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitCloseWhileUndeployReturns",
+      "to": "TestCloseDuringUndeployReturns"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitStartRacesUndeploy",
+      "to": "TestStartRacingUndeployIsSafe"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitRecordingWithBatchesTablesAndASourceReplays",
+      "to": "TestRecordingWithBatchesTablesAndASourceReplays"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitWriterFromAPanickingFillIsDisarmed",
+      "to": "TestWriterFromAPanickingFillIsDisarmed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitNullTimeAttribute",
+      "to": "TestNullTimeAttributeIsRefused"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitExtremeValuesCross",
+      "to": "TestExtremeValuesCrossUnchanged"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitWithParamNamesAndTypes",
+      "to": "TestWithParamRefusesUndeclaredAndMistypedOverrides"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitRecordingWriterErrors",
+      "to": "TestRecordingWriterErrorMarksTheRecordingFailed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitUndeployAfterAStopCancelledBeforeItBegan",
+      "to": "TestUndeployAfterACancelledStopWaitsForTheHeldOutput"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestCvOptionsRefuseNil",
+      "to": "TestDeployOptionsRefuseNil"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestCvConnectorFactory",
+      "to": "TestAnnotationsBindThroughTheConnectorFactory"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestCvEveryTypeCrossesTheBoundary",
+      "to": "TestBoolDurationAndObjectCrossTheBoundary"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestUnknownNames",
+      "to": "TestUnknownNamesAndWrongStreamKindsReturnTheirSentinels"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestCloseCancelsTheSinksContext",
+      "to": "TestUndeployCancelsTheSinksContext"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestEmitRespectsCtx",
+      "to": "TestSendRowWithAnExpiredContextSendsNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestInmemorySinkCopiesCanonical",
+      "to": "TestInmemorySinkKeepsEveryOutputsCanonicalAndValues"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": ".",
+      "from": [
+        "breakit_s3_3_1_test.go",
+        "coverage_s3_3_1_test.go",
+        "sink_test.go"
+      ],
+      "to": [
+        "connectors_test.go",
+        "deploy_test.go",
+        "lifecycle_test.go",
+        "recording_test.go",
+        "row_test.go",
+        "options_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-architecture.md",
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-7-pr3-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-1-breakit-qa.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/s1-1c-13-plan-check.md",
+    "docs/sprints/s1-1c-13-plants/G1-1.json",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-plants/PR3-fixa-root.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-record.md",
+    "docs/sprints/s3-3-1-design.md",
+    "docs/sprints/s3-3-1-record.md",
+    "docs/sprints/s3-3-2-record.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "PR3Q-2",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestCvConnectorFactory\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 17,
+      "index": 0,
+      "text": "\"TestCvOptionsRefuseNil\""
+    }
+  ]
+}

@@ -4,13 +4,16 @@ package cep_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/vorsar/cep"
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/playback"
+	cepio "github.com/vorsar/cep/io"
 )
 
 func fcAgentEvents() [][4]any {
@@ -105,3 +108,127 @@ func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 type bkErrWriter struct{}
 
 func (bkErrWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
+
+// TestRecordingWithBatchesTablesAndASourceReplays: a recorded app fed by
+// a source (rows in batches, each closed by EndBatch), by Input, with starting table rows and an Upsert mid-run;
+// replaying its recording through internal/playback gives the live outputs byte for byte and the same per-stream
+// counters, Batches included.
+func TestRecordingWithBatchesTablesAndASourceReplays(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	trow := func(k string) func(cepio.RowWriter) error {
+		return func(w cepio.RowWriter) error {
+			w.SetString(w.AttrIndex("k"), k)
+			w.SetInt(w.AttrIndex("v"), 1)
+			return nil
+		}
+	}
+	emitted := make(chan struct{})
+	src := fcFuncSource(func(ctx context.Context, emit cepio.Emitter) error {
+		defer close(emitted)
+		for b := range 3 {
+			id := fmt.Sprintf("b%d", b)
+			for j := range 4 {
+				k := fmt.Sprintf("k%d", (b*4+j)%5)
+				if err := emit.Emit(ctx, id, fcKey(k, fcAt(float64(b*4+j+1)))); err != nil {
+					return err
+				}
+			}
+			if err := emit.EndBatch(ctx, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	sink, bind := fcSink("O")
+	var buf bytes.Buffer
+	h := fcDeploy(t, ctx, r, "rec", fcTableSrc, bind, cep.WithRecording(&buf), cep.WithSource("S", src),
+		cep.WithTableRows("T", trow("k0"), trow("k1")))
+	fcStart(t, ctx, h)
+	select {
+	case <-emitted:
+	case <-ctx.Done():
+		t.Fatal("the source did not finish emitting before the ceiling")
+	}
+	tb, err := h.Table("T")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tb.Upsert(ctx, trow("k2")); err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+	in := fcInput(t, h, "S")
+	for j, k := range []string{"k2", "k3", "k4"} {
+		if err := in.SendRow(ctx, "i1", fcKey(k, fcAt(float64(20+j)))); err != nil {
+			t.Fatalf("SendRow: %v", err)
+		}
+	}
+	if err := in.EndBatch(ctx, "i1"); err != nil {
+		t.Fatalf("EndBatch: %v", err)
+	}
+	fcStop(t, ctx, h)
+	live := sink.Received()
+	st := fcStats(t, ctx, h)
+	if st.Recording.Failed {
+		t.Fatalf("recording failed: %+v", st.Recording)
+	}
+	p := bkPlan(t, fcTableSrc)
+	var replayed [][]byte
+	rd, err := playback.NewReader(bytes.NewReader(buf.Bytes()), p)
+	if err != nil {
+		t.Fatalf("NewReader: %v", err)
+	}
+	d, err := playback.NewDriverWithOutputs(p, func(e event.Event) {
+		b, err := playback.AppendEvent(nil, p.Streams[e.StreamID].Schema, e)
+		if err != nil {
+			t.Errorf("AppendEvent: %v", err)
+		}
+		replayed = append(replayed, b)
+	})
+	if err != nil {
+		t.Fatalf("NewDriverWithOutputs: %v", err)
+	}
+	if err := playback.Replay(rd, d, func(*playback.Step) error { return nil }); err != nil {
+		t.Fatalf("Replay: %v", err)
+	}
+	if len(replayed) != len(live) || len(live) == 0 {
+		t.Fatalf("%d replayed outputs, %d live; want equal and non-zero", len(replayed), len(live))
+	}
+	for i := range live {
+		if string(replayed[i]) != string(live[i].Canonical) {
+			t.Errorf("output %d: replay %s; live %s", i, replayed[i], live[i].Canonical)
+		}
+	}
+	rs := d.Stats().Streams[0][0]
+	ls := st.Streams["S"]
+	if ls.Batches != 4 || rs.Batches != ls.Batches || rs.Late != ls.Late || rs.Rejected != ls.Rejected || rs.AfterDrain != ls.AfterDrain {
+		t.Errorf("stream S: live %+v; replay %+v; want Batches 4 and every counter equal", ls, rs)
+	}
+}
+
+// TestRecordingWriterErrorMarksTheRecordingFailed (guard): a recording writer that errors marks the recording failed with its
+// reason; the app's outputs are delivered all the same, and Stop, Undeploy and Close return nil.
+func TestRecordingWriterErrorMarksTheRecordingFailed(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	sink, bind := fcSink("O")
+	h := fcDeploy(t, ctx, r, "recerr", fcFwdSrc, bind, cep.WithRecording(bkErrWriter{}))
+	fcStart(t, ctx, h)
+	in := fcInput(t, h, "S")
+	for i := range 3 {
+		fcSend(t, ctx, in, fcRow("a", int64(i), fcAt(float64(i+1))))
+	}
+	fcStop(t, ctx, h)
+	st := fcStats(t, ctx, h)
+	if !st.Recording.Failed || !strings.Contains(st.Recording.FailReason, "disk full") {
+		t.Errorf("Recording %+v; want Failed with the writer's error", st.Recording)
+	}
+	if n := len(sink.Received()); n != 3 {
+		t.Errorf("%d outputs; want 3 (a failed recording drops no output)", n)
+	}
+	if err := h.Undeploy(ctx); err != nil {
+		t.Errorf("Undeploy: %v", err)
+	}
+}

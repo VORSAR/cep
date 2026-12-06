@@ -10,7 +10,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/vorsar/cep"
 	"github.com/vorsar/cep/internal/event"
@@ -65,25 +64,6 @@ func TestEmitIsSafeForConcurrentUse(t *testing.T) {
 	}
 	if n := len(sink.Received()); n != 8000 {
 		t.Errorf("%d outputs; want 8000", n)
-	}
-}
-
-// TestEmitRespectsCtx: an expired ctx on SendRow is its error, nothing sent.
-func TestEmitRespectsCtx(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{Intake: 1, SinkQueue: 1})
-	sink, bind := fcSink("O")
-	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
-	fcStart(t, ctx, h)
-	expired, cancel := context.WithDeadline(ctx, time.Unix(0, 0))
-	defer cancel()
-	if err := fcInput(t, h, "S").SendRow(expired, "", fcRow("a", 1, fcAt(1))); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("SendRow with an expired ctx: %v; want DeadlineExceeded", err)
-	}
-	fcStop(t, ctx, h)
-	if n := len(sink.Received()); n != 0 {
-		t.Errorf("%d outputs; want 0", n)
 	}
 }
 
@@ -205,8 +185,8 @@ func TestKeptCanonicalSurvivesTheNextWrite(t *testing.T) {
 	}
 }
 
-// TestInmemorySinkCopiesCanonical: after 1000 outputs every record's Canonical still parses and matches its row.
-func TestInmemorySinkCopiesCanonical(t *testing.T) {
+// TestInmemorySinkKeepsEveryOutputsCanonicalAndValues: after 1000 outputs every record's Canonical still parses and matches its row.
+func TestInmemorySinkKeepsEveryOutputsCanonicalAndValues(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
