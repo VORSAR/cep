@@ -8,8 +8,11 @@ then every tracked gate/**/test_*.py loaded by unittest and walked to each `Test
 
 With `--map <map.json>`... (each read with rename_map.load_map at <after-rev>, several composed in the order given),
 the before ids are mapped first: renamed and moved tests take their new ids, removed tests and inherited runs are
-dropped, and a changed test's listed successors replace it (id_map_of, compare_ids, successor_findings). The runs of
-each test's subtests are not built yet, so a map needs --no-subtests.
+dropped, and a changed test's listed successors replace it (id_map_of, compare_ids, successor_findings). Then the
+touched tests run at both sides for their subtests (each Go package holding a changed test file or a mapped test,
+each Python test module that changed, holds a mapped test or imports a changed module): a test failing or skipped at
+either side is exit 2, a subtest lost or gained outside the changed tests is exit 1, and gate/timing.json's and
+gate/nets.json's ids are judged under the map. --no-subtests leaves the runs out.
 
 Exit 0: the lists are equal. Exit 1: one `testlist: - <id>` / `testlist: + <id>` line per id, removed first, then
 each changed test's finding. Exit 2: a listing could not be made (a go test -list that failed, an unparsable line, a
