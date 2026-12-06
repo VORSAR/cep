@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-1#0",
+      "assertion": "internal/runtime/lifecycle_races_internal_test.go:50",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "\treturn r.startAppGoroutines(a)\n}",
+      "replace": "\tif err := r.startAppGoroutines(a); err != nil {\n\t\treturn err\n\t}\n\treturn ErrStarted\n}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestActivateRacingRemoveOfAnInactiveApp"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBreakitActivateRacesRemove"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-1#1",
+      "assertion": "internal/runtime/lifecycle_races_internal_test.go:53",
+      "patch": "--- a/internal/runtime/router_lifecycle.go\n+++ b/internal/runtime/router_lifecycle.go\n@@ -63,5 +63,5 @@\n \t// on it (completeRemove says why).\n \tif a.activated && !(a.drained && a.drainRes != nil) {\n-\t\tit.reply <- reply{err: fmt.Errorf(\"%w (app %d)\", ErrDrainIncomplete, it.app)}\n+\t\tit.reply <- reply{err: fmt.Errorf(\"%w (app %d)\", ErrDrained, it.app)}\n \t\treturn\n \t}\n--- a/internal/runtime/shutdown.go\n+++ b/internal/runtime/shutdown.go\n@@ -22,5 +22,5 @@\n \tswitch appPhase(a.phase.Load()) {\n \tcase phaseActive:\n-\t\treturn fmt.Errorf(\"%w (app %d)\", ErrActive, app)\n+\t\treturn fmt.Errorf(\"%w (app %d)\", ErrDrained, app)\n \tcase phaseRemoved:\n \t\treturn ErrRemoved\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestActivateRacingRemoveOfAnInactiveApp"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBreakitActivateRacesRemove"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-1#2",
+      "assertion": "internal/runtime/lifecycle_races_internal_test.go:56",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "\treturn r.startAppGoroutines(a)\n}",
+      "replace": "\tif err := r.startAppGoroutines(a); err != nil {\n\t\treturn err\n\t}\n\treturn ErrRemoved\n}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestActivateRacingRemoveOfAnInactiveApp"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBreakitActivateRacesRemove"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-1#3",
+      "assertion": "internal/runtime/lifecycle_races_internal_test.go:44",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "\tr, err := build(cfg, nil)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\trt := newRouter(r)",
+      "replace": "\tr, err := build(cfg, nil)\n\tif err == nil {\n\t\terr = ErrClosed\n\t}\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\trt := newRouter(r)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestActivateRacingRemoveOfAnInactiveApp"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBreakitActivateRacesRemove"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-1#4",
+      "assertion": "internal/runtime/lifecycle_races_internal_test.go:45",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\treturn r.awaitGoroutines(ctx, first, failed)\n}",
+      "replace": "\tif err := r.awaitGoroutines(ctx, first, failed); err != nil {\n\t\treturn err\n\t}\n\treturn ErrDrained\n}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestActivateRacingRemoveOfAnInactiveApp"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-1#5",
+      "assertion": "internal/runtime/lifecycle_races_internal_test.go:47",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "\treturn rep.id, nil",
+      "replace": "\treturn rep.id, ErrRemoved",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestActivateRacingRemoveOfAnInactiveApp"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBreakitActivateRacesRemove"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-1#6",
+      "assertion": "internal/runtime/lifecycle_races_internal_test.go:48",
+      "patch": "diff --git a/internal/runtime/shutdown.go b/internal/runtime/shutdown.go\nindex 71422bfb..e4e295f2 100644\n--- a/internal/runtime/shutdown.go\n+++ b/internal/runtime/shutdown.go\n@@ -4,12 +4,21 @@ import (\n \t\"context\"\n \t\"errors\"\n \t\"fmt\"\n+\t\"sync/atomic\"\n+\t\"time\"\n )\n \n+var plantRemoveCalls atomic.Int32\n+\n // Remove unregisters a drained or inactive app: the router drops its routes, every shard frees its state, each sink\n // flusher and the recorder goroutine return after their last marker (the queues are never closed), the slot is nil.\n // Removing an active app is an error; removing twice is ErrRemoved.\n func (r *Runtime) Remove(ctx context.Context, app AppID) error {\n+\tif plantRemoveCalls.Add(1) == 1 {\n+\t\t<-ctx.Done()\n+\t\ttime.Sleep(time.Second)\n+\t\treturn ctx.Err()\n+\t}\n \ta, err := r.appOf(app)\n \tif err != nil {\n \t\treturn err\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestActivateRacingRemoveOfAnInactiveApp"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBreakitActivateRacesRemove"
+      },
+      "timeout": "240s"
+    }
+  ]
+}

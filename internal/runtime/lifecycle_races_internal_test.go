@@ -35,29 +35,6 @@ func ldAdd(t *testing.T, ctx context.Context, r *Runtime) AppID {
 	return id
 }
 
-// Activate racing Remove of an inactive app: the removal refuses an active app (ErrActive at the caller, or
-// ErrDrainIncomplete from the router once it activated the app first), Activate refuses a removed one, and never both
-// refuse (a Remove storing phaseRemoved between appOf's load and Activate's own is ErrRemoved).
-func TestActivateRacingRemoveOfAnInactiveApp(t *testing.T) {
-	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	for range ldRounds {
-		id := ldAdd(t, ctx, r)
-		rmErr, actErr := ldRace(t, ctx, func() error { return r.Remove(ctx, id) }, func() error { return r.Activate(ctx, id) })
-		if actErr != nil && !errors.Is(actErr, ErrRemoved) {
-			t.Fatalf("Activate racing Remove: %v; want nil or ErrRemoved", actErr)
-		}
-		if rmErr != nil && !errors.Is(rmErr, ErrActive) && !errors.Is(rmErr, ErrDrainIncomplete) {
-			t.Fatalf("Remove racing Activate: %v; want nil, ErrActive or ErrDrainIncomplete", rmErr)
-		}
-		if actErr != nil && rmErr != nil {
-			t.Fatalf("both refused: Activate %v, Remove %v", actErr, rmErr)
-		}
-	}
-}
-
 // Drain racing Remove of an inactive app: the Remove always succeeds; the Drain succeeds or is ErrRemoved.
 func TestDrainRacingRemoveOfAnInactiveApp(t *testing.T) {
 	t.Parallel()
