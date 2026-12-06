@@ -809,6 +809,18 @@ class Anchors(unittest.TestCase):
         )
         self.assertEqual(sorted(nets.plants(self.root)), [FROM + "0"])
 
+    def test_a_body_change_plant_file_is_left_out_and_any_other_object_is_refused(self):
+        rs = self.plant([go_net()])
+        source = "docs/sprints/s1-1c-13-plants/G1-2.json"
+        body = {"schema": 1, "plants": [{"file": "x/x.go", "find": "a", "replace": "b"}]}
+        write(self.root, source, json.dumps(body))
+        self.assertEqual(self.anchors(go_net(), rs=rs), [])
+        self.assertEqual(sorted(nets.plants(self.root)), [FROM + "0"])
+        for other in ({"schema": 1}, {"plants": []}, {"schema": 1, "plants": [], "note": "x"}):
+            with self.subTest(other=other):
+                write(self.root, source, json.dumps(other))
+                self.assertEqual(self.anchors(go_net(), rs=rs), [f"plants {source}: not a batch (a JSON list)"])
+
     def test_an_empty_nets_list_covers_nothing(self):
         # An empty list judges nothing: GATE_COVERED 0, so the gate refuses the vacuous pass (covered != expected 1).
         code, lines = self.run_main(doc([], []))
