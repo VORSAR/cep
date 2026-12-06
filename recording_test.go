@@ -12,7 +12,7 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-func fcEvents09() [][4]any {
+func fcAgentEvents() [][4]any {
 	return [][4]any{
 		{"a1", 0.9, "prod", fcAt(1)}, {"a2", 0.8, "prod", fcAt(1800)},
 		{"a1", 0.9, "prod", fcAt(5401)}, {"a2", 0.8, "prod", fcAt(5401.001)},
@@ -33,7 +33,7 @@ func TestRecordingIsOffUnlessAsked(t *testing.T) {
 	for _, h := range []*cep.AppHandle{plain, rec} {
 		fcStart(t, ctx, h)
 		in := fcInput(t, h, "agent-events")
-		for _, e := range fcEvents09() {
+		for _, e := range fcAgentEvents() {
 			fcSend(t, ctx, in, fc09(e[0].(string), e[1].(float64), e[2].(string), e[3].(int64)))
 		}
 		fcStop(t, ctx, h)
@@ -62,7 +62,7 @@ func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 	h := fcDeploy(t, ctx, r, "09", src, bind, cep.WithRecording(&buf))
 	fcStart(t, ctx, h)
 	in := fcInput(t, h, "agent-events")
-	for _, e := range fcEvents09() {
+	for _, e := range fcAgentEvents() {
 		fcSend(t, ctx, in, fc09(e[0].(string), e[1].(float64), e[2].(string), e[3].(int64)))
 	}
 	fcStop(t, ctx, h)
