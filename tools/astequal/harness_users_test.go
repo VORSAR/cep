@@ -35,3 +35,16 @@ func TestHelperTheHarnessReachesDiffersInABodyChange(t *testing.T) {
 		}
 	}
 }
+
+func TestListedTestAnUnlistedTestCallsDiffers(t *testing.T) {
+	t.Parallel()
+	file := func(second string) string {
+		return testFile("\nfunc TestA(t *testing.T) {\n\tif 1+1 != 2 {\n\t\tt.Fatal(\"a\")\n\t}\n" + second +
+			"}\n\nfunc TestB(t *testing.T) { TestA(t) }\n")
+	}
+	o := bodyChange(t, changedMap(changedEntry(testAID)), file("\tif 2+2 != 4 {\n\t\tt.Fatal(\"b\")\n\t}\n"), file(""))
+	want := "go:example.com/m/p.TestB (p/a_test.go:"
+	if exitOf(o) != 1 || !strings.Contains(strings.Join(o.differ, "\n"), want) {
+		t.Fatalf("exit %d, refused %q, differ %q; want 1 naming %s…", exitOf(o), o.refused, o.differ, want)
+	}
+}

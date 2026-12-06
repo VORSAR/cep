@@ -114,11 +114,7 @@ func (cs *changeState) acceptance() []string {
 			t, isTest = cs.ta.bySym[sym]
 		}
 		if isTest {
-			if cs.listed(t.id) {
-				cs.accepted[sym] = true
-			} else {
-				differ = append(differ, t.id+" differs and changed does not list it")
-			}
+			differ = append(differ, cs.testAcceptance(sym, t.id)...)
 			continue
 		}
 		cs.changedHelpers[sym] = true
@@ -129,6 +125,19 @@ func (cs *changeState) acceptance() []string {
 		}
 	}
 	return differ
+}
+
+// testAcceptance is item 2 for a differing test function: accepted when listed and no unlisted test reaches it (a
+// test another test calls is that test's helper too); else its line.
+func (cs *changeState) testAcceptance(sym, id string) []string {
+	if !cs.listed(id) {
+		return []string{id + " differs and changed does not list it"}
+	}
+	if line := cs.unlistedUser(sym); line != "" {
+		return []string{line}
+	}
+	cs.accepted[sym] = true
+	return nil
 }
 
 // unlistedUser is item 3's line for the first test at either side that reaches sym and is not listed; "" when none.
