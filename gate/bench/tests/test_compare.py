@@ -48,7 +48,7 @@ class Statistic(unittest.TestCase):
     def test_all_values_tied_is_p_1(self):
         self.assertEqual(compare.mann_whitney_p([4] * 6, [4] * 6), Fraction(1))
 
-    def test_ten_against_ten_fully_separated(self):
+    def test_ten_against_ten_fully_separated_gives_p_2_of_184756(self):
         p = compare.mann_whitney_p(list(range(10)), list(range(10, 20)))
         self.assertEqual(p, Fraction(2, 184756))
         self.assertEqual(f"{float(p):.4e}", "1.0825e-05")
@@ -110,7 +110,7 @@ class Verdict(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(out.splitlines()[-1], "verdict: no cost")
 
-    def test_abba_order_and_the_flags(self):
+    def test_time_runs_alternate_abba_and_each_pass_gets_its_flags(self):
         before, after = self.pair([run_out(1000)], [run_out(1000)])
         code, out = self.compare(before, after, "--pairs", "4", "--benchtime", "2s", "--alloc-iters", "1000")
         self.assertEqual(code, 0, out)
