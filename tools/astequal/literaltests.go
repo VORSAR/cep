@@ -129,7 +129,7 @@ func renameV2Checks(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	printed, refused = literalTestChecks(bc, before, located)
 	patternsPrinted, differ, patternsRefused := runPatternChecks(bc, ac, m, located)
 	changed := slices.Concat(before.changed, after.changed)
-	differ = append(differ, directiveListDiffers(changedGoFiles(bc, changed), changedGoFiles(ac, changed))...)
+	differ = append(differ, reshapedDirectiveListDiffers(bc, ac, changed, m)...)
 	return slices.Concat(printed, patternsPrinted), differ, slices.Concat(refused, patternsRefused)
 }
 

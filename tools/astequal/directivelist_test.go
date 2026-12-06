@@ -369,3 +369,17 @@ func TestReshapeLeavesAFileOutsideItsEntryComparedFileByFile(t *testing.T) {
 		t.Fatalf("directive lines %q; want %q", lines, want)
 	}
 }
+
+func TestReshapeMovingATestWithItsDirectivesIsEqualEndToEnd(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n",
+		"p/a_test.go", reshapeFile(reshapeTestA(reshapeNolint)), "p/b_test.go", reshapeFile(reshapeB)))
+	before := gitIn(t, dir, "rev-parse", "HEAD")
+	after := commitFiles(t, dir, src("p/b_test.go", reshapeFile(reshapeB, reshapeTestA(reshapeNolint)), kindMapPath,
+		`{"schema": 2, "commit": "test(p): TestA joins b_test.go", "reshapes": [{"dir": "p", "from": ["a_test.go"], `+
+			`"to": ["b_test.go"]}]}`+"\n"), "p/a_test.go")
+	code, stdout, stderr := renamesIn(dir, kindMapPath, before, after)
+	if code != 0 || strings.Contains(stdout, "directive comments differ") {
+		t.Fatalf("exit %d, stdout %q, stderr %q; want 0 with no directive line", code, stdout, stderr)
+	}
+}
