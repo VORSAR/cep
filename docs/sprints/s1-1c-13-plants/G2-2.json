@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-2#0",
+      "assertion": "internal/runtime/fixround_test.go:87",
+      "file": "internal/runtime/build.go",
+      "find": "\t\tif sch.Stream() != a.Streams[sid].Name {",
+      "replace": "\t\tif false && sch.Stream() != a.Streams[sid].Name {",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestStartRefusesSchemaNameMismatch"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule",
+        "subtest": "schema_stream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-2#1",
+      "assertion": "internal/runtime/fixround_test.go:84",
+      "patch": "diff --git a/internal/event/event.go b/internal/event/event.go\nindex d10379ca..14356d33 100644\n--- a/internal/event/event.go\n+++ b/internal/event/event.go\n@@ -6,8 +6,11 @@ import (\n \t\"cmp\"\n \t\"errors\"\n \t\"fmt\"\n+\t\"sync/atomic\"\n )\n \n+var plantSchemaCalls atomic.Int32\n+\n // Type is an attribute's declared type. The zero value, TInvalid, marks an unset slot:\n // it is never a declared type and never a null (a null keeps its declared type).\n type Type uint8\n@@ -94,6 +97,9 @@ var (\n // It reads attrs and never writes it. The Schema keeps its own copy, so changing attrs\n // afterwards changes nothing.\n func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n+\tif plantSchemaCalls.Add(1) == 1 {\n+\t\treturn Schema{}, errors.New(\"event: planted refusal\")\n+\t}\n \tif stream == \"\" {\n \t\treturn Schema{}, fmt.Errorf(\"event: invalid schema: %w\", errEmptyStream)\n \t}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestStartRefusesSchemaNameMismatch"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-2#2",
+      "assertion": "internal/runtime/fixround_test.go:85",
+      "patch": "diff --git a/internal/event/event.go b/internal/event/event.go\nindex d10379ca..a6854a99 100644\n--- a/internal/event/event.go\n+++ b/internal/event/event.go\n@@ -6,8 +6,11 @@ import (\n \t\"cmp\"\n \t\"errors\"\n \t\"fmt\"\n+\t\"sync/atomic\"\n )\n \n+var plantSchemaCalls atomic.Int32\n+\n // Type is an attribute's declared type. The zero value, TInvalid, marks an unset slot:\n // it is never a declared type and never a null (a null keeps its declared type).\n type Type uint8\n@@ -94,6 +97,9 @@ var (\n // It reads attrs and never writes it. The Schema keeps its own copy, so changing attrs\n // afterwards changes nothing.\n func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n+\tif plantSchemaCalls.Add(1) == 3 {\n+\t\treturn Schema{}, errors.New(\"event: planted refusal\")\n+\t}\n \tif stream == \"\" {\n \t\treturn Schema{}, fmt.Errorf(\"event: invalid schema: %w\", errEmptyStream)\n \t}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestStartRefusesSchemaNameMismatch"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
