@@ -3,8 +3,10 @@ package cep_test
 // The app lifecycle through the facade: Deploy, Start, Stop, Undeploy and Close, and the transition table.
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -285,9 +287,9 @@ func TestOpenErrorIsReported(t *testing.T) {
 	}
 }
 
-// TestCloseCancelsTheSinksContext: a sink that blocks until its ctx ends; Undeploy returns nil and
+// TestUndeployCancelsTheSinksContext: a sink that blocks until its ctx ends; Undeploy returns nil and
 // the sink saw ctx done (after the drain's flush markers passed).
-func TestCloseCancelsTheSinksContext(t *testing.T) {
+func TestUndeployCancelsTheSinksContext(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
@@ -621,5 +623,206 @@ func TestDeployDuringCloseCallsNoFactory(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatalf("ceiling hit waiting for Close: %v", ctx.Err())
+	}
+}
+
+// TestARepeatedCloseWaitsForAStuckSinkThenReturnsNil (cep.Runtime.Close's doc): a Close
+// that gave up at its deadline on a sink ignoring its context, then a second Close.
+func TestARepeatedCloseWaitsForAStuckSinkThenReturnsNil(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r, err := cep.New(cep.Config{Now: fcNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	entered := make(chan struct{}, 1)
+	stuck := &fcFuncSink{mode: cepio.Append, write: func(_ context.Context, _ cepio.OutEvent) error {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		<-release // ignores its context
+		return nil
+	}}
+	h := fcDeploy(t, ctx, r, "stuck", fcFwdSrc, cep.WithSink("O", stuck))
+	fcStart(t, ctx, h)
+	fcSend(t, ctx, fcInput(t, h, "S"), fcRow("x", 1, fcAt(1)))
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("the sink was never called")
+	}
+	c1, cancel1 := context.WithTimeout(ctx, 100*time.Millisecond)
+	err1 := r.Close(c1)
+	cancel1()
+	c2, cancel2 := context.WithTimeout(ctx, 100*time.Millisecond)
+	err2 := r.Close(c2)
+	cancel2()
+	close(release)
+	c3, cancel3 := context.WithTimeout(ctx, 10*time.Second)
+	err3 := r.Close(c3)
+	cancel3()
+	if !errors.Is(err1, context.DeadlineExceeded) {
+		t.Errorf("first Close past its deadline: %v; want DeadlineExceeded", err1)
+	}
+	// Close's doc states the contract: a second Close waits for the goroutines the first left running until its own
+	// deadline, nil once they have returned, ctx's error otherwise
+	if !errors.Is(err2, context.DeadlineExceeded) {
+		t.Errorf("second Close with the sink still stuck: %v; want DeadlineExceeded (the stuck flusher still runs)", err2)
+	}
+	if err3 != nil {
+		t.Errorf("third Close after the sink returned: %v; want nil", err3)
+	}
+}
+
+// TestConcurrentUndeploysBothReturn: two Undeploy calls on one stopped app, at once, both return promptly, one nil
+// and the other nil or ErrUndeployed (Undeploy on an undeployed app); neither waits on sink queues whose flushers
+// the first removal already ended.
+func TestConcurrentUndeploysBothReturn(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	for i := range 40 {
+		_, bind := fcSink("O")
+		h := fcDeploy(t, ctx, r, fmt.Sprintf("u%d", i), fcFwdSrc, bind)
+		fcStart(t, ctx, h)
+		fcStop(t, ctx, h)
+		uctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		errs := make([]error, 2)
+		var wg sync.WaitGroup
+		for j := range errs {
+			wg.Add(1)
+			go func() { defer wg.Done(); errs[j] = h.Undeploy(uctx) }()
+		}
+		wg.Wait()
+		cancel()
+		for j, err := range errs {
+			if err != nil && !errors.Is(err, cep.ErrUndeployed) {
+				t.Fatalf("iteration %d: concurrent Undeploy %d returned %v; want nil or ErrUndeployed (a second remove waited for last markers no flusher will close)", i, j, err)
+			}
+		}
+	}
+}
+
+// TestCloseDuringUndeployReturns: Close and Undeploy of a stopped app at once; Close returns nil before its
+// deadline, whichever of the two removes the app.
+func TestCloseDuringUndeployReturns(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	for i := range 40 {
+		r, err := cep.New(cep.Config{Now: fcNow})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, bind := fcSink("O")
+		h := fcDeploy(t, ctx, r, "c", fcFwdSrc, bind)
+		fcStart(t, ctx, h)
+		fcStop(t, ctx, h)
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		var uerr, cerr error
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); uerr = h.Undeploy(cctx) }()
+		go func() { defer wg.Done(); cerr = r.Close(cctx) }()
+		wg.Wait()
+		cancel()
+		if cerr != nil {
+			t.Fatalf("iteration %d: Close while Undeploy ran: %v (Undeploy: %v); want nil", i, cerr, uerr)
+		}
+		if uerr != nil && !errors.Is(uerr, cep.ErrUndeployed) && !errors.Is(uerr, cep.ErrClosed) {
+			t.Fatalf("iteration %d: Undeploy while Close ran: %v; want nil, ErrUndeployed or ErrClosed", i, uerr)
+		}
+	}
+}
+
+// TestStartRacingUndeployIsSafe: Start and Undeploy of a deployed, recorded app at once; the race detector sees no
+// race between the app's activation, which reads its recorder and starts its flushers, and its removal, which clears
+// them.
+func TestStartRacingUndeployIsSafe(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	for i := range 60 {
+		_, bind := fcSink("O")
+		var buf bytes.Buffer
+		h := fcDeploy(t, ctx, r, fmt.Sprintf("s%d", i), fcFwdSrc, bind, cep.WithRecording(&buf))
+		lctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		var serr, uerr error
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); serr = h.Start(lctx) }()
+		go func() { defer wg.Done(); uerr = h.Undeploy(lctx) }()
+		wg.Wait()
+		cancel()
+		if serr != nil && !errors.Is(serr, cep.ErrUndeployed) && !errors.Is(serr, cep.ErrStopped) {
+			t.Fatalf("iteration %d: Start racing Undeploy: %v; want nil, ErrUndeployed or ErrStopped", i, serr)
+		}
+		if uerr != nil && !errors.Is(uerr, cep.ErrUndeployed) {
+			t.Fatalf("iteration %d: Undeploy racing Start: %v; want nil", i, uerr)
+		}
+		if err := h.Undeploy(ctx); !errors.Is(err, cep.ErrUndeployed) && err != nil {
+			t.Fatalf("iteration %d: a final Undeploy: %v", i, err)
+		}
+	}
+}
+
+// TestUndeployAfterACancelledStopWaitsForTheHeldOutput (guard): the guard above with its unlucky timing
+// forced. A Stop cancelled before it began is undone, so the app is still running; its Undeploy stops it first, and a
+// sink holding its Write keeps that stop until Undeploy's deadline: the app is not removed and the held output is not
+// dropped. Once the sink returns, Undeploy completes and the output was delivered.
+func TestUndeployAfterACancelledStopWaitsForTheHeldOutput(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	entered, release := make(chan struct{}, 1), make(chan struct{})
+	var mu sync.Mutex
+	delivered := 0
+	hold := &fcFuncSink{mode: cepio.Append, write: func(c context.Context, _ cepio.OutEvent) error {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		select {
+		case <-release:
+			mu.Lock()
+			delivered++
+			mu.Unlock()
+			return nil
+		case <-c.Done():
+			return c.Err()
+		}
+	}}
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(releaseOnce) // a failure before the release must not hold the sink to Close's deadline
+	a := fcDeploy(t, ctx, r, "A", fcFwdSrc, cep.WithSink("O", hold))
+	fcStart(t, ctx, a)
+	fcSend(t, ctx, fcInput(t, a, "S"), fcRow("a", 1, fcAt(1)))
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("A's sink was never called")
+	}
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := a.Stop(gone); !errors.Is(err, context.Canceled) {
+		t.Fatalf("A's Stop with its ctx already cancelled: %v; want context.Canceled", err)
+	}
+	short, done := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer done()
+	if err := a.Undeploy(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("A's Undeploy while the sink holds its Write: %v; want context.DeadlineExceeded (it stops A first and waits for the sink)", err)
+	}
+	if _, err := a.Stats(ctx); err != nil {
+		t.Fatalf("A's Stats after the Undeploy that ran out of time: %v; want A still deployed", err)
+	}
+	releaseOnce()
+	if err := a.Undeploy(ctx); err != nil {
+		t.Fatalf("A's Undeploy once the sink returned: %v; want nil", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if delivered != 1 {
+		t.Errorf("the sink delivered %d outputs; want 1 (the held output is delivered, never dropped)", delivered)
 	}
 }
