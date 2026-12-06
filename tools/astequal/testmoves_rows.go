@@ -389,7 +389,7 @@ func moveRowLines(bc, ac *typeCheckedSide, before, after side, m *renameMap) (pr
 	return printed, differ, nil
 }
 
-// unknownProgramRefusals refuse each go-scope row of either side whose program K5 does not know, each once.
+// unknownProgramRefusals refuse each go-scope row of either side whose program K5 does not know, each once, sorted.
 func unknownProgramRefusals(gb, ga gateFiles) []string {
 	var refused []string
 	for _, g := range []gateFiles{gb, ga} {
@@ -400,6 +400,7 @@ func unknownProgramRefusals(gb, ga gateFiles) []string {
 			}
 		}
 	}
+	slices.Sort(refused)
 	return slices.Compact(refused)
 }
 

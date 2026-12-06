@@ -398,3 +398,14 @@ func TestPackagePatternsAreExpandedNotMatchedAsText(t *testing.T) {
 		t.Fatalf("./p/... expands to %q; want p alone", got)
 	}
 }
+
+func TestUnknownProgramAtBothSidesIsRefusedOnce(t *testing.T) {
+	t.Parallel()
+	g := registry(goRow("other", `"T2"`, "gate/runner/rows/other.py", nil, "./internal/a"),
+		goRow("third", `"T2"`, "gate/runner/rows/third.py", nil, "./internal/a"))
+	_, _, refused := moveAB(t, []string{"gate/registry.json", g}, []string{"gate/registry.json", g})
+	wantRows(t, nil, nil, refused, nil, nil, []string{
+		"rows: other runs gate/runner/rows/other.py, which K5 does not know; add it to the item table",
+		"rows: third runs gate/runner/rows/third.py, which K5 does not know; add it to the item table",
+	})
+}
