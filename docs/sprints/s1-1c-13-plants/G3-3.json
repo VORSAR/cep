@@ -1,0 +1,453 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G3-3#0",
+      "assertion": "internal/playback/breakit2_test.go:144",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/reader.go",
+      "find": "chunk = trimLineEnd(chunk)\n",
+      "replace": "chunk = trimLineEnd(chunk)\n\tif len(chunk) >= 3 && chunk[0] == 0xef && chunk[1] == 0xbb && chunk[2] == 0xbf {\n\t\tchunk = chunk[3:]\n\t}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_BOM_in_the_middle"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#1",
+      "assertion": "internal/playback/breakit2_test.go:145",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/event/scanner.go",
+      "find": "case uncheckedStringByte[c]:\n",
+      "replace": "case uncheckedStringByte[c] || c == 0:\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_NUL_byte"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#2",
+      "assertion": "internal/playback/breakit2_test.go:146",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/event/scanner.go",
+      "find": "case ' ', '\\t', '\\n', '\\r':\n",
+      "replace": "case ' ', '\\t', '\\n', '\\r', 0:\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_NUL_between_records"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#3",
+      "assertion": "internal/playback/breakit2_test.go:147",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/reader.go",
+      "find": "chunk = trimLineEnd(chunk)\n",
+      "replace": "chunk = trimLineEnd(chunk)\n\tfor j, c := range chunk {\n\t\tif c == '\\r' {\n\t\t\tchunk = chunk[:j]\n\t\t\tbreak\n\t\t}\n\t}\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_lone_CR_between_two_records"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#4",
+      "assertion": "internal/playback/breakit2_test.go:148",
+      "successor": "internal/playback/breakit2_test.go:194",
+      "file": "internal/event/scanner.go",
+      "find": "case ' ', '\\t', '\\n', '\\r':\n",
+      "replace": "case ' ', '\\t', '\\n':\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "CR_CR_LF"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#5",
+      "assertion": "internal/playback/breakit2_test.go:149",
+      "successor": "internal/playback/breakit2_test.go:194",
+      "file": "internal/playback/reader.go",
+      "find": "if errors.Is(err, io.EOF) && len(chunk) == 0 {",
+      "replace": "if errors.Is(err, io.EOF) && (len(chunk) == 0 || chunk[len(chunk)-1] == '\\r') {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_last_line_with_no_newline,_CR-ended"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#6",
+      "assertion": "internal/playback/breakit2_test.go:150",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/records.go",
+      "find": "case !vals[eStop].B:",
+      "replace": "case vals[eStop].Null:",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "\"stop\":false"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#7",
+      "assertion": "internal/playback/breakit2_test.go:151",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/event/decode.go",
+      "find": "case 't':\n\t\treturn true, \"\"",
+      "replace": "case 't', '\"':\n\t\treturn true, \"\"",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "\"stop\":\"true\""
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#8",
+      "assertion": "internal/playback/breakit2_test.go:152",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/records.go",
+      "find": "if r.stopped {",
+      "replace": "if r.stopped && r.line < 0 {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_record_after_stop"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#9",
+      "assertion": "internal/playback/breakit2_test.go:153",
+      "successor": "internal/playback/breakit2_test.go:194",
+      "file": "internal/playback/reader.go",
+      "find": "if blank(raw) {",
+      "replace": "if blank(raw) && (!r.stopped || len(raw) == 0) {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "blank_lines_after_stop"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#10",
+      "assertion": "internal/playback/breakit2_test.go:154",
+      "successor": "internal/playback/breakit2_test.go:194",
+      "file": "internal/playback/records.go",
+      "find": "if r.records > 0 {",
+      "replace": "if r.line > 1 {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_header_after_blank_lines"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#11",
+      "assertion": "internal/playback/breakit2_test.go:155",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/records.go",
+      "find": "if r.records > 0 {",
+      "replace": "if r.records > 1 {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_second_header"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#12",
+      "assertion": "internal/playback/breakit2_test.go:156",
+      "successor": "internal/playback/breakit2_test.go:194",
+      "file": "internal/playback/records.go",
+      "find": "if arrival < r.last {",
+      "replace": "if arrival <= r.last {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "an_arrival_equal_to_the_previous_tick"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#13",
+      "assertion": "internal/playback/breakit2_test.go:162",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/records.go",
+      "find": "r.last = t\n\treturn Record{Line: r.line, Kind: RecTick, Time: t}, nil",
+      "replace": "return Record{Line: r.line, Kind: RecTick, Time: t}, nil",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "an_arrival_before_the_previous_tick"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#14",
+      "assertion": "internal/playback/breakit2_test.go:164",
+      "successor": "internal/playback/breakit2_test.go:194",
+      "file": "internal/event/decode.go",
+      "find": "spans[i] = span{start: start, end: end, seen: true}",
+      "replace": "if !spans[i].seen {\n\t\t\tspans[i] = span{start: start, end: end, seen: true}\n\t\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "repeated_keys:_the_last_wins"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#15",
+      "assertion": "internal/playback/breakit2_test.go:168",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/event/decode.go",
+      "find": "err = setNullOrFault(&v, a, nullFaultUnlessOptional(a, isTime, sp.start))",
+      "replace": "v.Kind, err = a.Type, nullFaultUnlessOptional(a, isTime, sp.start)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_put_with_its_optional_key_column_null"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#16",
+      "assertion": "internal/playback/breakit2_test.go:169",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/event/decode.go",
+      "find": "err = setNullOrFault(&v, a, missingFaultUnlessOptional(a, isTime, closing))",
+      "replace": "err = setNullOrFault(&v, a, missingFaultUnlessOptional(a, isTime, closing))\n\t\tv.Null = v.Null && (i > 0 || a.Type != TString)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_put_with_its_optional_key_column_absent"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#17",
+      "assertion": "internal/playback/breakit2_test.go:170",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/reader.go",
+      "find": "keyAttrs[j], keyIdx[j] = event.Attr{Name: a.Name, Type: a.Type}, k",
+      "replace": "keyAttrs[j], keyIdx[j] = a, k",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_delete_with_its_key_null"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#18",
+      "assertion": "internal/playback/breakit2_test.go:171",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/records.go",
+      "find": "if info.Unknown > 0 {\n\t\tif op == OpDelete {",
+      "replace": "if info.Unknown > 0 && op != OpDelete {\n\t\tif op == OpDelete {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_delete_with_a_non-key_column"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#19",
+      "assertion": "internal/playback/breakit2_test.go:172",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/records.go",
+      "find": "values, info, err := r.sdec[sid].Decode([]byte(vals[eAttrs].Obj.(string)), nil)\n\tif err != nil {",
+      "replace": "values, info, err := r.sdec[sid].Decode([]byte(vals[eAttrs].Obj.(string)), nil)\n\tif err != nil && sid < 0 {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "attrs_as_an_array"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#20",
+      "assertion": "internal/playback/breakit2_test.go:173",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/records.go",
+      "find": "if err != nil {\n\t\treturn Record{}, r.fault(\"the recording header: %s\", decodeMsg(err))\n\t}",
+      "replace": "if err != nil {\n\t\th = make([]event.Value, 1)\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_header_as_an_array"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#21",
+      "assertion": "internal/playback/breakit2_test.go:174",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/records.go",
+      "find": "if info.Unknown > 0 {\n\t\treturn Record{}, r.fault(\"the recording header has a key other than start\")",
+      "replace": "if info.Unknown > 1 {\n\t\treturn Record{}, r.fault(\"the recording header has a key other than start\")",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_header_start_with_a_second_key"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#22",
+      "assertion": "internal/playback/breakit2_test.go:175",
+      "successor": "internal/playback/breakit2_test.go:191",
+      "file": "internal/playback/records.go",
+      "find": "{eTable, RecTable, \"table\", [eCount]bool{eTable: true, eOp: true, eRow: true}},",
+      "replace": "{eTable, RecTable, \"table\", [eCount]bool{eTable: true, eOp: true, eRow: true, eStream: true}},",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "a_stream_and_a_table_key"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#23",
+      "assertion": "internal/playback/breakit2_test.go:160",
+      "file": "internal/playback/records.go",
+      "find": "\treturn arrival, nil\n",
+      "replace": "\treturn ts, nil\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "an_arrival_equal_to_the_previous_tick"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-3#24",
+      "assertion": "internal/playback/breakit2_test.go:166",
+      "file": "internal/playback/records.go",
+      "find": "Event: event.Event{StreamID: sid, Ts: ts",
+      "replace": "Event: event.Event{StreamID: 0, Ts: ts",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardReaderEdges",
+        "subtest": "repeated_keys:_the_last_wins"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
