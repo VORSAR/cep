@@ -26,13 +26,13 @@ func TestRuntimeErrorsPropagate(t *testing.T) {
 		"or left":           or(failBool, lit(false)),
 		"or right":          or(lit(false), failBool),
 		"is null":           isNull(failInt, false),
-		"compare left":      cmp("<", failInt, lit(1)),
-		"compare right":     cmp("<", lit(1), failInt),
-		"arith left":        ar("+", failInt, lit(1)),
-		"arith right":       ar("+", lit(1), failInt),
+		"compare left":      compareExpr("<", failInt, lit(1)),
+		"compare right":     compareExpr("<", lit(1), failInt),
+		"arith left":        arith("+", failInt, lit(1)),
+		"arith right":       arith("+", lit(1), failInt),
 		"neg":               neg(failInt),
 		"coalesce first":    call("coalesce", failInt, lit(1)),
-		"coalesce second":   call("coalesce", a("x"), failInt),
+		"coalesce second":   call("coalesce", attrRef("x"), failInt),
 		"minimum first":     call("minimum", failInt, lit(1)),
 		"minimum second":    call("minimum", lit(1), failInt),
 		"abs":               call("abs", failInt),
@@ -54,21 +54,21 @@ func TestRuntimeErrorsPropagate(t *testing.T) {
 
 // TestBuildErrorsPropagate: an unknown name inside any node kind surfaces as that E-NAME-001, from either side.
 func TestBuildErrorsPropagate(t *testing.T) {
-	bad := a("nope")
-	badBool := cmp("==", bad, lit(1))
+	bad := attrRef("nope")
+	badBool := compareExpr("==", bad, lit(1))
 	cases := map[string]model.Expr{
 		"neg":              neg(bad),
 		"not":              not(badBool),
 		"and left":         and(badBool, lit(true)),
 		"and right":        and(lit(true), badBool),
-		"compare":          cmp("<", bad, lit(1)),
-		"arith":            ar("+", lit(1), bad),
+		"compare":          compareExpr("<", bad, lit(1)),
+		"arith":            arith("+", lit(1), bad),
 		"is null":          isNull(bad, false),
 		"in":               in(bad, "Hosts", false),
 		"text":             text("has_ci", bad, model.TextOperand{Strings: []string{"x"}}),
 		"call argument":    call("abs", bad),
 		"qualified name":   qa("nope", "x"),
-		"text table":       text("has_ci", a("s"), model.TextOperand{Table: "Nope"}),
+		"text table":       text("has_ci", attrRef("s"), model.TextOperand{Table: "Nope"}),
 		"unknown function": call("nope:fn"),
 	}
 	for name, node := range cases {
@@ -80,7 +80,7 @@ func TestBuildErrorsPropagate(t *testing.T) {
 	if err == nil || err.Error() != "E-NAME-001: unknown attribute nope.x" {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := expr.Build(text("has_ci", a("s"), model.TextOperand{Table: "Hosts"}), testScope); err != nil {
+	if _, err := expr.Build(text("has_ci", attrRef("s"), model.TextOperand{Table: "Hosts"}), testScope); err != nil {
 		t.Fatalf("a text operand naming a known table: %v", err)
 	}
 	wantCode(t, model.Expr{Kind: model.ExprKind("bogus")}, "E-TYPE-001")
@@ -94,23 +94,23 @@ func TestCompareEveryTypeAndOperator(t *testing.T) {
 		node model.Expr
 		want bool
 	}{
-		{"int ==", cmp("==", lit(3), lit(3)), true},
-		{"int !=", cmp("!=", lit(3), lit(3)), false},
-		{"int <=", cmp("<=", lit(3), lit(3)), true},
-		{"int >=", cmp(">=", lit(2), lit(3)), false},
-		{"int >", cmp(">", lit(4), lit(3)), true},
-		{"float == promoted", cmp("==", f(3), lit(3)), true},
-		{"float >", cmp(">", f(3.5), f(3)), true},
-		{"float <", cmp("<", f(3.5), f(3)), false},
-		{"string == ", cmp("==", lit("a"), lit("a")), true},
-		{"string >", cmp(">", lit("b"), lit("a")), true},
-		{"bool == true", cmp("==", lit(true), a("b")), true},
-		{"bool != false", cmp("!=", lit(false), a("b")), true},
-		{"bool false < true as ==", cmp("==", lit(false), lit(false)), true},
-		{"timestamp <", cmp("<", ts(1), a("ts")), true},
-		{"timestamp == self", cmp("==", a("ts"), a("ts")), true},
-		{"duration >", cmp(">", a("d"), dur(1)), true},
-		{"duration == self", cmp("==", a("d"), a("d")), true},
+		{"int ==", compareExpr("==", lit(3), lit(3)), true},
+		{"int !=", compareExpr("!=", lit(3), lit(3)), false},
+		{"int <=", compareExpr("<=", lit(3), lit(3)), true},
+		{"int >=", compareExpr(">=", lit(2), lit(3)), false},
+		{"int >", compareExpr(">", lit(4), lit(3)), true},
+		{"float == promoted", compareExpr("==", f(3), lit(3)), true},
+		{"float >", compareExpr(">", f(3.5), f(3)), true},
+		{"float <", compareExpr("<", f(3.5), f(3)), false},
+		{"string == ", compareExpr("==", lit("a"), lit("a")), true},
+		{"string >", compareExpr(">", lit("b"), lit("a")), true},
+		{"bool == true", compareExpr("==", lit(true), attrRef("b")), true},
+		{"bool != false", compareExpr("!=", lit(false), attrRef("b")), true},
+		{"bool false < true as ==", compareExpr("==", lit(false), lit(false)), true},
+		{"timestamp <", compareExpr("<", ts(1), attrRef("ts")), true},
+		{"timestamp == self", compareExpr("==", attrRef("ts"), attrRef("ts")), true},
+		{"duration >", compareExpr(">", attrRef("d"), dur(1)), true},
+		{"duration == self", compareExpr("==", attrRef("d"), attrRef("d")), true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -128,25 +128,25 @@ func TestArithmeticEveryBranch(t *testing.T) {
 		node model.Expr
 		want event.Value
 	}{
-		{"int +", ar("+", lit(2), lit(3)), event.Value{Kind: event.TInt, I: 5}},
-		{"int -", ar("-", lit(2), lit(3)), event.Value{Kind: event.TInt, I: -1}},
-		{"int *", ar("*", lit(2), lit(3)), event.Value{Kind: event.TInt, I: 6}},
-		{"float -", ar("-", f(2.5), lit(1)), event.Value{Kind: event.TFloat, F: 1.5}},
-		{"float *", ar("*", f(2.5), lit(2)), event.Value{Kind: event.TFloat, F: 5}},
-		{"duration + duration", ar("+", a("d"), dur(1)), event.Value{Kind: event.TDuration, D: 60_001}},
-		{"duration - duration", ar("-", a("d"), dur(1)), event.Value{Kind: event.TDuration, D: 59_999}},
-		{"int * duration", ar("*", lit(2), a("d")), event.Value{Kind: event.TDuration, D: 120_000}},
-		{"neg float", neg(a("f")), event.Value{Kind: event.TFloat, F: -2.5}},
-		{"neg duration", neg(a("d")), event.Value{Kind: event.TDuration, D: -60_000}},
-		{"neg of null stays null", neg(a("x")), event.Value{Kind: event.TInt, Null: true}},
+		{"int +", arith("+", lit(2), lit(3)), event.Value{Kind: event.TInt, I: 5}},
+		{"int -", arith("-", lit(2), lit(3)), event.Value{Kind: event.TInt, I: -1}},
+		{"int *", arith("*", lit(2), lit(3)), event.Value{Kind: event.TInt, I: 6}},
+		{"float -", arith("-", f(2.5), lit(1)), event.Value{Kind: event.TFloat, F: 1.5}},
+		{"float *", arith("*", f(2.5), lit(2)), event.Value{Kind: event.TFloat, F: 5}},
+		{"duration + duration", arith("+", attrRef("d"), dur(1)), event.Value{Kind: event.TDuration, D: 60_001}},
+		{"duration - duration", arith("-", attrRef("d"), dur(1)), event.Value{Kind: event.TDuration, D: 59_999}},
+		{"int * duration", arith("*", lit(2), attrRef("d")), event.Value{Kind: event.TDuration, D: 120_000}},
+		{"neg float", neg(attrRef("f")), event.Value{Kind: event.TFloat, F: -2.5}},
+		{"neg duration", neg(attrRef("d")), event.Value{Kind: event.TDuration, D: -60_000}},
+		{"neg of null stays null", neg(attrRef("x")), event.Value{Kind: event.TInt, Null: true}},
 		{"minimum of floats", call("minimum", f(1.5), f(0.5)), event.Value{Kind: event.TFloat, F: 0.5}},
 		{"maximum promotes", call("maximum", lit(1), f(0.5)), event.Value{Kind: event.TFloat, F: 1}},
-		{"abs of a null", call("abs", a("x")), event.Value{Kind: event.TInt, Null: true}},
+		{"abs of a null", call("abs", attrRef("x")), event.Value{Kind: event.TInt, Null: true}},
 		{"abs of a positive int", call("abs", lit(4)), event.Value{Kind: event.TInt, I: 4}},
-		{"round of a null", call("math:round", call("cast", a("x"), lit("float"))), event.Value{Kind: event.TFloat, Null: true}},
-		{"not nested keeps its type", and(not(a("b")), lit(true)), event.Value{Kind: event.TBool, B: false}},
-		{"round nested keeps its type", cmp("==", call("math:round", f(2.5)), f(3)), event.Value{Kind: event.TBool, B: true}},
-		{"ifThenElse nested keeps its type", ar("+", call("ifThenElse", a("b"), lit(1), lit(2)), lit(1)), event.Value{Kind: event.TInt, I: 2}},
+		{"round of a null", call("math:round", call("cast", attrRef("x"), lit("float"))), event.Value{Kind: event.TFloat, Null: true}},
+		{"not nested keeps its type", and(not(attrRef("b")), lit(true)), event.Value{Kind: event.TBool, B: false}},
+		{"round nested keeps its type", compareExpr("==", call("math:round", f(2.5)), f(3)), event.Value{Kind: event.TBool, B: true}},
+		{"ifThenElse nested keeps its type", arith("+", call("ifThenElse", attrRef("b"), lit(1), lit(2)), lit(1)), event.Value{Kind: event.TInt, I: 2}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -155,7 +155,7 @@ func TestArithmeticEveryBranch(t *testing.T) {
 			}
 		})
 	}
-	if _, err := eval(t, ar("/", a("d"), lit(0))); err == nil {
+	if _, err := eval(t, arith("/", attrRef("d"), lit(0))); err == nil {
 		t.Fatal("duration / 0 passed")
 	}
 }
@@ -263,19 +263,19 @@ func TestErrorsCarryThePosition(t *testing.T) {
 		line, col          int
 		code, nameOf, what string
 	}{
-		{"a type error at the comparison", at(cmp("<", at(a("s"), 3, 5), at(a("n"), 3, 9)), 3, 5), 3, 5, "E-TYPE-001", "", ""},
+		{"a type error at the comparison", at(compareExpr("<", at(attrRef("s"), 3, 5), at(attrRef("n"), 3, 9)), 3, 5), 3, 5, "E-TYPE-001", "", ""},
 		{"an unknown attribute at itself, not its parent",
-			at(cmp("<", at(a("n"), 4, 2), at(a("nope"), 4, 6)), 4, 2), 4, 6, "E-NAME-001", "nope", "attribute"},
+			at(compareExpr("<", at(attrRef("n"), 4, 2), at(attrRef("nope"), 4, 6)), 4, 2), 4, 6, "E-NAME-001", "nope", "attribute"},
 		{"an unknown table at the table's name",
 			func() model.Expr {
-				e := at(in(at(a("s"), 5, 3), "Nope", false), 5, 3)
+				e := at(in(at(attrRef("s"), 5, 3), "Nope", false), 5, 3)
 				e.TablePos.Line, e.TablePos.Col = 5, 8
 				return e
 			}(),
 			5, 8, "E-NAME-001", "Nope", "table"},
 		{"an unknown function", at(call("ns:nope", lit(1)), 6, 1), 6, 1, "E-NAME-001", "ns:nope", "function"},
-		{"an unknown capture in chain", at(call("chain", at(a("ghost"), 7, 7)), 7, 1), 7, 7, "E-NAME-001", "ghost", "capture"},
-		{"no position: a Go-API model", cmp("<", a("s"), a("n")), 0, 0, "E-TYPE-001", "", ""},
+		{"an unknown capture in chain", at(call("chain", at(attrRef("ghost"), 7, 7)), 7, 1), 7, 7, "E-NAME-001", "ghost", "capture"},
+		{"no position: a Go-API model", compareExpr("<", attrRef("s"), attrRef("n")), 0, 0, "E-TYPE-001", "", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

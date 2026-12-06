@@ -81,8 +81,8 @@ func (r *pinned) Table(id int) *table.Version {
 	return r.tables[id]
 }
 
-// mValues: h "db1", g "DB1", p 7, fl -0.0, hn null, bo false, tm 1000, du 1.
-func mValues() []event.Value {
+// membershipValues: h "db1", g "DB1", p 7, fl -0.0, hn null, bo false, tm 1000, du 1.
+func membershipValues() []event.Value {
 	return []event.Value{
 		{Kind: event.TString, Str: "db1"}, {Kind: event.TString, Str: "DB1"}, {Kind: event.TInt, I: 7},
 		{Kind: event.TFloat, F: math.Copysign(0, -1)}, {Kind: event.TString, Null: true}, {Kind: event.TBool, B: false},
@@ -90,7 +90,7 @@ func mValues() []event.Value {
 	}
 }
 
-func mBuild(t *testing.T, node model.Expr) expr.Expr {
+func buildMembership(t *testing.T, node model.Expr) expr.Expr {
 	t.Helper()
 	e, err := expr.Build(node, mScope{})
 	if err != nil {
@@ -144,33 +144,33 @@ func wantBool(t *testing.T, e expr.Expr, r expr.Row, want bool, what string) {
 // TestMembership: `in` is Has on the row's snapshot of the table, per key type; `not in` is its negation; a null
 // operand is false for both.
 func TestMembership(t *testing.T) {
-	r := &pinned{vals: mValues(), tables: mSnapshots(t)}
+	r := &pinned{vals: membershipValues(), tables: mSnapshots(t)}
 	cases := []struct {
 		name string
 		node model.Expr
 		want bool
 	}{
-		{"a string hit", in(a("h"), "Hosts", false), true},
-		{"a string hit, negated", in(a("h"), "Hosts", true), false},
-		{"strings are byte-exact: DB1 misses", in(a("g"), "Hosts", false), false},
-		{"a string miss, negated", in(a("g"), "Hosts", true), true},
+		{"a string hit", in(attrRef("h"), "Hosts", false), true},
+		{"a string hit, negated", in(attrRef("h"), "Hosts", true), false},
+		{"strings are byte-exact: DB1 misses", in(attrRef("g"), "Hosts", false), false},
+		{"a string miss, negated", in(attrRef("g"), "Hosts", true), true},
 		{"a literal operand", in(lit("abc"), "Hosts", false), true},
-		{"an int hit", in(a("p"), "Ports", false), true},
+		{"an int hit", in(attrRef("p"), "Ports", false), true},
 		{"an int miss", in(lit(8080), "Ports", false), false},
-		{"-0.0 finds the 0.0 key", in(a("fl"), "Scores", false), true},
+		{"-0.0 finds the 0.0 key", in(attrRef("fl"), "Scores", false), true},
 		{"a float miss, negated", in(lit(2.5), "Scores", true), true},
-		{"a bool miss", in(a("bo"), "Flags", false), false},
-		{"a bool miss, negated", in(a("bo"), "Flags", true), true},
-		{"a timestamp hit", in(a("tm"), "Times", false), true},
-		{"a duration miss", in(a("du"), "Spans", false), false},
-		{"null: in is false", in(a("hn"), "Hosts", false), false},
-		{"null: not in is false", in(a("hn"), "Hosts", true), false},
-		{"not over in is pure negation", not(in(a("h"), "Hosts", false)), false},
-		{"membership inside and", and(in(a("h"), "Hosts", false), in(a("p"), "Ports", true)), false},
+		{"a bool miss", in(attrRef("bo"), "Flags", false), false},
+		{"a bool miss, negated", in(attrRef("bo"), "Flags", true), true},
+		{"a timestamp hit", in(attrRef("tm"), "Times", false), true},
+		{"a duration miss", in(attrRef("du"), "Spans", false), false},
+		{"null: in is false", in(attrRef("hn"), "Hosts", false), false},
+		{"null: not in is false", in(attrRef("hn"), "Hosts", true), false},
+		{"not over in is pure negation", not(in(attrRef("h"), "Hosts", false)), false},
+		{"membership inside and", and(in(attrRef("h"), "Hosts", false), in(attrRef("p"), "Ports", true)), false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			wantBool(t, mBuild(t, c.node), r, c.want, c.name)
+			wantBool(t, buildMembership(t, c.node), r, c.want, c.name)
 		})
 	}
 }
@@ -180,12 +180,12 @@ func TestMembership(t *testing.T) {
 func TestMembershipNilSnapshot(t *testing.T) {
 	snaps := mSnapshots(t)
 	for name, r := range map[string]*pinned{
-		"no snapshots at all":          {vals: mValues()},
-		"a nil snapshot for Hosts":     {vals: mValues(), tables: append([]*table.Version{nil}, snaps[1:]...)},
-		"snapshots for other ids only": {vals: mValues(), tables: []*table.Version{}},
+		"no snapshots at all":          {vals: membershipValues()},
+		"a nil snapshot for Hosts":     {vals: membershipValues(), tables: append([]*table.Version{nil}, snaps[1:]...)},
+		"snapshots for other ids only": {vals: membershipValues(), tables: []*table.Version{}},
 	} {
 		for _, negated := range []bool{false, true} {
-			v, err := mBuild(t, in(a("h"), "Hosts", negated)).Eval(r)
+			v, err := buildMembership(t, in(attrRef("h"), "Hosts", negated)).Eval(r)
 			var re *expr.RuntimeError
 			if !errors.As(err, &re) {
 				t.Errorf("%s, negated %v: want a RuntimeError, got %+v, %v", name, negated, v, err)
@@ -193,17 +193,17 @@ func TestMembershipNilSnapshot(t *testing.T) {
 		}
 	}
 	// The other table's snapshot is still read.
-	r := &pinned{vals: mValues(), tables: append([]*table.Version{nil}, snaps[1:]...)}
-	wantBool(t, mBuild(t, in(a("p"), "Ports", false)), r, true, "p in Ports beside a nil Hosts")
+	r := &pinned{vals: membershipValues(), tables: append([]*table.Version{nil}, snaps[1:]...)}
+	wantBool(t, buildMembership(t, in(attrRef("p"), "Ports", false)), r, true, "p in Ports beside a nil Hosts")
 }
 
 // TestMembershipOperandError: the operand's runtime error comes out as is.
 func TestMembershipOperandError(t *testing.T) {
-	r := &pinned{vals: mValues(), tables: mSnapshots(t)}
+	r := &pinned{vals: membershipValues(), tables: mSnapshots(t)}
 	bad := call("cast", lit("x"), lit("int")) // cast: "x" is not an int
-	_, want := mBuild(t, bad).Eval(r)
+	_, want := buildMembership(t, bad).Eval(r)
 	for _, negated := range []bool{false, true} {
-		_, err := mBuild(t, in(bad, "Ports", negated)).Eval(r)
+		_, err := buildMembership(t, in(bad, "Ports", negated)).Eval(r)
 		var re *expr.RuntimeError
 		if !errors.As(err, &re) || !strings.HasPrefix(re.Error(), "cast: ") || err.Error() != want.Error() {
 			t.Fatalf("negated %v: want the cast's RuntimeError %v, got %v", negated, want, err)
@@ -211,10 +211,10 @@ func TestMembershipOperandError(t *testing.T) {
 	}
 }
 
-// TestMembershipSnapshot: a row pinned to a Version keeps that Version's answers for `in` and `not in` while the table moves on: when the write
-// happens inside the row's own Value call in the middle of one evaluation, and when it happens between two
-// evaluations. Each write starts while the pinned Version is the table's current one, so a table that changed its
-// current Version in place would show it. A row pinned to the new CurrentVersion() reads the new state.
+// TestMembershipSnapshot: a row pinned to a Version keeps that Version's answers for `in` and `not in` while the table
+// moves on: when the write happens inside the row's own Value call in the middle of one evaluation, and when it happens
+// between two evaluations. Each write starts while the pinned Version is the table's current one, so a table that
+// changed its current Version in place would show it. A row pinned to the new CurrentVersion() reads the new state.
 func TestMembershipSnapshot(t *testing.T) {
 	str := func(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
 	hosts := mTable(t, "Hosts", event.TString, str("a"))
@@ -225,17 +225,17 @@ func TestMembershipSnapshot(t *testing.T) {
 		return snaps
 	}
 
-	vals := mValues()
+	vals := membershipValues()
 	vals[0] = str("b") // h: absent from v1, added below
 	vals[1] = str("a") // g: present in v1, deleted below
 	r1 := &pinned{vals: vals, tables: pin(v1)}
 
-	hIn, hNotIn := mBuild(t, in(a("h"), "Hosts", false)), mBuild(t, in(a("h"), "Hosts", true))
-	gIn, gNotIn := mBuild(t, in(a("g"), "Hosts", false)), mBuild(t, in(a("g"), "Hosts", true))
+	hIn, hNotIn := buildMembership(t, in(attrRef("h"), "Hosts", false)), buildMembership(t, in(attrRef("h"), "Hosts", true))
+	gIn, gNotIn := buildMembership(t, in(attrRef("g"), "Hosts", false)), buildMembership(t, in(attrRef("g"), "Hosts", true))
 	// (h not in Hosts) and (g in Hosts): true under v1, false once b is in or a is out.
-	both := mBuild(t, and(in(a("h"), "Hosts", true), in(a("g"), "Hosts", false)))
+	both := buildMembership(t, and(in(attrRef("h"), "Hosts", true), in(attrRef("g"), "Hosts", false)))
 	// (h in Hosts) or (g not in Hosts): false under v1, true once b is in or a is out.
-	either := mBuild(t, or(in(a("h"), "Hosts", false), in(a("g"), "Hosts", true)))
+	either := buildMembership(t, or(in(attrRef("h"), "Hosts", false), in(attrRef("g"), "Hosts", true)))
 	v1Answers := func(r expr.Row, when string) {
 		t.Helper()
 		wantBool(t, hIn, r, false, when+": h in Hosts")
