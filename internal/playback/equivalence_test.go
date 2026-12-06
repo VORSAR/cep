@@ -124,19 +124,6 @@ func eqPlan(t testing.TB, plant bool) *plan.App {
 	return p
 }
 
-// eqReaderApp is the format layer's view of qaEqSrc, written by hand so a generated log can be read before Build.
-func eqReaderApp(t testing.TB) *playback.App {
-	t.Helper()
-	ts := ldAttr("ts", event.TTimestamp)
-	return &playback.App{
-		Streams: []playback.Stream{
-			{Schema: ldSchema(t, "A", 3, ldOpt("k", event.TString), ldAttr("v", event.TInt), ldAttr("d", event.TInt), ts), Delay: ldMin},
-			{Schema: ldSchema(t, "B", 2, ldAttr("k", event.TString), ldAttr("v", event.TInt), ts), Delay: 30 * ldSec, IdleAfter: ldMin},
-		},
-		Tables: []playback.Table{{Name: "T", Attrs: []event.Attr{ldAttr("k", event.TString)}, Key: []string{"k"}}},
-	}
-}
-
 // eqGenerate writes a recording: a header at 10:00, 40 records (events on A and B with arrival stamps that never
 // go back, event times up to 90 s behind the arrival — some stream-late —, keys a–e and, on A, a null key; a
 // divisor that is sometimes 0; puts and deletes on T; ticks), then a stop.
@@ -362,7 +349,7 @@ func eqDiff(a, b *eqResult, counters bool) string {
 func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) {
 	t.Helper()
 	log = eqGenerate(seed)
-	recs := ldRecordsOK(t, eqReaderApp(t), log)
+	recs := ldRecordsOK(t, pbBuild(t, "qa-eq.cep", qaEqSrc), log)
 	live, err := eqLive(t, eqPlan(t, plant), recs, n)
 	if err != nil {
 		t.Fatalf("seed %d, %d shards: live: %v\nrecording:\n%s", seed, n, err, log)
@@ -390,7 +377,7 @@ func TestLiveEqualsReplay(t *testing.T) {
 				t.Fatalf("seed %d, %d shards: %s\nrecording:\n%s", seed, n, d, log)
 			}
 		}
-		res := eqSync(t, eqPlan(t, false), ldRecordsOK(t, eqReaderApp(t), eqGenerate(seed)))
+		res := eqSync(t, eqPlan(t, false), ldRecordsOK(t, pbBuild(t, "qa-eq.cep", qaEqSrc), eqGenerate(seed)))
 		for _, rs := range res.rules {
 			total.Suppressed += rs.Suppressed
 			total.Errored += rs.Errored
