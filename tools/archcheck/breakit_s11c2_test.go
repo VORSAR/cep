@@ -3,32 +3,8 @@ package main
 import (
 	"go/parser"
 	"go/token"
-	"slices"
 	"testing"
 )
-
-// -cases counts a Go case as asserting only when a Fatal, Error or FailNow on its T sits in live code, as the
-// Python strength rule (gate/runner/teeth.py) refuses a red helper after a return or under if False. A Go proof case
-// hollowed by an if false or by a closure it never calls is a no-verdict fault, so it cannot keep its count and pass
-// the pin. (A return at the top is the vet row's: unreachable code.)
-func TestBreakitCasesDeadVerdicts(t *testing.T) {
-	t.Parallel()
-	const head = "package x\n\nimport \"testing\"\n\n"
-	for _, c := range []struct{ name, src string }{
-		{"the Fatal under if false", "func TestA(t *testing.T) {\n\tif false {\n\t\tt.Fatal(\"never\")\n\t}\n}\n"},
-		{"the Fatal in a closure never called", "func TestA(t *testing.T) {\n\t_ = func() { t.Fatal(\"never\") }\n}\n"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			cases, faults := Cases("x_test.go", head+c.src)
-			if !slices.Equal(cases, []string{"TestA"}) {
-				t.Fatalf("cases %q, want [TestA]", cases)
-			}
-			if !slices.Contains(faults, "TestA: "+noVerdict) {
-				t.Errorf("faults %q: %s counted as a verdict", faults, c.name)
-			}
-		})
-	}
-}
 
 // The generated-code header is an exemption (globalscheck here; the coverage floor in gate/coverage). ADR-0015 §2.1
 // reads it on the first line only; isGenerated() (ast.IsGenerated) takes it only before the package clause, so a

@@ -1307,6 +1307,7 @@ func TestFixCasesLiveVerdicts(t *testing.T) {
 	const head = "package x\n\nimport \"testing\"\n\n"
 	test := func(body string) string { return head + "func TestA(t *testing.T) {\n\t" + body + "\n}\n" }
 	dead := []struct{ name, body string }{
+		{"under if false", "if false {\n\t\tt.Fatal(\"x\")\n\t}"},
 		{"under if !true", "if !true {\n\t\tt.Fatal(\"x\")\n\t}"},
 		{"under if 0 == 1", "if 0 == 1 {\n\t\tt.Fatal(\"x\")\n\t}"},
 		{"under if (\"a\" == \"b\")", "if (\"a\" == \"b\") {\n\t\tt.Fatal(\"x\")\n\t}"},
@@ -1323,6 +1324,7 @@ func TestFixCasesLiveVerdicts(t *testing.T) {
 		{"after a break", "for {\n\t\tbreak\n\t\tt.Fatal(\"x\")\n\t}"},
 		{"in a closure bound to a name never called", "f := func() { t.Fatal(\"x\") }\n\t_ = f"},
 		{"in a closure bound by var, never called", "var f = func() { t.Fatal(\"x\") }\n\t_ = f"},
+		{"in a closure bound to _, never called", "_ = func() { t.Fatal(\"x\") }"},
 		{"in a closure whose only call is dead", "f := func() { t.Fatal(\"x\") }\n\tif false {\n\t\tf()\n\t}"},
 	}
 	for _, c := range dead {

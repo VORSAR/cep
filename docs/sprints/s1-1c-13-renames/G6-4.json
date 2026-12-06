@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "commit": "test(archcheck): the dead-verdict break-it test's two inputs join TestFixCasesLiveVerdicts' dead table, where each is checked exactly; the break-it test is removed",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/tools/archcheck.TestFixCasesLiveVerdicts",
+      "finding": "G3-256",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G6-4.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/tools/archcheck.TestBreakitCasesDeadVerdicts",
+      "finding": "G3-256",
+      "into": [
+        "go:github.com/vorsar/cep/tools/archcheck.TestFixCasesLiveVerdicts"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G6-4.json"
+        ]
+      }
+    }
+  ]
+}
