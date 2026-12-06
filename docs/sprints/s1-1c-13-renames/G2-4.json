@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the emit-on-an-unknown-stream test checks its child ran it, so a -test.run pattern that selects nothing fails",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestBkEmitOnUnknownStreamCrashesProcess",
+      "finding": "G3-215/self-rerun",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-4.json"
+        ]
+      }
+    }
+  ]
+}
