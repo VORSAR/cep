@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(clock): the stream-registry tests' failure messages say what they expect instead of citing a decision id",
+  "literals": [
+    {
+      "file": "internal/clock/harness_test.go",
+      "line": 58,
+      "from": "clock 10:04 delivered %v; D1: the event at 10:04 waits for the clock to pass 10:04",
+      "to": "clock 10:04 delivered %v; the event at 10:04 waits for the clock to pass 10:04",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestStreamRegistryDropsALateEventAndAdmitsAnEqualTimestamp"
+      ]
+    },
+    {
+      "file": "internal/clock/harness_test.go",
+      "line": 266,
+      "from": "live delivered %v at clock 300000, want nothing yet (D1)",
+      "to": "live delivered %v at clock 300000, want nothing yet (an event waits for the clock to pass it)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestStreamRegistryPlaybackAdmissionEqualsLiveAdmission"
+      ]
+    }
+  ]
+}

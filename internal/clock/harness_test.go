@@ -55,7 +55,7 @@ func TestStreamRegistryDropsALateEventAndAdmitsAnEqualTimestamp(t *testing.T) {
 		t.Fatalf("10:04 at wm 10:04: streamLate=%v constructLate=%v, want admitted", late, cl)
 	}
 	if len(got) != 0 {
-		t.Fatalf("clock 10:04 delivered %v; D1: the event at 10:04 waits for the clock to pass 10:04", got)
+		t.Fatalf("clock 10:04 delivered %v; the event at 10:04 waits for the clock to pass 10:04", got)
 	}
 	// One ms below: 239999 < 240000 → stream-late.
 	if late, _ := w.reg.ObserveEvent(0, 4*minute-1, 6*minute+3); !late {
@@ -263,7 +263,7 @@ func TestStreamRegistryPlaybackAdmissionEqualsLiveAdmission(t *testing.T) {
 		t.Fatalf("live: sl %v cl %v clock %d, want [] [] 300000", sll, cll, wl.rc.Clock())
 	}
 	if len(wl.rec.items) != 0 {
-		t.Fatalf("live delivered %v at clock 300000, want nothing yet (D1)", wl.rec.items)
+		t.Fatalf("live delivered %v at clock 300000, want nothing yet (an event waits for the clock to pass it)", wl.rec.items)
 	}
 	// End of input (+∞): every instant — S1's X@1200000 and S2's A, B, in event.Compare order.
 	if got, want := wl.end(), []item{released(0, 1, 5*minute, 1), released(0, 1, 6*minute, 2), released(0, 0, 20*minute, 1)}; !slices.Equal(got, want) {
