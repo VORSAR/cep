@@ -1,0 +1,107 @@
+{
+  "schema": 2,
+  "commit": "test(clock): the rule-clock, stream-registry, quiet-floor and timer-contract tests are named for what they assert; keyOf is evKeyOf",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestRuleClock_D1_NoSealedInstant",
+      "to": "TestRuleClockConstructLateIsOnlyBehindTheClock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestRuleClock_D1_1_PurgeInsideAJumpKeepsTheBuffer",
+      "to": "TestRuleClockAPurgeInsideAJumpKeepsTheBufferedEvents"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestRuleClock_D1_GranularityDoesNotChangeTheWalk",
+      "to": "TestRuleClockAdvanceGranularityDoesNotChangeTheWalk"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestRuleClock_D1_WalkTimingNeverChangesAResult",
+      "to": "TestRuleClockWhenTheWalkRunsNeverChangesAResult"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestQuiet_D5_LaggingSourceKeepsItsEvents",
+      "to": "TestQuietFloorOfALaggingSourceKeepsItsEvents"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestHarness_2_1_6_5_LateDropAndEqualTimestampAdmitted",
+      "to": "TestStreamRegistryDropsALateEventAndAdmitsAnEqualTimestamp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestHarness_2_1_WatermarkFiring_AbsenceDue10_01_30",
+      "to": "TestRuleClockFiresADueAbsenceOnlyOnceTheWatermarkPassesIt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestHarness_2_1_ClampedMinAndIdleResumeConstructLate",
+      "to": "TestStreamRegistryClampsTheMinAndAnIdleResumeIsConstructLate"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestHarness_2_1_RT01_EmptyStreamNeverStallsTheMin",
+      "to": "TestStreamRegistryAnEmptyStreamNeverStallsThePlaybackMin"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestHarness_2_1_PlaybackAdmissionEqualsLiveAdmission",
+      "to": "TestStreamRegistryPlaybackAdmissionEqualsLiveAdmission"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestHarness_6_4_RT10_EqualBoundsTheAlertFires",
+      "to": "TestRuleClockEqualWithinAndForBoundsFireTheAlert"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestHarness_2_2_D1_SameMillisecondTwoStreamsInDeclaredOrder",
+      "to": "TestRuleClockReleasesOneMillisecondOfTwoStreamsInDeclaredOrder"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "TestTimerContract_RT10_CompletionBeforeDiscard",
+      "to": "TestTimerContract_CompletionBeforeDiscardAtOneInstant"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock",
+      "object": "TestFireGroupAllocs",
+      "to": "TestFireGroupAllocatesNothingWhenWarm"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/clock_test",
+      "object": "keyOf",
+      "to": "evKeyOf"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-5-design-qa.md",
+    "docs/reviews/s1-1c-5-research-lint.md",
+    "docs/reviews/s1-1c-6-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-design-qa.md",
+    "docs/reviews/s1-1c-7-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/reviews/s3-2b-2-design-architecture.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-6-plan-check.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s3-2a-1-record.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/tests/test_testnames.py",
+      "line": 36,
+      "index": 0,
+      "text": "\"TestRuleClock_D1_NoSealedInstant\""
+    }
+  ]
+}

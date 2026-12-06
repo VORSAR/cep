@@ -115,7 +115,7 @@ func TestTimerContract_WalkOrder(t *testing.T) {
 		{k1, ev(0, 151, 4)},
 	} {
 		if b.in.Buffer(b.e) {
-			t.Fatalf("Buffer(%v) construct-late at clock −∞", keyOf(b.e))
+			t.Fatalf("Buffer(%v) construct-late at clock −∞", evKeyOf(b.e))
 		}
 	}
 	moveClockTo(rc, 150, 0, 1)
@@ -220,7 +220,7 @@ func TestTimerContract_CallbackScheduledTimersJoinTheWalk(t *testing.T) {
 // Discard scheduled first). At clock 300000 neither fires — the clock is on the instant, not past it. Whether
 // the clock steps to 300001 or jumps to 360000, one walk delivers the Completion, then the Discard — the discard
 // never eats the alert.
-func TestTimerContract_RT10_CompletionBeforeDiscard(t *testing.T) {
+func TestTimerContract_CompletionBeforeDiscardAtOneInstant(t *testing.T) {
 	t.Parallel()
 	for _, jump := range []bool{false, true} {
 		rc := clock.NewRuleClock([]int{0})

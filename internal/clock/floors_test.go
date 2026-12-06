@@ -62,7 +62,7 @@ func TestQuiet_AllInputsQuietClockMovesAtWallSpeedAbsenceFiresOnTime(t *testing.
 // at 10:10:02 is NOT construct-late. (Under "wall − d" the floor would be 602000 and the event would be dropped.)
 // Harness check "2.1 · quiet · a source that always delivers 2 s late"; each release waits for the floor to pass the
 // event's instant.
-func TestQuiet_D5_LaggingSourceKeepsItsEvents(t *testing.T) {
+func TestQuietFloorOfALaggingSourceKeepsItsEvents(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false, []clock.StreamSpec{{Name: "S", IdleAfter: 1 * minute}}, 0, 0)
 	k := w.rc.NewInstance()
