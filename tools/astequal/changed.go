@@ -30,7 +30,8 @@ func compareChanged(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 		return exemptions{}, nil, nil, []string{err.Error()}
 	}
 	cs := &changeState{bi: bi, ai: ai, tb: testFunctionsOf(bi.r.side, dirs), ta: testFunctionsOf(ai.r.side, dirs),
-		gb: newReferenceGraph(bi.r.side, dirs), ga: newReferenceGraph(ai.r.side, dirs), dirs: dirs, m: m}
+		gb: newReferenceGraph(bi.r.side, dirs), ga: newReferenceGraph(ai.r.side, dirs), dirs: dirs, m: m,
+		hb: harnessRoots(bi.r.side, dirs), ha: harnessRoots(ai.r.side, dirs)}
 	refused = harnessRefusals(kindBodyChange, bi, ai, dirs)
 	differ, entryRefused := cs.entryLines(after)
 	if refused = append(refused, entryRefused...); len(refused) > 0 {
@@ -52,6 +53,7 @@ type changeState struct {
 	bi, ai         *declIndex
 	tb, ta         testFunctions
 	gb, ga         *referenceGraph
+	hb, ha         []harnessRoot // each side's harness roots
 	dirs           map[string]bool
 	m              *renameMap
 	accepted       map[string]bool // the symbolic keys of the listed tests and accepted helpers that differ
@@ -98,7 +100,8 @@ func (cs *changeState) listed(id string) bool {
 }
 
 // acceptance is items 2 and 3: a differing, added or absent test function is accepted when listed; a differing,
-// added or absent other declaration of a test file when every test that reaches it at either side is listed.
+// added or absent other declaration of a test file when every test that reaches it at either side is listed and no
+// harness root (TestMain, an init function, a package-level var's initialiser) reaches it.
 func (cs *changeState) acceptance() []string {
 	cs.accepted, cs.changedHelpers = map[string]bool{}, map[string]bool{}
 	var differ []string
@@ -119,7 +122,7 @@ func (cs *changeState) acceptance() []string {
 			continue
 		}
 		cs.changedHelpers[sym] = true
-		if line := cs.unlistedUser(sym); line != "" {
+		if line := cmp.Or(cs.unlistedUser(sym), cs.harnessUser(sym)); line != "" {
 			differ = append(differ, line)
 		} else {
 			cs.accepted[sym] = true
