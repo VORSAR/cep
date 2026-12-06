@@ -250,7 +250,7 @@ func TestUnbuiltConnectorAnnotation(t *testing.T) {
 		t.Errorf("an @sink(type = 'http') program without a Go sink: %v; want ErrConnectorNotBuilt with %q", err, want)
 	}
 	if _, err := r.Deploy(ctx, "ann", src, cep.WithSink("O", &inmemory.Sink{})); err != nil {
-		t.Errorf("the same program with WithSink(O): %v; want a handle (owner, design 5)", err)
+		t.Errorf("the same program with WithSink(O): %v; want a handle: a bound Go sink stands in for the unbuilt connector", err)
 	}
 }
 
@@ -427,7 +427,7 @@ func TestWithTableRowsBadValueFailsTheDeploy(t *testing.T) {
 				return // refused at Deploy: the contract
 			}
 			serr := h.Start(ctx)
-			t.Errorf("Deploy accepted a starting row with %s; Start then returned %v; want Deploy to refuse it (design §3.4)", c.name, serr)
+			t.Errorf("Deploy accepted a starting row with %s; Start then returned %v; want Deploy to refuse it: a row TableWrite would refuse fails the deploy, not the start", c.name, serr)
 			_ = h.Undeploy(ctx)
 		})
 	}
@@ -469,7 +469,7 @@ func TestStartingTableRowsAreWrittenInTableOrder(t *testing.T) {
 		}
 	}
 	if bad > 0 {
-		t.Errorf("in %d of %d identical deploys B's starting rows were recorded before A's; want A first every time (table order, design §3.5)", bad, runs)
+		t.Errorf("in %d of %d identical deploys B's starting rows were recorded before A's; want A first every time (table order)", bad, runs)
 	}
 }
 

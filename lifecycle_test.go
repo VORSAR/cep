@@ -45,7 +45,7 @@ func TestLifecycleErrors(t *testing.T) {
 		t.Errorf("SendRow after Stop: %v; want ErrStopped", err)
 	}
 	if err := h.Start(ctx); !errors.Is(err, cep.ErrStopped) {
-		t.Errorf("Start after Stop: %v; want ErrStopped (owner, design 1)", err)
+		t.Errorf("Start after Stop: %v; want ErrStopped: a stopped app does not start again", err)
 	}
 	if rep2, err := h.Stop(ctx); err != nil || rep2.UnfiredTimers != rep.UnfiredTimers {
 		t.Errorf("Stop twice: %+v, %v; want the same report, nil", rep2, err)
@@ -61,7 +61,7 @@ func TestLifecycleErrors(t *testing.T) {
 	}
 	h2 := fcDeploy(t, ctx, r, "09b", fcExample(t, "09-params-and-quoting.cep"), bind)
 	if err := h2.Undeploy(ctx); err != nil {
-		t.Errorf("Undeploy without Start: %v; want nil (§3.7)", err)
+		t.Errorf("Undeploy without Start: %v; want nil: an app never started undeploys", err)
 	}
 }
 
@@ -261,7 +261,7 @@ func TestStopClosesSourcesBeforeTheDrain(t *testing.T) {
 		t.Errorf("SourceErrors %v; want none (context.Canceled excluded)", rep.SourceErrors)
 	}
 	if err, _ := last.Load().(error); !errors.Is(err, cep.ErrStopped) {
-		t.Errorf("the Emit after ctx ended: %v; want ErrStopped (MUST 3: draining)", err)
+		t.Errorf("the Emit after ctx ended: %v; want ErrStopped (the app is draining)", err)
 	}
 	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs; want 1", n)
@@ -312,7 +312,7 @@ func TestUndeployCancelsTheSinksContext(t *testing.T) {
 	short, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	if _, err := h.Stop(short); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("Stop with a Write that never returns: %v; want DeadlineExceeded (§3.6)", err)
+		t.Errorf("Stop with a Write that never returns: %v; want DeadlineExceeded: Stop ends at its deadline while the sink still blocks", err)
 	}
 	if err := h.Undeploy(ctx); err != nil { // removes the stopped app: its sinks' context ends before the flushers are awaited
 		t.Errorf("Undeploy: %v; want nil", err)
@@ -526,10 +526,10 @@ func TestCloseRefusesADeployOnceItHasBegun(t *testing.T) {
 	}
 	late, err := r.Deploy(ctx, "late", fcExample(t, ex09))
 	if !errors.Is(err, cep.ErrClosed) || late != nil {
-		t.Errorf("Deploy while Close drains: handle %v, error %v; want ErrClosed and no handle (S3.3-1-2)", late != nil, err)
+		t.Errorf("Deploy while Close drains: handle %v, error %v; want ErrClosed and no handle", late != nil, err)
 	}
 	if err := idle.Start(ctx); !errors.Is(err, cep.ErrClosed) {
-		t.Errorf("Start while Close drains: %v; want ErrClosed (S3.3-1-2)", err)
+		t.Errorf("Start while Close drains: %v; want ErrClosed", err)
 	}
 	free()
 	select {
