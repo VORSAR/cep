@@ -114,7 +114,7 @@ var testRow = &row{slots: [][]event.Value{{
 
 // ---- small constructors for model trees ----
 
-func a(name string) model.Expr { return model.Expr{Kind: model.ExprAttr, Name: name} }
+func attrRef(name string) model.Expr { return model.Expr{Kind: model.ExprAttr, Name: name} }
 
 func qa(q, name string) model.Expr { return model.Expr{Kind: model.ExprAttr, Qualifier: q, Name: name} }
 
@@ -143,12 +143,12 @@ func bin(kind model.ExprKind, op string, l, r model.Expr) model.Expr {
 	return model.Expr{Kind: kind, Op: op, Args: []model.Expr{l, r}}
 }
 
-func cmp(op string, l, r model.Expr) model.Expr { return bin(model.ExprCompare, op, l, r) }
-func ar(op string, l, r model.Expr) model.Expr  { return bin(model.ExprArith, op, l, r) }
-func and(l, r model.Expr) model.Expr            { return bin(model.ExprAnd, "", l, r) }
-func or(l, r model.Expr) model.Expr             { return bin(model.ExprOr, "", l, r) }
-func not(x model.Expr) model.Expr               { return model.Expr{Kind: model.ExprNot, Args: []model.Expr{x}} }
-func neg(x model.Expr) model.Expr               { return model.Expr{Kind: model.ExprNeg, Args: []model.Expr{x}} }
+func compareExpr(op string, l, r model.Expr) model.Expr { return bin(model.ExprCompare, op, l, r) }
+func arith(op string, l, r model.Expr) model.Expr       { return bin(model.ExprArith, op, l, r) }
+func and(l, r model.Expr) model.Expr                    { return bin(model.ExprAnd, "", l, r) }
+func or(l, r model.Expr) model.Expr                     { return bin(model.ExprOr, "", l, r) }
+func not(x model.Expr) model.Expr                       { return model.Expr{Kind: model.ExprNot, Args: []model.Expr{x}} }
+func neg(x model.Expr) model.Expr                       { return model.Expr{Kind: model.ExprNeg, Args: []model.Expr{x}} }
 func isNull(x model.Expr, negated bool) model.Expr {
 	return model.Expr{Kind: model.ExprIsNull, Negated: negated, Args: []model.Expr{x}}
 }
@@ -214,58 +214,58 @@ func TestTypingRules(t *testing.T) {
 		code string // "" means well typed
 		typ  event.Type
 	}{
-		{"text operator needs a string left operand", text("has_ci", a("n"), model.TextOperand{Strings: []string{"x"}}), "E-TYPE-001", 0},
-		{"text operator on a string is boolean", text("has_ci", a("s"), model.TextOperand{Strings: []string{"x"}}), "", event.TBool},
-		{"in needs the key's type", in(a("b"), "Hosts", false), "E-TYPE-001", 0},
-		{"in with the key's type is boolean", in(a("s"), "Hosts", true), "", event.TBool},
-		{"in over an unknown table", in(a("s"), "Nope", false), "E-NAME-001", 0},
-		{"int and float promote", cmp("<", a("n"), a("f")), "", event.TBool},
-		{"timestamps order among themselves", cmp("<=", a("ts"), ts(5)), "", event.TBool},
-		{"durations order among themselves", cmp(">", a("d"), dur(5)), "", event.TBool},
-		{"a timestamp is not a duration", cmp("<", a("ts"), a("d")), "E-TYPE-001", 0},
-		{"a string is not a number", cmp("==", a("s"), a("n")), "E-TYPE-001", 0},
-		{"bool supports == and != only", cmp("<", a("b"), lit(true)), "E-TYPE-001", 0},
-		{"bool ==", cmp("==", a("b"), lit(true)), "", event.TBool},
-		{"% is integer-only", ar("%", a("f"), lit(2)), "E-TYPE-001", 0},
-		{"% on ints", ar("%", a("n"), lit(2)), "", event.TInt},
-		{"object supports is null only", cmp("==", a("o"), a("o")), "E-TYPE-001", 0},
-		{"object is null", isNull(a("o"), false), "", event.TBool},
-		{"object in arithmetic", ar("+", a("o"), lit(1)), "E-TYPE-001", 0},
-		{"int + float is float", ar("+", a("n"), a("f")), "", event.TFloat},
-		{"timestamp + duration is a timestamp", ar("+", a("ts"), a("d")), "", event.TTimestamp},
-		{"timestamp - duration is a timestamp", ar("-", a("ts"), dur(1)), "", event.TTimestamp},
-		{"timestamp + timestamp is not defined", ar("+", a("ts"), a("ts")), "E-TYPE-001", 0},
-		{"duration + duration", ar("+", a("d"), dur(1)), "", event.TDuration},
-		{"duration * int", ar("*", a("d"), lit(2)), "", event.TDuration},
-		{"int * duration", ar("*", lit(2), a("d")), "", event.TDuration},
-		{"duration * float is not defined", ar("*", a("d"), a("f")), "E-TYPE-001", 0},
-		{"duration / duration is not defined", ar("/", a("d"), dur(1)), "E-TYPE-001", 0}, // SPEC §5.10
-		{"string + string is not defined", ar("+", a("s"), a("s")), "E-TYPE-001", 0},
-		{"unary minus on a string", neg(a("s")), "E-TYPE-001", 0},
-		{"unary minus on a duration", neg(a("d")), "", event.TDuration},
-		{"and needs booleans", and(a("n"), a("b")), "E-TYPE-001", 0},
-		{"not needs a boolean", not(a("s")), "E-TYPE-001", 0},
-		{"an unknown attribute", a("nope"), "E-NAME-001", 0},
+		{"text operator needs a string left operand", text("has_ci", attrRef("n"), model.TextOperand{Strings: []string{"x"}}), "E-TYPE-001", 0},
+		{"text operator on a string is boolean", text("has_ci", attrRef("s"), model.TextOperand{Strings: []string{"x"}}), "", event.TBool},
+		{"in needs the key's type", in(attrRef("b"), "Hosts", false), "E-TYPE-001", 0},
+		{"in with the key's type is boolean", in(attrRef("s"), "Hosts", true), "", event.TBool},
+		{"in over an unknown table", in(attrRef("s"), "Nope", false), "E-NAME-001", 0},
+		{"int and float promote", compareExpr("<", attrRef("n"), attrRef("f")), "", event.TBool},
+		{"timestamps order among themselves", compareExpr("<=", attrRef("ts"), ts(5)), "", event.TBool},
+		{"durations order among themselves", compareExpr(">", attrRef("d"), dur(5)), "", event.TBool},
+		{"a timestamp is not a duration", compareExpr("<", attrRef("ts"), attrRef("d")), "E-TYPE-001", 0},
+		{"a string is not a number", compareExpr("==", attrRef("s"), attrRef("n")), "E-TYPE-001", 0},
+		{"bool supports == and != only", compareExpr("<", attrRef("b"), lit(true)), "E-TYPE-001", 0},
+		{"bool ==", compareExpr("==", attrRef("b"), lit(true)), "", event.TBool},
+		{"% is integer-only", arith("%", attrRef("f"), lit(2)), "E-TYPE-001", 0},
+		{"% on ints", arith("%", attrRef("n"), lit(2)), "", event.TInt},
+		{"object supports is null only", compareExpr("==", attrRef("o"), attrRef("o")), "E-TYPE-001", 0},
+		{"object is null", isNull(attrRef("o"), false), "", event.TBool},
+		{"object in arithmetic", arith("+", attrRef("o"), lit(1)), "E-TYPE-001", 0},
+		{"int + float is float", arith("+", attrRef("n"), attrRef("f")), "", event.TFloat},
+		{"timestamp + duration is a timestamp", arith("+", attrRef("ts"), attrRef("d")), "", event.TTimestamp},
+		{"timestamp - duration is a timestamp", arith("-", attrRef("ts"), dur(1)), "", event.TTimestamp},
+		{"timestamp + timestamp is not defined", arith("+", attrRef("ts"), attrRef("ts")), "E-TYPE-001", 0},
+		{"duration + duration", arith("+", attrRef("d"), dur(1)), "", event.TDuration},
+		{"duration * int", arith("*", attrRef("d"), lit(2)), "", event.TDuration},
+		{"int * duration", arith("*", lit(2), attrRef("d")), "", event.TDuration},
+		{"duration * float is not defined", arith("*", attrRef("d"), attrRef("f")), "E-TYPE-001", 0},
+		{"duration / duration is not defined", arith("/", attrRef("d"), dur(1)), "E-TYPE-001", 0}, // SPEC §5.10
+		{"string + string is not defined", arith("+", attrRef("s"), attrRef("s")), "E-TYPE-001", 0},
+		{"unary minus on a string", neg(attrRef("s")), "E-TYPE-001", 0},
+		{"unary minus on a duration", neg(attrRef("d")), "", event.TDuration},
+		{"and needs booleans", and(attrRef("n"), attrRef("b")), "E-TYPE-001", 0},
+		{"not needs a boolean", not(attrRef("s")), "E-TYPE-001", 0},
+		{"an unknown attribute", attrRef("nope"), "E-NAME-001", 0},
 		{"a capture's attribute", qa("read", "n"), "", event.TInt},
-		{"an unknown function", call("nope", a("n")), "E-NAME-001", 0},
-		{"wrong arity", call("abs", a("n"), a("n")), "E-FN-001", 0},
-		{"coalesce of two types", call("coalesce", a("s"), a("n")), "E-TYPE-001", 0},
-		{"coalesce promotes", call("coalesce", a("x"), a("f")), "", event.TFloat},
-		{"minimum over strings", call("minimum", a("s"), a("s")), "E-TYPE-001", 0},
-		{"maximum over timestamps", call("maximum", a("ts"), ts(1)), "", event.TTimestamp},
-		{"abs of a duration", call("abs", a("d")), "E-TYPE-001", 0},
-		{"math:round of an int", call("math:round", a("n")), "E-TYPE-001", 0},
-		{"cast target must be a literal name", call("cast", a("n"), a("s")), "E-FN-001", 0},
-		{"cast target unknown", call("cast", a("n"), lit("date")), "E-FN-001", 0},
-		{"cast of a timestamp", call("cast", a("ts"), lit("string")), "E-TYPE-001", 0},
-		{"cast to int is int", call("cast", a("s"), lit("int")), "", event.TInt},
-		{"ifThenElse needs a boolean condition", call("ifThenElse", a("n"), a("n"), a("n")), "E-TYPE-001", 0},
-		{"ifThenElse branches of one type", call("ifThenElse", a("b"), a("n"), a("s")), "E-TYPE-001", 0},
+		{"an unknown function", call("nope", attrRef("n")), "E-NAME-001", 0},
+		{"wrong arity", call("abs", attrRef("n"), attrRef("n")), "E-FN-001", 0},
+		{"coalesce of two types", call("coalesce", attrRef("s"), attrRef("n")), "E-TYPE-001", 0},
+		{"coalesce promotes", call("coalesce", attrRef("x"), attrRef("f")), "", event.TFloat},
+		{"minimum over strings", call("minimum", attrRef("s"), attrRef("s")), "E-TYPE-001", 0},
+		{"maximum over timestamps", call("maximum", attrRef("ts"), ts(1)), "", event.TTimestamp},
+		{"abs of a duration", call("abs", attrRef("d")), "E-TYPE-001", 0},
+		{"math:round of an int", call("math:round", attrRef("n")), "E-TYPE-001", 0},
+		{"cast target must be a literal name", call("cast", attrRef("n"), attrRef("s")), "E-FN-001", 0},
+		{"cast target unknown", call("cast", attrRef("n"), lit("date")), "E-FN-001", 0},
+		{"cast of a timestamp", call("cast", attrRef("ts"), lit("string")), "E-TYPE-001", 0},
+		{"cast to int is int", call("cast", attrRef("s"), lit("int")), "", event.TInt},
+		{"ifThenElse needs a boolean condition", call("ifThenElse", attrRef("n"), attrRef("n"), attrRef("n")), "E-TYPE-001", 0},
+		{"ifThenElse branches of one type", call("ifThenElse", attrRef("b"), attrRef("n"), attrRef("s")), "E-TYPE-001", 0},
 		{"count is an int aggregate", call("count"), "", event.TInt},
-		{"count takes no arguments", call("count", a("n")), "E-FN-001", 0},
-		{"chain takes capture names", call("chain", a("read"), a("egress")), "", event.TObject},
+		{"count takes no arguments", call("count", attrRef("n")), "E-FN-001", 0},
+		{"chain takes capture names", call("chain", attrRef("read"), attrRef("egress")), "", event.TObject},
 		{"chain of a value", call("chain", lit(1)), "E-FN-001", 0},
-		{"chain of an unknown capture", call("chain", a("nope")), "E-NAME-001", 0},
+		{"chain of an unknown capture", call("chain", attrRef("nope")), "E-NAME-001", 0},
 		{"chain needs at least one", call("chain"), "E-FN-001", 0},
 		{"a param that reached the compiler", lit(model.Literal{Kind: model.LitParam, Param: "p"}), "E-PARAM-001", 0},
 	}
@@ -295,17 +295,17 @@ func TestFunctionsPerAppendixF(t *testing.T) {
 		node model.Expr
 		want event.Value
 	}{
-		{"coalesce takes the first non-null", call("coalesce", a("x"), lit(5)), event.Value{Kind: event.TInt, I: 5}},
-		{"coalesce keeps a non-null first", call("coalesce", a("n"), lit(5)), event.Value{Kind: event.TInt, I: 7}},
-		{"coalesce promotes an int to the float type", call("coalesce", a("x"), f(1.5)), event.Value{Kind: event.TFloat, F: 1.5}},
-		{"coalesce of two nulls is null", call("coalesce", a("x"), a("x")), event.Value{Kind: event.TInt, Null: true}},
+		{"coalesce takes the first non-null", call("coalesce", attrRef("x"), lit(5)), event.Value{Kind: event.TInt, I: 5}},
+		{"coalesce keeps a non-null first", call("coalesce", attrRef("n"), lit(5)), event.Value{Kind: event.TInt, I: 7}},
+		{"coalesce promotes an int to the float type", call("coalesce", attrRef("x"), f(1.5)), event.Value{Kind: event.TFloat, F: 1.5}},
+		{"coalesce of two nulls is null", call("coalesce", attrRef("x"), attrRef("x")), event.Value{Kind: event.TInt, Null: true}},
 		{"minimum of ints", call("minimum", lit(3), lit(9)), event.Value{Kind: event.TInt, I: 3}},
 		{"maximum of ints", call("maximum", lit(3), lit(9)), event.Value{Kind: event.TInt, I: 9}},
 		{"minimum of timestamps", call("minimum", ts(10), ts(4)), event.Value{Kind: event.TTimestamp, T: 4}},
 		{"maximum of timestamps", call("maximum", ts(10), ts(4)), event.Value{Kind: event.TTimestamp, T: 10}},
 		{"minimum of durations", call("minimum", dur(60_000), dur(1_000)), event.Value{Kind: event.TDuration, D: 1_000}},
 		{"maximum of durations", call("maximum", dur(60_000), dur(1_000)), event.Value{Kind: event.TDuration, D: 60_000}},
-		{"maximum with a null operand is null", call("maximum", a("x"), lit(1)), event.Value{Kind: event.TInt, Null: true}},
+		{"maximum with a null operand is null", call("maximum", attrRef("x"), lit(1)), event.Value{Kind: event.TInt, Null: true}},
 		{"abs of a negative int", call("abs", lit(-4)), event.Value{Kind: event.TInt, I: 4}},
 		{"abs of a negative float", call("abs", f(-2.5)), event.Value{Kind: event.TFloat, F: 2.5}},
 		{"math:round half-up at 0.5", call("math:round", f(0.5)), event.Value{Kind: event.TFloat, F: 1}},
@@ -322,7 +322,7 @@ func TestFunctionsPerAppendixF(t *testing.T) {
 		{"cast string to float", call("cast", lit("2.5"), lit("float")), event.Value{Kind: event.TFloat, F: 2.5}},
 		{"cast int to float", call("cast", lit(2), lit("float")), event.Value{Kind: event.TFloat, F: 2}},
 		{"cast string to bool", call("cast", lit("false"), lit("bool")), event.Value{Kind: event.TBool, B: false}},
-		{"cast of a null is null", call("cast", a("x"), lit("string")), event.Value{Kind: event.TString, Null: true}},
+		{"cast of a null is null", call("cast", attrRef("x"), lit("string")), event.Value{Kind: event.TString, Null: true}},
 		{"ifThenElse true branch", call("ifThenElse", lit(true), lit(1), lit(2)), event.Value{Kind: event.TInt, I: 1}},
 		{"ifThenElse false branch", call("ifThenElse", lit(false), lit(1), lit(2)), event.Value{Kind: event.TInt, I: 2}},
 		{"ifThenElse promotes its branches", call("ifThenElse", lit(true), lit(1), f(2.5)), event.Value{Kind: event.TFloat, F: 1}},
@@ -342,10 +342,10 @@ func TestRuntimeErrorsAreCountedNotPanics(t *testing.T) {
 		"cast of a fractional float":  call("cast", lit(2.5), lit("int")),
 		"cast of a non-bool string":   call("cast", lit("yes"), lit("bool")),
 		"cast of an int to bool":      call("cast", lit(1), lit("bool")),
-		"integer division by zero":    ar("/", a("n"), lit(0)),
-		"modulo by zero":              ar("%", a("n"), lit(0)),
-		"float division by zero":      ar("/", a("f"), lit(0.0)),
-		"ifThenElse with a null cond": call("ifThenElse", a("nb"), lit(1), lit(2)),
+		"integer division by zero":    arith("/", attrRef("n"), lit(0)),
+		"modulo by zero":              arith("%", attrRef("n"), lit(0)),
+		"float division by zero":      arith("/", attrRef("f"), lit(0.0)),
+		"ifThenElse with a null cond": call("ifThenElse", attrRef("nb"), lit(1), lit(2)),
 	}
 	for name, node := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -364,18 +364,18 @@ func TestArithmetic(t *testing.T) {
 		node model.Expr
 		want event.Value
 	}{
-		{"integer division truncates", ar("/", lit(7), lit(2)), event.Value{Kind: event.TInt, I: 3}},
-		{"negative integer division truncates toward zero", ar("/", lit(-7), lit(2)), event.Value{Kind: event.TInt, I: -3}},
-		{"modulo", ar("%", lit(7), lit(2)), event.Value{Kind: event.TInt, I: 1}},
-		{"negative modulo keeps the dividend's sign", ar("%", lit(-7), lit(2)), event.Value{Kind: event.TInt, I: -1}},
-		{"int + float", ar("+", a("n"), a("f")), event.Value{Kind: event.TFloat, F: 9.5}},
-		{"float division", ar("/", lit(1.0), lit(4)), event.Value{Kind: event.TFloat, F: 0.25}},
-		{"timestamp + duration", ar("+", a("ts"), a("d")), event.Value{Kind: event.TTimestamp, T: 1_060_000}},
-		{"timestamp - duration", ar("-", a("ts"), dur(1)), event.Value{Kind: event.TTimestamp, T: 999_999}},
-		{"duration * int", ar("*", a("d"), lit(3)), event.Value{Kind: event.TDuration, D: 180_000}},
-		{"duration / int", ar("/", a("d"), lit(4)), event.Value{Kind: event.TDuration, D: 15_000}},
-		{"unary minus", neg(a("n")), event.Value{Kind: event.TInt, I: -7}},
-		{"null propagates through arithmetic", ar("+", a("x"), lit(1)), event.Value{Kind: event.TInt, Null: true}},
+		{"integer division truncates", arith("/", lit(7), lit(2)), event.Value{Kind: event.TInt, I: 3}},
+		{"negative integer division truncates toward zero", arith("/", lit(-7), lit(2)), event.Value{Kind: event.TInt, I: -3}},
+		{"modulo", arith("%", lit(7), lit(2)), event.Value{Kind: event.TInt, I: 1}},
+		{"negative modulo keeps the dividend's sign", arith("%", lit(-7), lit(2)), event.Value{Kind: event.TInt, I: -1}},
+		{"int + float", arith("+", attrRef("n"), attrRef("f")), event.Value{Kind: event.TFloat, F: 9.5}},
+		{"float division", arith("/", lit(1.0), lit(4)), event.Value{Kind: event.TFloat, F: 0.25}},
+		{"timestamp + duration", arith("+", attrRef("ts"), attrRef("d")), event.Value{Kind: event.TTimestamp, T: 1_060_000}},
+		{"timestamp - duration", arith("-", attrRef("ts"), dur(1)), event.Value{Kind: event.TTimestamp, T: 999_999}},
+		{"duration * int", arith("*", attrRef("d"), lit(3)), event.Value{Kind: event.TDuration, D: 180_000}},
+		{"duration / int", arith("/", attrRef("d"), lit(4)), event.Value{Kind: event.TDuration, D: 15_000}},
+		{"unary minus", neg(attrRef("n")), event.Value{Kind: event.TInt, I: -7}},
+		{"null propagates through arithmetic", arith("+", attrRef("x"), lit(1)), event.Value{Kind: event.TInt, Null: true}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -394,25 +394,25 @@ func TestNullStrict(t *testing.T) {
 		node model.Expr
 		want bool
 	}{
-		{"x null: x != 5 is false", cmp("!=", a("x"), lit(5)), false},
-		{"x null: x == 5 is false", cmp("==", a("x"), lit(5)), false},
-		{"x null: not(x == 5) is true", not(cmp("==", a("x"), lit(5))), true},
-		{"3 < null is false", cmp("<", lit(3), a("x")), false},
-		{"x is null", isNull(a("x"), false), true},
-		{"x is not null", isNull(a("x"), true), false},
-		{"n is not null", isNull(a("n"), true), true},
-		{"a null boolean reads as false in and", and(a("nb"), lit(true)), false},
-		{"a null boolean reads as false in or", or(a("nb"), lit(false)), false},
-		{"not of a null boolean is true", not(a("nb")), true},
-		{"and short-circuits", and(lit(false), cmp("<", a("x"), lit(1))), false},
-		{"or short-circuits", or(lit(true), cmp("<", a("x"), lit(1))), true},
-		{"strings compare", cmp("<", a("s"), lit("abd")), true},
-		{"membership: x null: x in Ports is false", in(a("x"), "Ports", false), false},
-		{"membership: x null: x not in Ports is false", in(a("x"), "Ports", true), false},
-		{"membership: x null: not(x in Ports) is true", not(in(a("x"), "Ports", false)), true},
-		{"membership: x null: not(x not in Ports) is true", not(in(a("x"), "Ports", true)), true},
-		{"membership: n is 7: n in Ports is true", in(a("n"), "Ports", false), true},
-		{"membership: n is 7: n not in Ports is false", in(a("n"), "Ports", true), false},
+		{"x null: x != 5 is false", compareExpr("!=", attrRef("x"), lit(5)), false},
+		{"x null: x == 5 is false", compareExpr("==", attrRef("x"), lit(5)), false},
+		{"x null: not(x == 5) is true", not(compareExpr("==", attrRef("x"), lit(5))), true},
+		{"3 < null is false", compareExpr("<", lit(3), attrRef("x")), false},
+		{"x is null", isNull(attrRef("x"), false), true},
+		{"x is not null", isNull(attrRef("x"), true), false},
+		{"n is not null", isNull(attrRef("n"), true), true},
+		{"a null boolean reads as false in and", and(attrRef("nb"), lit(true)), false},
+		{"a null boolean reads as false in or", or(attrRef("nb"), lit(false)), false},
+		{"not of a null boolean is true", not(attrRef("nb")), true},
+		{"and short-circuits", and(lit(false), compareExpr("<", attrRef("x"), lit(1))), false},
+		{"or short-circuits", or(lit(true), compareExpr("<", attrRef("x"), lit(1))), true},
+		{"strings compare", compareExpr("<", attrRef("s"), lit("abd")), true},
+		{"membership: x null: x in Ports is false", in(attrRef("x"), "Ports", false), false},
+		{"membership: x null: x not in Ports is false", in(attrRef("x"), "Ports", true), false},
+		{"membership: x null: not(x in Ports) is true", not(in(attrRef("x"), "Ports", false)), true},
+		{"membership: x null: not(x not in Ports) is true", not(in(attrRef("x"), "Ports", true)), true},
+		{"membership: n is 7: n in Ports is true", in(attrRef("n"), "Ports", false), true},
+		{"membership: n is 7: n not in Ports is false", in(attrRef("n"), "Ports", true), false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -427,8 +427,8 @@ func TestNullStrict(t *testing.T) {
 // nothing. cast to string is the listed exclusion.
 func TestAllocgateScalarEval(t *testing.T) {
 	node := and(
-		cmp(">", ar("+", ar("*", a("n"), lit(2)), a("f")), lit(10)),
-		or(isNull(a("x"), false), cmp("==", call("coalesce", a("x"), call("abs", lit(-1))), lit(1))),
+		compareExpr(">", arith("+", arith("*", attrRef("n"), lit(2)), attrRef("f")), lit(10)),
+		or(isNull(attrRef("x"), false), compareExpr("==", call("coalesce", attrRef("x"), call("abs", lit(-1))), lit(1))),
 	)
 	e, err := expr.Build(node, testScope)
 	if err != nil {
@@ -444,7 +444,7 @@ func TestAllocgateScalarEval(t *testing.T) {
 	if !v.B {
 		t.Fatalf("the expression evaluated to %+v", v)
 	}
-	for _, fn := range []model.Expr{call("math:round", lit(2.5)), call("minimum", a("ts"), ts(1)), call("ifThenElse", a("b"), a("d"), dur(1))} {
+	for _, fn := range []model.Expr{call("math:round", lit(2.5)), call("minimum", attrRef("ts"), ts(1)), call("ifThenElse", attrRef("b"), attrRef("d"), dur(1))} {
 		e, err := expr.Build(fn, testScope)
 		if err != nil {
 			t.Fatal(err)
@@ -459,11 +459,11 @@ func TestAllocgateScalarEval(t *testing.T) {
 			node model.Expr
 			want bool
 		}{
-			{in(a("n"), "Ports", false), true},
-			{in(a("s"), "Hosts", true), false},
+			{in(attrRef("n"), "Ports", false), true},
+			{in(attrRef("s"), "Hosts", true), false},
 			{in(lit("nope"), "Hosts", false), false},
-			{in(a("x"), "Ports", true), false},
-			{and(in(a("s"), "Hosts", false), cmp(">", a("n"), lit(1))), true},
+			{in(attrRef("x"), "Ports", true), false},
+			{and(in(attrRef("s"), "Hosts", false), compareExpr(">", attrRef("n"), lit(1))), true},
 		} {
 			e, err := expr.Build(c.node, testScope)
 			if err != nil {

@@ -1,0 +1,987 @@
+{
+  "schema": 2,
+  "commit": "test(expr): the break-it, arithmetic and timestamp-difference tests, the expression builders and the overflow and membership helpers are named for what they are",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestBreakitCastOutOfRangeFloatToInt",
+      "to": "TestCastOfAWholeFloatOutsideTheIntRangeIsARuntimeError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestBreakitRoundHalfUpExact",
+      "to": "TestRoundIsExactlyHalfUp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestBreakitMembershipPrecedence",
+      "to": "TestMembershipNullAndOperandErrorComeBeforeAMissingSnapshot"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestBreakitArithmeticAgreesWithBigInts",
+      "to": "TestIntegerArithmeticAgreesWithBigInts"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestBreakitOverflowInsideACompositeNeverYieldsAValue",
+      "to": "TestOverflowInsideACompositeNeverYieldsAValue"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "a",
+      "to": "attrRef"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "ar",
+      "to": "arith"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "cmp",
+      "to": "compareExpr"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "ovMax",
+      "to": "maxInt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "ovMin",
+      "to": "minInt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "ov62",
+      "to": "twoTo62"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "ovScope",
+      "to": "overflowScope"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "ovVals",
+      "to": "overflowValues"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "ovI",
+      "to": "intOperand"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "mBuild",
+      "to": "buildMembership"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "mValues",
+      "to": "membershipValues"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "oxOperand",
+      "to": "boundaryBiasedInt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "oxExact",
+      "to": "exactResult"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "tdScope",
+      "to": "timestampPairScope"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "tdRow",
+      "to": "timestampPairRow"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-1-2-breakit-qa.md",
+    "docs/reviews/s3-2c-breakit-qa.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-plants/nameproto.py",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 0,
+      "context": "diff --git a/internal/expr/regis"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 1,
+      "context": "51505d67 100644\n--- a/internal/expr/regis"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 2,
+      "context": " It is nil only for a\n-\t// pattern-only c"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 3,
+      "context": "f; Register refuses a nil Factory for any"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 4,
+      "context": "d here and built in a later sprint).\n \tFa"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 5,
+      "context": " adds d. It refuses a descriptor Build co"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 6,
+      "context": "ild could not call (a nil Factory for any"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 7,
+      "context": " above MaxArgs) and a second registration"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 8,
+      "context": "ond registration of a name.\n+// Register "
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 9,
+      "context": "// Register adds d; a second registration"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 10,
+      "context": "ond registration of a name is an error.\n "
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 11,
+      "context": "t.Errorf(\"expr: %s: a nil Factory; only a"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "patch",
+      "index": 12,
+      "context": "a nil Factory; only a %s callable has non"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-15-revert",
+      "field": "guards",
+      "index": 0,
+      "context": "1: Register accepts a nil Factory and Min"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 0,
+      "context": "diff --git a/internal/expr/expr."
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 1,
+      "context": "a7007c43 100644\n--- a/internal/expr/expr."
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 2,
+      "context": "s release: it holds a construct whose\n-//"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 3,
+      "context": "he construct, e.g. \"a text operator\").\n+/"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 4,
+      "context": "event.TBool, what: \"a text operator\"}, ni"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 5,
+      "context": "(nameErr(\"capture\", a.Name), a.Pos.Line, "
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 6,
+      "context": "\"capture\", a.Name), a.Pos.Line, a.Pos.Col"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 7,
+      "context": ".Name), a.Pos.Line, a.Pos.Col)\n \t\t}\n \t}\n-"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 8,
+      "context": "ine:col.\ndiff --git a/internal/expr/regis"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "patch",
+      "index": 9,
+      "context": "497f4671 100644\n--- a/internal/expr/regis"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 0,
+      "context": "diff --git a/internal/expr/expr."
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 1,
+      "context": "a7007c43 100644\n--- a/internal/expr/expr."
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 2,
+      "context": "s release: it holds a construct whose\n-//"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 3,
+      "context": "he construct, e.g. \"a text operator\").\n+/"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 4,
+      "context": "event.TBool, what: \"a text operator\"}, ni"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 5,
+      "context": "(nameErr(\"capture\", a.Name), a.Pos.Line, "
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 6,
+      "context": "\"capture\", a.Name), a.Pos.Line, a.Pos.Col"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 7,
+      "context": ".Name), a.Pos.Line, a.Pos.Col)\n \t\t}\n \t}\n-"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 8,
+      "context": "ine:col.\ndiff --git a/internal/expr/regis"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-corpus",
+      "field": "patch",
+      "index": 9,
+      "context": "497f4671 100644\n--- a/internal/expr/regis"
+    },
+    {
+      "file": "gate/testnames.json",
+      "line": 8,
+      "index": 0,
+      "text": "\"(?:qb|qa|bk|pa|pq|cv|cvi|cg|ar|br|ra|rq|da|dq|nr|ba|wa|vscf|pr|f|g|r|h|w)\\\\d+[a-z]?\""
+    },
+    {
+      "file": "internal/expr/breakit_test.go",
+      "line": 27,
+      "index": 0,
+      "text": "\"a large 1e300\""
+    },
+    {
+      "file": "internal/expr/breakit_test.go",
+      "line": 33,
+      "index": 0,
+      "text": "\"cast(%v as int) = %+v, %v; want a RuntimeError (the value is not an int64)\""
+    },
+    {
+      "file": "internal/expr/breakit_test.go",
+      "line": 37,
+      "index": 0,
+      "text": "\"-2^63 is an int64 and stays a value\""
+    },
+    {
+      "file": "internal/expr/docsync_test.go",
+      "line": 88,
+      "index": 0,
+      "text": "\"| `abs(x)` | scalar | |\\n| `cast(x, t)` | scalar | |\\n| `chain(a, b…)` | pattern-only | |\\n\""
+    },
+    {
+      "file": "internal/expr/docsync_test.go",
+      "line": 89,
+      "index": 0,
+      "text": "\"| `coalesce(x, y)` | scalar | |\\n| `count()` | aggregate | |\\n| `ifThenElse(c, a, b)` | scalar | |\\n\""
+    },
+    {
+      "file": "internal/expr/docsync_test.go",
+      "line": 103,
+      "index": 0,
+      "text": "\"a function only the spec has\""
+    },
+    {
+      "file": "internal/expr/docsync_test.go",
+      "line": 104,
+      "index": 0,
+      "text": "\"a function only the registry has\""
+    },
+    {
+      "file": "internal/expr/docsync_test.go",
+      "line": 105,
+      "index": 0,
+      "text": "\"a kind that differs\""
+    },
+    {
+      "file": "internal/expr/docsync_test.go",
+      "line": 120,
+      "index": 0,
+      "text": "\"a spec without Appendix F passed\""
+    },
+    {
+      "file": "internal/expr/expr.go",
+      "line": 191,
+      "index": 0,
+      "text": "\"not needs a boolean operand, got %s\""
+    },
+    {
+      "file": "internal/expr/expr.go",
+      "line": 240,
+      "index": 0,
+      "text": "\"%s needs a string left operand, got %s\""
+    },
+    {
+      "file": "internal/expr/expr.go",
+      "line": 247,
+      "index": 0,
+      "text": "\"a text operator\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 217,
+      "index": 0,
+      "text": "\"text operator needs a string left operand\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 218,
+      "index": 0,
+      "text": "\"text operator on a string is boolean\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 225,
+      "index": 0,
+      "text": "\"a timestamp is not a duration\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 226,
+      "index": 0,
+      "text": "\"a string is not a number\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 235,
+      "index": 0,
+      "text": "\"timestamp + duration is a timestamp\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 236,
+      "index": 0,
+      "text": "\"timestamp - duration is a timestamp\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 244,
+      "index": 0,
+      "text": "\"unary minus on a string\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 245,
+      "index": 0,
+      "text": "\"unary minus on a duration\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 247,
+      "index": 0,
+      "text": "\"not needs a boolean\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 249,
+      "index": 0,
+      "text": "\"a capture's attribute\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 256,
+      "index": 0,
+      "text": "\"abs of a duration\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 258,
+      "index": 0,
+      "text": "\"cast target must be a literal name\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 260,
+      "index": 0,
+      "text": "\"cast of a timestamp\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 262,
+      "index": 0,
+      "text": "\"ifThenElse needs a boolean condition\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 267,
+      "index": 0,
+      "text": "\"chain of a value\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 270,
+      "index": 0,
+      "text": "\"a param that reached the compiler\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 299,
+      "index": 0,
+      "text": "\"coalesce keeps a non-null first\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 308,
+      "index": 0,
+      "text": "\"maximum with a null operand is null\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 309,
+      "index": 0,
+      "text": "\"abs of a negative int\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 310,
+      "index": 0,
+      "text": "\"abs of a negative float\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 325,
+      "index": 0,
+      "text": "\"cast of a null is null\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 341,
+      "index": 0,
+      "text": "\"cast of a non-number string\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 342,
+      "index": 0,
+      "text": "\"cast of a fractional float\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 343,
+      "index": 0,
+      "text": "\"cast of a non-bool string\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 348,
+      "index": 0,
+      "text": "\"ifThenElse with a null cond\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 355,
+      "index": 0,
+      "text": "\"want a RuntimeError, got %v\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 404,
+      "index": 0,
+      "text": "\"a null boolean reads as false in and\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 405,
+      "index": 0,
+      "text": "\"a null boolean reads as false in or\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 406,
+      "index": 0,
+      "text": "\"not of a null boolean is true\""
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 499,
+      "index": 0,
+      "text": "\"a second registration of abs: Register = %v, want %q\""
+    },
+    {
+      "file": "internal/expr/finite_test.go",
+      "line": 36,
+      "index": 0,
+      "text": "\"an overflow inside a comparison\""
+    },
+    {
+      "file": "internal/expr/finite_test.go",
+      "line": 50,
+      "index": 0,
+      "text": "\"want a RuntimeError, got %+v, %v\""
+    },
+    {
+      "file": "internal/expr/finite_test.go",
+      "line": 68,
+      "index": 0,
+      "text": "\"an underflow to a subnormal\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 153,
+      "index": 0,
+      "text": "\"a string hit\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 154,
+      "index": 0,
+      "text": "\"a string hit, negated\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 156,
+      "index": 0,
+      "text": "\"a string miss, negated\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 157,
+      "index": 0,
+      "text": "\"a literal operand\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 161,
+      "index": 0,
+      "text": "\"a float miss, negated\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 162,
+      "index": 0,
+      "text": "\"a bool miss\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 163,
+      "index": 0,
+      "text": "\"a bool miss, negated\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 164,
+      "index": 0,
+      "text": "\"a timestamp hit\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 165,
+      "index": 0,
+      "text": "\"a duration miss\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 184,
+      "index": 0,
+      "text": "\"a nil snapshot for Hosts\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 191,
+      "index": 0,
+      "text": "\"%s, negated %v: want a RuntimeError, got %+v, %v\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 197,
+      "index": 0,
+      "text": "\"p in Ports beside a nil Hosts\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 220,
+      "index": 0,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 230,
+      "index": 0,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 250,
+      "index": 0,
+      "text": "\"evaluating published a Version\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 261,
+      "index": 0,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 275,
+      "index": 0,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 281,
+      "index": 0,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 295,
+      "index": 0,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/member_test.go",
+      "line": 309,
+      "index": 0,
+      "text": "\"a row pinned to v3 (the same membership as v1)\""
+    },
+    {
+      "file": "internal/expr/nodes.go",
+      "line": 37,
+      "index": 0,
+      "text": "\"a %s literal cannot appear in an expression\""
+    },
+    {
+      "file": "internal/expr/nodes.go",
+      "line": 627,
+      "index": 0,
+      "text": "\"cast: %v is not a whole number\""
+    },
+    {
+      "file": "internal/expr/nodes.go",
+      "line": 653,
+      "index": 0,
+      "text": "\"cast: %q is not a finite float\""
+    },
+    {
+      "file": "internal/expr/nodes.go",
+      "line": 670,
+      "index": 0,
+      "text": "\"cast: %q is not a bool\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 84,
+      "index": 0,
+      "text": "\"a text operand naming a known table: %v\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 105,
+      "index": 0,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 105,
+      "index": 1,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 106,
+      "index": 0,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 144,
+      "index": 0,
+      "text": "\"abs of a null\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 145,
+      "index": 0,
+      "text": "\"abs of a positive int\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 146,
+      "index": 0,
+      "text": "\"round of a null\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 170,
+      "index": 0,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 170,
+      "index": 1,
+      "text": "\"a\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 212,
+      "index": 0,
+      "text": "\"a registry without abs built abs\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 225,
+      "index": 0,
+      "text": "\"a scalar with no Factory\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 226,
+      "index": 0,
+      "text": "\"expr: s: a nil Factory; only a pattern-only callable has none\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 228,
+      "index": 0,
+      "text": "\"expr: g: a nil Factory; only a pattern-only callable has none\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 231,
+      "index": 0,
+      "text": "\"a pattern-only callable with MinArgs above MaxArgs\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 249,
+      "index": 0,
+      "text": "\"a pattern-only callable with no Factory: %v, want it registered\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 266,
+      "index": 0,
+      "text": "\"a type error at the comparison\""
+    },
+    {
+      "file": "internal/expr/nodes_test.go",
+      "line": 278,
+      "index": 0,
+      "text": "\"no position: a Go-API model\""
+    },
+    {
+      "file": "internal/expr/overflow_test.go",
+      "line": 163,
+      "index": 0,
+      "text": "\"Build: %v (an overflow is an expression error at evaluation, counted for the rule, not a deploy error)\""
+    },
+    {
+      "file": "internal/expr/overflow_test.go",
+      "line": 170,
+      "index": 0,
+      "text": "\"got %+v, error %v; want a *expr.RuntimeError and a null %s: the owner's 2026-11-06 decision, \\\"No rule acts on a wrong number\\\"\""
+    },
+    {
+      "file": "internal/expr/overflow_test.go",
+      "line": 173,
+      "index": 0,
+      "text": "\"got %+v with the error %v; want a null %s, as division by zero returns\""
+    },
+    {
+      "file": "internal/expr/registry.go",
+      "line": 71,
+      "index": 0,
+      "text": "\"expr: %s: a nil Factory; only a %s callable has none\""
+    },
+    {
+      "file": "internal/expr/registry.go",
+      "line": 151,
+      "index": 0,
+      "text": "\"abs needs a numeric argument, got %s\""
+    },
+    {
+      "file": "internal/expr/registry.go",
+      "line": 158,
+      "index": 0,
+      "text": "\"math:round needs a float, got %s\""
+    },
+    {
+      "file": "internal/expr/registry.go",
+      "line": 180,
+      "index": 0,
+      "text": "\"cast takes a string, int, float or bool, got %s\""
+    },
+    {
+      "file": "internal/expr/registry.go",
+      "line": 185,
+      "index": 0,
+      "text": "\"ifThenElse needs a boolean condition, got %s\""
+    },
+    {
+      "file": "internal/expr/runnable_test.go",
+      "line": 22,
+      "index": 0,
+      "text": "\"a text operator\""
+    },
+    {
+      "file": "internal/expr/runnable_test.go",
+      "line": 22,
+      "index": 1,
+      "text": "\"a text operator\""
+    },
+    {
+      "file": "internal/expr/runnable_test.go",
+      "line": 23,
+      "index": 0,
+      "text": "\"a text operator under `or`\""
+    },
+    {
+      "file": "internal/expr/runnable_test.go",
+      "line": 23,
+      "index": 0,
+      "text": "\"a text operator\""
+    },
+    {
+      "file": "internal/expr/runnable_test.go",
+      "line": 56,
+      "index": 0,
+      "text": "\"an unknown name gave a NotRunnableError; want Build's own error\""
+    },
+    {
+      "file": "internal/expr/s3_2c_breakit_test.go",
+      "line": 121,
+      "index": 0,
+      "text": "\"%s over %d, %d: got %+v, %v; want an overflow expression error and a null %s (owner, 2026-11-06: \\\"No rule acts on a wrong number\\\")\""
+    },
+    {
+      "file": "internal/expr/s3_2c_breakit_test.go",
+      "line": 177,
+      "index": 0,
+      "text": "\"got %+v, error %v; want the inner overflow's expression error: no operator around it may turn it into a value (owner, 2026-11-06)\""
+    },
+    {
+      "file": "internal/expr/s3_2c_breakit_test.go",
+      "line": 180,
+      "index": 0,
+      "text": "\"got %+v with the error; want a null\""
+    },
+    {
+      "file": "internal/expr/s3_2c_tsdiff_test.go",
+      "line": 27,
+      "index": 0,
+      "text": "\"Build(t - u): %v; want a duration (SPEC rev 6 §5.10)\""
+    },
+    {
+      "file": "internal/expr/s3_2c_tsdiff_test.go",
+      "line": 63,
+      "index": 0,
+      "text": "\"got %+v, error %v; want a *expr.RuntimeError and a null duration\""
+    }
+  ]
+}
