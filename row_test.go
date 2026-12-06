@@ -298,7 +298,7 @@ func TestBoolDurationAndObjectCrossTheBoundary(t *testing.T) {
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
 	sink, bind := fcSink("O")
-	h := fcDeploy(t, ctx, r, "types", cvTypesSrc, bind)
+	h := fcDeploy(t, ctx, r, "types", fcTypesSrc, bind)
 	fcStart(t, ctx, h)
 	in := fcInput(t, h, "S")
 	err := in.SendRow(ctx, "b1", func(w cepio.RowWriter) error {
@@ -326,7 +326,7 @@ func TestBoolDurationAndObjectCrossTheBoundary(t *testing.T) {
 	if err != nil || st.Streams["S"].Batches != 1 {
 		t.Errorf("Stats %+v, %v; want Batches 1", st, err)
 	}
-	h2 := fcDeploy(t, ctx, r, "types2", cvTypesSrc, bind)
+	h2 := fcDeploy(t, ctx, r, "types2", fcTypesSrc, bind)
 	if err := h2.Undeploy(ctx); err != nil {
 		t.Errorf("Undeploy of a never-started app: %v; want nil", err)
 	}

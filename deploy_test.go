@@ -122,7 +122,7 @@ func TestWithParamIsTheLanguagesLiteral(t *testing.T) {
 	h := fcDeploy(t, ctx, r, "09", fcExampleWithoutExpects(t, "09-params-and-quoting.cep"), bind,
 		cep.WithParam("threshold", "0.5"), cep.WithParam("label", "'prod'"))
 	fcStart(t, ctx, h)
-	fcSend(t, ctx, fcInput(t, h, "agent-events"), fc09("a1", 0.6, "prod", fcAt(1)))
+	fcSend(t, ctx, fcInput(t, h, "agent-events"), fcAgentEvent("a1", 0.6, "prod", fcAt(1)))
 	fcStop(t, ctx, h)
 	if n := len(sink.Received()); n != 1 {
 		t.Errorf("%d outputs with threshold 0.5 and risk 0.6; want 1", n)
@@ -149,8 +149,8 @@ func TestStatsAreKeyedByName(t *testing.T) {
 	h := fcDeploy(t, ctx, r, "09", fcExample(t, "09-params-and-quoting.cep"), bind)
 	fcStart(t, ctx, h)
 	in := fcInput(t, h, "agent-events")
-	fcSend(t, ctx, in, fc09("a1", 0.9, "prod", fcAt(1)))
-	fcSend(t, ctx, in, fc09("a1", 0.9, "prod", fcAt(2)))
+	fcSend(t, ctx, in, fcAgentEvent("a1", 0.9, "prod", fcAt(1)))
+	fcSend(t, ctx, in, fcAgentEvent("a1", 0.9, "prod", fcAt(2)))
 	fcStop(t, ctx, h)
 	st := fcStats(t, ctx, h)
 	if st.Rules["HighRisk"].Suppressed != 1 {
