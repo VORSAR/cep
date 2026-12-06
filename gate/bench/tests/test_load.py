@@ -93,7 +93,7 @@ def died_in_a_test() -> str:
     return "".join(lines)
 
 
-def count3_flaky() -> str:
+def three_runs_one_flaky() -> str:
     """-count=3 over TestOK (passes every run) and TestFlaky (fails its second run), with a subtest of TestOK."""
     lines = []
     for run in (1, 2, 3):
@@ -104,7 +104,7 @@ def count3_flaky() -> str:
     return "".join(lines)
 
 
-class Base(unittest.TestCase):
+class LoadToolTest(unittest.TestCase):
     def setUp(self) -> None:
         faulthandler.dump_traceback_later(600, exit=True)
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
@@ -153,7 +153,7 @@ class Base(unittest.TestCase):
         return [line.strip() for line in ps.stdout.splitlines() if fake in line]
 
 
-class Fake(Base):
+class Fake(LoadToolTest):
     def test_a_passing_run_stops_the_hogs(self):
         code, out = self.load(["--hogs", "2", "--", "-count=2", "./..."], self.fake(event("pass", "TestOK") * 2))
         self.assertEqual(code, 0, out)
@@ -162,7 +162,7 @@ class Fake(Base):
         self.assertEqual(self.logged()[0].split(" ", 1)[1], "test -json -count=2 ./...")
 
     def test_pass_counts_are_parsed_per_top_level_test_and_a_failing_run_stops_the_hogs(self):
-        code, out = self.load(["--hogs", "2", "--", "-count=3", "./..."], self.fake(count3_flaky(), 1))
+        code, out = self.load(["--hogs", "2", "--", "-count=3", "./..."], self.fake(three_runs_one_flaky(), 1))
         self.assertEqual(code, 1, out)
         self.assertIn("TestFlaky: 2/3 under load (hogs 2)", out)
         self.assertIn("TestOK: 3/3 under load (hogs 2)", out)
@@ -245,7 +245,7 @@ class Fake(Base):
             proc.kill()
 
 
-class Real(Base):
+class Real(LoadToolTest):
     def setUp(self) -> None:
         super().setUp()
         self.module = os.path.join(self.tmp, "mod")
@@ -289,7 +289,7 @@ func TestSlow(t *testing.T) {
 """
 
 
-class DiedOutsideATest(Base):
+class DiedOutsideATest(LoadToolTest):
     """load.py's verdict on a test binary that dies outside a test's own result names the test that was running and
     the panic's line."""
 
@@ -333,7 +333,7 @@ def passes(test: str, n: int) -> str:
     return "".join(event("run", test) + event("pass", test) for _ in range(n))
 
 
-class Timing(Base):
+class Timing(LoadToolTest):
     """load.py --timing: each listed go test under one hog set, its count from the timing list."""
 
     def timing_file(self, entries: list[tuple[str, str, int]], timeout_s: dict[str, int] | None = None) -> str:

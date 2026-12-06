@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the bench tool tests and their classes are named for what they assert and run, not for review steps or waves",
+  "py": [
+    {
+      "module": "gate.bench.tests.test_compare",
+      "object": "Statistic.test_ten_against_ten_fully_separated",
+      "to": "test_ten_against_ten_fully_separated_gives_p_2_of_184756"
+    },
+    {
+      "module": "gate.bench.tests.test_compare",
+      "object": "Verdict.test_abba_order_and_the_flags",
+      "to": "test_time_runs_alternate_abba_and_each_pass_gets_its_flags"
+    },
+    {
+      "module": "gate.bench.tests.test_mutate_inputs",
+      "object": "Batch.test_red_green_invalid_counts_and_exit_1",
+      "to": "test_a_batch_counts_each_outcome_and_exits_1_unless_every_entry_is_red"
+    },
+    {
+      "module": "gate.bench.tests.test_mutate_runs",
+      "object": "Terminated",
+      "to": "StopMidRun"
+    },
+    {
+      "module": "gate.bench.tests.test_mutate_subtests",
+      "object": "Subtests.test_f3_never_runs_its_sibling_f30",
+      "to": "test_a_subtest_never_runs_a_sibling_its_name_prefixes"
+    },
+    {
+      "module": "gate.bench.tests.test_renameledger",
+      "object": "Maps.test_w1_rows_with_their_maps_pass",
+      "to": "test_rows_through_the_wave_with_their_maps_pass"
+    },
+    {
+      "module": "gate.bench.tests.test_renameledger",
+      "object": "Commits.test_w1_walks_only_map_commits",
+      "to": "test_through_the_first_wave_only_map_commits_are_walked"
+    },
+    {
+      "module": "gate.bench.tests.test_load",
+      "object": "Base",
+      "to": "LoadToolTest"
+    },
+    {
+      "module": "gate.bench.tests.test_load",
+      "object": "count3_flaky",
+      "to": "three_runs_one_flaky"
+    }
+  ],
+  "checked": [
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plants/PR1-F4.json",
+    "docs/sprints/s1-1c-7-plants/W0-2.json"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "F4-ran",
+      "field": "py",
+      "index": 0,
+      "context": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "W0-2-4",
+      "field": "py",
+      "index": 0,
+      "context": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30"
+    }
+  ]
+}
