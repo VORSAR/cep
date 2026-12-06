@@ -1940,7 +1940,7 @@
       "file": "tools/apipartition/main.go",
       "find": "sig += fmt.Sprintf(\" // iota %d\", specIndex)",
       "replace": "sig += fmt.Sprintf(\" // iota %d\", specIndex+1)",
-      "test": "TestBreakitIotaRepetitionKeepsTypeAndValue",
+      "test": "TestImplicitConstRepetitionPrintsTypeAndIota",
       "pkg": "tools/apipartition",
       "timeout": "120s",
       "expect": "caught",
