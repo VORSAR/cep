@@ -308,3 +308,21 @@ func TestMembershipSnapshot(t *testing.T) {
 	}
 	v1Answers(&pinned{vals: vals, tables: pin(v3)}, "a row pinned to v3 (the same membership as v1)")
 }
+
+// TestMembershipNullAndOperandErrorComeBeforeAMissingSnapshot: membership's order of checks. A null operand is false
+// for in and not in even when the row has no snapshot of the table (null comes before the nil-snapshot check); an
+// operand error beats a nil snapshot.
+func TestMembershipNullAndOperandErrorComeBeforeAMissingSnapshot(t *testing.T) {
+	noSnap := &pinned{vals: membershipValues()}
+	for _, negated := range []bool{false, true} {
+		v, err := buildMembership(t, in(attrRef("hn"), "Hosts", negated)).Eval(noSnap)
+		if err != nil || v.Null || v.Kind != event.TBool || v.B {
+			t.Errorf("null operand, no snapshot, negated %v: got %+v, %v; want false", negated, v, err)
+		}
+		_, err = buildMembership(t, in(call("cast", lit("x"), lit("int")), "Ports", negated)).Eval(noSnap)
+		var re *expr.RuntimeError
+		if !errors.As(err, &re) || len(re.Error()) < 5 || re.Error()[:5] != "cast:" {
+			t.Errorf("operand error, no snapshot, negated %v: got %v; want the cast's error", negated, err)
+		}
+	}
+}

@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "commit": "test(expr): the break-it tests join nodes_test.go and member_test.go and the registry tests registry_test.go; the shared builders and the overflow operands are helpers_test.go; the s3_2c files are named for what they test",
+  "reshapes": [
+    {
+      "dir": "internal/expr",
+      "from": [
+        "breakit_test.go",
+        "expr_test.go",
+        "nodes_test.go",
+        "overflow_test.go",
+        "s3_2c_breakit_test.go",
+        "s3_2c_tsdiff_test.go"
+      ],
+      "to": [
+        "arithmetic_bigint_test.go",
+        "expr_test.go",
+        "helpers_test.go",
+        "member_test.go",
+        "nodes_test.go",
+        "registry_test.go",
+        "timestamp_diff_test.go"
+      ]
+    }
+  ]
+}

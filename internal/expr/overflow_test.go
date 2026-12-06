@@ -9,23 +9,16 @@ package expr_test
 // An expression error is what Eval returns for a division by zero (SEMANTICS §10): a *expr.RuntimeError and a null
 // value of the node's type. Each overflow row overflows by exactly one step; each in-range row sits right at the
 // boundary and must still compute exactly: no result that fits changes. The operands come from the row, as an
-// event's attributes do at runtime; a few rows repeat with literal operands. The helpers only this file uses are
-// prefixed ov.
+// event's attributes do at runtime; a few rows repeat with literal operands. The bounds and the operand values are in
+// helpers_test.go; the helpers only this file uses are prefixed ov.
 
 import (
 	"errors"
-	"math"
 	"testing"
 
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/expr"
 	"github.com/vorsar/cep/internal/model"
-)
-
-const (
-	maxInt  = math.MaxInt64
-	minInt  = math.MinInt64
-	twoTo62 = int64(1) << 62
 )
 
 // overflowScope: slot 0 holds i, j (int), d, e (duration) and t (timestamp), in that order.
@@ -35,22 +28,10 @@ var overflowScope = scope{attrs: map[string]attrInfo{
 	"t": {0, 4, event.TTimestamp},
 }}
 
-// overflowValues are one row's operand values; a field a row does not read stays zero.
-type overflowValues struct{ i, j, d, e, t int64 }
-
-func (v overflowValues) row() *row {
-	return &row{slots: [][]event.Value{{
-		{Kind: event.TInt, I: v.i}, {Kind: event.TInt, I: v.j},
-		{Kind: event.TDuration, D: v.d}, {Kind: event.TDuration, D: v.e},
-		{Kind: event.TTimestamp, T: v.t},
-	}}}
-}
-
 func ovInt(v int64) model.Expr { return lit(model.Literal{Kind: model.LitInt, Int: v}) }
 
-func intOperand(v int64) event.Value { return event.Value{Kind: event.TInt, I: v} }
-func ovD(v int64) event.Value        { return event.Value{Kind: event.TDuration, D: v} }
-func ovT(v int64) event.Value        { return event.Value{Kind: event.TTimestamp, T: v} }
+func ovD(v int64) event.Value { return event.Value{Kind: event.TDuration, D: v} }
+func ovT(v int64) event.Value { return event.Value{Kind: event.TTimestamp, T: v} }
 
 // TestOverflowIsAnExpressionError is exits 3 and 4's table: overflow rows (overflow true) must return a
 // *expr.RuntimeError and a null of the node's type, never a wrapped number; in-range rows must return want exactly,
