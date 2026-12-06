@@ -31,7 +31,7 @@ func TestRuleClock_KeyBornLateStartsAtTheRuleClock(t *testing.T) {
 		t.Fatalf("event at 500 = clock: construct-late, want kept (500 < 500 is false)")
 	}
 	if got := r.advance(rc); len(got) != 0 {
-		t.Fatalf("clock 500 delivered %v; D1: the event at 500 waits for the clock to pass 500", got)
+		t.Fatalf("clock 500 delivered %v; the event at 500 waits for the clock to pass 500", got)
 	}
 	moveClockTo(rc, 501, 0)
 	if got, want := r.advance(rc), []item{released(1, 0, 500, 2)}; !slices.Equal(got, want) {
@@ -55,7 +55,7 @@ func TestRuleClockConstructLateIsOnlyBehindTheClock(t *testing.T) {
 	}
 	// The clock is on 100: nothing at 100 is final — no event released, the Completion due 100 waits.
 	if got := r.advance(rc); len(got) != 0 {
-		t.Fatalf("clock 100 delivered %v; D1: the instant 100 waits for the clock to pass it", got)
+		t.Fatalf("clock 100 delivered %v; the instant 100 waits for the clock to pass it", got)
 	}
 	// After that walk K0's later event at 100 is still kept: no seal (100 < 100 is false).
 	if k0.Buffer(ev(0, 100, 2)) {
@@ -101,7 +101,7 @@ func TestRuleClockAPurgeInsideAJumpKeepsTheBufferedEvents(t *testing.T) {
 	k.Buffer(ev(0, 0, 1))
 	moveClockTo(rc, 0, 0)
 	if got := r.advance(rc); len(got) != 0 {
-		t.Fatalf("clock 0 delivered %v; D1: the event at 0 waits for the clock to pass 0", got)
+		t.Fatalf("clock 0 delivered %v; the event at 0 waits for the clock to pass 0", got)
 	}
 	moveClockTo(rc, 1, 0)
 	if got, want := r.advance(rc), []item{released(0, 0, 0, 1)}; !slices.Equal(got, want) { // 0 < 1: released, TTL due 100
