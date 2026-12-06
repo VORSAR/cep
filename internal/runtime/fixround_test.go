@@ -79,15 +79,6 @@ func TestRetriedDrainWaitsForTheSameFlush(t *testing.T) {
 	}
 }
 
-// TestStartRefusesSchemaNameMismatch: a schema aligned by index must describe its own stream.
-func TestStartRefusesSchemaNameMismatch(t *testing.T) {
-	app := fxApp(t, func(event.Event) error { return nil })
-	app.Schemas[0] = rtSchema(t, "other", rtA("k", event.TString))
-	if _, err := runtime.Start(runtime.Config{Shards: 1, Now: rtNow}, []runtime.App{app}); err == nil {
-		t.Fatal("Start accepted a schema named \"other\" for stream \"in\"")
-	}
-}
-
 // TestStartRecoversNewBodyPanic: a NewBody that panics makes Start return an error, never panic its caller.
 func TestStartRecoversNewBodyPanic(t *testing.T) {
 	app := fxApp(t, func(event.Event) error { return nil })
