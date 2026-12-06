@@ -51,7 +51,7 @@ class Subtests(Base):
                 self.assertEqual(ran(out), [f"ran: {full}"], out)
                 self.assertEqual(out.splitlines()[-1], f"outcome: {word}", out)
 
-    def test_f3_never_runs_its_sibling_f30(self):
+    def test_a_subtest_never_runs_a_sibling_its_name_prefixes(self):
         code, out = self.subtest("TestTable", "F3")
         self.assertEqual(ran(out), ["ran: TestTable/F3"], out)
 
