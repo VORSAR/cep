@@ -9,31 +9,8 @@ import (
 	"testing"
 
 	"github.com/vorsar/cep"
-	"github.com/vorsar/cep/internal/parser"
-	"github.com/vorsar/cep/internal/plan"
-	"github.com/vorsar/cep/internal/validate"
 	cepio "github.com/vorsar/cep/io"
 )
-
-// bkPlan parses, checks and plans src as Deploy does.
-func bkPlan(t *testing.T, src string) *plan.App {
-	t.Helper()
-	res, err := parser.Parse("p", src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	checked, diags := validate.Check(res.App, validate.Options{})
-	for _, d := range diags {
-		if !d.Lint {
-			t.Fatalf("validate: %+v", d)
-		}
-	}
-	p, err := plan.Build(checked)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return p
-}
 
 // TestWriterFromAPanickingFillIsDisarmed: a writer kept past its fill cannot write, even when the fill
 // panicked: a later Set on it panics with ErrRowUsedAfterFill.

@@ -7,11 +7,15 @@ import (
 	"context"
 	"errors"
 	"os"
+	"regexp"
 	"runtime"
 	"testing"
 	"time"
 
 	"github.com/vorsar/cep"
+	"github.com/vorsar/cep/internal/parser"
+	"github.com/vorsar/cep/internal/plan"
+	"github.com/vorsar/cep/internal/validate"
 	cepio "github.com/vorsar/cep/io"
 	"github.com/vorsar/cep/io/inmemory"
 )
@@ -138,8 +142,8 @@ func fcStats(t testing.TB, ctx context.Context, h *cep.AppHandle) cep.Stats {
 	return st
 }
 
-// fc09 is a fill for example 09's `agent-events` (agentId string, risk float, env string, ts timestamp).
-func fc09(agent string, risk float64, env string, ts int64) func(cepio.RowWriter) error {
+// fcAgentEvent is a fill for example 09's `agent-events` (agentId string, risk float, env string, ts timestamp).
+func fcAgentEvent(agent string, risk float64, env string, ts int64) func(cepio.RowWriter) error {
 	return func(w cepio.RowWriter) error {
 		w.SetString(w.AttrIndex("agentId"), agent)
 		w.SetFloat(w.AttrIndex("risk"), risk)
@@ -243,4 +247,65 @@ func (s *fcFuncSink) Write(ctx context.Context, e cepio.OutEvent) error { return
 func fcSink(stream string) (*inmemory.Sink, cep.DeployOption) {
 	s := &inmemory.Sink{}
 	return s, cep.WithSink(stream, s)
+}
+
+// fcPlan parses, checks and plans src as Deploy does.
+func fcPlan(t *testing.T, src string) *plan.App {
+	t.Helper()
+	res, err := parser.Parse("p", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked, diags := validate.Check(res.App, validate.Options{})
+	for _, d := range diags {
+		if !d.Lint {
+			t.Fatalf("validate: %+v", d)
+		}
+	}
+	p, err := plan.Build(checked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+const fcTypesSrc = `language cep/0.1;
+
+stream S (b bool, d duration, o object optional, ts timestamp)
+  time ts watermark bounded 1 min;
+
+stream O (b bool, d duration, o object optional, ts timestamp);
+
+rule Fwd
+  intent 'Forward every row.'
+  from S
+  select b, d, o
+  insert into O;
+`
+
+// inmemoryFactory binds every annotation to an inmemory connector.
+type inmemoryFactory struct{ src *inmemory.Source }
+
+func (f inmemoryFactory) Source(typ string, keys map[string]string) (cepio.Source, error) {
+	if f.src == nil {
+		return inmemory.NewSource(0), nil
+	}
+	return f.src, nil
+}
+
+func (inmemoryFactory) Sink(typ string, keys map[string]string) (cepio.Sink, error) {
+	return &inmemory.Sink{}, nil
+}
+
+// fcExampleWithoutExpects is a corpus example with its expect blocks removed: for the tests that deploy 09 with a param
+// override changing what its blocks assert, which Deploy refuses (the blocks run with the deployment's params). They
+// test the override's live effect, not the blocks; the blocks are the conformance runner's.
+func fcExampleWithoutExpects(t *testing.T, file string) string {
+	t.Helper()
+	src := fcExample(t, file)
+	out := regexp.MustCompile(`(?s)\n  expect .*?(\n  select )`).ReplaceAllString(src, "$1")
+	if out == src {
+		t.Fatalf("%s: no expect block to remove", file)
+	}
+	return out
 }

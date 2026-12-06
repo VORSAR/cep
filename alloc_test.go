@@ -108,7 +108,7 @@ func TestSendRowAllocationsAboveSend(t *testing.T) {
 	// The failing-fill measure leaves the success path unbounded, so the same program built through the engine's own
 	// packages and driven by runtime.Send with a shared values slice gives the engine's per-event figure for exactly
 	// this app; SendRow on the facade's deployment of it is that plus the facade's allocations (at most three).
-	p := bkPlan(t, fcFwdSrc)
+	p := fcPlan(t, fcFwdSrc)
 	same, err := runtime.Start(runtime.Config{Shards: 1, Now: func() int64 { return fcT0 }}, []runtime.App{runtime.FromPlan(p, nil, nil)})
 	if err != nil {
 		t.Fatalf("runtime.Start: %v", err)

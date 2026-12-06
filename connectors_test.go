@@ -135,7 +135,7 @@ func TestAnnotationsBindThroughTheConnectorFactory(t *testing.T) {
 	if want := `@source(type = "stdin") is not available in this release; bind a Go source with WithSource`; !errors.Is(err, cep.ErrConnectorNotBuilt) || !strings.Contains(err.Error(), want) {
 		t.Errorf("default factory: %v; want ErrConnectorNotBuilt with %q", err, want)
 	}
-	h, err := r.Deploy(ctx, "ann", src, cep.WithConnectors(cvFactory{}))
+	h, err := r.Deploy(ctx, "ann", src, cep.WithConnectors(inmemoryFactory{}))
 	if err != nil {
 		t.Fatalf("WithConnectors: %v", err)
 	}

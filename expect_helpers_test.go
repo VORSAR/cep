@@ -1,6 +1,7 @@
 package cep_test
 
-// The counting connector factory and the annotated example 07 the expect-stage tests share. Prefix: ef.
+// The helpers the expect-stage and lifecycle tests share: a connector factory that counts and refuses every call, and
+// example 07 with connector annotations. Prefix: ef.
 
 import (
 	"errors"
@@ -17,6 +18,7 @@ func (f *efCounting) Source(typ string, _ map[string]string) (cepio.Source, erro
 	f.sources.Add(1)
 	return nil, errors.New("ef: the test factory builds nothing")
 }
+
 func (f *efCounting) Sink(typ string, _ map[string]string) (cepio.Sink, error) {
 	f.sinks.Add(1)
 	return nil, errors.New("ef: the test factory builds nothing")
