@@ -212,6 +212,27 @@ class PathRefusalsTest(unittest.TestCase):
             ],
         )
 
+    def test_another_location_source_in_a_moved_module_is_refused(self) -> None:
+        for text, source in (
+            ("import os\nHERE = os.path.dirname(__spec__.origin)\n", "__spec__"),
+            ("import inspect\nimport sys\nHERE = inspect.getfile(sys.modules[__name__])\n", "inspect.getfile"),
+            ("import sys\nHERE = sys.modules[__name__].__file__\n", "a computed module's __file__"),
+            ("HERE = __loader__.path\n", "__loader__"),
+        ):
+            with self.subTest(source=source):
+                line = text.count("\n")
+                self.assertEqual(
+                    self.refusals(text),
+                    [
+                        f"files[0]: {module}:{line}: {source} is a location the proof does not evaluate; a move "
+                        "across directories needs the plant proof"
+                        for module in ("gate.runner.tests.test_run_guard", "gate.tests.test_run_guard")
+                    ],
+                )
+
+    def test_a_module_reading_no_location_is_not_refused(self) -> None:
+        self.assertEqual(self.refusals("import sys\nNAMES = sorted(sys.modules)\n"), [])
+
     def test_path_name_bound_twice_in_a_moved_module_is_refused(self) -> None:
         text = "import os\n" + DIRNAME_4 + "REPO = os.path.dirname(os.path.abspath(__file__))\n"
         self.assertEqual(

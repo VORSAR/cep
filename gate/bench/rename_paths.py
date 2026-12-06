@@ -19,6 +19,15 @@ REBOUND_REFUSAL = (
     "{module}:{line}: {name} holds a path and is bound more than once; the proof cannot tell which value a read sees"
 )
 ABSOLUTE_REFUSAL = "{module}:{line}: an absolute path in a path expression"
+SOURCE_REFUSAL = (
+    "{module}:{line}: {source} is a location the proof does not evaluate; a move across directories needs the plant "
+    "proof"
+)
+# The other ways a module reads where it or another module lies.
+LOCATION_NAMES = frozenset({"__spec__", "__loader__", "__path__"})
+LOCATION_CALLS = frozenset(
+    {"inspect.getfile", "inspect.getsourcefile", "inspect.getabsfile", "importlib.resources.files"}
+)
 
 # The calls whose one argument's value is their value, by the callee's dotted text.
 WRAPPERS = frozenset(
@@ -262,6 +271,10 @@ class _ModuleWalk:
             covered.update(id(inner) for inner in ast.walk(node))
             self.uses.append(PathUse(self.module.module, node.lineno, node.col_offset, target))
         for node in body:
+            if source := self._location_source(node):
+                line = getattr(node, "lineno", 0)
+                self.refused.append((line, SOURCE_REFUSAL.format(module=self.module.module, line=line, source=source)))
+                continue
             if id(node) in absolute or not self._is_file_read(node, file_rebound):
                 continue
             parent = self.parents.get(id(node))
@@ -273,6 +286,20 @@ class _ModuleWalk:
             ):
                 continue
             self.refused.append((node.lineno, FORM_REFUSAL.format(module=self.module.module, line=node.lineno)))
+
+    def _location_source(self, node: ast.AST) -> str:
+        """The location source a node reads other than an evaluated __file__ form, "" when it reads none: the
+        module's spec, loader or package path, a module's file through inspect or importlib.resources, and the
+        __file__ of a module object the code computes."""
+        if isinstance(node, ast.Name) and node.id in LOCATION_NAMES and isinstance(node.ctx, ast.Load):
+            return node.id
+        if isinstance(node, ast.Attribute) and node.attr in LOCATION_NAMES and _dotted(node.value):
+            return f"{_dotted(node.value)}.{node.attr}"
+        if isinstance(node, ast.Attribute) and node.attr == "__file__" and not _dotted(node.value):
+            return "a computed module's __file__"
+        if isinstance(node, ast.Call) and _dotted(node.func) in LOCATION_CALLS:
+            return _dotted(node.func)
+        return ""
 
     def _is_file_read(self, node: ast.AST, file_rebound: bool) -> bool:
         if isinstance(node, ast.Name) and node.id == "__file__" and isinstance(node.ctx, ast.Load):
