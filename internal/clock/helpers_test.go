@@ -28,7 +28,7 @@ func ev(sid int, ts int64, seq uint64) event.Event {
 	return event.Event{StreamID: sid, Ts: ts, Seq: seq}
 }
 
-func keyOf(e event.Event) evKey { return evKey{e.StreamID, e.Ts, e.Seq} }
+func evKeyOf(e event.Event) evKey { return evKey{e.StreamID, e.Ts, e.Seq} }
 
 // item is one thing the walk delivered: an event, a fired timer or a discarded ref, with its key's ordinal.
 type item struct {
@@ -70,7 +70,7 @@ type recorder struct {
 func (r *recorder) callbacks() clock.Callbacks {
 	return clock.Callbacks{
 		OnEvent: func(in *clock.Instance, e event.Event) {
-			r.items = append(r.items, item{Cb: "event", Key: in.Ordinal(), Ev: keyOf(e)})
+			r.items = append(r.items, item{Cb: "event", Key: in.Ordinal(), Ev: evKeyOf(e)})
 			r.calls = append(r.calls, call{Cb: "event", Key: in.Ordinal()})
 			if r.onEvent != nil {
 				r.onEvent(in, e)
