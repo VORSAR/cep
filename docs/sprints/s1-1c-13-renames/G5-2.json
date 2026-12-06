@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "commit": "test(clock): the view tests use the package's ev and negInf; their v-prefixed copies are gone",
+  "merges": [
+    {
+      "keep": "internal/clock/clock_test.negInf",
+      "drop": [
+        "internal/clock/clock_test.vNegInf"
+      ]
+    },
+    {
+      "keep": "internal/clock/clock_test.ev",
+      "drop": [
+        "internal/clock/clock_test.vEv"
+      ]
+    }
+  ]
+}
