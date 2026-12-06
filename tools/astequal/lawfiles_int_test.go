@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -11,14 +12,15 @@ func floorEdit(file, pointer string, from, to int) lawEdit {
 }
 
 const (
-	floorRegistry = `{"schema": 1, "rows": [{"id": "unit", "min_wants": 3}, {"id": "pytests-runner", "min_wants": 86}]}`
-	floorLaw      = `{"schema": 1, "instruments": [{"id": "i-unit", "row": "unit", "min_wants": 3}, ` +
+	floorRegistry = `{"schema": 1, "rows": [{"id": "unit", "expected_scope": ["git", "x"], "min_wants": 3}, ` +
+		`{"id": "pytests-runner", "expected_scope": ["git", "y"], "min_wants": 86}]}`
+	floorLaw = `{"schema": 1, "instruments": [{"id": "i-unit", "row": "unit", "min_wants": 3}, ` +
 		`{"id": "i-runner", "row": "pytests-runner", "min_wants": 86}]}`
 )
 
 func TestIntegerFloorEditIsApplied(t *testing.T) {
 	t.Parallel()
-	after := `{"schema": 1, "rows": [{"id": "unit", "min_wants": 3}, {"id": "pytests-runner", "min_wants": 85}]}`
+	after := strings.Replace(floorRegistry, `"min_wants": 86`, `"min_wants": 85`, 1)
 	m := &renameMap{schema: 2, edits: []lawEdit{floorEdit("gate/registry.json", "/rows/1/min_wants", 86, 85)}}
 	checkRuleJ(t, "gate/registry.json", floorRegistry, after, m, nil, nil)
 	checkRuleJ(t, "gate/registry.json", floorRegistry, after, &renameMap{schema: 2},
@@ -27,7 +29,7 @@ func TestIntegerFloorEditIsApplied(t *testing.T) {
 
 func TestIntegerEditAgainstAnotherValueIsRefused(t *testing.T) {
 	t.Parallel()
-	after := `{"schema": 1, "rows": [{"id": "unit", "min_wants": 3}, {"id": "pytests-runner", "min_wants": 84}]}`
+	after := strings.Replace(floorRegistry, `"min_wants": 86`, `"min_wants": 84`, 1)
 	m := &renameMap{schema: 2, edits: []lawEdit{floorEdit("gate/registry.json", "/rows/1/min_wants", 85, 84)}}
 	checkRuleJ(t, "gate/registry.json", floorRegistry, after, m, nil,
 		[]string{"edits[0]: gate/registry.json /rows/1/min_wants holds 86, not 85"})

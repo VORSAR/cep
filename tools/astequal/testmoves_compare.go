@@ -116,13 +116,24 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	if refused = slices.DeleteFunc(refused, func(s string) bool { return s == "" }); len(refused) > 0 {
 		return exemptions{}, nil, nil, refused
 	}
-	harnessPrinted, harnessDiffer, harnessRefused := mp.harnessLines()
-	if len(harnessRefused) > 0 {
-		return exemptions{}, harnessPrinted, nil, harnessRefused
+	boundPrinted, boundDiffer, boundRefused := mp.harnessAndRowLines()
+	if len(boundRefused) > 0 {
+		return exemptions{}, boundPrinted, nil, boundRefused
 	}
 	moved := movedOnly(mp.kappa, mp.kb, mp.pairs) // before the pairwise compare, whose rewrite remaps kb's keys
-	differ = slices.Concat(mp.existingCopyDiffer(), mp.buildDiffer(), harnessDiffer, mp.pairwiseDiffer())
-	return mp.exemptions(moved), append(harnessPrinted, mp.countsLine(differ)...), differ, nil
+	differ = slices.Concat(mp.existingCopyDiffer(), mp.buildDiffer(), boundDiffer, mp.pairwiseDiffer())
+	return mp.exemptions(moved), append(boundPrinted, mp.countsLine(differ)...), differ, nil
+}
+
+// harnessAndRowLines are what binds a moved test to its binary and its rows: the harness checks, then the row kinds
+// (moveRowLines), a refusal of either stopping the move.
+func (mp *moveProof) harnessAndRowLines() (printed, differ, refused []string) {
+	printed, differ, refused = mp.harnessLines()
+	if len(refused) > 0 {
+		return printed, nil, refused
+	}
+	rowPrinted, rowDiffer, rowRefused := moveRowLines(mp.bc, mp.ac, mp.before, mp.after, mp.m)
+	return slices.Concat(printed, rowPrinted), slices.Concat(differ, rowDiffer), rowRefused
 }
 
 // movedOnly is κ without the copies: the whole compare reads the moved declarations at their after keys, while a

@@ -141,7 +141,7 @@ func TestCopyNotDeclaredAfterDiffers(t *testing.T) {
 	}
 }
 
-func TestMovePastItsResolutionIsJudgedAtTheAfterSideAndIsNotYetPassed(t *testing.T) {
+func TestMovePastItsResolutionIsJudgedAtTheAfterSide(t *testing.T) {
 	t.Parallel()
 	fset := token.NewFileSet()
 	b := module(t, fset, moveFixture...)
@@ -151,7 +151,7 @@ func TestMovePastItsResolutionIsJudgedAtTheAfterSideAndIsNotYetPassed(t *testing
 	a.changed = b.changed
 	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p.TestA"}}}}
 	o, err := compareKindSides(b, a, m, fset)
-	want := []string{"moves[0]: decls[0]: TestA is declared in both q and q_test of q", "move is not built"}
+	want := []string{"moves[0]: decls[0]: TestA is declared in both q and q_test of q"}
 	if err != nil || !slices.Equal(o.refused, want) {
 		t.Fatalf("refused %q, err %v; want %q", o.refused, err, want)
 	}

@@ -41,9 +41,7 @@ func TestIntegerFloorEditUnpairedInAMoveIsRefused(t *testing.T) {
 	if o := floorMoveVerdict(t, false); !slices.Contains(o.refused, want) {
 		t.Fatalf("refused %q, want it to hold %q", o.refused, want)
 	}
-	if o := floorMoveVerdict(t, true); slices.ContainsFunc(o.refused, func(s string) bool {
-		return strings.Contains(s, "min_wants")
-	}) {
-		t.Fatalf("paired: refused %q, want no floor refusal", o.refused)
+	if o := floorMoveVerdict(t, true); len(o.refused)+len(o.differ) > 0 {
+		t.Fatalf("paired: refused %q, differ %q; want the move proven", o.refused, o.differ)
 	}
 }
