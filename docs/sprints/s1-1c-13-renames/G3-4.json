@@ -1,0 +1,28 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the object-value refusal leaves the AppendEvent allocation test for TestAppendValueRefusesAnObjectThatIsNotText",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestBreakitGuardAppendEventAllocatesNothing",
+      "finding": "G3-170",
+      "into": [
+        "go:github.com/vorsar/cep/internal/playback.TestBreakitGuardAppendEventAllocatesNothing",
+        "go:github.com/vorsar/cep/internal/playback.TestAppendValueRefusesAnObjectThatIsNotText"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-4.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestAppendValueRefusesAnObjectThatIsNotText",
+      "finding": "G3-170",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-4.json"
+        ]
+      }
+    }
+  ]
+}
