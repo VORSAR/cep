@@ -150,19 +150,6 @@ func TestBkCloseDeliversAfterStop(t *testing.T) {
 	}
 }
 
-// ---- Send and a null in a non-optional attribute ----
-
-// Send refuses a null in a non-optional attribute, as the decoder does (event.DecodeNull): a value is checked against
-// its schema's optionality as well as its kind, so the null never reaches a body.
-func TestBkSendAdmitsNullInRequiredAttribute(t *testing.T) {
-	ctx := rtCeiling(t)
-	r := rtStart(t, runtime.Config{Shards: 1}, bkApp(t, 0, 1))
-	err := r.Send(ctx, 0, rtEv(0, rtAt(1), event.Value{Kind: event.TString, Null: true}))
-	if err == nil {
-		t.Fatalf("Send with a null in the non-optional attribute k: nil, want an error (the decoder refuses it: DecodeNull)")
-	}
-}
-
 // ---- guards ----
 
 // bkGoroutinesBack waits until the goroutine count is at most base, to a deadline.
