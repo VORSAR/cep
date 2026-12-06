@@ -9,10 +9,7 @@ import (
 
 	"github.com/vorsar/cep"
 	"github.com/vorsar/cep/internal/event"
-	"github.com/vorsar/cep/internal/parser"
-	"github.com/vorsar/cep/internal/plan"
 	"github.com/vorsar/cep/internal/playback"
-	"github.com/vorsar/cep/internal/validate"
 )
 
 func fcEvents09() [][4]any {
@@ -73,20 +70,7 @@ func TestRecordingReplaysToTheLiveOutputs(t *testing.T) {
 	if len(live) != 2 {
 		t.Fatalf("%d live outputs; want 2 (example 09's second expect)", len(live))
 	}
-	res, err := parser.Parse("09", src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	checked, diags := validate.Check(res.App, validate.Options{})
-	for _, d := range diags {
-		if !d.Lint {
-			t.Fatalf("validate: %+v", d)
-		}
-	}
-	p, err := plan.Build(checked)
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := bkPlan(t, src)
 	var replayed [][]byte
 	out := func(e event.Event) {
 		b, err := playback.AppendEvent(nil, p.Streams[e.StreamID].Schema, e)
