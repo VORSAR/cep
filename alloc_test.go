@@ -11,11 +11,8 @@ import (
 	"github.com/vorsar/cep"
 	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
-	"github.com/vorsar/cep/internal/parser"
 	"github.com/vorsar/cep/internal/partition"
-	"github.com/vorsar/cep/internal/plan"
 	"github.com/vorsar/cep/internal/runtime"
-	"github.com/vorsar/cep/internal/validate"
 	cepio "github.com/vorsar/cep/io"
 )
 
@@ -111,18 +108,7 @@ func TestSendRowAllocationsAboveSend(t *testing.T) {
 	// The failing-fill measure leaves the success path unbounded, so the same program built through the engine's own
 	// packages and driven by runtime.Send with a shared values slice gives the engine's per-event figure for exactly
 	// this app; SendRow on the facade's deployment of it is that plus the facade's allocations (at most three).
-	res, err := parser.Parse("fwd", fcFwdSrc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	checked, diags := validate.Check(res.App, validate.Options{})
-	if checked == nil {
-		t.Fatalf("validate: %v", diags)
-	}
-	p, err := plan.Build(checked)
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := bkPlan(t, fcFwdSrc)
 	same, err := runtime.Start(runtime.Config{Shards: 1, Now: func() int64 { return fcT0 }}, []runtime.App{runtime.FromPlan(p, nil, nil)})
 	if err != nil {
 		t.Fatalf("runtime.Start: %v", err)
