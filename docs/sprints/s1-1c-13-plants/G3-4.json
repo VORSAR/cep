@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G3-4#0",
+      "assertion": "internal/playback/breakit2_test.go:423",
+      "file": "internal/playback/encode.go",
+      "find": "\tif text, ok := obj.(string); ok {",
+      "replace": "\tif text, ok := obj.(string); ok || true {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitGuardAppendEventAllocatesNothing"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestAppendValueRefusesAnObjectThatIsNotText"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

@@ -419,6 +419,11 @@ func TestBreakitGuardAppendEventAllocatesNothing(t *testing.T) {
 	if n := testing.AllocsPerRun(200, func() { _, _ = playback.AppendEvent(buf[:0], app.Streams[0].Schema, e) }); n != 0 {
 		t.Errorf("AppendEvent allocates %v", n)
 	}
+}
+
+// TestAppendValueRefusesAnObjectThatIsNotText: AppendValue refuses an object value whose Obj is not its JSON text
+// (here a []byte).
+func TestAppendValueRefusesAnObjectThatIsNotText(t *testing.T) {
 	if _, err := playback.AppendValue(nil, event.Value{Kind: event.TObject, Obj: []byte("{}")}); err == nil {
 		t.Errorf("an object value that is not a string encodes without an error")
 	}
