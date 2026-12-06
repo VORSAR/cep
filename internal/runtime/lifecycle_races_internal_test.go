@@ -1,7 +1,8 @@
 package runtime
 
 // The lifecycle's scheduling-only branches: each is reachable only when two goroutines interleave in one window, so
-// each test repeats the race ldRounds times and asserts what every interleaving must give. Run at -cpu 1,4 under -race.
+// each test repeats the race raceRounds times and asserts what every interleaving must give. Run at -cpu 1,4 under
+// -race.
 // Prefix: ld.
 
 import (
@@ -13,27 +14,8 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// ldRounds is each race's repetitions within one test.
-const ldRounds = 64
-
-// ldRace runs other on its own goroutine and mine on the test's, and returns other's error.
-func ldRace(t *testing.T, ctx context.Context, other, mine func() error) (otherErr, mineErr error) {
-	t.Helper()
-	done := make(chan error, 1)
-	go func() { done <- other() }()
-	mineErr = mine()
-	return ldErr(t, ctx, done, "the racing call"), mineErr
-}
-
-// ldAdd adds a cgApp with a no-op sink.
-func ldAdd(t *testing.T, ctx context.Context, r *Runtime) AppID {
-	t.Helper()
-	id, err := r.Add(ctx, cgApp(t, func(event.Event) error { return nil }))
-	if err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	return id
-}
+// raceRounds is each race's repetitions within one test.
+const raceRounds = 64
 
 // Drain racing Remove of an inactive app: the Remove always succeeds; the Drain succeeds or is ErrRemoved.
 func TestDrainRacingRemoveOfAnInactiveApp(t *testing.T) {
@@ -41,9 +23,9 @@ func TestDrainRacingRemoveOfAnInactiveApp(t *testing.T) {
 	ctx := cgCtx(t)
 	r := ldRuntime(t)
 	t.Cleanup(func() { ldClose(t, r) })
-	for range ldRounds {
-		id := ldAdd(t, ctx, r)
-		rmErr, drErr := ldRace(t, ctx, func() error { return r.Remove(ctx, id) },
+	for range raceRounds {
+		id := addPassThroughApp(t, ctx, r)
+		rmErr, drErr := raceCalls(t, ctx, func() error { return r.Remove(ctx, id) },
 			func() error { _, err := r.Drain(ctx, id); return err })
 		if rmErr != nil {
 			t.Fatalf("Remove racing Drain: %v; want nil", rmErr)
@@ -60,9 +42,9 @@ func TestRemoveRacingRemove(t *testing.T) {
 	ctx := cgCtx(t)
 	r := ldRuntime(t)
 	t.Cleanup(func() { ldClose(t, r) })
-	for range ldRounds {
-		id := ldAdd(t, ctx, r)
-		e1, e2 := ldRace(t, ctx, func() error { return r.Remove(ctx, id) }, func() error { return r.Remove(ctx, id) })
+	for range raceRounds {
+		id := addPassThroughApp(t, ctx, r)
+		e1, e2 := raceCalls(t, ctx, func() error { return r.Remove(ctx, id) }, func() error { return r.Remove(ctx, id) })
 		if (e1 == nil) == (e2 == nil) || !errors.Is(errors.Join(e1, e2), ErrRemoved) {
 			t.Fatalf("two Removes: %v and %v; want one nil and one ErrRemoved", e1, e2)
 		}
@@ -77,7 +59,7 @@ func TestDrainAtItsDeadlineKeepsARecordingWrittenAsItPassed(t *testing.T) {
 	self := rsSelfID()
 	r := ldRuntime(t)
 	t.Cleanup(func() { r.recordingWait = nil; ldClose(t, r) })
-	for range ldRounds {
+	for range raceRounds {
 		h := newHeldFlushRecorder(nil)
 		h.let()
 		app := cgApp(t, func(event.Event) error { return nil })
@@ -110,7 +92,7 @@ func TestCloseAfterItsDeadlineReturnsTheDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
 	self := rsSelfID()
-	for range ldRounds {
+	for range raceRounds {
 		r := ldRuntime(t)
 		app := cgApp(t, func(event.Event) error { return nil })
 		app.OnRemoved = func() { cgUntil(ctx, func() bool { return rsRouters(self) == 0 }) }
@@ -131,7 +113,7 @@ func TestRemoveWritesEveryRecordQueuedBeforeItsStop(t *testing.T) {
 	ctx := cgCtx(t)
 	r := ldRuntime(t)
 	t.Cleanup(func() { r.recordingWait = nil; ldClose(t, r) })
-	for range ldRounds {
+	for range raceRounds {
 		w := newRDGated()
 		app := cgApp(t, func(event.Event) error { return nil })
 		app.Recorder = w
@@ -167,7 +149,7 @@ func TestRemoveWritesEveryRecordQueuedBeforeItsStop(t *testing.T) {
 func TestCloseWritesTheRecordsQueuedWhenItGaveUp(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
-	for range ldRounds {
+	for range raceRounds {
 		r := ldRuntime(t)
 		w := newRDGated()
 		app := cgApp(t, func(event.Event) error { return nil })
@@ -200,9 +182,9 @@ func TestTwoDrainsAtOnceOneAlreadyCancelledLeaveTheAppDrained(t *testing.T) {
 	ctx := cgCtx(t)
 	r := ldRuntime(t)
 	t.Cleanup(func() { ldClose(t, r) })
-	for range ldRounds {
+	for range raceRounds {
 		id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
-		live, ended := ldRace(t, ctx, func() error { _, err := r.Drain(ctx, id); return err },
+		live, ended := raceCalls(t, ctx, func() error { _, err := r.Drain(ctx, id); return err },
 			func() error { _, err := r.Drain(ldExpired(), id); return err })
 		if live != nil {
 			t.Fatalf("the live Drain: %v; want nil", live)
