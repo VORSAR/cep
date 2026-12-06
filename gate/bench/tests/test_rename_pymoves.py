@@ -263,6 +263,49 @@ class TestMoveTest(unittest.TestCase):
         )
         self.assertEqual(code, 0, lines)
 
+    def test_test_move_adding_the_import_its_moved_class_reads_is_equal(self) -> None:
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(os.sep)")
+        before = {A: "import os\n" + HEAD + uses + "\n\n" + STAYS, B: T_B_BEFORE}
+        after = {A: HEAD + STAYS, B: "import os\n" + HEAD + B_ONLY + "\n\n" + uses}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
+
+    def test_test_move_moving_one_name_of_a_from_import_is_equal(self) -> None:
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(sep)")
+        stays = STAYS.replace("self.assertTrue(2)", "self.assertTrue(path)")
+        reads = B_ONLY.replace("self.assertTrue(3)", "self.assertTrue(path)")
+        before = {
+            A: "from os import path, sep\n" + HEAD + uses + "\n\n" + stays,
+            B: "from os import path\n" + HEAD + reads,
+        }
+        after = {
+            A: "from os import path\n" + HEAD + stays,
+            B: "from os import path, sep\n" + HEAD + reads + "\n\n" + uses,
+        }
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
+
+    def test_test_move_dropping_an_import_a_kept_test_reads_is_unequal(self) -> None:
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(os.sep)")
+        stays = STAYS.replace("self.assertTrue(2)", "self.assertTrue(os.sep)")
+        before = {A: "import os\n" + HEAD + uses + "\n\n" + stays, B: T_B_BEFORE}
+        after = {A: HEAD + stays, B: "import os\n" + HEAD + B_ONLY + "\n\n" + uses}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 1, lines)
+
+    def test_test_move_adding_an_import_nothing_moved_reads_is_unequal(self) -> None:
+        after = {A: T_A_AFTER, B: "import os\n" + T_B_AFTER}
+        code, lines = _verdict({A: T_A_BEFORE, B: T_B_BEFORE}, after, _moves(_test_move("MovedTest")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 1 differs"]))
+
+    def test_test_move_adding_an_import_an_unmoved_test_reads_too_is_unequal(self) -> None:
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(os.sep)")
+        before = {A: "import os\n" + HEAD + uses + "\n\n" + STAYS, B: T_B_BEFORE}
+        reads = B_ONLY.replace("self.assertTrue(3)", "self.assertTrue(os.sep)")
+        after = {A: HEAD + STAYS, B: "import os\n" + HEAD + reads + "\n\n" + uses}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 1, lines)
+
     def test_test_move_weakening_a_class_is_named(self) -> None:
         weak = T_B_AFTER.replace("        self.assertTrue(1)\n", "")
         code, lines = _verdict({A: T_A_BEFORE, B: T_B_BEFORE}, {A: T_A_AFTER, B: weak}, _moves(_test_move("MovedTest")))

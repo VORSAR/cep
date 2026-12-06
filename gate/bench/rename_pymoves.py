@@ -211,25 +211,85 @@ def _names_read(statement: ast.stmt) -> frozenset[str]:
     return frozenset(node.id for node in ast.walk(statement) if isinstance(node, ast.Name))
 
 
-def _copies_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> set[int]:
-    """The positions of the imports an existing support module gains for its copies: each binds no name the module
-    held before, and only the copied objects read what it binds."""
-    copied = {x for (_, x), to in plan.copied.items() if to == module}
-    if not copied:
-        return set()
+def _alias_names(side: _Side, module: str, k: int) -> list[str]:
+    """The name each alias of the import statement at k binds, in order; [] when the statement is no import or its
+    aliases are not the names it binds."""
+    node = side.nodes[module][k]
+    if not isinstance(node, (ast.Import, ast.ImportFrom)):
+        return []
+    names = [(alias.asname or alias.name).partition(".")[0] for alias in node.names]
+    return names if frozenset(names) == side.names[module][k] else []
+
+
+def _only_read_by(side: _Side, module: str, k: int, name: str, objects: Collection[str]) -> bool:
+    """Whether the name the import at k binds is read, and only by statements that bind nothing but objects."""
+    readers = [j for j, read in enumerate(side.uses[module]) if j != k and name in read]
+    return bool(readers) and all(
+        side.names[module][j] <= frozenset(objects)
+        and not isinstance(side.nodes[module][j], (ast.Import, ast.ImportFrom))
+        for j in readers
+    )
+
+
+def _arriving_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> dict[int, frozenset[str]]:
+    """The imported names a module gains for what arrives in it, by the import statement's position at the after
+    side: a copy's objects in a support module, a test move's in a test module. Each is a name the module did not
+    hold before that only the arrived objects read."""
+    arrived = {x for (_, x), to in plan.copied.items() if to == module}
+    if rename_map.is_test_module(module):
+        arrived |= {x for (_, x), to in plan.leaves.items() if to == module}
+    if not arrived:
+        return {}
     held = set().union(*before.names[module])
-    allowed: set[int] = set()
-    for k, node in enumerate(after.nodes[module]):
-        bound = after.names[module][k]
-        if not isinstance(node, (ast.Import, ast.ImportFrom)) or after.imports[module][k] or bound & held:
+    found: dict[int, frozenset[str]] = {}
+    for k in range(len(after.nodes[module])):
+        if after.imports[module][k]:
             continue
-        readers = [j for j, read in enumerate(after.uses[module]) if j != k and bound & read]
-        if readers and all(
-            after.names[module][j] <= copied and not isinstance(after.nodes[module][j], (ast.Import, ast.ImportFrom))
-            for j in readers
-        ):
-            allowed.add(k)
-    return allowed
+        gained = frozenset(
+            name
+            for name in _alias_names(after, module, k)
+            if name not in held and _only_read_by(after, module, k, name, arrived)
+        )
+        if gained:
+            found[k] = gained
+    return found
+
+
+def _departing_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> dict[int, frozenset[str]]:
+    """The imported names a module drops with what leaves it, by the import statement's position at the before side:
+    each a name only the leaving objects read, that the module neither binds nor reads after."""
+    leaving = {x for (m, x) in plan.leaves if m == module}
+    if not leaving:
+        return {}
+    still = set().union(*after.names[module], *after.uses[module])
+    found: dict[int, frozenset[str]] = {}
+    for k in range(len(before.nodes[module])):
+        if before.imports[module][k]:
+            continue
+        dropped = frozenset(
+            name
+            for name in _alias_names(before, module, k)
+            if name not in still and _only_read_by(before, module, k, name, leaving)
+        )
+        if dropped:
+            found[k] = dropped
+    return found
+
+
+def _import_without(side: _Side, module: str, k: int, names: frozenset[str]) -> tuple[str, str] | None:
+    """The form of the import statement at k with the aliases binding names taken out; None when none is left."""
+    node = side.nodes[module][k]
+    assert isinstance(node, (ast.Import, ast.ImportFrom))
+    aliases = [a for a, name in zip(node.names, _alias_names(side, module, k), strict=True) if name not in names]
+    if not aliases:
+        return None
+    # the node itself dumped with fewer aliases, so every other field an import holds is printed as Python gives it
+    every = node.names
+    node.names = aliases
+    try:
+        return side.forms[module][k][0], ast.dump(node, include_attributes=False)
+    finally:
+        node.names = every
 
 
 def _statement_at(side: _Side, module: str, name: str) -> tuple[str, ast.stmt] | None:
@@ -407,15 +467,20 @@ def _module_differences(
     gains = plan.gains.get(module, frozenset()) | {x for (m, x) in still if m == module}
 
     def kept(
-        side: _Side, exempt: frozenset[str] | set[str], skip_imports: bool, skip: Collection[int] = ()
+        side: _Side, exempt: frozenset[str] | set[str], reduced: Mapping[int, frozenset[str]]
     ) -> list[tuple[str, str]]:
-        return [
-            form
-            for k, (form, names, is_import) in enumerate(
-                zip(side.forms[module], side.names[module], side.imports[module], strict=True)
-            )
-            if not (names and names <= exempt) and not (skip_imports and is_import) and k not in skip
-        ]
+        """A side's forms without the move's objects and its modules' imports, each import in reduced without the
+        names it gains or drops for them."""
+        forms: list[tuple[str, str]] = []
+        for k, (form, names, is_import) in enumerate(
+            zip(side.forms[module], side.names[module], side.imports[module], strict=True)
+        ):
+            if (names and names <= exempt) or is_import:
+                continue
+            rest = _import_without(side, module, k, reduced[k]) if k in reduced else form
+            if rest is not None:
+                forms.append(rest)
+        return forms
 
     if module not in before.forms or module not in after.forms:
         side, exempt = (after, gains | {"__all__"}) if module in after.forms else (before, leaving)
@@ -425,8 +490,8 @@ def _module_differences(
             if not (names and names <= exempt) and not isinstance(node, (ast.Import, ast.ImportFrom))
         ]  # a module on one side only may hold any import
         return [f"{module}: {rest[0][0]} differs"] if rest else []
-    old = kept(before, leaving, skip_imports=True)
-    new = kept(after, gains, skip_imports=True, skip=_copies_imports(module, before, after, plan))
+    old = kept(before, leaving, _departing_imports(module, before, after, plan))
+    new = kept(after, gains, _arriving_imports(module, before, after, plan))
     difference = first_difference(old, new)
     return [f"{module}: {difference} differs"] if difference else []
 
