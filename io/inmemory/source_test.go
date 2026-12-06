@@ -1,6 +1,6 @@
 package inmemory_test
 
-// The channel-fed Source's Close and Open: a Close with a Push parked and no pump, and a second Open.
+// The channel-fed Source: its pump, Push and Close, a Close with a Push parked and no pump, and a second Open.
 
 import (
 	"context"
