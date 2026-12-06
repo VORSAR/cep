@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "commit": "test(apipartition): the delta test is named for what it asserts: a different golden prints the API delta",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/tools/apipartition",
+      "object": "TestDeltaMessage",
+      "to": "TestADifferentGoldenPrintsTheAPIDelta"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-1-combined-architecture.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/s3-3-1-design.md"
+  ]
+}
