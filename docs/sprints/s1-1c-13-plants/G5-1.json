@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G5-1#0",
+      "assertion": "internal/clock/harness_test.go:226",
+      "successor": "internal/clock/harness_test.go:227",
+      "file": "internal/clock/clock.go",
+      "find": "s.vfloor = max(s.vfloor, saturatingSub(now, s.spec.Delay))",
+      "replace": "s.vfloor = max(s.vfloor, saturatingSub(now, s.spec.Delay)-1)",
+      "before": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "after": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-1#1",
+      "assertion": "internal/clock/harness_test.go:238",
+      "successor": "internal/clock/harness_test.go:239",
+      "file": "internal/clock/clock.go",
+      "find": "return false, r.raise(sid)",
+      "replace": "return false, WMAdvance{StreamID: sid, Contribution: s.adm, Moved: s.adm > s.contrib}",
+      "before": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "after": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-1#2",
+      "assertion": "internal/clock/harness_test.go:230",
+      "file": "internal/clock/clock.go",
+      "find": "if c <= s.contrib {",
+      "replace": "if c < s.contrib {",
+      "before": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "after": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-1#3",
+      "assertion": "internal/clock/harness_test.go:234",
+      "file": "internal/clock/clock.go",
+      "find": "s.adm = max(s.adm, saturatingSub(s.maxTs, s.spec.Delay))",
+      "replace": "s.adm = max(s.adm, s.maxTs)",
+      "before": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "after": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-1#4",
+      "assertion": "internal/clock/harness_test.go:242",
+      "file": "internal/clock/clock.go",
+      "find": "if ts < s.adm {",
+      "replace": "if ts < max(s.adm, s.vfloor) {",
+      "before": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "after": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-1#5",
+      "assertion": "internal/clock/harness_test.go:245",
+      "file": "internal/clock/clock.go",
+      "find": "if ts < s.adm {",
+      "replace": "if ts < s.maxTs {",
+      "before": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "after": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-1#6",
+      "assertion": "internal/clock/harness_test.go:248",
+      "file": "internal/clock/clock.go",
+      "find": "if ts < s.adm {",
+      "replace": "if ts+1 < s.adm {",
+      "before": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "after": {
+        "pkg": "internal/clock",
+        "test": "TestVirtualFloorsArePerStreamAndNeverTouchAdmission"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

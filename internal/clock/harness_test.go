@@ -5,6 +5,7 @@ package clock_test
 // in the comment beside it.
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -222,7 +223,7 @@ func TestVirtualFloorsArePerStreamAndNeverTouchAdmission(t *testing.T) {
 		return m
 	}
 	// now 600000: S0 600000 − 60000 = 540000; S1 600000 − 180000 = 420000.
-	if got, want := moved(reg.ObserveVirtual(10*minute, nil)), map[int]int64{0: 9 * minute, 1: 7 * minute}; !mapsEqual(got, want) {
+	if got, want := moved(reg.ObserveVirtual(10*minute, nil)), map[int]int64{0: 9 * minute, 1: 7 * minute}; !maps.Equal(got, want) {
 		t.Fatalf("ObserveVirtual(600000) moved %v, want %v", got, want)
 	}
 	// A smaller now moves nothing (monotone).
@@ -234,7 +235,7 @@ func TestVirtualFloorsArePerStreamAndNeverTouchAdmission(t *testing.T) {
 		t.Fatalf("ObserveEvent(0, 1200000) = (%v, %+v), want (false, {0 1140000 true})", late, adv)
 	}
 	// now 1200000: S0 floor 1140000 = adm → no rise; S1 1200000 − 180000 = 1020000.
-	if got, want := moved(reg.ObserveVirtual(20*minute, nil)), map[int]int64{1: 17 * minute}; !mapsEqual(got, want) {
+	if got, want := moved(reg.ObserveVirtual(20*minute, nil)), map[int]int64{1: 17 * minute}; !maps.Equal(got, want) {
 		t.Fatalf("ObserveVirtual(1200000) moved %v, want %v", got, want)
 	}
 	// S1's admission is its own events only: 60000 is admitted far behind its floor; adm = 60000 − 180000 = −120000.
@@ -247,18 +248,6 @@ func TestVirtualFloorsArePerStreamAndNeverTouchAdmission(t *testing.T) {
 	if late, _ := reg.ObserveEvent(1, -2*minute-1, 20*minute); !late {
 		t.Fatalf("ObserveEvent(1, −120001) admitted at adm −120000")
 	}
-}
-
-func mapsEqual(a, b map[int]int64) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if bv, ok := b[k]; !ok || bv != v {
-			return false
-		}
-	}
-	return true
 }
 
 // Harness check "2.1" — playback admission = live admission: an active stream's event behind the merged virtual
