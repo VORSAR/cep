@@ -32,7 +32,7 @@ class DocLine(unittest.TestCase):
         self.assertEqual(law.doc_line(old, new, FLAG), f"§2 — {FLAG}")
 
 
-class LawDeltaRow(support.GateTest):
+class DirectoryEntryLiveness(support.GateTest):
     """The row in-process in a temporary repository on `main` (test_lawdelta.py's shape)."""
 
     def commit(self, message: str) -> None:
@@ -84,7 +84,7 @@ LIST_M = (
 )
 
 
-class DepsGather(support.GateTest):
+class LoadModules(support.GateTest):
     def test_a_replace_directive_is_named(self):
         """`replace example.com/dep v1.2.0 => example.com/dep v1.0.0` in go.mod: what is built is v1.0.0, but
         `go list -m -json` reports Version v1.2.0 (the require line) with the replacement under Replace, and

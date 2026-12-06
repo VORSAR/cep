@@ -15,7 +15,7 @@ from gate.runner.tests.support_vulns import NOW, db_members, loaded, osv, stamp_
 from gate.runner.tests.test_deps import entry, listing
 
 
-class BreakIt(support.GateTest):
+class VulnsRowOnHostileCopies(support.GateTest):
     scan = base.Scan.scan  # the row with gomods.load faked (test_vulns_row), without re-running its cases
 
     def setUp(self) -> None:
