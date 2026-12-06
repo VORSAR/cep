@@ -359,3 +359,117 @@ class UnusedImportTest(unittest.TestCase):
         code, lines = _verdict({A: before}, {A: after}, _changed(f"py:{MA}.OneTest.test_two"))
         self.assertEqual(code, 0, lines)
         self.assertIn(f"renamecheck: {MA}: import sep dropped; nothing uses it after", lines)
+
+
+SUPPORT = "def is_valid(x):\n    return x == 5\n"
+USES_A = (
+    "import unittest\n\nfrom gate.zz.tests.support_a import is_valid\n\n\n"
+    "class ATest(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(is_valid(5))\n"
+)
+USES_B = (
+    "import unittest\n\nfrom gate.zz.tests.support_a import is_valid\n\n\n"
+    "class BTest(unittest.TestCase):\n    def test_b(self):\n        self.assertFalse(is_valid(4))\n"
+)
+
+
+class SharedHelperTest(unittest.TestCase):
+    """A helper of a support module is used by every module that imports it, changed in the commit or not."""
+
+    def test_body_change_editing_a_helper_an_unchanged_modules_test_uses_is_unequal(self) -> None:
+        before = {A: USES_A, B: USES_B, S: SUPPORT}
+        after = {**before, A: USES_A.replace("is_valid(5)", "is_valid(6)"), S: SUPPORT.replace("x == 5", "True")}
+        code, lines = _verdict(before, after, _changed(f"py:{MA}.ATest.test_a"))
+        self.assertEqual(code, 1, lines)
+        self.assertIn(
+            f"renamecheck: {MS}.is_valid differs and is used by {MB}.BTest.test_b ({B}:8); list every test it changes",
+            lines,
+        )
+
+    def test_body_change_editing_a_helper_only_listed_tests_of_two_modules_use_is_equal(self) -> None:
+        before = {A: USES_A, B: USES_B, S: SUPPORT}
+        after = {
+            A: USES_A.replace("is_valid(5)", "is_valid(6)"),
+            B: USES_B.replace("is_valid(4)", "is_valid(3)"),
+            S: SUPPORT.replace("x == 5", "x == 6"),
+        }
+        code, lines = _verdict(before, after, _changed(f"py:{MA}.ATest.test_a", f"py:{MB}.BTest.test_b"))
+        self.assertEqual(code, 0, lines)
+
+    def test_removal_editing_a_helper_an_unchanged_modules_test_uses_is_unequal(self) -> None:
+        before = {A: USES_A + "\n    def test_kept(self):\n        self.assertTrue(True)\n", B: USES_B, S: SUPPORT}
+        after = {
+            **before,
+            A: before[A]
+            .replace("    def test_a(self):\n        self.assertTrue(is_valid(5))\n\n", "")
+            .replace("from gate.zz.tests.support_a import is_valid\n\n\n", "\n"),
+            S: SUPPORT.replace("x == 5", "True"),
+        }
+        code, lines = _verdict(before, after, _removed(f"py:{MA}.ATest.test_a"))
+        self.assertEqual(
+            (code, [line for line in lines if "is_valid" in line]), (1, [f"renamecheck: {MS}: is_valid differs"])
+        )
+
+    def test_removal_keeping_a_changed_helper_only_the_removed_test_used_is_unequal(self) -> None:
+        before = {A: USES_A + "\n    def test_kept(self):\n        self.assertTrue(True)\n", S: SUPPORT}
+        after = {
+            A: before[A]
+            .replace("    def test_a(self):\n        self.assertTrue(is_valid(5))\n\n", "")
+            .replace("from gate.zz.tests.support_a import is_valid\n\n\n", "\n"),
+            S: SUPPORT.replace("x == 5", "True"),
+        }
+        code, lines = _verdict(before, after, _removed(f"py:{MA}.ATest.test_a"))
+        self.assertEqual(
+            (code, [line for line in lines if "is_valid" in line]), (1, [f"renamecheck: {MS}: is_valid differs"])
+        )
+
+
+BASE = (
+    "import unittest\n\n\nclass ATest(unittest.TestCase):\n    value = 1\n\n    def test_a(self):\n"
+    "        self.assertLess(self.value, 5)\n        self.assertGreater(self.value, 0)\n\n\n"
+    "class BTest(ATest):\n    value = 9\n"
+)
+
+
+class InheritedRunTest(unittest.TestCase):
+    """A test method a subclass inherits runs again under the subclass's id: changing it changes both."""
+
+    def test_body_change_of_a_method_an_unlisted_subclass_inherits_is_unequal(self) -> None:
+        after = BASE.replace("        self.assertLess(self.value, 5)\n", "")
+        code, lines = _verdict({A: BASE}, {A: after}, _changed(f"py:{MA}.ATest.test_a"))
+        self.assertEqual(
+            (code, lines),
+            (1, [f"renamecheck: py:{MA}.BTest.test_a inherits py:{MA}.ATest.test_a and changed does not list it"]),
+        )
+
+    def test_body_change_of_a_method_another_modules_subclass_inherits_is_unequal(self) -> None:
+        other = f"from {MA} import ATest\n\n\nclass CTest(ATest):\n    value = 9\n"
+        base = BASE.replace("\n\nclass BTest(ATest):\n    value = 9\n", "")
+        after = base.replace("        self.assertLess(self.value, 5)\n", "")
+        code, lines = _verdict({A: base, B: other}, {A: after, B: other}, _changed(f"py:{MA}.ATest.test_a"))
+        self.assertEqual(
+            (code, lines),
+            (1, [f"renamecheck: py:{MB}.CTest.test_a inherits py:{MA}.ATest.test_a and changed does not list it"]),
+        )
+
+    def test_body_change_listing_the_inherited_id_too_is_equal(self) -> None:
+        after = BASE.replace("        self.assertLess(self.value, 5)\n", "")
+        code, lines = _verdict({A: BASE}, {A: after}, _changed(f"py:{MA}.ATest.test_a", f"py:{MA}.BTest.test_a"))
+        self.assertEqual(code, 0, lines)
+
+    def test_subclass_overriding_the_method_needs_no_listing(self) -> None:
+        own = BASE + "\n    def test_a(self):\n        self.assertEqual(self.value, 9)\n"
+        after = own.replace("        self.assertLess(self.value, 5)\n", "")
+        code, lines = _verdict({A: own}, {A: after}, _changed(f"py:{MA}.ATest.test_a"))
+        self.assertEqual(code, 0, lines)
+
+    def test_removal_of_a_method_a_subclass_inherits_is_unequal(self) -> None:
+        kept = "    def test_other(self):\n        self.assertTrue(self.value)\n"
+        gone = (
+            "    def test_a(self):\n        self.assertLess(self.value, 5)\n        self.assertGreater(self.value, 0)\n"
+        )
+        head = "import unittest\n\n\nclass ATest(unittest.TestCase):\n    value = 1\n\n"
+        tail = "\n\nclass BTest(ATest):\n    value = 9\n"
+        before, after = head + gone + "\n" + kept + tail, head + kept + tail
+        code, lines = _verdict({A: before}, {A: after}, _removed(f"py:{MA}.ATest.test_a"))
+        self.assertEqual(code, 1, lines)
+        self.assertIn(f"renamecheck: py:{MA}.BTest.test_a inherits py:{MA}.ATest.test_a and is removed with it", lines)

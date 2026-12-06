@@ -221,6 +221,55 @@ def _test_ids(index: Mapping[str, rename_scopes.PyModule], module: str) -> set[s
     }
 
 
+def _defining_key(hierarchy: rename_scopes.Hierarchy, test_id: str) -> str:
+    """The key of the method a py: test id runs: its class's own test method, or the one the class inherits from a
+    repo class; "" when the id names no test of the side."""
+    found = _test_id_key(hierarchy.index, test_id)
+    if found is None:
+        return ""
+    module, qualname = found
+    owner, _, method = qualname.partition(".")
+    cls = rename_scopes.Binding(module, (), owner)
+    if not method.startswith("test") or not hierarchy.is_class(cls):
+        return ""
+    for base in hierarchy.mro(cls):
+        node = hierarchy.node(base)
+        member = definitions(node.body).get(method) if node is not None else None
+        if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return "" if base.scope else f"{base.module}:{base.name}.{method}"
+    return ""
+
+
+def _is_collected(hierarchy: rename_scopes.Hierarchy, cls: rename_scopes.Binding) -> bool:
+    """Whether a class has a base outside the repo somewhere in its resolution order (unittest.TestCase, for a test
+    class): a class with repo bases only, or none, is a mixin unittest never runs by itself."""
+    for base in hierarchy.mro(cls):
+        node = hierarchy.node(base)
+        if node is not None and any(hierarchy.base_class(base.module, expr) is None for expr in node.bases):
+            return True
+    return False
+
+
+def _runner_ids(hierarchy: rename_scopes.Hierarchy, key: str) -> set[str]:
+    """Every py: id under which unittest runs the test method at key: its own class's, and each repo class's that
+    inherits the method without overriding it."""
+    method = key.rpartition(".")[2]
+    found: set[str] = set()
+    for module in sorted(hierarchy.index):
+        for statement in hierarchy.index[module].tree.body:
+            if not isinstance(statement, ast.ClassDef):
+                continue
+            test_id = f"py:{module}.{statement.name}.{method}"
+            cls = rename_scopes.Binding(module, (), statement.name)
+            if _defining_key(hierarchy, test_id) == key and _is_collected(hierarchy, cls):
+                found.add(test_id)
+    return found
+
+
+def _key_id(key: str) -> str:
+    return "py:" + key.replace(":", ".", 1)
+
+
 def _harness_name(element: _Element, classes_with_kept_tests: set[str]) -> str:
     """The harness name of an element a removal or body change may not change, "" when it is none."""
     module, _, qualname = element.key.partition(":")
@@ -244,15 +293,24 @@ class _Sides:
             {m: _elements(index[m], m, blanked) for m in modules if m in index} for index in self.index
         )
         self.reach = (_Reach(self.index[0]), _Reach(self.index[1]))
+        # every other module of a side: a test or a helper there may use a compared module's helper
+        self.outside = tuple(
+            {m: _elements(index[m], m, ()) for m in sorted(index) if m not in modules} for index in self.index
+        )
 
     def keyed(self, side: int) -> dict[str, _Element]:
         return {e.key: e for m in sorted(self.elements[side]) for e in self.elements[side][m]}
+
+    def everyone(self, side: int) -> dict[str, _Element]:
+        """The compared modules' elements and every other module's at a side: the users a helper may have."""
+        outside = {e.key: e for m in self.outside[side] for e in self.outside[side][m]}
+        return {**outside, **self.keyed(side)}
 
     def others_reach(self, side: int, listed: set[str]) -> tuple[set[str], set[str]]:
         """(what the listed tests reach, what every other element reaches) at a side; the other elements are every
         element the listed tests neither are nor reach, and every statement that binds no object."""
         reach = self.reach[side]
-        keyed = self.keyed(side)
+        keyed = self.everyone(side)
         of_listed = reach.from_keys(listed & keyed.keys())
         others = {
             k
@@ -274,7 +332,7 @@ class _Sides:
         owner = helper.rpartition(".")[0] if helper.count(".") > helper.partition(":")[0].count(".") else ""
         wanted = {helper, owner} - {""}
         for key, element in sorted(
-            self.keyed(side).items(), key=lambda item: (item[0].partition(":")[0], item[1].node.lineno)
+            self.everyone(side).items(), key=lambda item: (item[0].partition(":")[0], item[1].node.lineno)
         ):
             if key in listed or key in accepted or key in wanted or (owner and key.startswith(owner + ".")):
                 continue
@@ -337,7 +395,7 @@ def _judge(
                 differ.append(f"{module}: {element.label} differs")
             continue
         judged = [side for side, at in ((0, old), (1, new)) if at is not None]
-        is_reached = kind == "body change" or key in reach[0][0]
+        is_reached = kind == "body change" or (key in reach[0][0] and new is None)
         if is_reached and all(key not in reach[side][1] for side in judged):
             accepted[key] = judged[0]
             continue
@@ -446,6 +504,10 @@ def compare_removed(
             differ.append(f"removed[{i}]: {entry.id} is still a test after")
             still.add(keys[entry.id])
     listed = set(keys.values()) - still
+    hierarchy_before = rename_scopes.Hierarchy(before_index)
+    for entry in rmap.removed:
+        for runner in sorted(_runner_ids(hierarchy_before, keys[entry.id]) - {e.id for e in rmap.removed}):
+            differ.append(f"{runner} inherits {entry.id} and is removed with it")
     removed_classes = {
         k.rpartition(".")[0]
         for k in listed
@@ -496,8 +558,9 @@ def compare_changed(
     del forms  # a body change compares the modules' own text: no name moves or is renamed
     before_index, after_index = rename_scopes.index_modules(before), rename_scopes.index_modules(after)
     refused: list[str] = []
+    hierarchies = (rename_scopes.Hierarchy(before_index), rename_scopes.Hierarchy(after_index))
     for i, entry in enumerate(rmap.changed):
-        if not (_is_test(before_index, entry.id) or _is_test(after_index, entry.id)):
+        if not any(_defining_key(hierarchy, entry.id) for hierarchy in hierarchies):
             refused.append(f"changed[{i}]: {entry.id} is at neither side")
     for path in sorted(changed):
         module = _module_of(path)
@@ -505,20 +568,25 @@ def compare_changed(
             refused.append(f"changed: {path} is not a test file; a body change changes test files only")
     if refused:
         return refused, [], [], 0, 0, 0
-    keys = [
-        {
-            "{}:{}".format(*found)
-            for entry in rmap.changed
-            if _is_test(index, entry.id) and (found := _test_id_key(index, entry.id))
-        }
-        for index in (before_index, after_index)
-    ]
+    keys = [{key for entry in rmap.changed if (key := _defining_key(hierarchy, entry.id))} for hierarchy in hierarchies]
+    listed_ids = {entry.id for entry in rmap.changed}
+    unlisted_runs = _unique(
+        [
+            f"{runner} inherits {_key_id(key)} and changed does not list it"
+            if runner != _key_id(key)
+            else f"{runner} is the method a listed test inherits and changed does not list it"
+            for side, hierarchy in enumerate(hierarchies)
+            for key in sorted(keys[side])
+            for runner in sorted(_runner_ids(hierarchy, key) - listed_ids)
+        ]
+    )
     modules = sorted({_module_of(p) for p in changed} - {""} | {k.partition(":")[0] for side in keys for k in side})
     sides = _Sides(before, after, modules, keys[0] | keys[1])
     listed = (keys[0], keys[1])
     found, differ, accepted, reported = _judge(sides, listed, listed, "body change")
     if found:
         return found, [], [], 0, 0, 0
+    differ = unlisted_runs + differ
     order_differ, dropped = _order_differences(sides, (keys[0] ^ keys[1]) | set(accepted) | reported, first_difference)
     differ += order_differ
     statements = sum(len(elements) for elements in sides.elements[1].values())
