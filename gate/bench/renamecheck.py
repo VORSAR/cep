@@ -12,7 +12,7 @@ import signal
 import symtable
 import sys
 import tokenize
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 if __name__ == "__main__":
     # -I keeps the script's directory and the working directory off sys.path: this tree's root goes first by hand, so
@@ -34,6 +34,7 @@ from gate.bench import (
     rename_pybodies,
     rename_pymoves,
     rename_repo,
+    rename_rows,
     rename_scopes,
     rename_strings,
     testlist,
@@ -996,12 +997,74 @@ def rename_verdict(repo: str, map_path: str, before: str, after: str) -> Verdict
     before_texts = _side_texts(repo, before, changed)
     after_texts = _side_texts(repo, after, changed, every_text=True)
     if rename_map.map_group(rmap) != "re-anchor":
-        return compare_group(before_texts, after_texts, rmap, changed)
-    try:
-        pairs, after_ids = reanchor_inputs(repo, before, after)
-    except testlist.Failure as e:
-        return Verdict((f"re-anchor: {e}",), (), (), (), 0, 0, 0, group="re-anchor")
-    return compare_group(before_texts, after_texts, rmap, changed, reanchor_pairs=pairs, after_py_ids=after_ids)
+        verdict = compare_group(before_texts, after_texts, rmap, changed)
+    else:
+        try:
+            pairs, after_ids = reanchor_inputs(repo, before, after)
+        except testlist.Failure as e:
+            return Verdict((f"re-anchor: {e}",), (), (), (), 0, 0, 0, group="re-anchor")
+        verdict = compare_group(before_texts, after_texts, rmap, changed, reanchor_pairs=pairs, after_py_ids=after_ids)
+    if rmap.schema < 2 or verdict.refused:
+        return verdict
+    return _with_rows(repo, before, after, rmap, verdict)
+
+
+def moved_modules(rmap: rename_map.RenameMap, before_tracked: Collection[str]) -> list[tuple[str, str]]:
+    """Each moved module p → p' whose rows the proof reads, in the map's order: a .py files pair across directories, a
+    Python moves entry whose to module the commit creates, and each test move's from path → to path."""
+    moved = [
+        (entry.from_, entry.to)
+        for entry in rmap.files
+        if entry.from_.endswith(".py") and posixpath.dirname(entry.from_) != posixpath.dirname(entry.to)
+    ]
+    for move in rmap.moves:
+        if not (rename_map.is_py_module(move.from_) and rename_map.is_py_module(move.to)):
+            continue
+        old, new = (m.replace(".", "/") + ".py" for m in (move.from_, move.to))
+        if rename_map.is_test_module(move.to) or new not in before_tracked:
+            moved.append((old, new))
+    return moved
+
+
+def _with_rows(repo: str, before: str, after: str, rmap: rename_map.RenameMap, verdict: Verdict) -> Verdict:
+    """The verdict with §3.7 added: the rows that run each moved module (printed, and a difference when a side's
+    kinds differ or two rows of a kind run it), and the pytests and proofs floors the commit moves."""
+    before_tracked = _git_paths(repo, "ls-tree", "-r", "-z", "--name-only", before)
+    if after:
+        after_tracked = _git_paths(repo, "ls-tree", "-r", "-z", "--name-only", after)
+    else:
+        listed = set(_git_paths(repo, "ls-files", "-z")) | set(
+            _git_paths(repo, "ls-files", "-z", "--others", "--exclude-standard")
+        )
+        after_tracked = sorted(p for p in listed if os.path.isfile(os.path.join(repo, *p.split("/"))))
+    reg_before, law_before = (_text_at(repo, before, f) for f in (rename_map.REGISTRY_FILE, rename_map.LAW_FILE))
+    reg_after = _text_at(repo, after, rename_map.REGISTRY_FILE)
+    if not reg_before or not reg_after:
+        return verdict
+    printed: list[str] = []
+    differ: list[str] = []
+    for old, new in moved_modules(rmap, frozenset(before_tracked)):
+        # one pair per call: two test moves out of one module share their from path
+        pair_printed, pair_differ = rename_rows.runner_rows(
+            reg_before, reg_after, before_tracked, after_tracked, {old: new}
+        )
+        printed += pair_printed
+        differ += pair_differ
+    differ += rename_rows.floor_differences(reg_before, reg_after, law_before, before_tracked, after_tracked, rmap)
+    return dataclasses.replace(verdict, differ=(*verdict.differ, *differ), rows=(*verdict.rows, *printed))
+
+
+def _text_at(repo: str, rev: str, path: str) -> str:
+    """A path's text at rev (the work tree when rev is ""); "" when the side has no such file."""
+    if not rev:
+        full = os.path.join(repo, *path.split("/"))
+        if not os.path.isfile(full):
+            return ""
+        with open(full, "rb") as f:
+            return f.read().decode("utf-8", errors="replace")
+    if not _git_paths(repo, "ls-tree", "-z", "--name-only", rev, "--", path):
+        return ""
+    return _git(repo, "show", f"{rev}:{path}")
 
 
 def committed_python_maps(repo: str, rev: str) -> list[tuple[str, str, rename_map.RenameMap]]:

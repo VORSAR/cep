@@ -349,3 +349,91 @@ class ReanchorCommandLineTest(RepoCase):
         result = self.reanchor(edits, NET.format(py=other, go="TestA"))
         self.assertEqual(result.exit, 2, result.stdout + result.stderr)
         self.assertIn(f"py:{OLD_ID} -> py:{other}", result.stdout)
+
+
+def _rows_registry(runner: int, pytests: int) -> str:
+    command = ["python3.15", "gate/runner/rows/pytests.py"]
+    return json.dumps(
+        {
+            "schema": 1,
+            "rows": [
+                {
+                    "id": "pytests-runner",
+                    "command": command,
+                    "expected_scope": ["git", ":(glob)gate/runner/tests/test_*.py"],
+                    "min_wants": runner,
+                },
+                {
+                    "id": "pytests",
+                    "command": command,
+                    "expected_scope": ["git", ":(glob)gate/tests/test_*.py"],
+                    "min_wants": pytests,
+                },
+            ],
+        },
+        indent=2,
+    )
+
+
+def _rows_law(runner: int, pytests: int) -> str:
+    instruments = [
+        {"id": "pytests-runner", "row": "pytests-runner", "min_wants": runner},
+        {"id": "pytests", "row": "pytests", "min_wants": pytests},
+    ]
+    return json.dumps({"schema": 1, "instruments": instruments}, indent=2)
+
+
+ROWS_BASE = {
+    "gate/runner/tests/test_x.py": "X = 1\n",
+    "gate/runner/tests/test_y.py": "Y = 1\n",
+    "gate/tests/test_z.py": "Z = 1\n",
+    "gate/registry.json": _rows_registry(2, 1),
+    "gate/law.json": _rows_law(2, 1),
+}
+MOVED_FROM = "gate/runner/tests/test_x.py"
+
+
+class RunnerRowsCommandLineTest(RepoCase):
+    """The rows that run a moved module and the exact floors (the design note's §3.7), end to end."""
+
+    def move(self, to: str, rmap: dict, map_path: str, extra: dict[str, str]) -> gorun.Result:
+        before = self.commit(ROWS_BASE)
+        self.git("rm", "-q", MOVED_FROM)
+        after = self.commit({to: "X = 1\n", map_path: json.dumps(rmap) + "\n", **extra})
+        return self.run_tool(map_path, before, after)
+
+    def test_a_module_moved_out_of_every_pytests_row_is_unequal(self) -> None:
+        to = "gate/other/test_x.py"
+        rmap = {"schema": 2, "commit": "test: a move", "files": [{"from": MOVED_FROM, "to": to}]}
+        result = self.move(to, rmap, "docs/sprints/s1-1c-13-renames/TR-1.json", {})
+        self.assertEqual(result.exit, 1, result.stdout + result.stderr)
+        self.assertIn(f"renamecheck: rows {MOVED_FROM} -> {to}: before [pytests]; after []\n", result.stdout)
+        self.assertIn(
+            "renamecheck: floors: pytests-runner: its scope lists 2 files before and 1 after, and no edit moves its "
+            "min_wants\n",
+            result.stdout,
+        )
+
+    def test_modules_swapped_between_rows_are_equal_and_print_their_rows(self) -> None:
+        to, back, back_to = "gate/tests/test_x.py", "gate/tests/test_z.py", "gate/runner/tests/test_z.py"
+        rmap = {
+            "schema": 2,
+            "commit": "test: a swap",
+            "files": [{"from": MOVED_FROM, "to": to}, {"from": back, "to": back_to}],
+        }
+        before = self.commit(ROWS_BASE)
+        self.git("rm", "-q", MOVED_FROM, back)
+        map_path = "docs/sprints/s1-1c-13-renames/TR-1.json"
+        after = self.commit({to: "X = 1\n", back_to: "Z = 1\n", map_path: json.dumps(rmap) + "\n"})
+        result = self.run_tool(map_path, before, after)
+        self.assertEqual(result.exit, 0, result.stdout + result.stderr)
+        self.assertIn(f"renamecheck: rows {MOVED_FROM} -> {to}: pytests: pytests-runner -> pytests\n", result.stdout)
+        self.assertIn(f"renamecheck: rows {back} -> {back_to}: pytests: pytests -> pytests-runner\n", result.stdout)
+
+    def test_a_schema_1_map_prints_no_rows_line(self) -> None:
+        to = "gate/other/test_x.py"
+        rmap = {"schema": 1, "commit": "test: a move", "files": [{"from": MOVED_FROM, "to": to}]}
+        result = self.move(to, rmap, "docs/sprints/s1-1c-12-renames/TP-1.json", {})
+        self.assertEqual(result.exit, 0, result.stdout + result.stderr)
+        self.assertNotIn("renamecheck: rows ", result.stdout)
+        self.assertNotIn("renamecheck: floors", result.stdout)
