@@ -524,7 +524,7 @@
       "id": "G2-5",
       "from": "docs/sprints/s1-1c-7-plants/A2-C6.json#0",
       "patch": "--- a/gate/baseline/regen.py\n+++ b/gate/baseline/regen.py\n@@ -149,7 +149,7 @@\n         return \"timestamp-drift\", False\n     if old.counts != new.counts:\n         return \"drop-change\", False\n-    if spec_rev > stored_rev and _accepted(new, accept):\n+    if _accepted(new, accept):\n         return \"spec-rev\", True\n     return \"value-change\", False\n \n@@ -317,7 +317,7 @@\n         for v in verdicts:\n             verdict = \"recorded\" if v.recorded else \"REFUSED\"\n             print(f\"{v.cls} {v.file} rule {v.rule} block {v.ordinal} key {v.key[:12]}: {verdict}\")\n-            if v.cls == \"value-change\" and v.file in old and spec_rev > old[v.file].spec_rev:  # it can record\n+            if v.cls == \"value-change\" and v.file in old:  # it can record (Q-S4)\n                 print(f\"  to accept it as a SPEC revision's change: ACCEPT {v.file}:{v.rule}:{v.ordinal}\")\n         refused = [v for v in verdicts if not v.recorded]\n         if refused:\n",
-      "py": "gate.baseline.tests.test_breakit_s3_3_2.BreakitMain.test_the_printed_accept_token_is_offered_only_when_it_can_record",
+      "py": "gate.baseline.tests.test_breakit_s3_3_2.Main.test_the_printed_accept_token_is_offered_only_when_it_can_record",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/A2-C6.json#0",
