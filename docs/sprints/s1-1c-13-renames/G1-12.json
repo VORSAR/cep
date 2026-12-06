@@ -1,0 +1,118 @@
+{
+  "schema": 2,
+  "commit": "test(inmemory): the Source's tests join source_test.go and the Sink's sink_test.go under names that say what each asserts; the shared helpers are helpers_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "TestBreakitCloseUnblocksAParkedPush",
+      "to": "TestCloseUnblocksAPushParkedWithNoPump"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "TestBreakitOpenTwice",
+      "to": "TestASecondOpenReturnsErrReopened"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "TestCviSinkCopiesEveryType",
+      "to": "TestSinkCopiesEveryAttributeTypeAndLeavesNullsNil"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "TestCviSourceRefusalsAndContexts",
+      "to": "TestSourceRefusesBadPushesAndHonoursItsContext"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "TestStopWithoutCloseCounts",
+      "to": "TestStopWithoutCloseAccountsForEveryRow"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "TestEndBatchIsQueuedInOrder",
+      "to": "TestEndBatchIsCountedByTheStream"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "bkNopEmitter",
+      "to": "nopEmitter"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "cviRow",
+      "to": "everyTypeRow"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "cviEmitter",
+      "to": "refusingEmitter"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "imSrc",
+      "to": "forwardProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "imT0",
+      "to": "t0"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "imCeiling",
+      "to": "testCtx"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "imRow",
+      "to": "keyRow"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/io/inmemory_test",
+      "object": "imApp",
+      "to": "deployForward"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "io/inmemory",
+      "from": [
+        "coverage_s3_3_1_test.go",
+        "inmemory_test.go"
+      ],
+      "to": [
+        "helpers_test.go",
+        "sink_test.go",
+        "source_test.go"
+      ]
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-141",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestBreakitOpenTwice\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-architecture.md",
+    "docs/reviews/s1-1c-13-plan-check-qa.md",
+    "docs/reviews/s1-1c-13-table-architecture.md",
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-1-breakit-qa.md",
+    "docs/reviews/s3-3-1-design-breaker.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plan-check.md",
+    "docs/sprints/s1-1c-2-record.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-plants/E2-6-expect.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/precheck-2.md",
+    "docs/sprints/s3-3-1-design.md",
+    "docs/sprints/s3-3-1-record.md"
+  ]
+}
