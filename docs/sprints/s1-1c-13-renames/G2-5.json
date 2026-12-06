@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the race rounds, the two-call race and the pass-through Add are named for what they do; the two helpers join the new helpers_internal_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldRounds",
+      "to": "raceRounds"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldRace",
+      "to": "raceCalls"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldAdd",
+      "to": "addPassThroughApp"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "lifecycle_races_internal_test.go"
+      ],
+      "to": [
+        "helpers_internal_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-design-drain.md",
+    "docs/sprints/s1-1c-7-design-e1.md"
+  ]
+}

@@ -279,7 +279,7 @@ func TestADrainStuckOnARunRacingAnEndedDrainRefusesInput(t *testing.T) {
 		stuck, cancel := context.WithCancel(ctx)
 		release := make(chan struct{})
 		dhStuckRun(t, ctx, r, id, cancel, release)
-		ended, live := ldRace(t, ctx, func() error { _, err := r.Drain(ldExpired(), id); return err },
+		ended, live := raceCalls(t, ctx, func() error { _, err := r.Drain(ldExpired(), id); return err },
 			func() error { _, err := r.Drain(stuck, id); return err })
 		a := r.appList()[id]
 		phase, errSend := appPhase(a.phase.Load()), r.Send(ctx, id, cgEv(1))
@@ -303,7 +303,7 @@ func TestTwoDrainsAtOnceOneAlreadyEndedLeaveTheAppRemovable(t *testing.T) {
 	t.Cleanup(func() { ldClose(t, r) })
 	for range dhRounds {
 		id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
-		live, ended := ldRace(t, ctx, func() error { _, err := r.Drain(ctx, id); return err },
+		live, ended := raceCalls(t, ctx, func() error { _, err := r.Drain(ctx, id); return err },
 			func() error { _, err := r.Drain(ldExpired(), id); return err })
 		if live != nil || ended == nil {
 			t.Fatalf("the live Drain: %v, the ended Drain: %v; want nil and an error", live, ended)
@@ -324,8 +324,8 @@ func TestTwoDrainsOfANeverActivatedAppOneAlreadyEndedLeaveItDrained(t *testing.T
 	r := ldRuntime(t)
 	t.Cleanup(func() { ldClose(t, r) })
 	for range dhRounds {
-		id := ldAdd(t, ctx, r)
-		live, ended := ldRace(t, ctx, func() error { _, err := r.Drain(ctx, id); return err },
+		id := addPassThroughApp(t, ctx, r)
+		live, ended := raceCalls(t, ctx, func() error { _, err := r.Drain(ctx, id); return err },
 			func() error { _, err := r.Drain(ldExpired(), id); return err })
 		if live != nil || ended == nil {
 			t.Fatalf("the live Drain: %v, the ended Drain: %v; want nil and an error", live, ended)
@@ -349,9 +349,9 @@ func TestTwoEndedDrainsAtOnceLeaveTheAppAsItWas(t *testing.T) {
 	r := ldRuntime(t)
 	t.Cleanup(func() { ldClose(t, r) })
 	for range dhRounds {
-		active, idle := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil })), ldAdd(t, ctx, r)
+		active, idle := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil })), addPassThroughApp(t, ctx, r)
 		for _, id := range []AppID{active, idle} {
-			one, two := ldRace(t, ctx, func() error { _, err := r.Drain(ldExpired(), id); return err },
+			one, two := raceCalls(t, ctx, func() error { _, err := r.Drain(ldExpired(), id); return err },
 				func() error { _, err := r.Drain(ldExpired(), id); return err })
 			if one == nil || two == nil {
 				t.Fatalf("two ended Drains: %v, %v; want an error from each", one, two)
@@ -377,8 +377,8 @@ func TestActivateRacingAnEndedDrainLeavesTheAppUsable(t *testing.T) {
 	r := ldRuntime(t)
 	t.Cleanup(func() { ldClose(t, r) })
 	for range dhRounds {
-		id := ldAdd(t, ctx, r)
-		ended, act := ldRace(t, ctx, func() error { _, err := r.Drain(ldExpired(), id); return err },
+		id := addPassThroughApp(t, ctx, r)
+		ended, act := raceCalls(t, ctx, func() error { _, err := r.Drain(ldExpired(), id); return err },
 			func() error { return r.Activate(ctx, id) })
 		if ended == nil {
 			t.Fatal("the ended Drain returned nil")
