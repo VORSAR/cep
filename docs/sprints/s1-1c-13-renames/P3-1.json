@@ -1,0 +1,36 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the baseline break-it test classes are named for the code they test: Format, Main and RunTier1",
+  "py": [
+    {
+      "module": "gate.baseline.tests.test_breakit_s3_3_2",
+      "object": "BreakitParse",
+      "to": "Format"
+    },
+    {
+      "module": "gate.baseline.tests.test_breakit_s3_3_2",
+      "object": "BreakitMain",
+      "to": "Main"
+    },
+    {
+      "module": "gate.baseline.tests.test_breakit_s3_3_2",
+      "object": "BreakitTier1",
+      "to": "RunTier1"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s3-3-2-breakit-qa.md",
+    "docs/sprints/s1-1c-7-design-a2.md",
+    "docs/sprints/s1-1c-7-plants/A2-C6.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-5",
+      "field": "py",
+      "index": 0,
+      "context": "gate.baseline.tests.test_breakit_s3_3_2.BreakitMain.test_the_printed_accept_token_is_offered_only_when_it_can_record"
+    }
+  ]
+}
