@@ -2475,6 +2475,94 @@ class RunFindings(unittest.TestCase):
         self.assertEqual(testledger.run_findings([plant_run(at=(), wanted=())]), [])
 
 
+# run_plants in a process of its own, cwd the fixture repo (mutate reads git from its cwd): argv is the repo root of
+# this tree, the plants' JSON, the parent, the commit and the result file.
+RUN_PLANTS_PROGRAM = """\
+import dataclasses, json, sys, tempfile
+sys.path.insert(0, sys.argv[1])
+from gate.bench import mutate, testledger
+plants = testledger.parse_plants("plants.json", sys.argv[2])
+with tempfile.TemporaryDirectory() as scratch, mutate.Worktrees() as trees:
+    runs = testledger.run_plants(plants, sys.argv[3], sys.argv[4], trees, scratch)
+with open(sys.argv[5], "w", encoding="utf-8") as f:
+    json.dump({"runs": [dataclasses.asdict(r) for r in runs], "findings": testledger.run_findings(runs)}, f)
+"""
+GO_PLANT_TEST = """\
+package p
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(0, 0) != 0 {
+		t.Errorf("Add(0, 0) != 0")
+	}
+	if Add(2, 3) != 5 {
+		t.Errorf("Add(2, 3) != 5")
+	}
+}
+"""
+
+
+class RunPlants(RepoCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.parent = self.commit(
+            {
+                "go.mod": "module example.com/m\n\ngo 1.27\n",
+                "p/p.go": "package p\n\nfunc Add(a, b int) int { return a + b }\n",
+                "p/p_test.go": GO_PLANT_TEST,
+            },
+            "parent",
+        )
+        self.sha = self.commit({"README.md": "x\n"}, "commit")
+
+    def run_plants(self, assertion: str) -> dict:
+        spec = {
+            "id": "p1",
+            "assertion": assertion,
+            "file": "p/p.go",
+            "find": "a + b",
+            "replace": "a - b",
+            "before": {"pkg": "p", "test": "TestAdd"},
+            "after": {"pkg": "p", "test": "TestAdd"},
+        }
+        out = os.path.join(self.repo, "..", "runs.json")
+        argv = [
+            sys.executable,
+            "-I",
+            "-B",
+            "-c",
+            RUN_PLANTS_PROGRAM,
+            REPO,
+            json.dumps({"schema": 1, "plants": [spec]}),
+            self.parent,
+            self.sha,
+            out,
+        ]
+        done = subprocess.run(
+            argv, cwd=self.repo, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=600
+        )
+        self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", errors="replace"))
+        with open(out, encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_run_plants_catches_a_go_plant_at_its_line_on_a_real_module(self):
+        got = self.run_plants("p/p_test.go:10")
+        self.assertEqual(
+            [(r["rev"], r["word"], r["at"]) for r in got["runs"]],
+            [(self.parent, "caught", ["p_test.go:10"]), (self.sha, "caught", ["p_test.go:10"])],
+        )
+        self.assertEqual(got["findings"], [])
+
+    def test_run_plants_catches_a_go_plant_at_another_line_is_named(self):
+        got = self.run_plants("p/p_test.go:7")
+        self.assertEqual(
+            got["findings"][0],
+            f"plant p1: ./p TestAdd at {self.parent[:12]} failed, but not at p/p_test.go:7 (it failed at p_test.go:10, "
+            "or by a panic or an error)",
+        )
+
+
 class Pinned(unittest.TestCase):
     def test_the_history_set_is_the_approved_list(self):
         approved = (

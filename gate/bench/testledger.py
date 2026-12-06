@@ -2330,6 +2330,7 @@ class PlantRun:
     expect: str = "caught"
     timeout: str = "120s"
     wanted: tuple[str, ...] = ()
+    refused: str = ""
 
 
 def _at_place(found: str, wanted: str) -> bool:
@@ -2344,7 +2345,9 @@ def run_findings(runs: Sequence[PlantRun]) -> list[str]:
     findings = []
     for r in runs:
         rev = r.rev[:12]
-        if r.control != "green":
+        if r.refused:
+            findings.append(f"plant {r.plant}: {r.refused}")
+        elif r.control != "green":
             findings.append(f"plant {r.plant}: {nets.control_reason(r.target, r.control, r.timeout)} at {rev}")
         elif r.expect == "passes":
             if r.word == "tolerance failed":
@@ -2360,6 +2363,63 @@ def run_findings(runs: Sequence[PlantRun]) -> list[str]:
                 "panic or an error)"
             )
     return findings
+
+
+def _plant_spec(p: Plant, parent: str, sha: str) -> dict[str, object]:
+    """A plant as mutate's --expect entry: its mutation, its before target at the parent (an added plant's at the
+    commit) and its after target at the commit."""
+    spec: dict[str, object] = {"id": p.id, "expect": {"old": "red", "new": "red"}}
+    spec |= {"patch": p.patch} if p.patch is not None else {"file": p.file, "find": p.find, "replace": p.replace}
+    before = p.before or p.after
+    for side, target in (("old", before), ("new", p.after)):
+        for key in ("test", "subtest", "py"):
+            if getattr(target, key) is not None:
+                spec[f"{side}_{key}"] = getattr(target, key)
+    if p.after.pkg is not None:
+        spec["pkg"] = p.after.pkg
+    spec["old_rev"], spec["new_rev"] = (sha, sha) if p.added else (parent, sha)
+    return spec
+
+
+def run_plants(
+    plants: Sequence[Plant],
+    parent: str,
+    sha: str,
+    trees: mutate.Worktrees,
+    scratch: str,
+    *,
+    spans: Mapping[str, tuple[str, ...]] | None = None,
+    twins: Mapping[str, tuple[str, ...]] | None = None,
+) -> list[PlantRun]:
+    """§5.5.4: each plant's control and plant runs through mutate's raw path, before at the parent (a non-added
+    plant) and after at the commit, judged by nets.judge and attributed by failed_at. spans gives a unit's report
+    spans as places; twins a kept unit's same-text after places. A plant mutate refuses is a run with that refusal."""
+    runs: list[PlantRun] = []
+    args = mutate.run_args()
+    for p in plants:
+        try:
+            e = mutate.entry(_plant_spec(p, parent, sha), p.timeout, expect=True)
+            if not e.new.py:
+                mutate.check_compiled([e], False, trees, sha, False)
+        except mutate.Refused as err:
+            runs.append(PlantRun(p.id, sha, "", "", "", "refused", refused=str(err)))
+            continue
+        before = (p.assertion, *(spans or {}).get(p.assertion, ()))
+        after = (p.successor,) if p.successor else (p.assertion,) if p.added else (twins or {}).get(p.assertion, ())
+        sides = [] if p.added else [(parent, e.old, e.old_changes, before)]
+        for rev, side, changes, wanted in [*sides, (sha, e.new, e.changes, after)]:
+            name = side.py if side.py else f"./{e.pkg} {side.full}"
+            wt = trees.at(rev, ())
+            control, _, _ = mutate.run_side(e, side, args, scratch, trees, rev, (), raw=True)
+            outcome, at = "", ()
+            if control == "green":
+                outcome, result, _ = mutate.run_side(e, side, args, scratch, trees, rev, changes, raw=True)
+                language = "py" if side.py else "go"
+                failures = failed_at(language, result.stderr if side.py else result.stdout, wt)
+                at = tuple(sorted(f"{f}:{n}" for f, n in failures.lines))
+            word = nets.judge(control, outcome or None, "caught").word
+            runs.append(PlantRun(p.id, rev, name, control, outcome, word, at, "caught", p.timeout, wanted))
+    return runs
 
 
 def _read(path: str) -> str:
