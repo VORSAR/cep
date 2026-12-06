@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-9#0",
+      "assertion": "internal/runtime/build_validate_internal_test.go:93",
+      "file": "internal/runtime/build.go",
+      "find": "\t\tif sch.Stream() != a.Streams[sid].Name {",
+      "replace": "\t\tif false && sch.Stream() != a.Streams[sid].Name {",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule",
+        "subtest": "schema_stream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-9#1",
+      "assertion": "internal/runtime/build_validate_internal_test.go:91",
+      "successor": "internal/runtime/build_validate_internal_test.go:62",
+      "file": "internal/event/event.go",
+      "find": "func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tif stream == \"\" {",
+      "replace": "func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tif stream == \"x\" {\n\t\treturn Schema{}, errors.New(\"event: planted refusal\")\n\t}\n\tif stream == \"\" {",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestValidateAppRefusesEachMalformedRule",
+        "subtest": "schema_stream"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
