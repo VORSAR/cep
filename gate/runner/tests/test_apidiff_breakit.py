@@ -8,7 +8,7 @@ from gate.runner.tests import support
 from gate.runner.tests.test_apidiff import BASE, GOLDEN, IDENTITY, real, throwaway_module, wrapper
 
 
-class ApidiffBreakit(support.GateTest):
+class ApidiffPackageRemovalAndModuleRename(support.GateTest):
     def setUp(self):
         super().setUp()
         self.toolchain.dirs = [support.tool_bin("go")]

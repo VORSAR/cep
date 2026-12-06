@@ -207,7 +207,7 @@ class Child(support.GateTest):
         self.assertGreater(max(crossings(o) for o in orders.values()), 1)
 
 
-class Stopping(support.GateTest):
+class StopRequested(support.GateTest):
     def test_a_run_dequeued_after_the_stop_does_not_start(self):
         # A worker can take the next run before the stop's shutdown cancels it (seen under T4's load):
         # a run that starts after the stop returns at once, running nothing.
