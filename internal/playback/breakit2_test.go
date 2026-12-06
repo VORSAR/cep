@@ -136,43 +136,67 @@ func TestBreakitGuardEndAtTheLastRecordsLine(t *testing.T) {
 	}
 }
 
-// TestBreakitGuardReaderEdges: the reader's line-level and envelope edges.
+// TestBreakitGuardReaderEdges: the reader's line-level and envelope edges, one subtest per case: each log faults with
+// a *LoadError at its line, or reads to its end with its number of records and passes the case's own check.
 func TestBreakitGuardReaderEdges(t *testing.T) {
 	app := bkApp(t)
 	ev := `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a"}}`
 	hdr := `{"recording":{"start":"2026-01-01T10:00:00Z"}}`
-	bkFault(t, app, "a BOM in the middle", ev+"\n\xef\xbb\xbf"+ev+"\n", 2)
-	bkFault(t, app, "a NUL byte", ev+"\n"+`{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a`+"\x00"+`"}}`+"\n", 2)
-	bkFault(t, app, "a NUL between records", ev+"\x00\n", 1)
-	bkFault(t, app, "a lone CR between two records", ev+"\r"+ev+"\n", 1)
-	bkClean(t, app, "CR CR LF", ev+"\r\r\n", 1)
-	bkClean(t, app, "a last line with no newline, CR-ended", ev+"\n"+ev+"\r", 2)
-	bkFault(t, app, `"stop":false`, hdr+"\n"+`{"stop":false}`+"\n", 2)
-	bkFault(t, app, `"stop":"true"`, hdr+"\n"+`{"stop":"true"}`+"\n", 2)
-	bkFault(t, app, "a record after stop", hdr+"\n"+`{"stop":true}`+"\n\n"+`{"tick":"2026-01-01T10:00:01Z"}`+"\n", 4)
-	bkClean(t, app, "blank lines after stop", hdr+"\n"+`{"stop":true}`+"\n \n\t\n", 2)
-	bkClean(t, app, "a header after blank lines", "\n \n"+hdr+"\n", 1)
-	bkFault(t, app, "a second header", hdr+"\n"+hdr+"\n", 2)
-	recs := bkClean(t, app, "an arrival equal to the previous tick", hdr+"\n"+`{"tick":"2026-01-01T10:00:05Z"}`+"\n"+
-		`{"stream":"A","arrival":"2026-01-01T10:00:05Z","attrs":{"ts":"2026-01-01T09:00:00Z","k":"a"}}`+"\n"+
-		`{"tick":"2026-01-01T10:00:05Z"}`+"\n", 4)
-	if len(recs) == 4 && recs[2].Arrival != recs[1].Time {
-		t.Errorf("arrival %d, want the tick's %d", recs[2].Arrival, recs[1].Time)
+	cases := []struct {
+		what  string
+		log   string
+		fault bool // the log faults at line at; else it reads clean with at records
+		at    int
+		check func(t *testing.T, recs []playback.Record)
+	}{
+		{what: "a BOM in the middle", log: ev + "\n\xef\xbb\xbf" + ev + "\n", fault: true, at: 2},
+		{what: "a NUL byte", log: ev + "\n" + `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a` + "\x00" + `"}}` + "\n", fault: true, at: 2},
+		{what: "a NUL between records", log: ev + "\x00\n", fault: true, at: 1},
+		{what: "a lone CR between two records", log: ev + "\r" + ev + "\n", fault: true, at: 1},
+		{what: "CR CR LF", log: ev + "\r\r\n", at: 1},
+		{what: "a last line with no newline, CR-ended", log: ev + "\n" + ev + "\r", at: 2},
+		{what: `"stop":false`, log: hdr + "\n" + `{"stop":false}` + "\n", fault: true, at: 2},
+		{what: `"stop":"true"`, log: hdr + "\n" + `{"stop":"true"}` + "\n", fault: true, at: 2},
+		{what: "a record after stop", log: hdr + "\n" + `{"stop":true}` + "\n\n" + `{"tick":"2026-01-01T10:00:01Z"}` + "\n", fault: true, at: 4},
+		{what: "blank lines after stop", log: hdr + "\n" + `{"stop":true}` + "\n \n\t\n", at: 2},
+		{what: "a header after blank lines", log: "\n \n" + hdr + "\n", at: 1},
+		{what: "a second header", log: hdr + "\n" + hdr + "\n", fault: true, at: 2},
+		{what: "an arrival equal to the previous tick", log: hdr + "\n" + `{"tick":"2026-01-01T10:00:05Z"}` + "\n" +
+			`{"stream":"A","arrival":"2026-01-01T10:00:05Z","attrs":{"ts":"2026-01-01T09:00:00Z","k":"a"}}` + "\n" +
+			`{"tick":"2026-01-01T10:00:05Z"}` + "\n", at: 4, check: func(t *testing.T, recs []playback.Record) {
+			if len(recs) == 4 && recs[2].Arrival != recs[1].Time {
+				t.Errorf("arrival %d, want the tick's %d", recs[2].Arrival, recs[1].Time)
+			}
+		}},
+		{what: "an arrival before the previous tick", log: hdr + "\n" + `{"tick":"2026-01-01T10:00:05Z"}` + "\n" +
+			`{"stream":"A","arrival":"2026-01-01T10:00:04.999Z","attrs":{"ts":"2026-01-01T09:00:00Z","k":"a"}}` + "\n", fault: true, at: 3},
+		{what: "repeated keys: the last wins", log: `{"stream":"A","stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"ts":"bad"},"attrs":{"k":"z"}}` + "\n", at: 1,
+			check: func(t *testing.T, recs []playback.Record) {
+				if len(recs) == 1 && (recs[0].Event.StreamID != 1 || recs[0].Event.Values[0].Str != "z") {
+					t.Errorf("repeated keys: got stream %d values %v, want R and k z", recs[0].Event.StreamID, recs[0].Event.Values)
+				}
+			}},
+		{what: "a put with its optional key column null", log: `{"table":"T","op":"put","row":{"x":null,"n":1}}` + "\n", fault: true, at: 1},
+		{what: "a put with its optional key column absent", log: `{"table":"T","op":"put","row":{"n":1}}` + "\n", fault: true, at: 1},
+		{what: "a delete with its key null", log: `{"table":"T","op":"delete","row":{"x":null}}` + "\n", fault: true, at: 1},
+		{what: "a delete with a non-key column", log: `{"table":"U","op":"delete","row":{"x":"a","n":1}}` + "\n", fault: true, at: 1},
+		{what: "attrs as an array", log: `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":["k"]}` + "\n", fault: true, at: 1},
+		{what: "a header as an array", log: `{"recording":["2026-01-01T10:00:00Z"]}` + "\n", fault: true, at: 1},
+		{what: "a header start with a second key", log: `{"recording":{"start":"2026-01-01T10:00:00Z","x":1}}` + "\n", fault: true, at: 1},
+		{what: "a stream and a table key", log: `{"table":"U","op":"put","row":{"x":"a"},"stream":"R"}` + "\n", fault: true, at: 1},
 	}
-	bkFault(t, app, "an arrival before the previous tick", hdr+"\n"+`{"tick":"2026-01-01T10:00:05Z"}`+"\n"+
-		`{"stream":"A","arrival":"2026-01-01T10:00:04.999Z","attrs":{"ts":"2026-01-01T09:00:00Z","k":"a"}}`+"\n", 3)
-	recs = bkClean(t, app, "repeated keys: the last wins", `{"stream":"A","stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"ts":"bad"},"attrs":{"k":"z"}}`+"\n", 1)
-	if len(recs) == 1 && (recs[0].Event.StreamID != 1 || recs[0].Event.Values[0].Str != "z") {
-		t.Errorf("repeated keys: got stream %d values %v, want R and k z", recs[0].Event.StreamID, recs[0].Event.Values)
+	for _, c := range cases {
+		t.Run(c.what, func(t *testing.T) {
+			if c.fault {
+				bkFault(t, app, c.what, c.log, c.at)
+				return
+			}
+			recs := bkClean(t, app, c.what, c.log, c.at)
+			if c.check != nil {
+				c.check(t, recs)
+			}
+		})
 	}
-	bkFault(t, app, "a put with its optional key column null", `{"table":"T","op":"put","row":{"x":null,"n":1}}`+"\n", 1)
-	bkFault(t, app, "a put with its optional key column absent", `{"table":"T","op":"put","row":{"n":1}}`+"\n", 1)
-	bkFault(t, app, "a delete with its key null", `{"table":"T","op":"delete","row":{"x":null}}`+"\n", 1)
-	bkFault(t, app, "a delete with a non-key column", `{"table":"U","op":"delete","row":{"x":"a","n":1}}`+"\n", 1)
-	bkFault(t, app, "attrs as an array", `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":["k"]}`+"\n", 1)
-	bkFault(t, app, "a header as an array", `{"recording":["2026-01-01T10:00:00Z"]}`+"\n", 1)
-	bkFault(t, app, "a header start with a second key", `{"recording":{"start":"2026-01-01T10:00:00Z","x":1}}`+"\n", 1)
-	bkFault(t, app, "a stream and a table key", `{"table":"U","op":"put","row":{"x":"a"},"stream":"R"}`+"\n", 1)
 }
 
 // TestBreakitGuardLongLines: a line of exactly 16 MiB (its CRLF excluded) is read; one byte more is a fault at its
