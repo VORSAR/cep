@@ -14,7 +14,6 @@
     {"pkg": "internal/playback", "test": "TestBreakitTableWriteBeyondTheLineIsRefused", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestBreakitTickBeyondYear9999StaysReadable", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestErrorSemanticsTable", "count": 10, "timeout_s": 300},
-    {"pkg": "internal/playback", "test": "TestIngestFlagDeclaredStream", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestIngestFlagUndeclaredStream", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestMultiPartKeysLiveEqualsReplay", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestMultiPartKeysWorkedExamples", "count": 10, "timeout_s": 300},

@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G3-2#0",
+      "assertion": "internal/playback/s3_2b_2_errors_test.go:328",
+      "file": "internal/runtime/ingest.go",
+      "find": "e.Invisibles = text.IngestFlags(e.Values)",
+      "replace": "_ = text.IngestFlags(e.Values)",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestIngestFlagDeclaredStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestIngestFlagUndeclaredStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-2#1",
+      "assertion": "internal/playback/s3_2b_2_errors_test.go:328",
+      "file": "internal/runtime/ingest.go",
+      "find": "c.overrides++",
+      "replace": "_ = c.overrides",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestIngestFlagDeclaredStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestIngestFlagUndeclaredStream"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-2#2",
+      "assertion": "internal/playback/s3_2b_2_errors_test.go:327",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {",
+      "replace": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tif e.Invisibles {\n\t\treturn errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestIngestFlagDeclaredStream"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestIngestFlagUndeclaredStream"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
