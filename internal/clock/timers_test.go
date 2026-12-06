@@ -58,7 +58,7 @@ func TestTimerContract_KindTable_StrictnessAndCallback(t *testing.T) {
 		}
 		moveClockTo(rc, 100, 0)
 		if got := r.advance(rc); len(got) != 0 {
-			t.Errorf("kind %d fired at clock = due 100: %v; D1: only once the clock is past it", row.kind, got)
+			t.Errorf("kind %d fired at clock = due 100: %v; want it to fire only once the clock is past it", row.kind, got)
 		}
 		moveClockTo(rc, 101, 0)
 		if got := r.advance(rc); !slices.Equal(got, []item{want}) {
@@ -235,7 +235,7 @@ func TestTimerContract_CompletionBeforeDiscardAtOneInstant(t *testing.T) {
 		} else {
 			moveClockTo(rc, 5*minute, 0)
 			if got = r.advance(rc); len(got) != 0 {
-				t.Fatalf("clock 300000 delivered %v, want nothing (D1: 300000 is not past 300000)", got)
+				t.Fatalf("clock 300000 delivered %v, want nothing (300000 is not past 300000)", got)
 			}
 			moveClockTo(rc, 5*minute+1, 0)
 			got = r.advance(rc)

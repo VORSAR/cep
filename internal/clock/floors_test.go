@@ -88,7 +88,7 @@ func TestQuietFloorOfALaggingSourceKeepsItsEvents(t *testing.T) {
 		t.Fatalf("10:10:00 arriving at 10:10:02: streamLate=%v constructLate=%v, want neither", sl, cl)
 	}
 	if len(got) != 0 {
-		t.Fatalf("clock 600000 delivered %v; D1: the event at 600000 waits for the floor to pass it", got)
+		t.Fatalf("clock 600000 delivered %v; the event at 600000 waits for the floor to pass it", got)
 	}
 	// Quiet again: tick at 662000, 662000 − 602000 = 60000 ≥ 60000; floor = 600000 + 60000 − 0 = 660000 > 600000.
 	if got, want := w.tick(11*minute+2*second), []item{released(0, 0, 10*minute, 2)}; !slices.Equal(got, want) {
