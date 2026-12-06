@@ -5,18 +5,8 @@ import (
 	"testing"
 )
 
-// walkerTryString is f's result, or panicked when f panics.
-func walkerTryString(f func() string) (v string, panicked bool) {
-	defer func() {
-		if recover() != nil {
-			panicked = true
-		}
-	}()
-	return f(), false
-}
-
-// walkerTryInt is f's result, or panicked when f panics.
-func walkerTryInt(f func() int) (v int, panicked bool) {
+// walkerTry is f's result, or panicked when f panics.
+func walkerTry[T any](f func() T) (v T, panicked bool) {
 	defer func() {
 		if recover() != nil {
 			panicked = true
@@ -39,13 +29,13 @@ func walkerMatchesOne(t *testing.T, in []byte) {
 	if got, want := compactAndValid(in), compactAndValidReference(in); got != want {
 		t.Fatalf("compactAndValid(%q) = %v, want %v", in, got, want)
 	}
-	g, gp := walkerTryString(func() string { return cleanObject(in) })
-	w, wp := walkerTryString(func() string { return cleanObjectReference(in) })
+	g, gp := walkerTry(func() string { return cleanObject(in) })
+	w, wp := walkerTry(func() string { return cleanObjectReference(in) })
 	if g != w || gp != wp {
 		t.Fatalf("cleanObject(%q) = %q (panic %v), want %q (panic %v)", in, g, gp, w, wp)
 	}
-	n, np := walkerTryInt(func() int { return CleanObjectLen(in) })
-	m, mp := walkerTryInt(func() int { return cleanLenReference(in) })
+	n, np := walkerTry(func() int { return CleanObjectLen(in) })
+	m, mp := walkerTry(func() int { return cleanLenReference(in) })
 	if n != m || np != mp {
 		t.Fatalf("CleanObjectLen(%q) = %d (panic %v), want %d (panic %v)", in, n, np, m, mp)
 	}
