@@ -400,7 +400,7 @@ class CommentCommits(RepoCase):
     def proof(self, outcomes: dict[str, tuple[int, str]] | None = None) -> str:
         path = os.path.join(self.tools, "astequal")
         with open(path, "w", encoding="utf-8") as f:
-            f.write(f"#!{sys.executable} -I -B\n" + FAKE_PROOF.format(outcomes=outcomes or {}, log=self.log))
+            f.write(f"#!{sys.executable} -IB\n" + FAKE_PROOF.format(outcomes=outcomes or {}, log=self.log))
         os.chmod(path, 0o755)
         return path
 
