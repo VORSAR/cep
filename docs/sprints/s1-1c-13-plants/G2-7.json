@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-7#0",
+      "assertion": "internal/runtime/breakit_test.go:59",
+      "file": "internal/runtime/requests.go",
+      "find": "return nil, ErrDrained // the phase changes before the sources are cancelled",
+      "replace": "return nil, ErrInactive // the phase changes before the sources are cancelled",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkFailedRedrainReopensSend"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-7#1",
+      "assertion": "internal/runtime/breakit_test.go:64",
+      "file": "internal/runtime/drain.go",
+      "find": "\tch, err := r.queueDrain(ctx, a, app)\n\tif err != nil {\n\t\treturn DrainResult{Runs: runs}, err\n\t}",
+      "replace": "\tch, err := r.queueDrain(ctx, a, app)\n\tif err != nil {\n\t\treturn DrainResult{Runs: runs}, nil\n\t}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkFailedRedrainReopensSend"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-7#2",
+      "assertion": "internal/runtime/breakit_test.go:69",
+      "file": "internal/runtime/drain.go",
+      "find": "\t\ta.releaseDraining() // nothing was queued by this Drain\n",
+      "replace": "\t\ta.runMu.Lock()\n\t\ta.draining.Store(false)\n\t\ta.restorePhase()\n\t\ta.runMu.Unlock()\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkFailedRedrainReopensSend"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-7#3",
+      "assertion": "internal/runtime/breakit_test.go:55",
+      "file": "internal/runtime/runtime.go",
+      "find": "\treturn r, nil\n}",
+      "replace": "\t_ = r.Close(context.Background())\n\treturn nil, ErrClosed\n}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkFailedRedrainReopensSend"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-7#4",
+      "assertion": "internal/runtime/breakit_test.go:56",
+      "file": "internal/runtime/boundary.go",
+      "find": "\treturn r.enqueue(ctx, item{kind: iEvent, app: app, ev: e})",
+      "replace": "\tif err := r.enqueue(ctx, item{kind: iEvent, app: app, ev: e}); err != nil {\n\t\treturn err\n\t}\n\treturn ErrRemoved",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkFailedRedrainReopensSend"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-7#5",
+      "assertion": "internal/runtime/breakit_test.go:57",
+      "file": "internal/runtime/drain.go",
+      "find": "\treturn DrainResult{Pending: rep.pending, Runs: runs}, nil",
+      "replace": "\treturn DrainResult{Pending: rep.pending, Runs: runs}, ErrRemoved",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkFailedRedrainReopensSend"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-7#6",
+      "assertion": "internal/runtime/breakit_test.go:67",
+      "file": "internal/runtime/stats.go",
+      "find": "\treturn rep.stats, err",
+      "replace": "\tif err == nil {\n\t\terr = ErrRemoved\n\t}\n\treturn rep.stats, err",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkFailedRedrainReopensSend"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCvFailedRedrainKeepsTheInputEnded"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
