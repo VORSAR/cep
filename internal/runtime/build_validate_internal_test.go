@@ -51,44 +51,45 @@ func bvSchema(t *testing.T, name string) event.Schema {
 func TestValidateAppRefusesEachMalformedRule(t *testing.T) {
 	t.Parallel()
 	const keyless = "a key-less rule has TTL 0 and the string pseudo-key"
+	keyed := func(_ *testing.T, a *App) { bvKeyed(a) }
 	cases := map[string]struct {
 		want  string
-		edits []func(a *App)
+		edits []func(t *testing.T, a *App)
 	}{
 		"valid":           {"", nil},
-		"valid keyed":     {"", []func(a *App){bvKeyed}},
-		"schema count":    {"app 3: 1 schemas for 2 streams", []func(a *App){func(a *App) { a.Schemas = a.Schemas[:1] }}},
-		"schema stream":   {`schema 0 describes stream "x", not "s"`, nil},
-		"no input":        {`app 3 rule 0 ("pass"): reads no stream`, []func(a *App){func(a *App) { a.Rules[0].Inputs = nil }}},
-		"no body":         {"has no body", []func(a *App){func(a *App) { a.Rules[0].NewBody = nil }}},
-		"no key type":     {"a key has at least one part", []func(a *App){func(a *App) { a.Rules[0].KeyTypes = nil }}},
-		"key list count":  {"2 key attribute lists for 1 inputs", []func(a *App){bvKeyed, func(a *App) { a.Rules[0].KeyAttrs = [][]int{{0}, {0}} }}},
-		"keyed TTL 0":     {"a keyed rule needs a TTL above 0", []func(a *App){bvKeyed, func(a *App) { a.Rules[0].TTL = 0 }}},
-		"keyed TTL < 0":   {"a keyed rule needs a TTL above 0", []func(a *App){bvKeyed, func(a *App) { a.Rules[0].TTL = -1 }}},
-		"keyless TTL":     {keyless, []func(a *App){func(a *App) { a.Rules[0].TTL = 1_000 }}},
-		"keyless parts":   {keyless, []func(a *App){func(a *App) { a.Rules[0].KeyTypes = []event.Type{event.TString, event.TString} }}},
-		"keyless type":    {keyless, []func(a *App){func(a *App) { a.Rules[0].KeyTypes = []event.Type{event.TInt} }}},
-		"key type below":  {"cannot key a partition", []func(a *App){bvKeyed, func(a *App) { a.Rules[0].KeyTypes = []event.Type{event.TInvalid} }}},
-		"key type object": {"cannot key a partition", []func(a *App){bvKeyed, func(a *App) { a.Rules[0].KeyTypes = []event.Type{event.TObject} }}},
-		"input below":     {"input -1 is not a source stream", []func(a *App){func(a *App) { a.Rules[0].Inputs = []int{-1} }}},
-		"input past":      {"input 2 is not a source stream", []func(a *App){func(a *App) { a.Rules[0].Inputs = []int{2} }}},
-		"input derived":   {"input 1 is not a source stream", []func(a *App){func(a *App) { a.Rules[0].Inputs = []int{1} }}},
-		"input twice":     {"input 0 is listed twice", []func(a *App){func(a *App) { a.Rules[0].Inputs = []int{0, 0} }}},
-		"key parts":       {"stream 0's key has 2 parts, the rule's 1", []func(a *App){bvKeyed, func(a *App) { a.Rules[0].KeyAttrs = [][]int{{0, 1}} }}},
-		"key attr below":  {"key attribute -1 of stream 0 is not a string attribute", []func(a *App){bvKeyed, func(a *App) { a.Rules[0].KeyAttrs = [][]int{{-1}} }}},
-		"key attr past":   {"key attribute 2 of stream 0 is not a string attribute", []func(a *App){bvKeyed, func(a *App) { a.Rules[0].KeyAttrs = [][]int{{2}} }}},
-		"key attr type":   {"key attribute 1 of stream 0 is not a string attribute", []func(a *App){bvKeyed, func(a *App) { a.Rules[0].KeyAttrs = [][]int{{1}} }}},
-		"sink below":      {"app 3 sink 0: binds no derived stream", []func(a *App){func(a *App) { a.Sinks[0].Stream = -1 }}},
-		"sink past":       {"app 3 sink 0: binds no derived stream", []func(a *App){func(a *App) { a.Sinks[0].Stream = 2 }}},
-		"sink source":     {"app 3 sink 0: binds no derived stream", []func(a *App){func(a *App) { a.Sinks[0].Stream = 0 }}},
-		"sink nil":        {"app 3 sink 0: binds no derived stream", []func(a *App){func(a *App) { a.Sinks[0].Sink = nil }}},
+		"valid keyed":     {"", []func(t *testing.T, a *App){keyed}},
+		"schema count":    {"app 3: 1 schemas for 2 streams", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Schemas = a.Schemas[:1] }}},
+		"schema stream":   {`schema 0 describes stream "x", not "s"`, []func(t *testing.T, a *App){func(t *testing.T, a *App) { a.Schemas[0] = bvSchema(t, "x") }}},
+		"no input":        {`app 3 rule 0 ("pass"): reads no stream`, []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].Inputs = nil }}},
+		"no body":         {"has no body", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].NewBody = nil }}},
+		"no key type":     {"a key has at least one part", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].KeyTypes = nil }}},
+		"key list count":  {"2 key attribute lists for 1 inputs", []func(t *testing.T, a *App){keyed, func(_ *testing.T, a *App) { a.Rules[0].KeyAttrs = [][]int{{0}, {0}} }}},
+		"keyed TTL 0":     {"a keyed rule needs a TTL above 0", []func(t *testing.T, a *App){keyed, func(_ *testing.T, a *App) { a.Rules[0].TTL = 0 }}},
+		"keyed TTL < 0":   {"a keyed rule needs a TTL above 0", []func(t *testing.T, a *App){keyed, func(_ *testing.T, a *App) { a.Rules[0].TTL = -1 }}},
+		"keyless TTL":     {keyless, []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].TTL = 1_000 }}},
+		"keyless parts":   {keyless, []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].KeyTypes = []event.Type{event.TString, event.TString} }}},
+		"keyless type":    {keyless, []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].KeyTypes = []event.Type{event.TInt} }}},
+		"key type below":  {"cannot key a partition", []func(t *testing.T, a *App){keyed, func(_ *testing.T, a *App) { a.Rules[0].KeyTypes = []event.Type{event.TInvalid} }}},
+		"key type object": {"cannot key a partition", []func(t *testing.T, a *App){keyed, func(_ *testing.T, a *App) { a.Rules[0].KeyTypes = []event.Type{event.TObject} }}},
+		"input below":     {"input -1 is not a source stream", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].Inputs = []int{-1} }}},
+		"input past":      {"input 2 is not a source stream", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].Inputs = []int{2} }}},
+		"input derived":   {"input 1 is not a source stream", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].Inputs = []int{1} }}},
+		"input twice":     {"input 0 is listed twice", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Rules[0].Inputs = []int{0, 0} }}},
+		"key parts":       {"stream 0's key has 2 parts, the rule's 1", []func(t *testing.T, a *App){keyed, func(_ *testing.T, a *App) { a.Rules[0].KeyAttrs = [][]int{{0, 1}} }}},
+		"key attr below":  {"key attribute -1 of stream 0 is not a string attribute", []func(t *testing.T, a *App){keyed, func(_ *testing.T, a *App) { a.Rules[0].KeyAttrs = [][]int{{-1}} }}},
+		"key attr past":   {"key attribute 2 of stream 0 is not a string attribute", []func(t *testing.T, a *App){keyed, func(_ *testing.T, a *App) { a.Rules[0].KeyAttrs = [][]int{{2}} }}},
+		"key attr type":   {"key attribute 1 of stream 0 is not a string attribute", []func(t *testing.T, a *App){keyed, func(_ *testing.T, a *App) { a.Rules[0].KeyAttrs = [][]int{{1}} }}},
+		"sink below":      {"app 3 sink 0: binds no derived stream", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Sinks[0].Stream = -1 }}},
+		"sink past":       {"app 3 sink 0: binds no derived stream", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Sinks[0].Stream = 2 }}},
+		"sink source":     {"app 3 sink 0: binds no derived stream", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Sinks[0].Stream = 0 }}},
+		"sink nil":        {"app 3 sink 0: binds no derived stream", []func(t *testing.T, a *App){func(_ *testing.T, a *App) { a.Sinks[0].Sink = nil }}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			edits := c.edits
-			if name == "schema stream" {
-				edits = []func(a *App){func(a *App) { a.Schemas[0] = bvSchema(t, "x") }}
+			edits := make([]func(a *App), 0, len(c.edits))
+			for _, e := range c.edits {
+				edits = append(edits, func(a *App) { e(t, a) })
 			}
 			bvRun(t, c.want, edits...)
 		})
