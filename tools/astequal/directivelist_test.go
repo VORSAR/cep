@@ -143,3 +143,93 @@ func TestSchemaTwoRenameJudgesTheDirectiveLists(t *testing.T) {
 		t.Fatalf("withRenameV2Checks: differ %q, err %v; want %q", o.differ, err, want)
 	}
 }
+
+// plainModeOverFile commits the file name holding before, then after, beside package p, and runs the plain mode over
+// the two commits.
+func plainModeOverFile(t *testing.T, name, before, after string) (int, string) {
+	t.Helper()
+	dir := gitRepo(t, src("go.mod", tinyModule, "p/p.go", "package p\n", name, before))
+	first := gitIn(t, dir, "rev-parse", "HEAD")
+	second := commitFiles(t, dir, src(name, after))
+	var stdout, stderr bytes.Buffer
+	code := run(dir, []string{first, second}, &stdout, &stderr)
+	return code, stdout.String() + stderr.String()
+}
+
+// commentedTest is p's in-package test file whose TestX carries the comment above it and the comment inside.
+func commentedTest(above, inside string) string {
+	return "package p\n\nimport \"testing\"\n\n" + above + "\nfunc TestX(t *testing.T) {\n\t" + inside +
+		"\n\tt.Log(1)\n}\n"
+}
+
+func TestCommentOnlyEditOfATestFileIsEqual(t *testing.T) {
+	t.Parallel()
+	code, out := plainModeOverFile(t, "p/x_test.go",
+		commentedTest("// TestX checks the drain (G8-41).", "// G8-41: the log line stays."),
+		commentedTest("// TestX checks the drain.", "// The log line stays."))
+	if code != 0 {
+		t.Fatalf("exit %d, output %q; want 0 (only comments changed)", code, out)
+	}
+}
+
+func TestDirectiveEditIsNotCommentOnly(t *testing.T) {
+	t.Parallel()
+	code, out := plainModeOverFile(t, "p/x_test.go", "//go:build linux\n\n"+commentedTest("// TestX.", "// x"),
+		"//go:build darwin\n\n"+commentedTest("// TestX.", "// x"))
+	if code != 1 || !strings.Contains(out, "go:build") {
+		t.Fatalf("exit %d, output %q; want 1 naming the go:build line", code, out)
+	}
+}
+
+// exampleFile is p's external test file declaring Example_embed with the output comment given ("" for none).
+func exampleFile(pkg, output string) string {
+	return "package " + pkg + "\n\nimport \"fmt\"\n\nfunc Example_embed() {\n\tfmt.Println(1)\n" + output + "}\n"
+}
+
+func TestExampleOutputEditInACommentCommitDiffers(t *testing.T) {
+	t.Parallel()
+	for _, after := range []string{"\t// Output: 2\n", ""} {
+		code, out := plainModeOverFile(t, "p/x_test.go", exampleFile("p_test", "\t// Output: 1\n"),
+			exampleFile("p_test", after))
+		if code != 1 || !strings.Contains(out, "Example_embed") {
+			t.Errorf("output comment %q: exit %d, output %q; want 1 naming Example_embed", after, code, out)
+		}
+	}
+}
+
+// movedOutcome proves the move map m over the sides before and after (each path, source pairs): the move's own proof,
+// then the whole compare under its exemptions.
+func movedOutcome(t *testing.T, m *renameMap, before, after []string) (differ, refused []string) {
+	t.Helper()
+	fset := token.NewFileSet()
+	b, a := module(t, fset, before...), module(t, fset, after...)
+	bc, err := checkSide(b, fset)
+	if err != nil {
+		t.Fatalf("checkSide before: %v", err)
+	}
+	ac, err := checkSide(a, fset)
+	if err != nil {
+		t.Fatalf("checkSide after: %v", err)
+	}
+	b.changed = slices.Compact(slices.Sorted(slices.Values(slices.Concat(b.changed, a.changed))))
+	a.changed = b.changed
+	ex, _, differ, refused := proveTestMoves(bc, ac, b, a, m)
+	if len(refused) > 0 {
+		return differ, refused
+	}
+	wholeDiffer, wholeRefused := compareUnderExemptions(bc, ac, b, a, ex)
+	return slices.Concat(differ, wholeDiffer), wholeRefused
+}
+
+func TestCommentEditInsideAMoveIsNotADifference(t *testing.T) {
+	t.Parallel()
+	moved := strings.Replace(moveTestFile("q_test", "1"), "func TestA(t *testing.T) {\n",
+		"// TestA checks helper's value against the exported one.\nfunc TestA(t *testing.T) {\n", 1)
+	differ, refused := movedOutcome(t, testAMove(nil, helperCopy),
+		[]string{"p/p.go", moveProd, "p/a_test.go", moveTestFile("p_test", "1") +
+			"\nfunc TestB(t *testing.T) { _ = helper() }\n"},
+		[]string{"p/p.go", moveProd, "p/a_test.go", stayBehindFile, "q/a_test.go", moved})
+	if len(refused)+len(differ) > 0 {
+		t.Fatalf("refused %q, differ %q; want neither (a comment is not compared)", refused, differ)
+	}
+}
