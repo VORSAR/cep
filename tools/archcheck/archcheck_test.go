@@ -672,6 +672,35 @@ func runCLI(t *testing.T, root string, tests bool, names ...string) (int, string
 	return code, out.String()
 }
 
+// cliCase is one run of cli in a table: the fixture root it builds, the mode, the files listed, and the exit code
+// and output it must give.
+type cliCase struct {
+	name  string
+	root  func(t *testing.T) string
+	tests bool
+	files []string
+	code  int
+	out   string
+}
+
+// runCLICases runs each case as a parallel subtest: the exit code must equal the case's, and so must the output,
+// but for an internal error (exit 2), whose output need only begin with the case's text and be one line.
+func runCLICases(t *testing.T, cases []cliCase) {
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			code, out := runCLI(t, c.root(t), c.tests, c.files...)
+			match := out == c.out
+			if c.code == 2 {
+				match = strings.HasPrefix(out, c.out) && strings.Count(out, "\n") == 1
+			}
+			if code != c.code || !match {
+				t.Fatalf("cli: exit %d, output %q; want exit %d, output %q", code, out, c.code, c.out)
+			}
+		})
+	}
+}
+
 func TestCLI(t *testing.T) {
 	t.Parallel()
 	const (
@@ -680,14 +709,7 @@ func TestCLI(t *testing.T) {
 	)
 	sleepySrc := "package x\n\nimport \"time\"\n\nfunc f() { time.Sleep(1) }\n"
 	twoTests := func() map[string]string { return map[string]string{sleepy: sleepySrc, calm: "package x\n"} }
-	cases := []struct {
-		name  string
-		root  func(t *testing.T) string
-		tests bool
-		files []string
-		code  int
-		out   string
-	}{
+	cases := []cliCase{
 		{
 			name:  "-tests: each finding after failed:, then the test files read",
 			root:  func(t *testing.T) string { return cliRoot(t, nil, nil, nil, twoTests()) },
@@ -756,19 +778,7 @@ func TestCLI(t *testing.T) {
 			out: "internal error: tools/allowlists/purity.json: ",
 		},
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			code, out := runCLI(t, c.root(t), c.tests, c.files...)
-			match := out == c.out
-			if c.code == 2 {
-				match = strings.HasPrefix(out, c.out) && strings.Count(out, "\n") == 1
-			}
-			if code != c.code || !match {
-				t.Fatalf("cli: exit %d, output %q; want exit %d, output %q", code, out, c.code, c.out)
-			}
-		})
-	}
+	runCLICases(t, cases)
 	t.Run("usage", func(t *testing.T) {
 		t.Parallel()
 		for _, args := range [][]string{nil, {"-tests"}, {"-x", "files.nul"}, {"a", "b"}, {"-cases"}} {
@@ -1390,14 +1400,7 @@ func TestFixUnusedTargets(t *testing.T) {
 		unused  = ": waives nothing (an unused target)\n"
 		mutexed = "package model\n\nimport \"sync\"\n\ntype T struct{ mu sync.Mutex }\n"
 	)
-	cases := []struct {
-		name  string
-		root  func(t *testing.T) string
-		tests bool
-		files []string
-		code  int
-		out   string
-	}{
+	cases := []cliCase{
 		{
 			name: "normal mode: a purity target whose package never uses the identifier",
 			root: func(t *testing.T) string {
@@ -1481,15 +1484,7 @@ func TestFixUnusedTargets(t *testing.T) {
 			out: "GATE_COVERED 1\n",
 		},
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			code, out := runCLI(t, c.root(t), c.tests, c.files...)
-			if code != c.code || out != c.out {
-				t.Fatalf("cli: exit %d, output %q; want exit %d, output %q", code, out, c.code, c.out)
-			}
-		})
-	}
+	runCLICases(t, cases)
 	t.Run("the repository's own lists have no unused target", func(t *testing.T) {
 		t.Parallel()
 		got, err := UnusedTargetLines(testLists(t), filepath.Join("..", ".."))
