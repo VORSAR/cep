@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the clock's random-walk and registry-model tests, renamed out of breakit_test.go",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-65",
+      "field": "test",
+      "from": "TestBreakit_GranularityScenariosAreNonTrivial",
+      "to": "TestRuleClockRandomWalkScenariosExerciseEveryCallback"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-66",
+      "field": "test",
+      "from": "TestBreakit_D1_GranularityRandom",
+      "to": "TestRuleClockWalkIsTheSameWhateverTheAdvanceGranularity"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-67",
+      "field": "test",
+      "from": "TestBreakit_RegistryMatchesTheModel",
+      "to": "TestStreamRegistryMatchesItsReferenceModel"
+    }
+  ]
+}
