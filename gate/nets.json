@@ -2348,7 +2348,7 @@
       "file": "gate/bench/mutate.py",
       "find": "    return [name for name in _started(evs) if re.fullmatch(parent + r\"/[^/]+\", name)]",
       "replace": "    return _started(evs)",
-      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_never_runs_a_sibling_its_name_prefixes",
       "timeout": "120s",
       "expect": "caught",
       "guards": "ran: every run event"
@@ -2898,7 +2898,7 @@
       "file": "gate/bench/mutate.py",
       "find": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]{2,})?' if probe else ''}$\")\n",
       "replace": "        parts.append(f\"^{quote_meta(level)}{'(#[0-9]{2,})?' if probe else ''}\")\n",
-      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30",
+      "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_never_runs_a_sibling_its_name_prefixes",
       "timeout": "120s",
       "expect": "caught",
       "guards": "W0-2 #5: feature-off plant",
