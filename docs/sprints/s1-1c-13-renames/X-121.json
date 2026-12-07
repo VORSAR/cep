@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the renamed subtest-sibling test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "F4-ran",
+      "field": "py",
+      "from": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30",
+      "to": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_never_runs_a_sibling_its_name_prefixes"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "W0-2-4",
+      "field": "py",
+      "from": "gate.bench.tests.test_mutate_subtests.Subtests.test_f3_never_runs_its_sibling_f30",
+      "to": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_never_runs_a_sibling_its_name_prefixes"
+    }
+  ]
+}
