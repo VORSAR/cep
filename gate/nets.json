@@ -129,7 +129,7 @@
       "file": "gate/runner/rows/apidiff.py",
       "find": "[f\"module renamed from {base_module} to {module}: every public import path changed (incompatible)\"]",
       "replace": "[]",
-      "py": "gate.runner.tests.test_apidiff_breakit.ApidiffBreakit.test_renamed_module_is_compared_not_a_tool_failure",
+      "py": "gate.runner.tests.test_apidiff_breakit.ApidiffPackageRemovalAndModuleRename.test_renamed_module_is_compared_not_a_tool_failure",
       "timeout": "300s",
       "expect": "caught",
       "guards": "the rename passes silently (reason covered 1)"
