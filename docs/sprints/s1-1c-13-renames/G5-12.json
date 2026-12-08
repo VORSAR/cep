@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(expr): the overflow test's failure messages say what they expect instead of citing an owner's decision and an exit number",
+  "literals": [
+    {
+      "file": "internal/expr/overflow_test.go",
+      "line": 152,
+      "from": "got %+v, error %v; want a *expr.RuntimeError and a null %s: the owner's 2026-11-06 decision, \\\"No rule acts on a wrong number\\\"",
+      "to": "got %+v, error %v; want a *expr.RuntimeError and a null %s: no rule acts on a wrong number",
+      "test": [
+        "go:github.com/vorsar/cep/internal/expr.TestOverflowIsAnExpressionError"
+      ]
+    },
+    {
+      "file": "internal/expr/overflow_test.go",
+      "line": 160,
+      "from": "got %+v, error %v; want %+v exactly (exit 4: no result that fits changes)",
+      "to": "got %+v, error %v; want %+v exactly (a result that fits is never changed)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/expr.TestOverflowIsAnExpressionError"
+      ]
+    }
+  ]
+}
