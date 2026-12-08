@@ -257,8 +257,10 @@ func TestReplayStopsAtTheFirstFault(t *testing.T) {
 	}
 }
 
-// TestNewReaderRejectsAnInvalidApp: an invalid App is an error, not a panic: duplicate stream names, duplicate table names, a negative delay.
-func TestNewReaderRejectsAnInvalidApp(t *testing.T) {
+// TestNewDriverRefusesAnInvalidApp: NewDriver returns an error, not a panic, for an invalid App: duplicate stream
+// names, duplicate table names, a negative delay. NewReader's refusals of the same apps are
+// TestNewReaderRefusesAnAppItCannotRead's.
+func TestNewDriverRefusesAnInvalidApp(t *testing.T) {
 	t.Parallel()
 	s := ldStd(t, "S", 0, 0)
 	neg := ldStd(t, "N", 0, 0)
@@ -268,9 +270,6 @@ func TestNewReaderRejectsAnInvalidApp(t *testing.T) {
 		"duplicate table":  {Streams: []playback.Stream{s}, Tables: []playback.Table{ldTableT(), ldTableT()}},
 		"negative delay":   {Streams: []playback.Stream{neg}},
 	} {
-		if _, err := playback.NewReader(strings.NewReader(""), app); err == nil {
-			t.Errorf("%s: NewReader accepted it", name)
-		}
 		if _, err := playback.NewDriver(app); err == nil {
 			t.Errorf("%s: NewDriver accepted it", name)
 		}
