@@ -912,7 +912,7 @@
       "file": "internal/model/canonical.go",
       "find": "buf.WriteByte(':')",
       "replace": "buf.WriteByte('=')",
-      "test": "TestMarshalCanonicalKeyOrder",
+      "test": "TestMarshalCanonicalSortsKeysBytewise",
       "subtest": "every object's keys ascend bytewise",
       "pkg": "internal/model",
       "timeout": "120s",
