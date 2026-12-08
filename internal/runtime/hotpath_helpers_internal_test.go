@@ -1,8 +1,8 @@
 package runtime
 
-// The hot path's bench world, shared by hotpath_bench_test.go's benchmarks and hotpath_allocs_internal_test.go's
-// allocation pins: the world's names and bodies stay fixed, since gate/bench/compare.py compares the benchmarks built
-// before and after a change by name. Prefix: hp.
+// The hot path's bench world, shared by hotpath_bench_internal_test.go's benchmarks and
+// hotpath_allocs_internal_test.go's allocation pins: the world's names and bodies stay fixed, since
+// gate/bench/compare.py compares the benchmarks built before and after a change by name. Prefix: hp.
 
 import (
 	"strconv"

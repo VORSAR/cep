@@ -366,7 +366,7 @@ func TestAddStartsNoGoroutine(t *testing.T) {
 	d := &lcRec{}
 	r := lcNew(t, runtime.Config{Shards: 1})
 	// The goroutines started since this snapshot, by id: a goroutine an earlier test left behind, exiting meanwhile,
-	// moves nothing, where a bare count would read one short (the gr helpers: goroutines_s3_3_2_test.go).
+	// moves nothing, where a bare count would read one short (the gr helpers: goroutine_helpers_test.go).
 	base := grTake()
 	app := lcApp(t, func(event.Event) error { return nil }, func(event.Event) error { return nil })
 	app.Recorder = d
