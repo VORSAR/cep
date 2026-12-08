@@ -18,10 +18,6 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-const pnSec int64 = 1000
-
-func pnKey(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
-
 func pnEv(ts int64, seq uint64) event.Event { return event.Event{StreamID: 0, Ts: ts, Seq: seq} }
 
 func pnAdv(c int64) clock.WMAdvance {
@@ -123,14 +119,14 @@ func pnInstance(r *partition.Rule, key string) *partition.Instance {
 func TestBodyPanicResetsTheKey(t *testing.T) {
 	t.Parallel()
 	b := &pnBody{panicOn: "boom", sched: func(e event.Event) []clock.Timer {
-		return []clock.Timer{{Due: e.Ts + 5*pnSec, Kind: clock.Completion, Ref: 1}}
+		return []clock.Timer{{Due: e.Ts + 5*second, Kind: clock.Completion, Ref: 1}}
 	}}
-	r := pnRule(t, 10*pnSec, b)
+	r := pnRule(t, 10*second, b)
 	for i, x := range []struct {
 		k  string
 		ts int64
-	}{{"ok1", 1 * pnSec}, {"boom", 2 * pnSec}, {"ok2", 3 * pnSec}, {"boom", 4 * pnSec}} {
-		if r.Offer(partition.Single(pnKey(x.k)), pnEv(x.ts, uint64(i+1))) {
+	}{{"ok1", 1 * second}, {"boom", 2 * second}, {"ok2", 3 * second}, {"boom", 4 * second}} {
+		if r.Offer(partition.Single(str(x.k)), pnEv(x.ts, uint64(i+1))) {
 			t.Fatalf("offer %s@%d: construct-late, want buffered", x.k, x.ts)
 		}
 	}
@@ -174,10 +170,10 @@ func TestBodyPanicResetsTheKey(t *testing.T) {
 func TestPanicInOnPurgeStillPurges(t *testing.T) {
 	t.Parallel()
 	b := &pnBody{purgePanicOn: "a"}
-	r := pnRule(t, 5*pnSec, b)
-	r.Offer(partition.Single(pnKey("a")), pnEv(0, 1))
+	r := pnRule(t, 5*second, b)
+	r.Offer(partition.Single(str("a")), pnEv(0, 1))
 	pnAdvance(t, r, 500)
-	pnAdvance(t, r, 6*pnSec)
+	pnAdvance(t, r, 6*second)
 	if want := []string{"ev a @0", "purge a"}; !slices.Equal(b.log, want) {
 		t.Fatalf("log %v, want %v", b.log, want)
 	}
@@ -193,8 +189,8 @@ func TestPanicInOnPurgeStillPurges(t *testing.T) {
 	if err := r.CheckTimers(); err != nil {
 		t.Errorf("CheckTimers: %v", err)
 	}
-	r.Offer(partition.Single(pnKey("b")), pnEv(7*pnSec, 2))
-	pnAdvance(t, r, 8*pnSec)
+	r.Offer(partition.Single(str("b")), pnEv(7*second, 2))
+	pnAdvance(t, r, 8*second)
 	if want := []string{"ev a @0", "purge a", "ev b @7000"}; !slices.Equal(b.log, want) {
 		t.Errorf("log %v, want %v", b.log, want)
 	}
@@ -209,11 +205,11 @@ func TestPanicInOnPurgeStillPurges(t *testing.T) {
 func TestPendingExcludesTTL(t *testing.T) {
 	t.Parallel()
 	b := &pnBody{sched: func(e event.Event) []clock.Timer {
-		return []clock.Timer{{Due: e.Ts + 2*pnSec, Kind: clock.Completion, Ref: 1}, {Due: e.Ts + 100*pnSec, Kind: clock.DelayDue, Ref: 2}}
+		return []clock.Timer{{Due: e.Ts + 2*second, Kind: clock.Completion, Ref: 1}, {Due: e.Ts + 100*second, Kind: clock.DelayDue, Ref: 2}}
 	}}
-	r := pnRule(t, 5*pnSec, b)
-	r.Offer(partition.Single(pnKey("a")), pnEv(0, 1))
-	r.Offer(partition.Single(pnKey("b")), pnEv(1*pnSec, 2))
+	r := pnRule(t, 5*second, b)
+	r.Offer(partition.Single(str("a")), pnEv(0, 1))
+	r.Offer(partition.Single(str("b")), pnEv(1*second, 2))
 	pending := func(want int, when string) {
 		t.Helper()
 		var got int
@@ -232,7 +228,7 @@ func TestPendingExcludesTTL(t *testing.T) {
 	pending(0, "before any walk")
 	pnAdvance(t, r, 500)
 	pending(2, "after a@0 s")
-	pnAdvance(t, r, 3*pnSec)
+	pnAdvance(t, r, 3*second)
 	pending(3, "after b@1 s and a's C @2 s")
 	pnAdvance(t, r, 5500)
 	pending(1, "after a's purge and b's C @3 s")
