@@ -30,7 +30,7 @@ func hpPin(t *testing.T, what string, want float64, f func()) {
 
 // hpIg is igBuild's world on shards shards with the bench world's rule: keyed by keyAttrs (TTL 60 s), emitting
 // nothing.
-func hpIg(t *testing.T, shards int, keyAttrs []int, keyTypes []event.Type) *igWorld {
+func hpIg(t *testing.T, shards int, keyAttrs []int, keyTypes []event.Type) *inPlaceRouter {
 	t.Helper()
 	return igBuild(t, 1, shards, func(app *App) {
 		*app = hpApp(t, false, app.Sinks[0].Sink)
@@ -47,7 +47,7 @@ func hpPopAll(rt *router) {
 
 // hpIngest warms w's router with hpWarm events through ingest (then after, when not nil), and pins the next event's
 // ingest, then after, at want allocations.
-func hpIngest(t *testing.T, w *igWorld, what string, want float64, after func()) {
+func hpIngest(t *testing.T, w *inPlaceRouter, what string, want float64, after func()) {
 	t.Helper()
 	evs := hpEvents(0, hpWarm+hpRuns+1)
 	i := 0

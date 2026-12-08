@@ -10,60 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/vorsar/cep/internal/event"
 )
-
-// rdGated is a Recorder whose every call writes one line after the gate opens; the first call closes entered. It
-// counts the lines written and the line count at its last Flush.
-type rdGated struct {
-	entered chan struct{}
-	gate    chan struct{}
-	enter   func() // closes entered, once
-	let     func() // opens the gate, once
-
-	mu        sync.Mutex
-	lines     int
-	flushedAt int // lines at the last Flush; -1: never flushed
-}
-
-func newRDGated() *rdGated {
-	w := &rdGated{entered: make(chan struct{}), gate: make(chan struct{}), flushedAt: -1}
-	w.enter = sync.OnceFunc(func() { close(w.entered) })
-	w.let = sync.OnceFunc(func() { close(w.gate) })
-	return w
-}
-
-func (w *rdGated) line() error {
-	w.enter()
-	<-w.gate
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.lines++
-	return nil
-}
-
-func (w *rdGated) Header(int64) error                            { return w.line() }
-func (w *rdGated) Event(*event.Event, int64, []byte) error       { return w.line() }
-func (w *rdGated) Rejected(int, int64, *event.DecodeError) error { return w.line() }
-func (w *rdGated) Tick(int64) error                              { return w.line() }
-func (w *rdGated) Table(int, TableOp, [][]event.Value) error     { return w.line() }
-func (w *rdGated) Stop() error                                   { return w.line() }
-func (w *rdGated) BatchEnd(int, string) error                    { return w.line() }
-
-func (w *rdGated) Flush() error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.flushedAt = w.lines
-	return nil
-}
-
-// written is the lines written and the line count at the last Flush.
-func (w *rdGated) written() (lines, flushedAt int) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.lines, w.flushedAt
-}
 
 // TestDrainWaitsForAStoppedRecordingsQueuedRecords: when the queue fills, the recording ends after the records already
 // queued; the recorder still writes every one of them and flushes, and Drain returns only once it has, so Stats after
@@ -74,7 +21,7 @@ func (w *rdGated) written() (lines, flushedAt int) {
 func TestDrainWaitsForAStoppedRecordingsQueuedRecords(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
-	w, r, id := rdOverflowed(t, ctx)
+	w, r, id := overflowedRecording(t, ctx)
 	waiting := make(chan struct{})
 	r.recordingWait = sync.OnceFunc(func() { close(waiting) }) // Close drains again: the seam fires once
 	go func() {
@@ -111,7 +58,7 @@ func TestDrainWaitsForAStoppedRecordingsQueuedRecords(t *testing.T) {
 func TestDrainMarksAStoppedRecordingIncompleteAtItsDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
-	w, r, id := rdOverflowed(t, ctx)
+	w, r, id := overflowedRecording(t, ctx)
 	dctx, cancel := context.WithCancel(ctx) // the drain's deadline is cancel, called by recordingWait after the barrier
 	defer cancel()
 	r.recordingWait = cancel
@@ -133,43 +80,4 @@ func TestDrainMarksAStoppedRecordingIncompleteAtItsDeadline(t *testing.T) {
 		t.Fatalf("Recording %+v after Drain at its deadline; the recorder had written %d lines; want Failed, an error naming the full queue and the deadline's cut (incomplete), Records = 0 lines",
 			rs, lines)
 	}
-}
-
-// rdOverflowed is a one-shard runtime with one app recording on w through a queue of 64, activated, its recorder
-// held inside its first write (the header) so it writes nothing until the gate opens, and the queue filled past its
-// 64 records so the recording has stopped — confirmed through Stats (the positive witness).
-func rdOverflowed(t *testing.T, ctx context.Context) (*rdGated, *Runtime, AppID) {
-	t.Helper()
-	w := newRDGated()
-	r, err := New(Config{Shards: 1, RecordQueue: 64, Now: func() int64 { return cgT0 }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	app := cgApp(t, func(event.Event) error { return nil })
-	app.Recorder = w
-	id, err := r.Add(ctx, app)
-	if err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	if err := r.Activate(ctx, id); err != nil {
-		t.Fatalf("Activate: %v", err)
-	}
-	select {
-	case <-w.entered:
-	case <-ctx.Done():
-		t.Fatal("the recorder never reached its first write: the ceiling")
-	}
-	for i := range 2 * 64 { // 64 fill the queue; the 65th waits one deadline (100 ms), then ends the recording
-		if err := r.Send(ctx, id, cgEv(i)); err != nil {
-			t.Fatalf("Send %d: %v", i, err)
-		}
-	}
-	st, err := r.Stats(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rs := st.Recording[id]; !rs.Failed || !strings.Contains(rs.Err, "queue full") {
-		t.Fatalf("Recording %+v before the drain; want Failed: queue full", rs)
-	}
-	return w, r, id
 }
