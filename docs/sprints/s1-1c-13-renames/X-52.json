@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed canonical key-order test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-74",
+      "field": "test",
+      "from": "TestMarshalCanonicalKeyOrder",
+      "to": "TestMarshalCanonicalSortsKeysBytewise"
+    }
+  ]
+}
