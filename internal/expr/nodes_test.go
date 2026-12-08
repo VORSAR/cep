@@ -115,7 +115,7 @@ func TestCompareEveryTypeAndOperator(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got.B != c.want {
+			if got := mustEval(t, c.node); got.B != c.want {
 				t.Fatalf("got %+v, want %v", got, c.want)
 			}
 		})
@@ -151,7 +151,7 @@ func TestArithmeticEveryBranch(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got != c.want {
+			if got := mustEval(t, c.node); got != c.want {
 				t.Fatalf("got %+v, want %+v", got, c.want)
 			}
 		})
@@ -176,7 +176,7 @@ func TestCastEveryPair(t *testing.T) {
 	}
 	for _, c := range ok {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got != c.want {
+			if got := mustEval(t, c.node); got != c.want {
 				t.Fatalf("got %+v, want %+v", got, c.want)
 			}
 		})
