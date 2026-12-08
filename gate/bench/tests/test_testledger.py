@@ -2693,6 +2693,66 @@ class SpanAttribution(unittest.TestCase):
         self.assertEqual(got, not_at(SPAN_UNIT, "span_test.go:12"))
 
 
+STMT_UNIT = "p/stmt_test.go:8"  # `got := pair{`, whose checked(...) call on line 10 go test reports
+GO_TOKENS = """\
+package p
+
+func TestT(t *testing.T) {
+	check(t, `a {
+b`, "}", '{') // }
+	t.Errorf("x")
+}
+"""
+PY_STATEMENT = """\
+class T(unittest.TestCase):
+    def test_a(self):
+        self.assertEqual(
+            f(1),
+            2,
+        )
+        self.fail("x")
+"""
+
+
+class StatementAttribution(unittest.TestCase):
+    STMT = testledger.PlantTarget(pkg="p", test="TestStmt")
+
+    def read(self, path: str) -> str | None:
+        return {"p/stmt_test.go": PROBE_STMT}.get(path)
+
+    def test_a_go_statements_lines_run_to_its_last_line(self):
+        self.assertEqual(testledger.statement_lines("p/stmt_test.go", PROBE_STMT, 8), (8, 9, 10, 11))
+
+    def test_a_one_line_go_statement_is_its_line(self):
+        self.assertEqual(testledger.statement_lines("p/stmt_test.go", PROBE_STMT, 13), (13,))
+
+    def test_a_function_literals_body_is_not_its_statements(self):
+        self.assertEqual(testledger.statement_lines("p/dup_test.go", PROBE_DUP, 15), (15, 21))
+
+    def test_brackets_in_go_strings_runes_and_comments_do_not_count(self):
+        self.assertEqual(testledger.statement_lines("p/t_test.go", GO_TOKENS, 4), (4, 5))
+
+    def test_a_python_statements_lines_run_to_its_last_line(self):
+        self.assertEqual(testledger.statement_lines("x/test_x.py", PY_STATEMENT, 3), (3, 4, 5, 6))
+        self.assertEqual(testledger.statement_lines("x/test_x.py", PY_STATEMENT, 7), (7,))
+
+    def test_a_units_statement_lines_follow_its_place(self):
+        got = testledger.wanted_places((STMT_UNIT,), {}, self.read)
+        self.assertEqual(got, (STMT_UNIT, "p/stmt_test.go:9", "p/stmt_test.go:10", "p/stmt_test.go:11"))
+
+    def test_a_file_with_no_text_leaves_the_place_alone(self):
+        self.assertEqual(testledger.wanted_places(("p/gone_test.go:8",), {}, self.read), ("p/gone_test.go:8",))
+
+    def test_a_failure_on_a_later_line_of_the_units_statement_is_the_units(self):
+        wanted = testledger.wanted_places((STMT_UNIT,), {}, self.read)
+        self.assertEqual(attributed("go", "gojson/stmt.jsonl", self.STMT, wanted), [])
+
+    def test_a_failure_on_another_statement_is_named(self):
+        wanted = testledger.wanted_places(("p/stmt_test.go:13",), {}, self.read)
+        got = attributed("go", "gojson/stmt.jsonl", self.STMT, wanted)
+        self.assertEqual(got, not_at("p/stmt_test.go:13", "stmt_test.go:10"))
+
+
 # run_plants in a process of its own, cwd the fixture repo (mutate reads git from its cwd): argv is the repo root of
 # this tree, the plants' JSON, the parent, the commit, the result file and the units' report spans as places.
 RUN_PLANTS_PROGRAM = """\
@@ -2869,6 +2929,12 @@ class RunPlants(RepoCase):
         spans = {SPAN_UNIT: list(SPAN_PLACES)}
         got = self.run_plants(SPAN_UNIT, spans, before=span, after=span, successor=SPAN_UNIT, **PROBE_PLANT)
         self.assertEqual(got["runs"][1]["at"], ["span_test.go:12"])  # the witness: inside the span, not at the unit
+        self.caught_both_sides(got)
+
+    def test_run_plants_credits_a_failure_on_a_later_line_of_the_units_statement(self):
+        stmt = {"pkg": "p", "test": "TestStmt"}
+        got = self.run_plants(STMT_UNIT, before=stmt, after=stmt, successor=STMT_UNIT, **PROBE_PLANT)
+        self.assertEqual(got["runs"][0]["at"], ["stmt_test.go:10"])  # the witness: a later line, not the unit's
         self.caught_both_sides(got)
 
 

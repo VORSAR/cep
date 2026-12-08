@@ -2439,10 +2439,138 @@ def failing_subtests(target: PlantTarget, failures: Failures) -> tuple[str, ...]
     return tuple(sorted(f"{package}.{name}" for name in failures.subtests))
 
 
-def wanted_places(places: Sequence[str], spans: Mapping[str, Sequence[str]]) -> tuple[str, ...]:
+# A Go token, as far as finding a statement's end needs: a comment, a string, raw string or rune literal (whose
+# brackets do not count), a newline, an identifier or number (a selector chain in one), ++, --, or one character.
+_GO_TOKEN = re.compile(
+    r"//[^\n]*|/\*.*?\*/|`[^`]*`"
+    r"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
+    r"|\n|[\w.]+|\+\+|--|\S",
+    re.DOTALL,
+)
+_GO_WORDS = re.compile(r"[\w.]*\w")
+# The keywords after which Go inserts no semicolon at a line's end (break, continue, fallthrough and return end one).
+_GO_KEYWORDS = frozenset(
+    (
+        "case",
+        "chan",
+        "const",
+        "default",
+        "defer",
+        "else",
+        "for",
+        "func",
+        "go",
+        "goto",
+        "if",
+        "import",
+        "interface",
+        "map",
+        "package",
+        "range",
+        "select",
+        "struct",
+        "switch",
+        "type",
+        "var",
+    )
+)
+
+
+def _ends_go_line(token: str) -> bool:
+    """Whether Go inserts a semicolon after `token` at a line's end: after an identifier (not a keyword but break,
+    continue, fallthrough or return), a literal, ++, -- or a closing bracket."""
+    if token in ("++", "--", ")", "]", "}") or token[:1] in ('"', "'", "`"):
+        return True
+    return bool(_GO_WORDS.fullmatch(token)) and token not in _GO_KEYWORDS
+
+
+def _go_statement_lines(text: str, line: int) -> tuple[int, ...]:
+    """The lines of the Go statement starting on `line`: its tokens up to the first newline outside brackets where Go
+    inserts a semicolon, the lines inside a function literal's body left out (the literal's own lines kept)."""
+    starts = [0, *(m.end() for m in re.finditer("\n", text))]
+    if not 1 <= line <= len(starts):
+        return ()
+    at, depth, last, first = line, 0, "", True
+    funcs: list[int] = []  # the depth of each func keyword whose body has not opened yet
+    bodies: list[int] = []  # the depth inside each open function literal body
+    lines: set[int] = set()
+    for m in _GO_TOKEN.finditer(text, starts[line - 1]):
+        token = m[0]
+        newlines = token.count("\n")
+        if token == "\n" or token.startswith("/*") and newlines:
+            if depth == 0 and _ends_go_line(last):
+                break
+            at += newlines
+            continue
+        if token.startswith(("//", "/*")):
+            continue
+        if token == "func" and not first:
+            funcs.append(depth)
+        elif token in "([{":
+            if token == "{" and funcs and funcs[-1] == depth:
+                funcs.pop()
+                if not bodies:
+                    lines.add(at)
+                bodies.append(depth + 1)
+            depth += 1
+        elif token in ")]}":
+            if depth == 0:
+                break
+            if bodies and bodies[-1] == depth:
+                bodies.pop()
+            depth -= 1
+            funcs = [d for d in funcs if d <= depth]
+        if not bodies:
+            lines.update(range(at, at + newlines + 1))
+        at += newlines
+        last, first = token, False
+    return tuple(sorted(lines))
+
+
+def _py_statement_lines(text: str, line: int) -> tuple[int, ...]:
+    """The lines of the outermost Python statement starting on `line`, from its syntax tree."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError, ValueError:
+        return ()
+    ends = [n.end_lineno or line for n in ast.walk(tree) if isinstance(n, ast.stmt) and n.lineno == line]
+    return tuple(range(line, max(ends) + 1)) if ends else ()
+
+
+def statement_lines(path: str, text: str, line: int) -> tuple[int, ...]:
+    """The lines of the statement starting on `line` of a test file (Go, or Python for a .py path), sorted. go test
+    reports a call's failure at the call's own line, which may be a later line of its statement; (line,) when no
+    statement starts there."""
+    found = _py_statement_lines(text, line) if path.endswith(".py") else _go_statement_lines(text, line)
+    return found or (line,)
+
+
+def _text_in(worktree: str, path: str) -> str | None:
+    """A repository file's text in a worktree; None when it has none there (absent, outside it, or not UTF-8)."""
+    if posixpath.isabs(path) or ".." in path.split("/"):
+        return None
+    try:
+        with open(os.path.join(worktree, path), encoding="utf-8") as f:
+            return f.read()
+    except OSError, UnicodeDecodeError:
+        return None
+
+
+def wanted_places(
+    places: Sequence[str], spans: Mapping[str, Sequence[str]], read: Callable[[str], str | None] | None = None
+) -> tuple[str, ...]:
     """The places a caught run may fail at (any one) for the units it must fail at, on either side: each unit's
-    place, then the places inside its report spans (spans, by place); () when any failure counts."""
-    return tuple(w for place in places for w in (place, *spans.get(place, ())))
+    place, the other lines of its statement (read gives a repository file's text at the run's revision, None when
+    it has none), then the places inside its report spans (spans, by place); () when any failure counts."""
+    wanted: list[str] = []
+    for place in places:
+        wanted.append(place)
+        file, _, line = place.rpartition(":")
+        text = read(file) if read is not None and not place.startswith("subtest:") and line.isdigit() else None
+        if text is not None:
+            wanted += [f"{file}:{n}" for n in statement_lines(file, text, int(line)) if n != int(line)]
+        wanted += spans.get(place, ())
+    return tuple(wanted)
 
 
 def _caught_at(r: PlantRun, wanted: str) -> bool:
@@ -2509,8 +2637,9 @@ def run_plants(
 ) -> list[PlantRun]:
     """§5.5.4: each plant's control and plant runs through mutate's raw path, before at the parent (a non-added
     plant) and after at the commit, judged by nets.judge and attributed by failed_at. spans gives a unit's report
-    spans as places, by the unit's place on either side; twins a kept unit's same-text after places. A plant mutate
-    refuses is a run with that refusal."""
+    spans as places, by the unit's place on either side; twins a kept unit's same-text after places. A unit's
+    statement lines are read from its file in the clean worktree at each side's revision. A plant mutate refuses is
+    a run with that refusal."""
     runs: list[PlantRun] = []
     args = mutate.run_args()
     for p in plants:
@@ -2522,11 +2651,11 @@ def run_plants(
             runs.append(PlantRun(p.id, sha, "", "", "", "refused", refused=str(err)))
             continue
         units = (p.successor,) if p.successor else (p.assertion,) if p.added else (twins or {}).get(p.assertion, ())
-        before, after = wanted_places((p.assertion,), spans or {}), wanted_places(units, spans or {})
-        sides = [] if p.added or p.before is None else [(parent, e.old, p.before, e.old_changes, before)]
-        for rev, side, target, changes, wanted in [*sides, (sha, e.new, p.after, e.changes, after)]:
+        sides = [] if p.added or p.before is None else [(parent, e.old, p.before, e.old_changes, (p.assertion,))]
+        for rev, side, target, changes, places in [*sides, (sha, e.new, p.after, e.changes, units)]:
             name = side.py if side.py else f"./{e.pkg} {side.full}"
             wt = trees.at(rev, ())
+            wanted = wanted_places(places, spans or {}, lambda file, wt=wt: _text_in(wt, file))
             control, _, _ = mutate.run_side(e, side, args, scratch, trees, rev, (), raw=True)
             outcome, at, subtests = "", (), ()
             if control == "green":
