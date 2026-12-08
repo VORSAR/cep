@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestScannerFaultsEachOperand: each operand of the scanner's compound conditions decides a row, and each fault
+// TestScannerReportsEachSyntaxFaultAtItsOffset: each operand of the scanner's compound conditions decides a row, and each fault
 // names its exact offset and text ("invalid JSON at offset N: <what>", then up to 16 bytes
 // from there or "at the end of the payload"). The schema declares two optional attributes, a (int) and o (object),
 // so an accepted object decodes; a payload that is a number scans whole and is then refused as no object at offset
@@ -16,7 +16,7 @@ import (
 // \u escape cut short or with a non-hex digit; digits, a digit run at the end and before another byte; number, a
 // fraction absent, empty, present; exponent, absent, 'e', 'E', another byte, and its sign absent at the end, '+',
 // '-'.
-func TestScannerFaultsEachOperand(t *testing.T) {
+func TestScannerReportsEachSyntaxFaultAtItsOffset(t *testing.T) {
 	t.Parallel()
 	s, err := NewSchema("S", []Attr{{Name: "a", Type: TInt, Optional: true}, {Name: "o", Type: TObject, Optional: true}},
 		ArrivalTime)

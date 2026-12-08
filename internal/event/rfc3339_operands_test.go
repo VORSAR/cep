@@ -68,9 +68,9 @@ var rfc3339Cases = []rfc3339Case{
 	{"an offset carries the instant past year 9999", "9999-12-31T23:59:59.999-00:01", 0, false},
 }
 
-// TestParseRFC3339EachOperand: every operand of parseRFC3339's compound conditions decides at least one case,
+// TestParseRFC3339ReadsEachFieldStrictly: every operand of parseRFC3339's compound conditions decides at least one case,
 // and every branch's result is the hand-derived one.
-func TestParseRFC3339EachOperand(t *testing.T) {
+func TestParseRFC3339ReadsEachFieldStrictly(t *testing.T) {
 	t.Parallel()
 	for _, c := range rfc3339Cases {
 		ms, ok := parseRFC3339([]byte(c.in))
@@ -80,11 +80,11 @@ func TestParseRFC3339EachOperand(t *testing.T) {
 	}
 }
 
-// TestParseRFC3339Allocs: parseRFC3339 runs once per timestamp field on the decode hot path (ADR-0010 §3) and
+// TestParseRFC3339AllocatesNothing: parseRFC3339 runs once per timestamp field on the decode hot path (ADR-0010 §3) and
 // allocates nothing.
 //
 // Not parallel: testing.AllocsPerRun counts the whole process's allocations.
-func TestParseRFC3339Allocs(t *testing.T) {
+func TestParseRFC3339AllocatesNothing(t *testing.T) {
 	inputs := rfc3339Inputs()
 	var sum int64
 	n := testing.AllocsPerRun(1000, func() {
