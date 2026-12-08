@@ -149,9 +149,9 @@ func TestSinkPanicCounted(t *testing.T) {
 // TestCloseStopsEverything: the goroutine count is taken before Start; a runtime with 4
 // shards, a sink, and TickEvery 1 h (the ticker goroutine exists, never fires) gets a@1 s and a@2 s (a's release
 // schedules Completion at ts + 1 h, emitted on fire). Close returns nil; the count is then polled (runtime.Gosched, no
-// sleep) until it is back to the baseline or the ceiling passes. After Close every method returns ErrClosed,
-// and a second Close returns nil. No timer output ever reached the sink (Close fires nothing). Not parallel: it
-// counts the process's goroutines.
+// sleep) until it is back to the baseline or the ceiling passes. A second Close returns nil (every other entry point
+// after Close is TestClosedRuntimeIsErrClosedFirst's). No timer output ever reached the sink (Close fires nothing). Not
+// parallel: it counts the process's goroutines.
 func TestCloseStopsEverything(t *testing.T) {
 	ctx := rtCeiling(t)
 	base := goruntime.NumGoroutine()
@@ -185,21 +185,6 @@ func TestCloseStopsEverything(t *testing.T) {
 			t.Fatalf("ceiling hit waiting for the goroutine count to fall to %d (it is %d):\n%s", base, n, buf)
 		}
 		goruntime.Gosched()
-	}
-	if err := r.Send(ctx, 0, rtEv(0, rtAt(3), rtStr("a"))); !errors.Is(err, runtime.ErrClosed) {
-		t.Errorf("Send after Close: %v, want ErrClosed", err)
-	}
-	if err := r.Tick(ctx, rtAt(4)); !errors.Is(err, runtime.ErrClosed) {
-		t.Errorf("Tick after Close: %v, want ErrClosed", err)
-	}
-	if err := r.TableWrite(ctx, 0, 0, runtime.TablePut, nil); !errors.Is(err, runtime.ErrClosed) {
-		t.Errorf("TableWrite after Close: %v, want ErrClosed", err)
-	}
-	if _, err := r.Drain(ctx, 0); !errors.Is(err, runtime.ErrClosed) {
-		t.Errorf("Drain after Close: %v, want ErrClosed", err)
-	}
-	if _, err := r.Stats(ctx); !errors.Is(err, runtime.ErrClosed) {
-		t.Errorf("Stats after Close: %v, want ErrClosed", err)
 	}
 	if err := r.Close(ctx); err != nil {
 		t.Errorf("a second Close: %v, want nil", err)

@@ -1,0 +1,422 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-11#0",
+      "assertion": "internal/runtime/lifecycle_test.go:353",
+      "successor": "internal/runtime/lifecycle_test.go:357",
+      "file": "internal/runtime/requests.go",
+      "find": "return nil, ErrClosed",
+      "replace": "return nil, ErrRemoved",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#1",
+      "assertion": "internal/runtime/coverage_test.go:201",
+      "file": "internal/runtime/requests.go",
+      "find": "\tif r.isStopped() {\n\t\treturn ErrClosed\n\t}\n\treturn r.enqueue(ctx, item{kind: iTick, now: now})",
+      "replace": "\tif r.isStopped() {\n\t\treturn ErrRemoved\n\t}\n\treturn r.enqueue(ctx, item{kind: iTick, now: now})",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvInternalTicker"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#2",
+      "assertion": "internal/runtime/api_test.go:202",
+      "file": "internal/runtime/stats.go",
+      "find": "\t\treturn Stats{}, ErrClosed",
+      "replace": "\t\treturn Stats{}, ErrRemoved",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#3",
+      "assertion": "internal/runtime/api_test.go:205",
+      "file": "internal/runtime/shutdown.go",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "timeout": "120s",
+      "find": "func (r *Runtime) Close(ctx context.Context) error {\n\tvar first error",
+      "replace": "func (r *Runtime) Close(ctx context.Context) error {\n\tif r.isStopped() {\n\t\treturn ErrClosed\n\t}\n\tvar first error"
+    },
+    {
+      "id": "G2-11#4",
+      "assertion": "internal/runtime/api_test.go:208",
+      "file": "internal/clock/clock.go",
+      "find": "to := saturatingAdd(m, 1)",
+      "replace": "to := saturatingAdd(m, 1<<40)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#5",
+      "assertion": "internal/runtime/breakit_test.go:155",
+      "file": "internal/runtime/runtime.go",
+      "find": "\t\t\treturn nil, err\n\t\t}\n\t}\n\treturn r, nil\n}",
+      "replace": "\t\t\treturn nil, err\n\t\t}\n\t}\n\t_ = r.Close(context.Background())\n\treturn nil, ErrClosed\n}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#6",
+      "assertion": "internal/runtime/breakit_test.go:167",
+      "file": "internal/runtime/requests.go",
+      "find": "\tif r.isStopped() {\n\t\treturn nil, ErrClosed\n\t}\n\tapps := r.appList()",
+      "replace": "\tif r.isStopped() {\n\t\treturn nil, fmt.Errorf(\"planted\")\n\t}\n\tapps := r.appList()",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#7",
+      "assertion": "internal/runtime/breakit_test.go:179",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\t\t\treturn errors.Join(failed...)",
+      "replace": "\t\t\treturn errors.Join(append(failed, ErrClosed)...)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#8",
+      "assertion": "internal/runtime/breakit_test.go:183",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\tr.closeOnce.Do(func() { first, failed = r.shutDown(ctx) })\n",
+      "replace": "\tran := false\n\tr.closeOnce.Do(func() { ran = true; first, failed = r.shutDown(ctx) })\n\tif !ran {\n\t\treturn ErrClosed\n\t}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#9",
+      "assertion": "internal/runtime/breakit_test.go:198",
+      "file": "internal/runtime/shutdown.go",
+      "find": "func (r *Runtime) Close(ctx context.Context) error {\n",
+      "replace": "func (r *Runtime) Close(ctx context.Context) error {\n\tgo func() { select {} }()\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#10",
+      "assertion": "internal/runtime/api_test.go:190",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\ta, err := r.gate(app)\n\tif err != nil {\n\t\treturn err\n\t}",
+      "replace": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\ta, err := r.gate(app)\n\tif err != nil {\n\t\treturn fmt.Errorf(\"runtime: send: %v\", err)\n\t}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#11",
+      "assertion": "internal/runtime/api_test.go:193",
+      "file": "internal/runtime/requests.go",
+      "find": "\tif r.isStopped() {\n\t\treturn ErrClosed\n\t}\n\treturn r.enqueue(ctx, item{kind: iTick, now: now})",
+      "replace": "\tif r.isStopped() {\n\t\treturn ErrDrained\n\t}\n\treturn r.enqueue(ctx, item{kind: iTick, now: now})",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#12",
+      "assertion": "internal/runtime/api_test.go:196",
+      "file": "internal/runtime/requests.go",
+      "find": "\ta, err := r.gate(app)\n\tif err != nil {\n\t\treturn err\n\t}\n\t// The declarations",
+      "replace": "\ta, err := r.gate(app)\n\tif err != nil {\n\t\treturn fmt.Errorf(\"runtime: table write: %v\", err)\n\t}\n\t// The declarations",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#13",
+      "assertion": "internal/runtime/api_test.go:199",
+      "file": "internal/runtime/drain.go",
+      "find": "\ta, err := r.appOf(app)\n\tif err != nil {\n\t\treturn DrainResult{}, err\n\t}",
+      "replace": "\ta, err := r.appOf(app)\n\tif err != nil {\n\t\treturn DrainResult{}, ErrRemoved\n\t}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#14",
+      "assertion": "internal/runtime/breakit_test.go:194",
+      "file": "internal/runtime/stats.go",
+      "find": "\t\treturn Stats{}, ErrClosed",
+      "replace": "\t\treturn Stats{}, ErrDrained",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#15",
+      "assertion": "internal/runtime/api_test.go:159",
+      "file": "internal/event/event.go",
+      "find": "func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tif stream == \"\" {",
+      "replace": "var plantSchemaCalls int\n\nfunc NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tplantSchemaCalls++\n\tif plantSchemaCalls == 1 {\n\t\treturn Schema{}, errors.New(\"event: planted refusal\")\n\t}\n\tif stream == \"\" {",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#16",
+      "assertion": "internal/runtime/breakit_test.go:152",
+      "file": "internal/event/event.go",
+      "find": "func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tif stream == \"\" {",
+      "replace": "var plantSchemaCalls int\n\nfunc NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tplantSchemaCalls++\n\tif plantSchemaCalls == 2 {\n\t\treturn Schema{}, errors.New(\"event: planted refusal\")\n\t}\n\tif stream == \"\" {",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardAfterCloseAndLeaks"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#17",
+      "assertion": "internal/runtime/api_test.go:174",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "\tr, err := build(cfg, nil)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\trt := newRouter(r)",
+      "replace": "\tr, err := build(cfg, nil)\n\tif err == nil {\n\t\terr = ErrClosed\n\t}\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\trt := newRouter(r)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#18",
+      "assertion": "internal/runtime/api_test.go:176",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\ta, err := r.gate(app)",
+      "replace": "var plantSendCalls int\n\nfunc (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tplantSendCalls++\n\tif plantSendCalls == 1 {\n\t\treturn ErrRemoved\n\t}\n\ta, err := r.gate(app)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#19",
+      "assertion": "internal/runtime/api_test.go:177",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\ta, err := r.gate(app)",
+      "replace": "var plantSendCalls int\n\nfunc (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tplantSendCalls++\n\tif plantSendCalls == 2 {\n\t\treturn ErrRemoved\n\t}\n\ta, err := r.gate(app)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#20",
+      "assertion": "internal/runtime/api_test.go:179",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\treturn r.awaitGoroutines(ctx, first, failed)\n}",
+      "replace": "\tif err := r.awaitGoroutines(ctx, first, failed); err != nil {\n\t\treturn err\n\t}\n\treturn ErrDrained\n}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#21",
+      "assertion": "internal/runtime/api_test.go:185",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "\tr.wg.Add(1)\n\tgo r.route(rt)\n",
+      "replace": "\tr.wg.Add(1)\n\tgo r.route(rt)\n\tfor range 4 {\n\t\tgo func() { <-make(chan struct{}) }()\n\t}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestCloseStopsEverything"
+      },
+      "timeout": "240s"
+    },
+    {
+      "id": "G2-11#22",
+      "assertion": "internal/runtime/lifecycle_test.go:335",
+      "file": "internal/runtime/build.go",
+      "find": "func build(cfg Config, apps []App) (*Runtime, error) {\n\tcfg = withDefaults(cfg)",
+      "replace": "func build(cfg Config, apps []App) (*Runtime, error) {\n\tif cfg.Shards == 1 {\n\t\treturn nil, ErrClosed\n\t}\n\tcfg = withDefaults(cfg)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#23",
+      "assertion": "internal/runtime/lifecycle_test.go:337",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "\treturn r.startAppGoroutines(a)\n}",
+      "replace": "\tif err := r.startAppGoroutines(a); err != nil {\n\t\treturn err\n\t}\n\treturn ErrStarted\n}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#24",
+      "assertion": "internal/runtime/lifecycle_test.go:339",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\tr.closeOnce.Do(func() { first, failed = r.shutDown(ctx) })\n",
+      "replace": "\tr.closeOnce.Do(func() { first, failed = r.shutDown(ctx); failed = append(failed, ErrRemoved) })\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-11#25",
+      "assertion": "internal/runtime/lifecycle_test.go:342",
+      "file": "internal/runtime/shutdown.go",
+      "find": "\tr.closeOnce.Do(func() { first, failed = r.shutDown(ctx) })\n\treturn r.awaitGoroutines(ctx, first, failed)",
+      "replace": "\tsecond := true\n\tr.closeOnce.Do(func() { second = false; first, failed = r.shutDown(ctx) })\n\tif second {\n\t\treturn ErrDrained\n\t}\n\treturn r.awaitGoroutines(ctx, first, failed)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestClosedRuntimeIsErrClosedFirst"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

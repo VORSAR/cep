@@ -144,7 +144,8 @@ func bkGoroutinesBack(t *testing.T, base int, what string) {
 	}
 }
 
-// Every method after Close returns ErrClosed; Close twice is nil; no goroutine is left.
+// Close during traffic: a Send racing it is refused, Close twice is nil, and no goroutine is left (every entry point
+// after Close is TestClosedRuntimeIsErrClosedFirst's).
 func TestBkGuardAfterCloseAndLeaks(t *testing.T) {
 	ctx := rtCeiling(t)
 	base := goruntime.NumGoroutine()
@@ -181,18 +182,6 @@ func TestBkGuardAfterCloseAndLeaks(t *testing.T) {
 		wg.Wait()
 		if err := r.Close(ctx); err != nil {
 			t.Fatalf("second Close: %v", err)
-		}
-		checks := map[string]error{
-			"Send":       r.Send(ctx, 0, rtEv(0, rtAt(1), rtStr("a"))),
-			"Tick":       r.Tick(ctx, rtAt(1)),
-			"TableWrite": r.TableWrite(ctx, 0, 0, runtime.TablePut, nil),
-		}
-		_, checks["Drain"] = r.Drain(ctx, 0)
-		_, checks["Stats"] = r.Stats(ctx)
-		for name, err := range checks {
-			if !errors.Is(err, runtime.ErrClosed) {
-				t.Fatalf("%s after Close: %v, want ErrClosed", name, err)
-			}
 		}
 	}
 	bkGoroutinesBack(t, base+2, "after 20 runtimes closed during traffic") // +2: a Drain goroutine may still be returning
