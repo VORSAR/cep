@@ -1,0 +1,39 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the reader tests' fixtures are named for the lines they hold, and the replay-stop test's second driver for what it does",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldGood",
+      "to": "goodEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldHeader",
+      "to": "recordingHeader"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldArrS",
+      "to": "arrivalMember"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldTickAt",
+      "to": "tickLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldRecGood",
+      "to": "goodRecordingEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestReplayStopsAtTheFirstFault#d2",
+      "to": "failingDriver"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
