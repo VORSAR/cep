@@ -9,50 +9,6 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// The reader nets' times: recordingStart is the recording's start, beforeStart one millisecond earlier.
-const (
-	recordingStart  = "2026-01-01T10:00:00.000Z"
-	beforeStart     = "2026-01-01T09:59:59.999Z"
-	recordingHeader = `{"recording":{"start":"` + recordingStart + `"}}`
-)
-
-// readerTestApp reads against S(k string, ts timestamp) timed by ts, A(k string) of `time arrival`, a derived D(k
-// string), and the table T(k string, v int) keyed by k.
-func readerTestApp(t testing.TB) *App {
-	t.Helper()
-	k := event.Attr{Name: "k", Type: event.TString}
-	return &App{
-		Streams: []Stream{
-			{Schema: mustSchema(t, "S", 1, k, event.Attr{Name: "ts", Type: event.TTimestamp})},
-			{Schema: mustSchema(t, "A", event.ArrivalTime, k)},
-			{Schema: mustSchema(t, "D", event.ArrivalTime, k), Derived: true},
-		},
-		Tables: []Table{{Name: "T", Attrs: []event.Attr{k, {Name: "v", Type: event.TInt}}, Key: []string{"k"}}},
-	}
-}
-
-// firstLoadError reads log to its first fault and returns it as a *LoadError; the test fails if there is none.
-func firstLoadError(t testing.TB, app *App, log string) *LoadError {
-	t.Helper()
-	rd, err := NewReader(strings.NewReader(log), app)
-	if err != nil {
-		t.Fatalf("NewReader: %v", err)
-	}
-	for {
-		_, err := rd.Next()
-		if errors.Is(err, io.EOF) {
-			t.Fatalf("log %q read to its end; want a fault", log)
-		}
-		if err != nil {
-			le, ok := errors.AsType[*LoadError](err)
-			if !ok {
-				t.Fatalf("log %q: %v (%T); want a *LoadError", log, err, err)
-			}
-			return le
-		}
-	}
-}
-
 // readAllRecords reads every record of log; the test fails at a fault.
 func readAllRecords(t testing.TB, app *App, log string) []Record {
 	t.Helper()
@@ -70,27 +26,6 @@ func readAllRecords(t testing.TB, app *App, log string) []Record {
 			t.Fatalf("log %q: %v; want no fault", log, err)
 		}
 		out = append(out, rec)
-	}
-}
-
-// faultCase is a log and the fault it must stop at.
-type faultCase struct {
-	name string
-	log  string
-	line int
-	msg  string
-}
-
-func checkFaults(t *testing.T, cases []faultCase) {
-	t.Helper()
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			le := firstLoadError(t, readerTestApp(t), c.log)
-			if le.Line != c.line || le.Msg != c.msg {
-				t.Errorf("fault = line %d %q; want line %d %q", le.Line, le.Msg, c.line, c.msg)
-			}
-		})
 	}
 }
 

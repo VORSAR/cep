@@ -11,18 +11,6 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-func cnStr(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
-
-// cnTableApp is an app of one table T(k string, v int) keyed by k, and a second table U(a string, b int, c int) keyed
-// by (c, a): a key written in another order than its columns.
-func cnTableApp() *plan.App {
-	return &plan.App{Tables: []plan.Table{
-		{Name: "T", Attrs: []event.Attr{{Name: "k", Type: event.TString}, {Name: "v", Type: event.TInt}}, Key: []string{"k"}},
-		{Name: "U", Attrs: []event.Attr{{Name: "a", Type: event.TString}, {Name: "b", Type: event.TInt}, {Name: "c",
-			Type: event.TInt}}, Key: []string{"c", "a"}},
-	}}
-}
-
 // TestRecorderTableRefusesAnUnknownTable: the operands of Recorder.Table's `table < 0 || table >= len(...)`.
 func TestRecorderTableRefusesAnUnknownTable(t *testing.T) {
 	t.Parallel()
