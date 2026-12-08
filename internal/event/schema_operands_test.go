@@ -2,10 +2,10 @@ package event
 
 import "testing"
 
-// TestNewSchemaEachOperand: NewSchema refuses an attribute type below TString or above TObject (checkAttrs' type
+// TestNewSchemaAcceptsOnlyDeclaredTypesAndInRangeTimeIndexes: NewSchema refuses an attribute type below TString or above TObject (checkAttrs' type
 // check, the bounds accepted) and a timeAttr below 0 other than ArrivalTime or at len(attrs) and past
 // (checkTimeAttr's index check, the last index accepted), each with its exact message.
-func TestNewSchemaEachOperand(t *testing.T) {
+func TestNewSchemaAcceptsOnlyDeclaredTypesAndInRangeTimeIndexes(t *testing.T) {
 	t.Parallel()
 	const types = "want one of string, int, float, bool, timestamp, duration, object"
 	rows := []struct {

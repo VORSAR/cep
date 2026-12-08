@@ -2,11 +2,11 @@ package event
 
 import "testing"
 
-// TestDecodeLeafAllocations pins each leaf's allocations per pass over its benchmark's list (decode_bench_test.go
+// TestLeafReadersAllocateTheirPinnedCounts pins each leaf's allocations per pass over its benchmark's list (decode_bench_test.go
 // holds the inputs), each an equality, so a split that adds or removes one shows. Each pin
 // names where its allocations come from. The numbers are the same under -race. Not parallel: testing.AllocsPerRun
 // counts the whole process's allocations.
-func TestDecodeLeafAllocations(t *testing.T) {
+func TestLeafReadersAllocateTheirPinnedCounts(t *testing.T) {
 	var buf [128]byte
 	n := 0
 	d := NewDecoder(leafSchema(t))

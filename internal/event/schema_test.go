@@ -452,9 +452,9 @@ func TestSchemaAccessors(t *testing.T) {
 	}
 }
 
-// TestZeroSchema: the zero Schema{} has no attributes, so TimeAttr()'s 0 can never silently name a
+// TestTheZeroSchemaHasNoAttributes: the zero Schema{} has no attributes, so TimeAttr()'s 0 can never silently name a
 // real attribute (Schema's doc).
-func TestZeroSchema(t *testing.T) {
+func TestTheZeroSchemaHasNoAttributes(t *testing.T) {
 	t.Parallel()
 	var s Schema
 	if s.NumAttrs() != 0 {

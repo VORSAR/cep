@@ -11,7 +11,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-func TestTimestampUTCInstantInRFC3339Range(t *testing.T) {
+func TestDecodeRefusesATimestampWhoseUTCInstantLeavesRFC3339Years(t *testing.T) {
 	t.Parallel()
 	s, err := event.NewSchema("S", []event.Attr{{Name: "ts", Type: event.TTimestamp}}, 0)
 	if err != nil {

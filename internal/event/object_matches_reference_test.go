@@ -15,16 +15,16 @@ func walkerTry[T any](f func() T) (v T, panicked bool) {
 	return f(), false
 }
 
-// walkerAlphabet is the pieces TestWalkersMatchTheReference builds its inputs from: JSON's structure, quotes,
+// cleanFormAlphabet is the pieces TestWalkersMatchTheReference builds its inputs from: JSON's structure, quotes,
 // a backslash, the four whitespace bytes, ASCII and control bytes, and UTF-8's edges (a lone continuation byte,
 // a lead byte with no continuation, an invalid byte, é, U+FFFD, a four-byte rune, a cut three-byte rune, a
 // surrogate's encoding, DEL).
-var walkerAlphabet = []string{"{", "}", "[", "]", ":", ",", "\"", "\"", "\\", " ", "\t", "\n", "\r", "a", "1", "u",
+var cleanFormAlphabet = []string{"{", "}", "[", "]", ":", ",", "\"", "\"", "\\", " ", "\t", "\n", "\r", "a", "1", "u",
 	"\x00", "\x1f", "\xff", "\xc3", "\xa9", "é", "\xef\xbf\xbd", "😀", "\xe2\x82", "\xed\xa0\x80", "\x7f"}
 
-// walkerMatchesOne holds compactAndValid, cleanObject and CleanObjectLen to their references on in: an equal bool, an
+// cleanFormMatchesReference holds compactAndValid, cleanObject and CleanObjectLen to their references on in: an equal bool, an
 // equal string, an equal count, and a panic exactly where the reference panics.
-func walkerMatchesOne(t *testing.T, in []byte) {
+func cleanFormMatchesReference(t *testing.T, in []byte) {
 	t.Helper()
 	if got, want := compactAndValid(in), compactAndValidReference(in); got != want {
 		t.Fatalf("compactAndValid(%q) = %v, want %v", in, got, want)
@@ -50,24 +50,24 @@ func TestWalkersMatchTheReference(t *testing.T) {
 	for range 1_500_000 {
 		var b []byte
 		for range r.IntN(24) {
-			b = append(b, walkerAlphabet[r.IntN(len(walkerAlphabet))]...)
+			b = append(b, cleanFormAlphabet[r.IntN(len(cleanFormAlphabet))]...)
 		}
-		walkerMatchesOne(t, b)
+		cleanFormMatchesReference(t, b)
 		spare := append(make([]byte, 0, len(b)+8), b...) // spare capacity past len
-		walkerMatchesOne(t, spare)
+		cleanFormMatchesReference(t, spare)
 	}
 	var rec func(prefix []byte, k int)
 	rec = func(prefix []byte, k int) {
-		walkerMatchesOne(t, prefix)
+		cleanFormMatchesReference(t, prefix)
 		if k == 0 {
 			return
 		}
-		for _, s := range walkerAlphabet {
+		for _, s := range cleanFormAlphabet {
 			rec(append(append([]byte{}, prefix...), s...), k-1)
 		}
 	}
 	rec(nil, 3)
 	for _, o := range append(append([][]byte{}, leafObjects...), indentedObject()) {
-		walkerMatchesOne(t, o)
+		cleanFormMatchesReference(t, o)
 	}
 }

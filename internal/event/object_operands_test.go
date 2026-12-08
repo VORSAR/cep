@@ -30,8 +30,8 @@ var objectOperandRows = []struct {
 	{"a valid é, spaced", `{"é": 1}`, `{"é":1}`, false},
 }
 
-// TestCleanObjectEachOperand: cleanObject returns each row's hand-derived stored form.
-func TestCleanObjectEachOperand(t *testing.T) {
+// TestCleanObjectDropsOuterWhitespaceAndReplacesMalformedUTF8: cleanObject returns each row's hand-derived stored form.
+func TestCleanObjectDropsOuterWhitespaceAndReplacesMalformedUTF8(t *testing.T) {
 	t.Parallel()
 	for _, r := range objectOperandRows {
 		if got := cleanObject([]byte(r.raw)); got != r.clean {
@@ -40,9 +40,9 @@ func TestCleanObjectEachOperand(t *testing.T) {
 	}
 }
 
-// TestCompactAndValidEachOperand: compactAndValid says a text is already in its stored form: no whitespace outside
+// TestCompactAndValidRefusesOuterWhitespaceAndMalformedUTF8: compactAndValid says a text is already in its stored form: no whitespace outside
 // a string, no malformed UTF-8.
-func TestCompactAndValidEachOperand(t *testing.T) {
+func TestCompactAndValidRefusesOuterWhitespaceAndMalformedUTF8(t *testing.T) {
 	t.Parallel()
 	for _, r := range objectOperandRows {
 		if got := compactAndValid([]byte(r.raw)); got != r.compact {
