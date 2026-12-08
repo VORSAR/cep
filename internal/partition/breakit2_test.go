@@ -131,7 +131,6 @@ func bkRun(t *testing.T, kt event.Type, ttl int64, mk func() *bkBody, inputs []i
 }
 
 func bkFloat(f float64) event.Value { return event.Value{Kind: event.TFloat, F: f} }
-func bkStr(s string) event.Value    { return event.Value{Kind: event.TString, Str: s} }
 func bkAdv(sid int, c int64) clock.WMAdvance {
 	return clock.WMAdvance{StreamID: sid, Contribution: c, Moved: true}
 }
@@ -190,7 +189,7 @@ func TestBreakitGuardRandomWalkFrequencyInvariance(t *testing.T) {
 				seq[sid]++
 				lo := min(contrib[0], contrib[1])
 				ts := lo - 1 + int64(rng.IntN(4)) // some construct-late, many at the clock itself
-				m.event, m.key = true, bkStr(string(rune('a'+rng.IntN(4))))
+				m.event, m.key = true, str(string(rune('a'+rng.IntN(4))))
 				m.e = event.Event{StreamID: sid, Ts: ts, Seq: seq[sid]}
 			}
 			msgs = append(msgs, m)
@@ -241,7 +240,7 @@ func TestRuleResidentKeyOfferAndAdvanceAllocateNothing(t *testing.T) {
 		body   partition.Body
 	}{
 		{"a string key on one input", str("a"), []int{0}, 5 * minute, second, 16, nil, &quiet{}},
-		{"a -0.0 float key on two inputs", bkFloat(math.Copysign(0, -1)), []int{0, 1}, 1000, 1, 64, []event.Value{bkStr("x")}, &bkQuiet{}},
+		{"a -0.0 float key on two inputs", bkFloat(math.Copysign(0, -1)), []int{0, 1}, 1000, 1, 64, []event.Value{str("x")}, &bkQuiet{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -283,13 +282,13 @@ func TestBreakitGuardOfferAfterEndOfInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.Offer(partition.Single(bkStr("a")), event.Event{Ts: 1, Seq: 1})
+	r.Offer(partition.Single(str("a")), event.Event{Ts: 1, Seq: 1})
 	r.Apply(bkAdv(0, math.MaxInt64))
 	r.Advance(nil)
 	if r.Len() != 0 || r.Stats().Purged != 1 {
 		t.Fatalf("after +inf: Len %d, Purged %d; want 0 and 1", r.Len(), r.Stats().Purged)
 	}
-	if !r.Offer(partition.Single(bkStr("a")), event.Event{Ts: 100, Seq: 2}) || r.Len() != 0 || r.Stats().ConstructLate != 1 {
+	if !r.Offer(partition.Single(str("a")), event.Event{Ts: 100, Seq: 2}) || r.Len() != 0 || r.Stats().ConstructLate != 1 {
 		t.Errorf("an offer after +inf: want construct-late, no instance; Len %d, stats %+v", r.Len(), r.Stats())
 	}
 	r.Advance(nil)
