@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "commit": "test(model): the partition-key test is named for what it asserts and moves to model_test.go, out of the canonical-encoding file",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestPartitionKeyHas",
+      "to": "TestPartitionKeyHasFindsAnAttributeInAnyPosition"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/model",
+      "from": [
+        "canonical_test.go"
+      ],
+      "to": [
+        "model_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
