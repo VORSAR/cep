@@ -113,12 +113,12 @@ func TestIntegerArithmeticAgreesWithBigInts(t *testing.T) {
 				want, fits := exactResult(f.op, x, y)
 				switch {
 				case fits && (err != nil || got.Null || got.Kind != f.kind || f.get(got) != want):
-					t.Errorf("%s over %d, %d: got %+v, %v; want exactly %d (exit 4: no result that fits changes)", f.name, x, y, got, err, want)
+					t.Errorf("%s over %d, %d: got %+v, %v; want exactly %d (a result that fits is never changed)", f.name, x, y, got, err, want)
 					bad++
 				case !fits:
 					var re *expr.RuntimeError
 					if !errors.As(err, &re) || !got.Null || got.Kind != f.kind {
-						t.Errorf("%s over %d, %d: got %+v, %v; want an overflow expression error and a null %s (owner, 2026-11-06: \"No rule acts on a wrong number\")", f.name, x, y, got, err, f.kind)
+						t.Errorf("%s over %d, %d: got %+v, %v; want an overflow expression error and a null %s (no rule acts on a wrong number)", f.name, x, y, got, err, f.kind)
 						bad++
 					}
 				}
@@ -174,7 +174,7 @@ func TestOverflowInsideACompositeNeverYieldsAValue(t *testing.T) {
 			got, err := e.Eval(c.vals.row())
 			var re *expr.RuntimeError
 			if !errors.As(err, &re) {
-				t.Fatalf("got %+v, error %v; want the inner overflow's expression error: no operator around it may turn it into a value (owner, 2026-11-06)", got, err)
+				t.Fatalf("got %+v, error %v; want the inner overflow's expression error: no operator around it may turn it into a value", got, err)
 			}
 			if !got.Null {
 				t.Fatalf("got %+v with the error; want a null", got)
