@@ -12,7 +12,8 @@ import (
 )
 
 // compareChanged proves each changed entry with a go: id: only listed tests and the helpers only they reach differ,
-// and the assertion units each group touches, adds and keeps printed for the ledger's plants.
+// the assertion units each group touches, adds and keeps printed for the ledger's plants, and gate/timing.json changed
+// only by deleting the entries of listed tests gone after.
 func compareChanged(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	ex exemptions, printed, differ, refused []string) {
 	dirs := comparedPackageDirs(bc, slices.Concat(before.changed, after.changed), nil)
@@ -44,7 +45,10 @@ func compareChanged(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	for _, g := range cs.groups() {
 		printed = append(printed, cs.groupLines(g)...)
 	}
-	return cs.exemptions(bc, ac, before, after), printed, differ, nil
+	ex = cs.exemptions(bc, ac, before, after)
+	timing := newTimingDeletions(kindBodyChange, before.module, cs.goneIDs())
+	timingPrinted, timingDiffer, refused := timing.judge(before, after, m, ex.accounted)
+	return ex, append(printed, timingPrinted...), append(differ, timingDiffer...), refused
 }
 
 // changeState is a body change being proven: both sides' indexes, test functions and reference graphs, and what the
@@ -92,6 +96,20 @@ func (cs *changeState) entryLine(i int, c changedTest, after side) (differ, refu
 		}
 	}
 	return differ, refused
+}
+
+// goneIDs are the listed ids that are tests at the before side and not after: the tests the change takes away into
+// their successors.
+func (cs *changeState) goneIDs() []string {
+	var ids []string
+	for _, c := range cs.m.changed {
+		_, inB := cs.tb.byID[c.id]
+		_, inA := cs.ta.byID[c.id]
+		if inB && !inA {
+			ids = append(ids, c.id)
+		}
+	}
+	return ids
 }
 
 // listed reports a listed id.

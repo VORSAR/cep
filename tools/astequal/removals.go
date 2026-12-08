@@ -11,7 +11,8 @@ import (
 )
 
 // compareRemovals proves each removed entry with a go: id: the test declared before and absent after, the
-// declarations only it used removed with it, and every assertion unit it held printed for the ledger's plants.
+// declarations only it used removed with it, every assertion unit it held printed for the ledger's plants, and
+// gate/timing.json changed only by deleting removed tests' entries.
 func compareRemovals(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 	ex exemptions, printed, differ, refused []string) {
 	dirs, bi, ai, err := removalIndexes(bc, before, after, m)
@@ -37,7 +38,10 @@ func compareRemovals(bc, ac *typeCheckedSide, before, after side, m *renameMap) 
 	}
 	printed = append(printed, removedUnitLines(bc, dirs, removed, order, accepted)...)
 	st := removalState{bc: bc, bi: bi, ai: ai, removed: removed, accepted: accepted}
-	return st.exemptions(before, after, m), printed, differ, nil
+	ex = st.exemptions(before, after, m)
+	timing := newTimingDeletions(kindRemoval, before.module, slices.Collect(maps.Values(removed)))
+	timingPrinted, timingDiffer, refused := timing.judge(before, after, m, ex.accounted)
+	return ex, append(printed, timingPrinted...), append(differ, timingDiffer...), refused
 }
 
 // removalIndexes are a removal's compared directories (those holding a changed .go file and each removed test's) and
