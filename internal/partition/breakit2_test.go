@@ -224,29 +224,55 @@ func (q *bkQuiet) OnTimers(*partition.Instance, []clock.Timer, any) {}
 func (q *bkQuiet) OnDiscard(*partition.Instance, []uint64)          {}
 func (q *bkQuiet) OnPurge(*partition.Instance)                      {}
 
-// TestBreakitGuardResidentKeyAllocatesNothing: Offer + Advance on a resident, born key with a body that allocates
-// nothing allocates nothing (ADR-0010 §1), the TTL re-arm included, for a string and a float key.
-func TestBreakitGuardResidentKeyAllocatesNothing(t *testing.T) {
-	for _, key := range []event.Value{bkStr("k"), bkFloat(math.Copysign(0, -1))} {
-		r, err := partition.NewRule(partition.Config{Inputs: []int{0, 1}, KeyTypes: []event.Type{key.Kind}, TTL: 1000, Body: &bkQuiet{}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		vals := []event.Value{bkStr("x")}
-		var c int64
-		step := func() {
-			c++
-			r.Apply(bkAdv(0, c))
-			r.Apply(bkAdv(1, c))
-			r.Offer(partition.Single(key), event.Event{StreamID: 0, Ts: c, Seq: uint64(c), Values: vals})
-			r.Advance(nil)
-		}
-		for range 64 {
-			step()
-		}
-		if n := testing.AllocsPerRun(500, step); n != 0 {
-			t.Errorf("key %v: Offer + Advance on a resident key allocates %v per step, want 0 (design §3)", key, n)
-		}
+// TestRuleResidentKeyOfferAndAdvanceAllocateNothing: Apply, Offer and Advance on a resident, born key allocate
+// nothing (ADR-0010 §1), the TTL re-arm included (a replacing Schedule must not allocate), for a string key on one
+// input and a -0.0 float key on two inputs; the key stays resident (nothing purged) and its timers consistent. Each
+// step moves the clock, buffers one event and releases the previous one.
+// Not parallel: testing.AllocsPerRun counts the whole process's allocations.
+func TestRuleResidentKeyOfferAndAdvanceAllocateNothing(t *testing.T) {
+	cases := []struct {
+		name   string
+		key    event.Value
+		inputs []int
+		ttl    int64
+		move   int64 // the clock's move per step
+		warm   int   // the warm-up steps: birth, the instance's map entries, the heaps' capacity
+		vals   []event.Value
+		body   partition.Body
+	}{
+		{"a string key on one input", str("a"), []int{0}, 5 * minute, second, 16, nil, &quiet{}},
+		{"a -0.0 float key on two inputs", bkFloat(math.Copysign(0, -1)), []int{0, 1}, 1000, 1, 64, []event.Value{bkStr("x")}, &bkQuiet{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r, err := partition.NewRule(partition.Config{Inputs: c.inputs, KeyTypes: []event.Type{c.key.Kind}, TTL: c.ttl, Body: c.body})
+			if err != nil {
+				t.Fatalf("NewRule: %v", err)
+			}
+			var ts int64
+			var seq uint64
+			step := func() {
+				ts += c.move
+				seq++
+				for _, in := range c.inputs {
+					r.Apply(clock.WMAdvance{StreamID: in, Contribution: ts, Moved: true})
+				}
+				r.Offer(partition.Single(c.key), event.Event{StreamID: 0, Ts: ts, Seq: seq, Values: c.vals})
+				r.Advance(nil)
+			}
+			for range c.warm {
+				step()
+			}
+			if got := testing.AllocsPerRun(1000, step); got != 0 {
+				t.Errorf("Offer + Advance on a resident key: %v allocations per step, want 0", got)
+			}
+			if err := r.CheckTimers(); err != nil {
+				t.Errorf("CheckTimers: %v", err)
+			}
+			if r.Stats().Purged != 0 || r.Len() != 1 {
+				t.Errorf("Purged %d, Len %d; want 0, 1", r.Stats().Purged, r.Len())
+			}
+		})
 	}
 }
 
