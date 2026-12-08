@@ -32,8 +32,8 @@ func bkApp(t testing.TB) *playback.App {
 	}
 }
 
-// bkRead reads every record of log up to the first error (io.EOF at a clean end).
-func bkRead(t testing.TB, app *playback.App, log string) ([]playback.Record, error) {
+// readAll reads every record of log up to the first error (io.EOF at a clean end).
+func readAll(t testing.TB, app *playback.App, log string) ([]playback.Record, error) {
 	t.Helper()
 	r, err := playback.NewReader(strings.NewReader(log), app)
 	if err != nil {
@@ -52,7 +52,7 @@ func bkRead(t testing.TB, app *playback.App, log string) ([]playback.Record, err
 // bkFault asserts log faults with a *LoadError at line.
 func bkFault(t *testing.T, app *playback.App, what, log string, line int) {
 	t.Helper()
-	_, err := bkRead(t, app, log)
+	_, err := readAll(t, app, log)
 	var le *playback.LoadError
 	if !errors.As(err, &le) || le.Line != line {
 		t.Errorf("%s: want a *LoadError at line %d, got %v", what, line, err)
@@ -62,7 +62,7 @@ func bkFault(t *testing.T, app *playback.App, what, log string, line int) {
 // bkClean asserts log reads to its end with n records.
 func bkClean(t *testing.T, app *playback.App, what, log string, n int) []playback.Record {
 	t.Helper()
-	recs, err := bkRead(t, app, log)
+	recs, err := readAll(t, app, log)
 	if !errors.Is(err, io.EOF) || len(recs) != n {
 		t.Errorf("%s: want %d records and EOF, got %d and %v", what, n, len(recs), err)
 	}
