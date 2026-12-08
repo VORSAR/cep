@@ -44,7 +44,7 @@ func TestBreakitRecorderPanicLeavesDetectionRunning(t *testing.T) {
 func bk2TimerApp(t *testing.T, sink runtime.Sink) runtime.App {
 	return runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("S", 0), rtDerived("O")},
-		Schemas: []event.Schema{rtSchema(t, "S", rtA("k", event.TString)), rtSchema(t, "O", rtA("k", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "S", rtAttr("k", event.TString)), rtSchema(t, "O", rtAttr("k", event.TString))},
 		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "R",
 				sched: func(e event.Event, n uint64) []clock.Timer {

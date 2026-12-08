@@ -45,8 +45,8 @@ func syncEvent(s *runtime.Sync, e event.Event, arrival int64) (bool, []clock.WMA
 // one OB event (k, the timer's Ref) when it fires.
 func syncApp(t testing.TB, d, ttl int64, log, births *rtLog) runtime.App {
 	t.Helper()
-	k := rtA("k", event.TString)
-	n := rtA("n", event.TInt)
+	k := rtAttr("k", event.TString)
+	n := rtAttr("n", event.TInt)
 	return runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("S", d), rtDerived("OA"), rtDerived("OB")},
 		Schemas: []event.Schema{rtSchema(t, "S", k), rtSchema(t, "OA", k, n), rtSchema(t, "OB", k, n)},
@@ -236,8 +236,8 @@ func TestRuleStatsSumCounted(t *testing.T) {
 // schema; per rule its routing, TTL, OnArrival and body; the tables and sinks as given.
 func TestFromPlan(t *testing.T) {
 	t.Parallel()
-	sch := rtSchema(t, "S", rtA("k", event.TString))
-	osch := rtSchema(t, "O", rtA("k", event.TString))
+	sch := rtSchema(t, "S", rtAttr("k", event.TString))
+	osch := rtSchema(t, "O", rtAttr("k", event.TString))
 	emitted := 0
 	p := &plan.App{
 		Streams: []plan.Stream{{Schema: sch, Delay: 5 * rtSec, IdleAfter: 60 * rtSec}, {Schema: osch, Derived: true}},

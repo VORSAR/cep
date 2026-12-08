@@ -46,14 +46,14 @@ func (b *snBody) OnEvent(_ *partition.Instance, e event.Event) {
 func TestOneSnapshotPerEventUnderAConcurrentWrite(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
-	tb, err := table.New("T", []event.Attr{rtA("k", event.TString)}, []string{"k"})
+	tb, err := table.New("T", []event.Attr{rtAttr("k", event.TString)}, []string{"k"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	body := &snBody{entered: make(chan struct{}), release: make(chan struct{})}
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("S", 0), rtDerived("O")},
-		Schemas: []event.Schema{rtSchema(t, "S", rtA("k", event.TString)), rtSchema(t, "O", rtA("k", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "S", rtAttr("k", event.TString)), rtSchema(t, "O", rtAttr("k", event.TString))},
 		Tables:  table.NewSet([]*table.Table{tb}),
 		Rules: []runtime.Rule{{Name: "Snap", Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, OnArrival: true, // on arrival, as plan's plain rules are, so the event is walked on arrival
 			NewBody: func(runtime.Emit) partition.Body { return body }}},
