@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "commit": "test(event): the encoding/json oracle, a helper library with no test, joins oracle_helpers_test.go; the decode-case builders ok and bad are accepts and rejects",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "ok",
+      "to": "accepts"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "bad",
+      "to": "rejects"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/event",
+      "from": [
+        "oracle_test.go"
+      ],
+      "to": [
+        "oracle_helpers_test.go"
+      ]
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/proofs/drivers/test_hook_commit.py",
+      "line": 18,
+      "index": 0,
+      "text": "\"internal/event/bad.go\""
+    },
+    {
+      "file": "internal/event/decode_helpers_test.go",
+      "line": 26,
+      "index": 0,
+      "text": "\"ok\""
+    },
+    {
+      "file": "internal/event/decode_test.go",
+      "line": 248,
+      "index": 0,
+      "text": "`{\"ts\":\"1970-01-01T00:00:00Z\",\"user\":\"bob\",\"n\":1,\"score\":2,\"d\":3,\"o\":null,\"ok\":true}`"
+    },
+    {
+      "file": "internal/event/generator_helpers_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "`\"bad\"`"
+    }
+  ]
+}

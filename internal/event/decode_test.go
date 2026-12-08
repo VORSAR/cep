@@ -41,11 +41,11 @@ const (
 	ms00000101            = -62167219200000 // 0000-01-01T00:00:00Z (year 0 is a leap year: 366 days before 0001)
 )
 
-func ok(name, schema, in string, want ...event.Value) decodeCase {
+func accepts(name, schema, in string, want ...event.Value) decodeCase {
 	return decodeCase{name: name, schema: schema, in: in, want: want}
 }
 
-func bad(name, schema, in string, r event.DecodeReason, attr, at string) decodeCase {
+func rejects(name, schema, in string, r event.DecodeReason, attr, at string) decodeCase {
 	return decodeCase{name: name, schema: schema, in: in, reason: r, attr: attr, at: at}
 }
 
