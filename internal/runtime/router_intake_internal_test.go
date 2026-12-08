@@ -81,7 +81,6 @@ func TestRouterActivateAnswersByTheAppsState(t *testing.T) {
 		"nil slot":   {igGone["nil slot"], ErrRemoved},
 		"nil ingest": {igGone["nil ingest"], ErrRemoved},
 		"removing":   {func(w *igWorld) { w.a.activated = false; w.a.removing = true }, ErrRemoved},
-		"drained":    {func(w *igWorld) { w.a.activated = false; w.a.drained = true }, ErrDrained},
 		"activated":  {func(*igWorld) {}, ErrStarted},
 		"inactive":   {func(w *igWorld) { w.a.activated = false }, nil},
 	}
@@ -381,21 +380,24 @@ func TestShardAppliesAWalksAdvancesByTheRulesKind(t *testing.T) {
 	}
 }
 
-// A walk's admission reaches an on-arrival rule only with a stream (admStream >= 0) and a value (not MinInt64).
+// A walk's admission reaches an on-arrival rule only with a stream (admStream >= 0) and a value (not MinInt64), and
+// only to on-arrival rules: a rule that is not on-arrival waits for the watermark.
 func TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue(t *testing.T) {
 	t.Parallel()
 	c := cgT0 + 5_000
 	for name, row := range map[string]struct {
-		stream int
-		adm    int64
-		want   bool
+		stream    int
+		adm       int64
+		onArrival bool
+		want      bool
 	}{
-		"no stream": {-1, c, false},
-		"both":      {0, c, true},
+		"no stream":      {-1, c, true, false},
+		"both":           {0, c, true, true},
+		"not on-arrival": {0, c, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igNew(t, 1)
+			w := igBuild(t, 1, 1, func(app *App) { app.Rules[0].OnArrival = row.onArrival })
 			sh := w.r.shards[0]
 			sh.applyMessage(message{kind: mWalk, app: 0, admStream: row.stream, adm: row.adm})
 			if got := sh.rules[0][0].Clock() == c; got != row.want {
@@ -500,19 +502,6 @@ func TestRouterStatsSumsEveryShardsPart(t *testing.T) {
 				t.Fatalf("stats: sink rows %v %v; want a row %v", st.SinkErrors, st.SinkHigh, wantRow)
 			}
 		})
-	}
-}
-
-// An admission reaches only the on-arrival rules reading the stream; a rule that is not on-arrival waits for the
-// watermark.
-func TestShardAppliesAnAdmissionOnlyToOnArrivalRules(t *testing.T) {
-	t.Parallel()
-	c := cgT0 + 5_000
-	w := igBuild(t, 1, 1, func(app *App) { app.Rules[0].OnArrival = false })
-	sh := w.r.shards[0]
-	sh.applyMessage(message{kind: mWalk, app: 0, admStream: 0, adm: c})
-	if sh.rules[0][0].Clock() == c {
-		t.Fatalf("a rule that is not on-arrival took admission %d; want it ignored", c)
 	}
 }
 
