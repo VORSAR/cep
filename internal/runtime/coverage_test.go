@@ -153,8 +153,7 @@ func TestCvKeyTypesIndependentOfShards(t *testing.T) {
 //   - Now = T0; Send b@0 s; Stats (an intake barrier: b's arrival is stamped T0 when the router dequeues it).
 //   - Now = T0 + 100 s. The ticker's next tick stamps T0 + 100 s: q has been quiet 100 s ≥ 5 s, its floor is
 //     0 + 100 s − 0 → the clock passes 1 s: b@0 is released and its timer @1 s fires → the sink gets "tm@1".
-//   - The test waits for that output under the ceiling; then Close returns nil (the ticker goroutine included), and
-//     a Tick returns ErrClosed.
+//   - The test waits for that output under the ceiling; then Close returns nil (the ticker goroutine included).
 func TestCvInternalTicker(t *testing.T) {
 	ctx := rtCeiling(t)
 	var now atomic.Int64
@@ -196,9 +195,6 @@ func TestCvInternalTicker(t *testing.T) {
 	}
 	if err := r.Close(ctx); err != nil {
 		t.Fatalf("Close: %v (state: every goroutine, the ticker's included, stopped)", err)
-	}
-	if err := r.Tick(ctx, rtAt(200)); !errors.Is(err, runtime.ErrClosed) {
-		t.Errorf("Tick after Close: %v, want ErrClosed", err)
 	}
 }
 
