@@ -72,10 +72,10 @@ func TestDecodeAbsentAndNullByOptionality(t *testing.T) {
 	})
 }
 
-// TestDecodeValueEachOperand: a float attribute reads a JSON number only, by its first byte (floatOf's check:
+// TestDecodeReadsFloatAndObjectAttributesOnlyFromTheirJSONKinds: a float attribute reads a JSON number only, by its first byte (floatOf's check:
 // '-', then '0' and '9' at both ends of the digit range, '"' below it and 't' above it) and in float64's range
 // (floatOf's strconv.ParseFloat, where 1e999 overflows); an object attribute reads a JSON object or array only (objectOf).
-func TestDecodeValueEachOperand(t *testing.T) {
+func TestDecodeReadsFloatAndObjectAttributesOnlyFromTheirJSONKinds(t *testing.T) {
 	t.Parallel()
 	f := Attr{Name: "x", Type: TFloat}
 	o := Attr{Name: "o", Type: TObject}

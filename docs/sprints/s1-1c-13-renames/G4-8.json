@@ -1,0 +1,111 @@
+{
+  "schema": 2,
+  "commit": "test(event): the event package's operand, reference, allocation and schema tests are named for what they assert; the leaf and shape inputs join helpers_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestDecodeLeafAllocations",
+      "to": "TestLeafReadersAllocateTheirPinnedCounts"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "TestCleanLenIsTheStoredLength",
+      "to": "TestCleanObjectLenIsTheStoredLength"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestCleanObjectEachOperand",
+      "to": "TestCleanObjectDropsOuterWhitespaceAndReplacesMalformedUTF8"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestCompactAndValidEachOperand",
+      "to": "TestCompactAndValidRefusesOuterWhitespaceAndMalformedUTF8"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestParseRFC3339EachOperand",
+      "to": "TestParseRFC3339ReadsEachFieldStrictly"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestParseRFC3339Allocs",
+      "to": "TestParseRFC3339AllocatesNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestScannerFaultsEachOperand",
+      "to": "TestScannerReportsEachSyntaxFaultAtItsOffset"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestNewSchemaEachOperand",
+      "to": "TestNewSchemaAcceptsOnlyDeclaredTypesAndInRangeTimeIndexes"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestAppendUnescapedEachOperand",
+      "to": "TestAppendUnescapedDecodesAsEncodingJSONDoes"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestDecodeValueEachOperand",
+      "to": "TestDecodeReadsFloatAndObjectAttributesOnlyFromTheirJSONKinds"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestArrivalTime",
+      "to": "TestArrivalTimeIsMinusOne"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "TestZeroSchema",
+      "to": "TestTheZeroSchemaHasNoAttributes"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "TestTimestampUTCInstantInRFC3339Range",
+      "to": "TestDecodeRefusesATimestampWhoseUTCInstantLeavesRFC3339Years"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "BenchmarkCleanLen",
+      "to": "BenchmarkCleanObjectLen"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "walkerAlphabet",
+      "to": "cleanFormAlphabet"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event",
+      "object": "walkerMatchesOne",
+      "to": "cleanFormMatchesReference"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/event",
+      "from": [
+        "decode_bench_test.go",
+        "decode_shapes_bench_test.go"
+      ],
+      "to": [
+        "helpers_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-6-combined-architecture.md",
+    "docs/reviews/s1-1c-6-decoder-value-review.md",
+    "docs/reviews/s1-1c-6-event-walkers-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-6-record.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md",
+    "docs/sprints/s1-1c-7-record.md"
+  ]
+}
