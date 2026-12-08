@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the Activate-by-state table drops its drained row, which the drained-app Activate test holds; the admission table takes the not-on-arrival row",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestRouterActivateAnswersByTheAppsState",
+      "finding": "G8-169",
+      "into": [
+        "go:github.com/vorsar/cep/internal/runtime.TestRouterActivateAnswersByTheAppsState",
+        "go:github.com/vorsar/cep/internal/runtime.TestRouterActivatesADrainedAppWithErrDrained"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-13.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestRouterActivatesADrainedAppWithErrDrained",
+      "finding": "G8-169",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-13.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue",
+      "finding": "G8-169",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-13.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestShardAppliesAnAdmissionOnlyToOnArrivalRules",
+      "finding": "G8-169",
+      "into": [
+        "go:github.com/vorsar/cep/internal/runtime.TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-13.json"
+        ]
+      }
+    }
+  ]
+}
