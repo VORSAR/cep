@@ -19,7 +19,7 @@ func ldReaderApp(t *testing.T) *playback.App {
 	out := ldStd(t, "Out", 0, 0)
 	out.Derived = true
 	return &playback.App{
-		Streams: []playback.Stream{ldStd(t, "S", ldMin, 0), ldArrival(t, "R", 0, 0), out},
+		Streams: []playback.Stream{ldStd(t, "S", ldMin, 0), arrivalTimeStream(t, "R", 0, 0), out},
 		Tables: []playback.Table{ldTableT(), {Name: "K", Attrs: []event.Attr{ldAttr("x", event.TString)}, Key: []string{"x"}},
 			{Name: "M", Attrs: []event.Attr{ldAttr("x", event.TString), ldAttr("n", event.TInt)}, Key: []string{"x"}}},
 	}
@@ -73,11 +73,11 @@ func TestReaderFaults(t *testing.T) {
 		{"header not first", ldLog(goodEvent, recordingHeader), 2, "", false},
 		// a recording's rules
 		{"missing arrival in a recording", ldLog(recordingHeader, goodRecordingEvent, ldE("S", ldAt(1), "a", "", "")), 3, "arrival", false},
-		{"arrival on a time-arrival stream", ldLog(recordingHeader, ldEA("R", ldAt(1), "a", "", arrivalMember(1))), 2, "arrival", false},
+		{"arrival on a time-arrival stream", ldLog(recordingHeader, arrivalEventLine("R", ldAt(1), "a", "", arrivalMember(1))), 2, "arrival", false},
 		{"decreasing arrival", ldLog(recordingHeader, ldE("S", ldAt(0), "a", "", arrivalMember(5)), ldE("S", ldAt(1), "a", "", arrivalMember(4))), 3, "", false},
 		{"decreasing tick", ldLog(recordingHeader, tickLine(10), tickLine(9)), 3, "", false},
 		{"tick before the last arrival", ldLog(recordingHeader, ldE("S", ldAt(0), "a", "", arrivalMember(10)), tickLine(9)), 3, "", false},
-		{"time-arrival ts before the last tick", ldLog(recordingHeader, tickLine(10), ldEA("R", ldAt(9), "a", "", "")), 3, "", false},
+		{"time-arrival ts before the last tick", ldLog(recordingHeader, tickLine(10), arrivalEventLine("R", ldAt(9), "a", "", "")), 3, "", false},
 		{"a record after stop", ldLog(recordingHeader, goodRecordingEvent, `{"stop":true}`, ldE("S", ldAt(1), "a", "", arrivalMember(1))), 4, "", false},
 		{"two headers", ldLog(recordingHeader, recordingHeader), 2, "", false},
 		{"tick not RFC 3339", ldLog(recordingHeader, `{"tick":"soon"}`), 2, "tick", false},
@@ -164,7 +164,7 @@ func TestReaderRecords(t *testing.T) {
 		"  ",
 		`{"table":"K","op":"delete","row":{"x":"q"}}`,
 		`{"batch_end":"b1","stream":"S"}`,
-		ldEA("R", ldAt(3), "b", "", `,"batch":null`),
+		arrivalEventLine("R", ldAt(3), "b", "", `,"batch":null`),
 		ldE("S", ldAt(1), "c", "", ""),
 	}, "\r\n") + "\r\n"
 	recs, err := ldRecords(t, ldReaderApp(t), log)
