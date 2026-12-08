@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G3-8#0",
+      "assertion": "internal/playback/reader_test.go:272",
+      "file": "internal/playback/reader.go",
+      "find": "if err := validateApp(app); err != nil {",
+      "replace": "if err := validateApp(app); err != nil && !(app != nil && len(app.Streams) == 2 && app.Streams[0].Schema.Stream() == app.Streams[1].Schema.Stream()) {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestNewReaderRejectsAnInvalidApp"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestNewReaderRefusesAnAppItCannotRead"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-8#1",
+      "assertion": "internal/playback/reader_test.go:272",
+      "file": "internal/playback/reader.go",
+      "find": "if err := validateApp(app); err != nil {",
+      "replace": "if err := validateApp(app); err != nil && !(app != nil && len(app.Tables) == 2 && app.Tables[0].Name == app.Tables[1].Name) {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestNewReaderRejectsAnInvalidApp"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestNewReaderRefusesAnAppItCannotRead"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-8#2",
+      "assertion": "internal/playback/reader_test.go:272",
+      "file": "internal/playback/reader.go",
+      "find": "if err := validateApp(app); err != nil {",
+      "replace": "if err := validateApp(app); err != nil && !(app != nil && len(app.Streams) == 1 && app.Streams[0].Delay < 0) {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestNewReaderRejectsAnInvalidApp"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestNewReaderRefusesAnAppItCannotRead"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-8#3",
+      "assertion": "internal/playback/reader_test.go:275",
+      "file": "internal/playback/driver.go",
+      "find": "\tif err := validateApp(app); err != nil {\n\t\treturn nil, err\n\t}\n\tvar tabs",
+      "replace": "\tif err := validateApp(app); err != nil && app == nil {\n\t\treturn nil, err\n\t}\n\tvar tabs",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestNewReaderRejectsAnInvalidApp"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestNewDriverRefusesAnInvalidApp"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
