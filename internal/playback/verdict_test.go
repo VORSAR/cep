@@ -1,21 +1,24 @@
 package playback_test
 
-// Edge cases of the expect sandbox: a large failing block's memory, and the drop reason in the another-order case.
-// Prefix: bk.
+// The expect sandbox's divergence text (firstDivergence, verdict.go): a large failing block's memory, the drop
+// reason in the another-order case, and a timestamp the text cannot write canonically.
 
 import (
 	"fmt"
+	"math"
 	goruntime "runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/vorsar/cep/internal/event"
+	"github.com/vorsar/cep/internal/partition"
 	"github.com/vorsar/cep/internal/plan"
 )
 
-// bkBigBlock is one block of rule R with n given events, keys k0…k(n-1) one second apart, and a then-list naming
+// blockFailingAtItsLastThenRecord is one block of rule R with n given events, keys k0…k(n-1) one second apart, and a then-list naming
 // each key in order but the last, which names a key no event carries: the block fails at its last then-record.
-func bkBigBlock(n int) plan.Expect {
+func blockFailingAtItsLastThenRecord(n int) plan.Expect {
 	evs := make([]plan.GivenEvent, n)
 	then := make([]plan.ThenRecord, n)
 	for i := range n {
@@ -33,7 +36,7 @@ func bkBigBlock(n int) plan.Expect {
 // process. The sandbox's own run of 3,000 events costs a few MB; the bound here is 32 MB.
 func TestLargeBlockDivergenceIsNotQuadraticInMemory(t *testing.T) {
 	const n = 3000
-	p := xpPlan(t, bkBigBlock(n))
+	p := xpPlan(t, blockFailingAtItsLastThenRecord(n))
 	var before, after goruntime.MemStats
 	goruntime.GC()
 	goruntime.ReadMemStats(&before)
@@ -66,5 +69,29 @@ func TestAnotherOrderNamesTheDrops(t *testing.T) {
 	const want = "the outputs are in another order: then-record 1 matches output 2 (1 dropped by a key error)"
 	if r.Divergence != want {
 		t.Errorf("divergence %q; want %q", r.Divergence, want)
+	}
+}
+
+// frFar emits, for each event, an O event stamped at math.MaxInt64 ms (outside the years 0000-9999).
+type frFar struct {
+	partition.TimerFree
+	emit func(event.Event)
+}
+
+func (frFar) NewState(*partition.Instance) partition.OpState { return &eqState{} }
+func (b frFar) OnEvent(in *partition.Instance, e event.Event) {
+	b.emit(event.Event{StreamID: xpO, Ts: math.MaxInt64, Values: []event.Value{e.Values[0], xpInt(1), xpFlt(0), xpTs(math.MaxInt64)}})
+}
+
+func TestDivergencePrintsAnOutOfRangeTimestamp(t *testing.T) {
+	p := xpPlan(t)
+	p.Rules[xpR] = plan.Rule{Name: "Far", Target: xpO, Inputs: []int{xpS}, KeyTypes: []event.Type{event.TString}, OnArrival: true,
+		NewBody: func(emit func(event.Event)) partition.Body { return frFar{emit: emit} }}
+	p.Expects = []plan.Expect{xpBlock(xpR, 1, nil,
+		[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0))}}},
+		xpThen(11, 20, []int{xpOK, xpOTs}, ldStr("a"), xpTs(xpAt(0))))}
+	r := xpRun(t, p)[0]
+	if want := "ts is 9223372036854775807 ms (outside the years 0000-9999), expected"; !strings.Contains(r.Divergence, want) {
+		t.Errorf("divergence %q; want it to carry %q", r.Divergence, want)
 	}
 }

@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the divergence-text tests join verdict_test.go, the divergence-choice tests expect_verdict_internal_test.go and the on-arrival purge tests' program onarrival_purge_test.go, under names that say what they are",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "TestDivergeBreaksATieTowardTheThenRecord",
+      "to": "TestFirstDivergenceBreaksATieTowardTheThenRecord"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "TestDivergeTakesTheFirstUnusedOutputForEachThenRecord",
+      "to": "TestFirstDivergenceTakesTheFirstUnusedOutputForEachThenRecord"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbDriver",
+      "to": "newSilentDriver"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbRun",
+      "to": "replayLog"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qaD1Src",
+      "to": "laggingStreamSrc"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "d1Line",
+      "to": "laggingStreamLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkBigBlock",
+      "to": "blockFailingAtItsLastThenRecord"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "breakit_s3_3_2_test.go",
+        "fixround_s3_3_2_test.go",
+        "fixround_s3_2b_1_test.go",
+        "diverge_choices_internal_test.go",
+        "d1_test.go",
+        "expect_verdict_internal_test.go"
+      ],
+      "to": [
+        "verdict_test.go",
+        "onarrival_purge_test.go",
+        "expect_verdict_internal_test.go",
+        "d1_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
