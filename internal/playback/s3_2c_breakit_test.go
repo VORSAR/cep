@@ -8,7 +8,6 @@ package playback_test
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/vorsar/cep/internal/playback"
@@ -71,43 +70,16 @@ func TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *test
 	res := live.finish()
 	log := w.text()
 
-	check := func(run string, r *q2Run) {
-		t.Helper()
-		want := map[string]struct {
-			errored int64
-			keys    []string
-			out     string
-			has     []string // a substring each output carries, in order
-		}{
-			"Later": {1, []string{"a"}, "OL", nil},
-			"Flip":  {1, []string{"a", "b"}, "OM", []string{`"nd":-1000`, `"nd":-9223372036854775807`}},
-			"Twice": {1, []string{"a", "c"}, "OD", []string{`"dd":2000`, `"dd":-9223372036854775808`}},
-			"Plain": {0, []string{"a", "b", "c"}, "OP", nil},
-		}
-		for _, name := range []string{"Later", "Flip", "Twice", "Plain"} {
-			wr := want[name]
-			rs := q2RuleStats(t, r.stats, q2Rule(t, p, name))
-			if rs.Errored != wr.errored {
-				t.Errorf("%s: %s's Errored %d (RuleStats %+v); want %d — an overflow is an expression error for that rule, counted (owner, 2026-11-06)", run, name, rs.Errored, rs, wr.errored)
-			}
-			lines := r.outs[q2Stream(t, p, wr.out)]
-			var keys []string
-			for _, l := range lines {
-				keys = append(keys, ovKey(l))
-			}
-			if !slices.Equal(keys, wr.keys) {
-				t.Errorf("%s: %s emitted for keys %v %v; want %v — \"No rule acts on a wrong number\" (owner, 2026-11-06)", run, name, keys, lines, wr.keys)
-			}
-			for i, sub := range wr.has {
-				if i >= len(lines) || !strings.Contains(lines[i], sub) {
-					t.Errorf("%s: %s's outputs %v; want output %d to carry %s exactly (no result that fits changes)", run, name, lines, i, sub)
-				}
-			}
-		}
+	want := map[string]overflowWant{
+		"Later": {1, []string{"a"}, "OL", nil},
+		"Flip":  {1, []string{"a", "b"}, "OM", []string{`"nd":-1000`, `"nd":-9223372036854775807`}},
+		"Twice": {1, []string{"a", "c"}, "OD", []string{`"dd":2000`, `"dd":-9223372036854775808`}},
+		"Plain": {0, []string{"a", "b", "c"}, "OP", nil},
 	}
-	check("live", res)
+	order := []string{"Later", "Flip", "Twice", "Plain"}
+	checkOverflowRun(t, p, "live", res, order, want)
 	replay := q2Replay(t, p, log)
-	check("replay", replay)
+	checkOverflowRun(t, p, "replay", replay, order, want)
 	for _, name := range []string{"OL", "OM", "OD", "OP"} {
 		o := q2Stream(t, p, name)
 		if !slices.Equal(res.outs[o], replay.outs[o]) {

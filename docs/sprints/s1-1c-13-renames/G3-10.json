@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the two overflow tests check each run through one shared checkOverflowRun instead of two copied closures",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly",
+      "finding": "G8-159",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-10.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/playback/s3_2c_breakit_test.go:112",
+            "reason": "the live-versus-replay loop looks up OL, OM, OD and OP, which the check runs above already looked up with q2Stream, which fails fatally, so no mutation fails this lookup first"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/playback.TestOverflowDropsTheEventForThatRuleOnly",
+      "finding": "G8-159",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G3-10.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/playback/s3_2c_overflow_test.go:99",
+            "reason": "the check run's second lookup of stream OS: the lookup at :89 (Scale's output stream) runs first and q2Stream fails fatally, so no mutation that makes OS unfindable reaches this one"
+          },
+          {
+            "unit": "internal/playback/s3_2c_overflow_test.go:111",
+            "reason": "the live-versus-replay loop looks up OS, OW and OP, which the check runs above already looked up with q2Stream, which fails fatally, so no mutation fails this lookup first"
+          }
+        ]
+      }
+    }
+  ]
+}
