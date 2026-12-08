@@ -7,8 +7,10 @@ the root module and in gate/proofs (a name line belongs to the next `ok` line's 
 then every tracked gate/**/test_*.py loaded by unittest and walked to each `TestCase.id()` (`py:<id>`).
 
 With `--map <map.json>`... (each read with rename_map.load_map at <after-rev>, several composed in the order given),
-the before ids are mapped first: renamed and moved tests take their new ids, removed tests and inherited runs are
-dropped, and a changed test's listed successors replace it (id_map_of, compare_ids, successor_findings). Then the
+the before ids are mapped first: renamed and moved tests take their new ids (a Python test its class's new name and
+its method's new name, an inherited run the new name of the method it inherits, under its own class), removed tests and
+inherited runs are dropped, and a changed test's listed successors replace it (id_map_of, compare_ids,
+successor_findings). Then the
 touched tests run at both sides for their subtests (each Go package holding a changed test file or a mapped test,
 each Python test module that changed, holds a mapped test or imports a changed module): a test failing or skipped at
 either side is exit 2, a subtest lost or gained outside the changed tests is exit 1, and gate/timing.json's and
@@ -46,12 +48,19 @@ _GO_LIST_TEST_NAME = re.compile(r"[^\W\d]\w*")
 
 # Run in the worktree as `python3.15 -I -B -c PY_LISTING_PROGRAM <result-file> <dotted>...`: -I keeps the working
 # directory off sys.path, so the worktree's root goes first by hand. The result is a file, so a module printing at
-# import cannot corrupt it.
+# import cannot corrupt it. Its inherits holds each test whose method another class defines (the first class of its
+# resolution order holding the method's name), as that class's id of the method.
 PY_LISTING_PROGRAM = """\
 import json, os, sys, unittest
 sys.path.insert(0, os.getcwd())
 loader = unittest.defaultTestLoader
-ids, failed = [], []
+ids, failed, inherits = [], [], {}
+def defining(test):
+    name = getattr(test, "_testMethodName", None)
+    for klass in type(test).__mro__ if name else ():
+        if name in vars(klass):
+            return f"{klass.__module__}.{klass.__qualname__}.{name}"
+    return None
 def walk(suite):
     for test in suite:
         if isinstance(test, unittest.TestSuite):
@@ -60,6 +69,9 @@ def walk(suite):
             failed.append(test.id())
         else:
             ids.append(test.id())
+            source = defining(test)
+            if source is not None and source != test.id():
+                inherits[test.id()] = source
 for name in sys.argv[2:]:
     try:
         walk(loader.loadTestsFromName(name))
@@ -67,7 +79,7 @@ for name in sys.argv[2:]:
         failed.append(f"{name}: {type(e).__name__}: {e}")
 failed += [error.strip().splitlines()[-1] for error in loader.errors if error.strip()]
 with open(sys.argv[1] + ".tmp", "w", encoding="utf-8") as f:
-    json.dump({"ids": ids, "failed": failed}, f)
+    json.dump({"ids": ids, "failed": failed, "inherits": inherits}, f)
 os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 """
 
@@ -114,9 +126,14 @@ def _under(ids: Collection[str], prefix: str, new_prefix: str) -> dict[str, str]
     return {i: new_prefix + i.removeprefix(prefix) for i in ids if i.startswith(prefix)}
 
 
-def _stage_renames(m: rename_map.RenameMap, current: Collection[str]) -> tuple[dict[str, str], list[str]]:
+def _stage_renames(
+    m: rename_map.RenameMap, current: Collection[str], inherits: Mapping[str, str]
+) -> tuple[dict[str, str], list[str]]:
     """One map's id renames over the current ids, and the old ids it names one by one (each must be a test). A
-    packages entry moves every test of the package and of each package under it."""
+    packages entry moves every test of the package and of each package under it. A Python test id takes its class
+    entry's new class name and its method entry's new method name together, whichever entry comes first; a current id
+    inherits keys (an inherited run, onto the current id of the method it runs) takes its method's new name under its
+    own class."""
     renames: dict[str, str] = {}
     named: list[str] = []
     for g in m.go:
@@ -130,15 +147,23 @@ def _stage_renames(m: rename_map.RenameMap, current: Collection[str]) -> tuple[d
         old_path, new_path = _go_import_path(pkg.from_), _go_import_path(pkg.to)
         renames |= _under(current, f"go:{old_path}.", f"go:{new_path}.")
         renames |= _under(current, f"go:{old_path}/", f"go:{new_path}/")
+    by_class: dict[str, str] = {}  # each id under a renamed class -> its id under the new class name
+    method_to: dict[str, str] = {}  # each renamed test method's old id -> its new method name
     for p in m.py:
         if not rename_map.is_test_module(p.module) or p.path.has_local:
             continue
         if len(p.path.scope) == 1:
-            renames |= _under(current, f"py:{p.module}.{p.object}.", f"py:{p.module}.{p.to}.")
+            by_class |= _under(current, f"py:{p.module}.{p.object}.", f"py:{p.module}.{p.to}.")
         elif len(p.path.scope) == 2 and p.path.scope[1].startswith("test"):
             old = f"py:{p.module}.{p.object}"
-            renames[old] = f"py:{p.module}.{p.path.scope[0]}.{p.to}"
+            method_to[old] = p.to
             named.append(old)
+    for i in sorted(current):
+        method = method_to.get(i) or method_to.get(inherits.get(i, ""))
+        if method:
+            renames[i] = f"{by_class.get(i, i).rpartition('.')[0]}.{method}"
+        elif i in by_class:
+            renames[i] = by_class[i]
     for f in m.files:
         if f.from_.endswith(".py"):
             old_mod, new_mod = (x.removesuffix(".py").replace("/", ".") for x in (f.from_, f.to))
@@ -203,9 +228,12 @@ def id_map_of(
     before_ids: Collection[str],
     *,
     before_rev: str = "the before revision",
+    inherits: Mapping[str, str] | None = None,
 ) -> IdMap:
     """The id map of maps applied in order to before_ids (a later map reads the earlier maps' result); a map the
-    comparer refuses is a Failure naming it."""
+    comparer refuses is a Failure naming it. inherits maps a before Python id that runs a method another class defines
+    to that class's id of the method (py_listing's), so the run follows the method's rename."""
+    inherits = inherits or {}
     latest = {i: i for i in before_ids}  # before id -> its id now, dropped ids included
     origin = {i: i for i in before_ids}  # each current id -> its before id
     removed: dict[str, str] = {}
@@ -214,7 +242,8 @@ def id_map_of(
     literals: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
     for path, m in maps:
         current = set(origin)
-        renames, named = _stage_renames(m, current)
+        sources = {i: latest.get(inherits[o], inherits[o]) for i, o in origin.items() if o in inherits}
+        renames, named = _stage_renames(m, current, sources)
         if msg := _stage_refusal(m, current, renames, named, before_rev):
             raise Failure(f"map {path}: {msg}")
         for i in [*(r.id for r in m.removed), *(c.id for c in m.changed), *(t for c in m.changed for t in c.into)]:
@@ -699,13 +728,23 @@ def go_ids(wt: str, rev: str) -> list[str]:
 
 def py_ids(wt: str, rev: str) -> list[str]:
     """Every Python test id of the tracked gate/**/test_*.py modules in `wt`."""
+    return py_listing(wt, py_test_modules(wt, rev), rev)[0]
+
+
+def py_test_modules(wt: str, rev: str) -> list[str]:
+    """The dotted names of the tracked gate/**/test_*.py modules in `wt`, sorted."""
     listed = gorun.run(["git", "ls-files", "-z", "--", "gate"], cwd=wt, timeout_s=GIT_TIMEOUT_S)
     if listed.exit != 0 or listed.timed_out:
         raise Failure(f"git ls-files at {rev}: exit {listed.exit}: {_first_output_line(listed)}")
     paths = sorted(
         p for p in listed.stdout.split("\0") if p.endswith(".py") and p.rsplit("/", 1)[-1].startswith("test_")
     )
-    modules = [p.removesuffix(".py").replace("/", ".") for p in paths]
+    return [p.removesuffix(".py").replace("/", ".") for p in paths]
+
+
+def py_listing(wt: str, modules: Sequence[str], rev: str) -> tuple[list[str], dict[str, str]]:
+    """The Python test ids of the modules in `wt` (PY_LISTING_PROGRAM), and each inherited run's id onto the id of
+    the method it runs, under the class that defines it."""
     with tempfile.TemporaryDirectory(prefix="testlist-") as tmp:  # never in the worktree: git status would see it
         out = os.path.join(tmp, "ids.json")
         argv = [mutate.PYTHON, "-I", "-B", "-c", PY_LISTING_PROGRAM, out, *modules]
@@ -716,17 +755,18 @@ def py_ids(wt: str, rev: str) -> list[str]:
             data = json.loads(f.read().decode("utf-8", errors="replace"))
     if data["failed"]:
         raise Failure(f"the Python listing at {rev}: does not import: {sorted(data['failed'])[0]}")
-    return [f"py:{i}" for i in data["ids"]]
+    return [f"py:{i}" for i in data["ids"]], {f"py:{k}": f"py:{v}" for k, v in data["inherits"].items()}
 
 
-def ids_at_revision(trees: mutate.Worktrees, rev: str) -> tuple[list[str], list[str]]:
-    """The Go and the Python ids at `rev`; an empty list of either is a Failure."""
+def ids_at_revision(trees: mutate.Worktrees, rev: str) -> tuple[list[str], list[str], dict[str, str]]:
+    """The Go and the Python ids at `rev`, and py_listing's inherited runs; an empty list of either is a Failure."""
     wt = trees.at(rev, ())
-    go, py = go_ids(wt, rev), py_ids(wt, rev)
+    go = go_ids(wt, rev)
+    py, inherits = py_listing(wt, py_test_modules(wt, rev), rev)
     for name, ids in (("Go", go), ("Python", py)):
         if not ids:
             raise Failure(f"no {name} tests at {rev}")
-    return go, py
+    return go, py, inherits
 
 
 def map_at(rev: str, path: str) -> rename_map.RenameMap:
@@ -891,12 +931,12 @@ def compare_revisions(
     loaded = [(path, map_at(after, path)) for path in maps]
     changed = _changed_paths(before, after) if maps and subtests else []
     with mutate.Worktrees() as trees:
-        go_b, py_b = ids_at_revision(trees, before)
-        go_a, py_a = ids_at_revision(trees, after)
+        go_b, py_b, inherits = ids_at_revision(trees, before)
+        go_a, py_a, _ = ids_at_revision(trees, after)
         if not maps:
             removed, added = diff_ids([*go_b, *py_b], [*go_a, *py_a])
             return comparison_verdict(removed, added, len(go_a), len(py_a))
-        idmap = id_map_of(loaded, [*go_b, *py_b], before_rev=before)
+        idmap = id_map_of(loaded, [*go_b, *py_b], before_rev=before, inherits=inherits)
         removed, added = compare_ids([*go_b, *py_b], [*go_a, *py_a], idmap)
         code, lines = mapped_verdict(removed, added, successor_findings([*go_a, *py_a], idmap), len(go_a), len(py_a))
         if not subtests:

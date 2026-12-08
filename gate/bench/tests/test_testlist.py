@@ -225,6 +225,13 @@ def _compare(maps: list[rename_map.RenameMap], before: list[str], after: list[st
     return testlist.mapped_verdict(removed, added, testlist.successor_findings(after, idmap))
 
 
+LOAD, BOMB = "gate.bench.tests.test_load", "EntriesReadUnderADecompressionBomb"
+
+
+def _py(obj: str, to: str) -> dict[str, str]:
+    return {"module": LOAD, "object": obj, "to": to}
+
+
 def _refusal(maps: list[rename_map.RenameMap], before: list[str]) -> str:
     try:
         testlist.id_map_of([(f"m{i}.json", m) for i, m in enumerate(maps)], before, before_rev="B")
@@ -436,6 +443,52 @@ class IdMapCompare(unittest.TestCase):
         )
         self.assertEqual((dict(idmap.renamed), dict(idmap.removed), idmap.changed), ({}, {}, frozenset()))
 
+    def test_class_and_method_renamed_in_one_map_compose(self) -> None:
+        m = _map(py=[_py("BreakIt2", BOMB), _py("BreakIt2.test_entries_of", "test_entries_of_a_bomb")])
+        before = [f"py:{LOAD}.BreakIt2.test_entries_of", f"py:{LOAD}.BreakIt2.test_other"]
+        after = [f"py:{LOAD}.{BOMB}.test_entries_of_a_bomb", f"py:{LOAD}.{BOMB}.test_other"]
+        self.assertEqual(_compare([m], before, after), (0, ["testlist: 0 Go and 0 Python tests equal"]))
+
+    def test_method_entry_before_its_class_entry_composes_the_same(self) -> None:
+        m = _map(py=[_py("BreakIt2.test_entries_of", "test_entries_of_a_bomb"), _py("BreakIt2", BOMB)])
+        before = [f"py:{LOAD}.BreakIt2.test_entries_of", f"py:{LOAD}.BreakIt2.test_other"]
+        after = [f"py:{LOAD}.{BOMB}.test_entries_of_a_bomb", f"py:{LOAD}.{BOMB}.test_other"]
+        self.assertEqual(_compare([m], before, after), (0, ["testlist: 0 Go and 0 Python tests equal"]))
+
+    def test_method_renamed_with_its_class_unrenamed_keeps_the_class(self) -> None:
+        m = _map(py=[_py("BreakIt2.test_entries_of", "test_entries_of_a_bomb")])
+        own = f"py:{LOAD}.Other.test_entries_of"  # its own method of the same name: not renamed
+        idmap = testlist.id_map_of([("m.json", m)], [f"py:{LOAD}.BreakIt2.test_entries_of", own], before_rev="B")
+        self.assertEqual(
+            dict(idmap.renamed),
+            {f"py:{LOAD}.BreakIt2.test_entries_of": f"py:{LOAD}.BreakIt2.test_entries_of_a_bomb"},
+        )
+
+    def test_inherited_run_follows_its_base_methods_rename_under_its_own_class(self) -> None:
+        base, sub, own = (f"py:{LOAD}.{c}.test_entries_of" for c in ("BreakIt2", "Sub", "Other"))
+        far = "py:gate.bench.tests.test_far.Far.test_entries_of"  # a subclass in another module
+        inherits = {sub: base, far: base}
+        before = [base, sub, own, far, f"py:{LOAD}.Sub.test_other"]
+        method = _py("BreakIt2.test_entries_of", "test_entries_of_a_bomb")
+        idmap = testlist.id_map_of([("m.json", _map(py=[method]))], before, before_rev="B", inherits=inherits)
+        self.assertEqual(
+            dict(idmap.renamed),
+            {
+                base: f"py:{LOAD}.BreakIt2.test_entries_of_a_bomb",
+                sub: f"py:{LOAD}.Sub.test_entries_of_a_bomb",
+                far: "py:gate.bench.tests.test_far.Far.test_entries_of_a_bomb",
+            },
+        )
+        both = _map(py=[_py("BreakIt2", BOMB), method])
+        idmap = testlist.id_map_of([("m.json", both)], before, before_rev="B", inherits=inherits)
+        self.assertEqual(idmap.renamed[base], f"py:{LOAD}.{BOMB}.test_entries_of_a_bomb")
+        self.assertEqual(idmap.renamed[sub], f"py:{LOAD}.Sub.test_entries_of_a_bomb")
+        later = _map(py=[_py(f"{BOMB}.test_entries_of", "test_entries_of_a_bomb")])
+        maps = [("1.json", _map(py=[_py("BreakIt2", BOMB)])), ("2.json", later)]
+        idmap = testlist.id_map_of(maps, before, before_rev="B", inherits=inherits)
+        self.assertEqual(idmap.renamed[sub], f"py:{LOAD}.Sub.test_entries_of_a_bomb")
+        self.assertNotIn(own, idmap.renamed)
+
 
 class CommandLine(unittest.TestCase):
     def test_maps_and_flags_are_read_in_order(self) -> None:
@@ -607,6 +660,38 @@ class PythonSubtestRun(unittest.TestCase):
             [(a, ""), (a, "(n=1)"), (a, "[one]"), ("py:test_sub.X.test_b", ""), ("py:test_sub.X.test_b", "[bad]")],
         )
         self.assertEqual(failed, ["py:test_sub.X.test_b/[bad]"])
+
+
+INHERIT_MODULE = """import unittest
+
+
+class Base(unittest.TestCase):
+    def test_a(self):
+        pass
+
+
+class Sub(Base):
+    def test_b(self):
+        pass
+
+
+class Own(Base):
+    def test_a(self):
+        pass
+"""
+
+
+class PythonListing(unittest.TestCase):
+    def test_listing_names_the_class_each_inherited_run_takes_its_method_from(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "test_inherit.py"), "w", encoding="utf-8") as f:
+                f.write(INHERIT_MODULE)
+            ids, inherits = testlist.py_listing(tmp, ["test_inherit"], "rev")
+        p = "py:test_inherit"
+        self.assertEqual(sorted(ids), [f"{p}.Base.test_a", f"{p}.Own.test_a", f"{p}.Sub.test_a", f"{p}.Sub.test_b"])
+        self.assertEqual(inherits, {f"{p}.Sub.test_a": f"{p}.Base.test_a"})
 
 
 def _spellings(old: str, new: list[str], before: list[str], after: list[str]) -> list[tuple[str, str, str | None]]:
@@ -787,6 +872,19 @@ class X(unittest.TestCase):
 """
 
 
+INHERIT_PY = """import unittest
+
+
+class Base(unittest.TestCase):
+    def {name}(self):
+        pass
+
+
+class Sub(Base):
+    pass
+"""
+
+
 class MappedAdapter(unittest.TestCase):
     """compare_revisions with a map, on a temporary repository of the github.com/vorsar/cep module: the ids mapped,
     then each changed or mapped package and module run for its subtests at both sides."""
@@ -858,6 +956,18 @@ class MappedAdapter(unittest.TestCase):
         self.assertEqual(
             self.run_testlist(self.good, "HEAD", "--map", "m.json"),
             (1, "testlist: gate/timing.json a.TestOld: no entry after; its tests lose the stress row\n"),
+        )
+
+    def test_adapter_python_method_rename_carries_its_inherited_run(self) -> None:
+        self.write("gate/x/tests/test_x.py", INHERIT_PY.format(name="test_old"))
+        self.commit("inherit")
+        self.good = self.git("rev-parse", "HEAD").strip()
+        self.write("gate/x/tests/test_x.py", INHERIT_PY.format(name="test_new"))
+        entry = {"module": "gate.x.tests.test_x", "object": "Base.test_old", "to": "test_new"}
+        self.write("m.json", json.dumps({"schema": 2, "commit": "test(x): test_old is test_new", "py": [entry]}))
+        self.commit("rename")
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"), (0, "testlist: 2 Go and 2 Python tests equal\n")
         )
 
     def test_adapter_python_move_with_its_map_exits_0(self) -> None:
