@@ -5,6 +5,7 @@ package runtime_test
 // Helpers are helpers_test.go's (rt*); syncNew turns a panic in NewSync into a failure naming the call.
 
 import (
+	"errors"
 	"reflect"
 	goruntime "runtime"
 	"slices"
@@ -318,4 +319,44 @@ func TestSyncClampsTheStamp(t *testing.T) {
 	if last != rtAt(10) {
 		t.Errorf("S's last arrival %d, want %d (the earlier stamp raised to the last)", last, rtAt(10))
 	}
+}
+
+// TestSyncReplaysARecordingsSteps: the replay loop takes a recording's steps — the header's start, events with their
+// decode report, a rejected record, a tick, a table write, the stop — and counts as live ingest does; a drained Sync
+// counts what follows in AfterDrain.
+func TestSyncReplaysARecordingsSteps(t *testing.T) {
+	t.Parallel()
+	var outs []event.Event
+	app := rrApp(t, nil, nil)
+	app.Sinks = nil
+	s, err := runtime.NewSync(app, rtAt(0), false, func(e event.Event) { outs = append(outs, e) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Begin(rtAt(0))
+	e := rtEv(0, rtAt(1), rtStr("a"))
+	s.Event(&e, rtAt(1), event.Decoded{Unknown: 2, Reserved: true})
+	s.Reject(0, rtAt(2))
+	s.Tick(rtAt(3))
+	if err := s.TableWrite(0, runtime.TablePut, [][]event.Value{{rtStr("x")}}); err != nil {
+		t.Fatal(err)
+	}
+	if s.Snapshot() == nil {
+		t.Error("no table snapshot")
+	}
+	walked := 0
+	s.Walk(func(string, string, any) { walked++ })
+	s.Drain()
+	s.Reject(0, rtAt(4))
+	e2 := rtEv(0, rtAt(5), rtStr("b"))
+	s.Event(&e2, rtAt(5), event.Decoded{})
+	if err := s.TableWrite(0, runtime.TablePut, [][]event.Value{{rtStr("y")}}); !errors.Is(err, runtime.ErrDrained) {
+		t.Errorf("TableWrite after the drain: %v; want ErrDrained", err)
+	}
+	s.End()
+	ss := s.Stats().Streams[0][0]
+	if ss.Unknown != 2 || ss.FlagOverrides != 1 || ss.Rejected != 1 || ss.AfterDrain != 2 || walked == 0 || len(outs) != 1 {
+		t.Errorf("Streams %+v, walked %d, outputs %d; want Unknown 2, FlagOverrides 1, Rejected 1, AfterDrain 2, a walk, 1 output", ss, walked, len(outs))
+	}
+	_ = clock.StreamSpec{}
 }
