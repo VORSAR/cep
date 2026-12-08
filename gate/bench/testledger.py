@@ -2406,8 +2406,9 @@ def judge_check_helper(code: int, said: str, stderr: str, test_id: str, unit: st
 class PlantRun:
     """One plant run (§5.5.4): the plant, the revision and target run, the control's and the plant's mutate outcomes
     ("" when the control is not green), nets.judge's word, the failure places failed_at read (`<file>:<line>`), the
-    word expected ("caught", or "passes" for an added plant's parent run), the run's timeout, and the places a caught
-    run must fail at (any one; the unit's line and the lines inside its report spans; () when any failure counts)."""
+    word expected ("caught", or "passes" for an added plant's parent run), the run's timeout, the places a caught run
+    must fail at (any one; the unit's line and the lines inside its report spans, or a lost subtest's
+    `subtest:<test id>/<sub path>`; () when any failure counts), and the failing subtests in a lost subtest's form."""
 
     plant: str
     rev: str
@@ -2420,12 +2421,32 @@ class PlantRun:
     timeout: str = "120s"
     wanted: tuple[str, ...] = ()
     refused: str = ""
+    subtests: tuple[str, ...] = ()
 
 
 def _at_place(found: str, wanted: str) -> bool:
     """A failure place at a wanted place: Go prints a file's base name, Python its repository path."""
     file, _, line = wanted.rpartition(":")
     return found in (wanted, f"{posixpath.basename(file)}:{line}")
+
+
+def failing_subtests(target: PlantTarget, failures: Failures) -> tuple[str, ...]:
+    """A run's failing subtests as a lost subtest names them (`<test id>/<sub path>`): Go's go test spelling under
+    the target's package, Python's as unittest's header gives it; sorted."""
+    if target.py is not None:
+        return tuple(sorted(f"py:{name}" for name in failures.subtests))
+    package = plant_target_id(target).rpartition(".")[0]
+    return tuple(sorted(f"{package}.{name}" for name in failures.subtests))
+
+
+def _caught_at(r: PlantRun, wanted: str) -> bool:
+    """A caught run at a wanted place: a lost subtest's when that subtest (a Go subtest's own subtests included)
+    failed, at any line; a unit's place when a failure line is at it."""
+    if wanted.startswith("subtest:"):
+        name = wanted.removeprefix("subtest:")
+        nested = name.startswith("go:")
+        return any(s == name or (nested and s.startswith(name + "/")) for s in r.subtests)
+    return any(_at_place(a, wanted) for a in r.at)
 
 
 def run_findings(runs: Sequence[PlantRun]) -> list[str]:
@@ -2445,7 +2466,7 @@ def run_findings(runs: Sequence[PlantRun]) -> list[str]:
                 findings.append(f"plant {r.plant}: {r.target} at {rev} did not pass without its assertion: {r.word}")
         elif r.word != "caught":
             findings.append(f"plant {r.plant} is not caught by {r.target} at {rev}")
-        elif r.wanted and not any(_at_place(a, w) for a in r.at for w in r.wanted):
+        elif r.wanted and not any(_caught_at(r, w) for w in r.wanted):
             lines = ", ".join(r.at) or "nothing"
             findings.append(
                 f"plant {r.plant}: {r.target} at {rev} failed, but not at {r.wanted[0]} (it failed at {lines}, or by a "
@@ -2495,19 +2516,22 @@ def run_plants(
             continue
         before = (p.assertion, *(spans or {}).get(p.assertion, ()))
         after = (p.successor,) if p.successor else (p.assertion,) if p.added else (twins or {}).get(p.assertion, ())
-        sides = [] if p.added else [(parent, e.old, e.old_changes, before)]
-        for rev, side, changes, wanted in [*sides, (sha, e.new, e.changes, after)]:
+        sides = [] if p.added or p.before is None else [(parent, e.old, p.before, e.old_changes, before)]
+        for rev, side, target, changes, wanted in [*sides, (sha, e.new, p.after, e.changes, after)]:
             name = side.py if side.py else f"./{e.pkg} {side.full}"
             wt = trees.at(rev, ())
             control, _, _ = mutate.run_side(e, side, args, scratch, trees, rev, (), raw=True)
-            outcome, at = "", ()
+            outcome, at, subtests = "", (), ()
             if control == "green":
                 outcome, result, _ = mutate.run_side(e, side, args, scratch, trees, rev, changes, raw=True)
                 language = "py" if side.py else "go"
                 failures = failed_at(language, result.stderr if side.py else result.stdout, wt)
                 at = tuple(sorted(f"{f}:{n}" for f, n in failures.lines))
+                subtests = failing_subtests(target, failures)
             word = nets.judge(control, outcome or None, "caught").word
-            runs.append(PlantRun(p.id, rev, name, control, outcome, word, at, "caught", p.timeout, wanted))
+            runs.append(
+                PlantRun(p.id, rev, name, control, outcome, word, at, "caught", p.timeout, wanted, subtests=subtests)
+            )
     return runs
 
 

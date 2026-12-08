@@ -2620,18 +2620,135 @@ class RunFindings(unittest.TestCase):
         self.assertEqual(testledger.run_findings([plant_run(at=(), wanted=())]), [])
 
 
+PROBE = "github.com/vorsar/cep/p"  # the ledger names a Go test under the repository's module
+
+
+def attributed(language: str, golden: str, target: testledger.PlantTarget, wanted: tuple[str, ...]) -> list[str]:
+    """run_findings on a caught run whose failures failed_at reads from a captured run, as run_plants records them."""
+    failures = testledger.failed_at(language, captured(golden), "/work")
+    at = tuple(sorted(f"{f}:{n}" for f, n in failures.lines))
+    run = plant_run(at=at, subtests=testledger.failing_subtests(target, failures), wanted=wanted)
+    return testledger.run_findings([run])
+
+
+def not_at(wanted: str, lines: str) -> list[str]:
+    said = f"failed, but not at {wanted} (it failed at {lines}, or by a panic or an error)"
+    return [f"plant p1: {TARGET} at {REV[:12]} {said}"]
+
+
+class LostSubtestAttribution(unittest.TestCase):
+    DUP = testledger.PlantTarget(pkg="p", test="TestDup")
+    PY = testledger.PlantTarget(py="gate.bench.tests.test_zz_probe.Probe.test_cases")
+
+    def dup(self, wanted: str) -> list[str]:
+        return attributed("go", "gojson/dup.jsonl", self.DUP, (wanted,))
+
+    def test_lost_subtest_plant_caught_in_its_numbered_subtest_at_any_line_passes(self):
+        self.assertEqual(self.dup(f"subtest:go:{PROBE}.TestDup/same#01"), [])
+
+    def test_lost_subtest_plant_caught_in_the_subtest_itself_passes(self):
+        self.assertEqual(self.dup(f"subtest:go:{PROBE}.TestDup/same#01/sum"), [])
+
+    def test_lost_subtest_plant_failing_in_a_sibling_subtest_is_named(self):
+        wanted = f"subtest:go:{PROBE}.TestDup/same"
+        self.assertEqual(self.dup(wanted), not_at(wanted, "dup_test.go:18"))
+
+    def test_lost_subtest_plant_failing_in_a_sibling_of_its_nested_subtest_is_named(self):
+        wanted = f"subtest:go:{PROBE}.TestDup/other/sum"
+        self.assertEqual(self.dup(wanted), not_at(wanted, "dup_test.go:18"))
+
+    def test_lost_python_subtest_plant_caught_in_its_subtest_passes(self):
+        wanted = "subtest:py:gate.bench.tests.test_zz_probe.Probe.test_cases/(n=2)"
+        self.assertEqual(attributed("py", "pyerr/subtest_fail.stderr", self.PY, (wanted,)), [])
+
+    def test_lost_python_subtest_plant_failing_in_a_sibling_subtest_is_named(self):
+        wanted = "subtest:py:gate.bench.tests.test_zz_probe.Probe.test_cases/(n=1)"
+        got = attributed("py", "pyerr/subtest_fail.stderr", self.PY, (wanted,))
+        self.assertEqual(got, not_at(wanted, "gate/bench/tests/test_zz_probe.py:8"))
+
+
 # run_plants in a process of its own, cwd the fixture repo (mutate reads git from its cwd): argv is the repo root of
-# this tree, the plants' JSON, the parent, the commit and the result file.
+# this tree, the plants' JSON, the parent, the commit, the result file and the units' report spans as places.
 RUN_PLANTS_PROGRAM = """\
 import dataclasses, json, sys, tempfile
 sys.path.insert(0, sys.argv[1])
 from gate.bench import mutate, testledger
 plants = testledger.parse_plants("plants.json", sys.argv[2])
+spans = {place: tuple(within) for place, within in json.loads(sys.argv[6]).items()}
 with tempfile.TemporaryDirectory() as scratch, mutate.Worktrees() as trees:
-    runs = testledger.run_plants(plants, sys.argv[3], sys.argv[4], trees, scratch)
+    runs = testledger.run_plants(plants, sys.argv[3], sys.argv[4], trees, scratch, spans=spans)
 with open(sys.argv[5], "w", encoding="utf-8") as f:
     json.dump({"runs": [dataclasses.asdict(r) for r in runs], "findings": testledger.run_findings(runs)}, f)
 """
+# The probe package's tests, each passing at the fixture's parent; PROBE_PLANT makes Add(1, 2) return 0, which fails
+# one case of each. The captured gojson/dup, stmt and span runs are go test -json's stdout with that plant applied.
+PROBE_DUP = """\
+package p
+
+import "testing"
+
+func TestDup(t *testing.T) {
+	cases := []struct {
+		name    string
+		a, b, w int
+	}{
+		{"same", 1, 1, 2},
+		{"same", 1, 2, 3},
+		{"other", 2, 2, 4},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Run("sum", func(t *testing.T) {
+				if got := Add(c.a, c.b); got != c.w {
+					t.Errorf("Add(%d, %d) = %d, want %d", c.a, c.b, got, c.w)
+				}
+			})
+		})
+	}
+}
+"""
+PROBE_STMT = """\
+package p
+
+import "testing"
+
+type pair struct{ a, b int }
+
+func TestStmt(t *testing.T) {
+	got := pair{
+		a: Add(1, 1),
+		b: checked(t, Add(1, 2), 3),
+	}
+	if got.a != 2 {
+		t.Errorf("got.a = %d, want 2", got.a)
+	}
+}
+
+func checked(t *testing.T, got, want int) int {
+	t.Helper()
+	if got != want {
+		t.Errorf("got %d, want %d", got, want)
+	}
+	return got
+}
+"""
+PROBE_SPAN = """\
+package p
+
+import "testing"
+
+func TestSpan(t *testing.T) {
+	expectSum(t, 1, 1, 2)
+	expectSum(t, 1, 2, 3)
+}
+
+func expectSum(t *testing.T, a, b, want int) {
+	if got := Add(a, b); got != want {
+		t.Errorf("Add(%d, %d) = %d, want %d", a, b, got, want)
+	}
+}
+"""
+PROBE_PLANT = {"file": "p/p.go", "find": "return a + b", "replace": "if a == 1 && b == 2 { return 0 }; return a + b"}
 GO_PLANT_TEST = """\
 package p
 
@@ -2656,12 +2773,15 @@ class RunPlants(RepoCase):
                 "go.mod": "module example.com/m\n\ngo 1.27\n",
                 "p/p.go": "package p\n\nfunc Add(a, b int) int { return a + b }\n",
                 "p/p_test.go": GO_PLANT_TEST,
+                "p/dup_test.go": PROBE_DUP,
+                "p/stmt_test.go": PROBE_STMT,
+                "p/span_test.go": PROBE_SPAN,
             },
             "parent",
         )
         self.sha = self.commit({"README.md": "x\n"}, "commit")
 
-    def run_plants(self, assertion: str) -> dict:
+    def run_plants(self, assertion: str, spans: dict[str, list[str]] | None = None, **changes: object) -> dict:
         spec = {
             "id": "p1",
             "assertion": assertion,
@@ -2670,7 +2790,7 @@ class RunPlants(RepoCase):
             "replace": "a - b",
             "before": {"pkg": "p", "test": "TestAdd"},
             "after": {"pkg": "p", "test": "TestAdd"},
-        }
+        } | changes
         out = os.path.join(self.repo, "..", "runs.json")
         argv = [
             sys.executable,
@@ -2683,6 +2803,7 @@ class RunPlants(RepoCase):
             self.parent,
             self.sha,
             out,
+            json.dumps(spans or {}),
         ]
         done = subprocess.run(
             argv, cwd=self.repo, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=600
@@ -2706,6 +2827,16 @@ class RunPlants(RepoCase):
             f"plant p1: ./p TestAdd at {self.parent[:12]} failed, but not at p/p_test.go:7 (it failed at p_test.go:10, "
             "or by a panic or an error)",
         )
+
+    def caught_both_sides(self, got: dict) -> None:
+        self.assertEqual([(r["rev"], r["word"]) for r in got["runs"]], [(self.parent, "caught"), (self.sha, "caught")])
+        self.assertEqual(got["findings"], [])
+
+    def test_run_plants_credits_a_lost_subtest_plant_failing_in_that_subtest(self):
+        dup = {"pkg": "p", "test": "TestDup"}
+        got = self.run_plants(f"subtest:go:{PROBE}.TestDup/same#01", before=dup, after=dup, **PROBE_PLANT)
+        self.assertEqual(got["runs"][0]["at"], ["dup_test.go:18"])  # the witness: it fails at a line, not the unit's
+        self.caught_both_sides(got)
 
 
 class Pinned(unittest.TestCase):

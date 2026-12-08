@@ -1,0 +1,9 @@
+{"Time":"2026-12-08T23:25:29.814066+05:30","Action":"start","Package":"example.com/probe/p"}
+{"Time":"2026-12-08T23:25:32.417175+05:30","Action":"run","Package":"example.com/probe/p","Test":"TestStmt"}
+{"Time":"2026-12-08T23:25:32.417256+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestStmt","Output":"=== RUN   TestStmt\n","OutputType":"frame"}
+{"Time":"2026-12-08T23:25:32.417302+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestStmt","Output":"    stmt_test.go:10: got 0, want 3\n","OutputType":"error"}
+{"Time":"2026-12-08T23:25:32.417334+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestStmt","Output":"--- FAIL: TestStmt (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-08T23:25:32.41734+05:30","Action":"fail","Package":"example.com/probe/p","Test":"TestStmt","Elapsed":0}
+{"Time":"2026-12-08T23:25:32.417347+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-12-08T23:25:32.41777+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\texample.com/probe/p\t2.603s\n","OutputType":"frame"}
+{"Time":"2026-12-08T23:25:32.417804+05:30","Action":"fail","Package":"example.com/probe/p","Elapsed":2.604}
