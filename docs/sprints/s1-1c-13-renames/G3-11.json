@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the schema and string-value helper copies merge into ldSchema and ldStr",
+  "merges": [
+    {
+      "keep": "internal/playback/playback_test.ldSchema",
+      "drop": [
+        "internal/playback/playback_test.bkSchema"
+      ]
+    },
+    {
+      "keep": "internal/playback/playback_test.ldStr",
+      "drop": [
+        "internal/playback/playback_test.enStr"
+      ]
+    },
+    {
+      "keep": "internal/playback/playback_test.ldStr",
+      "drop": [
+        "internal/playback/playback_test.xpStr"
+      ]
+    }
+  ]
+}
