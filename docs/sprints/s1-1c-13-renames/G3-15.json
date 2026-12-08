@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the reader helper that reads a log to its first error is readAll",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkRead",
+      "to": "readAll"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
