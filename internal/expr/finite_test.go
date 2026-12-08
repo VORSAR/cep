@@ -79,7 +79,7 @@ func TestFiniteFloatResultsUnchanged(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got := must(t, c.node)
+			got := mustEval(t, c.node)
 			if got.Kind != event.TFloat || got.Null || got.F != c.want || math.Signbit(got.F) != math.Signbit(c.want) {
 				t.Fatalf("got %+v, want %v", got, c.want)
 			}
@@ -116,7 +116,7 @@ func TestFiniteFloatComparisonsUnchanged(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got.Kind != event.TBool || got.Null || got.B != c.want {
+			if got := mustEval(t, c.node); got.Kind != event.TBool || got.Null || got.B != c.want {
 				t.Fatalf("got %+v, want %v", got, c.want)
 			}
 		})

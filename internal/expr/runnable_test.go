@@ -9,10 +9,10 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// TestBuildRunnable: BuildRunnable refuses, with a *NotRunnableError naming the construct, an expression that holds
+// TestBuildRunnableRefusesAConstructThisReleaseCannotRun: BuildRunnable refuses, with a *NotRunnableError naming the construct, an expression that holds
 // a node this release cannot evaluate — a text operator, count(), chain() — wherever it sits in the tree;
 // it builds everything else exactly as Build does.
-func TestBuildRunnable(t *testing.T) {
+func TestBuildRunnableRefusesAConstructThisReleaseCannotRun(t *testing.T) {
 	textOp := text("has_ci", attrRef("s"), model.TextOperand{Strings: []string{"x"}})
 	refused := []struct {
 		name string

@@ -138,3 +138,20 @@ func (v overflowValues) row() *row {
 }
 
 func intOperand(v int64) event.Value { return event.Value{Kind: event.TInt, I: v} }
+
+func dur(ms int64) model.Expr { return lit(model.Literal{Kind: model.LitDuration, Ms: ms}) }
+
+func ts(ms int64) model.Expr { return lit(model.Literal{Kind: model.LitTimestamp, Ms: ms}) }
+
+func text(op string, x model.Expr, operand model.TextOperand) model.Expr {
+	return model.Expr{Kind: model.ExprText, Op: op, Operand: operand, Args: []model.Expr{x}}
+}
+
+func mustEval(t *testing.T, node model.Expr) event.Value {
+	t.Helper()
+	v, err := eval(t, node)
+	if err != nil {
+		t.Fatalf("Eval: %v", err)
+	}
+	return v
+}

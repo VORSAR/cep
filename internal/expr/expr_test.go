@@ -69,16 +69,8 @@ var testRow = &row{slots: [][]event.Value{{
 
 // ---- small constructors for model trees ----
 
-func dur(ms int64) model.Expr { return lit(model.Literal{Kind: model.LitDuration, Ms: ms}) }
-
-func ts(ms int64) model.Expr { return lit(model.Literal{Kind: model.LitTimestamp, Ms: ms}) }
-
 func bin(kind model.ExprKind, op string, l, r model.Expr) model.Expr {
 	return model.Expr{Kind: kind, Op: op, Args: []model.Expr{l, r}}
-}
-
-func text(op string, x model.Expr, operand model.TextOperand) model.Expr {
-	return model.Expr{Kind: model.ExprText, Op: op, Operand: operand, Args: []model.Expr{x}}
 }
 
 func indexByte(s string, c byte) int {
@@ -88,15 +80,6 @@ func indexByte(s string, c byte) int {
 		}
 	}
 	return -1
-}
-
-func must(t *testing.T, node model.Expr) event.Value {
-	t.Helper()
-	v, err := eval(t, node)
-	if err != nil {
-		t.Fatalf("Eval: %v", err)
-	}
-	return v
 }
 
 // ---- SPEC §5.10: one case per typing rule ----
@@ -223,14 +206,14 @@ func TestFunctionsPerAppendixF(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got != c.want {
+			if got := mustEval(t, c.node); got != c.want {
 				t.Fatalf("got %+v, want %+v", got, c.want)
 			}
 		})
 	}
 }
 
-func TestRuntimeErrorsAreCountedNotPanics(t *testing.T) {
+func TestFailedOperationsReturnARuntimeError(t *testing.T) {
 	cases := map[string]model.Expr{
 		"cast of a non-number string": call("cast", lit("x"), lit("int")),
 		"cast of a fractional float":  call("cast", lit(2.5), lit("int")),
@@ -273,7 +256,7 @@ func TestArithmetic(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got != c.want {
+			if got := mustEval(t, c.node); got != c.want {
 				t.Fatalf("got %+v, want %+v", got, c.want)
 			}
 		})
@@ -310,16 +293,16 @@ func TestNullStrict(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got.Kind != event.TBool || got.B != c.want || got.Null {
+			if got := mustEval(t, c.node); got.Kind != event.TBool || got.B != c.want || got.Null {
 				t.Fatalf("got %+v, want %v", got, c.want)
 			}
 		})
 	}
 }
 
-// TestAllocgateScalarEval is ADR-0010 §1's gate for this package: evaluating a scalar expression allocates
+// TestScalarEvalAllocatesNothing is ADR-0010 §1's gate for this package: evaluating a scalar expression allocates
 // nothing. cast to string is the listed exclusion.
-func TestAllocgateScalarEval(t *testing.T) {
+func TestScalarEvalAllocatesNothing(t *testing.T) {
 	node := and(
 		compareExpr(">", arith("+", arith("*", attrRef("n"), lit(2)), attrRef("f")), lit(10)),
 		or(isNull(attrRef("x"), false), compareExpr("==", call("coalesce", attrRef("x"), call("abs", lit(-1))), lit(1))),
@@ -364,12 +347,12 @@ func TestAllocgateScalarEval(t *testing.T) {
 				t.Fatal(err)
 			}
 			var v event.Value
-			var err2 error
-			if allocs := testing.AllocsPerRun(1000, func() { v, err2 = e.Eval(testRow) }); allocs != 0 {
+			var evalErr error
+			if allocs := testing.AllocsPerRun(1000, func() { v, evalErr = e.Eval(testRow) }); allocs != 0 {
 				t.Fatalf("%+v allocated %v times per run", c.node, allocs)
 			}
-			if err2 != nil || v.B != c.want {
-				t.Fatalf("%+v evaluated to %+v, %v; want %v", c.node, v, err2, c.want)
+			if evalErr != nil || v.B != c.want {
+				t.Fatalf("%+v evaluated to %+v, %v; want %v", c.node, v, evalErr, c.want)
 			}
 		}
 	})
