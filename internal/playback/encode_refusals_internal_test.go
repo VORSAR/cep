@@ -9,18 +9,6 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// mustSchema builds a schema the test needs, failing the test if event.NewSchema refuses it.
-func mustSchema(t testing.TB, stream string, timeAttr int, attrs ...event.Attr) event.Schema {
-	t.Helper()
-	s, err := event.NewSchema(stream, attrs, timeAttr)
-	if err != nil {
-		t.Fatalf("event.NewSchema(%q): %v", stream, err)
-	}
-	return s
-}
-
-func cnInt(i int64) event.Value { return event.Value{Kind: event.TInt, I: i} }
-
 // TestAppendValueRefusesAValueOfNoType: AppendValue writes null only for a null of a real type (AppendValue's
 // `v.Kind != event.TInvalid` operand); a value of no type, null or not, and a type outside the seven, are refused with
 // "a value of type <type> is not encodable", dst returned as it was.
@@ -169,13 +157,3 @@ func TestNewSchemaRefusesAStreamWithNoAttributes(t *testing.T) {
 		t.Errorf("the zero schema: stream %q, %d attributes; want \"\" and 0", zero.Stream(), zero.NumAttrs())
 	}
 }
-
-// cnFailWriter fails every Write with err and counts the calls.
-type cnFailWriter struct {
-	err    error
-	writes int
-}
-
-func (w *cnFailWriter) Write([]byte) (int, error) { w.writes++; return 0, w.err }
-
-var errTestWrite = errors.New("the test writer's failure")
