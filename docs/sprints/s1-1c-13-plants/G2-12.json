@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G2-12#0",
+      "assertion": "internal/runtime/coverage_test.go:137",
+      "file": "internal/runtime/ingest.go",
+      "find": "\tig.seq[e.StreamID]++\n\te.Seq = ig.seq[e.StreamID]\n",
+      "replace": "\te.Seq = ig.seq[e.StreamID]\n\tig.seq[e.StreamID]++\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvKeyTypesIndependentOfShards"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#1",
+      "assertion": "internal/runtime/coverage_test.go:133",
+      "file": "internal/runtime/keys.go",
+      "find": "\t\tif v.Kind == event.TFloat && v.F == 0 {\n\t\t\tv.F = 0 // -0.0 is +0.0\n",
+      "replace": "\t\tif v.Kind == event.TBool {\n\t\t\tv.B = false\n\t\t}\n\t\tif v.Kind == event.TFloat && v.F == 0 {\n\t\t\tv.F = 0 // -0.0 is +0.0\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvKeyTypesIndependentOfShards"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#2",
+      "assertion": "internal/runtime/breakit_test.go:358",
+      "file": "internal/runtime/keys.go",
+      "find": "\t\tif v.Kind == event.TFloat && v.F == 0 {\n\t\t\tv.F = 0 // -0.0 is +0.0\n\t\t}\n",
+      "replace": "",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#3",
+      "assertion": "internal/runtime/breakit_test.go:344",
+      "file": "internal/runtime/runtime.go",
+      "find": "\treturn r, nil\n}",
+      "replace": "\t_ = r.Close(context.Background())\n\treturn nil, ErrClosed\n}",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#4",
+      "assertion": "internal/runtime/breakit_test.go:352",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\ta, err := r.gate(app)",
+      "replace": "var plantSendCalls int\n\nfunc (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tplantSendCalls++\n\tif plantSendCalls == 1 {\n\t\treturn ErrRemoved\n\t}\n\ta, err := r.gate(app)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#5",
+      "assertion": "internal/runtime/breakit_test.go:354",
+      "file": "internal/runtime/drain.go",
+      "find": "\treturn DrainResult{Pending: rep.pending, Runs: runs}, nil",
+      "replace": "\treturn DrainResult{Pending: rep.pending, Runs: runs}, ErrRemoved",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#6",
+      "assertion": "internal/runtime/coverage_test.go:121",
+      "file": "internal/event/event.go",
+      "find": "func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tif stream == \"\" {",
+      "replace": "func NewSchema(stream string, attrs []Attr, timeAttr int) (Schema, error) {\n\tif len(attrs) > 0 && attrs[0].Name == \"key\" {\n\t\treturn Schema{}, errors.New(\"event: planted refusal\")\n\t}\n\tif stream == \"\" {",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvKeyTypesIndependentOfShards"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#7",
+      "assertion": "internal/runtime/coverage_test.go:126",
+      "file": "internal/runtime/lifecycle.go",
+      "find": "func (r *Runtime) Add(ctx context.Context, app App) (AppID, error) {\n",
+      "replace": "func (r *Runtime) Add(ctx context.Context, app App) (AppID, error) {\n\tif len(app.Rules) == 1 && app.Rules[0].Name == \"R\" {\n\t\treturn 0, ErrClosed\n\t}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvKeyTypesIndependentOfShards"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#8",
+      "assertion": "internal/runtime/coverage_test.go:128",
+      "file": "internal/runtime/boundary.go",
+      "find": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\ta, err := r.gate(app)",
+      "replace": "func (r *Runtime) Send(ctx context.Context, app AppID, e event.Event) error {\n\tif len(e.Values) == 2 {\n\t\treturn ErrRemoved\n\t}\n\ta, err := r.gate(app)",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvKeyTypesIndependentOfShards"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#9",
+      "assertion": "internal/runtime/coverage_test.go:130",
+      "file": "internal/runtime/drain.go",
+      "find": "\ta, err := r.appOf(app)\n\tif err != nil {\n\t\treturn DrainResult{}, err\n\t}\n",
+      "replace": "\ta, err := r.appOf(app)\n\tif err != nil {\n\t\treturn DrainResult{}, err\n\t}\n\tif len(a.app.Rules) == 1 {\n\t\treturn DrainResult{}, ErrRemoved\n\t}\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvKeyTypesIndependentOfShards"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G2-12#10",
+      "assertion": "internal/runtime/coverage_test.go:142",
+      "patch": "--- a/internal/runtime/keys.go\n+++ b/internal/runtime/keys.go\n@@ -46,4 +46,6 @@\n // shardOf is fnv-1a over (app, rule, the key's parts in order): a key-less rule hashes (app, rule). A single-part key\n // hashes as it did before multi-part keys.\n+var plantDurationKeys uint64\n+\n func (rt *router) shardOf(app AppID, rule int, keyed bool, key partition.Key) int {\n \th := fnv.New64a()\n@@ -67,5 +69,6 @@\n \t\t\t\th.Write(b[:])\n \t\t\tcase event.TDuration:\n-\t\t\t\tbinary.LittleEndian.PutUint64(b[:], uint64(key.D))\n+\t\t\t\tplantDurationKeys++\n+\t\t\t\tbinary.LittleEndian.PutUint64(b[:], uint64(key.D)+plantDurationKeys%2)\n \t\t\t\th.Write(b[:])\n \t\t\tcase event.TFloat:\n",
+      "before": {
+        "pkg": "internal/runtime",
+        "test": "TestCvKeyTypesIndependentOfShards"
+      },
+      "after": {
+        "pkg": "internal/runtime",
+        "test": "TestBkGuardEveryKeyTypeOneInstance"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
