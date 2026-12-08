@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vorsar/cep/internal/plan"
 	"github.com/vorsar/cep/internal/playback"
 )
 
@@ -69,44 +70,16 @@ func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	res := live.finish()
 	log := w.text()
 
-	check := func(run string, r *q2Run) {
-		t.Helper()
-		want := map[string]struct {
-			errored int64
-			keys    []string // the keys of the rule's outputs, in order
-			out     string
-		}{
-			"Scale":   {2, []string{"a", "c"}, "OS"},
-			"Wrapped": {2, nil, "OW"},
-			"Plain":   {0, []string{"a", "b", "c", "d"}, "OP"},
-		}
-		for _, name := range []string{"Scale", "Wrapped", "Plain"} {
-			wr := want[name]
-			rs := q2RuleStats(t, r.stats, q2Rule(t, p, name))
-			if rs.Errored != wr.errored {
-				t.Errorf("%s: %s's Errored %d (RuleStats %+v); want %d — an overflow is an expression error for that rule, counted (owner, 2026-11-06)", run, name, rs.Errored, rs, wr.errored)
-			}
-			lines := r.outs[q2Stream(t, p, wr.out)]
-			var keys []string
-			for _, l := range lines {
-				keys = append(keys, ovKey(l))
-			}
-			if !slices.Equal(keys, wr.keys) {
-				t.Errorf("%s: %s emitted for keys %v %v; want %v — \"No rule acts on a wrong number\" (owner, 2026-11-06), and the other rules still see the event (SEMANTICS §10)", run, name, keys, lines, wr.keys)
-			}
-		}
-		// The two results that fit are exact.
-		os := r.outs[q2Stream(t, p, "OS")]
-		for i, want := range []string{`"q":6000000000000`, `"q":7000000000000`} {
-			if i >= len(os) || !strings.Contains(os[i], want) {
-				t.Errorf("%s: Scale's outputs %v; want output %d to carry %s", run, os, i, want)
-			}
-		}
+	want := map[string]overflowWant{
+		"Scale":   {2, []string{"a", "c"}, "OS", []string{`"q":6000000000000`, `"q":7000000000000`}},
+		"Wrapped": {2, nil, "OW", nil},
+		"Plain":   {0, []string{"a", "b", "c", "d"}, "OP", nil},
 	}
-	check("live", res)
+	order := []string{"Scale", "Wrapped", "Plain"}
+	checkOverflowRun(t, p, "live", res, order, want)
 
 	replay := q2Replay(t, p, log)
-	check("replay", replay)
+	checkOverflowRun(t, p, "replay", replay, order, want)
 	for _, name := range []string{"OS", "OW", "OP"} {
 		o := q2Stream(t, p, name)
 		if !slices.Equal(res.outs[o], replay.outs[o]) {
@@ -114,6 +87,42 @@ func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 		}
 	}
 	rcCounters(t, res, replay, len(p.Streams), len(p.Rules))
+}
+
+// overflowWant is one rule's expected outputs in an overflow run: its Errored count, the keys of its outputs in order,
+// its output stream, and a substring each of its first outputs carries, in order.
+type overflowWant struct {
+	errored int64
+	keys    []string // the keys of the rule's outputs, in order
+	out     string
+	has     []string // a substring each output carries, in order
+}
+
+// checkOverflowRun asserts one run (live or replay) of the rules in order against want: each rule's Errored count,
+// the keys of its outputs, and the substrings its outputs carry, so a rule that drops an overflowing event drops
+// exactly that one and no result that fits changes.
+func checkOverflowRun(t *testing.T, p *plan.App, run string, r *q2Run, order []string, want map[string]overflowWant) {
+	t.Helper()
+	for _, name := range order {
+		wr := want[name]
+		rs := q2RuleStats(t, r.stats, q2Rule(t, p, name))
+		if rs.Errored != wr.errored {
+			t.Errorf("%s: %s's Errored %d (RuleStats %+v); want %d — an overflow is an expression error for that rule, counted (owner, 2026-11-06)", run, name, rs.Errored, rs, wr.errored)
+		}
+		lines := r.outs[q2Stream(t, p, wr.out)]
+		var keys []string
+		for _, l := range lines {
+			keys = append(keys, ovKey(l))
+		}
+		if !slices.Equal(keys, wr.keys) {
+			t.Errorf("%s: %s emitted for keys %v %v; want %v — \"No rule acts on a wrong number\" (owner, 2026-11-06), and the other rules still see the event (SEMANTICS §10)", run, name, keys, lines, wr.keys)
+		}
+		for i, sub := range wr.has {
+			if i >= len(lines) || !strings.Contains(lines[i], sub) {
+				t.Errorf("%s: %s's outputs %v; want output %d to carry %s exactly (no result that fits changes)", run, name, lines, i, sub)
+			}
+		}
+	}
 }
 
 // ovKey is the value of a rendered output's "k" attribute ("<absent>" if it has none).
