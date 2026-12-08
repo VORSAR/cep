@@ -13,18 +13,6 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// ldRecorderIdle says the recorder goroutine a lifecycle call on goroutine creator started is parked in its select.
-func ldRecorderIdle(creator string) bool {
-	for _, s := range rsStacks() {
-		if strings.Contains(s, "internal/runtime.(*recQ).run(") &&
-			strings.Contains(s, "created by github.com/vorsar/cep/internal/runtime.(*Runtime).") &&
-			strings.Contains(s, " in goroutine "+creator+"\n") {
-			return strings.Contains(strings.SplitN(s, "\n", 2)[0], "[select")
-		}
-	}
-	return false
-}
-
 // Close that gives up stops an idle recorder: the goroutine flushes its Recorder once and returns, with no Stop written
 // (the app was never drained).
 func TestCloseStopsAnIdleRecorderItGaveUpOn(t *testing.T) {
@@ -38,7 +26,7 @@ func TestCloseStopsAnIdleRecorderItGaveUpOn(t *testing.T) {
 	app.Sinks = nil
 	app.Recorder = h
 	id := ldStarted(t, ctx, r, app)
-	if !cgUntil(ctx, func() bool { n, _, _ := h.counts(); return n == 1 && ldRecorderIdle(self) }) {
+	if !cgUntil(ctx, func() bool { n, _, _ := h.counts(); return n == 1 && isRecorderIdle(self) }) {
 		t.Fatal("the recorder never wrote its header and went idle: the ceiling")
 	}
 	q := r.appList()[id].rec
@@ -58,7 +46,7 @@ func TestAnOverflowedRecordingWritesItsQueuedRecordsThenSettles(t *testing.T) {
 	t.Parallel()
 	self := rsSelfID()
 	ctx := cgCtx(t)
-	w, r, id := rdOverflowed(t, ctx)
+	w, r, id := overflowedRecording(t, ctx)
 	t.Cleanup(func() { w.let(); ldClose(t, r) })
 	q := r.appList()[id].rec
 	w.let()
@@ -79,7 +67,7 @@ func TestAnOverflowedRecordingWritesItsQueuedRecordsThenSettles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cgUntil(ctx, func() bool { return ldRecorderIdle(self) }) {
+	if !cgUntil(ctx, func() bool { return isRecorderIdle(self) }) {
 		t.Error("the recorder goroutine is not parked in its select after the drain; want it live until its stop")
 	}
 	if rs := st.Recording[id]; rs.Records != 65 || strings.Contains(rs.Err, "incomplete") {

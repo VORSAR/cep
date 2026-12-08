@@ -16,22 +16,15 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-type igWorld struct {
-	r    *Runtime
-	rt   *router
-	a    *appState
-	msgs int // messages the router delivered to a shard
-}
-
 // igNew builds one app (cgApp: a source stream with time attribute ts, a pass-through rule) on one shard, with timeAttr
 // replacing the source stream's time attribute (1, or event.ArrivalTime).
-func igNew(t *testing.T, timeAttr int) *igWorld {
+func igNew(t *testing.T, timeAttr int) *inPlaceRouter {
 	t.Helper()
 	return igBuild(t, timeAttr, 1, nil)
 }
 
 // igBuild is igNew on shards shards, with edit (when not nil) changing the app before it is built.
-func igBuild(t *testing.T, timeAttr, shards int, edit func(*App)) *igWorld {
+func igBuild(t *testing.T, timeAttr, shards int, edit func(*App)) *inPlaceRouter {
 	t.Helper()
 	app := cgApp(t, func(event.Event) error { return nil })
 	attrs := []event.Attr{{Name: "k", Type: event.TString}, {Name: "ts", Type: event.TTimestamp}}
@@ -49,40 +42,28 @@ func igBuild(t *testing.T, timeAttr, shards int, edit func(*App)) *igWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &igWorld{r: r, rt: newRouter(r), a: r.appList()[0]}
+	w := &inPlaceRouter{r: r, rt: newRouter(r), a: r.appList()[0]}
 	w.rt.deliver = func(int, message) { w.msgs++ }
 	return w
 }
 
-// req ingests it with a reply channel and returns the reply the router gave: exactly one, before ingest returns. The
-// channel has room for a second, so a step that answers twice fails here instead of blocking the test.
-func (w *igWorld) req(t *testing.T, it item) reply {
-	t.Helper()
-	it.reply = make(chan reply, 2)
-	w.rt.ingest(it)
-	if n := len(it.reply); n != 1 {
-		t.Fatalf("ingest(kind %d) gave %d replies; want exactly one before it returns", it.kind, n)
-	}
-	return <-it.reply
-}
-
 // igGone makes the app unreachable the two ways the router checks: its slot nil, or its ingest step gone.
-var igGone = map[string]func(w *igWorld){
-	"nil slot":   func(w *igWorld) { list := []*appState{nil}; w.r.apps.Store(&list) },
-	"nil ingest": func(w *igWorld) { w.a.ing = nil },
+var igGone = map[string]func(w *inPlaceRouter){
+	"nil slot":   func(w *inPlaceRouter) { list := []*appState{nil}; w.r.apps.Store(&list) },
+	"nil ingest": func(w *inPlaceRouter) { w.a.ing = nil },
 }
 
 func TestRouterActivateAnswersByTheAppsState(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
-		set  func(w *igWorld)
+		set  func(w *inPlaceRouter)
 		want error
 	}{
 		"nil slot":   {igGone["nil slot"], ErrRemoved},
 		"nil ingest": {igGone["nil ingest"], ErrRemoved},
-		"removing":   {func(w *igWorld) { w.a.activated = false; w.a.removing = true }, ErrRemoved},
-		"activated":  {func(*igWorld) {}, ErrStarted},
-		"inactive":   {func(w *igWorld) { w.a.activated = false }, nil},
+		"removing":   {func(w *inPlaceRouter) { w.a.activated = false; w.a.removing = true }, ErrRemoved},
+		"activated":  {func(*inPlaceRouter) {}, ErrStarted},
+		"inactive":   {func(w *inPlaceRouter) { w.a.activated = false }, nil},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -187,13 +168,13 @@ func TestRouterWriteAndDrainOfAGoneOrDrainedApp(t *testing.T) {
 // A tick reaches only an app that is present, activated, not drained and not quiet; each condition alone skips it.
 func TestRouterTickSkipsEachUnreachableApp(t *testing.T) {
 	t.Parallel()
-	cases := map[string]func(w *igWorld){
+	cases := map[string]func(w *inPlaceRouter){
 		"nil slot":    igGone["nil slot"],
 		"nil ingest":  igGone["nil ingest"],
-		"inactive":    func(w *igWorld) { w.a.activated = false },
-		"drained":     func(w *igWorld) { w.a.drained = true },
-		"quiet":       func(w *igWorld) { w.a.quiet = true },
-		"reached (0)": func(*igWorld) {},
+		"inactive":    func(w *inPlaceRouter) { w.a.activated = false },
+		"drained":     func(w *inPlaceRouter) { w.a.drained = true },
+		"quiet":       func(w *inPlaceRouter) { w.a.quiet = true },
+		"reached (0)": func(*inPlaceRouter) {},
 	}
 	for name, set := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -414,12 +395,12 @@ func TestRouterDropsAnOutputOfARemovedApp(t *testing.T) {
 	t.Parallel()
 	out := event.Event{StreamID: 1, Ts: cgT0, Values: cgEv(0).Values}
 	cases := map[string]struct {
-		set  func(w *igWorld)
+		set  func(w *inPlaceRouter)
 		want int
 	}{
 		"tombstone": {igGone["nil ingest"], 0},
 		"nil slot":  {igGone["nil slot"], 0},
-		"live":      {func(*igWorld) {}, 1},
+		"live":      {func(*inPlaceRouter) {}, 1},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -467,8 +448,8 @@ func TestRouterDrainBarrierWaitsForEveryShard(t *testing.T) {
 // rows are nil (its slot nil, or its tombstone).
 func TestRouterStatsSumsEveryShardsPart(t *testing.T) {
 	t.Parallel()
-	for name, set := range map[string]func(w *igWorld){
-		"live":      func(*igWorld) {},
+	for name, set := range map[string]func(w *inPlaceRouter){
+		"live":      func(*inPlaceRouter) {},
 		"tombstone": igGone["nil ingest"],
 		"nil slot":  igGone["nil slot"],
 	} {
