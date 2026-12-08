@@ -42,7 +42,7 @@ const hpPlain = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-
 // hpSchema is S(k string, n int, ts timestamp), timed by ts.
 func hpSchema(t testing.TB) event.Schema {
 	t.Helper()
-	return cnSchema(t, "S", 2, event.Attr{Name: "k", Type: event.TString}, event.Attr{Name: "n", Type: event.TInt},
+	return mustSchema(t, "S", 2, event.Attr{Name: "k", Type: event.TString}, event.Attr{Name: "n", Type: event.TInt},
 		event.Attr{Name: "ts", Type: event.TTimestamp})
 }
 

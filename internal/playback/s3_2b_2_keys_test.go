@@ -231,7 +231,7 @@ func mkGenerate(seed uint64) string {
 	rng := rand.New(rand.NewPCG(seed, 0x6b657973))
 	tenants, users, agents := []string{"t1", "t2"}, []string{"alice", "bob", ""}, []string{"a", "ab", "b"}
 	scores := []string{"", "-0.0", "0.0", "1.5"}
-	lines := []string{q2Header(ldT0)}
+	lines := []string{recordingHeaderLine(ldT0)}
 	wall := ldT0
 	for range 60 {
 		wall += rng.Int64N(40 * ldSec)
@@ -281,7 +281,7 @@ func mkLiveRecording(t *testing.T, p *plan.App, log string, shards int) *q2Run {
 
 // mkPop is a Config.Now handing out a recording's stamps in order (then the last one again).
 type mkPop struct {
-	q2Clock
+	steppingClock
 	stamps []int64
 }
 

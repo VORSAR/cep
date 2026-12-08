@@ -22,7 +22,7 @@ func TestReaderNamesAMalformedLineByItsDecodeFault(t *testing.T) {
 // than the key (tableRow), each at its line.
 func TestReaderNamesEachTableRecordFault(t *testing.T) {
 	t.Parallel()
-	cnCheckFaults(t, []faultCase{
+	checkFaults(t, []faultCase{
 		{"an op neither put nor delete", `{"op":"merge","row":{"k":"a","v":1},"table":"T"}` + "\n", 1,
 			`table "T": op "merge" is neither put nor delete`},
 		{"a delete row with a column other than the key", `{"op":"delete","row":{"k":"a","v":1},"table":"T"}` + "\n",

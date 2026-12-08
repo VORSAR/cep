@@ -120,10 +120,10 @@ func TestRecorderTableRefusesAnUnencodableValue(t *testing.T) {
 // (tableRows' line write).
 func TestRecorderTableStopsAtTheFirstFailedWrite(t *testing.T) {
 	t.Parallel()
-	w := &cnFailWriter{err: errCnWrite}
+	w := &cnFailWriter{err: errTestWrite}
 	err := NewRecorder(w, cnTableApp()).Table(0, runtime.TablePut, [][]event.Value{{cnStr("a"), cnInt(1)},
 		{cnStr("b"), cnInt(2)}})
-	if !errors.Is(err, errCnWrite) {
+	if !errors.Is(err, errTestWrite) {
 		t.Errorf("Table(failing writer) = %v; want the writer's error", err)
 	}
 	if w.writes != 1 {

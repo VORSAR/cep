@@ -15,7 +15,7 @@ import (
 // long, the one without output 1 is 2000).
 func TestDivergeReadsByPositionPastTheAlignmentCap(t *testing.T) {
 	t.Parallel()
-	target := cnSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
+	target := mustSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	const m = 2000
 	o := make([]event.Event, 0, m+1)
 	o = append(o, event.Event{Values: []event.Value{cnInt(-1)}})
@@ -88,7 +88,7 @@ func TestSameValueIsTheExpectEquality(t *testing.T) {
 // against then [3, 2]: the first record matches nothing, so the alignment names it, though the last one matches.
 func TestDivergeNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput(t *testing.T) {
 	t.Parallel()
-	target := cnSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
+	target := mustSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	evs := func(vs ...int64) []event.Event {
 		out := make([]event.Event, len(vs))
 		for i, v := range vs {

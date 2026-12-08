@@ -29,7 +29,7 @@ func dcThen(vs ...int64) []plan.ThenRecord {
 // empty, so then-record 1 is named, with the nearest output.
 func TestDivergeBreaksATieTowardTheThenRecord(t *testing.T) {
 	t.Parallel()
-	target := cnSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
+	target := mustSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	text, line, col := firstDivergence(target, &plan.Expect{Then: dcThen(2), ThenLine: 7, ThenCol: 8}, dcEvents(1), Counts{})
 	const want = "then-record 1 has no output: expected {v: 2}; the nearest output is 1: v is 1, expected 2"
 	if text != want || line != 50 || col != 2 {
@@ -43,7 +43,7 @@ func TestDivergeBreaksATieTowardTheThenRecord(t *testing.T) {
 // matches would leave the third with none.
 func TestDivergeTakesTheFirstUnusedOutputForEachThenRecord(t *testing.T) {
 	t.Parallel()
-	target := cnSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
+	target := mustSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	x := &plan.Expect{Then: dcThen(2, 1, 1), ThenLine: 7, ThenCol: 8}
 	text, line, col := firstDivergence(target, x, dcEvents(1, 2, 1), Counts{})
 	const want = "the outputs are in another order: then-record 1 matches output 2"

@@ -72,8 +72,8 @@ func ldStd(t testing.TB, name string, delay, idle int64) playback.Stream {
 		ldOpt("x", event.TString), ldOpt("v", event.TInt)), Delay: delay, IdleAfter: idle}
 }
 
-// ldArrival is a `time arrival` stream: k (the key), x (optional string); its lines carry "ts".
-func ldArrival(t testing.TB, name string, delay, idle int64) playback.Stream {
+// arrivalTimeStream is a `time arrival` stream: k (the key), x (optional string); its lines carry "ts".
+func arrivalTimeStream(t testing.TB, name string, delay, idle int64) playback.Stream {
 	t.Helper()
 	return playback.Stream{Schema: ldSchema(t, name, event.ArrivalTime, ldAttr("k", event.TString),
 		ldOpt("x", event.TString)), Delay: delay, IdleAfter: idle}
@@ -94,8 +94,8 @@ func ldE(stream string, ts int64, k, x, extra string) string {
 	return fmt.Sprintf(`{"stream":%q,"attrs":{%s}%s}`, stream, attrs, extra)
 }
 
-// ldEA is an event line on a `time arrival` stream: "ts" carries its time.
-func ldEA(stream string, ts int64, k, x, extra string) string {
+// arrivalEventLine is an event line on a `time arrival` stream: "ts" carries its time.
+func arrivalEventLine(stream string, ts int64, k, x, extra string) string {
 	attrs := fmt.Sprintf(`"k":%q`, k)
 	if x != "" {
 		attrs += fmt.Sprintf(`,"x":%q`, x)
@@ -292,7 +292,7 @@ type ldWorld struct {
 	steps []playback.Step // copies: Advances cloned (they are valid only until the next call)
 }
 
-func ldNewWorld(t *testing.T, app *playback.App, specs ...ldRuleSpec) *ldWorld {
+func newReplayHarness(t *testing.T, app *playback.App, specs ...ldRuleSpec) *ldWorld {
 	t.Helper()
 	d, err := playback.NewDriver(app)
 	if err != nil {
@@ -384,7 +384,7 @@ func (w *ldWorld) replay(log string) error {
 // ldRun builds a world, replays log and fails the test on a replay error.
 func ldRun(t *testing.T, app *playback.App, log string, specs ...ldRuleSpec) *ldWorld {
 	t.Helper()
-	w := ldNewWorld(t, app, specs...)
+	w := newReplayHarness(t, app, specs...)
 	if err := w.replay(log); err != nil {
 		t.Fatalf("Replay: %v", err)
 	}

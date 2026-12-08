@@ -187,7 +187,7 @@ func rcS(at int64, k string, n, d int, extra string) string {
 // rcScript feeds one live run: good payloads, a rejected payload (missing n), an unknown key, a payload's own
 // text_invisibles over a zero-width space, a stream-late event, a null key, a division by zero, a suppression, a
 // table put and a typed Send.
-func rcScript(t *testing.T, live *q2Live) {
+func rcScript(t *testing.T, live *liveRun) {
 	t.Helper()
 	s := 0
 	live.payload(s, rcS(0, "a", 4, 2, ""))

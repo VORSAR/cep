@@ -58,7 +58,7 @@ var enEntries = []enEntry{
 		tr.Step(&playback.Step{Kind: playback.StepBatchEnd, Line: 5, Stream: 1, Batch: "b1"})
 	}, `{"at":5,"batch":"b1","k":"batch_end","stream":"A"}`},
 	{"tick", func(tr *playback.Trace) {
-		tr.Step(&playback.Step{Kind: playback.StepTick, Line: 6, Time: enMs20261104T1001})
+		tr.Step(&playback.Step{Kind: playback.StepTick, Line: 6, Time: enT0PlusMinute})
 	}, `{"at":6,"k":"tick","time":"2026-11-04T10:01:00.000Z"}`},
 	{"stop", func(tr *playback.Trace) {
 		tr.Step(&playback.Step{Kind: playback.StepStop, Line: 7})
@@ -73,13 +73,13 @@ var enEntries = []enEntry{
 		tr.ConstructLate(4, "r1", enInt(42), event.Event{StreamID: 1, Ts: enMs20261104T10_1_5, Seq: 3})
 	}, `{"at":4,"k":"construct_late","key":42,"rule":"r1","seq":3,"stream":"A","ts":"2026-11-04T10:00:01.500Z"}`},
 	{"timer", func(tr *playback.Trace) {
-		tr.Fired(5, "r2", ldStr("u1"), clock.Timer{Due: enMs20261104T1001, Kind: clock.Completion, Ref: 7})
+		tr.Fired(5, "r2", ldStr("u1"), clock.Timer{Due: enT0PlusMinute, Kind: clock.Completion, Ref: 7})
 	}, `{"at":5,"due":"2026-11-04T10:01:00.000Z","k":"timer","key":"u1","kind":"completion","ref":7,"rule":"r2"}`},
 	{"discard", func(tr *playback.Trace) {
 		tr.Discarded(6, "r2", ldStr("u1"), math.MaxUint64)
 	}, `{"at":6,"k":"discard","key":"u1","ref":18446744073709551615,"rule":"r2"}`},
 	{"purge", func(tr *playback.Trace) { // a null key is a canonical null
-		tr.Purged(8, "r2", enNull(event.TString), enMs20261104T1001)
+		tr.Purged(8, "r2", enNull(event.TString), enT0PlusMinute)
 	}, `{"at":8,"due":"2026-11-04T10:01:00.000Z","k":"purge","key":null,"rule":"r2"}`},
 	{"note", func(tr *playback.Trace) {
 		tr.Note(5, "r3", ldStr("u\"1"), "count", enFloat(0.75))

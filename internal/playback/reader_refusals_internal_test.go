@@ -23,9 +23,9 @@ func readerTestApp(t testing.TB) *App {
 	k := event.Attr{Name: "k", Type: event.TString}
 	return &App{
 		Streams: []Stream{
-			{Schema: cnSchema(t, "S", 1, k, event.Attr{Name: "ts", Type: event.TTimestamp})},
-			{Schema: cnSchema(t, "A", event.ArrivalTime, k)},
-			{Schema: cnSchema(t, "D", event.ArrivalTime, k), Derived: true},
+			{Schema: mustSchema(t, "S", 1, k, event.Attr{Name: "ts", Type: event.TTimestamp})},
+			{Schema: mustSchema(t, "A", event.ArrivalTime, k)},
+			{Schema: mustSchema(t, "D", event.ArrivalTime, k), Derived: true},
 		},
 		Tables: []Table{{Name: "T", Attrs: []event.Attr{k, {Name: "v", Type: event.TInt}}, Key: []string{"k"}}},
 	}
@@ -81,7 +81,7 @@ type faultCase struct {
 	msg  string
 }
 
-func cnCheckFaults(t *testing.T, cases []faultCase) {
+func checkFaults(t *testing.T, cases []faultCase) {
 	t.Helper()
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -136,7 +136,7 @@ func TestNewReaderRefusesAKeyNamedTwice(t *testing.T) {
 func TestNewReaderRefusesAnAppItCannotRead(t *testing.T) {
 	t.Parallel()
 	s := func(delay, idle int64) Stream {
-		return Stream{Schema: cnSchema(t, "S", event.ArrivalTime, event.Attr{Name: "k", Type: event.TString}),
+		return Stream{Schema: mustSchema(t, "S", event.ArrivalTime, event.Attr{Name: "k", Type: event.TString}),
 			Delay: delay, IdleAfter: idle}
 	}
 	tbl := Table{Name: "T", Attrs: []event.Attr{{Name: "k", Type: event.TString}}, Key: []string{"k"}}
@@ -275,7 +275,7 @@ func TestReaderReadsEachLineEnding(t *testing.T) {
 func TestReaderNamesTheFirstFaultOfALine(t *testing.T) {
 	t.Parallel()
 	stop := `{"stop":true}`
-	cnCheckFaults(t, []faultCase{
+	checkFaults(t, []faultCase{
 		{"an unknown key after the stop names the unknown key", recordingHeader + "\n" + stop + "\n" + `{"bogus":1}`, 3,
 			"a key the log format does not define"},
 		{"no choosing key after the stop names the stop", recordingHeader + "\n" + stop + "\n" + `{"attrs":{}}`, 3,
@@ -300,7 +300,7 @@ func TestReaderRefusesAMalformedRejectedRecord(t *testing.T) {
 	t.Parallel()
 	h := recordingHeader + "\n"
 	const carries = "a rejected record carries stream and arrival"
-	cnCheckFaults(t, []faultCase{
+	checkFaults(t, []faultCase{
 		{"no header", rejectedLine("S", `{"reason":"syntax"}`, recordingStart), 1, "a rejected record in a log without a recording header"},
 		{"no stream", h + `{"rejected":{"reason":"syntax"},"arrival":"` + recordingStart + `"}`, 2, carries},
 		{"no arrival", h + `{"rejected":{"reason":"syntax"},"stream":"S"}`, 2, carries},
@@ -351,7 +351,7 @@ func TestReaderRefusesAMalformedRejectedRecord(t *testing.T) {
 func TestReaderNamesTheFirstFaultOfARejectedRecord(t *testing.T) {
 	t.Parallel()
 	h := recordingHeader + "\n"
-	cnCheckFaults(t, []faultCase{
+	checkFaults(t, []faultCase{
 		{"an unknown stream before a decode fault", h + rejectedLine("Z", `{"reason":1}`, recordingStart), 2, `unknown stream "Z"`},
 		{"a decode fault before an unknown key", h + rejectedLine("S", `{"reason":1,"x":1}`, recordingStart), 2,
 			`the rejected record: attribute "reason" (string) at offset 10: want a string, found a number "1"`},
@@ -370,7 +370,7 @@ func TestReaderNamesTheFirstFaultOfARejectedRecord(t *testing.T) {
 // (tableRow, the put side).
 func TestReaderRefusesAPutRowWithAnUndeclaredColumn(t *testing.T) {
 	t.Parallel()
-	cnCheckFaults(t, []faultCase{{"undeclared column", `{"table":"T","op":"put","row":{"k":"a","v":1,"z":2}}`, 1,
+	checkFaults(t, []faultCase{{"undeclared column", `{"table":"T","op":"put","row":{"k":"a","v":1,"z":2}}`, 1,
 		`table "T": the row has a column the table does not declare`}})
 }
 
@@ -381,7 +381,7 @@ func TestReaderChecksAnEventsKeys(t *testing.T) {
 	h := recordingHeader + "\n"
 	sEv := `{"stream":"S","attrs":{"k":"a","ts":"` + recordingStart + `"}`
 	aEv := `{"stream":"A","attrs":{"k":"a"}`
-	cnCheckFaults(t, []faultCase{
+	checkFaults(t, []faultCase{
 		{"an arrival stream without ts", aEv + `}`, 1, "stream \"A\" is `time arrival`: its events carry ts"},
 		{"an attribute stream with ts", sEv + `,"ts":"` + recordingStart + `"}`, 1,
 			`ts on stream "S", whose time is its attribute "ts"`},
@@ -415,7 +415,7 @@ func TestReaderChecksAnEventsKeys(t *testing.T) {
 func TestReaderNamesTheFirstFaultOfAnEvent(t *testing.T) {
 	t.Parallel()
 	h := recordingHeader + "\n"
-	cnCheckFaults(t, []faultCase{
+	checkFaults(t, []faultCase{
 		{"an unknown stream before no attrs", `{"stream":"Z"}`, 1, `unknown stream "Z"`},
 		{"no attrs before an empty batch", `{"stream":"S","batch":""}`, 1, "an event needs attrs"},
 		{"no attrs before an arrival stream without ts", `{"stream":"A"}`, 1, "an event needs attrs"},

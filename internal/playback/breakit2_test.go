@@ -1,6 +1,6 @@
 package playback_test
 
-// Edge cases of the reader, the driver, the encoder, the trace and Replay. A JSON escape is written as bkBS+"u…" so
+// Edge cases of the reader, the driver, the encoder, the trace and Replay. A JSON escape is written as backslash+"u…" so
 // no escape sequence is ever typed into this file.
 
 import (
@@ -18,7 +18,7 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-const bkBS = "\\"
+const backslash = "\\"
 
 // bkApp: stream A (ts timestamp, k string, x optional string), stream R (`time arrival`: k string), table T (x
 // optional string, the key; n int) and table U (x string, the key; n optional int).
@@ -293,17 +293,17 @@ func bkRandValue(rng *rand.Rand, ty event.Type) string {
 		for range rng.IntN(8) {
 			switch rng.IntN(10) {
 			case 0:
-				b.WriteString(bkBS + "u00" + fmt.Sprintf("%02x", rng.IntN(0x20)))
+				b.WriteString(backslash + "u00" + fmt.Sprintf("%02x", rng.IntN(0x20)))
 			case 1:
-				b.WriteString(bkBS + "ud83d" + bkBS + "ude00") // a surrogate pair
+				b.WriteString(backslash + "ud83d" + backslash + "ude00") // a surrogate pair
 			case 2:
-				b.WriteString(bkBS + "ud800") // a lone surrogate
+				b.WriteString(backslash + "ud800") // a lone surrogate
 			case 3:
 				b.WriteString(string(rune(0x2028)) + string(rune(0x2029)) + "\x7f")
 			case 4:
 				b.WriteByte(byte(0x80 + rng.IntN(0x80))) // malformed UTF-8
 			case 5:
-				b.WriteString(bkBS + `"` + bkBS + bkBS + bkBS + "/" + bkBS + "b" + bkBS + "t")
+				b.WriteString(backslash + `"` + backslash + backslash + backslash + "/" + backslash + "b" + backslash + "t")
 			default:
 				b.WriteByte(byte('a' + rng.IntN(26)))
 			}
@@ -334,8 +334,8 @@ func bkRandValue(rng *rand.Rand, ty event.Type) string {
 		return `"` + []string{"0000-01-01T00:00:00Z", "9999-12-31T23:59:59.999Z", "2026-06-30T23:59:60Z",
 			"2026-01-01T10:00:00.123456789+05:30", "1969-12-31T23:59:59.9995-00:00", "2024-02-29t01:02:03.5z"}[rng.IntN(6)] + `"`
 	case event.TObject:
-		return []string{`{ "a" : [ 1 , 2.5e3 , { } ] , "b" : "x  y` + bkBS + `"\t" }`, "[ ]", `{"s":"` + "\xff\xe2\x82" + `"}`,
-			`[` + strings.Repeat("[ ", 50) + strings.Repeat("] ", 50) + `]`, `{"k":"` + bkBS + "u00e9" + `" ,"n":null}`}[rng.IntN(5)]
+		return []string{`{ "a" : [ 1 , 2.5e3 , { } ] , "b" : "x  y` + backslash + `"\t" }`, "[ ]", `{"s":"` + "\xff\xe2\x82" + `"}`,
+			`[` + strings.Repeat("[ ", 50) + strings.Repeat("] ", 50) + `]`, `{"k":"` + backslash + "u00e9" + `" ,"n":null}`}[rng.IntN(5)]
 	}
 	panic(ty) //nolint:forbidigo // PERMANENT reason="a test fixture's own invariant: a wrong fixture, never the code under test" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 }

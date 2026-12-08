@@ -19,7 +19,7 @@ import (
 // ldExit1App: A (d 1 min), B (d 0), C (`time arrival`, d 30 s); table T(x, n) keyed by x.
 func ldExit1App(t *testing.T) *playback.App {
 	return &playback.App{
-		Streams: []playback.Stream{ldStd(t, "A", ldMin, 0), ldStd(t, "B", 0, 0), ldArrival(t, "C", 30*ldSec, 0)},
+		Streams: []playback.Stream{ldStd(t, "A", ldMin, 0), ldStd(t, "B", 0, 0), arrivalTimeStream(t, "C", 30*ldSec, 0)},
 		Tables:  []playback.Table{ldTableT()},
 	}
 }

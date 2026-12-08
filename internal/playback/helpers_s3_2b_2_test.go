@@ -28,8 +28,8 @@ type q2Run struct {
 	stats runtime.Stats
 }
 
-// q2Render is e's AppendEvent line under its stream's schema.
-func q2Render(t testing.TB, p *plan.App, e event.Event) string {
+// renderOutput is e's AppendEvent line under its stream's schema.
+func renderOutput(t testing.TB, p *plan.App, e event.Event) string {
 	t.Helper()
 	b, err := playback.AppendEvent(nil, p.Streams[e.StreamID].Schema, e)
 	if err != nil {
@@ -51,16 +51,16 @@ func q2Stream(t testing.TB, p *plan.App, name string) int {
 	return -1
 }
 
-// q2Clock is a fake Config.Now: from start, step ms per read; it keeps every value it handed out.
-type q2Clock struct {
+// steppingClock is a fake Config.Now: from start, step ms per read; it keeps every value it handed out.
+type steppingClock struct {
 	mu         sync.Mutex
 	next, step int64
 	seen       []int64
 }
 
-func q2NewClock(start, step int64) *q2Clock { return &q2Clock{next: start, step: step} }
+func q2NewClock(start, step int64) *steppingClock { return &steppingClock{next: start, step: step} }
 
-func (c *q2Clock) now() int64 {
+func (c *steppingClock) now() int64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	v := c.next
@@ -69,14 +69,14 @@ func (c *q2Clock) now() int64 {
 	return v
 }
 
-func (c *q2Clock) handedOut() []int64 {
+func (c *steppingClock) handedOut() []int64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return slices.Clone(c.seen)
 }
 
-// q2Live is one live runtime over p with one app.
-type q2Live struct {
+// liveRun is one live runtime over p with one app.
+type liveRun struct {
 	t      testing.TB
 	p      *plan.App
 	r      *runtime.Runtime
@@ -88,16 +88,16 @@ type q2Live struct {
 
 // q2Start starts p live on shards shards with now as Config.Now (no ticker) and rec as the app's recorder (nil:
 // none); every derived stream gets a sink. The runtime closes at the test's end.
-func q2Start(t testing.TB, p *plan.App, shards int, now func() int64, rec runtime.Recorder) *q2Live {
+func q2Start(t testing.TB, p *plan.App, shards int, now func() int64, rec runtime.Recorder) *liveRun {
 	t.Helper()
-	l := &q2Live{t: t, p: p, res: q2Run{outs: map[int][]string{}}}
+	l := &liveRun{t: t, p: p, res: q2Run{outs: map[int][]string{}}}
 	var sinks []runtime.SinkBinding
 	for i, s := range p.Streams {
 		if !s.Derived {
 			continue
 		}
 		sinks = append(sinks, runtime.SinkBinding{Stream: i, Sink: func(e event.Event) error {
-			line := q2Render(t, p, e)
+			line := renderOutput(t, p, e)
 			l.mu.Lock()
 			l.res.outs[e.StreamID] = append(l.res.outs[e.StreamID], line)
 			l.mu.Unlock()
@@ -125,7 +125,7 @@ func q2Start(t testing.TB, p *plan.App, shards int, now func() int64, rec runtim
 
 // payload hands one JSON payload of stream to SendPayload; an error to the caller fails the test (a payload that
 // fails its schema is not one).
-func (l *q2Live) payload(stream int, js string) {
+func (l *liveRun) payload(stream int, js string) {
 	l.t.Helper()
 	if err := l.r.SendPayload(l.ctx, 0, stream, []byte(js)); err != nil {
 		l.t.Fatalf("SendPayload(stream %d, %s): %v", stream, js, err)
@@ -133,7 +133,7 @@ func (l *q2Live) payload(stream int, js string) {
 }
 
 // finish drains the app (every output through its sink), then takes the counters.
-func (l *q2Live) finish() *q2Run {
+func (l *liveRun) finish() *q2Run {
 	l.t.Helper()
 	if _, err := l.r.Drain(l.ctx, 0); err != nil {
 		l.t.Fatalf("Drain: %v", err)
@@ -155,7 +155,7 @@ func (l *q2Live) finish() *q2Run {
 func q2Replay(t testing.TB, p *plan.App, log string) *q2Run {
 	t.Helper()
 	res := &q2Run{outs: map[int][]string{}}
-	d, err := playback.NewDriverWithOutputs(p, func(e event.Event) { res.outs[e.StreamID] = append(res.outs[e.StreamID], q2Render(t, p, e)) })
+	d, err := playback.NewDriverWithOutputs(p, func(e event.Event) { res.outs[e.StreamID] = append(res.outs[e.StreamID], renderOutput(t, p, e)) })
 	if err != nil {
 		t.Fatalf("NewDriverWithOutputs: %v", err)
 	}
@@ -207,21 +207,21 @@ func q2Rule(t testing.TB, p *plan.App, name string) int {
 	return -1
 }
 
-// q2PerKey groups one stream's outputs by their first n attributes (the tests' programs select the key parts
+// outputsByKey groups one stream's outputs by their first n attributes (the tests' programs select the key parts
 // first), keeping each key's order: per-key order is what live with several shards and replay share.
-func q2PerKey(t testing.TB, p *plan.App, lines []string, n int) map[string][]string {
+func outputsByKey(t testing.TB, p *plan.App, lines []string, n int) map[string][]string {
 	t.Helper()
 	out := map[string][]string{}
 	for _, l := range lines {
 		// AppendEvent sorts attribute names; the key is recovered from the line by the caller's key names instead.
-		out[q2KeyOf(l, n)] = append(out[q2KeyOf(l, n)], l)
+		out[keyOfOutput(l, n)] = append(out[keyOfOutput(l, n)], l)
 	}
 	return out
 }
 
-// q2KeyOf is a line's grouping key: the values of its "p1".."pn" attributes (the key projections the tests'
+// keyOfOutput is a line's grouping key: the values of its "p1".."pn" attributes (the key projections the tests'
 // programs name p1, p2, …), in order.
-func q2KeyOf(line string, n int) string {
+func keyOfOutput(line string, n int) string {
 	var parts []string
 	for i := 1; i <= n; i++ {
 		name := fmt.Sprintf(`"p%d":`, i)
@@ -256,7 +256,7 @@ func q2Diff(t testing.TB, p *plan.App, a, b *q2Run, n int) string {
 	}
 	sort.Ints(ids)
 	for _, s := range ids {
-		ka, kb := q2PerKey(t, p, a.outs[s], n), q2PerKey(t, p, b.outs[s], n)
+		ka, kb := outputsByKey(t, p, a.outs[s], n), outputsByKey(t, p, b.outs[s], n)
 		keys := map[string]bool{}
 		for k := range ka {
 			keys[k] = true
@@ -278,8 +278,10 @@ func q2Diff(t testing.TB, p *plan.App, a, b *q2Run, n int) string {
 	return ""
 }
 
-// q2Header is a recording's header line.
-func q2Header(start int64) string { return fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(start)) }
+// recordingHeaderLine is a recording's header line.
+func recordingHeaderLine(start int64) string {
+	return fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(start))
+}
 
 // lateRow is a row of StreamStats' Late counters.
 func lateRow(ss []runtime.StreamStats) []int64 {

@@ -9,8 +9,8 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-// cnSchema builds a schema the test needs, failing the test if event.NewSchema refuses it.
-func cnSchema(t testing.TB, stream string, timeAttr int, attrs ...event.Attr) event.Schema {
+// mustSchema builds a schema the test needs, failing the test if event.NewSchema refuses it.
+func mustSchema(t testing.TB, stream string, timeAttr int, attrs ...event.Attr) event.Schema {
 	t.Helper()
 	s, err := event.NewSchema(stream, attrs, timeAttr)
 	if err != nil {
@@ -53,7 +53,7 @@ func TestAppendValueRefusesAValueOfNoType(t *testing.T) {
 // before anything is written (appendEvent's value-count check).
 func TestAppendEventRefusesAWrongValueCount(t *testing.T) {
 	t.Parallel()
-	s := cnSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt})
+	s := mustSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt})
 	for _, vals := range [][]event.Value{{cnInt(1)}, {cnInt(1), cnInt(2), cnInt(3)}} {
 		got, err := appendEvent([]byte("x"), s, event.Event{Values: vals}, "")
 		want := fmt.Sprintf(`playback: stream "S": an event with %d values for 2 attributes`, len(vals))
@@ -78,7 +78,7 @@ func TestAppendEventOrdersMoreThan64Attributes(t *testing.T) {
 		attrs[i] = event.Attr{Name: fmt.Sprintf("x%02d", n-1-i), Type: event.TInt}
 		vals[i] = cnInt(int64(i))
 	}
-	s := cnSchema(t, "S", event.ArrivalTime, attrs...)
+	s := mustSchema(t, "S", event.ArrivalTime, attrs...)
 	var want strings.Builder
 	want.WriteString(`{"attrs":{`)
 	for k := range n { // key x<k> is attribute n-1-k, which holds the value n-1-k
@@ -107,7 +107,7 @@ func TestAppendEventOrdersMoreThan64Attributes(t *testing.T) {
 // leaves out nothing.
 func TestAppendEventLeavesOutTheSkippedAttribute(t *testing.T) {
 	t.Parallel()
-	s := cnSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt},
+	s := mustSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt},
 		event.Attr{Name: "c", Type: event.TInt})
 	e := event.Event{Values: []event.Value{cnInt(1), cnInt(2), cnInt(3)}}
 	cases := []struct{ skip, want string }{
@@ -127,7 +127,7 @@ func TestAppendEventLeavesOutTheSkippedAttribute(t *testing.T) {
 // the years 0000-9999 is refused, on either side (appendEventTail's range check).
 func TestAppendEventRefusesAnArrivalTsOutOfRange(t *testing.T) {
 	t.Parallel()
-	s := cnSchema(t, "A", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
+	s := mustSchema(t, "A", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	const want = `playback: stream "A": ts: a timestamp outside the years 0000-9999 is not encodable in RFC 3339`
 	for _, ts := range []int64{minTimestamp - 1, maxTimestamp + 1} {
 		_, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{cnInt(1)}}, "")
@@ -178,4 +178,4 @@ type cnFailWriter struct {
 
 func (w *cnFailWriter) Write([]byte) (int, error) { w.writes++; return 0, w.err }
 
-var errCnWrite = errors.New("the test writer's failure")
+var errTestWrite = errors.New("the test writer's failure")
