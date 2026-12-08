@@ -149,7 +149,7 @@ func TestOverflowIsAnExpressionError(t *testing.T) {
 			if c.overflow {
 				var re *expr.RuntimeError
 				if !errors.As(err, &re) {
-					t.Fatalf("got %+v, error %v; want a *expr.RuntimeError and a null %s: the owner's 2026-11-06 decision, \"No rule acts on a wrong number\"", got, err, e.Type())
+					t.Fatalf("got %+v, error %v; want a *expr.RuntimeError and a null %s: no rule acts on a wrong number", got, err, e.Type())
 				}
 				if !got.Null || got.Kind != e.Type() {
 					t.Fatalf("got %+v with the error %v; want a null %s, as division by zero returns", got, err, e.Type())
@@ -157,7 +157,7 @@ func TestOverflowIsAnExpressionError(t *testing.T) {
 				return
 			}
 			if err != nil || got != c.want {
-				t.Fatalf("got %+v, error %v; want %+v exactly (exit 4: no result that fits changes)", got, err, c.want)
+				t.Fatalf("got %+v, error %v; want %+v exactly (a result that fits is never changed)", got, err, c.want)
 			}
 			if allocs := testing.AllocsPerRun(100, func() { _, _ = e.Eval(r) }); allocs != 0 {
 				t.Fatalf("an in-range evaluation allocated %v times per run (ADR-0010 §1)", allocs)
