@@ -845,3 +845,60 @@ func TestStopQuietsTicksBeforeSources(t *testing.T) {
 		t.Errorf("recorder log %v: %d ticks; want exactly 1 (the one before the drain; the app was quiet when the source ticked)", log, ticks)
 	}
 }
+
+// TestInactiveAppGetsNoTicks: an app's clock starts at its Start: ticks before Activate never reach an app, so its
+// recording holds no tick from before its Start.
+func TestInactiveAppGetsNoTicks(t *testing.T) {
+	t.Parallel()
+	ctx := rtCeiling(t)
+	r := lcNew(t, runtime.Config{Shards: 1})
+	rec := &lcRec{}
+	app := lcApp(t)
+	app.Recorder = rec
+	id := lcAdd(t, ctx, r, app)
+	for i := 1; i <= 5; i++ {
+		if err := r.Tick(ctx, rtAt(float64(i))); err != nil {
+			t.Fatalf("Tick: %v", err)
+		}
+	}
+	lcActivate(t, ctx, r, id)
+	rtDrain(t, ctx, r, id)
+	for _, k := range rec.log() {
+		if k == "tick" {
+			t.Fatalf("recording %v; want no tick: the app's clock starts at Activate", rec.log())
+		}
+	}
+}
+
+// TestAddWhoseContextEndsAfterQueuingReturnsItsID: once Add's item is queued, Add returns the router's answer whatever
+// its context does, so an installed app always has an id its caller holds.
+func TestAddWhoseContextEndsAfterQueuingReturnsItsID(t *testing.T) {
+	t.Parallel()
+	ctx := rtCeiling(t)
+	r := lcNew(t, runtime.Config{Shards: 1})
+	entered, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	app := lcApp(t)
+	app.Rules[0].NewBody = func(emit runtime.Emit) partition.Body {
+		once.Do(func() { close(entered) })
+		<-release // the shard installs the app only when the test lets it
+		return &lcFwd{emit: emit}
+	}
+	addCtx, cancel := context.WithCancel(ctx)
+	type result struct {
+		id  runtime.AppID
+		err error
+	}
+	done := make(chan result, 1)
+	go func() { id, err := r.Add(addCtx, app); done <- result{id, err} }()
+	rtWait(t, ctx, entered, "the shard to start installing the app")
+	cancel() // the item is queued and being installed
+	close(release)
+	res := <-done
+	if res.err != nil {
+		t.Fatalf("Add whose context ended after queuing: %v; want the app's id (the router installed it)", res.err)
+	}
+	lcActivate(t, ctx, r, res.id)
+	rtDrain(t, ctx, r, res.id)
+	lcRemove(t, ctx, r, res.id)
+}

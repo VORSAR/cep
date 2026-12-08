@@ -3,7 +3,7 @@ package runtime
 // In shutDown, `if first == nil` keeps Close from draining and removing apps after its in-flight wait met its
 // deadline. The race it closes (an enqueue that wins its select against ctx.Done reaches the router after the gate
 // gave up) shows only under load, so this test builds the state directly instead. Internal: the gate, the addHold and
-// removeFault seams are unexported. Prefix: cd.
+// removeFault seams are unexported.
 
 import (
 	"context"

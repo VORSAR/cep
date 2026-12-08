@@ -1,68 +1,14 @@
 package runtime_test
 
-// Drain, Start and Send at their edges:
-//   - a retried Drain waits for the same flush;
-//   - Start refuses a schema whose stream name differs from its stream's, and recovers a NewBody that panics inside
-//     Start into an error;
-//   - Send refuses a NaN or infinite float: the Go API refuses non-finite floats.
+// Start recovers a NewBody that panics inside Start into an error.
 
 import (
-	"context"
-	"errors"
-	"math"
-	"strings"
 	"testing"
 
-	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/partition"
 	"github.com/vorsar/cep/internal/runtime"
 )
-
-// TestRetriedDrainWaitsForTheSameFlush: the first Drain is cancelled while its flush is held at a slow sink; a second
-// Drain started then returns only after the flush, with the same Pending, and every output is through the sink when it
-// returns. By hand: a@1 s, a@2 s, a@3 s; the drain (to 3.001 s) releases all three: three outputs; Pending 0 (no body
-// timers).
-func TestRetriedDrainWaitsForTheSameFlush(t *testing.T) {
-	ctx := rtCeiling(t)
-	out := newRTLog()
-	hold := newRTHold()
-	r := rtStart(t, runtime.Config{Shards: 2}, emittingApp(t, func(e event.Event) error {
-		hold.at()
-		out.add("out", e.Values[0].Str)
-		return nil
-	}))
-	t.Cleanup(hold.free)
-	for _, s := range []float64{1, 2, 3} {
-		rtSend(t, ctx, r, 0, rtEv(0, rtAt(s), rtStr("a")))
-	}
-	hold.arm()
-	first, cancelFirst := context.WithCancel(ctx)
-	firstDone := make(chan error, 1)
-	go func() { _, err := r.Drain(first, 0); firstDone <- err }()
-	rtWait(t, ctx, hold.entered, "the drain's first output held at the sink")
-	cancelFirst()
-	if err := <-firstDone; !errors.Is(err, context.Canceled) {
-		t.Fatalf("first Drain, cancelled during its flush: %v, want context.Canceled", err)
-	}
-	type result struct {
-		res runtime.DrainResult
-		err error
-	}
-	second := make(chan result, 1)
-	go func() { res, err := r.Drain(ctx, 0); second <- result{res, err} }()
-	hold.free()
-	got := <-second
-	if got.err != nil {
-		t.Fatalf("second Drain: %v, want nil: it waits for the first drain's flush (owner, 2026-11-05)", got.err)
-	}
-	if want := []string{"ev@1", "ev@2", "ev@3"}; !rtEqual(out.get("out"), want) {
-		t.Errorf("sink when the second Drain returned: %v, want %v", out.get("out"), want)
-	}
-	if got.res.Pending != 0 {
-		t.Errorf("Pending %d, want 0", got.res.Pending)
-	}
-}
 
 // TestStartRecoversNewBodyPanic: a NewBody that panics makes Start return an error, never panic its caller.
 func TestStartRecoversNewBodyPanic(t *testing.T) {
@@ -79,24 +25,5 @@ func TestStartRecoversNewBodyPanic(t *testing.T) {
 	}()
 	if err == nil {
 		t.Fatal("Start with a panicking NewBody returned no error")
-	}
-}
-
-// TestSendRefusesNonFiniteFloat: NaN and ±Inf are never values; Send refuses them in any float attribute, key or not.
-func TestSendRefusesNonFiniteFloat(t *testing.T) {
-	ctx := rtCeiling(t)
-	app := runtime.App{
-		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString), rtAttr("f", event.TFloat)), rtSchema(t, "out", rtAttr("what", event.TString))},
-		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
-			NewBody: rtBodies(rtBody{rule: "R"})}},
-		Sinks: []runtime.SinkBinding{{Stream: 1, Sink: func(event.Event) error { return nil }}},
-	}
-	r := rtStart(t, runtime.Config{Shards: 1}, app)
-	for _, f := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
-		e := rtEv(0, rtAt(1), rtStr("a"), event.Value{Kind: event.TFloat, F: f})
-		if err := r.Send(ctx, 0, e); err == nil || !strings.Contains(err.Error(), "NaN and infinities are never values") {
-			t.Errorf("Send of the float %v: %v; want the non-finite refusal", f, err)
-		}
 	}
 }

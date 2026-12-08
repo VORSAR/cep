@@ -1,0 +1,28 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the history-named Drain, boundary, sync and lifecycle tests join the files of what they test; the boundary checks are boundary_internal_test.go, routeKey's tests keys_internal_test.go and the Close-deadline test close_gate_internal_test.go",
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "fixround_test.go",
+        "s3_2b_2_fixround_test.go",
+        "sync_seams_test.go",
+        "fixround_s3_3_1_test.go",
+        "boundary_checks_internal_test.go",
+        "close_deadline_internal_test.go"
+      ],
+      "to": [
+        "fixround_test.go",
+        "fixround_s3_3_1_test.go",
+        "drain_test.go",
+        "boundary_test.go",
+        "sync_test.go",
+        "lifecycle_test.go",
+        "boundary_internal_test.go",
+        "keys_internal_test.go",
+        "close_gate_internal_test.go"
+      ]
+    }
+  ]
+}
