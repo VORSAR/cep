@@ -1,6 +1,8 @@
 package event
 
-import "testing"
+import (
+	"testing"
+)
 
 // The leaf benchmarks of the decoder: each reaches one function and the helpers a split
 // gives it, makes one pass over a fixed list per iteration, and keeps its name, so a split commit's measure is
@@ -23,20 +25,6 @@ func leafSchema(tb testing.TB) Schema {
 		tb.Fatal(err)
 	}
 	return s
-}
-
-// leafSpans scans payload whole for d and returns each attribute's span and the closing brace's offset, the state
-// (*Decoder).value reads.
-func leafSpans(tb testing.TB, d *Decoder, payload []byte) ([]span, int) {
-	tb.Helper()
-	spans := make([]span, d.schema.NumAttrs())
-	var info Decoded
-	s := scanner{b: payload}
-	closing, err := s.document(d, spans, &info)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return spans, closing
 }
 
 // BenchmarkDecoderValue: (*Decoder).value over leafPayload's precomputed spans, every attribute: the eight keys,
@@ -198,28 +186,6 @@ func BenchmarkScannerDocument(b *testing.B) {
 		s := scanner{b: payload}
 		_, _ = s.document(d, spans, &info)
 	}
-}
-
-// leafSyntaxFaults are the rows of TestScannerFaultsEachOperand (scanner_operands_test.go) that end in a scanner
-// syntax fault before the whole payload is read as one value: 16 of its 28 rows. The other 12 are 4 accepted
-// objects and 8 numbers that scan whole and are then refused as no object at offset 0.
-var leafSyntaxFaults = [][]byte{
-	[]byte(`{`),
-	[]byte(`{"o":{`),
-	[]byte(`{"a":1,`),
-	[]byte(`{"a":1,x`),
-	[]byte(`{"o":{"a":1,`),
-	[]byte(`{"o":{"a":1,x`),
-	[]byte(`-`),
-	[]byte(`/`),
-	[]byte(`:`),
-	[]byte(`"\`),
-	[]byte(`"\u12`),
-	[]byte(`"\u12g4"`),
-	[]byte(`12x`),
-	[]byte(`1.`),
-	[]byte(`1x`),
-	[]byte(`1e`),
 }
 
 // BenchmarkScannerFaults: (*scanner).document over leafSyntaxFaults, the schema of TestScannerFaultsEachOperand,

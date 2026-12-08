@@ -15,7 +15,7 @@ func FuzzDecode(f *testing.F) {
 	for _, c := range handCases {
 		f.Add([]byte(c.in))
 	}
-	for _, list := range [][]string{topLevel, syntaxBad, tsForms} {
+	for _, list := range [][]string{topLevelDocuments, syntaxBad, tsForms} {
 		for _, v := range list {
 			f.Add([]byte(v))
 			f.Add([]byte(`{"ts":` + v + `,"user":"u","score":1}`))

@@ -20,7 +20,7 @@ import (
 //                    noted; step 3, attributes in schema order, the first fault deciding; and its table, one
 //                    json.Unmarshal per declared type (no coercion, exact values). A syntax fault anywhere wins,
 //                    then schema order; on error a nil slice and a zero Decoded
-//   strict reader  - a timestamp is read by a strict RFC 3339 reader, here rfc3339Ms, never time.Parse: exactly
+//   strict reader  - a timestamp is read by a strict RFC 3339 reader, here oracleRFC3339Ms, never time.Parse: exactly
 //                    the standard's grammar, lowercase t and z accepted, a leap second :60 read as that minute's
 //                    last millisecond
 //   error contract - Offset (the value's first byte; the offending byte or len(b); the closing brace for
@@ -182,7 +182,7 @@ func oracleValue(t event.Type, raw json.RawMessage) (event.Value, bool) {
 		if json.Unmarshal(raw, &s) != nil {
 			return event.Value{}, false
 		}
-		ms, ok := rfc3339Ms(s) // the strict reader, not time.Parse
+		ms, ok := oracleRFC3339Ms(s) // the strict reader, not time.Parse
 		// The UTC instant must lie in RFC 3339's years, 0000-01-01T00:00:00.000Z
 		// (-62167219200000 ms) to 9999-12-31T23:59:59.999Z (253402300799999 ms).
 		if !ok || ms < -62167219200000 || ms > 253402300799999 {
