@@ -479,3 +479,108 @@ func TestSchemaFieldsArePrivate(t *testing.T) {
 		}
 	}
 }
+
+// TestNewSchemaReportsTheBrokenRule: each input breaks exactly one rule, and NewSchema's error wraps
+// that rule's sentinel and no other, so the message names the rule that fired, not a neighbour.
+func TestNewSchemaReportsTheBrokenRule(t *testing.T) {
+	t.Parallel()
+	ts := []Attr{{Name: "ts", Type: TTimestamp}}
+	cases := []struct {
+		name    string
+		in      schemaInput
+		rule    int
+		mention string // text the message must contain: the offending attribute, or "" for none
+	}{
+		// r1.
+		{"r1/empty stream name", schemaInput{"", ts, 0}, 1, ""},
+		// r2: nil and empty are both zero attributes.
+		{"r2/nil attributes", schemaInput{"orders", nil, ArrivalTime}, 2, ""},
+		{"r2/empty attributes", schemaInput{"orders", []Attr{}, ArrivalTime}, 2, ""},
+		// r3: the attribute has no name, so the doc's "names the offending attribute" can only
+		// mean its position.
+		{"r3/first attribute", schemaInput{"orders", []Attr{{Name: "", Type: TInt}}, ArrivalTime}, 3, "attribute 0"},
+		{"r3/second attribute", schemaInput{"orders", []Attr{{Name: "id", Type: TInt}, {Name: "", Type: TString}}, ArrivalTime}, 3, "attribute 1"},
+		// r4: the duplicate is named.
+		{"r4/not adjacent", schemaInput{"orders", []Attr{{Name: "qz_dup", Type: TInt}, {Name: "mid", Type: TString}, {Name: "qz_dup", Type: TInt}}, ArrivalTime}, 4, "qz_dup"},
+		// r4; SPEC §2.1 (case-sensitive): only the exact repeat is a duplicate, and it is the one named.
+		{"r4/after a case variant", schemaInput{"orders", []Attr{{Name: "qz_a", Type: TInt}, {Name: "QZ_A", Type: TInt}, {Name: "qz_a", Type: TInt}}, ArrivalTime}, 4, "qz_a"},
+		// r5: both ends of the invalid range.
+		{"r5/TInvalid", schemaInput{"orders", []Attr{{Name: "qz_kind", Type: TInvalid}}, ArrivalTime}, 5, "qz_kind"},
+		{"r5/Type(8)", schemaInput{"orders", []Attr{{Name: "qz_kind", Type: Type(8)}}, ArrivalTime}, 5, "qz_kind"},
+		// r6: past the end, and negatives that are not ArrivalTime.
+		{"r6/one past the end", schemaInput{"orders", ts, 1}, 6, ""},
+		{"r6/-2", schemaInput{"orders", ts, -2}, 6, ""},
+		{"r6/MinInt", schemaInput{"orders", ts, math.MinInt}, 6, ""},
+		// r7: the time attribute is the duration, not the timestamp beside it.
+		{"r7/duration", schemaInput{"orders", []Attr{{Name: "ts", Type: TTimestamp}, {Name: "qz_when", Type: TDuration}}, 1}, 7, "qz_when"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := NewSchema(c.in.stream, c.in.attrs, c.in.timeAttr)
+			if err == nil {
+				t.Fatalf("NewSchema(%q, %+v, %d) returned no error; want r%d", c.in.stream, c.in.attrs, c.in.timeAttr, c.rule)
+			}
+			if got, want := rulesReported(err), []int{c.rule}; !slices.Equal(got, want) {
+				t.Errorf("error %q reports rules %v; want exactly %v", err, got, want)
+			}
+			if c.mention != "" && !strings.Contains(err.Error(), c.mention) {
+				t.Errorf("error %q does not contain %q", err, c.mention)
+			}
+		})
+	}
+}
+
+// TestNewSchemaFirstBrokenRuleWins: when one declaration breaks several rules, NewSchema reports one
+// error, the first broken rule in the NewSchema doc's order, so the same input always gets the same message.
+func TestNewSchemaFirstBrokenRuleWins(t *testing.T) {
+	t.Parallel()
+	const dup = `event: invalid schema for stream "S": attribute 1 "x": duplicate attribute name, first declared as ` +
+		`attribute 0 (names are case-sensitive)`
+	cases := []struct {
+		name string
+		in   schemaInput
+		rule int
+		msg  string // the whole message; "" when not pinned
+	}{
+		// Breaks r1, r2 and r6: the stream name comes first.
+		{"r1 before r2 and r6", schemaInput{"", nil, 5}, 1, ""},
+		// Breaks r2 and r6 (index 0 of no attributes): the attribute count comes before the index.
+		{"r2 before r6", schemaInput{"s", nil, 0}, 2, ""},
+		// Breaks r3, r5 and r6 on one attribute: its name comes before its type and the index.
+		{"r3 before r5 and r6", schemaInput{"s", []Attr{{Name: "", Type: TInvalid}}, 3}, 3, ""},
+		// Breaks r4, r5 and r7 on attribute 1: its name comes before its type and the time attribute.
+		{"r4 before r5 and r7", schemaInput{"s", []Attr{{Name: "a", Type: TInt}, {Name: "a", Type: TInvalid}}, 0}, 4, ""},
+		// Breaks r5 on attribute 0 and r3 on attribute 1: declaration order comes before rule order.
+		{"attribute 0's r5 before attribute 1's r3", schemaInput{"s", []Attr{{Name: "a", Type: TInvalid}, {Name: "", Type: TInt}}, ArrivalTime}, 5, ""},
+		// Breaks r5 and r6: every attribute comes before the index.
+		{"r5 before r6", schemaInput{"s", []Attr{{Name: "a", Type: TInt}, {Name: "b", Type: Type(9)}}, 7}, 5, ""},
+		// Breaks r5 and r7 on the same attribute: its type comes before the time attribute's type.
+		{"r5 before r7", schemaInput{"s", []Attr{{Name: "a", Type: TInvalid}}, 0}, 5, ""},
+		// Breaks r4 and r6: every attribute comes before the index.
+		{"r4 before r6", schemaInput{"s", []Attr{{Name: "a", Type: TTimestamp}, {Name: "a", Type: TTimestamp}}, 2}, 4, ""},
+		// Breaks r4 and r7: the duplicate's whole message names where the name was first declared.
+		{"r4 before r7, the whole message", schemaInput{"S", []Attr{{Name: "x", Type: TInt}, {Name: "x", Type: TInt}}, 0}, 4, dup},
+		// Breaks r4 and r6: the same duplicate's whole message.
+		{"r4 before r6, the whole message", schemaInput{"S", []Attr{{Name: "x", Type: TInt}, {Name: "x", Type: TInt}}, 5}, 4, dup},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := NewSchema(c.in.stream, c.in.attrs, c.in.timeAttr)
+			if err == nil {
+				t.Fatalf("NewSchema(%q, %+v, %d) returned no error; want r%d", c.in.stream, c.in.attrs, c.in.timeAttr, c.rule)
+			}
+			if rules, want := rulesReported(err), []int{c.rule}; !slices.Equal(rules, want) {
+				t.Errorf("error %q reports rules %v; want exactly %v", err, rules, want)
+			}
+			if c.msg != "" && err.Error() != c.msg {
+				t.Errorf("error %q; want %q", err, c.msg)
+			}
+			// NewSchema doc: on any error, the zero Schema.
+			if !reflect.DeepEqual(got, Schema{}) {
+				t.Errorf("NewSchema returned %#v with its error; want the zero Schema", got)
+			}
+		})
+	}
+}
