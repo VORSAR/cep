@@ -141,10 +141,10 @@ func smallApp() model.App {
 	}
 }
 
-// TestMarshalCanonicalGoldenSmallApp pins the whole encoding of one realistic App against a hand-written golden.
-// The golden is indented for reading; json.Compact strips only the insignificant whitespace (it keeps key order,
-// number text and string escapes exactly), so the comparison is byte for byte.
-func TestMarshalCanonicalGoldenSmallApp(t *testing.T) {
+// TestMarshalCanonicalMatchesTheSmallAppGolden pins the whole encoding of one realistic App against a hand-written
+// golden. The golden is indented for reading; json.Compact strips only the insignificant whitespace (it keeps key
+// order, number text and string escapes exactly), so the comparison is byte for byte.
+func TestMarshalCanonicalMatchesTheSmallAppGolden(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("testdata/small_app.golden.json")
 	if err != nil {
@@ -161,10 +161,10 @@ func TestMarshalCanonicalGoldenSmallApp(t *testing.T) {
 	}
 }
 
-// TestMarshalCanonicalKeyOrder pins bytewise key order where Go field order is not alphabetical (Attr is Name, Type,
-// Optional: keys name, optional, type; Table is Name, Attrs, PrimaryKey: keys attrs, name, primaryKey), key pairs
+// TestMarshalCanonicalSortsKeysBytewise pins bytewise key order where Go field order is not alphabetical (Attr is Name,
+// Type, Optional: keys name, optional, type; Table is Name, Attrs, PrimaryKey: keys attrs, name, primaryKey), key pairs
 // where one is a prefix of the other ("name" < "namespace", "op" < "operand"), and every event.Type's name.
-func TestMarshalCanonicalKeyOrder(t *testing.T) {
+func TestMarshalCanonicalSortsKeysBytewise(t *testing.T) {
 	t.Parallel()
 	t.Run("attr and table", func(t *testing.T) {
 		t.Parallel()
@@ -224,10 +224,10 @@ func TestMarshalCanonicalKeyOrder(t *testing.T) {
 	})
 }
 
-// TestMarshalCanonicalFloats pins strconv.FormatFloat(f, 'g', -1, 64). Shortest 'g' uses e-notation when the
-// decimal exponent is < -4 or >= 6 (two-digit exponent at least, with a sign), plain notation otherwise; the cases
+// TestMarshalCanonicalWritesShortestGFloats pins strconv.FormatFloat(f, 'g', -1, 64). Shortest 'g' uses e-notation when
+// the decimal exponent is < -4 or >= 6 (two-digit exponent at least, with a sign), plain notation otherwise; the cases
 // sit on both sides of both boundaries.
-func TestMarshalCanonicalFloats(t *testing.T) {
+func TestMarshalCanonicalWritesShortestGFloats(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
@@ -260,10 +260,10 @@ func TestMarshalCanonicalFloats(t *testing.T) {
 	}
 }
 
-// TestMarshalCanonicalNonFinite pins that NaN, +Inf and -Inf are not encodable wherever they sit: MarshalCanonical
-// returns an error and nil bytes. Each case first encodes the same App with a finite value in that slot, so the
-// error is caused by the non-finite float alone.
-func TestMarshalCanonicalNonFinite(t *testing.T) {
+// TestMarshalCanonicalRefusesANonFiniteFloatInAnySlot pins that NaN, +Inf and -Inf are not encodable wherever they sit:
+// MarshalCanonical returns an error and nil bytes. Each case first encodes the same App with a finite value in that
+// slot, so the error is caused by the non-finite float alone.
+func TestMarshalCanonicalRefusesANonFiniteFloatInAnySlot(t *testing.T) {
 	t.Parallel()
 	places := []struct {
 		name string
@@ -326,9 +326,9 @@ func TestMarshalCanonicalNonFinite(t *testing.T) {
 	}
 }
 
-// TestMarshalCanonicalNonFiniteErrorNamesSlot pins "an error names the slot" without fixing its format: the same
+// TestMarshalCanonicalNamesTheSlotOfANonFiniteFloat pins "an error names the slot" without fixing its format: the same
 // NaN in two different slots gives two different messages.
-func TestMarshalCanonicalNonFiniteErrorNamesSlot(t *testing.T) {
+func TestMarshalCanonicalNamesTheSlotOfANonFiniteFloat(t *testing.T) {
 	t.Parallel()
 	a := paramApp("p", event.TFloat, model.Literal{Kind: model.LitFloat, Float: math.NaN()})
 	b := smallApp()
@@ -346,9 +346,9 @@ func TestMarshalCanonicalNonFiniteErrorNamesSlot(t *testing.T) {
 	}
 }
 
-// TestMarshalCanonicalTimestamps pins a timestamp Literal's "ms" as an RFC 3339 UTC string with exactly three
-// fraction digits (trailing zeros kept), before and after the epoch; any other "ms" stays an integer.
-func TestMarshalCanonicalTimestamps(t *testing.T) {
+// TestMarshalCanonicalWritesTimestampsAsRFC3339Millis pins a timestamp Literal's "ms" as an RFC 3339 UTC string with
+// exactly three fraction digits (trailing zeros kept), before and after the epoch; any other "ms" stays an integer.
+func TestMarshalCanonicalWritesTimestampsAsRFC3339Millis(t *testing.T) {
 	t.Parallel()
 	// 2026-01-01T00:00:00Z = 20454 days after the epoch (56 years, 14 leap days) = 1767225600 s; +10 h = 1767261600 s.
 	cases := []struct {
@@ -388,9 +388,10 @@ func TestMarshalCanonicalTimestamps(t *testing.T) {
 	})
 }
 
-// TestMarshalCanonicalStrings pins "escaped as encoding/json does with HTML escaping off": < > & stay literal;
-// quote, backslash and the short control escapes; other controls as \u00xx; U+2028 and U+2029 always escaped.
-func TestMarshalCanonicalStrings(t *testing.T) {
+// TestMarshalCanonicalEscapesStringsWithoutHTMLEscaping pins "escaped as encoding/json does with HTML escaping off": <
+// > & stay literal; quote, backslash and the short control escapes; other controls as \u00xx; U+2028 and U+2029 always
+// escaped.
+func TestMarshalCanonicalEscapesStringsWithoutHTMLEscaping(t *testing.T) {
 	t.Parallel()
 	in := "a\"b\\c\nd\re\tf\bg\fh\x01i<j>k&l m né"
 	want := `a\"b\\c\nd\re\tf\bg\fh\u0001i<j>k&l\u2028m\u2029né`
@@ -398,9 +399,9 @@ func TestMarshalCanonicalStrings(t *testing.T) {
 	assertBytes(t, mustEncode(t, app), `{"language":"`+want+`","params":[],"rules":[],"streams":[],"tables":[]}`)
 }
 
-// TestMarshalCanonicalDeterminism pins byte stability: the same App twice, equal Apps built in different code
+// TestMarshalCanonicalIsByteStable pins byte stability: the same App twice, equal Apps built in different code
 // orders, and nil versus empty slices all encode to the same bytes.
-func TestMarshalCanonicalDeterminism(t *testing.T) {
+func TestMarshalCanonicalIsByteStable(t *testing.T) {
 	t.Parallel()
 	t.Run("same app twice", func(t *testing.T) {
 		t.Parallel()
@@ -651,12 +652,12 @@ func windowApp() model.App {
 	}}}
 }
 
-// TestMarshalCanonicalPatternRule pins a pattern rule's body: its Kind's fields carry the pattern, and the plain
-// source and the window are present as zero values.
-func TestMarshalCanonicalPatternRule(t *testing.T) {
+// TestMarshalCanonicalEncodesAPatternRulesBody pins a pattern rule's body: its Kind's fields carry the pattern, and the
+// plain source and the window are present as zero values.
+func TestMarshalCanonicalEncodesAPatternRulesBody(t *testing.T) {
 	t.Parallel()
 	rule := firstRule(t, mustEncode(t, patternApp()))
-	body := object(t, rule["body"])
+	body := rawMembers(t, rule["body"])
 	wantCompare := `{"args":[` + attrJSON("", "user") + `,` + attrJSON("f", "user") + `],"kind":"compare","lit":` + zeroLit +
 		`,"name":"","namespace":"","negated":false,"op":"==","operand":` + zeroOperand + `,"qualifier":"","table":""}`
 	wantPattern := `{"afterMatch":"skip past last","elements":[` +
@@ -678,12 +679,12 @@ func TestMarshalCanonicalPatternRule(t *testing.T) {
 	assertBytes(t, rule["outputFirstEvery"], zeroDur)
 }
 
-// TestMarshalCanonicalWindowRule pins a window rule's body, plus an expect block (a timestamp in a record field, a
-// null literal) and a todo.
-func TestMarshalCanonicalWindowRule(t *testing.T) {
+// TestMarshalCanonicalEncodesAWindowRuleWithAnExpectBlock pins a window rule's body, plus an expect block (a timestamp
+// in a record field, a null literal) and a todo.
+func TestMarshalCanonicalEncodesAWindowRuleWithAnExpectBlock(t *testing.T) {
 	t.Parallel()
 	rule := firstRule(t, mustEncode(t, windowApp()))
-	body := object(t, rule["body"])
+	body := rawMembers(t, rule["body"])
 	wantWindow := `{"cronExpr":"","cronTZ":"","delay":` + zeroDur + `,"emit":"close","kind":"sort",` +
 		`"lateEvents":{"allow":` + zeroDur + `,"mode":"drop"},"sortAttr":"score","sortDir":"desc","sortN":10,` +
 		`"source":{"filter":` + zeroExpr + `,"stream":"Logins"}}`
@@ -705,16 +706,16 @@ func TestMarshalCanonicalWindowRule(t *testing.T) {
 // firstRule decodes the encoding's rules[0] into its raw members (json.RawMessage keeps each member's bytes).
 func firstRule(t *testing.T, enc []byte) map[string]json.RawMessage {
 	t.Helper()
-	top := object(t, enc)
+	top := rawMembers(t, enc)
 	var rules []json.RawMessage
 	if err := json.Unmarshal(top["rules"], &rules); err != nil || len(rules) == 0 {
 		t.Fatalf("rules: %v (%d rules) in %s", err, len(rules), enc)
 	}
-	return object(t, rules[0])
+	return rawMembers(t, rules[0])
 }
 
-// object decodes one JSON object into its raw members.
-func object(t *testing.T, raw []byte) map[string]json.RawMessage {
+// rawMembers decodes one JSON rawMembers into its raw members.
+func rawMembers(t *testing.T, raw []byte) map[string]json.RawMessage {
 	t.Helper()
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &m); err != nil {
