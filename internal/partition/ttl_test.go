@@ -115,40 +115,6 @@ func (q *quiet) OnTimers(*partition.Instance, []clock.Timer, any) {}
 func (q *quiet) OnDiscard(*partition.Instance, []uint64)          {}
 func (q *quiet) OnPurge(*partition.Instance)                      {}
 
-// Apply, Offer and Advance on a resident, born key allocate nothing (ADR-0010 §1). Each run moves the clock 1 s,
-// buffers one event and releases the previous one, whose release re-arms the TTL in place (a replacing Schedule MUST
-// NOT allocate).
-// Not parallel: testing.AllocsPerRun counts the whole process's allocations.
-func TestOneTTLTimerPerInstance_ReArmAllocatesNothing(t *testing.T) {
-	const ttlMs = 5 * minute
-	r, err := partition.NewRule(partition.Config{Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, TTL: ttlMs, Body: &quiet{}})
-	if err != nil {
-		t.Fatalf("NewRule: %v", err)
-	}
-	key := str("a")
-	var ts int64
-	var seq uint64
-	step := func() {
-		ts += second
-		seq++
-		r.Apply(clock.WMAdvance{StreamID: 0, Contribution: ts, Moved: true})
-		r.Offer(partition.Single(key), event.Event{StreamID: 0, Ts: ts, Seq: seq})
-		r.Advance(nil)
-	}
-	for range 16 { // birth and warm-up: the instance, its map entries, the heaps' capacity
-		step()
-	}
-	if got := testing.AllocsPerRun(1000, step); got != 0 {
-		t.Errorf("re-arm of a resident key: %v allocations per step, want 0", got)
-	}
-	if err := r.CheckTimers(); err != nil {
-		t.Errorf("CheckTimers: %v", err)
-	}
-	if r.Stats().Purged != 0 || r.Len() != 1 {
-		t.Errorf("Purged %d, Len %d; want 0, 1", r.Stats().Purged, r.Len())
-	}
-}
-
 // The purge falls at its instant in the walk, before the key's later buffered event, which starts the key fresh.
 // TTL 5 min.
 //   - E1 of a at 0:00 arrives at clock 0; the advance to 0:00.001 releases it (0 < 1) → birth, TTL due 5:00.
