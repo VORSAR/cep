@@ -786,7 +786,7 @@
       "file": "internal/event/decode.go",
       "find": "\t\tvals = append(vals, v)\n",
       "replace": "\t\tif cap(dst) > 0 {\n\t\t\tv.Null = !v.Null\n\t\t}\n\t\tvals = append(vals, v)\n",
-      "test": "TestBreakitDecoderSharedConcurrently",
+      "test": "TestDecoderSharedByGoroutinesAgreesWithASerialRun",
       "pkg": "internal/event",
       "timeout": "120s",
       "expect": "caught",
