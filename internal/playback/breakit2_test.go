@@ -25,7 +25,7 @@ func TestBreakitTimestampOffsetOutsideEncodableYears(t *testing.T) {
 	app := bkApp(t)
 	for _, ts := range []string{"0000-01-01T00:00:00+00:01", "9999-12-31T23:59:59.999-00:01"} {
 		line := `{"stream":"A","attrs":{"ts":"` + ts + `","k":"a"}}`
-		recs, err := bkRead(t, app, line+"\n")
+		recs, err := readAll(t, app, line+"\n")
 		if len(recs) != 1 {
 			t.Logf("%s: the reader refuses it (%v): the round trip holds for this case", ts, err)
 			continue
@@ -36,7 +36,7 @@ func TestBreakitTimestampOffsetOutsideEncodableYears(t *testing.T) {
 			t.Errorf("ts %s: the Reader accepts the event (Ts %d ms) but AppendEvent refuses it: %v (design §5.4 round trip)", ts, e.Ts, err)
 			continue
 		}
-		back, err := bkRead(t, app, string(out)+"\n")
+		back, err := readAll(t, app, string(out)+"\n")
 		if len(back) != 1 || back[0].Event.Ts != e.Ts {
 			t.Errorf("ts %s: round trip %s read back as %v, %v", ts, out, back, err)
 		}
@@ -312,7 +312,7 @@ func TestBreakitGuardRoundTripRandom(t *testing.T) {
 			}
 		}
 		b.WriteString("}}\n")
-		recs, err := bkRead(t, app, b.String())
+		recs, err := readAll(t, app, b.String())
 		if len(recs) != 1 {
 			t.Fatalf("#%d: the reader refused a generated line %q: %v", n, b.String(), err)
 		}
@@ -321,7 +321,7 @@ func TestBreakitGuardRoundTripRandom(t *testing.T) {
 		if err != nil {
 			t.Fatalf("#%d: AppendEvent: %v (line %q)", n, err, b.String())
 		}
-		back, err := bkRead(t, app, string(out)+"\n")
+		back, err := readAll(t, app, string(out)+"\n")
 		if len(back) != 1 {
 			t.Fatalf("#%d: the encoded line %q does not read back: %v", n, out, err)
 		}
