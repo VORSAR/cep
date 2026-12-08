@@ -285,7 +285,7 @@ func TestDrainWaitingOnTheRecordingReturnsWhenCloseGivesUp(t *testing.T) {
 	t.Parallel()
 	ctx := cgCtx(t)
 	r := ldRuntime(t)
-	w := newRDGated()
+	w := newGatedRecorder()
 	t.Cleanup(func() { w.let(); ldClose(t, r) })
 	app := cgApp(t, func(event.Event) error { return nil })
 	app.Recorder = w
@@ -585,7 +585,7 @@ func TestCloseRemovesAnAppWhoseDeadlinePassedAsItsDrainEnded(t *testing.T) {
 	defer cancel()
 	r.recordingWait = func() {
 		cancel()
-		if !cgUntil(ctx, func() bool { _, s, _ := h.counts(); return s == 1 && ldRecorderIdle(self) }) {
+		if !cgUntil(ctx, func() bool { _, s, _ := h.counts(); return s == 1 && isRecorderIdle(self) }) {
 			t.Error("the recorder never wrote the stop and parked: the ceiling")
 		}
 	}

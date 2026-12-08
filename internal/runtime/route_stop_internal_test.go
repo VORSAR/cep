@@ -8,7 +8,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	goruntime "runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -16,50 +15,6 @@ import (
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/partition"
 )
-
-// rsHeld is an on-arrival body whose every OnEvent blocks until release; the first closes entered.
-type rsHeld struct {
-	partition.TimerFree
-	entered, release chan struct{}
-	once             *sync.Once
-}
-
-func (b *rsHeld) NewState(*partition.Instance) partition.OpState { return cgState{} }
-func (b *rsHeld) OnEvent(*partition.Instance, event.Event) {
-	b.once.Do(func() { close(b.entered) })
-	<-b.release
-}
-
-// rsStacks is every goroutine's stack, one string each.
-func rsStacks() []string {
-	buf := make([]byte, 1<<16)
-	for {
-		n := goruntime.Stack(buf, true)
-		if n < len(buf) {
-			return strings.Split(string(buf[:n]), "\n\n")
-		}
-		buf = make([]byte, 2*len(buf))
-	}
-}
-
-// rsSelfID is the calling goroutine's id, from its stack's `goroutine <id> [` header.
-func rsSelfID() string {
-	buf := make([]byte, 64)
-	f := strings.Fields(string(buf[:goruntime.Stack(buf, false)]))
-	return f[1]
-}
-
-// rsRouters counts the router goroutines (a route frame) that goroutine creator started through New.
-func rsRouters(creator string) int {
-	n := 0
-	for _, s := range rsStacks() {
-		if strings.Contains(s, "internal/runtime.(*Runtime).route(") &&
-			strings.Contains(s, fmt.Sprintf("created by github.com/vorsar/cep/internal/runtime.New in goroutine %s\n", creator)) {
-			n++
-		}
-	}
-	return n
-}
 
 // rsSelectAt is "<file>:<line>" of the `select {` holding the case whose text is caseText, in the package's non-test
 // source: the position a goroutine parked in that select shows in its stack. Found by text, so it follows a move.

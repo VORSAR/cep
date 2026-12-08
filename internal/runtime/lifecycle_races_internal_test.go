@@ -69,7 +69,7 @@ func TestDrainAtItsDeadlineKeepsARecordingWrittenAsItPassed(t *testing.T) {
 		dctx, cancel := context.WithCancel(ctx)
 		r.recordingWait = func() {
 			cancel()
-			cgUntil(ctx, func() bool { _, s, _ := h.counts(); return s == 1 && ldRecorderIdle(self) })
+			cgUntil(ctx, func() bool { _, s, _ := h.counts(); return s == 1 && isRecorderIdle(self) })
 		}
 		_, err := r.Drain(dctx, id)
 		cancel()
@@ -114,7 +114,7 @@ func TestRemoveWritesEveryRecordQueuedBeforeItsStop(t *testing.T) {
 	r := ldRuntime(t)
 	t.Cleanup(func() { r.recordingWait = nil; ldClose(t, r) })
 	for range raceRounds {
-		w := newRDGated()
+		w := newGatedRecorder()
 		app := cgApp(t, func(event.Event) error { return nil })
 		app.Recorder = w
 		app.OnRemoved = w.let // the gate opens once the stop is closed: the queue and the stop both ready
@@ -151,7 +151,7 @@ func TestCloseWritesTheRecordsQueuedWhenItGaveUp(t *testing.T) {
 	ctx := cgCtx(t)
 	for range raceRounds {
 		r := ldRuntime(t)
-		w := newRDGated()
+		w := newGatedRecorder()
 		app := cgApp(t, func(event.Event) error { return nil })
 		app.Recorder = w
 		app.OnRemoved = w.let // the gate opens once the runtime is stopped: the queue and the stop both ready

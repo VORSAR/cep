@@ -4,7 +4,6 @@ package runtime
 // recorded in a queue sized for them.
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -14,25 +13,6 @@ import (
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/table"
 )
-
-// startingRowsTable is a table name (k string, the key; v int) for the starting-rows tests.
-func startingRowsTable(t testing.TB, name string) *table.Table {
-	t.Helper()
-	tb, err := table.New(name, []event.Attr{{Name: "k", Type: event.TString}, {Name: "v", Type: event.TInt}}, []string{"k"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tb
-}
-
-// startingRows is n rows of T: k1 → 1, k2 → 2, ….
-func startingRows(n int) [][]event.Value {
-	rows := make([][]event.Value, n)
-	for i := range rows {
-		rows[i] = []event.Value{{Kind: event.TString, Str: fmt.Sprintf("k%d", i+1)}, {Kind: event.TInt, I: int64(i + 1)}}
-	}
-	return rows
-}
 
 // The starting rows an App carries are put in the router's activation step: none after Add, all of them when the
 // activation is answered (the activateHold seam, before the flushers and the recorder start).
