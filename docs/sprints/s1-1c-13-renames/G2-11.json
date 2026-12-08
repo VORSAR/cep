@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the closed-runtime table checks Tick, TableWrite, Drain and Stats too; the three after-Close copies in the Close, ticker and traffic tests are dropped",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestCvInternalTicker",
+      "finding": "G8-160",
+      "into": [
+        "go:github.com/vorsar/cep/internal/runtime.TestCvInternalTicker",
+        "go:github.com/vorsar/cep/internal/runtime.TestClosedRuntimeIsErrClosedFirst"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-11.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestCloseStopsEverything",
+      "finding": "G8-160",
+      "into": [
+        "go:github.com/vorsar/cep/internal/runtime.TestCloseStopsEverything",
+        "go:github.com/vorsar/cep/internal/runtime.TestClosedRuntimeIsErrClosedFirst"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-11.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestBkGuardAfterCloseAndLeaks",
+      "finding": "G8-160",
+      "into": [
+        "go:github.com/vorsar/cep/internal/runtime.TestBkGuardAfterCloseAndLeaks",
+        "go:github.com/vorsar/cep/internal/runtime.TestClosedRuntimeIsErrClosedFirst"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-11.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestClosedRuntimeIsErrClosedFirst",
+      "finding": "G8-160",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-11.json"
+        ]
+      }
+    }
+  ]
+}
