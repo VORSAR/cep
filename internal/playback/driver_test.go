@@ -307,8 +307,8 @@ func TestRecordingStopDrainsPastTheMaxEventTime(t *testing.T) {
 // "arrival", and the record's Arrival equals its Event.Ts; the registry's last arrival is that time.
 func TestRecordingArrivalStreamTsIsItsArrival(t *testing.T) {
 	t.Parallel()
-	app := &playback.App{Streams: []playback.Stream{ldArrival(t, "R", 0, 0)}}
-	log := ldLog(fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)), ldEA("R", ldAt(5), "a", "", ""))
+	app := &playback.App{Streams: []playback.Stream{arrivalTimeStream(t, "R", 0, 0)}}
+	log := ldLog(fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)), arrivalEventLine("R", ldAt(5), "a", "", ""))
 	recs, err := ldRecords(t, app, log)
 	if !ldEOF(err) || len(recs) != 2 {
 		t.Fatalf("records %+v, err %v", recs, err)
