@@ -46,13 +46,13 @@ func TestReaderFaults(t *testing.T) {
 		// in the envelope
 		{"syntax", ldLog(ldGood, `{"stream":"S",`), 2, "", false},
 		{"not an object", ldLog(ldGood, `[1,2]`), 2, "", false},
-		{"wrong-typed stream (review F7)", ldLog(ldGood, `{"stream":7,"attrs":{"ts":"2026-01-01T10:00:00Z","k":"a"}}`), 2, "stream", false},
-		{"ts not RFC 3339 (review F7)", ldLog(`{"stream":"R","ts":"10:00","attrs":{"k":"a"}}`), 1, "ts", false},
+		{"wrong-typed stream", ldLog(ldGood, `{"stream":7,"attrs":{"ts":"2026-01-01T10:00:00Z","k":"a"}}`), 2, "stream", false},
+		{"ts not RFC 3339", ldLog(`{"stream":"R","ts":"10:00","attrs":{"k":"a"}}`), 1, "ts", false},
 		{"unknown key", ldLog(ldGood, ldE("S", ldAt(1), "a", "", `,"foo":1`)), 2, "", false},
 		{"no kind key", ldLog(ldGood, `{"attrs":{"k":"a"}}`), 2, "", false},
 		{"empty object", ldLog(`{}`), 1, "", false},
 		{"forbidden key on a table record", ldLog(`{"table":"T","op":"put","row":{"x":"p"},"stream":"S"}`), 1, "stream", false},
-		{"forbidden batch on a batch end's sibling kind", ldLog(`{"table":"T","op":"put","row":{"x":"p"},"batch":"b"}`), 1, "batch", false},
+		{"a batch on a table record", ldLog(`{"table":"T","op":"put","row":{"x":"p"},"batch":"b"}`), 1, "batch", false},
 		{"missing attrs", ldLog(`{"stream":"S"}`), 1, "attrs", false},
 		{"missing row", ldLog(`{"table":"T","op":"put"}`), 1, "row", false},
 		{"missing op", ldLog(`{"table":"T","row":{"x":"p"}}`), 1, "op", false},
@@ -64,8 +64,8 @@ func TestReaderFaults(t *testing.T) {
 		{"derived stream", ldLog(ldE("Out", ldAt(0), "a", "", "")), 1, "Out", false},
 		{"batch end on an unknown stream", ldLog(`{"batch_end":"b1","stream":"Nope"}`), 1, "Nope", false},
 		// in time: ts only when the stream has no time attribute
-		{"ts on an event-time stream (D2)", ldLog(ldGood, `{"stream":"S","ts":"2026-01-01T10:00:00Z","attrs":{"ts":"2026-01-01T10:00:00Z","k":"a"}}`), 2, "ts", false},
-		{"no ts on a time-arrival stream (D2)", ldLog(`{"stream":"R","attrs":{"k":"a"}}`), 1, "ts", false},
+		{"ts on an event-time stream", ldLog(ldGood, `{"stream":"S","ts":"2026-01-01T10:00:00Z","attrs":{"ts":"2026-01-01T10:00:00Z","k":"a"}}`), 2, "ts", false},
+		{"no ts on a time-arrival stream", ldLog(`{"stream":"R","attrs":{"k":"a"}}`), 1, "ts", false},
 		// a fixture with recording records
 		{"arrival in a fixture", ldLog(ldGood, ldE("S", ldAt(1), "a", "", ldArrS(1))), 2, "arrival", false},
 		{"tick in a fixture", ldLog(ldGood, ldTickAt(1)), 2, "tick", false},
@@ -89,7 +89,7 @@ func TestReaderFaults(t *testing.T) {
 		{"put null key", ldLog(`{"table":"T","op":"put","row":{"x":null,"n":1}}`), 1, "x", false},
 		{"delete with a non-key column", ldLog(`{"table":"T","op":"delete","row":{"x":"p","n":1}}`), 1, "", false},
 		{"delete missing its key", ldLog(`{"table":"K","op":"delete","row":{}}`), 1, "x", false},
-		{"delete null key (review F5)", ldLog(`{"table":"K","op":"delete","row":{"x":null}}`), 1, "x", false},
+		{"delete null key", ldLog(`{"table":"K","op":"delete","row":{"x":null}}`), 1, "x", false},
 		// in the payload: the cause rides in Decode
 		{"payload wrong type", ldLog(ldGood, `{"stream":"S","attrs":{"ts":"2026-01-01T10:00:01Z","k":5}}`), 2, "", true},
 		{"payload missing its time", ldLog(`{"stream":"S","attrs":{"k":"a"}}`), 1, "", true},
@@ -117,7 +117,7 @@ func TestReaderFaults(t *testing.T) {
 			}
 			if c.decode {
 				if le.Decode == nil {
-					t.Errorf("a payload fault without its *event.DecodeError (design §5.2, D6): %q", le.Msg)
+					t.Errorf("a payload fault without its *event.DecodeError: %q", le.Msg)
 				}
 			} else if le.Decode != nil {
 				t.Errorf("Decode %v set on a non-payload fault", le.Decode)
