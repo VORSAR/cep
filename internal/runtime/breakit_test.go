@@ -29,7 +29,7 @@ func bkApp(t testing.TB, delay int64, outSID int, sinks ...runtime.Sink) runtime
 	t.Helper()
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", delay), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString)), rtSchema(t, "out", rtA("k", event.TString), rtA("seq", event.TInt))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString)), rtSchema(t, "out", rtAttr("k", event.TString), rtAttr("seq", event.TInt))},
 		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "R", onEvent: func(b *rtBody, in *partition.Instance, e event.Event) {
 				b.emit(event.Event{StreamID: outSID, Ts: e.Ts, Values: []event.Value{in.Key.First, rtInt(int64(e.Seq))}})
@@ -341,7 +341,7 @@ func TestBkGuardEveryKeyTypeOneInstance(t *testing.T) {
 		var attrs []event.Attr
 		var rules []runtime.Rule
 		for i, ty := range types {
-			attrs = append(attrs, rtA(fmt.Sprint("a", i), ty))
+			attrs = append(attrs, rtAttr(fmt.Sprint("a", i), ty))
 			rules = append(rules, runtime.Rule{Name: fmt.Sprint("R", i), Inputs: []int{0}, KeyAttrs: [][]int{{i}}, KeyTypes: []event.Type{ty}, TTL: 3600 * rtSec,
 				NewBody: rtBodies(rtBody{rule: fmt.Sprint("R", i), log: log, births: births})})
 		}
@@ -406,7 +406,7 @@ func TestBkGuardEveryKeyTypeOneInstance(t *testing.T) {
 				}
 				app := runtime.App{
 					Streams: []clock.StreamSpec{rtSrc("in", 0)},
-					Schemas: []event.Schema{rtSchema(t, "in", rtA("key", c.ty))},
+					Schemas: []event.Schema{rtSchema(t, "in", rtAttr("key", c.ty))},
 					Rules:   []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{c.ty}, TTL: 3600 * rtSec, NewBody: newBody}},
 				}
 				r := rtStart(t, runtime.Config{Shards: shards}, app)

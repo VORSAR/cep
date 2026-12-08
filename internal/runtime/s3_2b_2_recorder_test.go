@@ -54,7 +54,7 @@ func (d *rrDouble) Flush() error                                      { d.mu.Loc
 // (k string) and the recorder.
 func rrApp(t *testing.T, rec runtime.Recorder, sink runtime.Sink) runtime.App {
 	t.Helper()
-	tb, err := table.New("T", []event.Attr{rtA("k", event.TString)}, []string{"k"})
+	tb, err := table.New("T", []event.Attr{rtAttr("k", event.TString)}, []string{"k"})
 	if err != nil {
 		t.Fatal(err)
 	}

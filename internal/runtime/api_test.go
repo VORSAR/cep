@@ -35,14 +35,14 @@ func rtHasBody(log *rtLog) func(runtime.Emit) partition.Body {
 // [has=true], R/c [has=false]. A put of a row with the wrong arity and a write to table 1 (out of range) return errors.
 func TestTableWriteInIntakeOrder(t *testing.T) {
 	ctx := rtCeiling(t)
-	tb, err := table.New("T", []event.Attr{rtA("x", event.TString)}, []string{"x"})
+	tb, err := table.New("T", []event.Attr{rtAttr("x", event.TString)}, []string{"x"})
 	if err != nil {
 		t.Fatalf("table.New: %v", err)
 	}
 	log := newRTLog()
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0)},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString))},
 		Tables:  table.NewSet([]*table.Table{tb}),
 		Rules:   []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec, NewBody: rtHasBody(log)}},
 	}
@@ -81,7 +81,7 @@ func TestSendValidation(t *testing.T) {
 	log := newRTLog()
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString), rtA("n", event.TInt)), rtSchema(t, "out", rtA("k", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString), rtAttr("n", event.TInt)), rtSchema(t, "out", rtAttr("k", event.TString))},
 		Rules:   []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec, NewBody: rtBodies(rtBody{rule: "R", log: log})}},
 	}
 	r := rtStart(t, runtime.Config{Shards: 2}, app)
@@ -116,7 +116,7 @@ func TestSinkPanicCounted(t *testing.T) {
 	calls := newRTLog()
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString)), rtSchema(t, "out", rtA("n", event.TInt))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString)), rtSchema(t, "out", rtAttr("n", event.TInt))},
 		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "R", onEvent: func(b *rtBody, in *partition.Instance, e event.Event) {
 				b.emit(event.Event{StreamID: 1, Ts: e.Ts, Values: []event.Value{rtInt(int64(e.Seq))}})
@@ -158,7 +158,7 @@ func TestCloseStopsEverything(t *testing.T) {
 	outs := newRTLog()
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString)), rtSchema(t, "out", rtA("what", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString)), rtSchema(t, "out", rtAttr("what", event.TString))},
 		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 7200 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "R",
 				sched: func(e event.Event, n uint64) []clock.Timer {
@@ -201,7 +201,7 @@ func TestStartValidation(t *testing.T) {
 	base := func(t *testing.T) runtime.App {
 		return runtime.App{
 			Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-			Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString), rtA("n", event.TInt)), rtSchema(t, "out", rtA("k", event.TString))},
+			Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString), rtAttr("n", event.TInt)), rtSchema(t, "out", rtAttr("k", event.TString))},
 			Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 				NewBody: rtBodies(rtBody{rule: "R"})}},
 			Sinks: []runtime.SinkBinding{{Stream: 1, Sink: func(event.Event) error { return nil }}},
