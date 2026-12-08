@@ -614,12 +614,16 @@ def timing_findings(
 ) -> list[str]:
     """gate/timing.json's rule: each before entry has its after entry (by the mapped id), and every test its before
     set maps to (each changed id with successors replaced by all of them, removed ids dropped) is selected by some
-    after entry; a lost test is named, one line each."""
+    after entry; a lost test is named, one line each. An entry whose every before test the maps remove (removed tests
+    and inherited runs) may go with them; one still naming a kept or renamed test is named when it has no after
+    entry."""
     selected = set().union(*(v for k, v in after.items() if k.startswith("timing:")))
     lines: list[str] = []
     for key in sorted(k for k in before if k.startswith("timing:")):
         shown = key.split(":", 2)[2]
         if _mapped_timing_key(key, before[key], idmap) not in after:
+            if before[key] and all(i in idmap.removed for i in before[key]):
+                continue
             lines.append(f"testlist: gate/timing.json {shown}: no entry after; its tests lose the stress row")
             continue
         mapped = _mapped_set(before[key], idmap)

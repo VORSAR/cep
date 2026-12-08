@@ -990,6 +990,7 @@ class MappedAdapter(unittest.TestCase):
 
 STOP = "gate.runner.tests.test_stop_children"
 EX = f"go:{CEP}/internal/expr"
+PLAYBACK = f"go:{CEP}/internal/playback"
 
 
 def _timing(go: list[tuple[str, str]], py: list[str]) -> str:
@@ -1061,6 +1062,53 @@ class CoarseIds(unittest.TestCase):
         self.assertEqual(
             _coarse([], (_timing([], [STOP]), before), (_timing([], []), before)),
             [f"testlist: gate/timing.json {STOP}: no entry after; its tests lose the stress row"],
+        )
+
+    def test_timing_entry_deleted_with_the_only_test_it_names_is_equal(self) -> None:
+        gone = f"{PLAYBACK}.TestIngestFlagDeclaredStream"
+        m = _map(removed=[{"id": gone, "what": "test", "proof": {"covered": "unchanged"}}])
+        before, after = [gone, f"{PLAYBACK}.TestKept"], [f"{PLAYBACK}.TestKept"]
+        timed = _timing([("internal/playback", "TestIngestFlagDeclaredStream")], [])
+        self.assertEqual(_coarse([m], (timed, before), (_timing([], []), after)), [])
+
+    def test_timing_entry_deleted_with_every_inherited_run_it_names_is_equal(self) -> None:
+        split = {
+            "from": "gate.runner.tests.test_vulns_row",
+            "to": "gate.runner.tests.support_vulns",
+            "decls": [],
+            "copies": [{"from": "gate.runner.tests.test_vulns_row:Scan", "to": "gate.runner.tests.support_vulns:Scan"}],
+            "split": ["Scan"],
+        }
+        runs = [f"{VULNS}.Exempt.test_a_scan", f"{VULNS}.Exempt.test_b_scan"]
+        m = _map(moves=[split], removed=[{"id": i, "what": "inherited-run", "proof": PLANTS} for i in runs])
+        before, after = [*runs, f"{VULNS}.Scan.test_a_scan"], [f"{VULNS}.Scan.test_a_scan"]
+        timed = _timing([], [f"{VULNS.removeprefix('py:')}.Exempt"])
+        self.assertEqual(_coarse([m], (timed, before), (_timing([], []), after)), [])
+
+    def test_timing_entry_kept_on_its_removed_test_is_the_load_rows_finding(self) -> None:
+        # The kept entry selects no test after: testlist has nothing to say, and the nightly load row
+        # (gate/bench/load.py) is red on "<entry>: selects no test", as the stress row is on a Python entry.
+        gone = f"{PLAYBACK}.TestIngestFlagDeclaredStream"
+        m = _map(removed=[{"id": gone, "what": "test", "proof": {"covered": "unchanged"}}])
+        before, after = [gone, f"{PLAYBACK}.TestKept"], [f"{PLAYBACK}.TestKept"]
+        timed = _timing([("internal/playback", "TestIngestFlagDeclaredStream")], [])
+        self.assertEqual(_coarse([m], (timed, before), (timed, after)), [])
+
+    def test_timing_entry_deleted_while_it_names_a_kept_test_is_named(self) -> None:
+        m = _map(removed=[{"id": f"py:{STOP}.X.test_a", "what": "test", "proof": {"covered": "unchanged"}}])
+        before, after = [f"py:{STOP}.X.test_a", f"py:{STOP}.X.test_b"], [f"py:{STOP}.X.test_b"]
+        self.assertEqual(
+            _coarse([m], (_timing([], [STOP]), before), (_timing([], []), after)),
+            [f"testlist: gate/timing.json {STOP}: no entry after; its tests lose the stress row"],
+        )
+        renamed = _map(py=[{"module": STOP, "object": "X.test_b", "to": "test_c"}])
+        self.assertEqual(
+            _coarse(
+                [renamed],
+                (_timing([], [f"{STOP}.X.test_b"]), before),
+                (_timing([], []), [*after, f"py:{STOP}.X.test_c"]),
+            ),
+            [f"testlist: gate/timing.json {STOP}.X.test_b: no entry after; its tests lose the stress row"],
         )
 
     def test_split_of_a_timed_test_keeping_its_old_id_is_named(self) -> None:
