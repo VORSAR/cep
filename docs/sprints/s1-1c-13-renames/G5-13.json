@@ -1,0 +1,14 @@
+{
+  "schema": 2,
+  "commit": "test(metrics): the counter test is named for what it asserts: Sum adds each counter across shards in declaration order",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/metrics_test",
+      "object": "TestCounters_IncPerShardSumInDeclarationOrder",
+      "to": "TestSumAddsEachCounterAcrossShardsInDeclarationOrder"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}

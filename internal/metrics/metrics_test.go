@@ -10,7 +10,7 @@ import (
 	"github.com/vorsar/cep/internal/metrics"
 )
 
-func TestCounters_IncPerShardSumInDeclarationOrder(t *testing.T) {
+func TestSumAddsEachCounterAcrossShardsInDeclarationOrder(t *testing.T) {
 	t.Parallel()
 	r := &metrics.Registry{}
 	add := func(name string) metrics.ID {
