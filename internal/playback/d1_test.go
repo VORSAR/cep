@@ -2,38 +2,11 @@ package playback_test
 
 import (
 	"bytes"
-	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/vorsar/cep/internal/playback"
 )
-
-// qaD1Src: S lags far behind T in a fixture (S bounded 60 min, T ascending), and one plain rule on S, keyed by k,
-// TTL 10 min, `output first every 5 min`. T running ahead lifts S's contribution (the virtual floor) far above S's
-// admission watermark, so S accepts events behind the rule clock.
-const qaD1Src = `language cep/0.1;
-
-stream S (k string, ts timestamp)
-  time ts watermark bounded 60 min;
-
-stream T (k string, ts timestamp)
-  time ts watermark ascending;
-
-stream O (k string, ts timestamp);
-
-rule PerKey
-  intent 'Alert per key at most once per 5 min.'
-  partition by k of S ttl 10 min
-  from S
-  select k
-  output first every 5 min
-  insert into O;
-`
-
-func d1Line(stream string, at int64, k string) string {
-	return fmt.Sprintf(`{"stream":%q,"attrs":{"k":%q,"ts":%q}}`, stream, k, ldRFC(ldT0+at))
-}
 
 // TestOnArrivalPurgesOnItsStreamsAdmission: a plain rule forgets a key on its own stream's
 // admission watermark, never on the floors the virtual clock or idleness raise, so a purge never re-opens a
@@ -43,14 +16,14 @@ func d1Line(stream string, at int64, k string) string {
 // and 10:00 is past the interval anyway). Exactly the written rule's alerts: 08:30 and 10:00.
 func TestOnArrivalPurgesOnItsStreamsAdmission(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-d1.cep", qaD1Src)
+	p := pbBuild(t, "qa-d1.cep", laggingStreamSrc)
 	log := ldLog(
-		d1Line("T", 0, "x"),
-		d1Line("S", -90*ldMin, "a"),
-		d1Line("S", -88*ldMin, "a"),
-		d1Line("T", 20*ldMin, "x"),
-		d1Line("S", -87*ldMin, "a"),
-		d1Line("S", 0, "a"),
+		laggingStreamLine("T", 0, "x"),
+		laggingStreamLine("S", -90*ldMin, "a"),
+		laggingStreamLine("S", -88*ldMin, "a"),
+		laggingStreamLine("T", 20*ldMin, "x"),
+		laggingStreamLine("S", -87*ldMin, "a"),
+		laggingStreamLine("S", 0, "a"),
 	)
 	outs, _ := pbReplay(t, p, log)
 	var got []string
