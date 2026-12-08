@@ -1,0 +1,339 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G3-10#0",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:85",
+      "successor": "internal/playback/s3_2c_overflow_test.go:108",
+      "file": "internal/runtime/stats.go",
+      "find": "\treturn rep.stats, err\n",
+      "replace": "\trep.stats.Rules = nil\n\treturn rep.stats, err\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#1",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:87",
+      "successor": "internal/playback/s3_2c_overflow_test.go:110",
+      "file": "internal/plan/body.go",
+      "find": "\t\tv, err := p.e.Eval(&b.row)\n\t\tif err != nil {\n\t\t\tb.stats.Errored++\n",
+      "replace": "\t\tv, err := p.e.Eval(&b.row)\n\t\tif err != nil {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#2",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:87",
+      "successor": "internal/playback/s3_2c_overflow_test.go:79",
+      "file": "internal/plan/body.go",
+      "find": "\t\tv, err := b.filter.Eval(&b.row)\n\t\tif err != nil {\n\t\t\tb.stats.Errored++\n",
+      "replace": "\t\tv, err := b.filter.Eval(&b.row)\n\t\tif err != nil {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#3",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:89",
+      "successor": "internal/playback/s3_2c_overflow_test.go:112",
+      "file": "internal/event/event.go",
+      "find": "func (s Schema) Stream() string { return s.stream }",
+      "replace": "func (s Schema) Stream() string {\n\tif s.stream == \"OS\" || s.stream == \"OL\" {\n\t\treturn s.stream + \"?\"\n\t}\n\treturn s.stream\n}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#4",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:95",
+      "successor": "internal/playback/s3_2c_overflow_test.go:118",
+      "file": "internal/expr/nodes.go",
+      "find": "\treturn r, r/x == y && !(x == -1 && y == math.MinInt64)",
+      "replace": "\treturn r, true",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#5",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:95",
+      "successor": "internal/playback/s3_2c_overflow_test.go:82",
+      "file": "internal/plan/body.go",
+      "find": "\t\t\tb.stats.Errored++\n\t\t\treturn false\n\t\t}\n\t\tif v.Null || !v.B {",
+      "replace": "\t\t\tb.stats.Errored++\n\t\t\treturn true\n\t\t}\n\t\tif v.Null || !v.B {",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#6",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:102",
+      "successor": "internal/playback/s3_2c_overflow_test.go:122",
+      "file": "internal/playback/encode.go",
+      "find": "strconv.AppendInt(dst, v.I, 10), nil",
+      "replace": "strconv.AppendInt(dst, v.I/10, 10), nil",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#7",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:108",
+      "file": "internal/playback/driver.go",
+      "find": "\treturn newDriver(p, out)\n",
+      "replace": "\treturn nil, errors.New(\"playback: planted\")\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#8",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:113",
+      "file": "internal/playback/records.go",
+      "find": "\treturn Record{Line: r.line, Kind: RecEvent, Arrival: arrival, Info: info,",
+      "replace": "\tfor i := range values {\n\t\tif values[i].Kind == event.TString {\n\t\t\tvalues[i].Str += \"x\"\n\t\t}\n\t}\n\treturn Record{Line: r.line, Kind: RecEvent, Arrival: arrival, Info: info,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#9",
+      "assertion": "internal/playback/s3_2c_overflow_test.go:116",
+      "file": "internal/runtime/sync.go",
+      "find": "Purged: int64(ps.Purged),",
+      "replace": "Purged: int64(ps.Purged) + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#10",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:89",
+      "successor": "internal/playback/s3_2c_overflow_test.go:108",
+      "file": "internal/runtime/stats.go",
+      "find": "\treturn rep.stats, err\n",
+      "replace": "\trep.stats.Rules = nil\n\treturn rep.stats, err\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#11",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:91",
+      "successor": "internal/playback/s3_2c_overflow_test.go:110",
+      "file": "internal/plan/body.go",
+      "find": "\t\tv, err := p.e.Eval(&b.row)\n\t\tif err != nil {\n\t\t\tb.stats.Errored++\n",
+      "replace": "\t\tv, err := p.e.Eval(&b.row)\n\t\tif err != nil {\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#12",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:91",
+      "successor": "internal/playback/s3_2c_breakit_test.go:80",
+      "file": "internal/expr/nodes.go",
+      "find": "\treturn r, (x^r)&(y^r) >= 0\n",
+      "replace": "\treturn r, true\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#13",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:93",
+      "successor": "internal/playback/s3_2c_overflow_test.go:112",
+      "file": "internal/event/event.go",
+      "find": "func (s Schema) Stream() string { return s.stream }",
+      "replace": "func (s Schema) Stream() string {\n\tif s.stream == \"OS\" || s.stream == \"OL\" {\n\t\treturn s.stream + \"?\"\n\t}\n\treturn s.stream\n}",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#14",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:99",
+      "successor": "internal/playback/s3_2c_overflow_test.go:118",
+      "file": "internal/expr/nodes.go",
+      "find": "\treturn r, r/x == y && !(x == -1 && y == math.MinInt64)",
+      "replace": "\treturn r, true",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#15",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:99",
+      "successor": "internal/playback/s3_2c_breakit_test.go:82",
+      "file": "internal/expr/nodes.go",
+      "find": "\treturn -x, x != math.MinInt64\n",
+      "replace": "\treturn -x, true\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#16",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:103",
+      "successor": "internal/playback/s3_2c_overflow_test.go:122",
+      "file": "internal/playback/encode.go",
+      "find": "strconv.AppendInt(dst, v.D, 10), nil",
+      "replace": "strconv.AppendInt(dst, v.D+1, 10), nil",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#17",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:109",
+      "file": "internal/playback/reader.go",
+      "find": "\t\tcase seen[name]:\n",
+      "replace": "\t\tcase !seen[name]:\n",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#18",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:114",
+      "file": "internal/playback/records.go",
+      "find": "\treturn Record{Line: r.line, Kind: RecEvent, Arrival: arrival, Info: info,",
+      "replace": "\tfor i := range values {\n\t\tif values[i].Kind == event.TInt {\n\t\t\tvalues[i].I++\n\t\t}\n\t}\n\treturn Record{Line: r.line, Kind: RecEvent, Arrival: arrival, Info: info,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G3-10#19",
+      "assertion": "internal/playback/s3_2c_breakit_test.go:117",
+      "file": "internal/runtime/sync.go",
+      "find": "ConstructLate: int64(ps.ConstructLate),",
+      "replace": "ConstructLate: int64(ps.ConstructLate) + 1,",
+      "before": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "after": {
+        "pkg": "internal/playback",
+        "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
