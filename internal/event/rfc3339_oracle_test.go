@@ -72,10 +72,10 @@ func rfc3339Forms(t *testing.T) []string {
 		"0000-02-29T00:00:00z", "2026-11-04T10:00:00.Z", "2026-11-04T10:00:00Z ", " 2026-11-04T10:00:00Z")
 }
 
-// TestRFC3339ReferenceAgainstTimeParse checks the oracle's strict reader against time.Parse(time.RFC3339Nano):
+// TestTheTimestampOracleAgreesWithTimeParse checks the oracle's strict reader against time.Parse(time.RFC3339Nano):
 // equal milliseconds on every form both accept, and every disagreement in a documented class of
 // rfc3339Disagreements, each class seen at least once (so the documentation stays live).
-func TestRFC3339ReferenceAgainstTimeParse(t *testing.T) {
+func TestTheTimestampOracleAgreesWithTimeParse(t *testing.T) {
 	t.Parallel()
 	forms := rfc3339Forms(t)
 	seen := make([]int, len(rfc3339Disagreements))

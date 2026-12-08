@@ -312,3 +312,36 @@ func TestCompareIsATotalOrder(t *testing.T) {
 		t.Errorf("%d violations in all (first 5 shown)", violations)
 	}
 }
+
+// TestCompareDoesNotAllocate: ADR-0010 §1, Compare runs per event on the hot path, inside every
+// release buffer's sort, so neither a comparison nor a sort with it may allocate.
+//
+// Not parallel: testing.AllocsPerRun counts the whole process's allocations, so another test running
+// at the same time would be counted against Compare.
+func TestCompareDoesNotAllocate(t *testing.T) {
+	a := &Event{Ts: 5, StreamID: 1, Seq: 3, BatchID: "b", Values: []Value{{Kind: TInt, I: 1}}}
+	b := &Event{Ts: 5, StreamID: 1, Seq: 4}
+	sum := 0
+	if n := testing.AllocsPerRun(1000, func() { sum += Compare(a, b) + Compare(b, a) }); n != 0 {
+		t.Errorf("Compare allocated %v times per run; want 0 (ADR-0010 §1)", n)
+	}
+	_ = sum
+
+	src := sevenInOrder()
+	slices.Reverse(src)
+	buf := make([]*Event, len(src))
+	if n := testing.AllocsPerRun(1000, func() {
+		copy(buf, src)
+		slices.SortFunc(buf, Compare)
+	}); n != 0 {
+		t.Errorf("sorting %d events with Compare allocated %v times per run; want 0 (ADR-0010 §1)", len(src), n)
+	}
+	// The measured sort did sort: sevenInOrder's BatchIDs run "g" down to "a" in the hand-written order.
+	got := make([]string, len(buf))
+	for i, e := range buf {
+		got[i] = e.BatchID
+	}
+	if want := []string{"g", "f", "e", "d", "c", "b", "a"}; !slices.Equal(got, want) {
+		t.Errorf("the measured sort left BatchIDs %v; want %v", got, want)
+	}
+}
