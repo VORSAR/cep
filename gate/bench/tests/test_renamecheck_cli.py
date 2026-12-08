@@ -113,6 +113,30 @@ class CommandLineTest(RepoCase):
             result.stderr,
         )
 
+    def test_cli_test_method_rename_beside_a_format_shape_exit_0(self) -> None:
+        """A tree that builds source text by str.format(**…) on a module-level string (as
+        gate/bench/tests/test_renamecheck_fixround.py does) builds no member: a test method's rename is compared."""
+        shape = (
+            'SHAPE = (\n    "def {a}():\\n"\n    "    return {b}\\n"\n)\nNAMES = {"a": "a", "b": "b"}\n\n\n'
+            "def gen(**names):\n    spelled = NAMES | names\n    return SHAPE.format(**spelled)\n\n\n"
+            "def scope(**names):\n    return SHAPE.format(**(NAMES | names))\n"
+        )
+        case = (
+            "import unittest\n\n\nclass BoxTest(unittest.TestCase):\n    def {m}(self):\n        self.assertTrue(1)\n"
+        )
+        test_box = "gate/canary/tests/test_box.py"
+        map_path = "docs/sprints/s1-1c-13-renames/TR-1.json"
+        rmap = {
+            "schema": 2,
+            "commit": "test: a name",
+            "py": [{"module": "gate.canary.tests.test_box", "object": "BoxTest.test_first", "to": "test_third"}],
+        }
+        before = self.commit({test_box: case.format(m="test_first"), "gate/canary/shape.py": shape})
+        after = self.commit({test_box: case.format(m="test_third"), map_path: json.dumps(rmap) + "\n"})
+        result = self.run_tool(map_path, before, after)
+        self.assertEqual((result.exit, result.stderr), (0, ""), result.stdout)
+        self.assertTrue(result.stdout.endswith(" 1 objects renamed (0 linked)\n"), result.stdout)
+
     def test_cli_rename_beside_a_generic_function_and_class_exit_0(self) -> None:
         """A module holding a PEP 695 generic def and class (as gate/wait.py does) is compared, never an internal
         error."""
