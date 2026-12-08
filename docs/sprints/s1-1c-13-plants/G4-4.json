@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-4#0",
+      "assertion": "internal/event/schema_operands_test.go:54",
+      "file": "internal/event/event.go",
+      "find": "\tif err := checkAttrs(stream, own); err != nil {\n\t\treturn Schema{}, err\n\t}\n\tif err := checkTimeAttr(stream, own, timeAttr); err != nil {\n\t\treturn Schema{}, err\n\t}\n",
+      "replace": "\tif err := checkTimeAttr(stream, own, timeAttr); err != nil {\n\t\treturn Schema{}, err\n\t}\n\tif err := checkAttrs(stream, own); err != nil {\n\t\treturn Schema{}, err\n\t}\n",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaNamesTheFirstFault"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaFirstBrokenRuleWins"
+      },
+      "timeout": "120s",
+      "successor": "internal/event/event_extra_test.go:135"
+    },
+    {
+      "id": "G4-4#1",
+      "assertion": "internal/event/schema_operands_test.go:54",
+      "file": "internal/event/event.go",
+      "find": "first declared as attribute %d (names are \"+\n\t\t\t\t\t\"case-sensitive)\"",
+      "replace": "first declared as attribute %d\"",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaNamesTheFirstFault"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaFirstBrokenRuleWins"
+      },
+      "timeout": "120s",
+      "successor": "internal/event/event_extra_test.go:135"
+    },
+    {
+      "id": "G4-4#2",
+      "assertion": "internal/event/event_extra_test.go:122",
+      "file": "internal/event/event.go",
+      "find": "if err := checkAttrs(stream, own); err != nil {\n\t\treturn Schema{}, err",
+      "replace": "if err := checkAttrs(stream, own); err != nil {\n\t\treturn Schema{}, nil",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaFirstBrokenRuleWins"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaFirstBrokenRuleWins"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-4#3",
+      "assertion": "internal/event/event_extra_test.go:125",
+      "file": "internal/event/event.go",
+      "find": "\tif stream == \"\" {\n",
+      "replace": "\tif stream == \"\" && len(attrs) != 0 {\n",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaFirstBrokenRuleWins"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaFirstBrokenRuleWins"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-4#4",
+      "assertion": "internal/event/event_extra_test.go:129",
+      "file": "internal/event/event.go",
+      "find": "if err := checkAttrs(stream, own); err != nil {\n\t\treturn Schema{}, err",
+      "replace": "if err := checkAttrs(stream, own); err != nil {\n\t\treturn Schema{stream: stream}, err",
+      "before": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaFirstBrokenRuleWins"
+      },
+      "after": {
+        "pkg": "internal/event",
+        "test": "TestNewSchemaFirstBrokenRuleWins"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
