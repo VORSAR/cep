@@ -21,7 +21,7 @@ func TestCvFailedRedrainKeepsTheInputEnded(t *testing.T) {
 	ctx := rtCeiling(t)
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0)},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString))},
 		Rules:   []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec, NewBody: rtBodies(rtBody{rule: "R"})}},
 	}
 	r := rtStart(t, runtime.Config{Shards: 2}, app)

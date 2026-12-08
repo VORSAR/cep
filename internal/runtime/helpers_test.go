@@ -71,14 +71,14 @@ func rtDerived(name string) clock.StreamSpec { return clock.StreamSpec{Name: nam
 // aligned with App.Streams.
 func rtSchema(t testing.TB, name string, attrs ...event.Attr) event.Schema {
 	t.Helper()
-	s, err := event.NewSchema(name, append(append([]event.Attr(nil), attrs...), rtA("ts", event.TTimestamp)), len(attrs))
+	s, err := event.NewSchema(name, append(append([]event.Attr(nil), attrs...), rtAttr("ts", event.TTimestamp)), len(attrs))
 	if err != nil {
 		t.Fatalf("NewSchema(%s): %v", name, err)
 	}
 	return s
 }
 
-func rtA(name string, ty event.Type) event.Attr { return event.Attr{Name: name, Type: ty} }
+func rtAttr(name string, ty event.Type) event.Attr { return event.Attr{Name: name, Type: ty} }
 func rtOpt(name string, ty event.Type) event.Attr {
 	return event.Attr{Name: name, Type: ty, Optional: true}
 }
@@ -360,4 +360,18 @@ func rtLate(ss []runtime.StreamStats) []int64 {
 		out[i] = s.Late
 	}
 	return out
+}
+
+// emittingApp: stream "in" [k string] (Delay 0), derived "out" [what string]; rule R keyed by k emits "ev@<s>" per release.
+func emittingApp(t *testing.T, sink runtime.Sink) runtime.App {
+	t.Helper()
+	return runtime.App{
+		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString)), rtSchema(t, "out", rtAttr("what", event.TString))},
+		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
+			NewBody: rtBodies(rtBody{rule: "R", onEvent: func(b *rtBody, in *partition.Instance, e event.Event) {
+				b.emit(event.Event{StreamID: 1, Ts: e.Ts, Values: []event.Value{rtStr(fmt.Sprintf("ev@%d", (e.Ts-rtT0)/rtSec))}})
+			}})}},
+		Sinks: []runtime.SinkBinding{{Stream: 1, Sink: sink}},
+	}
 }

@@ -34,7 +34,7 @@ func (b *twBurst) OnEvent(_ *partition.Instance, e event.Event) {
 func twApp(t *testing.T, n int, sink runtime.Sink) runtime.App {
 	return runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("S", 0), rtDerived("O")},
-		Schemas: []event.Schema{rtSchema(t, "S", rtA("k", event.TString)), rtSchema(t, "O", rtA("k", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "S", rtAttr("k", event.TString)), rtSchema(t, "O", rtAttr("k", event.TString))},
 		Rules: []runtime.Rule{{Name: "Burst", Inputs: []int{0}, KeyTypes: []event.Type{event.TString},
 			NewBody: func(emit runtime.Emit) partition.Body { return &twBurst{n: n, emit: emit} }}},
 		Sinks: []runtime.SinkBinding{{Stream: 1, Sink: sink}},

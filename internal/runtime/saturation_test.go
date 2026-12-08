@@ -68,11 +68,11 @@ func TestSaturationProgress(t *testing.T) {
 		keyAttrs[g] = []int{0}
 		name := fmt.Sprintf("s%d", g)
 		streams = append(streams, rtSrc(name, 0))
-		schemas = append(schemas, rtSchema(t, name, rtA("k", event.TString)))
+		schemas = append(schemas, rtSchema(t, name, rtAttr("k", event.TString)))
 		inputs[g] = g
 	}
 	streams = append(streams, rtDerived("out"))
-	schemas = append(schemas, rtSchema(t, "out", rtA("k", event.TString), rtA("stream", event.TInt), rtA("seq", event.TInt), rtA("j", event.TInt)))
+	schemas = append(schemas, rtSchema(t, "out", rtAttr("k", event.TString), rtAttr("stream", event.TInt), rtAttr("seq", event.TInt), rtAttr("j", event.TInt)))
 
 	got := newRTLog()
 	hold := newRTHold()

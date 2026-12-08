@@ -40,7 +40,7 @@ func lcApp(t testing.TB, sinks ...runtime.Sink) runtime.App {
 	t.Helper()
 	a := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("S", 0), rtDerived("O")},
-		Schemas: []event.Schema{rtSchema(t, "S", rtA("k", event.TString)), rtSchema(t, "O", rtA("k", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "S", rtAttr("k", event.TString)), rtSchema(t, "O", rtAttr("k", event.TString))},
 		Rules: []runtime.Rule{{Name: "Fwd", Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, OnArrival: true, // on arrival, as plan's plain rules are, so one event reaches the sink
 			NewBody: func(emit runtime.Emit) partition.Body { return &lcFwd{emit: emit} }}},
 	}

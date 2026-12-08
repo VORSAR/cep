@@ -9,7 +9,6 @@ package runtime_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -20,20 +19,6 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// fxApp: stream "in" [k string] (Delay 0), derived "out" [what string]; rule R keyed by k emits "ev@<s>" per release.
-func fxApp(t *testing.T, sink runtime.Sink) runtime.App {
-	t.Helper()
-	return runtime.App{
-		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString)), rtSchema(t, "out", rtA("what", event.TString))},
-		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
-			NewBody: rtBodies(rtBody{rule: "R", onEvent: func(b *rtBody, in *partition.Instance, e event.Event) {
-				b.emit(event.Event{StreamID: 1, Ts: e.Ts, Values: []event.Value{rtStr(fmt.Sprintf("ev@%d", (e.Ts-rtT0)/rtSec))}})
-			}})}},
-		Sinks: []runtime.SinkBinding{{Stream: 1, Sink: sink}},
-	}
-}
-
 // TestRetriedDrainWaitsForTheSameFlush: the first Drain is cancelled while its flush is held at a slow sink; a second
 // Drain started then returns only after the flush, with the same Pending, and every output is through the sink when it
 // returns. By hand: a@1 s, a@2 s, a@3 s; the drain (to 3.001 s) releases all three: three outputs; Pending 0 (no body
@@ -42,7 +27,7 @@ func TestRetriedDrainWaitsForTheSameFlush(t *testing.T) {
 	ctx := rtCeiling(t)
 	out := newRTLog()
 	hold := newRTHold()
-	r := rtStart(t, runtime.Config{Shards: 2}, fxApp(t, func(e event.Event) error {
+	r := rtStart(t, runtime.Config{Shards: 2}, emittingApp(t, func(e event.Event) error {
 		hold.at()
 		out.add("out", e.Values[0].Str)
 		return nil
@@ -81,7 +66,7 @@ func TestRetriedDrainWaitsForTheSameFlush(t *testing.T) {
 
 // TestStartRecoversNewBodyPanic: a NewBody that panics makes Start return an error, never panic its caller.
 func TestStartRecoversNewBodyPanic(t *testing.T) {
-	app := fxApp(t, func(event.Event) error { return nil })
+	app := emittingApp(t, func(event.Event) error { return nil })
 	app.Rules[0].NewBody = func(runtime.Emit) partition.Body { panic("a planner bug") } //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 	var err error
 	func() {
@@ -102,7 +87,7 @@ func TestSendRefusesNonFiniteFloat(t *testing.T) {
 	ctx := rtCeiling(t)
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString), rtA("f", event.TFloat)), rtSchema(t, "out", rtA("what", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString), rtAttr("f", event.TFloat)), rtSchema(t, "out", rtAttr("what", event.TString))},
 		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "R"})}},
 		Sinks: []runtime.SinkBinding{{Stream: 1, Sink: func(event.Event) error { return nil }}},

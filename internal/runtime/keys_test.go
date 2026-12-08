@@ -37,7 +37,7 @@ func TestKeyErrorsAndZeroKeys(t *testing.T) {
 		TTL: 3600 * rtSec, NewBody: rtBodies(rtBody{rule: "s", log: log, births: births})})
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0)},
-		Schemas: []event.Schema{rtSchema(t, "in", rtOpt("f", event.TFloat), rtA("s", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtOpt("f", event.TFloat), rtAttr("s", event.TString))},
 		Rules:   rules,
 	}
 	r := rtStart(t, runtime.Config{Shards: 3}, app)
@@ -96,7 +96,7 @@ func TestKeylessRuleOneInstance(t *testing.T) {
 	log, births := newRTLog(), newRTLog()
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0)},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("v", event.TInt))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("v", event.TInt))},
 		Rules: []runtime.Rule{{Name: "K", Inputs: []int{0}, KeyTypes: []event.Type{event.TString},
 			NewBody: rtBodies(rtBody{rule: "K", log: log, births: births})}},
 	}
@@ -139,7 +139,7 @@ func TestPanicResetsTheKey(t *testing.T) {
 	}}
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 10*rtSec)},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString))},
 		Rules: []runtime.Rule{
 			{Name: "p", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec, NewBody: rtBodies(panicky)},
 			{Name: "q", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,

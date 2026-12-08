@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the emitting test app and the attribute helper are named for what they make; the app joins helpers_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "fxApp",
+      "to": "emittingApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "rtA",
+      "to": "rtAttr"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "fixround_test.go"
+      ],
+      "to": [
+        "helpers_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}

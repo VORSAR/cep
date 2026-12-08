@@ -41,7 +41,7 @@ import (
 //     A Tick once every app is drained or draining is not asserted here.
 func TestDrainBarrier(t *testing.T) {
 	ctx := rtCeiling(t)
-	tb, err := table.New("T", []event.Attr{rtA("x", event.TString)}, []string{"x"})
+	tb, err := table.New("T", []event.Attr{rtAttr("x", event.TString)}, []string{"x"})
 	if err != nil {
 		t.Fatalf("table.New: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestDrainBarrier(t *testing.T) {
 	}
 	app0 := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString)), rtSchema(t, "out", rtA("what", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString)), rtSchema(t, "out", rtAttr("what", event.TString))},
 		Tables:  table.NewSet([]*table.Table{tb}),
 		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "R",
@@ -69,7 +69,7 @@ func TestDrainBarrier(t *testing.T) {
 	}
 	app1 := runtime.App{
 		Streams: []clock.StreamSpec{{Name: "q", IdleAfter: 5 * rtSec}, rtDerived("out1")},
-		Schemas: []event.Schema{rtSchema(t, "q", rtA("k", event.TString)), rtSchema(t, "out1", rtA("what", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "q", rtAttr("k", event.TString)), rtSchema(t, "out1", rtAttr("what", event.TString))},
 		Rules: []runtime.Rule{{Name: "Q", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "Q",
 				sched: func(e event.Event, n uint64) []clock.Timer {
@@ -143,7 +143,7 @@ func TestDrainWithExpiredContextLeavesTheAppLive(t *testing.T) {
 	ctx := rtCeiling(t)
 	app := runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("in", 0), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtA("k", event.TString)), rtSchema(t, "out", rtA("what", event.TString))},
+		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString)), rtSchema(t, "out", rtAttr("what", event.TString))},
 		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
 			NewBody: rtBodies(rtBody{rule: "R"})}},
 		Sinks: []runtime.SinkBinding{{Stream: 1, Sink: func(event.Event) error { return nil }}},

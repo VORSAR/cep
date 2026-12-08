@@ -18,7 +18,7 @@ import (
 // no advance. All 16 keys purge.
 func TestAdmissionOnlyMessageReachesEveryShard(t *testing.T) {
 	t.Parallel()
-	k := rtA("k", event.TString)
+	k := rtAttr("k", event.TString)
 	app := runtime.App{
 		Streams: []clock.StreamSpec{{Name: "S", IdleAfter: 60 * rtSec}, rtDerived("OA")},
 		Schemas: []event.Schema{rtSchema(t, "S", k), rtSchema(t, "OA", k)},
