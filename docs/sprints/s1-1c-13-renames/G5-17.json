@@ -1,0 +1,19 @@
+{
+  "schema": 2,
+  "commit": "test(partition): the break-it and panic tests use the package's str and second; their bkStr, pnKey and pnSec copies are gone",
+  "merges": [
+    {
+      "keep": "internal/partition/partition_test.str",
+      "drop": [
+        "internal/partition/partition_test.bkStr",
+        "internal/partition/partition_test.pnKey"
+      ]
+    },
+    {
+      "keep": "internal/partition/partition_test.second",
+      "drop": [
+        "internal/partition/partition_test.pnSec"
+      ]
+    }
+  ]
+}
