@@ -60,7 +60,6 @@ func xpAt(d time.Duration) int64 {
 	return time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC).Add(d).UnixMilli()
 }
 
-func xpStr(s string) event.Value      { return event.Value{Kind: event.TString, Str: s} }
 func xpInt(i int64) event.Value       { return event.Value{Kind: event.TInt, I: i} }
 func xpFlt(f float64) event.Value     { return event.Value{Kind: event.TFloat, F: f} }
 func xpTs(ms int64) event.Value       { return event.Value{Kind: event.TTimestamp, T: ms} }
@@ -68,7 +67,7 @@ func xpNull(t event.Type) event.Value { return event.Value{Kind: t, Null: true} 
 
 // xpEv is one given S event: k, v, f = 0.5, ts.
 func xpEv(k string, v int64, ts int64) plan.GivenEvent {
-	return plan.GivenEvent{Ts: ts, Values: []event.Value{xpStr(k), xpInt(v), xpFlt(0.5), xpTs(ts)}}
+	return plan.GivenEvent{Ts: ts, Values: []event.Value{ldStr(k), xpInt(v), xpFlt(0.5), xpTs(ts)}}
 }
 
 // xpThen is a then-record at line:col naming the attributes and values given in pairs.
@@ -83,7 +82,7 @@ func xpBlock(r, n int, tables []plan.GivenTable, lists []plan.GivenList, then ..
 
 // xpK is a then-record naming k only; the j-th of block n (1-based), at (10n+1, 20j).
 func xpK(n, j int, k string) plan.ThenRecord {
-	return xpThen(10*n+1, 20*j, []int{xpOK}, xpStr(k))
+	return xpThen(10*n+1, 20*j, []int{xpOK}, ldStr(k))
 }
 
 // xpPlan is xpSrc built, its Expects replaced by blocks.
@@ -143,7 +142,7 @@ func xpKeys(out []event.Event) []string {
 // expects its alert — T empty again, and the release state fresh (09:59 is not stream-late in a fresh sandbox).
 func TestBlocksDoNotShareState(t *testing.T) {
 	p := xpPlan(t,
-		xpBlock(xpR, 1, []plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{xpStr("a")}}}},
+		xpBlock(xpR, 1, []plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{ldStr("a")}}}},
 			[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0)), xpEv("b", 2, xpAt(time.Minute))}}},
 			xpK(1, 1, "b")),
 		xpBlock(xpR, 2, nil,
@@ -187,7 +186,7 @@ func TestOtherRulesDoNotRun(t *testing.T) {
 // TestTablesSeedFirst: every table row is in place before the first event.
 func TestTablesSeedFirst(t *testing.T) {
 	p := xpPlan(t, xpBlock(xpR, 1,
-		[]plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{xpStr("a")}, {xpStr("c")}}}},
+		[]plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{ldStr("a")}, {ldStr("c")}}}},
 		[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0)), xpEv("b", 2, xpAt(time.Second)), xpEv("c", 3, xpAt(2*time.Second))}}},
 		xpK(1, 1, "b")))
 	res := xpRun(t, p)
@@ -267,7 +266,7 @@ func TestBlockEndsAtPlaybackEnd(t *testing.T) {
 	due := xpAt(24 * time.Hour)
 	p.Expects = []plan.Expect{xpBlock(xpR, 1, nil,
 		[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0))}}},
-		xpThen(11, 20, []int{xpOK, xpOTs}, xpStr("a"), xpTs(due)))}
+		xpThen(11, 20, []int{xpOK, xpOTs}, ldStr("a"), xpTs(due)))}
 	res := xpRun(t, p)
 	if res[0].Divergence != "" || len(res[0].Outputs) != 1 || res[0].Outputs[0].Ts != due {
 		t.Errorf("block: %q, outputs %+v; want the timer's output at %d (the block did not end at +∞)", res[0].Divergence, res[0].Outputs, due)
@@ -340,7 +339,7 @@ func TestDivergenceTexts(t *testing.T) {
 		return []plan.GivenList{{Stream: xpS, Events: evs}}
 	}
 	out := func(k string, ts int64) string { // an output in schema order
-		return "{k: " + xpCanon(t, xpStr(k)) + ", v: 1, f: 0.5, ts: " + xpCanon(t, xpTs(ts)) + "}"
+		return "{k: " + xpCanon(t, ldStr(k)) + ", v: 1, f: 0.5, ts: " + xpCanon(t, xpTs(ts)) + "}"
 	}
 	cases := []struct {
 		name      string
@@ -348,7 +347,7 @@ func TestDivergenceTexts(t *testing.T) {
 		text      string
 		line, col int
 	}{
-		{"wrong value", xpBlock(xpR, 1, nil, list(a0), xpThen(11, 20, []int{xpOK, xpOV}, xpStr("a"), xpInt(2))),
+		{"wrong value", xpBlock(xpR, 1, nil, list(a0), xpThen(11, 20, []int{xpOK, xpOV}, ldStr("a"), xpInt(2))),
 			`then-record 1 has no output: expected {k: "a", v: 2}; the nearest output is 1: v is 1, expected 2`, 11, 20},
 		{"missing output", xpBlock(xpR, 1, nil, list(a0), xpK(1, 1, "a"), xpK(1, 2, "b")),
 			`then-record 2 has no output: expected {k: "b"}; the rule emitted 1`, 11, 40},
@@ -358,7 +357,7 @@ func TestDivergenceTexts(t *testing.T) {
 			"the outputs are in another order: then-record 1 matches output 2", 11, 20},
 		{"an output under an empty then", xpBlock(xpR, 1, nil, list(a0)),
 			"output 1 was not expected: " + out("a", xpAt(0)) + "; the then-list is empty", 11, 10},
-		{"wrong timestamp", xpBlock(xpR, 1, nil, list(a0), xpThen(11, 20, []int{xpOK, xpOTs}, xpStr("a"), at1s)),
+		{"wrong timestamp", xpBlock(xpR, 1, nil, list(a0), xpThen(11, 20, []int{xpOK, xpOTs}, ldStr("a"), at1s)),
 			"then-record 1 has no output: expected {k: \"a\", ts: " + xpCanon(t, at1s) + "}; the nearest output is 1: ts is " + xpCanon(t, at0) + ", expected " + xpCanon(t, at1s), 11, 20},
 	}
 	for _, c := range cases {
@@ -396,7 +395,7 @@ func TestAlignedReportOnRateLimitTraps(t *testing.T) {
 func TestMissingOutputNamesTheDrop(t *testing.T) {
 	t.Run("a key error (10's block 4 expecting one alert)", func(t *testing.T) {
 		p := xpCorpus(t, "10-grouped-keys.cep", pbExample(t, "10-grouped-keys.cep"), 5)
-		p.Expects[3].Then = []plan.ThenRecord{{Line: 40, Col: 28, Attrs: []int{0}, Values: []event.Value{xpStr("t1")}}}
+		p.Expects[3].Then = []plan.ThenRecord{{Line: 40, Col: 28, Attrs: []int{0}, Values: []event.Value{ldStr("t1")}}}
 		r := xpRun(t, p)[3]
 		if r.Counts.KeyErrors != 1 || !strings.HasSuffix(r.Divergence, "; the rule emitted 0 (1 dropped by a key error)") {
 			t.Errorf("block 4: %q, %+v; want … the rule emitted 0 (1 dropped by a key error)", r.Divergence, r.Counts)
@@ -415,7 +414,7 @@ func TestMissingOutputNamesTheDrop(t *testing.T) {
 	t.Run("an expression error", func(t *testing.T) {
 		p := xpPlan(t, xpBlock(xpDiv, 1, nil,
 			[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 0, xpAt(0))}}},
-			xpThen(11, 20, []int{0}, xpStr("a"))))
+			xpThen(11, 20, []int{0}, ldStr("a"))))
 		r := xpRun(t, p)[0]
 		want := `then-record 1 has no output: expected {k: "a"}; the rule emitted 0 (1 dropped by an expression error)`
 		if r.Divergence != want || r.Counts.Errored != 1 {
@@ -427,7 +426,7 @@ func TestMissingOutputNamesTheDrop(t *testing.T) {
 // TestNegativeZeroIsNotZero: −0.0 and +0.0 differ (the canonical encoding writes them differently).
 func TestNegativeZeroIsNotZero(t *testing.T) {
 	neg := math.Copysign(0, -1)
-	ev := plan.GivenEvent{Ts: xpAt(0), Values: []event.Value{xpStr("a"), xpInt(1), xpFlt(neg), xpTs(xpAt(0))}}
+	ev := plan.GivenEvent{Ts: xpAt(0), Values: []event.Value{ldStr("a"), xpInt(1), xpFlt(neg), xpTs(xpAt(0))}}
 	list := []plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{ev}}}
 	res := xpRun(t, xpPlan(t,
 		xpBlock(xpR, 1, nil, list, xpThen(11, 20, []int{xpOF}, xpFlt(0))),

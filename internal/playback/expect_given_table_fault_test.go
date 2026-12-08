@@ -14,7 +14,7 @@ import (
 // and RunExpects returns no results.
 func TestRunExpectsReportsAGivenTableRowTheTableRefuses(t *testing.T) {
 	t.Parallel()
-	given := []plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{xpStr("a"), xpInt(1)}}}}
+	given := []plan.GivenTable{{Table: xpT, Rows: [][]event.Value{{ldStr("a"), xpInt(1)}}}}
 	p := xpPlan(t, xpBlock(xpR, 1, given, nil))
 	res, err := playback.RunExpects(p)
 	const prefix = "playback: rule R, expect block 1: given table T: "

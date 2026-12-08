@@ -46,7 +46,7 @@ var enEntries = []enEntry{
 	}, `{"at":1,"k":"recording","start":"2026-11-04T10:00:00.000Z"}`},
 	{"stream_late", func(tr *playback.Trace) {
 		tr.Step(&playback.Step{Kind: playback.StepStreamLate, Line: 3, Event: event.Event{StreamID: 0,
-			Ts: enMs20261104T10_1_5, Seq: 2, Values: []event.Value{enTs(enMs20261104T10_1_5), enStr("u1")}}})
+			Ts: enMs20261104T10_1_5, Seq: 2, Values: []event.Value{enTs(enMs20261104T10_1_5), ldStr("u1")}}})
 	}, `{"at":3,"k":"stream_late","seq":2,"stream":"S","ts":"2026-11-04T10:00:01.500Z"}`},
 	{"table put", func(tr *playback.Trace) {
 		tr.Step(&playback.Step{Kind: playback.StepTable, Line: 4, Table: 0, Op: playback.OpPut})
@@ -67,22 +67,22 @@ var enEntries = []enEntry{
 		tr.Step(&playback.Step{Kind: playback.StepEnd, Line: 8})
 	}, `{"at":8,"k":"end"}`},
 	{"event", func(tr *playback.Trace) {
-		tr.Released(3, "r1", enStr("u1"), event.Event{StreamID: 0, Ts: enMs20261104T10, Seq: 1})
+		tr.Released(3, "r1", ldStr("u1"), event.Event{StreamID: 0, Ts: enMs20261104T10, Seq: 1})
 	}, `{"at":3,"k":"event","key":"u1","rule":"r1","seq":1,"stream":"S","ts":"2026-11-04T10:00:00.000Z"}`},
 	{"construct_late", func(tr *playback.Trace) {
 		tr.ConstructLate(4, "r1", enInt(42), event.Event{StreamID: 1, Ts: enMs20261104T10_1_5, Seq: 3})
 	}, `{"at":4,"k":"construct_late","key":42,"rule":"r1","seq":3,"stream":"A","ts":"2026-11-04T10:00:01.500Z"}`},
 	{"timer", func(tr *playback.Trace) {
-		tr.Fired(5, "r2", enStr("u1"), clock.Timer{Due: enMs20261104T1001, Kind: clock.Completion, Ref: 7})
+		tr.Fired(5, "r2", ldStr("u1"), clock.Timer{Due: enMs20261104T1001, Kind: clock.Completion, Ref: 7})
 	}, `{"at":5,"due":"2026-11-04T10:01:00.000Z","k":"timer","key":"u1","kind":"completion","ref":7,"rule":"r2"}`},
 	{"discard", func(tr *playback.Trace) {
-		tr.Discarded(6, "r2", enStr("u1"), math.MaxUint64)
+		tr.Discarded(6, "r2", ldStr("u1"), math.MaxUint64)
 	}, `{"at":6,"k":"discard","key":"u1","ref":18446744073709551615,"rule":"r2"}`},
 	{"purge", func(tr *playback.Trace) { // a null key is a canonical null
 		tr.Purged(8, "r2", enNull(event.TString), enMs20261104T1001)
 	}, `{"at":8,"due":"2026-11-04T10:01:00.000Z","k":"purge","key":null,"rule":"r2"}`},
 	{"note", func(tr *playback.Trace) {
-		tr.Note(5, "r3", enStr("u\"1"), "count", enFloat(0.75))
+		tr.Note(5, "r3", ldStr("u\"1"), "count", enFloat(0.75))
 	}, `{"at":5,"k":"note","key":"u\"1","name":"count","rule":"r3","value":0.75}`},
 	{"note, escaped rule and name, timestamp value", func(tr *playback.Trace) {
 		tr.Note(2, "r\"x", enInt(-1), "w\u2028", enTs(enMsYear0Start))

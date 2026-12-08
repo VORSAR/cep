@@ -29,7 +29,6 @@ const (
 	enMsYear9999End     = 253402300799999 // 9999-12-31T23:59:59.999Z: the last encodable millisecond
 )
 
-func enStr(s string) event.Value      { return event.Value{Kind: event.TString, Str: s} }
 func enInt(n int64) event.Value       { return event.Value{Kind: event.TInt, I: n} }
 func enFloat(f float64) event.Value   { return event.Value{Kind: event.TFloat, F: f} }
 func enBool(b bool) event.Value       { return event.Value{Kind: event.TBool, B: b} }

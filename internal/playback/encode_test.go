@@ -27,7 +27,7 @@ func TestAppendValueStringOracle(t *testing.T) {
 		in = append(in, enRandString(r, true))
 	}
 	for _, s := range in {
-		if got, want := enValue(t, enStr(s)), enJSONString(t, s); got != want {
+		if got, want := enValue(t, ldStr(s)), enJSONString(t, s); got != want {
 			t.Fatalf("AppendValue(string %q) = %q; want %q (encoding/json, HTML off)", s, got, want)
 		}
 	}
@@ -57,7 +57,7 @@ func TestAppendValueStringTable(t *testing.T) {
 		{"\xe2\x82", "\"\uFFFD\uFFFD\""},           // a truncated sequence: two bad bytes
 	}
 	for _, c := range cases {
-		if got := enValue(t, enStr(c.in)); got != c.want {
+		if got := enValue(t, ldStr(c.in)); got != c.want {
 			t.Errorf("AppendValue(string %q) = %q; want %q", c.in, got, c.want)
 		}
 	}
@@ -192,7 +192,7 @@ func TestAppendValueNulls(t *testing.T) {
 // TestAppendValueAppends: AppendValue appends to dst and keeps what dst holds.
 func TestAppendValueAppends(t *testing.T) {
 	t.Parallel()
-	got, err := playback.AppendValue([]byte("x="), enStr("a\nb"))
+	got, err := playback.AppendValue([]byte("x="), ldStr("a\nb"))
 	if err != nil || string(got) != `x="a\nb"` {
 		t.Fatalf(`AppendValue("x=", "a\nb") = %q, %v; want "x=\"a\\nb\"", nil`, got, err)
 	}
@@ -208,7 +208,7 @@ func enTrades(t testing.TB) event.Schema {
 
 func enTradesEvent() event.Event {
 	return event.Event{StreamID: 0, Ts: enMs20261104T10, BatchID: "b7", Values: []event.Value{
-		enStr("alice"), enTs(enMs20261104T10), enInt(3), enFloat(0.75), enBool(true), enNull(event.TString),
+		ldStr("alice"), enTs(enMs20261104T10), enInt(3), enFloat(0.75), enBool(true), enNull(event.TString),
 		enDur(90000), enObj(`{"a":[1]}`)}}
 }
 
@@ -284,7 +284,7 @@ func TestAppendEventErrors(t *testing.T) {
 		{"+Inf", "amount", set(3, enFloat(math.Inf(1)))},
 		{"-Inf", "amount", set(3, enFloat(math.Inf(-1)))},
 		{"int under string", "user", set(0, enInt(1))},
-		{"string under int", "Qty", set(2, enStr("3"))},
+		{"string under int", "Qty", set(2, ldStr("3"))},
 		{"duration under int", "Qty", set(2, enDur(3))},
 		{"zero Value (TInvalid) under bool", "_x", set(4, event.Value{})},
 		{"int null under string", "é", set(5, enNull(event.TInt))},
@@ -317,7 +317,7 @@ func TestAppendEventEscapedNames(t *testing.T) {
 		t.Fatalf("AppendEvent:\n got  %s\n want %s", got, want)
 	}
 	s2 := enSchema(t, "T", event.ArrivalTime, enReq("a\tb<", event.TString))
-	e2 := event.Event{Ts: 0, BatchID: "b\x01", Values: []event.Value{enStr("\x7f")}}
+	e2 := event.Event{Ts: 0, BatchID: "b\x01", Values: []event.Value{ldStr("\x7f")}}
 	want2 := "{\"attrs\":{\"a\\tb<\":\"\x7f\"},\"batch\":\"b\\u0001\",\"stream\":\"T\",\"ts\":\"1970-01-01T00:00:00.000Z\"}"
 	if got := enEvent(t, s2, e2); got != want2 {
 		t.Fatalf("AppendEvent:\n got  %s\n want %s", got, want2)
@@ -382,7 +382,7 @@ func TestAppendEventRoundTrip(t *testing.T) {
 			var v event.Value
 			switch a.Type {
 			case event.TString:
-				v = enStr(enRandString(r, false))
+				v = ldStr(enRandString(r, false))
 			case event.TInt:
 				v = enInt(int64(r.Uint64()))
 			case event.TFloat:

@@ -30,7 +30,7 @@ func TestDivergencePrintsAnOutOfRangeTimestamp(t *testing.T) {
 		NewBody: func(emit func(event.Event)) partition.Body { return frFar{emit: emit} }}
 	p.Expects = []plan.Expect{xpBlock(xpR, 1, nil,
 		[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0))}}},
-		xpThen(11, 20, []int{xpOK, xpOTs}, xpStr("a"), xpTs(xpAt(0))))}
+		xpThen(11, 20, []int{xpOK, xpOTs}, ldStr("a"), xpTs(xpAt(0))))}
 	r := xpRun(t, p)[0]
 	if want := "ts is 9223372036854775807 ms (outside the years 0000-9999), expected"; !strings.Contains(r.Divergence, want) {
 		t.Errorf("divergence %q; want it to carry %q", r.Divergence, want)
