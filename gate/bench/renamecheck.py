@@ -12,7 +12,7 @@ import signal
 import symtable
 import sys
 import tokenize
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 if __name__ == "__main__":
     # -I keeps the script's directory and the working directory off sys.path: this tree's root goes first by hand, so
@@ -1026,9 +1026,11 @@ def rename_verdict(repo: str, map_path: str, before: str, after: str) -> Verdict
     return _with_rows(repo, before, after, rmap, verdict)
 
 
-def moved_modules(rmap: rename_map.RenameMap, before_tracked: Collection[str]) -> list[tuple[str, str]]:
-    """Each moved module p → p' whose rows the proof reads, in the map's order: a .py files pair across directories, a
-    Python moves entry whose to module the commit creates, and each test move's from path → to path."""
+def moved_modules(rmap: rename_map.RenameMap) -> list[tuple[str, str]]:
+    """Each moved module p → p' whose rows the proof reads, in the map's order: a .py files pair across directories,
+    and each Python moves entry's from path → to path when its to module is a test module, created or not. A module a
+    moves entry copies or moves helpers into that is no test module (a support_<topic>.py one) runs in no pytests row
+    by design, so its rows are not compared with its from module's; the floors still count every scope's files."""
     moved = [
         (entry.from_, entry.to)
         for entry in rmap.files
@@ -1037,9 +1039,8 @@ def moved_modules(rmap: rename_map.RenameMap, before_tracked: Collection[str]) -
     for move in rmap.moves:
         if not (rename_map.is_py_module(move.from_) and rename_map.is_py_module(move.to)):
             continue
-        old, new = (m.replace(".", "/") + ".py" for m in (move.from_, move.to))
-        if rename_map.is_test_module(move.to) or new not in before_tracked:
-            moved.append((old, new))
+        if rename_map.is_test_module(move.to):
+            moved.append((move.from_.replace(".", "/") + ".py", move.to.replace(".", "/") + ".py"))
     return moved
 
 
@@ -1060,7 +1061,7 @@ def _with_rows(repo: str, before: str, after: str, rmap: rename_map.RenameMap, v
         return verdict
     printed: list[str] = []
     differ: list[str] = []
-    for old, new in moved_modules(rmap, frozenset(before_tracked)):
+    for old, new in moved_modules(rmap):
         # one pair per call: two test moves out of one module share their from path
         pair_printed, pair_differ = rename_rows.runner_rows(
             reg_before, reg_after, before_tracked, after_tracked, {old: new}

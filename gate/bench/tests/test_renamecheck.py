@@ -960,3 +960,32 @@ class GroupDispatchTest(unittest.TestCase):
             renamecheck.verdict_lines(verdict)[1][:2],
             ["renamecheck: checked: x", "renamecheck: rows a -> b: pytests: p -> q"],
         )
+
+
+class MovedModulesTest(unittest.TestCase):
+    """The modules whose rows the proof reads (the design note's §3.7): a cross-directory files pair, and each Python
+    moves entry into a test module; a support module a copy creates runs in no pytests row by design and is not one."""
+
+    def test_a_copy_into_a_new_support_module_is_not_a_moved_module(self) -> None:
+        from gate.bench import renamecheck
+
+        copy = {k: v for k, v in GROUP_MAPS["split"]["moves"][0].items() if k != "split"}
+        for kind, entry in (("copy", copy), ("re-point", PY_MOVE), ("split", GROUP_MAPS["split"]["moves"][0])):
+            with self.subTest(kind=kind):
+                rmap = _v2(moves=[entry])
+                self.assertEqual(renamecheck.moved_modules(rmap), [])
+
+    def test_a_move_into_a_test_module_is_a_moved_module(self) -> None:
+        from gate.bench import renamecheck
+
+        rmap = _v2(moves=[{"from": "gate.zz.test_a", "to": "gate.zz.test_b", "decls": ["ATest"]}])
+        self.assertEqual(renamecheck.moved_modules(rmap), [("gate/zz/test_a.py", "gate/zz/test_b.py")])
+
+    def test_a_files_pair_across_directories_is_a_moved_module(self) -> None:
+        from gate.bench import renamecheck
+
+        rmap = _v2(files=[{"from": "gate/zz/test_a.py", "to": "gate/yy/support_a.py"}])
+        self.assertEqual(
+            renamecheck.moved_modules(rmap),
+            [("gate/zz/test_a.py", "gate/yy/support_a.py")],
+        )

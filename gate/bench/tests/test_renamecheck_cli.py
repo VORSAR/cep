@@ -458,6 +458,37 @@ class RunnerRowsCommandLineTest(RowsRepoCase):
         self.assertIn(f"renamecheck: rows {MOVED_FROM} -> {to}: pytests: pytests-runner -> pytests\n", result.stdout)
         self.assertIn(f"renamecheck: rows {back} -> {back_to}: pytests: pytests -> pytests-runner\n", result.stdout)
 
+    def test_a_copy_into_a_new_support_module_is_equal(self) -> None:
+        """A support module a copy creates is no moved test module: no pytests row runs it, by design, so its rows are
+        not compared with the test module's; the floors still count the files."""
+        helper = "def helper(case, x):\n    case.assertEqual(x, 1)\n"
+        test_x = (
+            '"""Tests of x."""\n\nimport unittest\n\n\n' + helper + "\n\n"
+            "class XTest(unittest.TestCase):\n    def test_x(self):\n        helper(self, 1)\n"
+        )
+        support = "gate/runner/tests/support_x.py"
+        rmap = {
+            "schema": 2,
+            "commit": "test: a copy",
+            "moves": [
+                {
+                    "from": "gate.runner.tests.test_x",
+                    "to": "gate.runner.tests.support_x",
+                    "decls": [],
+                    "copies": [{"from": "gate.runner.tests.test_x:helper", "to": "gate.runner.tests.support_x:helper"}],
+                }
+            ],
+        }
+        map_path = "docs/sprints/s1-1c-13-renames/TR-1.json"
+        before = self.commit({**ROWS_BASE, MOVED_FROM: test_x})
+        after = self.commit(
+            {support: '"""Helpers of the x tests."""\n\n\n' + helper, map_path: json.dumps(rmap) + "\n"}
+        )
+        result = self.run_tool(map_path, before, after)
+        self.assertEqual((result.exit, result.stderr), (0, ""), result.stdout)
+        self.assertNotIn("renamecheck: rows ", result.stdout)
+        self.assertNotIn("renamecheck: floors", result.stdout)
+
     def test_a_schema_1_map_prints_no_rows_line(self) -> None:
         to = "gate/other/test_x.py"
         rmap = {"schema": 1, "commit": "test: a move", "files": [{"from": MOVED_FROM, "to": to}]}
