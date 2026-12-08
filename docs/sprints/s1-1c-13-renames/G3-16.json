@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the reader, replay and round-trip edge cases leave breakit2_test.go for reader_edges, replay_edges and encode_roundtrip under names that say what each asserts; the d1 tests join onarrival_purge and driver_outputs",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitTimestampOffsetOutsideEncodableYears",
+      "to": "TestAnOffsetTimestampOutsideTheEncodableYearsKeepsTheRoundTrip"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardEndAtTheLastRecordsLine",
+      "to": "TestReplayEndsOneLinePastTheLastRecord"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardLongLines",
+      "to": "TestReaderReadsAMaxLengthLineAndRefusesOneByteMore"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardRecordsAreFresh",
+      "to": "TestReaderRecordsShareNoSlices"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardDriverTableEdges",
+      "to": "TestDriverTableStepsPublishTheSnapshotTheNextEventCarries"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardReplayEdges",
+      "to": "TestReplayStopsAtTheCallbacksErrorAndAnEmptyRecordingAdvancesNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardRoundTripRandom",
+      "to": "TestRandomLogLinesRoundTripThroughAppendEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardAppendEventAllocatesNothing",
+      "to": "TestAppendEventAllocatesNothingWhileEscaping"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestPlanDriverReplaysByteIdentically",
+      "to": "TestDriverWithOutputsReplaysByteIdentically"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkRandValue",
+      "to": "randJSONValue"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "breakit2_test.go",
+        "d1_test.go",
+        "onarrival_purge_test.go"
+      ],
+      "to": [
+        "reader_edges_test.go",
+        "replay_edges_test.go",
+        "encode_roundtrip_test.go",
+        "onarrival_purge_test.go",
+        "driver_outputs_test.go",
+        "breakit2_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/sprints/s1-1c-13-plants/G3-4.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
