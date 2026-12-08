@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the shared helper files are named for their topics, the internal and reader helpers have files of their own, and the live-equals-replay program and ingest log entries are named for what they hold",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qaEqSrc",
+      "to": "liveReplaySrc"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "igStep",
+      "to": "ingestStepView"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "lvEv",
+      "to": "eventEntry"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "lvTm",
+      "to": "timerEntry"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "lvPurge",
+      "to": "purgeEntry"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "helpers_enc_test.go",
+        "helpers_log_test.go",
+        "helpers_s3_2b_2_test.go",
+        "encode_refusals_internal_test.go",
+        "recorder_table_internal_test.go",
+        "reader_refusals_internal_test.go",
+        "breakit2_test.go"
+      ],
+      "to": [
+        "encode_helpers_test.go",
+        "replay_helpers_test.go",
+        "live_helpers_test.go",
+        "helpers_internal_test.go",
+        "reader_helpers_test.go",
+        "encode_refusals_internal_test.go",
+        "recorder_table_internal_test.go",
+        "reader_refusals_internal_test.go",
+        "breakit2_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

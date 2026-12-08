@@ -27,9 +27,9 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// qaEqSrc: A (nullable key k, divisor d), B (idle after 1 min), table T; Keyed (partitioned, rate-limited, can
+// liveReplaySrc: A (nullable key k, divisor d), B (idle after 1 min), table T; Keyed (partitioned, rate-limited, can
 // divide by zero, reads T), Global (key-less, rate-limited), Double (replaced by the buffered test double).
-const qaEqSrc = `language cep/0.1;
+const liveReplaySrc = `language cep/0.1;
 
 stream A (k string optional, v int, d int, ts timestamp)
   time ts watermark bounded 1 min;
@@ -106,11 +106,11 @@ func (b *eqDouble) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) 
 func (b *eqDouble) OnDiscard(*partition.Instance, []uint64) {}
 func (b *eqDouble) OnPurge(*partition.Instance)             {}
 
-// eqPlan builds qaEqSrc and replaces rule Double with the buffered double reading A and B by k. NewBody numbers its
+// eqPlan builds liveReplaySrc and replaces rule Double with the buffered double reading A and B by k. NewBody numbers its
 // bodies in call order: the runtime builds one per shard, shard by shard.
 func eqPlan(t testing.TB, plant bool) *plan.App {
 	t.Helper()
-	p := pbBuild(t, "qa-eq.cep", qaEqSrc)
+	p := pbBuild(t, "qa-eq.cep", liveReplaySrc)
 	var mu sync.Mutex
 	n := int64(0)
 	p.Rules[2] = plan.Rule{Name: "Double", Inputs: []int{eqA, eqB}, KeyAttrs: [][]int{{0}, {0}}, KeyTypes: []event.Type{event.TString}, TTL: 3 * ldMin,
@@ -349,7 +349,7 @@ func eqDiff(a, b *eqResult, counters bool) string {
 func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) {
 	t.Helper()
 	log = eqGenerate(seed)
-	recs := ldRecordsOK(t, pbBuild(t, "qa-eq.cep", qaEqSrc), log)
+	recs := ldRecordsOK(t, pbBuild(t, "qa-eq.cep", liveReplaySrc), log)
 	live, err := eqLive(t, eqPlan(t, plant), recs, n)
 	if err != nil {
 		t.Fatalf("seed %d, %d shards: live: %v\nrecording:\n%s", seed, n, err, log)
@@ -377,7 +377,7 @@ func TestLiveEqualsReplay(t *testing.T) {
 				t.Fatalf("seed %d, %d shards: %s\nrecording:\n%s", seed, n, d, log)
 			}
 		}
-		res := eqSync(t, eqPlan(t, false), ldRecordsOK(t, pbBuild(t, "qa-eq.cep", qaEqSrc), eqGenerate(seed)))
+		res := eqSync(t, eqPlan(t, false), ldRecordsOK(t, pbBuild(t, "qa-eq.cep", liveReplaySrc), eqGenerate(seed)))
 		for _, rs := range res.rules {
 			total.Suppressed += rs.Suppressed
 			total.Errored += rs.Errored

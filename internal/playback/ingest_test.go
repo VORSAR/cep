@@ -25,8 +25,8 @@ import (
 
 // ---- TestIngestMatchesDriver ----
 
-// igStep is what one ingest step yields, for comparison.
-type igStep struct {
+// ingestStepView is what one ingest step yields, for comparison.
+type ingestStepView struct {
 	kind   string
 	seq    uint64
 	late   bool
@@ -84,7 +84,7 @@ func TestIngestMatchesDriver(t *testing.T) {
 			}
 			g := runtime.NewIngest(specs, 0, d.Tables(), true)
 			recording := false
-			var want, got []igStep
+			var want, got []ingestStepView
 			for _, rec := range recs {
 				st := d.Step(rec)
 				switch st.Kind {
@@ -92,29 +92,29 @@ func TestIngestMatchesDriver(t *testing.T) {
 					recording = true
 					g = runtime.NewIngest(specs, rec.Time, d.Tables(), false)
 				case playback.StepEvent, playback.StepStreamLate:
-					want = append(want, igStep{"event", st.Event.Seq, st.Kind == playback.StepStreamLate, st.Event.Tables, slices.Clone(st.Advances)})
+					want = append(want, ingestStepView{"event", st.Event.Seq, st.Kind == playback.StepStreamLate, st.Event.Tables, slices.Clone(st.Advances)})
 					e := rec.Event
 					arrival := e.Ts
 					if recording {
 						arrival = rec.Arrival
 					}
 					late, adv := g.Event(&e, arrival, event.Decoded{})
-					got = append(got, igStep{"event", e.Seq, late, e.Tables, slices.Clone(adv)})
+					got = append(got, ingestStepView{"event", e.Seq, late, e.Tables, slices.Clone(adv)})
 					if snap := g.Snapshot(); snap != st.Tables {
 						t.Errorf("line %d: Snapshot() %p, want the step's %p", rec.Line, snap, st.Tables)
 					}
 				case playback.StepTick:
-					want = append(want, igStep{kind: "tick", adv: slices.Clone(st.Advances)})
-					got = append(got, igStep{kind: "tick", adv: slices.Clone(g.Tick(rec.Time))})
+					want = append(want, ingestStepView{kind: "tick", adv: slices.Clone(st.Advances)})
+					got = append(got, ingestStepView{kind: "tick", adv: slices.Clone(g.Tick(rec.Time))})
 				case playback.StepStop:
-					want = append(want, igStep{kind: "stop", adv: slices.Clone(st.Advances)})
-					got = append(got, igStep{kind: "stop", adv: slices.Clone(g.Drain())})
+					want = append(want, ingestStepView{kind: "stop", adv: slices.Clone(st.Advances)})
+					got = append(got, ingestStepView{kind: "stop", adv: slices.Clone(g.Drain())})
 				}
 			}
 			end := d.End()
 			if !recording {
-				want = append(want, igStep{kind: "end", adv: slices.Clone(end.Advances)})
-				got = append(got, igStep{kind: "end", adv: slices.Clone(g.End())})
+				want = append(want, ingestStepView{kind: "end", adv: slices.Clone(end.Advances)})
+				got = append(got, ingestStepView{kind: "end", adv: slices.Clone(g.End())})
 			}
 			if len(got) != len(want) {
 				t.Fatalf("steps: %d, want %d", len(got), len(want))
@@ -164,7 +164,7 @@ type lvBody struct {
 func (b *lvBody) NewState(*partition.Instance) partition.OpState { return &ldState{} }
 
 func (b *lvBody) OnEvent(in *partition.Instance, e event.Event) {
-	b.log.add(b.spec.Name+"/"+in.Key.First.Str, lvEv(e.StreamID, e.Seq, e.Ts))
+	b.log.add(b.spec.Name+"/"+in.Key.First.Str, eventEntry(e.StreamID, e.Seq, e.Ts))
 	st := in.Op.(*ldState)
 	st.n++
 	if b.spec.Sched != nil {
@@ -179,7 +179,7 @@ func (b *lvBody) OnEvent(in *partition.Instance, e event.Event) {
 func (b *lvBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) {
 	st := in.Op.(*ldState)
 	for _, tm := range fires {
-		b.log.add(b.spec.Name+"/"+in.Key.First.Str, lvTm(tm))
+		b.log.add(b.spec.Name+"/"+in.Key.First.Str, timerEntry(tm))
 		st.drop(tm.Kind, tm.Ref)
 	}
 }
@@ -187,16 +187,16 @@ func (b *lvBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) {
 func (b *lvBody) OnDiscard(*partition.Instance, []uint64) {}
 
 func (b *lvBody) OnPurge(in *partition.Instance) {
-	b.log.add(b.spec.Name+"/"+in.Key.First.Str, lvPurge(in.LastActivity+b.spec.TTL))
+	b.log.add(b.spec.Name+"/"+in.Key.First.Str, purgeEntry(in.LastActivity+b.spec.TTL))
 }
 
-func lvEv(sid int, seq uint64, ts int64) string {
+func eventEntry(sid int, seq uint64, ts int64) string {
 	return fmt.Sprintf("ev s%d#%d @%d", sid, seq, ts-ldT0)
 }
-func lvTm(tm clock.Timer) string {
+func timerEntry(tm clock.Timer) string {
 	return fmt.Sprintf("tm k%d @%d r%d", tm.Kind, tm.Due-ldT0, tm.Ref)
 }
-func lvPurge(due int64) string { return fmt.Sprintf("purge @%d", due-ldT0) }
+func purgeEntry(due int64) string { return fmt.Sprintf("purge @%d", due-ldT0) }
 
 // TestLiveOrderPerKeyEqualsReplay: per key, events reach the body in the order the clock releases them, which equals
 // replay's for the same admitted events (SEMANTICS §2.1, §2.2).
@@ -255,11 +255,11 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 		k := e.Rule + "/" + e.Key
 		switch e.K {
 		case "event":
-			want[k] = append(want[k], lvEv(e.Stream, e.Seq, e.Ts))
+			want[k] = append(want[k], eventEntry(e.Stream, e.Seq, e.Ts))
 		case "timer":
-			want[k] = append(want[k], lvTm(clock.Timer{Due: e.Due, Kind: e.Kind, Ref: e.Ref}))
+			want[k] = append(want[k], timerEntry(clock.Timer{Due: e.Due, Kind: e.Kind, Ref: e.Ref}))
 		case "purge":
-			want[k] = append(want[k], lvPurge(e.Due))
+			want[k] = append(want[k], purgeEntry(e.Due))
 		}
 	}
 
