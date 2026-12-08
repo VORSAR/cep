@@ -2439,6 +2439,12 @@ def failing_subtests(target: PlantTarget, failures: Failures) -> tuple[str, ...]
     return tuple(sorted(f"{package}.{name}" for name in failures.subtests))
 
 
+def wanted_places(places: Sequence[str], spans: Mapping[str, Sequence[str]]) -> tuple[str, ...]:
+    """The places a caught run may fail at (any one) for the units it must fail at, on either side: each unit's
+    place, then the places inside its report spans (spans, by place); () when any failure counts."""
+    return tuple(w for place in places for w in (place, *spans.get(place, ())))
+
+
 def _caught_at(r: PlantRun, wanted: str) -> bool:
     """A caught run at a wanted place: a lost subtest's when that subtest (a Go subtest's own subtests included)
     failed, at any line; a unit's place when a failure line is at it."""
@@ -2503,7 +2509,8 @@ def run_plants(
 ) -> list[PlantRun]:
     """§5.5.4: each plant's control and plant runs through mutate's raw path, before at the parent (a non-added
     plant) and after at the commit, judged by nets.judge and attributed by failed_at. spans gives a unit's report
-    spans as places; twins a kept unit's same-text after places. A plant mutate refuses is a run with that refusal."""
+    spans as places, by the unit's place on either side; twins a kept unit's same-text after places. A plant mutate
+    refuses is a run with that refusal."""
     runs: list[PlantRun] = []
     args = mutate.run_args()
     for p in plants:
@@ -2514,8 +2521,8 @@ def run_plants(
         except mutate.Refused as err:
             runs.append(PlantRun(p.id, sha, "", "", "", "refused", refused=str(err)))
             continue
-        before = (p.assertion, *(spans or {}).get(p.assertion, ()))
-        after = (p.successor,) if p.successor else (p.assertion,) if p.added else (twins or {}).get(p.assertion, ())
+        units = (p.successor,) if p.successor else (p.assertion,) if p.added else (twins or {}).get(p.assertion, ())
+        before, after = wanted_places((p.assertion,), spans or {}), wanted_places(units, spans or {})
         sides = [] if p.added or p.before is None else [(parent, e.old, p.before, e.old_changes, before)]
         for rev, side, target, changes, wanted in [*sides, (sha, e.new, p.after, e.changes, after)]:
             name = side.py if side.py else f"./{e.pkg} {side.full}"

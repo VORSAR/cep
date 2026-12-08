@@ -2667,6 +2667,32 @@ class LostSubtestAttribution(unittest.TestCase):
         self.assertEqual(got, not_at(wanted, "gate/bench/tests/test_zz_probe.py:8"))
 
 
+SPAN_UNIT = "p/span_test.go:7"  # expectSum's second call; expectSum (lines 10-14) has no t.Helper()
+SPAN_PLACES = tuple(f"p/span_test.go:{n}" for n in range(10, 15))
+
+
+class SpanAttribution(unittest.TestCase):
+    SPAN = testledger.PlantTarget(pkg="p", test="TestSpan")
+
+    def test_a_units_report_span_follows_its_place(self):
+        got = testledger.wanted_places((SPAN_UNIT, "p/span_test.go:6"), {SPAN_UNIT: SPAN_PLACES})
+        self.assertEqual(got, (SPAN_UNIT, *SPAN_PLACES, "p/span_test.go:6"))
+
+    def test_a_failure_inside_the_units_report_span_is_the_units(self):
+        wanted = testledger.wanted_places((SPAN_UNIT,), {SPAN_UNIT: SPAN_PLACES})
+        self.assertEqual(attributed("go", "gojson/span.jsonl", self.SPAN, wanted), [])
+
+    def test_a_failure_outside_the_units_report_span_is_named(self):
+        wanted = testledger.wanted_places((SPAN_UNIT,), {SPAN_UNIT: SPAN_PLACES[:2]})
+        got = attributed("go", "gojson/span.jsonl", self.SPAN, wanted)
+        self.assertEqual(got, not_at(SPAN_UNIT, "span_test.go:12"))
+
+    def test_another_units_report_span_is_not_this_units(self):
+        wanted = testledger.wanted_places((SPAN_UNIT,), {"p/span_test.go:6": SPAN_PLACES})
+        got = attributed("go", "gojson/span.jsonl", self.SPAN, wanted)
+        self.assertEqual(got, not_at(SPAN_UNIT, "span_test.go:12"))
+
+
 # run_plants in a process of its own, cwd the fixture repo (mutate reads git from its cwd): argv is the repo root of
 # this tree, the plants' JSON, the parent, the commit, the result file and the units' report spans as places.
 RUN_PLANTS_PROGRAM = """\
@@ -2836,6 +2862,13 @@ class RunPlants(RepoCase):
         dup = {"pkg": "p", "test": "TestDup"}
         got = self.run_plants(f"subtest:go:{PROBE}.TestDup/same#01", before=dup, after=dup, **PROBE_PLANT)
         self.assertEqual(got["runs"][0]["at"], ["dup_test.go:18"])  # the witness: it fails at a line, not the unit's
+        self.caught_both_sides(got)
+
+    def test_run_plants_credits_a_successor_failing_inside_its_report_span_on_the_after_side(self):
+        span = {"pkg": "p", "test": "TestSpan"}
+        spans = {SPAN_UNIT: list(SPAN_PLACES)}
+        got = self.run_plants(SPAN_UNIT, spans, before=span, after=span, successor=SPAN_UNIT, **PROBE_PLANT)
+        self.assertEqual(got["runs"][1]["at"], ["span_test.go:12"])  # the witness: inside the span, not at the unit
         self.caught_both_sides(got)
 
 
