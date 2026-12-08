@@ -17,7 +17,7 @@ func TestRunExpectsReportsAPanicOutsideTheRule(t *testing.T) {
 	t.Parallel()
 	p := xpPlan(t, xpBlock(xpR, 1, nil,
 		[]plan.GivenList{{Stream: xpS, Events: []plan.GivenEvent{xpEv("a", 1, xpAt(0))}}},
-		xpThen(11, 20, []int{99}, xpStr("a"))))
+		xpThen(11, 20, []int{99}, ldStr("a"))))
 	res, err := playback.RunExpects(p)
 	const want = "playback: rule R, expect block 1: a panic: runtime error: index out of range [99] with length 4"
 	if err == nil || err.Error() != want || res != nil {

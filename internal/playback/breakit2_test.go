@@ -20,24 +20,15 @@ import (
 
 const bkBS = "\\"
 
-func bkSchema(t testing.TB, name string, timeAttr int, attrs ...event.Attr) event.Schema {
-	t.Helper()
-	s, err := event.NewSchema(name, attrs, timeAttr)
-	if err != nil {
-		t.Fatalf("NewSchema(%s): %v", name, err)
-	}
-	return s
-}
-
 // bkApp: stream A (ts timestamp, k string, x optional string), stream R (`time arrival`: k string), table T (x
 // optional string, the key; n int) and table U (x string, the key; n optional int).
 func bkApp(t testing.TB) *playback.App {
 	t.Helper()
 	return &playback.App{
 		Streams: []playback.Stream{
-			{Schema: bkSchema(t, "A", 0, event.Attr{Name: "ts", Type: event.TTimestamp}, event.Attr{Name: "k", Type: event.TString},
+			{Schema: ldSchema(t, "A", 0, event.Attr{Name: "ts", Type: event.TTimestamp}, event.Attr{Name: "k", Type: event.TString},
 				event.Attr{Name: "x", Type: event.TString, Optional: true}), Delay: 1000, IdleAfter: 5000},
-			{Schema: bkSchema(t, "R", event.ArrivalTime, event.Attr{Name: "k", Type: event.TString})},
+			{Schema: ldSchema(t, "R", event.ArrivalTime, event.Attr{Name: "k", Type: event.TString})},
 		},
 		Tables: []playback.Table{
 			{Name: "T", Attrs: []event.Attr{{Name: "x", Type: event.TString, Optional: true}, {Name: "n", Type: event.TInt}}, Key: []string{"x"}},
@@ -358,7 +349,7 @@ func TestBreakitGuardRoundTripRandom(t *testing.T) {
 	for i, ty := range types {
 		attrs = append(attrs, event.Attr{Name: "a" + strconv.Itoa(i), Type: ty, Optional: true})
 	}
-	app := &playback.App{Streams: []playback.Stream{{Schema: bkSchema(t, "S", 0, attrs...)}}}
+	app := &playback.App{Streams: []playback.Stream{{Schema: ldSchema(t, "S", 0, attrs...)}}}
 	sch := app.Streams[0].Schema
 	rng := rand.New(rand.NewPCG(5, 5))
 	for n := range 3000 {
