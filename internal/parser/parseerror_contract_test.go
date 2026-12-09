@@ -101,22 +101,27 @@ func pecContract(t testing.TB) []pecRow {
 		{"E-CMT-001/before select", editProgram(t, patternProgram, "  select e1.a\n", "  /* open\n  select e1.a\n"),
 			"E-CMT-001", 11, 3, "the block comment never closes"},
 		// case at == 0
+		// Also parseError's operand row ":129 at the start" (the refused token found by line and column).
 		{"E-PRAG-001/a stream first", editProgram(t, patternProgram, "language cep/0.1;\n", ""),
 			"E-PRAG-001", 1, 1, "the file does not start with the version pragma"},
 		{"E-PRAG-001/a rule first", "rule R intent 'x' from S select a insert into T;\n",
 			"E-PRAG-001", 1, 1, "the file does not start with the version pragma"},
 		// case reservedFuture
+		// Also parseError's operand row ":172 reserved" (a reserved word).
 		{"E-RES-001/before select", editProgram(t, patternProgram, "  select e1.a\n", "  group by a\n  select e1.a\n"),
 			"E-RES-001", 11, 3, "group is reserved for a later version"},
 		// case Keyword expecting a name
+		// Also parseError's operand row ":172/:184 a keyword where a name goes" (a reserved word).
 		{"E-KW-001/rule name", editProgram(t, patternProgram, "rule R\n", "rule select\n"),
 			"E-KW-001", 4, 6, "select is a reserved word, so it cannot be a name"},
 		// case MixedKeyword
+		// Also parseError's operand row ":182/:184 a mixed-case keyword before a keyword".
 		{"E-KW-002/from", editProgram(t, patternProgram, "  from every", "  FROM every"),
 			"E-KW-002", 7, 3, "keywords are lowercase: write from"},
 		{"E-KW-002/within", editProgram(t, patternProgram, "  within 5 min", "  WITHIN 5 min"),
 			"E-KW-002", 8, 3, "keywords are lowercase: write within"},
 		// case synonyms
+		// Also parseError's operand row ":188 a synonym".
 		{"E-SYN-001 synonym/chain followed", editProgram(t, patternProgram, "-> e2", "followed by e2"),
 			"E-SYN-001", 7, 31, "followed is not a construct of this language; the canonical form is `->`"},
 		{"E-SYN-001 synonym/chain unless", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "unless S[a == 'y'] for 5 min"),
@@ -124,33 +129,43 @@ func pecContract(t testing.TB) []pecRow {
 		{"E-SYN-001 synonym/within", editProgram(t, patternProgram, "  within 5 min", "  timeout 5 min"),
 			"E-SYN-001", 8, 3, "timeout is not a construct of this language; the canonical form is `within <duration>`"},
 		// case unsuffixed (in a filter: the filter re-parse path; in select: the whole-file parse)
+		// Also parseError's operand row ":148/:191 a filter refused inside".
 		{"E-TXT-001/filter", editProgram(t, patternProgram, "a == 'x'", "a has 'x'"),
 			"E-TXT-001", 7, 23, "has has no case mode"},
 		{"E-TXT-001/select", editProgram(t, patternProgram, "  select e1.a\n", "  select e1.a contains 'x'\n"),
 			"E-TXT-001", 11, 15, "contains has no case mode"},
 		// case `=` after `from <ident>`
+		// Also parseError's operand row ":193 the restart marker".
 		{"E-PAT-003/from", editProgram(t, patternProgram, "from every e1", "from e1"),
 			"E-PAT-003", 7, 11, "the pattern has no restart marker"},
 		// case `=`
+		// Also parseError's operand row ":193 = in a filter".
 		{"E-SYN-002/filter", editProgram(t, patternProgram, "a == 'x'", "a = 'x'"),
 			"E-SYN-002", 7, 23, "= is not an operator here"},
 		{"E-SYN-002/select", editProgram(t, patternProgram, "  select e1.a\n", "  select e1.a = 'x'\n"),
 			"E-SYN-002", 11, 15, "= is not an operator here"},
 		// case `(` after `in`
+		// Also parseError's operand row ":197 a list after in".
 		{"E-SYN-003/filter", editProgram(t, patternProgram, "a == 'x'", "a in ('x', 'y')"),
 			"E-SYN-003", 7, 26, "in takes a table name, not a list"},
 		// case `*` after `select`
+		// Also parseError's operand row ":199 select *".
 		{"E-SYN-004/select", editProgram(t, patternProgram, "  select e1.a\n", "  select *\n"),
 			"E-SYN-004", 11, 10, "select * is not allowed"},
 		// case `and` expecting PosElem
+		// Also parseError's operand row ":201 no positive step".
 		{"E-PAT-005/chain", editProgram(t, patternProgram, "every e1 = S[a == 'x'] -> e2 = S[a == 'y']", "every and not S[a == 'y'] for 5 min"),
 			"E-PAT-005", 7, 14, "the pattern has no positive step"},
 		// case `)` after `( <string>`
+		// Also parseError's operand row ":203 cron without its timezone".
 		{"E-WIN-001/window", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC')", "cron('0 0 * * *')"),
 			"E-WIN-001", 7, 43, "cron needs its timezone"},
 		// case Number expecting DurationOrParam / Duration — through each clause that wraps a duration
+		// Also parseError's operand row ":129 a column a token on line 1 shares, a line another token starts" (the
+		// refused token found by line and column).
 		{"E-DUR-001/within", editProgram(t, patternProgram, "  within 5 min", "  within 5"),
 			"E-DUR-001", 8, 10, "5 has no unit"},
+		// Also parseError's operand row ":205 for 5" (a number where a duration goes).
 		{"E-DUR-001/for", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y'] for 5"),
 			"E-DUR-001", 7, 55, "5 has no unit"},
 		{"E-DUR-001/partition ttl", editProgram(t, patternProgram, "ttl 1 hour", "ttl 1"),
@@ -160,9 +175,11 @@ func pecContract(t testing.TB) []pecRow {
 		{"E-DUR-001/late events allow", editProgram(t, patternProgram, "late events drop", "late events allow 5"),
 			"E-DUR-001", 10, 21, "5 has no unit"},
 		// case expects "for"
+		// Also parseError's operand row ":207 no bound" (the absence's bound).
 		{"E-PAT-004/for", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y']"),
 			"E-PAT-004", 8, 3, "the absence has no bound"},
 		// the clauseStart loop: a missing clause, one row per key
+		// Also parseError's operand row ":207 a missing clause" (the absence's bound).
 		{"E-INT-001/intent missing", editProgram(t, patternProgram, "  intent 'x'\n", ""),
 			"E-INT-001", 5, 3, "the intent clause is missing"},
 		{"E-PAT-001/within missing", editProgram(t, patternProgram, "  within 5 min\n", ""),
@@ -182,6 +199,7 @@ func pecContract(t testing.TB) []pecRow {
 			"E-ORD-001", 8, 3, "clauses are out of order: within comes before after"},
 		{"E-ORD-001/after match after late events", editProgram(t, patternProgram, "  after match skip past last\n  late events drop\n", "  late events drop\n  after match skip past last\n"),
 			"E-ORD-001", 9, 3, "clauses are out of order: after comes before late"},
+		// Also parseError's operand row ":160 the clause written later in the statement".
 		{"E-ORD-001/intent after partition", editProgram(t, patternProgram, "  intent 'x'\n  partition by a of S ttl 1 hour\n", "  partition by a of S ttl 1 hour\n  intent 'x'\n"),
 			"E-ORD-001", 5, 3, "clauses are out of order: intent comes before partition"},
 		{"E-ORD-001/late events after select", editProgram(t, patternProgram, "  late events drop\n  select e1.a\n", "  select e1.a\n  late events drop\n"),
@@ -193,6 +211,7 @@ func pecContract(t testing.TB) []pecRow {
 		// A malformed chain (`-> ->`, a trailing `->`, `-> not`) and a broken filter (`S[a == ]`) are pinned in
 		// pecG1Rows, pecIncidentRows and TestParseErrorFilterPlacedAtTheBracket.
 		// parseError's ruleWords fallback (E-SYN-001), through each wrapped clause
+		// Also parseError's operand row ":205 a name where a duration goes" (a number where a duration goes).
 		{"E-SYN-001 fallback/within (names a type)", editProgram(t, patternProgram, "  within 5 min", "  within min"),
 			"E-SYN-001", 8, 10, `unexpected token "min"; expected a duration or ${param}`},
 		{"E-SYN-001 fallback/for (names a type)", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y'] for min"),
@@ -286,6 +305,7 @@ func TestParseErrorContract(t *testing.T) {
 func pecIncidentRows(t testing.TB) []pecRow {
 	return []pecRow{
 		// `-> and not`: E-PAT-005 at the `and`, before any out-of-order clause after it.
+		// Also parseError's operand row ":177 the incident".
 		{"the incident", pecIncident,
 			"E-PAT-005", 7, 31, "an absence follows its step directly: drop the -> before and not"},
 		{"the incident at the second ->", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "-> e2 = S[a == 'y'] -> and not S[a == 'z'] for 5 min"),
@@ -294,6 +314,7 @@ func pecIncidentRows(t testing.TB) []pecRow {
 			"  within 5 min\n  after match skip past last\n", "  after match skip past last\n  within 5 min\n"),
 			"E-PAT-005", 7, 31, "an absence follows its step directly: drop the -> before and not"},
 		// `-> not`, no and: the same mistake, at the `not`, with the message that says to write and not.
+		// Also parseError's operand row ":179 -> not".
 		{"-> not, no and", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "-> not S[a == 'y'] for 5 min"),
 			"E-PAT-005", 7, 34, "an absence is written and not, straight after its step: write and not instead of -> not"},
 		{"the incident without its and", editProgram(t, pecIncident, "-> and not", "-> not"),
@@ -325,6 +346,8 @@ func TestParseErrorIncidentForms(t *testing.T) {
 func pecG1Rows(t testing.TB) []pecRow {
 	return []pecRow{
 		// A bare number as the watermark's bound.
+		// Also parseError's operand row ":219 bounded 1" (the bare-duration check: a bare number found, and a unit
+		// after it gets the parse past it).
 		{"F3/watermark bounded 1", editProgram(t, patternProgram, "bounded 1 min", "bounded 1"),
 			"E-DUR-001", 2, 61, "1 has no unit"},
 		// A bare number after idle after.
@@ -337,17 +360,22 @@ func pecG1Rows(t testing.TB) []pecRow {
 		{"F5/-> ->", editProgram(t, patternProgram, "-> e2 = S", "-> -> e2 = S"),
 			"E-PAT-005", 7, 34, "a step must follow ->"},
 		// A trailing `->`: E-PAT-005 at the clause after it.
+		// Also parseError's operand row ":182 a trailing -> before within".
 		{"F5/a trailing -> before within", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "->"),
 			"E-PAT-005", 8, 3, "a step must follow ->"},
 		// `-> and S[…]`, no not: the same answer at the and.
+		// Also parseError's operand row ":177/:179 -> and, no not".
 		{"F5/-> and, no not", editProgram(t, pecIncident, "-> and not B[x == 1] for 5 min", "-> and B[x == 1]"),
 			"E-PAT-005", 7, 31, "a step must follow ->"},
 		// A bare number is named only where participle stopped at the clause it backed out of, and only when a unit
 		// after the number lets the parse get past it: an earlier mistake is named first.
+		// Also parseError's operand row ":191 a name that is neither".
 		{"F3/a missing comma before bounded 1", editProgram(t, patternProgram, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1;"),
 			"E-SYN-001", 2, 20, `unexpected token "ts"; expected )`},
 		{"F3/a missing comma before idle after 5", editProgram(t, patternProgram, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1 min idle after 5;"),
 			"E-SYN-001", 2, 20, `unexpected token "ts"; expected )`},
+		// Also parseError's operand row ":219 a bare number a unit does not mend" (the bare-duration check: a bare
+		// number found, and a unit after it gets the parse past it).
 		{"F3/a misspelt watermark before bounded 1", editProgram(t, patternProgram, "time ts watermark bounded 1 min;", "time ts watermarkk bounded 1;"),
 			"E-SYN-001", 2, 35, `unexpected token "time"; expected ;`},
 	}
