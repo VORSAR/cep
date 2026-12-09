@@ -483,6 +483,12 @@ def files_in_scope(test: DriverTest, row_id: str) -> list[str]:
     return [p for p in out.split("\0") if p]
 
 
+def commit_and_run(world: World, row_id: str) -> Run:
+    """Commit the world and run the gate with the registry holding only the real row row_id."""
+    world.commit()
+    return world.run(registry=world.registry(registry_row(row_id)))
+
+
 class ParityDriver(DriverTest):
     """A parity proof: one planted defect, exactly one reason, and nothing but parity ever starts."""
 

@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P5-6#0",
+      "assertion": "gate/proofs/drivers/test_cifresh_planted.py:36",
+      "file": "gate/runner/summary.py",
+      "find": "x.job, x.step, x.verdict, tenths(x.ms), one_line(x.reason)",
+      "replace": "x.job, x.step, x.verdict.lower() if x.step == \"parity\" else x.verdict, tenths(x.ms), one_line(x.reason)",
+      "before": {
+        "py": "gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_a_hand_edited_workflow_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_a_hand_edited_workflow_is_red"
+      }
+    },
+    {
+      "id": "P5-6#1",
+      "assertion": "gate/proofs/drivers/test_cifresh_planted.py:37",
+      "file": "gate/runner/rows/ci_fresh.py",
+      "find": "        if have != wanted[rel]:",
+      "replace": "        if False:",
+      "before": {
+        "py": "gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_a_hand_edited_workflow_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_a_hand_edited_workflow_is_red"
+      }
+    },
+    {
+      "id": "P5-6#2",
+      "assertion": "gate/proofs/drivers/test_cifresh_planted.py:48",
+      "file": "gate/runner/summary.py",
+      "find": "x.job, x.step, x.verdict, tenths(x.ms), one_line(x.reason)",
+      "replace": "x.job, x.step, x.verdict, tenths(x.ms), one_line(x.reason) + (\".\" if x.step == \"parity\" else \"\")",
+      "before": {
+        "py": "gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_an_untracked_workflow_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_an_untracked_workflow_is_red"
+      }
+    },
+    {
+      "id": "P5-6#3",
+      "assertion": "gate/proofs/drivers/test_cifresh_planted.py:49",
+      "file": "gate/runner/rows/ci_fresh.py",
+      "find": "is not tracked: run make ci-workflow and git add it",
+      "replace": "is untracked: run make ci-workflow and git add it",
+      "before": {
+        "py": "gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_an_untracked_workflow_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_an_untracked_workflow_is_red"
+      }
+    }
+  ]
+}
