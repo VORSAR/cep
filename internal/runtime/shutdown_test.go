@@ -66,7 +66,7 @@ func TestCloseStopsAHeldFlusherFromDeliveringQueuedOutputs(t *testing.T) {
 }
 
 // Close during traffic: a Send racing it is refused, Close twice is nil, and no goroutine is left (every entry point
-// after Close is TestClosedRuntimeIsErrClosedFirst's).
+// after Close is TestEveryEntryPointOfAClosedRuntimeIsErrClosed's).
 func TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine(t *testing.T) {
 	ctx := rtCeiling(t)
 	base := goruntime.NumGoroutine()
