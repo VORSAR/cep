@@ -1,0 +1,892 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the corpus, eval-program, findings, harness, cycle, Go-built-model and duration-text tests are named for what they assert, and so are the plain-rule, codes, ttl-pattern and negative-codes helpers",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestCorpusClean",
+      "to": "TestCorpusExamplesCheckClean"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestGeneratedEvalFindings",
+      "to": "TestGeneratedEvalProgramsRaiseTheirPinnedFindings"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestRev5EvalProgramsCheckClean",
+      "to": "TestGroupedKeyEvalProgramsCheckClean"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestFindings",
+      "to": "TestEachCheckReportsItsOtherTriggers"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestHarnessPorts",
+      "to": "TestStaticChecksAgreeWithTheSemanticsHarness"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestCycle",
+      "to": "TestCycleStartsAtItsEarliestRule"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestAGoBuiltModel",
+      "to": "TestAGoBuiltModelReportsAtZeroInOrder"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestHuman",
+      "to": "TestHumanWritesDurationsInLanguageUnits"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "plain",
+      "to": "plainRuleIntoOut"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "got",
+      "to": "codesOf"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestHarnessPorts#ttl@1",
+      "to": "patternWithTTL"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate_test",
+      "object": "ngCodes",
+      "to": "findingCodes"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-qa.md",
+    "docs/reviews/s1-1c-2-design-architecture.md",
+    "docs/reviews/s1-1c-6-breakit-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plan-check.md",
+    "docs/sprints/s1-1c-13-plants/G5-43.json",
+    "docs/sprints/s1-1c-13-plants/G5-46.json",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s2-2b-record.md",
+    "docs/sprints/s3-2b-2-record.md"
+  ],
+  "kept": [
+    {
+      "file": "internal/validate/bounds.go",
+      "line": 253,
+      "index": 0,
+      "text": "\"ttl %s (%d ms) of rule %s is below its %s %s (%d ms)\""
+    },
+    {
+      "file": "internal/validate/builderror_test.go",
+      "line": 29,
+      "index": 0,
+      "text": "\"got %+v, want [%+v]\""
+    },
+    {
+      "file": "internal/validate/catalog.go",
+      "line": 44,
+      "index": 0,
+      "text": "\"add `partition by <key> of <Stream> … ttl <duration>`.\""
+    },
+    {
+      "file": "internal/validate/catalog.go",
+      "line": 81,
+      "index": 0,
+      "text": "\"raise `ttl`, or shorten the bound/interval.\""
+    },
+    {
+      "file": "internal/validate/docsync_test.go",
+      "line": 99,
+      "index": 0,
+      "text": "\"got %v, want [%s]\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 48,
+      "index": 0,
+      "text": "\"want one E-EXP-002; got %d: %v\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 45,
+      "index": 0,
+      "text": "\" ttl 1 hour from every a = S -> b = R\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 70,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every a = S\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 91,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S[n + 1] window sort(3, nn, desc) emit on change\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 111,
+      "index": 0,
+      "text": "\"got %v, want %v\\n%v\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 132,
+      "index": 0,
+      "text": "\"got %v, want none\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 30,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by (k, o) of Q ttl 1 hour from every a = Q\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 33,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 35,
+      "index": 0,
+      "text": "\"param w duration = 5 min;\\nrule P intent 'x' partition by k of S ttl 1 hour\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 38,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every a = S within 0 ms\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 40,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 44,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl ${nope} from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 46,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 min from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 48,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 min from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S window batch()\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 54,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of Q ttl 1 hour from Q window batch() emit on batch end late events drop\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 86,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S window batch() emit on batch end late events drop\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 89,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 94,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 97,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 100,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 106,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = R\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 111,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = R\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 125,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S window batch() emit on batch end late events drop\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 128,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, n, desc) emit on change late events drop\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 140,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S window batch() emit on batch end late events drop\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 143,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, n, desc) emit on change late events drop\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 158,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by u of A, v of B ttl 1 hour from every a = A -> b = B\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 162,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by u of A, v of B ttl 1 hour from every a = A -> b = B\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 181,
+      "index": 0,
+      "text": "\"rule B intent 'x' partition by k of D ttl 1 hour from every a = D -> b = D\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 187,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of Q ttl 1 hour from every a = Q -> b = Q\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 189,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of Q ttl 1 hour from every a = Q and not Q[k == 'z'] for 1 min\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 192,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of Q ttl 1 hour from Q window sort(3, k, desc) emit on change late events drop\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 196,
+      "index": 0,
+      "text": "\"rule W intent 'x' partition by k of Q ttl 1 hour from Q window sort(3, k, desc) emit on change late events drop\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 198,
+      "index": 0,
+      "text": "\"rule V intent 'x' partition by k of Q ttl 1 hour from Q window sort(3, k, desc) emit on change late events drop\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 201,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from Nope\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 218,
+      "index": 0,
+      "text": "\"rule A intent 'x' from S select k insert into Q;\\nrule B intent 'x' partition by k of S, k of Q ttl 1 hour\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 223,
+      "index": 0,
+      "text": "\"rule A intent 'x' from S select k insert into D;\\nrule B intent 'x' partition by k of S, k of D ttl 1 hour\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 228,
+      "index": 0,
+      "text": "\" ttl 1 hour from every a = S -> b = R\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 229,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, n of S, k of R ttl 1 hour\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 232,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 0 ms from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 234,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 min from every a = S\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 238,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S window\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 261,
+      "index": 0,
+      "text": "\"got %v, want [%s]\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 278,
+      "index": 0,
+      "text": "\"got %v, want none\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 283,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, n, desc) emit on change\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 287,
+      "index": 0,
+      "text": "\"got %v, want none\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 294,
+      "index": 0,
+      "text": "\"stream X (k string, ts timestamp);\\nrule A intent 'x' partition by k of X ttl 1 hour from X window\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 299,
+      "index": 0,
+      "text": "\"got %v, want %v\\n%v\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 330,
+      "index": 0,
+      "text": "\"got %v, want %v\\n%v\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 19,
+      "index": 0,
+      "text": "\"rule Q intent 'x' partition by k of S ttl 1 hour from every a = S within 5 min after match skip past last late events drop select \""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 62,
+      "index": 0,
+      "text": "\"got %v, want [%s]\""
+    },
+    {
+      "file": "internal/validate/paramslots_test.go",
+      "line": 20,
+      "index": 0,
+      "text": "\"rule D intent 'x' partition by k of S ttl 1 hour from every a = S within ${w}\""
+    },
+    {
+      "file": "internal/validate/paramslots_test.go",
+      "line": 24,
+      "index": 0,
+      "text": "\"got %v, app %v\""
+    },
+    {
+      "file": "internal/validate/partition_keys_test.go",
+      "line": 38,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, note of S ttl 10 min from S select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/partition_keys_test.go",
+      "line": 39,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, k of S ttl 10 min from S select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/partition_keys_test.go",
+      "line": 40,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = S -> b = R within 5 min after match skip past last late events drop select a.k as k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/partition_keys_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"rule Q intent 'x' partition by k of S3 ttl 1 hour from every a = S3 within 5 min after match skip past last late events drop select \""
+    },
+    {
+      "file": "internal/validate/partition_keys_test.go",
+      "line": 54,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S3 ttl 10 min from S3 select k insert into O9;\\n\""
+    },
+    {
+      "file": "internal/validate/partition_keys_test.go",
+      "line": 56,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S3 ttl 10 min from S3 select n as k insert into O9;\\n\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 18,
+      "index": 0,
+      "text": "\" ttl 10 min from S select k output first every 5 min insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 27,
+      "index": 0,
+      "text": "\" ttl 1 hour\\n\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 93,
+      "index": 0,
+      "text": "\"want exactly one finding, %s at %d:%d; got %d: %v\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 97,
+      "index": 0,
+      "text": "\"want %s at %d:%d; got %s\""
+    },
+    {
+      "file": "internal/validate/s3_2c_negative_test.go",
+      "line": 26,
+      "index": 0,
+      "text": "\"a negative ttl override\""
+    },
+    {
+      "file": "internal/validate/s3_2c_negative_test.go",
+      "line": 31,
+      "index": 0,
+      "text": "\"rule R intent 'Keyed.' partition by k of S ttl ${T} from S select k output first every 5 sec insert into O;\\n\""
+    },
+    {
+      "file": "internal/validate/s3_2c_negative_test.go",
+      "line": 32,
+      "index": 0,
+      "text": "\"ng-ttl.cep\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 87,
+      "index": 0,
+      "text": "\"want exactly one finding, %s at %d:%d; got %d: %v\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 92,
+      "index": 0,
+      "text": "\"want %s at %d:%d; got %s\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 155,
+      "index": 0,
+      "text": "\"%s: got %v, want %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 58,
+      "index": 0,
+      "text": "\"rule W intent 'x' partition by k of Q ttl 1 hour from Q window batch() emit on batch end late events drop select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 62,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every a = S within 5 min after match skip past last late events allow 0 ms select a.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 64,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = R and not S[note != 'x'] for 1 min within 5 min after match skip past last late events drop select a.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 66,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S, k of R ttl 1 hour from every a = S and not R[k != 'x' and n > 1] for 1 min within 5 min after match skip past last late events drop select a.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 71,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every S = S within 5 min after match skip past last late events drop select S.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 81,
+      "index": 0,
+      "text": "\"got [%s], want [%s]\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 90,
+      "index": 0,
+      "text": "\"got [%s], want [%s]\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 97,
+      "index": 0,
+      "text": "\"got [%s]\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 106,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every a = S\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 123,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, nn, desc) emit on change late events drop select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 124,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of Q ttl 1 hour from every a = S within 5 min after match skip past last late events drop select a.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 125,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by kk of S ttl 1 hour from every a = S within 5 min after match skip past last late events drop select a.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 130,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every T = S within 5 min after match skip past last late events drop select T.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 131,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 1 hour from every lim = S within 5 min after match skip past last late events drop select lim.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 142,
+      "index": 0,
+      "text": "\"a delay window longer than the ttl\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 142,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 5 min from S window delay(7 min) emit on due late events drop select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 143,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 5 min from S window delay(0 ms) emit on due late events drop select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 144,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl 5 min from every a = S within 0 ms after match skip past last late events drop select a.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 155,
+      "index": 0,
+      "text": "\"param w duration = 5 min;\\nrule P intent 'x' partition by k of S ttl 1 hour from every a = S within ${w} after match skip past last late events drop select a.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 156,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl ${nope} from every a = S within 5 min after match skip past last late events drop select a.k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 158,
+      "index": 0,
+      "text": "\"@sink(type = 'log') stream Q (k string, ts timestamp);\\nrule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, n, desc) emit on change late events drop select k insert into Q;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 169,
+      "index": 0,
+      "text": "\"got %v, want [%s]\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 183,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of S ttl \""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 198,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by agentId of A, agentId of B ttl 1 hour\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 203,
+      "index": 0,
+      "text": "\"got %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 219,
+      "index": 0,
+      "text": "\"ttl.cep\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 221,
+      "index": 0,
+      "text": "\"got %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 223,
+      "index": 0,
+      "text": "\"ttl.cep\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 224,
+      "index": 0,
+      "text": "\"ttl equal to the bound: %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 231,
+      "index": 0,
+      "text": "\"got %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 239,
+      "index": 0,
+      "text": "\"ttl covering both: %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 276,
+      "index": 0,
+      "text": "\"got %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 285,
+      "index": 0,
+      "text": "\"got %v, app %v; want one finding, the lint E-NULL-002, and the app\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 296,
+      "index": 0,
+      "text": "\"rule P intent 'x' partition by k of Q ttl 1 hour from Q window batch() emit on batch end late events drop select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 299,
+      "index": 0,
+      "text": "\"got %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 328,
+      "index": 0,
+      "text": "\"%s: got %v, want %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 343,
+      "index": 0,
+      "text": "\"got %v\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 390,
+      "index": 0,
+      "text": "\"got\\n%s\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-bad-prefix.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-covered-word.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-entry-not-object.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-go-id-space.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-go-path-space.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-go-repo-dir.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-go-subtest.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-inherited-go.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-not-a-test.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-plant-outside-dir.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-plant-twice.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-plants-empty.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-proof-both.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-proof-not-object.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-py-not-test.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-py-two-parts.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-testmain.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-twice.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/invalid/removed-what.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "tools/astequal/testdata/renamemap/valid/v2-removed-covered.json",
+      "line": 3,
+      "index": 0,
+      "text": "\"test(validate): TestValidCorpus is removed; TestCorpusClean covers it\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 115,
+      "index": 0,
+      "text": "`language cep/0.1;\n\nstream Grants (tenantId string, userId string optional, region string, note string, ts timestamp)\n  time ts watermark bounded 1 min;\n\nstream Requests (src string, dst string, ts timestamp)\n  time ts watermark bounded 1 min idle after 1 min;\n\nstream Responses (src string, dst string, ts timestamp)\n  time ts watermark bounded 1 min idle after 1 min;\n\nstream A (agentId string, attempt int, ts timestamp)\n  time ts watermark bounded 1 min idle after 1 min;\n\nstream B (agent string, n int, ts timestamp)\n  time ts watermark bounded 1 min idle after 1 min;\n\nstream PerPairOut (tenantId string, userId string, ts timestamp);\nstream PerTripleOut (tenantId string, ts timestamp);\nstream Paired (src string, ts timestamp);\nstream Agents (agentId string, ts timestamp);\nstream Hidden (tenantId string, ts timestamp);\n\nrule PerPair\n  intent 'At most one alert per tenant-and-user pair per 5 minutes.'\n  partition by (tenantId, userId) of Grants ttl 10 min\n  from Grants\n  select tenantId, userId\n  output first every 5 min\n  insert into PerPairOut;\n\nrule PerTriple\n  intent 'At most one alert per tenant, user and region per 5 minutes.'\n  partition by (tenantId, `"
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 148,
+      "index": 0,
+      "text": "`, region) of Grants ttl 10 min\n  from Grants\n  select tenantId\n  output first every 5 min\n  insert into PerTripleOut;\n\nrule Pairing\n  intent 'A request, then its response.'\n  partition by (src, dst) of Requests, (dst, src) of Responses ttl 1 hour\n  from every q = Requests -> r = Responses\n  within 5 min\n  after match skip past last\n  late events drop\n  select q.src\n  insert into Paired;\n\nrule ByPosition\n  intent 'An attempt, then a matching one on B.'\n  partition by (agentId, attempt) of A, (agent, n) of B ttl 1 hour\n  from every a = A -> b = B\n  within 5 min\n  after match skip past last\n  late events drop\n  select a.agentId\n  insert into Agents;\n\nrule Invisible\n  intent 'Grants whose text carries invisible characters.'\n  from Grants[text_invisibles]\n  select tenantId\n  insert into Hidden;\n`"
+    }
+  ]
+}

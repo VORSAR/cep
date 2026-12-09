@@ -51,9 +51,9 @@ func TestCheckNeverReportsARulesOwnKeyAsNullable(t *testing.T) {
 		return "rule Q intent 'x' partition by k of S3 ttl 1 hour from every a = S3 within 5 min after match skip past last late events drop select " + sel + " insert into O9;\n"
 	}
 	checkCodes(t, []struct{ name, rules, want, msg string }{
-		{"the rule's own optional key, selected", s3 + "rule P intent 'x' partition by k of S3 ttl 10 min from S3 select k insert into O9;\n" + plain, "", ""},
-		{"a capture's optional key, selected", s3 + pattern("a.k as k") + plain, "", ""},
-		{"another optional attribute is still refused", s3 + "rule P intent 'x' partition by k of S3 ttl 10 min from S3 select n as k insert into O9;\n" + plain, "E-NULL-003", "n can be null"},
-		{"an optional key of a key-less rule is still refused", s3 + "rule P intent 'x' from S3 select k insert into O9;\n" + plain, "E-NULL-003", "k can be null"},
+		{"the rule's own optional key, selected", s3 + "rule P intent 'x' partition by k of S3 ttl 10 min from S3 select k insert into O9;\n" + plainRuleIntoOut, "", ""},
+		{"a capture's optional key, selected", s3 + pattern("a.k as k") + plainRuleIntoOut, "", ""},
+		{"another optional attribute is still refused", s3 + "rule P intent 'x' partition by k of S3 ttl 10 min from S3 select n as k insert into O9;\n" + plainRuleIntoOut, "E-NULL-003", "n can be null"},
+		{"an optional key of a key-less rule is still refused", s3 + "rule P intent 'x' from S3 select k insert into O9;\n" + plainRuleIntoOut, "E-NULL-003", "k can be null"},
 	})
 }

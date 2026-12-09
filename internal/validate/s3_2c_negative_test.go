@@ -14,7 +14,7 @@ import (
 	"github.com/vorsar/cep/internal/validate"
 )
 
-func ngCodes(diags []validate.Diagnostic) []string {
+func findingCodes(diags []validate.Diagnostic) []string {
 	var out []string
 	for _, d := range diags {
 		out = append(out, d.Code)
@@ -34,7 +34,7 @@ func TestANegativeBoundIsEDUR003(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, diags := validate.Check(res.App, validate.Options{Overrides: map[string]model.Literal{"T": {Kind: model.LitDuration, Ms: -3_600_000}}})
-		if got := ngCodes(diags); !slices.Equal(got, []string{"E-DUR-003"}) {
+		if got := findingCodes(diags); !slices.Equal(got, []string{"E-DUR-003"}) {
 			t.Fatalf("codes %v (%v); want E-DUR-003 alone", got, diags)
 		}
 	})
@@ -49,7 +49,7 @@ func TestANegativeBoundIsEDUR003(t *testing.T) {
 		}
 		res.App.Streams[0].Time.IdleAfter = -300_000
 		_, diags := validate.Check(res.App, validate.Options{})
-		if got := ngCodes(diags); !slices.Equal(got, []string{"E-DUR-003"}) {
+		if got := findingCodes(diags); !slices.Equal(got, []string{"E-DUR-003"}) {
 			t.Fatalf("codes %v (%v); want E-DUR-003", got, diags)
 		}
 	})

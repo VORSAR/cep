@@ -111,10 +111,10 @@ func glob(t *testing.T, patterns ...string) []string {
 	return files
 }
 
-// TestCorpusClean: no corpus example raises any code, lints included. The examples are the language's reference
+// TestCorpusExamplesCheckClean: no corpus example raises any code, lints included. The examples are the language's reference
 // programs. (eval/generated is a dated evaluation record, pinned below; its torture
 // subdirectory is grammar material for the differential, not valid programs.)
-func TestCorpusClean(t *testing.T) {
+func TestCorpusExamplesCheckClean(t *testing.T) {
 	t.Parallel()
 	files := glob(t, "examples/*.cep", "examples/torture/*.cep")
 	if len(files) != 12 { // examples 01-10 and the two torture programs
@@ -130,11 +130,11 @@ func TestCorpusClean(t *testing.T) {
 	}
 }
 
-// TestGeneratedEvalFindings pins what the twelve programs of the language evaluation record (eval/generated) raise
+// TestGeneratedEvalProgramsRaiseTheirPinnedFindings pins what the twelve programs of the language evaluation record (eval/generated) raise
 // now. The evaluation audited them clean against the rules of its day; two later rules make four of them invalid: SPEC
 // §4.2 asks every stream a window rule reads for `idle after`, and rev 3 removed `late events allow`. The record
 // is not rewritten; this test keeps the difference visible and fixed.
-func TestGeneratedEvalFindings(t *testing.T) {
+func TestGeneratedEvalProgramsRaiseTheirPinnedFindings(t *testing.T) {
 	t.Parallel()
 	want := map[string][]string{
 		"t04.cep": {"E-IDLE-001 at 5:3", "E-LATE-002 at 14:15"},
@@ -157,10 +157,10 @@ func TestGeneratedEvalFindings(t *testing.T) {
 	}
 }
 
-// TestRev5EvalProgramsCheckClean: the five programs of SPEC rev 5's grouped-key evaluation
+// TestGroupedKeyEvalProgramsCheckClean: the five programs of SPEC rev 5's grouped-key evaluation
 // (docs/language/eval/rev5-grouped-keys.md) were audited clean by hand against errors.md before the
 // validator knew grouped keys; the validator agrees.
-func TestRev5EvalProgramsCheckClean(t *testing.T) {
+func TestGroupedKeyEvalProgramsCheckClean(t *testing.T) {
 	t.Parallel()
 	files := glob(t, "eval/generated/rev5/*.cep")
 	if len(files) != 5 {

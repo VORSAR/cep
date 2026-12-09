@@ -54,11 +54,11 @@ func TestEachConditionOperandDecides(t *testing.T) {
 			"rule P intent 'x' partition by k of Q ttl 1 hour from Q window batch() emit on batch end late events drop" +
 			" select k insert into Out;\n"},
 		// annotations: no type item, an unknown type (keys unchecked), a known type with an unknown key.
-		{name: "source_without_type", rules: "@source(path = '/x') stream Q (k string, ts timestamp)" + idleTimeClause + plain},
+		{name: "source_without_type", rules: "@source(path = '/x') stream Q (k string, ts timestamp)" + idleTimeClause + plainRuleIntoOut},
 		{name: "source_unknown_type", rules: "@source(type = 'nope', pth = '/x') stream Q (k string, ts timestamp)" +
-			idleTimeClause + plain, want: "E-NAME-001", msg: "unknown @source type 'nope'"},
+			idleTimeClause + plainRuleIntoOut, want: "E-NAME-001", msg: "unknown @source type 'nope'"},
 		{name: "source_unknown_key", rules: "@source(type = 'http', pth = '/x') stream Q (k string, ts timestamp)" +
-			idleTimeClause + plain, want: "E-NAME-001", msg: "did you mean path?"},
+			idleTimeClause + plainRuleIntoOut, want: "E-NAME-001", msg: "did you mean path?"},
 		// givenRecord: text_invisibles in a table and in a stream; optional attributes given null or left out.
 		{name: "given_table_invisibles_column", rules: "table TI (k string, text_invisibles bool) primary key (k);\n" +
 			expectRule("S[k not in TI]", "given table TI [ {k: 'a', text_invisibles: true} ] given S [ {k: 'a', n: 1, ts: "+
@@ -84,10 +84,10 @@ func TestEachConditionOperandDecides(t *testing.T) {
 			want: "E-NAME-001", msg: "unknown table Nope"},
 		{name: "count_in_window_select", rules: "stream W (k string, n int, ts timestamp);\n" +
 			"rule P intent 'x' partition by k of S ttl 1 hour from S window batch() emit on batch end late events drop" +
-			" select k, count() as n insert into W;\n" + plain},
+			" select k, count() as n insert into W;\n" + plainRuleIntoOut},
 		{name: "chain_in_pattern_select", rules: "stream E (k string, e object, ts timestamp);\n" +
 			"rule P intent 'x' partition by k of S ttl 1 hour from every a = S" + patternTail + "a.k, chain(a) as e insert into E;\n" +
-			plain},
+			plainRuleIntoOut},
 		// build: a bare unknown name in a plain rule; a bare name no capture has in a pattern select.
 		{name: "bare_unknown_in_plain", rules: "rule P intent 'x' from S select kk as k insert into Out;\n",
 			want: "E-NAME-001", msg: "did you mean k?"},
@@ -114,45 +114,45 @@ func TestEachConditionOperandDecides(t *testing.T) {
 		// selects: an aliased attribute; an optional target; aggregating and non-aggregating windows; the ts check's
 		// four operands; the sink check's four operands.
 		{name: "aliased_attribute", rules: "stream O2 (k string, m int, ts timestamp);\n" +
-			"rule P intent 'x' from S select k, n as m insert into O2;\n" + plain},
+			"rule P intent 'x' from S select k, n as m insert into O2;\n" + plainRuleIntoOut},
 		{name: "unaliased_call", rules: "rule P intent 'x' from S select k, abs(n) insert into Out;\n", want: "E-SEL-001",
 			msg: "select item 2 binds no attribute of Out"},
 		{name: "optional_target_attribute", rules: "stream O2 (k string, note string optional, ts timestamp);\n" +
-			"rule P intent 'x' from S select k, note insert into O2;\n" + plain},
+			"rule P intent 'x' from S select k, note insert into O2;\n" + plainRuleIntoOut},
 		{name: "required_target_attribute", rules: "stream O2 (k string, note string, ts timestamp);\n" +
-			"rule P intent 'x' from S select k, note insert into O2;\n" + plain, want: "E-NULL-003"},
+			"rule P intent 'x' from S select k, note insert into O2;\n" + plainRuleIntoOut, want: "E-NULL-003"},
 		{name: "aggregating_window_per_event", rules: "stream W (k string, m int, ts timestamp);\n" +
 			"rule P intent 'x' partition by k of S ttl 1 hour from S window batch() emit on batch end late events drop" +
-			" select k, n as m insert into W;\n" + plain, want: "E-SEL-002"},
+			" select k, n as m insert into W;\n" + plainRuleIntoOut, want: "E-SEL-002"},
 		{name: "sort_window_per_event", rules: "stream W (k string, n int, ts timestamp);\n" +
 			"rule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, n, desc) emit on change late events drop" +
-			" select k, n insert into W;\n" + plain},
-		{name: "target_without_ts", rules: "stream N (k string);\nrule P intent 'x' from S select k insert into N;\n" + plain},
+			" select k, n insert into W;\n" + plainRuleIntoOut},
+		{name: "target_without_ts", rules: "stream N (k string);\nrule P intent 'x' from S select k insert into N;\n" + plainRuleIntoOut},
 		{name: "timed_target_with_string_ts", rules: "stream TT (k string, ts string, at timestamp)" +
 			" time at watermark bounded 1 min idle after 1 min;\nrule P intent 'x' from S select k, ts as at insert into TT;\n" +
-			plain, want: "E-TIME-002"},
+			plainRuleIntoOut, want: "E-TIME-002"},
 		{name: "second_rule_into_string_ts", rules: "stream B (k string, ts string);\n" +
-			"rule A intent 'x' from S select k insert into B;\nrule C intent 'x' from R select k insert into B;\n" + plain,
+			"rule A intent 'x' from S select k insert into B;\nrule C intent 'x' from R select k insert into B;\n" + plainRuleIntoOut,
 			want: "E-TYPE-001 E-GRAPH-003"},
 		{name: "http_sink_plain_rule", rules: "@sink(type = 'http', url = 'u') stream H (k string, ts timestamp);\n" +
-			"rule P intent 'x' from S select k insert into H;\n" + plain},
+			"rule P intent 'x' from S select k insert into H;\n" + plainRuleIntoOut},
 		{name: "http_sink_batch_window", rules: "@sink(type = 'http', url = 'u') stream H (k string, ts timestamp);\n" +
 			"rule P intent 'x' partition by k of S ttl 1 hour from S window batch() emit on batch end late events drop" +
-			" select k insert into H;\n" + plain},
+			" select k insert into H;\n" + plainRuleIntoOut},
 		{name: "http_sink_sort_window", rules: "@sink(type = 'http', url = 'u') stream H (k string, ts timestamp);\n" +
 			"rule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, n, desc) emit on change late events drop" +
-			" select k insert into H;\n" + plain, want: "E-SINK-001"},
+			" select k insert into H;\n" + plainRuleIntoOut, want: "E-SINK-001"},
 		// mayBeNull: the engine's flag; the rule's own partition key against another stream's key of the same name.
 		// raw() reads the declared attribute, not the engine's flag: declared optional (itself E-TYPE-001), it can be null.
 		{name: "raw_invisibles_declared_optional", rules: "stream Q (k string, text_invisibles bool optional, ts timestamp)" +
 			idleTimeClause + "stream F (k string, f bool, ts timestamp);\n" +
-			"rule P intent 'x' from Q select k, raw(text_invisibles) as f insert into F;\n" + plain,
+			"rule P intent 'x' from Q select k, raw(text_invisibles) as f insert into F;\n" + plainRuleIntoOut,
 			want: "E-TYPE-001 E-NULL-003", msg: "text_invisibles can be null and F.f is not optional"},
 		{name: "invisibles_declared_optional", rules: "stream Q (k string, text_invisibles bool optional, ts timestamp)" +
 			idleTimeClause + "stream F (k string, f bool, ts timestamp);\n" +
-			"rule P intent 'x' from Q select k, text_invisibles as f insert into F;\n" + plain, want: "E-TYPE-001"},
+			"rule P intent 'x' from Q select k, text_invisibles as f insert into F;\n" + plainRuleIntoOut, want: "E-TYPE-001"},
 		{name: "invisibles_select", rules: "stream F (k string, f bool, ts timestamp);\n" +
-			"rule P intent 'x' from S select k, text_invisibles as f insert into F;\n" + plain},
+			"rule P intent 'x' from S select k, text_invisibles as f insert into F;\n" + plainRuleIntoOut},
 		{name: "own_partition_key", rules: "stream A (u string optional, ts timestamp)" + idleTimeClause +
 			"stream B (u string optional, v string, ts timestamp)" + idleTimeClause +
 			"rule P intent 'x' partition by u of A, v of B ttl 1 hour from every a = A -> b = B" + patternTail +
@@ -162,19 +162,19 @@ func TestEachConditionOperandDecides(t *testing.T) {
 			"rule P intent 'x' partition by u of A, v of B ttl 1 hour from every a = A -> b = B" + patternTail +
 			"b.u as k insert into Out;\n", want: "E-NULL-003"},
 		// graph: G1-G7 over the time clause and the producers; a derived read.
-		{name: "G1_untimed_unproduced", rules: "stream U (k string);\n" + plain, want: "E-TIME-001"},
-		{name: "G2_untimed_one_producer", rules: plain},
+		{name: "G1_untimed_unproduced", rules: "stream U (k string);\n" + plainRuleIntoOut, want: "E-TIME-001"},
+		{name: "G2_untimed_one_producer", rules: plainRuleIntoOut},
 		{name: "G3_untimed_two_producers", rules: "stream D (k string, ts timestamp);\n" +
-			"rule A intent 'x' from S select k insert into D;\nrule B intent 'x' from R select k insert into D;\n" + plain,
+			"rule A intent 'x' from S select k insert into D;\nrule B intent 'x' from R select k insert into D;\n" + plainRuleIntoOut,
 			want: "E-GRAPH-003"},
-		{name: "G4_timed_unproduced", rules: "stream Q (k string, ts timestamp)" + idleTimeClause + plain},
+		{name: "G4_timed_unproduced", rules: "stream Q (k string, ts timestamp)" + idleTimeClause + plainRuleIntoOut},
 		{name: "G5_timed_produced_read", rules: "stream Q (k string, ts timestamp)" + idleTimeClause +
 			"rule A intent 'x' from S select k insert into Q;\nrule B intent 'x' from Q select k insert into Out;\n",
 			want: "E-GRAPH-002"},
 		{name: "G6_timed_produced_unread_source", rules: "@source(type = 'stdin') stream Q (k string, ts timestamp)" +
-			idleTimeClause + "rule A intent 'x' from S select k insert into Q;\n" + plain, want: "E-GRAPH-002"},
+			idleTimeClause + "rule A intent 'x' from S select k insert into Q;\n" + plainRuleIntoOut, want: "E-GRAPH-002"},
 		{name: "G7_timed_produced_unread_sink", rules: "@sink(type = 'log') stream Q (k string, ts timestamp)" +
-			idleTimeClause + "rule A intent 'x' from S select k insert into Q;\n" + plain, want: "E-TIME-002"},
+			idleTimeClause + "rule A intent 'x' from S select k insert into Q;\n" + plainRuleIntoOut, want: "E-TIME-002"},
 		{name: "unproduced_untimed_read_is_not_derived", rules: "stream U (k string);\n" +
 			"rule P intent 'x' from U select k insert into Out;\n", want: "E-TIME-001"},
 		{name: "derived_read_twice", rules: "stream D (k string, ts timestamp);\nrule A intent 'x' from S select k insert into D;\n" +
@@ -211,7 +211,7 @@ func TestEachConditionOperandDecides(t *testing.T) {
 		// Statements no other test watched: each row fails if its statement is removed.
 		// keyColumn: an optional or object column that is not a key column is no E-TBL-002.
 		{name: "non_key_columns_optional_and_object", rules: "table O (k string, v string optional, o object) primary key (k);\n" +
-			plain},
+			plainRuleIntoOut},
 		// producersAndReaders: a partition key reads its stream, so a timed stream a rule writes and another keys is a
 		// source written (E-GRAPH-002), not a derived stream with a time clause (E-TIME-002).
 		{name: "timed_produced_read_by_a_partition_key", rules: "stream Q (k string, ts timestamp)" + idleTimeClause +
@@ -292,7 +292,7 @@ func TestEachConditionOperandDecides(t *testing.T) {
 	t.Run("a_poisoned_rule_reading_its_own_output_is_E_GRAPH_004", func(t *testing.T) {
 		t.Parallel()
 		src := base + "stream X (k string, ts timestamp);\nrule A intent 'x' partition by k of X ttl 1 hour from X window" +
-			" sort(3, nope, desc) emit on change late events drop select k insert into X;\n" + plain
+			" sort(3, nope, desc) emit on change late events drop select k insert into X;\n" + plainRuleIntoOut
 		want := []string{"E-GRAPH-004@" + posOf(t, src, "from X", 1, 5), "E-NAME-001@" + posOf(t, src, "nope", 1, 0)}
 		_, diags := Check(parse(t, src), Options{})
 		if got := codesAt(diags); strings.Join(got, " ") != strings.Join(want, " ") {
@@ -311,10 +311,10 @@ func TestEachConditionOperandDecides(t *testing.T) {
 		name, rules string
 		want        []findingAt
 	}{
-		{name: "undeclared_stream_cycle_one_rule", rules: "rule A intent 'x' from X select k insert into X;\n" + plain,
+		{name: "undeclared_stream_cycle_one_rule", rules: "rule A intent 'x' from X select k insert into X;\n" + plainRuleIntoOut,
 			want: []findingAt{{"E-NAME-001", "from X"}, {"E-NAME-001", "into X"}}},
 		{name: "undeclared_stream_cycle_two_rules", rules: "rule A intent 'x' from X select k insert into Y;\n" +
-			"rule B intent 'x' from Y select k insert into X;\n" + plain,
+			"rule B intent 'x' from Y select k insert into X;\n" + plainRuleIntoOut,
 			want: []findingAt{{"E-NAME-001", "from X"}, {"E-NAME-001", "into Y"}, {"E-NAME-001", "from Y"}, {"E-NAME-001", "into X"}}},
 	}
 	for _, u := range undeclared {

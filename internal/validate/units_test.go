@@ -28,7 +28,7 @@ table Pair (k string, v string) primary key (k, v);
 // baseLines is where an appended rule starts: line numbers in the cases below count from it.
 var baseLines = strings.Count(base, "\n")
 
-func got(t *testing.T, src string, opts Options) []string {
+func codesOf(t *testing.T, src string, opts Options) []string {
 	t.Helper()
 	var out []string
 	for _, f := range findings(t, "unit.cep", src, opts) {
@@ -46,7 +46,7 @@ func parse(t *testing.T, src string) *model.App {
 	return res.App
 }
 
-const plain = "rule P intent 'x' from S select k insert into Out;\n"
+const plainRuleIntoOut = "rule P intent 'x' from S select k insert into Out;\n"
 
 // TestOneFindingPerDefect: a defect that could set off several codes gives exactly one.
 func TestOneFindingPerDefect(t *testing.T) {
@@ -70,14 +70,14 @@ func TestOneFindingPerDefect(t *testing.T) {
 		{"a composite-key in: no type error", "rule P intent 'x' from S[k in Pair] select k insert into Out;\n", "E-TBL-001"},
 		{"a capture shadowing a stream reads as a capture", "rule P intent 'x' partition by k of S ttl 1 hour from every S = S within 5 min after match skip past last late events drop select S.k insert into Out;\n",
 			"E-NAME-002"},
-		{"a self-reading rule: E-GRAPH-004, never E-GRAPH-001", "stream D (k string, ts timestamp);\nrule P intent 'x' from D select k insert into D;\n" + plain, "E-GRAPH-004"},
-		{"a cycle through clocked streams: E-GRAPH-002, never E-GRAPH-001", "rule A intent 'x' from S select k, n as m insert into R;\nrule B intent 'x' from R select k, m as n, k as note insert into S;\n" + plain,
+		{"a self-reading rule: E-GRAPH-004, never E-GRAPH-001", "stream D (k string, ts timestamp);\nrule P intent 'x' from D select k insert into D;\n" + plainRuleIntoOut, "E-GRAPH-004"},
+		{"a cycle through clocked streams: E-GRAPH-002, never E-GRAPH-001", "rule A intent 'x' from S select k, n as m insert into R;\nrule B intent 'x' from R select k, m as n, k as note insert into S;\n" + plainRuleIntoOut,
 			"E-GRAPH-002 E-GRAPH-002"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if g := strings.Join(got(t, base+c.rules, Options{}), " "); g != c.want {
+			if g := strings.Join(codesOf(t, base+c.rules, Options{}), " "); g != c.want {
 				t.Fatalf("got [%s], want [%s]", g, c.want)
 			}
 		})
@@ -93,14 +93,14 @@ func TestOneFindingPerDefect(t *testing.T) {
 	t.Run("a version this engine does not read stops the check", func(t *testing.T) {
 		t.Parallel()
 		src := strings.Replace(base, "cep/0.1", "cep/0.2", 1) + "rule P intent 'x' from Nope select k insert into Out;\n"
-		if g := strings.Join(got(t, src, Options{}), " "); g != "E-PRAG-002" {
+		if g := strings.Join(codesOf(t, src, Options{}), " "); g != "E-PRAG-002" {
 			t.Fatalf("got [%s]", g)
 		}
 	})
 }
 
-// TestFindings covers each check's other triggers, one finding each.
-func TestFindings(t *testing.T) {
+// TestEachCheckReportsItsOtherTriggers covers each check's other triggers, one finding each.
+func TestEachCheckReportsItsOtherTriggers(t *testing.T) {
 	t.Parallel()
 	patternWithFilter := func(filter, sel string) string {
 		return "rule P intent 'x' partition by k of S ttl 1 hour from every a = S" + filter +
@@ -111,20 +111,20 @@ func TestFindings(t *testing.T) {
 	}{
 		{"a filter that is not boolean", "rule P intent 'x' from S[n + 1] select k insert into Out;\n", "E-TYPE-001", "boolean"},
 		{"a select item of the wrong type", "rule P intent 'x' from S select n as k insert into Out;\n", "E-TYPE-001", "Out.k is string"},
-		{"an int select item fits a float attribute", "stream F (x float, ts timestamp);\nrule P intent 'x' from S select n as x insert into F;\n" + plain, "", ""},
+		{"an int select item fits a float attribute", "stream F (x float, ts timestamp);\nrule P intent 'x' from S select n as x insert into F;\n" + plainRuleIntoOut, "", ""},
 		{"an unaliased expression binds nothing", "rule P intent 'x' from S select k, n + 1 insert into Out;\n", "E-SEL-001", "add `as <attribute>`"},
 		{"an attribute the target lacks", "rule P intent 'x' from S select k, n insert into Out;\n", "E-SEL-001", "Out has no attribute n"},
 		{"an attribute bound twice", "rule P intent 'x' from S select k, note as k insert into Out;\n", "E-SEL-001", "bound twice"},
 		{"an unknown capture qualifier, with the qualified name suggested", patternWithFilter("", "aa.k"), "E-NAME-001", "did you mean a.k?"},
 		{"an unknown attribute of a capture", patternWithFilter("", "a.kk"), "E-NAME-001", "did you mean a.k?"},
-		{"an unknown capture in chain", "stream E (k string, e object, ts timestamp);\n" + strings.Replace(patternWithFilter("", "a.k, chain(b) as e"), "into Out", "into E", 1) + plain,
+		{"an unknown capture in chain", "stream E (k string, e object, ts timestamp);\n" + strings.Replace(patternWithFilter("", "a.k, chain(b) as e"), "into Out", "into E", 1) + plainRuleIntoOut,
 			"E-NAME-001", "unknown capture b"},
 		{"an unknown function, suggested", "rule P intent 'x' from S[abss(n) > 1] select k insert into Out;\n", "E-NAME-001", "did you mean abs?"},
 		{"an unknown sort attribute", "rule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, nn, desc) emit on change late events drop select k insert into Out;\n", "E-NAME-001", "did you mean n?"},
 		{"an unknown partition stream", "rule P intent 'x' partition by k of Q ttl 1 hour from every a = S within 5 min after match skip past last late events drop select a.k insert into Out;\n", "E-NAME-001", "unknown stream Q"},
 		{"an unknown partition attribute", "rule P intent 'x' partition by kk of S ttl 1 hour from every a = S within 5 min after match skip past last late events drop select a.k insert into Out;\n", "E-NAME-001", "did you mean k?"},
-		{"an unknown insert target", "rule P intent 'x' from S select k insert into Outt;\n" + plain, "E-NAME-001", "did you mean Out?"},
-		{"an unknown primary key column", "table U (k string) primary key (kk);\n" + plain, "E-NAME-001", "primary key column of U"},
+		{"an unknown insert target", "rule P intent 'x' from S select k insert into Outt;\n" + plainRuleIntoOut, "E-NAME-001", "did you mean Out?"},
+		{"an unknown primary key column", "table U (k string) primary key (kk);\n" + plainRuleIntoOut, "E-NAME-001", "primary key column of U"},
 		{"a set operand naming a two-column table", "rule P intent 'x' from S[k has_any_ci(Pair)] select k insert into Out;\n", "E-TBL-001", "one-column table"},
 		{"a set operand naming a one-column table", "rule P intent 'x' from S[k has_any_ci(T)] select k insert into Out;\n", "", ""},
 		{"a capture shadowing a table", "rule P intent 'x' partition by k of S ttl 1 hour from every T = S within 5 min after match skip past last late events drop select T.k insert into Out;\n", "E-NAME-002", "the table T"},
@@ -144,18 +144,18 @@ func TestFindings(t *testing.T) {
 		{"a zero within", "rule P intent 'x' partition by k of S ttl 5 min from every a = S within 0 ms after match skip past last late events drop select a.k insert into Out;\n", "E-DUR-003", ""},
 		{"a todo per clause", "rule P intent 'x' from S todo 'a' todo 'b' select k insert into Out;\n", "E-TODO-001 E-TODO-001", ""},
 		{"an unknown annotation", "@sorce(type = 'stdin') stream Q (k string, ts timestamp) time ts watermark ascending idle after 1 min;\nrule P intent 'x' from Q select k insert into Out;\n", "E-NAME-001", "did you mean @source?"},
-		{"a nested annotation that is not @map", "@sink(type = 'http', url = 'u', @mop(type = 'json')) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plain, "E-NAME-001", "did you mean @map?"},
-		{"an unknown @map key", "@sink(type = 'http', url = 'u', @map(typ = 'json')) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plain, "E-NAME-001", "did you mean type?"},
-		{"an unknown @map type", "@sink(type = 'http', url = 'u', @map(type = 'jsn')) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plain, "E-NAME-001", "did you mean 'json'?"},
-		{"an annotation value from a param", "param hook string = 'http://x';\n@sink(type = 'http', url = ${hook}) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plain, "", ""},
-		{"an annotation value from an undeclared param", "@sink(type = 'http', url = ${hook}) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plain, "E-PARAM-001", "${hook} is not a declared param"},
+		{"a nested annotation that is not @map", "@sink(type = 'http', url = 'u', @mop(type = 'json')) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plainRuleIntoOut, "E-NAME-001", "did you mean @map?"},
+		{"an unknown @map key", "@sink(type = 'http', url = 'u', @map(typ = 'json')) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plainRuleIntoOut, "E-NAME-001", "did you mean type?"},
+		{"an unknown @map type", "@sink(type = 'http', url = 'u', @map(type = 'jsn')) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plainRuleIntoOut, "E-NAME-001", "did you mean 'json'?"},
+		{"an annotation value from a param", "param hook string = 'http://x';\n@sink(type = 'http', url = ${hook}) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plainRuleIntoOut, "", ""},
+		{"an annotation value from an undeclared param", "@sink(type = 'http', url = ${hook}) stream Q (k string, ts timestamp);\nrule P intent 'x' from S select k insert into Q;\n" + plainRuleIntoOut, "E-PARAM-001", "${hook} is not a declared param"},
 		{"a non-string param in a text operand", "rule P intent 'x' from S[k has_ci ${lim}] select k insert into Out;\n", "E-PARAM-001", "takes a string"},
 		{"a string param in a text operand", "param word string = 'w';\nrule P intent 'x' from S[k has_ci ${word}] select k insert into Out;\n", "", ""},
 		{"a keyword-set param", "rule P intent 'x' from S[k has_any_ci(${terms})] select k insert into Out;\n", "", ""},
 		{"a duration param in a duration slot", "param w duration = 5 min;\nrule P intent 'x' partition by k of S ttl 1 hour from every a = S within ${w} after match skip past last late events drop select a.k insert into Out;\n", "", ""},
 		{"an undeclared param in a duration slot", "rule P intent 'x' partition by k of S ttl ${nope} from every a = S within 5 min after match skip past last late events drop select a.k insert into Out;\n", "E-PARAM-001", "${nope}"},
 		{"an int default for a float param", "rule P intent 'x' from S[n > ${ratio}] select k insert into Out;\n", "", ""},
-		{"a sort window into a log sink: a changelog sink", "@sink(type = 'log') stream Q (k string, ts timestamp);\nrule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, n, desc) emit on change late events drop select k insert into Q;\n" + plain, "", ""},
+		{"a sort window into a log sink: a changelog sink", "@sink(type = 'log') stream Q (k string, ts timestamp);\nrule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, n, desc) emit on change late events drop select k insert into Q;\n" + plainRuleIntoOut, "", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -175,11 +175,11 @@ func TestFindings(t *testing.T) {
 	}
 }
 
-// TestHarnessPorts ports the semantics harness's static checks (docs/language/checks/test_semantics.py), each
+// TestStaticChecksAgreeWithTheSemanticsHarness ports the semantics harness's static checks (docs/language/checks/test_semantics.py), each
 // assertion as written there.
-func TestHarnessPorts(t *testing.T) {
+func TestStaticChecksAgreeWithTheSemanticsHarness(t *testing.T) {
 	t.Parallel()
-	ttl := func(ttl, within, rate string) string {
+	patternWithTTL := func(ttl, within, rate string) string {
 		r := "rule P intent 'x' partition by k of S ttl " + ttl + " from every a = S within " + within +
 			" after match skip past last late events drop select a.k"
 		if rate != "" {
@@ -216,17 +216,17 @@ func TestHarnessPorts(t *testing.T) {
 	})
 	t.Run("9: TTL 3 min below the pattern bound 5 min is rejected, both numbers named", func(t *testing.T) {
 		t.Parallel()
-		fs := findings(t, "ttl.cep", ttl("3 min", "5 min", ""), Options{})
+		fs := findings(t, "ttl.cep", patternWithTTL("3 min", "5 min", ""), Options{})
 		if len(fs) != 1 || fs[0].Code != "E-TTL-002" || !strings.Contains(fs[0].Msg, "180000") || !strings.Contains(fs[0].Msg, "300000") {
 			t.Fatalf("got %v", fs)
 		}
-		if fs := findings(t, "ttl.cep", ttl("5 min", "5 min", ""), Options{}); len(fs) != 0 {
+		if fs := findings(t, "ttl.cep", patternWithTTL("5 min", "5 min", ""), Options{}); len(fs) != 0 {
 			t.Fatalf("ttl equal to the bound: %v", fs)
 		}
 	})
 	t.Run("9/11.3 · RT-07: TTL 5 min below the rate-limit interval 10 min, the 2 min bound unnamed", func(t *testing.T) {
 		t.Parallel()
-		fs := findings(t, "rt07.cep", ttl("5 min", "2 min", "10 min"), Options{})
+		fs := findings(t, "rt07.cep", patternWithTTL("5 min", "2 min", "10 min"), Options{})
 		if len(fs) != 1 || fs[0].Code != "E-TTL-002" {
 			t.Fatalf("got %v", fs)
 		}
@@ -235,7 +235,7 @@ func TestHarnessPorts(t *testing.T) {
 			strings.Contains(msg, "120000") {
 			t.Fatalf("message %q", msg)
 		}
-		if fs := findings(t, "rt07.cep", ttl("10 min", "2 min", "10 min"), Options{}); len(fs) != 0 {
+		if fs := findings(t, "rt07.cep", patternWithTTL("10 min", "2 min", "10 min"), Options{}); len(fs) != 0 {
 			t.Fatalf("ttl covering both: %v", fs)
 		}
 	})
@@ -303,8 +303,8 @@ func TestBatchOverANonPunctuatingSource(t *testing.T) {
 	}
 }
 
-// TestCycle: the cycle search behind E-GRAPH-001 (unreachable in v0.1; kept for Phase 2's rule chaining).
-func TestCycle(t *testing.T) {
+// TestCycleStartsAtItsEarliestRule: the cycle search behind E-GRAPH-001 (unreachable in v0.1; kept for Phase 2's rule chaining).
+func TestCycleStartsAtItsEarliestRule(t *testing.T) {
 	t.Parallel()
 	rule := func(name, from, into string) model.Rule {
 		return model.Rule{Name: name, Body: model.Body{Kind: model.BodyPlain, Source: model.Source{Stream: from}}, InsertInto: into}
@@ -366,10 +366,10 @@ func TestNearest(t *testing.T) {
 	}
 }
 
-// TestAGoBuiltModel: with no positions, findings sit at 0:0 and still come in one order (code, then message).
-func TestAGoBuiltModel(t *testing.T) {
+// TestAGoBuiltModelReportsAtZeroInOrder: with no positions, findings sit at 0:0 and still come in one order (code, then message).
+func TestAGoBuiltModelReportsAtZeroInOrder(t *testing.T) {
 	t.Parallel()
-	app := parse(t, base+plain)
+	app := parse(t, base+plainRuleIntoOut)
 	zero := func(v reflect.Value) {}
 	_ = zero
 	clearPositions(reflect.ValueOf(app).Elem())
@@ -412,8 +412,8 @@ func clearPositions(v reflect.Value) {
 	}
 }
 
-// TestHuman writes durations as the language does.
-func TestHuman(t *testing.T) {
+// TestHumanWritesDurationsInLanguageUnits writes durations as the language does.
+func TestHumanWritesDurationsInLanguageUnits(t *testing.T) {
 	t.Parallel()
 	for ms, want := range map[int64]string{0: "0 ms", 250: "250 ms", 90_000: "1 min 30 sec", 694_800_000: "1 week 1 day 1 hour"} {
 		if got := human(ms); got != want {
