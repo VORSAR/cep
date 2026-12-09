@@ -34,7 +34,7 @@ def unmatched(text: str) -> list[str]:
     ]
 
 
-class Fixture(unittest.TestCase):
+class MarkerFormsOnAFixture(unittest.TestCase):
     def test_the_forms_the_documents_use_are_counted_apart(self):
         for form in ("<!--cep:chain-->", "<!--cep-meta:expr-->", "<!--cep-invalid:expr-->", "<!--text-->"):
             with self.subTest(form=form):
