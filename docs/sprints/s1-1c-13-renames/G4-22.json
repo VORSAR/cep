@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the grammar-quantifier break-it test strips quoted tokens with the shared pecQuoted instead of its own copy of the pattern",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestBreakitMessageKeepsGrammarQuantifier",
+      "finding": "G8-117",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-22.json"
+        ]
+      }
+    }
+  ]
+}
