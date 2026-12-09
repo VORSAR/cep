@@ -115,9 +115,9 @@ func mkGot(t *testing.T, p *plan.App, res *runOutputs, name string, n int) []str
 	for _, line := range res.outs[streamIndex(t, p, name)] {
 		var parts []string
 		for i := 1; i <= n; i++ {
-			parts = append(parts, qeAttr(line, fmt.Sprintf("p%d", i)))
+			parts = append(parts, attrOf(line, fmt.Sprintf("p%d", i)))
 		}
-		got = append(got, fmt.Sprintf("%v@%s", parts, qeAttr(line, "ts")))
+		got = append(got, fmt.Sprintf("%v@%s", parts, attrOf(line, "ts")))
 	}
 	slices.Sort(got)
 	return got

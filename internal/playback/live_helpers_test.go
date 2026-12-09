@@ -293,3 +293,31 @@ func lateRow(ss []runtime.StreamStats) []int64 {
 	}
 	return out
 }
+
+// zeroWidthSpaceEscape is U+200B ZERO WIDTH SPACE, a format character (SEMANTICS §5.1 stage 1's class): its payload form is the
+// JSON escape, so the source holds no invisible byte.
+const zeroWidthSpaceEscape = `\u200b`
+
+// attrOf is the raw JSON of attribute name in an AppendEvent line (a string value keeps its quotes stripped).
+func attrOf(line, name string) string {
+	key := fmt.Sprintf(`"%s":`, name)
+	for i := 0; i+len(key) <= len(line); i++ {
+		if line[i:i+len(key)] != key {
+			continue
+		}
+		rest := line[i+len(key):]
+		if rest[0] == '"' {
+			for j := 1; j < len(rest); j++ {
+				if rest[j] == '"' {
+					return rest[1:j]
+				}
+			}
+		}
+		for j := 0; j < len(rest); j++ {
+			if rest[j] == ',' || rest[j] == '}' {
+				return rest[:j]
+			}
+		}
+	}
+	return "<absent>"
+}

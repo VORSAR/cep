@@ -264,7 +264,7 @@ func TestConcurrentPayloadSendsReplayToTheLiveOutputs(t *testing.T) {
 				case 2:
 					js = fmt.Sprintf(`{"a":"g%d","b":%d,"zz":[1,{"q":2}],"ts":%q}`, g%3, i%4, ts)
 				case 3:
-					js = fmt.Sprintf(`{"a":"g%d","b":%d,"note":"x%sy","text_invisibles":true,"ts":%q}`, g%3, i%4, qeZWSP, ts)
+					js = fmt.Sprintf(`{"a":"g%d","b":%d,"note":"x%sy","text_invisibles":true,"ts":%q}`, g%3, i%4, zeroWidthSpaceEscape, ts)
 				default:
 					js = fmt.Sprintf(`{ "a" : "g%d" , "b" : %d , "ts" : %q }`, g%3, i%4, ts)
 				}
