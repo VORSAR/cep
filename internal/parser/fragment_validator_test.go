@@ -40,7 +40,7 @@ func TestTheRegistersValidatorEntriesFailAtTheValidator(t *testing.T) {
 		t.Fatalf("the register tools/allowlists/fragments.json: %v", err)
 	}
 	if len(cases) == 0 {
-		t.Fatal("the register lists no validator entry; the design lists three (E-PART-005, E-PART-004, E-TYPE-001)")
+		t.Fatal("the register lists no validator entry; want three (E-PART-005, E-PART-004, E-TYPE-001)")
 	}
 	runValidatorCases(t, cases)
 }
