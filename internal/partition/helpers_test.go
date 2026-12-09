@@ -69,7 +69,7 @@ func Tm(key string, ord uint64, fires ...clock.Timer) rec {
 	return rec{Cb: "timers", Key: key, Ord: ord, Fires: fires}
 }
 
-func P(key string, ord uint64, last int64, pending ...clock.Timer) rec {
+func purgedRec(key string, ord uint64, last int64, pending ...clock.Timer) rec {
 	return rec{Cb: "purge", Key: key, Ord: ord, OpSet: true, Last: last, Pending: pending}
 }
 
@@ -229,8 +229,8 @@ func (w *world) arrive(c int64, key event.Value, e event.Event) (constructLate b
 	return constructLate
 }
 
-// to is an advance with no event: steps 1 and 3.
-func (w *world) to(c int64) {
+// advanceTo is an advance with no event: steps 1 and 3.
+func (w *world) advanceTo(c int64) {
 	w.t.Helper()
 	w.apply(c)
 	w.advance()
@@ -259,7 +259,7 @@ func wantLog(t *testing.T, b *body, want ...rec) {
 	}
 }
 
-func ttl(due int64) clock.Timer { return clock.Timer{Due: due, Kind: clock.TTLPurge} }
+func ttlTimer(due int64) clock.Timer { return clock.Timer{Due: due, Kind: clock.TTLPurge} }
 
 func mustPanic(t *testing.T, what string, f func()) {
 	t.Helper()
