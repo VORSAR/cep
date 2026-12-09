@@ -65,8 +65,8 @@ func ldSchema(t testing.TB, name string, timeAttr int, attrs ...event.Attr) even
 	return s
 }
 
-// ldStd is an event-time stream: ts (its time attribute), k (the key), x (optional string), v (optional int).
-func ldStd(t testing.TB, name string, delay, idle int64) playback.Stream {
+// eventTimeStream is an event-time stream: ts (its time attribute), k (the key), x (optional string), v (optional int).
+func eventTimeStream(t testing.TB, name string, delay, idle int64) playback.Stream {
 	t.Helper()
 	return playback.Stream{Schema: ldSchema(t, name, 0, ldAttr("ts", event.TTimestamp), ldAttr("k", event.TString),
 		ldOpt("x", event.TString), ldOpt("v", event.TInt)), Delay: delay, IdleAfter: idle}
@@ -84,9 +84,9 @@ func ldTableT() playback.Table {
 	return playback.Table{Name: "T", Attrs: []event.Attr{ldAttr("x", event.TString), ldOpt("n", event.TInt)}, Key: []string{"x"}}
 }
 
-// ldE is an event line on an event-time stream: {"stream":S,"attrs":{"ts":…,"k":…[,"x":…]}}; extra is appended
+// eventLine is an event line on an event-time stream: {"stream":S,"attrs":{"ts":…,"k":…[,"x":…]}}; extra is appended
 // to the envelope verbatim (e.g. `,"batch":"b1"`).
-func ldE(stream string, ts int64, k, x, extra string) string {
+func eventLine(stream string, ts int64, k, x, extra string) string {
 	attrs := fmt.Sprintf(`"ts":%q,"k":%q`, ldRFC(ts), k)
 	if x != "" {
 		attrs += fmt.Sprintf(`,"x":%q`, x)
@@ -381,8 +381,8 @@ func (w *ldWorld) replay(log string) error {
 	return playback.Replay(r, w.d, w.step)
 }
 
-// ldRun builds a world, replays log and fails the test on a replay error.
-func ldRun(t *testing.T, app *playback.App, log string, specs ...ldRuleSpec) *ldWorld {
+// replayThroughRules builds a world, replays log and fails the test on a replay error.
+func replayThroughRules(t *testing.T, app *playback.App, log string, specs ...ldRuleSpec) *ldWorld {
 	t.Helper()
 	w := newReplayHarness(t, app, specs...)
 	if err := w.replay(log); err != nil {
@@ -436,3 +436,12 @@ func ldEntries(log []ldEntry) string {
 
 // ldEOF reports whether err is a clean end.
 func ldEOF(err error) bool { return errors.Is(err, io.EOF) }
+
+func readAllRecords(t testing.TB, app *playback.App, log string) []playback.Record {
+	t.Helper()
+	recs, err := ldRecords(t, app, log)
+	if !ldEOF(err) {
+		t.Fatalf("reading the log: %v", err)
+	}
+	return recs
+}

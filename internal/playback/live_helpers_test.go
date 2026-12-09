@@ -159,7 +159,7 @@ func q2Replay(t testing.TB, p *plan.App, log string) *q2Run {
 	if err != nil {
 		t.Fatalf("NewDriverWithOutputs: %v", err)
 	}
-	r := ldReader(t, pbApp(p), log)
+	r := ldReader(t, playbackAppOf(p), log)
 	for {
 		rec, err := r.Next()
 		if ldEOF(err) {
@@ -184,8 +184,8 @@ func q2StreamStats(t testing.TB, st runtime.Stats, stream int) runtime.StreamSta
 	return st.Streams[0][stream]
 }
 
-// q2RuleStats is app 0's rule counters, guarded.
-func q2RuleStats(t testing.TB, st runtime.Stats, rule int) runtime.RuleStats {
+// comparableRuleStats is app 0's rule counters, guarded.
+func comparableRuleStats(t testing.TB, st runtime.Stats, rule int) runtime.RuleStats {
 	t.Helper()
 	if len(st.Rules) == 0 || rule >= len(st.Rules[0]) {
 		t.Fatalf("Stats.Rules %v has no app 0 rule %d", st.Rules, rule)

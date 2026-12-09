@@ -221,7 +221,7 @@ func rcCounters(t *testing.T, live, replay *q2Run, nStreams, nRules int) {
 		}
 	}
 	for r := range nRules {
-		a, b := q2RuleStats(t, live.stats, r), q2RuleStats(t, replay.stats, r)
+		a, b := comparableRuleStats(t, live.stats, r), comparableRuleStats(t, replay.stats, r)
 		if a != b {
 			t.Errorf("rule %d: live %+v vs replay %+v (MUST 10)", r, a, b)
 		}
@@ -256,7 +256,7 @@ func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 	if want := (runtime.StreamStats{Late: 1, Rejected: 1, Unknown: 1, FlagOverrides: 1}); ss != want {
 		t.Errorf("live S %+v; want %+v", ss, want)
 	}
-	k := q2RuleStats(t, res.stats, q2Rule(t, p, "Keyed"))
+	k := comparableRuleStats(t, res.stats, q2Rule(t, p, "Keyed"))
 	if k.KeyErrors != 1 || k.Errored != 1 || k.Suppressed != 1 {
 		t.Errorf("live Keyed %+v; want KeyErrors 1, Errored 1, Suppressed 1", k)
 	}

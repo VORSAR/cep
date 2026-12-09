@@ -47,7 +47,7 @@ func newSilentDriver(t testing.TB, p *plan.App) *playback.Driver {
 // replayLog steps log through d, then its End, as playback.Replay does.
 func replayLog(t testing.TB, d *playback.Driver, p *plan.App, log string) {
 	t.Helper()
-	if err := playback.Replay(ldReader(t, pbApp(p), log), d, func(*playback.Step) error { return nil }); err != nil {
+	if err := playback.Replay(ldReader(t, playbackAppOf(p), log), d, func(*playback.Step) error { return nil }); err != nil {
 		t.Fatalf("Replay: %v", err)
 	}
 }
@@ -95,7 +95,7 @@ func TestOnArrivalPurgesOnItsStreamsAdmission(t *testing.T) {
 		laggingStreamLine("S", -87*ldMin, "a"),
 		laggingStreamLine("S", 0, "a"),
 	)
-	outs, _ := pbReplay(t, p, log)
+	outs, _ := replayWithLines(t, p, log)
 	var got []string
 	for _, o := range outs {
 		got = append(got, ldRFC(o.Ev.Ts))
