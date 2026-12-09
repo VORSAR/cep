@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "commit": "test(gate/ci/tests): the CI generator's tests, constants and helper are named for what they assert and hold",
+  "py": [
+    {
+      "module": "gate.ci.tests.test_generate",
+      "object": "Scans",
+      "to": "ScanRowSteps"
+    },
+    {
+      "module": "gate.ci.tests.test_generate",
+      "object": "Scans.test_the_download_step_is_not_the_form_that_writes_go_sum",
+      "to": "test_both_go_sums_are_restored_after_the_download_and_before_the_runner"
+    },
+    {
+      "module": "gate.ci.tests.test_generate",
+      "object": "Render.test_runners_are_keyed_by_tier_and_job",
+      "to": "test_runner_overrides_are_keyed_by_tier_and_job"
+    },
+    {
+      "module": "gate.ci.tests.test_generate",
+      "object": "Render.test_the_posture",
+      "to": "test_the_gate_workflow_is_read_only_and_runs_on_every_change"
+    },
+    {
+      "module": "gate.ci.tests.test_generate",
+      "object": "RESTORE",
+      "to": "GO_SUM_RESTORE_STEP"
+    },
+    {
+      "module": "gate.ci.tests.test_generate",
+      "object": "CANARY",
+      "to": "CANARY_WORKFLOW"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-11",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.ci.tests.test_generate.Scans.test_the_download_step_is_not_the_form_that_writes_go_sum\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-3-research-vuln-canary.md",
+    "docs/reviews/s1-1c-7-design-qa.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-11-record.md",
+    "docs/sprints/s1-1c-12-record.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-4-design.md",
+    "docs/sprints/s1-1c-4-record.md",
+    "docs/sprints/s1-1c-7-design-a2.md",
+    "docs/sprints/s1-1c-7-design-coordination.md",
+    "docs/sprints/s1-1c-7-plants/A2-C5.json"
+  ]
+}
