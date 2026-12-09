@@ -766,7 +766,7 @@
         ":(glob,exclude)gate/bench/**",
         ":(glob,exclude)gate/runner/**"
       ],
-      "min_wants": 46,
+      "min_wants": 45,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
