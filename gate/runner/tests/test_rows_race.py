@@ -2,7 +2,7 @@
 stress timeout a repeat brings, and the arguments it refuses.
 
 Teeth: the wrapper's count comes from go test's own work, so a narrowed run is red, naming both numbers, and the
-full control passes. The row's --timeout flag and go test's default timeout are in test_rows_go_race_timeout; both
+full control passes. The row's --timeout flag and go test's default timeout are in test_rows_race_timeout; both
 modules' Race classes share RaceRow, which is in test_rows_go.
 
 RacePackages holds the check a plain race row makes before go test starts: every package of the tree is in exactly

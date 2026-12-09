@@ -1,7 +1,7 @@
 """The real race wrapper over temporary Go modules, with the pinned go: the -timeout go test gets from the row's
 --timeout flag, go's own default without a flag, and the --timeout values the row refuses.
 
-The row's verdicts and its --repeat flag are in test_rows_go_race; both modules' Race classes share RaceRow, which
+The row's verdicts and its --repeat flag are in test_rows_race; both modules' Race classes share RaceRow, which
 is in test_rows_go.
 """
 
