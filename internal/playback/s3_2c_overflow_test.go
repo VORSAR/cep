@@ -61,9 +61,9 @@ var ovEvents = []struct {
 func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-overflow.cep", ovSrc)
-	s := q2Stream(t, p, "S")
+	s := streamIndex(t, p, "S")
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
+	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	for i, ev := range ovEvents {
 		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"ts":%q}`, ev.k, ev.n, rfc3339Millis(ldT0+int64(i)*rtSec)))
 	}
@@ -78,10 +78,10 @@ func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	order := []string{"Scale", "Wrapped", "Plain"}
 	checkOverflowRun(t, p, "live", res, order, want)
 
-	replay := q2Replay(t, p, log)
+	replay := replayWithOutputs(t, p, log)
 	checkOverflowRun(t, p, "replay", replay, order, want)
 	for _, name := range []string{"OS", "OW", "OP"} {
-		o := q2Stream(t, p, name)
+		o := streamIndex(t, p, name)
 		if !slices.Equal(res.outs[o], replay.outs[o]) {
 			t.Errorf("%s: live %v vs replay %v (MUST 10)\nrecording:\n%s", name, res.outs[o], replay.outs[o], log)
 		}
@@ -101,15 +101,15 @@ type overflowWant struct {
 // checkOverflowRun asserts one run (live or replay) of the rules in order against want: each rule's Errored count,
 // the keys of its outputs, and the substrings its outputs carry, so a rule that drops an overflowing event drops
 // exactly that one and no result that fits changes.
-func checkOverflowRun(t *testing.T, p *plan.App, run string, r *q2Run, order []string, want map[string]overflowWant) {
+func checkOverflowRun(t *testing.T, p *plan.App, run string, r *runOutputs, order []string, want map[string]overflowWant) {
 	t.Helper()
 	for _, name := range order {
 		wr := want[name]
-		rs := comparableRuleStats(t, r.stats, q2Rule(t, p, name))
+		rs := comparableRuleStats(t, r.stats, ruleIndex(t, p, name))
 		if rs.Errored != wr.errored {
 			t.Errorf("%s: %s's Errored %d (RuleStats %+v); want %d — an overflow is an expression error for that rule, counted (owner, 2026-11-06)", run, name, rs.Errored, rs, wr.errored)
 		}
-		lines := r.outs[q2Stream(t, p, wr.out)]
+		lines := r.outs[streamIndex(t, p, wr.out)]
 		var keys []string
 		for _, l := range lines {
 			keys = append(keys, ovKey(l))

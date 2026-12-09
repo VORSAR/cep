@@ -22,8 +22,8 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// q2Run is one run's outputs and its counters.
-type q2Run struct {
+// runOutputs is one run's outputs and its counters.
+type runOutputs struct {
 	outs  map[int][]string // per derived stream id: outputs in emission order, each in its AppendEvent form
 	stats runtime.Stats
 }
@@ -39,8 +39,8 @@ func renderOutput(t testing.TB, p *plan.App, e event.Event) string {
 	return string(b)
 }
 
-// q2Stream is the id of p's stream named name.
-func q2Stream(t testing.TB, p *plan.App, name string) int {
+// streamIndex is the id of p's stream named name.
+func streamIndex(t testing.TB, p *plan.App, name string) int {
 	t.Helper()
 	for i, s := range p.Streams {
 		if s.Schema.Stream() == name {
@@ -58,7 +58,9 @@ type steppingClock struct {
 	seen       []int64
 }
 
-func q2NewClock(start, step int64) *steppingClock { return &steppingClock{next: start, step: step} }
+func newSteppingClock(start, step int64) *steppingClock {
+	return &steppingClock{next: start, step: step}
+}
 
 func (c *steppingClock) now() int64 {
 	c.mu.Lock()
@@ -83,14 +85,14 @@ type liveRun struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	mu     sync.Mutex
-	res    q2Run
+	res    runOutputs
 }
 
-// q2Start starts p live on shards shards with now as Config.Now (no ticker) and rec as the app's recorder (nil:
+// startLive starts p live on shards shards with now as Config.Now (no ticker) and rec as the app's recorder (nil:
 // none); every derived stream gets a sink. The runtime closes at the test's end.
-func q2Start(t testing.TB, p *plan.App, shards int, now func() int64, rec runtime.Recorder) *liveRun {
+func startLive(t testing.TB, p *plan.App, shards int, now func() int64, rec runtime.Recorder) *liveRun {
 	t.Helper()
-	l := &liveRun{t: t, p: p, res: q2Run{outs: map[int][]string{}}}
+	l := &liveRun{t: t, p: p, res: runOutputs{outs: map[int][]string{}}}
 	var sinks []runtime.SinkBinding
 	for i, s := range p.Streams {
 		if !s.Derived {
@@ -133,7 +135,7 @@ func (l *liveRun) payload(stream int, js string) {
 }
 
 // finish drains the app (every output through its sink), then takes the counters.
-func (l *liveRun) finish() *q2Run {
+func (l *liveRun) finish() *runOutputs {
 	l.t.Helper()
 	if _, err := l.r.Drain(l.ctx, 0); err != nil {
 		l.t.Fatalf("Drain: %v", err)
@@ -144,17 +146,17 @@ func (l *liveRun) finish() *q2Run {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	out := &q2Run{outs: map[int][]string{}, stats: st}
+	out := &runOutputs{outs: map[int][]string{}, stats: st}
 	for k, v := range l.res.outs {
 		out.outs[k] = slices.Clone(v)
 	}
 	return out
 }
 
-// q2Replay replays log through NewDriverWithOutputs (End included): its outputs, and the driver's counters.
-func q2Replay(t testing.TB, p *plan.App, log string) *q2Run {
+// replayWithOutputs replays log through NewDriverWithOutputs (End included): its outputs, and the driver's counters.
+func replayWithOutputs(t testing.TB, p *plan.App, log string) *runOutputs {
 	t.Helper()
-	res := &q2Run{outs: map[int][]string{}}
+	res := &runOutputs{outs: map[int][]string{}}
 	d, err := playback.NewDriverWithOutputs(p, func(e event.Event) { res.outs[e.StreamID] = append(res.outs[e.StreamID], renderOutput(t, p, e)) })
 	if err != nil {
 		t.Fatalf("NewDriverWithOutputs: %v", err)
@@ -175,8 +177,8 @@ func q2Replay(t testing.TB, p *plan.App, log string) *q2Run {
 	return res
 }
 
-// q2StreamStats is app 0's stream counters, guarded: the test fails instead of panicking on a short Stats.
-func q2StreamStats(t testing.TB, st runtime.Stats, stream int) runtime.StreamStats {
+// streamStatsOf is app 0's stream counters, guarded: the test fails instead of panicking on a short Stats.
+func streamStatsOf(t testing.TB, st runtime.Stats, stream int) runtime.StreamStats {
 	t.Helper()
 	if len(st.Streams) == 0 || stream >= len(st.Streams[0]) {
 		t.Fatalf("Stats.Streams %v has no app 0 stream %d", st.Streams, stream)
@@ -195,8 +197,8 @@ func comparableRuleStats(t testing.TB, st runtime.Stats, rule int) runtime.RuleS
 	return rs
 }
 
-// q2Rule is the index of p's rule named name.
-func q2Rule(t testing.TB, p *plan.App, name string) int {
+// ruleIndex is the index of p's rule named name.
+func ruleIndex(t testing.TB, p *plan.App, name string) int {
 	t.Helper()
 	for i, r := range p.Rules {
 		if r.Name == name {
@@ -240,8 +242,8 @@ func keyOfOutput(line string, n int) string {
 	return strings.Join(parts, "|")
 }
 
-// q2Diff names the first difference between two runs' outputs, per stream and per key of n parts ("" if equal).
-func q2Diff(t testing.TB, p *plan.App, a, b *q2Run, n int) string {
+// firstPerKeyDifference names the first difference between two runs' outputs, per stream and per key of n parts ("" if equal).
+func firstPerKeyDifference(t testing.TB, p *plan.App, a, b *runOutputs, n int) string {
 	t.Helper()
 	streams := map[int]bool{}
 	for k := range a.outs {

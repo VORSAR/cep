@@ -48,8 +48,8 @@ func rcR(k string, ts int64) event.Event {
 func TestArrivalStampsLiveEventsInArrivalOrder(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-arrival.cep", rcArrivalSrc)
-	clk := q2NewClock(ldT0, rtSec)
-	live := q2Start(t, p, 2, clk.now, nil)
+	clk := newSteppingClock(ldT0, rtSec)
+	live := startLive(t, p, 2, clk.now, nil)
 	callers := []event.Event{rcR("a", ldT0+60*rtMin), rcR("b", ldT0-60*rtMin), rcR("c", 0), rcR("d", ldT0+60*rtMin)}
 	for _, e := range callers {
 		if err := live.r.Send(live.ctx, 0, e); err != nil {
@@ -58,9 +58,9 @@ func TestArrivalStampsLiveEventsInArrivalOrder(t *testing.T) {
 	}
 	res := live.finish()
 	handed := clk.handedOut()
-	outs := res.outs[q2Stream(t, p, "O")]
+	outs := res.outs[streamIndex(t, p, "O")]
 	if len(outs) != len(callers) {
-		t.Fatalf("%d outputs %v; want %d (every event stamped on arrival; none late) — R late %d", len(outs), outs, len(callers), q2StreamStats(t, res.stats, 0).Late)
+		t.Fatalf("%d outputs %v; want %d (every event stamped on arrival; none late) — R late %d", len(outs), outs, len(callers), streamStatsOf(t, res.stats, 0).Late)
 	}
 	var prev int64
 	for i, line := range outs {
@@ -123,7 +123,7 @@ func TestArrivalRecordingReplaysByteForByte(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-arrival.cep", rcArrivalSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
+	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	if err := live.r.Send(live.ctx, 0, rcR("a", ldT0+60*rtMin)); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
@@ -133,8 +133,8 @@ func TestArrivalRecordingReplaysByteForByte(t *testing.T) {
 	}
 	res := live.finish()
 	log := w.text()
-	replay := q2Replay(t, p, log)
-	o := q2Stream(t, p, "O")
+	replay := replayWithOutputs(t, p, log)
+	o := streamIndex(t, p, "O")
 	if len(res.outs[o]) != 3 || !slices.Equal(res.outs[o], replay.outs[o]) {
 		t.Errorf("live outputs %v\nreplayed %v\nwant three, equal byte for byte\nrecording:\n%s", res.outs[o], replay.outs[o], log)
 	}
@@ -211,10 +211,10 @@ func rcScript(t *testing.T, live *liveRun) {
 }
 
 // rcCounters compares two runs' StreamStats (AfterDrain excepted: live only) and RuleStats.
-func rcCounters(t *testing.T, live, replay *q2Run, nStreams, nRules int) {
+func rcCounters(t *testing.T, live, replay *runOutputs, nStreams, nRules int) {
 	t.Helper()
 	for s := range nStreams {
-		a, b := q2StreamStats(t, live.stats, s), q2StreamStats(t, replay.stats, s)
+		a, b := streamStatsOf(t, live.stats, s), streamStatsOf(t, replay.stats, s)
 		a.AfterDrain, b.AfterDrain = 0, 0
 		if a != b {
 			t.Errorf("stream %d: live %+v vs replay %+v (MUST 10)", s, a, b)
@@ -237,30 +237,30 @@ func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-recorder.cep", rcSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
+	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	rcScript(t, live)
 	res := live.finish()
 	log := w.text()
 	if !strings.Contains(log, `"rejected"`) {
 		t.Errorf("the recording has no rejected line (owner Q1):\n%s", log)
 	}
-	replay := q2Replay(t, p, log)
+	replay := replayWithOutputs(t, p, log)
 	for _, name := range []string{"OK", "OA"} {
-		o := q2Stream(t, p, name)
+		o := streamIndex(t, p, name)
 		if !slices.Equal(res.outs[o], replay.outs[o]) {
 			t.Errorf("%s: live %v\nreplayed %v\nrecording:\n%s", name, res.outs[o], replay.outs[o], log)
 		}
 	}
 	rcCounters(t, res, replay, len(p.Streams), len(p.Rules))
-	ss := q2StreamStats(t, res.stats, 0)
+	ss := streamStatsOf(t, res.stats, 0)
 	if want := (runtime.StreamStats{Late: 1, Rejected: 1, Unknown: 1, FlagOverrides: 1}); ss != want {
 		t.Errorf("live S %+v; want %+v", ss, want)
 	}
-	k := comparableRuleStats(t, res.stats, q2Rule(t, p, "Keyed"))
+	k := comparableRuleStats(t, res.stats, ruleIndex(t, p, "Keyed"))
 	if k.KeyErrors != 1 || k.Errored != 1 || k.Suppressed != 1 {
 		t.Errorf("live Keyed %+v; want KeyErrors 1, Errored 1, Suppressed 1", k)
 	}
-	if n := len(res.outs[q2Stream(t, p, "OA")]); n != 9 {
+	if n := len(res.outs[streamIndex(t, p, "OA")]); n != 9 {
 		t.Errorf("All gave %d outputs; want 9 (every accepted event: 11 sent, 1 rejected, 1 stream-late)", n)
 	}
 }
@@ -271,16 +271,16 @@ func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 func TestRecorderFailureLeavesDetectionRunning(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-recorder.cep", rcSrc)
-	plain := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, nil)
+	plain := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, nil)
 	rcScript(t, plain)
 	want := plain.finish()
 	for _, n := range []int{1, 2, 3, 9} {
 		w := &rcRec{failAt: n}
-		live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
+		live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 		rcScript(t, live)
 		res := live.finish()
 		for _, name := range []string{"OK", "OA"} {
-			o := q2Stream(t, p, name)
+			o := streamIndex(t, p, name)
 			if !slices.Equal(res.outs[o], want.outs[o]) {
 				t.Errorf("fail at %d: %s: %v; want the unrecorded run's %v (detection goes on, owner Q2)", n, name, res.outs[o], want.outs[o])
 			}
@@ -357,8 +357,8 @@ func TestRecorderCallOrder(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-recorder.cep", rcSrc)
 	d := &rcDouble{}
-	clk := q2NewClock(ldT0, rtSec)
-	live := q2Start(t, p, 2, clk.now, d)
+	clk := newSteppingClock(ldT0, rtSec)
+	live := startLive(t, p, 2, clk.now, d)
 	good := rcS(0, "a", 4, 2, "")
 	live.payload(0, good)
 	live.payload(0, fmt.Sprintf(`{"k":"a","d":2,"ts":%q}`, rfc3339Millis(ldT0+rtSec)))
@@ -399,7 +399,7 @@ func TestRecorderCallOrder(t *testing.T) {
 	}
 
 	f := &rcDouble{failAt: 3}
-	live2 := q2Start(t, p, 2, q2NewClock(ldT0, rtSec).now, f)
+	live2 := startLive(t, p, 2, newSteppingClock(ldT0, rtSec).now, f)
 	for i := range 6 {
 		live2.payload(0, rcS(int64(i)*2*rtMin, "a", 4, 2, ""))
 	}
@@ -410,7 +410,7 @@ func TestRecorderCallOrder(t *testing.T) {
 	if n != 3 {
 		t.Errorf("a recorder that failed its 3rd call was called %d times; want 3 (MUST 9)", n)
 	}
-	if got := len(res.outs[q2Stream(t, p, "OK")]); got != 6 {
+	if got := len(res.outs[streamIndex(t, p, "OK")]); got != 6 {
 		t.Errorf("Keyed gave %d outputs after the recorder failed; want 6 (detection goes on)", got)
 	}
 	if len(res.stats.Recording) != 1 || !res.stats.Recording[0].Failed || res.stats.Recording[0].Records != 2 {

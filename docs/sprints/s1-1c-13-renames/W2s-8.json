@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the live-run helpers are named for what they run, start, replay and compare, not with a review prefix",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Run",
+      "to": "runOutputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Stream",
+      "to": "streamIndex"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2NewClock",
+      "to": "newSteppingClock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Start",
+      "to": "startLive"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Replay",
+      "to": "replayWithOutputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2StreamStats",
+      "to": "streamStatsOf"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Rule",
+      "to": "ruleIndex"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "q2Diff",
+      "to": "firstPerKeyDifference"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-11-plan-check-architecture.md",
+    "docs/reviews/s1-1c-13-table-architecture.md",
+    "docs/reviews/s1-1c-7-ci-coverage-review.md",
+    "docs/reviews/s1-1c-7-design-qa.md",
+    "docs/reviews/s1-1c-7-pr2-architecture.md",
+    "docs/reviews/s1-1c-7-pr2-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-11-plan-check.md",
+    "docs/sprints/s1-1c-11-record.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-design-coordination.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-record.md"
+  ]
+}

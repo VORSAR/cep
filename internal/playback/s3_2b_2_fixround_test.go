@@ -40,7 +40,7 @@ func TestARecordingThatOverflowsStaysReadable(t *testing.T) {
 	bw := bufio.NewWriterSize(w, 4096)
 	app := runtime.FromPlan(p, freshTables(t, p), nil)
 	app.Recorder = playback.NewRecorder(bw, p)
-	r, err := runtime.Start(runtime.Config{Shards: 1, Now: q2NewClock(ldT0, rtSec).now, RecordQueue: 64}, []runtime.App{app})
+	r, err := runtime.Start(runtime.Config{Shards: 1, Now: newSteppingClock(ldT0, rtSec).now, RecordQueue: 64}, []runtime.App{app})
 	if err != nil {
 		t.Fatal(err)
 	}
