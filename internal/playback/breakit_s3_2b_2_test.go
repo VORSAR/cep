@@ -40,11 +40,11 @@ rule R
 // instance: the key part named text_invisibles is the flag, false for both, so the second is suppressed.
 func TestBreakitInvisiblesSlotAsKeyPartReplays(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk2-invis-key.cep", bk2InvisKeySrc)
+	p := buildProgram(t, "bk2-invis-key.cep", bk2InvisKeySrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	for i, slot := range []bool{true, false} {
-		ts := ldT0 + int64(i)*ldSec
+		ts := ldT0 + int64(i)*rtSec
 		e := event.Event{StreamID: 0, Ts: ts, Values: []event.Value{ldStr("a"), {Kind: event.TBool, B: slot}, {Kind: event.TTimestamp, T: ts}}}
 		if err := live.r.Send(live.ctx, 0, e); err != nil {
 			t.Fatalf("Send: %v", err)
@@ -85,13 +85,13 @@ rule Fwd
 // the payload is rejected (syntax) or recorded so that it replays; it never ends the recording.
 func TestBreakitMalformedUTF8PayloadStaysRecordable(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	bad := strings.Repeat("\xff", 6<<20)
-	payload := fmt.Sprintf(`{"k":"%s","ts":%q}`, bad, ldRFC(ldT0))
+	payload := fmt.Sprintf(`{"k":"%s","ts":%q}`, bad, rfc3339Millis(ldT0))
 	live.payload(0, payload)
-	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, ldRFC(ldT0+ldSec)))
+	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, rfc3339Millis(ldT0+rtSec)))
 	res := live.finish()
 	rs := res.stats.Recording[0]
 	ss := q2StreamStats(t, res.stats, 0)
@@ -110,12 +110,12 @@ func TestBreakitMalformedUTF8PayloadStaysRecordable(t *testing.T) {
 // (lineBound): the Go entry points refuse every value a recording cannot copy exactly.
 func TestBreakitTableWriteBeyondTheLineIsRefused(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	big := strings.Repeat("x", event.MaxLogLine)
 	err := live.r.TableWrite(live.ctx, 0, 0, runtime.TablePut, [][]event.Value{{ldStr(big)}})
-	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, ldRFC(ldT0)))
+	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, rfc3339Millis(ldT0)))
 	res := live.finish()
 	if rs := res.stats.Recording[0]; err == nil && rs.Failed {
 		t.Errorf("TableWrite accepted a %d-byte string (err nil) that the recording cannot hold: Recording %+v (owner D1, MUST 14)", len(big), rs)
@@ -128,16 +128,16 @@ func TestBreakitTableWriteBeyondTheLineIsRefused(t *testing.T) {
 // empty write's extra count.)
 func TestBreakitRecordsCountsEveryLine(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	if err := live.r.TableWrite(live.ctx, 0, 0, runtime.TablePut, [][]event.Value{{ldStr("x")}, {ldStr("y")}, {ldStr("z")}}); err != nil {
 		t.Fatalf("TableWrite: %v", err)
 	}
 	if err := live.r.TableWrite(live.ctx, 0, 0, runtime.TableDelete, nil); err != nil {
 		t.Fatalf("TableWrite (no rows): %v", err)
 	}
-	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, ldRFC(ldT0)))
+	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, rfc3339Millis(ldT0)))
 	res := live.finish()
 	log := w.text()
 	lines := int64(strings.Count(log, "\n"))
@@ -151,9 +151,9 @@ func TestBreakitRecordsCountsEveryLine(t *testing.T) {
 // longer than a line is refused, or the recording holds it; it never ends the recording.
 func TestBreakitSendBatchIDBeyondTheLine(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	e := event.Event{StreamID: 0, Ts: ldT0, BatchID: strings.Repeat("b", event.MaxLogLine), Values: []event.Value{ldStr("a"), {Kind: event.TTimestamp, T: ldT0}}}
 	err := live.r.Send(live.ctx, 0, e)
 	res := live.finish()
@@ -182,19 +182,19 @@ rule Fwd
 // accepts are recorded and replayed to the live run's outputs and counters; one level more is refused by Send.
 func TestBreakitDepthLimitsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk2-obj.cep", bk2ObjSrc)
+	p := buildProgram(t, "bk2-obj.cep", bk2ObjSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	nest := func(n int) string { return strings.Repeat("[", n) + strings.Repeat("]", n) }
-	live.payload(0, fmt.Sprintf(`{"k":"u","x":%s,"ts":%q}`, nest(event.MaxDepth-2), ldRFC(ldT0)))
-	live.payload(0, fmt.Sprintf(`{"k":"o","o":%s,"ts":%q}`, nest(event.MaxDepth-2), ldRFC(ldT0+ldSec)))
+	live.payload(0, fmt.Sprintf(`{"k":"u","x":%s,"ts":%q}`, nest(event.MaxDepth-2), rfc3339Millis(ldT0)))
+	live.payload(0, fmt.Sprintf(`{"k":"o","o":%s,"ts":%q}`, nest(event.MaxDepth-2), rfc3339Millis(ldT0+rtSec)))
 	typed := func(n int, at int64) event.Event {
 		return event.Event{StreamID: 0, Ts: at, Values: []event.Value{ldStr("t"), {Kind: event.TObject, Obj: nest(n)}, {Kind: event.TTimestamp, T: at}}}
 	}
-	if err := live.r.Send(live.ctx, 0, typed(event.MaxDepth-2, ldT0+2*ldSec)); err != nil {
+	if err := live.r.Send(live.ctx, 0, typed(event.MaxDepth-2, ldT0+2*rtSec)); err != nil {
 		t.Errorf("Send of an object %d deep (its line %d deep): %v; want accepted", event.MaxDepth-2, event.MaxDepth, err)
 	}
-	if err := live.r.Send(live.ctx, 0, typed(event.MaxDepth-1, ldT0+3*ldSec)); err == nil {
+	if err := live.r.Send(live.ctx, 0, typed(event.MaxDepth-1, ldT0+3*rtSec)); err == nil {
 		t.Errorf("Send of an object %d deep (its line %d deep): accepted; want refused", event.MaxDepth-1, event.MaxDepth+1)
 	}
 	res := live.finish()
@@ -243,7 +243,7 @@ rule All
 // per-key outputs and exact counters. Run with -race.
 func TestBreakitConcurrentPayloadsReplay(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk2-keyed.cep", bk2KeyedSrc)
+	p := buildProgram(t, "bk2-keyed.cep", bk2KeyedSrc)
 	w := &rcRec{}
 	live := q2Start(t, p, 4, q2NewClock(ldT0, 7).now, playback.NewRecorder(w, p))
 	const workers, each = 8, 150
@@ -254,7 +254,7 @@ func TestBreakitConcurrentPayloadsReplay(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for i := range each {
-				ts := ldRFC(ldT0 + int64(i)*ldSec)
+				ts := rfc3339Millis(ldT0 + int64(i)*rtSec)
 				var js string
 				switch i % 5 {
 				case 0:
@@ -305,13 +305,13 @@ func TestBreakitConcurrentPayloadsReplay(t *testing.T) {
 // say it is sound always reads back.
 func TestBreakitTickBeyondYear9999StaysReadable(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
-	live.payload(0, fmt.Sprintf(`{"k":"a","ts":%q}`, ldRFC(ldT0)))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
+	live.payload(0, fmt.Sprintf(`{"k":"a","ts":%q}`, rfc3339Millis(ldT0)))
 	const y10000 int64 = 253402300800000 // 10000-01-01T00:00:00Z
 	tickErr := live.r.Tick(live.ctx, y10000)
-	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, ldRFC(ldT0+ldSec)))
+	live.payload(0, fmt.Sprintf(`{"k":"b","ts":%q}`, rfc3339Millis(ldT0+rtSec)))
 	res := live.finish()
 	if tickErr != nil || res.stats.Recording[0].Failed {
 		return // refused, or the recording ended at it: both keep the recording readable

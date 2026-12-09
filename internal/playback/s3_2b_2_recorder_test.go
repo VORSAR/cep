@@ -47,10 +47,10 @@ func rcR(k string, ts int64) event.Event {
 // handed out, strictly rising.
 func TestArrivalStampsLiveEventsInArrivalOrder(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-arrival.cep", rcArrivalSrc)
-	clk := q2NewClock(ldT0, ldSec)
+	p := buildProgram(t, "qa-arrival.cep", rcArrivalSrc)
+	clk := q2NewClock(ldT0, rtSec)
 	live := q2Start(t, p, 2, clk.now, nil)
-	callers := []event.Event{rcR("a", ldT0+60*ldMin), rcR("b", ldT0-60*ldMin), rcR("c", 0), rcR("d", ldT0+60*ldMin)}
+	callers := []event.Event{rcR("a", ldT0+60*rtMin), rcR("b", ldT0-60*rtMin), rcR("c", 0), rcR("d", ldT0+60*rtMin)}
 	for _, e := range callers {
 		if err := live.r.Send(live.ctx, 0, e); err != nil {
 			t.Fatalf("Send: %v", err)
@@ -70,16 +70,16 @@ func TestArrivalStampsLiveEventsInArrivalOrder(t *testing.T) {
 		ts := qeAttr(line, "ts")
 		stamp := int64(-1)
 		for _, h := range handed {
-			if ldRFC(h) == ts {
+			if rfc3339Millis(h) == ts {
 				stamp = h
 			}
 		}
 		if stamp < 0 {
-			t.Errorf("output %d at %s: not a time Config.Now handed out (%v); the caller's Ts was %s", i, ts, handed, ldRFC(callers[i].Ts))
+			t.Errorf("output %d at %s: not a time Config.Now handed out (%v); the caller's Ts was %s", i, ts, handed, rfc3339Millis(callers[i].Ts))
 			continue
 		}
 		if i > 0 && stamp <= prev {
-			t.Errorf("output %d stamped %s, not after the previous %s", i, ts, ldRFC(prev))
+			t.Errorf("output %d stamped %s, not after the previous %s", i, ts, rfc3339Millis(prev))
 		}
 		prev = stamp
 	}
@@ -121,10 +121,10 @@ func (w *rcRec) text() string {
 // event line carries ts only when its stream has no time attribute). The recording's Records count equals its lines.
 func TestArrivalRecordingReplaysByteForByte(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-arrival.cep", rcArrivalSrc)
+	p := buildProgram(t, "qa-arrival.cep", rcArrivalSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
-	if err := live.r.Send(live.ctx, 0, rcR("a", ldT0+60*ldMin)); err != nil {
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
+	if err := live.r.Send(live.ctx, 0, rcR("a", ldT0+60*rtMin)); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	live.payload(0, `{"k":"b","x":"y"}`)
@@ -177,7 +177,7 @@ rule All
 
 // rcS is an S payload at T0 + at with the given members appended.
 func rcS(at int64, k string, n, d int, extra string) string {
-	js := fmt.Sprintf(`{"n":%d,"d":%d,"ts":%q`, n, d, ldRFC(ldT0+at))
+	js := fmt.Sprintf(`{"n":%d,"d":%d,"ts":%q`, n, d, rfc3339Millis(ldT0+at))
 	if k != "" {
 		js += fmt.Sprintf(`,"k":%q`, k)
 	}
@@ -191,20 +191,20 @@ func rcScript(t *testing.T, live *liveRun) {
 	t.Helper()
 	s := 0
 	live.payload(s, rcS(0, "a", 4, 2, ""))
-	live.payload(s, fmt.Sprintf(`{"k":"a","d":2,"ts":%q}`, ldRFC(ldT0+ldSec))) // rejected: n missing
-	live.payload(s, rcS(2*ldSec, "b", 4, 2, `,"extra":1`))                     // unknown key: counted, goes on
-	live.payload(s, rcS(3*ldSec, "c", 4, 2, `,"note":"a`+qeZWSP+`b","text_invisibles":false`))
-	live.payload(s, rcS(30*ldSec, "a", 4, 2, "")) // suppressed (a's anchor 10:00, 1 min)
-	live.payload(s, rcS(5*ldMin, "d", 4, 2, ""))
-	live.payload(s, rcS(ldSec, "e", 4, 2, ""))        // stream-late: 10:00:01 behind 10:05 − 1 min
-	live.payload(s, rcS(5*ldMin+ldSec, "", 4, 2, "")) // a null key: Keyed's key error
-	live.payload(s, rcS(5*ldMin+2*ldSec, "f", 4, 0, ""))
+	live.payload(s, fmt.Sprintf(`{"k":"a","d":2,"ts":%q}`, rfc3339Millis(ldT0+rtSec))) // rejected: n missing
+	live.payload(s, rcS(2*rtSec, "b", 4, 2, `,"extra":1`))                             // unknown key: counted, goes on
+	live.payload(s, rcS(3*rtSec, "c", 4, 2, `,"note":"a`+qeZWSP+`b","text_invisibles":false`))
+	live.payload(s, rcS(30*rtSec, "a", 4, 2, "")) // suppressed (a's anchor 10:00, 1 min)
+	live.payload(s, rcS(5*rtMin, "d", 4, 2, ""))
+	live.payload(s, rcS(rtSec, "e", 4, 2, ""))        // stream-late: 10:00:01 behind 10:05 − 1 min
+	live.payload(s, rcS(5*rtMin+rtSec, "", 4, 2, "")) // a null key: Keyed's key error
+	live.payload(s, rcS(5*rtMin+2*rtSec, "f", 4, 0, ""))
 	if err := live.r.TableWrite(live.ctx, 0, 0, runtime.TablePut, [][]event.Value{{ldStr("g")}}); err != nil {
 		t.Fatalf("TableWrite: %v", err)
 	}
-	live.payload(s, rcS(5*ldMin+3*ldSec, "g", 4, 2, "")) // blocked
-	e := event.Event{StreamID: 0, Ts: ldT0 + 5*ldMin + 4*ldSec, Values: []event.Value{ldStr("h"), {Kind: event.TInt, I: 4},
-		{Kind: event.TInt, I: 2}, {Kind: event.TString, Null: true}, {Kind: event.TBool}, {Kind: event.TTimestamp, T: ldT0 + 5*ldMin + 4*ldSec}}}
+	live.payload(s, rcS(5*rtMin+3*rtSec, "g", 4, 2, "")) // blocked
+	e := event.Event{StreamID: 0, Ts: ldT0 + 5*rtMin + 4*rtSec, Values: []event.Value{ldStr("h"), {Kind: event.TInt, I: 4},
+		{Kind: event.TInt, I: 2}, {Kind: event.TString, Null: true}, {Kind: event.TBool}, {Kind: event.TTimestamp, T: ldT0 + 5*rtMin + 4*rtSec}}}
 	if err := live.r.Send(live.ctx, 0, e); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
@@ -235,9 +235,9 @@ func rcCounters(t *testing.T, live, replay *q2Run, nStreams, nRules int) {
 // live counters are pinned too, so equal counters are not two zeros.
 func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-recorder.cep", rcSrc)
+	p := buildProgram(t, "qa-recorder.cep", rcSrc)
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	rcScript(t, live)
 	res := live.finish()
 	log := w.text()
@@ -270,13 +270,13 @@ func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 // again (not even by Stop). N runs over the header, an early event, the rejected line and a late record.
 func TestRecorderFailureLeavesDetectionRunning(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-recorder.cep", rcSrc)
-	plain := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, nil)
+	p := buildProgram(t, "qa-recorder.cep", rcSrc)
+	plain := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, nil)
 	rcScript(t, plain)
 	want := plain.finish()
 	for _, n := range []int{1, 2, 3, 9} {
 		w := &rcRec{failAt: n}
-		live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+		live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 		rcScript(t, live)
 		res := live.finish()
 		for _, name := range []string{"OK", "OA"} {
@@ -355,21 +355,21 @@ func (d *rcDouble) BatchEnd(stream int, batch string) error {
 // called again and the app's outputs are unchanged.
 func TestRecorderCallOrder(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-recorder.cep", rcSrc)
+	p := buildProgram(t, "qa-recorder.cep", rcSrc)
 	d := &rcDouble{}
-	clk := q2NewClock(ldT0, ldSec)
+	clk := q2NewClock(ldT0, rtSec)
 	live := q2Start(t, p, 2, clk.now, d)
 	good := rcS(0, "a", 4, 2, "")
 	live.payload(0, good)
-	live.payload(0, fmt.Sprintf(`{"k":"a","d":2,"ts":%q}`, ldRFC(ldT0+ldSec)))
+	live.payload(0, fmt.Sprintf(`{"k":"a","d":2,"ts":%q}`, rfc3339Millis(ldT0+rtSec)))
 	if err := live.r.TableWrite(live.ctx, 0, 0, runtime.TablePut, [][]event.Value{{ldStr("g")}}); err != nil {
 		t.Fatalf("TableWrite: %v", err)
 	}
-	if err := live.r.Tick(live.ctx, ldT0+10*ldSec); err != nil {
+	if err := live.r.Tick(live.ctx, ldT0+10*rtSec); err != nil {
 		t.Fatalf("Tick: %v", err)
 	}
-	e := event.Event{StreamID: 0, Ts: ldT0 + 2*ldSec, Values: []event.Value{ldStr("h"), {Kind: event.TInt, I: 4},
-		{Kind: event.TInt, I: 2}, {Kind: event.TString, Null: true}, {Kind: event.TBool}, {Kind: event.TTimestamp, T: ldT0 + 2*ldSec}}}
+	e := event.Event{StreamID: 0, Ts: ldT0 + 2*rtSec, Values: []event.Value{ldStr("h"), {Kind: event.TInt, I: 4},
+		{Kind: event.TInt, I: 2}, {Kind: event.TString, Null: true}, {Kind: event.TBool}, {Kind: event.TTimestamp, T: ldT0 + 2*rtSec}}}
 	if err := live.r.Send(live.ctx, 0, e); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
@@ -394,14 +394,14 @@ func TestRecorderCallOrder(t *testing.T) {
 	if calls[2].reason != event.DecodeMissing || calls[2].stream != 0 {
 		t.Errorf("rejected call %+v; want stream 0, reason missing", calls[2])
 	}
-	if calls[4].arrival != ldT0+10*ldSec {
-		t.Errorf("tick at %d; want %d", calls[4].arrival, ldT0+10*ldSec)
+	if calls[4].arrival != ldT0+10*rtSec {
+		t.Errorf("tick at %d; want %d", calls[4].arrival, ldT0+10*rtSec)
 	}
 
 	f := &rcDouble{failAt: 3}
-	live2 := q2Start(t, p, 2, q2NewClock(ldT0, ldSec).now, f)
+	live2 := q2Start(t, p, 2, q2NewClock(ldT0, rtSec).now, f)
 	for i := range 6 {
-		live2.payload(0, rcS(int64(i)*2*ldMin, "a", 4, 2, ""))
+		live2.payload(0, rcS(int64(i)*2*rtMin, "a", 4, 2, ""))
 	}
 	res := live2.finish()
 	f.mu.Lock()

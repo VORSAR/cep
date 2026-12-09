@@ -12,9 +12,9 @@ import (
 	"github.com/vorsar/cep/internal/validate"
 )
 
-// bkKeyedSrc: one keyed plain rule with a filter that the probe events fail; a second stream so a fixture's virtual
+// keyedAlertProgram: one keyed plain rule with a filter that the probe events fail; a second stream so a fixture's virtual
 // floor moves too.
-const bkKeyedSrc = `language cep/0.1;
+const keyedAlertProgram = `language cep/0.1;
 
 stream S (k string, n int, ts timestamp)
   time ts watermark bounded 1 min;
@@ -33,26 +33,26 @@ rule Keyed
   insert into O;
 `
 
-func bkS(k string, n, ts int64) event.Event {
+func keyedEvent(k string, n, ts int64) event.Event {
 	return event.Event{StreamID: 0, Ts: ts, Values: []event.Value{ldStr(k), {Kind: event.TInt, I: n}, {Kind: event.TTimestamp, T: ts}}}
 }
 
-// TestBreakitNoMatchResidentKeyAdvancingAllocs: the replay path's event step allocates nothing for a non-matching
+// TestSyncEventStepAllocatesNothingForANonMatchingResidentKeyAsTimeAdvances: the replay path's event step allocates nothing for a non-matching
 // event of a resident key. TestSyncNoMatchAllocatesNothing holds the event time still (no watermark moves); here each
 // event is 1 ms later, so the stream's admission and the virtual floor move every step, as in any real recording.
-func TestBreakitNoMatchResidentKeyAdvancingAllocs(t *testing.T) {
-	p := pbBuild(t, "bk-keyed.cep", bkKeyedSrc)
+func TestSyncEventStepAllocatesNothingForANonMatchingResidentKeyAsTimeAdvances(t *testing.T) {
+	p := buildProgram(t, "bk-keyed.cep", keyedAlertProgram)
 	outs := 0
-	s := pbSync(t, p, func(event.Event) { outs++ })
+	s := newFixtureSync(t, p, func(event.Event) { outs++ })
 	ts := ldT0
-	e := bkS("a", 500, ts) // the key becomes resident (and alerts once)
-	pbSyncEvent(s, &e, ts)
+	e := keyedEvent("a", 500, ts) // the key becomes resident (and alerts once)
+	stepSyncEvent(s, &e, ts)
 	vals := []event.Value{ldStr("a"), {Kind: event.TInt, I: 1}, {Kind: event.TTimestamp}}
 	allocs := testing.AllocsPerRun(500, func() {
 		ts++
 		vals[2].T = ts
 		e = event.Event{StreamID: 0, Ts: ts, Values: vals}
-		pbSyncEvent(s, &e, ts)
+		stepSyncEvent(s, &e, ts)
 	})
 	if allocs != 0 || outs != 1 {
 		t.Errorf("%v allocations per non-matching event of a resident key with a moving watermark (want 0); %d outputs (want 1)", allocs, outs)
@@ -92,27 +92,27 @@ func TestBreakitPartitionKeyNotDropped(t *testing.T) {
 	}
 }
 
-// TestBreakitGuardRateLimitEdges: SEMANTICS §8, outputs reaching the rate limit in arrival order, on the Sync path,
-// one key, `first every 5 min` (bkKeyedSrc; n > 100 matches; every event inside S's 1-min bound). 10:00 emits; a tie at 10:00 and an older
+// TestFirstEverySuppressesTiesOlderEventsAndExactlyTheIntervalsEnd: SEMANTICS §8, outputs reaching the rate limit in arrival order, on the Sync path,
+// one key, `first every 5 min` (keyedAlertProgram; n > 100 matches; every event inside S's 1-min bound). 10:00 emits; a tie at 10:00 and an older
 // 09:59:30 (behind the anchor, accepted by the stream) are suppressed and never re-anchor; another key at 10:00:10
 // emits (per key); 10:05:00.000 (= t_out + D) is suppressed; 10:05:00.001 emits and re-anchors; 10:10:00.001 is again
 // exactly t_out + D: suppressed. Suppressed counts 4.
-func TestBreakitGuardRateLimitEdges(t *testing.T) {
+func TestFirstEverySuppressesTiesOlderEventsAndExactlyTheIntervalsEnd(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk-keyed.cep", bkKeyedSrc)
+	p := buildProgram(t, "bk-keyed.cep", keyedAlertProgram)
 	var got []string
-	s := pbSync(t, p, func(e event.Event) { got = append(got, e.Values[0].Str+"@"+ldRFC(e.Ts)) })
+	s := newFixtureSync(t, p, func(e event.Event) { got = append(got, e.Values[0].Str+"@"+rfc3339Millis(e.Ts)) })
 	for _, x := range []struct {
 		k  string
 		at int64
 	}{
-		{"a", 0}, {"a", 0}, {"a", -30 * ldSec}, {"b", 10 * ldSec}, {"a", 5 * ldMin},
-		{"a", 5*ldMin + 1}, {"a", 10*ldMin + 1},
+		{"a", 0}, {"a", 0}, {"a", -30 * rtSec}, {"b", 10 * rtSec}, {"a", 5 * rtMin},
+		{"a", 5*rtMin + 1}, {"a", 10*rtMin + 1},
 	} {
-		e := bkS(x.k, 500, ldT0+x.at)
-		pbSyncEvent(s, &e, ldT0+x.at)
+		e := keyedEvent(x.k, 500, ldT0+x.at)
+		stepSyncEvent(s, &e, ldT0+x.at)
 	}
-	want := []string{"a@" + ldRFC(ldT0), "b@" + ldRFC(ldT0+10*ldSec), "a@" + ldRFC(ldT0+5*ldMin+1)}
+	want := []string{"a@" + rfc3339Millis(ldT0), "b@" + rfc3339Millis(ldT0+10*rtSec), "a@" + rfc3339Millis(ldT0+5*rtMin+1)}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("outputs %v, want %v", got, want)
 	}

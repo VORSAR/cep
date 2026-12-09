@@ -28,11 +28,11 @@ import (
 // TestDriverWithOutputsReplaysByteIdentically: the same log replayed twice through NewDriverWithOutputs gives byte-identical canonical output (example 07, per tenant, with a table record and suppressions).
 func TestDriverWithOutputsReplaysByteIdentically(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "07", pbExample(t, "07-consent-gate.cep"))
+	p := buildProgram(t, "07", exampleSource(t, "07-consent-gate.cep"))
 	put := `{"table":"RegisteredApps","op":"put","row":{"appId":"crm"}}`
 	log := ldLog(put,
-		consentGrantLine(0, "t1", "rogue", ""), consentGrantLine(ldMin, "t2", "", ""), consentGrantLine(2*ldMin, "t1", "crm", ""),
-		consentGrantLine(3*ldMin, "t1", "x", ""), consentGrantLine(6*ldMin, "t2", "y", ""), consentGrantLine(30*ldMin, "t1", "z", ""))
+		consentGrantLine(0, "t1", "rogue", ""), consentGrantLine(rtMin, "t2", "", ""), consentGrantLine(2*rtMin, "t1", "crm", ""),
+		consentGrantLine(3*rtMin, "t1", "x", ""), consentGrantLine(6*rtMin, "t2", "y", ""), consentGrantLine(30*rtMin, "t1", "z", ""))
 	encode := func() []byte {
 		outs, _ := replayWithLines(t, p, log)
 		var b []byte
@@ -51,8 +51,8 @@ func TestDriverWithOutputsReplaysByteIdentically(t *testing.T) {
 	}
 }
 
-// pbBuild is parse → validate.Check → plan.Build; a panic in plan.Build fails the test with its value.
-func pbBuild(t testing.TB, name, src string) (p *plan.App) {
+// buildProgram is parse → validate.Check → plan.Build; a panic in plan.Build fails the test with its value.
+func buildProgram(t testing.TB, name, src string) (p *plan.App) {
 	t.Helper()
 	res, err := parser.Parse(name, src)
 	if err != nil {
@@ -74,7 +74,7 @@ func pbBuild(t testing.TB, name, src string) (p *plan.App) {
 	return p
 }
 
-func pbExample(t testing.TB, file string) string {
+func exampleSource(t testing.TB, file string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("../../docs/language/examples", file))
 	if err != nil {
@@ -87,10 +87,10 @@ func pbExample(t testing.TB, file string) string {
 // alert is emitted during that event's own step, before End — in a fixture and in a recording without a stop.
 func TestDriverWithOutputsEmitsALoneEventsOutputAtItsStep(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "07", pbExample(t, "07-consent-gate.cep"))
+	p := buildProgram(t, "07", exampleSource(t, "07-consent-gate.cep"))
 	for _, c := range []struct{ name, log string }{
 		{"fixture", ldLog(consentGrantLine(0, "t1", "rogue", ""))},
-		{"recording", ldLog(fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)), consentGrantLine(0, "t1", "rogue", fmt.Sprintf(`,"arrival":%q`, ldRFC(ldT0+ldSec))))},
+		{"recording", ldLog(fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0)), consentGrantLine(0, "t1", "rogue", fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldT0+rtSec))))},
 	} {
 		outs, _ := replayWithLines(t, p, c.log)
 		evLine := strings.Count(c.log, "\n")
@@ -109,16 +109,16 @@ func TestDriverWithOutputsEmitsALoneEventsOutputAtItsStep(t *testing.T) {
 //	L5 grant rogue @20 min → alert                        L6 put rogue, the log's last record: changes nothing
 func TestDriverWithOutputsAppliesATableRecordFromTheNextEvent(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "07", pbExample(t, "07-consent-gate.cep"))
+	p := buildProgram(t, "07", exampleSource(t, "07-consent-gate.cep"))
 	put := `{"table":"RegisteredApps","op":"put","row":{"appId":"rogue"}}`
 	del := `{"table":"RegisteredApps","op":"delete","row":{"appId":"rogue"}}`
-	log := ldLog(consentGrantLine(0, "t1", "rogue", ""), put, consentGrantLine(10*ldMin, "t1", "rogue", ""), del, consentGrantLine(20*ldMin, "t1", "rogue", ""), put)
+	log := ldLog(consentGrantLine(0, "t1", "rogue", ""), put, consentGrantLine(10*rtMin, "t1", "rogue", ""), del, consentGrantLine(20*rtMin, "t1", "rogue", ""), put)
 	outs, _ := replayWithLines(t, p, log)
 	var got []string
 	for _, o := range outs {
-		got = append(got, fmt.Sprintf("L%d %s", o.Line, ldRFC(o.Ev.Ts)))
+		got = append(got, fmt.Sprintf("L%d %s", o.Line, rfc3339Millis(o.Ev.Ts)))
 	}
-	want := []string{"L1 " + ldRFC(ldT0), "L5 " + ldRFC(ldT0+20*ldMin)}
+	want := []string{"L1 " + rfc3339Millis(ldT0), "L5 " + rfc3339Millis(ldT0+20*rtMin)}
 	if !slices.Equal(got, want) {
 		t.Errorf("alerts %v, want %v", got, want)
 	}
@@ -149,15 +149,15 @@ rule Plain
 `
 
 func divideEventLine(at int64, k string, n, d int64) string {
-	return fmt.Sprintf(`{"stream":"S","attrs":{"k":%q,"n":%d,"d":%d,"ts":%q}}`, k, n, d, ldRFC(ldT0+at))
+	return fmt.Sprintf(`{"stream":"S","attrs":{"k":%q,"n":%d,"d":%d,"ts":%q}}`, k, n, d, rfc3339Millis(ldT0+at))
 }
 
 // TestDriverWithOutputsCountsAnExpressionErrorForItsRuleOnly: one event with d = 0: Divide drops it (division by zero) and counts it in its Errored; Plain still fires on it. Through
 // NewDriverWithOutputs for the outputs, and through runtime.Sync for the counters.
 func TestDriverWithOutputsCountsAnExpressionErrorForItsRuleOnly(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-err.cep", perRuleErrorProgram)
-	log := ldLog(divideEventLine(0, "a", 6, 2), divideEventLine(ldSec, "a", 6, 0))
+	p := buildProgram(t, "qa-err.cep", perRuleErrorProgram)
+	log := ldLog(divideEventLine(0, "a", 6, 2), divideEventLine(rtSec, "a", 6, 0))
 	outs, _ := replayWithLines(t, p, log)
 	var got []string
 	for _, o := range outs {
@@ -166,10 +166,10 @@ func TestDriverWithOutputsCountsAnExpressionErrorForItsRuleOnly(t *testing.T) {
 	if want := []string{"L1 s1", "L1 s2", "L2 s2"}; !slices.Equal(got, want) {
 		t.Errorf("outputs %v, want %v (Divide drops line 2; Plain fires on it)", got, want)
 	}
-	s := pbSync(t, p, func(event.Event) {})
+	s := newFixtureSync(t, p, func(event.Event) {})
 	for _, rec := range readAllRecords(t, playbackAppOf(p), log) {
 		e := rec.Event
-		pbSyncEvent(s, &e, e.Ts)
+		stepSyncEvent(s, &e, e.Ts)
 	}
 	st := s.Stats()
 	if comparableRuleStats(t, st, 0).Errored != 1 || comparableRuleStats(t, st, 1).Errored != 0 {
@@ -177,27 +177,27 @@ func TestDriverWithOutputsCountsAnExpressionErrorForItsRuleOnly(t *testing.T) {
 	}
 }
 
-// pbSync is a fixture-mode Sync over p with fresh tables.
-func pbSync(t testing.TB, p *plan.App, out func(event.Event)) *runtime.Sync {
+// newFixtureSync is a fixture-mode Sync over p with fresh tables.
+func newFixtureSync(t testing.TB, p *plan.App, out func(event.Event)) *runtime.Sync {
 	t.Helper()
 	defer func() {
 		if r := recover(); r != nil {
 			t.Fatalf("runtime.Sync panicked: %v", r)
 		}
 	}()
-	s, err := runtime.NewSync(runtime.FromPlan(p, pbTables(t, p), nil), 0, true, out)
+	s, err := runtime.NewSync(runtime.FromPlan(p, freshTables(t, p), nil), 0, true, out)
 	if err != nil {
 		t.Fatalf("NewSync: %v", err)
 	}
 	return s
 }
 
-// pbSyncEvent is one Sync event step, with an empty event.Decoded.
-func pbSyncEvent(s *runtime.Sync, e *event.Event, arrival int64) (bool, []clock.WMAdvance) {
+// stepSyncEvent is one Sync event step, with an empty event.Decoded.
+func stepSyncEvent(s *runtime.Sync, e *event.Event, arrival int64) (bool, []clock.WMAdvance) {
 	return s.Event(e, arrival, event.Decoded{})
 }
 
-func pbTables(t testing.TB, p *plan.App) *table.Set {
+func freshTables(t testing.TB, p *plan.App) *table.Set {
 	t.Helper()
 	var tabs []*table.Table
 	for _, tb := range p.Tables {
@@ -233,7 +233,7 @@ rule Keyed
 // surviving anchor would suppress it. (The case needs an event behind the clock.)
 func TestRatePurgeStartsFreshAnchor(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "rate.cep", qaPBRateSrc)
+	p := buildProgram(t, "rate.cep", qaPBRateSrc)
 	rule := p.Rules[0]
 	var out []event.Event
 	body := rule.NewBody(func(e event.Event) { out = append(out, e) })
@@ -245,28 +245,28 @@ func TestRatePurgeStartsFreshAnchor(t *testing.T) {
 		return event.Event{StreamID: 0, Ts: ldT0 + at, Values: []event.Value{ldStr("a"), {Kind: event.TTimestamp, T: ldT0 + at}}}
 	}
 	pr.Offer(partition.Single(ldStr("a")), ev(0))
-	pr.Apply(clock.WMAdvance{StreamID: 0, Contribution: ldT0 + 10*ldMin + 1, Moved: true})
+	pr.Apply(clock.WMAdvance{StreamID: 0, Contribution: ldT0 + 10*rtMin + 1, Moved: true})
 	pr.Advance(nil)
 	if pr.Stats().Purged != 1 {
 		t.Fatalf("Purged %d, want 1", pr.Stats().Purged)
 	}
-	pr.Offer(partition.Single(ldStr("a")), ev(5*ldMin))
-	if len(out) != 2 || out[1].Ts != ldT0+5*ldMin {
+	pr.Offer(partition.Single(ldStr("a")), ev(5*rtMin))
+	if len(out) != 2 || out[1].Ts != ldT0+5*rtMin {
 		t.Errorf("outputs %v, want a@0 and a@5 min (a purge clears the anchor)", out)
 	}
 }
 
 // TestSyncNoMatchAllocatesNothing: a non-matching event through the Sync path allocates nothing. Steady state: one
 // key-less rule (09's shape, filter false for this event), the same event time every step, so no watermark moves;
-// the keyed path with moving watermarks is TestBreakitNoMatchResidentKeyAdvancingAllocs. Not parallel: AllocsPerRun
+// the keyed path with moving watermarks is TestSyncEventStepAllocatesNothingForANonMatchingResidentKeyAsTimeAdvances. Not parallel: AllocsPerRun
 // measures the process.
 func TestSyncNoMatchAllocatesNothing(t *testing.T) {
-	p := pbBuild(t, "09", pbExample(t, "09-params-and-quoting.cep"))
+	p := buildProgram(t, "09", exampleSource(t, "09-params-and-quoting.cep"))
 	outs := 0
-	s := pbSync(t, p, func(event.Event) { outs++ })
+	s := newFixtureSync(t, p, func(event.Event) { outs++ })
 	e := event.Event{StreamID: 0, Ts: ldT0, Values: []event.Value{ldStr("a1"), {Kind: event.TFloat, F: 0.1}, ldStr("prod"), {Kind: event.TTimestamp, T: ldT0}}}
-	pbSyncEvent(s, &e, ldT0)
-	allocs := testing.AllocsPerRun(200, func() { pbSyncEvent(s, &e, ldT0) })
+	stepSyncEvent(s, &e, ldT0)
+	allocs := testing.AllocsPerRun(200, func() { stepSyncEvent(s, &e, ldT0) })
 	if allocs != 0 || outs != 0 {
 		t.Errorf("%v allocations per non-matching event on the Sync path (want 0); %d outputs (want 0)", allocs, outs)
 	}

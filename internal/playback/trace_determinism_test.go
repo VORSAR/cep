@@ -19,7 +19,7 @@ import (
 // ldThreeStreamApp: A (d 1 min), B (d 0), C (`time arrival`, d 30 s); table T(x, n) keyed by x.
 func ldThreeStreamApp(t *testing.T) *playback.App {
 	return &playback.App{
-		Streams: []playback.Stream{eventTimeStream(t, "A", ldMin, 0), eventTimeStream(t, "B", 0, 0), arrivalTimeStream(t, "C", 30*ldSec, 0)},
+		Streams: []playback.Stream{eventTimeStream(t, "A", rtMin, 0), eventTimeStream(t, "B", 0, 0), arrivalTimeStream(t, "C", 30*rtSec, 0)},
 		Tables:  []playback.Table{ldTableT()},
 	}
 }
@@ -29,14 +29,14 @@ func ldThreeStreamApp(t *testing.T) *playback.App {
 // own snapshot and the row count through the timer's).
 func ldThreeRuleSpecs(t *testing.T) []ldRuleSpec {
 	return []ldRuleSpec{
-		{Name: "R1", Inputs: []int{0, 1}, Key: "k", TTL: 2 * ldMin, Sched: func(e event.Event, n uint64) []clock.Timer {
-			return []clock.Timer{{Due: e.Ts + 30*ldSec, Kind: clock.Completion, Ref: n}, {Due: e.Ts + 45*ldSec, Kind: clock.Discard, Ref: 1000 + n}}
+		{Name: "R1", Inputs: []int{0, 1}, Key: "k", TTL: 2 * rtMin, Sched: func(e event.Event, n uint64) []clock.Timer {
+			return []clock.Timer{{Due: e.Ts + 30*rtSec, Kind: clock.Completion, Ref: n}, {Due: e.Ts + 45*rtSec, Kind: clock.Discard, Ref: 1000 + n}}
 		}},
-		{Name: "R2", Inputs: []int{1, 2}, Key: "k", TTL: ldMin, Sched: func(e event.Event, n uint64) []clock.Timer {
-			return []clock.Timer{{Due: e.Ts + 10*ldSec, Kind: clock.DelayDue, Ref: n}}
+		{Name: "R2", Inputs: []int{1, 2}, Key: "k", TTL: rtMin, Sched: func(e event.Event, n uint64) []clock.Timer {
+			return []clock.Timer{{Due: e.Ts + 10*rtSec, Kind: clock.DelayDue, Ref: n}}
 		}},
 		{Name: "R3", Inputs: []int{0, 2}, Key: "k", Sched: func(e event.Event, n uint64) []clock.Timer {
-			return []clock.Timer{{Due: e.Ts + 5*ldSec, Kind: clock.Completion, Ref: n}}
+			return []clock.Timer{{Due: e.Ts + 5*rtSec, Kind: clock.Completion, Ref: n}}
 		}, OnEvent: func(w *ldWorld, rule string, in *partition.Instance, e event.Event) {
 			if e.StreamID != 0 { // only stream A has x (index 2); C's events have two values
 				return

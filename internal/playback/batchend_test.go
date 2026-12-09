@@ -26,7 +26,7 @@ rule Fwd
 
 func TestRecorderBatchEndReadsBackAsABatchEndRecord(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "batchend.cep", beSrc)
+	p := buildProgram(t, "batchend.cep", beSrc)
 	var buf bytes.Buffer
 	rec := playback.NewRecorder(&buf, p)
 	if err := rec.Header(ldT0); err != nil {

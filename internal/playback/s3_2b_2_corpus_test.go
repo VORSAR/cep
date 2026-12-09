@@ -41,7 +41,7 @@ func cgCorpus(t testing.TB) []cgProgram {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p := pbBuild(t, name+".cep", string(src))
+		p := buildProgram(t, name+".cep", string(src))
 		out = append(out, cgProgram{name: name, p: p, log: func(seed uint64) string { return cgGenerate(p, seed) }})
 	}
 	return append(out, cgProgram{name: "qa-eq", p: eqPlan(t, false), log: eqGenerate})
@@ -61,10 +61,10 @@ func cgGenerate(p *plan.App, seed uint64) string {
 			sources = append(sources, i)
 		}
 	}
-	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0))}
+	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0))}
 	wall := ldT0
 	for range 40 {
-		wall += rng.Int64N(10 * ldSec)
+		wall += rng.Int64N(10 * rtSec)
 		switch r := rng.IntN(100); {
 		case r < 80 || len(p.Tables) == 0 && r < 95:
 			sid := sources[rng.IntN(len(sources))]
@@ -88,9 +88,9 @@ func cgGenerate(p *plan.App, seed uint64) string {
 				case event.TTimestamp:
 					at := wall
 					if i == s.TimeAttr() {
-						at -= rng.Int64N(30 * ldSec)
+						at -= rng.Int64N(30 * rtSec)
 					}
-					v = fmt.Sprintf("%q", ldRFC(at))
+					v = fmt.Sprintf("%q", rfc3339Millis(at))
 				default:
 					panic(fmt.Sprintf("cgGenerate: attribute type %v", a.Type)) //nolint:forbidigo // PERMANENT reason="a test fixture's own invariant: a wrong fixture, never the code under test" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 				}
@@ -98,9 +98,9 @@ func cgGenerate(p *plan.App, seed uint64) string {
 			}
 			rec := fmt.Sprintf(`{"stream":%q,"attrs":{%s}`, s.Stream(), strings.Join(attrs, ","))
 			if s.TimeAttr() == event.ArrivalTime {
-				rec += fmt.Sprintf(`,"ts":%q}`, ldRFC(wall))
+				rec += fmt.Sprintf(`,"ts":%q}`, rfc3339Millis(wall))
 			} else {
-				rec += fmt.Sprintf(`,"arrival":%q}`, ldRFC(wall))
+				rec += fmt.Sprintf(`,"arrival":%q}`, rfc3339Millis(wall))
 			}
 			lines = append(lines, rec)
 		case r < 95:
@@ -111,7 +111,7 @@ func cgGenerate(p *plan.App, seed uint64) string {
 			}
 			lines = append(lines, fmt.Sprintf(`{"table":%q,"op":%q,"row":{%q:%q}}`, tb.Name, op, tb.Key[0], cgStrings[rng.IntN(len(cgStrings))]))
 		default:
-			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, ldRFC(wall)))
+			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, rfc3339Millis(wall)))
 		}
 	}
 	return ldLog(append(lines, `{"stop":true}`)...)
@@ -146,7 +146,7 @@ func cgLive(t testing.TB, p *plan.App, recs []playback.Record) (runtime.Stats, r
 			sinks = append(sinks, runtime.SinkBinding{Stream: i, Sink: func(event.Event) error { return nil }})
 		}
 	}
-	r, err := runtime.Start(runtime.Config{Shards: 2, Now: now}, []runtime.App{runtime.FromPlan(p, pbTables(t, p), sinks)})
+	r, err := runtime.Start(runtime.Config{Shards: 2, Now: now}, []runtime.App{runtime.FromPlan(p, freshTables(t, p), sinks)})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}

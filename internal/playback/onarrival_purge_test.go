@@ -17,13 +17,13 @@ import (
 //   - Recording: T@10:20, then the stop: the drain level is 10:20 + 1 ms, past a's due: a purges (Purged 1).
 func TestOnArrivalKeysPurgeAtDrainAndEnd(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-d1.cep", laggingStreamSrc)
+	p := buildProgram(t, "qa-d1.cep", laggingStreamSrc)
 	for _, c := range []struct{ name, log string }{
 		{"fixture end", ldLog(laggingStreamLine("S", 0, "a"))},
 		{"recording stop", ldLog(
-			fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)),
-			fmt.Sprintf(`{"stream":"S","attrs":{"k":"a","ts":%q},"arrival":%q}`, ldRFC(ldT0), ldRFC(ldT0)),
-			fmt.Sprintf(`{"stream":"T","attrs":{"k":"x","ts":%q},"arrival":%q}`, ldRFC(ldT0+20*ldMin), ldRFC(ldT0+ldSec)),
+			fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0)),
+			fmt.Sprintf(`{"stream":"S","attrs":{"k":"a","ts":%q},"arrival":%q}`, rfc3339Millis(ldT0), rfc3339Millis(ldT0)),
+			fmt.Sprintf(`{"stream":"T","attrs":{"k":"x","ts":%q},"arrival":%q}`, rfc3339Millis(ldT0+20*rtMin), rfc3339Millis(ldT0+rtSec)),
 			`{"stop":true}`)},
 	} {
 		d := newSilentDriver(t, p)
@@ -75,7 +75,7 @@ rule PerKey
 `
 
 func laggingStreamLine(stream string, at int64, k string) string {
-	return fmt.Sprintf(`{"stream":%q,"attrs":{"k":%q,"ts":%q}}`, stream, k, ldRFC(ldT0+at))
+	return fmt.Sprintf(`{"stream":%q,"attrs":{"k":%q,"ts":%q}}`, stream, k, rfc3339Millis(ldT0+at))
 }
 
 // TestOnArrivalPurgesOnItsStreamsAdmission: a plain rule forgets a key on its own stream's
@@ -86,21 +86,21 @@ func laggingStreamLine(stream string, at int64, k string) string {
 // and 10:00 is past the interval anyway). Exactly the written rule's alerts: 08:30 and 10:00.
 func TestOnArrivalPurgesOnItsStreamsAdmission(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-d1.cep", laggingStreamSrc)
+	p := buildProgram(t, "qa-d1.cep", laggingStreamSrc)
 	log := ldLog(
 		laggingStreamLine("T", 0, "x"),
-		laggingStreamLine("S", -90*ldMin, "a"),
-		laggingStreamLine("S", -88*ldMin, "a"),
-		laggingStreamLine("T", 20*ldMin, "x"),
-		laggingStreamLine("S", -87*ldMin, "a"),
+		laggingStreamLine("S", -90*rtMin, "a"),
+		laggingStreamLine("S", -88*rtMin, "a"),
+		laggingStreamLine("T", 20*rtMin, "x"),
+		laggingStreamLine("S", -87*rtMin, "a"),
 		laggingStreamLine("S", 0, "a"),
 	)
 	outs, _ := replayWithLines(t, p, log)
 	var got []string
 	for _, o := range outs {
-		got = append(got, ldRFC(o.Ev.Ts))
+		got = append(got, rfc3339Millis(o.Ev.Ts))
 	}
-	want := []string{ldRFC(ldT0 - 90*ldMin), ldRFC(ldT0)}
+	want := []string{rfc3339Millis(ldT0 - 90*rtMin), rfc3339Millis(ldT0)}
 	if !slices.Equal(got, want) {
 		t.Errorf("alerts %v, want %v (one per 5 min per key, by the written rule)", got, want)
 	}

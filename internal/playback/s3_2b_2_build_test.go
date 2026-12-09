@@ -30,11 +30,11 @@ func bdSteps(stamps ...int64) func() int64 {
 // recording gives the live outputs.
 func TestRecordingStampsNeverFallBelowTheStart(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-arrival.cep", rcArrivalSrc)
+	p := buildProgram(t, "qa-arrival.cep", rcArrivalSrc)
 	w := &rcRec{}
-	start := ldT0 + 10*ldSec
-	live := q2Start(t, p, 1, bdSteps(start, start-ldSec, start-2*ldSec, start+ldSec), playback.NewRecorder(w, p))
-	if err := live.r.Tick(live.ctx, start-5*ldSec); err != nil {
+	start := ldT0 + 10*rtSec
+	live := q2Start(t, p, 1, bdSteps(start, start-rtSec, start-2*rtSec, start+rtSec), playback.NewRecorder(w, p))
+	if err := live.r.Tick(live.ctx, start-5*rtSec); err != nil {
 		t.Fatalf("Tick: %v", err)
 	}
 	for _, k := range []string{"a", "b", "c"} {
@@ -74,7 +74,7 @@ func (w *bdStuck) Write(b []byte) (int, error) {
 // only until its own deadline, then succeeds.
 func TestARecordingThatFallsBehindStops(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-recorder.cep", rcSrc)
+	p := buildProgram(t, "qa-recorder.cep", rcSrc)
 	w := &bdStuck{release: make(chan struct{})}
 	var mu sync.Mutex
 	outs := 0
@@ -96,9 +96,9 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 			}})
 		}
 	}
-	app := runtime.FromPlan(p, pbTables(t, p), sinks)
+	app := runtime.FromPlan(p, freshTables(t, p), sinks)
 	app.Recorder = playback.NewRecorder(w, p)
-	r, err := runtime.Start(runtime.Config{Shards: 1, Now: q2NewClock(ldT0, ldSec).now, RecordQueue: 4}, []runtime.App{app})
+	r, err := runtime.Start(runtime.Config{Shards: 1, Now: q2NewClock(ldT0, rtSec).now, RecordQueue: 4}, []runtime.App{app})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 		}
 	}()
 	for i := range 20 {
-		if err := r.SendPayload(ctx, 0, 0, []byte(rcS(int64(i)*2*ldMin, "a", 4, 2, ""))); err != nil {
+		if err := r.SendPayload(ctx, 0, 0, []byte(rcS(int64(i)*2*rtMin, "a", 4, 2, ""))); err != nil {
 			t.Fatalf("SendPayload %d: %v", i, err)
 		}
 	}
@@ -142,21 +142,21 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 	}
 }
 
-// TestSuppressedMatchAllocatesNothing (zero allocations per event through the rate limit): a
+// TestSyncSuppressedMatchAllocatesNothing (zero allocations per event through the rate limit): a
 // matching event the rate limit suppresses allocates nothing on the one-thread replay path.
-func TestSuppressedMatchAllocatesNothing(t *testing.T) {
-	p := pbBuild(t, "bk-keyed.cep", bkKeyedSrc) // partition by k of S ttl 10 min; from S[n > 100]; output first every 5 min
+func TestSyncSuppressedMatchAllocatesNothing(t *testing.T) {
+	p := buildProgram(t, "bk-keyed.cep", keyedAlertProgram) // partition by k of S ttl 10 min; from S[n > 100]; output first every 5 min
 	outs := 0
-	s := pbSync(t, p, func(event.Event) { outs++ })
+	s := newFixtureSync(t, p, func(event.Event) { outs++ })
 	ts := ldT0
-	e := bkS("a", 500, ts) // matches and emits: the anchor is set
-	pbSyncEvent(s, &e, ts)
+	e := keyedEvent("a", 500, ts) // matches and emits: the anchor is set
+	stepSyncEvent(s, &e, ts)
 	vals := []event.Value{ldStr("a"), {Kind: event.TInt, I: 500}, {Kind: event.TTimestamp}}
 	allocs := testing.AllocsPerRun(500, func() {
 		ts++ // 1 ms later: inside the interval, so the output is suppressed
 		vals[2].T = ts
 		e = event.Event{StreamID: 0, Ts: ts, Values: vals}
-		pbSyncEvent(s, &e, ts)
+		stepSyncEvent(s, &e, ts)
 	})
 	if allocs != 0 || outs != 1 {
 		t.Errorf("%v allocations per suppressed match (want 0); %d outputs (want 1)", allocs, outs)

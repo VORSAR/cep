@@ -59,7 +59,7 @@ rule PerScore
 
 // mkG is a Grants line at T0 + at; user "" → userId absent (null). arrival > 0 adds a recording's arrival.
 func mkG(at int64, tenant, user string, arrival int64) string {
-	attrs := fmt.Sprintf(`"tenantId":%q,"ts":%q`, tenant, ldRFC(ldT0+at))
+	attrs := fmt.Sprintf(`"tenantId":%q,"ts":%q`, tenant, rfc3339Millis(ldT0+at))
 	if user != "" {
 		attrs += fmt.Sprintf(`,"userId":%q`, user)
 	}
@@ -68,7 +68,7 @@ func mkG(at int64, tenant, user string, arrival int64) string {
 
 // mkA is an Attempts line at T0 + at; score is written verbatim ("" → absent: null).
 func mkA(at int64, agent string, attempt int, score string, passed bool, arrival int64) string {
-	attrs := fmt.Sprintf(`"agentId":%q,"attempt":%d,"passed":%v,"ts":%q`, agent, attempt, passed, ldRFC(ldT0+at))
+	attrs := fmt.Sprintf(`"agentId":%q,"attempt":%d,"passed":%v,"ts":%q`, agent, attempt, passed, rfc3339Millis(ldT0+at))
 	if score != "" {
 		attrs += `,"score":` + score
 	}
@@ -77,7 +77,7 @@ func mkA(at int64, agent string, attempt int, score string, passed bool, arrival
 
 func mkLine(stream, attrs string, arrival int64) string {
 	if arrival > 0 {
-		return fmt.Sprintf(`{"stream":%q,"arrival":%q,"attrs":{%s}}`, stream, ldRFC(arrival), attrs)
+		return fmt.Sprintf(`{"stream":%q,"arrival":%q,"attrs":{%s}}`, stream, rfc3339Millis(arrival), attrs)
 	}
 	return fmt.Sprintf(`{"stream":%q,"attrs":{%s}}`, stream, attrs)
 }
@@ -86,7 +86,7 @@ func mkLine(stream, attrs string, arrival int64) string {
 // (every event is inside its stream's 1 min bound, so none is stream-late live).
 func mkLiveRecords(t *testing.T, p *plan.App, log string, shards int) *q2Run {
 	t.Helper()
-	live := q2Start(t, p, shards, q2NewClock(ldT0, ldSec).now, nil)
+	live := q2Start(t, p, shards, q2NewClock(ldT0, rtSec).now, nil)
 	for _, rec := range readAllRecords(t, playbackAppOf(p), log) {
 		switch rec.Kind {
 		case playback.RecEvent:
@@ -104,7 +104,7 @@ func mkLiveRecords(t *testing.T, p *plan.App, log string, shards int) *q2Run {
 
 // mkWant is one expected output: its key projections and its time.
 func mkWant(at int64, parts ...string) string {
-	return fmt.Sprintf("%v@%s", parts, ldRFC(ldT0+at))
+	return fmt.Sprintf("%v@%s", parts, rfc3339Millis(ldT0+at))
 }
 
 // mkGot renders a run's outputs on stream name as mkWant does, per key part names p1..pn, then sorts the lines by
@@ -144,10 +144,10 @@ func mkCases() []mkCase {
 			// merge it with (t1, alice) and suppress it). 10:06 (t1, alice): past 10:00 + 5 min → output.
 			// Worked example 2: 10:04 (t1, null) → PerPair's KeyErrors +1, no output, no instance.
 			name: "worked examples 1 and 2",
-			log: ldLog(mkG(0, "t1", "alice", 0), mkG(ldMin, "t1", "bob", 0), mkG(2*ldMin, "t1", "alice", 0),
-				mkG(3*ldMin, "t2", "alice", 0), mkG(4*ldMin, "t1", "", 0), mkG(6*ldMin, "t1", "alice", 0)),
-			want: map[string][]string{"OGrant": sorted(mkWant(0, "t1", "alice"), mkWant(ldMin, "t1", "bob"),
-				mkWant(3*ldMin, "t2", "alice"), mkWant(6*ldMin, "t1", "alice"))},
+			log: ldLog(mkG(0, "t1", "alice", 0), mkG(rtMin, "t1", "bob", 0), mkG(2*rtMin, "t1", "alice", 0),
+				mkG(3*rtMin, "t2", "alice", 0), mkG(4*rtMin, "t1", "", 0), mkG(6*rtMin, "t1", "alice", 0)),
+			want: map[string][]string{"OGrant": sorted(mkWant(0, "t1", "alice"), mkWant(rtMin, "t1", "bob"),
+				mkWant(3*rtMin, "t2", "alice"), mkWant(6*rtMin, "t1", "alice"))},
 			parts:    map[string]int{"OGrant": 2},
 			keyErrs:  map[string]int64{"PerPair": 1},
 			suppress: map[string]int64{"PerPair": 1},
@@ -155,8 +155,8 @@ func mkCases() []mkCase {
 		{
 			// No cross-part interaction: ("a", "bc") and ("ab", "c") are different keys → two outputs.
 			name:     "parts do not run together",
-			log:      ldLog(mkG(0, "a", "bc", 0), mkG(ldSec, "ab", "c", 0)),
-			want:     map[string][]string{"OGrant": sorted(mkWant(0, "a", "bc"), mkWant(ldSec, "ab", "c"))},
+			log:      ldLog(mkG(0, "a", "bc", 0), mkG(rtSec, "ab", "c", 0)),
+			want:     map[string][]string{"OGrant": sorted(mkWant(0, "a", "bc"), mkWant(rtSec, "ab", "c"))},
 			parts:    map[string]int{"OGrant": 2},
 			keyErrs:  map[string]int64{},
 			suppress: map[string]int64{},
@@ -166,10 +166,10 @@ func mkCases() []mkCase {
 			// (ag, 1, true) at 10:02 → suppressed; (ag, 2, true) at 10:03 differs in part 2 → output.
 			// PerScore on the same events: score absent on all four → a null part each → KeyErrors 4, no output.
 			name: "three parts, each its own type",
-			log: ldLog(mkA(0, "ag", 1, "", true, 0), mkA(ldMin, "ag", 1, "", false, 0),
-				mkA(2*ldMin, "ag", 1, "", true, 0), mkA(3*ldMin, "ag", 2, "", true, 0)),
-			want: map[string][]string{"OAttempt": sorted(mkWant(0, "ag", "1", "true"), mkWant(ldMin, "ag", "1", "false"),
-				mkWant(3*ldMin, "ag", "2", "true")), "OScore": nil},
+			log: ldLog(mkA(0, "ag", 1, "", true, 0), mkA(rtMin, "ag", 1, "", false, 0),
+				mkA(2*rtMin, "ag", 1, "", true, 0), mkA(3*rtMin, "ag", 2, "", true, 0)),
+			want: map[string][]string{"OAttempt": sorted(mkWant(0, "ag", "1", "true"), mkWant(rtMin, "ag", "1", "false"),
+				mkWant(3*rtMin, "ag", "2", "true")), "OScore": nil},
 			parts:    map[string]int{"OAttempt": 3, "OScore": 2},
 			keyErrs:  map[string]int64{"PerScore": 4, "PerTriple": 0},
 			suppress: map[string]int64{"PerTriple": 1},
@@ -179,9 +179,9 @@ func mkCases() []mkCase {
 			// same key → suppressed; (ag, 1.5) at 10:02 → output. PerTriple: (ag, 1, true) ×3 → one output, 2
 			// suppressed. The stored zero part is +0.0, so the first output's p2 renders as 0 (AppendValue's form).
 			name: "a float part, -0.0 equal to +0.0",
-			log: ldLog(mkA(0, "ag", 1, "-0.0", true, 0), mkA(ldMin, "ag", 1, "0.0", true, 0),
-				mkA(2*ldMin, "ag", 1, "1.5", true, 0)),
-			want: map[string][]string{"OScore": sorted(mkWant(0, "ag", "-0"), mkWant(2*ldMin, "ag", "1.5")),
+			log: ldLog(mkA(0, "ag", 1, "-0.0", true, 0), mkA(rtMin, "ag", 1, "0.0", true, 0),
+				mkA(2*rtMin, "ag", 1, "1.5", true, 0)),
+			want: map[string][]string{"OScore": sorted(mkWant(0, "ag", "-0"), mkWant(2*rtMin, "ag", "1.5")),
 				"OAttempt": sorted(mkWant(0, "ag", "1", "true"))},
 			parts:    map[string]int{"OScore": 2, "OAttempt": 3},
 			keyErrs:  map[string]int64{},
@@ -215,7 +215,7 @@ func mkCheck(t *testing.T, p *plan.App, c mkCase, res *q2Run, how string) {
 // shards — each against outputs derived by hand.
 func TestMultiPartKeysWorkedExamples(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-multipart.cep", mkSrc)
+	p := buildProgram(t, "qa-multipart.cep", mkSrc)
 	for _, c := range mkCases() {
 		mkCheck(t, p, c, q2Replay(t, p, c.log), "replay")
 		for _, n := range []int{1, 2, 4, 7} {
@@ -234,15 +234,15 @@ func mkGenerate(seed uint64) string {
 	lines := []string{recordingHeaderLine(ldT0)}
 	wall := ldT0
 	for range 60 {
-		wall += rng.Int64N(40 * ldSec)
-		at := wall - ldT0 - rng.Int64N(90*ldSec)
+		wall += rng.Int64N(40 * rtSec)
+		at := wall - ldT0 - rng.Int64N(90*rtSec)
 		switch r := rng.IntN(100); {
 		case r < 50:
 			lines = append(lines, mkG(at, tenants[rng.IntN(2)], users[rng.IntN(3)], wall))
 		case r < 94:
 			lines = append(lines, mkA(at, agents[rng.IntN(3)], 1+rng.IntN(2), scores[rng.IntN(4)], rng.IntN(2) == 0, wall))
 		default:
-			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, ldRFC(wall)))
+			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, rfc3339Millis(wall)))
 		}
 	}
 	return ldLog(append(lines, `{"stop":true}`)...)
@@ -300,7 +300,7 @@ func (c *mkPop) now() int64 {
 // all seeds the recordings must exercise a null part, a suppression and a stream-late event.
 func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-multipart.cep", mkSrc)
+	p := buildProgram(t, "qa-multipart.cep", mkSrc)
 	var keyErrs, suppressed, late int64
 	for seed := range uint64(50) {
 		log := mkGenerate(seed)
