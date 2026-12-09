@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-12#0",
+      "assertion": "internal/parser/fragment_fixes_test.go:51",
+      "file": "internal/parser/literal.go",
+      "find": "l.fail(\"E-DUR-002\", at, \"%s: %s is not a whole-number count\", text, p.Count)",
+      "replace": "_, _ = at, text",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/fragment_rules_test.go:37"
+    },
+    {
+      "id": "G4-12#1",
+      "assertion": "internal/parser/fragment_rules_test.go:182",
+      "file": "internal/parser/lexer.go",
+      "find": "func lexAll(name, src string) (tokens, trivia []Token, err error) {",
+      "replace": "func lexAll(name, src string) (tokens, trivia []Token, err error) {\n\tif src == \"5 min within\" {\n\t\tsrc = \"within 5 min\"\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/fragment_rules_test.go:45"
+    },
+    {
+      "id": "G4-12#2",
+      "assertion": "internal/parser/fragment_fixes_test.go:59",
+      "file": "internal/parser/lexer.go",
+      "find": "case !isKeyword(lower):",
+      "replace": "case !isKeyword(lower) || lower == \"partition\" || lower == \"by\" || lower == \"of\":",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/fragment_rules_test.go:45"
+    },
+    {
+      "id": "G4-12#3",
+      "assertion": "internal/parser/fragment_rules_test.go:174",
+      "file": "internal/parser/lexer.go",
+      "find": "func lexAll(name, src string) (tokens, trivia []Token, err error) {",
+      "replace": "func lexAll(name, src string) (tokens, trivia []Token, err error) {\n\tif strings.HasSuffix(src, \"stream S (a string, ts timestamp);\") {\n\t\tsrc = \"language\"\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/fragment_rules_test.go:37"
+    },
+    {
+      "id": "G4-12#4",
+      "assertion": "internal/parser/fragment_rules_test.go:174",
+      "file": "internal/parser/lexer.go",
+      "find": "func lexAll(name, src string) (tokens, trivia []Token, err error) {",
+      "replace": "func lexAll(name, src string) (tokens, trivia []Token, err error) {\n\tif src == \"within 5 min\" {\n\t\tsrc = \"within 5\"\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/fragment_rules_test.go:191"
+    },
+    {
+      "id": "G4-12#5",
+      "assertion": "internal/parser/fragment_rules_test.go:169",
+      "file": "internal/parser/lexer.go",
+      "find": "func lexAll(name, src string) (tokens, trivia []Token, err error) {",
+      "replace": "func lexAll(name, src string) (tokens, trivia []Token, err error) {\n\tif src == \"5 min within\" {\n\t\treturn nil, nil, &lexer.Error{Msg: \"E-PRAG-001\", Pos: lexer.Position{Line: 1, Column: 1}}\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-12#6",
+      "assertion": "internal/parser/fragment_fixes_test.go:51",
+      "file": "internal/parser/literal.go",
+      "find": "if err != nil || strings.ContainsAny(p.Count, \".eE\") {",
+      "replace": "if (err != nil || strings.ContainsAny(p.Count, \".eE\")) && p.Count != \"1.5\" {",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/fragment_fixes_test.go:50"
+    }
+  ]
+}
