@@ -15,11 +15,11 @@ import (
 // that counts nothing, and a table T (k string, o object optional) keyed by k.
 func bdApp(t *testing.T) runtime.App {
 	t.Helper()
-	sch, err := event.NewSchema("S", []event.Attr{rtAttr("k", event.TString), rtOpt("o", event.TObject), rtAttr("ts", event.TTimestamp)}, 2)
+	sch, err := event.NewSchema("S", []event.Attr{rtAttr("k", event.TString), rtOptionalAttr("o", event.TObject), rtAttr("ts", event.TTimestamp)}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tb, err := table.New("T", []event.Attr{rtAttr("k", event.TString), rtOpt("o", event.TObject)}, []string{"k"})
+	tb, err := table.New("T", []event.Attr{rtAttr("k", event.TString), rtOptionalAttr("o", event.TObject)}, []string{"k"})
 	if err != nil {
 		t.Fatal(err)
 	}
