@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "test(plan): internal_test.go splits into body_internal_test.go and plan_internal_test.go, the body's event and null helpers join body_helpers_test.go, and literalvalue_test.go is expect_value_internal_test.go",
+  "reshapes": [
+    {
+      "dir": "internal/plan",
+      "from": [
+        "body_onevent_internal_test.go",
+        "internal_test.go",
+        "literalvalue_test.go"
+      ],
+      "to": [
+        "body_helpers_test.go",
+        "body_internal_test.go",
+        "expect_value_internal_test.go",
+        "plan_internal_test.go"
+      ]
+    }
+  ]
+}
