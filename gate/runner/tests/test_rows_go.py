@@ -4,7 +4,7 @@ nightly go rows' timeouts.
 Teeth: each wrapper's count comes from the tool's own work, so a narrowed run is red, naming both numbers. Each
 narrowed case has a full control that passes.
 
-The race wrapper's tests are in test_rows_go_race and test_rows_go_race_timeout, over RaceRow from here: the gate
+The race wrapper's tests are in test_rows_race and test_rows_race_timeout, over RaceRow from here: the gate
 runs each test module in a process of its own, so three modules finish sooner than one holding them all.
 """
 
@@ -483,7 +483,7 @@ class PlainRaceRowsPin(unittest.TestCase):
             self.assertEqual(self.wrapper_ids(), every)
 
 
-# No test of its own. The Race classes of test_rows_go_race and test_rows_go_race_timeout extend it; its GOOD is
+# No test of its own. The Race classes of test_rows_race and test_rows_race_timeout extend it; its GOOD is
 # Unit's, so it is defined beside Unit.
 class RaceRow(GoRows):
     """The race row: `go test -race -json -count=1`, with cgo on for that row alone (ADR-0015 §3.6). A data race fails
