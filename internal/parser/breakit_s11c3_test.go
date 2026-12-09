@@ -8,7 +8,6 @@ package parser
 
 import (
 	"errors"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -153,7 +152,7 @@ func TestBreakitMessageKeepsGrammarQuantifier(t *testing.T) {
 	if !errors.As(err, &got) {
 		t.Fatalf("want a parse error, got %v", err)
 	}
-	unquoted := regexp.MustCompile(`"(?:[^"\\]|\\.)*"`).ReplaceAllString(got.Msg, `""`)
+	unquoted := pecQuoted.ReplaceAllString(got.Msg, `""`)
 	if strings.ContainsAny(unquoted, "?*+|") {
 		t.Errorf("BK-L1: the message holds a grammar quantifier outside its quoted tokens: %s", got.Msg)
 	}
