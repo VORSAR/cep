@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "commit": "test(shape): the corpus floor is a named constant and its failure says the floor, not a history count",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/tools/shape.TestShapeCorpusGolden",
+      "finding": "G7-218",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G6-9.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "tools/shape/shape_test.go:54",
+            "reason": "The floor fails only when fewer than 70 corpus files are found, which needs tracked corpus files deleted or renamed, not edited in place."
+          },
+          {
+            "unit": "tools/shape/shape_test.go:59",
+            "reason": "os.ReadFile of a tracked corpus file fails only when the file is missing, unreadable or a directory, which no in-place edit causes."
+          },
+          {
+            "unit": "tools/shape/shape_test.go:68",
+            "reason": "os.WriteFile runs only under the test-only -update flag, which no gate or plant run passes."
+          },
+          {
+            "unit": "tools/shape/shape_test.go:73",
+            "reason": "os.ReadFile of testdata/corpus.golden fails only when the file is missing or unreadable, which no in-place edit causes."
+          },
+          {
+            "unit": "tools/shape/shape_test.go:58",
+            "reason": "The floor fails only when fewer than minCorpusFiles corpus files are found, which needs tracked corpus files deleted or renamed, not edited in place."
+          }
+        ]
+      }
+    }
+  ]
+}
