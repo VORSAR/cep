@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the Activate-racing-Remove test is named for what it asserts: Activate either wins or is ErrRemoved",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestBreakitActivateRacesRemove",
+      "to": "TestActivateRacingRemoveOfAnInactiveAppEitherWinsOrIsErrRemoved"
+    }
+  ],
+  "literals": [
+    {
+      "file": "gate/bench/tests/test_nets.py",
+      "line": 34,
+      "from": "TestBreakitActivateRacesRemove",
+      "to": "TestActivateRacingRemoveOfAnInactiveAppEitherWinsOrIsErrRemoved"
+    },
+    {
+      "file": "gate/bench/tests/test_nets.py",
+      "line": 106,
+      "from": "TestBreakitActivateRacesRemove",
+      "to": "TestActivateRacingRemoveOfAnInactiveAppEitherWinsOrIsErrRemoved"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "g2-111",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestBreakitActivateRacesRemove\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-1-breakit-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-11-design.md",
+    "docs/sprints/s1-1c-11-plan-check.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plants/G2-1.json",
+    "docs/sprints/s1-1c-7-design-e1.md",
+    "docs/sprints/s1-1c-7-plants/E1-C3.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/precheck-2.md",
+    "docs/sprints/s3-3-1-record.md"
+  ]
+}

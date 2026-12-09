@@ -43,11 +43,11 @@ func TestTwoRemovesOfADrainedAppAtOnceReturnNilOrErrRemoved(t *testing.T) {
 	}
 }
 
-// TestBreakitActivateRacesRemove (run under -race, as T4 does): Activate and Remove of one inactive app at once.
+// TestActivateRacingRemoveOfAnInactiveAppEitherWinsOrIsErrRemoved (run under -race, as T4 does): Activate and Remove of one inactive app at once.
 // Activate either wins (the app is active and Remove refuses it with ErrActive, or ErrDrainIncomplete from the router
 // once it activated the app first) or loses (ErrRemoved), never both: no flushers start for a removed app, and the
 // race detector sees no race between Activate reading the recorder and the removal clearing it.
-func TestBreakitActivateRacesRemove(t *testing.T) {
+func TestActivateRacingRemoveOfAnInactiveAppEitherWinsOrIsErrRemoved(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	var n atomic.Int64
