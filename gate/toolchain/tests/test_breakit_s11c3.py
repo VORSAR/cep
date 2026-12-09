@@ -52,15 +52,15 @@ class TreeChildFailureIsNotADamagedTool(unittest.TestCase):
         with mock.patch.object(parity, "TREE_CHILD", parity.TREE_CHILD if argv is None else tuple(argv)):
             return parity._tree_failure(a_tool(), self.home, tree)
 
-    def test_a_child_that_cannot_start(self):
+    def test_a_child_that_cannot_start_is_not_a_damaged_tool(self):
         got = self.reason(refusing_spawn, None)
         self.assertEqual(got, "go: tree hash could not start: [Errno 24] Too many open files")
 
-    def test_a_child_that_crashes(self):
+    def test_a_child_that_crashes_is_not_a_damaged_tool(self):
         got = self.reason(parity.popen, (sys.executable, "-I", "-B", "-c", "raise RuntimeError('the hasher broke')"))
         self.assertEqual(got, "go: tree hash failed (exit 1): Traceback (most recent call last):")
 
-    def test_a_child_killed_by_a_signal(self):
+    def test_a_child_killed_by_a_signal_is_not_a_damaged_tool(self):
         got = self.reason(
             parity.popen, (sys.executable, "-I", "-B", "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)")
         )

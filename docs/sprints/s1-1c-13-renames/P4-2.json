@@ -1,0 +1,160 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the toolchain tests and their helpers are named for what they assert and do, and the FIFO tests' module for what it tests",
+  "py": [
+    {
+      "module": "gate.toolchain.tests.test_bootstrap",
+      "object": "ExecForReal",
+      "to": "ExecGateForReal"
+    },
+    {
+      "module": "gate.toolchain.tests.test_breakit_archive",
+      "object": "QB5TruncatedArchive",
+      "to": "TruncatedArchive"
+    },
+    {
+      "module": "gate.toolchain.tests.test_breakit_archive",
+      "object": "QB5TruncatedArchive.test_qb5_witness_the_whole_archive_installs_both_members",
+      "to": "test_the_whole_archive_installs_both_members"
+    },
+    {
+      "module": "gate.toolchain.tests.test_breakit_archive",
+      "object": "QB5TruncatedArchive.test_qb5_a_tar_stream_cut_inside_a_header_is_refused",
+      "to": "test_a_tar_stream_cut_inside_a_header_is_refused"
+    },
+    {
+      "module": "gate.toolchain.tests.test_breakit_s11c3",
+      "object": "TreeChildFailureIsNotADamagedTool.test_a_child_that_cannot_start",
+      "to": "test_a_child_that_cannot_start_is_not_a_damaged_tool"
+    },
+    {
+      "module": "gate.toolchain.tests.test_breakit_s11c3",
+      "object": "TreeChildFailureIsNotADamagedTool.test_a_child_that_crashes",
+      "to": "test_a_child_that_crashes_is_not_a_damaged_tool"
+    },
+    {
+      "module": "gate.toolchain.tests.test_breakit_s11c3",
+      "object": "TreeChildFailureIsNotADamagedTool.test_a_child_killed_by_a_signal",
+      "to": "test_a_child_killed_by_a_signal_is_not_a_damaged_tool"
+    },
+    {
+      "module": "gate.toolchain.tests.test_breakit_s11c4",
+      "object": "BreakIt",
+      "to": "StampWriteFailure"
+    },
+    {
+      "module": "gate.toolchain.tests.test_breakit_s11c4",
+      "object": "BreakIt.test_bk_5_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were",
+      "to": "test_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were"
+    },
+    {
+      "module": "gate.toolchain.tests.test_fix_s11c4",
+      "object": "Fix",
+      "to": "FetchRefusals"
+    },
+    {
+      "module": "gate.toolchain.tests.test_parity",
+      "object": "Passing.test_a_tool_on_the_top_of_its_directory_passes",
+      "to": "test_a_tool_at_its_homes_root_passes"
+    },
+    {
+      "module": "gate.toolchain.tests.test_parity",
+      "object": "Passing.test_a_symlink_inside_the_tool_directory_is_inside",
+      "to": "test_a_command_symlinked_within_its_tool_directory_passes"
+    },
+    {
+      "module": "gate.toolchain.tests.test_parity_handoff",
+      "object": "Reader.test_a_home_retargeted_during_the_hash_is_not_listed",
+      "to": "test_the_hand_off_lists_the_tree_the_child_hashed_not_the_restored_link"
+    },
+    {
+      "module": "gate.toolchain.tests.test_tree_details",
+      "object": "TreeDetails.test_hashing_the_tree_leaves_its_details",
+      "to": "test_hashing_the_tree_leaves_its_details_unchanged"
+    },
+    {
+      "module": "gate.toolchain.tests.test_tree_digest",
+      "object": "TreeFailure.test_check_takes_spawn_and_scratch_as_required_keywords",
+      "to": "test_check_requires_spawn_scratch_run_id_and_handoff_in_by_keyword"
+    },
+    {
+      "module": "gate.toolchain.tests.support",
+      "object": "Child",
+      "to": "ChildResult"
+    },
+    {
+      "module": "gate.toolchain.tests.support",
+      "object": "past_the_ctime_of",
+      "to": "wait_past_ctime_of"
+    },
+    {
+      "module": "gate.toolchain.tests.test_parity",
+      "object": "script",
+      "to": "python_script"
+    },
+    {
+      "module": "gate.toolchain.tests.test_parity_handoff",
+      "object": "HandoffTest.written",
+      "to": "handoff_path"
+    },
+    {
+      "module": "gate.toolchain.tests.test_tree_digest",
+      "object": "TreeFailure.failure",
+      "to": "reasons_with_spawn"
+    }
+  ],
+  "files": [
+    {
+      "from": "gate/toolchain/tests/test_breakit_fifo.py",
+      "to": "gate/toolchain/tests/test_fifo_at_a_hashed_path.py"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-55-start",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_cannot_start\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-55-crash",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_crashes\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-55-signal",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_killed_by_a_signal\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 56,
+      "index": 0,
+      "text": "\"test_breakit\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 58,
+      "index": 0,
+      "text": "\"test_breakit\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1a-1-breakit-qa.md",
+    "docs/reviews/s1-1c-4-breakit-qa.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-12-renames/L6-18.json",
+    "docs/sprints/s1-1c-12-renames/L6-19.json",
+    "docs/sprints/s1-1c-13-renames/P4-1.json",
+    "docs/sprints/s1-1c-7-design-a2.md",
+    "docs/sprints/s1-1c-7-plants/A2-C2.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ]
+}

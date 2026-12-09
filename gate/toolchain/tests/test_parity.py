@@ -32,14 +32,14 @@ def reasons_of(outcome: parity.Outcome) -> list[str]:
     return list(outcome.reasons)
 
 
-def script(body: str) -> bytes:
+def python_script(body: str) -> bytes:
     return f"#!{sys.executable} -IB\n{body}\n".encode()
 
 
 def prints(line: str, marker: str | None = None) -> bytes:
     """A tool that prints one line; with a marker, it also leaves a file behind when it runs."""
     touch = f"open({marker!r}, 'a').close()\n" if marker else ""
-    return script(f"{touch}print({line!r})")
+    return python_script(f"{touch}print({line!r})")
 
 
 def tree_by_hand(files: dict[str, bytes], kind: str = "x") -> str:
@@ -51,7 +51,7 @@ def tree_by_hand(files: dict[str, bytes], kind: str = "x") -> str:
 
 
 # A fake `python` tool that is the real interpreter: parity probes a package through the pinned python.
-PROXY = script("import os, sys\nos.execv(sys.executable, [sys.executable, *sys.argv[1:]])")
+PROXY = python_script("import os, sys\nos.execv(sys.executable, [sys.executable, *sys.argv[1:]])")
 
 
 def write_file(path: str, data: bytes, mode: int = 0o555) -> None:
@@ -136,7 +136,7 @@ class Passing(ParityTest):
     def test_several_intact_tools_pass(self):
         self.assertEqual(self.check(self.tool("go"), self.tool("ruff"), full_tree=True), [])
 
-    def test_a_tool_on_the_top_of_its_directory_passes(self):
+    def test_a_tool_at_its_homes_root_passes(self):
         # golangci-lint and ruff: path_dir "." and version_argv without a directory.
         self.assertEqual(self.check(self.tool("ruff", path_dir="."), full_tree=True), [])
 
@@ -188,7 +188,7 @@ class Passing(ParityTest):
             [],
         )
 
-    def test_a_symlink_inside_the_tool_directory_is_inside(self):
+    def test_a_command_symlinked_within_its_tool_directory_passes(self):
         # bin/python3 -> python3.15 is the normal shape of the Python archives.
         tool = self.tool("demo")
         os.symlink("demo", os.path.join(self.home("demo"), "bin", "alias"))
@@ -307,32 +307,34 @@ class VersionCheck(ParityTest):
         )
 
     def test_a_carriage_return_is_a_different_line(self):
-        tool = self.tool(source=script("import sys\nsys.stdout.buffer.write(b'go 1.0\\r\\n')"), version_line="go 1.0")
+        tool = self.tool(
+            source=python_script("import sys\nsys.stdout.buffer.write(b'go 1.0\\r\\n')"), version_line="go 1.0"
+        )
         self.assertEqual(self.check(tool), [f"go: version: want 'go 1.0', got 'go 1.0\\r': {RECOVER}"])
 
     def test_only_a_newline_ends_a_line(self):
         # NEL ends a line for str.splitlines; a tool printing it would pass a splitlines comparison.
-        tool = self.tool(source=script("import sys\nsys.stdout.buffer.write(b'go 1.0\\xc2\\x85tail\\n')"))
+        tool = self.tool(source=python_script("import sys\nsys.stdout.buffer.write(b'go 1.0\\xc2\\x85tail\\n')"))
         self.assertEqual(self.check(tool), [f"go: version: want 'go 1.0', got 'go 1.0\\x85tail': {RECOVER}"])
 
     def test_undecodable_output_is_replaced_not_a_crash(self):
-        tool = self.tool(source=script("import sys\nsys.stdout.buffer.write(b'\\xff\\n')"))
+        tool = self.tool(source=python_script("import sys\nsys.stdout.buffer.write(b'\\xff\\n')"))
         self.assertEqual(self.check(tool), [f"go: version: want 'go 1.0', got '\ufffd': {RECOVER}"])
 
     def test_no_output_is_a_mismatch(self):
-        tool = self.tool(source=script("import sys\nsys.exit(0)"))
+        tool = self.tool(source=python_script("import sys\nsys.exit(0)"))
         self.assertEqual(self.check(tool), [f"go: version: want 'go 1.0', got '': {RECOVER}"])
 
     def test_a_version_on_stderr_does_not_count(self):
-        tool = self.tool(source=script("import sys\nprint('go 1.0', file=sys.stderr)"))
+        tool = self.tool(source=python_script("import sys\nprint('go 1.0', file=sys.stderr)"))
         self.assertEqual(self.check(tool), [f"go: version: want 'go 1.0', got '': {RECOVER}"])
 
     def test_the_right_line_with_a_failing_exit_is_refused(self):
-        tool = self.tool(source=script("import sys\nprint('go 1.0')\nsys.stdout.flush()\nsys.exit(3)"))
+        tool = self.tool(source=python_script("import sys\nprint('go 1.0')\nsys.stdout.flush()\nsys.exit(3)"))
         self.assertEqual(self.check(tool), [f"go: version: want 'go 1.0', got 'go 1.0' (exit 3): {RECOVER}"])
 
     def test_a_binary_killed_by_a_signal_is_refused(self):
-        tool = self.tool(source=script("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)"))
+        tool = self.tool(source=python_script("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)"))
         self.assertEqual(
             self.check(tool), [f"go: version: want 'go 1.0', got '' (exit -{int(signal.SIGKILL)}): {RECOVER}"]
         )
@@ -346,7 +348,7 @@ class VersionCheck(ParityTest):
 
     def test_a_probe_that_cannot_start_names_the_errno_and_the_file_the_system_refused(self):
         # The working directory is missing, not the program: the reason must name the directory.
-        tool = self.tool(source=script("print('go 1.0')"))
+        tool = self.tool(source=python_script("print('go 1.0')"))
         missing = os.path.join(self.scratch, "missing")
         reason = parity._probe(
             tool, [sys.executable, "-c", "pass"], missing, "go 1.0", self.env, self.scratch, parity.ProbeTiming()
@@ -361,22 +363,22 @@ class VersionCheck(ParityTest):
         # An inherited GOTOOLCHAIN would make the cached go fetch another toolchain.
         self.assertIn("HOME", os.environ)  # the witness that this process has a variable to leak
         tool = self.tool(
-            source=script("import os\nprint(os.environ.get('GOTOOLCHAIN'), os.environ.get('HOME'))"),
+            source=python_script("import os\nprint(os.environ.get('GOTOOLCHAIN'), os.environ.get('HOME'))"),
             version_line="local None",
         )
         self.env["GOTOOLCHAIN"] = "local"
         self.assertEqual(self.check(tool), [])
 
     def test_the_version_runs_from_the_tool_directory(self):
-        tool = self.tool(source=script("import os\nprint(os.getcwd())"), version_line=self.home("go"))
+        tool = self.tool(source=python_script("import os\nprint(os.getcwd())"), version_line=self.home("go"))
         self.assertEqual(self.check(tool), [])
 
     def test_stdin_is_empty(self):
-        tool = self.tool(source=script("import sys\nprint(repr(sys.stdin.read()))"), version_line="''")
+        tool = self.tool(source=python_script("import sys\nprint(repr(sys.stdin.read()))"), version_line="''")
         self.assertEqual(self.check(tool), [])
 
     def test_a_hung_version_is_killed_and_named(self):
-        tool = self.tool(source=script("import signal\nsignal.pause()"))
+        tool = self.tool(source=python_script("import signal\nsignal.pause()"))
         timing = parity.ProbeTiming(cap_s=0.2, grace_s=support.CHILD_CAP_S)
         reasons = reasons_of(
             parity._check(
@@ -403,7 +405,7 @@ class VersionCheck(ParityTest):
         ready = os.open(fifo, os.O_RDWR)
         self.addCleanup(os.close, ready)
         tool = self.tool(
-            source=script(
+            source=python_script(
                 "import os, signal\n"
                 "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
                 f"os.write(os.open({fifo!r}, os.O_WRONLY), b'r')\n"
@@ -454,7 +456,7 @@ class NothingOutlivesTheProbe(ParityTest):
             "print('ready', flush=True)\n"
             "signal.pause()\n"
         )
-        leader = script(
+        leader = python_script(
             "import subprocess, sys\n"
             f"child = subprocess.Popen([sys.executable, '-IBc', {grandchild!r}], stdout=subprocess.PIPE)\n"
             "child.stdout.readline()\n"

@@ -9,7 +9,7 @@ from gate.toolchain import vulndb_fetch
 from gate.toolchain.tests.test_vulndb_fetch import GOOD, NOW, OLD_STAMP, OLD_ZIP, serving
 
 
-class BreakIt(unittest.TestCase):
+class StampWriteFailure(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory(prefix="breakit-")
         self.addCleanup(tmp.cleanup)
@@ -26,7 +26,7 @@ class BreakIt(unittest.TestCase):
         except FileNotFoundError:
             return None
 
-    def test_bk_5_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were(self):
+    def test_a_stamp_write_that_fails_leaves_the_earlier_zip_and_stamp_as_they_were(self):
         # fetch writes stamp.json after it has replaced vulndb.zip. A stamp write that fails there (a full disk, ENOSPC)
         # restores the earlier zip and stamp, writes fetch-error.txt and raises FetchError, so main reports
         # `vulndb: <error>` with exit 2; an interrupt in that window restores them too and propagates. A new zip left

@@ -38,7 +38,7 @@ def sha256_of(path: str) -> str:
         return sha256(f.read())
 
 
-def past_the_ctime_of(path: str, probe: str) -> int:
+def wait_past_ctime_of(path: str, probe: str) -> int:
     """Wait until the clock that stamps change times has ticked past `path`'s own change time; return that time.
 
     On Linux without multigrain timestamps a change time moves once per clock tick (1-10 ms), and a test changes a
@@ -190,7 +190,7 @@ def copy_gate(repo: str) -> None:
 
 
 @dataclasses.dataclass(frozen=True)
-class Child:
+class ChildResult:
     code: int
     stdout: str
     stderr: str
@@ -205,7 +205,7 @@ def kill_group(pgid: int) -> None:
         os.killpg(pgid, signal.SIGKILL)
 
 
-def run_child(argv: list[str], *, env: dict[str, str], cwd: str, out_dir: str) -> Child:
+def run_child(argv: list[str], *, env: dict[str, str], cwd: str, out_dir: str) -> ChildResult:
     """Run one child in its own session with its output in files; a hung child fails the test by name."""
     os.makedirs(out_dir, exist_ok=True)
     fd, out_path = tempfile.mkstemp(prefix="stdout.", dir=out_dir)
@@ -227,4 +227,4 @@ def run_child(argv: list[str], *, env: dict[str, str], cwd: str, out_dir: str) -
         stdout = f.read().decode("utf-8", errors="replace")
     with open(err_path, "rb") as f:
         stderr = f.read().decode("utf-8", errors="replace")
-    return Child(code, stdout, stderr)
+    return ChildResult(code, stdout, stderr)
