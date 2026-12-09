@@ -238,7 +238,7 @@ var fragKinds = []struct {
 }
 
 // angleLeft finds an <angle name> placeholder that binding left behind.
-var angleLeft = regexp.MustCompile(`<[A-Za-z][A-Za-z0-9 _'-]*>`)
+var angleLeft = regexp.MustCompile(anglePattern)
 
 // TestParseFragmentKinds: every kind has an entry point; trailing tokens are refused; the lowering runs where the
 // lowerer takes the sub-tree; an error at the first token carries participle's own position.
