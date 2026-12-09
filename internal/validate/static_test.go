@@ -15,9 +15,9 @@ import (
 // expectLine is the first line of a test program: `-- expect: <CODE> (<reason>) @ <line>:<col>`.
 var expectLine = regexp.MustCompile(`^-- expect: (E-[A-Z]+-\d{3}) \(.*\) @ (\d+):(\d+)$`)
 
-// TestStatic: each test program in testdata/, written from the spec before this package, yields exactly its one
-// finding — that code, at that line and column, with errors.md's fix text.
-func TestStatic(t *testing.T) {
+// TestEachCounterProgramRaisesItsOneFinding: each test program in testdata/, written from the spec before this package,
+// yields exactly its one finding — that code, at that line and column, with errors.md's fix text.
+func TestEachCounterProgramRaisesItsOneFinding(t *testing.T) {
 	t.Parallel()
 	for _, path := range programs(t) {
 		t.Run(strings.TrimSuffix(filepath.Base(path), ".cep"), func(t *testing.T) {
