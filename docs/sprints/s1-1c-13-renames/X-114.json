@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the suppressions row test whose class is now SuppressionsRowEndToEnd",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G10-11",
+      "field": "py",
+      "from": "gate.runner.tests.test_suppressions.Row.test_a_side_input_that_fails_keeps_the_listed_files_faults",
+      "to": "gate.runner.tests.test_suppressions.SuppressionsRowEndToEnd.test_a_side_input_that_fails_keeps_the_listed_files_faults"
+    }
+  ]
+}
