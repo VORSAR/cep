@@ -1,0 +1,38 @@
+{
+  "schema": 2,
+  "commit": "test(text): the Unicode-version, reference-example, class, malformed-UTF-8 and oracle tests are named for what they assert",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/text_test",
+      "object": "TestUnicodeTablesAgree",
+      "to": "TestUnicodeVersionsAgree"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/text_test",
+      "object": "TestIngestFlagsReferenceExample",
+      "to": "TestIngestFlagsFlagsAZeroWidthSpaceInAPrompt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/text_test",
+      "object": "TestIngestFlagsClasses",
+      "to": "TestIngestFlagsFlagsEveryInvisibleClassAndNoVisibleNeighbour"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/text_test",
+      "object": "TestIngestFlagsInvalidUTF8",
+      "to": "TestIngestFlagsReadsAMalformedByteAsTheReplacementCharacter"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/text_test",
+      "object": "TestIngestFlagsMatchesOracle",
+      "to": "TestIngestFlagsAgreesWithTheReferenceExecutorOnEveryCodePoint"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s3-1-2-record.md"
+  ]
+}
