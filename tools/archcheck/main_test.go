@@ -34,7 +34,7 @@ func checkSource(t *testing.T, path, src string, other ...string) []string {
 	for i := 0; i+1 < len(other); i += 2 {
 		files[other[i]] = other[i+1]
 	}
-	return checkWith(t, testLists(t), path, files)
+	return checkWithLists(t, testLists(t), path, files)
 }
 
 // testLists is the repository's own tools/allowlists/, read from the module root (tests run in tools/archcheck).
@@ -47,18 +47,18 @@ func testLists(t *testing.T) *Lists {
 	return l
 }
 
-// adrNamed are ADR-0015 §2.2's two named purity exceptions as purity.json targets.
-var adrNamed = []string{"internal/event: sync.Pool", "internal/table: sync.Mutex", "internal/table: sync/atomic.Pointer"}
+// namedPurityExceptions are ADR-0015 §2.2's two named purity exceptions as purity.json targets.
+var namedPurityExceptions = []string{"internal/event: sync.Pool", "internal/table: sync.Mutex", "internal/table: sync/atomic.Pointer"}
 
-// checkWithNamedExceptions is checkSource over a fixture list holding adrNamed, not the repository's own: the
-// named-exception tests read the mechanism, and the real list may carry only the exceptions some code uses (an
+// checkWithNamedExceptions is checkSource over a fixture list holding namedPurityExceptions, not the repository's own:
+// the named-exception tests read the mechanism, and the real list may carry only the exceptions some code uses (an
 // unused target is red).
 func checkWithNamedExceptions(t *testing.T, path, src string) []string {
 	t.Helper()
-	return checkWith(t, loadAt(t, listRoot(t, adrNamed, nil, nil)), path, map[string]string{path: src})
+	return checkWithLists(t, loadAt(t, listRoot(t, namedPurityExceptions, nil, nil)), path, map[string]string{path: src})
 }
 
-func checkWith(t *testing.T, lists *Lists, path string, files map[string]string) []string {
+func checkWithLists(t *testing.T, lists *Lists, path string, files map[string]string) []string {
 	t.Helper()
 	got, err := CheckSources(testRules(t), lists, path, files)
 	if err != nil {
@@ -83,7 +83,7 @@ func wantNone(t *testing.T, got []string) {
 
 const modulePrefix = "github.com/vorsar/cep/"
 
-func TestImports(t *testing.T) {
+func TestImportRulesAllowOnlyTheListedImports(t *testing.T) {
 	t.Run("an upward import from event is red", func(t *testing.T) {
 		got := checkSource(t, "internal/event/x.go", "package event\nimport _ \""+modulePrefix+"internal/model\"\n")
 		wantOne(t, got, "imports: internal/event may not import internal/model")
@@ -166,7 +166,7 @@ func TestImports(t *testing.T) {
 	})
 }
 
-func TestClock(t *testing.T) {
+func TestClockRuleAllowsTheWallClockOnlyWhereListed(t *testing.T) {
 	t.Run("a wall-clock call outside the allowed packages is red", func(t *testing.T) {
 		got := checkSource(t, "internal/clock/x.go", "package clock\nimport \"time\"\nvar _ = time.Now\n")
 		wantOne(t, got, "clock: time.Now")
@@ -194,7 +194,7 @@ func TestClockChecksASecondImportName(t *testing.T) {
 	wantSomeFindingWithAll(t, checkSource(t, "internal/plan/x.go", src), "clock:", "Now")
 }
 
-func TestPurity(t *testing.T) {
+func TestPurityRuleKeepsConcurrencyAndOSAtTheBoundary(t *testing.T) {
 	t.Run("a go statement outside runtime, io/* and cmd is red", func(t *testing.T) {
 		wantOne(t, checkSource(t, "internal/plan/x.go", "package plan\nfunc f() { go f() }\n"), "purity: go statement")
 		wantNone(t, checkSource(t, "internal/runtime/x.go", "package runtime\nfunc f() { go f() }\n"))
@@ -227,7 +227,7 @@ func TestPurity(t *testing.T) {
 	})
 }
 
-func TestGlobals(t *testing.T) {
+func TestGlobalsRuleRefusesMutablePackageState(t *testing.T) {
 	t.Run("an error sentinel is fine", func(t *testing.T) {
 		wantNone(t, checkSource(t, "internal/model/x.go", "package model\nimport \"errors\"\nvar errX = errors.New(\"x\")\n"))
 	})
@@ -265,8 +265,8 @@ func TestGlobals(t *testing.T) {
 	})
 }
 
-// wantOneAll: exactly one finding, containing every needle.
-func wantOneAll(t *testing.T, got []string, needles ...string) {
+// wantOneFindingWithAll: exactly one finding, containing every needle.
+func wantOneFindingWithAll(t *testing.T, got []string, needles ...string) {
 	t.Helper()
 	if len(got) != 1 {
 		t.Fatalf("want one finding containing %q, got %q", needles, got)
@@ -314,16 +314,16 @@ func TestPurityNamedExceptions(t *testing.T) {
 			"AddInt64":  "package table\nimport \"sync/atomic\"\nfunc f(p *int64) { atomic.AddInt64(p, 1) }\n",
 		} {
 			t.Run(ident, func(t *testing.T) {
-				wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", src), "purity:", ident, "Mutex", "Pointer", adr)
+				wantOneFindingWithAll(t, checkWithNamedExceptions(t, "internal/table/x.go", src), "purity:", ident, "Mutex", "Pointer", adr)
 			})
 		}
 	})
 	t.Run("table: an allowed and a banned identifier in one file give one finding", func(t *testing.T) {
 		src := "package table\nimport \"sync\"\ntype T struct {\nmu sync.Mutex\nrw sync.RWMutex\n}\n"
-		wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", src), "purity:", "RWMutex")
+		wantOneFindingWithAll(t, checkWithNamedExceptions(t, "internal/table/x.go", src), "purity:", "RWMutex")
 	})
 	t.Run("table: an aliased import is still read", func(t *testing.T) {
-		wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport s \"sync\"\ntype T struct{ mu s.RWMutex }\n"), "purity:", "RWMutex")
+		wantOneFindingWithAll(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport s \"sync\"\ntype T struct{ mu s.RWMutex }\n"), "purity:", "RWMutex")
 		wantNone(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport s \"sync\"\ntype T struct{ mu s.Mutex }\n"))
 	})
 	t.Run("event may use sync.Pool", func(t *testing.T) {
@@ -337,17 +337,17 @@ func TestPurityNamedExceptions(t *testing.T) {
 			"WaitGroup": "package event\nimport \"sync\"\nfunc f() { var wg sync.WaitGroup; wg.Wait() }\n",
 		} {
 			t.Run(ident, func(t *testing.T) {
-				wantOneAll(t, checkWithNamedExceptions(t, "internal/event/x.go", src), "purity:", ident, "Pool", adr)
+				wantOneFindingWithAll(t, checkWithNamedExceptions(t, "internal/event/x.go", src), "purity:", ident, "Pool", adr)
 			})
 		}
 	})
 	t.Run("event may not import sync/atomic", func(t *testing.T) {
-		wantOneAll(t, checkWithNamedExceptions(t, "internal/event/x.go", "package event\nimport _ \"sync/atomic\"\n"), "purity:", "sync/atomic", adr)
+		wantOneFindingWithAll(t, checkWithNamedExceptions(t, "internal/event/x.go", "package event\nimport _ \"sync/atomic\"\n"), "purity:", "sync/atomic", adr)
 	})
 	t.Run("a dot-import of sync or sync/atomic is red in table and event", func(t *testing.T) {
-		wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport . \"sync\"\ntype T struct{ mu Mutex }\n"), "purity:", adr)
-		wantOneAll(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport . \"sync/atomic\"\ntype V struct{}\ntype T struct{ p Pointer[V] }\n"), "purity:", adr)
-		wantOneAll(t, checkWithNamedExceptions(t, "internal/event/x.go", "package event\nimport . \"sync\"\nvar pool = Pool{}\n"), "purity:", adr)
+		wantOneFindingWithAll(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport . \"sync\"\ntype T struct{ mu Mutex }\n"), "purity:", adr)
+		wantOneFindingWithAll(t, checkWithNamedExceptions(t, "internal/table/x.go", "package table\nimport . \"sync/atomic\"\ntype V struct{}\ntype T struct{ p Pointer[V] }\n"), "purity:", adr)
+		wantOneFindingWithAll(t, checkWithNamedExceptions(t, "internal/event/x.go", "package event\nimport . \"sync\"\nvar pool = Pool{}\n"), "purity:", adr)
 		// sync/atomic is banned in event twice over (the import and the dot); one or two findings, all purity.
 		got := checkWithNamedExceptions(t, "internal/event/x.go", "package event\nimport . \"sync/atomic\"\ntype T struct{ n Int64 }\n")
 		if len(got) == 0 || len(got) > 2 {
@@ -528,9 +528,9 @@ func TestListsPurity(t *testing.T) {
 		// (ADR-0015 §2.2), which would hide what this case tests.
 		src := "package table\nimport \"sync\"\ntype T struct{ mu sync.Mutex }\nfunc (t *T) f() { t.mu.Lock() }\n"
 		with := loadAt(t, listRoot(t, []string{"internal/table: sync.Mutex"}, nil, nil))
-		wantNone(t, checkWith(t, with, "internal/table/x.go", map[string]string{"internal/table/x.go": src}))
+		wantNone(t, checkWithLists(t, with, "internal/table/x.go", map[string]string{"internal/table/x.go": src}))
 		without := loadAt(t, listRoot(t, []string{"internal/event: sync.Pool"}, nil, nil))
-		wantOne(t, checkWith(t, without, "internal/table/x.go", map[string]string{"internal/table/x.go": src}), "purity: internal/table may not import sync")
+		wantOne(t, checkWithLists(t, without, "internal/table/x.go", map[string]string{"internal/table/x.go": src}), "purity: internal/table may not import sync")
 	})
 	t.Run("a purity target that does not split is an error", func(t *testing.T) {
 		for _, bad := range []string{"internal/table sync.Mutex", "internal/table: syncMutex", "internal/table: sync.", ": sync.Mutex"} {
@@ -556,21 +556,21 @@ func TestListsPurity(t *testing.T) {
 func TestListsClockMembership(t *testing.T) {
 	files := map[string]string{"internal/window/cron.go": cronSrc}
 	t.Run("cron.go importing time is red with an empty clock.json", func(t *testing.T) {
-		got := checkWith(t, loadAt(t, listRoot(t, nil, nil, nil)), "internal/window/cron.go", files)
+		got := checkWithLists(t, loadAt(t, listRoot(t, nil, nil, nil)), "internal/window/cron.go", files)
 		wantOne(t, got, "clock: internal/window may not import time")
 	})
 	t.Run("and green with the entry internal/window/cron.go: time", func(t *testing.T) {
-		got := checkWith(t, loadAt(t, listRoot(t, nil, []string{"internal/window/cron.go: time"}, nil)), "internal/window/cron.go", files)
+		got := checkWithLists(t, loadAt(t, listRoot(t, nil, []string{"internal/window/cron.go: time"}, nil)), "internal/window/cron.go", files)
 		wantNone(t, got)
 	})
 	t.Run("the entry covers its file only", func(t *testing.T) {
 		l := loadAt(t, listRoot(t, nil, []string{"internal/window/cron.go: time"}, nil))
-		got := checkWith(t, l, "internal/window/other.go", map[string]string{"internal/window/other.go": strings.Replace(cronSrc, "cron", "other", 1)})
+		got := checkWithLists(t, l, "internal/window/other.go", map[string]string{"internal/window/other.go": strings.Replace(cronSrc, "cron", "other", 1)})
 		wantOne(t, got, "clock: internal/window may not import time")
 	})
 }
 
-func TestStale(t *testing.T) {
+func TestStaleTargetLinesNameEachMissingTarget(t *testing.T) {
 	t.Run("purity, clock and testhygiene targets that do not exist", func(t *testing.T) {
 		root := listRoot(t,
 			[]string{"internal/event: sync.Pool", "internal/gone: sync.Mutex"},
@@ -596,7 +596,7 @@ func TestStale(t *testing.T) {
 	})
 }
 
-func TestCheckTest(t *testing.T) {
+func TestCheckTestRefusesWallClockWaitsInTests(t *testing.T) {
 	empty := func(t *testing.T) *Lists { return loadAt(t, listRoot(t, nil, nil, nil)) }
 	const path = "internal/x/x_test.go"
 	for _, banned := range []string{"Sleep", "After", "AfterFunc", "Tick", "NewTimer", "NewTicker"} {
@@ -698,7 +698,7 @@ func TestLoadListsFaults(t *testing.T) {
 	})
 }
 
-func TestCheckTestEdges(t *testing.T) {
+func TestCheckTestReadsEveryImportFormAndFaultsAnUnparsableFile(t *testing.T) {
 	t.Parallel()
 	empty := loadAt(t, listRoot(t, nil, nil, nil))
 	const path = "internal/x/x_test.go"
@@ -796,7 +796,7 @@ func runCLICases(t *testing.T, cases []cliCase) {
 	}
 }
 
-func TestCLI(t *testing.T) {
+func TestCLIReportsFindingsAndExitCodesInEachMode(t *testing.T) {
 	t.Parallel()
 	const (
 		sleepy = "internal/x/a_test.go"
@@ -885,15 +885,15 @@ func TestCLI(t *testing.T) {
 	})
 }
 
-// TestCases is -cases' table rules, read through Cases(path, src string) (cases, faults []string):
-// a case per top-level Test and per t.Run literal, nested names joined with "/", a range over an identifier-bound or
-// inline composite literal counted by its elements (a [:n] slice counts n), anything else a fault; a counted case
-// that never reaches Fatal, Fatalf, Error, Errorf or FailNow is a fault.
+// TestCasesCountsEachSubtestAndFaultsWhatItCannotCount is -cases' table rules, read through Cases(path, src string)
+// (cases, faults []string): a case per top-level Test and per t.Run literal, nested names joined with "/", a range over
+// an identifier-bound or inline composite literal counted by its elements (a [:n] slice counts n), anything else a
+// fault; a counted case that never reaches Fatal, Fatalf, Error, Errorf or FailNow is a fault.
 //
 // Cases returns the names without the "case " prefix and the faults without "fault ". A range-counted table's
 // elements are asserted by count under the test's prefix; a parent whose only verdicts sit in its t.Run closures
 // counts as calling Fatal; the no-verdict fault is asserted as one fault beginning with the test's name.
-func TestCases(t *testing.T) {
+func TestCasesCountsEachSubtestAndFaultsWhatItCannotCount(t *testing.T) {
 	const head = "package x\n\nimport \"testing\"\n\n"
 	count := func(cases []string, prefix string) int {
 		n := 0
@@ -1000,10 +1000,10 @@ func TestNoVerdict(t *testing.T) {
 // usage is the one usage line every mode shares, -cases included.
 const usage = "usage: go run ./tools/archcheck [-tests] <files.nul> | -cases <file>..."
 
-// TestCasesNames pins Cases' exact output, which the Python side reads: a range-counted table's elements are named
-// <ident>[<i>], <ident> being the table's identifier, or for an inline literal the loop's first named variable.
-// Every expectation below is written by hand from the -cases rules.
-func TestCasesNames(t *testing.T) {
+// TestCasesNamesRangeCountedElementsByTheirTable pins Cases' exact output, which the Python side reads: a range-counted
+// table's elements are named <ident>[<i>], <ident> being the table's identifier, or for an inline literal the loop's
+// first named variable. Every expectation below is written by hand from the -cases rules.
+func TestCasesNamesRangeCountedElementsByTheirTable(t *testing.T) {
 	t.Parallel()
 	const head = "package x\n\nimport \"testing\"\n\n"
 	for _, c := range []struct {
@@ -1349,9 +1349,9 @@ func names() []string { return nil }
 // "<path>: fault : …", the line shape of a file it cannot read.
 const constrained = ": a build-constrained proof file is not always compiled"
 
-// TestFixCasesBuildConstraints: a constraint line, a GOOS or GOARCH file-name suffix, or a name go ignores
-// makes a proof file one go test may never compile; Cases counts none of its cases and gives the one fault.
-func TestFixCasesBuildConstraints(t *testing.T) {
+// TestCasesCountsNoCaseOfAFileGoMayNotCompile: a constraint line, a GOOS or GOARCH file-name suffix, or a name go
+// ignores makes a proof file one go test may never compile; Cases counts none of its cases and gives the one fault.
+func TestCasesCountsNoCaseOfAFileGoMayNotCompile(t *testing.T) {
 	t.Parallel()
 	const body = "package x\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { t.Fatal(\"x\") }\n"
 	for _, c := range []struct{ name, path, src string }{
@@ -1403,11 +1403,11 @@ func TestFixCasesBuildConstraints(t *testing.T) {
 	})
 }
 
-// TestFixCasesLiveVerdicts: a verdict counts only in live code, as the Python strength rule's: not under an
-// if (or for) whose condition folds to false from literals, not in the else of one that folds to true, not in a
-// range over an empty literal, not after a terminating statement in its list (a return, a branch, a panic, or a
-// Fatal, FailNow or Skip on the T), not in a closure bound to a name (or _) that no live call calls or passes on.
-func TestFixCasesLiveVerdicts(t *testing.T) {
+// TestCasesCountsVerdictsInLiveCodeOnly: a verdict counts only in live code, as the Python strength rule's: not under
+// an if (or for) whose condition folds to false from literals, not in the else of one that folds to true, not in a
+// range over an empty literal, not after a terminating statement in its list (a return, a branch, a panic, or a Fatal,
+// FailNow or Skip on the T), not in a closure bound to a name (or _) that no live call calls or passes on.
+func TestCasesCountsVerdictsInLiveCodeOnly(t *testing.T) {
 	t.Parallel()
 	const head = "package x\n\nimport \"testing\"\n\n"
 	test := func(body string) string { return head + "func TestA(t *testing.T) {\n\t" + body + "\n}\n" }
@@ -1483,10 +1483,10 @@ func TestFixCasesLiveVerdicts(t *testing.T) {
 	})
 }
 
-// TestFixUnusedTargets: each mode reports a target of its own lists whose file or package exists but which
-// waives nothing — "failed: tools/allowlists/<name>.json: <target>: waives nothing (an unused target)" — and leaves the
-// other mode's lists alone, as StaleTargetLines' scoping does.
-func TestFixUnusedTargets(t *testing.T) {
+// TestEachModeReportsItsOwnUnusedTargets: each mode reports a target of its own lists whose file or package exists but
+// which waives nothing — "failed: tools/allowlists/<name>.json: <target>: waives nothing (an unused target)" — and
+// leaves the other mode's lists alone, as StaleTargetLines' scoping does.
+func TestEachModeReportsItsOwnUnusedTargets(t *testing.T) {
 	t.Parallel()
 	const (
 		model   = "internal/model/x.go"
@@ -1589,11 +1589,12 @@ func TestFixUnusedTargets(t *testing.T) {
 	})
 }
 
-// TestFixGenerated: archcheck and the coverage tool accept `// Code generated … DO NOT EDIT.` only before the package
-// clause (Go's own rule), and every generated file must be listed by name in tools/allowlists/generated.json, rule
-// generated; only a listed file with the marker skips the globals check; a marked file not listed gets every check
-// and a finding naming it; a listed file without the marker waives nothing; a listed file that is gone is stale.
-func TestFixGenerated(t *testing.T) {
+// TestOnlyAListedMarkedFileSkipsTheGlobalsCheck: archcheck and the coverage tool accept `// Code generated … DO NOT
+// EDIT.` only before the package clause (Go's own rule), and every generated file must be listed by name in
+// tools/allowlists/generated.json, rule generated; only a listed file with the marker skips the globals check; a marked
+// file not listed gets every check and a finding naming it; a listed file without the marker waives nothing; a listed
+// file that is gone is stale.
+func TestOnlyAListedMarkedFileSkipsTheGlobalsCheck(t *testing.T) {
 	t.Parallel()
 	const (
 		path   = "internal/model/x.go"
@@ -1637,7 +1638,7 @@ func TestFixGenerated(t *testing.T) {
 	})
 	t.Run("a marked file not listed gets every check and a finding naming it", func(t *testing.T) {
 		t.Parallel()
-		got := checkWith(t, loadAt(t, listRoot(t, nil, nil, nil)), path, map[string]string{path: marker + global})
+		got := checkWithLists(t, loadAt(t, listRoot(t, nil, nil, nil)), path, map[string]string{path: marker + global})
 		want := path + ":1: generated: the file says it is generated but tools/allowlists/generated.json does not list it"
 		if len(got) != 2 || got[0] != want || !strings.Contains(got[1], "globals: state is a mutable package-level var") {
 			t.Fatalf("CheckSources = %q; want %q and the globals finding on state", got, want)

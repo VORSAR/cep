@@ -115,7 +115,7 @@ func scenarioFile(t *testing.T, path, pkg string, imports ...string) []string {
 	for _, p := range imports {
 		src.WriteString("import _ \"" + p + "\"\n")
 	}
-	return checkWith(t, testLists(t), path, map[string]string{path: src.String()})
+	return checkWithLists(t, testLists(t), path, map[string]string{path: src.String()})
 }
 
 // A scenario reaches the engine through the facade only: its tests may not import the runtime.
