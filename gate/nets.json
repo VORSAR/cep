@@ -79,7 +79,7 @@
       "file": "gate/runner/rows/race.py",
       "find": "            value = arg.removeprefix(\"--repeat=\")\n            if not COUNT.fullmatch(value):  # int() alone takes '+3', ' 3' or '1_0'; go test exits 2 at 2**63\n                rows.covered(0)\n                return rows.finish([f\"usage: --repeat=N with N a whole number from 1 to 999999999, not {value!r}\"])\n            repeat, stress = int(value), True\n",
       "replace": "            repeat, stress = int(arg.removeprefix(\"--repeat=\")), True\n",
-      "py": "gate.runner.tests.test_rows_go_race.Race.test_a_repeat_that_is_not_a_number_is_a_usage_failure",
+      "py": "gate.runner.tests.test_rows_race.Race.test_a_repeat_that_is_not_a_number_is_a_usage_failure",
       "timeout": "120s",
       "expect": "caught",
       "guards": "G10-10 revert plant: the old one-line int()",
@@ -327,7 +327,7 @@
       "file": "gate/runner/rows/race.py",
       "find": "*(patterns or [\"./...\"])",
       "replace": "\"./...\"",
-      "py": "gate.runner.tests.test_rows_go_race.Race.test_narrowed_to_one_of_two_packages_is_red",
+      "py": "gate.runner.tests.test_rows_race.Race.test_narrowed_to_one_of_two_packages_is_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "race.py ignores its package arguments"
