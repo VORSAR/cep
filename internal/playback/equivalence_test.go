@@ -396,9 +396,9 @@ func TestLiveEqualsReplay(t *testing.T) {
 	}
 }
 
-// TestLiveEqualsReplayTeeth: the planted shard-dependent body makes the comparison fail for every N > 1 within
+// TestLiveEqualsReplayCatchesAShardDependentBody: the planted shard-dependent body makes the comparison fail for every N > 1 within
 // the first 20 seeds, and never for N = 1 (one shard: the replay's).
-func TestLiveEqualsReplayTeeth(t *testing.T) {
+func TestLiveEqualsReplayCatchesAShardDependentBody(t *testing.T) {
 	t.Parallel()
 	for _, n := range []int{1, 2, 4, 7} {
 		caught := false

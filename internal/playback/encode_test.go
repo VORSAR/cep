@@ -12,10 +12,10 @@ import (
 	"github.com/vorsar/cep/internal/playback"
 )
 
-// TestAppendValueStringOracle is the encoder's string row against its named oracle (the pinned toolchain's
+// TestAppendValueEncodesStringsAsEncodingJSONDoes is the encoder's string row against its named oracle (the pinned toolchain's
 // encoding/json, HTML escaping off): every single byte 0x00-0xFF (0x80-0xFF alone are malformed UTF-8), and 3000 fixed-seed
 // generated strings mixing every table row with malformed UTF-8.
-func TestAppendValueStringOracle(t *testing.T) {
+func TestAppendValueEncodesStringsAsEncodingJSONDoes(t *testing.T) {
 	t.Parallel()
 	var in []string
 	for c := range 256 {
@@ -33,8 +33,8 @@ func TestAppendValueStringOracle(t *testing.T) {
 	}
 }
 
-// TestAppendValueStringTable is the encoder's escape table, written out literally.
-func TestAppendValueStringTable(t *testing.T) {
+// TestAppendValueEscapesEachTableRow is the encoder's escape table, written out literally.
+func TestAppendValueEscapesEachTableRow(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ in, want string }{
 		{"", `""`},
@@ -63,8 +63,8 @@ func TestAppendValueStringTable(t *testing.T) {
 	}
 }
 
-// TestAppendValueScalars: int and duration decimal (duration in integer ms), bool true/false.
-func TestAppendValueScalars(t *testing.T) {
+// TestAppendValueWritesIntsDurationsAndBoolsInDecimal: int and duration decimal (duration in integer ms), bool true/false.
+func TestAppendValueWritesIntsDurationsAndBoolsInDecimal(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		v    event.Value
@@ -83,10 +83,10 @@ func TestAppendValueScalars(t *testing.T) {
 	}
 }
 
-// TestAppendValueFloats: strconv.FormatFloat(f, 'g', -1, 64), -0 kept (as model.MarshalCanonical). The
+// TestAppendValueWritesFloatsInShortestGForm: strconv.FormatFloat(f, 'g', -1, 64), -0 kept (as model.MarshalCanonical). The
 // shortest 'g' form uses an exponent when the decimal exponent is below -4 or at least 6 (strconv's rule), so 1e20
 // is "1e+20" and 123456 is "123456"; every output below was checked on the pinned toolchain.
-func TestAppendValueFloats(t *testing.T) {
+func TestAppendValueWritesFloatsInShortestGForm(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		f    float64
@@ -114,8 +114,8 @@ func TestAppendValueFloats(t *testing.T) {
 	}
 }
 
-// TestAppendValueFloatNonFinite: NaN and ±Inf are errors.
-func TestAppendValueFloatNonFinite(t *testing.T) {
+// TestAppendValueRefusesNaNAndInfinities: NaN and ±Inf are errors.
+func TestAppendValueRefusesNaNAndInfinities(t *testing.T) {
 	t.Parallel()
 	for _, f := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
 		if _, err := playback.AppendValue(nil, enFloat(f)); err == nil {
@@ -124,8 +124,8 @@ func TestAppendValueFloatNonFinite(t *testing.T) {
 	}
 }
 
-// TestAppendValueTimestamps: RFC 3339 UTC, exactly three fraction digits, the years 0000 and 9999 included.
-func TestAppendValueTimestamps(t *testing.T) {
+// TestAppendValueWritesMillisecondRFC3339Times: RFC 3339 UTC, exactly three fraction digits, the years 0000 and 9999 included.
+func TestAppendValueWritesMillisecondRFC3339Times(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		ms   int64
@@ -146,9 +146,9 @@ func TestAppendValueTimestamps(t *testing.T) {
 	}
 }
 
-// TestAppendValueTimestampOutOfRange: one millisecond before 0000-01-01 (year -1) or after 9999-12-31T23:59:59.999Z
+// TestAppendValueRefusesTimesOutsideYears0To9999: one millisecond before 0000-01-01 (year -1) or after 9999-12-31T23:59:59.999Z
 // (year 10000) is an error, as are the int64 extremes.
-func TestAppendValueTimestampOutOfRange(t *testing.T) {
+func TestAppendValueRefusesTimesOutsideYears0To9999(t *testing.T) {
 	t.Parallel()
 	for _, ms := range []int64{enMsYear0Start - 1, enMsYear9999End + 1, math.MinInt64, math.MaxInt64} {
 		if b, err := playback.AppendValue(nil, enTs(ms)); err == nil {
@@ -157,8 +157,8 @@ func TestAppendValueTimestampOutOfRange(t *testing.T) {
 	}
 }
 
-// TestAppendValueObject: an object is its stored text (stored compact and valid UTF-8), escapes as written.
-func TestAppendValueObject(t *testing.T) {
+// TestAppendValueWritesAnObjectAsItsStoredText: an object is its stored text (stored compact and valid UTF-8), escapes as written.
+func TestAppendValueWritesAnObjectAsItsStoredText(t *testing.T) {
 	t.Parallel()
 	for _, s := range enObjects {
 		if got := enValue(t, enObj(s)); got != s {
@@ -167,9 +167,9 @@ func TestAppendValueObject(t *testing.T) {
 	}
 }
 
-// TestAppendValueNulls: every type's null is null, whatever its other fields hold (a null's payload fields are
+// TestAppendValueWritesEveryNullAsNull: every type's null is null, whatever its other fields hold (a null's payload fields are
 // never read: a stale NaN or out-of-range time under a null is not an error).
-func TestAppendValueNulls(t *testing.T) {
+func TestAppendValueWritesEveryNullAsNull(t *testing.T) {
 	t.Parallel()
 	for _, ty := range []event.Type{event.TString, event.TInt, event.TFloat, event.TBool, event.TTimestamp,
 		event.TDuration, event.TObject} {
@@ -212,11 +212,11 @@ func enTradesEvent() event.Event {
 		enDur(90000), enObj(`{"a":[1]}`)}}
 }
 
-// TestAppendEventSortedKeys: the envelope's keys and the attributes' are sorted bytewise; every declared attribute
+// TestAppendEventSortsKeysBytewise: the envelope's keys and the attributes' are sorted bytewise; every declared attribute
 // is present, a null as null; batch is present when set; no ts, since Trades has a time attribute. The order of
 // the attribute names, by their bytes: "Qty" (0x51) < "_x" (0x5f) < "amount" (0x61) < "b2" (0x62) < "o" (0x6f) <
 // "ts" (0x74) < "user" (0x75) < "é" (0xc3 0xa9).
-func TestAppendEventSortedKeys(t *testing.T) {
+func TestAppendEventSortsKeysBytewise(t *testing.T) {
 	t.Parallel()
 	want := `{"attrs":{"Qty":3,"_x":true,"amount":0.75,"b2":90000,"o":{"a":[1]},"ts":"2026-11-04T10:00:00.000Z",` +
 		`"user":"alice","é":null},"batch":"b7","stream":"Trades"}`
@@ -225,8 +225,8 @@ func TestAppendEventSortedKeys(t *testing.T) {
 	}
 }
 
-// TestAppendEventAllNull: every optional attribute null is still written, as null.
-func TestAppendEventAllNull(t *testing.T) {
+// TestAppendEventWritesNullOptionalAttributes: every optional attribute null is still written, as null.
+func TestAppendEventWritesNullOptionalAttributes(t *testing.T) {
 	t.Parallel()
 	s := enSchema(t, "N", event.ArrivalTime, enOpt("s", event.TString), enOpt("f", event.TFloat), enOpt("o", event.TObject))
 	e := event.Event{Ts: 0, Values: []event.Value{enNull(event.TString), enNull(event.TFloat), enNull(event.TObject)}}
@@ -236,9 +236,9 @@ func TestAppendEventAllNull(t *testing.T) {
 	}
 }
 
-// TestAppendEventOptionalKeys: batch only when set; ts exactly when the schema has no time attribute, the
+// TestAppendEventWritesBatchAndTsOnlyWhenTheyApply: batch only when set; ts exactly when the schema has no time attribute, the
 // event's Ts as a canonical timestamp; an event-time stream never carries ts, even when e.Ts were to differ.
-func TestAppendEventOptionalKeys(t *testing.T) {
+func TestAppendEventWritesBatchAndTsOnlyWhenTheyApply(t *testing.T) {
 	t.Parallel()
 	arr := enSchema(t, "A", event.ArrivalTime, enReq("v", event.TInt))
 	tr := enTrades(t)
@@ -265,9 +265,9 @@ func TestAppendEventOptionalKeys(t *testing.T) {
 	}
 }
 
-// TestAppendEventErrors: a NaN or ±Inf float and a value whose Kind is not its attribute's declared type (a null of
+// TestAppendEventRefusesBadValuesNamingTheAttribute: a NaN or ±Inf float and a value whose Kind is not its attribute's declared type (a null of
 // another type included) are errors naming the attribute; an unencodable time, in an attribute or in ts, is an error.
-func TestAppendEventErrors(t *testing.T) {
+func TestAppendEventRefusesBadValuesNamingTheAttribute(t *testing.T) {
 	t.Parallel()
 	tr := enTrades(t)
 	set := func(i int, v event.Value) event.Event {
@@ -304,10 +304,10 @@ func TestAppendEventErrors(t *testing.T) {
 	}
 }
 
-// TestAppendEventEscapedNames: stream and attribute names are escaped like any string. The three attribute names
+// TestAppendEventEscapesStreamAndAttributeNames: stream and attribute names are escaped like any string. The three attribute names
 // sort the same raw and escaped (q" 0x22 < q\ 0x5c < q U+2028 0xe2, escaped \" < \\ < \u), so this case does not
 // depend on which of the two is sorted.
-func TestAppendEventEscapedNames(t *testing.T) {
+func TestAppendEventEscapesStreamAndAttributeNames(t *testing.T) {
 	t.Parallel()
 	s := enSchema(t, "S\"1", event.ArrivalTime,
 		enReq("q\u2028", event.TInt), enReq(`q\`, event.TInt), enReq(`q"`, event.TInt))
@@ -335,9 +335,9 @@ func TestAppendEventAppends(t *testing.T) {
 	}
 }
 
-// TestAppendEventZeroAllocs: a typical event encoded into a reused buffer allocates nothing (ADR-0010 §1).
+// TestAppendEventIntoAReusedBufferAllocatesNothing: a typical event encoded into a reused buffer allocates nothing (ADR-0010 §1).
 // Not parallel: testing.AllocsPerRun sets GOMAXPROCS to 1 while it measures and panics if a parallel test is running.
-func TestAppendEventZeroAllocs(t *testing.T) {
+func TestAppendEventIntoAReusedBufferAllocatesNothing(t *testing.T) {
 	s := enTrades(t)
 	e := enTradesEvent()
 	buf := make([]byte, 0, 1024)
@@ -353,10 +353,10 @@ func TestAppendEventZeroAllocs(t *testing.T) {
 	}
 }
 
-// TestAppendEventRoundTrip is the encoder's round trip: for 400 fixed-seed generated events, as a Reader would produce
+// TestAppendEventLinesReadBackToTheSameEvent is the encoder's round trip: for 400 fixed-seed generated events, as a Reader would produce
 // them (valid UTF-8 strings, finite floats, times in 0000-9999, compact objects, nulls on optional attributes),
 // AppendEvent's line, read back by playback.NewReader as a one-line fixture, gives equal Values, Ts and BatchID.
-func TestAppendEventRoundTrip(t *testing.T) {
+func TestAppendEventLinesReadBackToTheSameEvent(t *testing.T) {
 	t.Parallel()
 	trades := enSchema(t, "Trades", 0, enReq("ts", event.TTimestamp), enOpt("s", event.TString),
 		enOpt("i", event.TInt), enOpt("f", event.TFloat), enOpt("b", event.TBool), enOpt("t2", event.TTimestamp),

@@ -9,11 +9,11 @@ import (
 	"github.com/vorsar/cep/internal/plan"
 )
 
-// TestDivergeReadsByPositionPastTheAlignmentCap: past alignCap comparisons the first divergence is read by position
+// TestFirstDivergenceReadsByPositionPastTheAlignmentCap: past alignCap comparisons the first divergence is read by position
 // (thenRecordFirst's alignCap case). o = [X, t0 … t1999] against t = [t0 … t1999] makes 2001 × 2000 > alignCap comparisons, so
 // then-record 1 is named; the alignment would have chosen output 1 (the subsequence without then-record 1 is 1999
 // long, the one without output 1 is 2000).
-func TestDivergeReadsByPositionPastTheAlignmentCap(t *testing.T) {
+func TestFirstDivergenceReadsByPositionPastTheAlignmentCap(t *testing.T) {
 	t.Parallel()
 	target := mustSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	const m = 2000
@@ -82,11 +82,11 @@ func TestSameValueIsTheExpectEquality(t *testing.T) {
 	}
 }
 
-// TestDivergeNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput: "another order" (verdict.go's firstMisplaced) needs every
+// TestFirstDivergenceNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput: "another order" (verdict.go's firstMisplaced) needs every
 // then-record to take an output no earlier record took (`!used[i]`) and every record to take one (`all`). Outputs
 // [1, 2] against then [1, 1]: the second record finds no unused output, so the alignment names it. Outputs [1, 2]
 // against then [3, 2]: the first record matches nothing, so the alignment names it, though the last one matches.
-func TestDivergeNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput(t *testing.T) {
+func TestFirstDivergenceNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput(t *testing.T) {
 	t.Parallel()
 	target := mustSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	evs := func(vs ...int64) []event.Event {
