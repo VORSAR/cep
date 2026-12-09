@@ -1,0 +1,123 @@
+{
+  "schema": 2,
+  "commit": "test(archcheck): archcheck's tests are main_test.go, each named for what it asserts, and the helpers for what they hold",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestImports",
+      "to": "TestImportRulesAllowOnlyTheListedImports"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestClock",
+      "to": "TestClockRuleAllowsTheWallClockOnlyWhereListed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestPurity",
+      "to": "TestPurityRuleKeepsConcurrencyAndOSAtTheBoundary"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestGlobals",
+      "to": "TestGlobalsRuleRefusesMutablePackageState"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestStale",
+      "to": "TestStaleTargetLinesNameEachMissingTarget"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestCheckTest",
+      "to": "TestCheckTestRefusesWallClockWaitsInTests"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestCheckTestEdges",
+      "to": "TestCheckTestReadsEveryImportFormAndFaultsAnUnparsableFile"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestCLI",
+      "to": "TestCLIReportsFindingsAndExitCodesInEachMode"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestCases",
+      "to": "TestCasesCountsEachSubtestAndFaultsWhatItCannotCount"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestCasesNames",
+      "to": "TestCasesNamesRangeCountedElementsByTheirTable"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestFixCasesBuildConstraints",
+      "to": "TestCasesCountsNoCaseOfAFileGoMayNotCompile"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestFixCasesLiveVerdicts",
+      "to": "TestCasesCountsVerdictsInLiveCodeOnly"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestFixUnusedTargets",
+      "to": "TestEachModeReportsItsOwnUnusedTargets"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestFixGenerated",
+      "to": "TestOnlyAListedMarkedFileSkipsTheGlobalsCheck"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "adrNamed",
+      "to": "namedPurityExceptions"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "wantOneAll",
+      "to": "wantOneFindingWithAll"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "checkWith",
+      "to": "checkWithLists"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "tools/archcheck",
+      "from": [
+        "archcheck_test.go"
+      ],
+      "to": [
+        "main_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plants/G6-3.json",
+    "docs/sprints/s1-1c-13-plants/G6-4.json",
+    "docs/sprints/s1-1c-13-plants/G6-5.json",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plants/W0-go.json",
+    "docs/sprints/s1-1c-7-plants/precheck-2.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-150",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestPurity\""
+    }
+  ]
+}
