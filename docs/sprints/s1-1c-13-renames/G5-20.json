@@ -1,0 +1,18 @@
+{
+  "schema": 2,
+  "commit": "test(partition): breakit2_test.go is walk_frequency_test.go and takes the batching test; the arrival body and its check join helpers_test.go",
+  "reshapes": [
+    {
+      "dir": "internal/partition",
+      "from": [
+        "breakit2_test.go",
+        "onarrival_test.go",
+        "rule_test.go"
+      ],
+      "to": [
+        "helpers_test.go",
+        "walk_frequency_test.go"
+      ]
+    }
+  ]
+}
