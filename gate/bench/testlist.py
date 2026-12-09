@@ -396,8 +396,9 @@ def py_sub_path(test_id: str, subtest_id: str) -> str:
 
 
 def _mapped_sub(test: str, mapped: str, sub: str, idmap: IdMap) -> str:
-    """A subtest path with the test's subtest literals (K3s pairs) applied: a Go level equal to go test's spelling of
-    a pair's from, any #NN kept, takes its to's; a Python [msg] or k=<repr> naming a from takes its to."""
+    """A subtest path with the test's subtest literals (K3s pairs) applied: a run of Go levels equal to go test's
+    spelling of a pair's from (a from holding "/" spans as many levels as go test splits it into), any #NN on its
+    last level kept, takes its to's; a Python [msg] or k=<repr> naming a from takes its to."""
     pairs = idmap.literals.get(test) or idmap.literals.get(mapped) or ()
     if not pairs or not sub:
         return sub
@@ -405,17 +406,25 @@ def _mapped_sub(test: str, mapped: str, sub: str, idmap: IdMap) -> str:
         for old, new in pairs:
             sub = sub.replace(f"[{old}]", f"[{new}]").replace(f"={old!r}", f"={new!r}")
         return sub
-    levels = []
-    for level in sub.split("/"):
-        m = _GO_ORDINAL.fullmatch(level)
-        assert m is not None
-        base, ordinal = m[1], m[2] or ""
+    levels = sub.split("/")
+    out: list[str] = []
+    i = 0
+    while i < len(levels):
         for old, new in pairs:
-            if base == mutate.go_rewrite(old):
-                base = mutate.go_rewrite(new)
+            span = mutate.go_rewrite(old).split("/")
+            last = i + len(span) - 1
+            if last >= len(levels) or levels[i:last] != span[:-1]:
+                continue
+            m = _GO_ORDINAL.fullmatch(levels[last])
+            assert m is not None
+            if m[1] == span[-1]:
+                out.append(mutate.go_rewrite(new) + (m[2] or ""))
+                i = last + 1
                 break
-        levels.append(base + ordinal)
-    return "/".join(levels)
+        else:
+            out.append(levels[i])
+            i += 1
+    return "/".join(out)
 
 
 def _groups_of(idmap: IdMap) -> dict[str, str]:
