@@ -16,9 +16,9 @@ import (
 // ---- values ----
 
 func s(v string) event.Value                   { return event.Value{Kind: event.TString, Str: v} }
-func i(v int64) event.Value                    { return event.Value{Kind: event.TInt, I: v} }
-func f(v float64) event.Value                  { return event.Value{Kind: event.TFloat, F: v} }
-func b(v bool) event.Value                     { return event.Value{Kind: event.TBool, B: v} }
+func intv(v int64) event.Value                 { return event.Value{Kind: event.TInt, I: v} }
+func floatv(v float64) event.Value             { return event.Value{Kind: event.TFloat, F: v} }
+func boolv(v bool) event.Value                 { return event.Value{Kind: event.TBool, B: v} }
 func ts(v int64) event.Value                   { return event.Value{Kind: event.TTimestamp, T: v} }
 func dur(v int64) event.Value                  { return event.Value{Kind: event.TDuration, D: v} }
 func obj(v string) event.Value                 { return event.Value{Kind: event.TObject, Obj: v} }
@@ -55,7 +55,7 @@ func keyed(t *testing.T, typ event.Type) *table.Table {
 	return newTable(t, "Keyed", []event.Attr{{Name: "k", Type: typ}, {Name: "note", Type: event.TString, Optional: true}}, "k")
 }
 
-func ok(t *testing.T, err error) {
+func mustOK(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
@@ -145,11 +145,11 @@ func TestNewCopiesItsInputs(t *testing.T) {
 	attrs := []event.Attr{{Name: "host", Type: event.TString}, {Name: "n", Type: event.TInt}}
 	key := []string{"host"}
 	tb, err := table.New("Hosts", attrs, key)
-	ok(t, err)
+	mustOK(t, err)
 	attrs[0] = event.Attr{Name: "host", Type: event.TInt}
 	attrs[1] = event.Attr{Name: "n", Type: event.TString}
 	key[0] = "n"
-	ok(t, tb.Upsert(rows(row(s("a"), i(1)))))
+	mustOK(t, tb.Upsert(rows(row(s("a"), intv(1)))))
 	if !tb.CurrentVersion().Has(s("a")) {
 		t.Fatal("the row is not found by its host after the caller changed its slices")
 	}
@@ -190,11 +190,11 @@ func TestWriteRejects(t *testing.T) {
 		{"too few values", row(s("h"), s("o"), null(event.TInt)), ""},
 		{"too many values", row(s("h"), s("o"), null(event.TInt), null(event.TObject), s("extra")), ""},
 		{"no values", row(), ""},
-		{"an int in a string column", row(s("h"), i(1), null(event.TInt), null(event.TObject)), "owner"},
+		{"an int in a string column", row(s("h"), intv(1), null(event.TInt), null(event.TObject)), "owner"},
 		{"a string in an int column", row(s("h"), s("o"), s("443"), null(event.TObject)), "port"},
 		{"a zero Value", row(s("h"), event.Value{}, null(event.TInt), null(event.TObject)), "owner"},
-		{"a string where the object goes", row(s("h"), s("o"), i(1), s("{}")), "meta"},
-		{"an int key for a string key column", row(i(7), s("o"), null(event.TInt), null(event.TObject)), "host"},
+		{"a string where the object goes", row(s("h"), s("o"), intv(1), s("{}")), "meta"},
+		{"an int key for a string key column", row(intv(7), s("o"), null(event.TInt), null(event.TObject)), "host"},
 		{"a null key", row(null(event.TString), s("o"), null(event.TInt), null(event.TObject)), "host"},
 		{"a null of the wrong Kind", row(s("h"), null(event.TInt), null(event.TInt), null(event.TObject)), "owner"},
 	}
@@ -206,7 +206,7 @@ func TestWriteRejects(t *testing.T) {
 		for _, c := range cases {
 			t.Run(wname+"/"+c.name, func(t *testing.T) {
 				tb := hosts(t)
-				ok(t, tb.Upsert(rows(host("seed", "s"))))
+				mustOK(t, tb.Upsert(rows(host("seed", "s"))))
 				before := tb.CurrentVersion()
 				in := append(append([][]event.Value{}, good...), c.bad, host("good-d", "w"))
 				err := write(tb, in)
@@ -230,11 +230,11 @@ func TestNullOnlyWhereOptional(t *testing.T) {
 	}
 	tb := newTable(t, "Opt", attrs, "id")
 	before := tb.CurrentVersion()
-	wantWriteErr(t, tb, before, tb.Upsert(rows(row(i(1), s("x"), null(event.TString)), row(null(event.TInt), s("x"), s("y")))), 1, "id")
-	wantWriteErr(t, tb, before, tb.Upsert(rows(row(i(1), null(event.TString), s("y")))), 0, "need")
-	wantWriteErr(t, tb, before, tb.Delete(rows(row(i(1)), row(null(event.TInt)))), 1, "id")
-	ok(t, tb.Upsert(rows(row(i(1), s("x"), null(event.TString)))))
-	if r, found := tb.CurrentVersion().Get(row(i(1))); !found || !r[2].Null || r[2].Kind != event.TString {
+	wantWriteErr(t, tb, before, tb.Upsert(rows(row(intv(1), s("x"), null(event.TString)), row(null(event.TInt), s("x"), s("y")))), 1, "id")
+	wantWriteErr(t, tb, before, tb.Upsert(rows(row(intv(1), null(event.TString), s("y")))), 0, "need")
+	wantWriteErr(t, tb, before, tb.Delete(rows(row(intv(1)), row(null(event.TInt)))), 1, "id")
+	mustOK(t, tb.Upsert(rows(row(intv(1), s("x"), null(event.TString)))))
+	if r, found := tb.CurrentVersion().Get(row(intv(1))); !found || !r[2].Null || r[2].Kind != event.TString {
 		t.Fatalf("the optional column's null was not stored as a string null: %+v %v", r, found)
 	}
 }
@@ -247,15 +247,15 @@ func TestNonFiniteFloatsRefused(t *testing.T) {
 		t.Run("key "+name, func(t *testing.T) {
 			tb := newTable(t, "Scores", attrs, "k")
 			before := tb.CurrentVersion()
-			wantWriteErr(t, tb, before, tb.Upsert(rows(row(f(1), f(1)), row(f(bad), f(1)))), 1, "k")
-			wantWriteErr(t, tb, before, tb.Load(rows(row(f(bad), f(1)))), 0, "k")
-			wantWriteErr(t, tb, before, tb.Delete(rows(row(f(2)), row(f(bad)))), 1, "k")
+			wantWriteErr(t, tb, before, tb.Upsert(rows(row(floatv(1), floatv(1)), row(floatv(bad), floatv(1)))), 1, "k")
+			wantWriteErr(t, tb, before, tb.Load(rows(row(floatv(bad), floatv(1)))), 0, "k")
+			wantWriteErr(t, tb, before, tb.Delete(rows(row(floatv(2)), row(floatv(bad)))), 1, "k")
 		})
 		t.Run("value "+name, func(t *testing.T) {
 			tb := newTable(t, "Scores", attrs, "k")
 			before := tb.CurrentVersion()
-			wantWriteErr(t, tb, before, tb.Upsert(rows(row(f(1), f(bad)))), 0, "score")
-			wantWriteErr(t, tb, before, tb.Load(rows(row(f(1), f(1)), row(f(2), f(2)), row(f(3), f(bad)))), 2, "score")
+			wantWriteErr(t, tb, before, tb.Upsert(rows(row(floatv(1), floatv(bad)))), 0, "score")
+			wantWriteErr(t, tb, before, tb.Load(rows(row(floatv(1), floatv(1)), row(floatv(2), floatv(2)), row(floatv(3), floatv(bad)))), 2, "score")
 		})
 	}
 }
@@ -265,24 +265,24 @@ func TestDeleteKeyRules(t *testing.T) {
 	comp := newTable(t, "Pairs", []event.Attr{
 		{Name: "tenant", Type: event.TString}, {Name: "port", Type: event.TInt}, {Name: "note", Type: event.TString, Optional: true},
 	}, "port", "tenant")
-	ok(t, comp.Upsert(rows(row(s("t1"), i(80), s("n")))))
+	mustOK(t, comp.Upsert(rows(row(s("t1"), intv(80), s("n")))))
 	cases := []struct {
 		name string
 		key  []event.Value
 		attr string
 	}{
-		{"too few key values", row(i(80)), ""},
-		{"too many key values", row(i(80), s("t1"), s("n")), ""},
-		{"the whole row instead of the key", row(s("t1"), i(80), s("n")), ""},
-		{"key values in declaration order, not key order", row(s("t1"), i(80)), "port"},
-		{"a wrong Kind", row(i(80), i(1)), "tenant"},
-		{"a null key value", row(i(80), null(event.TString)), "tenant"},
+		{"too few key values", row(intv(80)), ""},
+		{"too many key values", row(intv(80), s("t1"), s("n")), ""},
+		{"the whole row instead of the key", row(s("t1"), intv(80), s("n")), ""},
+		{"key values in declaration order, not key order", row(s("t1"), intv(80)), "port"},
+		{"a wrong Kind", row(intv(80), intv(1)), "tenant"},
+		{"a null key value", row(intv(80), null(event.TString)), "tenant"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			before := comp.CurrentVersion()
-			wantWriteErr(t, comp, before, comp.Delete(rows(row(i(1), s("x")), row(i(80), s("t1")), c.key)), 2, c.attr)
-			if _, found := comp.CurrentVersion().Get(row(i(80), s("t1"))); !found {
+			wantWriteErr(t, comp, before, comp.Delete(rows(row(intv(1), s("x")), row(intv(80), s("t1")), c.key)), 2, c.attr)
+			if _, found := comp.CurrentVersion().Get(row(intv(80), s("t1"))); !found {
 				t.Fatal("a failed Delete removed a row")
 			}
 		})
@@ -294,7 +294,7 @@ func TestDeleteKeyRules(t *testing.T) {
 func TestKeyEquality(t *testing.T) {
 	t.Run("strings are byte-exact", func(t *testing.T) {
 		tb := keyed(t, event.TString)
-		ok(t, tb.Upsert(rows(row(s("abc"), s("1")), row(s("é"), s("nfc")), row(s("é"), s("nfd")))))
+		mustOK(t, tb.Upsert(rows(row(s("abc"), s("1")), row(s("é"), s("nfc")), row(s("é"), s("nfd")))))
 		v := tb.CurrentVersion()
 		if v.Len() != 3 {
 			t.Fatalf("NFC and NFD é must be two keys: Len = %d", v.Len())
@@ -310,32 +310,32 @@ func TestKeyEquality(t *testing.T) {
 	})
 	t.Run("0.0 and -0.0 are one key; later wins", func(t *testing.T) {
 		tb := keyed(t, event.TFloat)
-		ok(t, tb.Upsert(rows(row(f(0), s("zero")))))
-		ok(t, tb.Upsert(rows(row(f(math.Copysign(0, -1)), s("negzero")))))
+		mustOK(t, tb.Upsert(rows(row(floatv(0), s("zero")))))
+		mustOK(t, tb.Upsert(rows(row(floatv(math.Copysign(0, -1)), s("negzero")))))
 		v := tb.CurrentVersion()
 		if v.Len() != 1 {
 			t.Fatalf("0.0 and -0.0 made %d keys", v.Len())
 		}
-		if !v.Has(f(0)) || !v.Has(f(math.Copysign(0, -1))) {
+		if !v.Has(floatv(0)) || !v.Has(floatv(math.Copysign(0, -1))) {
 			t.Fatal("Has misses 0.0 or -0.0")
 		}
-		if r, found := v.Get(row(f(0))); !found || r[1].Str != "negzero" {
+		if r, found := v.Get(row(floatv(0))); !found || r[1].Str != "negzero" {
 			t.Fatalf("Get(0.0) = %+v %v, want the -0.0 row that replaced it", r, found)
 		}
 	})
 	t.Run("NaN and Inf lookups are false", func(t *testing.T) {
 		tb := keyed(t, event.TFloat)
-		ok(t, tb.Upsert(rows(row(f(1.5), s("x")), row(f(math.MaxFloat64), s("max")))))
+		mustOK(t, tb.Upsert(rows(row(floatv(1.5), s("x")), row(floatv(math.MaxFloat64), s("max")))))
 		v := tb.CurrentVersion()
 		for _, k := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
-			if v.Has(f(k)) {
+			if v.Has(floatv(k)) {
 				t.Errorf("Has(%v) = true", k)
 			}
-			if _, found := v.Get(row(f(k))); found {
+			if _, found := v.Get(row(floatv(k))); found {
 				t.Errorf("Get(%v) found a row", k)
 			}
 		}
-		if !v.Has(f(1.5)) || !v.Has(f(math.MaxFloat64)) || v.Has(f(1.25)) {
+		if !v.Has(floatv(1.5)) || !v.Has(floatv(math.MaxFloat64)) || v.Has(floatv(1.25)) {
 			t.Fatal("finite float lookups are wrong")
 		}
 	})
@@ -344,13 +344,13 @@ func TestKeyEquality(t *testing.T) {
 			typ       event.Type
 			in, other event.Value
 		}{
-			{event.TInt, i(math.MinInt64), i(math.MaxInt64)},
+			{event.TInt, intv(math.MinInt64), intv(math.MaxInt64)},
 			{event.TTimestamp, ts(1_700_000_000_000), ts(1_700_000_000_001)},
 			{event.TDuration, dur(-5), dur(5)},
-			{event.TBool, b(true), b(false)},
+			{event.TBool, boolv(true), boolv(false)},
 		} {
 			tb := keyed(t, c.typ)
-			ok(t, tb.Upsert(rows(row(c.in, s("x")))))
+			mustOK(t, tb.Upsert(rows(row(c.in, s("x")))))
 			v := tb.CurrentVersion()
 			if !v.Has(c.in) || v.Has(c.other) {
 				t.Errorf("%s: Has(%+v) = %v, Has(%+v) = %v", c.typ, c.in, v.Has(c.in), c.other, v.Has(c.other))
@@ -359,7 +359,7 @@ func TestKeyEquality(t *testing.T) {
 	})
 	t.Run("only the type's own field counts, never the whole Value", func(t *testing.T) {
 		tb := keyed(t, event.TString)
-		ok(t, tb.Upsert(rows(row(event.Value{Kind: event.TString, Str: "k", I: 99, F: 2.5}, s("x")))))
+		mustOK(t, tb.Upsert(rows(row(event.Value{Kind: event.TString, Str: "k", I: 99, F: 2.5}, s("x")))))
 		v := tb.CurrentVersion()
 		if !v.Has(s("k")) {
 			t.Fatal("a clean lookup misses a key stored with stray fields")
@@ -368,7 +368,7 @@ func TestKeyEquality(t *testing.T) {
 			t.Fatal("a lookup with stray fields misses the key")
 		}
 		ti := keyed(t, event.TInt)
-		ok(t, ti.Upsert(rows(row(i(5), s("x")))))
+		mustOK(t, ti.Upsert(rows(row(intv(5), s("x")))))
 		if !ti.CurrentVersion().Has(event.Value{Kind: event.TInt, I: 5, Str: "five"}) {
 			t.Fatal("an int lookup with a stray Str misses")
 		}
@@ -379,13 +379,13 @@ func TestKeyEquality(t *testing.T) {
 
 func TestUpsert(t *testing.T) {
 	tb := hosts(t)
-	ok(t, tb.Upsert(rows(host("a", "first"), host("b", "b1"))))
-	ok(t, tb.Upsert(rows(host("a", "second"))))
+	mustOK(t, tb.Upsert(rows(host("a", "first"), host("b", "b1"))))
+	mustOK(t, tb.Upsert(rows(host("a", "second"))))
 	v := tb.CurrentVersion()
 	if r, found := v.Get(row(s("a"))); v.Len() != 2 || !found || r[1].Str != "second" {
 		t.Fatalf("a row whose key exists was not replaced: Len %d, %+v %v", v.Len(), r, found)
 	}
-	ok(t, tb.Upsert(rows(host("c", "early"), host("d", "d1"), host("c", "late"))))
+	mustOK(t, tb.Upsert(rows(host("c", "early"), host("d", "d1"), host("c", "late"))))
 	v = tb.CurrentVersion()
 	if r, found := v.Get(row(s("c"))); v.Len() != 4 || !found || r[1].Str != "late" {
 		t.Fatalf("within one call the later row must win: Len %d, %+v %v", v.Len(), r, found)
@@ -393,8 +393,8 @@ func TestUpsert(t *testing.T) {
 	if r, _ := v.Get(row(s("b"))); r[1].Str != "b1" {
 		t.Fatalf("an untouched row changed: %+v", r)
 	}
-	full := row(s("e"), s("o"), i(443), obj(`{"k": [1, 2]}`))
-	ok(t, tb.Upsert(rows(full)))
+	full := row(s("e"), s("o"), intv(443), obj(`{"k": [1, 2]}`))
+	mustOK(t, tb.Upsert(rows(full)))
 	r, found := tb.CurrentVersion().Get(row(s("e")))
 	if !found || len(r) != 4 || r[0] != full[0] || r[1] != full[1] || r[2] != full[2] || r[3].Kind != event.TObject || r[3].Obj != full[3].Obj {
 		t.Fatalf("Get returned %+v, want %+v", r, full)
@@ -403,9 +403,9 @@ func TestUpsert(t *testing.T) {
 
 func TestDelete(t *testing.T) {
 	tb := hosts(t)
-	ok(t, tb.Upsert(rows(host("a", "1"), host("b", "2"), host("c", "3"))))
+	mustOK(t, tb.Upsert(rows(host("a", "1"), host("b", "2"), host("c", "3"))))
 	before := tb.CurrentVersion()
-	ok(t, tb.Delete(rows(row(s("b")), row(s("nope")))))
+	mustOK(t, tb.Delete(rows(row(s("b")), row(s("nope")))))
 	v := tb.CurrentVersion()
 	if v.Len() != 2 || v.Has(s("b")) || !v.Has(s("a")) || !v.Has(s("c")) {
 		t.Fatalf("Delete(b, nope): Len %d", v.Len())
@@ -426,12 +426,12 @@ func TestDelete(t *testing.T) {
 	}
 
 	comp := newTable(t, "Pairs", []event.Attr{{Name: "tenant", Type: event.TString}, {Name: "port", Type: event.TInt}}, "port", "tenant")
-	ok(t, comp.Upsert(rows(row(s("t1"), i(80)), row(s("t2"), i(80)), row(s("t1"), i(443)))))
-	ok(t, comp.Delete(rows(row(i(80), s("t1")))))
+	mustOK(t, comp.Upsert(rows(row(s("t1"), intv(80)), row(s("t2"), intv(80)), row(s("t1"), intv(443)))))
+	mustOK(t, comp.Delete(rows(row(intv(80), s("t1")))))
 	cv := comp.CurrentVersion()
-	_, gone := cv.Get(row(i(80), s("t1")))
-	_, kept1 := cv.Get(row(i(80), s("t2")))
-	_, kept2 := cv.Get(row(i(443), s("t1")))
+	_, gone := cv.Get(row(intv(80), s("t1")))
+	_, kept1 := cv.Get(row(intv(80), s("t2")))
+	_, kept2 := cv.Get(row(intv(443), s("t1")))
 	if cv.Len() != 2 || gone || !kept1 || !kept2 {
 		t.Fatalf("a composite Delete (key order port, tenant): Len %d, gone %v, kept %v %v", cv.Len(), gone, kept1, kept2)
 	}
@@ -439,8 +439,8 @@ func TestDelete(t *testing.T) {
 
 func TestLoad(t *testing.T) {
 	tb := hosts(t)
-	ok(t, tb.Upsert(rows(host("a", "1"), host("b", "2"))))
-	ok(t, tb.Load(rows(host("c", "early"), host("d", "4"), host("c", "late"))))
+	mustOK(t, tb.Upsert(rows(host("a", "1"), host("b", "2"))))
+	mustOK(t, tb.Load(rows(host("c", "early"), host("d", "4"), host("c", "late"))))
 	v := tb.CurrentVersion()
 	if v.Len() != 2 || v.Has(s("a")) || v.Has(s("b")) || !v.Has(s("d")) {
 		t.Fatalf("Load must replace everything: Len %d, a %v, b %v", v.Len(), v.Has(s("a")), v.Has(s("b")))
@@ -454,9 +454,9 @@ func TestLoad(t *testing.T) {
 // empties the table and publishes a new Version; the "publishes nothing" rule is Upsert's and Delete's.
 func TestLoadNothingEmpties(t *testing.T) {
 	tb := hosts(t)
-	ok(t, tb.Upsert(rows(host("a", "1"))))
+	mustOK(t, tb.Upsert(rows(host("a", "1"))))
 	before := tb.CurrentVersion()
-	ok(t, tb.Load(nil))
+	mustOK(t, tb.Load(nil))
 	if v := tb.CurrentVersion(); v == before || v.Len() != 0 || v.Has(s("a")) {
 		t.Fatalf("Load(nil) must publish an empty Version: same %v, Len %d", v == before, v.Len())
 	}
@@ -479,17 +479,17 @@ func TestPublishing(t *testing.T) {
 		"Delete(nil)":   func() error { return tb.Delete(nil) },
 		"Delete(empty)": func() error { return tb.Delete([][]event.Value{}) },
 	} {
-		ok(t, call())
+		mustOK(t, call())
 		if tb.CurrentVersion() != empty {
 			t.Fatalf("%s published a Version", name)
 		}
 	}
-	ok(t, tb.Upsert(rows(host("a", "1"), host("b", "2"), host("c", "3"))))
+	mustOK(t, tb.Upsert(rows(host("a", "1"), host("b", "2"), host("c", "3"))))
 	v1 := tb.CurrentVersion()
 	if v1 == empty || v1.Len() != 3 || empty.Len() != 0 {
 		t.Fatalf("a successful Upsert: new %v, Len %d, the empty Version's Len %d", v1 != empty, v1.Len(), empty.Len())
 	}
-	ok(t, tb.Upsert(nil))
+	mustOK(t, tb.Upsert(nil))
 	if tb.CurrentVersion() != v1 {
 		t.Fatal("an empty Upsert published a Version over a non-empty table")
 	}
@@ -499,7 +499,7 @@ func TestPublishing(t *testing.T) {
 	if tb.CurrentVersion() != v1 {
 		t.Fatal("a failed write changed CurrentVersion()")
 	}
-	ok(t, tb.Load(rows(host("z", "26"))))
+	mustOK(t, tb.Load(rows(host("z", "26"))))
 	if v := tb.CurrentVersion(); v == v1 || v.Len() != 1 {
 		t.Fatal("a successful Load did not publish its Version")
 	}
@@ -515,7 +515,7 @@ func TestCopiesRows(t *testing.T) {
 			tb := hosts(t)
 			r := host("a", "orig")
 			in := rows(r)
-			ok(t, write(tb, in))
+			mustOK(t, write(tb, in))
 			r[0], r[1] = s("zzz"), s("mutated")
 			in[0] = host("other", "o")
 			v := tb.CurrentVersion()
@@ -529,9 +529,9 @@ func TestCopiesRows(t *testing.T) {
 	}
 	t.Run("a Delete key slice reused", func(t *testing.T) {
 		tb := hosts(t)
-		ok(t, tb.Upsert(rows(host("a", "1"), host("b", "2"))))
+		mustOK(t, tb.Upsert(rows(host("a", "1"), host("b", "2"))))
 		k := row(s("a"))
-		ok(t, tb.Delete(rows(k)))
+		mustOK(t, tb.Delete(rows(k)))
 		k[0] = s("b")
 		if v := tb.CurrentVersion(); v.Has(s("a")) || !v.Has(s("b")) {
 			t.Fatal("reusing a Delete key changed the content")
@@ -539,14 +539,14 @@ func TestCopiesRows(t *testing.T) {
 	})
 }
 
-// TestOldSnapshotNeverChanges: a published Version is immutable whatever is written later.
-func TestOldSnapshotNeverChanges(t *testing.T) {
+// TestAPublishedVersionNeverChanges: a published Version is immutable whatever is written later.
+func TestAPublishedVersionNeverChanges(t *testing.T) {
 	tb := hosts(t)
-	ok(t, tb.Upsert(rows(host("a", "1"), host("b", "2"))))
+	mustOK(t, tb.Upsert(rows(host("a", "1"), host("b", "2"))))
 	v1 := tb.CurrentVersion()
-	ok(t, tb.Upsert(rows(host("a", "changed"), host("c", "3"))))
-	ok(t, tb.Delete(rows(row(s("b")))))
-	ok(t, tb.Load(rows(host("x", "x"))))
+	mustOK(t, tb.Upsert(rows(host("a", "changed"), host("c", "3"))))
+	mustOK(t, tb.Delete(rows(row(s("b")))))
+	mustOK(t, tb.Load(rows(host("x", "x"))))
 	_ = tb.Upsert(rows(host("y", "y"), row(s("bad"))))
 	if v1.Len() != 2 || !v1.Has(s("a")) || !v1.Has(s("b")) || v1.Has(s("c")) || v1.Has(s("x")) {
 		t.Fatalf("v1 changed: Len %d", v1.Len())
@@ -562,7 +562,7 @@ func TestOldSnapshotNeverChanges(t *testing.T) {
 // TestHasEdges: Has is false for a composite key, a null, a wrong Kind and TInvalid.
 func TestHasEdges(t *testing.T) {
 	comp := newTable(t, "Pairs", []event.Attr{{Name: "tenant", Type: event.TString}, {Name: "host", Type: event.TString}}, "tenant", "host")
-	ok(t, comp.Upsert(rows(row(s("a"), s("a")), row(s("b"), s("x")))))
+	mustOK(t, comp.Upsert(rows(row(s("a"), s("a")), row(s("b"), s("x")))))
 	cv := comp.CurrentVersion()
 	for _, k := range []event.Value{s("a"), s("b"), s("x")} {
 		if cv.Has(k) {
@@ -577,13 +577,13 @@ func TestHasEdges(t *testing.T) {
 	}
 
 	tb := keyed(t, event.TInt)
-	ok(t, tb.Upsert(rows(row(i(0), s("zero")), row(i(1), s("one")))))
+	mustOK(t, tb.Upsert(rows(row(intv(0), s("zero")), row(intv(1), s("one")))))
 	v := tb.CurrentVersion()
 	for name, k := range map[string]event.Value{
 		"a null of the key's type":      null(event.TInt),
 		"a null of the key's type, I 1": {Kind: event.TInt, I: 1, Null: true},
 		"a string":                      s("1"),
-		"a float of equal value":        f(1),
+		"a float of equal value":        floatv(1),
 		"a timestamp of equal value":    ts(1),
 		"a duration of equal value":     dur(1),
 		"the zero Value":                {},
@@ -592,7 +592,7 @@ func TestHasEdges(t *testing.T) {
 			t.Errorf("Has(%s) = true", name)
 		}
 	}
-	if !v.Has(i(0)) || !v.Has(i(1)) {
+	if !v.Has(intv(0)) || !v.Has(intv(1)) {
 		t.Error("Has misses a stored int")
 	}
 }
@@ -605,9 +605,9 @@ func TestReadsAllocateNothing(t *testing.T) {
 	for n := range 100 {
 		many = append(many, row(s("host-"+strconv.Itoa(n)), s("x")))
 	}
-	ok(t, str.Upsert(many))
-	ok(t, flt.Upsert(rows(row(f(1.5), s("x")))))
-	hit, miss, fhit := s("host-42"), s("nope"), f(1.5)
+	mustOK(t, str.Upsert(many))
+	mustOK(t, flt.Upsert(rows(row(floatv(1.5), s("x")))))
+	hit, miss, fhit := s("host-42"), s("nope"), floatv(1.5)
 	var got bool
 	var n int
 	checks := map[string]func(){
@@ -639,7 +639,7 @@ func TestObjectValuesAreJSONText(t *testing.T) {
 		})
 	}
 	tb := hosts(t)
-	ok(t, tb.Upsert(rows(row(s("a"), s("o"), null(event.TInt), event.Value{Kind: event.TObject, Obj: []byte(`[1]`)}))))
+	mustOK(t, tb.Upsert(rows(row(s("a"), s("o"), null(event.TInt), event.Value{Kind: event.TObject, Obj: []byte(`[1]`)}))))
 	if r, _ := tb.CurrentVersion().Get(row(s("a"))); r[3].Obj != `[1]` {
 		t.Fatalf("a []byte object must be stored as its string: %#v", r[3].Obj)
 	}
@@ -656,7 +656,7 @@ func TestAPublishedVersionKeepsItsObjectWhenTheCallerReusesItsBuffer(t *testing.
 		t.Run(name, func(t *testing.T) {
 			tb := hosts(t)
 			meta := []byte(`{"v":1}`)
-			ok(t, write(tb, rows(row(s("a"), s("o"), null(event.TInt), event.Value{Kind: event.TObject, Obj: meta}))))
+			mustOK(t, write(tb, rows(row(s("a"), s("o"), null(event.TInt), event.Value{Kind: event.TObject, Obj: meta}))))
 			v := tb.CurrentVersion()
 			before, _ := v.Get(row(s("a")))
 			was := fmt.Sprint(before[3].Obj)
@@ -685,9 +685,9 @@ func TestCompositeKeysNeverCollide(t *testing.T) {
 	ints := []int64{0, 1, -1, 10, math.MinInt64, math.MaxInt64}
 	rng := rand.New(rand.NewPCG(7, 11))
 	pick := func() []event.Value {
-		return row(s(strs[rng.IntN(len(strs))]), s(strs[rng.IntN(len(strs))]), b(rng.IntN(2) == 0),
-			s(strs[rng.IntN(len(strs))]), f(floats[rng.IntN(len(floats))]), i(ints[rng.IntN(len(ints))]),
-			ts(ints[rng.IntN(len(ints))]), dur(ints[rng.IntN(len(ints))]), i(0))
+		return row(s(strs[rng.IntN(len(strs))]), s(strs[rng.IntN(len(strs))]), boolv(rng.IntN(2) == 0),
+			s(strs[rng.IntN(len(strs))]), floatv(floats[rng.IntN(len(floats))]), intv(ints[rng.IntN(len(ints))]),
+			ts(ints[rng.IntN(len(ints))]), dur(ints[rng.IntN(len(ints))]), intv(0))
 	}
 	same := func(x, y []event.Value) bool {
 		return x[0].Str == y[0].Str && x[1].Str == y[1].Str && x[2].B == y[2].B && x[3].Str == y[3].Str &&
@@ -697,8 +697,8 @@ func TestCompositeKeysNeverCollide(t *testing.T) {
 	var stored [][]event.Value
 	for n := range 3000 {
 		r := pick()
-		r[8] = i(int64(n))
-		ok(t, tb.Upsert(rows(r)))
+		r[8] = intv(int64(n))
+		mustOK(t, tb.Upsert(rows(r)))
 		kept := stored[:0]
 		for _, old := range stored {
 			if !same(old, r) {
@@ -726,11 +726,11 @@ func TestHasAllocatesNothingForEveryKeyType(t *testing.T) {
 		typ event.Type
 		v   event.Value
 	}{
-		{event.TString, s("k")}, {event.TInt, i(3)}, {event.TFloat, f(-0.5)}, {event.TBool, b(true)},
+		{event.TString, s("k")}, {event.TInt, intv(3)}, {event.TFloat, floatv(-0.5)}, {event.TBool, boolv(true)},
 		{event.TTimestamp, ts(9)}, {event.TDuration, dur(-9)},
 	} {
 		tb := keyed(t, c.typ)
-		ok(t, tb.Upsert(rows(row(c.v, s("x")))))
+		mustOK(t, tb.Upsert(rows(row(c.v, s("x")))))
 		var got bool
 		if allocs := testing.AllocsPerRun(500, func() { got = tb.CurrentVersion().Has(c.v) }); allocs != 0 || !got {
 			t.Errorf("%s: Has = %v, %v allocations per run", c.typ, got, allocs)
