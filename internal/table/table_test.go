@@ -645,10 +645,10 @@ func TestObjectValuesAreJSONText(t *testing.T) {
 	}
 }
 
-// TestBreakitObjAliasingChangesPublishedVersion: the table copies every row it stores and a published Version never
+// TestAPublishedVersionKeepsItsObjectWhenTheCallerReusesItsBuffer: the table copies every row it stores and a published Version never
 // changes, so a caller that reuses the []byte it wrote as an object value, after Upsert or Load returned, leaves the
 // row inside the published Version as it was.
-func TestBreakitObjAliasingChangesPublishedVersion(t *testing.T) {
+func TestAPublishedVersionKeepsItsObjectWhenTheCallerReusesItsBuffer(t *testing.T) {
 	for name, write := range map[string]func(*table.Table, [][]event.Value) error{
 		"Upsert": (*table.Table).Upsert,
 		"Load":   (*table.Table).Load,
@@ -669,11 +669,11 @@ func TestBreakitObjAliasingChangesPublishedVersion(t *testing.T) {
 	}
 }
 
-// TestBreakitCompositeKeysNeverCollide: composite-key encoding is injective per schema and keeps IEEE equality.
+// TestCompositeKeysNeverCollide: composite-key encoding is injective per schema and keeps IEEE equality.
 // Random keys over values chosen to collide (strings holding the separators and the encodings of the other types, -0
 // and +0, int, timestamp and duration values equal as numbers) are checked against a reference that compares each
 // column on its type's own field.
-func TestBreakitCompositeKeysNeverCollide(t *testing.T) {
+func TestCompositeKeysNeverCollide(t *testing.T) {
 	attrs := []event.Attr{
 		{Name: "a", Type: event.TString}, {Name: "b", Type: event.TString}, {Name: "c", Type: event.TBool},
 		{Name: "d", Type: event.TString}, {Name: "e", Type: event.TFloat}, {Name: "g", Type: event.TInt},
@@ -720,8 +720,8 @@ func TestBreakitCompositeKeysNeverCollide(t *testing.T) {
 	}
 }
 
-// TestBreakitHasAllocatesNothingForEveryKeyType: Has never allocates, for every key type.
-func TestBreakitHasAllocatesNothingForEveryKeyType(t *testing.T) {
+// TestHasAllocatesNothingForEveryKeyType: Has never allocates, for every key type.
+func TestHasAllocatesNothingForEveryKeyType(t *testing.T) {
 	for _, c := range []struct {
 		typ event.Type
 		v   event.Value
