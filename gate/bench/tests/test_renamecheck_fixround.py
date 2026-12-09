@@ -3,28 +3,11 @@ renamed member's keyword is rewritten only in a call to dataclasses.replace or t
 verdicts are written by hand from the rule's text."""
 
 import dataclasses
-import json
 import unittest
 
-from gate.bench import rename_map, rename_pairing, renamecheck
-from gate.bench.rename_map import RenameMap
+from gate.bench import rename_map, rename_pairing
 from gate.bench.renamecheck import Verdict
-
-
-def rename_map_of(py: tuple[tuple[str, str, str], ...], literals: tuple[dict[str, object], ...] = ()) -> RenameMap:
-    """A map of py[] entries (module, object, to) and literals[] entries, read by the loader."""
-    data: dict[str, object] = {"schema": 1, "commit": "refactor: names"}
-    data["py"] = [{"module": m, "object": o, "to": t} for m, o, t in py]
-    if literals:
-        data["literals"] = list(literals)
-    return rename_map.load_map("test", json.dumps(data).encode())
-
-
-def compare_changed(before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Verdict:
-    """compare() with changed = every path on one side only or differing."""
-    changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
-    return renamecheck.compare(before, after, rmap, changed)
-
+from gate.bench.tests.support import compare_changed, rename_map_of
 
 ZZ = "gate/zz.py"
 ZQ_RENAME = ("gate.zz", "zq_old", "zq_new")
