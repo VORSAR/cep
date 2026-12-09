@@ -196,7 +196,7 @@ func TestStaticChecksAgreeWithTheSemanticsHarness(t *testing.T) {
 	})
 	t.Run("9/11.3 · RT-07: TTL 5 min below the rate-limit interval 10 min, the 2 min bound unnamed", func(t *testing.T) {
 		t.Parallel()
-		fs := findings(t, "rt07.cep", patternWithTTL("5 min", "2 min", "10 min"), Options{})
+		fs := findings(t, "rate-limit-ttl.cep", patternWithTTL("5 min", "2 min", "10 min"), Options{})
 		if len(fs) != 1 || fs[0].Code != "E-TTL-002" {
 			t.Fatalf("got %v", fs)
 		}
@@ -205,7 +205,7 @@ func TestStaticChecksAgreeWithTheSemanticsHarness(t *testing.T) {
 			strings.Contains(msg, "120000") {
 			t.Fatalf("message %q", msg)
 		}
-		if fs := findings(t, "rt07.cep", patternWithTTL("10 min", "2 min", "10 min"), Options{}); len(fs) != 0 {
+		if fs := findings(t, "rate-limit-ttl.cep", patternWithTTL("10 min", "2 min", "10 min"), Options{}); len(fs) != 0 {
 			t.Fatalf("ttl covering both: %v", fs)
 		}
 	})
