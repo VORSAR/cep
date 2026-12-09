@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-22#0",
+      "assertion": "internal/parser/breakit_s11c3_test.go:158",
+      "file": "internal/parser/rulewords.go",
+      "find": "return found + \"; expected \" + firstExpected(strings.TrimSuffix(expect, \")\"))",
+      "replace": "return found + \"; expected \" + firstExpected(strings.TrimSuffix(expect, \")\")) + \"+\"",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestBreakitMessageKeepsGrammarQuantifier"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestBreakitMessageKeepsGrammarQuantifier"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
