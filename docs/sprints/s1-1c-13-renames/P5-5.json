@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the api driver runs the pinned go through support.tool_executable instead of its own pinned_go",
+  "changed": [
+    {
+      "id": "py:gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_without_the_golden_is_red",
+      "finding": "G8-25",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P5-5.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change",
+      "finding": "G8-25",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P5-5.json"
+        ]
+      }
+    }
+  ]
+}

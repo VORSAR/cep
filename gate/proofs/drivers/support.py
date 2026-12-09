@@ -87,6 +87,12 @@ def pinned_python() -> str:
     return os.path.realpath(os.path.join(home(real_cache(), "python"), python.path_dir, python.command))
 
 
+def tool_executable(name: str) -> str:
+    """A pinned tool's command in the shared tool cache."""
+    pinned = tool(name)
+    return os.path.join(home(real_cache(), name), pinned.path_dir, pinned.command)
+
+
 def registry_row(row_id: str) -> dict:
     """A row exactly as the real gate/registry.json has it."""
     with open(os.path.join(REPO, "gate", "registry.json"), "rb") as f:

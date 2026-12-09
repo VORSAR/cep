@@ -25,11 +25,6 @@ PACKAGES = (".", "./io", "./io/inmemory")
 INCOMPATIBLE = "Incompatible changes:"
 
 
-def pinned_go() -> str:
-    go = support.tool("go")
-    return os.path.realpath(os.path.join(support.home(support.real_cache(), "go"), go.path_dir, go.command))
-
-
 class ApiGatePlanted(support.DriverTest):
     def engine_world(self) -> None:
         self.world.copy_gate()
@@ -88,7 +83,14 @@ class ApiGatePlanted(support.DriverTest):
         if regenerate:
             out, err = os.path.join(self.world.root, "write.stdout"), os.path.join(self.world.root, "write.stderr")
             env = {**self.world.env, "GOTOOLCHAIN": "local", "GOFLAGS": "", "GOWORK": "off"}
-            argv = [pinned_go(), "run", "./tools/apipartition", "--write", GOLDEN, *PACKAGES]
+            argv = [
+                os.path.realpath(support.tool_executable("go")),
+                "run",
+                "./tools/apipartition",
+                "--write",
+                GOLDEN,
+                *PACKAGES,
+            ]
             code = support.run_process(argv, cwd=self.world.repo, env=env, out=out, err=err, cap_s=support.RUN_CAP_S)
             self.assertEqual(code, 0, f"--write: exit {code}: {support.read_text(out)}{support.read_text(err)}")
             golden = support.read_text(os.path.join(self.world.repo, GOLDEN))
