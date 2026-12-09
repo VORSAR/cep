@@ -11,7 +11,7 @@ import (
 
 // The [static] codes the lowering raises: facts about a token's text that the model cannot hold. Each
 // trigger gives its code at the token named, with the catalogue's fix text.
-func TestLoweringCodes(t *testing.T) {
+func TestLoweringRefusesTokenTextTheModelCannotHold(t *testing.T) {
 	t.Parallel()
 	program := func(window, filter, pre, post string) string {
 		return "language cep/0.1;\n" +
@@ -70,10 +70,10 @@ func TestLoweringCodes(t *testing.T) {
 	}
 }
 
-// TestTripleQuotedStringsWhereTheGrammarTakesThem: grammar.lark's STRING includes the triple-quoted form in every
+// TestTripleQuotedStringsParseWhereverTheGrammarTakesThem: grammar.lark's STRING includes the triple-quoted form in every
 // string slot, so todo, cron and timestamp take it too, its content read raw; the differential's corpus holds no
 // such program.
-func TestTripleQuotedStringsWhereTheGrammarTakesThem(t *testing.T) {
+func TestTripleQuotedStringsParseWhereverTheGrammarTakesThem(t *testing.T) {
 	t.Parallel()
 	const head = "language cep/0.1;\nstream S (k string, ts timestamp) time ts watermark bounded 1 min idle after 1 min;\n" +
 		"stream Out (k string, n int, ts timestamp);\n"

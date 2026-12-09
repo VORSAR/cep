@@ -11,8 +11,8 @@ import "testing"
 
 const followedMessage = "followed is not a construct of this language; the canonical form is `->`"
 
-func peoOperandRows(t testing.TB) []pecRow {
-	return []pecRow{
+func peoOperandRows(t testing.TB) []parseErrorRow {
+	return []parseErrorRow{
 		// :135 tok's range past the end: participle stops at the end of input.
 		{":135 the end of input", editProgram(t, patternProgram, "  insert into T;\n", "  insert into T\n"),
 			"E-SYN-001", 13, 16, `unexpected token "<EOF>"; expected ;`},
@@ -72,12 +72,12 @@ func peoOperandRows(t testing.TB) []pecRow {
 	}
 }
 
-func TestParseErrorEachOperand(t *testing.T) {
+func TestParseErrorMapsEachConditionToItsCode(t *testing.T) {
 	t.Parallel()
 	for _, r := range peoOperandRows(t) {
 		t.Run(r.name, func(t *testing.T) {
 			t.Parallel()
-			pecCheck(t, r)
+			checkParseError(t, r)
 		})
 	}
 }
@@ -90,7 +90,7 @@ func TestParseErrorEachOperand(t *testing.T) {
 func TestParseErrorFirstMatchAcrossGroups(t *testing.T) {
 	t.Parallel()
 	const prag = "the file does not start with the version pragma"
-	for _, r := range []pecRow{
+	for _, r := range []parseErrorRow{
 		{"start/start: a block comment at the start", "/* x\n", "E-CMT-001", 1, 1, "the block comment never closes"},
 		{"start/arrow: -> not at the start", "-> not x;\n", "E-PRAG-001", 1, 1, prag},
 		{"start/name: a mixed-case keyword at the start", "FROM x;\n", "E-PRAG-001", 1, 1, prag},
@@ -104,7 +104,7 @@ func TestParseErrorFirstMatchAcrossGroups(t *testing.T) {
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			t.Parallel()
-			pecCheck(t, r)
+			checkParseError(t, r)
 		})
 	}
 }
