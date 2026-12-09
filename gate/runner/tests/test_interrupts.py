@@ -9,7 +9,7 @@ from gate import wait
 from gate.runner.tests import support
 
 
-def valid_files(test, run_dir, rows):
+def assert_run_files_complete(test, run_dir, rows):
     for job, row_id in rows:
         test.assertPinnedJson(os.path.join(run_dir, "records", job, f"{row_id}.json"))
     test.assertPinnedJson(os.path.join(run_dir, "run.json"))
@@ -113,7 +113,7 @@ class Points(support.GateTest):
         self.assertEqual(self.reason("parity"), "interrupted")
         self.assertEqual(self.reason("x"), "interrupted")
         self.assertEqual(h.events("start"), ["parity"])
-        valid_files(self, self.run_dir, [("lint", "parity"), ("lint", "x")])
+        assert_run_files_complete(self, self.run_dir, [("lint", "parity"), ("lint", "x")])
 
     def test_between_rows(self):
         hold = self.fifo("hold")
@@ -123,7 +123,7 @@ class Points(support.GateTest):
         w.started(1)
         h.runner.post_signal(signal.SIGINT)
         h.join()
-        valid_files(self, self.run_dir, [("lint", "parity"), ("lint", "a"), ("lint", "b"), ("lint", "c")])
+        assert_run_files_complete(self, self.run_dir, [("lint", "parity"), ("lint", "a"), ("lint", "b"), ("lint", "c")])
 
     def test_with_every_row_running(self):
         w = self.witness("start")
@@ -131,7 +131,7 @@ class Points(support.GateTest):
         w.started(4)
         h.runner.post_signal(signal.SIGINT)
         h.join()
-        valid_files(self, self.run_dir, [("lint", f"r{i}") for i in range(4)])
+        assert_run_files_complete(self, self.run_dir, [("lint", f"r{i}") for i in range(4)])
         w.gone()
 
 
@@ -209,13 +209,13 @@ class RealSignals(support.GateTest):
         self.assertEqual(lost, [])
         self.assertEqual(self.reason("x"), "interrupted")
 
-    def test_sigint(self):
+    def test_a_real_sigint_interrupts_and_restores_the_handler(self):
         self.run_on_main_thread(signal.SIGINT)
 
-    def test_sigterm(self):
+    def test_a_real_sigterm_interrupts_and_restores_the_handler(self):
         # the same outcome as Ctrl-C.
         self.run_on_main_thread(signal.SIGTERM)
 
-    def test_sighup(self):
+    def test_a_real_sighup_interrupts_and_restores_the_handler(self):
         # SIGHUP is treated like SIGTERM.
         self.run_on_main_thread(signal.SIGHUP)
