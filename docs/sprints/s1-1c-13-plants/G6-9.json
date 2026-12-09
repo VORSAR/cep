@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G6-9#0",
+      "assertion": "tools/shape/shape_test.go:62",
+      "file": "tools/shape/main.go",
+      "find": "\tShapes  []string `json:\"shapes\"`\n}",
+      "replace": "\tShapes  []string `json:\"shapes\"`\n\tHook    func()   `json:\"hook\"`\n}",
+      "before": {
+        "pkg": "tools/shape",
+        "test": "TestShapeCorpusGolden"
+      },
+      "after": {
+        "pkg": "tools/shape",
+        "test": "TestShapeCorpusGolden"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-9#1",
+      "assertion": "tools/shape/shape_test.go:79",
+      "file": "tools/shape/main.go",
+      "find": "r.Verdict = \"accept\"",
+      "replace": "r.Verdict = \"accepted\"",
+      "before": {
+        "pkg": "tools/shape",
+        "test": "TestShapeCorpusGolden"
+      },
+      "after": {
+        "pkg": "tools/shape",
+        "test": "TestShapeCorpusGolden"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-9#2",
+      "assertion": "tools/shape/shape_test.go:82",
+      "file": "tools/shape/testdata/corpus.golden",
+      "find": "{\"file\":\"../../docs/language/invalid/e-win-001-cron-missing-timezone.cep\",\"verdict\":\"reject\",\"code\":\"E-WIN-001\",\"stage\":\"grammar\",\"shapes\":[]}\n",
+      "replace": "{\"file\":\"../../docs/language/invalid/e-win-001-cron-missing-timezone.cep\",\"verdict\":\"reject\",\"code\":\"E-WIN-001\",\"stage\":\"grammar\",\"shapes\":[]}\n\n",
+      "before": {
+        "pkg": "tools/shape",
+        "test": "TestShapeCorpusGolden"
+      },
+      "after": {
+        "pkg": "tools/shape",
+        "test": "TestShapeCorpusGolden"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
