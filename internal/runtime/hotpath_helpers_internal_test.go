@@ -163,7 +163,7 @@ func hpKeyValues() []event.Value {
 		{Kind: event.TFloat, F: math.Copysign(0, -1)}}
 }
 
-// hpKeyCases are BenchmarkRouteKey's cases, with the allocations TestRouteKeyAllocations pins: a key-less route's
+// hpKeyCases are BenchmarkRouteKey's cases, with the allocations TestRouteKeyAllocatesOnlyAMultiPartKeysRest pins: a key-less route's
 // pseudo-key and a one-part key are values (0); a two-part key's Rest is fresh per event (1, ADR-0010 §4); a float
 // zero part is +0.0 stored in the returned value (0).
 func hpKeyCases() []hpKeyCase {

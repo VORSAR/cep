@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	goruntime "runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -233,5 +235,124 @@ func TestDrainWaitsForTheRecordingOnlyUntilItsDeadline(t *testing.T) {
 	}
 	if rs := rtStats(t, ctx, r).Recording[0]; !rs.Failed || !strings.Contains(rs.Err, "deadline") {
 		t.Errorf("Recording %+v; want Failed: the stop not written by the drain's deadline", rs)
+	}
+}
+
+// Tiny capacities, many apps and shards, bursty senders, Stats and Ticks interleaved: every Send's output has been
+// through the sink when its app's Drain returns, per key in seq order; nothing is lost.
+func TestDrainFlushesEveryOutputAtTinyCapacities(t *testing.T) {
+	const apps, keys, perApp = 4, 9, 300
+	ctx := rtCeiling(t)
+	type rec struct {
+		mu   sync.Mutex
+		last map[string]int64
+		n    int
+		bad  string
+	}
+	recs := make([]*rec, apps)
+	var as []runtime.App
+	for a := 0; a < apps; a++ {
+		rc := &rec{last: map[string]int64{}}
+		recs[a] = rc
+		as = append(as, keyedEchoApp(t, 0, 1, func(e event.Event) error {
+			rc.mu.Lock()
+			defer rc.mu.Unlock()
+			k, s := e.Values[0].Str, e.Values[1].I
+			if s <= rc.last[k] && rc.bad == "" {
+				rc.bad = fmt.Sprintf("key %s: seq %d after %d", k, s, rc.last[k])
+			}
+			rc.last[k] = s
+			rc.n++
+			if s%17 == 0 {
+				goruntime.Gosched()
+			}
+			return nil
+		}))
+	}
+	r := rtStart(t, runtime.Config{Shards: 7, Mailbox: 1, Intake: 1, SinkQueue: 1}, as...)
+	stop := make(chan struct{})
+	var side sync.WaitGroup
+	side.Add(1)
+	go func() {
+		defer side.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			_, _ = r.Stats(ctx)
+			_ = r.Tick(ctx, rtAt(0))
+		}
+	}()
+	var wg sync.WaitGroup
+	for a := 0; a < apps; a++ {
+		wg.Add(1)
+		go func(a int) {
+			defer wg.Done()
+			for i := 0; i < perApp; i++ {
+				if err := r.Send(ctx, runtime.AppID(a), rtEv(0, rtAt(float64(i)), rtStr(fmt.Sprint(i%keys)))); err != nil {
+					t.Errorf("app %d Send %d: %v", a, i, err)
+					return
+				}
+			}
+			if _, err := r.Drain(ctx, runtime.AppID(a)); err != nil {
+				t.Errorf("app %d Drain: %v", a, err)
+				return
+			}
+			rc := recs[a]
+			rc.mu.Lock()
+			defer rc.mu.Unlock()
+			if rc.n != perApp || rc.bad != "" {
+				t.Errorf("app %d: at Drain's return the sink saw %d outputs (want %d); order: %q", a, rc.n, perApp, rc.bad)
+			}
+		}(a)
+	}
+	wg.Wait()
+	close(stop)
+	side.Wait()
+	st := rtStats(t, ctx, r)
+	for a := 0; a < apps; a++ {
+		if st.Streams[a][0].AfterDrain != 0 || st.Streams[a][0].Late != 0 {
+			t.Errorf("app %d: AfterDrain %d, StreamLate %d, want 0", a, st.Streams[a][0].AfterDrain, st.Streams[a][0].Late)
+		}
+	}
+}
+
+// A Send racing its app's Drain is refused (ErrDrained), or accepted and then either through the sink by Drain's
+// return or counted in AfterDrain: never lost silently.
+func TestASendRacingDrainIsNeverLostSilently(t *testing.T) {
+	for try := 0; try < 40; try++ {
+		ctx := rtCeiling(t)
+		var got atomic.Int64
+		r := rtStart(t, runtime.Config{Shards: 3, Mailbox: 1, Intake: 2, SinkQueue: 1}, keyedEchoApp(t, 0, 1, func(event.Event) error { got.Add(1); return nil }))
+		var ok atomic.Int64
+		started := make(chan struct{})
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for i := 0; ; i++ {
+				if i == 50 {
+					close(started)
+				}
+				err := r.Send(ctx, 0, rtEv(0, rtAt(float64(i)), rtStr(fmt.Sprint(i%5))))
+				if errors.Is(err, runtime.ErrDrained) {
+					return
+				}
+				if err != nil {
+					t.Errorf("Send: %v", err)
+					return
+				}
+				ok.Add(1)
+			}
+		}()
+		rtWait(t, ctx, started, "50 sends")
+		rtDrain(t, ctx, r, 0)
+		atDrain := got.Load()
+		rtWait(t, ctx, done, "the sender seeing ErrDrained")
+		st := rtStats(t, ctx, r)
+		if atDrain+st.Streams[0][0].AfterDrain != ok.Load() {
+			t.Fatalf("try %d: %d Sends returned nil; %d outputs by Drain's return + %d AfterDrain = %d", try, ok.Load(), atDrain, st.Streams[0][0].AfterDrain, atDrain+st.Streams[0][0].AfterDrain)
+		}
 	}
 }
