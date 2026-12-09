@@ -33,8 +33,8 @@ import (
 )
 
 const (
-	ldSec    int64 = 1000
-	ldMin          = 60 * ldSec
+	rtSec    int64 = 1000
+	rtMin          = 60 * rtSec
 	ldNegInf int64 = math.MinInt64
 	ldPosInf int64 = math.MaxInt64
 )
@@ -45,8 +45,10 @@ var ldT0 = time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC).UnixMilli()
 // ldAt is ldT0 + s seconds.
 func ldAt(s float64) int64 { return ldT0 + int64(s*1000) }
 
-// ldRFC renders ms as RFC 3339 UTC with milliseconds.
-func ldRFC(ms int64) string { return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z") }
+// rfc3339Millis renders ms as RFC 3339 UTC with milliseconds.
+func rfc3339Millis(ms int64) string {
+	return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z")
+}
 
 func ldStr(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
 
@@ -87,7 +89,7 @@ func ldTableT() playback.Table {
 // eventLine is an event line on an event-time stream: {"stream":S,"attrs":{"ts":…,"k":…[,"x":…]}}; extra is appended
 // to the envelope verbatim (e.g. `,"batch":"b1"`).
 func eventLine(stream string, ts int64, k, x, extra string) string {
-	attrs := fmt.Sprintf(`"ts":%q,"k":%q`, ldRFC(ts), k)
+	attrs := fmt.Sprintf(`"ts":%q,"k":%q`, rfc3339Millis(ts), k)
 	if x != "" {
 		attrs += fmt.Sprintf(`,"x":%q`, x)
 	}
@@ -100,7 +102,7 @@ func arrivalEventLine(stream string, ts int64, k, x, extra string) string {
 	if x != "" {
 		attrs += fmt.Sprintf(`,"x":%q`, x)
 	}
-	return fmt.Sprintf(`{"stream":%q,"ts":%q,"attrs":{%s}%s}`, stream, ldRFC(ts), attrs, extra)
+	return fmt.Sprintf(`{"stream":%q,"ts":%q,"attrs":{%s}%s}`, stream, rfc3339Millis(ts), attrs, extra)
 }
 
 // ldLog joins lines with "\n" and a final newline.
@@ -162,13 +164,13 @@ type ldEntry struct {
 func (e ldEntry) String() string {
 	switch e.K {
 	case "event", "construct_late", "stream_late":
-		return fmt.Sprintf("@%d %s %s/%s s%d#%d ts=%s", e.At, e.K, e.Rule, e.Key, e.Stream, e.Seq, ldRFC(e.Ts))
+		return fmt.Sprintf("@%d %s %s/%s s%d#%d ts=%s", e.At, e.K, e.Rule, e.Key, e.Stream, e.Seq, rfc3339Millis(e.Ts))
 	case "timer":
-		return fmt.Sprintf("@%d timer %s/%s kind=%d due=%s ref=%d", e.At, e.Rule, e.Key, e.Kind, ldRFC(e.Due), e.Ref)
+		return fmt.Sprintf("@%d timer %s/%s kind=%d due=%s ref=%d", e.At, e.Rule, e.Key, e.Kind, rfc3339Millis(e.Due), e.Ref)
 	case "discard":
 		return fmt.Sprintf("@%d discard %s/%s ref=%d", e.At, e.Rule, e.Key, e.Ref)
 	case "purge":
-		return fmt.Sprintf("@%d purge %s/%s due=%s", e.At, e.Rule, e.Key, ldRFC(e.Due))
+		return fmt.Sprintf("@%d purge %s/%s due=%s", e.At, e.Rule, e.Key, rfc3339Millis(e.Due))
 	case "note":
 		return fmt.Sprintf("@%d note %s/%s %s=%s", e.At, e.Rule, e.Key, e.Name, e.Val)
 	}

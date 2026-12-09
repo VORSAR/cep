@@ -47,7 +47,7 @@ rule Plain
 // qeS is an S payload at T0 + at; fields overrides or adds members verbatim (a member written twice keeps its
 // last value): qeS(0, `"d":0`) divides by zero.
 func qeS(at int64, fields ...string) string {
-	base := fmt.Sprintf(`{"k":"a","n":6,"d":2,"tag":"7","ts":%q`, ldRFC(ldT0+at))
+	base := fmt.Sprintf(`{"k":"a","n":6,"d":2,"tag":"7","ts":%q`, rfc3339Millis(ldT0+at))
 	for _, f := range fields {
 		base += "," + f
 	}
@@ -77,7 +77,7 @@ func TestErrorSemanticsTable(t *testing.T) {
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
 		{name: "a value of the wrong type", payloads: []string{qeS(0, `"n":"six"`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
-		{name: "a non-optional attribute missing", payloads: []string{fmt.Sprintf(`{"k":"a","d":2,"tag":"7","ts":%q}`, ldRFC(ldT0))},
+		{name: "a non-optional attribute missing", payloads: []string{fmt.Sprintf(`{"k":"a","d":2,"tag":"7","ts":%q}`, rfc3339Millis(ldT0))},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
 		{name: "a non-optional attribute null", payloads: []string{qeS(0, `"n":null`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
@@ -85,21 +85,21 @@ func TestErrorSemanticsTable(t *testing.T) {
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
 		{name: "the time attribute null", payloads: []string{qeS(0, `"ts":null`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}},
-		{name: "a rejected payload between two good ones", payloads: []string{qeS(0), `{"k":`, qeS(ldSec)},
+		{name: "a rejected payload between two good ones", payloads: []string{qeS(0), `{"k":`, qeS(rtSec)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Rejected: 1}, outs: [3]int{2, 2, 2}},
 		// Line 2: an undeclared key — counted per occurrence, the event goes on.
-		{name: "keys the schema does not declare", payloads: []string{qeS(0, `"extra":1`, `"more":"x"`), qeS(ldSec, `"extra":true`)},
+		{name: "keys the schema does not declare", payloads: []string{qeS(0, `"extra":1`, `"more":"x"`), qeS(rtSec, `"extra":true`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Unknown: 3}, outs: [3]int{2, 2, 2}},
 		// Line 3: a payload's own text_invisibles — counted, whatever its value; the event goes on.
-		{name: "a payload's own text_invisibles", payloads: []string{qeS(0, `"text_invisibles":false`), qeS(ldSec, `"text_invisibles":true`)},
+		{name: "a payload's own text_invisibles", payloads: []string{qeS(0, `"text_invisibles":false`), qeS(rtSec, `"text_invisibles":true`)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{FlagOverrides: 2}, outs: [3]int{2, 2, 2}},
 		// Line 4: stream-late — StreamStats.Late, dropped for every rule (10:10, then 10:00 behind the 1 min bound).
-		{name: "stream-late", payloads: []string{qeS(10 * ldMin), qeS(0)},
+		{name: "stream-late", payloads: []string{qeS(10 * rtMin), qeS(0)},
 			stream: struct{ Late, Rejected, Unknown, FlagOverrides int64 }{Late: 1}, outs: [3]int{1, 1, 1}},
 		// Line 5: a null key part — Divide's KeyErrors, dropped for Divide only.
 		{name: "a null key", payloads: []string{qeS(0, `"k":null`)},
 			rules: [3]ruleWant{{KeyErrors: 1}, {}, {}}, outs: [3]int{0, 1, 1}},
-		{name: "an absent optional key", payloads: []string{fmt.Sprintf(`{"n":6,"d":2,"tag":"7","ts":%q}`, ldRFC(ldT0))},
+		{name: "an absent optional key", payloads: []string{fmt.Sprintf(`{"n":6,"d":2,"tag":"7","ts":%q}`, rfc3339Millis(ldT0))},
 			rules: [3]ruleWant{{KeyErrors: 1}, {}, {}}, outs: [3]int{0, 1, 1}},
 		// Line 6: expression errors — the rule's Errored, dropped for that rule only.
 		{name: "division by zero", payloads: []string{qeS(0, `"d":0`)},
@@ -114,9 +114,9 @@ func TestErrorSemanticsTable(t *testing.T) {
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
-			p := pbBuild(t, "qa-errors.cep", qeErrSrc)
+			p := buildProgram(t, "qa-errors.cep", qeErrSrc)
 			s := q2Stream(t, p, "S")
-			live := q2Start(t, p, 2, q2NewClock(ldT0, ldSec).now, nil)
+			live := q2Start(t, p, 2, q2NewClock(ldT0, rtSec).now, nil)
 			for _, js := range row.payloads {
 				live.payload(s, js)
 			}
@@ -151,8 +151,8 @@ func TestErrorSemanticsTable(t *testing.T) {
 // to the caller, as Send's is; a well-formed payload on a source stream is not.
 func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-errors.cep", qeErrSrc)
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, nil)
+	p := buildProgram(t, "qa-errors.cep", qeErrSrc)
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, nil)
 	if err := live.r.SendPayload(live.ctx, 0, q2Stream(t, p, "S"), []byte(qeS(0))); err != nil {
 		t.Fatalf("SendPayload on S: %v; want nil", err)
 	}
@@ -215,13 +215,13 @@ type qeFlagCase struct {
 // qeFlagCases are the invisible-flag events on stream name, each with a distinct key, 1 s apart.
 func qeFlagCases(name string) []qeFlagCase {
 	pl := func(at int64, k, note, extra string) string {
-		return fmt.Sprintf(`{"k":%q,"note":"%s","ts":%q%s}`, k, note, ldRFC(ldT0+at), extra)
+		return fmt.Sprintf(`{"k":%q,"note":"%s","ts":%q%s}`, k, note, rfc3339Millis(ldT0+at), extra)
 	}
 	return []qeFlagCase{
 		{"clean", pl(0, "clean", "plain text", ""), false},
-		{"computed", pl(ldSec, "computed", "a"+qeZWSP+"b", ""), true},                                           // no text_invisibles: computed
-		{"overridden-false", pl(2*ldSec, "overridden-false", "a"+qeZWSP+"b", `,"text_invisibles":false`), true}, // a payload's false over a ZWSP → true
-		{"overridden-true", pl(3*ldSec, "overridden-true", "plain", `,"text_invisibles":true`), false},          // a payload's true over clean text → false
+		{"computed", pl(rtSec, "computed", "a"+qeZWSP+"b", ""), true},                                           // no text_invisibles: computed
+		{"overridden-false", pl(2*rtSec, "overridden-false", "a"+qeZWSP+"b", `,"text_invisibles":false`), true}, // a payload's false over a ZWSP → true
+		{"overridden-true", pl(3*rtSec, "overridden-true", "plain", `,"text_invisibles":true`), false},          // a payload's true over clean text → false
 		{"typed", "", false}, // a typed Send with Invisibles: true over clean text → false
 	}
 }
@@ -230,9 +230,9 @@ func qeFlagCases(name string) []qeFlagCase {
 // the flag each key's output carries, and the stream's counters.
 func qeFlagRun(t *testing.T, src, name, out string) (map[string]string, int64) {
 	t.Helper()
-	p := pbBuild(t, "qa-flag.cep", src)
+	p := buildProgram(t, "qa-flag.cep", src)
 	s := q2Stream(t, p, name)
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, nil)
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, nil)
 	sch := p.Streams[s].Schema
 	for _, c := range qeFlagCases(name) {
 		if c.payload != "" {
@@ -250,10 +250,10 @@ func qeFlagRun(t *testing.T, src, name, out string) (map[string]string, int64) {
 			case a.Name == event.InvisiblesAttr:
 				vals[i] = event.Value{Kind: event.TBool, B: true} // a caller's value in the declared slot: overwritten
 			case a.Type == event.TTimestamp:
-				vals[i] = event.Value{Kind: event.TTimestamp, T: ldT0 + 4*ldSec}
+				vals[i] = event.Value{Kind: event.TTimestamp, T: ldT0 + 4*rtSec}
 			}
 		}
-		if err := live.r.Send(live.ctx, 0, event.Event{StreamID: s, Ts: ldT0 + 4*ldSec, Values: vals, Invisibles: true}); err != nil {
+		if err := live.r.Send(live.ctx, 0, event.Event{StreamID: s, Ts: ldT0 + 4*rtSec, Values: vals, Invisibles: true}); err != nil {
 			t.Fatalf("typed Send: %v", err)
 		}
 	}
