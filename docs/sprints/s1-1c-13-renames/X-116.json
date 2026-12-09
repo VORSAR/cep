@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed vulndb fetch-and-member caps test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-52",
+      "field": "py",
+      "from": "gate.runner.tests.test_vulndb.Findings.test_the_cap_constants",
+      "to": "gate.runner.tests.test_vulndb.Findings.test_the_fetch_and_member_caps_and_their_errors"
+    }
+  ]
+}

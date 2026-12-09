@@ -349,7 +349,7 @@
       "file": "gate/runner/vulndb.py",
       "find": "MEMBER_CAP = 4 << 20",
       "replace": "MEMBER_CAP = 5 << 20",
-      "py": "gate.runner.tests.test_vulndb.Findings.test_the_cap_constants",
+      "py": "gate.runner.tests.test_vulndb.Findings.test_the_fetch_and_member_caps_and_their_errors",
       "timeout": "120s",
       "expect": "caught",
       "guards": "MEMBER_CAP moved off 4 MiB; the fault text is a literal, so only the cap assertions see it"
