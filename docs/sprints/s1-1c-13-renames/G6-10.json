@@ -1,0 +1,134 @@
+{
+  "schema": 2,
+  "commit": "test(shape): shape's tests are main_test.go, beside the main.go they test",
+  "files": [
+    {
+      "from": "tools/shape/shape_test.go",
+      "to": "tools/shape/main_test.go"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-12-plan-check-architecture.md",
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-5-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-plan-check.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-13-plants/G6-9.json",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-7-plants/e2_jargon_sweep.py",
+    "docs/sprints/s1-1c-7-plants/nameproto.py",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ],
+  "kept": [
+    {
+      "file": "expect_s3_3_2_test.go",
+      "line": 226,
+      "index": 0,
+      "text": "`\\{tenantId: 't1', appId: 'rogue', ts: timestamp '2026-01-01T10:00:00Z'\\},(\\s*)\\{tenantId: 't2', appId: 'rogue', ts: timestamp '2026-01-01T10:02:00Z'\\} \\]`"
+    },
+    {
+      "file": "gate/bench/escapes.py",
+      "line": 57,
+      "index": 0,
+      "text": "r\"\\s*\""
+    },
+    {
+      "file": "gate/bench/rename_scan.py",
+      "line": 24,
+      "index": 0,
+      "text": "r'^\\s*\"(?P<field>[A-Za-z_]+)\":\\s*(?P<value>\".*\")\\s*,?\\s*$'"
+    },
+    {
+      "file": "gate/bench/rename_scan.py",
+      "line": 28,
+      "index": 0,
+      "text": "r\"\\s*:\""
+    },
+    {
+      "file": "gate/bench/rename_strings.py",
+      "line": 341,
+      "index": 0,
+      "text": "rf\"(?<![\\w.])from\\s+{module}\\s+import\\s+(?:\\w+\\s*,\\s*)*{name}(?!\\w)\""
+    },
+    {
+      "file": "gate/bench/renameledger.py",
+      "line": 259,
+      "index": 0,
+      "text": "r\"→\\s*`([^`]+)`\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_regen_baseline.py",
+      "line": 230,
+      "index": 0,
+      "text": "r\"\\bblWantBlocks(\\s*)=(\\s*)15\\b\""
+    },
+    {
+      "file": "gate/runner/rows/doclinks.py",
+      "line": 28,
+      "index": 0,
+      "text": "r\"\\[(?:[^\\[\\]\\\\]|\\\\.|\\[[^\\]]*\\])*\\]\\(\\s*(<[^>]*>|[^)\\s]+)(?:\\s+(?:\\\"[^\\\"]*\\\"|'[^']*'|\\([^)]*\\)))?\\s*\\)\""
+    },
+    {
+      "file": "gate/runner/rows/doclinks.py",
+      "line": 30,
+      "index": 0,
+      "text": "r\"^ {0,3}\\[[^\\]]+\\]:\\s*(<[^>]*>|\\S+)\""
+    },
+    {
+      "file": "gate/runner/testnames.py",
+      "line": 43,
+      "index": 0,
+      "text": "r\"\\s*,\\s*([^\\W\\d]\\w*)\""
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 306,
+      "index": 0,
+      "text": "`^\\s*,\\s*`"
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 309,
+      "index": 0,
+      "text": "`^\\s*…(\\s*(->|and\\b))`"
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 310,
+      "index": 0,
+      "text": "`,\\s*…`"
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 312,
+      "index": 0,
+      "text": "`=\\s*…`"
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 323,
+      "index": 0,
+      "text": "`'''[\\s\\S]*?'''|\"\"\"[\\s\\S]*?\"\"\"|'(?:[^'\\\\\\n]|\\\\.)*'|\"(?:[^\"\\\\\\n]|\\\\.)*\"|\\$\\{[^}]*\\}|`"
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 541,
+      "index": 0,
+      "text": "`^<!--([\\s\\S]*?)-->`"
+    },
+    {
+      "file": "internal/parser/lexer.go",
+      "line": 36,
+      "index": 0,
+      "text": "`'''[\\s\\S]*?'''|\"\"\"[\\s\\S]*?\"\"\"`"
+    },
+    {
+      "file": "tools/archcheck/main.go",
+      "line": 523,
+      "index": 0,
+      "text": "\"fence: %s may use %s.%s* only (%s), not %s.%s\""
+    }
+  ]
+}
