@@ -1,0 +1,245 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the driver-output, trace-determinism, encoder, allocation and benchmark tests are named for what each asserts or measures, in files named for their topics",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestPlanDriverLoneEventOutputAtItsStep",
+      "to": "TestDriverWithOutputsEmitsALoneEventsOutputAtItsStep"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestPlanDriverTableFromNextEvent",
+      "to": "TestDriverWithOutputsAppliesATableRecordFromTheNextEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestPlanDriverErrorIsPerRule",
+      "to": "TestDriverWithOutputsCountsAnExpressionErrorForItsRuleOnly"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "TestDivergeReadsByPositionPastTheAlignmentCap",
+      "to": "TestFirstDivergenceReadsByPositionPastTheAlignmentCap"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "TestDivergeNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput",
+      "to": "TestFirstDivergenceNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestDriverSeqTablesAndAdvances",
+      "to": "TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestTracePlantedMapOrderIsRed",
+      "to": "TestTraceDeterminismCatchesAMapOrderedBody"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestTableRecordFromNextEvent",
+      "to": "TestATableRecordIsSeenFromTheNextEventOn"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendValueStringOracle",
+      "to": "TestAppendValueEncodesStringsAsEncodingJSONDoes"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendValueStringTable",
+      "to": "TestAppendValueEscapesEachTableRow"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendValueScalars",
+      "to": "TestAppendValueWritesIntsDurationsAndBoolsInDecimal"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendValueFloats",
+      "to": "TestAppendValueWritesFloatsInShortestGForm"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendValueFloatNonFinite",
+      "to": "TestAppendValueRefusesNaNAndInfinities"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendValueTimestamps",
+      "to": "TestAppendValueWritesMillisecondRFC3339Times"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendValueTimestampOutOfRange",
+      "to": "TestAppendValueRefusesTimesOutsideYears0To9999"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendValueObject",
+      "to": "TestAppendValueWritesAnObjectAsItsStoredText"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendValueNulls",
+      "to": "TestAppendValueWritesEveryNullAsNull"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendEventSortedKeys",
+      "to": "TestAppendEventSortsKeysBytewise"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendEventAllNull",
+      "to": "TestAppendEventWritesNullOptionalAttributes"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendEventOptionalKeys",
+      "to": "TestAppendEventWritesBatchAndTsOnlyWhenTheyApply"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendEventErrors",
+      "to": "TestAppendEventRefusesBadValuesNamingTheAttribute"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendEventEscapedNames",
+      "to": "TestAppendEventEscapesStreamAndAttributeNames"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendEventZeroAllocs",
+      "to": "TestAppendEventIntoAReusedBufferAllocatesNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAppendEventRoundTrip",
+      "to": "TestAppendEventLinesReadBackToTheSameEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestLiveEqualsReplayTeeth",
+      "to": "TestLiveEqualsReplayCatchesAShardDependentBody"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "TestRecorderTableAllocatesNothingPerRow",
+      "to": "TestRecorderTableAllocatesNothingPerRowOutsideRace"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "BenchmarkReplayLine",
+      "to": "BenchmarkReaderNext"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBatchEndRoundTrip",
+      "to": "TestRecorderBatchEndReadsBackAsABatchEndRecord"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "pbS",
+      "to": "divideEventLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qaPBErrSrc",
+      "to": "perRuleErrorProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldExit1App",
+      "to": "ldThreeStreamApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldExit1Rules",
+      "to": "ldThreeRuleSpecs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "ldExit1Log",
+      "to": "ldMixedLog"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "hpRuns",
+      "to": "allocRuns"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "hpPin",
+      "to": "pinAllocs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "hpRaceBuild",
+      "to": "raceEnabled"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "newHPRepeat",
+      "to": "newRepeatingLog"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "hpLine",
+      "to": "recordLine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "hpLines",
+      "to": "recordLinesPerKind"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "hpReader",
+      "to": "repeatingReader"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "plandriver_test.go",
+        "exits_test.go",
+        "driver_outputs_test.go",
+        "driver_test.go",
+        "encode_bench_test.go",
+        "hot_path_allocs_internal_test.go",
+        "replay_bench_test.go"
+      ],
+      "to": [
+        "driver_outputs_test.go",
+        "trace_determinism_test.go",
+        "driver_test.go",
+        "hotpath_bench_internal_test.go",
+        "hotpath_allocs_internal_test.go",
+        "reader_bench_internal_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-6-playback-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-1-design-architecture.md",
+    "docs/reviews/s3-3-1-combined-architecture.md",
+    "docs/reviews/s3-3-1-design-breaker.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-plants/G3-5.json",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-6-record.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s3-2a-1-design.md",
+    "docs/sprints/s3-2a-1-record.md",
+    "docs/sprints/s3-3-1-design.md"
+  ]
+}

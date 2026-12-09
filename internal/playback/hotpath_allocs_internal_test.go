@@ -2,7 +2,7 @@ package playback
 
 // The hot paths' exact allocation pins: the encoder, the recorder's table and event
 // lines, the trace's steps, and the reader's Next and readLine per record kind, each pinned exactly and each
-// allocation named where it comes from. TestAppendEventZeroAllocs (encode_test.go) and breakit2_test.go's
+// allocation named where it comes from. TestAppendEventIntoAReusedBufferAllocatesNothing (encode_test.go) and breakit2_test.go's
 // TestAppendEventAllocatesNothingWhileEscaping pin AppendEvent's allocations too. Prefix: hp (the bench files' world).
 //
 // Not parallel: testing.AllocsPerRun counts every goroutine's allocations (runtime.MemStats.Mallocs), so a parallel
@@ -18,12 +18,12 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-const hpRuns = 200 // AllocsPerRun's runs; it calls the function once more, first, as a warm-up
+const allocRuns = 200 // AllocsPerRun's runs; it calls the function once more, first, as a warm-up
 
-// hpPin fails t unless f allocates exactly want times per call.
-func hpPin(t *testing.T, what string, want float64, f func()) {
+// pinAllocs fails t unless f allocates exactly want times per call.
+func pinAllocs(t *testing.T, what string, want float64, f func()) {
 	t.Helper()
-	if got := testing.AllocsPerRun(hpRuns, f); got != want {
+	if got := testing.AllocsPerRun(allocRuns, f); got != want {
 		t.Errorf("%s: %v allocations per call; want exactly %v", what, got, want)
 	}
 }
@@ -35,7 +35,7 @@ func TestAppendValueAllocatesNothing(t *testing.T) {
 	buf := make([]byte, 0, 128)
 	for _, c := range hpValueCases() {
 		var err error
-		hpPin(t, "AppendValue "+c.name, 0, func() { buf, err = AppendValue(buf[:0], c.v) })
+		pinAllocs(t, "AppendValue "+c.name, 0, func() { buf, err = AppendValue(buf[:0], c.v) })
 		if err != nil {
 			t.Errorf("AppendValue %s: %v", c.name, err)
 		}
@@ -46,7 +46,7 @@ func TestAppendValueAllocatesNothing(t *testing.T) {
 // buffer with room, allocate nothing (every escape is appended byte by byte).
 func TestAppendStringAllocatesNothing(t *testing.T) {
 	buf := make([]byte, 0, 256)
-	hpPin(t, "appendString", 0, func() { buf = appendString(buf[:0], hpEscapes) })
+	pinAllocs(t, "appendString", 0, func() { buf = appendString(buf[:0], hpEscapes) })
 	if want := `"plain ascii text with \"quotes\" and \n and \u0001 and é"`; string(buf) != want {
 		t.Errorf("appendString = %s; want %s", buf, want)
 	}
@@ -58,7 +58,7 @@ func TestAppendEventIntoARoomyBufferAllocatesNothing(t *testing.T) {
 	s, e := hpSchema(t), hpEvent()
 	buf := make([]byte, 0, 256)
 	var err error
-	hpPin(t, "appendEvent", 0, func() { buf, err = appendEvent(buf[:0], s, e, "") })
+	pinAllocs(t, "appendEvent", 0, func() { buf, err = appendEvent(buf[:0], s, e, "") })
 	if err != nil {
 		t.Fatalf("appendEvent: %v", err)
 	}
@@ -67,8 +67,8 @@ func TestAppendEventIntoARoomyBufferAllocatesNothing(t *testing.T) {
 	}
 }
 
-// hpRaceBuild says the test binary was built with -race, read from its build settings ("-race=true").
-func hpRaceBuild(t *testing.T) bool {
+// raceEnabled says the test binary was built with -race, read from its build settings ("-race=true").
+func raceEnabled(t *testing.T) bool {
 	t.Helper()
 	bi, ok := debug.ReadBuildInfo()
 	if !ok {
@@ -82,13 +82,13 @@ func hpRaceBuild(t *testing.T) bool {
 	return false
 }
 
-// TestRecorderTableAllocatesNothingPerRow: a put and a delete of T(k string, v int) keyed by k write into the
+// TestRecorderTableAllocatesNothingPerRowOutsideRace: a put and a delete of T(k string, v int) keyed by k write into the
 // recorder's reused buffer; a delete's key columns are appended to a nil slice (Recorder.Table's delete branch)
 // whose 24-byte backing array the compiler places on the stack. Under -race the race detector's instrumentation
 // keeps it off the stack: that append is then the delete's one allocation (measured, 24 B).
-func TestRecorderTableAllocatesNothingPerRow(t *testing.T) {
+func TestRecorderTableAllocatesNothingPerRowOutsideRace(t *testing.T) {
 	var deleteWant float64
-	if hpRaceBuild(t) {
+	if raceEnabled(t) {
 		deleteWant = 1
 	}
 	cases := []struct {
@@ -104,7 +104,7 @@ func TestRecorderTableAllocatesNothingPerRow(t *testing.T) {
 		r := NewRecorder(io.Discard, twoTableApp())
 		rows := [][]event.Value{c.row}
 		var err error
-		hpPin(t, "Recorder.Table "+c.name, c.want, func() { err = r.Table(0, c.op, rows) })
+		pinAllocs(t, "Recorder.Table "+c.name, c.want, func() { err = r.Table(0, c.op, rows) })
 		if err != nil {
 			t.Errorf("Recorder.Table %s: %v", c.name, err)
 		}
@@ -130,7 +130,7 @@ func TestRecorderEventAllocatesFourForATypedEventAndNoneForAPayload(t *testing.T
 		r := NewRecorder(&out, hpRecordingApp(t))
 		e := hpRecordedEvent()
 		var err error
-		hpPin(t, "Recorder.Event "+c.name, c.want, func() { err = r.Event(&e, hpT0, c.payload) })
+		pinAllocs(t, "Recorder.Event "+c.name, c.want, func() { err = r.Event(&e, hpT0, c.payload) })
 		if err != nil {
 			t.Fatalf("Recorder.Event %s: %v", c.name, err)
 		}
@@ -164,7 +164,7 @@ func TestTraceStepAllocatesNothing(t *testing.T) {
 	}
 	tr := NewTrace(readerTestApp(t))
 	for i := range steps {
-		hpPin(t, "Trace.Step kind "+string(rune('0'+steps[i].Kind)), 0, func() {
+		pinAllocs(t, "Trace.Step kind "+string(rune('0'+steps[i].Kind)), 0, func() {
 			tr.buf = tr.buf[:0]
 			tr.Step(&steps[i])
 		})
@@ -194,11 +194,11 @@ func TestReaderNextAllocatesAFixedCountPerKind(t *testing.T) {
 		"fixture_event": 6, "arrival_event": 5, "recording_event": 6, "table_put": 6, "table_delete": 5,
 		"batch_end": 0, "tick": 0, "rejected": 6,
 	}
-	for _, c := range hpLines() {
-		rd := hpReader(t, c)
+	for _, c := range recordLinesPerKind() {
+		rd := repeatingReader(t, c)
 		var rec Record
 		var err error
-		hpPin(t, "Next "+c.name, want[c.name], func() { rec, err = rd.Next() })
+		pinAllocs(t, "Next "+c.name, want[c.name], func() { rec, err = rd.Next() })
 		if err != nil || rec.Kind != c.kind {
 			t.Errorf("Next %s: kind %v, %v; want kind %v", c.name, rec.Kind, err, c.kind)
 		}
@@ -208,11 +208,11 @@ func TestReaderNextAllocatesAFixedCountPerKind(t *testing.T) {
 // TestReadLineAllocatesNothing: each kind's line is returned as a slice of the bufio buffer, its ending trimmed in
 // place; nothing is copied for a line shorter than the buffer.
 func TestReadLineAllocatesNothing(t *testing.T) {
-	for _, c := range hpLines() {
-		rd := hpReader(t, c)
+	for _, c := range recordLinesPerKind() {
+		rd := repeatingReader(t, c)
 		var line []byte
 		var err error
-		hpPin(t, "readLine "+c.name, 0, func() { line, err = rd.readLine() })
+		pinAllocs(t, "readLine "+c.name, 0, func() { line, err = rd.readLine() })
 		if err != nil || string(line) != c.line {
 			t.Errorf("readLine %s = %q, %v; want %q", c.name, line, err, c.line)
 		}
