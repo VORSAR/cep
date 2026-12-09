@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the leftover-placeholder check matches with the detector's own anglePattern instead of a copy of it",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestBindPlaceholders",
+      "finding": "G8-121",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-14.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/parser/fragment_rules_test.go:327",
+            "reason": "bindPlaceholders' error: the check reads bindPlaceholders (fragment_test.go) over fragBindings, both test code; no production fault or data file reaches it"
+          },
+          {
+            "unit": "internal/parser/fragment_rules_test.go:331",
+            "reason": "the leftover-placeholder check: the check reads bindPlaceholders (fragment_test.go) over fragBindings, both test code; no production fault or data file reaches it"
+          },
+          {
+            "unit": "internal/parser/fragment_rules_test.go:341",
+            "reason": "the unknown-name check: bindPlaceholders(\"within <frob>\") is test code over a literal; no production fault or data file reaches it"
+          },
+          {
+            "unit": "internal/parser/fragment_rules_test.go:347",
+            "reason": "the comparison check: bindPlaceholders(\"a < 1 and b > 2\") is test code over a literal; no production fault or data file reaches it"
+          }
+        ]
+      }
+    }
+  ]
+}
