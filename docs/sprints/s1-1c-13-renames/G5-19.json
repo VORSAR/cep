@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "commit": "test(partition): the walk-frequency, batching and end-of-input tests are named for what they assert, and so are the walk-log, arrival and record helpers",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestBreakitNegZeroKeyFollowsWalkFrequency",
+      "to": "TestRuleNegZeroKeyIsIndependentOfWalkFrequency"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestBreakitGuardRandomWalkFrequencyInvariance",
+      "to": "TestRuleCallbacksAreIndependentOfWalkFrequency"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestBreakitGuardOfferAfterEndOfInput",
+      "to": "TestRuleOfferAfterEndOfInputIsConstructLate"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestStepContract_BatchInvariance",
+      "to": "TestRuleCallbacksAreTheSameWhateverTheBatching"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "P",
+      "to": "purgedRec",
+      "unexport": true
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "ttl",
+      "to": "ttlTimer"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "world.to",
+      "to": "advanceTo"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "bkKeyText",
+      "to": "keyText"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "bkMsg",
+      "to": "logMessage"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "bkRun",
+      "to": "runLog"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "bkFloat",
+      "to": "floatKey"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "bkAdv",
+      "to": "advanceTo"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "oaWant",
+      "to": "wantArrivals"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ],
+  "kept": [
+    {
+      "file": "gate/proofs/drivers/test_racestress_partition_planted.py",
+      "line": 1,
+      "index": 0,
+      "text": "\"\"\"The race-stress-partition row's planted proof.\n\nPlanted: the race row's own racy package (gate/proofs/internal/racy, two goroutines writing one counter\nunsynchronised; its test passes without the race detector), copied to internal/partition, the one package the row\nnames. Run through the real race-stress-partition row at the nightly tier, it fails naming the racy test, and go ran\nthat test 20 times: the row's --repeat=20 reached go.\n\"\"\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 18,
+      "index": 0,
+      "text": "\"bkMsg\""
+    },
+    {
+      "file": "internal/partition/rule_test.go",
+      "line": 150,
+      "index": 0,
+      "text": "\"Apply of the second input to 2:00: want true (the min rose to 2:00)\""
+    },
+    {
+      "file": "internal/partition/rule_test.go",
+      "line": 481,
+      "index": 0,
+      "text": "\"NewRule(%s): %q; want it to end in the refusal, with no process reference\""
+    }
+  ]
+}

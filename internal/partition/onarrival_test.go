@@ -60,7 +60,7 @@ func oaTo(r *partition.Rule, c int64) {
 	r.Advance(nil)
 }
 
-func oaWant(t *testing.T, b *oaBody, want ...string) {
+func wantArrivals(t *testing.T, b *oaBody, want ...string) {
 	t.Helper()
 	if !slices.Equal(b.log, want) {
 		t.Fatalf("body log\n got %q\nwant %q", b.log, want)
@@ -76,12 +76,12 @@ func TestOnArrivalSeesEventAtOffer(t *testing.T) {
 	if late := r.Offer(partition.Single(str("a")), ev(0, 0, 1)); late {
 		t.Fatal("Offer returned construct-late on an on-arrival rule (§7.2)")
 	}
-	oaWant(t, b, "new a", "ev a @0")
+	wantArrivals(t, b, "new a", "ev a @0")
 	in := find(r, "a")
 	if in == nil {
 		t.Fatal("no instance for a after Offer")
 	}
-	if in.LastActivity != 0 || in.Clock.Events(nil) != nil || !slices.Equal(in.Clock.Timers(nil), []clock.Timer{ttl(10 * minute)}) {
+	if in.LastActivity != 0 || in.Clock.Events(nil) != nil || !slices.Equal(in.Clock.Timers(nil), []clock.Timer{ttlTimer(10 * minute)}) {
 		t.Errorf("instance a: LastActivity %d, buffered %v, timers %v; want 0, none, [TTL @10 min]", in.LastActivity, in.Clock.Events(nil), in.Clock.Timers(nil))
 	}
 	if err := r.CheckTimers(); err != nil {
@@ -99,7 +99,7 @@ func TestOnArrivalBehindClock(t *testing.T) {
 	if late := r.Offer(partition.Single(str("a")), ev(0, 5*minute, 1)); late {
 		t.Error("Offer behind the clock returned construct-late on an on-arrival rule (§7.2)")
 	}
-	oaWant(t, b, "new a", "ev a @300000")
+	wantArrivals(t, b, "new a", "ev a @300000")
 	if st := r.Stats(); st.ConstructLate != 0 {
 		t.Errorf("ConstructLate %d, want 0", st.ConstructLate)
 	}
@@ -113,9 +113,9 @@ func TestOnArrivalLastActivityIsMax(t *testing.T) {
 	r := oaRule(t, true, 30*minute, b)
 	r.Offer(partition.Single(str("a")), ev(0, 10*minute, 1))
 	r.Offer(partition.Single(str("a")), ev(0, 5*minute, 2))
-	oaWant(t, b, "new a", "ev a @600000", "ev a @300000")
+	wantArrivals(t, b, "new a", "ev a @600000", "ev a @300000")
 	in := find(r, "a")
-	if in == nil || in.LastActivity != 10*minute || !slices.Equal(in.Clock.Timers(nil), []clock.Timer{ttl(40 * minute)}) {
+	if in == nil || in.LastActivity != 10*minute || !slices.Equal(in.Clock.Timers(nil), []clock.Timer{ttlTimer(40 * minute)}) {
 		t.Fatalf("instance %+v; want LastActivity 10 min and one TTL timer at 40 min", in)
 	}
 	if err := r.CheckTimers(); err != nil {
@@ -139,7 +139,7 @@ func TestOnArrivalPurgeAfterTTL(t *testing.T) {
 		t.Fatalf("Purged %d, Len %d at clock 10 min + 1 ms; want 1, 0", r.Stats().Purged, r.Len())
 	}
 	r.Offer(partition.Single(str("a")), ev(0, 11*minute, 2))
-	oaWant(t, b, "new a", "ev a @0", "purge a", "new a", "ev a @660000")
+	wantArrivals(t, b, "new a", "ev a @0", "purge a", "new a", "ev a @660000")
 }
 
 // TestOnArrivalPanicResetsKey: a body's panic at Offer resets its key: counted, and the key's next event starts it
@@ -158,7 +158,7 @@ func TestOnArrivalPanicResetsKey(t *testing.T) {
 		t.Errorf("Panics %d, want 1", st.Panics)
 	}
 	r.Offer(partition.Single(str("a")), ev(0, second, 2))
-	oaWant(t, b, "new a", "ev a @0", "new a", "ev a @1000")
+	wantArrivals(t, b, "new a", "ev a @0", "new a", "ev a @1000")
 	if err := r.CheckTimers(); err != nil {
 		t.Error(err)
 	}
