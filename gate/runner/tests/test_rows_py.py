@@ -25,10 +25,10 @@ NOT_Y_TESTS = (*TESTS, ":(glob,exclude)gate/y/**")
 # How the registry names the proofs wrapper: the argument that marks a row as one that runs proof drivers.
 PROOFS_COMMAND = ("python3.15", "-I", "-B", "-X", "utf8", "gate/proofs/row.py", "{files}")
 DRIVERS = ("git", ":(glob)gate/proofs/drivers/test_*.py")
-D1 = "gate/proofs/drivers/test_d1.py"
+FIRST_DRIVER = "gate/proofs/drivers/test_d1.py"
 D2 = "gate/proofs/drivers/test_d2.py"
-NOT_D2 = (*DRIVERS, f":(glob,exclude){D2}")
-ONLY_D2 = ("git", f":(glob){D2}")
+DRIVERS_BUT_THE_SECOND = (*DRIVERS, f":(glob,exclude){D2}")
+SECOND_DRIVER_ONLY = ("git", f":(glob){D2}")
 NO_PROOFS_ROW = "no proofs row runs it: add it to one proofs row's expected_scope"
 
 
@@ -385,24 +385,24 @@ class PytestsRowsTogether(Base):
         # Several rows run the proofs wrapper: the one whose scope holds the driver is the one named.
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
-        self.track(D1, GOOD)
+        self.track(FIRST_DRIVER, GOOD)
         self.track(D2, GOOD)
-        with_drivers = ("git", ":(glob)gate/**/test_*.py", ":(glob,exclude)gate/y/**", f":(glob,exclude){D1}")
-        rows_ = [registered("proofs", NOT_D2, command=PROOFS_COMMAND)]
-        rows_.append(registered("proofs-2", ONLY_D2, command=PROOFS_COMMAND))
+        with_drivers = ("git", ":(glob)gate/**/test_*.py", ":(glob,exclude)gate/y/**", f":(glob,exclude){FIRST_DRIVER}")
+        rows_ = [registered("proofs", DRIVERS_BUT_THE_SECOND, command=PROOFS_COMMAND)]
+        rows_.append(registered("proofs-2", SECOND_DRIVER_ONLY, command=PROOFS_COMMAND))
         self.register(registered("pytests", with_drivers), registered("pytests-y", Y_TESTS), *rows_)
         self.pytests(with_drivers)
         why = "rows proofs-2 and pytests each run it: leave it in one row's expected_scope"
         self.assertIn(f"failed: {D2}: {why}\n", self.out())
-        self.assertNotIn(f"failed: {D1}", self.out())
+        self.assertNotIn(f"failed: {FIRST_DRIVER}", self.out())
 
     def test_a_driver_no_proofs_row_lists_is_named(self):
         # The proofs rows run at fewer tiers than these rows: a driver left out of every one of them is red here too.
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
-        self.track(D1, GOOD)
+        self.track(FIRST_DRIVER, GOOD)
         self.track(D2, GOOD)
-        rows_ = [registered("proofs", NOT_D2, command=PROOFS_COMMAND)]
+        rows_ = [registered("proofs", DRIVERS_BUT_THE_SECOND, command=PROOFS_COMMAND)]
         self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", Y_TESTS), *rows_)
         self.assertEqual(self.pytests(NOT_Y_TESTS), f"exit 1: {D2}: {NO_PROOFS_ROW}")
 
@@ -443,10 +443,10 @@ class PytestsRowsTogether(Base):
         # Without the other rows' scopes, which row runs a module is not known: the registry is named, no module.
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
-        self.track(D1, GOOD)
+        self.track(FIRST_DRIVER, GOOD)
         self.register(registered("pytests", NOT_Y_TESTS), registered("pytests-y", Y_TESTS))
         # The witness: with the registry read, the driver that no proofs row lists is the row's reason.
-        self.assertEqual(self.pytests(NOT_Y_TESTS), f"exit 1: {D1}: {NO_PROOFS_ROW}")
+        self.assertEqual(self.pytests(NOT_Y_TESTS), f"exit 1: {FIRST_DRIVER}: {NO_PROOFS_ROW}")
         shutil.rmtree(self.run_dir)  # the second run's own run directory
         self.track(REGISTRY, "{")
         reason = self.pytests(NOT_Y_TESTS)
@@ -475,7 +475,7 @@ class ProofsRowsTogether(Base):
         super().setUp()
         self.track("gate/proofs/__init__.py", "")
         self.track("gate/proofs/drivers/__init__.py", "")
-        self.track(D1, GOOD)
+        self.track(FIRST_DRIVER, GOOD)
         self.track(D2, GOOD)
 
     def register_proofs(self, *rows):
@@ -496,12 +496,12 @@ class ProofsRowsTogether(Base):
         self.assertEqual(self.proofs(DRIVERS), "covered 2")
 
     def test_a_driver_in_another_rows_scope_is_left_to_that_row(self):
-        self.register_proofs(("proofs", NOT_D2), ("proofs-2", ONLY_D2))
-        self.assertEqual(self.proofs(NOT_D2), "covered 1")
+        self.register_proofs(("proofs", DRIVERS_BUT_THE_SECOND), ("proofs-2", SECOND_DRIVER_ONLY))
+        self.assertEqual(self.proofs(DRIVERS_BUT_THE_SECOND), "covered 1")
 
     def test_the_row_of_named_drivers_runs_only_its_own(self):
-        self.register_proofs(("proofs", NOT_D2), ("proofs-2", ONLY_D2))
-        self.assertEqual(self.proofs(ONLY_D2, "proofs-2"), "covered 1")
+        self.register_proofs(("proofs", DRIVERS_BUT_THE_SECOND), ("proofs-2", SECOND_DRIVER_ONLY))
+        self.assertEqual(self.proofs(SECOND_DRIVER_ONLY, "proofs-2"), "covered 1")
 
     def test_another_rows_scope_naming_drivers_this_tree_does_not_hold_lists_nothing(self):
         # A world that holds stand-in drivers and the real registry: the rows of named drivers name none of them.
@@ -509,32 +509,34 @@ class ProofsRowsTogether(Base):
         self.assertEqual(self.proofs(DRIVERS), "covered 2")
 
     def test_a_driver_in_no_rows_scope_is_named(self):
-        self.register_proofs(("proofs", NOT_D2), ("proofs-2", ("git", "gate/proofs/drivers/test_none.py")))
-        self.assertEqual(self.proofs(NOT_D2), f"exit 1: {D2}: {NO_PROOFS_ROW}")
+        self.register_proofs(
+            ("proofs", DRIVERS_BUT_THE_SECOND), ("proofs-2", ("git", "gate/proofs/drivers/test_none.py"))
+        )
+        self.assertEqual(self.proofs(DRIVERS_BUT_THE_SECOND), f"exit 1: {D2}: {NO_PROOFS_ROW}")
 
     def test_a_driver_in_two_rows_scopes_is_named_with_both_rows(self):
-        self.register_proofs(("proofs", DRIVERS), ("proofs-2", ONLY_D2))
+        self.register_proofs(("proofs", DRIVERS), ("proofs-2", SECOND_DRIVER_ONLY))
         why = "rows proofs and proofs-2 each run it: leave it in one row's expected_scope"
         self.assertEqual(self.proofs(DRIVERS), f"exit 1: {D2}: {why}")
-        self.assertNotIn(f"failed: {D1}", self.out())
+        self.assertNotIn(f"failed: {FIRST_DRIVER}", self.out())
 
     def test_a_driver_in_three_rows_scopes_is_named_with_each_row(self):
-        self.register_proofs(("proofs", DRIVERS), ("proofs-2", ONLY_D2), ("proofs-3", ONLY_D2))
+        self.register_proofs(("proofs", DRIVERS), ("proofs-2", SECOND_DRIVER_ONLY), ("proofs-3", SECOND_DRIVER_ONLY))
         why = "rows proofs and proofs-2 and proofs-3 each run it: leave it in one row's expected_scope"
         self.assertEqual(self.proofs(DRIVERS), f"exit 1: {D2}: {why}")
 
     def test_a_row_with_another_command_runs_no_driver(self):
-        self.register_proofs(("proofs", NOT_D2))
+        self.register_proofs(("proofs", DRIVERS_BUT_THE_SECOND))
         with open(os.path.join(self.repo, REGISTRY), encoding="utf-8") as f:
             doc = json.load(f)
-        doc["rows"].append(registered("other", ONLY_D2))  # the pytests wrapper's command
+        doc["rows"].append(registered("other", SECOND_DRIVER_ONLY))  # the pytests wrapper's command
         self.track(REGISTRY, json.dumps(doc))
-        self.assertEqual(self.proofs(NOT_D2), f"exit 1: {D2}: {NO_PROOFS_ROW}")
+        self.assertEqual(self.proofs(DRIVERS_BUT_THE_SECOND), f"exit 1: {D2}: {NO_PROOFS_ROW}")
 
     def test_the_other_rows_scope_without_this_rows_own_entry_is_still_read(self):
         # The row's own scope is the one the runner expanded; only the other rows' come from the registry.
-        self.register_proofs(("proofs-2", ONLY_D2))
-        self.assertEqual(self.proofs(NOT_D2), "covered 1")
+        self.register_proofs(("proofs-2", SECOND_DRIVER_ONLY))
+        self.assertEqual(self.proofs(DRIVERS_BUT_THE_SECOND), "covered 1")
 
     def test_a_driver_below_the_drivers_directory_is_no_proofs_rows(self):
         self.register_proofs(("proofs", DRIVERS))
@@ -553,31 +555,31 @@ class ProofsRowsTogether(Base):
         self.assertTrue(reason.startswith(f"exit 1: cannot read {REGISTRY}: "), reason)
 
     def test_another_rows_scope_that_is_not_a_git_scope_is_a_failed_line(self):
-        self.register_proofs(("proofs", NOT_D2), ("proofs-2", ("go", "./gate/proofs/...")))
+        self.register_proofs(("proofs", DRIVERS_BUT_THE_SECOND), ("proofs-2", ("go", "./gate/proofs/...")))
         want = f"{REGISTRY}: row proofs-2: a row of test modules needs a git expected_scope, not go"
-        self.proofs(NOT_D2)
+        self.proofs(DRIVERS_BUT_THE_SECOND)
         self.assertIn(f"failed: {want}\n", self.out())
 
     def test_an_unreadable_registry_is_the_reason_and_no_driver_is_named_for_it(self):
         # Without the other rows' scopes, which row runs a driver is not known: the registry is named, no driver.
-        self.register_proofs(("proofs", NOT_D2))
+        self.register_proofs(("proofs", DRIVERS_BUT_THE_SECOND))
         # The witness: with the registry read, the driver that no row lists is the row's reason.
-        self.assertEqual(self.proofs(NOT_D2), f"exit 1: {D2}: {NO_PROOFS_ROW}")
+        self.assertEqual(self.proofs(DRIVERS_BUT_THE_SECOND), f"exit 1: {D2}: {NO_PROOFS_ROW}")
         shutil.rmtree(self.run_dir)  # the second run's own run directory
         self.track(REGISTRY, "{")
-        reason = self.proofs(NOT_D2)
+        reason = self.proofs(DRIVERS_BUT_THE_SECOND)
         self.assertTrue(reason.startswith(f"exit 1: {REGISTRY}: not JSON: "), reason)
         self.assertEqual(self.out().count("failed: "), 1, self.out())
 
     def test_another_rows_unreadable_scope_names_no_driver_for_it(self):
-        self.register_proofs(("proofs", NOT_D2), ("proofs-2", ("go", "./gate/proofs/...")))
+        self.register_proofs(("proofs", DRIVERS_BUT_THE_SECOND), ("proofs-2", ("go", "./gate/proofs/...")))
         want = f"{REGISTRY}: row proofs-2: a row of test modules needs a git expected_scope, not go"
-        self.assertEqual(self.proofs(NOT_D2), f"exit 1: {want}")
+        self.assertEqual(self.proofs(DRIVERS_BUT_THE_SECOND), f"exit 1: {want}")
         self.assertNotIn("row runs it", self.out())
 
     def test_another_rows_pathspec_git_refuses_is_a_failed_line(self):
-        self.register_proofs(("proofs", NOT_D2), ("proofs-2", ("git", ":(nosuchmagic)gate/proofs")))
-        self.proofs(NOT_D2)
+        self.register_proofs(("proofs", DRIVERS_BUT_THE_SECOND), ("proofs-2", ("git", ":(nosuchmagic)gate/proofs")))
+        self.proofs(DRIVERS_BUT_THE_SECOND)
         self.assertRegex(self.out(), rf"(?m)^failed: {REGISTRY}: row proofs-2: git ls-files: exit [1-9][0-9]*: fatal: ")
 
 

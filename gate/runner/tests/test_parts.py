@@ -33,8 +33,8 @@ ORDER = sprintid.Order(
     )
 )
 TARGET = "internal/runtime gocyclo"
-D0 = "docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-design-after-the-reviews"
-D1 = "docs/sprints/decisions.md#owner-decisions-2026-12-01--a-later-forward"
+DESIGN_DECISION = "docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-design-after-the-reviews"
+LATER_FORWARD_DECISION = "docs/sprints/decisions.md#owner-decisions-2026-12-01--a-later-forward"
 NEW = f"aging: smells.json: {TARGET}: a new size exclusion after S1.1c-5: clean the package instead (decision 1)"
 
 
@@ -44,7 +44,7 @@ def entry(target: str = TARGET, issue: str = "S1.1c-5-1", cap: int = 3) -> allow
     )
 
 
-def issue(id: str, forward: str, decision: str = D0) -> dict[str, object]:
+def issue(id: str, forward: str, decision: str = DESIGN_DECISION) -> dict[str, object]:
     return {
         "id": id,
         "first_seen": "S1.1c-5",
@@ -170,8 +170,8 @@ class Moves(FixtureBound):
 
     def test_moved_with_a_naming_decision_is_green(self):
         base = at_base((entry(),), issues(issue("S1.1c-5-1", "S1.1c-6")))
-        now = issues(issue("S1.1c-5-1", "S1.1c-7", decision=D1))
-        decided = decided_by(("S1.1c-5-1", D1))
+        now = issues(issue("S1.1c-5-1", "S1.1c-7", decision=LATER_FORWARD_DECISION))
+        decided = decided_by(("S1.1c-5-1", LATER_FORWARD_DECISION))
         faults, _ = parts.forwards((entry(),), now, ORDER, "S1.1c-5", "T4", base, decided)
         self.assertEqual(faults, [])
 
@@ -179,7 +179,7 @@ class Moves(FixtureBound):
         # The decision names the id, but it is the decision the base already had: it did not move the forward.
         base = at_base((entry(),), issues(issue("S1.1c-5-1", "S1.1c-6")))
         now = issues(issue("S1.1c-5-1", "S1.1c-7"))
-        decided = decided_by(("S1.1c-5-1", D0))
+        decided = decided_by(("S1.1c-5-1", DESIGN_DECISION))
         faults, _ = parts.forwards((entry(),), now, ORDER, "S1.1c-5", "T4", base, decided)
         self.assertEqual(faults, [self.moved("S1.1c-6", "S1.1c-7", "S1.1c-5-1", "S1.1c-5-1")])
 
@@ -259,7 +259,7 @@ class Caps(FixtureBound):
             " S1.1c-5-1 (decision 2: only the owner raises a cap)"
         )
 
-    def judge(self, base_cap: int, cap: int, decision: str = D0, decided=NOTHING_DECIDED) -> list[str]:
+    def judge(self, base_cap: int, cap: int, decision: str = DESIGN_DECISION, decided=NOTHING_DECIDED) -> list[str]:
         base = at_base((entry(cap=base_cap),), issues(issue("S1.1c-5-1", "S1.1c-7")))
         now = issues(issue("S1.1c-5-1", "S1.1c-7", decision=decision))
         faults, _ = parts.forwards((entry(cap=cap),), now, ORDER, "S1.1c-6", "T4", base, decided)
@@ -269,10 +269,15 @@ class Caps(FixtureBound):
         self.assertEqual(self.judge(3, 4), [self.raised(3, 4)])
 
     def test_a_cap_raised_with_the_base_decision_is_red(self):
-        self.assertEqual(self.judge(3, 4, decided=decided_by(("S1.1c-5-1", D0))), [self.raised(3, 4)])
+        self.assertEqual(self.judge(3, 4, decided=decided_by(("S1.1c-5-1", DESIGN_DECISION))), [self.raised(3, 4)])
 
     def test_a_cap_raised_with_a_new_naming_decision_is_green(self):
-        self.assertEqual(self.judge(3, 4, decision=D1, decided=decided_by(("S1.1c-5-1", D1))), [])
+        self.assertEqual(
+            self.judge(
+                3, 4, decision=LATER_FORWARD_DECISION, decided=decided_by(("S1.1c-5-1", LATER_FORWARD_DECISION))
+            ),
+            [],
+        )
 
     def test_a_cap_raised_with_a_decision_outside_decisions_md_is_red(self):
         self.assertEqual(self.judge(3, 4, decision=RECORD, decided=real_decided), [self.raised(3, 4)])
