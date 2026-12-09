@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the then-off-target test checks only an unknown stream; another stream's name is the first-fault test's row",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/plan.TestBuildRefusesAThenOffTheRuleTarget",
+      "finding": "G4-145",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G5-23.json"
+        ]
+      }
+    }
+  ]
+}
