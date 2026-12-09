@@ -18,9 +18,9 @@ import (
 	"testing"
 )
 
-// pecPattern is a valid program with a pattern rule that states every clause the grammar wraps: the partition's
+// patternProgram is a valid program with a pattern rule that states every clause the grammar wraps: the partition's
 // keys and ttl (line 6), the chain (7), within (8), after match (9), late events (10) and output first every (12).
-const pecPattern = "language cep/0.1;\n" +
+const patternProgram = "language cep/0.1;\n" +
 	"stream S (a string, ts timestamp) time ts watermark bounded 1 min;\n" +
 	"stream T (a string, ts timestamp);\n" +
 	"rule R\n" +
@@ -34,8 +34,8 @@ const pecPattern = "language cep/0.1;\n" +
 	"  output first every 1 min\n" +
 	"  insert into T;\n"
 
-// pecWindow is a valid program with a window rule (line 7: the window, its emit and its late events).
-const pecWindow = "language cep/0.1;\n" +
+// windowProgram is a valid program with a window rule (line 7: the window, its emit and its late events).
+const windowProgram = "language cep/0.1;\n" +
 	"stream S (a string, ts timestamp) time ts watermark bounded 1 min;\n" +
 	"stream T (a string, ts timestamp);\n" +
 	"rule W\n" +
@@ -62,16 +62,16 @@ const pecIncident = "language cep/0.1;\n" +
 // pecInvalidDir is docs/language/invalid, seen from this package's directory.
 const pecInvalidDir = "../../docs/language/invalid"
 
-// pecEdit applies each (old, new) pair once, in order, to base; it fails the test, naming the pair, when base does
+// editProgram applies each (old, new) pair once, in order, to base; it fails the test, naming the pair, when base does
 // not hold an old text or the texts are odd in number (a broken row).
-func pecEdit(t testing.TB, base string, pairs ...string) string {
+func editProgram(t testing.TB, base string, pairs ...string) string {
 	t.Helper()
 	if len(pairs)%2 != 0 {
-		t.Fatalf("pecEdit: %d texts, not (old, new) pairs; the last is %q", len(pairs), pairs[len(pairs)-1])
+		t.Fatalf("editProgram: %d texts, not (old, new) pairs; the last is %q", len(pairs), pairs[len(pairs)-1])
 	}
 	for i := 0; i < len(pairs); i += 2 {
 		if !strings.Contains(base, pairs[i]) {
-			t.Fatalf("pecEdit: the program does not hold %q", pairs[i])
+			t.Fatalf("editProgram: the program does not hold %q", pairs[i])
 		}
 		base = strings.Replace(base, pairs[i], pairs[i+1], 1)
 	}
@@ -92,139 +92,139 @@ type pecRow struct {
 func pecContract(t testing.TB) []pecRow {
 	return []pecRow{
 		// The valid programs the rows edit (no error).
-		{"valid/pattern", pecPattern, "", 0, 0, ""},
-		{"valid/window", pecWindow, "", 0, 0, ""},
-		{"valid/idle after", pecEdit(t, pecPattern, "bounded 1 min;", "bounded 1 min idle after 5 min;"), "", 0, 0, ""},
-		{"valid/window delay", pecEdit(t, pecWindow, "cron('0 0 * * *', 'UTC') emit on close", "delay(5 min) emit on due"), "", 0, 0, ""},
+		{"valid/pattern", patternProgram, "", 0, 0, ""},
+		{"valid/window", windowProgram, "", 0, 0, ""},
+		{"valid/idle after", editProgram(t, patternProgram, "bounded 1 min;", "bounded 1 min idle after 5 min;"), "", 0, 0, ""},
+		{"valid/window delay", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC') emit on close", "delay(5 min) emit on due"), "", 0, 0, ""},
 
 		// case kind == "BadComment"
-		{"E-CMT-001/before select", pecEdit(t, pecPattern, "  select e1.a\n", "  /* open\n  select e1.a\n"),
+		{"E-CMT-001/before select", editProgram(t, patternProgram, "  select e1.a\n", "  /* open\n  select e1.a\n"),
 			"E-CMT-001", 11, 3, "the block comment never closes"},
 		// case at == 0
-		{"E-PRAG-001/a stream first", pecEdit(t, pecPattern, "language cep/0.1;\n", ""),
+		{"E-PRAG-001/a stream first", editProgram(t, patternProgram, "language cep/0.1;\n", ""),
 			"E-PRAG-001", 1, 1, "the file does not start with the version pragma"},
 		{"E-PRAG-001/a rule first", "rule R intent 'x' from S select a insert into T;\n",
 			"E-PRAG-001", 1, 1, "the file does not start with the version pragma"},
 		// case reservedFuture
-		{"E-RES-001/before select", pecEdit(t, pecPattern, "  select e1.a\n", "  group by a\n  select e1.a\n"),
+		{"E-RES-001/before select", editProgram(t, patternProgram, "  select e1.a\n", "  group by a\n  select e1.a\n"),
 			"E-RES-001", 11, 3, "group is reserved for a later version"},
 		// case Keyword expecting a name
-		{"E-KW-001/rule name", pecEdit(t, pecPattern, "rule R\n", "rule select\n"),
+		{"E-KW-001/rule name", editProgram(t, patternProgram, "rule R\n", "rule select\n"),
 			"E-KW-001", 4, 6, "select is a reserved word, so it cannot be a name"},
 		// case MixedKeyword
-		{"E-KW-002/from", pecEdit(t, pecPattern, "  from every", "  FROM every"),
+		{"E-KW-002/from", editProgram(t, patternProgram, "  from every", "  FROM every"),
 			"E-KW-002", 7, 3, "keywords are lowercase: write from"},
-		{"E-KW-002/within", pecEdit(t, pecPattern, "  within 5 min", "  WITHIN 5 min"),
+		{"E-KW-002/within", editProgram(t, patternProgram, "  within 5 min", "  WITHIN 5 min"),
 			"E-KW-002", 8, 3, "keywords are lowercase: write within"},
 		// case synonyms
-		{"E-SYN-001 synonym/chain followed", pecEdit(t, pecPattern, "-> e2", "followed by e2"),
+		{"E-SYN-001 synonym/chain followed", editProgram(t, patternProgram, "-> e2", "followed by e2"),
 			"E-SYN-001", 7, 31, "followed is not a construct of this language; the canonical form is `->`"},
-		{"E-SYN-001 synonym/chain unless", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "unless S[a == 'y'] for 5 min"),
+		{"E-SYN-001 synonym/chain unless", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "unless S[a == 'y'] for 5 min"),
 			"E-SYN-001", 7, 31, "unless is not a construct of this language; the canonical form is `and not … for <duration>`"},
-		{"E-SYN-001 synonym/within", pecEdit(t, pecPattern, "  within 5 min", "  timeout 5 min"),
+		{"E-SYN-001 synonym/within", editProgram(t, patternProgram, "  within 5 min", "  timeout 5 min"),
 			"E-SYN-001", 8, 3, "timeout is not a construct of this language; the canonical form is `within <duration>`"},
 		// case unsuffixed (in a filter: the filter re-parse path; in select: the whole-file parse)
-		{"E-TXT-001/filter", pecEdit(t, pecPattern, "a == 'x'", "a has 'x'"),
+		{"E-TXT-001/filter", editProgram(t, patternProgram, "a == 'x'", "a has 'x'"),
 			"E-TXT-001", 7, 23, "has has no case mode"},
-		{"E-TXT-001/select", pecEdit(t, pecPattern, "  select e1.a\n", "  select e1.a contains 'x'\n"),
+		{"E-TXT-001/select", editProgram(t, patternProgram, "  select e1.a\n", "  select e1.a contains 'x'\n"),
 			"E-TXT-001", 11, 15, "contains has no case mode"},
 		// case `=` after `from <ident>`
-		{"E-PAT-003/from", pecEdit(t, pecPattern, "from every e1", "from e1"),
+		{"E-PAT-003/from", editProgram(t, patternProgram, "from every e1", "from e1"),
 			"E-PAT-003", 7, 11, "the pattern has no restart marker"},
 		// case `=`
-		{"E-SYN-002/filter", pecEdit(t, pecPattern, "a == 'x'", "a = 'x'"),
+		{"E-SYN-002/filter", editProgram(t, patternProgram, "a == 'x'", "a = 'x'"),
 			"E-SYN-002", 7, 23, "= is not an operator here"},
-		{"E-SYN-002/select", pecEdit(t, pecPattern, "  select e1.a\n", "  select e1.a = 'x'\n"),
+		{"E-SYN-002/select", editProgram(t, patternProgram, "  select e1.a\n", "  select e1.a = 'x'\n"),
 			"E-SYN-002", 11, 15, "= is not an operator here"},
 		// case `(` after `in`
-		{"E-SYN-003/filter", pecEdit(t, pecPattern, "a == 'x'", "a in ('x', 'y')"),
+		{"E-SYN-003/filter", editProgram(t, patternProgram, "a == 'x'", "a in ('x', 'y')"),
 			"E-SYN-003", 7, 26, "in takes a table name, not a list"},
 		// case `*` after `select`
-		{"E-SYN-004/select", pecEdit(t, pecPattern, "  select e1.a\n", "  select *\n"),
+		{"E-SYN-004/select", editProgram(t, patternProgram, "  select e1.a\n", "  select *\n"),
 			"E-SYN-004", 11, 10, "select * is not allowed"},
 		// case `and` expecting PosElem
-		{"E-PAT-005/chain", pecEdit(t, pecPattern, "every e1 = S[a == 'x'] -> e2 = S[a == 'y']", "every and not S[a == 'y'] for 5 min"),
+		{"E-PAT-005/chain", editProgram(t, patternProgram, "every e1 = S[a == 'x'] -> e2 = S[a == 'y']", "every and not S[a == 'y'] for 5 min"),
 			"E-PAT-005", 7, 14, "the pattern has no positive step"},
 		// case `)` after `( <string>`
-		{"E-WIN-001/window", pecEdit(t, pecWindow, "cron('0 0 * * *', 'UTC')", "cron('0 0 * * *')"),
+		{"E-WIN-001/window", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC')", "cron('0 0 * * *')"),
 			"E-WIN-001", 7, 43, "cron needs its timezone"},
 		// case Number expecting DurationOrParam / Duration — through each clause that wraps a duration
-		{"E-DUR-001/within", pecEdit(t, pecPattern, "  within 5 min", "  within 5"),
+		{"E-DUR-001/within", editProgram(t, patternProgram, "  within 5 min", "  within 5"),
 			"E-DUR-001", 8, 10, "5 has no unit"},
-		{"E-DUR-001/for", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "and not S[a == 'y'] for 5"),
+		{"E-DUR-001/for", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y'] for 5"),
 			"E-DUR-001", 7, 55, "5 has no unit"},
-		{"E-DUR-001/partition ttl", pecEdit(t, pecPattern, "ttl 1 hour", "ttl 1"),
+		{"E-DUR-001/partition ttl", editProgram(t, patternProgram, "ttl 1 hour", "ttl 1"),
 			"E-DUR-001", 6, 27, "1 has no unit"},
-		{"E-DUR-001/output first every", pecEdit(t, pecPattern, "output first every 1 min", "output first every 1"),
+		{"E-DUR-001/output first every", editProgram(t, patternProgram, "output first every 1 min", "output first every 1"),
 			"E-DUR-001", 12, 22, "1 has no unit"},
-		{"E-DUR-001/late events allow", pecEdit(t, pecPattern, "late events drop", "late events allow 5"),
+		{"E-DUR-001/late events allow", editProgram(t, patternProgram, "late events drop", "late events allow 5"),
 			"E-DUR-001", 10, 21, "5 has no unit"},
 		// case expects "for"
-		{"E-PAT-004/for", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "and not S[a == 'y']"),
+		{"E-PAT-004/for", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y']"),
 			"E-PAT-004", 8, 3, "the absence has no bound"},
 		// the clauseStart loop: a missing clause, one row per key
-		{"E-INT-001/intent missing", pecEdit(t, pecPattern, "  intent 'x'\n", ""),
+		{"E-INT-001/intent missing", editProgram(t, patternProgram, "  intent 'x'\n", ""),
 			"E-INT-001", 5, 3, "the intent clause is missing"},
-		{"E-PAT-001/within missing", pecEdit(t, pecPattern, "  within 5 min\n", ""),
+		{"E-PAT-001/within missing", editProgram(t, patternProgram, "  within 5 min\n", ""),
 			"E-PAT-001", 8, 3, "the within clause is missing"},
-		{"E-PAT-002/after match missing", pecEdit(t, pecPattern, "  after match skip past last\n", ""),
+		{"E-PAT-002/after match missing", editProgram(t, patternProgram, "  after match skip past last\n", ""),
 			"E-PAT-002", 9, 3, "the after clause is missing"},
-		{"E-LATE-001/late events missing, pattern", pecEdit(t, pecPattern, "  late events drop\n", ""),
+		{"E-LATE-001/late events missing, pattern", editProgram(t, patternProgram, "  late events drop\n", ""),
 			"E-LATE-001", 10, 3, "the late clause is missing"},
-		{"E-LATE-001/late events missing, window", pecEdit(t, pecWindow, " late events drop", ""),
+		{"E-LATE-001/late events missing, window", editProgram(t, windowProgram, " late events drop", ""),
 			"E-LATE-001", 8, 3, "the late clause is missing"},
-		{"E-EMIT-001/emit missing", pecEdit(t, pecWindow, " emit on close", ""),
+		{"E-EMIT-001/emit missing", editProgram(t, windowProgram, " emit on close", ""),
 			"E-EMIT-001", 7, 52, "the emit clause is missing"},
-		{"E-TTL-001/ttl missing", pecEdit(t, pecPattern, " ttl 1 hour", ""),
+		{"E-TTL-001/ttl missing", editProgram(t, patternProgram, " ttl 1 hour", ""),
 			"E-TTL-001", 7, 3, "the ttl clause is missing"},
 		// the clauseStart loop: the clause is later in the statement (E-ORD-001), one row per key
-		{"E-ORD-001/within after after match", pecEdit(t, pecPattern, "  within 5 min\n  after match skip past last\n", "  after match skip past last\n  within 5 min\n"),
+		{"E-ORD-001/within after after match", editProgram(t, patternProgram, "  within 5 min\n  after match skip past last\n", "  after match skip past last\n  within 5 min\n"),
 			"E-ORD-001", 8, 3, "clauses are out of order: within comes before after"},
-		{"E-ORD-001/after match after late events", pecEdit(t, pecPattern, "  after match skip past last\n  late events drop\n", "  late events drop\n  after match skip past last\n"),
+		{"E-ORD-001/after match after late events", editProgram(t, patternProgram, "  after match skip past last\n  late events drop\n", "  late events drop\n  after match skip past last\n"),
 			"E-ORD-001", 9, 3, "clauses are out of order: after comes before late"},
-		{"E-ORD-001/intent after partition", pecEdit(t, pecPattern, "  intent 'x'\n  partition by a of S ttl 1 hour\n", "  partition by a of S ttl 1 hour\n  intent 'x'\n"),
+		{"E-ORD-001/intent after partition", editProgram(t, patternProgram, "  intent 'x'\n  partition by a of S ttl 1 hour\n", "  partition by a of S ttl 1 hour\n  intent 'x'\n"),
 			"E-ORD-001", 5, 3, "clauses are out of order: intent comes before partition"},
-		{"E-ORD-001/late events after select", pecEdit(t, pecPattern, "  late events drop\n  select e1.a\n", "  select e1.a\n  late events drop\n"),
+		{"E-ORD-001/late events after select", editProgram(t, patternProgram, "  late events drop\n  select e1.a\n", "  select e1.a\n  late events drop\n"),
 			"E-ORD-001", 10, 3, "clauses are out of order: late comes before select"},
-		{"E-ORD-001/emit after late events", pecEdit(t, pecWindow, " emit on close late events drop", " late events drop emit on close"),
+		{"E-ORD-001/emit after late events", editProgram(t, windowProgram, " emit on close late events drop", " late events drop emit on close"),
 			"E-ORD-001", 7, 52, "clauses are out of order: emit comes before late"},
-		{"E-ORD-001/ttl after from", pecEdit(t, pecPattern, " ttl 1 hour\n", "\n", "  within 5 min\n", "  within 5 min ttl 1 hour\n"),
+		{"E-ORD-001/ttl after from", editProgram(t, patternProgram, " ttl 1 hour\n", "\n", "  within 5 min\n", "  within 5 min ttl 1 hour\n"),
 			"E-ORD-001", 7, 3, "clauses are out of order: ttl comes before from"},
 		// A malformed chain (`-> ->`, a trailing `->`, `-> not`) and a broken filter (`S[a == ]`) are pinned in
 		// pecG1Rows, pecIncidentRows and TestParseErrorFilterPlacedAtTheBracket.
 		// parseError's ruleWords fallback (E-SYN-001), through each wrapped clause
-		{"E-SYN-001 fallback/within (names a type)", pecEdit(t, pecPattern, "  within 5 min", "  within min"),
+		{"E-SYN-001 fallback/within (names a type)", editProgram(t, patternProgram, "  within 5 min", "  within min"),
 			"E-SYN-001", 8, 10, `unexpected token "min"; expected a duration or ${param}`},
-		{"E-SYN-001 fallback/for (names a type)", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "and not S[a == 'y'] for min"),
+		{"E-SYN-001 fallback/for (names a type)", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y'] for min"),
 			"E-SYN-001", 7, 55, `unexpected token "min"; expected a duration or ${param}`},
-		{"E-SYN-001 fallback/partition ttl (names a type)", pecEdit(t, pecPattern, "ttl 1 hour", "ttl hour"),
+		{"E-SYN-001 fallback/partition ttl (names a type)", editProgram(t, patternProgram, "ttl 1 hour", "ttl hour"),
 			"E-SYN-001", 6, 27, `unexpected token "hour"; expected a duration or ${param}`},
-		{"E-SYN-001 fallback/output first every (names a type)", pecEdit(t, pecPattern, "output first every 1 min", "output first every min"),
+		{"E-SYN-001 fallback/output first every (names a type)", editProgram(t, patternProgram, "output first every 1 min", "output first every min"),
 			"E-SYN-001", 12, 22, `unexpected token "min"; expected a duration or ${param}`},
-		{"E-SYN-001 fallback/output first, no every (names a type)", pecEdit(t, pecPattern, "output first every 1 min", "output first 1 min"),
+		{"E-SYN-001 fallback/output first, no every (names a type)", editProgram(t, patternProgram, "output first every 1 min", "output first 1 min"),
 			"E-SYN-001", 12, 3, `unexpected token "output"; expected insert`},
-		{"E-SYN-001 fallback/late events (names a type)", pecEdit(t, pecPattern, "late events drop", "late events keep"),
+		{"E-SYN-001 fallback/late events (names a type)", editProgram(t, patternProgram, "late events drop", "late events keep"),
 			"E-SYN-001", 10, 15, `unexpected token "keep"; expected drop or allow <duration>`},
-		{"E-SYN-001 fallback/late events allow (names a type)", pecEdit(t, pecPattern, "late events drop", "late events allow min"),
+		{"E-SYN-001 fallback/late events allow (names a type)", editProgram(t, patternProgram, "late events drop", "late events allow min"),
 			"E-SYN-001", 10, 21, `unexpected token "min"; expected a duration or ${param}`},
-		{"E-SYN-001 fallback/after match", pecEdit(t, pecPattern, "after match skip past last", "after match skip past first"),
+		{"E-SYN-001 fallback/after match", editProgram(t, patternProgram, "after match skip past last", "after match skip past first"),
 			"E-SYN-001", 9, 25, `unexpected token "first"; expected last`},
-		{"E-SYN-001 fallback/partition key missing (names a type)", pecEdit(t, pecPattern, "partition by a of S", "partition by of S"),
+		{"E-SYN-001 fallback/partition key missing (names a type)", editProgram(t, patternProgram, "partition by a of S", "partition by of S"),
 			"E-SYN-001", 6, 3, `unexpected token "partition"; expected from`},
-		{"E-SYN-001 fallback/partition key without of (names a type)", pecEdit(t, pecPattern, "partition by a of S", "partition by a S"),
+		{"E-SYN-001 fallback/partition key without of (names a type)", editProgram(t, patternProgram, "partition by a of S", "partition by a S"),
 			"E-SYN-001", 6, 18, `unexpected token "S"; expected of`},
-		{"E-SYN-001 fallback/partition key group (names a type)", pecEdit(t, pecPattern, "partition by a of S", "partition by (a, ) of S"),
+		{"E-SYN-001 fallback/partition key group (names a type)", editProgram(t, patternProgram, "partition by a of S", "partition by (a, ) of S"),
 			"E-SYN-001", 6, 3, `unexpected token "partition"; expected from`},
 		// Bare integers where a duration is taken outside the rule body are pinned in pecG1Rows.
 
 		// lexError (parse.go): the character at the refused position says why; else the ruleWords fallback.
-		{"lexError E-STR-001/single quote", pecEdit(t, pecPattern, "  select e1.a\n", "  select 'x\n"),
+		{"lexError E-STR-001/single quote", editProgram(t, patternProgram, "  select e1.a\n", "  select 'x\n"),
 			"E-STR-001", 11, 10, "a single-quoted string does not end on its line"},
-		{"lexError E-STR-001/double quote", pecEdit(t, pecPattern, "a == 'x'", "a == \"x"),
+		{"lexError E-STR-001/double quote", editProgram(t, patternProgram, "a == 'x'", "a == \"x"),
 			"E-STR-001", 7, 26, "a double-quoted string does not end on its line"},
-		{"lexError E-SYN-001/backticked name", pecEdit(t, pecPattern, "stream T (a string", "stream `9T (a string"),
+		{"lexError E-SYN-001/backticked name", editProgram(t, patternProgram, "stream T (a string", "stream `9T (a string"),
 			"E-SYN-001", 3, 8, "a backticked name starts with an ASCII letter or `_`, holds only ASCII letters, digits, `_`, `-`, `.` and spaces, and closes on its line"},
-		{"lexError E-SYN-001 fallback/select", pecEdit(t, pecPattern, "  select e1.a\n", "  select e1.a § \n"),
+		{"lexError E-SYN-001 fallback/select", editProgram(t, patternProgram, "  select e1.a\n", "  select e1.a § \n"),
 			"E-SYN-001", 11, 15, `lexer: invalid input text "§ \n  output firs..."`},
 	}
 }
@@ -288,18 +288,18 @@ func pecIncidentRows(t testing.TB) []pecRow {
 		// `-> and not`: E-PAT-005 at the `and`, before any out-of-order clause after it.
 		{"the incident", pecIncident,
 			"E-PAT-005", 7, 31, "an absence follows its step directly: drop the -> before and not"},
-		{"the incident at the second ->", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "-> e2 = S[a == 'y'] -> and not S[a == 'z'] for 5 min"),
+		{"the incident at the second ->", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "-> e2 = S[a == 'y'] -> and not S[a == 'z'] for 5 min"),
 			"E-PAT-005", 7, 54, "an absence follows its step directly: drop the -> before and not"},
-		{"the incident, then an out-of-order clause: the incident wins", pecEdit(t, pecIncident,
+		{"the incident, then an out-of-order clause: the incident wins", editProgram(t, pecIncident,
 			"  within 5 min\n  after match skip past last\n", "  after match skip past last\n  within 5 min\n"),
 			"E-PAT-005", 7, 31, "an absence follows its step directly: drop the -> before and not"},
 		// `-> not`, no and: the same mistake, at the `not`, with the message that says to write and not.
-		{"-> not, no and", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "-> not S[a == 'y'] for 5 min"),
+		{"-> not, no and", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "-> not S[a == 'y'] for 5 min"),
 			"E-PAT-005", 7, 34, "an absence is written and not, straight after its step: write and not instead of -> not"},
-		{"the incident without its and", pecEdit(t, pecIncident, "-> and not", "-> not"),
+		{"the incident without its and", editProgram(t, pecIncident, "-> and not", "-> not"),
 			"E-PAT-005", 7, 31, "an absence is written and not, straight after its step: write and not instead of -> not"},
 		// An out-of-order clause before the incident is named first.
-		{"an out-of-order clause, then the incident: the clause wins", pecEdit(t, pecIncident,
+		{"an out-of-order clause, then the incident: the clause wins", editProgram(t, pecIncident,
 			"  intent 'x'\n  partition by x of A ttl 1 hour\n", "  partition by x of A ttl 1 hour\n  intent 'x'\n"),
 			"E-ORD-001", 5, 3, "clauses are out of order: intent comes before partition"},
 	}
@@ -325,30 +325,30 @@ func TestParseErrorIncidentForms(t *testing.T) {
 func pecG1Rows(t testing.TB) []pecRow {
 	return []pecRow{
 		// A bare number as the watermark's bound.
-		{"F3/watermark bounded 1", pecEdit(t, pecPattern, "bounded 1 min", "bounded 1"),
+		{"F3/watermark bounded 1", editProgram(t, patternProgram, "bounded 1 min", "bounded 1"),
 			"E-DUR-001", 2, 61, "1 has no unit"},
 		// A bare number after idle after.
-		{"F3/idle after 5", pecEdit(t, pecPattern, "bounded 1 min;", "bounded 1 min idle after 5;"),
+		{"F3/idle after 5", editProgram(t, patternProgram, "bounded 1 min;", "bounded 1 min idle after 5;"),
 			"E-DUR-001", 2, 78, "5 has no unit"},
 		// A bare number in a window's delay.
-		{"F3/window delay(5)", pecEdit(t, pecWindow, "cron('0 0 * * *', 'UTC') emit on close", "delay(5) emit on due"),
+		{"F3/window delay(5)", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC') emit on close", "delay(5) emit on due"),
 			"E-DUR-001", 7, 33, "5 has no unit"},
 		// A `->` straight after a `->`: E-PAT-005 at the second.
-		{"F5/-> ->", pecEdit(t, pecPattern, "-> e2 = S", "-> -> e2 = S"),
+		{"F5/-> ->", editProgram(t, patternProgram, "-> e2 = S", "-> -> e2 = S"),
 			"E-PAT-005", 7, 34, "a step must follow ->"},
 		// A trailing `->`: E-PAT-005 at the clause after it.
-		{"F5/a trailing -> before within", pecEdit(t, pecPattern, "-> e2 = S[a == 'y']", "->"),
+		{"F5/a trailing -> before within", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "->"),
 			"E-PAT-005", 8, 3, "a step must follow ->"},
 		// `-> and S[…]`, no not: the same answer at the and.
-		{"F5/-> and, no not", pecEdit(t, pecIncident, "-> and not B[x == 1] for 5 min", "-> and B[x == 1]"),
+		{"F5/-> and, no not", editProgram(t, pecIncident, "-> and not B[x == 1] for 5 min", "-> and B[x == 1]"),
 			"E-PAT-005", 7, 31, "a step must follow ->"},
 		// A bare number is named only where participle stopped at the clause it backed out of, and only when a unit
 		// after the number lets the parse get past it: an earlier mistake is named first.
-		{"F3/a missing comma before bounded 1", pecEdit(t, pecPattern, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1;"),
+		{"F3/a missing comma before bounded 1", editProgram(t, patternProgram, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1;"),
 			"E-SYN-001", 2, 20, `unexpected token "ts"; expected )`},
-		{"F3/a missing comma before idle after 5", pecEdit(t, pecPattern, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1 min idle after 5;"),
+		{"F3/a missing comma before idle after 5", editProgram(t, patternProgram, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1 min idle after 5;"),
 			"E-SYN-001", 2, 20, `unexpected token "ts"; expected )`},
-		{"F3/a misspelt watermark before bounded 1", pecEdit(t, pecPattern, "time ts watermark bounded 1 min;", "time ts watermarkk bounded 1;"),
+		{"F3/a misspelt watermark before bounded 1", editProgram(t, patternProgram, "time ts watermark bounded 1 min;", "time ts watermarkk bounded 1;"),
 			"E-SYN-001", 2, 35, `unexpected token "time"; expected ;`},
 	}
 }
@@ -365,8 +365,8 @@ func TestParseErrorFixedAtG1(t *testing.T) {
 // never an end of input the user did not write. The message's expected part (ruleWords') is not pinned here.
 func TestParseErrorFilterPlacedAtTheBracket(t *testing.T) {
 	for _, r := range []pecRow{
-		{"a pattern step's filter", pecEdit(t, pecPattern, "a == 'x'", "a == "), "E-SYN-001", 7, 26, ""},
-		{"a window rule's filter", pecEdit(t, pecWindow, "a == 'x'", "a == "), "E-SYN-001", 7, 15, ""},
+		{"a pattern step's filter", editProgram(t, patternProgram, "a == 'x'", "a == "), "E-SYN-001", 7, 26, ""},
+		{"a window rule's filter", editProgram(t, windowProgram, "a == 'x'", "a == "), "E-SYN-001", 7, 15, ""},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			_, err := Parse("t.cep", r.src)
@@ -390,18 +390,18 @@ func TestParseErrorFilterPlacedAtTheBracket(t *testing.T) {
 func pecVerbatimRows(t testing.TB) []pecRow {
 	return []pecRow{
 		// participle's expected part names NameTok; the message says of, and keeps Step as written.
-		{"Step after a partition key", pecEdit(t, pecPattern, "partition by a of S", "partition by a Step"),
+		{"Step after a partition key", editProgram(t, patternProgram, "partition by a of S", "partition by a Step"),
 			"E-SYN-001", 6, 18, `unexpected token "Step"; expected of`},
 		// participle expects a keyword only; the message keeps Source as written.
-		{"Source after skip past", pecEdit(t, pecPattern, "after match skip past last", "after match skip past Source"),
+		{"Source after skip past", editProgram(t, patternProgram, "after match skip past last", "after match skip past Source"),
 			"E-SYN-001", 9, 25, `unexpected token "Source"; expected last`},
 		// A declared stream named Record where a duration belongs: participle's expected part names DurationOrParam
 		// and LateClause; the message says a duration or ${param}.
-		{"Record, a declared stream, after within", pecEdit(t, pecPattern, "stream T (", "stream Record (", "insert into T;", "insert into Record;", "  within 5 min", "  within Record"),
+		{"Record, a declared stream, after within", editProgram(t, patternProgram, "stream T (", "stream Record (", "insert into T;", "insert into Record;", "  within 5 min", "  within Record"),
 			"E-SYN-001", 8, 10, `unexpected token "Record"; expected a duration or ${param}`},
 		// A name spelled like the type the expected part names: replacing whole names in the whole message would
 		// rewrite the token too.
-		{"DurationOrParam where a duration belongs", pecEdit(t, pecPattern, "  within 5 min", "  within DurationOrParam"),
+		{"DurationOrParam where a duration belongs", editProgram(t, patternProgram, "  within 5 min", "  within DurationOrParam"),
 			"E-SYN-001", 8, 10, `unexpected token "DurationOrParam"; expected a duration or ${param}`},
 	}
 }
