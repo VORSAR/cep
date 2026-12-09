@@ -1,7 +1,7 @@
 package playback_test
 
 // The limits of a live recording: every value the Go entry points or SendPayload accept is one a recording line can
-// hold and the reader can read back, live and replay agree, and the recording's counts match its lines. Prefix: bk2.
+// hold and the reader can read back, live and replay agree, and the recording's counts match its lines.
 
 import (
 	"fmt"
@@ -15,11 +15,11 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// bk2InvisKeySrc keys a rate-limited rule on a part that is the stream's declared text_invisibles slot. Every read of
+// invisiblesKeySrc keys a rate-limited rule on a part that is the stream's declared text_invisibles slot. Every read of
 // the name, the key part included, is the engine's flag (a caller's Invisibles is overwritten). The caller's slot
 // value differs by path: a typed Send carries it, a payload or a replayed line holds false (the decoder fills the
 // reserved slot with false; the typed line leaves it out), so a key built from that value would split live from replay.
-const bk2InvisKeySrc = `language cep/0.1;
+const invisiblesKeySrc = `language cep/0.1;
 
 stream S (k string, text_invisibles bool, ts timestamp)
   time ts watermark bounded 1 min;
@@ -35,12 +35,12 @@ rule R
   insert into O;
 `
 
-// TestBreakitInvisiblesSlotAsKeyPartReplays: two typed Sends of key "a", the caller's text_invisibles slot true then
+// TestATextInvisiblesKeyPartReplaysAsLive: two typed Sends of key "a", the caller's text_invisibles slot true then
 // false, both over clean text (the flag is false for both). Live and replay agree, and both events share one
 // instance: the key part named text_invisibles is the flag, false for both, so the second is suppressed.
-func TestBreakitInvisiblesSlotAsKeyPartReplays(t *testing.T) {
+func TestATextInvisiblesKeyPartReplaysAsLive(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-invis-key.cep", bk2InvisKeySrc)
+	p := buildProgram(t, "bk2-invis-key.cep", invisiblesKeySrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	for i, slot := range []bool{true, false} {
@@ -62,8 +62,8 @@ func TestBreakitInvisiblesSlotAsKeyPartReplays(t *testing.T) {
 	}
 }
 
-// bk2FwdSrc forwards every S event, with a table the recording records.
-const bk2FwdSrc = `language cep/0.1;
+// forwardSrc forwards every S event, with a table the recording records.
+const forwardSrc = `language cep/0.1;
 
 stream S (k string, ts timestamp)
   time ts watermark bounded 1 min;
@@ -79,13 +79,13 @@ rule Fwd
   insert into O;
 `
 
-// TestBreakitMalformedUTF8PayloadStaysRecordable: a payload well under SendPayload's length limit whose string holds
+// TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays: a payload well under SendPayload's length limit whose string holds
 // 6 MiB of malformed UTF-8 bytes. CleanObject replaces each byte by U+FFFD (three bytes), so the cleaned line would
 // be about 18 MiB, past the reader's 16 MiB limit. Every payload the intake accepts is one the reader can read back:
 // the payload is rejected (syntax) or recorded so that it replays; it never ends the recording.
-func TestBreakitMalformedUTF8PayloadStaysRecordable(t *testing.T) {
+func TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	bad := strings.Repeat("\xff", 6<<20)
@@ -105,12 +105,12 @@ func TestBreakitMalformedUTF8PayloadStaysRecordable(t *testing.T) {
 	}
 }
 
-// TestBreakitTableWriteBeyondTheLineIsRefused: a row whose string is longer than a recording line holds is refused by
+// TestTableWriteRefusesARowLongerThanARecordingLine: a row whose string is longer than a recording line holds is refused by
 // TableWrite, or the recording holds it; an accepted row never ends the recording. Send refuses such an event
 // (lineBound): the Go entry points refuse every value a recording cannot copy exactly.
-func TestBreakitTableWriteBeyondTheLineIsRefused(t *testing.T) {
+func TestTableWriteRefusesARowLongerThanARecordingLine(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	big := strings.Repeat("x", event.MaxLogLine)
@@ -122,13 +122,13 @@ func TestBreakitTableWriteBeyondTheLineIsRefused(t *testing.T) {
 	}
 }
 
-// TestBreakitRecordsCountsEveryLine: Recording.Records counts the records written — every line, the header and the
+// TestRecordingStatsCountOneRecordPerWrittenLine: Recording.Records counts the records written — every line, the header and the
 // stop included. A table write is one table line per row, and a write of no rows is none, so Records equals the
 // recording's lines. (Three rows and an empty write: were Records one per Recorder call, two rows would cancel the
 // empty write's extra count.)
-func TestBreakitRecordsCountsEveryLine(t *testing.T) {
+func TestRecordingStatsCountOneRecordPerWrittenLine(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	if err := live.r.TableWrite(live.ctx, 0, 0, runtime.TablePut, [][]event.Value{{ldStr("x")}, {ldStr("y")}, {ldStr("z")}}); err != nil {
@@ -146,12 +146,12 @@ func TestBreakitRecordsCountsEveryLine(t *testing.T) {
 	}
 }
 
-// TestBreakitSendBatchIDBeyondTheLine: Send's line bound ("Send also refuses an event whose recording line could
+// TestSendRefusesABatchIDLongerThanARecordingLine: Send's line bound ("Send also refuses an event whose recording line could
 // exceed the log-line limit") counts e.BatchID, which the typed line writes as "batch": a typed Send with a BatchID
 // longer than a line is refused, or the recording holds it; it never ends the recording.
-func TestBreakitSendBatchIDBeyondTheLine(t *testing.T) {
+func TestSendRefusesABatchIDLongerThanARecordingLine(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	e := event.Event{StreamID: 0, Ts: ldT0, BatchID: strings.Repeat("b", event.MaxLogLine), Values: []event.Value{ldStr("a"), {Kind: event.TTimestamp, T: ldT0}}}
@@ -162,8 +162,8 @@ func TestBreakitSendBatchIDBeyondTheLine(t *testing.T) {
 	}
 }
 
-// bk2ObjSrc: S carries an optional object; Fwd forwards it, so a replayed object is compared byte for byte.
-const bk2ObjSrc = `language cep/0.1;
+// objectSrc: S carries an optional object; Fwd forwards it, so a replayed object is compared byte for byte.
+const objectSrc = `language cep/0.1;
 
 stream S (k string, o object optional, ts timestamp)
   time ts watermark bounded 1 min;
@@ -177,12 +177,12 @@ rule Fwd
   insert into O;
 `
 
-// TestBreakitDepthLimitsRoundTrip: the deepest payload SendPayload accepts
+// TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay: the deepest payload SendPayload accepts
 // (9,999 levels, here inside an undeclared member and inside the object attribute) and the deepest object value Send
 // accepts are recorded and replayed to the live run's outputs and counters; one level more is refused by Send.
-func TestBreakitDepthLimitsRoundTrip(t *testing.T) {
+func TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-obj.cep", bk2ObjSrc)
+	p := buildProgram(t, "bk2-obj.cep", objectSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	nest := func(n int) string { return strings.Repeat("[", n) + strings.Repeat("]", n) }
@@ -206,15 +206,15 @@ func TestBreakitDepthLimitsRoundTrip(t *testing.T) {
 	if len(res.outs[o]) != 3 || !slices.Equal(res.outs[o], replay.outs[o]) {
 		t.Errorf("live %d outputs, replay %d; want 3, equal byte for byte", len(res.outs[o]), len(replay.outs[o]))
 	}
-	rcCounters(t, res, replay, len(p.Streams), len(p.Rules))
+	assertCountersEqual(t, res, replay, len(p.Streams), len(p.Rules))
 	if ss := streamStatsOf(t, res.stats, 0); ss.Unknown != 1 || ss.Rejected != 0 {
 		t.Errorf("live S %+v; want Unknown 1, Rejected 0", ss)
 	}
 }
 
-// bk2KeyedSrc: a two-part keyed, rate-limited rule and a key-less forwarder on one stream, so per-key order and
+// keyedRecordingSrc: a two-part keyed, rate-limited rule and a key-less forwarder on one stream, so per-key order and
 // suppression both depend on intake order.
-const bk2KeyedSrc = `language cep/0.1;
+const keyedRecordingSrc = `language cep/0.1;
 
 stream S (a string, b int, note string optional, ts timestamp)
   time ts watermark bounded 1 hour;
@@ -237,13 +237,13 @@ rule All
   insert into F;
 `
 
-// TestBreakitConcurrentPayloadsReplay (event.Decoder is safe for concurrent use): eight
+// TestConcurrentPayloadSendsReplayToTheLiveOutputs (event.Decoder is safe for concurrent use): eight
 // goroutines SendPayload at once on four shards — good payloads, rejected ones, unknown keys, payload
 // text_invisibles, invisible characters — and the recording, which is the intake's order, replays to the live run's
 // per-key outputs and exact counters. Run with -race.
-func TestBreakitConcurrentPayloadsReplay(t *testing.T) {
+func TestConcurrentPayloadSendsReplayToTheLiveOutputs(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-keyed.cep", bk2KeyedSrc)
+	p := buildProgram(t, "bk2-keyed.cep", keyedRecordingSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 4, newSteppingClock(ldT0, 7).now, playback.NewRecorder(w, p))
 	const workers, each = 8, 150
@@ -292,20 +292,20 @@ func TestBreakitConcurrentPayloadsReplay(t *testing.T) {
 	if d := firstPerKeyDifference(t, p, res, replay, 2); d != "" {
 		t.Errorf("live ≠ replay per key (MUST 10): %s", d)
 	}
-	rcCounters(t, res, replay, len(p.Streams), len(p.Rules))
+	assertCountersEqual(t, res, replay, len(p.Streams), len(p.Rules))
 	want := runtime.StreamStats{Rejected: workers * each / 5, Unknown: workers * each / 5, FlagOverrides: workers * each / 5}
 	if ss := streamStatsOf(t, res.stats, 0); ss != want {
 		t.Errorf("live S %+v; want %+v", ss, want)
 	}
 }
 
-// TestBreakitTickBeyondYear9999StaysReadable: Runtime.Tick takes any int64. A tick past the year 9999 would raise the
+// TestATickPastTheYear9999NeverLeavesAnUnreadableRecording: Runtime.Tick takes any int64. A tick past the year 9999 would raise the
 // stamp to a time RFC 3339 cannot hold, so Tick refuses it or the recording ends at it (the Go entry points refuse
 // every value a recording cannot copy exactly; a recording that cannot be written stops): a recording whose Stats
 // say it is sound always reads back.
-func TestBreakitTickBeyondYear9999StaysReadable(t *testing.T) {
+func TestATickPastTheYear9999NeverLeavesAnUnreadableRecording(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "bk2-fwd.cep", bk2FwdSrc)
+	p := buildProgram(t, "bk2-fwd.cep", forwardSrc)
 	w := &rcRec{}
 	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	live.payload(0, fmt.Sprintf(`{"k":"a","ts":%q}`, rfc3339Millis(ldT0)))

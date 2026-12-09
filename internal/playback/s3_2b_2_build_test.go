@@ -30,7 +30,7 @@ func bdSteps(stamps ...int64) func() int64 {
 // recording gives the live outputs.
 func TestRecordingStampsNeverFallBelowTheStart(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-arrival.cep", rcArrivalSrc)
+	p := buildProgram(t, "qa-arrival.cep", arrivalStreamProgram)
 	w := &rcRec{}
 	start := ldT0 + 10*rtSec
 	live := startLive(t, p, 1, bdSteps(start, start-rtSec, start-2*rtSec, start+rtSec), playback.NewRecorder(w, p))
@@ -38,7 +38,7 @@ func TestRecordingStampsNeverFallBelowTheStart(t *testing.T) {
 		t.Fatalf("Tick: %v", err)
 	}
 	for _, k := range []string{"a", "b", "c"} {
-		if err := live.r.Send(live.ctx, 0, rcR(k, 0)); err != nil {
+		if err := live.r.Send(live.ctx, 0, typedArrivalEvent(k, 0)); err != nil {
 			t.Fatalf("Send %s: %v", k, err)
 		}
 	}
@@ -74,7 +74,7 @@ func (w *bdStuck) Write(b []byte) (int, error) {
 // only until its own deadline, then succeeds.
 func TestARecordingThatFallsBehindStops(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "qa-recorder.cep", rcSrc)
+	p := buildProgram(t, "qa-recorder.cep", keyedRecorderProgram)
 	w := &bdStuck{release: make(chan struct{})}
 	var mu sync.Mutex
 	outs := 0
@@ -111,7 +111,7 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 		}
 	}()
 	for i := range 20 {
-		if err := r.SendPayload(ctx, 0, 0, []byte(rcS(int64(i)*2*rtMin, "a", 4, 2, ""))); err != nil {
+		if err := r.SendPayload(ctx, 0, 0, []byte(keyedPayload(int64(i)*2*rtMin, "a", 4, 2, ""))); err != nil {
 			t.Fatalf("SendPayload %d: %v", i, err)
 		}
 	}
