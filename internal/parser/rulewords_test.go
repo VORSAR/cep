@@ -52,7 +52,7 @@ var neverNamed = []string{
 // never-named list — not both. A new production joins one or the other, or this is red.
 func TestProductionWordsCoversEveryGrammarType(t *testing.T) {
 	t.Parallel()
-	types := pecGrammarTypes(t)
+	types := grammarTypeNames(t)
 	for _, ty := range types {
 		_, worded := productionWords[ty]
 		never := slices.Contains(neverNamed, ty)
@@ -67,7 +67,7 @@ func TestProductionWordsCoversEveryGrammarType(t *testing.T) {
 		if !slices.Contains(types, name) {
 			t.Errorf("productionWords names %s, which grammar.go does not declare", name)
 		}
-		if found := pecTypesIn(words, types); len(found) > 0 {
+		if found := grammarTypesIn(words, types); len(found) > 0 {
 			t.Errorf("productionWords[%s] = %q names grammar type(s) %v", name, words, found)
 		}
 	}
@@ -148,7 +148,7 @@ func TestParseErrorMessageHoldsNoGrammarQuantifier(t *testing.T) {
 	if !errors.As(err, &got) {
 		t.Fatalf("want a parse error, got %v", err)
 	}
-	unquoted := pecQuoted.ReplaceAllString(got.Msg, `""`)
+	unquoted := quotedRun.ReplaceAllString(got.Msg, `""`)
 	if strings.ContainsAny(unquoted, "?*+|") {
 		t.Errorf("BK-L1: the message holds a grammar quantifier outside its quoted tokens: %s", got.Msg)
 	}
