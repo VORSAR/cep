@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-11#0",
+      "assertion": "internal/parser/corpus_test.go:75",
+      "file": "internal/parser/parse.go",
+      "find": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")",
+      "replace": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")\n\tif strings.HasSuffix(name, \"examples/03-sort-leaderboard.cep\") {\n\t\treturn nil, errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestValidCorpus"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestValidCorpus"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/corpus_test.go:66"
+    },
+    {
+      "id": "G4-11#1",
+      "assertion": "internal/parser/corpus_test.go:66",
+      "added": true,
+      "file": "docs/language/eval/generated/torture/t01-or-below-and.cep",
+      "find": "  select host, 'or-below-and-parens' as why\n  insert into Alerts;",
+      "replace": "  select host, 'or-below-and-parens' as why\n  insert into Alerts;)",
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestValidCorpus",
+        "subtest": "eval/generated/torture/t01-or-below-and.cep"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-11#2",
+      "assertion": "internal/parser/corpus_test.go:78",
+      "file": "internal/parser/parse.go",
+      "find": "app, lerr := lower(tree)",
+      "replace": "app, lerr := lower(tree)\n\tif strings.HasSuffix(name, \"examples/04-delay-and-batch.cep\") {\n\t\tapp = nil\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestValidCorpus"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestValidCorpus"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/corpus_test.go:69"
+    }
+  ]
+}
