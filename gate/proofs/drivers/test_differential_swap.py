@@ -18,7 +18,7 @@ LARK = "(and (cmp > (arith + name (arith * name name)) name) (cmp > (arith - nam
 SWAPPED = "(and (cmp > (arith * (arith + name name) name) name) (cmp > (arith - name name) (arith / param literal)))"
 SHAPE = "tools/shape/main.go"
 GROUP_FORM = 'form = "group"'
-EX10 = "docs/language/examples/10-grouped-keys.cep"
+GROUPED_KEYS_EXAMPLE_FILE = "docs/language/examples/10-grouped-keys.cep"
 CORPUS = ("docs/language/examples", "docs/language/eval/generated", "docs/language/invalid")
 ENGINE = ("internal/event", "internal/model", "internal/parser")
 # The row's reasons, exactly: its first failed file; a reason longer than the record's 300 characters is cut to 299
@@ -84,7 +84,7 @@ class DifferentialSwap(support.DriverTest):
         self.assertRed(run, "test", "differential", GROUP_RED)  # the exact reason
         failed = [line for line in run.row_stdout("test", "differential").split("\n") if line.startswith("failed: ")]
         self.assertIn(
-            f"failed: {EX10}: expression 1 differs: "
+            f"failed: {GROUPED_KEYS_EXAMPLE_FILE}: expression 1 differs: "
             "lark (group Grants tenantId userId) / engine (key Grants tenantId userId)",
             failed,
         )
