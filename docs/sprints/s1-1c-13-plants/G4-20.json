@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-20#0",
+      "assertion": "internal/parser/vsc_known_issues_test.go:88",
+      "file": "internal/parser/parse.go",
+      "find": "Tokens: tokens, Trivia: trivia}",
+      "replace": "Tokens: trivia, Trivia: trivia}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1NameSlashDecimalDivides"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1NameSlashDecimalDivides"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/vsc_known_issues_test.go:88"
+    },
+    {
+      "id": "G4-20#1",
+      "assertion": "internal/parser/vsc_known_issues_test.go:103",
+      "file": "internal/parser/parse.go",
+      "find": "Tokens: tokens, Trivia: trivia}",
+      "replace": "Tokens: tokens[1:], Trivia: trivia}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1PragmaUnchanged"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1PragmaUnchanged"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/vsc_known_issues_test.go:103"
+    },
+    {
+      "id": "G4-20#2",
+      "assertion": "internal/parser/vsc_known_issues_test.go:84",
+      "file": "internal/parser/parse.go",
+      "find": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")",
+      "replace": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")\n\tif strings.Contains(src, \"risk/1.5e3\") {\n\t\treturn nil, errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1NameSlashDecimalDivides"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1NameSlashDecimalDivides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-20#3",
+      "assertion": "internal/parser/vsc_known_issues_test.go:99",
+      "file": "internal/parser/parse.go",
+      "find": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")",
+      "replace": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")\n\tif strings.Contains(src, \"/* c */\") {\n\t\treturn nil, errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1PragmaUnchanged"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1PragmaUnchanged"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-20#4",
+      "assertion": "internal/parser/vsc_known_issues_test.go:124",
+      "file": "internal/parser/parse.go",
+      "find": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")",
+      "replace": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")\n\tif strings.HasPrefix(src, \"Language cep\") {\n\t\treturn nil, errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1PragmaUnchanged"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1PragmaUnchanged"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-20#5",
+      "assertion": "internal/parser/vsc_known_issues_test.go:128",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1PragmaUnchanged"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestVSCF1PragmaUnchanged"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

@@ -24,9 +24,9 @@ func vscRule(filter, sel string) string {
 }
 
 // vscTokens renders each code token as "Type:Value".
-func vscTokens(res *Result) []string {
-	out := make([]string, 0, len(res.Tokens))
-	for _, tok := range res.Tokens {
+func vscTokens(toks []Token) []string {
+	out := make([]string, 0, len(toks))
+	for _, tok := range toks {
 		out = append(out, tokenTypeName(tok.Type)+":"+tok.Value)
 	}
 	return out
@@ -84,7 +84,7 @@ func TestVSCF1NameSlashDecimalDivides(t *testing.T) {
 			t.Errorf("[%s] select %s: %v; want it accepted as a division", tc.filter, tc.sel, err)
 			continue
 		}
-		if toks := vscTokens(res); !vscHasRun(toks, tc.want) {
+		if toks := vscTokens(res.Tokens); !vscHasRun(toks, tc.want) {
 			t.Errorf("[%s] select %s: tokens %v; want the run %v", tc.filter, tc.sel, toks, tc.want)
 		}
 	}
@@ -99,7 +99,7 @@ func TestVSCF1PragmaUnchanged(t *testing.T) {
 			t.Errorf("%q: %v; want it accepted", src, err)
 			continue
 		}
-		if toks := vscTokens(res); len(toks) < 2 || toks[1] != "Pragma:cep/0.1" {
+		if toks := vscTokens(res.Tokens); len(toks) < 2 || toks[1] != "Pragma:cep/0.1" {
 			t.Errorf("%q: tokens %v; want Pragma:cep/0.1 second", src, toks)
 		}
 	}
