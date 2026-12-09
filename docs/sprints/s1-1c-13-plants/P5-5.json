@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P5-5#0",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:99",
+      "file": "apphandle.go",
+      "find": "func (a *AppHandle) Start(ctx context.Context) error {",
+      "replace": "func (a *AppHandle) Start(ctx context.Context) (err error) {",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_without_the_golden_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_without_the_golden_is_red"
+      }
+    },
+    {
+      "id": "P5-5#1",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:100",
+      "file": "gate/runner/rows/apidiff.py",
+      "find": "            if INCOMPATIBLE in report and not golden_changed:\n",
+      "replace": "            if INCOMPATIBLE in report and golden_changed:\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_without_the_golden_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_without_the_golden_is_red"
+      }
+    },
+    {
+      "id": "P5-5#2",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:102",
+      "file": "gate/runner/step.py",
+      "find": "    with open(stdout, \"rb\") as f:\n        printed = f.read()\n",
+      "replace": "    with open(stdout, \"rb\") as f:\n        printed = f.read()\n    records.write_atomic(stdout, b\"\".join(printed.splitlines(keepends=True)[:1]))\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_without_the_golden_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_without_the_golden_is_red"
+      }
+    },
+    {
+      "id": "P5-5#3",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:103",
+      "file": "gate/runner/step.py",
+      "find": "    with open(stdout, \"rb\") as f:\n        printed = f.read()\n",
+      "replace": "    with open(stdout, \"rb\") as f:\n        printed = f.read()\n    records.write_atomic(stdout, b\"\".join(printed.splitlines(keepends=True)[:2]))\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_without_the_golden_is_red"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_without_the_golden_is_red"
+      }
+    },
+    {
+      "id": "P5-5#4",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:106",
+      "file": "tools/apipartition/main.go",
+      "find": "\t\t\tos.Exit(2)\n\t\t}\n\t\tfmt.Printf(\"GATE_COVERED %d\\n\", len(dirs))\n\t\treturn\n",
+      "replace": "\t\t\tos.Exit(2)\n\t\t}\n\t\tfmt.Printf(\"GATE_COVERED %d\\n\", len(dirs))\n\t\tos.Exit(1)\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      }
+    },
+    {
+      "id": "P5-5#5",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:107",
+      "file": "gate/runner/rows/apidiff.py",
+      "find": "            if INCOMPATIBLE in report and not golden_changed:\n",
+      "replace": "            if INCOMPATIBLE in report:\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      }
+    },
+    {
+      "id": "P5-5#6",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:108",
+      "file": "gate/run.py",
+      "find": "    sys.exit(code)\n",
+      "replace": "    sys.exit(code or 3)\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      }
+    },
+    {
+      "id": "P5-5#7",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:109",
+      "file": "gate/runner/summary.py",
+      "find": "x.job, x.step, x.verdict, tenths(x.ms), one_line(x.reason)",
+      "replace": "x.job, x.step, x.verdict, tenths(x.ms), one_line(x.reason) + (\"!\" if x.step == \"apidiff\" else \"\")",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      }
+    },
+    {
+      "id": "P5-5#8",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:111",
+      "file": "gate/runner/rows/apidiff.py",
+      "find": "            print(f\"apidiff: {ip}:\\n{report.strip() or '(no change)'}\", flush=True)\n",
+      "replace": "            if not golden_changed:\n                print(f\"apidiff: {ip}:\\n{report.strip() or '(no change)'}\", flush=True)\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      }
+    },
+    {
+      "id": "P5-5#9",
+      "assertion": "gate/proofs/drivers/test_api_planted.py:112",
+      "file": "gate/runner/rows/apidiff.py",
+      "find": "            print(f\"apidiff: {ip}:\\n{report.strip() or '(no change)'}\", flush=True)\n",
+      "replace": "            print(f\"apidiff: {ip}:\\n{report.strip().split(chr(10))[0] or '(no change)'}\", flush=True)\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_api_planted.ApiGatePlanted.test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+      }
+    }
+  ]
+}
