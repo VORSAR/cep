@@ -230,12 +230,9 @@ class Reader(HandoffTest):
                 self.assertEqual(children.trees, [home])  # exactly that tool gets a real tree child
                 want = () if passes else (f"go: tree differs: {RECOVER}",)
                 self.assertEqual((outcome.reasons, outcome.taken, outcome.taken_from), (want, 1, RUN_A))
-        for other in (self.realpath_differs, self.pin_differs, self.details_child_fails):
-            with self.subTest(change=other.__name__):
-                other()
 
-    def realpath_differs(self) -> None:
-        """go's home in B's cache links to a real copy: the same bytes, another realpath. Only ruff is a candidate."""
+    def test_a_home_with_another_realpath_is_hashed_for_real(self):
+        # go's home in B's cache links to a real copy: the same bytes, another realpath. Only ruff is a candidate.
         tools = self.fresh("realpath")
         _, _, scratch_a = self.run_check(tools, "realpath-a", run_id=RUN_A)
         copy = os.path.join(self.world, "elsewhere", os.path.basename(self.home("go")))
@@ -253,8 +250,8 @@ class Reader(HandoffTest):
         self.assertEqual(children.details, [[homes["ruff"]]])
         self.assertEqual(children.trees, [homes["go"]])
 
-    def pin_differs(self) -> None:
-        """B's own pin for go is not the entry's: go is no candidate, and its real hash names the difference."""
+    def test_a_repinned_tool_is_hashed_for_real(self):
+        # B's own pin for go is not the entry's: go is no candidate, and its real hash names the difference.
         ruff, go = self.fresh("pin")
         _, _, scratch_a = self.run_check([ruff, go], "pin-a", run_id=RUN_A)
         repinned = dataclasses.replace(go, tree_sha256="ee" * 32)
@@ -266,8 +263,8 @@ class Reader(HandoffTest):
         self.assertEqual(children.details, [[self.home("ruff")]])
         self.assertEqual(children.trees, [self.home("go")])
 
-    def details_child_fails(self) -> None:
-        """One capped child reads every candidate's details, so when it fails, each of them is hashed."""
+    def test_a_failed_details_child_hashes_every_candidate(self):
+        # One capped child reads every candidate's details, so when it fails, each of them is hashed.
         tools = self.fresh("details")
         _, _, scratch_a = self.run_check(tools, "details-a", run_id=RUN_A)
 
