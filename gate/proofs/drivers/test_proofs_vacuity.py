@@ -33,11 +33,11 @@ class ProofsVacuity(support.DriverTest):
         clean = run.row_file("proofs", "proofs", "py", f"{CLEAN}.stdout")
         self.assertIn(f"pyshim: {CLEAN}: passed 1 tests", clean)
 
-    def test_a_driver_that_runs_no_test(self):
+    def test_a_driver_that_runs_no_test_is_red_naming_it_alone(self):
         self.assertNamesOnly("gate/proofs/drivers/test_empty.py", "x = 1\n", cause="ran 0 tests")
 
-    def test_a_driver_whose_every_test_skips(self):
+    def test_a_driver_whose_every_test_skips_is_red_naming_it_alone(self):
         self.assertNamesOnly("gate/proofs/drivers/test_skipped.py", SKIPPED, cause="skipped: 1")
 
-    def test_a_driver_that_fails(self):
+    def test_a_driver_that_fails_is_red_naming_it_alone(self):
         self.assertNamesOnly("gate/proofs/drivers/test_failing.py", FAILING, cause="failed: 1 failures, 0 errors")
