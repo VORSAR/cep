@@ -107,7 +107,7 @@ PRINTED = sprintid.Order(
 
 
 class ReachedPart(unittest.TestCase):
-    def test_the_design_table(self):
+    def test_reached_part_follows_the_printed_position_of_the_marker(self):
         for part, marker, want in (
             ("S1.1c-6", "S1.1c-5", False),
             ("S1.1c-6", "S1.1c-6", True),

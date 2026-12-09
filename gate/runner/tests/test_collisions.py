@@ -50,7 +50,7 @@ class Collisions(unittest.TestCase):
         # which the row reports as a failed module, never as a pass.
         self.assertEqual(rows.collisions(["gate/foo.py", "gate/foo/test_y.py"]), [])
 
-    def test_todays_listing_shape_is_green(self):
+    def test_the_gate_tree_layout_has_no_collision(self):
         listing = [
             "gate/__init__.py",
             "gate/run.py",

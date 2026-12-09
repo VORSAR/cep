@@ -141,7 +141,7 @@ class LawDelta(support.GateTest):
         code, out, _ = self.run_script()
         self.assertEqual((code, out.splitlines()), (1, ["GATE_COVERED 1", f"failed: {NO_BASE}"]), out)
 
-    def test_the_sixth_line_names_uncommitted_law_edits(self):
+    def test_uncommitted_law_edits_get_their_own_line(self):
         self.law_world()
         self.on_change()
         self.track("notes.txt", "not a law path\n")

@@ -346,7 +346,7 @@ class ReadReport(unittest.TestCase):
 
 
 class RuleOf(unittest.TestCase):
-    def test_reviews_two_size_rules_by_prefix(self):
+    def test_revives_two_size_rules_are_read_by_prefix(self):
         texts = {
             "argument-limit": "argument-limit: maximum number of arguments per function exceeded; max 5 but got 6",
             "file-length-limit": "file-length-limit: file length is 501 lines, which exceeds the limit of 500",

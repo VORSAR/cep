@@ -107,7 +107,7 @@ class Allowlist(unittest.TestCase):
             ],
         )
 
-    def test_every_entry_is_returned_the_cap_is_blocks(self):
+    def test_delta_returns_every_entry_and_block_applies_the_cap(self):
         new = [entry(f"internal/p{i}: sync.Once") for i in range(8)]
         got = law.delta("allowlist", allowlist(), allowlist(*new))
         self.assertEqual(len(subs(got)), 8)

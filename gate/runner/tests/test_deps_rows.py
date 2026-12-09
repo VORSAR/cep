@@ -137,7 +137,7 @@ class Tidy(support.GateTest):
             ["deps: go mod tidy would change gate/proofs: go.mod: -go.uber.org/goleak v1.3.0"],
         )
 
-    def test_tidy_changed_go_or_toolchain_line_is_red(self):
+    def test_tidy_changing_any_directive_line_is_red(self):
         for line in ("-toolchain go1.27.4", "+toolchain go1.27.5", "-go 1.27.0", "+go 1.28.0"):
             with self.subTest(line=line):
                 self.assertEqual(
