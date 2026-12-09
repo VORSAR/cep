@@ -30,7 +30,7 @@ type bkBody struct {
 	chain    bool  // on a fired Completion with an odd ref, schedule CronClose at the same instant
 }
 
-func bkKeyText(v event.Value) string {
+func keyText(v event.Value) string {
 	if v.Kind == event.TFloat {
 		return fmt.Sprintf("f%v/neg=%v", v.F, math.Signbit(v.F))
 	}
@@ -45,12 +45,12 @@ func (b *bkBody) sched(in *partition.Instance, due int64, k clock.TimerKind, ref
 }
 
 func (b *bkBody) NewState(in *partition.Instance) partition.OpState {
-	b.log = append(b.log, "new "+bkKeyText(in.Key.First))
+	b.log = append(b.log, "new "+keyText(in.Key.First))
 	return &bkState{}
 }
 
 func (b *bkBody) OnEvent(in *partition.Instance, e event.Event) {
-	b.log = append(b.log, fmt.Sprintf("event %s s%d #%d @%d", bkKeyText(in.Key.First), e.StreamID, e.Seq, e.Ts))
+	b.log = append(b.log, fmt.Sprintf("event %s s%d #%d @%d", keyText(in.Key.First), e.StreamID, e.Seq, e.Ts))
 	ref := uint64(e.StreamID)<<32 | e.Seq
 	if b.complete > 0 {
 		b.sched(in, e.Ts+b.complete-1, clock.Completion, ref)
@@ -61,7 +61,7 @@ func (b *bkBody) OnEvent(in *partition.Instance, e event.Event) {
 }
 
 func (b *bkBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) {
-	b.log = append(b.log, fmt.Sprintf("timers %s %v", bkKeyText(in.Key.First), fires))
+	b.log = append(b.log, fmt.Sprintf("timers %s %v", keyText(in.Key.First), fires))
 	st := in.Op.(*bkState)
 	st.timers = slices.DeleteFunc(st.timers, func(x clock.Timer) bool { return slices.Contains(fires, x) })
 	if b.chain {
@@ -74,7 +74,7 @@ func (b *bkBody) OnTimers(in *partition.Instance, fires []clock.Timer, _ any) {
 }
 
 func (b *bkBody) OnDiscard(in *partition.Instance, refs []uint64) {
-	b.log = append(b.log, fmt.Sprintf("discard %s %v", bkKeyText(in.Key.First), refs))
+	b.log = append(b.log, fmt.Sprintf("discard %s %v", keyText(in.Key.First), refs))
 	st := in.Op.(*bkState)
 	st.timers = slices.DeleteFunc(st.timers, func(x clock.Timer) bool {
 		return x.Kind == clock.Discard && slices.Contains(refs, x.Ref)
@@ -82,20 +82,20 @@ func (b *bkBody) OnDiscard(in *partition.Instance, refs []uint64) {
 }
 
 func (b *bkBody) OnPurge(in *partition.Instance) {
-	b.log = append(b.log, fmt.Sprintf("purge %s last=%d", bkKeyText(in.Key.First), in.LastActivity))
+	b.log = append(b.log, fmt.Sprintf("purge %s last=%d", keyText(in.Key.First), in.LastActivity))
 }
 
-// bkMsg is one message of the step contract: advances, then an optional event under a key.
-type bkMsg struct {
+// logMessage is one message of the step contract: advances, then an optional event under a key.
+type logMessage struct {
 	adv   []clock.WMAdvance
 	key   event.Value
 	e     event.Event
 	event bool
 }
 
-// bkRun drives one rule through msgs, walking after every message whose index is in walkAfter (and always at the
+// runLog drives one rule through msgs, walking after every message whose index is in walkAfter (and always at the
 // end, after +inf on every input). It returns the body's log, the stats and every Offer's construct-late result.
-func bkRun(t *testing.T, kt event.Type, ttl int64, mk func() *bkBody, inputs []int, msgs []bkMsg, walkAfter func(i int) bool) ([]string, partition.Stats, []bool) {
+func runLog(t *testing.T, kt event.Type, ttl int64, mk func() *bkBody, inputs []int, msgs []logMessage, walkAfter func(i int) bool) ([]string, partition.Stats, []bool) {
 	t.Helper()
 	b := mk()
 	r, err := partition.NewRule(partition.Config{Inputs: inputs, KeyTypes: []event.Type{kt}, TTL: ttl, Body: b})
@@ -130,12 +130,12 @@ func bkRun(t *testing.T, kt event.Type, ttl int64, mk func() *bkBody, inputs []i
 	return b.log, r.Stats(), late
 }
 
-func bkFloat(f float64) event.Value { return event.Value{Kind: event.TFloat, F: f} }
-func bkAdv(sid int, c int64) clock.WMAdvance {
+func floatKey(f float64) event.Value { return event.Value{Kind: event.TFloat, F: f} }
+func advanceTo(sid int, c int64) clock.WMAdvance {
 	return clock.WMAdvance{StreamID: sid, Contribution: c, Moved: true}
 }
 
-// TestBreakitNegZeroKeyFollowsWalkFrequency: -0.0 and +0.0 are one key, stored as +0.0 whichever zero arrives first,
+// TestRuleNegZeroKeyIsIndependentOfWalkFrequency: -0.0 and +0.0 are one key, stored as +0.0 whichever zero arrives first,
 // so the Key a body (and a trace's "key") sees is the same whether or not a walk ran between the purge's due passing
 // and the next event's offer. Walking per message or per chunk MUST give the same callbacks (only Ordinals may
 // differ).
@@ -145,35 +145,35 @@ func bkAdv(sid int, c int64) clock.WMAdvance {
 //   - walking per message: the walk at 15 purges and frees the key; +0.0 makes a new instance, Key +0.0;
 //   - walking only after the advances to 1 and 21: +0.0 is offered to the still-resident instance (Key +0.0), the
 //     walk purges it (it holds the buffered event, so it stays) and it is born again, its Key still +0.0.
-func TestBreakitNegZeroKeyFollowsWalkFrequency(t *testing.T) {
+func TestRuleNegZeroKeyIsIndependentOfWalkFrequency(t *testing.T) {
 	negZero := math.Copysign(0, -1)
-	msgs := []bkMsg{
-		{key: bkFloat(negZero), e: event.Event{StreamID: 0, Ts: 0, Seq: 1}, event: true},
-		{adv: []clock.WMAdvance{bkAdv(0, 1)}},
-		{adv: []clock.WMAdvance{bkAdv(0, 15)}},
-		{key: bkFloat(0), e: event.Event{StreamID: 0, Ts: 20, Seq: 2}, event: true},
-		{adv: []clock.WMAdvance{bkAdv(0, 21)}},
+	msgs := []logMessage{
+		{key: floatKey(negZero), e: event.Event{StreamID: 0, Ts: 0, Seq: 1}, event: true},
+		{adv: []clock.WMAdvance{advanceTo(0, 1)}},
+		{adv: []clock.WMAdvance{advanceTo(0, 15)}},
+		{key: floatKey(0), e: event.Event{StreamID: 0, Ts: 20, Seq: 2}, event: true},
+		{adv: []clock.WMAdvance{advanceTo(0, 21)}},
 	}
 	mk := func() *bkBody { return &bkBody{} }
-	perMsg, _, _ := bkRun(t, event.TFloat, 10, mk, []int{0}, msgs, func(int) bool { return true })
-	chunked, _, _ := bkRun(t, event.TFloat, 10, mk, []int{0}, msgs, func(i int) bool { return i == 1 || i == 4 })
+	perMsg, _, _ := runLog(t, event.TFloat, 10, mk, []int{0}, msgs, func(int) bool { return true })
+	chunked, _, _ := runLog(t, event.TFloat, 10, mk, []int{0}, msgs, func(i int) bool { return i == 1 || i == 4 })
 	if !slices.Equal(perMsg, chunked) {
 		t.Errorf("the callbacks depend on walk frequency (design §1: walking per message or per chunk is the same):\n per message: %q\n per chunk:   %q", perMsg, chunked)
 	}
 }
 
-// TestBreakitGuardRandomWalkFrequencyInvariance: randomized logs of string keys over two inputs, ties at one
+// TestRuleCallbacksAreIndependentOfWalkFrequency: randomized logs of string keys over two inputs, ties at one
 // instant, construct-late events, timers due at event instants (Completion at e.Ts), chained timers at the instant
 // being walked, discards and TTL purges inside large jumps, then +inf: walking after every message, after random
 // chunks, or only at the end gives the same callbacks, the same stats and the same construct-late verdicts.
-func TestBreakitGuardRandomWalkFrequencyInvariance(t *testing.T) {
+func TestRuleCallbacksAreIndependentOfWalkFrequency(t *testing.T) {
 	for seed := uint64(1); seed <= 300; seed++ {
 		rng := rand.New(rand.NewPCG(seed, 99))
 		contrib := []int64{0, 0}
 		var seq [2]uint64
-		var msgs []bkMsg
+		var msgs []logMessage
 		for range 40 {
-			var m bkMsg
+			var m logMessage
 			for sid := range 2 {
 				if rng.IntN(3) == 0 {
 					step := int64(rng.IntN(3))
@@ -181,7 +181,7 @@ func TestBreakitGuardRandomWalkFrequencyInvariance(t *testing.T) {
 						step = int64(5 + rng.IntN(30)) // a jump across TTLs and discards
 					}
 					contrib[sid] += step
-					m.adv = append(m.adv, bkAdv(sid, contrib[sid]))
+					m.adv = append(m.adv, advanceTo(sid, contrib[sid]))
 				}
 			}
 			if rng.IntN(4) != 0 {
@@ -194,9 +194,11 @@ func TestBreakitGuardRandomWalkFrequencyInvariance(t *testing.T) {
 			}
 			msgs = append(msgs, m)
 		}
-		mk := func() *bkBody { return &bkBody{complete: int64(1 + seed%3), discard: int64(2 + seed%4), chain: true} }
+		mk := func() *bkBody {
+			return &bkBody{complete: int64(1 + seed%3), discard: int64(2 + seed%4), chain: true}
+		}
 		ttl := int64(3 + seed%5)
-		baseLog, baseStats, baseLate := bkRun(t, event.TString, ttl, mk, []int{0, 1}, msgs, func(int) bool { return true })
+		baseLog, baseStats, baseLate := runLog(t, event.TString, ttl, mk, []int{0, 1}, msgs, func(int) bool { return true })
 		chunk := rand.New(rand.NewPCG(seed, 7))
 		for _, w := range []struct {
 			name      string
@@ -206,7 +208,7 @@ func TestBreakitGuardRandomWalkFrequencyInvariance(t *testing.T) {
 			{"end", func(int) bool { return false }},
 		} {
 			name, walkAfter := w.name, w.walkAfter
-			log, stats, late := bkRun(t, event.TString, ttl, mk, []int{0, 1}, msgs, walkAfter)
+			log, stats, late := runLog(t, event.TString, ttl, mk, []int{0, 1}, msgs, walkAfter)
 			if !slices.Equal(baseLog, log) || baseStats != stats || !slices.Equal(baseLate, late) {
 				t.Fatalf("seed %d, walking %s: differs from walking per message\n per message: %q %+v\n %s: %q %+v", seed, name, baseLog, baseStats, name, log, stats)
 			}
@@ -240,7 +242,7 @@ func TestRuleResidentKeyOfferAndAdvanceAllocateNothing(t *testing.T) {
 		body   partition.Body
 	}{
 		{"a string key on one input", str("a"), []int{0}, 5 * minute, second, 16, nil, &quiet{}},
-		{"a -0.0 float key on two inputs", bkFloat(math.Copysign(0, -1)), []int{0, 1}, 1000, 1, 64, []event.Value{str("x")}, &bkQuiet{}},
+		{"a -0.0 float key on two inputs", floatKey(math.Copysign(0, -1)), []int{0, 1}, 1000, 1, 64, []event.Value{str("x")}, &bkQuiet{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -275,15 +277,15 @@ func TestRuleResidentKeyOfferAndAdvanceAllocateNothing(t *testing.T) {
 	}
 }
 
-// TestBreakitGuardOfferAfterEndOfInput: after +inf every key purged and was freed; an event offered then is
+// TestRuleOfferAfterEndOfInputIsConstructLate: after +inf every key purged and was freed; an event offered then is
 // construct-late, counted, and leaves no instance.
-func TestBreakitGuardOfferAfterEndOfInput(t *testing.T) {
+func TestRuleOfferAfterEndOfInputIsConstructLate(t *testing.T) {
 	r, err := partition.NewRule(partition.Config{Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, TTL: 5, Body: &bkBody{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.Offer(partition.Single(str("a")), event.Event{Ts: 1, Seq: 1})
-	r.Apply(bkAdv(0, math.MaxInt64))
+	r.Apply(advanceTo(0, math.MaxInt64))
 	r.Advance(nil)
 	if r.Len() != 0 || r.Stats().Purged != 1 {
 		t.Fatalf("after +inf: Len %d, Purged %d; want 0 and 1", r.Len(), r.Stats().Purged)

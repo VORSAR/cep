@@ -42,7 +42,7 @@ func TestOneTTLTimerPerInstance(t *testing.T) {
 		if in.LastActivity != last {
 			t.Fatalf("%s: LastActivity %d, want %d", after, in.LastActivity, last)
 		}
-		if want := []clock.Timer{ttl(last + ttlMs)}; !slices.Equal(got, want) {
+		if want := []clock.Timer{ttlTimer(last + ttlMs)}; !slices.Equal(got, want) {
 			t.Fatalf("%s: pending %+v, want exactly %+v", after, got, want)
 		}
 	}
@@ -57,7 +57,7 @@ func TestOneTTLTimerPerInstance(t *testing.T) {
 		}
 		check("after walk "+keyName(event.Value{Kind: event.TInt, I: i}), last)
 	}
-	w.to(10_000 * second)
+	w.advanceTo(10_000 * second)
 	check("after the last release", 9_999*second)
 	if n := b.count("new"); n != 1 {
 		t.Errorf("NewState called %d times, want 1 (one birth, no purge)", n)
@@ -79,7 +79,7 @@ func TestOneTTLTimerPerInstance_HundredKeys(t *testing.T) {
 	for i := range int64(100) {
 		w.arrive(i*second, str("k"+keyName(event.Value{Kind: event.TInt, I: i})), ev(0, i*second, uint64(i+1)))
 	}
-	w.to(100 * second)
+	w.advanceTo(100 * second)
 	if n := w.r.Len(); n != 100 {
 		t.Fatalf("Len %d, want 100", n)
 	}
@@ -127,13 +127,13 @@ func TestTTLPurgeBeforeLaterBufferedEvents(t *testing.T) {
 	b := &body{}
 	w := newWorld(t, ttlMs, b, 0)
 	w.arrive(0, str("a"), ev(0, 0, 1))
-	w.to(1)
+	w.advanceTo(1)
 	if late := w.arrive(1, str("a"), ev(0, 7*minute, 2)); late {
 		t.Fatal("E2 at 7:00 construct-late at clock 0:00.001")
 	}
 	wantLog(t, b, N("a", 0), Ev("a", 0, 0))
-	w.to(10 * minute)
-	wantLog(t, b, N("a", 0), Ev("a", 0, 0), P("a", 0, 0), N("a", 0), Ev("a", 0, 7*minute))
+	w.advanceTo(10 * minute)
+	wantLog(t, b, N("a", 0), Ev("a", 0, 0), purgedRec("a", 0, 0), N("a", 0), Ev("a", 0, 7*minute))
 	in := find(w.r, "a")
 	if in == nil || w.r.Len() != 1 {
 		t.Fatalf("after the purge and rebirth: Len %d, a resident %v; want 1, true", w.r.Len(), in != nil)
@@ -141,7 +141,7 @@ func TestTTLPurgeBeforeLaterBufferedEvents(t *testing.T) {
 	if in.Op == nil || in.LastActivity != 7*minute {
 		t.Errorf("reborn a: Op set %v, LastActivity %d; want true, %d", in.Op != nil, in.LastActivity, 7*minute)
 	}
-	if got, want := in.Clock.Timers(nil), []clock.Timer{ttl(12 * minute)}; !slices.Equal(got, want) {
+	if got, want := in.Clock.Timers(nil), []clock.Timer{ttlTimer(12 * minute)}; !slices.Equal(got, want) {
 		t.Errorf("reborn a: pending %+v, want %+v (a new TTL)", got, want)
 	}
 	if s := w.r.Stats(); s.Purged != 1 {
@@ -163,24 +163,24 @@ func TestTTLEventAtExactlyTTLKeepsKey(t *testing.T) {
 	b := &body{}
 	w := newWorld(t, ttlMs, b, 0)
 	w.arrive(0, str("a"), ev(0, 0, 1))
-	w.to(1)
+	w.advanceTo(1)
 	if late := w.arrive(5*minute, str("a"), ev(0, 5*minute, 2)); late {
 		t.Fatal("E2 at 5:00 with the clock at 5:00: construct-late, want admitted (D1)")
 	}
 	if w.r.Stats().Purged != 0 {
 		t.Fatal("purged at clock 5:00 = LastActivity + TTL")
 	}
-	w.to(5*minute + 1)
+	w.advanceTo(5*minute + 1)
 	wantLog(t, b, N("a", 0), Ev("a", 0, 0), Ev("a", 0, 5*minute))
-	if in := find(w.r, "a"); in == nil || !slices.Equal(in.Clock.Timers(nil), []clock.Timer{ttl(10 * minute)}) {
+	if in := find(w.r, "a"); in == nil || !slices.Equal(in.Clock.Timers(nil), []clock.Timer{ttlTimer(10 * minute)}) {
 		t.Fatalf("a after E2's release: want resident with exactly the TTL at 10:00")
 	}
-	w.to(10 * minute)
+	w.advanceTo(10 * minute)
 	if s := w.r.Stats(); s.Purged != 0 || w.r.Len() != 1 {
 		t.Fatalf("clock 10:00: Purged %d, Len %d; want 0, 1 (10:00 − 5:00 is not > 5:00)", s.Purged, w.r.Len())
 	}
-	w.to(10*minute + 1)
-	wantLog(t, b, N("a", 0), Ev("a", 0, 0), Ev("a", 0, 5*minute), P("a", 0, 5*minute))
+	w.advanceTo(10*minute + 1)
+	wantLog(t, b, N("a", 0), Ev("a", 0, 0), Ev("a", 0, 5*minute), purgedRec("a", 0, 5*minute))
 	if s := w.r.Stats(); s.Purged != 1 || w.r.Len() != 0 {
 		t.Errorf("clock 10:00.001: Purged %d, Len %d; want 1, 0 (purged and freed)", s.Purged, w.r.Len())
 	}
@@ -201,7 +201,7 @@ func TestTTLPurgedKeyFreedAndReturningKeyIsNew(t *testing.T) {
 	w := newWorld(t, ttlMs, b, 0)
 	w.arrive(0, str("a"), ev(0, 0, 1))
 	w.arrive(1*minute, str("b"), ev(0, 1*minute, 2))
-	w.to(5*minute + 1)
+	w.advanceTo(5*minute + 1)
 	if w.r.Len() != 1 || find(w.r, "a") != nil || find(w.r, "b") == nil {
 		t.Fatalf("clock 5:00.001: Len %d; want 1 with only b resident", w.r.Len())
 	}
@@ -209,8 +209,8 @@ func TestTTLPurgedKeyFreedAndReturningKeyIsNew(t *testing.T) {
 	if w.r.Len() != 1 || find(w.r, "b") != nil {
 		t.Fatalf("clock 6:40: Len %d; want 1 (b purged and freed, a waiting)", w.r.Len())
 	}
-	w.to(400*second + 1)
-	wantLog(t, b, N("a", 0), Ev("a", 0, 0), N("b", 1), Ev("b", 1, 1*minute), P("a", 0, 0), P("b", 1, 1*minute),
+	w.advanceTo(400*second + 1)
+	wantLog(t, b, N("a", 0), Ev("a", 0, 0), N("b", 1), Ev("b", 1, 1*minute), purgedRec("a", 0, 0), purgedRec("b", 1, 1*minute),
 		N("a", 2), Ev("a", 2, 400*second))
 	if in := find(w.r, "a"); in == nil || in.Clock.Ordinal() != 2 {
 		t.Errorf("returning a: want a new instance, ordinal 2")
@@ -236,14 +236,14 @@ func TestTTLRepeatedPurgesInOneWalk(t *testing.T) {
 	for i, at := range []int64{0, 2 * minute, 4 * minute} {
 		w.arrive(0, str("a"), ev(0, at, uint64(i+1)))
 	}
-	w.to(4*minute + 1)
-	wantLog(t, b, N("a", 0), Ev("a", 0, 0), P("a", 0, 0), N("a", 0), Ev("a", 0, 2*minute), P("a", 0, 2*minute),
+	w.advanceTo(4*minute + 1)
+	wantLog(t, b, N("a", 0), Ev("a", 0, 0), purgedRec("a", 0, 0), N("a", 0), Ev("a", 0, 2*minute), purgedRec("a", 0, 2*minute),
 		N("a", 0), Ev("a", 0, 4*minute))
 	in := find(w.r, "a")
 	if in == nil || in.Op == nil || w.r.Len() != 1 || w.r.Stats().Purged != 2 {
 		t.Fatalf("clock 4:00.001: want a resident and born, Len 1, Purged 2; got Len %d, Purged %d", w.r.Len(), w.r.Stats().Purged)
 	}
-	w.to(5*minute + 1)
+	w.advanceTo(5*minute + 1)
 	if w.r.Len() != 0 || w.r.Stats().Purged != 3 {
 		t.Fatalf("clock 5:00.001: Len %d, Purged %d; want 0, 3", w.r.Len(), w.r.Stats().Purged)
 	}
@@ -254,14 +254,14 @@ func TestTTLRepeatedPurgesInOneWalk(t *testing.T) {
 	}
 	// clock 10:00.001 → 6:00 E birth (TTL 7:00) · 7:00 purge · 8:00 E rebirth (TTL 9:00) · 9:00 events first: E at
 	// 9:00 released, re-arms TTL at 10:00 (the 9:00 TTL is replaced before its phase) · 10:00 purge. 2 purges, unborn.
-	w.to(10*minute + 1)
-	wantLog(t, b, N("b", 1), Ev("b", 1, 6*minute), P("b", 1, 6*minute), N("b", 1), Ev("b", 1, 8*minute),
-		Ev("b", 1, 9*minute), P("b", 1, 9*minute))
+	w.advanceTo(10*minute + 1)
+	wantLog(t, b, N("b", 1), Ev("b", 1, 6*minute), purgedRec("b", 1, 6*minute), N("b", 1), Ev("b", 1, 8*minute),
+		Ev("b", 1, 9*minute), purgedRec("b", 1, 9*minute))
 	if w.r.Len() != 0 || w.r.Stats().Purged != 5 {
 		t.Fatalf("clock 10:00.001: Len %d, Purged %d; want 0 (freed once), 5", w.r.Len(), w.r.Stats().Purged)
 	}
 	w.arrive(11*minute, str("b"), ev(0, 11*minute, 20))
-	w.to(11*minute + 1)
+	w.advanceTo(11*minute + 1)
 	if in := find(w.r, "b"); in == nil || in.Clock.Ordinal() != 2 || in.LastActivity != 11*minute || w.r.Len() != 1 {
 		t.Errorf("returning b: want a new instance (ordinal 2), LastActivity 11:00, Len 1")
 	}
@@ -280,22 +280,22 @@ func TestTTLPurgeComesBeforeResetAndDropsTimers(t *testing.T) {
 	}}
 	w := newWorld(t, 3*minute, b, 0)
 	w.arrive(0, str("k"), ev(0, 0, 1))
-	w.to(1)
+	w.advanceTo(1)
 	in := find(w.r, "k")
 	if in == nil {
 		t.Fatal("k not resident")
 	}
 	// walk order (clock.timer.before): due 3:00 the TTL, due 5:00 the Completion
-	if got, want := in.Clock.Timers(nil), []clock.Timer{ttl(3 * minute), {Due: 5 * minute, Kind: clock.Completion, Ref: 1}}; !slices.Equal(got, want) {
+	if got, want := in.Clock.Timers(nil), []clock.Timer{ttlTimer(3 * minute), {Due: 5 * minute, Kind: clock.Completion, Ref: 1}}; !slices.Equal(got, want) {
 		t.Fatalf("k pending %+v, want %+v", got, want)
 	}
-	w.to(3 * minute)
+	w.advanceTo(3 * minute)
 	if w.r.Stats().Purged != 0 {
 		t.Fatal("purged at clock = LastActivity + TTL; the purge needs the clock past it")
 	}
-	w.to(3*minute + 1)
-	w.to(posInf)
-	wantLog(t, b, N("k", 0), Ev("k", 0, 0), P("k", 0, 0, clock.Timer{Due: 5 * minute, Kind: clock.Completion, Ref: 1}))
+	w.advanceTo(3*minute + 1)
+	w.advanceTo(posInf)
+	wantLog(t, b, N("k", 0), Ev("k", 0, 0), purgedRec("k", 0, 0, clock.Timer{Due: 5 * minute, Kind: clock.Completion, Ref: 1}))
 	if s := w.r.Stats(); s.Purged != 1 || w.r.Len() != 0 {
 		t.Errorf("Purged %d, Len %d; want 1, 0", s.Purged, w.r.Len())
 	}
@@ -311,9 +311,9 @@ func TestEndOfInputPurgesEveryResidentKey(t *testing.T) {
 	for i, k := range []string{"a", "b", "c"} {
 		w.arrive(0, str(k), ev(0, int64(i)*second, uint64(i+1)))
 	}
-	w.to(posInf)
+	w.advanceTo(posInf)
 	wantLog(t, b, N("a", 0), Ev("a", 0, 0), N("b", 1), Ev("b", 1, second), N("c", 2), Ev("c", 2, 2*second),
-		P("a", 0, 0), P("b", 1, second), P("c", 2, 2*second))
+		purgedRec("a", 0, 0), purgedRec("b", 1, second), purgedRec("c", 2, 2*second))
 	if s := w.r.Stats(); s.Purged != 3 || w.r.Len() != 0 {
 		t.Errorf("Purged %d, Len %d; want 3, 0", s.Purged, w.r.Len())
 	}
@@ -342,7 +342,7 @@ func TestConstructLateFirstEventLeavesNoInstance(t *testing.T) {
 	if w.r.Len() != 1 || find(w.r, "a") == nil {
 		t.Errorf("a resident key's construct-late event freed it: Len %d", w.r.Len())
 	}
-	w.to(1*minute + 1)
+	w.advanceTo(1*minute + 1)
 	wantLog(t, b, N("a", 0), Ev("a", 0, 1*minute))
 	if s := w.r.Stats(); s.ConstructLate != 2 || s.Purged != 0 {
 		t.Errorf("Stats %+v, want ConstructLate 2, Purged 0", s)
@@ -357,7 +357,7 @@ func TestTTLZeroNeverPurges(t *testing.T) {
 	w := newWorld(t, 0, b, 0)
 	w.arrive(0, str(""), ev(0, 0, 1))
 	w.arrive(10*minute, str(""), ev(0, 10*minute, 2))
-	w.to(posInf)
+	w.advanceTo(posInf)
 	in := find(w.r, "")
 	if in == nil || w.r.Len() != 1 || in.Op == nil {
 		t.Fatalf("the pseudo-key at +∞: want resident and born")
@@ -380,15 +380,15 @@ func TestTTLDueSaturates(t *testing.T) {
 	w := newWorld(t, 5*minute, b, 0)
 	ts := posInf - 10
 	w.arrive(ts, str("a"), ev(0, ts, 1))
-	w.to(ts + 1)
+	w.advanceTo(ts + 1)
 	in := find(w.r, "a")
 	if in == nil || in.Op == nil {
 		t.Fatal("a not resident and born after its release: the TTL due wrapped")
 	}
-	if got, want := in.Clock.Timers(nil), []clock.Timer{ttl(posInf)}; !slices.Equal(got, want) {
+	if got, want := in.Clock.Timers(nil), []clock.Timer{ttlTimer(posInf)}; !slices.Equal(got, want) {
 		t.Errorf("pending %+v, want %+v", got, want)
 	}
-	w.to(posInf)
+	w.advanceTo(posInf)
 	if s := w.r.Stats(); s.Purged != 1 || w.r.Len() != 0 {
 		t.Errorf("at +∞: Purged %d, Len %d; want 1, 0", s.Purged, w.r.Len())
 	}
