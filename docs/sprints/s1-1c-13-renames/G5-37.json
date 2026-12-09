@@ -1,0 +1,12 @@
+{
+  "schema": 2,
+  "commit": "test(text): the edge-case test uses the package's str; its bkStr copy is gone",
+  "merges": [
+    {
+      "keep": "internal/text/text_test.str",
+      "drop": [
+        "internal/text/text_test.bkStr"
+      ]
+    }
+  ]
+}
