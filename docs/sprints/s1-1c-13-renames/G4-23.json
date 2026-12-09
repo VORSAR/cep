@@ -1,0 +1,206 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the break-it, known-issue, fix-rule and first-expected tests move to the files of what they test (fragment_markdown, fragment_register, fragment_parse, fragment_placeholders, lexer, grammar_lark, fixtext, bareduration, rulewords), each named for what it asserts",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitIncidentShapeEvadedByRendering",
+      "to": "TestCheckMarkdownFindsAnArrowBeforeAbsenceHoweverItIsRendered"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitHTMLBlockRuleTextUnread",
+      "to": "TestCheckMarkdownRefusesRuleTextInAnHTMLBlock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitIndentedCodeBlockWithoutBlankLine",
+      "to": "TestCheckMarkdownRefusesAnIndentedCodeBlockAfterAHeadingBreakOrFence"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitUnknownPlaceholderHiddenByTextMarker",
+      "to": "TestCheckMarkdownNamesAnUnknownPlaceholderUnderATextMarker"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitBacktickInfoStringIsNotAFence",
+      "to": "TestCheckMarkdownOpensNoFenceOnABacktickInfoString"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitListedSpanCoversEveryOccurrence",
+      "to": "TestCheckMarkdownRefusesASecondOccurrenceOfAListedSpan"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitInvalidMarkerAtAWrongKind",
+      "to": "TestCheckMarkdownRefusesAnInvalidMarkerOnTextValidAtAnotherKind"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitCapitalKeywordsEscapeTheDetector",
+      "to": "TestCheckMarkdownJudgesSpansWrittenInCapitalKeywords"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitDoubledLeadingCommaBindsAway",
+      "to": "TestCheckMarkdownRefusesADoubledLeadingComma"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitBareDurationScanMasksEarlierError",
+      "to": "TestParseNamesTheFirstMistakeBeforeALaterBareDuration"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBreakitMessageKeepsGrammarQuantifier",
+      "to": "TestParseErrorMessageHoldsNoGrammarQuantifier"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestParseFragmentKinds",
+      "to": "TestParseFragmentParsesEachKindAtItsEntryPoint"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBindPlaceholders",
+      "to": "TestBindPlaceholdersGivesEachListedNameAStandIn"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestFragmentFixRules",
+      "to": "TestCheckMarkdownReadsTextsAsAReaderSeesThem"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCF2BacktickedNameForm",
+      "to": "TestBacktickedNamesParseInEveryNameForm"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCF2MalformedOverrideIsNotALiteral",
+      "to": "TestParseLiteralRefusesAMalformedOverride"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCF2BacktickedRuleIsTheGrammars",
+      "to": "TestBacktickedRuleEqualsGrammarLark"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCF3LateFixOffersOnlyDrop",
+      "to": "TestLateFixOffersOnlyDrop"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCF4UnclosedStringNamesItsQuote",
+      "to": "TestUnclosedStringErrorNamesItsQuoteAsErrorsMdTitlesIt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCF1PragmaIDIsTheGrammars",
+      "to": "TestPragmaPatternEqualsGrammarLark"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCR2GrammarKeywordsEndAtAWordBoundary",
+      "to": "TestGrammarLarkKeywordsEndAtAWordBoundary"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCR1GrammarIgnoresOnlyALeadingBOM",
+      "to": "TestGrammarLarkIgnoresOnlyALeadingBOM"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "breakitFaults",
+      "to": "markdownFaults"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "breakitHas",
+      "to": "anyFaultContains"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "vscHead",
+      "to": "ruleHead"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "vscRule",
+      "to": "ruleWithFilter"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "vscHasRun",
+      "to": "hasRun"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "vscLarkTerminal",
+      "to": "larkTerminal"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "vscRulePattern",
+      "to": "lexerRulePattern"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "vscGrammarLines",
+      "to": "larkLines"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/parser",
+      "from": [
+        "fragment_fixes_test.go",
+        "breakit_s11c3_test.go",
+        "vsc_known_issues_test.go",
+        "firstexpected_test.go",
+        "fragment_rules_test.go"
+      ],
+      "to": [
+        "fragment_rules_test.go",
+        "fragment_markdown_test.go",
+        "fragment_register_test.go",
+        "bareduration_test.go",
+        "rulewords_test.go",
+        "fixtext_test.go",
+        "grammar_lark_test.go",
+        "lexer_test.go",
+        "fragment_parse_test.go",
+        "fragment_placeholders_test.go"
+      ]
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/tests/test_testnames.py",
+      "line": 48,
+      "index": 0,
+      "text": "\"vscRule\""
+    },
+    {
+      "file": "gate/runner/tests/test_testnames_rule.py",
+      "line": 40,
+      "index": 0,
+      "text": "\"vscRule\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-3-breakit-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plants/G4-12.json",
+    "docs/sprints/s1-1c-13-plants/G4-13.json",
+    "docs/sprints/s1-1c-13-plants/G4-14.json",
+    "docs/sprints/s1-1c-13-plants/G4-22.json",
+    "docs/sprints/s1-1c-3-record.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

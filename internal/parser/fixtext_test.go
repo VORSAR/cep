@@ -76,3 +76,18 @@ func TestFixTextsMatchTheCatalogue(t *testing.T) {
 		}
 	}
 }
+
+// TestLateFixOffersOnlyDrop: E-LATE-001's fix names the one policy v0.1 has. `late events allow` is E-LATE-002
+// wherever it appears (SPEC §6.3, rev 3), so a fix offering it sends the author to a second error.
+func TestLateFixOffersOnlyDrop(t *testing.T) {
+	src := ruleHead + "rule R\n  intent 'x'\n  partition by risk of S ttl 1 min\n" +
+		"  from every a = S -> b = S within 1 min\n  after match skip past last\n  select a.risk as r\n  insert into T;\n"
+	_, err := Parse("vsc-f3.cep", src)
+	e, ok := err.(*Error)
+	if !ok || e.Code != "E-LATE-001" {
+		t.Fatalf("error %v; want E-LATE-001", err)
+	}
+	if !strings.Contains(e.Fix, "`late events drop`") || strings.Contains(e.Fix, "allow") {
+		t.Errorf("E-LATE-001 fix %q; want `late events drop` only", e.Fix)
+	}
+}
