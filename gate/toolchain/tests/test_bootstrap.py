@@ -279,11 +279,7 @@ class ExecGateForReal(BootstrapTest):
         # The test above is the witness that the record appears when it runs.
         python, record = self.pin_interpreter()
         os.chmod(python, 0o755)
-        with open(python, "r+b") as f:
-            f.seek(-1, os.SEEK_END)
-            byte = f.read(1)
-            f.seek(-1, os.SEEK_END)
-            f.write(bytes([byte[0] ^ 1]))
+        support.flip_byte(python)
         self.assert_refused(self.run_bootstrap("exec", "--", "--tier", "T2"), "run make tools")
         self.assertFalse(os.path.exists(record))
 
