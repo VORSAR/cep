@@ -1,0 +1,50 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the vulns row's clock, build lists and database builders are copied into support_vulns",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_vulns_row",
+   "to": "gate.runner.tests.support_vulns",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_vulns_row:NOW",
+     "to": "gate.runner.tests.support_vulns:NOW"
+    },
+    {
+     "from": "gate.runner.tests.test_vulns_row:stamp_time",
+     "to": "gate.runner.tests.support_vulns:stamp_time"
+    },
+    {
+     "from": "gate.runner.tests.test_vulns_row:loaded",
+     "to": "gate.runner.tests.support_vulns:loaded"
+    }
+   ]
+  },
+  {
+   "from": "gate.runner.tests.test_breakit_s11c4",
+   "to": "gate.runner.tests.support_vulns",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "gate.runner.tests.test_breakit_s11c4:MODIFIED",
+     "to": "gate.runner.tests.support_vulns:MODIFIED"
+    },
+    {
+     "from": "gate.runner.tests.test_breakit_s11c4:osv",
+     "to": "gate.runner.tests.support_vulns:osv"
+    },
+    {
+     "from": "gate.runner.tests.test_breakit_s11c4:db_members",
+     "to": "gate.runner.tests.support_vulns:db_members"
+    },
+    {
+     "from": "gate.runner.tests.test_breakit_s11c4:zip_of",
+     "to": "gate.runner.tests.support_vulns:zip_of"
+    }
+   ]
+  }
+ ]
+}
