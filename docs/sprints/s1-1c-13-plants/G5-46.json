@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G5-46#0",
+      "assertion": "internal/validate/units_test.go:83",
+      "file": "internal/validate/graph.go",
+      "find": "c.report(\"E-TIME-001\", s.Pos,",
+      "replace": "c.report(\"E-IDLE-001\", s.Pos,",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-46#1",
+      "assertion": "internal/validate/units_test.go:90",
+      "file": "internal/parser/parse.go",
+      "find": "\tif len(tokens) == 0 {",
+      "replace": "\tif len(tokens) != 0 {",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-46#2",
+      "assertion": "internal/validate/units_test.go:92",
+      "file": "internal/validate/resolve.go",
+      "find": "c.report(\"E-PARAM-001\", p.Pos, \"param %s is declared %s, but its default is a %s\"",
+      "replace": "c.report(\"E-PARAM-001\", model.Pos{}, \"param %s is declared %s, but its default is a %s\"",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-46#3",
+      "assertion": "internal/validate/units_test.go:99",
+      "file": "internal/validate/validate.go",
+      "find": "c.report(\"E-PRAG-002\", c.app.LanguagePos,",
+      "replace": "c.report(\"E-PRAG-001\", c.app.LanguagePos,",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-46#4",
+      "assertion": "internal/validate/units_test.go:167",
+      "file": "internal/parser/parse.go",
+      "find": "\treturn &Result{App: app, Tokens: tokens, Trivia: trivia}, nil",
+      "replace": "\treturn &Result{App: app, Tokens: tokens, Trivia: trivia}, errors.New(\"planted: a plain error\")",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-46#5",
+      "assertion": "internal/validate/units_test.go:173",
+      "file": "internal/validate/selects.go",
+      "find": "\t\t\tc.report(\"E-SEL-001\", item.Pos, \"%s\", msg)",
+      "replace": "\t\t\tc.report(\"E-TYPE-001\", item.Pos, \"%s\", msg)",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-46#6",
+      "assertion": "internal/validate/units_test.go:176",
+      "file": "internal/validate/exprs.go",
+      "find": "\"a filter is a boolean expression; this one is %s\"",
+      "replace": "\"a filter is a bool expression; this one is %s\"",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-46#7",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/validate.TestOneFindingPerDefect/ttl_0:_no_E-TTL-002",
+      "file": "internal/parser/grammar.go",
+      "find": "TTL *DurationOrParam `parser:\"'ttl' @@\"`",
+      "replace": "TTL *DurationOrParam `parser:\"'ttlx' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestOneFindingPerDefect"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-46#8",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/validate.TestFindings/a_second_producer",
+      "file": "internal/parser/grammar.go",
+      "find": "Name        string        `parser:\"'stream' @(Ident|Backticked)\"`",
+      "replace": "Name        string        `parser:\"'streamx' @(Ident|Backticked)\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-46#9",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/validate.TestFindings/a_bare_name_in_a_pattern_select,_with_the_capture's_name_suggested",
+      "file": "internal/parser/grammar.go",
+      "find": "Within *DurationOrParam `parser:\"'within' @@\"`",
+      "replace": "Within *DurationOrParam `parser:\"'withinx' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestFindings"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
