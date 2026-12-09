@@ -12,6 +12,10 @@ import sys
 import tempfile
 import unittest
 
+from gate.bench import rename_lookups, rename_map, rename_scopes, renamecheck
+from gate.bench.rename_map import RenameMap
+from gate.bench.renamecheck import Verdict
+
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 PY = sys.executable
 
@@ -665,3 +669,55 @@ class Empty(unittest.TestCase):
 
 CALC = "pkg.tests.test_calc.Calc."
 PY_FIND = "return a + b"
+
+
+# The rename proof's tests: renamecheck.py run in a temporary repository, and its compare and lookups called directly.
+RENAMECHECK_TOOL = os.path.join(REPO, "gate", "bench", "renamecheck.py")
+GIT_TIMEOUT_S = 30.0
+RENAMECHECK_TIMEOUT_S = 40.0
+RENAMECHECK_MAP_PATH = "docs/sprints/s1-1c-12-renames/TP-1.json"
+RENAMECHECK_GIT_ENV = {
+    "PATH": os.environ.get("PATH", ""),
+    "HOME": "/nonexistent",
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_AUTHOR_NAME": "test",
+    "GIT_AUTHOR_EMAIL": "test@example.invalid",
+    "GIT_COMMITTER_NAME": "test",
+    "GIT_COMMITTER_EMAIL": "test@example.invalid",
+}
+
+
+def rename_map_of(py: tuple[tuple[str, str, str], ...], literals: tuple[dict[str, object], ...] = ()) -> RenameMap:
+    """A map of py[] entries (module, object, to) and literals[] entries, read by the loader."""
+    data: dict[str, object] = {"schema": 1, "commit": "refactor: names"}
+    data["py"] = [{"module": m, "object": o, "to": t} for m, o, t in py]
+    if literals:
+        data["literals"] = list(literals)
+    return rename_map.load_map("test", json.dumps(data).encode())
+
+
+def compare_changed(before: dict[str, str], after: dict[str, str], rmap: RenameMap) -> Verdict:
+    """compare() with changed = every path on one side only or differing."""
+    changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    return renamecheck.compare(before, after, rmap, changed)
+
+
+def _rename_map(entries: tuple[tuple[str, str, str], ...], literals: tuple[dict[str, object], ...]) -> bytes:
+    py = [{"module": m, "object": o, "to": t} for m, o, t in entries]
+    return json.dumps({"schema": 1, "commit": "refactor: names", "py": py, "literals": list(literals)}).encode()
+
+
+def lookup_refusals_of(
+    case: unittest.TestCase,
+    sources: dict[str, str],
+    entries: tuple[tuple[str, str, str], ...],
+    literals: tuple[dict[str, object], ...],
+) -> list[str]:
+    """The lookup refusals of a tree under a map of (module, object, new spelling) entries, each of which resolves."""
+    index = rename_scopes.index_modules(sources)
+    rmap = rename_map.load_map("test", _rename_map(entries, literals))
+    resolved, refused = rename_scopes.resolve_entries(index, rmap)
+    case.assertEqual(refused, [])
+    case.assertEqual(len(resolved), len(entries))
+    return rename_lookups.lookup_refusals(index, rmap, resolved)

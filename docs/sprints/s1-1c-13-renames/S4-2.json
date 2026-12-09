@@ -1,0 +1,39 @@
+{
+ "schema": 2,
+ "commit": "test(bench): the rename proof tests' command-line constants, map and compare builders and lookup harness are copied into the bench support module",
+ "moves": [
+  {
+   "from": "gate.bench.tests.test_renamecheck_cli",
+   "to": "gate.bench.tests.support",
+   "decls": ["REPO"],
+   "qualifiers": {},
+   "copies": [
+    {"from": "gate.bench.tests.test_renamecheck_cli:RENAMECHECK_TOOL", "to": "gate.bench.tests.support:RENAMECHECK_TOOL"},
+    {"from": "gate.bench.tests.test_renamecheck_cli:GIT_TIMEOUT_S", "to": "gate.bench.tests.support:GIT_TIMEOUT_S"},
+    {"from": "gate.bench.tests.test_renamecheck_cli:RENAMECHECK_TIMEOUT_S", "to": "gate.bench.tests.support:RENAMECHECK_TIMEOUT_S"},
+    {"from": "gate.bench.tests.test_renamecheck_cli:RENAMECHECK_MAP_PATH", "to": "gate.bench.tests.support:RENAMECHECK_MAP_PATH"},
+    {"from": "gate.bench.tests.test_renamecheck_cli:RENAMECHECK_GIT_ENV", "to": "gate.bench.tests.support:RENAMECHECK_GIT_ENV"}
+   ]
+  },
+  {
+   "from": "gate.bench.tests.test_renamecheck_fixround",
+   "to": "gate.bench.tests.support",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {"from": "gate.bench.tests.test_renamecheck_fixround:rename_map_of", "to": "gate.bench.tests.support:rename_map_of"},
+    {"from": "gate.bench.tests.test_renamecheck_fixround:compare_changed", "to": "gate.bench.tests.support:compare_changed"}
+   ]
+  },
+  {
+   "from": "gate.bench.tests.test_rename_lookups",
+   "to": "gate.bench.tests.support",
+   "decls": [],
+   "qualifiers": {},
+   "copies": [
+    {"from": "gate.bench.tests.test_rename_lookups:_rename_map", "to": "gate.bench.tests.support:_rename_map"},
+    {"from": "gate.bench.tests.test_rename_lookups:lookup_refusals_of", "to": "gate.bench.tests.support:lookup_refusals_of"}
+   ]
+  }
+ ]
+}
