@@ -180,11 +180,12 @@ func TestBuildNamesABlocksFirstFault(t *testing.T) {
 	}
 }
 
-// TestBuildRefusesAThenOffTheRuleTarget: a then naming a stream that is not the rule's target is refused, whether no
-// stream has that name or another stream does (SPEC §6.8: the then-records are the rule's outputs).
+// TestBuildRefusesAThenOffTheRuleTarget: a then naming a stream that is not the rule's target is refused when no
+// stream has that name (SPEC §6.8: the then-records are the rule's outputs). Another stream's name is
+// TestBuildNamesABlocksFirstFault's row "the then's target before its records".
 func TestBuildRefusesAThenOffTheRuleTarget(t *testing.T) {
 	t.Parallel()
-	for _, then := range []string{"Nope", "Other"} {
+	for _, then := range []string{"Nope"} {
 		p, err := peBuildBlock(t, "given S [ ] then "+then+" [ ]")
 		if want := peWant("then names " + then + ", not the rule's target Out"); err == nil || err.Error() != want || p != nil {
 			t.Errorf("then %s: Build = %v, %v; want nil and %q", then, p, err, want)
