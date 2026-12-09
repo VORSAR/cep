@@ -60,7 +60,7 @@ func pqOpt(name string, ty event.Type) event.Attr {
 // (`partition by tenantId of ConsentGrants ttl 10 min`).
 func TestBuildExample07(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "07-consent-gate.cep", pqExample(t, "07-consent-gate.cep"))
+	p := buildChecked(t, "07-consent-gate.cep", pqExample(t, "07-consent-gate.cep"))
 	pqCheckStreams(t, p, []pqWantStream{
 		{"ConsentGrants", []event.Attr{pqA("tenantId", event.TString), pqOpt("appId", event.TString), pqA("grantedBy", event.TString), pqA("ts", event.TTimestamp)}, 3, pqMin, 0, false},
 		{"ConsentAlerts", []event.Attr{pqA("tenantId", event.TString), pqA("appId", event.TString), pqA("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
@@ -93,7 +93,7 @@ func TestBuildExample07(t *testing.T) {
 // TestBuildExample09: a backticked stream name, params resolved by validate.Check, a key-less rate-limited rule.
 func TestBuildExample09(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "09-params-and-quoting.cep", pqExample(t, "09-params-and-quoting.cep"))
+	p := buildChecked(t, "09-params-and-quoting.cep", pqExample(t, "09-params-and-quoting.cep"))
 	pqCheckStreams(t, p, []pqWantStream{
 		{"agent-events", []event.Attr{pqA("agentId", event.TString), pqA("risk", event.TFloat), pqA("env", event.TString), pqA("ts", event.TTimestamp)}, 3, 2 * pqMin, 0, false},
 		{"RiskAlerts", []event.Attr{pqA("agentId", event.TString), pqA("scaled", event.TFloat), pqA("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
@@ -116,7 +116,7 @@ func TestBuildExample09(t *testing.T) {
 // anything longer, the last one is suppressed.
 func TestBuildExample09Lookback(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "09-params-and-quoting.cep", pqExample(t, "09-params-and-quoting.cep"))
+	p := buildChecked(t, "09-params-and-quoting.cep", pqExample(t, "09-params-and-quoting.cep"))
 	x := pqStart(t, pqRuleNamed(t, p, "HighRisk"))
 	fire := func(at int64) event.Event {
 		return pqEv(0, pqT0+at, pqStr("a1"), pqFloat(0.9), pqStr("prod"), pqTs(pqT0+at))
@@ -166,7 +166,7 @@ rule ByK
 
 func TestBuildPartitionedAndTimeClauses(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-build.cep", qaBuildSrc)
+	p := buildChecked(t, "qa-build.cep", qaBuildSrc)
 	pqCheckStreams(t, p, []pqWantStream{
 		{"S", []event.Attr{pqA("k", event.TString), pqA("n", event.TInt), pqA("ts", event.TTimestamp)}, 2, 15 * pqMin, 2 * pqMin, false},
 		{"Ordered", []event.Attr{pqA("k", event.TString), pqA("ts", event.TTimestamp)}, 1, 0, 0, false},

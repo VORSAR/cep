@@ -18,7 +18,7 @@ func peBool(b bool) event.Value { return event.Value{Kind: event.TBool, B: b} }
 
 func peExample(t testing.TB, file string, want int) *plan.App {
 	t.Helper()
-	p := pqBuild(t, file, pqExample(t, file))
+	p := buildChecked(t, file, pqExample(t, file))
 	if len(p.Expects) != want {
 		t.Fatalf("%s: Build carried %d expect blocks; want %d", file, len(p.Expects), want)
 	}
@@ -94,7 +94,7 @@ rule R
   select k, x
   insert into Out;
 `
-		p := pqBuild(t, "widening.cep", src)
+		p := buildChecked(t, "widening.cep", src)
 		if len(p.Expects) != 1 {
 			t.Fatalf("Build carried %d expect blocks; want 1", len(p.Expects))
 		}
@@ -107,8 +107,8 @@ rule R
 	})
 }
 
-// peDecls: S stamped by ts, A on arrival, table T with the text_invisibles column, Out (the target) and Other.
-const peDecls = `language cep/0.1;
+// blockDecls: S stamped by ts, A on arrival, table T with the text_invisibles column, Out (the target) and Other.
+const blockDecls = `language cep/0.1;
 
 stream S (k string, text_invisibles bool, ts timestamp)
   time ts watermark bounded 1 min;
@@ -122,12 +122,12 @@ stream Out (k string, ts timestamp);
 stream Other (k string, ts timestamp);
 `
 
-const peAt = "timestamp '2026-01-01T10:00:00Z'"
+const blockTs = "timestamp '2026-01-01T10:00:00Z'"
 
 // buildRuleWithBlock parses rule R (from S, select k, into Out) with its one block, never validating it, and builds it.
 func buildRuleWithBlock(t *testing.T, block string) (*plan.App, error) {
 	t.Helper()
-	res, err := parser.Parse("pe.cep", peDecls+`
+	res, err := parser.Parse("pe.cep", blockDecls+`
 rule R
   intent 'Forward every event.'
   from S
@@ -158,17 +158,17 @@ func TestBuildNamesABlocksFirstFault(t *testing.T) {
 		{"a table's row before a later unknown stream", "given table T [ {k: 1} ] given Q [ ] then Out [ ]",
 			"k: a literal of kind int is not of type string"},
 		{"an unknown stream before a later timeless stream", "given Q [ ] given A [ ] then Out [ ]", "unknown stream Q"},
-		{"a timeless stream before a later stream's record", "given A [ ] given S [ {k: 1, ts: " + peAt + "} ] then Out [ ]",
+		{"a timeless stream before a later stream's record", "given A [ ] given S [ {k: 1, ts: " + blockTs + "} ] then Out [ ]",
 			"stream A has no time attribute a block can give"},
 		{"a timeless stream before its own record", "given A [ {k: 1} ] then Out [ ]", "stream A has no time attribute a block can give"},
 		{"a record's field before its own null time", "given S [ {k: 1} ] then Out [ ]", "k: a literal of kind int is not of type string"},
-		{"a stream's record before the then's target", "given S [ {k: 1, ts: " + peAt + "} ] then Other [ ]",
+		{"a stream's record before the then's target", "given S [ {k: 1, ts: " + blockTs + "} ] then Other [ ]",
 			"k: a literal of kind int is not of type string"},
 		{"the then's target before its records", "given S [ ] then Other [ {q: 1} ]", "then names Other, not the rule's target Out"},
 		{"an unknown table before a wrong then", "given table U [ ] then Other [ ]", "unknown table U"},
-		{"a stream given before a table given", "given S [ {k: 1, ts: " + peAt + "} ] given table U [ ] then Out [ ]",
+		{"a stream given before a table given", "given S [ {k: 1, ts: " + blockTs + "} ] given table U [ ] then Out [ ]",
 			"k: a literal of kind int is not of type string"},
-		{"a record before a later record", "given S [ {k: 1, ts: " + peAt + "}, {q: 1, ts: " + peAt + "} ] then Out [ ]",
+		{"a record before a later record", "given S [ {k: 1, ts: " + blockTs + "}, {q: 1, ts: " + blockTs + "} ] then Out [ ]",
 			"k: a literal of kind int is not of type string"},
 		{"a then-record before a later one", "given S [ ] then Out [ {q: 1}, {k: 1} ]", "Out has no attribute q"},
 		{"a then field before a later one", "given S [ ] then Out [ {k: 1, q: 1} ]", "Out.k: a literal of kind int is not of type string"},
@@ -199,7 +199,7 @@ func TestBuildRefusesAThenOffTheRuleTarget(t *testing.T) {
 // stream's event with its time attribute omitted is.
 func TestBuildFillsInvisiblesAndChecksTimeOnlyForAStream(t *testing.T) {
 	t.Parallel()
-	p, err := buildRuleWithBlock(t, "given table T [ {k: 'a'} ] given S [ {k: 'b', ts: "+peAt+"} ] then Out [ ]")
+	p, err := buildRuleWithBlock(t, "given table T [ {k: 'a'} ] given S [ {k: 'b', ts: "+blockTs+"} ] then Out [ ]")
 	if err != nil {
 		t.Fatalf("Build: %v; want none", err)
 	}
@@ -217,7 +217,7 @@ func TestBuildFillsInvisiblesAndChecksTimeOnlyForAStream(t *testing.T) {
 // The build's own coverage of expect blocks: Build's refusals for a block a checked model never holds, reached by
 // building a parsed model the validator never saw, and the value kinds no corpus block writes (bool, duration) and an
 // int literal for an int field.
-const cvDecls = `language cep/0.1;
+const uncheckedBlockDecls = `language cep/0.1;
 
 stream S (k string, n int, ts timestamp)
   time ts watermark bounded 1 min;
@@ -231,9 +231,9 @@ stream Out (k string, ts timestamp);
 stream Other (k string, ts timestamp);
 `
 
-// cvRule is a rule over from, its one block given then.
-func cvRule(from, block string) string {
-	return cvDecls + `
+// ruleWithBlock is a rule over from, its one block given then.
+func ruleWithBlock(from, block string) string {
+	return uncheckedBlockDecls + `
 rule R
   intent 'Forward every event.'
   from ` + from + `
@@ -260,7 +260,7 @@ func TestBuildRefusesABlockACheckedModelNeverHolds(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			res, err := parser.Parse("cv.cep", cvRule(c.from, c.block))
+			res, err := parser.Parse("cv.cep", ruleWithBlock(c.from, c.block))
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
@@ -289,7 +289,7 @@ rule R
   select k, flag, d
   insert into Out;
 `
-	p := pqBuild(t, "kinds.cep", src)
+	p := buildChecked(t, "kinds.cep", src)
 	if len(p.Expects) != 1 || len(p.Expects[0].Lists) != 1 || len(p.Expects[0].Then) != 1 {
 		t.Fatalf("Build carried %+v; want one block, one list, one then-record", p.Expects)
 	}
@@ -325,7 +325,7 @@ rule R
   select k, doc
   insert into Out;
 `
-	p := pqBuild(t, "object.cep", src)
+	p := buildChecked(t, "object.cep", src)
 	if got := p.Expects[0].Lists[0].Events[0].Values[1]; got != (event.Value{Kind: event.TObject, Obj: `{"tool":"rm"}`}) {
 		t.Errorf("the given object %+v; want its compact JSON text", got)
 	}

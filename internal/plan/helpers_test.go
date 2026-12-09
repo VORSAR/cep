@@ -31,15 +31,15 @@ const (
 // pqT0 is 2026-01-01T10:00:00Z in ms (a fixed date: no wall clock is read).
 var pqT0 = time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC).UnixMilli()
 
-const pqExamples = "../../docs/language/examples"
+const examplesDir = "../../docs/language/examples"
 
 func pqStr(s string) event.Value    { return event.Value{Kind: event.TString, Str: s} }
 func pqNullStr() event.Value        { return event.Value{Kind: event.TString, Null: true} }
-func pqInt(i int64) event.Value     { return event.Value{Kind: event.TInt, I: i} }
-func pqNullInt() event.Value        { return event.Value{Kind: event.TInt, Null: true} }
+func intValue(i int64) event.Value  { return event.Value{Kind: event.TInt, I: i} }
+func nullInt() event.Value          { return event.Value{Kind: event.TInt, Null: true} }
 func pqFloat(f float64) event.Value { return event.Value{Kind: event.TFloat, F: f} }
 func pqTs(ms int64) event.Value     { return event.Value{Kind: event.TTimestamp, T: ms} }
-func pqKeyless() event.Value        { return event.Value{Kind: event.TString} } // the pseudo-key ""
+func keyless() event.Value          { return event.Value{Kind: event.TString} } // the pseudo-key ""
 func pqEv(sid int, ts int64, vals ...event.Value) event.Event {
 	return event.Event{StreamID: sid, Ts: ts, Values: vals}
 }
@@ -59,8 +59,8 @@ func pqChecked(t testing.TB, name, src string) *model.App {
 	return app
 }
 
-// pqBuild is parse + Check + Build, failing the test on any error.
-func pqBuild(t testing.TB, name, src string) *plan.App {
+// buildChecked is parse + Check + Build, failing the test on any error.
+func buildChecked(t testing.TB, name, src string) *plan.App {
 	t.Helper()
 	p, err := pqTryBuild(t, pqChecked(t, name, src))
 	if err != nil {
@@ -86,14 +86,14 @@ func pqTryBuild(t testing.TB, app *model.App) (p *plan.App, err error) {
 
 func pqExample(t testing.TB, file string) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(pqExamples, file))
+	b, err := os.ReadFile(filepath.Join(examplesDir, file))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return string(b)
 }
 
-func pqStreamID(t testing.TB, p *plan.App, name string) int {
+func streamID(t testing.TB, p *plan.App, name string) int {
 	t.Helper()
 	for i, s := range p.Streams {
 		if s.Schema.Stream() == name {
@@ -115,8 +115,8 @@ func pqRuleNamed(t testing.TB, p *plan.App, name string) plan.Rule {
 	return plan.Rule{}
 }
 
-// pqAttr is the index of attribute name in stream sid's schema.
-func pqAttr(t testing.TB, p *plan.App, sid int, name string) int {
+// attrIndex is the index of attribute name in stream sid's schema.
+func attrIndex(t testing.TB, p *plan.App, sid int, name string) int {
 	t.Helper()
 	s := p.Streams[sid].Schema
 	for i := 0; i < s.NumAttrs(); i++ {
@@ -128,8 +128,8 @@ func pqAttr(t testing.TB, p *plan.App, sid int, name string) int {
 	return -1
 }
 
-// pqRun is one built rule on one "shard": its body, its partition.Rule with OnArrival, and what it emitted.
-type pqRun struct {
+// ruleRun is one built rule on one "shard": its body, its partition.Rule with OnArrival, and what it emitted.
+type ruleRun struct {
 	t    testing.TB
 	rule plan.Rule
 	body partition.Body
@@ -137,12 +137,12 @@ type pqRun struct {
 	out  []event.Event
 }
 
-func pqStart(t testing.TB, rule plan.Rule) *pqRun {
+func pqStart(t testing.TB, rule plan.Rule) *ruleRun {
 	t.Helper()
 	if rule.NewBody == nil {
 		t.Fatalf("rule %s: NewBody is nil", rule.Name)
 	}
-	x := &pqRun{t: t, rule: rule}
+	x := &ruleRun{t: t, rule: rule}
 	x.body = rule.NewBody(func(e event.Event) { x.out = append(x.out, e) })
 	if _, ok := x.body.(plan.Counted); !ok {
 		t.Fatalf("rule %s: the body %T does not implement plan.Counted (design §1: every body NewBody returns does)", rule.Name, x.body)
@@ -156,9 +156,9 @@ func pqStart(t testing.TB, rule plan.Rule) *pqRun {
 }
 
 // offer hands e to the rule under its key (the rule's KeyAttrs on e's stream, or the pseudo-key ""), the router's job.
-func (x *pqRun) offer(e event.Event) {
+func (x *ruleRun) offer(e event.Event) {
 	x.t.Helper()
-	key := pqKeyless()
+	key := keyless()
 	if x.rule.KeyAttrs != nil {
 		for i, sid := range x.rule.Inputs {
 			if sid == e.StreamID {
@@ -171,10 +171,10 @@ func (x *pqRun) offer(e event.Event) {
 	}
 }
 
-func (x *pqRun) stats() plan.Stats { return x.body.(plan.Counted).Stats() }
+func (x *ruleRun) stats() plan.Stats { return x.body.(plan.Counted).Stats() }
 
 // times is the emitted outputs' Ts, relative to pqT0.
-func (x *pqRun) times() []int64 {
+func (x *ruleRun) times() []int64 {
 	var out []int64
 	for _, e := range x.out {
 		out = append(out, e.Ts-pqT0)
