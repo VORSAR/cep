@@ -71,16 +71,10 @@ class Render(unittest.TestCase):
                 ref, r"^actions/(checkout|cache(/restore|/save)?|upload-artifact|download-artifact)@[0-9a-f]{40}$"
             )
 
-    def test_the_job_running_apidiff_checks_out_mains_history(self):
-        # The apidiff row compares against the merge base with main; a shallow checkout has no main, so the
-        # row would pass on every CI run with nothing compared. Only that job pays for the full history.
-        text = generate.render([*ROWS, row("apidiff", "lint", ("T4",))])
-        lint = text[text.index("  lint:") : text.index("  test:")]
-        self.assertIn("          fetch-depth: 0", lint)
-        self.assertNotIn("fetch-depth", text[text.index("  test:") :])
-
     def test_every_merge_base_row_checks_out_history_in_its_job_only(self):
-        # The set is pinned whole, and each member's job pays for the history, no other.
+        # A merge-base row such as apidiff compares against the merge base with main; a shallow checkout has no
+        # main, so the row would pass on every CI run with nothing compared. The set is pinned whole, and each
+        # member's job pays for the full history, no other.
         self.assertEqual(generate.NEEDS_HISTORY, frozenset({"aging", "apidiff", "lawdelta"}))
         for row_id in sorted(generate.NEEDS_HISTORY):
             with self.subTest(row_id):
