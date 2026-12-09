@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the renamed reader line-and-envelope edge test and the envelope schema test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-103",
+      "field": "test",
+      "from": "TestBreakitGuardReaderEdges",
+      "to": "TestReaderReadsOrRefusesEachLineAndEnvelopeEdge"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-91",
+      "field": "test",
+      "from": "TestEveryEnvelopeSchemaIsValid",
+      "to": "TestEnvelopeSchemasAreValid"
+    }
+  ]
+}
