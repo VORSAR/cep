@@ -20,10 +20,15 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 GOMODS = ("go.mod", "gate/proofs/go.mod")
 
 
+def go_pin(repo: str) -> str:
+    """The go version tools.json pins in `repo`, read with the manifest's own loader."""
+    tools = manifest.load(os.path.join(repo, "tools.json"), manifest.platform_key())
+    return next(tool.version for tool in tools if tool.name == "go")
+
+
 def stale_lines(repo: str) -> list[str]:
     """One text per go.mod whose `toolchain` line is not tools.json's go version (a missing line is one too)."""
-    tools = manifest.load(os.path.join(repo, "tools.json"), manifest.platform_key())
-    pinned = next(tool.version for tool in tools if tool.name == "go")
+    pinned = go_pin(repo)
     found = []
     for rel in GOMODS:
         with open(os.path.join(repo, rel), encoding="utf-8") as f:
@@ -46,10 +51,6 @@ class ToolchainLines(support.ToolchainTest):
             shutil.copyfile(os.path.join(self.SOURCE, rel), dest)
         return self.repo
 
-    def pinned(self, repo: str) -> str:
-        tools = manifest.load(os.path.join(repo, "tools.json"), manifest.platform_key())
-        return next(tool.version for tool in tools if tool.name == "go")
-
     def assert_agrees(self, repo: str, what: str) -> None:
         """Every toolchain line in `repo` names its tools.json's go; a failure's first line names each stale line."""
         if stale := stale_lines(repo):
@@ -69,7 +70,7 @@ class ToolchainLines(support.ToolchainTest):
     def test_a_stale_toolchain_line_is_named_with_both_versions(self):
         repo = self.copy_repo()
         self.assert_agrees(repo, "the witness, an unedited copy")
-        pinned = self.pinned(repo)
+        pinned = go_pin(repo)
         self.assertNotEqual(pinned, self.STALE)
         self.edit(repo, "go.mod", f"\ntoolchain {pinned}\n", f"\ntoolchain {self.STALE}\n")
         self.assertEqual(
@@ -80,7 +81,7 @@ class ToolchainLines(support.ToolchainTest):
     def test_a_missing_toolchain_line_is_named(self):
         repo = self.copy_repo()
         self.assert_agrees(repo, "the witness, an unedited copy")
-        pinned = self.pinned(repo)
+        pinned = go_pin(repo)
         self.edit(repo, "gate/proofs/go.mod", f"\ntoolchain {pinned}\n", "\n")
         self.assertEqual(
             stale_lines(repo),
