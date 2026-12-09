@@ -1,0 +1,189 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the suppressions and step tests, the verdict-precedence class and the printed-part context helper are named for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "s1_1c_5_ctx",
+      "to": "printed_part_ctx"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "Row",
+      "to": "SuppressionsRowEndToEnd"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "GoComments.test_code_and_line",
+      "to": "test_a_line_comment_after_code_is_read_with_its_line"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "GoComments.test_block",
+      "to": "test_a_block_comment_hides_the_line_comments_inside_it"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "Enabled.test_enabled_equals_the_config_both_ways",
+      "to": "test_the_enabled_set_is_the_configs_and_no_enabled_constant_exists"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "GoDirectives.test_an_empty_linter_list",
+      "to": "test_an_empty_linter_list_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "GoDirectives.test_a_trailing_comma",
+      "to": "test_a_trailing_comma_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "GoDirectives.test_a_bare_nolint",
+      "to": "test_a_bare_nolint_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "GoDirectives.test_missing_metadata",
+      "to": "test_a_canonical_nolint_without_metadata_names_the_metadata"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "GoDirectives.test_unterminated_quote",
+      "to": "test_an_unterminated_quote_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "GoDirectives.test_unknown_key",
+      "to": "test_an_unknown_key_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "Check.test_the_field_rules_apply",
+      "to": "test_a_reason_under_12_characters_is_named"
+    },
+    {
+      "module": "gate.runner.tests.test_suppressions",
+      "object": "PyMarkers.test_a_noqa_in_a_hook_script",
+      "to": "test_a_noqa_in_a_hook_script_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots",
+      "to": "VerdictPrecedence"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_1_parity_failure_stops_every_row_from_starting",
+      "to": "test_a_parity_failure_stops_every_row_from_starting"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_1_lists_every_parity_reason_in_order",
+      "to": "test_parity_lists_every_reason_in_order"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_1_keeps_every_parity_reason_whole_in_the_record",
+      "to": "test_the_record_keeps_every_parity_reason_whole"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_3_timeout",
+      "to": "test_a_row_past_its_cap_reads_timeout"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_3_a_child_ignoring_term_is_killed_after_the_grace_period",
+      "to": "test_a_child_ignoring_term_is_killed_after_the_grace_period"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_3_a_row_timing_out_while_its_scope_expands_never_starts",
+      "to": "test_a_row_timing_out_while_its_scope_expands_never_starts"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_4_could_not_start",
+      "to": "test_a_missing_command_reads_could_not_start"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_5_scope_error_runs_nothing",
+      "to": "test_a_scope_error_runs_nothing"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_5_zero_expected_is_a_failure",
+      "to": "test_a_scope_that_expands_to_nothing_is_a_scope_error"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_6_left_running_after_exit_0",
+      "to": "test_processes_left_running_after_exit_0_are_named"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_6_beats_the_leaders_exit_1",
+      "to": "test_processes_left_running_outrank_the_leaders_exit_1"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_7_exit",
+      "to": "test_a_non_zero_exit_reads_exit_and_the_code"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_7_names_the_rows_first_failure_line",
+      "to": "test_a_failing_exit_names_the_rows_first_failure_line"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_7_killed_by_signal",
+      "to": "test_a_row_killed_by_a_signal_reads_the_signal"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_8_each_covered_problem",
+      "to": "test_each_malformed_gate_covered_line_is_named"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_9_covered_differs_from_expected",
+      "to": "test_covered_differing_from_expected_names_both_numbers"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_10_below_min_wants",
+      "to": "test_covered_below_min_wants_fails"
+    },
+    {
+      "module": "gate.runner.tests.test_step",
+      "object": "Slots.test_slot_11_pass",
+      "to": "test_a_correct_count_and_exit_0_passes"
+    }
+  ],
+  "kept": [
+    {
+      "file": "docs/sprints/s1-1c-7-plants/a1_5_covered.py",
+      "line": 20,
+      "index": 0,
+      "text": "\"gate.runner.tests.test_suppressions.Enabled.test_enabled_equals_the_config_both_ways\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-11",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_suppressions.Row.test_a_side_input_that_fails_keeps_the_listed_files_faults\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-5-design-qa.md",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-7-design-a1a.md",
+    "docs/sprints/s1-1c-7-design-a1b.md",
+    "docs/sprints/s1-1c-7-plants/A1-1.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
