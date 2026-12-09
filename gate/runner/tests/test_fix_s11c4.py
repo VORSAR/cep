@@ -105,7 +105,7 @@ class MemberUnreadable(support.GateTest):
 
 
 class FindingsEdgeCases(support.GateTest):
-    def test_bk_b2_one_path_at_two_versions_gives_a_finding_each(self):
+    def test_one_path_at_two_versions_gives_a_finding_each(self):
         e = osv_entry("GO-2099-0301", ("example.com/z", semver({"introduced": "0"}, {"fixed": "2.0.0"})))
         found, faults = vulndb.findings({"example.com/z": {"v1.5.0", "v1.0.0"}}, frozenset(), "go1.27.4", [e])
         self.assertEqual(faults, [])
@@ -117,7 +117,7 @@ class FindingsEdgeCases(support.GateTest):
             ],
         )
 
-    def test_bk_s1_withdrawn_is_skipped_only_as_an_rfc_3339_time(self):
+    def test_withdrawn_is_skipped_only_as_an_rfc_3339_time(self):
         live = osv_entry("GO-2099-0302", ("example.com/a", semver({"introduced": "0"})))
         found, faults = vulndb.findings(
             {"example.com/a": "v1.0.0"}, frozenset(), "go1.27.4", [{**live, "withdrawn": None}]
@@ -138,7 +138,7 @@ class FindingsEdgeCases(support.GateTest):
                     [("GO-2099-0302", "", f"vulns: GO-2099-0302: withdrawn {shown} is not an RFC 3339 time")],
                 )
 
-    def test_ca_l9_an_unparseable_go_version_is_one_fault(self):
+    def test_an_unparseable_go_version_is_one_fault(self):
         entries = [
             osv_entry(f"GO-2099-03{n}", (module, semver({"introduced": "0"})))
             for n, module in (("10", "stdlib"), ("11", "toolchain"), ("12", "stdlib"))
