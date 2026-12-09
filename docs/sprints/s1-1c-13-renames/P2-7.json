@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "commit": "test(gate): gomods.run_status's test joins GomodsRun, named for what it asserts",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_fix_s11c4.TidyExitCode.test_gomods_run_status_returns_the_code_and_stdout",
+      "finding": "G8-72",
+      "into": [
+        "py:gate.runner.tests.test_gomods.GomodsRun.test_run_status_returns_the_code_and_stdout"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-7.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_gomods.GomodsRun.test_run_status_returns_the_code_and_stdout",
+      "finding": "G8-72",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-7.json"
+        ]
+      }
+    }
+  ]
+}
