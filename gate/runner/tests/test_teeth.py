@@ -140,7 +140,7 @@ class PythonCases(unittest.TestCase):
 VERDICT = "self.assertRed(run, 'lint', 'x', 'r')"
 
 
-class StrengthRuleTightened(unittest.TestCase):
+class RedCaseCounting(unittest.TestCase):
     """A red call whose failure is swallowed or that cannot run is no red case; a
     driver may not define a verdict helper's name; a module shape that changes what unittest loads is a fault, and
     only a class whose bases reach unittest.TestCase or the support driver bases is counted."""
@@ -321,7 +321,7 @@ class RedRows(unittest.TestCase):
     the driver's own (its `row_id` parameter), a module constant (`ROW`) named there, or the module's ROW for a red
     helper that takes no row."""
 
-    def test_where_the_row_comes_from(self):
+    def test_a_red_case_lands_on_the_literal_or_constant_row(self):
         row_helper = method("assertRedOn", "self.assertGateFailed(run)").replace("(self, run)", "(self, run, row_id)")
         for why, (source, rows) in {
             "a literal": (HEAD + RED, {"x"}),
@@ -371,13 +371,13 @@ class GoCases(unittest.TestCase):
     P = "internal/parser/keywords_test.go"
     Q = "internal/expr/docsync_test.go"
 
-    def test_case_lines(self):
+    def test_go_case_lines_are_grouped_by_path(self):
         listing = (
             f"{self.P}: case TestA\n{self.P}: case TestA/one\n{self.P}: case TestA/one/two\n{self.P}: case TestB\n"
         )
         self.assertEqual(teeth.go_cases(listing), {self.P: (["TestA", "TestA/one", "TestA/one/two", "TestB"], [])})
 
-    def test_fault_lines(self):
+    def test_go_fault_lines_are_grouped_by_path(self):
         listing = f"{self.P}: case TestA\n{self.P}: fault TestT: t.Run over a table -cases cannot count\n"
         self.assertEqual(
             teeth.go_cases(listing), {self.P: (["TestA"], ["TestT: t.Run over a table -cases cannot count"])}

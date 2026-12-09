@@ -30,7 +30,7 @@ def reader(files: dict[str, str]):
     return lambda path: files.get(path)
 
 
-class Moved(unittest.TestCase):
+class HeadingAnchors(unittest.TestCase):
     def test_slug_is_githubs_anchor(self):
         self.assertEqual(anchors.slug("A heading with `code`, and punctuation!"), "a-heading-with-code-and-punctuation")
         self.assertEqual(
@@ -51,12 +51,12 @@ class Moved(unittest.TestCase):
         got = anchors.anchors(DOC)
         self.assertEqual(got, {"title", "a-heading-with-code-and-punctuation", "dup", "dup-1", "custom"})
 
-    def test_the_patterns_moved_with_them(self):
+    def test_the_fence_heading_and_html_anchor_patterns_match(self):
         self.assertTrue(anchors.FENCE.match("```go"))
         self.assertTrue(anchors.HEADING.match("## x"))
         self.assertEqual(anchors.HTML_ANCHOR.findall('<a id="custom"></a>'), ["custom"])
 
-    def test_doclinks_imports_them(self):
+    def test_doclinks_reexports_the_anchor_functions(self):
         from gate.runner.rows import doclinks
 
         self.assertIs(doclinks.slug, anchors.slug)
