@@ -45,27 +45,27 @@ type ingestStepView struct {
 // the step's Tables; at the end, Walk's "seq" holders and the registry's Walk equal the driver's.
 func TestIngestMatchesDriver(t *testing.T) {
 	app := &playback.App{
-		Streams: []playback.Stream{ldStd(t, "S0", 1*ldMin, 30*ldSec), ldStd(t, "S1", 10*ldSec, 0)},
+		Streams: []playback.Stream{eventTimeStream(t, "S0", 1*ldMin, 30*ldSec), eventTimeStream(t, "S1", 10*ldSec, 0)},
 		Tables:  []playback.Table{ldTableT()},
 	}
 	at := func(s float64) string { return fmt.Sprintf(`,"arrival":%q`, ldRFC(ldAt(s))) }
 	fixture := ldLog(
-		ldE("S0", ldAt(0), "a", "", ""),
+		eventLine("S0", ldAt(0), "a", "", ""),
 		`{"table":"T","op":"put","row":{"x":"p"}}`,
-		ldE("S1", ldAt(5), "b", "", ""),
-		ldE("S0", ldAt(70), "a", "", ""),
-		ldE("S0", ldAt(1), "c", "", ""), // stream-late on S0 (1 s < 70 s − 60 s)
+		eventLine("S1", ldAt(5), "b", "", ""),
+		eventLine("S0", ldAt(70), "a", "", ""),
+		eventLine("S0", ldAt(1), "c", "", ""), // stream-late on S0 (1 s < 70 s − 60 s)
 		`{"table":"T","op":"delete","row":{"x":"p"}}`,
-		ldE("S1", ldAt(80), "b", "", ""),
+		eventLine("S1", ldAt(80), "b", "", ""),
 	)
 	recording := ldLog(
 		fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)),
-		ldE("S0", ldAt(0), "a", "", at(1)),
+		eventLine("S0", ldAt(0), "a", "", at(1)),
 		`{"table":"T","op":"put","row":{"x":"p"}}`,
-		ldE("S1", ldAt(5), "b", "", at(6)),
+		eventLine("S1", ldAt(5), "b", "", at(6)),
 		fmt.Sprintf(`{"tick":%q}`, ldRFC(ldAt(60))),
-		ldE("S0", ldAt(70), "a", "", at(71)),
-		ldE("S0", ldAt(1), "c", "", at(72)),
+		eventLine("S0", ldAt(70), "a", "", at(71)),
+		eventLine("S0", ldAt(1), "c", "", at(72)),
 		`{"stop":true}`,
 	)
 	for _, tc := range []struct{ name, log string }{{"fixture", fixture}, {"recording", recording}} {
@@ -216,7 +216,7 @@ func purgeEntry(due int64) string { return fmt.Sprintf("purge @%d", due-ldT0) }
 // Expected: for Shards 1 and 4, every "rule/key" sequence equals the replay's; stream_late counts 1 on A; the
 // replay shows at least one purge (the comparison covers resets too).
 func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
-	app := &playback.App{Streams: []playback.Stream{ldStd(t, "A", 5*ldSec, 0), ldStd(t, "B", 5*ldSec, 0)}}
+	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 5*ldSec, 0), eventTimeStream(t, "B", 5*ldSec, 0)}}
 	specs := []ldRuleSpec{
 		{Name: "R1", Inputs: []int{0, 1}, Key: "k", TTL: 20 * ldSec, Sched: func(e event.Event, n uint64) []clock.Timer {
 			return []clock.Timer{{Due: e.Ts + 3*ldSec, Kind: clock.Completion, Ref: n}}
@@ -235,12 +235,12 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 		{"A", 40, "k2"}, {"B", 38, "k4"}, {"A", 41, "k4"}, {"B", 42, "k2"}}
 	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0))}
 	for i, e := range evs {
-		lines = append(lines, ldE(e.s, ldAt(e.ts), e.k, "", fmt.Sprintf(`,"arrival":%q`, ldRFC(ldAt(float64(i))))))
+		lines = append(lines, eventLine(e.s, ldAt(e.ts), e.k, "", fmt.Sprintf(`,"arrival":%q`, ldRFC(ldAt(float64(i))))))
 	}
 	lines = append(lines, `{"stop":true}`)
 	log := ldLog(lines...)
 
-	w := ldRun(t, app, log, specs...)
+	w := replayThroughRules(t, app, log, specs...)
 	if cl := ldFilter(w.log, "construct_late"); len(cl) != 0 {
 		t.Fatalf("the recording is not construct-late free under replay:%s", ldEntries(cl))
 	}
@@ -277,7 +277,7 @@ func TestLiveOrderPerKeyEqualsReplay(t *testing.T) {
 				spec := &specs[i]
 				keyAttrs := make([][]int, len(spec.Inputs))
 				for j := range keyAttrs {
-					keyAttrs[j] = []int{1} // ldStd: ts, k, x, v
+					keyAttrs[j] = []int{1} // eventTimeStream: ts, k, x, v
 				}
 				rules = append(rules, runtime.Rule{Name: spec.Name, Inputs: spec.Inputs, KeyAttrs: keyAttrs,
 					KeyTypes: []event.Type{event.TString}, TTL: spec.TTL,

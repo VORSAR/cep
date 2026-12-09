@@ -45,16 +45,16 @@ func ldAdv(sid int, c int64) clock.WMAdvance {
 //	End (line 7): EndOfInput → [A +∞, B +∞], every contribution +∞.
 func TestDriverSeqTablesAndAdvances(t *testing.T) {
 	t.Parallel()
-	app := &playback.App{Streams: []playback.Stream{ldStd(t, "A", ldMin, 0), ldStd(t, "B", 0, 0)}, Tables: []playback.Table{ldTableT()}}
+	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", ldMin, 0), eventTimeStream(t, "B", 0, 0)}, Tables: []playback.Table{ldTableT()}}
 	log := ldLog(
-		ldE("A", ldAt(0), "a", "", ""),
-		ldE("B", ldAt(-30), "a", "", ""),
-		ldE("A", ldAt(-61), "a", "", ""),
+		eventLine("A", ldAt(0), "a", "", ""),
+		eventLine("B", ldAt(-30), "a", "", ""),
+		eventLine("A", ldAt(-61), "a", "", ""),
 		`{"table":"T","op":"put","row":{"x":"p"}}`,
-		ldE("A", ldAt(30), "a", "", ""),
-		ldE("B", ldAt(40), "a", "", ""),
+		eventLine("A", ldAt(30), "a", "", ""),
+		eventLine("B", ldAt(40), "a", "", ""),
 	)
-	w := ldRun(t, app, log)
+	w := replayThroughRules(t, app, log)
 	type want struct {
 		kind playback.StepKind
 		sid  int
@@ -126,12 +126,12 @@ func TestDriverSeqTablesAndAdvances(t *testing.T) {
 // arrival (clock.StreamRegistry.ObserveEvent records it even for a late event, as the oracle does).
 func TestDriverStreamLateMovesNothing(t *testing.T) {
 	t.Parallel()
-	app := &playback.App{Streams: []playback.Stream{ldStd(t, "A", 10*ldSec, 0), ldStd(t, "B", 0, 0)}}
+	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 10*ldSec, 0), eventTimeStream(t, "B", 0, 0)}}
 	d, err := playback.NewDriver(app)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recs, rerr := ldRecords(t, app, ldLog(ldE("A", ldAt(60), "a", "", ""), ldE("A", ldAt(49), "a", "", "")))
+	recs, rerr := ldRecords(t, app, ldLog(eventLine("A", ldAt(60), "a", "", ""), eventLine("A", ldAt(49), "a", "", "")))
 	if !ldEOF(rerr) || len(recs) != 2 {
 		t.Fatalf("records %d, err %v", len(recs), rerr)
 	}
@@ -167,8 +167,8 @@ func TestDriverStreamLateMovesNothing(t *testing.T) {
 // Without the virtual floor B stays −∞, the clock never moves, and E1 waits for the end (line 3).
 func TestDriverEmptyStreamNeverStalls(t *testing.T) {
 	t.Parallel()
-	app := &playback.App{Streams: []playback.Stream{ldStd(t, "A", 0, 0), ldStd(t, "B", 0, 0)}}
-	w := ldRun(t, app, ldLog(ldE("A", ldAt(0), "a", "", ""), ldE("A", ldAt(60), "a", "", "")),
+	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 0, 0), eventTimeStream(t, "B", 0, 0)}}
+	w := replayThroughRules(t, app, ldLog(eventLine("A", ldAt(0), "a", "", ""), eventLine("A", ldAt(60), "a", "", "")),
 		ldRuleSpec{Name: "R", Inputs: []int{0, 1}, Key: "k"})
 	want := []ldEntry{
 		{At: 2, K: "event", Rule: "R", Key: "a", Stream: 0, Seq: 1, Ts: ldAt(0)},
@@ -194,15 +194,15 @@ func TestDriverEmptyStreamNeverStalls(t *testing.T) {
 //	End (line 8): a recording without stop adds nothing — no Advances, contributions unchanged (S0 +40, S1 −∞).
 func TestRecordingTicksGiveTheLiveArithmetic(t *testing.T) {
 	t.Parallel()
-	app := &playback.App{Streams: []playback.Stream{ldStd(t, "S0", ldMin, 30*ldSec), ldStd(t, "S1", ldMin, 0)}}
+	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "S0", ldMin, 30*ldSec), eventTimeStream(t, "S1", ldMin, 0)}}
 	tick := func(s float64) string { return fmt.Sprintf(`{"tick":%q}`, ldRFC(ldAt(s))) }
 	log := ldLog(
 		fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)),
 		tick(10), tick(30), tick(100),
-		ldE("S0", ldAt(-500), "a", "", fmt.Sprintf(`,"arrival":%q`, ldRFC(ldAt(100)))),
+		eventLine("S0", ldAt(-500), "a", "", fmt.Sprintf(`,"arrival":%q`, ldRFC(ldAt(100)))),
 		tick(110), tick(130),
 	)
-	w := ldRun(t, app, log, ldRuleSpec{Name: "R", Inputs: []int{0, 1}, Key: "k", TTL: ldMin})
+	w := replayThroughRules(t, app, log, ldRuleSpec{Name: "R", Inputs: []int{0, 1}, Key: "k", TTL: ldMin})
 	wants := []struct {
 		kind playback.StepKind
 		time int64
@@ -257,19 +257,19 @@ func TestRecordingTicksGiveTheLiveArithmetic(t *testing.T) {
 // Without the stop record: nothing is released at all, and End has no Advances.
 func TestRecordingStopDrainsPastTheMaxEventTime(t *testing.T) {
 	t.Parallel()
-	app := &playback.App{Streams: []playback.Stream{ldStd(t, "S0", ldMin, 0)}}
+	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "S0", ldMin, 0)}}
 	arr := func(s float64) string { return fmt.Sprintf(`,"arrival":%q`, ldRFC(ldAt(s))) }
 	head := []string{
 		fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)),
-		ldE("S0", ldAt(0), "a", "", arr(0)),
-		ldE("S0", ldAt(60), "b", "", arr(60)),
+		eventLine("S0", ldAt(0), "a", "", arr(0)),
+		eventLine("S0", ldAt(60), "b", "", arr(60)),
 	}
 	spec := ldRuleSpec{Name: "R", Inputs: []int{0}, Key: "k", TTL: 60 * ldMin, Sched: func(e event.Event, n uint64) []clock.Timer {
 		return []clock.Timer{{Due: e.Ts, Kind: clock.Completion, Ref: 1}, {Due: e.Ts + 1, Kind: clock.Completion, Ref: 2}}
 	}}
 	t.Run("stop", func(t *testing.T) {
 		t.Parallel()
-		w := ldRun(t, app, ldLog(append(head, `{"stop":true}`)...), spec)
+		w := replayThroughRules(t, app, ldLog(append(head, `{"stop":true}`)...), spec)
 		want := []ldEntry{
 			{At: 4, K: "event", Rule: "R", Key: "a", Stream: 0, Seq: 1, Ts: ldAt(0)},
 			{At: 4, K: "timer", Rule: "R", Key: "a", Kind: clock.Completion, Due: ldAt(0), Ref: 1},
@@ -290,7 +290,7 @@ func TestRecordingStopDrainsPastTheMaxEventTime(t *testing.T) {
 	})
 	t.Run("no stop", func(t *testing.T) {
 		t.Parallel()
-		w := ldRun(t, app, ldLog(head...), spec)
+		w := replayThroughRules(t, app, ldLog(head...), spec)
 		if len(w.log) != 0 {
 			t.Fatalf("a recording without stop released or fired:%s", ldEntries(w.log))
 		}
@@ -316,7 +316,7 @@ func TestRecordingArrivalStreamTsIsItsArrival(t *testing.T) {
 	if r := recs[1]; r.Kind != playback.RecEvent || r.Event.Ts != ldAt(5) || r.Arrival != ldAt(5) {
 		t.Fatalf("record %+v, want an event with Ts = Arrival = 10:00:05", r)
 	}
-	w := ldRun(t, app, log)
+	w := replayThroughRules(t, app, log)
 	n := 0
 	w.d.Registry().Walk(func(_, key string, s any) {
 		n++

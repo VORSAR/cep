@@ -317,7 +317,7 @@ func TestBreakitTickBeyondYear9999StaysReadable(t *testing.T) {
 		return // refused, or the recording ended at it: both keep the recording readable
 	}
 	log := w.text()
-	r := ldReader(t, pbApp(p), log)
+	r := ldReader(t, playbackAppOf(p), log)
 	for {
 		_, err := r.Next()
 		if ldEOF(err) {

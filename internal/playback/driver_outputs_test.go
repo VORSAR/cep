@@ -15,10 +15,10 @@ func TestDriverWithOutputsReplaysByteIdentically(t *testing.T) {
 	p := pbBuild(t, "07", pbExample(t, "07-consent-gate.cep"))
 	put := `{"table":"RegisteredApps","op":"put","row":{"appId":"crm"}}`
 	log := ldLog(put,
-		pbGrant(0, "t1", "rogue", ""), pbGrant(ldMin, "t2", "", ""), pbGrant(2*ldMin, "t1", "crm", ""),
-		pbGrant(3*ldMin, "t1", "x", ""), pbGrant(6*ldMin, "t2", "y", ""), pbGrant(30*ldMin, "t1", "z", ""))
+		consentGrantLine(0, "t1", "rogue", ""), consentGrantLine(ldMin, "t2", "", ""), consentGrantLine(2*ldMin, "t1", "crm", ""),
+		consentGrantLine(3*ldMin, "t1", "x", ""), consentGrantLine(6*ldMin, "t2", "y", ""), consentGrantLine(30*ldMin, "t1", "z", ""))
 	encode := func() []byte {
-		outs, _ := pbReplay(t, p, log)
+		outs, _ := replayWithLines(t, p, log)
 		var b []byte
 		for _, o := range outs {
 			var err error

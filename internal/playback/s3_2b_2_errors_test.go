@@ -133,7 +133,7 @@ func TestErrorSemanticsTable(t *testing.T) {
 				t.Errorf("S's StreamStats %+v; want %+v", ss, row.stream)
 			}
 			for i, name := range []string{"Divide", "Cast", "Plain"} {
-				rs := q2RuleStats(t, res.stats, q2Rule(t, p, name))
+				rs := comparableRuleStats(t, res.stats, q2Rule(t, p, name))
 				if (ruleWant{rs.KeyErrors, rs.Errored}) != row.rules[i] {
 					t.Errorf("%s's RuleStats %+v; want KeyErrors %d, Errored %d", name, rs, row.rules[i].KeyErrors, row.rules[i].Errored)
 				}

@@ -86,7 +86,7 @@ func TestARecordingThatOverflowsStaysReadable(t *testing.T) {
 		t.Fatalf("Recording %+v; the file has %d lines, ends with a newline: %v; want Failed (queue full), Records = lines, whole lines, the message naming record Records",
 			rs, strings.Count(text, "\n"), strings.HasSuffix(text, "\n"))
 	}
-	rd := ldReader(t, pbApp(p), text)
+	rd := ldReader(t, playbackAppOf(p), text)
 	for {
 		_, err := rd.Next()
 		if ldEOF(err) {

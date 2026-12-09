@@ -54,7 +54,7 @@ func ldOracle(t *testing.T, name string) (string, ldOracleWant, *playback.App) {
 	}
 	app := &playback.App{}
 	for _, s := range want.Streams {
-		app.Streams = append(app.Streams, ldStd(t, s.Name, s.Delay, 0))
+		app.Streams = append(app.Streams, eventTimeStream(t, s.Name, s.Delay, 0))
 	}
 	return string(log), want, app
 }
@@ -111,15 +111,15 @@ func ldCompletions(w *ldWorld) []ldOracleCompletion {
 // 10:00:05). The end (line 4) releases B@6 and fires nothing more.
 func TestOracleTinyCasesByHand(t *testing.T) {
 	t.Parallel()
-	app := &playback.App{Streams: []playback.Stream{ldStd(t, "A", 0, 0), ldStd(t, "B", 0, 0)}}
-	w := ldRun(t, app, ldLog(ldE("A", ldAt(0), "a", "", ""), ldE("B", ldAt(5), "b", "", ""), ldE("A", ldAt(-2), "a", "", ""),
-		ldE("A", ldAt(2), "c", "", "")), ldRuleSpec{Name: "R", Inputs: []int{0, 1}, Key: "k"})
+	app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "A", 0, 0), eventTimeStream(t, "B", 0, 0)}}
+	w := replayThroughRules(t, app, ldLog(eventLine("A", ldAt(0), "a", "", ""), eventLine("B", ldAt(5), "b", "", ""), eventLine("A", ldAt(-2), "a", "", ""),
+		eventLine("A", ldAt(2), "c", "", "")), ldRuleSpec{Name: "R", Inputs: []int{0, 1}, Key: "k"})
 	if sl, cl := ldLateLines(w); !slices.Equal(sl, []int{3}) || !slices.Equal(cl, []int{4}) {
 		t.Errorf("lateness: stream-late %v construct-late %v, want [3] and [4]%s", sl, cl, ldEntries(w.log))
 	}
 	spec := ldAbsence(5 * ldSec)
 	spec.Inputs = []int{0, 1}
-	w = ldRun(t, app, ldLog(ldE("A", ldAt(0), "a", "", ""), ldE("B", ldAt(5), "b", "", ""), ldE("B", ldAt(6), "b", "", "")), spec)
+	w = replayThroughRules(t, app, ldLog(eventLine("A", ldAt(0), "a", "", ""), eventLine("B", ldAt(5), "b", "", ""), eventLine("B", ldAt(6), "b", "", "")), spec)
 	if got, want := ldCompletions(w), []ldOracleCompletion{{At: 3, Key: "a", Due: ldAt(5)}}; !slices.Equal(got, want) {
 		t.Errorf("completions %v, want %v%s", got, want, ldEntries(w.log))
 	}
@@ -131,7 +131,7 @@ func TestOracleTinyCasesByHand(t *testing.T) {
 func TestOracleLatenessMatches(t *testing.T) {
 	t.Parallel()
 	log, want, app := ldOracle(t, "oracle1")
-	w := ldRun(t, app, log, ldRuleSpec{Name: "R", Inputs: ldAll(app), Key: "k"})
+	w := replayThroughRules(t, app, log, ldRuleSpec{Name: "R", Inputs: ldAll(app), Key: "k"})
 	sl, cl := ldLateLines(w)
 	if !slices.Equal(sl, want.StreamLate) {
 		t.Errorf("stream-late lines\n got %v\nwant %v (the oracle, seed %d)", sl, want.StreamLate, want.Seed)
@@ -153,7 +153,7 @@ func TestOracleAbsenceCompletionsMatch(t *testing.T) {
 	log, want, app := ldOracle(t, "oracle2")
 	spec := ldAbsence(want.D)
 	spec.Inputs = ldAll(app)
-	w := ldRun(t, app, log, spec)
+	w := replayThroughRules(t, app, log, spec)
 	if got := ldCompletions(w); !slices.Equal(got, want.Completions) {
 		t.Errorf("completions (%d) differ from the oracle's (%d), seed %d:\n got %v\nwant %v", len(got), len(want.Completions), want.Seed, got, want.Completions)
 	}

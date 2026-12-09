@@ -5,7 +5,7 @@ package playback_test
 // anchor, no allocation on a non-matching event. Programs are read through the parser (a test-only import:
 // tools/importcheck/rules.json's test_imports) and the validator. Prefix: pb.
 //
-// playback.App, Stream and Table are aliases of plan's; pbApp copies the stream and table fields into a fresh App.
+// playback.App, Stream and Table are aliases of plan's; playbackAppOf copies the stream and table fields into a fresh App.
 
 import (
 	"fmt"
@@ -20,7 +20,6 @@ import (
 	"github.com/vorsar/cep/internal/parser"
 	"github.com/vorsar/cep/internal/partition"
 	"github.com/vorsar/cep/internal/plan"
-	"github.com/vorsar/cep/internal/playback"
 	"github.com/vorsar/cep/internal/runtime"
 	"github.com/vorsar/cep/internal/table"
 	"github.com/vorsar/cep/internal/validate"
@@ -58,84 +57,16 @@ func pbExample(t testing.TB, file string) string {
 	return string(b)
 }
 
-// pbApp is the format layer's view of p (its streams and tables).
-func pbApp(p *plan.App) *playback.App {
-	a := &playback.App{}
-	for _, s := range p.Streams {
-		a.Streams = append(a.Streams, playback.Stream{Schema: s.Schema, Delay: s.Delay, IdleAfter: s.IdleAfter, Derived: s.Derived})
-	}
-	for _, tb := range p.Tables {
-		a.Tables = append(a.Tables, playback.Table{Name: tb.Name, Attrs: tb.Attrs, Key: tb.Key})
-	}
-	return a
-}
-
-// pbOut is one output with the log line whose step emitted it.
-type pbOut struct {
-	Line int
-	Ev   event.Event
-}
-
-func (o pbOut) String() string {
-	return fmt.Sprintf("line %d: s%d @%s %v", o.Line, o.Ev.StreamID, ldRFC(o.Ev.Ts), o.Ev.Values)
-}
-
-// pbReplay replays log through NewDriverWithOutputs step by step (End included), recording each output with its step's
-// line, and every step.
-func pbReplay(t testing.TB, p *plan.App, log string) ([]pbOut, []playback.Step) {
-	t.Helper()
-	var outs []pbOut
-	line := 0
-	var d *playback.Driver
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				t.Fatalf("playback.NewDriverWithOutputs panicked: %v", r)
-			}
-		}()
-		var err error
-		d, err = playback.NewDriverWithOutputs(p, func(e event.Event) { outs = append(outs, pbOut{Line: line, Ev: e}) })
-		if err != nil {
-			t.Fatalf("NewDriverWithOutputs: %v", err)
-		}
-	}()
-	r := ldReader(t, pbApp(p), log)
-	var steps []playback.Step
-	for {
-		rec, err := r.Next()
-		if ldEOF(err) {
-			break
-		}
-		if err != nil {
-			t.Fatalf("Reader: %v", err)
-		}
-		line = rec.Line
-		steps = append(steps, d.Step(rec))
-	}
-	line = -1 // the End step
-	steps = append(steps, d.End())
-	return outs, steps
-}
-
-// pbGrant is an 07 ConsentGrants line (appId "" → absent: null).
-func pbGrant(at int64, tenant, app, extra string) string {
-	attrs := fmt.Sprintf(`"tenantId":%q,"grantedBy":"admin","ts":%q`, tenant, ldRFC(ldT0+at))
-	if app != "" {
-		attrs += fmt.Sprintf(`,"appId":%q`, app)
-	}
-	return fmt.Sprintf(`{"stream":"ConsentGrants","attrs":{%s}%s}`, attrs, extra)
-}
-
 // TestPlanDriverLoneEventOutputAtItsStep: a plain rule's alert goes out as soon as its stream accepts the event: one grant on 07's quiet stream (no `idle after`), no later event, and the
 // alert is emitted during that event's own step, before End — in a fixture and in a recording without a stop.
 func TestPlanDriverLoneEventOutputAtItsStep(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "07", pbExample(t, "07-consent-gate.cep"))
 	for _, c := range []struct{ name, log string }{
-		{"fixture", ldLog(pbGrant(0, "t1", "rogue", ""))},
-		{"recording", ldLog(fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)), pbGrant(0, "t1", "rogue", fmt.Sprintf(`,"arrival":%q`, ldRFC(ldT0+ldSec))))},
+		{"fixture", ldLog(consentGrantLine(0, "t1", "rogue", ""))},
+		{"recording", ldLog(fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0)), consentGrantLine(0, "t1", "rogue", fmt.Sprintf(`,"arrival":%q`, ldRFC(ldT0+ldSec))))},
 	} {
-		outs, _ := pbReplay(t, p, c.log)
+		outs, _ := replayWithLines(t, p, c.log)
 		evLine := strings.Count(c.log, "\n")
 		if len(outs) != 1 || outs[0].Line != evLine || outs[0].Ev.Ts != ldT0 {
 			t.Errorf("%s: outputs %v; want one alert at 10:00 during line %d's step", c.name, outs, evLine)
@@ -155,8 +86,8 @@ func TestPlanDriverTableFromNextEvent(t *testing.T) {
 	p := pbBuild(t, "07", pbExample(t, "07-consent-gate.cep"))
 	put := `{"table":"RegisteredApps","op":"put","row":{"appId":"rogue"}}`
 	del := `{"table":"RegisteredApps","op":"delete","row":{"appId":"rogue"}}`
-	log := ldLog(pbGrant(0, "t1", "rogue", ""), put, pbGrant(10*ldMin, "t1", "rogue", ""), del, pbGrant(20*ldMin, "t1", "rogue", ""), put)
-	outs, _ := pbReplay(t, p, log)
+	log := ldLog(consentGrantLine(0, "t1", "rogue", ""), put, consentGrantLine(10*ldMin, "t1", "rogue", ""), del, consentGrantLine(20*ldMin, "t1", "rogue", ""), put)
+	outs, _ := replayWithLines(t, p, log)
 	var got []string
 	for _, o := range outs {
 		got = append(got, fmt.Sprintf("L%d %s", o.Line, ldRFC(o.Ev.Ts)))
@@ -201,7 +132,7 @@ func TestPlanDriverErrorIsPerRule(t *testing.T) {
 	t.Parallel()
 	p := pbBuild(t, "qa-err.cep", qaPBErrSrc)
 	log := ldLog(pbS(0, "a", 6, 2), pbS(ldSec, "a", 6, 0))
-	outs, _ := pbReplay(t, p, log)
+	outs, _ := replayWithLines(t, p, log)
 	var got []string
 	for _, o := range outs {
 		got = append(got, fmt.Sprintf("L%d s%d", o.Line, o.Ev.StreamID))
@@ -210,13 +141,13 @@ func TestPlanDriverErrorIsPerRule(t *testing.T) {
 		t.Errorf("outputs %v, want %v (Divide drops line 2; Plain fires on it)", got, want)
 	}
 	s := pbSync(t, p, func(event.Event) {})
-	for _, rec := range ldRecordsOK(t, pbApp(p), log) {
+	for _, rec := range readAllRecords(t, playbackAppOf(p), log) {
 		e := rec.Event
 		pbSyncEvent(s, &e, e.Ts)
 	}
 	st := s.Stats()
-	if q2RuleStats(t, st, 0).Errored != 1 || q2RuleStats(t, st, 1).Errored != 0 {
-		t.Errorf("Errored: Divide %d, Plain %d; want 1, 0", q2RuleStats(t, st, 0).Errored, q2RuleStats(t, st, 1).Errored)
+	if comparableRuleStats(t, st, 0).Errored != 1 || comparableRuleStats(t, st, 1).Errored != 0 {
+		t.Errorf("Errored: Divide %d, Plain %d; want 1, 0", comparableRuleStats(t, st, 0).Errored, comparableRuleStats(t, st, 1).Errored)
 	}
 }
 
@@ -251,15 +182,6 @@ func pbTables(t testing.TB, p *plan.App) *table.Set {
 		tabs = append(tabs, x)
 	}
 	return table.NewSet(tabs)
-}
-
-func ldRecordsOK(t testing.TB, app *playback.App, log string) []playback.Record {
-	t.Helper()
-	recs, err := ldRecords(t, app, log)
-	if !ldEOF(err) {
-		t.Fatalf("reading the log: %v", err)
-	}
-	return recs
 }
 
 // qaPBRateSrc: one keyed rule, `first every 10 min`, TTL 10 min (= D, the §11.3 minimum).

@@ -299,7 +299,7 @@ func eqSync(t testing.TB, p *plan.App, recs []playback.Record) *eqResult {
 func eqDriver(t testing.TB, p *plan.App, log string) *eqResult {
 	t.Helper()
 	res := &eqResult{out: map[string][]string{}, streamLate: make([]int64, len(p.Streams))}
-	outs, steps := pbReplay(t, p, log)
+	outs, steps := replayWithLines(t, p, log)
 	for _, o := range outs {
 		res.add(o.Ev)
 	}
@@ -349,7 +349,7 @@ func eqDiff(a, b *eqResult, counters bool) string {
 func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) {
 	t.Helper()
 	log = eqGenerate(seed)
-	recs := ldRecordsOK(t, pbBuild(t, "qa-eq.cep", liveReplaySrc), log)
+	recs := readAllRecords(t, pbBuild(t, "qa-eq.cep", liveReplaySrc), log)
 	live, err := eqLive(t, eqPlan(t, plant), recs, n)
 	if err != nil {
 		t.Fatalf("seed %d, %d shards: live: %v\nrecording:\n%s", seed, n, err, log)
@@ -377,7 +377,7 @@ func TestLiveEqualsReplay(t *testing.T) {
 				t.Fatalf("seed %d, %d shards: %s\nrecording:\n%s", seed, n, d, log)
 			}
 		}
-		res := eqSync(t, eqPlan(t, false), ldRecordsOK(t, pbBuild(t, "qa-eq.cep", liveReplaySrc), eqGenerate(seed)))
+		res := eqSync(t, eqPlan(t, false), readAllRecords(t, pbBuild(t, "qa-eq.cep", liveReplaySrc), eqGenerate(seed)))
 		for _, rs := range res.rules {
 			total.Suppressed += rs.Suppressed
 			total.Errored += rs.Errored
