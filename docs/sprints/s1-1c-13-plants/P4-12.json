@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P4-12#0",
+      "assertion": "gate/canary/tests/test_breakit_s11c4.py:28",
+      "file": "gate/canary/sort.py",
+      "find": "        by_reason = record[\"verdict\"] != \"pass\" and (not failures or not reason.startswith(EXIT_REASON))\n",
+      "replace": "        by_reason = record[\"verdict\"] != \"pass\" and not failures\n",
+      "before": {
+        "py": "gate.canary.tests.test_breakit_s11c4.BreakIt.test_bk_6_a_record_red_for_left_running_processes_is_a_break_even_when_its_failed_lines_are_pins"
+      },
+      "after": {
+        "py": "gate.canary.tests.test_fix_s11c4.RedByReason.test_a_record_red_for_another_reason_still_names_its_other_failures"
+      }
+    }
+  ]
+}

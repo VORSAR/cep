@@ -1,0 +1,29 @@
+{
+  "schema": 2,
+  "commit": "test(gate/canary/tests): the left-running-processes break test is removed with its module; the reason tests check the same record shape exactly",
+  "removed": [
+    {
+      "id": "py:gate.canary.tests.test_breakit_s11c4.BreakIt.test_bk_6_a_record_red_for_left_running_processes_is_a_break_even_when_its_failed_lines_are_pins",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-12.json"
+        ]
+      }
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/22/min_wants",
+      "from": 46,
+      "to": 45
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/21/min_wants",
+      "from": 46,
+      "to": 45
+    }
+  ]
+}
