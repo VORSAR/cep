@@ -1,0 +1,288 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the rate-limit, example and build tests and the shared helpers are named for what they assert or do",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestRatePortWorkedExample",
+      "to": "TestRateLimitSuppressesInsideTheIntervalAndEmitsJustPast"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestRatePortTie",
+      "to": "TestRateLimitSuppressesATie"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestRatePortGlobalAnchor",
+      "to": "TestRateLimitOfAKeylessRuleHasOneGlobalAnchor"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestExample07Material",
+      "to": "TestExample07AlertsOncePerTenantForUnregisteredApps"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestBuildCarriesExpects",
+      "to": "TestBuildCarriesEveryExpectBlockAsValues"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestBuildExample07",
+      "to": "TestBuildPlansExample07sStreamsTableAndKeyedRule"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestBuildExample09",
+      "to": "TestBuildPlansExample09sQuotedStreamAndKeylessRule"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestBuildExample09Lookback",
+      "to": "TestBuildTakesTheRateLimitIntervalFromTheLookbackParam"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestBuildPartitionedAndTimeClauses",
+      "to": "TestBuildPlansIntKeysIdleAfterAscendingAndArrivalStreams"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "TestBuildRefusesNotBuilt",
+      "to": "TestBuildRefusesWhatThisReleaseCannotRun"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqSec",
+      "to": "second"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqMin",
+      "to": "minute"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqHr",
+      "to": "hour"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqT0",
+      "to": "t0"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqStr",
+      "to": "strValue"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqNullStr",
+      "to": "nullStr"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqFloat",
+      "to": "floatValue"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqTs",
+      "to": "tsValue"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqEv",
+      "to": "newEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqChecked",
+      "to": "checkedModel"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqTryBuild",
+      "to": "tryBuild"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqExample",
+      "to": "readExample"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqRuleNamed",
+      "to": "ruleNamed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqStart",
+      "to": "startRule"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqSnapshot",
+      "to": "tableSnapshot"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "qaBodySrc",
+      "to": "bodyRulesSrc"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "qaRateSrc",
+      "to": "rateRulesSrc"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "qaS",
+      "to": "sEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "qaK",
+      "to": "keyedEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqI",
+      "to": "intAttr"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqOfferAll",
+      "to": "offerAll"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "peBool",
+      "to": "boolValue"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "peExample",
+      "to": "buildExampleExpecting"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "peEqual",
+      "to": "assertExpect"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqWantStream",
+      "to": "wantStream"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqCheckStreams",
+      "to": "assertStreams"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqA",
+      "to": "attr"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqOpt",
+      "to": "optAttr"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "qaBuildSrc",
+      "to": "partitionedAndTimedSrc"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-qa.md",
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-7-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-2-design-qa.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-plants/G5-25.json",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-design-cd2.md",
+    "docs/sprints/s1-1c-7-design-coordination.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-plants/CD2-C4.json",
+    "docs/sprints/s1-1c-7-plants/cd2_make_c4_batch.py",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md",
+    "docs/sprints/s3-2b-1-record.md",
+    "docs/sprints/s3-3-2-design.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-85:07",
+      "field": "test",
+      "index": 0,
+      "context": "TestBuildExample07"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-85:09",
+      "field": "test",
+      "index": 0,
+      "context": "TestBuildExample09"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-85:clauses",
+      "field": "test",
+      "index": 0,
+      "context": "TestBuildPartitionedAndTimeClauses"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-88",
+      "field": "test",
+      "index": 0,
+      "context": "TestBuildRefusesNotBuilt"
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 19,
+      "index": 0,
+      "text": "\"pqSnapshot\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 37,
+      "index": 0,
+      "text": "\"package x\\n\\nconst (\\n\\tbkPhaseEvent = iota\\n\\tplainPhase\\n)\\n\\nvar pqSec, pqMin = 1, 2\\n\\ntype (\\n\\tholder struct {\\n\\t\\tbkInner int\\n\\t}\\n)\\n\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 38,
+      "index": 0,
+      "text": "\"pqSec\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 38,
+      "index": 0,
+      "text": "\"pqMin\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 41,
+      "index": 0,
+      "text": "\"pqSec\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 42,
+      "index": 0,
+      "text": "\"pqMin\""
+    }
+  ]
+}
