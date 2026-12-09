@@ -219,7 +219,7 @@ class Cli(support.GateTest):
         self.assertEqual(self.cli("--tier", "T2", "--registry", self.reg(), "--run-dir", self.run_dir), 0)
         self.assertEqual(self.toolchain.handoffs, [(support.RUN_ID, None)])
 
-    def test_t1_rows_run_at_t1(self):
+    def test_parity_at_t1_hashes_the_index_not_the_full_tree(self):
         reg = self.reg(self.row("x", tiers=("T1", "T2")))
         self.assertEqual(self.cli("--tier", "T1", "--registry", reg, "--run-dir", self.run_dir), 0)
         self.assertFalse(self.toolchain.calls[0][1])
@@ -368,7 +368,7 @@ class SupportWorld(support.GateTest):
         self.assertIn("no entry for this platform", out.getvalue())
         self.assertNotIn("internal error", out.getvalue())
 
-    def test_the_run_json_is_valid(self):
+    def test_run_json_records_the_run_id(self):
         with contextlib.redirect_stdout(io.StringIO()):
             main.main(["--tier", "T2", "--registry", self.registry_file([self.row("x")]), "--run-dir", self.run_dir],
                       deps=self.deps())  # fmt: skip  # aligned arguments
