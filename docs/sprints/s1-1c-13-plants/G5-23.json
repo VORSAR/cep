@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G5-23#0",
+      "assertion": "internal/plan/expect_test.go:190",
+      "successor": "internal/plan/expect_test.go:191",
+      "file": "internal/plan/expect.go",
+      "find": "\"then names %s, not the rule's target %s\"",
+      "replace": "\"then names %s, not the target %s\"",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildRefusesAThenOffTheRuleTarget"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildRefusesAThenOffTheRuleTarget"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-23#1",
+      "assertion": "internal/plan/expect_test.go:188",
+      "successor": "internal/plan/expect_test.go:189",
+      "file": "internal/parser/grammar.go",
+      "find": "Name    *NameTok  `parser:\"'then' @@\"`",
+      "replace": "Name    *NameTok  `parser:\"'thenx' @@\"`",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildRefusesAThenOffTheRuleTarget"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildRefusesAThenOffTheRuleTarget"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
