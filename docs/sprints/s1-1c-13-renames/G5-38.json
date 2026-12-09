@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(text): the edge-case test joins text_test.go; breakit_test.go is gone",
+  "reshapes": [
+    {
+      "dir": "internal/text",
+      "from": [
+        "breakit_test.go"
+      ],
+      "to": [
+        "text_test.go"
+      ]
+    }
+  ]
+}
