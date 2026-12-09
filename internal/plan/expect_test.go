@@ -14,44 +14,44 @@ import (
 	"github.com/vorsar/cep/internal/plan"
 )
 
-func peBool(b bool) event.Value { return event.Value{Kind: event.TBool, B: b} }
+func boolValue(b bool) event.Value { return event.Value{Kind: event.TBool, B: b} }
 
-func peExample(t testing.TB, file string, want int) *plan.App {
+func buildExampleExpecting(t testing.TB, file string, want int) *plan.App {
 	t.Helper()
-	p := buildChecked(t, file, pqExample(t, file))
+	p := buildChecked(t, file, readExample(t, file))
 	if len(p.Expects) != want {
 		t.Fatalf("%s: Build carried %d expect blocks; want %d", file, len(p.Expects), want)
 	}
 	return p
 }
 
-func peEqual(t *testing.T, what string, got, want plan.Expect) {
+func assertExpect(t *testing.T, what string, got, want plan.Expect) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%s:\n got  %+v\n want %+v", what, got, want)
 	}
 }
 
-func TestBuildCarriesExpects(t *testing.T) {
+func TestBuildCarriesEveryExpectBlockAsValues(t *testing.T) {
 	t.Parallel()
 	t.Run("07", func(t *testing.T) {
-		p := peExample(t, "07-consent-gate.cep", 6)
+		p := buildExampleExpecting(t, "07-consent-gate.cep", 6)
 		// Block 1: a given table, a given list, one then-record naming every attribute.
-		peEqual(t, "07 block 1", p.Expects[0], plan.Expect{
+		assertExpect(t, "07 block 1", p.Expects[0], plan.Expect{
 			Rule: 0, Block: 1, Line: 17, Col: 3, ThenLine: 19, ThenCol: 10,
-			Tables: []plan.GivenTable{{Table: 0, Rows: [][]event.Value{{pqStr("crm")}}}},
+			Tables: []plan.GivenTable{{Table: 0, Rows: [][]event.Value{{strValue("crm")}}}},
 			Lists: []plan.GivenList{{Stream: 0, Events: []plan.GivenEvent{
-				{Ts: pqT0, Values: []event.Value{pqStr("t1"), pqStr("rogue"), pqStr("admin"), pqTs(pqT0)}}}}},
-			Then: []plan.ThenRecord{{Line: 19, Col: 31, Attrs: []int{0, 1, 2}, Values: []event.Value{pqStr("t1"), pqStr("rogue"), pqTs(pqT0)}}},
+				{Ts: t0, Values: []event.Value{strValue("t1"), strValue("rogue"), strValue("admin"), tsValue(t0)}}}}},
+			Then: []plan.ThenRecord{{Line: 19, Col: 31, Attrs: []int{0, 1, 2}, Values: []event.Value{strValue("t1"), strValue("rogue"), tsValue(t0)}}},
 		})
 		// Block 3: appId: null is a typed null.
-		if got := p.Expects[2].Lists[0].Events[0].Values[1]; got != pqNullStr() {
+		if got := p.Expects[2].Lists[0].Events[0].Values[1]; got != nullStr() {
 			t.Errorf("07 block 3: appId %+v; want a string null", got)
 		}
 		// Block 6: the list in written order (10:00:30, then 10:00:00), no table.
 		b6 := p.Expects[5]
 		if b6.Block != 6 || b6.Line != 37 || b6.Col != 3 || len(b6.Tables) != 0 || len(b6.Lists) != 1 ||
-			b6.Lists[0].Events[0].Ts != pqT0+30*pqSec || b6.Lists[0].Events[1].Ts != pqT0 ||
+			b6.Lists[0].Events[0].Ts != t0+30*second || b6.Lists[0].Events[1].Ts != t0 ||
 			b6.ThenLine != 39 || b6.ThenCol != 10 || len(b6.Then) != 1 || b6.Then[0].Line != 39 || b6.Then[0].Col != 31 {
 			t.Errorf("07 block 6: %+v; want block 6 at 37:3, its list in written order, then at 39:10, one record at 39:31", b6)
 		}
@@ -62,16 +62,16 @@ func TestBuildCarriesExpects(t *testing.T) {
 		}
 	})
 	t.Run("09", func(t *testing.T) {
-		p := peExample(t, "09-params-and-quoting.cep", 4)
+		p := buildExampleExpecting(t, "09-params-and-quoting.cep", 4)
 		b2 := p.Expects[1]
 		if b2.Line != 20 || b2.Col != 3 || b2.ThenLine != 24 || b2.ThenCol != 10 || len(b2.Lists) != 1 || len(b2.Lists[0].Events) != 4 || len(b2.Then) != 2 {
 			t.Fatalf("09 block 2: %+v; want 20:3, then 24:10, 4 given events, 2 then-records", b2)
 		}
-		want := plan.ThenRecord{Line: 24, Col: 28, Attrs: []int{0, 1, 2}, Values: []event.Value{pqStr("a1"), pqFloat(1.0), pqTs(pqT0 - 10*pqHr + pqSec)}}
+		want := plan.ThenRecord{Line: 24, Col: 28, Attrs: []int{0, 1, 2}, Values: []event.Value{strValue("a1"), floatValue(1.0), tsValue(t0 - 10*hour + second)}}
 		if !reflect.DeepEqual(b2.Then[0], want) {
 			t.Errorf("09 block 2's first then-record: %+v; want %+v", b2.Then[0], want)
 		}
-		if got := b2.Lists[0].Events[3]; got.Ts != pqT0-10*pqHr+90*pqMin+pqSec+1 || got.Values[1] != pqFloat(0.8) {
+		if got := b2.Lists[0].Events[3]; got.Ts != t0-10*hour+90*minute+second+1 || got.Values[1] != floatValue(0.8) {
 			t.Errorf("09 block 2's fourth event: %+v; want ts 01:30:01.001, risk 0.8", got)
 		}
 		if len(p.Expects[2].Then) != 0 {
@@ -98,11 +98,11 @@ rule R
 		if len(p.Expects) != 1 {
 			t.Fatalf("Build carried %d expect blocks; want 1", len(p.Expects))
 		}
-		peEqual(t, "the block", p.Expects[0], plan.Expect{
+		assertExpect(t, "the block", p.Expects[0], plan.Expect{
 			Rule: 0, Block: 1, Line: 11, Col: 3, ThenLine: 12, ThenCol: 10,
 			Lists: []plan.GivenList{{Stream: 0, Events: []plan.GivenEvent{
-				{Ts: pqT0, Values: []event.Value{pqStr("a"), pqNullStr(), pqFloat(2), peBool(false), pqTs(pqT0)}}}}},
-			Then: []plan.ThenRecord{{Line: 12, Col: 21, Attrs: []int{1, 0}, Values: []event.Value{pqFloat(2), pqStr("a")}}},
+				{Ts: t0, Values: []event.Value{strValue("a"), nullStr(), floatValue(2), boolValue(false), tsValue(t0)}}}}},
+			Then: []plan.ThenRecord{{Line: 12, Col: 21, Attrs: []int{1, 0}, Values: []event.Value{floatValue(2), strValue("a")}}},
 		})
 	})
 }
@@ -203,10 +203,10 @@ func TestBuildFillsInvisiblesAndChecksTimeOnlyForAStream(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build: %v; want none", err)
 	}
-	peEqual(t, "the block", p.Expects[0], plan.Expect{
+	assertExpect(t, "the block", p.Expects[0], plan.Expect{
 		Rule: 0, Block: 1, Line: 17, Col: 3, ThenLine: 17, ThenCol: 96, // `expect` at 17:3 (the decls, a blank line, R), `then` 86 columns into the block
-		Tables: []plan.GivenTable{{Table: 0, Rows: [][]event.Value{{pqStr("a"), {Kind: event.TBool, Null: true}}}}},
-		Lists:  []plan.GivenList{{Stream: 0, Events: []plan.GivenEvent{{Ts: pqT0, Values: []event.Value{pqStr("b"), peBool(false), pqTs(pqT0)}}}}},
+		Tables: []plan.GivenTable{{Table: 0, Rows: [][]event.Value{{strValue("a"), {Kind: event.TBool, Null: true}}}}},
+		Lists:  []plan.GivenList{{Stream: 0, Events: []plan.GivenEvent{{Ts: t0, Values: []event.Value{strValue("b"), boolValue(false), tsValue(t0)}}}}},
 	})
 	p, err = buildRuleWithBlock(t, "given S [ {k: 'b'} ] then Out [ ]")
 	if want := blockRefusal("the time attribute ts is null"); err == nil || err.Error() != want || p != nil {

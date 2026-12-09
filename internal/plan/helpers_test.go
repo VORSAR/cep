@@ -23,30 +23,30 @@ import (
 )
 
 const (
-	pqSec int64 = 1000
-	pqMin       = 60 * pqSec
-	pqHr        = 60 * pqMin
+	second int64 = 1000
+	minute       = 60 * second
+	hour         = 60 * minute
 )
 
-// pqT0 is 2026-01-01T10:00:00Z in ms (a fixed date: no wall clock is read).
-var pqT0 = time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC).UnixMilli()
+// t0 is 2026-01-01T10:00:00Z in ms (a fixed date: no wall clock is read).
+var t0 = time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC).UnixMilli()
 
 const examplesDir = "../../docs/language/examples"
 
-func pqStr(s string) event.Value    { return event.Value{Kind: event.TString, Str: s} }
-func pqNullStr() event.Value        { return event.Value{Kind: event.TString, Null: true} }
-func intValue(i int64) event.Value  { return event.Value{Kind: event.TInt, I: i} }
-func nullInt() event.Value          { return event.Value{Kind: event.TInt, Null: true} }
-func pqFloat(f float64) event.Value { return event.Value{Kind: event.TFloat, F: f} }
-func pqTs(ms int64) event.Value     { return event.Value{Kind: event.TTimestamp, T: ms} }
-func keyless() event.Value          { return event.Value{Kind: event.TString} } // the pseudo-key ""
-func pqEv(sid int, ts int64, vals ...event.Value) event.Event {
+func strValue(s string) event.Value    { return event.Value{Kind: event.TString, Str: s} }
+func nullStr() event.Value             { return event.Value{Kind: event.TString, Null: true} }
+func intValue(i int64) event.Value     { return event.Value{Kind: event.TInt, I: i} }
+func nullInt() event.Value             { return event.Value{Kind: event.TInt, Null: true} }
+func floatValue(f float64) event.Value { return event.Value{Kind: event.TFloat, F: f} }
+func tsValue(ms int64) event.Value     { return event.Value{Kind: event.TTimestamp, T: ms} }
+func keyless() event.Value             { return event.Value{Kind: event.TString} } // the pseudo-key ""
+func newEvent(sid int, ts int64, vals ...event.Value) event.Event {
 	return event.Event{StreamID: sid, Ts: ts, Values: vals}
 }
 
-// pqChecked is parse + validate.Check: the checked *model.App Build consumes. A finding that is not a lint fails the
+// checkedModel is parse + validate.Check: the checked *model.App Build consumes. A finding that is not a lint fails the
 // test (Build MUST NOT be given a model with findings).
-func pqChecked(t testing.TB, name, src string) *model.App {
+func checkedModel(t testing.TB, name, src string) *model.App {
 	t.Helper()
 	res, err := parser.Parse(name, src)
 	if err != nil {
@@ -62,7 +62,7 @@ func pqChecked(t testing.TB, name, src string) *model.App {
 // buildChecked is parse + Check + Build, failing the test on any error.
 func buildChecked(t testing.TB, name, src string) *plan.App {
 	t.Helper()
-	p, err := pqTryBuild(t, pqChecked(t, name, src))
+	p, err := tryBuild(t, checkedModel(t, name, src))
 	if err != nil {
 		t.Fatalf("%s: plan.Build: %v", name, err)
 	}
@@ -72,9 +72,9 @@ func buildChecked(t testing.TB, name, src string) *plan.App {
 	return p
 }
 
-// pqTryBuild calls plan.Build; a panic fails the test with its value (the stub panics until the build), so one
+// tryBuild calls plan.Build; a panic fails the test with its value (the stub panics until the build), so one
 // test's panic does not end the package's run.
-func pqTryBuild(t testing.TB, app *model.App) (p *plan.App, err error) {
+func tryBuild(t testing.TB, app *model.App) (p *plan.App, err error) {
 	t.Helper()
 	defer func() {
 		if r := recover(); r != nil {
@@ -84,7 +84,7 @@ func pqTryBuild(t testing.TB, app *model.App) (p *plan.App, err error) {
 	return plan.Build(app)
 }
 
-func pqExample(t testing.TB, file string) string {
+func readExample(t testing.TB, file string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(examplesDir, file))
 	if err != nil {
@@ -104,7 +104,7 @@ func streamID(t testing.TB, p *plan.App, name string) int {
 	return -1
 }
 
-func pqRuleNamed(t testing.TB, p *plan.App, name string) plan.Rule {
+func ruleNamed(t testing.TB, p *plan.App, name string) plan.Rule {
 	t.Helper()
 	for _, r := range p.Rules {
 		if r.Name == name {
@@ -137,7 +137,7 @@ type ruleRun struct {
 	out  []event.Event
 }
 
-func pqStart(t testing.TB, rule plan.Rule) *ruleRun {
+func startRule(t testing.TB, rule plan.Rule) *ruleRun {
 	t.Helper()
 	if rule.NewBody == nil {
 		t.Fatalf("rule %s: NewBody is nil", rule.Name)
@@ -177,13 +177,13 @@ func (x *ruleRun) stats() plan.Stats { return x.body.(plan.Counted).Stats() }
 func (x *ruleRun) times() []int64 {
 	var out []int64
 	for _, e := range x.out {
-		out = append(out, e.Ts-pqT0)
+		out = append(out, e.Ts-t0)
 	}
 	return out
 }
 
-// pqSnapshot is a table set with the given tables (rows already put) and its snapshot.
-func pqSnapshot(t testing.TB, tabs ...*table.Table) *table.Snapshot {
+// tableSnapshot is a table set with the given tables (rows already put) and its snapshot.
+func tableSnapshot(t testing.TB, tabs ...*table.Table) *table.Snapshot {
 	t.Helper()
 	return table.NewSet(tabs).Snapshot()
 }
