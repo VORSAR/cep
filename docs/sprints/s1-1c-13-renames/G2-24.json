@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the redrain, Start-panic, boundary, route-key and close-gate tests join the files of what they test under names that say what each asserts; the build tests are build_internal_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestCvFailedRedrainKeepsTheInputEnded",
+      "to": "TestAFailedSecondDrainKeepsADrainedAppRefusingSend"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestStartRecoversNewBodyPanic",
+      "to": "TestStartReturnsAnErrorWhenANewBodyPanics"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestSendPayloadLimitsAndTargets",
+      "to": "TestSendPayloadCountsAnOversizedPayloadAsRejected"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestRouteKeyParts",
+      "to": "TestRouteKeyNormalisesAndRefusesParts"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestCloseDrainsAnAppActivatedBeforeItBegan",
+      "to": "TestCloseRacingActivateEndsWithTheAppRemoved"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestValidateAppRefusesEachMalformedRule",
+      "to": "TestValidateAppRefusesEachMalformedPart"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "redrain_test.go",
+        "fixround_test.go",
+        "s3_2b_2_boundary_test.go",
+        "routekey_internal_test.go",
+        "close_gate_test.go",
+        "build_validate_internal_test.go"
+      ],
+      "to": [
+        "drain_test.go",
+        "runtime_test.go",
+        "boundary_test.go",
+        "keys_internal_test.go",
+        "close_gate_internal_test.go",
+        "build_internal_test.go",
+        "helpers_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-7-pr2-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-plants/G2-2.json",
+    "docs/sprints/s1-1c-13-plants/G2-6.json",
+    "docs/sprints/s1-1c-13-plants/G2-7.json",
+    "docs/sprints/s1-1c-13-plants/G2-8.json",
+    "docs/sprints/s1-1c-13-plants/G2-9.json",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-e1.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s3-3-2-design.md"
+  ]
+}
