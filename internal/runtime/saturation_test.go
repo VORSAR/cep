@@ -14,7 +14,7 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestSaturationProgress.
+// TestTheRouterAndShardsKeepProgressingWhenSaturated.
 //
 // The world: G = 4 source streams s0..s3 (Delay 0, no idleness; schema [k string]) and a derived stream "out" (id G;
 // schema [k string, stream int, seq int, j int]). One rule "burst" reads all four, keyed by k, TTL 24 h (no purge:
@@ -50,7 +50,7 @@ import (
 //   - Stats: no stream-late, key error, panic, construct-late or sink error; MailboxHigh: 2 entries, each ≤ 1;
 //     SaturatedParks: 2 entries, their sum ≥ 1 (phase 1); PendingHigh ≥ Burst − 2 = 6 (phase 2: a handoff of ≥ 8
 //     outputs behind the held sink; at most 2 leave the FIFO, one in the held call and one in the queue).
-func TestSaturationProgress(t *testing.T) {
+func TestTheRouterAndShardsKeepProgressingWhenSaturated(t *testing.T) {
 	const (
 		G     = 4
 		M     = 200

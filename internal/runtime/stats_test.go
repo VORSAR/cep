@@ -31,7 +31,7 @@ func (b *twBurst) OnEvent(_ *partition.Instance, e event.Event) {
 	}
 }
 
-func twApp(t *testing.T, n int, sink runtime.Sink) runtime.App {
+func burstApp(t *testing.T, n int, sink runtime.Sink) runtime.App {
 	return runtime.App{
 		Streams: []clock.StreamSpec{rtSrc("S", 0), rtDerived("O")},
 		Schemas: []event.Schema{rtSchema(t, "S", rtAttr("k", event.TString)), rtSchema(t, "O", rtAttr("k", event.TString))},
@@ -41,14 +41,14 @@ func twApp(t *testing.T, n int, sink runtime.Sink) runtime.App {
 	}
 }
 
-// TestOutboxHighIsOneAdvancesEmissions (ADR-0006 §5: the tripwire fails a single Advance emitting more than the
+// TestOutboxHighIsTheMostOneMessageEmitted (ADR-0006 §5: the tripwire fails a single Advance emitting more than the
 // ceiling): RuleStats.OutboxHigh is the most outputs one rule emitted from one message — 65,537 from one event, one
 // over the default ceiling — not their sum over messages.
-func TestOutboxHighIsOneAdvancesEmissions(t *testing.T) {
+func TestOutboxHighIsTheMostOneMessageEmitted(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	var got atomic.Int64
-	r := rtStart(t, runtime.Config{Shards: 2}, twApp(t, 65537, func(event.Event) error { got.Add(1); return nil }))
+	r := rtStart(t, runtime.Config{Shards: 2}, burstApp(t, 65537, func(event.Event) error { got.Add(1); return nil }))
 	rtSend(t, ctx, r, 0, rtEv(0, rtAt(1), rtStr("a")))
 	rtSend(t, ctx, r, 0, rtEv(0, rtAt(2), rtStr("b")))
 	rtDrain(t, ctx, r, 0)
@@ -66,7 +66,7 @@ func TestSinkHighIsTheLongestQueue(t *testing.T) {
 	ctx := rtCeiling(t)
 	hold, entered := make(chan struct{}), make(chan struct{})
 	holdFirst := sync.OnceFunc(func() { close(entered); <-hold })
-	r := rtStart(t, runtime.Config{Shards: 1, SinkQueue: 4}, twApp(t, 1, func(event.Event) error {
+	r := rtStart(t, runtime.Config{Shards: 1, SinkQueue: 4}, burstApp(t, 1, func(event.Event) error {
 		holdFirst()
 		return nil
 	}))
