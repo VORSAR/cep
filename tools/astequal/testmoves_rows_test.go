@@ -215,6 +215,29 @@ func TestGoScopeRowWithAnUnknownProgramIsRefused(t *testing.T) {
 		[]string{"rows: other runs gate/runner/rows/other.py, which K5 does not know; add it to the item table"})
 }
 
+// vetRow is a registry row whose expected_scope kind is neither go nor git (the vet row's go-vet-units), running
+// program over ./...
+func vetRow(program string) string {
+	return `{"id": "vet", "tiers": ["T1"], "expected_scope": ["go-vet-units", "./..."], "command": ["python3.15", ` +
+		`"-I", "-B", "-X", "utf8", "` + program + `", "./..."]}`
+}
+
+func TestRowOfAnotherScopeWithAnUnknownProgramIsNotRefused(t *testing.T) {
+	t.Parallel()
+	g := registry(vetRow("gate/runner/rows/vet.py"))
+	printed, differ, refused := moveAB(t, []string{"gate/registry.json", g}, []string{"gate/registry.json", g})
+	wantRows(t, printed, differ, refused, nil, nil, nil)
+}
+
+func TestOnlyTheGoScopeRowWithAnUnknownProgramIsRefused(t *testing.T) {
+	t.Parallel()
+	g := registry(vetRow("gate/runner/rows/vet.py"),
+		goRow("other", `"T2"`, "gate/runner/rows/other.py", nil, "./internal/a"))
+	_, _, refused := moveAB(t, []string{"gate/registry.json", g}, []string{"gate/registry.json", g})
+	wantRows(t, nil, nil, refused, nil, nil,
+		[]string{"rows: other runs gate/runner/rows/other.py, which K5 does not know; add it to the item table"})
+}
+
 func TestMoveOfATimedTestMovesItsTimingEntry(t *testing.T) {
 	t.Parallel()
 	timing := func(pkg string) string {
