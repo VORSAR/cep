@@ -134,7 +134,7 @@ func TestRandomLogLinesRoundTripThroughAppendEvent(t *testing.T) {
 
 // TestAppendEventAllocatesNothingWhileEscaping: AppendEvent into a buffer with room allocates nothing (its doc).
 func TestAppendEventAllocatesNothingWhileEscaping(t *testing.T) {
-	app := bkApp(t)
+	app := readerApp(t)
 	e := event.Event{StreamID: 0, Ts: 1, BatchID: "b", Values: []event.Value{{Kind: event.TTimestamp, T: 1},
 		{Kind: event.TString, Str: "k" + string(rune(0x2028)) + "\x01\xff"}, {Kind: event.TString, Null: true}}}
 	buf := make([]byte, 0, 512)

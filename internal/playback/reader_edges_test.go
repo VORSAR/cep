@@ -1,7 +1,7 @@
 package playback_test
 
-// The reader's edges: an offset timestamp outside the encodable years, a line of the maximum length and one byte more,
-// and records that share no slices.
+// The reader's edges: each line-level and envelope edge case, an offset timestamp outside the encodable years, a
+// line of the maximum length and one byte more, and records that share no slices.
 
 import (
 	"errors"
@@ -16,7 +16,7 @@ import (
 // AppendEvent encodes into a line the Reader reads back with the same Ts. The encoder's round trip: "for every event a
 // Reader accepts, AppendEvent gives a line the Reader reads back".
 func TestAnOffsetTimestampOutsideTheEncodableYearsKeepsTheRoundTrip(t *testing.T) {
-	app := bkApp(t)
+	app := readerApp(t)
 	for _, ts := range []string{"0000-01-01T00:00:00+00:01", "9999-12-31T23:59:59.999-00:01"} {
 		line := `{"stream":"A","attrs":{"ts":"` + ts + `","k":"a"}}`
 		recs, err := readAll(t, app, line+"\n")
@@ -43,11 +43,11 @@ func TestReaderReadsAMaxLengthLineAndRefusesOneByteMore(t *testing.T) {
 	if testing.Short() {
 		t.Skip("16 MiB lines")
 	}
-	app := bkApp(t)
+	app := readerApp(t)
 	head, tail := `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"`, `"}}`
 	const maxLine = 16 << 20
 	exact := head + strings.Repeat("a", maxLine-len(head)-len(tail)) + tail
-	bkClean(t, app, "exactly 16 MiB, CRLF", "\n"+exact+"\r\n", 1)
+	wantCleanRead(t, app, "exactly 16 MiB, CRLF", "\n"+exact+"\r\n", 1)
 	over := head + strings.Repeat("a", maxLine+1-len(head)-len(tail)) + tail
 	r, err := playback.NewReader(strings.NewReader("\n"+over+"\n"+exact+"\n"), app)
 	if err != nil {
@@ -63,11 +63,11 @@ func TestReaderReadsAMaxLengthLineAndRefusesOneByteMore(t *testing.T) {
 
 // TestReaderRecordsShareNoSlices: every slice in a Record is fresh (no aliasing between records).
 func TestReaderRecordsShareNoSlices(t *testing.T) {
-	app := bkApp(t)
+	app := readerApp(t)
 	log := `{"stream":"A","attrs":{"ts":"2026-01-01T10:00:00Z","k":"a","x":"p"}}` + "\n" +
 		`{"stream":"A","attrs":{"ts":"2026-01-01T10:00:01Z","k":"b","x":"q"}}` + "\n" +
 		`{"table":"U","op":"put","row":{"x":"r","n":1}}` + "\n" + `{"table":"U","op":"put","row":{"x":"s","n":2}}` + "\n"
-	recs := bkClean(t, app, "four records", log, 4)
+	recs := wantCleanRead(t, app, "four records", log, 4)
 	if len(recs) != 4 {
 		return
 	}
@@ -75,5 +75,68 @@ func TestReaderRecordsShareNoSlices(t *testing.T) {
 	recs[2].Row[0].Str = "MUT"
 	if recs[1].Event.Values[1].Str != "b" || recs[3].Row[0].Str != "s" {
 		t.Errorf("a record's slice aliases another's: %v %v", recs[1].Event.Values, recs[3].Row)
+	}
+}
+
+// TestReaderReadsOrRefusesEachLineAndEnvelopeEdge: the reader's line-level and envelope edges, one subtest per case: each log faults with
+// a *LoadError at its line, or reads to its end with its number of records and passes the case's own check.
+func TestReaderReadsOrRefusesEachLineAndEnvelopeEdge(t *testing.T) {
+	app := readerApp(t)
+	ev := `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a"}}`
+	hdr := `{"recording":{"start":"2026-01-01T10:00:00Z"}}`
+	cases := []struct {
+		what  string
+		log   string
+		fault bool // the log faults at line at; else it reads clean with at records
+		at    int
+		check func(t *testing.T, recs []playback.Record)
+	}{
+		{what: "a BOM in the middle", log: ev + "\n\xef\xbb\xbf" + ev + "\n", fault: true, at: 2},
+		{what: "a NUL byte", log: ev + "\n" + `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a` + "\x00" + `"}}` + "\n", fault: true, at: 2},
+		{what: "a NUL between records", log: ev + "\x00\n", fault: true, at: 1},
+		{what: "a lone CR between two records", log: ev + "\r" + ev + "\n", fault: true, at: 1},
+		{what: "CR CR LF", log: ev + "\r\r\n", at: 1},
+		{what: "a last line with no newline, CR-ended", log: ev + "\n" + ev + "\r", at: 2},
+		{what: `"stop":false`, log: hdr + "\n" + `{"stop":false}` + "\n", fault: true, at: 2},
+		{what: `"stop":"true"`, log: hdr + "\n" + `{"stop":"true"}` + "\n", fault: true, at: 2},
+		{what: "a record after stop", log: hdr + "\n" + `{"stop":true}` + "\n\n" + `{"tick":"2026-01-01T10:00:01Z"}` + "\n", fault: true, at: 4},
+		{what: "blank lines after stop", log: hdr + "\n" + `{"stop":true}` + "\n \n\t\n", at: 2},
+		{what: "a header after blank lines", log: "\n \n" + hdr + "\n", at: 1},
+		{what: "a second header", log: hdr + "\n" + hdr + "\n", fault: true, at: 2},
+		{what: "an arrival equal to the previous tick", log: hdr + "\n" + `{"tick":"2026-01-01T10:00:05Z"}` + "\n" +
+			`{"stream":"A","arrival":"2026-01-01T10:00:05Z","attrs":{"ts":"2026-01-01T09:00:00Z","k":"a"}}` + "\n" +
+			`{"tick":"2026-01-01T10:00:05Z"}` + "\n", at: 4, check: func(t *testing.T, recs []playback.Record) {
+			if len(recs) == 4 && recs[2].Arrival != recs[1].Time {
+				t.Errorf("arrival %d, want the tick's %d", recs[2].Arrival, recs[1].Time)
+			}
+		}},
+		{what: "an arrival before the previous tick", log: hdr + "\n" + `{"tick":"2026-01-01T10:00:05Z"}` + "\n" +
+			`{"stream":"A","arrival":"2026-01-01T10:00:04.999Z","attrs":{"ts":"2026-01-01T09:00:00Z","k":"a"}}` + "\n", fault: true, at: 3},
+		{what: "repeated keys: the last wins", log: `{"stream":"A","stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"ts":"bad"},"attrs":{"k":"z"}}` + "\n", at: 1,
+			check: func(t *testing.T, recs []playback.Record) {
+				if len(recs) == 1 && (recs[0].Event.StreamID != 1 || recs[0].Event.Values[0].Str != "z") {
+					t.Errorf("repeated keys: got stream %d values %v, want R and k z", recs[0].Event.StreamID, recs[0].Event.Values)
+				}
+			}},
+		{what: "a put with its optional key column null", log: `{"table":"T","op":"put","row":{"x":null,"n":1}}` + "\n", fault: true, at: 1},
+		{what: "a put with its optional key column absent", log: `{"table":"T","op":"put","row":{"n":1}}` + "\n", fault: true, at: 1},
+		{what: "a delete with its key null", log: `{"table":"T","op":"delete","row":{"x":null}}` + "\n", fault: true, at: 1},
+		{what: "a delete with a non-key column", log: `{"table":"U","op":"delete","row":{"x":"a","n":1}}` + "\n", fault: true, at: 1},
+		{what: "attrs as an array", log: `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":["k"]}` + "\n", fault: true, at: 1},
+		{what: "a header as an array", log: `{"recording":["2026-01-01T10:00:00Z"]}` + "\n", fault: true, at: 1},
+		{what: "a header start with a second key", log: `{"recording":{"start":"2026-01-01T10:00:00Z","x":1}}` + "\n", fault: true, at: 1},
+		{what: "a stream and a table key", log: `{"table":"U","op":"put","row":{"x":"a"},"stream":"R"}` + "\n", fault: true, at: 1},
+	}
+	for _, c := range cases {
+		t.Run(c.what, func(t *testing.T) {
+			if c.fault {
+				wantLoadFault(t, app, c.what, c.log, c.at)
+				return
+			}
+			recs := wantCleanRead(t, app, c.what, c.log, c.at)
+			if c.check != nil {
+				c.check(t, recs)
+			}
+		})
 	}
 }

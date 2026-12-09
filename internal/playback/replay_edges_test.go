@@ -15,7 +15,7 @@ import (
 // TestReplayEndsOneLinePastTheLastRecord: the end entry's "at" is the last record's line + 1, not the last line's:
 // trailing blank lines are not steps. A log whose last lines are blank ends at its record's line + 1.
 func TestReplayEndsOneLinePastTheLastRecord(t *testing.T) {
-	app := bkApp(t)
+	app := readerApp(t)
 	log := `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a"}}` + "\n\n  \n"
 	r, err := playback.NewReader(strings.NewReader(log), app)
 	if err != nil {
@@ -42,7 +42,7 @@ func TestReplayEndsOneLinePastTheLastRecord(t *testing.T) {
 // TestDriverTableStepsPublishTheSnapshotTheNextEventCarries: a delete of a missing key and a put that replaces are table steps that publish
 // a new snapshot; an event read after them carries it.
 func TestDriverTableStepsPublishTheSnapshotTheNextEventCarries(t *testing.T) {
-	app := bkApp(t)
+	app := readerApp(t)
 	log := `{"table":"U","op":"delete","row":{"x":"nobody"}}` + "\n" + `{"table":"U","op":"put","row":{"x":"a"}}` + "\n" +
 		`{"table":"U","op":"put","row":{"x":"a","n":2}}` + "\n" + `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a"}}` + "\n"
 	r, _ := playback.NewReader(strings.NewReader(log), app)
@@ -63,7 +63,7 @@ func TestDriverTableStepsPublishTheSnapshotTheNextEventCarries(t *testing.T) {
 // TestReplayStopsAtTheCallbacksErrorAndAnEmptyRecordingAdvancesNothing: fn's error stops Replay at that step and is returned; a recording with no event
 // drains nothing at its stop, and its End adds nothing.
 func TestReplayStopsAtTheCallbacksErrorAndAnEmptyRecordingAdvancesNothing(t *testing.T) {
-	app := bkApp(t)
+	app := readerApp(t)
 	ev := `{"stream":"R","ts":"2026-01-01T10:00:00Z","attrs":{"k":"a"}}`
 	boom := errors.New("boom")
 	r, _ := playback.NewReader(strings.NewReader(ev+"\n"+ev+"\n"+ev+"\n"), app)

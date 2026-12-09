@@ -130,11 +130,11 @@ func TestAppendEventRefusesAnArrivalTsOutOfRange(t *testing.T) {
 	}
 }
 
-// TestEveryEnvelopeSchemaIsValid guards three blocks no test can reach, each "defensive: guaranteed by <the named
+// TestEnvelopeSchemasAreValid guards three blocks no test can reach, each "defensive: guaranteed by <the named
 // contract>": envelopeSchemas' error returns after event.NewSchema on its three constant schemas (the
 // envelope, the header, the rejected record). Contract: each of those constant schemas is valid. This test calls
 // envelopeSchemas itself and fails if one stops being valid.
-func TestEveryEnvelopeSchemaIsValid(t *testing.T) {
+func TestEnvelopeSchemasAreValid(t *testing.T) {
 	t.Parallel()
 	if _, _, _, err := envelopeSchemas(); err != nil {
 		t.Fatalf("envelopeSchemas: %v", err)
