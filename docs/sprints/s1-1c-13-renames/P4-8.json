@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the hand-off reader's realpath, repin and failed-details cases are tests of their own instead of subtests run by name",
+  "changed": [
+    {
+      "id": "py:gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real",
+      "finding": "carried-G2-62",
+      "into": [
+        "py:gate.toolchain.tests.test_parity_handoff.Reader.test_a_failed_details_child_hashes_every_candidate",
+        "py:gate.toolchain.tests.test_parity_handoff.Reader.test_a_home_with_another_realpath_is_hashed_for_real",
+        "py:gate.toolchain.tests.test_parity_handoff.Reader.test_a_repinned_tool_is_hashed_for_real",
+        "py:gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-8.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_parity_handoff.Reader.test_a_failed_details_child_hashes_every_candidate",
+      "finding": "carried-G2-62",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-8.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_parity_handoff.Reader.test_a_home_with_another_realpath_is_hashed_for_real",
+      "finding": "carried-G2-62",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-8.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_parity_handoff.Reader.test_a_repinned_tool_is_hashed_for_real",
+      "finding": "carried-G2-62",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-8.json"
+        ]
+      }
+    }
+  ]
+}
