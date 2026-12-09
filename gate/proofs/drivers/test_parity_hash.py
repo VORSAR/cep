@@ -59,15 +59,6 @@ def changed_now(probe: str) -> int:
     return os.stat(probe).st_ctime_ns
 
 
-def rewrite_same_size(path: str) -> None:
-    """Flip one byte in the middle: new content, the same size, the same mode."""
-    with open(path, "r+b") as f:
-        f.seek(os.path.getsize(path) // 2)
-        byte = f.read(1)
-        f.seek(-1, os.SEEK_CUR)
-        f.write(bytes([byte[0] ^ 0xFF]))
-
-
 def flip_one_byte(path: str) -> None:
     os.chmod(path, 0o755)
     with open(path, "r+b") as f:
@@ -161,7 +152,8 @@ class ParityHash(support.ParityDriver):
             f"a write now to land on a later change-time tick than {planted}'s",
             lambda: changed_now(probe) > before.st_ctime_ns,
         )
-        rewrite_same_size(planted)
+        flip_one_byte(planted)
+        os.chmod(planted, stat.S_IMODE(before.st_mode))  # undo flip_one_byte's chmod: content alone differs
         os.utime(planted, ns=(before.st_atime_ns, before.st_mtime_ns))
         after = os.stat(planted)
         self.assertEqual(
