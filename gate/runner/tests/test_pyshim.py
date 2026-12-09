@@ -31,7 +31,7 @@ class Shim(support.GateTest):
         with open(self.report, encoding="utf-8") as f:
             return f.read().splitlines()
 
-    def assertBad(self, body, needle):
+    def assertRefusedNaming(self, body, needle):
         code, out, err = self.shim(body)
         self.assertEqual(code, 1, (out, err))
         self.assertIn(needle, out.decode())
@@ -123,42 +123,42 @@ class Shim(support.GateTest):
         self.assertIn("usage: pyshim.py <root> <dotted.module> <report-file>", (out + err).decode())
 
     def test_exit_0_at_import_is_not_a_pass(self):
-        self.assertBad("import sys\n\nsys.exit(0)\n", "import error")
+        self.assertRefusedNaming("import sys\n\nsys.exit(0)\n", "import error")
 
-    def test_an_exception_at_import(self):
-        self.assertBad("raise RuntimeError('x')\n", "import error")
+    def test_an_exception_at_import_is_an_import_error(self):
+        self.assertRefusedNaming("raise RuntimeError('x')\n", "import error")
 
-    def test_no_tests(self):
-        self.assertBad("import unittest\n", "ran 0 tests")
+    def test_a_module_without_tests_is_refused(self):
+        self.assertRefusedNaming("import unittest\n", "ran 0 tests")
 
-    def test_an_empty_test_class(self):
-        self.assertBad(HEAD + "    pass\n", "ran 0 tests")
+    def test_an_empty_test_class_is_refused(self):
+        self.assertRefusedNaming(HEAD + "    pass\n", "ran 0 tests")
 
-    def test_an_import_error(self):
-        self.assertBad("import no_such_module_xyz\n", "import error")
+    def test_an_import_error_is_refused(self):
+        self.assertRefusedNaming("import no_such_module_xyz\n", "import error")
 
-    def test_a_syntax_error(self):
-        self.assertBad("def f(:\n", "import error")
+    def test_a_syntax_error_is_an_import_error(self):
+        self.assertRefusedNaming("def f(:\n", "import error")
 
-    def test_a_skip(self):
-        self.assertBad(HEAD + "    @unittest.skip('x')\n    def test_a(self):\n        pass\n", "skipped")
+    def test_a_skip_is_refused(self):
+        self.assertRefusedNaming(HEAD + "    @unittest.skip('x')\n    def test_a(self):\n        pass\n", "skipped")
 
-    def test_a_skip_beside_a_pass(self):
+    def test_a_skip_beside_a_pass_is_refused(self):
         body = HEAD + "    def test_a(self):\n        pass\n\n    def test_b(self):\n        self.skipTest('x')\n"
-        self.assertBad(body, "skipped")
+        self.assertRefusedNaming(body, "skipped")
 
-    def test_a_class_level_skip(self):
+    def test_a_class_level_skip_is_refused(self):
         body = HEAD.replace("class T", "@unittest.skip('x')\nclass T") + "    def test_a(self):\n        pass\n"
-        self.assertBad(body, "skipped")
+        self.assertRefusedNaming(body, "skipped")
 
-    def test_an_expected_failure(self):
+    def test_an_expected_failure_is_refused(self):
         # A skip in disguise.
         body = HEAD + "    @unittest.expectedFailure\n    def test_a(self):\n        self.fail('x')\n"
-        self.assertBad(body, "expected failure")
+        self.assertRefusedNaming(body, "expected failure")
 
-    def test_an_unexpected_success(self):
+    def test_an_unexpected_success_is_refused(self):
         body = HEAD + "    @unittest.expectedFailure\n    def test_a(self):\n        pass\n"
-        self.assertBad(body, "unexpected success")
+        self.assertRefusedNaming(body, "unexpected success")
 
     # The shim binds its runner and result class before the import, and the tests it ran must be the tests the
     # module's suite holds.
@@ -172,27 +172,27 @@ class Shim(support.GateTest):
             "    def test_green(self):\n        pass\n\n"
             "    def test_red(self):\n        self.fail('a real failure')\n"
         )
-        self.assertBad(body, "ran 1 of 2 tests")
+        self.assertRefusedNaming(body, "ran 1 of 2 tests")
         self.assertNotIn("passed", "\n".join(self.report_lines()))
 
-    def test_a_failure(self):
-        self.assertBad(HEAD + "    def test_a(self):\n        self.fail('x')\n", "failed")
+    def test_a_failing_test_is_refused(self):
+        self.assertRefusedNaming(HEAD + "    def test_a(self):\n        self.fail('x')\n", "failed")
 
-    def test_a_leaked_file(self):
+    def test_a_leaked_file_is_refused(self):
         # A ResourceWarning raised in a destructor reaches the unraisable hook.
         body = HEAD + f"    def test_a(self):\n        open({SHIM!r}).read()\n"
-        self.assertBad(body, "leak")
+        self.assertRefusedNaming(body, "leak")
 
-    def test_a_leaked_process(self):
+    def test_a_leaked_process_is_refused(self):
         body = (
             "import subprocess\nimport sys\n" + HEAD + "    def test_a(self):\n"
             "        subprocess.Popen([sys.executable, '-c', 'pass'])\n"
         )
-        self.assertBad(body, "leak")
+        self.assertRefusedNaming(body, "leak")
 
     def test_a_warning_is_an_error(self):
         body = "import warnings\n" + HEAD + "    def test_a(self):\n        warnings.warn('x')\n"
-        self.assertBad(body, "failed")
+        self.assertRefusedNaming(body, "failed")
 
     def test_sigchld_is_reset_for_the_tests(self):
         body = (

@@ -398,7 +398,7 @@ class Findings(unittest.TestCase):
             ],
         )
 
-    def test_the_cap_constants(self):
+    def test_the_fetch_and_member_caps_and_their_errors(self):
         # the fetched zip's cap, and one member's decompressed cap
         self.assertEqual((vulndb.FETCH_CAP, vulndb.MEMBER_CAP), (64 << 20, 4 << 20))
         self.assertTrue(issubclass(vulndb.UnknownEvent, ValueError) and issubclass(vulndb.MemberTooLarge, ValueError))
@@ -485,7 +485,7 @@ def both_pseudo(entry_id: str) -> dict:
     )
 
 
-class Pseudo(unittest.TestCase):
+class PseudoModules(unittest.TestCase):
     """findings(..., pseudo=): a declared binary is judged against stdlib only; the engine scan's default keeps
     toolchain; the entry's shape check is never narrowed."""
 
@@ -596,10 +596,10 @@ class CheckDb(unittest.TestCase):
     def test_a_clean_copy_has_no_fault(self):
         self.assertEqual(self.check(member_db(), stamp()), [])
 
-    def test_no_stamp(self):
+    def test_a_missing_stamp_is_a_fault(self):
         self.assertIn(f"vulns: no stamp.json at {ROOT}: run make vulndb", self.check(member_db(), None))
 
-    def test_a_malformed_stamp(self):
+    def test_a_malformed_stamp_is_a_fault(self):
         for bad in (
             [],
             {"fetched": "2026-11-12T08:00:00Z", "sha256": SHA},
@@ -611,17 +611,17 @@ class CheckDb(unittest.TestCase):
             with self.subTest(repr(bad)):
                 self.assertFault(self.check(member_db(), bad), "vulns: stamp.json is malformed: ")
 
-    def test_the_zip_is_not_the_stamps(self):
+    def test_a_zip_that_is_not_the_stamps_is_a_fault(self):
         self.assertIn(
             "vulns: the zip's sha256 is not the stamp's: run make vulndb",
             self.check(member_db(), stamp(), sha="cd" * 32),
         )
 
-    def test_the_url_is_not_canonical(self):
+    def test_a_copy_from_another_url_is_a_fault(self):
         faults = self.check(member_db(), stamp(url="https://example.com/vulndb.zip"))
         self.assertIn(f"vulns: the copy came from https://example.com/vulndb.zip, not {vulndb.CANONICAL_URL}", faults)
 
-    def test_fetched_in_the_future(self):
+    def test_a_fetched_time_in_the_future_is_a_fault(self):
         faults = self.check(member_db(), stamp(fetched="2026-11-13T12:00:01Z"))
         self.assertIn("vulns: the copy's fetched time 2026-11-13T12:00:01Z is in the future", faults)
 
@@ -643,7 +643,7 @@ class CheckDb(unittest.TestCase):
         early = datetime(2026, 11, 13, 23, 59, 59, tzinfo=UTC)
         self.assertEqual(self.check(db, stamp(fetched="2026-11-06T00:00:00Z"), now=early), [])  # 7 d 23:59:59, 7 days
 
-    def test_db_json_missing_or_malformed(self):
+    def test_a_missing_or_malformed_db_json_is_a_fault(self):
         for bad in (None, b"not json", {"modified": 5}, {"modified": "2026-11-11"}, {"modified": "x", "y": 1}, []):
             with self.subTest(repr(bad)):
                 self.assertFault(
@@ -651,14 +651,14 @@ class CheckDb(unittest.TestCase):
                     "vulns: index/db.json is missing or malformed",
                 )
 
-    def test_modified_after_fetched(self):
+    def test_a_database_modified_after_its_fetch_is_a_fault(self):
         faults = self.check(member_db(**{"index/db.json": {"modified": "2026-11-12T09:00:00Z"}}), stamp())
         self.assertFault(
             faults,
             "vulns: the database's modified 2026-11-12T09:00:00Z is after the copy's fetched 2026-11-12T08:00:00Z",
         )
 
-    def test_modified_in_the_future(self):
+    def test_a_modified_time_in_the_future_is_a_fault(self):
         faults = self.check(
             member_db(**{"index/db.json": {"modified": "2026-11-13T12:00:01Z"}}), stamp(fetched="2026-11-13T11:00:00Z")
         )
@@ -672,7 +672,7 @@ class CheckDb(unittest.TestCase):
             self.check(member_db(**{"index/db.json": {"modified": "2026-10-13T23:59:59Z"}}), stamp()),
         )
 
-    def test_modules_json_missing_malformed_or_empty(self):
+    def test_a_missing_malformed_or_empty_modules_json_is_a_fault(self):
         for bad in (None, b"{", [], {"path": "x"}, [{"path": "golang.org/x/net"}], [{"vulns": []}]):
             with self.subTest(repr(bad)):
                 self.assertFault(
@@ -680,7 +680,7 @@ class CheckDb(unittest.TestCase):
                     "vulns: index/modules.json is missing, malformed or empty",
                 )
 
-    def test_vulns_json_missing_malformed_or_empty(self):
+    def test_a_missing_malformed_or_empty_vulns_json_is_a_fault(self):
         for bad in (None, b"[", [], [{"modified": "2026-11-01T00:00:00Z"}]):
             with self.subTest(repr(bad)):
                 self.assertFault(
@@ -688,11 +688,11 @@ class CheckDb(unittest.TestCase):
                     "vulns: index/vulns.json is missing, malformed or empty",
                 )
 
-    def test_a_listed_id_without_its_entry(self):
+    def test_a_listed_id_without_its_entry_is_a_fault(self):
         faults = self.check(member_db(**{"ID/GO-2099-0100.json": None}), stamp())
         self.assertIn("vulns: GO-2099-0100 is listed in index/vulns.json but ID/GO-2099-0100.json is missing", faults)
 
-    def test_modules_json_and_the_entry_disagree(self):
+    def test_modules_json_disagreeing_with_an_entry_is_a_fault(self):
         extra = [
             {
                 "path": "golang.org/x/net",
@@ -783,7 +783,7 @@ class CheckDb(unittest.TestCase):
         ):
             self.assertFault(faults, text)
 
-    def test_the_limits_are_the_decided_ones(self):
+    def test_the_copy_lives_7_days_the_source_30_from_the_canonical_url(self):
         # UTC calendar days: the copy's age since its fetch, and the database's own modified age
         self.assertEqual((vulndb.COPY_MAX_DAYS, vulndb.SOURCE_MAX_DAYS), (7, 30))
         self.assertEqual(vulndb.CANONICAL_URL, "https://vuln.go.dev/vulndb.zip")
