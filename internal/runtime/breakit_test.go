@@ -1,10 +1,9 @@
 package runtime_test
 
 // The runtime core under hostile inputs and timings. A test not named TestBkGuard* is named for the defect it rules
-// out, and its doc states the rule it holds; guard tests are named TestBkGuard*. Helpers are prefixed bk.
+// out, and its doc states the rule it holds; guard tests are named TestBkGuard*.
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -23,29 +22,6 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// bkApp is one source stream "in" (k string, Delay delay) and one derived stream "out"; rule R keyed by k emits one
-// output per released event (Values: key, seq), on stream outSID (1 unless a test breaks it); sinks bind "out".
-func bkApp(t testing.TB, delay int64, outSID int, sinks ...runtime.Sink) runtime.App {
-	t.Helper()
-	app := runtime.App{
-		Streams: []clock.StreamSpec{rtSrc("in", delay), rtDerived("out")},
-		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString)), rtSchema(t, "out", rtAttr("k", event.TString), rtAttr("seq", event.TInt))},
-		Rules: []runtime.Rule{{Name: "R", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
-			NewBody: rtBodies(rtBody{rule: "R", onEvent: func(b *rtBody, in *partition.Instance, e event.Event) {
-				b.emit(event.Event{StreamID: outSID, Ts: e.Ts, Values: []event.Value{in.Key.First, rtInt(int64(e.Seq))}})
-			}})}},
-	}
-	for _, s := range sinks {
-		app.Sinks = append(app.Sinks, runtime.SinkBinding{Stream: 1, Sink: s})
-	}
-	return app
-}
-
-// bkExpired is a context whose deadline has passed.
-func bkExpired() (context.Context, context.CancelFunc) {
-	return context.WithDeadline(context.Background(), time.Unix(0, 0))
-}
-
 // ---- a body's Emit on a stream that is not one of the app's ----
 
 // A body's Emit on a stream that is not one of the app's derived streams is the body's fault: the emit panics inside
@@ -55,7 +31,7 @@ func bkExpired() (context.Context, context.CancelFunc) {
 func TestBkEmitOnUnknownStreamCrashesProcess(t *testing.T) {
 	if os.Getenv("BK_CHILD") == "emit-unknown-stream" { //nolint:forbidigo // PERMANENT reason="the child-process marker: the child runs the crashing scenario" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 		ctx := rtCeiling(t)
-		r := rtStart(t, runtime.Config{Shards: 1}, bkApp(t, 0, 7, func(event.Event) error { return nil }))
+		r := rtStart(t, runtime.Config{Shards: 1}, keyedEchoApp(t, 0, 7, func(event.Event) error { return nil }))
 		rtSend(t, ctx, r, 0, rtEv(0, rtAt(1), rtStr("a")))
 		rtSend(t, ctx, r, 0, rtEv(0, rtAt(2), rtStr("a"))) // releases the first: the body emits on stream 7
 		rtDrain(t, ctx, r, 0)
@@ -95,7 +71,7 @@ func TestBkCloseDeliversAfterStop(t *testing.T) {
 		var free atomic.Int64
 		freeAll := make(chan struct{})
 		const n = 20 // n events release n-1 outputs
-		r, err := runtime.Start(runtime.Config{Shards: 1, SinkQueue: 64, Now: rtNow}, []runtime.App{bkApp(t, 0, 1,
+		r, err := runtime.Start(runtime.Config{Shards: 1, SinkQueue: 64, Now: rtNow}, []runtime.App{keyedEchoApp(t, 0, 1,
 			func(event.Event) error { held.Add(1); hold.at(); return nil },
 			func(event.Event) error {
 				if free.Add(1) == n-1 {
@@ -111,7 +87,7 @@ func TestBkCloseDeliversAfterStop(t *testing.T) {
 		}
 		rtWait(t, ctx, hold.entered, "the held sink's first call")
 		rtWait(t, ctx, freeAll, "the free sink receiving every output (so the held sink's queue holds the rest)")
-		expired, cancel := bkExpired()
+		expired, cancel := expiredCtx()
 		if err := r.Close(expired); err == nil {
 			t.Fatalf("try %d: Close with a held sink and an expired context: nil, want the context's error", try)
 		}
@@ -131,20 +107,6 @@ func TestBkCloseDeliversAfterStop(t *testing.T) {
 
 // ---- guards ----
 
-// bkGoroutinesBack waits until the goroutine count is at most base, to a deadline.
-func bkGoroutinesBack(t *testing.T, base int, what string) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for goruntime.NumGoroutine() > base {
-		if time.Now().After(deadline) {
-			buf := make([]byte, 1<<16)
-			nb := goruntime.Stack(buf, true)
-			t.Fatalf("%s: %d goroutines, want <= %d\n%s", what, goruntime.NumGoroutine(), base, buf[:nb])
-		}
-		goruntime.Gosched()
-	}
-}
-
 // Close during traffic: a Send racing it is refused, Close twice is nil, and no goroutine is left (every entry point
 // after Close is TestClosedRuntimeIsErrClosedFirst's).
 func TestBkGuardAfterCloseAndLeaks(t *testing.T) {
@@ -152,7 +114,7 @@ func TestBkGuardAfterCloseAndLeaks(t *testing.T) {
 	base := goruntime.NumGoroutine()
 	for try := 0; try < 20; try++ {
 		r, err := runtime.Start(runtime.Config{Shards: 4, Mailbox: 1, Intake: 1, SinkQueue: 1, TickEvery: time.Millisecond, Now: rtNow},
-			[]runtime.App{bkApp(t, 0, 1, func(event.Event) error { return nil }), bkApp(t, 0, 1, func(event.Event) error { return nil })})
+			[]runtime.App{keyedEchoApp(t, 0, 1, func(event.Event) error { return nil }), keyedEchoApp(t, 0, 1, func(event.Event) error { return nil })})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -185,7 +147,7 @@ func TestBkGuardAfterCloseAndLeaks(t *testing.T) {
 			t.Fatalf("second Close: %v", err)
 		}
 	}
-	bkGoroutinesBack(t, base+2, "after 20 runtimes closed during traffic") // +2: a Drain goroutine may still be returning
+	awaitGoroutinesAtMost(t, base+2, "after 20 runtimes closed during traffic") // +2: a Drain goroutine may still be returning
 }
 
 // Tiny capacities, many apps and shards, bursty senders, Stats and Ticks interleaved: every Send's output has been
@@ -204,7 +166,7 @@ func TestBkGuardTinyCapacityDrainFlushesEverything(t *testing.T) {
 	for a := 0; a < apps; a++ {
 		rc := &rec{last: map[string]int64{}}
 		recs[a] = rc
-		as = append(as, bkApp(t, 0, 1, func(e event.Event) error {
+		as = append(as, keyedEchoApp(t, 0, 1, func(e event.Event) error {
 			rc.mu.Lock()
 			defer rc.mu.Unlock()
 			k, s := e.Values[0].Str, e.Values[1].I
@@ -275,7 +237,7 @@ func TestBkGuardSendRacingDrainNeverLost(t *testing.T) {
 	for try := 0; try < 40; try++ {
 		ctx := rtCeiling(t)
 		var got atomic.Int64
-		r := rtStart(t, runtime.Config{Shards: 3, Mailbox: 1, Intake: 2, SinkQueue: 1}, bkApp(t, 0, 1, func(event.Event) error { got.Add(1); return nil }))
+		r := rtStart(t, runtime.Config{Shards: 3, Mailbox: 1, Intake: 2, SinkQueue: 1}, keyedEchoApp(t, 0, 1, func(event.Event) error { got.Add(1); return nil }))
 		var ok atomic.Int64
 		started := make(chan struct{})
 		done := make(chan struct{})
@@ -450,7 +412,7 @@ func TestBkGuardPanicStorm(t *testing.T) {
 			panic("OnTimers storm") //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
 		}
 	}}
-	app := bkApp(t, 0, 1,
+	app := keyedEchoApp(t, 0, 1,
 		func(e event.Event) error {
 			sinkCalls.Add(1)
 			if e.Values[1].I%5 == 0 {
