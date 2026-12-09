@@ -117,10 +117,10 @@ func TestObjectMalformedUTF8AsString(t *testing.T) {
 		t.Fatalf("Decode: %v", err)
 	}
 	if got[0].Str != replaced {
-		t.Fatalf("string attribute: got %q, want %q (P8)", got[0].Str, replaced)
+		t.Fatalf("string attribute: got %q, want %q (malformed UTF-8 becomes U+FFFD)", got[0].Str, replaced)
 	}
 	if want := `["` + replaced + `"]`; !sameValue(got[1], vObj(want)) {
-		t.Fatalf("object attribute: got %s, want Obj %q (D4)", showValue(got[1]), want)
+		t.Fatalf("object attribute: got %s, want Obj %q (its compact JSON text, malformed UTF-8 replaced as in a string)", showValue(got[1]), want)
 	}
 }
 

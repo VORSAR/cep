@@ -1,0 +1,195 @@
+{
+  "schema": 2,
+  "commit": "test(event): the event tests' failure messages and case names say what they check instead of citing design sections, review ids and case numbers",
+  "literals": [
+    {
+      "file": "internal/event/imports_test.go",
+      "line": 26,
+      "from": "design §4.5 and owner D4: the RFC 3339 reader is hand-written; time is the tests' oracle only",
+      "to": "the RFC 3339 reader is hand-written; time is the tests' oracle only",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestImportsAreTheAllowedStdlib"
+      ]
+    },
+    {
+      "file": "internal/event/imports_test.go",
+      "line": 27,
+      "from": "design §4.5 and ADR-0010 §3: the decoder is in-repo; encoding/json is the tests' oracle only",
+      "to": "ADR-0010 §3: the decoder is in-repo; encoding/json is the tests' oracle only",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestImportsAreTheAllowedStdlib"
+      ]
+    },
+    {
+      "file": "internal/event/imports_test.go",
+      "line": 28,
+      "from": "design §4.5 and ADR-0010 §3: no reflection in the decoder",
+      "to": "ADR-0010 §3: no reflection in the decoder",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestImportsAreTheAllowedStdlib"
+      ]
+    },
+    {
+      "file": "internal/event/imports_test.go",
+      "line": 29,
+      "from": "design §5 and ADR-0015 §2: internal/event may use sync.Pool only, never sync/atomic",
+      "to": "ADR-0015 §2: internal/event may use sync.Pool only, never sync/atomic",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestImportsAreTheAllowedStdlib"
+      ]
+    },
+    {
+      "file": "internal/event/imports_test.go",
+      "line": 65,
+      "from": "%s imports %q; design s3-1-2 §4.5: internal/event imports only cmp, errors, fmt, math, strconv, unicode/utf8, unicode/utf16 and sync (sync.Pool)",
+      "to": "%s imports %q; internal/event imports only cmp, errors, fmt, math, strconv, unicode/utf8, unicode/utf16 and sync (sync.Pool)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestImportsAreTheAllowedStdlib"
+      ]
+    },
+    {
+      "file": "internal/event/object_test.go",
+      "line": 120,
+      "from": "string attribute: got %q, want %q (P8)",
+      "to": "string attribute: got %q, want %q (malformed UTF-8 becomes U+FFFD)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestObjectMalformedUTF8AsString"
+      ]
+    },
+    {
+      "file": "internal/event/object_test.go",
+      "line": 123,
+      "from": "object attribute: got %s, want Obj %q (D4)",
+      "to": "object attribute: got %s, want Obj %q (its compact JSON text, malformed UTF-8 replaced as in a string)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestObjectMalformedUTF8AsString"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 36,
+      "from": "case31/ts dominates",
+      "to": "key order/ts dominates",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 38,
+      "from": "case32/stream id breaks a ts tie",
+      "to": "key order/stream id breaks a ts tie",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 40,
+      "from": "case33/seq breaks the rest",
+      "to": "key order/seq breaks the rest",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 56,
+      "from": "case35/negative ts first",
+      "to": "pre-epoch/negative ts first",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 58,
+      "from": "case35/pre-epoch day",
+      "to": "pre-epoch/one day before the epoch",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 61,
+      "from": "design/exact sign on a large ts gap",
+      "to": "exact sign/large ts gap",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 63,
+      "from": "design/exact sign on a large stream id gap",
+      "to": "exact sign/large stream id gap",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 65,
+      "from": "design/exact sign on a large seq gap",
+      "to": "exact sign/large seq gap",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 68,
+      "from": "c37/equal keys",
+      "to": "equal keys/two distinct events",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 70,
+      "from": "c37/equal keys at minimums",
+      "to": "equal keys/at minimums",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/order_test.go",
+      "line": 72,
+      "from": "c37/equal keys at maximums",
+      "to": "equal keys/at maximums",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestComparePairs"
+      ]
+    },
+    {
+      "file": "internal/event/schema_test.go",
+      "line": 46,
+      "from": "NewSchema(%q, %+v, %d): the error message is empty; design §1: it names the rule",
+      "to": "NewSchema(%q, %+v, %d): the error message is empty; want it to name the broken rule",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestNewSchemaRejects"
+      ]
+    },
+    {
+      "file": "internal/event/schema_test.go",
+      "line": 367,
+      "from": "%s and %s share the error message %q; design §1: each message names its rule",
+      "to": "%s and %s share the error message %q; want each message to name its own rule",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestNewSchemaErrorsNameTheirRule"
+      ]
+    },
+    {
+      "file": "internal/event/schema_test.go",
+      "line": 467,
+      "from": "Schema{}.Attr(0) did not panic; design §1: the zero Schema has no attributes",
+      "to": "Schema{}.Attr(0) did not panic; the zero Schema has no attributes",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestTheZeroSchemaHasNoAttributes"
+      ]
+    }
+  ]
+}

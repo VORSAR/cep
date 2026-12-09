@@ -43,7 +43,7 @@ func mustReject(t *testing.T, in schemaInput, mention string) {
 		t.Errorf("NewSchema(%q, %+v, %d) returned no error; want a rejection", in.stream, before, in.timeAttr)
 	} else {
 		if err.Error() == "" {
-			t.Errorf("NewSchema(%q, %+v, %d): the error message is empty; design §1: it names the rule", in.stream, before, in.timeAttr)
+			t.Errorf("NewSchema(%q, %+v, %d): the error message is empty; want it to name the broken rule", in.stream, before, in.timeAttr)
 		}
 		if mention != "" && !strings.Contains(err.Error(), mention) {
 			t.Errorf("NewSchema(%q, %+v, %d) error %q does not name the attribute %q", in.stream, before, in.timeAttr, err, mention)
@@ -364,7 +364,7 @@ func TestNewSchemaErrorsNameTheirRule(t *testing.T) {
 			continue
 		}
 		if other, ok := byMessage[err.Error()]; ok {
-			t.Errorf("%s and %s share the error message %q; design §1: each message names its rule", other, r.rule, err)
+			t.Errorf("%s and %s share the error message %q; want each message to name its own rule", other, r.rule, err)
 			continue
 		}
 		byMessage[err.Error()] = r.rule
@@ -464,7 +464,7 @@ func TestTheZeroSchemaHasNoAttributes(t *testing.T) {
 		t.Errorf("Schema{}.TimeAttr() = %d; want 0", s.TimeAttr())
 	}
 	if !panics(func() { s.Attr(0) }) {
-		t.Errorf("Schema{}.Attr(0) did not panic; design §1: the zero Schema has no attributes")
+		t.Errorf("Schema{}.Attr(0) did not panic; the zero Schema has no attributes")
 	}
 }
 
