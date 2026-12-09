@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-3#0",
+      "assertion": "gate/runner/tests/test_breakit_s11c1.py:77",
+      "file": "gate/runner/git.py",
+      "find": "        skip = \"R\" in status or \"C\" in status\n",
+      "replace": "        skip = \"C\" in status\n",
+      "before": {"py": "gate.runner.tests.test_breakit_s11c1.DirectoryEntryLiveness.test_a_staged_rename_under_the_law_paths_is_one_edit"},
+      "after": {"py": "gate.runner.tests.test_breakit_s11c1.Dirty.test_a_staged_rename_under_the_law_paths_is_one_edit"}
+    }
+  ]
+}
