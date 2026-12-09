@@ -156,7 +156,7 @@
       "id": "G2-21c",
       "from": "docs/sprints/s1-1c-7-plants/A1-4a.json#4",
       "patch": "--- a/gate/runner/rows/suppressions.py\n+++ b/gate/runner/rows/suppressions.py\n@@ -160,12 +160,12 @@\n     if \"extend\" in top:\n         denied[\"extend\"] = \"ruff.toml sets extend: the ruff pin reads ruff.toml alone; write every setting there\"\n     for key in (*RUFF_GLOBAL, *RUFF_WAIVERS):\n-        if top.get(key):  # an empty one waives nothing, as for lint.ignore\n+        if False:  # an empty one waives nothing, as for lint.ignore\n             denied[key] = f\"ruff.toml sets top-level {key}: write per-file waivers under [lint] (ruff deprecates it)\"\n     for key in RUFF_GLOBAL:\n         if lint.get(key):\n             denied[f\"lint.{key}\"] = f\"ruff.toml sets lint.{key}: write per-file waivers\"\n-    pinned = {**top, \"lint\": {key: value for key, value in lint.items() if key != \"per-file-ignores\"}}\n+    pinned = {**{k: v for k, v in top.items() if k not in (*RUFF_GLOBAL, *RUFF_WAIVERS)}, \"lint\": {key: value for key, value in lint.items() if key != \"per-file-ignores\"}}\n     faults = [\n         line\n         for line in pin.differences(pinned, RUFF_PINNED, RUFF_TOML)\n",
-      "py": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_pinned",
+      "py": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "P21b: the top-level waiver unseen"
@@ -165,7 +165,7 @@
       "id": "G2-21d",
       "from": "docs/sprints/s1-1c-7-plants/A1-4a.json#5",
       "patch": "--- a/gate/runner/rows/suppressions.py\n+++ b/gate/runner/rows/suppressions.py\n@@ -157,10 +157,10 @@\n     if type(lint) is not dict:\n         return [f\"{RUFF_TOML}: lint is not a table\"]\n     denied: dict[str, str] = {}  # path → the clearer text; the pin's line for that path is left out\n-    if \"extend\" in top:\n+    if False:\n         denied[\"extend\"] = \"ruff.toml sets extend: the ruff pin reads ruff.toml alone; write every setting there\"\n     for key in (*RUFF_GLOBAL, *RUFF_WAIVERS):\n-        if top.get(key):  # an empty one waives nothing, as for lint.ignore\n+        if False:  # an empty one waives nothing, as for lint.ignore\n             denied[key] = f\"ruff.toml sets top-level {key}: write per-file waivers under [lint] (ruff deprecates it)\"\n     for key in RUFF_GLOBAL:\n         if lint.get(key):\n",
-      "py": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_pinned",
+      "py": "gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_red",
       "timeout": "120s",
       "expect": "caught",
       "guards": "P21a"
@@ -230,7 +230,7 @@
       "file": "gate/run.py",
       "find": "    if not (sys.flags.isolated and sys.dont_write_bytecode and sys.flags.utf8_mode):\n",
       "replace": "    if not (sys.flags.isolated and sys.dont_write_bytecode):\n",
-      "py": "gate.runner.tests.test_run_guard.Guard.test_each_interpreter_flag_is_required",
+      "py": "gate.runner.tests.test_run_guard.Guard.test_dropping_isolation_or_no_bytecode_or_utf8_mode_is_refused",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the utf8_mode clause removed from the guard"
