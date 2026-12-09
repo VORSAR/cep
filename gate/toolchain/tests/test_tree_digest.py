@@ -193,7 +193,7 @@ class TreeFailure(ParityTest):
         self.assertNotIn("tree differs", reasons[0])
         self.assertEqual(len(spawn.argvs), 1)
 
-    def failure(self, spawn) -> list[str]:
+    def reasons_with_spawn(self, spawn) -> list[str]:
         return reasons_of(
             parity.check(
                 [self.tool("go")],
@@ -210,7 +210,7 @@ class TreeFailure(ParityTest):
     def planted_failure(self, body: str) -> list[str]:
         planted = child(os.path.join(self.world, "planted.py"), body)
         with mock.patch.object(parity, "TREE_CHILD", planted):
-            return self.failure(Spawner(self))
+            return self.reasons_with_spawn(Spawner(self))
 
     def test_a_tree_the_child_could_not_read_is_a_differing_tree(self):
         # treehash's exit 3 (an OSError while reading the tree) is the one child failure that is a
@@ -254,9 +254,11 @@ class TreeFailure(ParityTest):
         def refuses(argv, **_kw):
             raise OSError(errno.EMFILE, "Too many open files")
 
-        self.assertEqual(self.failure(refuses), ["go: tree hash could not start: [Errno 24] Too many open files"])
+        self.assertEqual(
+            self.reasons_with_spawn(refuses), ["go: tree hash could not start: [Errno 24] Too many open files"]
+        )
 
-    def test_check_takes_spawn_and_scratch_as_required_keywords(self):
+    def test_check_requires_spawn_scratch_run_id_and_handoff_in_by_keyword(self):
         # A caller that left spawn out would run the tree child outside the run's parity group, where no stop
         # reaches it. run_id, the run a hand-off it writes names, and handoff_in, the hand-off it may read (None:
         # none), are required too: a default would let a caller drop the run's own id or a hand-off without a word.
