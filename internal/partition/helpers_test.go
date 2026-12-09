@@ -61,11 +61,13 @@ type rec struct {
 	Pending []clock.Timer
 }
 
-func N(key string, ord uint64) rec { return rec{Cb: "new", Key: key, Ord: ord} }
+func bornRec(key string, ord uint64) rec { return rec{Cb: "new", Key: key, Ord: ord} }
 
-func Ev(key string, ord uint64, ts int64) rec { return rec{Cb: "event", Key: key, Ord: ord, Ts: ts} }
+func releasedRec(key string, ord uint64, ts int64) rec {
+	return rec{Cb: "event", Key: key, Ord: ord, Ts: ts}
+}
 
-func Tm(key string, ord uint64, fires ...clock.Timer) rec {
+func firedRec(key string, ord uint64, fires ...clock.Timer) rec {
 	return rec{Cb: "timers", Key: key, Ord: ord, Fires: fires}
 }
 
@@ -106,7 +108,7 @@ type body struct {
 
 func (b *body) NewState(in *partition.Instance) partition.OpState {
 	k := keyName(in.Key.First)
-	b.log = append(b.log, N(k, in.Clock.Ordinal()))
+	b.log = append(b.log, bornRec(k, in.Clock.Ordinal()))
 	st := &state{key: k}
 	if b.plant != nil {
 		b.plant(k, st)
@@ -115,7 +117,7 @@ func (b *body) NewState(in *partition.Instance) partition.OpState {
 }
 
 func (b *body) OnEvent(in *partition.Instance, e event.Event) {
-	b.log = append(b.log, Ev(keyName(in.Key.First), in.Clock.Ordinal(), e.Ts))
+	b.log = append(b.log, releasedRec(keyName(in.Key.First), in.Clock.Ordinal(), e.Ts))
 	if in.Op == nil {
 		b.t.Errorf("OnEvent(%s, ts %d) with Op nil: the birth comes first (design §3)", keyName(in.Key.First), e.Ts)
 		return
@@ -136,7 +138,7 @@ func (b *body) OnEvent(in *partition.Instance, e event.Event) {
 }
 
 func (b *body) OnTimers(in *partition.Instance, fires []clock.Timer, tables any) {
-	r := Tm(keyName(in.Key.First), in.Clock.Ordinal(), slices.Clone(fires)...)
+	r := firedRec(keyName(in.Key.First), in.Clock.Ordinal(), slices.Clone(fires)...)
 	r.Tables = tables
 	b.log = append(b.log, r)
 	for _, tm := range fires {
