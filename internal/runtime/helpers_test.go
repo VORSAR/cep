@@ -533,3 +533,5 @@ func (d *lcRec) Tick(int64) error                                  { return d.ad
 func (d *lcRec) Table(int, runtime.TableOp, [][]event.Value) error { return d.add("table") }
 func (d *lcRec) Stop() error                                       { return d.add("stop") }
 func (d *lcRec) BatchEnd(int, string) error                        { return d.add("batch_end") }
+
+var bdNoObj = event.Value{Kind: event.TObject, Null: true}
