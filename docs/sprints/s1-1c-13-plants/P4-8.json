@@ -1,0 +1,265 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P4-8#0",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:200",
+      "file": "gate/toolchain/manifest.py",
+      "find": "    return _tree_sha256(root, _default_workers() if workers is None else workers, sha256_file)\n",
+      "replace": "    return _tree_sha256(root, _default_workers() if workers is None else workers, lambda p: (sha256_file(p), b\"cache-content\" in p and (os.chmod(p, 0o644), os.truncate(p, 0)))[0])\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#1",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:249",
+      "file": "gate/toolchain/parity.py",
+      "find": "    if not reasons and tree.listed:\n",
+      "replace": "    if not reasons and tree.listed and \"realpath-a\" not in scratch:\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_home_with_another_realpath_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#2",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:252",
+      "file": "gate/toolchain/parity.py",
+      "find": "    taken_from = next(iter(entries.values())).run_id if taken else \"\"\n",
+      "replace": "    taken_from = run_id if taken and any(os.path.islink(h) for h in homes) else next(iter(entries.values())).run_id if taken else \"\"\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_home_with_another_realpath_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#3",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:253",
+      "file": "gate/toolchain/parity.py",
+      "find": "    return entry is not None and entry.tree_sha256 == tool.tree_sha256 and entry.home == real\n",
+      "replace": "    return entry is not None and entry.tree_sha256 == tool.tree_sha256\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_home_with_another_realpath_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#4",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:254",
+      "file": "gate/toolchain/parity.py",
+      "find": "        result = tree_digest(home, spawn=tree.spawn",
+      "replace": "        result = tree_digest(os.path.realpath(home), spawn=tree.spawn",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_home_with_another_realpath_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#5",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:261",
+      "file": "gate/toolchain/parity.py",
+      "find": "    os.rename(tmp, path)\n",
+      "replace": "    os.rename(tmp, path + \".old\" if \"pin-a\" in path else path)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_repinned_tool_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#6",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:264",
+      "file": "gate/toolchain/parity.py",
+      "find": "    return entry is not None and entry.tree_sha256 == tool.tree_sha256 and entry.home == real\n",
+      "replace": "    return entry is not None and entry.home == real\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_repinned_tool_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#7",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:265",
+      "file": "gate/toolchain/parity.py",
+      "find": "covered=len(tools) - len(reasons), taken=len(taken)",
+      "replace": "covered=len(tools), taken=len(taken)",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_repinned_tool_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#8",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:266",
+      "file": "gate/toolchain/parity.py",
+      "find": "            candidates, [homes[i] for i in candidates], [entries[tools[i].name] for i in candidates], tree\n        )\n",
+      "replace": "            candidates, [homes[i] for i in candidates], [entries[tools[i].name] for i in candidates], tree\n        )\n        repinned = [homes[i] for i, t in enumerate(tools) if t.name in entries and entries[t.name].tree_sha256 != t.tree_sha256]\n        if repinned:\n            tree_details_of(repinned, spawn=tree.spawn, env=tree.env, scratch=tree.scratch)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_repinned_tool_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#9",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:267",
+      "file": "gate/toolchain/parity.py",
+      "find": "        if reason is None and full_tree and i not in taken:\n",
+      "replace": "        if reason is None and full_tree and (i not in taken or any(e.tree_sha256 != t.tree_sha256 for t in tools if (e := entries.get(t.name)))):\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_repinned_tool_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#10",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:277",
+      "file": "gate/toolchain/parity.py",
+      "find": "    path = os.path.join(scratch, HANDOFF)\n",
+      "replace": "    path = os.path.join(scratch, HANDOFF + \".new\" * (\"details-a\" in scratch))\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_failed_details_child_hashes_every_candidate"
+      }
+    },
+    {
+      "id": "P4-8#11",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:280",
+      "file": "gate/toolchain/parity.py",
+      "find": "    if not candidates:\n        return set()\n",
+      "replace": "    if not candidates or \"details-b\" in tree.scratch:\n        return set()\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_failed_details_child_hashes_every_candidate"
+      }
+    },
+    {
+      "id": "P4-8#12",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:281",
+      "file": "gate/toolchain/parity.py",
+      "find": "    except TreeStopped, OSError:  # every candidate is hashed for real, and a stop names itself there\n        return set()\n",
+      "replace": "    except TreeStopped, OSError:  # every candidate is hashed for real, and a stop names itself there\n        return set(candidates)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_failed_details_child_hashes_every_candidate"
+      }
+    },
+    {
+      "id": "P4-8#13",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:282",
+      "file": "gate/toolchain/parity.py",
+      "find": "    taken_from = next(iter(entries.values())).run_id if taken else \"\"\n",
+      "replace": "    taken_from = next(iter(entries.values())).run_id if entries else \"\"\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_failed_details_child_hashes_every_candidate"
+      }
+    },
+    {
+      "id": "P4-8#14",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:240",
+      "file": "gate/toolchain/parity.py",
+      "find": "    return _check(\n        tools,\n        cache,\n",
+      "replace": "    assert \"/realpath-a/\" not in scratch, \"planted: the realpath-a check is stopped\"\n    return _check(\n        tools,\n        cache,\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_home_with_another_realpath_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#15",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:259",
+      "file": "gate/toolchain/parity.py",
+      "find": "    return _check(\n        tools,\n        cache,\n",
+      "replace": "    assert \"/pin-a/\" not in scratch, \"planted: the pin-a check is stopped\"\n    return _check(\n        tools,\n        cache,\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_repinned_tool_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#16",
+      "assertion": "gate/toolchain/tests/test_parity_handoff.py:272",
+      "file": "gate/toolchain/parity.py",
+      "find": "    return _check(\n        tools,\n        cache,\n",
+      "replace": "    assert \"/details-a/\" not in scratch, \"planted: the details-a check is stopped\"\n    return _check(\n        tools,\n        cache,\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_failed_details_child_hashes_every_candidate"
+      }
+    },
+    {
+      "id": "P4-8#17",
+      "assertion": "subtest:py:gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real/(change='realpath_differs')",
+      "file": "gate/toolchain/parity.py",
+      "find": "    return _check(\n        tools,\n        cache,\n",
+      "replace": "    assert \"/realpath-b/\" not in scratch, \"planted: the realpath-b check is stopped\"\n    return _check(\n        tools,\n        cache,\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_home_with_another_realpath_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#18",
+      "assertion": "subtest:py:gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real/(change='pin_differs')",
+      "file": "gate/toolchain/parity.py",
+      "find": "    return _check(\n        tools,\n        cache,\n",
+      "replace": "    assert \"/pin-b/\" not in scratch, \"planted: the pin-b check is stopped\"\n    return _check(\n        tools,\n        cache,\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_repinned_tool_is_hashed_for_real"
+      }
+    },
+    {
+      "id": "P4-8#19",
+      "assertion": "subtest:py:gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real/(change='details_child_fails')",
+      "file": "gate/toolchain/parity.py",
+      "find": "    return _check(\n        tools,\n        cache,\n",
+      "replace": "    assert \"/details-b/\" not in scratch, \"planted: the details-b check is stopped\"\n    return _check(\n        tools,\n        cache,\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_each_mismatch_is_hashed_for_real"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity_handoff.Reader.test_a_failed_details_child_hashes_every_candidate"
+      }
+    }
+  ]
+}
