@@ -85,7 +85,7 @@ func TestOneFindingHidesAnother(t *testing.T) {
 			want: []at{{"E-GRAPH-002", "into Q;", 1, 5}, {"E-GRAPH-004", "from D", 1, 5}}},
 		{name: "H12 an unknown target: its expect block is not checked",
 			rules: "rule R intent 'x' from S expect given S [ {k: 'a', n: 1, ts: " + givenTs + "} ] then Nope [ {k: 'a'} ]" +
-				" select k insert into Nope;\n" + plain,
+				" select k insert into Nope;\n" + plainRuleIntoOut,
 			want: []at{{"E-NAME-001", "Nope;", 1, 0}}},
 		{name: "H13 an unknown sort attribute: the rule's filter is not checked",
 			rules: "rule P intent 'x' partition by k of S ttl 1 hour from S[n + 1] window sort(3, nn, desc) emit on change" +
@@ -126,7 +126,7 @@ func TestOneFindingHidesAnother(t *testing.T) {
 		t.Run(g.name, func(t *testing.T) {
 			t.Parallel()
 			app := parse(t, base+"@sink(type = 'http', url = 'u') stream H (k string, ts timestamp);\n"+
-				"rule W intent 'x' from S select k insert into H;\n"+plain)
+				"rule W intent 'x' from S select k insert into H;\n"+plainRuleIntoOut)
 			app.Rules[0].Body.Window = g.w
 			if _, diags := Check(app, Options{}); len(diags) != 0 {
 				t.Fatalf("got %v, want none", diags)
