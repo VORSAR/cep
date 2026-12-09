@@ -178,7 +178,7 @@ func TestClockRuleAllowsTheWallClockOnlyWhereListed(t *testing.T) {
 	t.Run("runtime may use the wall clock", func(t *testing.T) {
 		wantNone(t, checkSource(t, "internal/runtime/x.go", "package runtime\nimport \"time\"\nfunc f() { _ = time.Now() }\n"))
 	})
-	t.Run("an operator package may not import time, except window/cron.go", func(t *testing.T) {
+	t.Run("an operator package may not import time", func(t *testing.T) {
 		wantOne(t, checkSource(t, "internal/table/x.go", "package table\nimport \"time\"\nfunc f(d time.Duration) time.Duration { return d }\n"), "clock: internal/table may not import time")
 		// cron.go's exception comes from tools/allowlists/clock.json: see TestListsClockMembership.
 	})
@@ -1708,7 +1708,7 @@ func TestCLIWriteFailureIsExit2(t *testing.T) {
 		verdict int
 		args    func(t *testing.T) (string, []string)
 	}{
-		{"-cases", 0, func(t *testing.T) (string, []string) {
+		{"-cases on a missing file", 0, func(t *testing.T) (string, []string) {
 			root := cliRoot(t, nil, nil, nil, map[string]string{})
 			return root, []string{"-cases", "internal/x/gone_test.go"}
 		}},
@@ -1753,7 +1753,7 @@ func TestCLIWriteFailureIsExit2(t *testing.T) {
 			if code := cli(root, args, &ok); code != c.verdict {
 				t.Fatalf("witness: cli %v: exit %d, want %d; output %q", args, code, c.verdict, ok.String())
 			}
-			if c.name == "-cases" && !strings.HasPrefix(ok.String(), "internal/x/gone_test.go: fault : ") {
+			if c.name == "-cases on a missing file" && !strings.HasPrefix(ok.String(), "internal/x/gone_test.go: fault : ") {
 				t.Fatalf("witness: cli %v: output %q, want the missing file's fault line", args, ok.String())
 			}
 			if code := cli(root, args, failWriter{}); code != 2 {
