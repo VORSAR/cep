@@ -67,6 +67,14 @@ class DirectoryEntryLiveness(support.GateTest):
         self.assertEqual(code, 1, out)
         self.assertIn("lawdelta: gate/runner is listed in gate/law.json but git tracks nothing there", out)
 
+
+class Dirty(support.GateTest):
+    """git.dirty in a temporary repository on `main`."""
+
+    def commit(self, message: str) -> None:
+        self.git("add", "-A")
+        self.git(*IDENTITY, "commit", "-q", "-m", message)
+
     def test_a_staged_rename_under_the_law_paths_is_one_edit(self):
         """The sixth line counts law files with uncommitted edits; `git status -z` reports a staged rename as two
         NUL records (new path, old path), and git.dirty counts the rename as one file."""
