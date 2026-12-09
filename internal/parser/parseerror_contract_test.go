@@ -59,8 +59,8 @@ const arrowBeforeAbsenceProgram = "language cep/0.1;\n" +
 	"  select a.x\n" +
 	"  insert into B;\n"
 
-// pecInvalidDir is docs/language/invalid, seen from this package's directory.
-const pecInvalidDir = "../../docs/language/invalid"
+// invalidCorpusDir is docs/language/invalid, seen from this package's directory.
+const invalidCorpusDir = "../../docs/language/invalid"
 
 // editProgram applies each (old, new) pair once, in order, to base; it fails the test, naming the pair, when base does
 // not hold an old text or the texts are odd in number (a broken row).
@@ -78,7 +78,7 @@ func editProgram(t testing.TB, base string, pairs ...string) string {
 	return base
 }
 
-type pecRow struct {
+type parseErrorRow struct {
 	name      string // branch / the clause it is reached through
 	src       string
 	code      string
@@ -86,11 +86,11 @@ type pecRow struct {
 	msg       string
 }
 
-// pecContract is one row per branch, with the code, position and message Parse gives. Rows marked "(names a type)"
+// parseErrorRows is one row per branch, with the code, position and message Parse gives. Rows marked "(names a type)"
 // in their name are the fallbacks where participle's own message names a grammar.go type: ruleWords gives what was
 // expected in rule words, and TestParseErrorMessagesNameNoGrammarType checks that no type name is left.
-func pecContract(t testing.TB) []pecRow {
-	return []pecRow{
+func parseErrorRows(t testing.TB) []parseErrorRow {
+	return []parseErrorRow{
 		// The valid programs the rows edit (no error).
 		{"valid/pattern", patternProgram, "", 0, 0, ""},
 		{"valid/window", windowProgram, "", 0, 0, ""},
@@ -209,7 +209,7 @@ func pecContract(t testing.TB) []pecRow {
 		{"E-ORD-001/ttl after from", editProgram(t, patternProgram, " ttl 1 hour\n", "\n", "  within 5 min\n", "  within 5 min ttl 1 hour\n"),
 			"E-ORD-001", 7, 3, "clauses are out of order: ttl comes before from"},
 		// A malformed chain (`-> ->`, a trailing `->`, `-> not`) and a broken filter (`S[a == ]`) are pinned in
-		// pecG1Rows, pecIncidentRows and TestParseErrorFilterPlacedAtTheBracket.
+		// bareDurationAndMissingStepRows, arrowBeforeAbsenceRows and TestParseErrorFilterPlacedAtTheBracket.
 		// parseError's ruleWords fallback (E-SYN-001), through each wrapped clause
 		// Also parseError's operand row ":205 a name where a duration goes" (a number where a duration goes).
 		{"E-SYN-001 fallback/within (names a type)", editProgram(t, patternProgram, "  within 5 min", "  within min"),
@@ -234,7 +234,7 @@ func pecContract(t testing.TB) []pecRow {
 			"E-SYN-001", 6, 18, `unexpected token "S"; expected of`},
 		{"E-SYN-001 fallback/partition key group (names a type)", editProgram(t, patternProgram, "partition by a of S", "partition by (a, ) of S"),
 			"E-SYN-001", 6, 3, `unexpected token "partition"; expected from`},
-		// Bare integers where a duration is taken outside the rule body are pinned in pecG1Rows.
+		// Bare integers where a duration is taken outside the rule body are pinned in bareDurationAndMissingStepRows.
 
 		// lexError (parse.go): the character at the refused position says why; else the ruleWords fallback.
 		{"lexError E-STR-001/single quote", editProgram(t, patternProgram, "  select e1.a\n", "  select 'x\n"),
@@ -248,7 +248,7 @@ func pecContract(t testing.TB) []pecRow {
 	}
 }
 
-func pecCheck(t *testing.T, r pecRow) {
+func checkParseError(t *testing.T, r parseErrorRow) {
 	t.Helper()
 	_, err := Parse("t.cep", r.src)
 	if r.code == "" {
@@ -266,11 +266,11 @@ func pecCheck(t *testing.T, r pecRow) {
 	}
 }
 
-// TestParseErrorContract pins, for one input per parseError branch through each wrapped clause, the code, the
+// TestParseErrorGivesEachBranchItsCodePositionAndMessage pins, for one input per parseError branch through each wrapped clause, the code, the
 // position and the message Parse gives.
-func TestParseErrorContract(t *testing.T) {
-	for _, r := range pecContract(t) {
-		t.Run(r.name, func(t *testing.T) { pecCheck(t, r) })
+func TestParseErrorGivesEachBranchItsCodePositionAndMessage(t *testing.T) {
+	for _, r := range parseErrorRows(t) {
+		t.Run(r.name, func(t *testing.T) { checkParseError(t, r) })
 	}
 	// parseError's first branch: an error that is not participle's (not reachable through Parse today).
 	t.Run("E-SYN-001/not a participle error", func(t *testing.T) {
@@ -300,10 +300,10 @@ func TestParseErrorContract(t *testing.T) {
 	})
 }
 
-// pecIncidentRows: the incident's whole program is E-PAT-005 at the `and`, with a message that says to drop the `->`;
+// arrowBeforeAbsenceRows: the incident's whole program is E-PAT-005 at the `and`, with a message that says to drop the `->`;
 // `-> not` with no and is the same mistake; and the neighbours that must not move.
-func pecIncidentRows(t testing.TB) []pecRow {
-	return []pecRow{
+func arrowBeforeAbsenceRows(t testing.TB) []parseErrorRow {
+	return []parseErrorRow{
 		// `-> and not`: E-PAT-005 at the `and`, before any out-of-order clause after it.
 		// Also parseError's operand row ":177 the incident".
 		{"the incident", arrowBeforeAbsenceProgram,
@@ -326,25 +326,25 @@ func pecIncidentRows(t testing.TB) []pecRow {
 	}
 }
 
-// TestParseErrorIncidentForms pins pecIncidentRows; the e-pat-005 file, an absence with no positive step, keeps
+// TestParseErrorNamesAnArrowBeforeAnAbsence pins arrowBeforeAbsenceRows; the e-pat-005 file, an absence with no positive step, keeps
 // E-PAT-005 at 8:14 with its own message.
-func TestParseErrorIncidentForms(t *testing.T) {
-	for _, r := range pecIncidentRows(t) {
-		t.Run(r.name, func(t *testing.T) { pecCheck(t, r) })
+func TestParseErrorNamesAnArrowBeforeAnAbsence(t *testing.T) {
+	for _, r := range arrowBeforeAbsenceRows(t) {
+		t.Run(r.name, func(t *testing.T) { checkParseError(t, r) })
 	}
 	t.Run("every and not R[…] for 5 min: the e-pat-005 file", func(t *testing.T) {
-		data, err := os.ReadFile(filepath.Join(pecInvalidDir, "e-pat-005-absence-only-pattern.cep"))
+		data, err := os.ReadFile(filepath.Join(invalidCorpusDir, "e-pat-005-absence-only-pattern.cep"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		pecCheck(t, pecRow{src: string(data), code: "E-PAT-005", line: 8, col: 14, msg: "the pattern has no positive step"})
+		checkParseError(t, parseErrorRow{src: string(data), code: "E-PAT-005", line: 8, col: 14, msg: "the pattern has no positive step"})
 	})
 }
 
-// pecG1Rows: a bare number where a duration belongs outside the rule body is E-DUR-001 at the number; a `->` with
+// bareDurationAndMissingStepRows: a bare number where a duration belongs outside the rule body is E-DUR-001 at the number; a `->` with
 // no step after it is E-PAT-005 "a step must follow ->" at the token after the `->`.
-func pecG1Rows(t testing.TB) []pecRow {
-	return []pecRow{
+func bareDurationAndMissingStepRows(t testing.TB) []parseErrorRow {
+	return []parseErrorRow{
 		// A bare number as the watermark's bound.
 		// Also parseError's operand row ":219 bounded 1" (the bare-duration check: a bare number found, and a unit
 		// after it gets the parse past it).
@@ -381,18 +381,18 @@ func pecG1Rows(t testing.TB) []pecRow {
 	}
 }
 
-// TestParseErrorFixedAtG1 pins pecG1Rows: bare numbers in a duration slot outside the rule body, and a `->` with no
+// TestParseErrorNamesABareDurationAndAMissingStep pins bareDurationAndMissingStepRows: bare numbers in a duration slot outside the rule body, and a `->` with no
 // step after it.
-func TestParseErrorFixedAtG1(t *testing.T) {
-	for _, r := range pecG1Rows(t) {
-		t.Run(r.name, func(t *testing.T) { pecCheck(t, r) })
+func TestParseErrorNamesABareDurationAndAMissingStep(t *testing.T) {
+	for _, r := range bareDurationAndMissingStepRows(t) {
+		t.Run(r.name, func(t *testing.T) { checkParseError(t, r) })
 	}
 }
 
 // TestParseErrorFilterPlacedAtTheBracket: a broken filter is E-SYN-001 at its `]`, and the message names the `]`,
 // never an end of input the user did not write. The message's expected part (ruleWords') is not pinned here.
 func TestParseErrorFilterPlacedAtTheBracket(t *testing.T) {
-	for _, r := range []pecRow{
+	for _, r := range []parseErrorRow{
 		{"a pattern step's filter", editProgram(t, patternProgram, "a == 'x'", "a == "), "E-SYN-001", 7, 26, ""},
 		{"a window rule's filter", editProgram(t, windowProgram, "a == 'x'", "a == "), "E-SYN-001", 7, 15, ""},
 	} {
@@ -415,8 +415,8 @@ func TestParseErrorFilterPlacedAtTheBracket(t *testing.T) {
 // verbatimTokenRows: a failing program whose unexpected token is a name spelled like a grammar.go type (Step, Source,
 // Record, Duration). The message keeps the token as written — ruleWords rewrites the expected part only — and
 // names no grammar type outside quotes. msg is the whole message, or a prefix when it ends in "; expected ".
-func verbatimTokenRows(t testing.TB) []pecRow {
-	return []pecRow{
+func verbatimTokenRows(t testing.TB) []parseErrorRow {
+	return []parseErrorRow{
 		// participle's expected part names NameTok; the message says of, and keeps Step as written.
 		{"Step after a partition key", editProgram(t, patternProgram, "partition by a of S", "partition by a Step"),
 			"E-SYN-001", 6, 18, `unexpected token "Step"; expected of`},
@@ -500,9 +500,9 @@ func TestParseErrorMessagesNameNoGrammarType(t *testing.T) {
 	types := grammarTypeNames(t)
 	type input struct{ name, src string }
 	var inputs []input
-	paths, err := filepath.Glob(filepath.Join(pecInvalidDir, "*.cep"))
+	paths, err := filepath.Glob(filepath.Join(invalidCorpusDir, "*.cep"))
 	if err != nil || len(paths) == 0 {
-		t.Fatalf("no invalid files under %s (%v)", pecInvalidDir, err)
+		t.Fatalf("no invalid files under %s (%v)", invalidCorpusDir, err)
 	}
 	for _, path := range paths {
 		data, err := os.ReadFile(path)
@@ -511,7 +511,7 @@ func TestParseErrorMessagesNameNoGrammarType(t *testing.T) {
 		}
 		inputs = append(inputs, input{"invalid/" + filepath.Base(path), string(data)})
 	}
-	for _, r := range slices.Concat(pecContract(t), pecIncidentRows(t), pecG1Rows(t), verbatimTokenRows(t)) {
+	for _, r := range slices.Concat(parseErrorRows(t), arrowBeforeAbsenceRows(t), bareDurationAndMissingStepRows(t), verbatimTokenRows(t)) {
 		inputs = append(inputs, input{"table/" + r.name, r.src})
 	}
 	for _, in := range inputs {
