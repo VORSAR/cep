@@ -99,7 +99,7 @@ class AgingPlanted(support.DriverTest):
 
     # -------------------------------------------------------------------------------------------------- the cases
 
-    def test_an_entry_first_seen_in_s1_1a_1_with_no_decision_is_red(self):
+    def test_an_entry_first_seen_in_a_closed_sprint_with_no_decision_is_red(self):
         self.plant("QA-AGING-1", "S1.1a-1")
         self.assertAged(self.run_row(), "QA-AGING-1", AGE)
 

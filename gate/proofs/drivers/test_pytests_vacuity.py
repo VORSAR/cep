@@ -41,19 +41,19 @@ class PytestsVacuity(support.DriverTest):
         clean = run.row_file("pytests", "pytests", "py", f"{CLEAN}.stdout")
         self.assertIn(f"pyshim: {CLEAN}: passed 1 tests", clean)
 
-    def test_a_module_that_fails_to_import(self):
+    def test_a_module_that_fails_to_import_is_red_naming_it_alone(self):
         self.assertNamesOnly("gate/plants/test_import.py", BROKEN, tracked=True, cause="import error")
 
-    def test_a_module_whose_every_test_skips(self):
+    def test_a_module_whose_every_test_skips_is_red_naming_it_alone(self):
         self.assertNamesOnly("gate/plants/test_skipped.py", SKIPPED, tracked=True, cause="skipped: 1")
 
-    def test_a_module_with_no_tests(self):
+    def test_a_module_with_no_tests_is_red_naming_it_alone(self):
         self.assertNamesOnly("gate/plants/test_empty.py", "x = 1\n", tracked=True, cause="ran 0 tests")
 
-    def test_an_untracked_test_module(self):
+    def test_an_untracked_test_module_is_red_naming_it_alone(self):
         self.assertNamesOnly("gate/plants/test_x.py", GOOD, tracked=False, cause="untracked, so it never runs")
 
-    def test_a_tracked_misnamed_module(self):
+    def test_a_tracked_misnamed_module_is_red_naming_it_alone(self):
         self.assertNamesOnly("gate/plants/runner_test.py", GOOD, tracked=True, cause="misnamed")
 
     def test_the_clean_control_passes(self):

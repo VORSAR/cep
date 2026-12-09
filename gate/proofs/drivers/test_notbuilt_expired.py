@@ -15,7 +15,7 @@ ROW = "notbuilt"  # the row its red cases land on: teeth.red_rows ties this proo
 MARKER = "gate/current-sprint"
 NOTBUILT = "conformance/notbuilt.json"
 SPRINTS = "gate/sprints.json"
-S4_1 = {
+FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT = {
     "01-agent-kill-switch.cep": "a pattern body",
     "08-session-flow.cep": "a pattern body",
     "torture/comments.cep": "a pattern body",
@@ -70,11 +70,11 @@ class NotBuiltExpired(support.DriverTest):
         for name in others:
             self.assertEqual([line for line in failed if name in line], [], failed)
 
-    def test_the_marker_at_s4_1_expires_its_three_files(self):
+    def test_a_marker_at_the_listed_sprint_expires_its_files(self):
         self.marker("S4.1\n")
-        self.assertExpired(self.run_row(), "S4.1", S4_1)
+        self.assertExpired(self.run_row(), "S4.1", FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT)
 
-    def test_the_marker_at_todays_row_passes(self):
+    def test_a_marker_before_every_listed_sprint_passes(self):
         self.marker("S1.1c-1\n")
         run = self.run_row()
         self.assertRow(run, "test", "notbuilt", True, "covered 1")
@@ -82,7 +82,7 @@ class NotBuiltExpired(support.DriverTest):
 
     def test_the_marker_at_s4_2_expires_the_same_three(self):
         self.marker("S4.2\n")
-        self.assertExpired(self.run_row(), "S4.2", S4_1)
+        self.assertExpired(self.run_row(), "S4.2", FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT)
 
     def test_no_marker_is_a_fail(self):
         os.remove(os.path.join(self.world.repo, MARKER))

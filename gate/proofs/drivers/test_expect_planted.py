@@ -108,7 +108,7 @@ class ExpectPlanted(support.DriverTest):
         # covered counts packages, as the unit row does (gotest.py), not as 1 + 12 tests
         self.assertRow(run, "test", "conformance", True, "covered 1")
 
-    def test_wrong_value(self):
+    def test_a_wrong_expected_value_is_red_naming_the_attribute(self):
         self.plant(
             EX09,
             "scaled: 1.0, ts: timestamp '2026-01-01T00:00:01Z'} ]",
@@ -124,7 +124,7 @@ class ExpectPlanted(support.DriverTest):
             "}; the nearest output is 1: scaled is 1, expected 2",
         )
 
-    def test_missing_output(self):
+    def test_an_expected_output_the_rule_never_emits_is_red(self):
         self.plant(
             EX07,
             "then ConsentAlerts [ ]",
@@ -140,7 +140,7 @@ class ExpectPlanted(support.DriverTest):
             "}; the rule emitted 0",
         )
 
-    def test_extra_output(self):
+    def test_an_output_the_then_list_lacks_is_red(self):
         self.plant(
             EX07,
             "{tenantId: 't1', appId: 'rogue', grantedBy: 'admin', ts: timestamp '2026-01-01T10:03:00Z'}",
@@ -156,7 +156,7 @@ class ExpectPlanted(support.DriverTest):
             "}; the then-list has 2",
         )
 
-    def test_wrong_order(self):
+    def test_outputs_in_another_order_are_red(self):
         self.plant(
             EX07,
             f"{T1_1000},\n{INDENT_07_36}{T2_1002} ]",
@@ -166,7 +166,7 @@ class ExpectPlanted(support.DriverTest):
         text = "the outputs are in another order: then-record 1 matches output 2"
         self.assertDiverged(run, "07-consent-gate.cep", "UnknownAppConsent", 5, text, text)
 
-    def test_output_under_empty_then(self):
+    def test_an_output_under_an_empty_then_is_red(self):
         self.plant(EX09, "risk: 0.75", "risk: 0.76")
         run = self.run_conformance()
         self.assertDiverged(
@@ -178,7 +178,7 @@ class ExpectPlanted(support.DriverTest):
             "}; the then-list is empty",
         )
 
-    def test_wrong_timestamp(self):
+    def test_a_wrong_expected_timestamp_is_red(self):
         self.plant(
             EX07,
             f"then ConsentAlerts [ {T1_1000} ]",

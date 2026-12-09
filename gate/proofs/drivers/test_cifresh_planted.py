@@ -15,7 +15,7 @@ NIGHTLY_YML = ".github/workflows/nightly.yml"
 CANARY_YML = ".github/workflows/canary.yml"
 ANCHOR = "    runs-on: ubuntu-latest\n"
 REGISTRY = "gate/registry.json"
-FIX = "run make ci-workflow"
+REGENERATE_HINT = "run make ci-workflow"
 
 
 class CiFreshPlanted(support.DriverTest):
@@ -34,7 +34,9 @@ class CiFreshPlanted(support.DriverTest):
         run = self.run_row()
 
         self.assertParityPassed(run, "lint")
-        self.assertRed(run, "lint", "ci-fresh", f"exit 1: {GATE_YML} is not what {REGISTRY} generates: {FIX}")
+        self.assertRed(
+            run, "lint", "ci-fresh", f"exit 1: {GATE_YML} is not what {REGISTRY} generates: {REGENERATE_HINT}"
+        )
 
     def test_an_untracked_workflow_is_red(self):
         self.world.copy_gate()
@@ -44,4 +46,6 @@ class CiFreshPlanted(support.DriverTest):
         run = self.run_row()
 
         self.assertParityPassed(run, "lint")
-        self.assertRed(run, "lint", "ci-fresh", f"exit 1: {NIGHTLY_YML} is not tracked: {FIX} and git add it")
+        self.assertRed(
+            run, "lint", "ci-fresh", f"exit 1: {NIGHTLY_YML} is not tracked: {REGENERATE_HINT} and git add it"
+        )

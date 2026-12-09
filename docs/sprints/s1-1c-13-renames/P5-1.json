@@ -1,0 +1,133 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the proof drivers' tests and constants are named for what they check and hold, not for sprint ids, review steps or corpus numbers",
+  "py": [
+    {
+      "module": "gate.proofs.drivers.test_aging_planted",
+      "object": "AgingPlanted.test_an_entry_first_seen_in_s1_1a_1_with_no_decision_is_red",
+      "to": "test_an_entry_first_seen_in_a_closed_sprint_with_no_decision_is_red"
+    },
+    {
+      "module": "gate.proofs.drivers.test_notbuilt_expired",
+      "object": "NotBuiltExpired.test_the_marker_at_s4_1_expires_its_three_files",
+      "to": "test_a_marker_at_the_listed_sprint_expires_its_files"
+    },
+    {
+      "module": "gate.proofs.drivers.test_notbuilt_expired",
+      "object": "NotBuiltExpired.test_the_marker_at_todays_row_passes",
+      "to": "test_a_marker_before_every_listed_sprint_passes"
+    },
+    {
+      "module": "gate.proofs.drivers.test_api_planted",
+      "object": "ApiGatePlanted.test_with_the_golden_regenerated_it_passes_and_prints",
+      "to": "test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change"
+    },
+    {
+      "module": "gate.proofs.drivers.test_deps_planted",
+      "object": "DepsPlanted.test_a_go_sum_edited_after_the_commit_is_red_at_T4",
+      "to": "test_a_go_sum_edited_after_the_commit_is_red_at_t4"
+    },
+    {
+      "module": "gate.proofs.drivers.test_expect_planted",
+      "object": "ExpectPlanted.test_wrong_value",
+      "to": "test_a_wrong_expected_value_is_red_naming_the_attribute"
+    },
+    {
+      "module": "gate.proofs.drivers.test_expect_planted",
+      "object": "ExpectPlanted.test_missing_output",
+      "to": "test_an_expected_output_the_rule_never_emits_is_red"
+    },
+    {
+      "module": "gate.proofs.drivers.test_expect_planted",
+      "object": "ExpectPlanted.test_extra_output",
+      "to": "test_an_output_the_then_list_lacks_is_red"
+    },
+    {
+      "module": "gate.proofs.drivers.test_expect_planted",
+      "object": "ExpectPlanted.test_wrong_order",
+      "to": "test_outputs_in_another_order_are_red"
+    },
+    {
+      "module": "gate.proofs.drivers.test_expect_planted",
+      "object": "ExpectPlanted.test_output_under_empty_then",
+      "to": "test_an_output_under_an_empty_then_is_red"
+    },
+    {
+      "module": "gate.proofs.drivers.test_expect_planted",
+      "object": "ExpectPlanted.test_wrong_timestamp",
+      "to": "test_a_wrong_expected_timestamp_is_red"
+    },
+    {
+      "module": "gate.proofs.drivers.test_proofs_vacuity",
+      "object": "ProofsVacuity.test_a_driver_that_runs_no_test",
+      "to": "test_a_driver_that_runs_no_test_is_red_naming_it_alone"
+    },
+    {
+      "module": "gate.proofs.drivers.test_proofs_vacuity",
+      "object": "ProofsVacuity.test_a_driver_whose_every_test_skips",
+      "to": "test_a_driver_whose_every_test_skips_is_red_naming_it_alone"
+    },
+    {
+      "module": "gate.proofs.drivers.test_proofs_vacuity",
+      "object": "ProofsVacuity.test_a_driver_that_fails",
+      "to": "test_a_driver_that_fails_is_red_naming_it_alone"
+    },
+    {
+      "module": "gate.proofs.drivers.test_pytests_vacuity",
+      "object": "PytestsVacuity.test_a_module_that_fails_to_import",
+      "to": "test_a_module_that_fails_to_import_is_red_naming_it_alone"
+    },
+    {
+      "module": "gate.proofs.drivers.test_pytests_vacuity",
+      "object": "PytestsVacuity.test_a_module_whose_every_test_skips",
+      "to": "test_a_module_whose_every_test_skips_is_red_naming_it_alone"
+    },
+    {
+      "module": "gate.proofs.drivers.test_pytests_vacuity",
+      "object": "PytestsVacuity.test_a_module_with_no_tests",
+      "to": "test_a_module_with_no_tests_is_red_naming_it_alone"
+    },
+    {
+      "module": "gate.proofs.drivers.test_pytests_vacuity",
+      "object": "PytestsVacuity.test_an_untracked_test_module",
+      "to": "test_an_untracked_test_module_is_red_naming_it_alone"
+    },
+    {
+      "module": "gate.proofs.drivers.test_pytests_vacuity",
+      "object": "PytestsVacuity.test_a_tracked_misnamed_module",
+      "to": "test_a_tracked_misnamed_module_is_red_naming_it_alone"
+    },
+    {
+      "module": "gate.proofs.drivers.test_notbuilt_expired",
+      "object": "S4_1",
+      "to": "FILES_LISTED_FOR_THE_FIRST_DUE_SPRINT"
+    },
+    {
+      "module": "gate.proofs.drivers.test_cifresh_planted",
+      "object": "FIX",
+      "to": "REGENERATE_HINT"
+    },
+    {
+      "module": "gate.proofs.drivers.test_differential_swap",
+      "object": "EX10",
+      "to": "GROUPED_KEYS_EXAMPLE_FILE"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-2-combined-architecture.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s3-3-1-design.md",
+    "docs/sprints/s3-3-2-design.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 30,
+      "index": 0,
+      "text": "\"test_the_marker_at_todays_row_passes\""
+    }
+  ]
+}
