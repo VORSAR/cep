@@ -338,18 +338,4 @@ func TestEachConditionOperandDecides(t *testing.T) {
 			}
 		})
 	}
-	// cycle: a rule reading one producer's output from two steps is one edge, so the cycle names each rule once.
-	t.Run("cycle_two_steps_one_edge", func(t *testing.T) {
-		t.Parallel()
-		step := func(stream string) model.Step { return model.Step{Source: model.Source{Stream: stream}} }
-		rules := []model.Rule{
-			{Name: "A", Body: model.Body{Kind: model.BodyPlain, Source: model.Source{Stream: "S"}}, InsertInto: "X"},
-			{Name: "B", Body: model.Body{Kind: model.BodyPattern, Pattern: model.Pattern{Elements: []model.PatternElement{
-				{Steps: []model.Step{step("X"), step("X")}},
-			}}}, InsertInto: "S"},
-		}
-		if got := cycle(rules); !reflect.DeepEqual(got, []int{0, 1}) {
-			t.Fatalf("got %v, want [0 1]", got)
-		}
-	})
 }

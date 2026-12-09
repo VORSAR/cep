@@ -1,0 +1,277 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G5-43#0",
+      "assertion": "internal/validate/operands_test.go:352",
+      "file": "internal/validate/validate.go",
+      "find": "out = append(out, &el.Steps[j].Source)",
+      "replace": "_ = j",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCycle"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#1",
+      "assertion": "internal/validate/units_test.go:327",
+      "file": "internal/validate/graph.go",
+      "find": "return slices.Clone(path[slices.Index(path, j):])",
+      "replace": "return slices.Clone(path[slices.Index(path, j)+1:])",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestCycle"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCycle"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#2",
+      "assertion": "internal/validate/units_test.go:331",
+      "file": "internal/validate/graph.go",
+      "find": "out[len(idx)] = rules[idx[0]].Name",
+      "replace": "out[len(idx)] = rules[idx[len(idx)-1]].Name",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestCycle"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCycle"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#3",
+      "assertion": "internal/validate/units_test.go:342",
+      "file": "internal/validate/graph.go",
+      "find": "c.app.Rules, cyc), \" -> \"))",
+      "replace": "c.app.Rules, cyc), \" => \"))",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestCycle"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCycle"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#4",
+      "assertion": "internal/validate/operands_test.go:260",
+      "file": "internal/parser/parse.go",
+      "find": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")",
+      "replace": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")\n\tif strings.Contains(src, \"rule P intent 'x'\") {\n\t\treturn nil, errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#5",
+      "assertion": "internal/validate/operands_test.go:268",
+      "file": "internal/validate/expects.go",
+      "find": "c.report(\"E-EXP-002\", p, \"%s\", msg)",
+      "replace": "c.report(\"E-EXP-009\", p, \"%s\", msg)",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#6",
+      "assertion": "internal/validate/operands_test.go:271",
+      "file": "internal/validate/expects.go",
+      "find": "is computed by the engine; a block cannot give it",
+      "replace": "is computed by the runtime; a block cannot give it",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#7",
+      "assertion": "internal/validate/operands_test.go:274",
+      "file": "internal/validate/validate.go",
+      "find": "c.report(\"E-NAME-001\", at, \"%s\", msg)",
+      "replace": "c.report(\"E-NAME-001\", at, \"%s (an aggregate name)\", msg)",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#8",
+      "assertion": "internal/validate/operands_test.go:282",
+      "file": "internal/parser/grammar.go",
+      "find": "Every *DurationOrParam `parser:\"'output' 'first' 'every' @@\"`",
+      "replace": "Every *DurationOrParam `parser:\"'output' 'firstx' 'every' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#9",
+      "assertion": "internal/validate/operands_test.go:285",
+      "file": "internal/validate/bounds.go",
+      "find": "if len(r.Partition.Keys) == 0 || c.skipDur[ttl] || ttl.Ms <= 0 {",
+      "replace": "if c.skipDur[ttl] || ttl.Ms <= 0 {",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#10",
+      "assertion": "internal/validate/operands_test.go:290",
+      "file": "internal/parser/grammar.go",
+      "find": "Emit    *EmitTok      `parser:\"    'emit' 'on' @@\"`",
+      "replace": "Emit    *EmitTok      `parser:\"    'emitx' 'on' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#11",
+      "assertion": "internal/validate/operands_test.go:294",
+      "file": "internal/validate/bounds.go",
+      "find": "t.IdleAfter < 0 || t.IdleAfter == 0 && t.IdlePos != (model.Pos{})",
+      "replace": "t.IdleAfter < 0 || t.IdlePos == (model.Pos{})",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#12",
+      "assertion": "internal/validate/operands_test.go:304",
+      "file": "internal/parser/grammar.go",
+      "find": "Late    *LateClause   `parser:\"    'late' 'events' @@ )?\"`",
+      "replace": "Late    *LateClause   `parser:\"    'latex' 'events' @@ )?\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#13",
+      "assertion": "internal/validate/operands_test.go:306",
+      "file": "internal/validate/graph.go",
+      "find": "c.report(\"E-GRAPH-004\", ref.at,",
+      "replace": "c.report(\"E-GRAPH-005\", ref.at,",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#14",
+      "assertion": "internal/validate/operands_test.go:309",
+      "file": "internal/validate/graph.go",
+      "find": "v0.1 rules read source streams only",
+      "replace": "v0.1 rules read sources only",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#15",
+      "assertion": "internal/validate/operands_test.go:335",
+      "file": "internal/parser/grammar.go",
+      "find": "Intent *StrTok `parser:\"'intent' @@\"`",
+      "replace": "Intent *StrTok `parser:\"'intentx' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-43#16",
+      "assertion": "internal/validate/operands_test.go:337",
+      "file": "internal/validate/validate.go",
+      "find": "c.report(\"E-NAME-001\", at, \"%s\", msg)",
+      "replace": "c.report(\"E-NAME-009\", at, \"%s\", msg)",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestEachConditionOperandDecides"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
