@@ -6,7 +6,6 @@ import (
 
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/model"
-	"github.com/vorsar/cep/internal/partition"
 )
 
 // boApp is S (k string, n int, x int optional, f float, flag bool optional, ts timestamp) and one plain rule per
@@ -53,34 +52,6 @@ func boApp() *model.App {
 
 // boT0 is 2026-01-01T10:00:00Z in ms.
 const boT0 int64 = 1_767_261_600_000
-
-// boEvent is an event of S at boT0: k "a", n 7, x, f 2.5, flag, ts.
-func boEvent(x, flag event.Value) event.Event {
-	return event.Event{StreamID: 0, Ts: boT0, Values: []event.Value{{Kind: event.TString, Str: "a"}, {Kind: event.TInt, I: 7}, x,
-		{Kind: event.TFloat, F: 2.5}, flag, {Kind: event.TTimestamp, T: boT0}}}
-}
-
-func boNullInt() event.Value  { return event.Value{Kind: event.TInt, Null: true} }
-func boNullBool() event.Value { return event.Value{Kind: event.TBool, Null: true} }
-
-// boBody is rule name's body built by Build from boApp, with a born instance, emitting into emit.
-func boBody(tb testing.TB, name string, emit func(event.Event)) (partition.Body, *partition.Instance) {
-	tb.Helper()
-	p, err := Build(boApp())
-	if err != nil {
-		tb.Fatalf("Build: %v", err)
-	}
-	for _, r := range p.Rules {
-		if r.Name == name {
-			b := r.NewBody(emit)
-			in := &partition.Instance{Key: partition.Single(event.Value{Kind: event.TString})}
-			in.Op = b.NewState(in)
-			return b, in
-		}
-	}
-	tb.Fatalf("no rule %s", name)
-	return nil, nil
-}
 
 // TestProjectionWidensOnlyAnIntIntoAFloat: a select item's int into a float attribute
 // widens (a null int to a float null); an int into an int attribute stays an int, and a float into a float
