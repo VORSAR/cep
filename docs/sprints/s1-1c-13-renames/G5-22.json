@@ -1,0 +1,171 @@
+{
+  "schema": 2,
+  "commit": "test(partition): the failure messages say what they expect instead of citing design sections, review ids and decision ids",
+  "literals": [
+    {
+      "file": "internal/partition/walk_frequency_test.go",
+      "line": 129,
+      "from": "after +inf %d instances are resident; every key purges at the end of input (design §3, QA A9)",
+      "to": "after +inf %d instances are resident; every key purges at the end of input",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestRuleCallbacksAreIndependentOfWalkFrequency",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleNegZeroKeyIsIndependentOfWalkFrequency"
+      ]
+    },
+    {
+      "file": "internal/partition/walk_frequency_test.go",
+      "line": 162,
+      "from": "the callbacks depend on walk frequency (design §1: walking per message or per chunk is the same):\\n per message: %q\\n per chunk:   %q",
+      "to": "the callbacks depend on walk frequency (walking per message or per chunk must give the same callbacks):\\n per message: %q\\n per chunk:   %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestRuleNegZeroKeyIsIndependentOfWalkFrequency"
+      ]
+    },
+    {
+      "file": "internal/partition/helpers_test.go",
+      "line": 122,
+      "from": "OnEvent(%s, ts %d) with Op nil: the birth comes first (design §3)",
+      "to": "OnEvent(%s, ts %d) with Op nil: the birth comes first",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestApplyReportsTheClockAndDoesNotWalk",
+        "go:github.com/vorsar/cep/internal/partition.TestCheckTimersFindsEachPlantedFault",
+        "go:github.com/vorsar/cep/internal/partition.TestConstructLateFirstEventLeavesNoInstance",
+        "go:github.com/vorsar/cep/internal/partition.TestEndOfInputPurgesEveryResidentKey",
+        "go:github.com/vorsar/cep/internal/partition.TestInstancesInOrdinalOrder",
+        "go:github.com/vorsar/cep/internal/partition.TestNewRuleRefusesABadConfigAndAcceptsEveryScalarKeyType",
+        "go:github.com/vorsar/cep/internal/partition.TestNewRuleRefusesAnObjectKey",
+        "go:github.com/vorsar/cep/internal/partition.TestOnTimersReceivesAdvanceTables",
+        "go:github.com/vorsar/cep/internal/partition.TestOneTTLTimerPerInstance",
+        "go:github.com/vorsar/cep/internal/partition.TestOneTTLTimerPerInstanceForAHundredKeys",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleCallbacksAreTheSameWhateverTheBatching",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleNegativeAndPositiveZeroAreOneKey",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleOfferPanicsOnANullAWrongTypeOrANaNKey",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleReleasesAnEventAtAPendingTimersInstantFirst",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLDueSaturates",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLEventAtExactlyTTLKeepsKey",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLPurgeBeforeLaterBufferedEvents",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLPurgeComesBeforeResetAndDropsTimers",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLPurgedKeyFreedAndReturningKeyIsNew",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLRepeatedPurgesInOneWalk",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLZeroNeverPurges",
+        "go:github.com/vorsar/cep/internal/partition.TestWalkYieldsClockThenInstanceStateThenParts"
+      ]
+    },
+    {
+      "file": "internal/partition/helpers_test.go",
+      "line": 126,
+      "from": "OnEvent(%s, ts %d): LastActivity %d, want the event's time (set before OnEvent, design §3)",
+      "to": "OnEvent(%s, ts %d): LastActivity %d, want the event's time (set before OnEvent)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestApplyReportsTheClockAndDoesNotWalk",
+        "go:github.com/vorsar/cep/internal/partition.TestCheckTimersFindsEachPlantedFault",
+        "go:github.com/vorsar/cep/internal/partition.TestConstructLateFirstEventLeavesNoInstance",
+        "go:github.com/vorsar/cep/internal/partition.TestEndOfInputPurgesEveryResidentKey",
+        "go:github.com/vorsar/cep/internal/partition.TestInstancesInOrdinalOrder",
+        "go:github.com/vorsar/cep/internal/partition.TestNewRuleRefusesABadConfigAndAcceptsEveryScalarKeyType",
+        "go:github.com/vorsar/cep/internal/partition.TestNewRuleRefusesAnObjectKey",
+        "go:github.com/vorsar/cep/internal/partition.TestOnTimersReceivesAdvanceTables",
+        "go:github.com/vorsar/cep/internal/partition.TestOneTTLTimerPerInstance",
+        "go:github.com/vorsar/cep/internal/partition.TestOneTTLTimerPerInstanceForAHundredKeys",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleCallbacksAreTheSameWhateverTheBatching",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleNegativeAndPositiveZeroAreOneKey",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleOfferPanicsOnANullAWrongTypeOrANaNKey",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleReleasesAnEventAtAPendingTimersInstantFirst",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLDueSaturates",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLEventAtExactlyTTLKeepsKey",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLPurgeBeforeLaterBufferedEvents",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLPurgeComesBeforeResetAndDropsTimers",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLPurgedKeyFreedAndReturningKeyIsNew",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLRepeatedPurgesInOneWalk",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLZeroNeverPurges",
+        "go:github.com/vorsar/cep/internal/partition.TestWalkYieldsClockThenInstanceStateThenParts"
+      ]
+    },
+    {
+      "file": "internal/partition/helpers_test.go",
+      "line": 146,
+      "from": "Body.OnTimers received a TTLPurge %+v: never (design §3)",
+      "to": "Body.OnTimers received a TTLPurge %+v: a body never sees one",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestApplyReportsTheClockAndDoesNotWalk",
+        "go:github.com/vorsar/cep/internal/partition.TestCheckTimersFindsEachPlantedFault",
+        "go:github.com/vorsar/cep/internal/partition.TestConstructLateFirstEventLeavesNoInstance",
+        "go:github.com/vorsar/cep/internal/partition.TestEndOfInputPurgesEveryResidentKey",
+        "go:github.com/vorsar/cep/internal/partition.TestInstancesInOrdinalOrder",
+        "go:github.com/vorsar/cep/internal/partition.TestNewRuleRefusesABadConfigAndAcceptsEveryScalarKeyType",
+        "go:github.com/vorsar/cep/internal/partition.TestNewRuleRefusesAnObjectKey",
+        "go:github.com/vorsar/cep/internal/partition.TestOnTimersReceivesAdvanceTables",
+        "go:github.com/vorsar/cep/internal/partition.TestOneTTLTimerPerInstance",
+        "go:github.com/vorsar/cep/internal/partition.TestOneTTLTimerPerInstanceForAHundredKeys",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleCallbacksAreTheSameWhateverTheBatching",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleNegativeAndPositiveZeroAreOneKey",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleOfferPanicsOnANullAWrongTypeOrANaNKey",
+        "go:github.com/vorsar/cep/internal/partition.TestRuleReleasesAnEventAtAPendingTimersInstantFirst",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLDueSaturates",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLEventAtExactlyTTLKeepsKey",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLPurgeBeforeLaterBufferedEvents",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLPurgeComesBeforeResetAndDropsTimers",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLPurgedKeyFreedAndReturningKeyIsNew",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLRepeatedPurgesInOneWalk",
+        "go:github.com/vorsar/cep/internal/partition.TestTTLZeroNeverPurges",
+        "go:github.com/vorsar/cep/internal/partition.TestWalkYieldsClockThenInstanceStateThenParts"
+      ]
+    },
+    {
+      "file": "internal/partition/panic_test.go",
+      "line": 91,
+      "from": "Advance(clock %d) panicked: %v (design v2 §1b: partition recovers a body's panic per callback)",
+      "to": "Advance(clock %d) panicked: %v (partition recovers a body's panic per callback)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestBodyPanicResetsTheKey",
+        "go:github.com/vorsar/cep/internal/partition.TestPanicInOnPurgeStillPurges",
+        "go:github.com/vorsar/cep/internal/partition.TestPendingExcludesTTL"
+      ]
+    },
+    {
+      "file": "internal/partition/rule_test.go",
+      "line": 78,
+      "from": "Apply walked: %+v (step 1 MUST NOT walk)",
+      "to": "Apply walked: %+v (Apply never walks)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestApplyReportsTheClockAndDoesNotWalk"
+      ]
+    },
+    {
+      "file": "internal/partition/rule_test.go",
+      "line": 103,
+      "from": "Instance.Key %v: want +0.0 (break-it K1)",
+      "to": "Instance.Key %v: want +0.0 (a float zero part is stored as +0.0)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestRuleNegativeAndPositiveZeroAreOneKey"
+      ]
+    },
+    {
+      "file": "internal/partition/rule_test.go",
+      "line": 329,
+      "from": "instance 0's state is %T, want partition.InstanceState (a value, QA A3)",
+      "to": "instance 0's state is %T, want partition.InstanceState (a value)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestWalkYieldsClockThenInstanceStateThenParts"
+      ]
+    },
+    {
+      "file": "internal/partition/ttl_test.go",
+      "line": 168,
+      "from": "E2 at 5:00 with the clock at 5:00: construct-late, want admitted (D1)",
+      "to": "E2 at 5:00 with the clock at 5:00: construct-late, want admitted (the clock has not passed 5:00)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestTTLEventAtExactlyTTLKeepsKey"
+      ]
+    },
+    {
+      "file": "internal/partition/ttl_test.go",
+      "line": 331,
+      "from": "a at 1:00 with the clock at 1:00: want admitted (D1)",
+      "to": "a at 1:00 with the clock at 1:00: want admitted (the clock has not passed 1:00)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/partition.TestConstructLateFirstEventLeavesNoInstance"
+      ]
+    }
+  ]
+}
