@@ -1,6 +1,6 @@
 package playback_test
 
-// The live-run and replay harness: a program's text goes parse → validate.Check → plan.Build (pbBuild),
+// The live-run and replay harness: a program's text goes parse → validate.Check → plan.Build (buildProgram),
 // then runs live (runtime.Start with a fake Config.Now and a sink on every derived stream, fed through Send and
 // SendPayload) or replayed (a log through NewDriverWithOutputs). Each output is rendered in its AppendEvent form, so two
 // runs compare byte for byte. Multi-part keys are written only as program text: no test here builds plan.Rule's or
@@ -104,7 +104,7 @@ func q2Start(t testing.TB, p *plan.App, shards int, now func() int64, rec runtim
 			return nil
 		}})
 	}
-	app := runtime.FromPlan(p, pbTables(t, p), sinks)
+	app := runtime.FromPlan(p, freshTables(t, p), sinks)
 	app.Recorder = rec
 	r, err := runtime.Start(runtime.Config{Shards: shards, Now: now, TickEvery: 0}, []runtime.App{app})
 	if err != nil {
@@ -280,7 +280,7 @@ func q2Diff(t testing.TB, p *plan.App, a, b *q2Run, n int) string {
 
 // recordingHeaderLine is a recording's header line.
 func recordingHeaderLine(start int64) string {
-	return fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(start))
+	return fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(start))
 }
 
 // lateRow is a row of StreamStats' Late counters.

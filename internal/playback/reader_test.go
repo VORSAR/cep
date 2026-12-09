@@ -19,7 +19,7 @@ func ldReaderApp(t *testing.T) *playback.App {
 	out := eventTimeStream(t, "Out", 0, 0)
 	out.Derived = true
 	return &playback.App{
-		Streams: []playback.Stream{eventTimeStream(t, "S", ldMin, 0), arrivalTimeStream(t, "R", 0, 0), out},
+		Streams: []playback.Stream{eventTimeStream(t, "S", rtMin, 0), arrivalTimeStream(t, "R", 0, 0), out},
 		Tables: []playback.Table{ldTableT(), {Name: "K", Attrs: []event.Attr{ldAttr("x", event.TString)}, Key: []string{"x"}},
 			{Name: "M", Attrs: []event.Attr{ldAttr("x", event.TString), ldAttr("n", event.TInt)}, Key: []string{"x"}}},
 	}
@@ -27,9 +27,9 @@ func ldReaderApp(t *testing.T) *playback.App {
 
 var (
 	goodEvent          = eventLine("S", ldAt(0), "a", "", "")
-	recordingHeader    = fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0))
-	arrivalMember      = func(s float64) string { return fmt.Sprintf(`,"arrival":%q`, ldRFC(ldAt(s))) }
-	tickLine           = func(s float64) string { return fmt.Sprintf(`{"tick":%q}`, ldRFC(ldAt(s))) }
+	recordingHeader    = fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0))
+	arrivalMember      = func(s float64) string { return fmt.Sprintf(`,"arrival":%q`, rfc3339Millis(ldAt(s))) }
+	tickLine           = func(s float64) string { return fmt.Sprintf(`{"tick":%q}`, rfc3339Millis(ldAt(s))) }
 	goodRecordingEvent = eventLine("S", ldAt(0), "a", "", arrivalMember(0))
 )
 

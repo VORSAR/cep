@@ -15,7 +15,7 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-const bkRaceSrc = `language cep/0.1;
+const concurrentRulesProgram = `language cep/0.1;
 
 stream S (k string, n int, ts timestamp)
   time ts watermark bounded 1 min idle after 1 min;
@@ -42,11 +42,11 @@ rule Global
   insert into OG;
 `
 
-// TestBreakitGuardLiveConcurrentOnArrival: 7 shards, 4 senders, a table writer, ticks and Stats at once; every
+// TestOnArrivalRulesCountNoFaultUnderConcurrentSendsTableWritesTicksAndStats: 7 shards, 4 senders, a table writer, ticks and Stats at once; every
 // counter is consistent at the end (each body counted on its own shard, summed by Stats).
-func TestBreakitGuardLiveConcurrentOnArrival(t *testing.T) {
+func TestOnArrivalRulesCountNoFaultUnderConcurrentSendsTableWritesTicksAndStats(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "bk-race.cep", bkRaceSrc)
+	p := buildProgram(t, "bk-race.cep", concurrentRulesProgram)
 	var outs atomic.Int64
 	sink := func(event.Event) error { outs.Add(1); return nil }
 	var clk atomic.Int64

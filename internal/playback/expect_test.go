@@ -88,7 +88,7 @@ func xpK(n, j int, k string) plan.ThenRecord {
 // xpPlan is xpSrc built, its Expects replaced by blocks.
 func xpPlan(t testing.TB, blocks ...plan.Expect) *plan.App {
 	t.Helper()
-	p := pbBuild(t, "qa-expect.cep", xpSrc)
+	p := buildProgram(t, "qa-expect.cep", xpSrc)
 	p.Expects = blocks
 	return p
 }
@@ -114,7 +114,7 @@ func xpRun(t testing.TB, p *plan.App) []playback.BlockResult {
 // xpCorpus builds a corpus file and requires Build to have filled want blocks.
 func xpCorpus(t testing.TB, file, src string, want int) *plan.App {
 	t.Helper()
-	p := pbBuild(t, file, src)
+	p := buildProgram(t, file, src)
 	if len(p.Expects) != want {
 		t.Fatalf("%s: plan.Build filled %d expect blocks, want %d", file, len(p.Expects), want)
 	}
@@ -234,7 +234,7 @@ func TestListsInterleaveByTime(t *testing.T) {
 // TestListOrderIsArrivalOrder, on the corpus: example 07's block 6 gives app-b at 10:00:30 before app-a at 10:00:00; the rate limit
 // alerts app-b only.
 func TestListOrderIsArrivalOrder(t *testing.T) {
-	p := xpCorpus(t, "07-consent-gate.cep", pbExample(t, "07-consent-gate.cep"), 6)
+	p := xpCorpus(t, "07-consent-gate.cep", exampleSource(t, "07-consent-gate.cep"), 6)
 	res := xpRun(t, p)
 	r := res[5]
 	if r.Divergence != "" || len(r.Outputs) != 1 || r.Outputs[0].Values[1].Str != "app-b" {
@@ -279,7 +279,7 @@ func TestRunExpectsIsDeterministic(t *testing.T) {
 		file string
 		n    int
 	}{{"07-consent-gate.cep", 6}, {"09-params-and-quoting.cep", 4}, {"10-grouped-keys.cep", 5}} {
-		src := pbExample(t, c.file)
+		src := exampleSource(t, c.file)
 		a := xpRun(t, xpCorpus(t, c.file, src, c.n))
 		b := xpRun(t, xpCorpus(t, c.file, src, c.n))
 		if !reflect.DeepEqual(a, b) {
@@ -373,7 +373,7 @@ func TestDivergenceTexts(t *testing.T) {
 // TestAlignedReportOnRateLimitTraps, the extra-output case over the corpus: example 10 without its rate limit — the
 // suppressed alerts read as extra outputs, at `then`, never as wrong values.
 func TestAlignedReportOnRateLimitTraps(t *testing.T) {
-	src := pbExample(t, "10-grouped-keys.cep")
+	src := exampleSource(t, "10-grouped-keys.cep")
 	cut := strings.Replace(src, "  output first every 5 min\n", "", 1)
 	if cut == src {
 		t.Fatal("10 has no `output first every 5 min` line")
@@ -394,7 +394,7 @@ func TestAlignedReportOnRateLimitTraps(t *testing.T) {
 // TestMissingOutputNamesTheDrop: a missing output names the drop that explains it.
 func TestMissingOutputNamesTheDrop(t *testing.T) {
 	t.Run("a key error (10's block 4 expecting one alert)", func(t *testing.T) {
-		p := xpCorpus(t, "10-grouped-keys.cep", pbExample(t, "10-grouped-keys.cep"), 5)
+		p := xpCorpus(t, "10-grouped-keys.cep", exampleSource(t, "10-grouped-keys.cep"), 5)
 		p.Expects[3].Then = []plan.ThenRecord{{Line: 40, Col: 28, Attrs: []int{0}, Values: []event.Value{ldStr("t1")}}}
 		r := xpRun(t, p)[3]
 		if r.Counts.KeyErrors != 1 || !strings.HasSuffix(r.Divergence, "; the rule emitted 0 (1 dropped by a key error)") {
@@ -442,7 +442,7 @@ func TestNegativeZeroIsNotZero(t *testing.T) {
 
 // TestRunExpectsBytes: a block is light — NewSync's queues of one slot: under 200 KB a run of 07's six blocks.
 func TestRunExpectsBytes(t *testing.T) {
-	p := xpCorpus(t, "07-consent-gate.cep", pbExample(t, "07-consent-gate.cep"), 6)
+	p := xpCorpus(t, "07-consent-gate.cep", exampleSource(t, "07-consent-gate.cep"), 6)
 	xpRun(t, p)
 	var failed error
 	r := testing.Benchmark(func(b *testing.B) {
@@ -465,8 +465,8 @@ func TestRunExpectsBytes(t *testing.T) {
 // walk of runtime.App's type reaches no plan.Expect (the type, so an empty field counts too). In internal/playback,
 // not internal/plan: plan's tests may not import internal/runtime. It fails once plan.Rule gains an Expects field.
 func TestFromPlanCarriesNoBlocks(t *testing.T) {
-	p := pbBuild(t, "07-consent-gate.cep", pbExample(t, "07-consent-gate.cep"))
-	app := runtime.FromPlan(p, pbTables(t, p), nil)
+	p := buildProgram(t, "07-consent-gate.cep", exampleSource(t, "07-consent-gate.cep"))
+	app := runtime.FromPlan(p, freshTables(t, p), nil)
 	target := reflect.TypeFor[plan.Expect]()
 	seen := map[reflect.Type]bool{}
 	var walk func(ty reflect.Type, path string)
