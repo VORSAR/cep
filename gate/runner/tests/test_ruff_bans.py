@@ -16,7 +16,7 @@ from gate.runner.tests import support
 PLANT = "gate/plant.py"
 
 
-class QB6EquivalentSpellings(support.GateTest):
+class RuffBansEveryReapAndIgnoreSpelling(support.GateTest):
     def setUp(self):
         super().setUp()
         shutil.copy(os.path.join(support.REPO, "ruff.toml"), os.path.join(self.repo, "ruff.toml"))
@@ -35,16 +35,16 @@ class QB6EquivalentSpellings(support.GateTest):
         self.assertEqual(code, 1, f"`{line}` passes ruff check under the real ruff.toml:\n{out}")
         self.assertIn("TID251", out)
 
-    def test_qb6_witness_the_banned_spellings_are_flagged(self):
+    def test_the_banned_spellings_are_flagged(self):
         for line in ("os.wait()", "os.wait4(-1, 0)", "signal.signal(signal.SIGCHLD, signal.SIG_IGN)"):
             with self.subTest(line):
                 self.assertBanned(line)
 
-    def test_qb6_waitpid_on_any_child_is_banned_like_os_wait(self):
+    def test_waitpid_on_any_child_is_banned_like_os_wait(self):
         self.assertBanned("os.waitpid(-1, 0)")
 
-    def test_qb6_waitid_on_any_child_is_banned_like_os_wait(self):
+    def test_waitid_on_any_child_is_banned_like_os_wait(self):
         self.assertBanned("os.waitid(os.P_ALL, 0, os.WEXITED)")
 
-    def test_qb6_the_ignore_disposition_by_its_enum_name_is_banned(self):
+    def test_the_ignore_disposition_by_its_enum_name_is_banned(self):
         self.assertBanned("signal.signal(signal.SIGCHLD, signal.Handlers.SIG_IGN)")
