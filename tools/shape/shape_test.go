@@ -43,6 +43,10 @@ func corpusFiles(t *testing.T) []string {
 	return files
 }
 
+// minCorpusFiles is a floor a few below the corpus's 74 files: a moved or emptied corpus directory is red, a new
+// file is not.
+const minCorpusFiles = 70
+
 // TestShapeCorpusGolden pins every corpus file's report. The differential row compares the same shapes against lark's
 // independent rendering (gate/differential/shapes.py), so the golden is the agreed shape, not the engine's alone.
 func TestShapeCorpusGolden(t *testing.T) {
@@ -50,8 +54,8 @@ func TestShapeCorpusGolden(t *testing.T) {
 	var got bytes.Buffer
 	enc := json.NewEncoder(&got)
 	files := corpusFiles(t)
-	if len(files) < 70 {
-		t.Fatalf("found %d corpus files, want the whole corpus (74 at S1.1c-5)", len(files))
+	if len(files) < minCorpusFiles {
+		t.Fatalf("found %d corpus files, want at least %d", len(files), minCorpusFiles)
 	}
 	for _, p := range files {
 		src, err := os.ReadFile(p)
