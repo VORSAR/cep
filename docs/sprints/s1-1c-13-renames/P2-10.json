@@ -1,0 +1,105 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the real-clock module is named for what it tests, and the runner's scope, clock, deps, law and worker tests for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_deps",
+      "object": "LoadAllowlist.test_an_entry_must_be_an_object_with_the_six_keys",
+      "to": "test_an_entry_must_be_an_object_with_exactly_the_entry_keys"
+    },
+    {
+      "module": "gate.runner.tests.test_lawdelta",
+      "object": "LawDelta.test_the_sixth_line_names_uncommitted_law_edits",
+      "to": "test_uncommitted_law_edits_get_their_own_line"
+    },
+    {
+      "module": "gate.runner.tests.test_main",
+      "object": "Cli.test_t1_rows_run_at_t1",
+      "to": "test_parity_at_t1_hashes_the_index_not_the_full_tree"
+    },
+    {
+      "module": "gate.runner.tests.test_sprintid_parts",
+      "object": "ReachedPart.test_the_design_table",
+      "to": "test_reached_part_follows_the_printed_position_of_the_marker"
+    },
+    {
+      "module": "gate.runner.tests.test_deps_rows",
+      "object": "Tidy.test_tidy_changed_go_or_toolchain_line_is_red",
+      "to": "test_tidy_changing_any_directive_line_is_red"
+    },
+    {
+      "module": "gate.runner.tests.test_law_kinds",
+      "object": "Allowlist.test_every_entry_is_returned_the_cap_is_blocks",
+      "to": "test_delta_returns_every_entry_and_block_applies_the_cap"
+    },
+    {
+      "module": "gate.runner.tests.test_main",
+      "object": "SupportWorld.test_the_run_json_is_valid",
+      "to": "test_run_json_records_the_run_id"
+    },
+    {
+      "module": "gate.runner.tests.test_records",
+      "object": "JsonBytes.test_the_pinned_form",
+      "to": "test_json_bytes_are_sorted_compact_utf8_with_a_final_newline"
+    },
+    {
+      "module": "gate.runner.tests.test_scope",
+      "object": "Git.test_the_gate_python_pathspec",
+      "to": "test_the_gate_python_pathspec_lists_every_python_file_under_gate"
+    },
+    {
+      "module": "gate.runner.tests.test_scope",
+      "object": "Go.test_real_packages_only",
+      "to": "test_only_patterns_matching_real_packages_count"
+    },
+    {
+      "module": "gate.runner.tests.test_workers",
+      "object": "Parse.test_accepted",
+      "to": "test_a_count_from_1_to_512_is_accepted"
+    },
+    {
+      "module": "gate.runner.tests.test_workers",
+      "object": "Parse.test_refused",
+      "to": "test_any_other_text_is_refused_naming_the_variable"
+    },
+    {
+      "module": "gate.runner.tests.test_collisions",
+      "object": "Collisions.test_todays_listing_shape_is_green",
+      "to": "test_the_gate_tree_layout_has_no_collision"
+    },
+    {
+      "module": "gate.runner.tests.test_golangci",
+      "object": "RuleOf.test_reviews_two_size_rules_by_prefix",
+      "to": "test_revives_two_size_rules_are_read_by_prefix"
+    },
+    {
+      "module": "gate.runner.tests.test_clock",
+      "object": "RunId.test_a_date_worked_out_with_date_1",
+      "to": "test_run_id_of_a_known_instant_matches_date_utc"
+    },
+    {
+      "module": "gate.runner.tests.test_registry",
+      "object": "T0Kinds",
+      "to": "T0NeedsAGitScope"
+    },
+    {
+      "module": "gate.runner.tests.test_deps",
+      "object": "DecodeJsonStream",
+      "to": "TwoVersionsLine"
+    }
+  ],
+  "files": [
+    {
+      "from": "gate/runner/tests/test_smoke.py",
+      "to": "gate/runner/tests/test_real_clock.py"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-4-design-qa.md",
+    "docs/reviews/s1-1c-5-design-qa.md",
+    "docs/sprints/s1-1c-4-design.md",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-7-design-a1a.md",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ]
+}

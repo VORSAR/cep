@@ -113,7 +113,7 @@ class LoadAllowlist(unittest.TestCase):
         self.assertFault(json.dumps({"schema": 1, "note": "x", "modules": {}}), f"{ALLOWLIST}: modules is not a list")
         self.assertFault(listing(), f"{ALLOWLIST}: modules is empty")
 
-    def test_an_entry_must_be_an_object_with_the_six_keys(self):
+    def test_an_entry_must_be_an_object_with_exactly_the_entry_keys(self):
         self.assertFault(
             json.dumps({"schema": 1, "note": "x", "modules": ["a"]}), f"{ALLOWLIST}: modules[0]: not an object"
         )
@@ -200,7 +200,7 @@ class ClassifyLicense(unittest.TestCase):
         self.assertIsNone(deps.classify_license("Version 2.0\n"))
 
 
-class DecodeJsonStream(unittest.TestCase):
+class TwoVersionsLine(unittest.TestCase):
     def test_the_two_versions_line_names_the_cure(self):
         self.assertEqual(
             deps.two_versions_line("golang.org/x/mod", "v0.41.0", "v0.42.0"),
