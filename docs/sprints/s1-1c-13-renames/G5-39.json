@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "commit": "test(text): the edge-case test is named for what it asserts: IngestFlags flags the edge classes and reads malformed UTF-8 as U+FFFD",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/text_test",
+      "object": "TestBreakitIngestFlagsEdges",
+      "to": "TestIngestFlagsEdgeClassesAndMalformedUTF8"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-1-2-breakit-qa.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
