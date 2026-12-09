@@ -1,0 +1,14 @@
+{
+ "schema": 1,
+ "plants": [
+  {
+   "id": "G8-80#0",
+   "assertion": "gate/runner/tests/test_rows_py.py:809",
+   "file": "gate/runner/rows/__init__.py",
+   "find": "signal.signal(signal.SIGCHLD, signal.SIG_DFL)",
+   "replace": "pass",
+   "before": {"py": "gate.runner.tests.test_rows_py.Wrappers.test_a_wrapper_starts_with_sigchld_at_its_default"},
+   "after": {"py": "gate.runner.tests.test_rows_py.Start.test_start_resets_sigchld_to_its_default"}
+  }
+ ]
+}
