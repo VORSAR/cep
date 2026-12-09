@@ -20,7 +20,7 @@ func TestRecorderTableRefusesAnUnknownTable(t *testing.T) {
 	}{{-1, "playback: recorder: table -1 of 2"}, {2, "playback: recorder: table 2 of 2"}}
 	for _, c := range cases {
 		var buf bytes.Buffer
-		err := NewRecorder(&buf, cnTableApp()).Table(c.table, runtime.TablePut, [][]event.Value{{cnStr("a"), cnInt(1)}})
+		err := NewRecorder(&buf, twoTableApp()).Table(c.table, runtime.TablePut, [][]event.Value{{strValue("a"), intValue(1)}})
 		if err == nil || err.Error() != c.want {
 			t.Errorf("Table(%d) = %v; want %q", c.table, err, c.want)
 		}
@@ -34,11 +34,11 @@ func TestRecorderTableRefusesAnUnknownTable(t *testing.T) {
 func TestRecorderTableWritesADeleteAsItsKeyColumns(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	r := NewRecorder(&buf, cnTableApp())
-	if err := r.Table(0, runtime.TableDelete, [][]event.Value{{cnStr("a")}}); err != nil {
+	r := NewRecorder(&buf, twoTableApp())
+	if err := r.Table(0, runtime.TableDelete, [][]event.Value{{strValue("a")}}); err != nil {
 		t.Fatalf("Table(T, delete): %v", err)
 	}
-	if err := r.Table(1, runtime.TableDelete, [][]event.Value{{cnInt(3), cnStr("x")}}); err != nil {
+	if err := r.Table(1, runtime.TableDelete, [][]event.Value{{intValue(3), strValue("x")}}); err != nil {
 		t.Fatalf("Table(U, delete): %v", err)
 	}
 	want := `{"op":"delete","row":{"k":"a"},"table":"T"}` + "\n" + `{"op":"delete","row":{"c":3,"a":"x"},"table":"U"}` + "\n"
@@ -51,8 +51,8 @@ func TestRecorderTableWritesADeleteAsItsKeyColumns(t *testing.T) {
 func TestRecorderTableWritesEveryColumnOfAPut(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	err := NewRecorder(&buf, cnTableApp()).Table(0, runtime.TablePut, [][]event.Value{{cnStr("a"), cnInt(1)},
-		{cnStr("b"), cnInt(2)}})
+	err := NewRecorder(&buf, twoTableApp()).Table(0, runtime.TablePut, [][]event.Value{{strValue("a"), intValue(1)},
+		{strValue("b"), intValue(2)}})
 	if err != nil {
 		t.Fatalf("Table(T, put): %v", err)
 	}
@@ -70,13 +70,13 @@ func TestRecorderTableRefusesARowOfTheWrongWidth(t *testing.T) {
 		row  []event.Value
 		want string
 	}{
-		{runtime.TablePut, []event.Value{cnStr("a")}, `playback: recorder: table "T": a put row of 1 values for 2 columns`},
-		{runtime.TableDelete, []event.Value{cnStr("a"), cnInt(1)},
+		{runtime.TablePut, []event.Value{strValue("a")}, `playback: recorder: table "T": a put row of 1 values for 2 columns`},
+		{runtime.TableDelete, []event.Value{strValue("a"), intValue(1)},
 			`playback: recorder: table "T": a delete row of 2 values for 1 columns`},
 	}
 	for _, c := range cases {
 		var buf bytes.Buffer
-		err := NewRecorder(&buf, cnTableApp()).Table(0, c.op, [][]event.Value{c.row})
+		err := NewRecorder(&buf, twoTableApp()).Table(0, c.op, [][]event.Value{c.row})
 		if err == nil || err.Error() != c.want {
 			t.Errorf("Table(op %v, %d values) = %v; want %q", c.op, len(c.row), err, c.want)
 		}
@@ -93,7 +93,7 @@ func TestRecorderTableRefusesAnUnencodableValue(t *testing.T) {
 	app := &plan.App{Tables: []plan.Table{{Name: "F", Attrs: []event.Attr{{Name: "k", Type: event.TString},
 		{Name: "f", Type: event.TFloat}}, Key: []string{"k"}}}}
 	var buf bytes.Buffer
-	err := NewRecorder(&buf, app).Table(0, runtime.TablePut, [][]event.Value{{cnStr("a"),
+	err := NewRecorder(&buf, app).Table(0, runtime.TablePut, [][]event.Value{{strValue("a"),
 		{Kind: event.TFloat, F: math.NaN()}}})
 	const want = `playback: recorder: table "F" column "f": a NaN or infinite float is not encodable`
 	if err == nil || err.Error() != want || !errors.Is(err, errNonFinite) {
@@ -109,8 +109,8 @@ func TestRecorderTableRefusesAnUnencodableValue(t *testing.T) {
 func TestRecorderTableStopsAtTheFirstFailedWrite(t *testing.T) {
 	t.Parallel()
 	w := &cnFailWriter{err: errTestWrite}
-	err := NewRecorder(w, cnTableApp()).Table(0, runtime.TablePut, [][]event.Value{{cnStr("a"), cnInt(1)},
-		{cnStr("b"), cnInt(2)}})
+	err := NewRecorder(w, twoTableApp()).Table(0, runtime.TablePut, [][]event.Value{{strValue("a"), intValue(1)},
+		{strValue("b"), intValue(2)}})
 	if !errors.Is(err, errTestWrite) {
 		t.Errorf("Table(failing writer) = %v; want the writer's error", err)
 	}
@@ -124,8 +124,8 @@ func TestRecorderTableStopsAtTheFirstFailedWrite(t *testing.T) {
 func TestRecorderTableStopsAtTheFirstBadRow(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
-	err := NewRecorder(&buf, cnTableApp()).Table(0, runtime.TablePut, [][]event.Value{{cnStr("a"), cnInt(1)},
-		{cnStr("b")}, {cnStr("c"), cnInt(3)}})
+	err := NewRecorder(&buf, twoTableApp()).Table(0, runtime.TablePut, [][]event.Value{{strValue("a"), intValue(1)},
+		{strValue("b")}, {strValue("c"), intValue(3)}})
 	const want = `playback: recorder: table "T": a put row of 1 values for 2 columns`
 	if err == nil || err.Error() != want {
 		t.Errorf("Table(good, bad, good) = %v; want %q", err, want)
