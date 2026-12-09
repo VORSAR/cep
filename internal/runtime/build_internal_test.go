@@ -48,7 +48,7 @@ func bvSchema(t *testing.T, name string) event.Schema {
 	return s
 }
 
-func TestValidateAppRefusesEachMalformedRule(t *testing.T) {
+func TestValidateAppRefusesEachMalformedPart(t *testing.T) {
 	t.Parallel()
 	const keyless = "a key-less rule has TTL 0 and the string pseudo-key"
 	keyed := func(_ *testing.T, a *App) { bvKeyed(a) }

@@ -52,7 +52,7 @@ func TestStartDefaultsShardsToGOMAXPROCSAndNowToTheWallClock(t *testing.T) {
 
 // TestStartRefusesANewBodyThatReturnsANilBody: the refusal validateApp does not check. Base: "in" ([k string]), rule R keyed by k, TTL 1 h.
 // Refused: a NewBody that returns a nil body (partition refuses it when a shard builds the rule). Schemas shorter than
-// Streams, a rule with no inputs and a TObject key type are cases of TestValidateAppRefusesEachMalformedRule.
+// Streams, a rule with no inputs and a TObject key type are cases of TestValidateAppRefusesEachMalformedPart.
 func TestStartRefusesANewBodyThatReturnsANilBody(t *testing.T) {
 	base := func(t *testing.T) runtime.App {
 		return runtime.App{
@@ -300,4 +300,22 @@ func TestStartRefusesEachMalformedApp(t *testing.T) {
 		})
 	}
 	t.Run("valid", func(t *testing.T) { rtStart(t, runtime.Config{Shards: 2}, base(t)) })
+}
+
+// TestStartReturnsAnErrorWhenANewBodyPanics: a NewBody that panics makes Start return an error, never panic its caller.
+func TestStartReturnsAnErrorWhenANewBodyPanics(t *testing.T) {
+	app := emittingApp(t, func(event.Event) error { return nil })
+	app.Rules[0].NewBody = func(runtime.Emit) partition.Body { panic("a planner bug") } //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
+	var err error
+	func() {
+		defer func() {
+			if p := recover(); p != nil {
+				t.Fatalf("Start panicked: %v, want an error", p)
+			}
+		}()
+		_, err = runtime.Start(runtime.Config{Shards: 2, Now: rtNow}, []runtime.App{app})
+	}()
+	if err == nil {
+		t.Fatal("Start with a panicking NewBody returned no error")
+	}
 }
