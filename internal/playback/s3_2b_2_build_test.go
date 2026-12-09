@@ -33,7 +33,7 @@ func TestRecordingStampsNeverFallBelowTheStart(t *testing.T) {
 	p := buildProgram(t, "qa-arrival.cep", rcArrivalSrc)
 	w := &rcRec{}
 	start := ldT0 + 10*rtSec
-	live := q2Start(t, p, 1, bdSteps(start, start-rtSec, start-2*rtSec, start+rtSec), playback.NewRecorder(w, p))
+	live := startLive(t, p, 1, bdSteps(start, start-rtSec, start-2*rtSec, start+rtSec), playback.NewRecorder(w, p))
 	if err := live.r.Tick(live.ctx, start-5*rtSec); err != nil {
 		t.Fatalf("Tick: %v", err)
 	}
@@ -43,8 +43,8 @@ func TestRecordingStampsNeverFallBelowTheStart(t *testing.T) {
 		}
 	}
 	res := live.finish()
-	replay := q2Replay(t, p, w.text())
-	o := q2Stream(t, p, "O")
+	replay := replayWithOutputs(t, p, w.text())
+	o := streamIndex(t, p, "O")
 	if strings.Join(res.outs[o], "\n") != strings.Join(replay.outs[o], "\n") || len(res.outs[o]) != 3 {
 		t.Errorf("live %v\nreplay %v\nrecording:\n%s", res.outs[o], replay.outs[o], w.text())
 	}
@@ -79,7 +79,7 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 	var mu sync.Mutex
 	outs := 0
 	all := make(chan struct{})
-	ok := q2Stream(t, p, "OK")
+	ok := streamIndex(t, p, "OK")
 	var sinks []runtime.SinkBinding
 	for i, s := range p.Streams {
 		if s.Derived {
@@ -98,7 +98,7 @@ func TestARecordingThatFallsBehindStops(t *testing.T) {
 	}
 	app := runtime.FromPlan(p, freshTables(t, p), sinks)
 	app.Recorder = playback.NewRecorder(w, p)
-	r, err := runtime.Start(runtime.Config{Shards: 1, Now: q2NewClock(ldT0, rtSec).now, RecordQueue: 4}, []runtime.App{app})
+	r, err := runtime.Start(runtime.Config{Shards: 1, Now: newSteppingClock(ldT0, rtSec).now, RecordQueue: 4}, []runtime.App{app})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
