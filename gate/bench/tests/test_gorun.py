@@ -204,7 +204,7 @@ os.rename(sys.argv[1] + ".tmp", sys.argv[1])
 """
 
 
-class Ceiling(unittest.TestCase):
+class TimeLimitedTest(unittest.TestCase):
     """A 60 s ceiling on each waiting test of the classes below: past it faulthandler dumps every thread and ends the
     run, so a wait that never returns fails instead of hanging (testing.md)."""
 
@@ -213,7 +213,7 @@ class Ceiling(unittest.TestCase):
         self.addCleanup(faulthandler.cancel_dump_traceback_later)
 
 
-class StopAfterTheLeaderExits(Ceiling):
+class StopAfterTheLeaderExits(TimeLimitedTest):
     """A stop (TERM) that arrives after the leader exits, before gorun's group kill, still ends in that kill: the
     grandchild the leader left is gone."""
 
@@ -279,7 +279,7 @@ wait_for_signal_handlers()
 )
 
 
-class SecondInterruptInTheGrace(Ceiling):
+class SecondInterruptInTheGrace(TimeLimitedTest):
     """A second interrupt during gorun's grace still ends in the group's KILL: the child and its TERM-deaf grandchild
     are gone."""
 

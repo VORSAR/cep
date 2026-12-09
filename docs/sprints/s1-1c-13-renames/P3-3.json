@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the gorun tests' 60 s ceiling base is named TimeLimitedTest",
+  "py": [
+    {
+      "module": "gate.bench.tests.test_gorun",
+      "object": "Ceiling",
+      "to": "TimeLimitedTest"
+    }
+  ]
+}
