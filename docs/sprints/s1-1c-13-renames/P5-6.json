@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the ci-fresh driver commits and runs its row through support.commit_and_run",
+  "changed": [
+    {
+      "id": "py:gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_a_hand_edited_workflow_is_red",
+      "finding": "G8-merge-commit_and_run",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P5-6.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_cifresh_planted.CiFreshPlanted.test_an_untracked_workflow_is_red",
+      "finding": "G8-merge-commit_and_run",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P5-6.json"
+        ]
+      }
+    }
+  ]
+}
