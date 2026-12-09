@@ -2569,7 +2569,7 @@
       "file": "conformance/notbuilt.json",
       "find": "\"construct\": \"a text operator\"",
       "replace": "\"construct\": \"a text operator (S7)\"",
-      "py": "gate.runner.tests.test_notbuilt.LoadEntries.test_todays_nine_load_in_file_order",
+      "py": "gate.runner.tests.test_notbuilt.LoadEntries.test_nine_entries_load_in_file_order",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/PR3-fixb-gate.json#0"
