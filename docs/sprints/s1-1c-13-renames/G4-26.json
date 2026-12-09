@@ -1,0 +1,980 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the parser tests' failure messages and case names say what they check instead of citing review ids, case numbers, line numbers and history file names",
+  "literals": [
+    {
+      "file": "internal/parser/bareduration_test.go",
+      "line": 69,
+      "from": "BK-S4: %q reports %s at %d:%d (%s); the first mistake, the missing comma, is %s at %d:%d (%s)",
+      "to": "%q reports %s at %d:%d (%s); the first mistake, the missing comma, is %s at %d:%d (%s)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseNamesTheFirstMistakeBeforeALaterBareDuration"
+      ]
+    },
+    {
+      "file": "internal/parser/expect_pos_test.go",
+      "line": 39,
+      "from": "07 block 1",
+      "to": "the consent-gate example's first block",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestExpectPositions"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 54,
+      "from": "BK-B1: the incident's shape, rendered as one sentence, gives no -> before and/not fault: %q -> %q",
+      "to": "the incident's shape, rendered as one sentence, gives no -> before and/not fault: %q -> %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownFindsAnArrowBeforeAbsenceHoweverItIsRendered"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 66,
+      "from": "BK-S1: an HTML <pre> block holding a wrong rule (within with no duration) gives no fault; ",
+      "to": "an HTML <pre> block holding a wrong rule (within with no duration) gives no fault; ",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownRefusesRuleTextInAnHTMLBlock"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 67,
+      "from": "the design refuses HTML blocks by name: %q",
+      "to": "HTML blocks are refused by name: %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownRefusesRuleTextInAnHTMLBlock"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 84,
+      "from": "BK-S2: an indented code block %s is not refused (a wrong rule in it passes): %q -> %q",
+      "to": "an indented code block %s is not refused (a wrong rule in it passes): %q -> %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownRefusesAnIndentedCodeBlockAfterAHeadingBreakOrFence"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 106,
+      "from": "BK-B2: a misspelt placeholder (%s) silences the text-marker check and is never named: %q -> %q",
+      "to": "a misspelt placeholder (%s) silences the text-marker check and is never named: %q -> %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownNamesAnUnknownPlaceholderUnderATextMarker"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 119,
+      "from": "BK-S3: a wrong cep-marked span after a line that is not a fence (info string with a backtick) is unjudged: %q",
+      "to": "a wrong cep-marked span after a line that is not a fence (info string with a backtick) is unjudged: %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownOpensNoFenceOnABacktickInfoString"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 140,
+      "from": "BK-S6: a second occurrence of a listed wrong form (the incident's shape, recommended) gives no fault: %q",
+      "to": "a second occurrence of a listed wrong form (the incident's shape, recommended) gives no fault: %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownRefusesASecondOccurrenceOfAListedSpan"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 155,
+      "from": "BK-L3: a span valid at another kind, marked cep-invalid at a kind it fails at, passes as documented-invalid: %q",
+      "to": "a span valid at another kind, marked cep-invalid at a kind it fails at, passes as documented-invalid: %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownRefusesAnInvalidMarkerOnTextValidAtAnotherKind"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 172,
+      "from": "BK-S7: %s gives no %q fault: %q -> %q",
+      "to": "%s gives no %q fault: %q -> %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownJudgesSpansWrittenInCapitalKeywords"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_markdown_test.go",
+      "line": 188,
+      "from": "BK-L4: a doubled leading comma binds away and the span passes: %q",
+      "to": "a doubled leading comma binds away and the span passes: %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestCheckMarkdownRefusesADoubledLeadingComma"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 40,
+      "from": "(1) untagged fence",
+      "to": "untagged fence",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 43,
+      "from": "(2) template tagged cep",
+      "to": "template tagged cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 45,
+      "from": "(2) a cep fence that parses",
+      "to": "a cep fence that parses",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 46,
+      "from": "(2) a cep-chain fence that parses",
+      "to": "a cep-chain fence that parses",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 48,
+      "from": "(3) incident cep-meta:chain",
+      "to": "incident cep-meta:chain",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 50,
+      "from": "(3) incident corrected",
+      "to": "incident corrected",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 52,
+      "from": "(4) incident marked text",
+      "to": "incident marked text",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 55,
+      "from": "(5) angle incident marked text",
+      "to": "angle incident marked text",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 57,
+      "from": "(5) angle incident cep-meta:chain",
+      "to": "angle incident cep-meta:chain",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 60,
+      "from": "(6) -> and not unmarked",
+      "to": "-> and not unmarked",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 62,
+      "from": "(6) the arrow alone is a mention",
+      "to": "the arrow alone is a mention",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 63,
+      "from": "(6) a keyword-only mention without -> is exempt",
+      "to": "a keyword-only mention without -> is exempt",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 65,
+      "from": "(7) incident cep-invalid unlisted",
+      "to": "incident cep-invalid unlisted",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 68,
+      "from": "(8) listed invalid that parses",
+      "to": "listed invalid that parses",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 71,
+      "from": "(8) listed invalid not in the document",
+      "to": "listed invalid not in the document",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 74,
+      "from": "(8) lowering entry fails at the grammar",
+      "to": "lowering entry fails at the grammar",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 77,
+      "from": "(8) grammar entry fails at the lowering",
+      "to": "grammar entry fails at the lowering",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 80,
+      "from": "(8) listed invalid examples at their stage",
+      "to": "listed invalid examples at their stage",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 83,
+      "from": "(8) a validator entry that parses at its kind",
+      "to": "a validator entry that parses at its kind",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 85,
+      "from": "(8) a validator entry that fails at the grammar",
+      "to": "a validator entry that fails at the grammar",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 88,
+      "from": "(8) an unknown stage",
+      "to": "an unknown stage",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 92,
+      "from": "(8) a marked span the detector skips, listed",
+      "to": "a marked span the detector skips, listed",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 94,
+      "from": "(8) a marked span the detector skips, unlisted",
+      "to": "a marked span the detector skips, unlisted",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 97,
+      "from": "(8) the incident's shape listed",
+      "to": "the incident's shape listed",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 99,
+      "from": "(8) another file's entry is not this file's",
+      "to": "another file's entry is not this file's",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 102,
+      "from": "(9) unknown placeholder",
+      "to": "unknown placeholder",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 104,
+      "from": "(9) known placeholders bind",
+      "to": "known placeholders bind",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 106,
+      "from": "(11) a chain",
+      "to": "a chain",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 108,
+      "from": "(12) unknown kind",
+      "to": "unknown kind",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 110,
+      "from": "(12) space before the marker",
+      "to": "space before the marker",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 112,
+      "from": "(12) marker before the span",
+      "to": "marker before the span",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 114,
+      "from": "(12) an unknown cep marker form",
+      "to": "an unknown cep marker form",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 116,
+      "from": "(12) an unknown fence tag",
+      "to": "an unknown cep- fence tag",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 119,
+      "from": "(13) span in a table cell",
+      "to": "span in a table cell",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 121,
+      "from": "(13) span in a table cell, marked",
+      "to": "span in a table cell, marked",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 122,
+      "from": "(13) span over a line break",
+      "to": "span over a line break",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 124,
+      "from": "(13) double-backtick span",
+      "to": "double-backtick span",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 126,
+      "from": "(13) indented code block",
+      "to": "indented code block",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 128,
+      "from": "(13) span inside an HTML block",
+      "to": "span inside an HTML block",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 131,
+      "from": "(15) error at the first token",
+      "to": "error at the first token",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 134,
+      "from": "(19) a Fix line with markers",
+      "to": "a Fix line with markers",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 137,
+      "from": "(21) a go fence is not read",
+      "to": "a go fence is not read",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 138,
+      "from": "(21) a text fence line with a notation token",
+      "to": "a text fence line with a notation token",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 139,
+      "from": "(21) a text fence line of grammar tokens only",
+      "to": "a text fence line of grammar tokens only",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 141,
+      "from": "(21) the incident in a text fence",
+      "to": "the incident in a text fence",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 143,
+      "from": "(21) the incident in a go fence",
+      "to": "the incident in a go fence",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_rules_test.go",
+      "line": 145,
+      "from": "(21) an unknown fence tag",
+      "to": "an unknown fence tag",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestFragmentRules"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_test.go",
+      "line": 78,
+      "from": "not built yet (S1.1c-3 lane B)",
+      "to": "not built yet",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestBindPlaceholdersGivesEachListedNameAStandIn",
+        "go:github.com/vorsar/cep/internal/parser.TestParseFragmentParsesEachKindAtItsEntryPoint"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_validator_test.go",
+      "line": 43,
+      "from": "the register lists no validator entry; the design lists three (E-PART-005, E-PART-004, E-TYPE-001)",
+      "to": "the register lists no validator entry; want three (E-PART-005, E-PART-004, E-TYPE-001)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestTheRegistersValidatorEntriesFailAtTheValidator"
+      ]
+    },
+    {
+      "file": "internal/parser/keywords_test.go",
+      "line": 151,
+      "from": "SPEC Appendix B's reserved words are not in alphabetical order, as its text says (S3.2c review R5)",
+      "to": "SPEC Appendix B's reserved words are not in alphabetical order, as its text says",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestSpecAppendixBListsEveryReservedWord"
+      ]
+    },
+    {
+      "file": "internal/parser/lexer_test.go",
+      "line": 22,
+      "from": "vsc-f1.cep",
+      "to": "division.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestLexerReadsANameBeforeSlashDecimalAsADivision"
+      ]
+    },
+    {
+      "file": "internal/parser/lexer_test.go",
+      "line": 61,
+      "from": "vsc-f1-pragma.cep",
+      "to": "pragma.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestThePragmaIDStillJoinsAfterLanguage"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 215,
+      "from": "E-SYN-001 fallback/within (names a type)",
+      "to": "E-SYN-001 fallback/within",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 217,
+      "from": "E-SYN-001 fallback/for (names a type)",
+      "to": "E-SYN-001 fallback/for",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 219,
+      "from": "E-SYN-001 fallback/partition ttl (names a type)",
+      "to": "E-SYN-001 fallback/partition ttl",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 221,
+      "from": "E-SYN-001 fallback/output first every (names a type)",
+      "to": "E-SYN-001 fallback/output first every",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 223,
+      "from": "E-SYN-001 fallback/output first, no every (names a type)",
+      "to": "E-SYN-001 fallback/output first, no every",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 225,
+      "from": "E-SYN-001 fallback/late events (names a type)",
+      "to": "E-SYN-001 fallback/late events",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 227,
+      "from": "E-SYN-001 fallback/late events allow (names a type)",
+      "to": "E-SYN-001 fallback/late events allow",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 231,
+      "from": "E-SYN-001 fallback/partition key missing (names a type)",
+      "to": "E-SYN-001 fallback/partition key missing",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 233,
+      "from": "E-SYN-001 fallback/partition key without of (names a type)",
+      "to": "E-SYN-001 fallback/partition key without of",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 235,
+      "from": "E-SYN-001 fallback/partition key group (names a type)",
+      "to": "E-SYN-001 fallback/partition key group",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorGivesEachBranchItsCodePositionAndMessage",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 351,
+      "from": "F3/watermark bounded 1",
+      "to": "bare number/watermark bounded 1",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorNamesABareDurationAndAMissingStep"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 354,
+      "from": "F3/idle after 5",
+      "to": "bare number/idle after 5",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorNamesABareDurationAndAMissingStep"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 357,
+      "from": "F3/window delay(5)",
+      "to": "bare number/window delay(5)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorNamesABareDurationAndAMissingStep"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 360,
+      "from": "F5/-> ->",
+      "to": "no step after ->/-> ->",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorNamesABareDurationAndAMissingStep"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 364,
+      "from": "F5/a trailing -> before within",
+      "to": "no step after ->/a trailing -> before within",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorNamesABareDurationAndAMissingStep"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 368,
+      "from": "F5/-> and, no not",
+      "to": "no step after ->/-> and, no not",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorNamesABareDurationAndAMissingStep"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 373,
+      "from": "F3/a missing comma before bounded 1",
+      "to": "bare number, earlier mistake first/a missing comma before bounded 1",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorNamesABareDurationAndAMissingStep"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 375,
+      "from": "F3/a missing comma before idle after 5",
+      "to": "bare number, earlier mistake first/a missing comma before idle after 5",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorNamesABareDurationAndAMissingStep"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 379,
+      "from": "F3/a misspelt watermark before bounded 1",
+      "to": "bare number, earlier mistake first/a misspelt watermark before bounded 1",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorNamesABareDurationAndAMissingStep"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 17,
+      "from": ":135 the end of input",
+      "to": "the end of input",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 20,
+      "from": ":148 a filter that ends early",
+      "to": "a filter that ends early",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 23,
+      "from": ":160 the clause's word only after the statement's ;",
+      "to": "the clause's word only after the statement's ;",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 25,
+      "from": ":160 no ; before the end of input",
+      "to": "no ; before the end of input",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 28,
+      "from": ":177 and not after a synonym",
+      "to": "and not after a synonym",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 30,
+      "from": ":177 -> then a keyword then not",
+      "to": "-> then a keyword then not",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 33,
+      "from": ":179 not after a synonym",
+      "to": "not after a synonym",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 36,
+      "from": ":182 a -> refused before a step",
+      "to": "a -> refused before a step",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 39,
+      "from": ":184/:205 a number where a name goes",
+      "to": "a number where a name goes",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 41,
+      "from": ":184 a mixed-case keyword where a name goes",
+      "to": "a mixed-case keyword where a name goes",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 44,
+      "from": ":193 = after from every",
+      "to": "= after from every",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 46,
+      "from": ":193 a name after from <name>",
+      "to": "a name after from <name>",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 49,
+      "from": ":197 a number after in",
+      "to": "a number after in",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 51,
+      "from": ":197 ( after (",
+      "to": "( after (",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 54,
+      "from": ":199 ) after select",
+      "to": ") after select",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 56,
+      "from": ":199 * after ==",
+      "to": "* after ==",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 59,
+      "from": ":201 a number where a step goes",
+      "to": "a number where a step goes",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 61,
+      "from": ":201 and after late events",
+      "to": "and after late events",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 64,
+      "from": ":203 a second string after ( <string>",
+      "to": "a second string after ( <string>",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 66,
+      "from": ":203 ) after a string, no (",
+      "to": ") after a string, no (",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 68,
+      "from": ":203 ) after ( <name>",
+      "to": ") after ( <name>",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_operands_test.go",
+      "line": 70,
+      "from": ":219 an abandoned clause with no bare number",
+      "to": "an abandoned clause with no bare number",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMapsEachConditionToItsCode"
+      ]
+    },
+    {
+      "file": "internal/parser/rulewords_test.go",
+      "line": 153,
+      "from": "BK-L1: the message holds a grammar quantifier outside its quoted tokens: %s",
+      "to": "the message holds a grammar quantifier outside its quoted tokens: %s",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessageHoldsNoGrammarQuantifier"
+      ]
+    }
+  ]
+}

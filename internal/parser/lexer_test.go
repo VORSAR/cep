@@ -19,7 +19,7 @@ func TestLexerReadsANameBeforeSlashDecimalAsADivision(t *testing.T) {
 		{"risk/1.5e3 > 1.0", "risk", []string{"Ident:risk", "Punct:/", "Number:1.5e3"}},
 		{"risk > 1.0", "risk/2.5", []string{"Ident:risk", "Punct:/", "Number:2.5"}},
 	} {
-		res, err := Parse("vsc-f1.cep", ruleWithFilter(tc.filter, tc.sel))
+		res, err := Parse("division.cep", ruleWithFilter(tc.filter, tc.sel))
 		if err != nil {
 			t.Errorf("[%s] select %s: %v; want it accepted as a division", tc.filter, tc.sel, err)
 			continue
@@ -58,7 +58,7 @@ func TestThePragmaIDStillJoinsAfterLanguage(t *testing.T) {
 		{"language cep/0.1e5_;\n", "E-SYN-001", 1, 17, `"e5_"`},
 		{"language cep/0.1E5abc;\n", "E-SYN-001", 1, 17, `"E5abc"`},
 	} {
-		_, err := Parse("vsc-f1-pragma.cep", tc.src)
+		_, err := Parse("pragma.cep", tc.src)
 		e, ok := err.(*Error)
 		if !ok {
 			t.Errorf("%q: error %v; want %s at %d:%d", tc.src, err, tc.code, tc.line, tc.col)

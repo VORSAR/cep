@@ -150,7 +150,7 @@ func TestParseErrorMessageHoldsNoGrammarQuantifier(t *testing.T) {
 	}
 	unquoted := quotedRun.ReplaceAllString(got.Msg, `""`)
 	if strings.ContainsAny(unquoted, "?*+|") {
-		t.Errorf("BK-L1: the message holds a grammar quantifier outside its quoted tokens: %s", got.Msg)
+		t.Errorf("the message holds a grammar quantifier outside its quoted tokens: %s", got.Msg)
 	}
 }
 

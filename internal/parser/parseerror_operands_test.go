@@ -14,60 +14,60 @@ const followedMessage = "followed is not a construct of this language; the canon
 func peoOperandRows(t testing.TB) []parseErrorRow {
 	return []parseErrorRow{
 		// :135 tok's range past the end: participle stops at the end of input.
-		{":135 the end of input", editProgram(t, patternProgram, "  insert into T;\n", "  insert into T\n"),
+		{"the end of input", editProgram(t, patternProgram, "  insert into T;\n", "  insert into T\n"),
 			"E-SYN-001", 13, 16, `unexpected token "<EOF>"; expected ;`},
 		// :148 the filter's error: an end of input becomes its `]`; another token stays.
-		{":148 a filter that ends early", editProgram(t, patternProgram, "a == 'x'", "a == "),
+		{"a filter that ends early", editProgram(t, patternProgram, "a == 'x'", "a == "),
 			"E-SYN-001", 7, 26, `unexpected token "]"; expected a name`},
 		// :160 later's scan for the clause's word, from the refused token to the statement's ; or the end of input.
-		{":160 the clause's word only after the statement's ;", editProgram(t, patternProgram, "  intent 'x'\n", "", "  insert into T;\n", "  insert into T;\nintent\n"),
+		{"the clause's word only after the statement's ;", editProgram(t, patternProgram, "  intent 'x'\n", "", "  insert into T;\n", "  insert into T;\nintent\n"),
 			"E-INT-001", 5, 3, "the intent clause is missing"},
-		{":160 no ; before the end of input", editProgram(t, patternProgram, "  intent 'x'\n", "", "  insert into T;\n", "  insert into T\n"),
+		{"no ; before the end of input", editProgram(t, patternProgram, "  intent 'x'\n", "", "  insert into T;\n", "  insert into T\n"),
 			"E-INT-001", 5, 3, "the intent clause is missing"},
 		// :177 -> and not.
-		{":177 and not after a synonym", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "followed and not S[a == 'y'] for 5 min"),
+		{"and not after a synonym", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "followed and not S[a == 'y'] for 5 min"),
 			"E-SYN-001", 7, 31, followedMessage},
-		{":177 -> then a keyword then not", editProgram(t, patternProgram, "-> e2 = S[a == 'y']\n  within 5 min", "->\n  within not 5 min"),
+		{"-> then a keyword then not", editProgram(t, patternProgram, "-> e2 = S[a == 'y']\n  within 5 min", "->\n  within not 5 min"),
 			"E-PAT-005", 8, 3, "a step must follow ->"},
 		// :179 -> not.
-		{":179 not after a synonym", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "followed not S[a == 'y'] for 5 min"),
+		{"not after a synonym", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "followed not S[a == 'y'] for 5 min"),
 			"E-SYN-001", 7, 31, followedMessage},
 		// :182 -> with nothing that begins a step after it.
-		{":182 a -> refused before a step", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y'] -> e2 = S[a == 'y']"),
+		{"a -> refused before a step", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y'] -> e2 = S[a == 'y']"),
 			"E-PAT-004", 7, 51, "the absence has no bound"},
 		// :184 a keyword where a name goes.
-		{":184/:205 a number where a name goes", editProgram(t, patternProgram, "rule R\n", "rule 5\n"),
+		{"a number where a name goes", editProgram(t, patternProgram, "rule R\n", "rule 5\n"),
 			"E-SYN-001", 4, 6, `unexpected token "5"; expected a name`},
-		{":184 a mixed-case keyword where a name goes", editProgram(t, patternProgram, "rule R\n", "rule SELECT\n"),
+		{"a mixed-case keyword where a name goes", editProgram(t, patternProgram, "rule R\n", "rule SELECT\n"),
 			"E-KW-001", 4, 6, "SELECT is a reserved word, so it cannot be a name"},
 		// :193 = after from <name>.
-		{":193 = after from every", editProgram(t, patternProgram, "every e1 = S", "every = S"),
+		{"= after from every", editProgram(t, patternProgram, "every e1 = S", "every = S"),
 			"E-SYN-002", 7, 14, "= is not an operator here"},
-		{":193 a name after from <name>", editProgram(t, patternProgram, "every e1 = S[a == 'x']", "e1 S[a == 'x']"),
+		{"a name after from <name>", editProgram(t, patternProgram, "every e1 = S[a == 'x']", "e1 S[a == 'x']"),
 			"E-SYN-001", 7, 11, `unexpected token "S"; expected select`},
 		// :197 ( after in.
-		{":197 a number after in", editProgram(t, patternProgram, "a == 'x'", "a in 5"),
+		{"a number after in", editProgram(t, patternProgram, "a == 'x'", "a in 5"),
 			"E-SYN-001", 7, 26, `unexpected token "5"; expected a name`},
-		{":197 ( after (", editProgram(t, patternProgram, "stream T (a string", "stream T ((a string"),
+		{"( after (", editProgram(t, patternProgram, "stream T (a string", "stream T ((a string"),
 			"E-SYN-001", 3, 11, `unexpected token "("; expected an attribute, <attr> <type>`},
 		// :199 * after select.
-		{":199 ) after select", editProgram(t, patternProgram, "  select e1.a\n", "  select )\n"),
+		{") after select", editProgram(t, patternProgram, "  select e1.a\n", "  select )\n"),
 			"E-SYN-001", 11, 10, `unexpected token ")"; expected a name`},
-		{":199 * after ==", editProgram(t, patternProgram, "a == 'x'", "a == *"),
+		{"* after ==", editProgram(t, patternProgram, "a == 'x'", "a == *"),
 			"E-SYN-001", 7, 26, `unexpected token "*"; expected a name`},
 		// :201 and where a positive step goes.
-		{":201 a number where a step goes", editProgram(t, patternProgram, "every e1 = S[a == 'x'] -> e2 = S[a == 'y']", "every 5"),
+		{"a number where a step goes", editProgram(t, patternProgram, "every e1 = S[a == 'x'] -> e2 = S[a == 'y']", "every 5"),
 			"E-SYN-001", 7, 14, `unexpected token "5"; expected a step`},
-		{":201 and after late events", editProgram(t, patternProgram, "late events drop", "late events and"),
+		{"and after late events", editProgram(t, patternProgram, "late events drop", "late events and"),
 			"E-SYN-001", 10, 15, `unexpected token "and"; expected drop or allow <duration>`},
 		// :203 ) after ( <string>.
-		{":203 a second string after ( <string>", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC')", "cron('0 0 * * *' 'UTC')"),
+		{"a second string after ( <string>", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC')", "cron('0 0 * * *' 'UTC')"),
 			"E-SYN-001", 7, 44, `unexpected token "'UTC'"; expected ,`},
-		{":203 ) after a string, no (", editProgram(t, patternProgram, "  select e1.a\n", "  select 'x')\n"),
+		{") after a string, no (", editProgram(t, patternProgram, "  select e1.a\n", "  select 'x')\n"),
 			"E-SYN-001", 11, 13, `unexpected token ")"; expected insert`},
-		{":203 ) after ( <name>", editProgram(t, patternProgram, "stream T (a string, ts timestamp)", "stream T (a)"),
+		{") after ( <name>", editProgram(t, patternProgram, "stream T (a string, ts timestamp)", "stream T (a)"),
 			"E-SYN-001", 3, 12, `unexpected token ")"; expected string`},
-		{":219 an abandoned clause with no bare number", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC') emit on close", "delay(x) emit on due"),
+		{"an abandoned clause with no bare number", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC') emit on close", "delay(x) emit on due"),
 			"E-SYN-001", 7, 20, `unexpected token "window"; expected select`},
 	}
 }
