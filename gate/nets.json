@@ -371,7 +371,7 @@
       "file": "gate/toolchain/parity.py",
       "find": "tree hash could not start: {e}",
       "replace": "tree hash failed: {e}",
-      "py": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_cannot_start",
+      "py": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_cannot_start_is_not_a_damaged_tool",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/A2-C2.json#0"
@@ -382,7 +382,7 @@
       "file": "gate/toolchain/parity.py",
       "find": "tree hash failed (exit {e.code}){line}",
       "replace": "tree hash failed{line}",
-      "py": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_crashes",
+      "py": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_crashes_is_not_a_damaged_tool",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/A2-C2.json#2"
@@ -393,7 +393,7 @@
       "file": "gate/toolchain/parity.py",
       "find": "tree hash failed (exit {e.code}){line}",
       "replace": "tree hash failed{line}",
-      "py": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_killed_by_a_signal",
+      "py": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_killed_by_a_signal_is_not_a_damaged_tool",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/A2-C2.json#4"
