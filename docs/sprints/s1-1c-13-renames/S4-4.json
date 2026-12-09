@@ -1,0 +1,7 @@
+{
+ "schema": 2,
+ "commit": "test(bench): the printed-name refusal tests call the lookup harness through the bench support module",
+ "py": [
+  {"module": "gate.bench.tests.test_rename_printed", "object": "test_rename_lookups", "to": "bench_support"}
+ ]
+}
