@@ -105,7 +105,7 @@ func checkOverflowRun(t *testing.T, p *plan.App, run string, r *q2Run, order []s
 	t.Helper()
 	for _, name := range order {
 		wr := want[name]
-		rs := q2RuleStats(t, r.stats, q2Rule(t, p, name))
+		rs := comparableRuleStats(t, r.stats, q2Rule(t, p, name))
 		if rs.Errored != wr.errored {
 			t.Errorf("%s: %s's Errored %d (RuleStats %+v); want %d — an overflow is an expression error for that rule, counted (owner, 2026-11-06)", run, name, rs.Errored, rs, wr.errored)
 		}

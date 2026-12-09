@@ -248,7 +248,7 @@ func TestTripwire(t *testing.T) {
 	}
 	for _, prog := range cgCorpus(t) {
 		for seed := uint64(1); seed <= cgSeeds; seed++ {
-			st, drained := cgLive(t, prog.p, ldRecordsOK(t, prog.p, prog.log(seed)))
+			st, drained := cgLive(t, prog.p, readAllRecords(t, prog.p, prog.log(seed)))
 			for ri, rs := range st.Rules[0] {
 				check("outbox", prog.p.Rules[ri].Name, rs.OutboxHigh)
 			}
@@ -300,7 +300,7 @@ func TestDeterminismGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, rec := range ldRecordsOK(t, prog.p, prog.log(seed)) {
+			for _, rec := range readAllRecords(t, prog.p, prog.log(seed)) {
 				d.Step(rec)
 			}
 			d.End()

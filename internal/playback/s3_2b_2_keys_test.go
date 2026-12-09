@@ -87,7 +87,7 @@ func mkLine(stream, attrs string, arrival int64) string {
 func mkLiveRecords(t *testing.T, p *plan.App, log string, shards int) *q2Run {
 	t.Helper()
 	live := q2Start(t, p, shards, q2NewClock(ldT0, ldSec).now, nil)
-	for _, rec := range ldRecordsOK(t, pbApp(p), log) {
+	for _, rec := range readAllRecords(t, playbackAppOf(p), log) {
 		switch rec.Kind {
 		case playback.RecEvent:
 			if err := live.r.Send(live.ctx, 0, rec.Event); err != nil {
@@ -201,7 +201,7 @@ func mkCheck(t *testing.T, p *plan.App, c mkCase, res *q2Run, how string) {
 		}
 	}
 	for _, rule := range []string{"PerPair", "PerTriple", "PerScore"} {
-		rs := q2RuleStats(t, res.stats, q2Rule(t, p, rule))
+		rs := comparableRuleStats(t, res.stats, q2Rule(t, p, rule))
 		if rs.KeyErrors != c.keyErrs[rule] {
 			t.Errorf("%s, %s: %s's KeyErrors %d; want %d", c.name, how, rule, rs.KeyErrors, c.keyErrs[rule])
 		}
@@ -252,7 +252,7 @@ func mkGenerate(seed uint64) string {
 // arrival; ticks and the stop go through Tick and Drain.
 func mkLiveRecording(t *testing.T, p *plan.App, log string, shards int) *q2Run {
 	t.Helper()
-	recs := ldRecordsOK(t, pbApp(p), log)
+	recs := readAllRecords(t, playbackAppOf(p), log)
 	var stamps []int64
 	for _, rec := range recs {
 		switch rec.Kind {
@@ -315,7 +315,7 @@ func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 				}
 			}
 			for r := range p.Rules {
-				x, y := q2RuleStats(t, live.stats, r), q2RuleStats(t, replay.stats, r)
+				x, y := comparableRuleStats(t, live.stats, r), comparableRuleStats(t, replay.stats, r)
 				if x.KeyErrors != y.KeyErrors || x.Suppressed != y.Suppressed || x.ConstructLate != y.ConstructLate || x.Purged != y.Purged || x.Errored != y.Errored {
 					t.Fatalf("seed %d, %d shards: rule %s: live %+v vs replay %+v\nrecording:\n%s", seed, n, p.Rules[r].Name, x, y, log)
 				}
@@ -327,7 +327,7 @@ func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 			}
 		}
 		for r := range p.Rules {
-			rs := q2RuleStats(t, replay.stats, r)
+			rs := comparableRuleStats(t, replay.stats, r)
 			keyErrs += rs.KeyErrors
 			suppressed += rs.Suppressed
 		}

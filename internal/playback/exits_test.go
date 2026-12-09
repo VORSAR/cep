@@ -19,7 +19,7 @@ import (
 // ldExit1App: A (d 1 min), B (d 0), C (`time arrival`, d 30 s); table T(x, n) keyed by x.
 func ldExit1App(t *testing.T) *playback.App {
 	return &playback.App{
-		Streams: []playback.Stream{ldStd(t, "A", ldMin, 0), ldStd(t, "B", 0, 0), arrivalTimeStream(t, "C", 30*ldSec, 0)},
+		Streams: []playback.Stream{eventTimeStream(t, "A", ldMin, 0), eventTimeStream(t, "B", 0, 0), arrivalTimeStream(t, "C", 30*ldSec, 0)},
 		Tables:  []playback.Table{ldTableT()},
 	}
 }
@@ -81,7 +81,7 @@ func TestTraceDeterministic(t *testing.T) {
 	var traces [][]byte
 	var first *ldWorld
 	for run := 0; run < 2; run++ {
-		w := ldRun(t, ldExit1App(t), log, ldExit1Rules(t)...)
+		w := replayThroughRules(t, ldExit1App(t), log, ldExit1Rules(t)...)
 		b, err := w.tr.Bytes()
 		if err != nil {
 			t.Fatalf("run %d: Trace.Bytes: %v", run, err)
@@ -149,7 +149,7 @@ func TestTracePlantedMapOrderIsRed(t *testing.T) {
 				w.note(rule, in, name, event.Value{Kind: event.TInt, I: v})
 			}
 		}
-		w := ldRun(t, ldExit1App(t), log, specs...)
+		w := replayThroughRules(t, ldExit1App(t), log, specs...)
 		b, err := w.tr.Bytes()
 		if err != nil {
 			t.Fatalf("run %d: Trace.Bytes: %v", run, err)
@@ -179,8 +179,8 @@ func TestTableRecordFromNextEvent(t *testing.T) {
 	t.Parallel()
 	put := `{"table":"T","op":"put","row":{"x":"x1"}}`
 	del := `{"table":"T","op":"delete","row":{"x":"x1"}}`
-	e1 := ldE("S", ldAt(0), "a", "x1", "")
-	e2 := ldE("S", ldAt(120), "a", "x1", "")
+	e1 := eventLine("S", ldAt(0), "a", "x1", "")
+	e2 := eventLine("S", ldAt(120), "a", "x1", "")
 	cases := []struct {
 		name     string
 		log      string
@@ -204,7 +204,7 @@ func TestTableRecordFromNextEvent(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			app := &playback.App{Streams: []playback.Stream{ldStd(t, "S", ldMin, 0)}, Tables: []playback.Table{ldTableT()}}
+			app := &playback.App{Streams: []playback.Stream{eventTimeStream(t, "S", ldMin, 0)}, Tables: []playback.Table{ldTableT()}}
 			var timerTables []any
 			var e1Tables any
 			spec := ldRuleSpec{Name: "R", Inputs: []int{0}, Key: "k", TTL: 10 * ldMin,
@@ -222,7 +222,7 @@ func TestTableRecordFromNextEvent(t *testing.T) {
 					w.note(rule, in, "timer_x_in_T", event.Value{Kind: event.TBool, B: ldHasX(t, tables, "x1")})
 				},
 			}
-			w := ldRun(t, app, c.log, spec)
+			w := replayThroughRules(t, app, c.log, spec)
 			if got := ldFilter(w.log, "note"); !slices.Equal(got, c.want) {
 				t.Fatalf("notes:%s\nwant:%s\nall:%s", ldEntries(got), ldEntries(c.want), ldEntries(w.log))
 			}
