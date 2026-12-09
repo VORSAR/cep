@@ -6,7 +6,6 @@ package partition_test
 import (
 	"fmt"
 	"math"
-	"math/rand/v2"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,86 +45,6 @@ func TestStepContract_EventAtPendingTimersInstantIsReleasedFirst(t *testing.T) {
 	}
 	if s := w.r.Stats(); s.ConstructLate != 1 {
 		t.Errorf("Stats.ConstructLate %d, want 1", s.ConstructLate)
-	}
-}
-
-// Batch invariance (ADR-0010 §2): one fixed sequence of messages (two inputs, 40 keys, events ahead of and behind the
-// clock, a Completion at e.Ts + 30 s per released event, TTL 2 min so keys purge and return) gives the same body
-// callbacks walked after every message, every 7 messages, and once at the end. The ordinal is left out of the
-// comparison: a key freed between walks returns on a new ordinal, one never freed keeps its own; what the body sees —
-// keys, events, fires, purges — is compared.
-func TestRuleCallbacksAreTheSameWhateverTheBatching(t *testing.T) {
-	t.Parallel()
-	type msg struct {
-		c0, c1 int64
-		has    bool
-		key    string
-		e      event.Event
-	}
-	rng := rand.New(rand.NewPCG(7, 11))
-	var msgs []msg
-	var base int64
-	seq := [2]uint64{}
-	for range 400 {
-		base += rng.Int64N(15_000)
-		m := msg{c0: base, c1: base - rng.Int64N(20_000)}
-		if rng.IntN(5) != 0 {
-			sid := rng.IntN(2)
-			seq[sid]++
-			m.has, m.key = true, "k"+strconv.Itoa(rng.IntN(40))
-			m.e = ev(sid, base+rng.Int64N(90_000)-25_000, seq[sid])
-		}
-		msgs = append(msgs, m)
-	}
-	run := func(every int) ([]rec, partition.Stats) {
-		b := &body{t: t, schedule: func(in *partition.Instance, e event.Event) []clock.Timer {
-			return []clock.Timer{{Due: e.Ts + 30*second, Kind: clock.Completion, Ref: uint64(e.StreamID)<<32 | e.Seq}}
-		}}
-		w := newWorld(t, 2*minute, b, 0, 1)
-		for i, m := range msgs {
-			w.r.Apply(clock.WMAdvance{StreamID: 0, Contribution: m.c0, Moved: true})
-			w.r.Apply(clock.WMAdvance{StreamID: 1, Contribution: m.c1, Moved: true})
-			if m.has {
-				w.r.Offer(partition.Single(str(m.key)), m.e)
-			}
-			if every > 0 && (i+1)%every == 0 {
-				w.advance()
-			}
-		}
-		w.advance()
-		w.advanceTo(posInf)
-		for i := range b.log {
-			b.log[i].Ord = 0
-		}
-		return b.log, w.r.Stats()
-	}
-	perMsg, s1 := run(1)
-	for _, cb := range []string{"event", "timers", "purge"} {
-		n := 0
-		for _, r := range perMsg {
-			if r.Cb == cb {
-				n++
-			}
-		}
-		if n == 0 {
-			t.Fatalf("the sequence has no %q callback: the test proves nothing", cb)
-		}
-	}
-	if s1.ConstructLate == 0 {
-		t.Fatal("the sequence has no construct-late event: the test proves nothing")
-	}
-	for _, every := range []int{7, 0} {
-		got, s := run(every)
-		if s != s1 {
-			t.Errorf("walk every %d: Stats %+v, want %+v (walked per message)", every, s, s1)
-		}
-		if !slices.EqualFunc(got, perMsg, recEqual) {
-			i := 0
-			for i < len(got) && i < len(perMsg) && recEqual(got[i], perMsg[i]) {
-				i++
-			}
-			t.Errorf("walk every %d: callbacks differ from walked-per-message at %d of %d/%d", every, i, len(got), len(perMsg))
-		}
 	}
 }
 

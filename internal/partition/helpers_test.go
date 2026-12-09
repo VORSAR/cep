@@ -270,3 +270,33 @@ func mustPanic(t *testing.T, what string, f func()) {
 	}()
 	f()
 }
+
+// oaBody records "new k" at birth and "ev k @ts" per event; onEvent runs after the record.
+type oaBody struct {
+	log     []string
+	onEvent func(in *partition.Instance, e event.Event)
+}
+
+func (b *oaBody) NewState(in *partition.Instance) partition.OpState {
+	b.log = append(b.log, "new "+keyName(in.Key.First))
+	return oaState{}
+}
+
+func (b *oaBody) OnEvent(in *partition.Instance, e event.Event) {
+	b.log = append(b.log, "ev "+keyName(in.Key.First)+" @"+itoa(e.Ts))
+	if b.onEvent != nil {
+		b.onEvent(in, e)
+	}
+}
+func (b *oaBody) OnTimers(*partition.Instance, []clock.Timer, any) {}
+func (b *oaBody) OnDiscard(*partition.Instance, []uint64)          {}
+func (b *oaBody) OnPurge(in *partition.Instance) {
+	b.log = append(b.log, "purge "+keyName(in.Key.First))
+}
+
+func wantArrivals(t *testing.T, b *oaBody, want ...string) {
+	t.Helper()
+	if !slices.Equal(b.log, want) {
+		t.Fatalf("body log\n got %q\nwant %q", b.log, want)
+	}
+}

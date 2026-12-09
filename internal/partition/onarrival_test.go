@@ -21,29 +21,6 @@ type oaState struct{}
 func (oaState) Walk(func(component, key string, state any)) {}
 func (oaState) Timers(dst []clock.Timer) []clock.Timer      { return dst }
 
-// oaBody records "new k" at birth and "ev k @ts" per event; onEvent runs after the record.
-type oaBody struct {
-	log     []string
-	onEvent func(in *partition.Instance, e event.Event)
-}
-
-func (b *oaBody) NewState(in *partition.Instance) partition.OpState {
-	b.log = append(b.log, "new "+keyName(in.Key.First))
-	return oaState{}
-}
-
-func (b *oaBody) OnEvent(in *partition.Instance, e event.Event) {
-	b.log = append(b.log, "ev "+keyName(in.Key.First)+" @"+itoa(e.Ts))
-	if b.onEvent != nil {
-		b.onEvent(in, e)
-	}
-}
-func (b *oaBody) OnTimers(*partition.Instance, []clock.Timer, any) {}
-func (b *oaBody) OnDiscard(*partition.Instance, []uint64)          {}
-func (b *oaBody) OnPurge(in *partition.Instance) {
-	b.log = append(b.log, "purge "+keyName(in.Key.First))
-}
-
 func itoa(i int64) string { return keyName(event.Value{Kind: event.TInt, I: i}) }
 
 func oaRule(t *testing.T, onArrival bool, ttl int64, b *oaBody) *partition.Rule {
@@ -58,13 +35,6 @@ func oaRule(t *testing.T, onArrival bool, ttl int64, b *oaBody) *partition.Rule 
 func oaTo(r *partition.Rule, c int64) {
 	r.Apply(clock.WMAdvance{StreamID: 0, Contribution: c, Moved: true})
 	r.Advance(nil)
-}
-
-func wantArrivals(t *testing.T, b *oaBody, want ...string) {
-	t.Helper()
-	if !slices.Equal(b.log, want) {
-		t.Fatalf("body log\n got %q\nwant %q", b.log, want)
-	}
 }
 
 // TestOnArrivalSeesEventAtOffer: the body sees the event inside Offer, with no walk; nothing is
