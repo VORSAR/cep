@@ -504,7 +504,7 @@
       "file": "gate/ci/generate.py",
       "find": "        *(MODULE_STEPS if modules else []),\n",
       "replace": "        *([] if modules else []),\n",
-      "py": "gate.ci.tests.test_generate.Scans.test_the_download_step_is_not_the_form_that_writes_go_sum",
+      "py": "gate.ci.tests.test_generate.ScanRowSteps.test_both_go_sums_are_restored_after_the_download_and_before_the_runner",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/A2-C5.json#0"
