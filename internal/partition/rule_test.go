@@ -32,14 +32,14 @@ func TestStepContract_EventAtPendingTimersInstantIsReleasedFirst(t *testing.T) {
 	}}
 	w := newWorld(t, 10*minute, b, 0)
 	w.arrive(0, str("a"), ev(0, 0, 1))
-	w.to(1)
-	w.to(minute)
+	w.advanceTo(1)
+	w.advanceTo(minute)
 	wantLog(t, b, N("a", 0), Ev("a", 0, 0))
 	if late := w.arrive(minute, str("a"), ev(0, minute, 2)); late {
 		t.Fatal("E2 at its key's pending timer's instant, the clock at that instant: construct-late, want admitted")
 	}
 	wantLog(t, b, N("a", 0), Ev("a", 0, 0))
-	w.to(minute + 1)
+	w.advanceTo(minute + 1)
 	wantLog(t, b, N("a", 0), Ev("a", 0, 0), Ev("a", 0, minute), Tm("a", 0, clock.Timer{Due: minute, Kind: clock.Completion, Ref: 7}))
 	if late := w.arrive(minute+1, str("a"), ev(0, minute, 3)); !late {
 		t.Error("an event at 1:00 with the clock at 1:00.001: want construct-late")
@@ -54,7 +54,7 @@ func TestStepContract_EventAtPendingTimersInstantIsReleasedFirst(t *testing.T) {
 // callbacks walked after every message, every 7 messages, and once at the end. The ordinal is left out of the
 // comparison: a key freed between walks returns on a new ordinal, one never freed keeps its own; what the body sees —
 // keys, events, fires, purges — is compared.
-func TestStepContract_BatchInvariance(t *testing.T) {
+func TestRuleCallbacksAreTheSameWhateverTheBatching(t *testing.T) {
 	t.Parallel()
 	type msg struct {
 		c0, c1 int64
@@ -93,7 +93,7 @@ func TestStepContract_BatchInvariance(t *testing.T) {
 			}
 		}
 		w.advance()
-		w.to(posInf)
+		w.advanceTo(posInf)
 		for i := range b.log {
 			b.log[i].Ord = 0
 		}
@@ -175,7 +175,7 @@ func TestKeys_NegativeAndPositiveZeroAreOneKey(t *testing.T) {
 	negZero := math.Copysign(0, -1)
 	w.arrive(0, event.Value{Kind: event.TFloat, F: negZero}, ev(0, 0, 1))
 	w.arrive(second, event.Value{Kind: event.TFloat, F: 0}, ev(0, second, 2))
-	w.to(second + 1)
+	w.advanceTo(second + 1)
 	if w.r.Len() != 1 {
 		t.Fatalf("Len %d, want 1: -0.0 and +0.0 are one key", w.r.Len())
 	}
@@ -287,7 +287,7 @@ func TestCheckTimers_PlantedFaults(t *testing.T) {
 				w.arrive(int64(i)*second, str(k), ev(0, int64(i)*second, uint64(i+1)))
 			}
 			w.noCheck = true
-			w.to(4 * second)
+			w.advanceTo(4 * second)
 			if find(w.r, "d") == nil || find(w.r, "d").Op == nil {
 				t.Fatal("d not born at clock 0:04")
 			}
@@ -314,11 +314,11 @@ func TestOnTimersReceivesAdvanceTables(t *testing.T) {
 	w := newWorld(t, 0, b, 0)
 	w.tables = "s1"
 	w.arrive(0, str(""), ev(0, 0, 1))
-	w.to(1)
+	w.advanceTo(1)
 	w.tables = "s2"
-	w.to(minute + 1)
+	w.advanceTo(minute + 1)
 	w.tables = "s3"
-	w.to(posInf)
+	w.advanceTo(posInf)
 	t1 := Tm("", 0, clock.Timer{Due: minute, Kind: clock.Completion, Ref: 1})
 	t1.Tables = "s2"
 	t2 := Tm("", 0, clock.Timer{Due: 2 * minute, Kind: clock.Completion, Ref: 2})
@@ -383,7 +383,7 @@ func TestWalkYieldsClockThenInstanceStateThenParts(t *testing.T) {
 	}}
 	w := newWorld(t, 5*minute, b, 0)
 	w.arrive(0, str("a"), ev(0, 0, 1))
-	w.to(1)
+	w.advanceTo(1)
 	w.arrive(1, str("b"), ev(0, 10*second, 2))
 	w.arrive(1, str("a"), ev(0, 20*second, 3))
 	var got []walked
@@ -415,7 +415,7 @@ func TestWalkYieldsClockThenInstanceStateThenParts(t *testing.T) {
 	if len(a.Events) != 1 || a.Events[0].Ts != 20*second || a.Events[0].Seq != 3 {
 		t.Errorf("a: Events %+v, want the one at 0:20 seq 3", a.Events)
 	}
-	if want := []clock.Timer{{Due: minute, Kind: clock.Completion, Ref: 1}, ttl(5 * minute)}; !slices.Equal(a.Timers, want) {
+	if want := []clock.Timer{{Due: minute, Kind: clock.Completion, Ref: 1}, ttlTimer(5 * minute)}; !slices.Equal(a.Timers, want) {
 		t.Errorf("a: Timers %+v, want %+v", a.Timers, want)
 	}
 	bs, ok := got[3].State.(partition.InstanceState)
