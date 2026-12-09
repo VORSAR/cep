@@ -1,0 +1,19 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the expect-block helpers are named for what they do: buildRuleWithBlock and blockRefusal",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "peBuildBlock",
+      "to": "buildRuleWithBlock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "peWant",
+      "to": "blockRefusal"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
