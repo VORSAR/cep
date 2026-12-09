@@ -12,22 +12,18 @@ import json
 import os
 import unittest
 import zipfile
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from unittest import mock
 
 from gate.runner import vulndb
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
+from gate.runner.tests.support_vulns import NOW, loaded, stamp_time
 from gate.runner.tests.test_deps import entry, listing
 from gate.toolchain import manifest
 
-NOW = datetime(2026, 11, 13, 12, 0, 0, tzinfo=UTC)
 ENTRY_ID = "GO-2099-0100"
 AFFECTED = "example.com/not-in-the-tree"
-
-
-def stamp_time(moment: datetime) -> str:
-    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def clean_db() -> bytes:
@@ -54,16 +50,6 @@ def clean_db() -> bytes:
         for name, value in members.items():
             z.writestr(name, json.dumps(value))
     return buf.getvalue()
-
-
-def loaded(*modules: gomods.Module) -> gomods.Loaded:
-    return gomods.Loaded(
-        modules=modules,
-        versions={".": {m.path: m.version for m in modules}, "gate/proofs": {}},
-        graph=frozenset(m.path for m in modules),
-        go_version="go1.27.4",
-        errors=(),
-    )
 
 
 class Scan(support.GateTest):

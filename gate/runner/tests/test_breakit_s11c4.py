@@ -11,48 +11,8 @@ from gate.runner import vulndb
 from gate.runner.rows import gomods, vulns
 from gate.runner.tests import support
 from gate.runner.tests import test_vulns_row as base
+from gate.runner.tests.support_vulns import NOW, db_members, loaded, osv, stamp_time, zip_of
 from gate.runner.tests.test_deps import entry, listing
-from gate.runner.tests.test_vulns_row import NOW, loaded, stamp_time
-
-MODIFIED = stamp_time(NOW - timedelta(days=3))
-
-
-def osv(entry_id: str, module: str, fixed: str, **extra: object) -> dict:
-    return {
-        "id": entry_id,
-        "modified": MODIFIED,
-        "affected": [
-            {
-                "package": {"name": module, "ecosystem": "Go"},
-                "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": fixed}]}],
-            }
-        ],
-        **extra,
-    }
-
-
-def db_members(*entries: dict, modified: str = MODIFIED) -> dict[str, object]:
-    """A database whose index files agree with `entries`."""
-    by_module: dict[str, list[dict]] = {}
-    for e in entries:
-        for block in e["affected"]:
-            by_module.setdefault(block["package"]["name"], []).append({"id": e["id"], "modified": MODIFIED})
-    members: dict[str, object] = {
-        "index/db.json": {"modified": modified},
-        "index/modules.json": [{"path": p, "vulns": v} for p, v in sorted(by_module.items())],
-        "index/vulns.json": [{"id": e["id"], "modified": MODIFIED, "aliases": []} for e in entries],
-    }
-    for e in entries:
-        members[f"ID/{e['id']}.json"] = e
-    return members
-
-
-def zip_of(members: dict[str, object], compression: int = zipfile.ZIP_DEFLATED) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression) as z:
-        for name, value in members.items():
-            z.writestr(name, json.dumps(value))
-    return buf.getvalue()
 
 
 class BreakIt(support.GateTest):
