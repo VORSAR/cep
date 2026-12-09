@@ -86,7 +86,7 @@ func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 			t.Errorf("%s: live %v vs replay %v (MUST 10)\nrecording:\n%s", name, res.outs[o], replay.outs[o], log)
 		}
 	}
-	rcCounters(t, res, replay, len(p.Streams), len(p.Rules))
+	assertCountersEqual(t, res, replay, len(p.Streams), len(p.Rules))
 }
 
 // overflowWant is one rule's expected outputs in an overflow run: its Errored count, the keys of its outputs in order,
