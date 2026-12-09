@@ -1,0 +1,243 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P5-4#0",
+      "assertion": "gate/proofs/drivers/test_aging_planted.py:121",
+      "file": "gate/registry.json",
+      "find": "\"expected_scope\": [\n        \"git\",\n        \"gate/known-issues.json\",",
+      "replace": "\"expected_scope\": [\n        \"git:\",\n        \"gate/known-issues.json\",",
+      "before": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      },
+      "successor": "gate/proofs/drivers/test_aging_planted.py:114"
+    },
+    {
+      "id": "P5-4#1",
+      "assertion": "gate/proofs/drivers/test_aging_planted.py:122",
+      "file": "gate/registry.json",
+      "find": "\"gate/known-issues.json\",\n        \"gate/sprints.json\",",
+      "replace": "\"gate/sprints.json\",",
+      "before": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      }
+    },
+    {
+      "id": "P5-4#2",
+      "assertion": "gate/proofs/drivers/test_aging_planted.py:124",
+      "file": "gate/runner/rows/aging.py",
+      "find": "rows.covered(len(texts))",
+      "replace": "rows.covered(len(texts) + 1)",
+      "before": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      }
+    },
+    {
+      "id": "P5-4#3",
+      "assertion": "gate/proofs/drivers/test_aging_planted.py:125",
+      "file": "gate/runner/summary.py",
+      "find": "x.job, x.step, x.verdict, tenths(x.ms), one_line(x.reason)",
+      "replace": "x.job * (1 + (x.step == \"parity\")), x.step, x.verdict, tenths(x.ms), one_line(x.reason)",
+      "before": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      }
+    },
+    {
+      "id": "P5-4#4",
+      "assertion": "gate/proofs/drivers/test_aging_planted.py:126",
+      "file": "gate/runner/summary.py",
+      "find": "            \"GATE PASSED\" if exit_code == 0 else \"GATE FAILED\",\n            f\"exit: {exit_code}\",\n            \"\",\n",
+      "replace": "            \"GATE PASSED.\" if exit_code == 0 else \"GATE FAILED\",\n            f\"exit: {exit_code}\",\n            \"\",\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green"
+      }
+    },
+    {
+      "id": "P5-4#5",
+      "assertion": "gate/proofs/drivers/test_suppressions_planted.py:152",
+      "file": "gate/registry.json",
+      "find": "\"git\",\n        \":(glob)**/*.go\",\n        \":(glob)tools/allowlists/*.json\",",
+      "replace": "\"Git\",\n        \":(glob)**/*.go\",\n        \":(glob)tools/allowlists/*.json\",",
+      "before": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      },
+      "successor": "gate/proofs/drivers/test_suppressions_planted.py:145"
+    },
+    {
+      "id": "P5-4#6",
+      "assertion": "gate/proofs/drivers/test_suppressions_planted.py:153",
+      "file": "gate/registry.json",
+      "find": "\":(glob)tools/allowlists/*.json\",",
+      "replace": "\":(glob)tools/allowlists/s*.json\",",
+      "before": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      }
+    },
+    {
+      "id": "P5-4#7",
+      "assertion": "gate/proofs/drivers/test_suppressions_planted.py:154",
+      "file": "gate/runner/rows/suppressions.py",
+      "find": "    rows.covered(processed)",
+      "replace": "    rows.covered(processed + 1)",
+      "before": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      }
+    },
+    {
+      "id": "P5-4#8",
+      "assertion": "gate/proofs/drivers/test_suppressions_planted.py:155",
+      "file": "gate/runner/summary.py",
+      "find": "            \"GATE PASSED\" if exit_code == 0 else \"GATE FAILED\",\n            f\"exit: {exit_code}\",\n            \"\",\n",
+      "replace": "            \"GATE PASSED\" if exit_code == 0 else \"GATE FAILED\",\n            f\"exit: {exit_code} \",\n            \"\",\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2"
+      }
+    },
+    {
+      "id": "P5-4#9",
+      "assertion": "gate/proofs/drivers/test_suppressions_planted.py:195",
+      "file": "gate/registry.json",
+      "find": "\"git\",\n        \":(glob)**/*.go\",\n        \":(glob)tools/allowlists/*.json\",",
+      "replace": "\"git-ls-files\",\n        \":(glob)**/*.go\",\n        \":(glob)tools/allowlists/*.json\",",
+      "before": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_accepted_nolint_with_metadata_passes"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_accepted_nolint_with_metadata_passes"
+      },
+      "successor": "gate/proofs/drivers/test_suppressions_planted.py:188"
+    },
+    {
+      "id": "P5-4#10",
+      "assertion": "gate/proofs/drivers/test_suppressions_planted.py:196",
+      "file": "gate/registry.json",
+      "find": "\"git\",\n        \":(glob)**/*.go\",\n        \":(glob)tools/allowlists/*.json\",",
+      "replace": "\"git\",\n        \":(glob)*.go\",\n        \":(glob)tools/allowlists/*.json\",",
+      "before": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_accepted_nolint_with_metadata_passes"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_accepted_nolint_with_metadata_passes"
+      }
+    },
+    {
+      "id": "P5-4#11",
+      "assertion": "gate/proofs/drivers/test_suppressions_planted.py:197",
+      "file": "gate/runner/rows/suppressions.py",
+      "find": "    rows.covered(processed)",
+      "replace": "    rows.covered(processed - 1)",
+      "before": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_accepted_nolint_with_metadata_passes"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_accepted_nolint_with_metadata_passes"
+      }
+    },
+    {
+      "id": "P5-4#12",
+      "assertion": "gate/proofs/drivers/test_suppressions_planted.py:198",
+      "file": "gate/runner/summary.py",
+      "find": "            \"GATE PASSED\" if exit_code == 0 else \"GATE FAILED\",\n            f\"exit: {exit_code}\",\n            \"\",\n",
+      "replace": "            \"GATE PASSED\" if exit_code == 0 else \"GATE FAILED\",\n            f\"exit: {exit_code}\",\n            \"done\",\n            \"\",\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_accepted_nolint_with_metadata_passes"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_accepted_nolint_with_metadata_passes"
+      }
+    },
+    {
+      "id": "P5-4#13",
+      "assertion": "gate/proofs/drivers/test_testhygiene_planted.py:73",
+      "file": "gate/registry.json",
+      "find": "\"git\",\n        \":(glob)**/*_test.go\",\n        \":(glob,exclude)bench/**\",\n",
+      "replace": "\"gitx\",\n        \":(glob)**/*_test.go\",\n        \":(glob,exclude)bench/**\",\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      },
+      "successor": "gate/proofs/drivers/test_testhygiene_planted.py:66"
+    },
+    {
+      "id": "P5-4#14",
+      "assertion": "gate/proofs/drivers/test_testhygiene_planted.py:74",
+      "file": "gate/registry.json",
+      "find": "\"git\",\n        \":(glob)**/*_test.go\",\n        \":(glob,exclude)bench/**\",\n",
+      "replace": "\"git\",\n        \":(glob)*/*_test.go\",\n        \":(glob,exclude)bench/**\",\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      }
+    },
+    {
+      "id": "P5-4#15",
+      "assertion": "gate/proofs/drivers/test_testhygiene_planted.py:75",
+      "file": "gate/registry.json",
+      "find": "\"git\",\n        \":(glob)**/*_test.go\",\n        \":(glob,exclude)bench/**\",\n",
+      "replace": "\"git\",\n        \":(glob)**/*_test.go\",\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      }
+    },
+    {
+      "id": "P5-4#16",
+      "assertion": "gate/proofs/drivers/test_testhygiene_planted.py:76",
+      "file": "tools/archcheck/main.go",
+      "find": "out.printf(\"GATE_COVERED %d\\n\", count)",
+      "replace": "out.printf(\"GATE_COVERED %d\\n\", count+1)",
+      "before": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      }
+    },
+    {
+      "id": "P5-4#17",
+      "assertion": "gate/proofs/drivers/test_testhygiene_planted.py:77",
+      "file": "gate/runner/summary.py",
+      "find": "            \"GATE PASSED\" if exit_code == 0 else \"GATE FAILED\",\n            f\"exit: {exit_code}\",\n            \"\",\n",
+      "replace": "            f\"exit: {exit_code}\",\n            \"GATE PASSED\" if exit_code == 0 else \"GATE FAILED\",\n            \"\",\n",
+      "before": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      },
+      "after": {
+        "py": "gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green"
+      }
+    }
+  ]
+}
