@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the fragment fault anchors format their line with strconv.Itoa; the hand-written itoa goes",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestFragmentRules",
+      "finding": "G8-120",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-13.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/parser/fragment_rules_test.go:183",
+            "reason": "the fault-prefix check: checkMarkdown, test code, writes every fault as doc.md:<line>:, so no change to production code or a data file can give a fault another prefix"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestFragmentFixRules",
+      "finding": "G8-120",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-13.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestTheDetectorClassifiesTheResearchSpans",
+      "finding": "G8-120",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-13.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/parser/fragment_research_test.go:118",
+            "reason": "the unknown-class check: a row of another class changes the class counts, which the test's count check refuses with t.Fatalf before any row's subtest runs, so no data change reaches this check"
+          }
+        ]
+      }
+    }
+  ]
+}
