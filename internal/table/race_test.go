@@ -10,12 +10,12 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-// generation g's content is the rows k = 0 … size(g)-1, each with gen = g. Every successful write in the test
+// generation g's content is the rows k = 0 … generationSize(g)-1, each with gen = g. Every successful write in the test
 // publishes exactly one generation's content, so a Version is consistent iff it is one generation's content whole.
-func size(g int64) int { return 1 + int(g%5) }
+func generationSize(g int64) int { return 1 + int(g%5) }
 
 func genRows(g int64) [][]event.Value {
-	out := make([][]event.Value, size(g))
+	out := make([][]event.Value, generationSize(g))
 	for k := range out {
 		out[k] = []event.Value{{Kind: event.TInt, I: int64(k)}, {Kind: event.TInt, I: g}}
 	}
@@ -37,8 +37,8 @@ func consistent(v *table.Version) string {
 	if g < 0 {
 		return fmt.Sprintf("generation %d comes from a failed write", g)
 	}
-	if n != size(g) {
-		return fmt.Sprintf("generation %d has Len %d, want %d", g, n, size(g))
+	if n != generationSize(g) {
+		return fmt.Sprintf("generation %d has Len %d, want %d", g, n, generationSize(g))
 	}
 	for k := range 6 {
 		key := event.Value{Kind: event.TInt, I: int64(k)}

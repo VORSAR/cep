@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "commit": "test(table): the break-it tests are named for what they assert, the two-column helpers twoColumnTable and twoColumnRow, and the race test's size generationSize",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "TestBreakitGuardFailedWritePublishesNothing",
+      "to": "TestSetSnapshotIsUnchangedByARefusedOrEmptyWrite"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "TestBreakitGuardSnapshotUnderConcurrentWriters",
+      "to": "TestSetSnapshotIsStableUnderConcurrentWriters"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "TestBreakitObjAliasingChangesPublishedVersion",
+      "to": "TestAPublishedVersionKeepsItsObjectWhenTheCallerReusesItsBuffer"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "TestBreakitCompositeKeysNeverCollide",
+      "to": "TestCompositeKeysNeverCollide"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "TestBreakitHasAllocatesNothingForEveryKeyType",
+      "to": "TestHasAllocatesNothingForEveryKeyType"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "bkTable",
+      "to": "twoColumnTable"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "bkRow",
+      "to": "twoColumnRow"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "size",
+      "to": "generationSize"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-1-2-breakit-qa.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/sprints/s1-1c-7-design-cd2.md",
+    "docs/sprints/s1-1c-7-plants/CD2-C7.json",
+    "docs/sprints/s1-1c-7-plants/cd2_make_c7_batch.py",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-133",
+      "field": "test",
+      "index": 0,
+      "context": "TestBreakitGuardSnapshotUnderConcurrentWriters"
+    }
+  ]
+}
