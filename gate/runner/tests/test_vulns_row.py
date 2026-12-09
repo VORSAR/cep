@@ -194,7 +194,7 @@ class BuildInfo(unittest.TestCase):
     def test_devel_go_is_red(self):
         self.assert_red(0, minimal(MOD, DEP, go="devel go1.28-0123abcd"), "devel go1.28-0123abcd")
 
-    def test_an_experiment_suffix_is_parsed_or_red(self):
+    def test_an_experiment_suffix_is_red_naming_the_version(self):
         # vulndb.go_version refuses the suffix (test_vulndb's GoVersion pins it): never a silent strip.
         info, faults = vulns.build_info(TOOL, PIN, 0, minimal(MOD, DEP, go="go1.27.0 X:boringcrypto"))
         self.assertIsNone(info)
