@@ -45,8 +45,8 @@ const windowProgram = "language cep/0.1;\n" +
 	"  select a\n" +
 	"  insert into T;\n"
 
-// pecIncident is the incident's rule: an absence written after a `->` (line 7).
-const pecIncident = "language cep/0.1;\n" +
+// arrowBeforeAbsenceProgram is the incident's rule: an absence written after a `->` (line 7).
+const arrowBeforeAbsenceProgram = "language cep/0.1;\n" +
 	"stream A (x int, ts timestamp) time ts watermark bounded 1 min;\n" +
 	"stream B (x int, ts timestamp);\n" +
 	"rule R\n" +
@@ -306,21 +306,21 @@ func pecIncidentRows(t testing.TB) []pecRow {
 	return []pecRow{
 		// `-> and not`: E-PAT-005 at the `and`, before any out-of-order clause after it.
 		// Also parseError's operand row ":177 the incident".
-		{"the incident", pecIncident,
+		{"the incident", arrowBeforeAbsenceProgram,
 			"E-PAT-005", 7, 31, "an absence follows its step directly: drop the -> before and not"},
 		{"the incident at the second ->", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "-> e2 = S[a == 'y'] -> and not S[a == 'z'] for 5 min"),
 			"E-PAT-005", 7, 54, "an absence follows its step directly: drop the -> before and not"},
-		{"the incident, then an out-of-order clause: the incident wins", editProgram(t, pecIncident,
+		{"the incident, then an out-of-order clause: the incident wins", editProgram(t, arrowBeforeAbsenceProgram,
 			"  within 5 min\n  after match skip past last\n", "  after match skip past last\n  within 5 min\n"),
 			"E-PAT-005", 7, 31, "an absence follows its step directly: drop the -> before and not"},
 		// `-> not`, no and: the same mistake, at the `not`, with the message that says to write and not.
 		// Also parseError's operand row ":179 -> not".
 		{"-> not, no and", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "-> not S[a == 'y'] for 5 min"),
 			"E-PAT-005", 7, 34, "an absence is written and not, straight after its step: write and not instead of -> not"},
-		{"the incident without its and", editProgram(t, pecIncident, "-> and not", "-> not"),
+		{"the incident without its and", editProgram(t, arrowBeforeAbsenceProgram, "-> and not", "-> not"),
 			"E-PAT-005", 7, 31, "an absence is written and not, straight after its step: write and not instead of -> not"},
 		// An out-of-order clause before the incident is named first.
-		{"an out-of-order clause, then the incident: the clause wins", editProgram(t, pecIncident,
+		{"an out-of-order clause, then the incident: the clause wins", editProgram(t, arrowBeforeAbsenceProgram,
 			"  intent 'x'\n  partition by x of A ttl 1 hour\n", "  partition by x of A ttl 1 hour\n  intent 'x'\n"),
 			"E-ORD-001", 5, 3, "clauses are out of order: intent comes before partition"},
 	}
@@ -365,7 +365,7 @@ func pecG1Rows(t testing.TB) []pecRow {
 			"E-PAT-005", 8, 3, "a step must follow ->"},
 		// `-> and S[…]`, no not: the same answer at the and.
 		// Also parseError's operand row ":177/:179 -> and, no not".
-		{"F5/-> and, no not", editProgram(t, pecIncident, "-> and not B[x == 1] for 5 min", "-> and B[x == 1]"),
+		{"F5/-> and, no not", editProgram(t, arrowBeforeAbsenceProgram, "-> and not B[x == 1] for 5 min", "-> and B[x == 1]"),
 			"E-PAT-005", 7, 31, "a step must follow ->"},
 		// A bare number is named only where participle stopped at the clause it backed out of, and only when a unit
 		// after the number lets the parse get past it: an earlier mistake is named first.
@@ -412,10 +412,10 @@ func TestParseErrorFilterPlacedAtTheBracket(t *testing.T) {
 	}
 }
 
-// pecVerbatimRows: a failing program whose unexpected token is a name spelled like a grammar.go type (Step, Source,
+// verbatimTokenRows: a failing program whose unexpected token is a name spelled like a grammar.go type (Step, Source,
 // Record, Duration). The message keeps the token as written — ruleWords rewrites the expected part only — and
 // names no grammar type outside quotes. msg is the whole message, or a prefix when it ends in "; expected ".
-func pecVerbatimRows(t testing.TB) []pecRow {
+func verbatimTokenRows(t testing.TB) []pecRow {
 	return []pecRow{
 		// participle's expected part names NameTok; the message says of, and keeps Step as written.
 		{"Step after a partition key", editProgram(t, patternProgram, "partition by a of S", "partition by a Step"),
@@ -434,10 +434,10 @@ func pecVerbatimRows(t testing.TB) []pecRow {
 	}
 }
 
-// TestParseErrorKeepsTheTokenVerbatim: pecVerbatimRows; ruleWords rewrites the expected part, never the token.
+// TestParseErrorKeepsTheTokenVerbatim: verbatimTokenRows; ruleWords rewrites the expected part, never the token.
 func TestParseErrorKeepsTheTokenVerbatim(t *testing.T) {
-	types := pecGrammarTypes(t)
-	for _, r := range pecVerbatimRows(t) {
+	types := grammarTypeNames(t)
+	for _, r := range verbatimTokenRows(t) {
 		t.Run(r.name, func(t *testing.T) {
 			_, err := Parse("t.cep", r.src)
 			var e *Error
@@ -450,15 +450,15 @@ func TestParseErrorKeepsTheTokenVerbatim(t *testing.T) {
 			if !strings.HasSuffix(r.msg, "; expected ") && e.Msg != r.msg {
 				t.Errorf("the message %q moved; want %q", e.Msg, r.msg)
 			}
-			if found := pecTypesIn(e.Msg, types); len(found) > 0 {
+			if found := grammarTypesIn(e.Msg, types); len(found) > 0 {
 				t.Errorf("the message names grammar type(s) %v outside quotes: %q", found, e.Msg)
 			}
 		})
 	}
 }
 
-// pecGrammarTypes is every type name grammar.go declares, read from its syntax tree, so a new production joins.
-func pecGrammarTypes(t *testing.T) []string {
+// grammarTypeNames is every type name grammar.go declares, read from its syntax tree, so a new production joins.
+func grammarTypeNames(t *testing.T) []string {
 	t.Helper()
 	f, err := parser.ParseFile(token.NewFileSet(), "grammar.go", nil, parser.SkipObjectResolution)
 	if err != nil {
@@ -478,13 +478,13 @@ func pecGrammarTypes(t *testing.T) []string {
 	return names
 }
 
-// pecQuoted is a double-quoted run in participle's message: the token found, or a literal the grammar expects —
+// quotedRun is a double-quoted run in participle's message: the token found, or a literal the grammar expects —
 // the user's text or a keyword, never a type name.
-var pecQuoted = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+var quotedRun = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
 
-// pecTypesIn names the grammar types msg holds as whole words, outside quoted runs.
-func pecTypesIn(msg string, types []string) []string {
-	bare := pecQuoted.ReplaceAllString(msg, `""`)
+// grammarTypesIn names the grammar types msg holds as whole words, outside quoted runs.
+func grammarTypesIn(msg string, types []string) []string {
+	bare := quotedRun.ReplaceAllString(msg, `""`)
 	var found []string
 	for _, ty := range types {
 		if regexp.MustCompile(`\b` + ty + `\b`).MatchString(bare) {
@@ -497,7 +497,7 @@ func pecTypesIn(msg string, types []string) []string {
 // TestParseErrorMessagesNameNoGrammarType: no message a user reads names a grammar.go type, over every documented
 // invalid file and this file's inputs.
 func TestParseErrorMessagesNameNoGrammarType(t *testing.T) {
-	types := pecGrammarTypes(t)
+	types := grammarTypeNames(t)
 	type input struct{ name, src string }
 	var inputs []input
 	paths, err := filepath.Glob(filepath.Join(pecInvalidDir, "*.cep"))
@@ -511,7 +511,7 @@ func TestParseErrorMessagesNameNoGrammarType(t *testing.T) {
 		}
 		inputs = append(inputs, input{"invalid/" + filepath.Base(path), string(data)})
 	}
-	for _, r := range slices.Concat(pecContract(t), pecIncidentRows(t), pecG1Rows(t), pecVerbatimRows(t)) {
+	for _, r := range slices.Concat(pecContract(t), pecIncidentRows(t), pecG1Rows(t), verbatimTokenRows(t)) {
 		inputs = append(inputs, input{"table/" + r.name, r.src})
 	}
 	for _, in := range inputs {
@@ -521,7 +521,7 @@ func TestParseErrorMessagesNameNoGrammarType(t *testing.T) {
 			if !errors.As(err, &e) {
 				return // a valid program: no message
 			}
-			if found := pecTypesIn(e.Msg, types); len(found) > 0 {
+			if found := grammarTypesIn(e.Msg, types); len(found) > 0 {
 				t.Errorf("%s at %d:%d: the message names grammar type(s) %v: %q", e.Code, e.Line, e.Col, found, e.Msg)
 			}
 		})
@@ -531,16 +531,16 @@ func TestParseErrorMessagesNameNoGrammarType(t *testing.T) {
 // TestParseErrorTypeReaderSeesTypes keeps the message test honest: the reader finds the type names a leaking message
 // holds outside quotes, and ignores a quoted token that happens to share a type's name.
 func TestParseErrorTypeReaderSeesTypes(t *testing.T) {
-	types := pecGrammarTypes(t)
+	types := grammarTypeNames(t)
 	for _, want := range []string{"DurationOrParam", "LateClause", "NameTok", "Body", "SelectClause", "Extra"} {
 		if !slices.Contains(types, want) {
 			t.Errorf("the grammar.go reader misses %s", want)
 		}
 	}
-	if got := pecTypesIn(`unexpected token "min" (expected DurationOrParam)`, types); !slices.Equal(got, []string{"DurationOrParam"}) {
-		t.Errorf("pecTypesIn on a leaking message = %v; want [DurationOrParam]", got)
+	if got := grammarTypesIn(`unexpected token "min" (expected DurationOrParam)`, types); !slices.Equal(got, []string{"DurationOrParam"}) {
+		t.Errorf("grammarTypesIn on a leaking message = %v; want [DurationOrParam]", got)
 	}
-	if got := pecTypesIn(`unexpected token "Body" (expected ";")`, types); len(got) != 0 {
-		t.Errorf("pecTypesIn counted a quoted token: %v", got)
+	if got := grammarTypesIn(`unexpected token "Body" (expected ";")`, types); len(got) != 0 {
+		t.Errorf("grammarTypesIn counted a quoted token: %v", got)
 	}
 }
