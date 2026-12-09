@@ -23,13 +23,13 @@ func mustSchema(t testing.TB, stream string, timeAttr int, attrs ...event.Attr) 
 	return s
 }
 
-func cnInt(i int64) event.Value { return event.Value{Kind: event.TInt, I: i} }
+func intValue(i int64) event.Value { return event.Value{Kind: event.TInt, I: i} }
 
-func cnStr(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
+func strValue(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
 
-// cnTableApp is an app of one table T(k string, v int) keyed by k, and a second table U(a string, b int, c int) keyed
+// twoTableApp is an app of one table T(k string, v int) keyed by k, and a second table U(a string, b int, c int) keyed
 // by (c, a): a key written in another order than its columns.
-func cnTableApp() *plan.App {
+func twoTableApp() *plan.App {
 	return &plan.App{Tables: []plan.Table{
 		{Name: "T", Attrs: []event.Attr{{Name: "k", Type: event.TString}, {Name: "v", Type: event.TInt}}, Key: []string{"k"}},
 		{Name: "U", Attrs: []event.Attr{{Name: "a", Type: event.TString}, {Name: "b", Type: event.TInt}, {Name: "c",
