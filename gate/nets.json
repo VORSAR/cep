@@ -89,7 +89,7 @@
       "id": "G10-11",
       "from": "docs/sprints/s1-1c-7-plants/A1-1.json#9",
       "patch": "--- a/gate/runner/rows/suppressions.py\n+++ b/gate/runner/rows/suppressions.py\n@@ -261,7 +261,7 @@\n         ctx = context(set(tracked))\n         enabled = golangci.enabled(golangci.load(rows.read_text(golangci.CONFIG)))\n     except SIDE_FAULTS as e:\n-        return rows.finish([f\"suppressions: {fault}\" for fault in [str(e), *file_faults]])\n+        return rows.finish([f\"suppressions: {e}\"])\n     lists, faults = load_lists(tracked)\n     for name in sorted(lists):\n         faults += allowlists.check(lists[name], ctx)\n",
-      "py": "gate.runner.tests.test_suppressions.Row.test_a_side_input_that_fails_keeps_the_listed_files_faults",
+      "py": "gate.runner.tests.test_suppressions.SuppressionsRowEndToEnd.test_a_side_input_that_fails_keeps_the_listed_files_faults",
       "timeout": "120s",
       "expect": "caught",
       "guards": "G10-11 revert plant: the old early return without file_faults"
