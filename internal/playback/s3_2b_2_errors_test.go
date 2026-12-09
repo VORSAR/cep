@@ -115,8 +115,8 @@ func TestErrorSemanticsTable(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
 			p := buildProgram(t, "qa-errors.cep", qeErrSrc)
-			s := q2Stream(t, p, "S")
-			live := q2Start(t, p, 2, q2NewClock(ldT0, rtSec).now, nil)
+			s := streamIndex(t, p, "S")
+			live := startLive(t, p, 2, newSteppingClock(ldT0, rtSec).now, nil)
 			for _, js := range row.payloads {
 				live.payload(s, js)
 			}
@@ -127,20 +127,20 @@ func TestErrorSemanticsTable(t *testing.T) {
 				}
 			}
 			res := live.finish()
-			ss := q2StreamStats(t, res.stats, s)
+			ss := streamStatsOf(t, res.stats, s)
 			got := struct{ Late, Rejected, Unknown, FlagOverrides int64 }{ss.Late, ss.Rejected, ss.Unknown, ss.FlagOverrides}
 			if got != row.stream {
 				t.Errorf("S's StreamStats %+v; want %+v", ss, row.stream)
 			}
 			for i, name := range []string{"Divide", "Cast", "Plain"} {
-				rs := comparableRuleStats(t, res.stats, q2Rule(t, p, name))
+				rs := comparableRuleStats(t, res.stats, ruleIndex(t, p, name))
 				if (ruleWant{rs.KeyErrors, rs.Errored}) != row.rules[i] {
 					t.Errorf("%s's RuleStats %+v; want KeyErrors %d, Errored %d", name, rs, row.rules[i].KeyErrors, row.rules[i].Errored)
 				}
 			}
 			for i, name := range []string{"O1", "O2", "O3"} {
-				if n := len(res.outs[q2Stream(t, p, name)]); n != row.outs[i] {
-					t.Errorf("%s: %d outputs %v; want %d", name, n, res.outs[q2Stream(t, p, name)], row.outs[i])
+				if n := len(res.outs[streamIndex(t, p, name)]); n != row.outs[i] {
+					t.Errorf("%s: %d outputs %v; want %d", name, n, res.outs[streamIndex(t, p, name)], row.outs[i])
 				}
 			}
 		})
@@ -152,8 +152,8 @@ func TestErrorSemanticsTable(t *testing.T) {
 func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-errors.cep", qeErrSrc)
-	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, nil)
-	if err := live.r.SendPayload(live.ctx, 0, q2Stream(t, p, "S"), []byte(qeS(0))); err != nil {
+	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, nil)
+	if err := live.r.SendPayload(live.ctx, 0, streamIndex(t, p, "S"), []byte(qeS(0))); err != nil {
 		t.Fatalf("SendPayload on S: %v; want nil", err)
 	}
 	for _, c := range []struct {
@@ -161,8 +161,8 @@ func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 		app    int
 		stream int
 	}{
-		{"a wrong app", 1, q2Stream(t, p, "S")},
-		{"a derived stream", 0, q2Stream(t, p, "O1")},
+		{"a wrong app", 1, streamIndex(t, p, "S")},
+		{"a derived stream", 0, streamIndex(t, p, "O1")},
 		{"an unknown stream id", 0, len(p.Streams)},
 		{"a negative stream id", 0, -1},
 	} {
@@ -171,7 +171,7 @@ func TestSendPayloadRefusesAWrongTarget(t *testing.T) {
 		}
 	}
 	res := live.finish()
-	if n := len(res.outs[q2Stream(t, p, "O3")]); n != 1 {
+	if n := len(res.outs[streamIndex(t, p, "O3")]); n != 1 {
 		t.Errorf("Plain gave %d outputs; want 1 (the one good payload)", n)
 	}
 }
@@ -231,8 +231,8 @@ func qeFlagCases(name string) []qeFlagCase {
 func qeFlagRun(t *testing.T, src, name, out string) (map[string]string, int64) {
 	t.Helper()
 	p := buildProgram(t, "qa-flag.cep", src)
-	s := q2Stream(t, p, name)
-	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, nil)
+	s := streamIndex(t, p, name)
+	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, nil)
 	sch := p.Streams[s].Schema
 	for _, c := range qeFlagCases(name) {
 		if c.payload != "" {
@@ -259,10 +259,10 @@ func qeFlagRun(t *testing.T, src, name, out string) (map[string]string, int64) {
 	}
 	res := live.finish()
 	flags := map[string]string{}
-	for _, line := range res.outs[q2Stream(t, p, out)] {
+	for _, line := range res.outs[streamIndex(t, p, out)] {
 		flags[qeAttr(line, "k")] = qeAttr(line, "flag")
 	}
-	return flags, q2StreamStats(t, res.stats, s).FlagOverrides
+	return flags, streamStatsOf(t, res.stats, s).FlagOverrides
 }
 
 // qeAttr is the raw JSON of attribute name in an AppendEvent line (a string value keeps its quotes stripped).

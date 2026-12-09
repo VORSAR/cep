@@ -61,9 +61,9 @@ var oxEvents = []struct {
 func TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-breakit-overflow.cep", oxSrc)
-	s := q2Stream(t, p, "S")
+	s := streamIndex(t, p, "S")
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
+	live := startLive(t, p, 1, newSteppingClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	for i, ev := range oxEvents {
 		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"d":%d,"ts":%q}`, ev.k, ev.n, ev.d, rfc3339Millis(ldT0+int64(i)*rtSec)))
 	}
@@ -78,10 +78,10 @@ func TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *test
 	}
 	order := []string{"Later", "Flip", "Twice", "Plain"}
 	checkOverflowRun(t, p, "live", res, order, want)
-	replay := q2Replay(t, p, log)
+	replay := replayWithOutputs(t, p, log)
 	checkOverflowRun(t, p, "replay", replay, order, want)
 	for _, name := range []string{"OL", "OM", "OD", "OP"} {
-		o := q2Stream(t, p, name)
+		o := streamIndex(t, p, name)
 		if !slices.Equal(res.outs[o], replay.outs[o]) {
 			t.Errorf("%s: live %v vs replay %v (MUST 10)\nrecording:\n%s", name, res.outs[o], replay.outs[o], log)
 		}

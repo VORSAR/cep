@@ -84,9 +84,9 @@ func mkLine(stream, attrs string, arrival int64) string {
 
 // mkLiveRecords runs a log's records live on shards shards through Send: Config.Now hands out T0, then 1 s per read
 // (every event is inside its stream's 1 min bound, so none is stream-late live).
-func mkLiveRecords(t *testing.T, p *plan.App, log string, shards int) *q2Run {
+func mkLiveRecords(t *testing.T, p *plan.App, log string, shards int) *runOutputs {
 	t.Helper()
-	live := q2Start(t, p, shards, q2NewClock(ldT0, rtSec).now, nil)
+	live := startLive(t, p, shards, newSteppingClock(ldT0, rtSec).now, nil)
 	for _, rec := range readAllRecords(t, playbackAppOf(p), log) {
 		switch rec.Kind {
 		case playback.RecEvent:
@@ -109,10 +109,10 @@ func mkWant(at int64, parts ...string) string {
 
 // mkGot renders a run's outputs on stream name as mkWant does, per key part names p1..pn, then sorts the lines by
 // their text — key parts first, then ts — so several shards compare.
-func mkGot(t *testing.T, p *plan.App, res *q2Run, name string, n int) []string {
+func mkGot(t *testing.T, p *plan.App, res *runOutputs, name string, n int) []string {
 	t.Helper()
 	var got []string
-	for _, line := range res.outs[q2Stream(t, p, name)] {
+	for _, line := range res.outs[streamIndex(t, p, name)] {
 		var parts []string
 		for i := 1; i <= n; i++ {
 			parts = append(parts, qeAttr(line, fmt.Sprintf("p%d", i)))
@@ -193,7 +193,7 @@ func mkCases() []mkCase {
 func sorted(s ...string) []string { slices.Sort(s); return s }
 
 // mkCheck compares one run with a case's hand-derived outputs and counters.
-func mkCheck(t *testing.T, p *plan.App, c mkCase, res *q2Run, how string) {
+func mkCheck(t *testing.T, p *plan.App, c mkCase, res *runOutputs, how string) {
 	t.Helper()
 	for stream, want := range c.want {
 		if got := mkGot(t, p, res, stream, c.parts[stream]); !slices.Equal(got, want) {
@@ -201,7 +201,7 @@ func mkCheck(t *testing.T, p *plan.App, c mkCase, res *q2Run, how string) {
 		}
 	}
 	for _, rule := range []string{"PerPair", "PerTriple", "PerScore"} {
-		rs := comparableRuleStats(t, res.stats, q2Rule(t, p, rule))
+		rs := comparableRuleStats(t, res.stats, ruleIndex(t, p, rule))
 		if rs.KeyErrors != c.keyErrs[rule] {
 			t.Errorf("%s, %s: %s's KeyErrors %d; want %d", c.name, how, rule, rs.KeyErrors, c.keyErrs[rule])
 		}
@@ -217,7 +217,7 @@ func TestMultiPartKeysWorkedExamples(t *testing.T) {
 	t.Parallel()
 	p := buildProgram(t, "qa-multipart.cep", mkSrc)
 	for _, c := range mkCases() {
-		mkCheck(t, p, c, q2Replay(t, p, c.log), "replay")
+		mkCheck(t, p, c, replayWithOutputs(t, p, c.log), "replay")
 		for _, n := range []int{1, 2, 4, 7} {
 			mkCheck(t, p, c, mkLiveRecords(t, p, c.log, n), fmt.Sprintf("live, %d shards", n))
 		}
@@ -250,7 +250,7 @@ func mkGenerate(seed uint64) string {
 
 // mkLiveRecording runs a recording live as eqLive does: Config.Now pops the header's start, then each event's
 // arrival; ticks and the stop go through Tick and Drain.
-func mkLiveRecording(t *testing.T, p *plan.App, log string, shards int) *q2Run {
+func mkLiveRecording(t *testing.T, p *plan.App, log string, shards int) *runOutputs {
 	t.Helper()
 	recs := readAllRecords(t, playbackAppOf(p), log)
 	var stamps []int64
@@ -263,7 +263,7 @@ func mkLiveRecording(t *testing.T, p *plan.App, log string, shards int) *q2Run {
 		}
 	}
 	clk := &mkPop{stamps: stamps}
-	live := q2Start(t, p, shards, clk.now, nil)
+	live := startLive(t, p, shards, clk.now, nil)
 	for _, rec := range recs {
 		var err error
 		switch rec.Kind {
@@ -304,13 +304,13 @@ func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 	var keyErrs, suppressed, late int64
 	for seed := range uint64(50) {
 		log := mkGenerate(seed)
-		replay := q2Replay(t, p, log)
+		replay := replayWithOutputs(t, p, log)
 		for _, n := range []int{1, 2, 4, 7} {
 			live := mkLiveRecording(t, p, log, n)
 			for stream, arity := range map[string]int{"OGrant": 2, "OAttempt": 3, "OScore": 2} {
-				s := q2Stream(t, p, stream)
-				a, b := &q2Run{outs: map[int][]string{s: live.outs[s]}}, &q2Run{outs: map[int][]string{s: replay.outs[s]}}
-				if d := q2Diff(t, p, a, b, arity); d != "" {
+				s := streamIndex(t, p, stream)
+				a, b := &runOutputs{outs: map[int][]string{s: live.outs[s]}}, &runOutputs{outs: map[int][]string{s: replay.outs[s]}}
+				if d := firstPerKeyDifference(t, p, a, b, arity); d != "" {
 					t.Fatalf("seed %d, %d shards, live vs replay: %s\nrecording:\n%s", seed, n, d, log)
 				}
 			}
@@ -321,7 +321,7 @@ func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 				}
 			}
 			for s := range p.Streams {
-				if x, y := q2StreamStats(t, live.stats, s).Late, q2StreamStats(t, replay.stats, s).Late; x != y {
+				if x, y := streamStatsOf(t, live.stats, s).Late, streamStatsOf(t, replay.stats, s).Late; x != y {
 					t.Fatalf("seed %d, %d shards: stream %d late: live %d vs replay %d", seed, n, s, x, y)
 				}
 			}
@@ -332,7 +332,7 @@ func TestMultiPartKeysLiveEqualsReplay(t *testing.T) {
 			suppressed += rs.Suppressed
 		}
 		for s := range p.Streams {
-			late += q2StreamStats(t, replay.stats, s).Late
+			late += streamStatsOf(t, replay.stats, s).Late
 		}
 	}
 	if keyErrs == 0 || suppressed == 0 || late == 0 {
