@@ -94,7 +94,7 @@ class SummaryChoices(unittest.TestCase):
         got, _ = self.render(candidate=None, error="ruff: a\n\nlark: b\n", needs_=needs("failure"), records_={})
         self.assertEqual(got.splitlines()[0], "Upgrades: unknown — the candidate job failure: ruff: a; lark: b")
 
-    def test_breaks_are_listed_sorted_after_the_jobs(self):
+    def test_the_sorts_breaks_follow_the_job_breaks_in_the_order_given(self):
         got, _ = self.render(needs_=needs(lint="cancelled"), breaks=["vet: b", "ruff: a"])
         line = next(x for x in got.splitlines() if x.startswith("Breaks: "))
         self.assertEqual(line, "Breaks: canary: the job lint ended cancelled, vet: b, ruff: a")

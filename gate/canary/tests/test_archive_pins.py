@@ -21,7 +21,7 @@ MEMBERS = [
 ]
 
 
-class ArchivePins(support.ToolchainTest):
+class ArchivePinsAgainstTheInstaller(support.ToolchainTest):
     def setUp(self) -> None:
         super().setUp()
         self.archive = support.write_archive(os.path.join(self.world, "demo.tar.gz"), MEMBERS)

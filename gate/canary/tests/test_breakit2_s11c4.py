@@ -20,14 +20,14 @@ AssertionError: ManifestError not raised
 """
 
 
-class BreakIt2(unittest.TestCase):
+class Summary(unittest.TestCase):
     # test_commands.Summary's world (a repo with tools.json and pin_tests.json, the artifacts, the candidate), without
     # running its own tests a second time.
     setUp = commands.Summary.setUp
     summarize = commands.Summary.summarize
     record = commands.Summary.record
 
-    def test_bk2_1_a_subtest_failure_with_a_message_beside_a_pin_red_is_still_a_break(self):
+    def test_a_subtest_failure_with_a_message_beside_a_pin_red_is_still_a_break(self):
         # unittest prints a subtest with a message as `FAIL: <name> (<id>) [<msg>]` (and `[<msg>] (<params>)`).
         # main._FAILURE reads the id whatever follows it, so this block is read beside the pin's: a block left unread
         # would leave the record holding pin failures only, and the sort would file a real failure under "Pins to
@@ -51,7 +51,7 @@ class BreakIt2(unittest.TestCase):
         self.assertNotIn("Breaks: none\n", said)
         self.assertEqual(code, 1, said)
 
-    def test_bk2_2_a_job_whose_artifact_lacks_most_of_its_rows_is_not_pins_only(self):
+    def test_a_job_whose_artifact_lacks_most_of_its_rows_is_not_pins_only(self):
         # canary_summary holds a job's records to the registry's T4 rows for that job, as the gate's own summarize
         # marks each absent row "missing: no job recorded it". The runner writes a record as each step ends
         # (scheduler.py), so a lint job whose runner died after its pyfloor step (the candidate's own CPython is the
