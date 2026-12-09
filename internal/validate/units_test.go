@@ -313,6 +313,7 @@ func TestCycle(t *testing.T) {
 	rule := func(name, from, into string) model.Rule {
 		return model.Rule{Name: name, Body: model.Body{Kind: model.BodyPlain, Source: model.Source{Stream: from}}, InsertInto: into}
 	}
+	step := func(stream string) model.Step { return model.Step{Source: model.Source{Stream: stream}} }
 	cases := []struct {
 		name  string
 		rules []model.Rule
@@ -321,6 +322,10 @@ func TestCycle(t *testing.T) {
 		{"none", []model.Rule{rule("A", "S", "X"), rule("B", "X", "Y")}, nil},
 		{"a rule reading its own output", []model.Rule{rule("A", "X", "X")}, []int{0}},
 		{"two rules", []model.Rule{rule("A", "S", "X"), rule("B", "Y", "Z"), rule("C", "X", "Y"), rule("D", "Z", "S")}, []int{0, 2, 1, 3}},
+		// A pattern rule reading one producer's output from two steps: the cycle names each rule once.
+		{"two steps reading one producer", []model.Rule{rule("A", "S", "X"), {Name: "B", Body: model.Body{Kind: model.BodyPattern,
+			Pattern: model.Pattern{Elements: []model.PatternElement{{Steps: []model.Step{step("X"), step("X")}}}}}, InsertInto: "S"}},
+			[]int{0, 1}},
 	}
 	for _, c := range cases {
 		if got := cycle(c.rules); !reflect.DeepEqual(got, c.want) {

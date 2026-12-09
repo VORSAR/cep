@@ -1,0 +1,34 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the two-steps-one-producer cycle case leaves the operand test and joins TestCycle's table",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/validate.TestCycle",
+      "finding": "G8-174",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G5-43.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/validate.TestEachConditionOperandDecides",
+      "finding": "G8-174",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G5-43.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/validate/operands_test.go:303",
+            "reason": "calls posOf, which fails only when its token is absent from the test's own source text; no mutation of production code reaches it"
+          },
+          {
+            "unit": "internal/validate/operands_test.go:333",
+            "reason": "calls posOf, which fails only when its token is absent from the test's own source text; no mutation of production code reaches it"
+          }
+        ]
+      }
+    }
+  ]
+}
