@@ -29,7 +29,7 @@ class ProofsRow(support.DriverTest):
     def run_proofs(self) -> support.Run:
         return self.world.run(registry=self.world.registry(support.PROOFS_ROW), tier="T4")
 
-    def test_ten_passing_drivers_pass(self):
+    def test_the_minimum_number_of_passing_drivers_passes(self):
         run = self.run_proofs()
         self.assertParityPassed(run, "proofs")
         self.assertRow(run, "proofs", "proofs", True, f"covered {DRIVERS}")
