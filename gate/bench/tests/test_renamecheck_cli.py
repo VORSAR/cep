@@ -12,8 +12,8 @@ import unittest
 from unittest import mock
 
 from gate.bench import gorun, renamecheck
+from gate.bench.tests.support import REPO
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 RENAMECHECK_TOOL = os.path.join(REPO, "gate", "bench", "renamecheck.py")
 CEILING_S = 60.0
 GIT_TIMEOUT_S = 30.0
