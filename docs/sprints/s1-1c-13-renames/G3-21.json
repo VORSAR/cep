@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the reader's line and envelope edge cases join reader_edges_test.go as TestReaderReadsOrRefusesEachLineAndEnvelopeEdge, the envelope schema test is TestEnvelopeSchemasAreValid, and the reader helpers are named for what they check",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitGuardReaderEdges",
+      "to": "TestReaderReadsOrRefusesEachLineAndEnvelopeEdge"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback",
+      "object": "TestEveryEnvelopeSchemaIsValid",
+      "to": "TestEnvelopeSchemasAreValid"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkApp",
+      "to": "readerApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkFault",
+      "to": "wantLoadFault"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkClean",
+      "to": "wantCleanRead"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "breakit2_test.go",
+        "reader_edges_test.go"
+      ],
+      "to": [
+        "reader_edges_test.go"
+      ]
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-103",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestBreakitGuardReaderEdges\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-91",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestEveryEnvelopeSchemaIsValid\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plants/G3-3.json",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-plants/B-K2a.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md"
+  ]
+}

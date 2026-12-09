@@ -15,9 +15,9 @@ import (
 
 const backslash = "\\"
 
-// bkApp: stream A (ts timestamp, k string, x optional string), stream R (`time arrival`: k string), table T (x
+// readerApp: stream A (ts timestamp, k string, x optional string), stream R (`time arrival`: k string), table T (x
 // optional string, the key; n int) and table U (x string, the key; n optional int).
-func bkApp(t testing.TB) *playback.App {
+func readerApp(t testing.TB) *playback.App {
 	t.Helper()
 	return &playback.App{
 		Streams: []playback.Stream{
@@ -49,8 +49,8 @@ func readAll(t testing.TB, app *playback.App, log string) ([]playback.Record, er
 	}
 }
 
-// bkFault asserts log faults with a *LoadError at line.
-func bkFault(t *testing.T, app *playback.App, what, log string, line int) {
+// wantLoadFault asserts log faults with a *LoadError at line.
+func wantLoadFault(t *testing.T, app *playback.App, what, log string, line int) {
 	t.Helper()
 	_, err := readAll(t, app, log)
 	var le *playback.LoadError
@@ -59,8 +59,8 @@ func bkFault(t *testing.T, app *playback.App, what, log string, line int) {
 	}
 }
 
-// bkClean asserts log reads to its end with n records.
-func bkClean(t *testing.T, app *playback.App, what, log string, n int) []playback.Record {
+// wantCleanRead asserts log reads to its end with n records.
+func wantCleanRead(t *testing.T, app *playback.App, what, log string, n int) []playback.Record {
 	t.Helper()
 	recs, err := readAll(t, app, log)
 	if !errors.Is(err, io.EOF) || len(recs) != n {
