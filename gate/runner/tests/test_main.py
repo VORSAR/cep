@@ -286,7 +286,7 @@ class FirstLine(support.GateTest):
         self.assertEqual(line, "LAW Δ: not run — the lawdelta row is not in this registry at T2, job test")
 
 
-class RealParts(support.GateTest):
+class SupportWorld(support.GateTest):
     """The defaults main wires up, each run against the real thing it reads."""
 
     def test_a_worlds_git_runs_no_background_maintenance(self):
