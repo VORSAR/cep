@@ -1,0 +1,168 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the pyshim refusal tests and their helper, and the vulndb copy-check and pseudo-version tests, are named for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_the_limits_are_the_decided_ones",
+      "to": "test_the_copy_lives_7_days_the_source_30_from_the_canonical_url"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "Findings.test_the_cap_constants",
+      "to": "test_the_fetch_and_member_caps_and_their_errors"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "Pseudo",
+      "to": "PseudoModules"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_an_exception_at_import",
+      "to": "test_an_exception_at_import_is_an_import_error"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_no_tests",
+      "to": "test_a_module_without_tests_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_an_empty_test_class",
+      "to": "test_an_empty_test_class_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_an_import_error",
+      "to": "test_an_import_error_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_a_syntax_error",
+      "to": "test_a_syntax_error_is_an_import_error"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_a_skip",
+      "to": "test_a_skip_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_a_skip_beside_a_pass",
+      "to": "test_a_skip_beside_a_pass_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_a_class_level_skip",
+      "to": "test_a_class_level_skip_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_an_expected_failure",
+      "to": "test_an_expected_failure_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_an_unexpected_success",
+      "to": "test_an_unexpected_success_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_a_failure",
+      "to": "test_a_failing_test_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_a_leaked_file",
+      "to": "test_a_leaked_file_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.test_a_leaked_process",
+      "to": "test_a_leaked_process_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_no_stamp",
+      "to": "test_a_missing_stamp_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_a_malformed_stamp",
+      "to": "test_a_malformed_stamp_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_the_zip_is_not_the_stamps",
+      "to": "test_a_zip_that_is_not_the_stamps_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_the_url_is_not_canonical",
+      "to": "test_a_copy_from_another_url_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_fetched_in_the_future",
+      "to": "test_a_fetched_time_in_the_future_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_db_json_missing_or_malformed",
+      "to": "test_a_missing_or_malformed_db_json_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_modified_after_fetched",
+      "to": "test_a_database_modified_after_its_fetch_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_modified_in_the_future",
+      "to": "test_a_modified_time_in_the_future_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_modules_json_missing_malformed_or_empty",
+      "to": "test_a_missing_malformed_or_empty_modules_json_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_vulns_json_missing_malformed_or_empty",
+      "to": "test_a_missing_malformed_or_empty_vulns_json_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_a_listed_id_without_its_entry",
+      "to": "test_a_listed_id_without_its_entry_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_vulndb",
+      "object": "CheckDb.test_modules_json_and_the_entry_disagree",
+      "to": "test_modules_json_disagreeing_with_an_entry_is_a_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_pyshim",
+      "object": "Shim.assertBad",
+      "to": "assertRefusedNaming"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-52",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_vulndb.Findings.test_the_cap_constants\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-5-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-7-design-a1b.md",
+    "docs/sprints/s1-1c-7-plants/A1-5-G2-52.json",
+    "docs/sprints/s1-1c-7-record.md"
+  ]
+}
