@@ -48,6 +48,7 @@ type gateRow struct {
 	id, program string
 	scope       []string // expected_scope after its kind
 	git         bool     // a git-scope row: scope holds pathspecs
+	goScope     bool     // a go-scope row: scope holds go package arguments, and its program must be known
 	flags       []string // the command's arguments after the program
 	tiers       []string
 }
@@ -104,7 +105,7 @@ func objects(list []any) []*jsonObject {
 func newGateRow(row *jsonObject) gateRow {
 	r := gateRow{id: row.stringAt("id"), tiers: stringsOf(row.listAt("tiers"))}
 	if scope := stringsOf(row.listAt("expected_scope")); len(scope) > 0 {
-		r.git, r.scope = scope[0] == "git", scope[1:]
+		r.git, r.goScope, r.scope = scope[0] == "git", scope[0] == "go", scope[1:]
 	}
 	command := stringsOf(row.listAt("command"))
 	switch {
@@ -205,7 +206,7 @@ func rowItemsOf(s side, g gateFiles, d, n, file string) rowItems {
 			}
 			continue
 		}
-		kind, known := rowPrograms[row.program] // an unknown program is refused by unknownProgramRefusals
+		kind, known := rowPrograms[row.program] // a go-scope row's unknown program is refused by unknownProgramRefusals
 		if !known || kind == "" || !rowHolds(s, row, dirPath) {
 			continue
 		}
@@ -389,12 +390,13 @@ func moveRowLines(bc, ac *typeCheckedSide, before, after side, m *renameMap) (pr
 	return printed, differ, nil
 }
 
-// unknownProgramRefusals refuse each go-scope row of either side whose program K5 does not know, each once, sorted.
+// unknownProgramRefusals refuse each go-scope row of either side whose program K5 does not know, each once, sorted;
+// a row of another scope kind (git, go-vet-units) runs no go test over packages, so its program is not refused.
 func unknownProgramRefusals(gb, ga gateFiles) []string {
 	var refused []string
 	for _, g := range []gateFiles{gb, ga} {
 		for _, row := range g.rows {
-			if _, known := rowPrograms[row.program]; !row.git && !known {
+			if _, known := rowPrograms[row.program]; row.goScope && !known {
 				refused = append(refused, fmt.Sprintf("rows: %s runs %s, which K5 does not know; add it to the item "+
 					"table", row.id, row.program))
 			}
