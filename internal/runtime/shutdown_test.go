@@ -61,7 +61,7 @@ func TestCloseStopsAHeldFlusherFromDeliveringQueuedOutputs(t *testing.T) {
 		}
 	}
 	if extra != 0 {
-		t.Fatalf("over %d tries, the held sink was called %d more times after Close had stopped the runtime; design §6: the flusher finishes its current call and drops the rest", tries, extra)
+		t.Fatalf("over %d tries, the held sink was called %d more times after Close had stopped the runtime; want none: the flusher finishes its current call and drops the rest", tries, extra)
 	}
 }
 
