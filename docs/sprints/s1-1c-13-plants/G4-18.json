@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-18#0",
+      "assertion": "internal/parser/corpus_test.go:66",
+      "file": "internal/parser/parse.go",
+      "find": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")",
+      "replace": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")\n\tif strings.HasSuffix(name, \"examples/03-sort-leaderboard.cep\") {\n\t\treturn nil, errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestValidCorpus"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestValidCorpus"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-18#1",
+      "assertion": "internal/parser/corpus_test.go:69",
+      "file": "internal/parser/parse.go",
+      "find": "app, lerr := lower(tree)",
+      "replace": "app, lerr := lower(tree)\n\tif strings.HasSuffix(name, \"examples/04-delay-and-batch.cep\") {\n\t\tapp = nil\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestValidCorpus"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestValidCorpus"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-18#4",
+      "assertion": "internal/parser/trivia_test.go:47",
+      "file": "internal/parser/parse.go",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTokensAndTriviaReproduceEveryCorpusFile"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTokensAndTriviaReproduceEveryCorpusFile"
+      },
+      "timeout": "120s",
+      "find": "\tif len(tokens) == 0 {\n\t\treturn nil, newError(name, \"E-PRAG-001\"",
+      "replace": "\tif len(tokens) != 0 {\n\t\treturn nil, newError(name, \"E-PRAG-001\""
+    },
+    {
+      "id": "G4-18#5",
+      "assertion": "internal/parser/golden_test.go:27",
+      "file": "internal/parser/parse.go",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestEveryExampleParsesToItsGoldenModel"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestEveryExampleParsesToItsGoldenModel"
+      },
+      "timeout": "120s",
+      "find": "if at := invalidUTF8(src); at.Line > 0 {",
+      "replace": "if at := invalidUTF8(src); at.Line >= 0 {"
+    },
+    {
+      "id": "G4-18#6",
+      "assertion": "internal/parser/trivia_test.go:51",
+      "file": "internal/parser/parse.go",
+      "find": "b.WriteString(r.Trivia[j].Value)",
+      "replace": "_ = r.Trivia[j].Value",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTokensAndTriviaReproduceEveryCorpusFile"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTokensAndTriviaReproduceEveryCorpusFile"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-18#7",
+      "assertion": "internal/parser/trivia_test.go:60",
+      "file": "internal/parser/lexer.go",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTokensAndTriviaReproduceEveryCorpusFile"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTokensAndTriviaReproduceEveryCorpusFile"
+      },
+      "timeout": "120s",
+      "find": "\t\tif t.Type == comment || t.Type == space {\n\t\t\ttrivia = append(trivia, t)\n",
+      "replace": "\t\tif t.Type == comment || t.Type == space {\n\t\t\tif t.Type == comment {\n\t\t\t\tt.Value = \" \" + t.Value\n\t\t\t}\n\t\t\ttrivia = append(trivia, t)\n"
+    },
+    {
+      "id": "G4-18#8",
+      "assertion": "internal/parser/golden_test.go:32",
+      "file": "internal/model/canonical.go",
+      "find": "return buf.Bytes(), nil",
+      "replace": "return buf.Bytes(), errors.New(\"planted: the canonical encoder failed\")",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestEveryExampleParsesToItsGoldenModel"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestEveryExampleParsesToItsGoldenModel"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-18#10",
+      "assertion": "internal/parser/golden_test.go:60",
+      "file": "internal/parser/testdata/golden/02-cron-digest.json",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestEveryExampleParsesToItsGoldenModel"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestEveryExampleParsesToItsGoldenModel"
+      },
+      "timeout": "120s",
+      "find": "{\"language\":\"cep/0.1\",\"params\":[]",
+      "replace": "{\"language\":\"cep/0.9\",\"params\":[]"
+    }
+  ]
+}

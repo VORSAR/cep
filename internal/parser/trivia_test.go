@@ -17,6 +17,10 @@ var corpus = []string{
 	filepath.Join("..", "..", "docs", "language", "eval", "generated", "rev5", "*.cep"), // SPEC rev 5's grouped-key evaluation
 }
 
+// minCorpusFiles is the corpus's file count when the floor was set: fewer files means a corpus directory moved
+// or emptied.
+const minCorpusFiles = 21
+
 func corpusFiles(t *testing.T) []string {
 	t.Helper()
 	var files []string
@@ -27,7 +31,7 @@ func corpusFiles(t *testing.T) []string {
 		}
 		files = append(files, m...)
 	}
-	if len(files) < 21 {
+	if len(files) < minCorpusFiles {
 		t.Fatalf("expected the corpus, found %d files", len(files))
 	}
 	return files
