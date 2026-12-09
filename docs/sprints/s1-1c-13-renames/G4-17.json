@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the 25 operand rows that repeat a contract row exactly go; each contract twin names the operand it also covers",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand",
+      "finding": "G8-125",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-17.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/parser/parseerror_operands_test.go:15",
+            "reason": "the row table's editProgram calls: editProgram fails only when a base program, a test constant, does not hold the text it replaces, so no change to production code or a data file reaches it"
+          }
+        ]
+      }
+    }
+  ]
+}
