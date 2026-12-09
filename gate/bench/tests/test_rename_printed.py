@@ -3,7 +3,7 @@ printed name. Every expected message is written by hand."""
 
 import unittest
 
-from gate.bench.tests import test_rename_lookups
+from gate.bench.tests import support as test_rename_lookups
 
 
 class PrintedRefusalsTest(unittest.TestCase):
