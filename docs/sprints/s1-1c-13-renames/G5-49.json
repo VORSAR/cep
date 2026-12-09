@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the four-rule case of the cycle test is named for what it shows: the cycle starts at its earliest rule",
+  "literals": [
+    {
+      "file": "internal/validate/check_test.go",
+      "line": 290,
+      "from": "two rules",
+      "to": "a four-rule cycle starts at its earliest rule",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestCycleStartsAtItsEarliestRule"
+      ]
+    }
+  ]
+}
