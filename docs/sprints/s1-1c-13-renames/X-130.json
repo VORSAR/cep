@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the tree-child failure tests renamed for what they assert",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-55-start",
+      "field": "py",
+      "from": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_cannot_start",
+      "to": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_cannot_start_is_not_a_damaged_tool"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-55-crash",
+      "field": "py",
+      "from": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_crashes",
+      "to": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_that_crashes_is_not_a_damaged_tool"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-55-signal",
+      "field": "py",
+      "from": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_killed_by_a_signal",
+      "to": "gate.toolchain.tests.test_breakit_s11c3.TreeChildFailureIsNotADamagedTool.test_a_child_killed_by_a_signal_is_not_a_damaged_tool"
+    }
+  ]
+}
