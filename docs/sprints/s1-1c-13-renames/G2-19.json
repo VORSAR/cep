@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the keyed echo app, the expired context, the goroutine wait and the lifecycle world join helpers_test.go; the helpers that had prefixes are named for what they make or do",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "bkApp",
+      "to": "keyedEchoApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "bkExpired",
+      "to": "expiredCtx"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "bkGoroutinesBack",
+      "to": "awaitGoroutinesAtMost"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "rtOpt",
+      "to": "rtOptionalAttr"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "breakit_test.go",
+        "lifecycle_test.go"
+      ],
+      "to": [
+        "breakit_test.go",
+        "lifecycle_test.go",
+        "helpers_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
