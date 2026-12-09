@@ -34,7 +34,7 @@ class Git(Base):
         got = self.expand("git", *self.TESTS)
         self.assertEqual(got.items, (b"gate/test_top.py", b"gate/x/test_n.py"))
 
-    def test_the_gate_python_pathspec(self):
+    def test_the_gate_python_pathspec_lists_every_python_file_under_gate(self):
         got = self.expand("git", self.PY)
         self.assertEqual(
             got.items, (b"gate/proofs/drivers/test_d.py", b"gate/test_top.py", b"gate/x/mod.py", b"gate/x/test_n.py")
@@ -70,7 +70,7 @@ class Go(Base):
         for rel, text in packages.items():
             self.track(rel.replace("__", "/") + ".go", text)
 
-    def test_real_packages_only(self):
+    def test_only_patterns_matching_real_packages_count(self):
         # `.`, ./rule/... and ./io/... match nothing here.
         self.module(internal__event__e="package event\n")
         got = self.expand("go", "./internal/...", ".", "./rule/...", "./io/...")
