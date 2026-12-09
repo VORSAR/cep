@@ -107,7 +107,7 @@
       "id": "G10-13",
       "from": "docs/sprints/s1-1c-7-plants/A1-2.json#1",
       "patch": "--- a/gate/runner/teeth.py\n+++ b/gate/runner/teeth.py\n@@ -290,15 +290,12 @@\n     return red, row_pass, rows\n \n \n-def _methods(\n-    cls: ast.ClassDef, classes: Mapping[str, ast.ClassDef], seen: frozenset[str] = frozenset()\n-) -> dict[str, Function]:\n-    \"\"\"The class's methods over its bases defined in the same module, each base walked once on a path (a cycle of\n-    bases parses, though the module could never import).\"\"\"\n+def _methods(cls: ast.ClassDef, classes: Mapping[str, ast.ClassDef]) -> dict[str, Function]:\n+    \"\"\"The class's methods over its bases defined in the same module.\"\"\"\n     out: dict[str, Function] = {}\n     for base in cls.bases:\n-        if isinstance(base, ast.Name) and base.id in classes and classes[base.id] is not cls and base.id not in seen:\n-            out.update(_methods(classes[base.id], classes, seen | {cls.name}))\n+        if isinstance(base, ast.Name) and base.id in classes and classes[base.id] is not cls:\n+            out.update(_methods(classes[base.id], classes))\n     out.update({n.name: n for n in cls.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))})\n     return out\n \n",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_bases_that_form_a_cycle_are_walked_once",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_bases_that_form_a_cycle_are_walked_once",
       "timeout": "120s",
       "expect": "caught",
       "guards": "G10-13 revert plant: the old signature and condition, no seen set"
@@ -263,7 +263,7 @@
       "file": "gate/runner/teeth.py",
       "find": "    if isinstance(node, ast.Attribute) and isinstance(node.ctx, (ast.Store, ast.Del)):\n        return [node.attr]\n",
       "replace": "    # planted: a stored attribute defines no name\n",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_driver_may_not_define_a_verdict_helpers_name",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_driver_may_not_define_a_verdict_helpers_name",
       "timeout": "120s",
       "expect": "caught",
       "guards": "a stored attribute defines no name"
@@ -274,7 +274,7 @@
       "file": "gate/runner/teeth.py",
       "find": "LOADER_HOOKS = frozenset({\"setattr\", \"delattr\",",
       "replace": "LOADER_HOOKS = frozenset({\"delattr\",",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
       "timeout": "120s",
       "expect": "caught",
       "guards": "setattr no longer a loader hook"
@@ -285,7 +285,7 @@
       "file": "gate/runner/teeth.py",
       "find": "            fault(node, \"a del at import may remove a counted case\")\n",
       "replace": "            pass  # planted: a del at import is not named\n",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_module_shape_that_changes_what_unittest_loads_is_a_fault",
       "timeout": "120s",
       "expect": "caught",
       "guards": "a del at import not named"
@@ -296,7 +296,7 @@
       "file": "gate/runner/teeth.py",
       "find": "fault(node, f\"{name} decides what unittest loads\")",
       "replace": "fault(node, f\"{name} is reserved\")",
-      "py": "gate.runner.tests.test_teeth.StrengthRuleTightened.test_a_class_level_test_flag_is_a_fault",
+      "py": "gate.runner.tests.test_teeth.RedCaseCounting.test_a_class_level_test_flag_is_a_fault",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the flag's fault reworded"
