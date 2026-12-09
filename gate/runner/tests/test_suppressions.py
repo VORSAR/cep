@@ -184,12 +184,12 @@ class GoComments(unittest.TestCase):
     def comments(self, source: str) -> list[tuple[int, str]]:
         return list(suppressions.go_comments(source))
 
-    def test_code_and_line(self):
+    def test_a_line_comment_after_code_is_read_with_its_line(self):
         self.assertEqual(
             self.comments("x := 1 // hello\ny := 2\n// two // three\n"), [(1, " hello"), (3, " two // three")]
         )
 
-    def test_block(self):
+    def test_a_block_comment_hides_the_line_comments_inside_it(self):
         self.assertEqual(self.comments("/* // not a line\n//nolint:x\n*/ x := 1 // real\n"), [(3, " real")])
 
     def test_string_with_an_escaped_quote(self):
@@ -265,26 +265,26 @@ class GoDirectives(unittest.TestCase):
         directives, faults = suppressions.go_directives("p.go", go_line(comment))
         self.assertEqual(faults, [f"p.go:3: {text}"])
 
-    def test_an_empty_linter_list(self):
+    def test_an_empty_linter_list_is_refused(self):
         directives, faults = suppressions.go_directives("p.go", go_line(f"//nolint: // {META}"))
         self.assertEqual(len(faults), 1, faults)
         self.assertRegex(faults[0], WRITE)
 
-    def test_a_trailing_comma(self):
+    def test_a_trailing_comma_is_refused(self):
         directives, faults = suppressions.go_directives("p.go", go_line(f"//nolint:errcheck, // {META}"))
         self.assertEqual(len(faults), 1, faults)
         self.assertRegex(faults[0], WRITE)
 
-    def test_a_bare_nolint(self):
+    def test_a_bare_nolint_is_refused(self):
         directives, faults = suppressions.go_directives("p.go", go_line(f"//nolint // {META}"))
         self.assertEqual(len(faults), 1, faults)
         self.assertRegex(faults[0], WRITE)
 
-    def test_missing_metadata(self):
+    def test_a_canonical_nolint_without_metadata_names_the_metadata(self):
         # A canonical //nolint:<l> with no " // " metadata takes the metadata text, not "write".
         self.assertFault("//nolint:errcheck", METADATA)
 
-    def test_unterminated_quote(self):
+    def test_an_unterminated_quote_is_a_fault(self):
         self.assertFault(
             '//nolint:errcheck // PERMANENT reason="never closed ref=docs/sprints/decisions.md#title sprint=S1.1c-2',
             "unterminated quote",
@@ -293,7 +293,7 @@ class GoDirectives(unittest.TestCase):
     def test_duplicate_key(self):
         self.assertFault(f"//nolint:errcheck // {META} sprint=S1.1c-2", "duplicate key sprint")
 
-    def test_unknown_key(self):
+    def test_an_unknown_key_is_a_fault(self):
         self.assertFault(f"//nolint:errcheck // {META} owner=me", "unknown key owner")
 
 
@@ -320,7 +320,7 @@ class Check(unittest.TestCase):
         )
         self.assertEqual(got, ["p.go:3: //nolint:gosec: gosec is not enabled in .golangci.toml"])
 
-    def test_the_field_rules_apply(self):
+    def test_a_reason_under_12_characters_is_named(self):
         comment = '//nolint:errcheck // PERMANENT reason="short" ref=docs/sprints/decisions.md#title sprint=S1.1c-2'
         got = suppressions.check(self.directives(comment), fixture_ctx(), frozenset({"errcheck"}))
         self.assertEqual(got, ["p.go:3: reason must be at least 12 characters"])
@@ -375,7 +375,7 @@ class PyMarkers(unittest.TestCase):
     def test_a_marker_inside_a_string_is_nothing(self):
         self.assertEqual(suppressions.py_markers("gate/x.py", 'x = "# fmt: skip"\ny = "# noqa"\n'), ([], []))
 
-    def test_a_noqa_in_a_hook_script(self):
+    def test_a_noqa_in_a_hook_script_is_a_fault(self):
         _, faults = suppressions.py_markers(".githooks/pre-commit", "#!/usr/bin/env python3\nimport os  # noqa\n")
         self.assertEqual(faults, [f".githooks/pre-commit:2: {NOQA}"])
 
@@ -551,7 +551,7 @@ KNOWN = (
 )
 
 
-class Row(support.GateTest):
+class SuppressionsRowEndToEnd(support.GateTest):
     """The row in a world of its own: the files it reads, a files list, GATE_TIER."""
 
     def world(self, purity_ref: str) -> None:
@@ -782,7 +782,7 @@ class LineDirective(unittest.TestCase):
         self.assertEqual(faults, ["p.go:3: a //line directive moves findings between files; not allowed"])
 
 
-def s1_1c_5_ctx() -> allowlists.EntryContext:
+def printed_part_ctx() -> allowlists.EntryContext:
     """The accepted example's context: S1.1c-5 printed after S1.1c, its ADR-0015 ref resolving."""
     order = sprintid.Order((*ORDER.rows[:4], sprintid.Row("S1.1c-5", False), ORDER.rows[4]))
     ref = ACCEPTED_LLL.split("ref=")[1].split()[0]
@@ -847,11 +847,11 @@ class Nolint(unittest.TestCase):
             enabled = golangci.enabled(golangci.load(f.read()))
         directives, faults = suppressions.go_directives("p.go", go_line(ACCEPTED_LLL))
         self.assertEqual((len(directives), faults), (1, []))
-        self.assertEqual(suppressions.check(directives, s1_1c_5_ctx(), enabled), [])
+        self.assertEqual(suppressions.check(directives, printed_part_ctx(), enabled), [])
 
 
 class Enabled(unittest.TestCase):
-    def test_enabled_equals_the_config_both_ways(self):
+    def test_the_enabled_set_is_the_configs_and_no_enabled_constant_exists(self):
         from gate.runner import golangci
 
         with open(os.path.join(support.REPO, ".golangci.toml"), encoding="utf-8") as f:

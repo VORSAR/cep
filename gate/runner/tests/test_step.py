@@ -11,10 +11,10 @@ from gate.runner import records
 from gate.runner.tests import support
 
 
-class Slots(support.GateTest):
+class VerdictPrecedence(support.GateTest):
     """The verdict precedence (`verdict.decide`), one real row per slot. Slot 2 is in test_interrupts."""
 
-    def test_slot_1_parity_failure_stops_every_row_from_starting(self):
+    def test_a_parity_failure_stops_every_row_from_starting(self):
         marker = os.path.join(self.root, "marker")
         self.toolchain.reasons = ["go: version: want a, got b"]
         rows = [self.row("x", "envfile", "HOME", marker), self.row("y", "envfile", "HOME", marker)]
@@ -25,12 +25,12 @@ class Slots(support.GateTest):
         self.assertEqual(self.reason("y"), "not run: parity failed")
         self.assertFalse(os.path.exists(marker))
 
-    def test_slot_1_lists_every_parity_reason_in_order(self):
+    def test_parity_lists_every_reason_in_order(self):
         self.toolchain.reasons = ["python: a", "go: b", "ruff: c"]
         self.run_rows([self.row("x")])
         self.assertEqual(self.reason("parity"), "python: a; go: b; ruff: c")
 
-    def test_slot_1_keeps_every_parity_reason_whole_in_the_record(self):
+    def test_the_record_keeps_every_parity_reason_whole(self):
         # Two version reasons together pass REASON_MAX; the parity record keeps both whole, never cut short.
         reasons = [f"{tool}: version: want {'a' * 70}, got {'b' * 70}: run make clean-tools" for tool in ("go", "ruff")]
         self.toolchain.reasons = reasons
@@ -41,14 +41,14 @@ class Slots(support.GateTest):
         line = next(x for x in result.summary.splitlines() if " parity " in x)
         self.assertEqual(line.split(" | ", 4)[4], joined[: records.REASON_MAX - 1] + "…")
 
-    def test_slot_3_timeout(self):
+    def test_a_row_past_its_cap_reads_timeout(self):
         h = self.start([self.row("x", "block", timeout_s=7)])
         self.timers.expect("watchdog:lint/x").fire()
         result = h.join()
         self.assertEqual(self.reason("x"), "timeout after 7s")
         self.assertEqual(result.exit_code, 1)
 
-    def test_slot_3_a_child_ignoring_term_is_killed_after_the_grace_period(self):
+    def test_a_child_ignoring_term_is_killed_after_the_grace_period(self):
         w = self.witness("start")
         h = self.start([self.row("x", "term", w.path)])
         w.started(1)
@@ -65,7 +65,7 @@ class Slots(support.GateTest):
     def record_absent(self, row_id):
         return not os.path.exists(os.path.join(self.run_dir, "records", "lint", f"{row_id}.json"))
 
-    def test_slot_3_a_row_timing_out_while_its_scope_expands_never_starts(self):
+    def test_a_row_timing_out_while_its_scope_expands_never_starts(self):
         # The scope tool here is a fake `git` that holds; the row's own command must then never run.
         w = self.witness("start")
         bindir = os.path.join(self.root, "bin")
@@ -84,17 +84,17 @@ class Slots(support.GateTest):
         self.assertFalse(os.path.exists(marker))
         w.gone()
 
-    def test_slot_4_could_not_start(self):
+    def test_a_missing_command_reads_could_not_start(self):
         self.run_rows([self.row("x", command=("no-such-command-xyz",))])
         self.assertRegex(self.reason("x"), r"^could not start: .*no-such-command-xyz")
 
-    def test_slot_5_scope_error_runs_nothing(self):
+    def test_a_scope_error_runs_nothing(self):
         marker = os.path.join(self.root, "marker")
         self.run_rows([self.row("x", "envfile", "HOME", marker, expected_scope=("git", ":(badmagic)x"))])
         self.assertRegex(self.reason("x"), r"^scope error: git ls-files exit 128")
         self.assertFalse(os.path.exists(marker))
 
-    def test_slot_5_zero_expected_is_a_failure(self):
+    def test_a_scope_that_expands_to_nothing_is_a_scope_error(self):
         # At T2 an empty expansion fails, whatever the command would print.
         self.run_rows([self.row("x", expected_scope=("git", "*.nothing"))])
         self.assertIn("zero is a failure", self.reason("x"))
@@ -105,7 +105,7 @@ class Slots(support.GateTest):
         ready = self.fifo("ready")
         return self.good("x", *leader, "spawn", 5, "start", w.path, "start", ready, "block", "wait", ready)
 
-    def test_slot_6_left_running_after_exit_0(self):
+    def test_processes_left_running_after_exit_0_are_named(self):
         # The count is right and the leader exits 0.
         w = self.witness("start")
         h = self.start([self.leaver(w)])
@@ -118,7 +118,7 @@ class Slots(support.GateTest):
             self.assertIn("rowfix.py", f.read())  # the whole listing, unbounded
         w.gone()
 
-    def test_slot_6_beats_the_leaders_exit_1(self):
+    def test_processes_left_running_outrank_the_leaders_exit_1(self):
         w = self.witness("start")
         h = self.start([self.leaver(w, "status", 1)])
         w.started(1)
@@ -127,12 +127,12 @@ class Slots(support.GateTest):
         self.assertEqual(self.record("lint", "x")["exit_code"], 1)
         w.gone()
 
-    def test_slot_7_exit(self):
+    def test_a_non_zero_exit_reads_exit_and_the_code(self):
         self.run_rows([self.good("x", "status", 3)])
         self.assertEqual(self.reason("x"), "exit 3")
         self.assertEqual(self.record("lint", "x")["exit_code"], 3)
 
-    def test_slot_7_names_the_rows_first_failure_line(self):
+    def test_a_failing_exit_names_the_rows_first_failure_line(self):
         # The wrappers' `failed: ` line, coverage's `FAIL ` line, a crash's own line.
         for i, (printed, want) in enumerate((
             (("note", "failed: a.go: run gofmt -w a.go", "failed: b.go: run gofmt -w b.go"), "a.go: run gofmt -w a.go"),
@@ -147,12 +147,12 @@ class Slots(support.GateTest):
                 self.run_rows([self.good("x", *actions, "status", 1)])
                 self.assertEqual(self.reason("x"), f"exit 1: {want}" if want else "exit 1")
 
-    def test_slot_7_killed_by_signal(self):
+    def test_a_row_killed_by_a_signal_reads_the_signal(self):
         self.run_rows([self.row("x", "killself", signal.SIGKILL)])
         self.assertEqual(self.reason("x"), "killed by signal 9")
         self.assertEqual(self.record("lint", "x")["exit_code"], -9)
 
-    def test_slot_8_each_covered_problem(self):
+    def test_each_malformed_gate_covered_line_is_named(self):
         cases = (
             ("no-line", ("print", "hello"), "GATE_COVERED missing"),
             ("twice", ("print", "GATE_COVERED 1", "print", "GATE_COVERED 1"), "GATE_COVERED duplicated"),
@@ -166,18 +166,18 @@ class Slots(support.GateTest):
             with self.subTest(name):
                 self.assertEqual(self.reason(name), want)
 
-    def test_slot_9_covered_differs_from_expected(self):
+    def test_covered_differing_from_expected_names_both_numbers(self):
         # The reason names both numbers.
         self.run_rows([self.row("x", "print", "GATE_COVERED 3")])
         self.assertEqual(self.reason("x"), "covered 3 ≠ expected 1")
         rec = self.record("lint", "x")
         self.assertEqual((rec["covered"], rec["expected"]), (3, 1))
 
-    def test_slot_10_below_min_wants(self):
+    def test_covered_below_min_wants_fails(self):
         self.run_rows([self.row("x", min_wants=2)])
         self.assertEqual(self.reason("x"), "covered 1 < min_wants 2")
 
-    def test_slot_11_pass(self):
+    def test_a_correct_count_and_exit_0_passes(self):
         result = self.run_rows([self.row("x")])
         rec = self.record("lint", "x")
         self.assertEqual((rec["verdict"], rec["reason"], rec["exit_code"]), ("pass", "covered 1", 0))
