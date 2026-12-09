@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the counter-program test is named for what it asserts: each counter program raises its one finding",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestStatic",
+      "to": "TestEachCounterProgramRaisesItsOneFinding"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-2-design-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/reviews/s3-3-2-design-qa.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s2-2b-design.md",
+    "docs/sprints/s2-2b-record.md",
+    "docs/sprints/s3-2b-1-record.md",
+    "docs/sprints/s3-2b-2-record.md",
+    "docs/sprints/s3-3-1-design.md"
+  ]
+}
