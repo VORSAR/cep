@@ -35,7 +35,7 @@ func TestACloseThatMeetsItsDeadlineInTheGateSendsNoDrainOrRemove(t *testing.T) {
 		t.Fatalf("Add of the inactive app: %v", err)
 	}
 	var removes []AppID // Remove runs on Close's goroutine, the test's own
-	planted := errors.New("cd: a planted remove fault")
+	planted := errors.New("a planted remove fault")
 	r.removeFault = func(app AppID) error {
 		removes = append(removes, app)
 		return planted // never asks the router, whatever ctx says
@@ -68,7 +68,7 @@ func TestACloseThatMeetsItsDeadlineInTheGateSendsNoDrainOrRemove(t *testing.T) {
 	}
 	if len(removes) != 0 {
 		t.Errorf("Close asked Remove for apps %v (the inactive app is %d) after its in-flight wait met its deadline; "+
-			"want none: shutDown's `if first == nil` guard (owner, 2026-11-18, R3c decision 1)", removes, idle)
+			"want none: shutDown's `if first == nil` guard sends no Drain or Remove once the gate's wait met its deadline", removes, idle)
 	}
 
 	let()
@@ -314,7 +314,7 @@ func TestCloseReportsARemoveError(t *testing.T) {
 		t.Fatalf("Add: %v", err)
 	}
 	if err := r.Close(ctx); !errors.Is(err, planted) {
-		t.Errorf("Close: %v; want it to carry the planted Remove error (errors.Join, A3)", err)
+		t.Errorf("Close: %v; want it to carry the planted Remove error (errors.Join keeps every Remove error)", err)
 	}
 }
 

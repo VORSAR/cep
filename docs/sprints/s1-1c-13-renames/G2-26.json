@@ -1,0 +1,150 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the failure messages say why instead of citing design sections, owner answers and review ids; the close-deadline test's planted fault loses its file prefix",
+  "literals": [
+    {
+      "file": "internal/runtime/sync_test.go",
+      "line": 426,
+      "from": "\"RuleStats live (4 shards) %+v vs replay (1 shard) %+v: the detection counters must match (MUST 10)\"",
+      "to": "\"RuleStats live (4 shards) %+v vs replay (1 shard) %+v: the detection counters must match\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestReplayRuleStatsMatchLiveAtAnyShardCountExceptOutboxHigh"
+      ]
+    },
+    {
+      "file": "internal/runtime/shutdown_test.go",
+      "line": 64,
+      "from": "\"over %d tries, the held sink was called %d more times after Close had stopped the runtime; design \u00a76: the flusher finishes its current call and drops the rest\"",
+      "to": "\"over %d tries, the held sink was called %d more times after Close had stopped the runtime; want none: the flusher finishes its current call and drops the rest\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestCloseStopsAHeldFlusherFromDeliveringQueuedOutputs"
+      ]
+    },
+    {
+      "file": "internal/runtime/close_gate_internal_test.go",
+      "line": 71,
+      "from": "\"want none: shutDown's `if first == nil` guard (owner, 2026-11-18, R3c decision 1)\"",
+      "to": "\"want none: shutDown's `if first == nil` guard sends no Drain or Remove once the gate's wait met its deadline\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestACloseThatMeetsItsDeadlineInTheGateSendsNoDrainOrRemove"
+      ]
+    },
+    {
+      "file": "internal/runtime/close_gate_internal_test.go",
+      "line": 317,
+      "from": "\"Close: %v; want it to carry the planted Remove error (errors.Join, A3)\"",
+      "to": "\"Close: %v; want it to carry the planted Remove error (errors.Join keeps every Remove error)\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestCloseReportsARemoveError"
+      ]
+    },
+    {
+      "file": "internal/runtime/drain_test.go",
+      "line": 129,
+      "from": "\"sink 0 after a tick: %v, want still %v (no tick reaches a drained app: F2)\"",
+      "to": "\"sink 0 after a tick: %v, want still %v (no tick reaches a drained app)\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestDrainBarrier"
+      ]
+    },
+    {
+      "file": "internal/runtime/drain_test.go",
+      "line": 206,
+      "from": "\"second Drain: %v, want nil: it waits for the first drain's flush (owner, 2026-11-05)\"",
+      "to": "\"second Drain: %v, want nil: it waits for the first drain's flush\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestRetriedDrainWaitsForTheSameFlush"
+      ]
+    },
+    {
+      "file": "internal/runtime/recorder_turn_internal_test.go",
+      "line": 264,
+      "from": "\"the router's wait at a full queue is %v; want 100ms, the owner's D (2026-12-02)\"",
+      "to": "\"the router's wait at a full queue is %v; want 100ms (recWait)\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline"
+      ]
+    },
+    {
+      "file": "internal/runtime/drain_test.go",
+      "line": 385,
+      "from": "\"Send after the drain, behind a failed second Drain: %v, want ErrDrained (design v2 \u00a72, owner F5)\"",
+      "to": "\"Send after the drain, behind a failed second Drain: %v, want ErrDrained: a failed second Drain leaves the input ended\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestAFailedSecondDrainKeepsADrainedAppRefusingSend"
+      ]
+    },
+    {
+      "file": "internal/runtime/boundary_test.go",
+      "line": 93,
+      "from": "\"%s: Send accepted it; want an error to the caller (D1)\"",
+      "to": "\"%s: Send accepted it; want an error to the caller: a recording could not copy it\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestSendRefusesWhatARecordingCannotCopy"
+      ]
+    },
+    {
+      "file": "internal/runtime/boundary_test.go",
+      "line": 113,
+      "from": "\"%s: TableWrite accepted it; want an error (D1)\"",
+      "to": "\"%s: TableWrite accepted it; want an error: a recording could not copy it\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestTableWriteRefusesWhatARecordingCannotCopy"
+      ]
+    },
+    {
+      "file": "internal/runtime/s3_2b_2_recorder_test.go",
+      "line": 154,
+      "from": "\"Flush called %d times, calls %v; want the queued records written and flushed, no stop (review C3)\"",
+      "to": "\"Flush called %d times, calls %v; want the queued records written and flushed, no stop\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestRecorderQueueFullEndsTheRecording"
+      ]
+    },
+    {
+      "file": "internal/runtime/saturation_test.go",
+      "line": 221,
+      "from": "\"SaturatedParks %v, want a sum \u2265 1: phase 1 parked w0's shard with a non-empty outbox and a full mailbox (F16)\"",
+      "to": "\"SaturatedParks %v, want a sum \u2265 1: phase 1 parked w0's shard with a non-empty outbox and a full mailbox\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestTheRouterAndShardsKeepProgressingWhenSaturated"
+      ]
+    },
+    {
+      "file": "internal/runtime/sync_test.go",
+      "line": 89,
+      "from": "\"shards %d: after a@0, A/a saw %v; want [ev s0#1 @0] at its own step (owner Q1)\"",
+      "to": "\"shards %d: after a@0, A/a saw %v; want [ev s0#1 @0] at its own step\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestShardStepWalksBeforeOffers"
+      ]
+    },
+    {
+      "file": "internal/runtime/sync_test.go",
+      "line": 126,
+      "from": "\"%d goroutines after Sync's steps, %d before: Sync started goroutines (design \u00a77.6)\"",
+      "to": "\"%d goroutines after Sync's steps, %d before: Sync started goroutines; want none: Sync runs on the caller's goroutine\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestSyncStartsNoGoroutine"
+      ]
+    },
+    {
+      "file": "internal/runtime/sync_test.go",
+      "line": 160,
+      "from": "\"Config.Now read more than once at Start and once per event (design \u00a77.8)\"",
+      "to": "\"Config.Now read more than once at Start and once per event\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestSyncMatchesLiveOneShard"
+      ]
+    },
+    {
+      "file": "internal/runtime/close_gate_internal_test.go",
+      "line": 38,
+      "from": "\"cd: a planted remove fault\"",
+      "to": "\"a planted remove fault\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestACloseThatMeetsItsDeadlineInTheGateSendsNoDrainOrRemove"
+      ]
+    }
+  ]
+}

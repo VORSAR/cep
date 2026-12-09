@@ -90,7 +90,7 @@ func TestSendRefusesWhatARecordingCannotCopy(t *testing.T) {
 		"a timestamp before year 0000":       bdEv("a", bdNoObj, -62167219200001, -62167219200001),
 	} {
 		if err := r.Send(ctx, 0, e); err == nil {
-			t.Errorf("%s: Send accepted it; want an error to the caller (D1)", name)
+			t.Errorf("%s: Send accepted it; want an error to the caller: a recording could not copy it", name)
 		}
 	}
 	if err := r.Send(ctx, 0, bdEv("a", obj(`{"x":1}`), t0, t0)); err != nil {
@@ -110,7 +110,7 @@ func TestTableWriteRefusesWhatARecordingCannotCopy(t *testing.T) {
 		"an object with whitespace": {rtStr("a"), {Kind: event.TObject, Obj: `{ "x": 1 }`}},
 	} {
 		if err := r.TableWrite(ctx, 0, 0, runtime.TablePut, [][]event.Value{row}); err == nil {
-			t.Errorf("%s: TableWrite accepted it; want an error (D1)", name)
+			t.Errorf("%s: TableWrite accepted it; want an error: a recording could not copy it", name)
 		}
 	}
 	if err := r.TableWrite(ctx, 0, 0, runtime.TablePut, [][]event.Value{{rtStr("a"), {Kind: event.TObject, Obj: `{"x":1}`}}}); err != nil {

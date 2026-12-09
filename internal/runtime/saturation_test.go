@@ -218,7 +218,7 @@ func TestTheRouterAndShardsKeepProgressingWhenSaturated(t *testing.T) {
 		}
 	}
 	if st.SaturatedParks[0]+st.SaturatedParks[1] < 1 {
-		t.Errorf("SaturatedParks %v, want a sum ≥ 1: phase 1 parked w0's shard with a non-empty outbox and a full mailbox (F16)", st.SaturatedParks)
+		t.Errorf("SaturatedParks %v, want a sum ≥ 1: phase 1 parked w0's shard with a non-empty outbox and a full mailbox", st.SaturatedParks)
 	}
 	if st.PendingHigh < Burst-2 {
 		t.Errorf("PendingHigh %d, want ≥ %d: phase 2 held ≥ Burst − 2 outputs in the FIFO behind the held sink", st.PendingHigh, Burst-2)

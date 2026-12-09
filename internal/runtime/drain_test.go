@@ -126,7 +126,7 @@ func TestDrainBarrier(t *testing.T) {
 	}
 	rtWait(t, ctx, hold1.entered, "app 1's tick output at its sink (the tick ran)")
 	if got := out0.get("out"); !rtEqual(got, want0) {
-		t.Errorf("sink 0 after a tick: %v, want still %v (no tick reaches a drained app: F2)", got, want0)
+		t.Errorf("sink 0 after a tick: %v, want still %v (no tick reaches a drained app)", got, want0)
 	}
 
 	// 4.
@@ -203,7 +203,7 @@ func TestRetriedDrainWaitsForTheSameFlush(t *testing.T) {
 	hold.free()
 	got := <-second
 	if got.err != nil {
-		t.Fatalf("second Drain: %v, want nil: it waits for the first drain's flush (owner, 2026-11-05)", got.err)
+		t.Fatalf("second Drain: %v, want nil: it waits for the first drain's flush", got.err)
 	}
 	if want := []string{"ev@1", "ev@2", "ev@3"}; !rtEqual(out.get("out"), want) {
 		t.Errorf("sink when the second Drain returned: %v, want %v", out.get("out"), want)
@@ -382,7 +382,7 @@ func TestAFailedSecondDrainKeepsADrainedAppRefusingSend(t *testing.T) {
 		t.Errorf("a second Drain under a passed deadline: %v, want DeadlineExceeded", err)
 	}
 	if err := r.Send(ctx, 0, rtEv(0, rtAt(3), rtStr("a"))); !errors.Is(err, runtime.ErrDrained) {
-		t.Errorf("Send after the drain, behind a failed second Drain: %v, want ErrDrained (design v2 §2, owner F5)", err)
+		t.Errorf("Send after the drain, behind a failed second Drain: %v, want ErrDrained: a failed second Drain leaves the input ended", err)
 	}
 	if n := rtStats(t, ctx, r).Streams[0][0].AfterDrain; n != 0 {
 		t.Errorf("AfterDrain %d, want 0: the Send should have been refused in its caller", n)

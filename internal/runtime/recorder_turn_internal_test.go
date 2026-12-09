@@ -261,7 +261,7 @@ func TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline(t *testin
 	r, id, q, release := rwHeld(t, ctx, c.timer)
 	done := rwWrite(ctx, t, r, id)
 	if d := rwWaitBegun(ctx, t, c, done); d != 100*time.Millisecond {
-		t.Fatalf("the router's wait at a full queue is %v; want 100ms, the owner's D (2026-12-02)", d)
+		t.Fatalf("the router's wait at a full queue is %v; want 100ms (recWait)", d)
 	}
 	rwStillWaiting(t, done)
 	if rs := q.stats(); rs != (RecordingStats{Records: 1}) {

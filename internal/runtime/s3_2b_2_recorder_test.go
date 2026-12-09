@@ -151,7 +151,7 @@ func TestRecorderQueueFullEndsTheRecording(t *testing.T) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.flushed == 0 || slices.Contains(d.calls, "stop") {
-		t.Errorf("Flush called %d times, calls %v; want the queued records written and flushed, no stop (review C3)", d.flushed, d.calls)
+		t.Errorf("Flush called %d times, calls %v; want the queued records written and flushed, no stop", d.flushed, d.calls)
 	}
 	d2 := &rrDouble{}
 	r2, err := runtime.Start(runtime.Config{Shards: 1, Now: rtNow}, []runtime.App{rrApp(t, d2, func(event.Event) error { return nil })})
