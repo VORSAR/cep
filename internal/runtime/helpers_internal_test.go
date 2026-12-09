@@ -522,7 +522,7 @@ func drainingBehindAHeldSink(t *testing.T, ctx context.Context, r *Runtime, h *h
 	waitOrFail(t, ctx, h.entered, "the sink was never called")
 	dctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	doWhen(ctx, func() bool { return isParkedInSelect(self, "Drain", ldInWait...) }, cancel)
+	doWhen(ctx, func() bool { return isParkedInSelect(self, "Drain", framesBeforeTheWaitUnderTest...) }, cancel)
 	if _, err := r.Drain(dctx, id); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Drain behind the held sink at its deadline: %v; want context.Canceled", err)
 	}
