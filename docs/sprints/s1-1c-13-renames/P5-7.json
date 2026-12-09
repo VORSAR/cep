@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the parity hand-off test plants its one-byte flip with flip_one_byte, its mode kept; rewrite_same_size is gone",
+  "changed": [
+    {
+      "id": "py:gate.proofs.drivers.test_parity_hash.ParityHash.test_a_tree_changed_after_its_hand_off_is_hashed_and_named",
+      "finding": "G4-33",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P5-7.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/proofs/drivers/test_parity_hash.py:167",
+            "reason": "The check is a fixture witness on the planted file's size, mtime and mode, and only test code runs between the stat at :158 and it."
+          },
+          {
+            "unit": "gate/proofs/drivers/test_parity_hash.py:170",
+            "reason": "The check is a fixture witness that the rewrite moved the planted file's change time, and only test code runs between the stat at :158 and it."
+          },
+          {
+            "unit": "gate/proofs/drivers/test_parity_hash.py:183",
+            "reason": "The tree child's first line is realpath(home), the same computation and path an earlier check of run A already holds, so any fault there is red at that earlier check first."
+          },
+          {
+            "unit": "gate/proofs/drivers/test_parity_hash.py:184",
+            "reason": "Parity reads its digest from this same output line, so a line equal to the pin makes parity take the tree and the check at :176 is red first."
+          }
+        ]
+      }
+    }
+  ]
+}
