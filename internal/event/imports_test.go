@@ -23,10 +23,10 @@ func TestImportsAreTheAllowedStdlib(t *testing.T) {
 		"unicode/utf8": true, "unicode/utf16": true, "sync": true,
 	}
 	banned := map[string]string{
-		"time":          "design §4.5 and owner D4: the RFC 3339 reader is hand-written; time is the tests' oracle only",
-		"encoding/json": "design §4.5 and ADR-0010 §3: the decoder is in-repo; encoding/json is the tests' oracle only",
-		"reflect":       "design §4.5 and ADR-0010 §3: no reflection in the decoder",
-		"sync/atomic":   "design §5 and ADR-0015 §2: internal/event may use sync.Pool only, never sync/atomic",
+		"time":          "the RFC 3339 reader is hand-written; time is the tests' oracle only",
+		"encoding/json": "ADR-0010 §3: the decoder is in-repo; encoding/json is the tests' oracle only",
+		"reflect":       "ADR-0010 §3: no reflection in the decoder",
+		"sync/atomic":   "ADR-0015 §2: internal/event may use sync.Pool only, never sync/atomic",
 	}
 
 	// go test runs a package's tests in the package's directory.
@@ -62,7 +62,7 @@ func TestImportsAreTheAllowedStdlib(t *testing.T) {
 			case path == module || strings.HasPrefix(path, module+"/"):
 				t.Errorf("%s imports %q; ARCHITECTURE §3 rule 1: internal/event imports nothing from this module", name, path)
 			default:
-				t.Errorf("%s imports %q; design s3-1-2 §4.5: internal/event imports only cmp, errors, fmt, math, strconv, unicode/utf8, unicode/utf16 and sync (sync.Pool)", name, path)
+				t.Errorf("%s imports %q; internal/event imports only cmp, errors, fmt, math, strconv, unicode/utf8, unicode/utf16 and sync (sync.Pool)", name, path)
 			}
 		}
 	}
