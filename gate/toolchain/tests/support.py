@@ -33,6 +33,20 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def flip_byte(path: str, offset: int = -1) -> None:
+    """XOR one byte of the file at `path` with 1, in place: the byte at `offset`, counted from the end when
+    negative. A read-only file gets owner write for the flip and its mode back afterwards."""
+    mode = stat.S_IMODE(os.lstat(path).st_mode)
+    os.chmod(path, mode | stat.S_IWUSR)
+    whence = os.SEEK_END if offset < 0 else os.SEEK_SET
+    with open(path, "r+b") as f:
+        f.seek(offset, whence)
+        byte = f.read(1)
+        f.seek(offset, whence)
+        f.write(bytes([byte[0] ^ 1]))
+    os.chmod(path, mode)
+
+
 def sha256_of(path: str) -> str:
     with open(path, "rb") as f:
         return sha256(f.read())

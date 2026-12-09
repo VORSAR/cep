@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the one-byte flips of the parity and exec-gate tests go through one support helper, flip_byte",
+  "changed": [
+    {
+      "id": "py:gate.toolchain.tests.test_parity.HashCheck.test_a_flipped_byte_in_a_listed_file_is_named",
+      "finding": "G8-91",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-11.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_parity.HashCheck.test_a_flipped_byte_in_the_binary_that_still_reports_its_version_is_named",
+      "finding": "G8-91",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-11.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_parity.HashCheck.test_every_listed_file_is_hashed",
+      "finding": "G8-91",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-11.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_parity.RealCache.test_a_flip_in_a_real_copy_is_named_and_the_real_cache_is_unchanged",
+      "finding": "G8-91",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-11.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/toolchain/tests/test_parity.py:788",
+            "reason": "approved exception (G8-91, the tool-cache check): the real cache against tools.json's pin; no production code writes the real home"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_bootstrap.ExecGateForReal.test_one_flipped_byte_stops_the_process_before_it_becomes_the_interpreter",
+      "finding": "G8-91",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-11.json"
+        ]
+      }
+    }
+  ]
+}

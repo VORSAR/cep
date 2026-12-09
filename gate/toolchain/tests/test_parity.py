@@ -476,22 +476,16 @@ class NothingOutlivesTheProbe(ParityTest):
 
 
 class HashCheck(ParityTest):
-    def flip(self, path: str) -> None:
-        with open(path, "rb") as f:
-            data = bytearray(f.read())
-        data[-1] ^= 1
-        write_file(path, bytes(data))
-
     def test_a_flipped_byte_in_a_listed_file_is_named(self):
         # A tampered cached executable; the first check is the witness on intact bytes.
         tool = self.tool(files={"pkg/tool/compile": b"compiler bytes\n"})
         self.assertEqual(self.check(tool), [])
-        self.flip(os.path.join(self.home("go"), "pkg/tool/compile"))
+        support.flip_byte(os.path.join(self.home("go"), "pkg/tool/compile"))
         self.assertEqual(self.check(tool), [f"go: sha256 of pkg/tool/compile differs: {RECOVER}"])
 
     def test_a_flipped_byte_in_the_binary_that_still_reports_its_version_is_named(self):
         tool = self.tool(source=prints("go 1.0") + b"# a trailing comment\n", version_line="go 1.0")
-        self.flip(os.path.join(self.home("go"), "bin", "go"))
+        support.flip_byte(os.path.join(self.home("go"), "bin", "go"))
         self.assertEqual(self.check(tool), [f"go: sha256 of bin/go differs: {RECOVER}"])
 
     def test_a_missing_listed_file_differs(self):
@@ -505,9 +499,9 @@ class HashCheck(ParityTest):
         for name in ("asm", "compile", "vet"):
             with self.subTest(name):
                 path = os.path.join(self.home("go"), "pkg/tool", name)
-                self.flip(path)
+                support.flip_byte(path)
                 self.assertEqual(self.check(tool), [f"go: sha256 of pkg/tool/{name} differs: {RECOVER}"])
-                self.flip(path)
+                support.flip_byte(path)
 
     def test_a_listed_file_replaced_by_a_link_to_an_identical_copy_differs(self):
         # go runs pkg/tool/compile without parity's path check: its hash must not pass through a link.
@@ -763,11 +757,7 @@ class RealCache(support.ToolchainTest):
             shutil.copyfile(os.path.join(real_home, rel), target)
             os.chmod(target, 0o755)
             self.assertNotEqual(os.stat(target).st_ino, os.stat(os.path.join(real_home, rel)).st_ino)
-        with open(os.path.join(home, vet), "r+b") as f:
-            f.seek(100)
-            byte = f.read(1)
-            f.seek(100)
-            f.write(bytes([byte[0] ^ 1]))
+        support.flip_byte(os.path.join(home, vet), 100)
         narrowed = dataclasses.replace(go, exec_sha256={rel: go.exec_sha256[rel] for rel in ("bin/go", vet)})
         env = {**self.env, "PATH": os.path.join(home, "bin")}
         self.assertEqual(
