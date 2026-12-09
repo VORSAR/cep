@@ -69,7 +69,7 @@ class Guard(unittest.TestCase):
             env = dict(os.environ, VORSAR_CEP_TOOLS_CACHE=cache)
             self.assertRefused(*run([pinned("python"), *FLAGS, RUN, "--tier", "T2"], env=env))
 
-    def test_each_interpreter_flag_is_required(self) -> None:
+    def test_dropping_isolation_or_no_bytecode_or_utf8_mode_is_refused(self) -> None:
         # Python 3.15 runs in UTF-8 mode by default, so leaving out -X utf8 changes nothing; -X utf8=0 turns the mode
         # off, and that is what the guard refuses. --no-such-flag: an interpreter let through stops at the runner's
         # usage at once, never in a gate run (the guard runs before any argument is parsed, run.py:43-50).

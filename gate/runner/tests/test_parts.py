@@ -195,13 +195,13 @@ class Moves(FixtureBound):
         faults, _ = parts.forwards((entry(issue="S1.1c-5-2"),), known, ORDER, "S1.1c-5", "T4", base, NOTHING_DECIDED)
         self.assertEqual(faults, [self.moved("S1.1c-6", "S1.1c-7", "S1.1c-5-1", "S1.1c-5-2")])
 
-    def test_a_size_entry_absent_at_the_base_is_red_after_s1_1c_5(self):
+    def test_a_size_entry_new_since_the_base_is_red_after_the_landing_sprint(self):
         known = issues(issue("S1.1c-5-1", "S1.1c-7"))
         base = at_base((), known)
         faults, _ = parts.forwards((entry(),), known, ORDER, "S1.1c-6", "T4", base, NOTHING_DECIDED)
         self.assertEqual(faults, [NEW])
 
-    def test_a_size_entry_absent_at_the_base_is_green_at_s1_1c_5(self):
+    def test_a_size_entry_new_since_the_base_is_green_on_the_landing_sprint(self):
         known = issues(issue("S1.1c-5-1", "S1.1c-7"))
         base = at_base((), known)
         faults, _ = parts.forwards((entry(),), known, ORDER, "S1.1c-5", "T4", base, NOTHING_DECIDED)

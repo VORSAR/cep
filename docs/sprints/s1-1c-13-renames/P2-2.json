@@ -1,0 +1,155 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the runner's break-it and fix-round tests are named for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_breakit2_s11c4",
+      "object": "EntriesReadUnderADecompressionBomb.test_bk2_3_the_entries_read_never_hold_every_member_in_memory_at_once",
+      "to": "test_entries_of_never_holds_every_member_in_memory_at_once"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c2",
+      "object": "RuffPinReadsEveryWaiver.test_the_lint_table_is_red_today_as_a_control",
+      "to": "test_a_per_file_ignore_without_an_entry_is_red"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c2",
+      "object": "RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_pinned",
+      "to": "test_a_top_level_per_file_ignores_is_red"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c2",
+      "object": "RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_pinned",
+      "to": "test_a_waiver_in_an_extended_file_is_red"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c4",
+      "object": "VulnsRowOnHostileCopies.test_bk_1_a_member_whose_crc_fails_is_a_named_fault_not_a_crash",
+      "to": "test_a_member_whose_crc_fails_is_a_named_fault_not_a_crash"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c4",
+      "object": "VulnsRowOnHostileCopies.test_bk_2_a_replacement_that_is_also_in_the_build_list_is_still_scanned",
+      "to": "test_a_replacement_that_is_also_in_the_build_list_is_still_scanned"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c4",
+      "object": "VulnsRowOnHostileCopies.test_bk_3_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip",
+      "to": "test_a_withdrawn_that_is_not_a_time_is_a_fault_not_a_skip"
+    },
+    {
+      "module": "gate.runner.tests.test_breakit_s11c4",
+      "object": "VulnsRowOnHostileCopies.test_bk_4_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset",
+      "to": "test_the_copy_age_counts_utc_calendar_days_for_a_stamp_with_an_offset"
+    },
+    {
+      "module": "gate.runner.tests.test_fix_s11c4",
+      "object": "FindingsEdgeCases.test_bk_b2_one_path_at_two_versions_gives_a_finding_each",
+      "to": "test_one_path_at_two_versions_gives_a_finding_each"
+    },
+    {
+      "module": "gate.runner.tests.test_fix_s11c4",
+      "object": "FindingsEdgeCases.test_bk_s1_withdrawn_is_skipped_only_as_an_rfc_3339_time",
+      "to": "test_withdrawn_is_skipped_only_as_an_rfc_3339_time"
+    },
+    {
+      "module": "gate.runner.tests.test_fix_s11c4",
+      "object": "FindingsEdgeCases.test_ca_l9_an_unparseable_go_version_is_one_fault",
+      "to": "test_an_unparseable_go_version_is_one_fault"
+    },
+    {
+      "module": "gate.runner.tests.test_run_guard",
+      "object": "Guard.test_each_interpreter_flag_is_required",
+      "to": "test_dropping_isolation_or_no_bytecode_or_utf8_mode_is_refused"
+    },
+    {
+      "module": "gate.runner.tests.test_parts",
+      "object": "Moves.test_a_size_entry_absent_at_the_base_is_red_after_s1_1c_5",
+      "to": "test_a_size_entry_new_since_the_base_is_red_after_the_landing_sprint"
+    },
+    {
+      "module": "gate.runner.tests.test_parts",
+      "object": "Moves.test_a_size_entry_absent_at_the_base_is_green_at_s1_1c_5",
+      "to": "test_a_size_entry_new_since_the_base_is_green_on_the_landing_sprint"
+    },
+    {
+      "module": "gate.runner.tests.test_stress",
+      "object": "Child.test_the_flags_are_the_design_notes",
+      "to": "test_the_child_runs_with_the_pinned_interpreter_flags"
+    },
+    {
+      "module": "gate.runner.tests.test_lawdelta_exemptions",
+      "object": "Exemptions.test_a_new_list_and_the_cap",
+      "to": "test_an_added_list_names_six_entries_then_and_k_more"
+    },
+    {
+      "module": "gate.runner.tests.test_lawdelta_exemptions",
+      "object": "Exemptions.test_a_known_issue_forwarded",
+      "to": "test_a_forwarded_known_issue_is_a_sub_line"
+    },
+    {
+      "module": "gate.runner.tests.test_lawdelta_exemptions",
+      "object": "InCodeScope.test_the_pathspecs_select_what_scoped_accepts",
+      "to": "test_the_pathspecs_select_what_language_of_accepts"
+    },
+    {
+      "module": "gate.runner.tests.test_stress",
+      "object": "Environment.test_no_child_flag_reads_isolated",
+      "to": "test_the_child_argv_is_pinned_and_never_isolated"
+    },
+    {
+      "module": "gate.runner.tests.test_stress",
+      "object": "Hogs.test_the_default_is_twice_the_cores",
+      "to": "test_the_default_is_twice_the_cores_or_2_when_unknown"
+    },
+    {
+      "module": "gate.runner.tests.test_scheduler",
+      "object": "Exclusive.test_case_3_nothing_overlaps_an_exclusive_row",
+      "to": "test_nothing_overlaps_an_exclusive_row"
+    },
+    {
+      "module": "gate.runner.tests.test_scheduler",
+      "object": "Exclusive.test_c3_a_row_ready_later_cannot_starve_a_waiting_exclusive_row",
+      "to": "test_a_row_ready_later_cannot_starve_a_waiting_exclusive_row"
+    },
+    {
+      "module": "gate.runner.tests.test_scheduler",
+      "object": "Workers.test_c1_one_worker_and_four_give_the_same_summary",
+      "to": "test_one_worker_and_four_give_the_same_summary"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21c",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_top_level_per_file_ignores_is_pinned\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-21d",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_breakit_s11c2.RuffPinReadsEveryWaiver.test_a_waiver_in_an_extended_file_is_pinned\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-27",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_run_guard.Guard.test_each_interpreter_flag_is_required\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-4-breakit-qa.md",
+    "docs/reviews/s1-1c-5-design-qa.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-7-design-a1a.md",
+    "docs/sprints/s1-1c-7-design-a1b.md",
+    "docs/sprints/s1-1c-7-plants/A1-4a.json",
+    "docs/sprints/s1-1c-7-plants/A1-4b.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
