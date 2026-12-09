@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed Activate-racing-Remove test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "g2-111",
+      "field": "test",
+      "from": "TestBreakitActivateRacesRemove",
+      "to": "TestActivateRacingRemoveOfAnInactiveAppEitherWinsOrIsErrRemoved"
+    }
+  ]
+}

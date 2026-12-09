@@ -1213,7 +1213,7 @@
       "file": "internal/runtime/router_lifecycle.go",
       "find": "a.removing:\n\t\tit.reply <- reply{err: ErrRemoved}",
       "replace": "a.removing:\n\t\tit.reply <- reply{err: ErrStarted}",
-      "test": "TestBreakitActivateRacesRemove",
+      "test": "TestActivateRacingRemoveOfAnInactiveAppEitherWinsOrIsErrRemoved",
       "pkg": "internal/runtime",
       "timeout": "120s",
       "expect": "caught",
