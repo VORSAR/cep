@@ -7,26 +7,7 @@ import (
 	"testing"
 
 	"github.com/vorsar/cep/internal/model"
-	"github.com/vorsar/cep/internal/parser"
 )
-
-// base is a clean preamble: two source streams with idleness, an output stream, a one-column and a composite
-// table, and three params. Every case appends rules, at least one of them inserting into Out.
-const base = `language cep/0.1;
-param lim int = 5;
-param terms string = 'a, b';
-param ratio float = 2;
-stream S (k string, n int, note string optional, ts timestamp)
-  time ts watermark bounded 1 min idle after 1 min;
-stream R (k string, m int, ts timestamp)
-  time ts watermark bounded 1 min idle after 1 min;
-stream Out (k string, ts timestamp);
-table T (k string) primary key (k);
-table Pair (k string, v string) primary key (k, v);
-`
-
-// baseLines is where an appended rule starts: line numbers in the cases below count from it.
-var baseLines = strings.Count(base, "\n")
 
 func codesOf(t *testing.T, src string, opts Options) []string {
 	t.Helper()
@@ -36,17 +17,6 @@ func codesOf(t *testing.T, src string, opts Options) []string {
 	}
 	return out
 }
-
-func parse(t *testing.T, src string) *model.App {
-	t.Helper()
-	res, err := parser.Parse("unit.cep", src)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-	return res.App
-}
-
-const plainRuleIntoOut = "rule P intent 'x' from S select k insert into Out;\n"
 
 // TestOneFindingPerDefect: a defect that could set off several codes gives exactly one.
 func TestOneFindingPerDefect(t *testing.T) {
@@ -388,27 +358,6 @@ func TestAGoBuiltModelReportsAtZeroInOrder(t *testing.T) {
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s", strings.Join(got, "\n"))
-	}
-}
-
-func clearPositions(v reflect.Value) {
-	switch v.Kind() {
-	case reflect.Struct:
-		if v.Type() == reflect.TypeFor[model.Pos]() {
-			v.Set(reflect.Zero(v.Type()))
-			return
-		}
-		for i := range v.NumField() {
-			clearPositions(v.Field(i))
-		}
-	case reflect.Slice:
-		if v.Type() == reflect.TypeFor[[]model.Pos]() {
-			v.Set(reflect.Zero(v.Type()))
-			return
-		}
-		for i := range v.Len() {
-			clearPositions(v.Index(i))
-		}
 	}
 }
 
