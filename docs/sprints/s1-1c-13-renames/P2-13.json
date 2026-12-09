@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the summary-building class and its offset-clocks footer test are named for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_summarize",
+      "object": "Summarize",
+      "to": "BuildSummary"
+    },
+    {
+      "module": "gate.runner.tests.test_summarize",
+      "object": "Summarize.test_the_footer_formula_across_offset_clocks",
+      "to": "test_the_footer_spans_every_record_across_offset_clocks"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1a-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md"
+  ]
+}
