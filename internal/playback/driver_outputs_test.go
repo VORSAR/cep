@@ -233,7 +233,7 @@ rule Keyed
 // surviving anchor would suppress it. (The case needs an event behind the clock.)
 func TestRatePurgeStartsFreshAnchor(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-rate.cep", qaPBRateSrc)
+	p := pbBuild(t, "rate.cep", qaPBRateSrc)
 	rule := p.Rules[0]
 	var out []event.Event
 	body := rule.NewBody(func(e event.Event) { out = append(out, e) })

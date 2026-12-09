@@ -87,15 +87,15 @@ func TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances(t *tes
 			}
 		}
 		if s.Tables == nil {
-			t.Errorf("line %d: Step.Tables nil: every step carries the snapshot current after it (design §5.3)", line)
+			t.Errorf("line %d: Step.Tables nil: every step carries the snapshot current after it", line)
 		}
 		if s.Kind == playback.StepEvent || s.Kind == playback.StepStreamLate {
 			if s.Event.StreamID != wt.sid || s.Event.Seq != wt.seq {
-				t.Errorf("line %d: stream %d seq %d, want stream %d seq %d (design §5.3 step 1)", line, s.Event.StreamID, s.Event.Seq, wt.sid, wt.seq)
+				t.Errorf("line %d: stream %d seq %d, want stream %d seq %d", line, s.Event.StreamID, s.Event.Seq, wt.sid, wt.seq)
 			}
 			snap, ok := s.Event.Tables.(*table.Snapshot)
 			if !ok || snap == nil || snap != s.Tables {
-				t.Errorf("line %d: Event.Tables %v, want the step's *table.Snapshot %p (design §2: set on every event)", line, s.Event.Tables, s.Tables)
+				t.Errorf("line %d: Event.Tables %v, want the step's *table.Snapshot %p: set on every event", line, s.Event.Tables, s.Tables)
 			}
 		}
 		if s.Kind == playback.StepTable {
@@ -110,7 +110,7 @@ func TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances(t *tes
 	}
 	for sid := range app.Streams {
 		if c := w.d.Registry().Contribution(sid); c != ldPosInf {
-			t.Errorf("after a fixture's end, stream %d's contribution %d, want +∞ (design §5.2)", sid, c)
+			t.Errorf("after a fixture's end, stream %d's contribution %d, want +∞: an ended stream no longer holds the clock back", sid, c)
 		}
 	}
 	// Driver.Walk: component "seq", key the stream name, in declaration order; the counters A 3, B 2.
@@ -119,7 +119,7 @@ func TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances(t *tes
 		got = append(got, fmt.Sprintf("%s/%s=%v", component, key, state))
 	})
 	if want := []string{"seq/A=3", "seq/B=2"}; !slices.Equal(got, want) {
-		t.Errorf("Driver.Walk yielded %v, want %v (design §5.3, review F4)", got, want)
+		t.Errorf("Driver.Walk yielded %v, want %v", got, want)
 	}
 }
 
@@ -405,7 +405,7 @@ func TestATableRecordIsSeenFromTheNextEventOn(t *testing.T) {
 				t.Errorf("E1's Tables %p is not its own step's snapshot (event %v, step %p)", e1Tables, byLine[c.e1Line].Event.Tables, byLine[c.e1Line].Tables)
 			}
 			if len(timerTables) < 1 || timerTables[0] != any(byLine[c.walkLine].Tables) {
-				t.Errorf("the timer fired in line %d's walk read %v, want that step's Tables %p (owner D5)", c.walkLine, timerTables, byLine[c.walkLine].Tables)
+				t.Errorf("the timer fired in line %d's walk read %v, want that step's Tables %p", c.walkLine, timerTables, byLine[c.walkLine].Tables)
 			}
 		})
 	}

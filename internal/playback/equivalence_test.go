@@ -39,7 +39,7 @@ stream B (k string, v int, ts timestamp)
 
 table T (k string) primary key (k);
 
-stream OK (k string optional, v int, ts timestamp); -- k can be null on A: optional (E-NULL-003, owner D4)
+stream OK (k string optional, v int, ts timestamp); -- k can be null on A: optional (E-NULL-003)
 stream OG (k string, v int, ts timestamp);
 stream OD (k string, n int, ts timestamp);
 
@@ -244,10 +244,10 @@ func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult
 	mu.Lock()
 	defer mu.Unlock()
 	if extra > 0 {
-		return nil, fmt.Errorf("Config.Now read %d times beyond once at Start and once per event (design §7.8)", extra)
+		return nil, fmt.Errorf("Config.Now read %d times beyond once at Start and once per event", extra)
 	}
 	if len(stamps) != 0 {
-		return nil, fmt.Errorf("Config.Now read %d times short of once at Start and once per event (design §7.8)", len(stamps))
+		return nil, fmt.Errorf("Config.Now read %d times short of once at Start and once per event", len(stamps))
 	}
 	res.streamLate, res.rules = lateRow(st.Streams[0]), st.Rules[0]
 	return res, nil

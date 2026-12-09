@@ -1,0 +1,142 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the playback tests' failure messages, program comments and a program file name drop their design, review, owner and sprint ids",
+  "literals": [
+    {
+      "file": "internal/playback/reader_edges_test.go",
+      "line": 30,
+      "from": "\"ts %s: the Reader accepts the event (Ts %d ms) but AppendEvent refuses it: %v (design \u00a75.4 round trip)\"",
+      "to": "\"ts %s: the Reader accepts the event (Ts %d ms) but AppendEvent refuses it: %v; want every event the Reader accepts to encode back (the round trip)\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestAnOffsetTimestampOutsideTheEncodableYearsKeepsTheRoundTrip"
+      ]
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 90,
+      "from": "\"line %d: Step.Tables nil: every step carries the snapshot current after it (design \u00a75.3)\"",
+      "to": "\"line %d: Step.Tables nil: every step carries the snapshot current after it\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances"
+      ]
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 94,
+      "from": "\"line %d: stream %d seq %d, want stream %d seq %d (design \u00a75.3 step 1)\"",
+      "to": "\"line %d: stream %d seq %d, want stream %d seq %d\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances"
+      ]
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 98,
+      "from": "\"line %d: Event.Tables %v, want the step's *table.Snapshot %p (design \u00a72: set on every event)\"",
+      "to": "\"line %d: Event.Tables %v, want the step's *table.Snapshot %p: set on every event\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances"
+      ]
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 113,
+      "from": "\"after a fixture's end, stream %d's contribution %d, want +\u221e (design \u00a75.2)\"",
+      "to": "\"after a fixture's end, stream %d's contribution %d, want +\u221e: an ended stream no longer holds the clock back\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances"
+      ]
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 122,
+      "from": "\"Driver.Walk yielded %v, want %v (design \u00a75.3, review F4)\"",
+      "to": "\"Driver.Walk yielded %v, want %v\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDriverNumbersEventsPerStreamCarriesTheTablesAndOrdersTheAdvances"
+      ]
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 247,
+      "from": "\"Config.Now read %d times beyond once at Start and once per event (design \u00a77.8)\"",
+      "to": "\"Config.Now read %d times beyond once at Start and once per event\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplay",
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplayCatchesAShardDependentBody"
+      ]
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 250,
+      "from": "\"Config.Now read %d times short of once at Start and once per event (design \u00a77.8)\"",
+      "to": "\"Config.Now read %d times short of once at Start and once per event\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplay",
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplayCatchesAShardDependentBody"
+      ]
+    },
+    {
+      "file": "internal/playback/equivalence_test.go",
+      "line": 42,
+      "from": "-- k can be null on A: optional (E-NULL-003, owner D4)",
+      "to": "-- k can be null on A: optional (E-NULL-003)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestDeterminismGolden",
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplay",
+        "go:github.com/vorsar/cep/internal/playback.TestLiveEqualsReplayCatchesAShardDependentBody",
+        "go:github.com/vorsar/cep/internal/playback.TestTripwire"
+      ]
+    },
+    {
+      "file": "internal/playback/driver_test.go",
+      "line": 408,
+      "from": "\"the timer fired in line %d's walk read %v, want that step's Tables %p (owner D5)\"",
+      "to": "\"the timer fired in line %d's walk read %v, want that step's Tables %p\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestATableRecordIsSeenFromTheNextEventOn"
+      ]
+    },
+    {
+      "file": "internal/playback/replay_helpers_test.go",
+      "line": 140,
+      "from": "\"error %v (%T), want a *playback.LoadError (owner D6)\"",
+      "to": "\"error %v (%T), want a *playback.LoadError\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestReaderFaultLineCountsBlankLines",
+        "go:github.com/vorsar/cep/internal/playback.TestReaderFaults",
+        "go:github.com/vorsar/cep/internal/playback.TestReaderPayloadFaultCarriesDecode",
+        "go:github.com/vorsar/cep/internal/playback.TestReplayStopsAtTheFirstFault"
+      ]
+    },
+    {
+      "file": "internal/playback/replay_helpers_test.go",
+      "line": 422,
+      "from": "\"tables %T(%v), want a non-nil *table.Snapshot (design \u00a72: set on every event and every step)\"",
+      "to": "\"tables %T(%v), want a non-nil *table.Snapshot: set on every event and every step\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestATableRecordIsSeenFromTheNextEventOn",
+        "go:github.com/vorsar/cep/internal/playback.TestTraceDeterminismCatchesAMapOrderedBody",
+        "go:github.com/vorsar/cep/internal/playback.TestTraceDeterministic"
+      ]
+    },
+    {
+      "file": "internal/playback/s3_2b_2_errors_test.go",
+      "line": 126,
+      "from": "\"Send(%v): error %v; want an error: %v (S3.1-2's D2)\"",
+      "to": "\"Send(%v): error %v; want an error: %v\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestErrorSemanticsTable"
+      ]
+    },
+    {
+      "file": "internal/playback/driver_outputs_test.go",
+      "line": 236,
+      "from": "\"qa-rate.cep\"",
+      "to": "\"rate.cep\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/playback.TestRatePurgeStartsFreshAnchor"
+      ]
+    }
+  ]
+}

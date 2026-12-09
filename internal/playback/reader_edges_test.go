@@ -27,7 +27,7 @@ func TestAnOffsetTimestampOutsideTheEncodableYearsKeepsTheRoundTrip(t *testing.T
 		e := recs[0].Event
 		out, err := playback.AppendEvent(nil, app.Streams[0].Schema, e)
 		if err != nil {
-			t.Errorf("ts %s: the Reader accepts the event (Ts %d ms) but AppendEvent refuses it: %v (design §5.4 round trip)", ts, e.Ts, err)
+			t.Errorf("ts %s: the Reader accepts the event (Ts %d ms) but AppendEvent refuses it: %v; want every event the Reader accepts to encode back (the round trip)", ts, e.Ts, err)
 			continue
 		}
 		back, err := readAll(t, app, string(out)+"\n")
