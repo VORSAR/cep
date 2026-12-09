@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-14#0",
+      "assertion": "internal/parser/fragment_rules_test.go:334",
+      "file": "internal/parser/lexer.go",
+      "find": "func lexAll(name, src string) (tokens, trivia []Token, err error) {",
+      "replace": "func lexAll(name, src string) (tokens, trivia []Token, err error) {\n\tif strings.HasPrefix(src, \"ttl \") {\n\t\tsrc = \"ttl\"\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestBindPlaceholders"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestBindPlaceholders"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
