@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G5-42#0",
+      "assertion": "internal/validate/fixround_test.go:39",
+      "successor": "internal/validate/partition_keys_test.go:23",
+      "file": "internal/validate/bounds.go",
+      "find": "if !twice {\n\t\t\tfirst[k.Stream] = k",
+      "replace": "if _ = twice; true {\n\t\t\tfirst[k.Stream] = k",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFixRoundS3_2b_1"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwice"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-42#1",
+      "assertion": "internal/validate/fixround_test.go:39",
+      "successor": "internal/validate/partition_keys_test.go:37",
+      "file": "internal/validate/bounds.go",
+      "find": "c.report(\"E-PART-004\", k.Pos,",
+      "replace": "c.report(\"E-PART-005\", k.Pos,",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFixRoundS3_2b_1"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwice"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-42#2",
+      "assertion": "internal/validate/fixround_test.go:39",
+      "successor": "internal/validate/partition_keys_test.go:53",
+      "file": "internal/validate/nulls.go",
+      "find": "return !slices.ContainsFunc(r.Partition.Keys,",
+      "replace": "return true || !slices.ContainsFunc(r.Partition.Keys,",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFixRoundS3_2b_1"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckNeverReportsARulesOwnKeyAsNullable"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-42#3",
+      "assertion": "internal/validate/fixround_test.go:42",
+      "file": "internal/validate/bounds.go",
+      "find": "\"%s is keyed twice in the partition",
+      "replace": "\"%s is keyed two times in the partition",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFixRoundS3_2b_1"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwice"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-42#4",
+      "assertion": "internal/validate/fixround_test.go:42",
+      "file": "internal/validate/selects.go",
+      "find": "\"%s can be null and %s.%s is not optional",
+      "replace": "\"%s may be null and %s.%s is not optional",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFixRoundS3_2b_1"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckNeverReportsARulesOwnKeyAsNullable"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-42#5",
+      "assertion": "internal/validate/fixround_test.go:33",
+      "file": "internal/parser/parse.go",
+      "find": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")",
+      "replace": "src = strings.TrimPrefix(src, \"\\xEF\\xBB\\xBF\")\n\tif strings.Contains(src, \"rule P intent 'x' partition by k of S, \") {\n\t\treturn nil, errors.New(\"planted\")\n\t}",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestFixRoundS3_2b_1"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestCheckRefusesAStreamKeyedTwice"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
