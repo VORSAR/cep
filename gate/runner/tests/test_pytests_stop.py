@@ -59,7 +59,7 @@ class T(unittest.TestCase):
 )
 
 
-class QB4StoppedRowLeavesNothing(Base):
+class StoppedPytestsRowLeavesNoHelper(Base):
     def plant(self, *, new_session: bool, prelude: str = ""):
         """Track the holding module, `prelude` first; return the witness whose one start byte says the helper runs."""
         w = self.witness("start")
@@ -105,19 +105,19 @@ class QB4StoppedRowLeavesNothing(Base):
         h.join()
         self.assertEqual(self.reason("pytests", "test"), "timeout after 60s")
 
-    def test_qb4_witness_a_helper_in_the_rows_group_is_gone_after_a_timeout(self):
+    def test_a_helper_in_the_rows_group_is_gone_after_a_timeout(self):
         w = self.plant(new_session=False)
         h = self.start_pytests()
         w.started(1)
         self.stop_by_watchdog(h, w)
 
-    def test_qb4_a_helper_in_its_own_session_is_gone_after_a_timeout(self):
+    def test_a_helper_in_its_own_session_is_gone_after_a_timeout(self):
         w = self.plant(new_session=True)
         h = self.start_pytests()
         w.started(1)
         self.stop_by_watchdog(h, w)
 
-    def test_qb4_a_helper_in_its_own_session_is_gone_after_a_timeout_whose_term_a_thread_takes(self):
+    def test_a_helper_in_its_own_session_is_gone_after_a_timeout_whose_term_a_thread_takes(self):
         # The shim's TERM handler runs the cleanup that kills the helper; a wait in pause() sleeps through a TERM
         # taken just before it, and the helper outlives the row. Forced, not left to timing: a thread of the module
         # takes every TERM.
@@ -126,7 +126,7 @@ class QB4StoppedRowLeavesNothing(Base):
         w.started(1)
         self.stop_by_watchdog(h, w)
 
-    def test_qb4_a_helper_in_its_own_session_is_gone_after_an_interrupt(self):
+    def test_a_helper_in_its_own_session_is_gone_after_an_interrupt(self):
         w = self.plant(new_session=True)
         h = self.start_pytests()
         w.started(1)
