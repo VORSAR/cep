@@ -119,11 +119,11 @@ func (b *body) NewState(in *partition.Instance) partition.OpState {
 func (b *body) OnEvent(in *partition.Instance, e event.Event) {
 	b.log = append(b.log, releasedRec(keyName(in.Key.First), in.Clock.Ordinal(), e.Ts))
 	if in.Op == nil {
-		b.t.Errorf("OnEvent(%s, ts %d) with Op nil: the birth comes first (design §3)", keyName(in.Key.First), e.Ts)
+		b.t.Errorf("OnEvent(%s, ts %d) with Op nil: the birth comes first", keyName(in.Key.First), e.Ts)
 		return
 	}
 	if in.LastActivity != e.Ts {
-		b.t.Errorf("OnEvent(%s, ts %d): LastActivity %d, want the event's time (set before OnEvent, design §3)",
+		b.t.Errorf("OnEvent(%s, ts %d): LastActivity %d, want the event's time (set before OnEvent)",
 			keyName(in.Key.First), e.Ts, in.LastActivity)
 	}
 	if b.schedule == nil {
@@ -143,7 +143,7 @@ func (b *body) OnTimers(in *partition.Instance, fires []clock.Timer, tables any)
 	b.log = append(b.log, r)
 	for _, tm := range fires {
 		if tm.Kind == clock.TTLPurge {
-			b.t.Errorf("Body.OnTimers received a TTLPurge %+v: never (design §3)", tm)
+			b.t.Errorf("Body.OnTimers received a TTLPurge %+v: a body never sees one", tm)
 		}
 	}
 	if st, ok := in.Op.(*state); ok {
