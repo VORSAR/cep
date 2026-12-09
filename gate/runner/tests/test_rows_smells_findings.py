@@ -90,7 +90,7 @@ class Unsafe(World):
         self.assertEqual([f for f in self.faults(lines) if "imports unsafe" in f], want, lines)
 
 
-class Covered(unittest.TestCase):
+class GoFilesCovered(unittest.TestCase):
     """golangci.go_files and golangci.covered, pure."""
 
     ROOT = "/w/repo"
@@ -173,7 +173,7 @@ def ignored(
     )
 
 
-class Silenced(World):
+class WrongLineExemptions(World):
     """A waiver on the wrong line is red. golangci-lint widens a trailing //nolint to the next line's node when that
     node starts at the comment's column; the row reads the nolint filter's own record of each silenced issue and
     requires the issue's line to be the directive's line."""
@@ -246,7 +246,7 @@ class Silenced(World):
         self.assertEqual((code, self.faults(lines)), (0, []), lines)  # a staged run lints part of the tree
 
 
-class SilencedUnderASpace(World):
+class WrongLineExemptionsUnderASpace(World):
     """The same check with the repository under a path that holds a space."""
 
     REPO_DIR = "sp ace/repo"
