@@ -102,7 +102,7 @@ class ApiGatePlanted(support.DriverTest):
         self.assertIn(INCOMPATIBLE, out)
         self.assertIn("Start", out)
 
-    def test_with_the_golden_regenerated_it_passes_and_prints(self):
+    def test_a_signature_change_with_the_golden_regenerated_passes_and_prints_the_change(self):
         run = self.change_after_main(regenerate=True)
         self.assertEqual(run.tail(), ["GATE PASSED", "exit: 0"], run.stdout)
         self.assertEqual(run.code, 0, run.stdout)

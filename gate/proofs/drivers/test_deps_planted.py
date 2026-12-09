@@ -207,7 +207,7 @@ class DepsPlanted(support.DriverTest):
             self.run_row(), f"deps: go mod tidy would change .: go.mod: -{PLANTED} {VERSION}", drop=TIDY_PROOFS
         )
 
-    def test_a_go_sum_edited_after_the_commit_is_red_at_T4(self):
+    def test_a_go_sum_edited_after_the_commit_is_red_at_t4(self):
         self.deps_world(license_text=MIT, entries=[ENTRY])
         self.world.commit()
         path = os.path.join(self.world.repo, "go.sum")
