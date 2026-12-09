@@ -151,8 +151,8 @@ func TestRemovedAppKeepsItsSlot(t *testing.T) {
 	}
 }
 
-// TestAppStateErrors: every entry point reads the phase on the caller's goroutine.
-func TestAppStateErrors(t *testing.T) {
+// TestEachEntryPointAnswersTheAppsPhase: every entry point reads the phase on the caller's goroutine.
+func TestEachEntryPointAnswersTheAppsPhase(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	r := lcNew(t, runtime.Config{Shards: 2})
@@ -206,8 +206,8 @@ func TestAppStateErrors(t *testing.T) {
 	}
 }
 
-// TestClosedRuntimeIsErrClosedFirst: on a closed runtime every entry point is ErrClosed.
-func TestClosedRuntimeIsErrClosedFirst(t *testing.T) {
+// TestEveryEntryPointOfAClosedRuntimeIsErrClosed: on a closed runtime every entry point is ErrClosed.
+func TestEveryEntryPointOfAClosedRuntimeIsErrClosed(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	r, err := runtime.New(runtime.Config{Shards: 1, Now: rtNow})
@@ -354,9 +354,9 @@ func TestCloseHonoursTheDeadline(t *testing.T) {
 	}
 }
 
-// TestRemoveDeliversNothingAfterTheFlush: a queue is never closed; the last marker travels behind every
+// TestRemoveAfterADrainDeliversEveryQueuedOutput: a queue is never closed; the last marker travels behind every
 // output queued before it, so a Remove after a Drain delivers every output and the flusher returns.
-func TestRemoveDeliversNothingAfterTheFlush(t *testing.T) {
+func TestRemoveAfterADrainDeliversEveryQueuedOutput(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	var n atomic.Int64
@@ -551,9 +551,9 @@ func TestDrainWithARunThatIgnoresCancel(t *testing.T) {
 	lcRemove(t, ctx, r, id)
 }
 
-// TestAddedAppStartIsItsHeaders: the router stamps the app at install; the header carries that stamp
+// TestAnAddedAppsHeaderCarriesItsInstallStamp: the router stamps the app at install; the header carries that stamp
 // (t0+1h at Add, not t0 at New).
-func TestAddedAppStartIsItsHeaders(t *testing.T) {
+func TestAnAddedAppsHeaderCarriesItsInstallStamp(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	var now atomic.Int64
@@ -689,9 +689,9 @@ func TestBatchEndReplaysToTheSameStats(t *testing.T) {
 	}
 }
 
-// TestStopQuietsTicksBeforeSources: a Drain quiets the app's ticks before it cancels the
+// TestDrainQuietsTicksBeforeCancellingTheSources: a Drain quiets the app's ticks before it cancels the
 // sources, so a tick a source issues on its way out is not recorded; the tick before the drain is (the witness).
-func TestStopQuietsTicksBeforeSources(t *testing.T) {
+func TestDrainQuietsTicksBeforeCancellingTheSources(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
 	d := &lcRec{}
