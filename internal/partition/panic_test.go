@@ -88,7 +88,7 @@ func pnAdvance(t *testing.T, r *partition.Rule, c int64) {
 	func() {
 		defer func() {
 			if p := recover(); p != nil {
-				t.Fatalf("Advance(clock %d) panicked: %v (design v2 §1b: partition recovers a body's panic per callback)", c, p)
+				t.Fatalf("Advance(clock %d) panicked: %v (partition recovers a body's panic per callback)", c, p)
 			}
 		}()
 		r.Advance(nil)

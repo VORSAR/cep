@@ -126,7 +126,7 @@ func runLog(t *testing.T, kt event.Type, ttl int64, mk func() *bkBody, inputs []
 	}
 	walk()
 	if r.Len() != 0 && ttl > 0 {
-		t.Errorf("after +inf %d instances are resident; every key purges at the end of input (design §3, QA A9)", r.Len())
+		t.Errorf("after +inf %d instances are resident; every key purges at the end of input", r.Len())
 	}
 	return b.log, r.Stats(), late
 }
@@ -159,7 +159,7 @@ func TestRuleNegZeroKeyIsIndependentOfWalkFrequency(t *testing.T) {
 	perMsg, _, _ := runLog(t, event.TFloat, 10, mk, []int{0}, msgs, func(int) bool { return true })
 	chunked, _, _ := runLog(t, event.TFloat, 10, mk, []int{0}, msgs, func(i int) bool { return i == 1 || i == 4 })
 	if !slices.Equal(perMsg, chunked) {
-		t.Errorf("the callbacks depend on walk frequency (design §1: walking per message or per chunk is the same):\n per message: %q\n per chunk:   %q", perMsg, chunked)
+		t.Errorf("the callbacks depend on walk frequency (walking per message or per chunk must give the same callbacks):\n per message: %q\n per chunk:   %q", perMsg, chunked)
 	}
 }
 

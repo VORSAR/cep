@@ -75,7 +75,7 @@ func TestApplyReportsTheClockAndDoesNotWalk(t *testing.T) {
 		t.Error("Apply of a stream the rule does not read: want false")
 	}
 	if len(b.log) != 0 {
-		t.Fatalf("Apply walked: %+v (step 1 MUST NOT walk)", b.log)
+		t.Fatalf("Apply walked: %+v (Apply never walks)", b.log)
 	}
 	w.advance()
 	wantLog(t, b, bornRec("a", 0), releasedRec("a", 0, minute))
@@ -100,7 +100,7 @@ func TestRuleNegativeAndPositiveZeroAreOneKey(t *testing.T) {
 	}
 	wantLog(t, b, bornRec("0", 0), releasedRec("0", 0, 0), releasedRec("0", 0, second))
 	if in := instances(w.r)[0]; math.Signbit(in.Key.First.F) {
-		t.Errorf("Instance.Key %v: want +0.0 (break-it K1)", in.Key.First.F)
+		t.Errorf("Instance.Key %v: want +0.0 (a float zero part is stored as +0.0)", in.Key.First.F)
 	}
 }
 
@@ -326,7 +326,7 @@ func TestWalkYieldsClockThenInstanceStateThenParts(t *testing.T) {
 	}
 	a, ok := got[1].State.(partition.InstanceState)
 	if !ok {
-		t.Fatalf("instance 0's state is %T, want partition.InstanceState (a value, QA A3)", got[1].State)
+		t.Fatalf("instance 0's state is %T, want partition.InstanceState (a value)", got[1].State)
 	}
 	if keyName(a.Key.First) != "a" || a.LastActivity != 0 || !a.Born || a.Birth != 0 {
 		t.Errorf("a: Key %v LastActivity %d Born %v Birth %d; want a, 0, true, 0", a.Key, a.LastActivity, a.Born, a.Birth)

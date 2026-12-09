@@ -165,7 +165,7 @@ func TestTTLEventAtExactlyTTLKeepsKey(t *testing.T) {
 	w.arrive(0, str("a"), ev(0, 0, 1))
 	w.advanceTo(1)
 	if late := w.arrive(5*minute, str("a"), ev(0, 5*minute, 2)); late {
-		t.Fatal("E2 at 5:00 with the clock at 5:00: construct-late, want admitted (D1)")
+		t.Fatal("E2 at 5:00 with the clock at 5:00: construct-late, want admitted (the clock has not passed 5:00)")
 	}
 	if w.r.Stats().Purged != 0 {
 		t.Fatal("purged at clock 5:00 = LastActivity + TTL")
@@ -328,7 +328,7 @@ func TestConstructLateFirstEventLeavesNoInstance(t *testing.T) {
 	b := &body{}
 	w := newWorld(t, 5*minute, b, 0)
 	if late := w.arrive(1*minute, str("a"), ev(0, 1*minute, 1)); late {
-		t.Fatal("a at 1:00 with the clock at 1:00: want admitted (D1)")
+		t.Fatal("a at 1:00 with the clock at 1:00: want admitted (the clock has not passed 1:00)")
 	}
 	if late := w.arrive(1*minute, str("b"), ev(0, 30*second, 2)); !late {
 		t.Fatal("b at 0:30 with the clock at 1:00: want construct-late")
