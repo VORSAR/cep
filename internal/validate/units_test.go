@@ -104,7 +104,7 @@ func TestOneFindingPerDefect(t *testing.T) {
 // TestFindings covers each check's other triggers, one finding each.
 func TestFindings(t *testing.T) {
 	t.Parallel()
-	pattern := func(filter, sel string) string {
+	patternWithFilter := func(filter, sel string) string {
 		return "rule P intent 'x' partition by k of S ttl 1 hour from every a = S" + filter +
 			" within 5 min after match skip past last late events drop select " + sel + " insert into Out;\n"
 	}
@@ -117,10 +117,10 @@ func TestFindings(t *testing.T) {
 		{"an unaliased expression binds nothing", "rule P intent 'x' from S select k, n + 1 insert into Out;\n", "E-SEL-001", "add `as <attribute>`"},
 		{"an attribute the target lacks", "rule P intent 'x' from S select k, n insert into Out;\n", "E-SEL-001", "Out has no attribute n"},
 		{"an attribute bound twice", "rule P intent 'x' from S select k, note as k insert into Out;\n", "E-SEL-001", "bound twice"},
-		{"an unknown capture qualifier, with the qualified name suggested", pattern("", "aa.k"), "E-NAME-001", "did you mean a.k?"},
-		{"a bare name in a pattern select, with the capture's name suggested", pattern("", "k"), "E-NAME-001", "did you mean a.k?"},
-		{"an unknown attribute of a capture", pattern("", "a.kk"), "E-NAME-001", "did you mean a.k?"},
-		{"an unknown capture in chain", "stream E (k string, e object, ts timestamp);\n" + strings.Replace(pattern("", "a.k, chain(b) as e"), "into Out", "into E", 1) + plain,
+		{"an unknown capture qualifier, with the qualified name suggested", patternWithFilter("", "aa.k"), "E-NAME-001", "did you mean a.k?"},
+		{"a bare name in a pattern select, with the capture's name suggested", patternWithFilter("", "k"), "E-NAME-001", "did you mean a.k?"},
+		{"an unknown attribute of a capture", patternWithFilter("", "a.kk"), "E-NAME-001", "did you mean a.k?"},
+		{"an unknown capture in chain", "stream E (k string, e object, ts timestamp);\n" + strings.Replace(patternWithFilter("", "a.k, chain(b) as e"), "into Out", "into E", 1) + plain,
 			"E-NAME-001", "unknown capture b"},
 		{"an unknown function, suggested", "rule P intent 'x' from S[abss(n) > 1] select k insert into Out;\n", "E-NAME-001", "did you mean abs?"},
 		{"an unknown sort attribute", "rule P intent 'x' partition by k of S ttl 1 hour from S window sort(3, nn, desc) emit on change late events drop select k insert into Out;\n", "E-NAME-001", "did you mean n?"},

@@ -41,8 +41,8 @@ func TestOneFindingHidesAnother(t *testing.T) {
 		code, tok string
 		nth, off  int
 	}
-	pattern := func(part, sel string) string {
-		return "rule P intent 'x' partition by " + part + " ttl 1 hour from every a = S -> b = R" + patTail + sel +
+	patternKeyedBy := func(part, sel string) string {
+		return "rule P intent 'x' partition by " + part + " ttl 1 hour from every a = S -> b = R" + patternTail + sel +
 			" insert into Out;\n"
 	}
 	override := Options{Overrides: map[string]model.Literal{"p": {Kind: model.LitString, Str: "x"}}}
@@ -52,11 +52,11 @@ func TestOneFindingHidesAnother(t *testing.T) {
 		want        []at
 	}{
 		{name: "H1 an unknown partition attribute: no E-PART-002 for the stream it may have meant",
-			rules: pattern("nope of S", "a.k"), want: []at{{"E-NAME-001", "nope", 1, 0}}},
+			rules: patternKeyedBy("nope of S", "a.k"), want: []at{{"E-NAME-001", "nope", 1, 0}}},
 		{name: "H2 part counts differ: no type finding (the design's spelling)",
-			rules: pattern("(k, n) of S, (k) of R", "a.k"), want: []at{{"E-PART-007", "partition", 1, 0}}},
+			rules: patternKeyedBy("(k, n) of S, (k) of R", "a.k"), want: []at{{"E-PART-007", "partition", 1, 0}}},
 		{name: "H2 part counts differ: no bracket finding for the single key in brackets",
-			rules: pattern("(k) of S, (k, m) of R", "a.k"), want: []at{{"E-PART-007", "partition", 1, 0}}},
+			rules: patternKeyedBy("(k) of S, (k, m) of R", "a.k"), want: []at{{"E-PART-007", "partition", 1, 0}}},
 		{name: "H3 count() in a filter: no type finding for its comparison",
 			rules: "rule P intent 'x' from S[count() > 'a'] select k insert into Out;\n",
 			want:  []at{{"E-FN-001", "count", 1, 0}}},
@@ -67,7 +67,7 @@ func TestOneFindingHidesAnother(t *testing.T) {
 			rules: "rule P intent 'x' from S select chain(k) as k insert into Out;\n",
 			want:  []at{{"E-FN-001", "chain", 1, 0}}},
 		{name: "H7 a bare name a capture has: one finding, the hint",
-			rules: "rule P intent 'x' partition by k of S ttl 1 hour from every a = S" + patTail + "k insert into Out;\n",
+			rules: "rule P intent 'x' partition by k of S ttl 1 hour from every a = S" + patternTail + "k insert into Out;\n",
 			want:  []at{{"E-NAME-001", "k insert", 1, 0}}},
 		{name: "H8 an item that does not type: no unbound-attribute finding",
 			rules: "rule P intent 'x' from S select k + 1 as k insert into Out;\n",
@@ -79,12 +79,12 @@ func TestOneFindingHidesAnother(t *testing.T) {
 			rules: "rule P intent 'x' from S select count() + ${nope} as k insert into Out;\n",
 			want:  []at{{"E-PARAM-001", "${nope}", 1, 0}}},
 		{name: "H11 a written source and a derived read: both found",
-			rules: "stream Q (k string, ts timestamp)" + clocked + "stream D (k string, ts timestamp);\n" +
+			rules: "stream Q (k string, ts timestamp)" + idleTimeClause + "stream D (k string, ts timestamp);\n" +
 				"rule A intent 'x' from S select k insert into Q;\nrule B intent 'x' from Q select k insert into D;\n" +
 				"rule C intent 'x' from D select k insert into Out;\n",
 			want: []at{{"E-GRAPH-002", "into Q;", 1, 5}, {"E-GRAPH-004", "from D", 1, 5}}},
 		{name: "H12 an unknown target: its expect block is not checked",
-			rules: "rule R intent 'x' from S expect given S [ {k: 'a', n: 1, ts: " + given + "} ] then Nope [ {k: 'a'} ]" +
+			rules: "rule R intent 'x' from S expect given S [ {k: 'a', n: 1, ts: " + givenTs + "} ] then Nope [ {k: 'a'} ]" +
 				" select k insert into Nope;\n" + plain,
 			want: []at{{"E-NAME-001", "Nope;", 1, 0}}},
 		{name: "H13 an unknown sort attribute: the rule's filter is not checked",
