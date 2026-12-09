@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the toolchain-line tests read tools.json's go through one module helper, go_pin",
+  "changed": [
+    {
+      "id": "py:gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_both_toolchain_lines_name_tools_jsons_go",
+      "finding": "G8-97",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-9.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_stale_toolchain_line_is_named_with_both_versions",
+      "finding": "G8-97",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-9.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/toolchain/tests/test_toolchain_lines.py:73",
+            "reason": "approved exception (G8-97, manifest checks behind an earlier check): the pin is never the stale go1.0.0 unless tools.json's go and both go.mod lines move to it together"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named",
+      "finding": "G8-97",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-9.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.canary.tests.test_fix_s11c4.GoOnlyCandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern",
+      "finding": "G8-97",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-9.json"
+        ]
+      }
+    }
+  ]
+}
