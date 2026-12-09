@@ -57,7 +57,7 @@ func rrApp(t *testing.T, rec runtime.Recorder, sink runtime.Sink) runtime.App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := twApp(t, 1, sink)
+	a := burstApp(t, 1, sink)
 	a.Tables, a.Recorder = table.NewSet([]*table.Table{tb}), rec
 	return a
 }
