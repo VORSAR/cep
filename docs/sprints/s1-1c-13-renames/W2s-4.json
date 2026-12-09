@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the no-sleep scan's failure message says why a sleep or poll is refused instead of citing a design section",
+  "literals": [
+    {
+      "file": "internal/runtime/nosleep_test.go",
+      "line": 55,
+      "from": "\"%s: time.%s is a sleep or a poll (MUST NOT, design s3-3-1 §2.5)\"",
+      "to": "\"%s: time.%s is a sleep or a poll, which the runtime must not use\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestNoSleepOrPollingInRuntime"
+      ]
+    }
+  ]
+}
