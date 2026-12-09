@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P4-10#0",
+      "assertion": "gate/ci/tests/test_generate.py:79",
+      "file": "gate/ci/generate.py",
+      "find": "        *([\"          fetch-depth: 0\"] if history else []),\n",
+      "replace": "        *([\"          fetch-depth: 0\"] if False else []),\n",
+      "before": {
+        "py": "gate.ci.tests.test_generate.Render.test_the_job_running_apidiff_checks_out_mains_history"
+      },
+      "after": {
+        "py": "gate.ci.tests.test_generate.Render.test_the_nightly_job_running_aging_checks_out_mains_history"
+      }
+    },
+    {
+      "id": "P4-10#1",
+      "assertion": "gate/ci/tests/test_generate.py:80",
+      "file": "gate/ci/generate.py",
+      "find": "        history = any(r.id in NEEDS_HISTORY for r in job_rows)\n",
+      "replace": "        history = any(r.id in NEEDS_HISTORY for r in chosen)\n",
+      "before": {
+        "py": "gate.ci.tests.test_generate.Render.test_the_job_running_apidiff_checks_out_mains_history"
+      },
+      "after": {
+        "py": "gate.ci.tests.test_generate.Render.test_the_nightly_job_running_aging_checks_out_mains_history"
+      }
+    }
+  ]
+}
