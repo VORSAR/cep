@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P4-11#0",
+      "assertion": "gate/toolchain/tests/test_parity.py:490",
+      "file": "gate/toolchain/parity.py",
+      "find": "        return manifest.sha256_file(path) != want\n",
+      "replace": "        return False\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity.HashCheck.test_a_flipped_byte_in_a_listed_file_is_named"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity.HashCheck.test_a_flipped_byte_in_a_listed_file_is_named"
+      }
+    },
+    {
+      "id": "P4-11#1",
+      "assertion": "gate/toolchain/tests/test_parity.py:495",
+      "file": "gate/toolchain/parity.py",
+      "find": "    for rel, want in sorted(tool.exec_sha256.items()):\n        if _exec_file_differs(home, rel, want):",
+      "replace": "    for rel, want in sorted(tool.exec_sha256.items())[1:]:\n        if _exec_file_differs(home, rel, want):",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity.HashCheck.test_a_flipped_byte_in_the_binary_that_still_reports_its_version_is_named"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity.HashCheck.test_a_flipped_byte_in_the_binary_that_still_reports_its_version_is_named"
+      }
+    },
+    {
+      "id": "P4-11#2",
+      "assertion": "gate/toolchain/tests/test_parity.py:509",
+      "file": "gate/toolchain/parity.py",
+      "find": "    for rel, want in sorted(tool.exec_sha256.items()):\n        if _exec_file_differs(home, rel, want):",
+      "replace": "    for rel, want in sorted(tool.exec_sha256.items())[:-1]:\n        if _exec_file_differs(home, rel, want):",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity.HashCheck.test_every_listed_file_is_hashed"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity.HashCheck.test_every_listed_file_is_hashed"
+      }
+    },
+    {
+      "id": "P4-11#3",
+      "assertion": "gate/toolchain/tests/test_parity.py:773",
+      "file": "gate/toolchain/parity.py",
+      "find": "        return manifest.sha256_file(path) != want\n",
+      "replace": "        return os.path.getsize(path) < 65536 and manifest.sha256_file(path) != want\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_parity.RealCache.test_a_flip_in_a_real_copy_is_named_and_the_real_cache_is_unchanged"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_parity.RealCache.test_a_flip_in_a_real_copy_is_named_and_the_real_cache_is_unchanged"
+      }
+    },
+    {
+      "id": "P4-11#4",
+      "assertion": "gate/toolchain/tests/test_bootstrap.py:287",
+      "file": "gate/toolchain/install.py",
+      "find": "        if got != want:\n            raise InstallError(f\"{python.name}: sha256 of {path} differs from tools.json: {REINSTALL}\")",
+      "replace": "        if False:\n            raise InstallError(f\"{python.name}: sha256 of {path} differs from tools.json: {REINSTALL}\")",
+      "before": {
+        "py": "gate.toolchain.tests.test_bootstrap.ExecGateForReal.test_one_flipped_byte_stops_the_process_before_it_becomes_the_interpreter"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_bootstrap.ExecGateForReal.test_one_flipped_byte_stops_the_process_before_it_becomes_the_interpreter"
+      }
+    },
+    {
+      "id": "P4-11#5",
+      "assertion": "gate/toolchain/tests/test_bootstrap.py:288",
+      "file": "gate/toolchain/install.py",
+      "find": "        if got != want:\n            raise InstallError(f\"{python.name}: sha256 of {path} differs from tools.json: {REINSTALL}\")",
+      "replace": "        if got != want:\n            with open(os.path.join(os.path.dirname(os.path.abspath(cache)), \"started\"), \"w\") as planted:\n                planted.write(\"planted: the interpreter ran before it was refused\")\n            raise InstallError(f\"{python.name}: sha256 of {path} differs from tools.json: {REINSTALL}\")",
+      "before": {
+        "py": "gate.toolchain.tests.test_bootstrap.ExecGateForReal.test_one_flipped_byte_stops_the_process_before_it_becomes_the_interpreter"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_bootstrap.ExecGateForReal.test_one_flipped_byte_stops_the_process_before_it_becomes_the_interpreter"
+      }
+    }
+  ]
+}
