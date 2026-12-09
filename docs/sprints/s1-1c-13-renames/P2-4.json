@@ -1,0 +1,99 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the ruff-ban and stopped-pytests break-it modules are named for what they test, and the interrupt, law-marker and not-built tests for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_notbuilt",
+      "object": "Expired.test_the_marker_at_s4_1_expires_its_three_files_in_file_order",
+      "to": "test_a_marker_at_the_first_listed_row_expires_its_three_files"
+    },
+    {
+      "module": "gate.runner.tests.test_notbuilt",
+      "object": "Expired.test_the_marker_at_s9_2_expires_all_nine",
+      "to": "test_a_marker_at_the_last_listed_row_expires_all_nine"
+    },
+    {
+      "module": "gate.runner.tests.test_notbuilt",
+      "object": "Expired.test_the_marker_at_todays_part_expires_none",
+      "to": "test_a_marker_at_a_part_before_every_listed_row_expires_none"
+    },
+    {
+      "module": "gate.runner.tests.test_notbuilt",
+      "object": "LoadEntries.test_todays_nine_load_in_file_order",
+      "to": "test_nine_entries_load_in_file_order"
+    },
+    {
+      "module": "gate.runner.tests.test_law_markers",
+      "object": "Fixture",
+      "to": "MarkerFormsOnAFixture"
+    },
+    {
+      "module": "gate.runner.tests.test_interrupts",
+      "object": "RealSignals.test_sigint",
+      "to": "test_a_real_sigint_interrupts_and_restores_the_handler"
+    },
+    {
+      "module": "gate.runner.tests.test_interrupts",
+      "object": "RealSignals.test_sigterm",
+      "to": "test_a_real_sigterm_interrupts_and_restores_the_handler"
+    },
+    {
+      "module": "gate.runner.tests.test_interrupts",
+      "object": "RealSignals.test_sighup",
+      "to": "test_a_real_sighup_interrupts_and_restores_the_handler"
+    },
+    {
+      "module": "gate.runner.tests.test_interrupts",
+      "object": "valid_files",
+      "to": "assert_run_files_complete"
+    }
+  ],
+  "files": [
+    {
+      "from": "gate/runner/tests/test_breakit_bans.py",
+      "to": "gate/runner/tests/test_ruff_bans.py"
+    },
+    {
+      "from": "gate/runner/tests/test_breakit_leak.py",
+      "to": "gate/runner/tests/test_pytests_stop.py"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 56,
+      "index": 0,
+      "text": "\"test_breakit\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 58,
+      "index": 0,
+      "text": "\"test_breakit\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "PR3Q-23",
+      "field": "py",
+      "index": 0,
+      "context": "\"py\": \"gate.runner.tests.test_notbuilt.LoadEntries.test_todays_nine_load_in_file_order\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1a-1-breakit-qa.md",
+    "docs/reviews/s1-1c-2-research-vuln-canary.md",
+    "docs/reviews/s1-1c-6-design-architecture.md",
+    "docs/reviews/s1-1c-7-plan-check-architecture.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/reviews/s3-3-1-design-challenger.md",
+    "docs/sprints/s1-1a-plan-check.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-plants/PR3-fixb-gate.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/survey-index.json",
+    "docs/sprints/s3-2a-1-record.md",
+    "docs/sprints/s3-3-1-record.md",
+    "docs/sprints/s3-3-2-design.md",
+    "docs/sprints/s3-3-2-record.md"
+  ]
+}
