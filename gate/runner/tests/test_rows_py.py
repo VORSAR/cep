@@ -798,7 +798,9 @@ class Wrappers(Base):
         self.assertEqual(self.reason("pytests", "test"), "timeout after 60s")
         w.gone()
 
-    def test_a_wrapper_starts_with_sigchld_at_its_default(self):
+
+class Start(Base):
+    def test_start_resets_sigchld_to_its_default(self):
         # An ignored SIGCHLD survives exec. A real signal handler stands in for it: only test_sigchld.py may name the
         # ignore disposition (ruff.toml's one TID251 waiver for SIG_IGN), and any non-default value proves the reset
         # ran.
