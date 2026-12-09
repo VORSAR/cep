@@ -124,8 +124,8 @@ stream Other (k string, ts timestamp);
 
 const peAt = "timestamp '2026-01-01T10:00:00Z'"
 
-// peBuildBlock parses rule R (from S, select k, into Out) with its one block, never validating it, and builds it.
-func peBuildBlock(t *testing.T, block string) (*plan.App, error) {
+// buildRuleWithBlock parses rule R (from S, select k, into Out) with its one block, never validating it, and builds it.
+func buildRuleWithBlock(t *testing.T, block string) (*plan.App, error) {
 	t.Helper()
 	res, err := parser.Parse("pe.cep", peDecls+`
 rule R
@@ -141,8 +141,8 @@ rule R
 	return plan.Build(res.App)
 }
 
-// peWant is Build's error for rule R's block 1 failing with msg.
-func peWant(msg string) string {
+// blockRefusal is Build's error for rule R's block 1 failing with msg.
+func blockRefusal(msg string) string {
 	return "plan: rule R, expect block 1: " + msg + " (Build is given only a checked model)"
 }
 
@@ -173,8 +173,8 @@ func TestBuildNamesABlocksFirstFault(t *testing.T) {
 		{"a then-record before a later one", "given S [ ] then Out [ {q: 1}, {k: 1} ]", "Out has no attribute q"},
 		{"a then field before a later one", "given S [ ] then Out [ {k: 1, q: 1} ]", "Out.k: a literal of kind int is not of type string"},
 	} {
-		p, err := peBuildBlock(t, c.block)
-		if want := peWant(c.want); err == nil || err.Error() != want || p != nil {
+		p, err := buildRuleWithBlock(t, c.block)
+		if want := blockRefusal(c.want); err == nil || err.Error() != want || p != nil {
 			t.Errorf("%s: Build = %v, %v; want nil and %q", c.name, p, err, want)
 		}
 	}
@@ -186,8 +186,8 @@ func TestBuildNamesABlocksFirstFault(t *testing.T) {
 func TestBuildRefusesAThenOffTheRuleTarget(t *testing.T) {
 	t.Parallel()
 	for _, then := range []string{"Nope"} {
-		p, err := peBuildBlock(t, "given S [ ] then "+then+" [ ]")
-		if want := peWant("then names " + then + ", not the rule's target Out"); err == nil || err.Error() != want || p != nil {
+		p, err := buildRuleWithBlock(t, "given S [ ] then "+then+" [ ]")
+		if want := blockRefusal("then names " + then + ", not the rule's target Out"); err == nil || err.Error() != want || p != nil {
 			t.Errorf("then %s: Build = %v, %v; want nil and %q", then, p, err, want)
 		}
 	}
@@ -199,7 +199,7 @@ func TestBuildRefusesAThenOffTheRuleTarget(t *testing.T) {
 // stream's event with its time attribute omitted is.
 func TestBuildFillsInvisiblesAndChecksTimeOnlyForAStream(t *testing.T) {
 	t.Parallel()
-	p, err := peBuildBlock(t, "given table T [ {k: 'a'} ] given S [ {k: 'b', ts: "+peAt+"} ] then Out [ ]")
+	p, err := buildRuleWithBlock(t, "given table T [ {k: 'a'} ] given S [ {k: 'b', ts: "+peAt+"} ] then Out [ ]")
 	if err != nil {
 		t.Fatalf("Build: %v; want none", err)
 	}
@@ -208,8 +208,8 @@ func TestBuildFillsInvisiblesAndChecksTimeOnlyForAStream(t *testing.T) {
 		Tables: []plan.GivenTable{{Table: 0, Rows: [][]event.Value{{pqStr("a"), {Kind: event.TBool, Null: true}}}}},
 		Lists:  []plan.GivenList{{Stream: 0, Events: []plan.GivenEvent{{Ts: pqT0, Values: []event.Value{pqStr("b"), peBool(false), pqTs(pqT0)}}}}},
 	})
-	p, err = peBuildBlock(t, "given S [ {k: 'b'} ] then Out [ ]")
-	if want := peWant("the time attribute ts is null"); err == nil || err.Error() != want || p != nil {
+	p, err = buildRuleWithBlock(t, "given S [ {k: 'b'} ] then Out [ ]")
+	if want := blockRefusal("the time attribute ts is null"); err == nil || err.Error() != want || p != nil {
 		t.Errorf("a stream's event without its time: Build = %v, %v; want nil and %q", p, err, want)
 	}
 }
