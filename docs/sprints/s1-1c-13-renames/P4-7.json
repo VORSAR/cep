@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(gate/toolchain/tests): the two temp-directory tests of archive_pins record mkdtemp through one helper",
+  "changed": [
+    {
+      "id": "py:gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_archive_pins_leaves_no_temporary_directory",
+      "finding": "G8-89",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-7.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_rejected_archive_leaves_no_temporary_directory",
+      "finding": "G8-89",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-7.json"
+        ]
+      }
+    }
+  ]
+}
