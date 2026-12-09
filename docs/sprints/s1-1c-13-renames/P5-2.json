@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the smells driver's config helper is named for what it edits: edit_golangci_config",
+  "py": [
+    {
+      "module": "gate.proofs.drivers.test_smells_planted",
+      "object": "SmellsPlanted.config",
+      "to": "edit_golangci_config"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 548,
+      "index": 0,
+      "text": "\"config\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_hook_commit.py",
+      "line": 37,
+      "index": 0,
+      "text": "\"config\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_hook_commit.py",
+      "line": 38,
+      "index": 0,
+      "text": "\"config\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_hook_commit.py",
+      "line": 39,
+      "index": 0,
+      "text": "\"config\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_hook_commit.py",
+      "line": 41,
+      "index": 0,
+      "text": "\"config\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_hooks_off.py",
+      "line": 54,
+      "index": 0,
+      "text": "\"config\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_hooks_off.py",
+      "line": 58,
+      "index": 0,
+      "text": "\"config\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_hooks_off.py",
+      "line": 65,
+      "index": 0,
+      "text": "\"config\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_hooks_off.py",
+      "line": 69,
+      "index": 0,
+      "text": "\"config\""
+    }
+  ]
+}
