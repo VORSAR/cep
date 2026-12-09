@@ -1,0 +1,214 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G5-25#0",
+      "assertion": "internal/plan/expect_test.go:40",
+      "file": "internal/plan/expect.go",
+      "find": "GivenEvent{Ts: vals[timeIdx].T, Values: vals}",
+      "replace": "GivenEvent{Ts: vals[timeIdx].T + 1, Values: vals}",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s",
+      "successor": "internal/plan/expect_test.go:39"
+    },
+    {
+      "id": "G5-25#1",
+      "assertion": "internal/plan/expect_test.go:37",
+      "file": "internal/plan/expect.go",
+      "find": "out = append(out, x)",
+      "replace": "if bi < 5 { out = append(out, x) }",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#2",
+      "assertion": "internal/plan/expect_test.go:49",
+      "file": "internal/plan/expect.go",
+      "find": "return event.Value{Kind: t, Null: true}, nil",
+      "replace": "return event.Value{Null: true}, nil",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#3",
+      "assertion": "internal/plan/expect_test.go:56",
+      "file": "internal/plan/expect.go",
+      "find": "gl.Events = append(gl.Events, GivenEvent{Ts: vals[timeIdx].T, Values: vals})",
+      "replace": "gl.Events = append([]GivenEvent{{Ts: vals[timeIdx].T, Values: vals}}, gl.Events...)",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#4",
+      "assertion": "internal/plan/expect_test.go:60",
+      "file": "internal/plan/expect.go",
+      "find": "x.Rule, x.Block = ri, bi+1",
+      "replace": "x.Rule, x.Block = ri+1, bi+1",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#5",
+      "assertion": "internal/plan/expect_test.go:65",
+      "file": "internal/plan/expect.go",
+      "find": "out = append(out, x)",
+      "replace": "if bi != 3 { out = append(out, x) }",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#6",
+      "assertion": "internal/plan/expect_test.go:68",
+      "file": "internal/plan/expect.go",
+      "find": "out = append(out, tr)",
+      "replace": "if len(out) == 0 { out = append(out, tr) }",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#7",
+      "assertion": "internal/plan/expect_test.go:72",
+      "file": "internal/plan/expect.go",
+      "find": "tr := ThenRecord{Line: rec.Pos.Line, Col: rec.Pos.Col}",
+      "replace": "tr := ThenRecord{Line: rec.Pos.Line, Col: rec.Pos.Col + 1}",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#8",
+      "assertion": "internal/plan/expect_test.go:75",
+      "file": "internal/plan/expect.go",
+      "find": "gl.Events = append(gl.Events, GivenEvent{Ts: vals[timeIdx].T, Values: vals})",
+      "replace": "gl.Events = append(gl.Events, GivenEvent{Ts: vals[timeIdx].T / 1000 * 1000, Values: vals})",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#9",
+      "assertion": "internal/plan/expect_test.go:78",
+      "file": "internal/plan/expect.go",
+      "find": "\t\tout = append(out, tr)\n\t}\n\treturn out, nil",
+      "replace": "\t\tout = append(out, tr)\n\t}\n\tif len(out) == 0 {\n\t\tout = append(out, ThenRecord{})\n\t}\n\treturn out, nil",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#10",
+      "assertion": "internal/plan/expect_test.go:97",
+      "file": "internal/model/literal.go",
+      "find": "if l.Kind == LitInt && t == event.TFloat {",
+      "replace": "if false && l.Kind == LitInt && t == event.TFloat {",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#11",
+      "assertion": "internal/plan/expect_test.go:99",
+      "file": "internal/plan/expect.go",
+      "find": "out = append(out, x)",
+      "replace": "out = append(out, x, x)",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-25#12",
+      "assertion": "internal/plan/expect_test.go:101",
+      "file": "internal/plan/expect.go",
+      "find": "out[i] = event.Value{Kind: event.TBool}",
+      "replace": "out[i] = event.Value{Kind: event.TBool, B: true}",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestBuildCarriesExpects"
+      },
+      "timeout": "120s"
+    }
+  ]
+}
