@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-10#0",
+      "assertion": "internal/parser/firstexpected_whitespace_test.go:16",
+      "file": "internal/parser/rulewords.go",
+      "find": "if len(fields) == 0 {\n\t\treturn \"\"",
+      "replace": "if len(fields) == 0 {\n\t\treturn s",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFirstExpectedOnAWhitespaceOnlyNotation"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFirstExpectedReadsEachNotation"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/firstexpected_test.go:28"
+    },
+    {
+      "id": "G4-10#1",
+      "assertion": "internal/parser/firstexpected_test.go:24",
+      "file": "internal/parser/errors.go",
+      "find": "\"Duration\":        \"a duration\",",
+      "replace": "\"Duration\":        \"a span\",",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFirstExpectedReadsEachNotation"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFirstExpectedReadsEachNotation"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/firstexpected_test.go:28"
+    }
+  ]
+}
