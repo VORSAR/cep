@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the renamed Add-after-a-given-up-Close test and the null-or-NaN key test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "g2-112",
+      "field": "test",
+      "from": "TestBreakitAddAfterAClosedDeadlineIsNotLeftInstalled",
+      "to": "TestAnAddReleasedAfterCloseGaveUpIsNotLeftInstalled"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g2-115",
+      "field": "test",
+      "from": "TestKeyErrorsAndZeroKeys",
+      "to": "TestANullOrNaNKeyIsAKeyErrorAndBothZerosAreOneKey"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g2-125",
+      "field": "test",
+      "from": "TestKeyErrorsAndZeroKeys",
+      "to": "TestANullOrNaNKeyIsAKeyErrorAndBothZerosAreOneKey"
+    }
+  ]
+}
