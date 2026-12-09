@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -81,7 +82,7 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 		t.Fatalf("research-spans.jsonl holds %d spans; R-F3 counted 224", len(rows))
 	}
 	for _, r := range rows {
-		name := r.Class + "/" + filepath.Base(r.File) + ":" + itoa(r.Line) + "/" + r.Span
+		name := r.Class + "/" + filepath.Base(r.File) + ":" + strconv.Itoa(r.Line) + "/" + r.Span
 		quoted := "`" + r.Span + "`"
 		t.Run(name+"/unmarked", func(t *testing.T) {
 			faults := checkMarkdown(r.File, "Prose: "+quoted+" in a sentence.\n", nil)
@@ -158,15 +159,4 @@ func hasFault(faults []string, at, sub string) bool {
 		}
 	}
 	return false
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for ; n > 0; n /= 10 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-	}
-	return string(b)
 }
