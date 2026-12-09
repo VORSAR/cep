@@ -1,34 +1,13 @@
 """Tests for gate/bench/rename_lookups.py: the Python proof's refusals for exception classes, computed lookups, hooks,
 argparse dests and refused imports. Every expected message is written by hand."""
 
-import json
 import unittest
 
-from gate.bench import rename_lookups, rename_map, rename_scopes
+from gate.bench.tests.support import lookup_refusals_of
 
 EXCEPTION_MESSAGE = "is an exception class; exception classes are not renamed this sprint"
 
 WORK = "def run_row() -> int:\n    return 0\n\n\ndef check_row() -> int:\n    return 1\n"
-
-
-def _rename_map(entries: tuple[tuple[str, str, str], ...], literals: tuple[dict[str, object], ...]) -> bytes:
-    py = [{"module": m, "object": o, "to": t} for m, o, t in entries]
-    return json.dumps({"schema": 1, "commit": "refactor: names", "py": py, "literals": list(literals)}).encode()
-
-
-def lookup_refusals_of(
-    case: unittest.TestCase,
-    sources: dict[str, str],
-    entries: tuple[tuple[str, str, str], ...],
-    literals: tuple[dict[str, object], ...],
-) -> list[str]:
-    """The lookup refusals of a tree under a map of (module, object, new spelling) entries, each of which resolves."""
-    index = rename_scopes.index_modules(sources)
-    rmap = rename_map.load_map("test", _rename_map(entries, literals))
-    resolved, refused = rename_scopes.resolve_entries(index, rmap)
-    case.assertEqual(refused, [])
-    case.assertEqual(len(resolved), len(entries))
-    return rename_lookups.lookup_refusals(index, rmap, resolved)
 
 
 class LookupRefusalsTest(unittest.TestCase):
