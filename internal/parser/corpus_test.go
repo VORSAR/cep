@@ -54,16 +54,7 @@ func TestInvalidCorpus(t *testing.T) {
 // eval file parses with no error.
 func TestValidCorpus(t *testing.T) {
 	t.Parallel()
-	var files []string
-	for _, pattern := range []string{
-		filepath.Join(corpusRoot, "examples", "*.cep"),
-		filepath.Join(corpusRoot, "examples", "torture", "*.cep"),
-		filepath.Join(corpusRoot, "eval", "generated", "*.cep"),
-		filepath.Join(corpusRoot, "eval", "generated", "rev5", "*.cep"), // SPEC rev 5's grouped-key evaluation
-	} {
-		files = append(files, glob(t, pattern)...)
-	}
-	for _, path := range files {
+	for _, path := range corpusFiles(t) {
 		rel, err := filepath.Rel(corpusRoot, path)
 		if err != nil {
 			t.Fatal(err)
