@@ -86,7 +86,7 @@ func TestShardStepWalksBeforeOffers(t *testing.T) {
 		rtSend(t, ctx, r, 0, rtEv(0, rtAt(0), rtStr("a")))
 		rtStats(t, ctx, r)
 		if got := log.get("A/a"); !rtEqual(got, []string{"ev s0#1 @0"}) {
-			t.Fatalf("shards %d: after a@0, A/a saw %v; want [ev s0#1 @0] at its own step (owner Q1)", shards, got)
+			t.Fatalf("shards %d: after a@0, A/a saw %v; want [ev s0#1 @0] at its own step", shards, got)
 		}
 		rtSend(t, ctx, r, 0, rtEv(0, rtAt(120), rtStr("a")))
 		st := rtStats(t, ctx, r)
@@ -123,7 +123,7 @@ func TestSyncStartsNoGoroutine(t *testing.T) {
 		after = goruntime.NumGoroutine()
 	}
 	if after > before {
-		t.Errorf("%d goroutines after Sync's steps, %d before: Sync started goroutines (design §7.6)", after, before)
+		t.Errorf("%d goroutines after Sync's steps, %d before: Sync started goroutines; want none: Sync runs on the caller's goroutine", after, before)
 	}
 }
 
@@ -157,7 +157,7 @@ func TestSyncMatchesLiveOneShard(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		if len(stamps) == 0 {
-			t.Error("Config.Now read more than once at Start and once per event (design §7.8)")
+			t.Error("Config.Now read more than once at Start and once per event")
 			return rtT0
 		}
 		v := stamps[0]
@@ -423,6 +423,6 @@ func TestReplayRuleStatsMatchLiveAtAnyShardCountExceptOutboxHigh(t *testing.T) {
 	// must still match.
 	live.OutboxHigh, replay.OutboxHigh = 0, 0
 	if live != replay {
-		t.Errorf("RuleStats live (4 shards) %+v vs replay (1 shard) %+v: the detection counters must match (MUST 10)", live, replay)
+		t.Errorf("RuleStats live (4 shards) %+v vs replay (1 shard) %+v: the detection counters must match", live, replay)
 	}
 }
