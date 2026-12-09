@@ -22,7 +22,7 @@ class Tenths(unittest.TestCase):
 
 
 class Footer(unittest.TestCase):
-    def test_design_examples(self):
+    def test_the_footer_reads_wall_summed_and_the_saving_percent(self):
         self.assertEqual(summary.footer(200, 300), "wall 0.2s · summed 0.3s · saved 33%")
         self.assertEqual(summary.footer(31000, 42700), "wall 31.0s · summed 42.7s · saved 27%")
 
