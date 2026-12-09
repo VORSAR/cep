@@ -1,0 +1,20 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the vulns row tests import the clock, build lists and database builders from support_vulns",
+ "moves": [
+  {
+   "from": "gate.runner.tests.test_vulns_row",
+   "to": "gate.runner.tests.support_vulns",
+   "decls": ["NOW", "stamp_time", "loaded"],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.runner.tests.test_breakit_s11c4",
+   "to": "gate.runner.tests.support_vulns",
+   "decls": ["MODIFIED", "osv", "db_members", "zip_of"],
+   "qualifiers": {},
+   "copies": []
+  }
+ ]
+}
