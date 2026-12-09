@@ -414,13 +414,29 @@ def _module_switches(
     return switches
 
 
+def _leaving_reads(module: str, before: _Side, after: _Side, plan: _Plan, at: Mapping[int, set[str]]) -> set[str]:
+    """The names a module's imports of the moves' modules bind (at: each import statement's position → its names) that
+    it may drop with what leaves it: each read at the before side, and only by the leaving objects, and neither bound
+    nor read at the after side (the rule _departing_imports applies to every other import)."""
+    leaving = {x for (m, x) in plan.leaves if m == module}
+    if not leaving:
+        return set()
+    still = set().union(*after.names[module], *after.uses[module])
+    return {
+        name
+        for k, names in at.items()
+        for name in names
+        if name not in still and _only_read_by(before, module, k, name, leaving)
+    }
+
+
 def _import_differences(
     module: str, before: _Side, after: _Side, plan: _Plan, modules: frozenset[str], switches: dict[str, str]
 ) -> list[str]:
     """The re-point's import clauses (the design note's §3.1): each name of a decls entry imported from its module may
     be imported from the entry's to instead, a module-form import switched with its alias when every use through it is a
-    re-pointed name, and the module a name leaves may import it back from its new home; anything else differs at the
-    first import statement that does not match."""
+    re-pointed name, the module a name leaves may import it back from its new home, and may drop a name only the
+    leaving objects read; anything else differs at the first import statement that does not match."""
     old, old_at = _import_table(before.index, module, modules)
     new, new_at = _import_table(after.index, module, modules)
     expected: dict[str, Target] = {}
@@ -433,6 +449,8 @@ def _import_differences(
     for local, (kind, source, _) in old.items():
         if kind == "module" and new.get(local) == ("module", switches.get(f"{module}|{source}"), ""):
             expected[local] = new[local]
+    for local in _leaving_reads(module, before, after, plan, old_at):
+        expected.pop(local, None)
     wrong = {local for local in expected.keys() | new.keys() if expected.get(local) != new.get(local)}
     # at most one new import statement per support module a name moves to; one statement may serve several entries
     for to in sorted(set(plan.leaves.values())):
