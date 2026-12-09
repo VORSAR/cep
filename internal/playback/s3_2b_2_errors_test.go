@@ -123,7 +123,7 @@ func TestErrorSemanticsTable(t *testing.T) {
 			if row.send != nil {
 				err := live.r.Send(live.ctx, 0, *row.send)
 				if row.sendErr != (err != nil) {
-					t.Fatalf("Send(%v): error %v; want an error: %v (S3.1-2's D2)", row.send, err, row.sendErr)
+					t.Fatalf("Send(%v): error %v; want an error: %v", row.send, err, row.sendErr)
 				}
 			}
 			res := live.finish()
