@@ -47,18 +47,7 @@ func TestFragmentFixRules(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			faults := checkMarkdown(fragDoc, c.md, c.invalid)
-			if len(c.want) == 0 && len(faults) != 0 {
-				t.Errorf("want a clean document; got %q", faults)
-			}
-			for _, w := range c.want {
-				at := fragDoc + ":"
-				if w.line > 0 {
-					at += itoa(w.line) + ":"
-				}
-				if !hasFault(faults, at, w.sub) {
-					t.Errorf("want a fault naming %s holding %q; got %q", at, w.sub, faults)
-				}
-			}
+			assertFaults(t, faults, c.want)
 		})
 	}
 }

@@ -29,6 +29,24 @@ type fragCase struct {
 
 const fragDoc = "doc.md"
 
+// assertFaults holds a checked document's faults to want: no fault at all when want is empty, else each wanted fault
+// named at fragDoc:<line>: and holding its text.
+func assertFaults(t *testing.T, faults []string, want []fragFault) {
+	t.Helper()
+	if len(want) == 0 && len(faults) != 0 {
+		t.Errorf("want a clean document; got %q", faults)
+	}
+	for _, w := range want {
+		at := fragDoc + ":"
+		if w.line > 0 {
+			at += itoa(w.line) + ":"
+		}
+		if !hasFault(faults, at, w.sub) {
+			t.Errorf("want a fault naming %s holding %q; got %q", at, w.sub, faults)
+		}
+	}
+}
+
 var fragCases = []fragCase{
 	// (1) an untagged fence
 	{name: "(1) untagged fence", md: "Intro.\n\n```\nfrom S\n```\n",
@@ -170,18 +188,7 @@ func TestFragmentRules(t *testing.T) {
 					}
 				}
 			}
-			if len(c.want) == 0 && len(faults) != 0 {
-				t.Errorf("want a clean document; got %q", faults)
-			}
-			for _, w := range c.want {
-				at := fragDoc + ":"
-				if w.line > 0 {
-					at += itoa(w.line) + ":"
-				}
-				if !hasFault(faults, at, w.sub) {
-					t.Errorf("want a fault naming %s holding %q; got %q", at, w.sub, faults)
-				}
-			}
+			assertFaults(t, faults, c.want)
 		})
 	}
 }
