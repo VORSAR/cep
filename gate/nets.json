@@ -1142,7 +1142,7 @@
       "find": "c.report(\"E-FN-001\", n.Pos, \"%s() is an aggregate",
       "replace": "c.report(\"E-FN-002\", n.Pos, \"%s() is an aggregate",
       "test": "TestOneFindingHidesAnother",
-      "subtest": "H3 count() in a filter: no type finding for its comparison",
+      "subtest": "count() in a filter: no type finding for its comparison",
       "pkg": "internal/validate",
       "timeout": "180s",
       "expect": "caught",
