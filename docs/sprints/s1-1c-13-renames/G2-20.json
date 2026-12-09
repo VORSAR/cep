@@ -1,0 +1,210 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the close-gate, deadline and router-intake worlds join helpers_internal_test.go and the bench's events and key cases hotpath_helpers_internal_test.go, the prefixed helpers named for what they make or do",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgCeiling",
+      "to": "ceilingDur"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgCtx",
+      "to": "ceilingCtx"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgT0",
+      "to": "fixedStartMs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgApp",
+      "to": "passThroughApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgEv",
+      "to": "sourceEvent"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgRuntime",
+      "to": "oneSlotRuntime"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgHeld",
+      "to": "heldSink"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "newCGHeld",
+      "to": "newHeldSink"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgBlockRouter",
+      "to": "blockRouterOnHeldSink"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgRemoved",
+      "to": "isRemoved"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "cgUntil",
+      "to": "pollUntil"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldRuntime",
+      "to": "oneShardRuntime"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldClose",
+      "to": "closeOrFail"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldStarted",
+      "to": "addAndActivate"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldWhen",
+      "to": "doWhen"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldParked",
+      "to": "isParkedInSelect"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldWait",
+      "to": "waitOrFail"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldErr",
+      "to": "receiveOrFail"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldHeldBody",
+      "to": "heldBody"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldDrainingOnHeldSink",
+      "to": "drainingBehindAHeldSink"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldDrainedRecording",
+      "to": "drainedRecordingApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "ldExpired",
+      "to": "cancelledCtx"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "igNew",
+      "to": "newInPlaceRouter"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "igBuild",
+      "to": "buildInPlaceRouter"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "igGone",
+      "to": "goneAppEdits"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "igRec",
+      "to": "acceptingRecorder"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "rtHeld.igRec",
+      "to": "acceptingRecorder"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "igQueued",
+      "to": "queuedRecords"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "close_gate_test.go",
+        "lifecycle_deadlines_internal_test.go",
+        "router_intake_internal_test.go",
+        "hotpath_bench_internal_test.go"
+      ],
+      "to": [
+        "close_gate_test.go",
+        "lifecycle_deadlines_internal_test.go",
+        "router_intake_internal_test.go",
+        "hotpath_bench_internal_test.go",
+        "helpers_internal_test.go",
+        "hotpath_helpers_internal_test.go"
+      ]
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/runtime/boundary_internal_test.go",
+      "line": 244,
+      "from": "\"a valid payload on the source stream: %+v; want an event at cgT0, no payload kept (no Recorder)\"",
+      "to": "\"a valid payload on the source stream: %+v; want an event at fixedStartMs, no payload kept (no Recorder)\"",
+      "test": [
+        "go:github.com/vorsar/cep/internal/runtime.TestSendPayloadRefusesEachNonSourceStream"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-12-pr2-qa.md",
+    "docs/reviews/s1-1c-6-design-qa.md",
+    "docs/reviews/s1-1c-7-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-pr2-architecture.md",
+    "docs/reviews/s1-1c-7-pr2-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-design-recorder-wait.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-coordination.md",
+    "docs/sprints/s1-1c-7-design-drain.md",
+    "docs/sprints/s1-1c-7-design-e1.md",
+    "docs/sprints/s1-1c-7-design-starvation.md",
+    "docs/sprints/s1-1c-7-design-tables-release.md",
+    "docs/sprints/s1-1c-7-design-w0.md",
+    "docs/sprints/s1-1c-7-plan-check.md",
+    "docs/sprints/s1-1c-7-record.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 27,
+      "index": 0,
+      "text": "\"cgApp\""
+    },
+    {
+      "file": "gate/runner/testdata/testnames/golden.json",
+      "line": 28,
+      "index": 0,
+      "text": "\"ldParked\""
+    }
+  ]
+}

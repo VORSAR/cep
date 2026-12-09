@@ -18,11 +18,11 @@ import (
 // activation is answered (the activateHold seam, before the flushers and the recorder start).
 func TestActivateAppliesTheStartingRowsInItsStep(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	tb := startingRowsTable(t, "T")
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Tables = table.NewSet([]*table.Table{tb})
 	app.Loads = []TableLoad{{Table: 0, Rows: startingRows(2)}}
 	id, err := r.Add(ctx, app)
@@ -49,9 +49,9 @@ func TestActivateAppliesTheStartingRowsInItsStep(t *testing.T) {
 // not have, a row the table refuses, a row a recording cannot copy.
 func TestAddRefusesStartingRowsItCouldNotApply(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	bad := "a\xffb"
 	if utf8.ValidString(bad) {
 		t.Fatal("the malformed input is valid UTF-8")
@@ -66,7 +66,7 @@ func TestAddRefusesStartingRowsItCouldNotApply(t *testing.T) {
 		"null key":     {TableLoad{Rows: [][]event.Value{{{Kind: event.TString, Null: true}, {Kind: event.TInt, I: 1}}}}, `table T: row 0: attribute 0 "k": a key value cannot be null`},
 		"unrecordable": {TableLoad{Rows: [][]event.Value{{{Kind: event.TString, Str: bad}, {Kind: event.TInt, I: 1}}}}, "holds malformed UTF-8"},
 	} {
-		app := cgApp(t, func(event.Event) error { return nil })
+		app := passThroughApp(t, func(event.Event) error { return nil })
 		app.Tables = table.NewSet([]*table.Table{startingRowsTable(t, "T")})
 		app.Loads = []TableLoad{c.load}
 		if _, err := r.Add(ctx, app); err == nil || !strings.Contains(err.Error(), c.want) {
@@ -81,7 +81,7 @@ func TestAddRefusesStartingRowsItCouldNotApply(t *testing.T) {
 // A built app is never activated, so it takes no starting rows (a replay's come from its recording).
 func TestABuiltAppTakesNoStartingRows(t *testing.T) {
 	t.Parallel()
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Tables = table.NewSet([]*table.Table{startingRowsTable(t, "T")})
 	app.Loads = []TableLoad{{Table: 0, Rows: startingRows(1)}}
 	if _, err := build(Config{Shards: 1}, []App{app}); err == nil || !strings.Contains(err.Error(), "a built app is never activated") {
@@ -94,20 +94,20 @@ func TestABuiltAppTakesNoStartingRows(t *testing.T) {
 // counted (the header, the 6 rows, the stop).
 func TestStartingRowsBeyondRecordQueueRecordInFull(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r, err := New(Config{Shards: 1, SinkQueue: 4, RecordQueue: 4, Now: func() int64 { return cgT0 }})
+	ctx := ceilingCtx(t)
+	r, err := New(Config{Shards: 1, SinkQueue: 4, RecordQueue: 4, Now: func() int64 { return fixedStartMs }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { ldClose(t, r) })
+	t.Cleanup(func() { closeOrFail(t, r) })
 	h := newHeldFlushRecorder(nil)
 	h.let()
 	ta, tb := startingRowsTable(t, "A"), startingRowsTable(t, "B")
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Sinks, app.Recorder = nil, h
 	app.Tables = table.NewSet([]*table.Table{ta, tb})
 	app.Loads = []TableLoad{{Table: 0, Rows: startingRows(3)}, {Table: 1, Rows: startingRows(3)}}
-	id := ldStarted(t, ctx, r, app)
+	id := addAndActivate(t, ctx, r, app)
 	if _, err := r.Drain(ctx, id); err != nil {
 		t.Fatalf("Drain: %v", err)
 	}
@@ -182,12 +182,12 @@ func (s *startingRowsRecorder) Table(tableID int, op TableOp, rows [][]event.Val
 // a table put in that order, then the stop. The stop is the witness that every record before it was given.
 func TestStartingRowsAreAppliedAndRecordedInLoadOrder(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	tb := startingRowsTable(t, "T")
 	rec := &startingRowsRecorder{}
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Recorder = rec
 	app.Tables = table.NewSet([]*table.Table{tb})
 	k := event.Value{Kind: event.TString, Str: "k"}
@@ -195,7 +195,7 @@ func TestStartingRowsAreAppliedAndRecordedInLoadOrder(t *testing.T) {
 		{Table: 0, Rows: [][]event.Value{{k, {Kind: event.TInt, I: 1}}}},
 		{Table: 0, Rows: [][]event.Value{{k, {Kind: event.TInt, I: 2}}}},
 	}
-	id := ldStarted(t, ctx, r, app)
+	id := addAndActivate(t, ctx, r, app)
 	if row, ok := tb.CurrentVersion().Get([]event.Value{k}); !ok || row[1].I != 2 {
 		t.Errorf("T's row k after Activate: %v, %v; want [k 2] (the later load's row)", row, ok)
 	}

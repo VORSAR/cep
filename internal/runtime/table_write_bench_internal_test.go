@@ -14,14 +14,14 @@ import (
 // live app with no recording: the caller's checks, the intake, the router's write step and the reply.
 func BenchmarkTableWritePath(b *testing.B) { benchTableWrite(b, nil) }
 
-// BenchmarkTableWritePathRecorded is the same write with a recording that discards (igRec): the record per row is
+// BenchmarkTableWritePathRecorded is the same write with a recording that discards (acceptingRecorder): the record per row is
 // timed too. A recording that fell behind and failed would measure another path, so the run fails then; at one CPU
 // it passes only because the router gives the recorder its turn.
-func BenchmarkTableWritePathRecorded(b *testing.B) { benchTableWrite(b, igRec{}) }
+func BenchmarkTableWritePathRecorded(b *testing.B) { benchTableWrite(b, acceptingRecorder{}) }
 
 func benchTableWrite(b *testing.B, rec Recorder) {
-	ctx := cgCtx(b)
-	r, err := New(Config{Shards: 1, Now: func() int64 { return cgT0 }})
+	ctx := ceilingCtx(b)
+	r, err := New(Config{Shards: 1, Now: func() int64 { return fixedStartMs }})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func benchTableWrite(b *testing.B, rec Recorder) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	app := cgApp(b, func(event.Event) error { return nil })
+	app := passThroughApp(b, func(event.Event) error { return nil })
 	app.Sinks, app.Recorder = nil, rec
 	app.Tables = table.NewSet([]*table.Table{tb})
 	id, err := r.Add(ctx, app)

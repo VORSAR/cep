@@ -1,7 +1,7 @@
 package runtime
 
 // build and validateApp: one case per check and per operand of each compound condition, and the first fault named
-// when two are present at each adjacent pair of checks. The fixture is cgApp, changed per case. Prefix: bv.
+// when two are present at each adjacent pair of checks. The fixture is passThroughApp, changed per case. Prefix: bv.
 
 import (
 	"strings"
@@ -11,22 +11,22 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// bvKeyed makes cgApp's rule keyed by k (attribute 0, a string) with a TTL of 60 000 ms: a valid keyed rule.
+// bvKeyed makes passThroughApp's rule keyed by k (attribute 0, a string) with a TTL of 60 000 ms: a valid keyed rule.
 func bvKeyed(a *App) {
 	a.Rules[0].KeyAttrs, a.Rules[0].TTL = [][]int{{0}}, 60_000
 }
 
-// bvSecond appends a copy of cgApp's rule, named "second".
+// bvSecond appends a copy of passThroughApp's rule, named "second".
 func bvSecond(a *App) {
 	r := a.Rules[0]
 	r.Name = "second"
 	a.Rules = append(a.Rules, r)
 }
 
-// bvRun checks validateApp's verdict on cgApp after edits: nil when want is "", else an error holding want.
+// bvRun checks validateApp's verdict on passThroughApp after edits: nil when want is "", else an error holding want.
 func bvRun(t *testing.T, want string, edits ...func(a *App)) {
 	t.Helper()
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	for _, e := range edits {
 		e(&app)
 	}
@@ -136,8 +136,8 @@ func TestValidateAppNamesTheFirstFault(t *testing.T) {
 
 func TestBuildRefusesAnInvalidApp(t *testing.T) {
 	t.Parallel()
-	good := cgApp(t, func(event.Event) error { return nil })
-	bad := cgApp(t, func(event.Event) error { return nil })
+	good := passThroughApp(t, func(event.Event) error { return nil })
+	bad := passThroughApp(t, func(event.Event) error { return nil })
 	bad.Rules[0].Inputs = nil
 	r, err := build(Config{Shards: 2}, []App{good, bad})
 	if r != nil || err == nil || !strings.Contains(err.Error(), `app 1 rule 0 ("pass"): reads no stream`) {
@@ -149,7 +149,7 @@ func TestBuildRefusesAnInvalidApp(t *testing.T) {
 // runtime is returned.
 func TestBuildReturnsARuleBuildError(t *testing.T) {
 	t.Parallel()
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Rules[0].NewBody = func(func(event.Event)) partition.Body { return nil }
 	r, err := build(Config{Shards: 2}, []App{app})
 	if r != nil || err == nil || !strings.Contains(err.Error(), `app 0 rule 0 ("pass"): partition:`) {
