@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the facade tests join runtime_test.go and the lifecycle and router-intake tests are named for what they assert",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestSendValidation",
+      "to": "TestSendRefusesAMalformedEventInTheCallersGoroutine"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestSinkPanicCounted",
+      "to": "TestAFlusherCountsASinksPanicAsAnErrorAndGoesOn"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestCloseStopsEverything",
+      "to": "TestCloseStopsEveryGoroutineAndFiresNoPendingTimer"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestStartValidation",
+      "to": "TestStartRefusesEachMalformedApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestRemoveDeliversNothingAfterTheFlush",
+      "to": "TestRemoveAfterADrainDeliversEveryQueuedOutput"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestStopQuietsTicksBeforeSources",
+      "to": "TestDrainQuietsTicksBeforeCancellingTheSources"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestAddedAppStartIsItsHeaders",
+      "to": "TestAnAddedAppsHeaderCarriesItsInstallStamp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestAppStateErrors",
+      "to": "TestEachEntryPointAnswersTheAppsPhase"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestClosedRuntimeIsErrClosedFirst",
+      "to": "TestEveryEntryPointOfAClosedRuntimeIsErrClosed"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestRouterStreamInputsOfAGoneOrDrainedApp",
+      "to": "TestRouterDropsAGoneAppsInputsAndCountsADrainedAppsInputs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestRouterWriteAndDrainOfAGoneOrDrainedApp",
+      "to": "TestRouterRefusesAGoneAppsWriteOrDrainAndADrainedAppsWrite"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestRouterActivatesADrainedAppWithErrDrained",
+      "to": "TestRouterRefusesToActivateADrainedApp"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime",
+      "object": "TestRouterTakesABatchEndBeforeItsDrainItem",
+      "to": "TestRouterStillRecordsABatchEndQueuedBetweenStopAndItsDrainItem"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "api_test.go"
+      ],
+      "to": [
+        "runtime_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-6-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-2-design-architecture.md",
+    "docs/reviews/s3-3-1-combined-architecture.md",
+    "docs/reviews/s3-3-1-design-architecture.md",
+    "docs/reviews/s3-3-1-design-breaker.md",
+    "docs/reviews/s3-3-1-design-qa.md",
+    "docs/sprints/s1-1c-12-design-recorder-wait.md",
+    "docs/sprints/s1-1c-13-plants/G2-1.json",
+    "docs/sprints/s1-1c-13-plants/G2-11.json",
+    "docs/sprints/s1-1c-13-plants/G2-13.json",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s3-2a-2-design.md",
+    "docs/sprints/s3-3-1-design.md"
+  ]
+}

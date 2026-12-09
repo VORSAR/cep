@@ -43,7 +43,7 @@ func TestRouterActivateAnswersByTheAppsState(t *testing.T) {
 }
 
 // Each per-stream input of a gone app is dropped uncounted; of a drained app, counted in after; otherwise taken.
-func TestRouterStreamInputsOfAGoneOrDrainedApp(t *testing.T) {
+func TestRouterDropsAGoneAppsInputsAndCountsADrainedAppsInputs(t *testing.T) {
 	t.Parallel()
 	ev := sourceEvent(1)
 	kinds := map[string]item{
@@ -106,7 +106,7 @@ func TestRouterStampsAnArrivalTimeEvent(t *testing.T) {
 	}
 }
 
-func TestRouterWriteAndDrainOfAGoneOrDrainedApp(t *testing.T) {
+func TestRouterRefusesAGoneAppsWriteOrDrainAndADrainedAppsWrite(t *testing.T) {
 	t.Parallel()
 	for gn, gone := range goneAppEdits {
 		for kind, k := range map[string]itemKind{"write": iWrite, "drain": iDrain} {
@@ -209,7 +209,7 @@ func TestRouterRepeatedDrainJoinsTheFirstBarrier(t *testing.T) {
 // Known issue S3.3-1-3 (docs/product/known-issues.md) as it stands: a batch end queued between Stop (the caller's
 // phase is draining) and the drain item is taken by the router, which reads its own a.drained (still false): counted
 // in Batches and recorded.
-func TestRouterTakesABatchEndBeforeItsDrainItem(t *testing.T) {
+func TestRouterStillRecordsABatchEndQueuedBetweenStopAndItsDrainItem(t *testing.T) {
 	t.Parallel()
 	w := buildInPlaceRouter(t, 1, 1, func(app *App) { app.Recorder = acceptingRecorder{} })
 	w.a.phase.Store(int32(phaseDraining))
@@ -225,7 +225,7 @@ func TestRouterTakesABatchEndBeforeItsDrainItem(t *testing.T) {
 
 // A drained app's Activate is ErrDrained, whether it was activated before its drain or never (the drained check comes
 // before the activated one).
-func TestRouterActivatesADrainedAppWithErrDrained(t *testing.T) {
+func TestRouterRefusesToActivateADrainedApp(t *testing.T) {
 	t.Parallel()
 	for name, activated := range map[string]bool{"activated": true, "never activated": false} {
 		t.Run(name, func(t *testing.T) {
