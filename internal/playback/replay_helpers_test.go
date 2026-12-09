@@ -137,7 +137,7 @@ func ldLoadErr(t testing.TB, err error) *playback.LoadError {
 	t.Helper()
 	var le *playback.LoadError
 	if !errors.As(err, &le) {
-		t.Fatalf("error %v (%T), want a *playback.LoadError (owner D6)", err, err)
+		t.Fatalf("error %v (%T), want a *playback.LoadError", err, err)
 	}
 	return le
 }
@@ -419,7 +419,7 @@ func ldHasX(t testing.TB, tables any, x string) bool {
 	t.Helper()
 	snap, ok := tables.(*table.Snapshot)
 	if !ok || snap == nil {
-		t.Fatalf("tables %T(%v), want a non-nil *table.Snapshot (design §2: set on every event and every step)", tables, tables)
+		t.Fatalf("tables %T(%v), want a non-nil *table.Snapshot: set on every event and every step", tables, tables)
 	}
 	return snap.Table(0).Has(ldStr(x))
 }
