@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the expect-block coverage tests join expect_test.go and the unknown-key-attribute test joins the unchecked-partition file; their one-topic files are gone",
+  "reshapes": [
+    {
+      "dir": "internal/plan",
+      "from": [
+        "coverage_s3_3_2_test.go",
+        "partition_key_order_internal_test.go"
+      ],
+      "to": [
+        "expect_test.go",
+        "partition_unchecked_internal_test.go"
+      ]
+    }
+  ]
+}
