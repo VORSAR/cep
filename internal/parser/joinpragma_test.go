@@ -11,9 +11,9 @@ import (
 	"github.com/alecthomas/participle/v2"
 )
 
-// jpTok builds a one-line token at byte offset off (column off+1), of the lexer rule named typ or of one of the
+// tokenAt builds a one-line token at byte offset off (column off+1), of the lexer rule named typ or of one of the
 // classified types (Keyword, MixedKeyword).
-func jpTok(typ, value string, off int) Token {
+func tokenAt(typ, value string, off int) Token {
 	t := (definition{}).Symbols()[typ]
 	return Token{Type: t, Value: value, Pos: Position{Filename: "t.cep", Offset: off, Line: 1, Column: off + 1}}
 }
@@ -34,8 +34,8 @@ func jpShape(toks []Token) []string {
 func TestJoinPragmaReportsARelexFailure(t *testing.T) {
 	t.Parallel()
 	code := []Token{
-		jpTok("Keyword", "language", 0), jpTok("Ident", "cep", 9), jpTok("Punct", "/", 12),
-		jpTok("Number", "0.1#", 13),
+		tokenAt("Keyword", "language", 0), tokenAt("Ident", "cep", 9), tokenAt("Punct", "/", 12),
+		tokenAt("Number", "0.1#", 13),
 	}
 	out, err := joinPragma("t.cep", code)
 	if out != nil {
@@ -54,10 +54,10 @@ func TestJoinPragmaReportsARelexFailure(t *testing.T) {
 	}
 }
 
-// TestJoinPragmaEachOperand: one row per operand of joinPragma's conditions. The lexed rows go through lexAll; the
+// TestJoinPragmaJoinsOnlyAnAdjacentIDAfterLanguage: one row per operand of joinPragma's conditions. The lexed rows go through lexAll; the
 // hand-built rows give joinPragma tokens the lexer never yields (a name typed otherwise, a slash or a number of
 // another type), since its own checks, not only pragmaPattern, keep them apart.
-func TestJoinPragmaEachOperand(t *testing.T) {
+func TestJoinPragmaJoinsOnlyAnAdjacentIDAfterLanguage(t *testing.T) {
 	t.Parallel()
 	lexed := []struct {
 		name, src string
@@ -97,17 +97,17 @@ func TestJoinPragmaEachOperand(t *testing.T) {
 		code []Token
 		want []string
 	}{
-		{"a lead typed Ident", []Token{jpTok("Ident", "language", 0), jpTok("Ident", "cep", 9), jpTok("Punct", "/", 12), jpTok("Number", "0.1", 13)},
+		{"a lead typed Ident", []Token{tokenAt("Ident", "language", 0), tokenAt("Ident", "cep", 9), tokenAt("Punct", "/", 12), tokenAt("Number", "0.1", 13)},
 			[]string{"Ident:language", "Ident:cep", "Punct:/", "Number:0.1"}},
-		{"an id typed String", []Token{jpTok("Keyword", "language", 0), jpTok("String", "cep", 9), jpTok("Punct", "/", 12), jpTok("Number", "0.1", 13)},
+		{"an id typed String", []Token{tokenAt("Keyword", "language", 0), tokenAt("String", "cep", 9), tokenAt("Punct", "/", 12), tokenAt("Number", "0.1", 13)},
 			[]string{"Keyword:language", "String:cep", "Punct:/", "Number:0.1"}},
-		{"a slash typed Ident", []Token{jpTok("Keyword", "language", 0), jpTok("Ident", "cep", 9), jpTok("Ident", "/", 12), jpTok("Number", "0.1", 13)},
+		{"a slash typed Ident", []Token{tokenAt("Keyword", "language", 0), tokenAt("Ident", "cep", 9), tokenAt("Ident", "/", 12), tokenAt("Number", "0.1", 13)},
 			[]string{"Keyword:language", "Ident:cep", "Ident:/", "Number:0.1"}},
-		{"a Punct that is not a lone slash", []Token{jpTok("Keyword", "language", 0), jpTok("Ident", "cep", 9), jpTok("Punct", "/0", 12), jpTok("Number", "0.1", 14)},
+		{"a Punct that is not a lone slash", []Token{tokenAt("Keyword", "language", 0), tokenAt("Ident", "cep", 9), tokenAt("Punct", "/0", 12), tokenAt("Number", "0.1", 14)},
 			[]string{"Keyword:language", "Ident:cep", "Punct:/0", "Number:0.1"}},
-		{"a number typed Ident", []Token{jpTok("Keyword", "language", 0), jpTok("Ident", "cep", 9), jpTok("Punct", "/", 12), jpTok("Ident", "0.1", 13)},
+		{"a number typed Ident", []Token{tokenAt("Keyword", "language", 0), tokenAt("Ident", "cep", 9), tokenAt("Punct", "/", 12), tokenAt("Ident", "0.1", 13)},
 			[]string{"Keyword:language", "Ident:cep", "Punct:/", "Ident:0.1"}},
-		{"a Punct straight after the rest", []Token{jpTok("Keyword", "language", 0), jpTok("Ident", "cep", 9), jpTok("Punct", "/", 12), jpTok("Number", "0.1e5", 13), jpTok("Punct", "x", 18)},
+		{"a Punct straight after the rest", []Token{tokenAt("Keyword", "language", 0), tokenAt("Ident", "cep", 9), tokenAt("Punct", "/", 12), tokenAt("Number", "0.1e5", 13), tokenAt("Punct", "x", 18)},
 			[]string{"Keyword:language", "Pragma:cep/0.1", "Ident:e5", "Punct:x"}},
 	}
 	for _, r := range built {

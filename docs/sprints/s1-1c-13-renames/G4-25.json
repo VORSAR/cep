@@ -1,0 +1,169 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the parser's corpus, lowering, rule-word, join-pragma and parse-error tests and their row helpers are named for what they assert",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestBareDurationFindsTheFirstUnitlessNumber",
+      "to": "TestBareDurationIndexFindsTheFirstUnitlessNumber"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser_test",
+      "object": "TestInvalidCorpus",
+      "to": "TestEveryInvalidCorpusFileFailsWithItsExpectedCode"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestStrEachOperand",
+      "to": "TestStrDecodesEscapesAndRecordsBadOnes"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestJoinPragmaEachOperand",
+      "to": "TestJoinPragmaJoinsOnlyAnAdjacentIDAfterLanguage"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestParseErrorEachOperand",
+      "to": "TestParseErrorMapsEachConditionToItsCode"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser_test",
+      "object": "TestLoweringCodes",
+      "to": "TestLoweringRefusesTokenTextTheModelCannotHold"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser_test",
+      "object": "TestTripleQuotedStringsWhereTheGrammarTakesThem",
+      "to": "TestTripleQuotedStringsParseWhereverTheGrammarTakesThem"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestParseErrorContract",
+      "to": "TestParseErrorGivesEachBranchItsCodePositionAndMessage"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestParseErrorFixedAtG1",
+      "to": "TestParseErrorNamesABareDurationAndAMissingStep"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestParseErrorIncidentForms",
+      "to": "TestParseErrorNamesAnArrowBeforeAnAbsence"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestExpectsName",
+      "to": "TestExpectsNameMatchesOnlyAWholeFirstName"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestRuleWords",
+      "to": "TestRuleWordsRewritesOnlyTheExpectedPart"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecIncidentRows",
+      "to": "arrowBeforeAbsenceRows"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecRow",
+      "to": "parseErrorRow"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecCheck",
+      "to": "checkParseError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecContract",
+      "to": "parseErrorRows"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecInvalidDir",
+      "to": "invalidCorpusDir"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecG1Rows",
+      "to": "bareDurationAndMissingStepRows"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "ute",
+      "to": "unexpectedTokenError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "jpTok",
+      "to": "tokenAt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser_test",
+      "object": "epExpect",
+      "to": "firstExpectBlock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser_test",
+      "object": "epCheck",
+      "to": "checkPos"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-a",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestParseErrorContract\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-b",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestParseErrorContract\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "PR3Q-21",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestParseErrorContract\""
+    },
+    {
+      "file": "gate/runner/tests/test_testnames.py",
+      "line": 46,
+      "index": 0,
+      "text": "\"pecG1Rows\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-qa.md",
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-3-design-qa.md",
+    "docs/reviews/s1-1c-3-research-fragments.md",
+    "docs/reviews/s1-1c-7-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plan-check.md",
+    "docs/sprints/s1-1c-13-plants/G4-11.json",
+    "docs/sprints/s1-1c-13-plants/G4-17.json",
+    "docs/sprints/s1-1c-13-plants/G4-18.json",
+    "docs/sprints/s1-1c-3-design.md",
+    "docs/sprints/s1-1c-3-record.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-design-coordination.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-plants/CD1-parser-K1.json",
+    "docs/sprints/s1-1c-7-plants/PR3-fixb-parser.json",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md",
+    "docs/sprints/s1-1c-7-record.md"
+  ]
+}

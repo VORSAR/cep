@@ -23,9 +23,9 @@ const corpusRoot = "../../docs/language"
 // The code and the hand-derived line:col are the oracle; the parser is not.
 var expectLine = regexp.MustCompile(`^-- expect: (E-[A-Z]+-\d{3}) \(.*\) @ (\d+):(\d+)$`)
 
-// TestInvalidCorpus: each invalid file yields exactly its [parse] code at
+// TestEveryInvalidCorpusFileFailsWithItsExpectedCode: each invalid file yields exactly its [parse] code at
 // exactly its @ line:col, with fix text.
-func TestInvalidCorpus(t *testing.T) {
+func TestEveryInvalidCorpusFileFailsWithItsExpectedCode(t *testing.T) {
 	t.Parallel()
 	for _, path := range glob(t, filepath.Join(corpusRoot, "invalid", "*.cep")) {
 		t.Run(filepath.Base(path), func(t *testing.T) {

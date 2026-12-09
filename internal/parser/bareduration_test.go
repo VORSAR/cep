@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestBareDurationFindsTheFirstUnitlessNumber(t *testing.T) {
+func TestBareDurationIndexFindsTheFirstUnitlessNumber(t *testing.T) {
 	t.Parallel()
 	for _, r := range []struct {
 		name, src string
