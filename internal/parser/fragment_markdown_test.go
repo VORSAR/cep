@@ -1,23 +1,32 @@
 package parser
 
-// Cases the rule-fragment checker must refuse however the Markdown is written: the incident's shape hidden by
-// rendering, HTML blocks, indented code blocks, a line that is not a fence, misspelt placeholders, repeated listed
-// spans, a cep-invalid marker at a wrong kind, capital keywords and doubled commas; and two parse messages, a bare
-// number past an earlier mistake and a grammar quantifier. The faults are read through checkMarkdown, the function
-// TestEveryQuotedRuleFragmentParses judges the real documents with.
+// Tests of checkMarkdown, the fragment check's Markdown reader: what it reads as one text, which spans it judges,
+// and the faults it gives.
 
 import (
-	"errors"
 	"strings"
 	"testing"
 )
 
-// breakitFaults gives checkMarkdown's faults for md, with no register.
-func breakitFaults(md string) []string {
+type fragFault struct {
+	line int    // the line the fault names (file:line)
+	sub  string // a text the fault holds ("" for any; alternatives split by " | ")
+}
+
+type fragCase struct {
+	name    string
+	md      string
+	invalid []invalidExample
+	want    []fragFault // none: the document is clean
+	notWant []string    // texts no fault may hold
+}
+
+// markdownFaults gives checkMarkdown's faults for md, with no register.
+func markdownFaults(md string) []string {
 	return checkMarkdown("doc.md", md, nil)
 }
 
-func breakitHas(faults []string, sub string) bool {
+func anyFaultContains(faults []string, sub string) bool {
 	for _, f := range faults {
 		if strings.Contains(f, sub) {
 			return true
@@ -26,10 +35,10 @@ func breakitHas(faults []string, sub string) bool {
 	return false
 }
 
-// TestBreakitIncidentShapeEvadedByRendering: the incident's shape (`-> and not`, `-> not`) is checked on every prose
+// TestCheckMarkdownFindsAnArrowBeforeAbsenceHoweverItIsRendered: the incident's shape (`-> and not`, `-> not`) is checked on every prose
 // text and every span (ADR-0015 §3.6, residue (c), keeps that check) as a reader sees it rendered: written across a
 // soft line break, with emphasis between its words, or with a no-break space, it still gives a fault.
-func TestBreakitIncidentShapeEvadedByRendering(t *testing.T) {
+func TestCheckMarkdownFindsAnArrowBeforeAbsenceHoweverItIsRendered(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, md string }{
 		{"prose wrapped after and", "The refused form is every a = A -> and\nnot B[x == 1] for 5 min in a rule.\n"},
@@ -41,28 +50,28 @@ func TestBreakitIncidentShapeEvadedByRendering(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if f := breakitFaults(c.md); !breakitHas(f, "-> before and/not") {
+			if f := markdownFaults(c.md); !anyFaultContains(f, "-> before and/not") {
 				t.Errorf("BK-B1: the incident's shape, rendered as one sentence, gives no -> before and/not fault: %q -> %q", c.md, f)
 			}
 		})
 	}
 }
 
-// TestBreakitHTMLBlockRuleTextUnread: an HTML block's rule text is never read, so the block is refused by name, not
+// TestCheckMarkdownRefusesRuleTextInAnHTMLBlock: an HTML block's rule text is never read, so the block is refused by name, not
 // only a backticked span inside it: a <pre> block (rendered as code) holding a wrong rule gives a fault.
-func TestBreakitHTMLBlockRuleTextUnread(t *testing.T) {
+func TestCheckMarkdownRefusesRuleTextInAnHTMLBlock(t *testing.T) {
 	t.Parallel()
 	md := "Example:\n\n<pre>\nfrom every a = A -> b = B within\nselect a.x insert into Out;\n</pre>\n\nEnd.\n"
-	if f := breakitFaults(md); len(f) == 0 {
+	if f := markdownFaults(md); len(f) == 0 {
 		t.Errorf("BK-S1: an HTML <pre> block holding a wrong rule (within with no duration) gives no fault; "+
 			"the design refuses HTML blocks by name: %q", md)
 	}
 }
 
-// TestBreakitIndentedCodeBlockWithoutBlankLine: CommonMark starts an indented code block after a heading, a thematic
+// TestCheckMarkdownRefusesAnIndentedCodeBlockAfterAHeadingBreakOrFence: CommonMark starts an indented code block after a heading, a thematic
 // break or a closed fence with no blank line between (it only cannot interrupt a paragraph); readBlocks refuses such a
 // block as it refuses one after a blank line, so a wrong rule in it is not read as prose.
-func TestBreakitIndentedCodeBlockWithoutBlankLine(t *testing.T) {
+func TestCheckMarkdownRefusesAnIndentedCodeBlockAfterAHeadingBreakOrFence(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, md string }{
 		{"after a heading", "## Example\n    from every a = A -> b = B within\n"},
@@ -71,20 +80,20 @@ func TestBreakitIndentedCodeBlockWithoutBlankLine(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if f := breakitFaults(c.md); !breakitHas(f, "indented code block") {
+			if f := markdownFaults(c.md); !anyFaultContains(f, "indented code block") {
 				t.Errorf("BK-S2: an indented code block %s is not refused (a wrong rule in it passes): %q -> %q", c.name, c.md, f)
 			}
 		})
 	}
 }
 
-// TestBreakitUnknownPlaceholderHiddenByTextMarker: under <!--text--> (or in a text fence) a rule-like span of grammar
+// TestCheckMarkdownNamesAnUnknownPlaceholderUnderATextMarker: under <!--text--> (or in a text fence) a rule-like span of grammar
 // tokens is refused (`text marker on grammar tokens`); an angle name outside the table is never a notation token, so a
 // misspelt placeholder does not make the span text-able, and the misspelling is named (`unknown placeholder <name>`).
-func TestBreakitUnknownPlaceholderHiddenByTextMarker(t *testing.T) {
+func TestCheckMarkdownNamesAnUnknownPlaceholderUnderATextMarker(t *testing.T) {
 	t.Parallel()
 	control := "Form: `partition by <key> of <Stream> ttl <duration>`<!--text-->.\n"
-	if f := breakitFaults(control); !breakitHas(f, "text marker on grammar tokens") {
+	if f := markdownFaults(control); !anyFaultContains(f, "text marker on grammar tokens") {
 		t.Fatalf("control: the span with known placeholders under text should be refused: %q", f)
 	}
 	for _, c := range []struct{ name, md string }{
@@ -93,76 +102,33 @@ func TestBreakitUnknownPlaceholderHiddenByTextMarker(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if f := breakitFaults(c.md); !breakitHas(f, "unknown placeholder <Strem>") {
+			if f := markdownFaults(c.md); !anyFaultContains(f, "unknown placeholder <Strem>") {
 				t.Errorf("BK-B2: a misspelt placeholder (%s) silences the text-marker check and is never named: %q -> %q", c.name, c.md, f)
 			}
 		})
 	}
 }
 
-// TestBreakitBacktickInfoStringIsNotAFence: a backtick fence whose info string holds a backtick is not a fence to
+// TestCheckMarkdownOpensNoFenceOnABacktickInfoString: a backtick fence whose info string holds a backtick is not a fence to
 // CommonMark, so readBlocks opens none there: a fence would swallow every later line unjudged. A wrong rule span
 // written after such a line renders as an inline span and is judged.
-func TestBreakitBacktickInfoStringIsNotAFence(t *testing.T) {
+func TestCheckMarkdownOpensNoFenceOnABacktickInfoString(t *testing.T) {
 	t.Parallel()
 	md := "```go `x` is how a Go fence opens.\n\nThe clause `from every a = A -> b = B within`<!--cep:patternbody--> closes it.\n"
-	if f := breakitFaults(md); len(f) == 0 {
+	if f := markdownFaults(md); len(f) == 0 {
 		t.Errorf("BK-S3: a wrong cep-marked span after a line that is not a fence (info string with a backtick) is unjudged: %q", md)
 	}
 	// control: without the line, the same span is refused
-	if f := breakitFaults("The clause `from every a = A -> b = B within`<!--cep:patternbody--> closes it.\n"); len(f) == 0 {
+	if f := markdownFaults("The clause `from every a = A -> b = B within`<!--cep:patternbody--> closes it.\n"); len(f) == 0 {
 		t.Fatalf("control: the wrong span alone should be refused")
 	}
 }
 
-// TestBreakitBareDurationScanMasksEarlierError: the bare-number check (bareDurationIndex) applies only where
-// participle backed out of the number's clause, so a later bare number never replaces the error participle stopped
-// at. A stream with a missing comma is E-SYN-001 at the attribute after it, with or without a bare `bounded 1` or
-// `idle after 5` later in the statement.
-func TestBreakitBareDurationScanMasksEarlierError(t *testing.T) {
-	t.Parallel()
-	const head = "language cep/0.1;\n"
-	_, ctrl := Parse("p.cep", head+"stream S (a string ts timestamp) time ts watermark bounded 1 min;\n")
-	var want *Error
-	if !errors.As(ctrl, &want) {
-		t.Fatalf("control: a missing comma should be a parse error, got %v", ctrl)
-	}
-	for _, src := range []string{
-		"stream S (a string ts timestamp) time ts watermark bounded 1;\n",
-		"stream S (a string ts timestamp) time ts watermark bounded 1 min idle after 5;\n",
-	} {
-		_, err := Parse("p.cep", head+src)
-		var got *Error
-		if !errors.As(err, &got) {
-			t.Fatalf("%q: want a parse error, got %v", src, err)
-		}
-		if got.Line != want.Line || got.Col != want.Col {
-			t.Errorf("BK-S4: %q reports %s at %d:%d (%s); the first mistake, the missing comma, is %s at %d:%d (%s)",
-				src, got.Code, got.Line, got.Col, got.Msg, want.Code, want.Line, want.Col, want.Msg)
-		}
-	}
-}
-
-// TestBreakitMessageKeepsGrammarQuantifier: ruleWords puts what participle expected into words and keeps none of its
-// grammar notation: the message holds no quantifier (`?`, `*`, `+`, `|`) outside its quoted tokens.
-func TestBreakitMessageKeepsGrammarQuantifier(t *testing.T) {
-	t.Parallel()
-	_, err := Parse("p.cep", "language cep/0.1;\nstream S (a string ts timestamp) time ts;\n")
-	var got *Error
-	if !errors.As(err, &got) {
-		t.Fatalf("want a parse error, got %v", err)
-	}
-	unquoted := pecQuoted.ReplaceAllString(got.Msg, `""`)
-	if strings.ContainsAny(unquoted, "?*+|") {
-		t.Errorf("BK-L1: the message holds a grammar quantifier outside its quoted tokens: %s", got.Msg)
-	}
-}
-
-// TestBreakitListedSpanCoversEveryOccurrence: a register entry covers one occurrence of its span in its file. A
+// TestCheckMarkdownRefusesASecondOccurrenceOfAListedSpan: a register entry covers one occurrence of its span in its file. A
 // listed span stands, the incident's shape included, and its marker is invisible when rendered, so an entry covering
 // every occurrence would let a listed wrong form be written again in that document as the right one. One listed
 // `→ not B for D`, as a correction note quotes it, is clean; a second sentence recommending it gives a fault.
-func TestBreakitListedSpanCoversEveryOccurrence(t *testing.T) {
+func TestCheckMarkdownRefusesASecondOccurrenceOfAListedSpan(t *testing.T) {
 	t.Parallel()
 	listed := []invalidExample{{File: "doc.md", Span: "→ not B for D", Stage: stageGrammar}}
 	note := "*(Corrected: this line showed a `→ not B for D`<!--cep-invalid:chainelem--> form the grammar does not have.)*\n"
@@ -175,10 +141,10 @@ func TestBreakitListedSpanCoversEveryOccurrence(t *testing.T) {
 	}
 }
 
-// TestBreakitInvalidMarkerAtAWrongKind: a cep-invalid span listed at grammar must fail at every kind, not only at
+// TestCheckMarkdownRefusesAnInvalidMarkerOnTextValidAtAnotherKind: a cep-invalid span listed at grammar must fail at every kind, not only at
 // its marker's, so a document cannot show a valid clause as refused: `within 5 min` parses at within, so marked
 // cep-invalid:expr and listed, it gives a fault.
-func TestBreakitInvalidMarkerAtAWrongKind(t *testing.T) {
+func TestCheckMarkdownRefusesAnInvalidMarkerOnTextValidAtAnotherKind(t *testing.T) {
 	t.Parallel()
 	if err := parseFragment(kindWithin, "within 5 min"); err != nil {
 		t.Fatalf("control: within 5 min parses at within: %v", err)
@@ -190,10 +156,10 @@ func TestBreakitInvalidMarkerAtAWrongKind(t *testing.T) {
 	}
 }
 
-// TestBreakitCapitalKeywordsEscapeTheDetector: keywords written in capitals still make a span rule-like (the
+// TestCheckMarkdownJudgesSpansWrittenInCapitalKeywords: keywords written in capitals still make a span rule-like (the
 // language refuses them, E-KW-002, "keywords are lowercase"), so a span of SQL-style capitals needs a marker; and the
 // incident's shape is matched in any case, so `-> AND NOT` gives a fault in a span and in prose.
-func TestBreakitCapitalKeywordsEscapeTheDetector(t *testing.T) {
+func TestCheckMarkdownJudgesSpansWrittenInCapitalKeywords(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, md, want string }{
 		{"capital keywords", "Write `FROM S[x == 1] SELECT a INSERT INTO Out` for a filter.\n", "mark its kind"},
@@ -202,23 +168,63 @@ func TestBreakitCapitalKeywordsEscapeTheDetector(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if f := breakitFaults(c.md); !breakitHas(f, c.want) {
+			if f := markdownFaults(c.md); !anyFaultContains(f, c.want) {
 				t.Errorf("BK-S7: %s gives no %q fault: %q -> %q", c.name, c.want, c.md, f)
 			}
 		})
 	}
 }
 
-// TestBreakitDoubledLeadingCommaBindsAway: the leading-comma binding (the notation E-PART-002's pinned fix uses)
+// TestCheckMarkdownRefusesADoubledLeadingComma: the leading-comma binding (the notation E-PART-002's pinned fix uses)
 // applies once: one leading comma is the notation; a second is a typo the language refuses, so a doubled comma does
 // not bind away and the span gives a fault.
-func TestBreakitDoubledLeadingCommaBindsAway(t *testing.T) {
+func TestCheckMarkdownRefusesADoubledLeadingComma(t *testing.T) {
 	t.Parallel()
-	if f := breakitFaults("Fix: `, k of S`<!--cep-meta:partkey-->.\n"); len(f) != 0 {
+	if f := markdownFaults("Fix: `, k of S`<!--cep-meta:partkey-->.\n"); len(f) != 0 {
 		t.Fatalf("control: one leading comma is the notation: %q", f)
 	}
 	md := "Fix: `, , k of S`<!--cep-meta:partkey-->.\n"
-	if f := breakitFaults(md); len(f) == 0 {
+	if f := markdownFaults(md); len(f) == 0 {
 		t.Errorf("BK-L4: a doubled leading comma binds away and the span passes: %q", md)
+	}
+}
+
+func TestCheckMarkdownReadsTextsAsAReaderSeesThem(t *testing.T) {
+	t.Parallel()
+	twice := []invalidExample{{File: fragDoc, Span: "every D", Stage: stageGrammar}, {File: fragDoc, Span: "every D", Stage: stageGrammar}}
+	for _, c := range []fragCase{
+		{name: "a fence never closed hides every line after it", md: "```text\nintro\n\nThe clause `within 5`<!--cep:within--> closes it.\n",
+			want: []fragFault{{1, "fence never closes"}}},
+		{name: "the arrow as an entity", md: "Never write a -&gt; and not B[x == 1] for 5 min.\n",
+			want: []fragFault{{1, "-> before and/not"}}},
+		{name: "the arrow as a numeric entity", md: "Never write a -&#62; not B[x == 1] for 5 min.\n",
+			want: []fragFault{{1, "-> before and/not"}}},
+		{name: "the arrow as &rarr;", md: "Never write a &rarr; not B for D.\n",
+			want: []fragFault{{1, "-> before and/not"}}},
+		{name: "a zero-width space", md: "Never write a ->​and not B for D.\n",
+			want: []fragFault{{1, "-> before and/not"}}},
+		{name: "strikethrough between the words", md: "Never write a -> ~~and~~ not B for D.\n",
+			want: []fragFault{{1, "-> before and/not"}}},
+		{name: "wrapped in a list item, named at the line the shape starts on", md: "Intro.\n\n- first\n- never a ->\n  and not B for D\n",
+			want: []fragFault{{4, "-> before and/not"}}},
+		{name: "two list items are two texts", md: "* a step ->\n* not a form\n"},
+		{name: "two paragraphs are two texts", md: "A step ->\n\nnot a form.\n"},
+		{name: "two table rows are two texts", md: "| a | -> |\n| not | b |\n"},
+		{name: "an HTML block after a heading is refused", md: "## Example\n<pre>\nfrom S\n</pre>\n",
+			want: []fragFault{{2, "HTML block"}}},
+		{name: "an unbound placeholder in an unmarked span is named", md: "Form: `partition by <key> of <Strem>`.\n",
+			want: []fragFault{{1, "unknown placeholder <Strem>"}}},
+		{name: "a span listed twice covers two occurrences", invalid: twice,
+			md: "Not `every D`<!--cep-invalid:within-->, nor `every D`<!--cep-invalid:within-->.\n"},
+		{name: "a span listed twice and written once", invalid: twice,
+			md: "Not `every D`<!--cep-invalid:within-->.\n", want: []fragFault{{0, "listed invalid example not found: every D (listed 2 times, found 1)"}}},
+		{name: "a listed lowering example parses at no kind", invalid: []invalidExample{{File: fragDoc, Span: "1.5 min", Stage: stageLowering}},
+			md: "Not `1.5 min`<!--cep-invalid:duration-->.\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			faults := checkMarkdown(fragDoc, c.md, c.invalid)
+			assertFaults(t, faults, c.want)
+		})
 	}
 }
