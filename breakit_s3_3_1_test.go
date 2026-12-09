@@ -40,13 +40,13 @@ func TestWriterFromAPanickingFillIsDisarmed(t *testing.T) {
 	}
 }
 
-// TestBreakitAddWhileAnotherAppDrains (guard): app A's Stop parked on a sink that holds its Write until its context
+// TestAnAppRunsWhileAnotherDrainsOnAHeldSink (guard): app A's Stop parked on a sink that holds its Write until its context
 // ends; app B deploys, starts, delivers and stops meanwhile; then A's Undeploy cancels the sink's context and both end.
 // "Parked" means A's drain has run: the test waits for it before going on. A Stop cancelled before its
 // drain ran is undone, and the app's Undeploy then waits for the held sink until its deadline, by design: that timing,
 // forced, is TestUndeployAfterACancelledStopWaitsForTheHeldOutput. Left to the scheduler, it hung this test once in
 // about 185 runs, under a loaded gate run.
-func TestBreakitAddWhileAnotherAppDrains(t *testing.T) {
+func TestAnAppRunsWhileAnotherDrainsOnAHeldSink(t *testing.T) {
 	t.Parallel()
 	ctx := fcCeiling(t)
 	r := fcNew(t, cep.Config{})
