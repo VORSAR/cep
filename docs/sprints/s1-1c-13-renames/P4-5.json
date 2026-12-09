@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "commit": "test(gate/hooks/tests): the hooks' tests and their helper are named for what they assert and do",
+  "py": [
+    {
+      "module": "gate.hooks.tests.test_hooks",
+      "object": "Guard",
+      "to": "CommitGuard"
+    },
+    {
+      "module": "gate.hooks.tests.test_hooks",
+      "object": "Guard.test_nothing_in_both_is_nothing",
+      "to": "test_no_path_both_staged_and_unstaged_is_named"
+    },
+    {
+      "module": "gate.hooks.tests.test_hooks",
+      "object": "Guard.test_the_refusal_names_the_fix",
+      "to": "test_the_refusal_lines_name_the_fix"
+    },
+    {
+      "module": "gate.hooks.tests.test_hooks",
+      "object": "PushPlan",
+      "to": "PlanPushChecks"
+    },
+    {
+      "module": "gate.hooks.tests.test_gitnexus_reindex",
+      "object": "WhenToLook.test_a_bash_call_without_git_is_not",
+      "to": "test_a_bash_call_without_git_is_not_a_moment_to_look"
+    },
+    {
+      "module": "gate.hooks.tests.test_gitnexus_reindex",
+      "object": "WhenToLook.test_other_tools_and_events_are_not",
+      "to": "test_other_tools_and_events_are_not_moments_to_look"
+    },
+    {
+      "module": "gate.hooks.tests.test_hooks",
+      "object": "PushPlan.plan",
+      "to": "plan_push_checks"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/tests/test_testnames.py",
+      "line": 53,
+      "index": 0,
+      "text": "\"test_the_refusal_names_the_fix\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-5-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/reviews/s3-2b-1-breakit-qa.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-7-design-a1b.md",
+    "docs/sprints/s1-1c-7-plants/A1-4b.json"
+  ]
+}
