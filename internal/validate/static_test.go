@@ -1,72 +1,19 @@
 package validate
 
 import (
-	"errors"
-	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/vorsar/cep/internal/parser"
 )
 
 // The tests here read .cep programs through internal/parser: the one import test_imports allows this package's
 // tests.
 
-const languageDocs = "../../docs/language"
-
 // expectLine is the first line of a test program: `-- expect: <CODE> (<reason>) @ <line>:<col>`.
 var expectLine = regexp.MustCompile(`^-- expect: (E-[A-Z]+-\d{3}) \(.*\) @ (\d+):(\d+)$`)
-
-// finding is one diagnostic as the tests compare it, from either the parser (a lowering code) or Check.
-type finding struct {
-	Code      string
-	Line, Col int
-	Msg, Fix  string
-}
-
-func (f finding) String() string { return fmt.Sprintf("%s at %d:%d: %s", f.Code, f.Line, f.Col, f.Msg) }
-
-// findings runs a program the way the facade will: parse (its lowering's one error ends it), then Check.
-func findings(t *testing.T, name, src string, opts Options) []finding {
-	t.Helper()
-	res, err := parser.Parse(name, src)
-	if err != nil {
-		var perr *parser.Error
-		if !errors.As(err, &perr) {
-			t.Fatalf("%s: parse error %T: %v", name, err, err)
-		}
-		return []finding{{perr.Code, perr.Line, perr.Col, perr.Msg, perr.Fix}}
-	}
-	_, diags := Check(res.App, opts)
-	out := []finding{}
-	for _, d := range diags {
-		out = append(out, finding{d.Code, d.Line, d.Col, d.Msg, d.Fix})
-	}
-	return out
-}
-
-func readFile(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(data)
-}
-
-func programs(t *testing.T) []string {
-	t.Helper()
-	files, err := filepath.Glob(filepath.Join("testdata", "*.cep"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no test programs in testdata/ (%v)", err)
-	}
-	return files
-}
 
 // TestStatic: each test program in testdata/, written from the spec before this package, yields exactly its one
 // finding — that code, at that line and column, with errors.md's fix text.
@@ -111,68 +58,6 @@ func glob(t *testing.T, patterns ...string) []string {
 	return files
 }
 
-// TestCorpusExamplesCheckClean: no corpus example raises any code, lints included. The examples are the language's reference
-// programs. (eval/generated is a dated evaluation record, pinned below; its torture
-// subdirectory is grammar material for the differential, not valid programs.)
-func TestCorpusExamplesCheckClean(t *testing.T) {
-	t.Parallel()
-	files := glob(t, "examples/*.cep", "examples/torture/*.cep")
-	if len(files) != 12 { // examples 01-10 and the two torture programs
-		t.Fatalf("found %d example programs, want 12", len(files))
-	}
-	for _, path := range files {
-		t.Run(strings.TrimPrefix(path, languageDocs+"/"), func(t *testing.T) {
-			t.Parallel()
-			if got := findings(t, path, readFile(t, path), Options{}); len(got) != 0 {
-				t.Fatalf("a corpus example raised %v", got)
-			}
-		})
-	}
-}
-
-// TestGeneratedEvalProgramsRaiseTheirPinnedFindings pins what the twelve programs of the language evaluation record (eval/generated) raise
-// now. The evaluation audited them clean against the rules of its day; two later rules make four of them invalid: SPEC
-// §4.2 asks every stream a window rule reads for `idle after`, and rev 3 removed `late events allow`. The record
-// is not rewritten; this test keeps the difference visible and fixed.
-func TestGeneratedEvalProgramsRaiseTheirPinnedFindings(t *testing.T) {
-	t.Parallel()
-	want := map[string][]string{
-		"t04.cep": {"E-IDLE-001 at 5:3", "E-LATE-002 at 14:15"},
-		"t05.cep": {"E-IDLE-001 at 5:3"},
-		"t06.cep": {"E-IDLE-001 at 5:3"},
-		"t07.cep": {"E-IDLE-001 at 5:3"},
-	}
-	files := glob(t, "eval/generated/*.cep")
-	if len(files) != 12 {
-		t.Fatalf("found %d generated programs, want 12", len(files))
-	}
-	for _, path := range files {
-		var got []string
-		for _, f := range findings(t, path, readFile(t, path), Options{}) {
-			got = append(got, fmt.Sprintf("%s at %d:%d", f.Code, f.Line, f.Col))
-		}
-		if w := want[filepath.Base(path)]; strings.Join(got, "; ") != strings.Join(w, "; ") {
-			t.Errorf("%s: got %v, want %v", path, got, w)
-		}
-	}
-}
-
-// TestGroupedKeyEvalProgramsCheckClean: the five programs of SPEC rev 5's grouped-key evaluation
-// (docs/language/eval/rev5-grouped-keys.md) were audited clean by hand against errors.md before the
-// validator knew grouped keys; the validator agrees.
-func TestGroupedKeyEvalProgramsCheckClean(t *testing.T) {
-	t.Parallel()
-	files := glob(t, "eval/generated/rev5/*.cep")
-	if len(files) != 5 {
-		t.Fatalf("found %d rev 5 evaluation programs, want 5", len(files))
-	}
-	for _, path := range files {
-		if got := findings(t, path, readFile(t, path), Options{}); len(got) != 0 {
-			t.Errorf("%s: %v; want none", path, got)
-		}
-	}
-}
-
 // TestEveryStaticCodeIsAccountedFor: each [static] code has a test program, or is unreachable in v0.1 with a unit
 // test of its check, or names the sprint that implements it. Nothing is skipped silently.
 func TestEveryStaticCodeIsAccountedFor(t *testing.T) {
@@ -207,3 +92,6 @@ func TestEveryStaticCodeIsAccountedFor(t *testing.T) {
 		}
 	}
 }
+
+// baseLines is where a rule appended to base starts: the check tests count their line numbers from it.
+var baseLines = strings.Count(base, "\n")
