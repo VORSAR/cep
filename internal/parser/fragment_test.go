@@ -1162,7 +1162,7 @@ func TestEveryQuotedRuleFragmentParses(t *testing.T) {
 		if got.ruleLike != want.ruleLike {
 			t.Errorf("%s: %d rule-like spans; pinned %d", file, got.ruleLike, want.ruleLike)
 		}
-		for _, form := range sortedKeys(got.markers, want.markers) {
+		for _, form := range unionKeys(got.markers, want.markers) {
 			if got.markers[form] != want.markers[form] {
 				t.Errorf("%s: %d markers %s; pinned %d", file, got.markers[form], form, want.markers[form])
 			}
@@ -1176,7 +1176,7 @@ func TestEveryQuotedRuleFragmentParses(t *testing.T) {
 	}
 }
 
-func sortedKeys(a, b map[string]int) []string {
+func unionKeys(a, b map[string]int) []string {
 	var out []string
 	for _, m := range []map[string]int{a, b} {
 		for k := range m {

@@ -4,12 +4,12 @@ package parser
 // helpers, the row on which that operand alone decides the answer; and the first-match order across parseError's
 // groups (start, arrow, name, operator, missing part, bound, then the clause loop and the bare-duration check), one input
 // with two faults per boundary the groups do not keep apart by the refused token alone. The programs edit
-// parseerror_contract_test.go's patternProgram, windowProgram and pecIncident; a row's E-SYN-001 fallback message is
+// parseerror_contract_test.go's patternProgram, windowProgram and arrowBeforeAbsenceProgram; a row's E-SYN-001 fallback message is
 // participle's expected notation in rule words (ruleWords).
 
 import "testing"
 
-const peoFollowed = "followed is not a construct of this language; the canonical form is `->`"
+const followedMessage = "followed is not a construct of this language; the canonical form is `->`"
 
 func peoOperandRows(t testing.TB) []pecRow {
 	return []pecRow{
@@ -26,12 +26,12 @@ func peoOperandRows(t testing.TB) []pecRow {
 			"E-INT-001", 5, 3, "the intent clause is missing"},
 		// :177 -> and not.
 		{":177 and not after a synonym", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "followed and not S[a == 'y'] for 5 min"),
-			"E-SYN-001", 7, 31, peoFollowed},
+			"E-SYN-001", 7, 31, followedMessage},
 		{":177 -> then a keyword then not", editProgram(t, patternProgram, "-> e2 = S[a == 'y']\n  within 5 min", "->\n  within not 5 min"),
 			"E-PAT-005", 8, 3, "a step must follow ->"},
 		// :179 -> not.
 		{":179 not after a synonym", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "followed not S[a == 'y'] for 5 min"),
-			"E-SYN-001", 7, 31, peoFollowed},
+			"E-SYN-001", 7, 31, followedMessage},
 		// :182 -> with nothing that begins a step after it.
 		{":182 a -> refused before a step", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y'] -> e2 = S[a == 'y']"),
 			"E-PAT-004", 7, 51, "the absence has no bound"},

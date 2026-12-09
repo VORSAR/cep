@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the smallest-int tests join smallest_int_test.go, and the parse-error helpers are named for what they hold",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser_test",
+      "object": "TestBreakitTheSmallestIntIsAWritableLiteral",
+      "to": "TestTheSmallestIntIsAWritableLiteral"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "sortedKeys",
+      "to": "unionKeys"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecIncident",
+      "to": "arrowBeforeAbsenceProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecGrammarTypes",
+      "to": "grammarTypeNames"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecTypesIn",
+      "to": "grammarTypesIn"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecQuoted",
+      "to": "quotedRun"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecVerbatimRows",
+      "to": "verbatimTokenRows"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "peoFollowed",
+      "to": "followedMessage"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser_test",
+      "object": "miRule",
+      "to": "ruleSelecting"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/parser",
+      "from": [
+        "s3_2c_breakit_test.go",
+        "s3_2c_minint_test.go"
+      ],
+      "to": [
+        "smallest_int_test.go"
+      ]
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 541,
+      "from": "pecTypesIn on a leaking message = %v; want [DurationOrParam]",
+      "to": "grammarTypesIn on a leaking message = %v; want [DurationOrParam]",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorTypeReaderSeesTypes"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 544,
+      "from": "pecTypesIn counted a quoted token: %v",
+      "to": "grammarTypesIn counted a quoted token: %v",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorTypeReaderSeesTypes"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-3-design-qa.md",
+    "docs/reviews/s1-1c-7-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2c-breakit-qa.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s3-2c-record.md"
+  ]
+}
