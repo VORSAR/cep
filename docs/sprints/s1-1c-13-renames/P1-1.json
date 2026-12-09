@@ -1,0 +1,97 @@
+{
+ "schema": 2,
+ "commit": "test(runner): the row tests whose names said too little are named for what they assert, and their constants for what they hold",
+ "py": [
+  {
+   "module": "gate.runner.tests.test_rows_go",
+   "object": "Gofmt.test_257_files_cross_the_batch_boundary",
+   "to": "test_files_past_one_batch_are_all_checked"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_go",
+   "object": "Gofmt.test_odd_file_names",
+   "to": "test_odd_file_names_are_checked_as_files"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_go",
+   "object": "Vet.test_the_full_control_passes",
+   "to": "test_all_three_units_are_counted"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_go",
+   "object": "Vet.test_a_compile_error_prints_no_object_and_still_fails",
+   "to": "test_a_compile_error_fails_naming_its_position"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_hooks",
+   "object": "HooksRow.test_the_relative_setting_passes",
+   "to": "test_a_relative_hooks_path_passes"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_hooks",
+   "object": "HooksRow.test_the_absolute_setting_passes",
+   "to": "test_an_absolute_hooks_path_passes"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_hooks",
+   "object": "HooksRow.test_another_directory_fails",
+   "to": "test_a_hooks_path_elsewhere_fails_naming_make_setup"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_ruff",
+   "object": "Summary.test_the_forms_ruff_prints",
+   "to": "test_each_summary_form_ruff_prints_is_counted"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_smells_findings",
+   "object": "Silenced",
+   "to": "WrongLineExemptions"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_smells_findings",
+   "object": "SilencedUnderASpace",
+   "to": "WrongLineExemptionsUnderASpace"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_smells_findings",
+   "object": "Covered",
+   "to": "GoFilesCovered"
+  },
+  {
+   "module": "gate.runner.tests.test_parts",
+   "object": "D0",
+   "to": "DESIGN_DECISION"
+  },
+  {
+   "module": "gate.runner.tests.test_parts",
+   "object": "D1",
+   "to": "LATER_FORWARD_DECISION"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_py",
+   "object": "D1",
+   "to": "FIRST_DRIVER"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_py",
+   "object": "NOT_D2",
+   "to": "DRIVERS_BUT_THE_SECOND"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_py",
+   "object": "ONLY_D2",
+   "to": "SECOND_DRIVER_ONLY"
+  },
+  {
+   "module": "gate.runner.tests.test_rows_ruff",
+   "object": "suppressions_row",
+   "to": "row"
+  }
+ ],
+ "checked": [
+  "docs/reviews/s1-1c-7-survey-findings.md",
+  "docs/sprints/s1-1c-12-renames.md",
+  "docs/sprints/s1-1c-13-design.md",
+  "docs/sprints/s1-1c-7-design-a1b.md"
+ ]
+}

@@ -25,15 +25,15 @@ class HooksRow(support.GateTest):
     def test_hooks_off_fails_naming_make_setup(self):
         self.assertEqual(self.hooks_row(), "exit 1: the hooks are off: run make setup")
 
-    def test_the_relative_setting_passes(self):
+    def test_a_relative_hooks_path_passes(self):
         self.git("config", "core.hooksPath", ".githooks")
         self.assertEqual(self.hooks_row(), "covered 3")
 
-    def test_the_absolute_setting_passes(self):
+    def test_an_absolute_hooks_path_passes(self):
         self.git("config", "core.hooksPath", os.path.join(self.repo, ".githooks"))
         self.assertEqual(self.hooks_row(), "covered 3")
 
-    def test_another_directory_fails(self):
+    def test_a_hooks_path_elsewhere_fails_naming_make_setup(self):
         self.git("config", "core.hooksPath", os.path.join(self.root, "elsewhere"))
         self.assertEqual(self.hooks_row(), "exit 1: the hooks are off: run make setup")
 
