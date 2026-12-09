@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the parse-error tests' base programs and their editor are patternProgram, windowProgram and editProgram",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecPattern",
+      "to": "patternProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecWindow",
+      "to": "windowProgram"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "pecEdit",
+      "to": "editProgram"
+    }
+  ],
+  "literals": [
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 70,
+      "from": "pecEdit: %d texts, not (old, new) pairs; the last is %q",
+      "to": "editProgram: %d texts, not (old, new) pairs; the last is %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorContract",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorFilterPlacedAtTheBracket",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorFirstMatchAcrossGroups",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorFixedAtG1",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorIncidentForms",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorKeepsTheTokenVerbatim",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    },
+    {
+      "file": "internal/parser/parseerror_contract_test.go",
+      "line": 74,
+      "from": "pecEdit: the program does not hold %q",
+      "to": "editProgram: the program does not hold %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorContract",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorFilterPlacedAtTheBracket",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorFirstMatchAcrossGroups",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorFixedAtG1",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorIncidentForms",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorKeepsTheTokenVerbatim",
+        "go:github.com/vorsar/cep/internal/parser.TestParseErrorMessagesNameNoGrammarType"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-design-architecture.md",
+    "docs/reviews/s1-1c-7-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md",
+    "docs/sprints/s1-1c-7-record.md"
+  ]
+}
