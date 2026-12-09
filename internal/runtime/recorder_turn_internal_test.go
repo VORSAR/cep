@@ -33,15 +33,15 @@ func TestRecorderGetsATurnAtOneCPU(t *testing.T) {
 		{"BatchEnd", false, false, func(ctx context.Context, r *Runtime, id AppID) error {
 			return r.BatchEnd(ctx, id, 0, "b")
 		}},
-		{"Tick", false, false, func(ctx context.Context, r *Runtime, _ AppID) error { return r.Tick(ctx, cgT0) }},
+		{"Tick", false, false, func(ctx context.Context, r *Runtime, _ AppID) error { return r.Tick(ctx, fixedStartMs) }},
 		{"late Send", true, true, func(ctx context.Context, r *Runtime, id AppID) error {
-			return r.Send(ctx, id, cgEv(0))
+			return r.Send(ctx, id, sourceEvent(0))
 		}},
 	}
 	for _, f := range feeds {
 		t.Run(f.name, func(t *testing.T) {
-			ctx := cgCtx(t)
-			r, err := New(Config{Shards: 1, Intake: 1, RecordQueue: queue, Now: func() int64 { return cgT0 }})
+			ctx := ceilingCtx(t)
+			r, err := New(Config{Shards: 1, Intake: 1, RecordQueue: queue, Now: func() int64 { return fixedStartMs }})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -53,11 +53,11 @@ func TestRecorderGetsATurnAtOneCPU(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			app := cgApp(t, func(event.Event) error { return nil })
+			app := passThroughApp(t, func(event.Event) error { return nil })
 			if !f.sink {
 				app.Sinks = nil
 			}
-			app.Recorder, app.Tables = igRec{}, table.NewSet([]*table.Table{tb})
+			app.Recorder, app.Tables = acceptingRecorder{}, table.NewSet([]*table.Table{tb})
 			id, err := r.Add(ctx, app)
 			if err != nil {
 				t.Fatal(err)
@@ -67,7 +67,7 @@ func TestRecorderGetsATurnAtOneCPU(t *testing.T) {
 			}
 			want := int64(1 + n + 1) // the header, the loop's records, the stop
 			if f.first {
-				if err := r.Send(ctx, id, cgEv(n)); err != nil {
+				if err := r.Send(ctx, id, sourceEvent(n)); err != nil {
 					t.Fatal(err)
 				}
 				want++
@@ -95,7 +95,7 @@ func TestRecorderGetsATurnAtOneCPU(t *testing.T) {
 // rtHeld is a Recorder whose first Table call closes entered and whose every Table call waits for release; only the
 // recorder goroutine calls it, so in needs no lock.
 type rtHeld struct {
-	igRec
+	acceptingRecorder
 	entered, release chan struct{}
 	in               bool
 }
@@ -153,7 +153,7 @@ var rwRow = [][]event.Value{{{Kind: event.TString, Str: "k"}, {Kind: event.TInt,
 // Close's, so a failed test does not hold Close).
 func rwHeld(t *testing.T, ctx context.Context, timer recTimer) (r *Runtime, id AppID, q *recQ, release func()) {
 	t.Helper()
-	r, err := New(Config{Shards: 1, RecordQueue: 4, Now: func() int64 { return cgT0 }})
+	r, err := New(Config{Shards: 1, RecordQueue: 4, Now: func() int64 { return fixedStartMs }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func rwHeld(t *testing.T, ctx context.Context, timer recTimer) (r *Runtime, id A
 	held := &rtHeld{entered: make(chan struct{}), release: make(chan struct{})}
 	release = sync.OnceFunc(func() { close(held.release) })
 	t.Cleanup(release)
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Sinks, app.Recorder, app.Tables = nil, held, table.NewSet([]*table.Table{tb})
 	if id, err = r.Add(ctx, app); err != nil {
 		t.Fatal(err)
@@ -256,7 +256,7 @@ const rwQueueFull = "runtime: recording queue full after record 6: the recording
 // the recording ends then, once, with the queue-full text; the write returns, so detection goes on.
 func TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	c := newRWClock()
 	r, id, q, release := rwHeld(t, ctx, c.timer)
 	done := rwWrite(ctx, t, r, id)
@@ -281,7 +281,7 @@ func TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline(t *testin
 		t.Fatalf("a write after the recording ended began %d more waits; want none: the recording ends once", n)
 	}
 	release()
-	ldWait(t, ctx, q.settled, "the ended recording never settled")
+	waitOrFail(t, ctx, q.settled, "the ended recording never settled")
 	if rs := q.stats(); rs != (RecordingStats{Records: 6, Failed: true, Err: rwQueueFull}) {
 		t.Fatalf("after the release: %+v; want the 6 records queued before the end written, the same failure", rs)
 	}
@@ -292,7 +292,7 @@ func TestARecorderBlockedInItsRecorderEndsTheRecordingAfterOneDeadline(t *testin
 // go its first take queues the waiting record; nothing is lost and the recording does not end.
 func TestARecorderThatIsBehindIsWaitedFor(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	c := newRWClock() // never advanced: a clock that never moves
 	r, id, _, release := rwHeld(t, ctx, c.timer)
 	done := rwWrite(ctx, t, r, id)
@@ -325,12 +325,12 @@ func TestARecorderThatIsBehindIsWaitedFor(t *testing.T) {
 // the recording ends as at a deadline, with the same text.
 func TestCloseEndsARoutersWaitAtAFullQueue(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	c := newRWClock() // never advanced
 	r, id, q, release := rwHeld(t, ctx, c.timer)
 	done := rwWrite(ctx, t, r, id)
 	rwWaitBegun(ctx, t, c, done)
-	if err := r.Close(ldExpired()); !errors.Is(err, context.Canceled) {
+	if err := r.Close(cancelledCtx()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Close with an expired ctx: %v; want context.Canceled", err)
 	}
 	select {
@@ -345,7 +345,7 @@ func TestCloseEndsARoutersWaitAtAFullQueue(t *testing.T) {
 		t.Fatalf("after Close ended the wait: %+v; want Records 1, Failed, %q", rs, rwQueueFull)
 	}
 	release()
-	ldClose(t, r)
+	closeOrFail(t, r)
 }
 
 // TestAWaitThatQueuesTheRecordCountsIt: a record that wait queues is counted as put's own are, so the queue-full text
@@ -355,7 +355,7 @@ func TestAWaitThatQueuesTheRecordCountsIt(t *testing.T) {
 	t.Parallel()
 	var waits atomic.Int64
 	halted := make(chan struct{})
-	q := newRecQ(igRec{}, 1, rwNever(&waits), halted)
+	q := newRecQ(acceptingRecorder{}, 1, rwNever(&waits), halted)
 	q.q <- recItem{}      // the one slot is full and queued is still 0
 	go func() { <-q.q }() // a stand-in recorder that takes one record
 	if !q.wait(recItem{}) {

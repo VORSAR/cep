@@ -19,164 +19,9 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// heldFlushRecorder is a Recorder whose record calls return at once, counted, and whose every Flush closes entered,
-// calls onFlush (when set) and blocks until release.
-type heldFlushRecorder struct {
-	onFlush func()
-	entered chan struct{}
-	release chan struct{}
-	enter   func() // closes entered, once
-	let     func() // closes release, once
-
-	mu      sync.Mutex
-	records int // every record call, Stop included
-	stops   int
-	flushes int
-}
-
-func newHeldFlushRecorder(onFlush func()) *heldFlushRecorder {
-	h := &heldFlushRecorder{onFlush: onFlush, entered: make(chan struct{}), release: make(chan struct{})}
-	h.enter = sync.OnceFunc(func() { close(h.entered) })
-	h.let = sync.OnceFunc(func() { close(h.release) })
-	return h
-}
-
-func (h *heldFlushRecorder) record(stop bool) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.records++
-	if stop {
-		h.stops++
-	}
-	return nil
-}
-
-func (h *heldFlushRecorder) Header(int64) error                            { return h.record(false) }
-func (h *heldFlushRecorder) Event(*event.Event, int64, []byte) error       { return h.record(false) }
-func (h *heldFlushRecorder) Rejected(int, int64, *event.DecodeError) error { return h.record(false) }
-func (h *heldFlushRecorder) Tick(int64) error                              { return h.record(false) }
-func (h *heldFlushRecorder) Table(int, TableOp, [][]event.Value) error     { return h.record(false) }
-func (h *heldFlushRecorder) Stop() error                                   { return h.record(true) }
-func (h *heldFlushRecorder) BatchEnd(int, string) error                    { return h.record(false) }
-
-func (h *heldFlushRecorder) Flush() error {
-	h.mu.Lock()
-	h.flushes++
-	h.mu.Unlock()
-	h.enter()
-	if h.onFlush != nil {
-		h.onFlush()
-	}
-	<-h.release
-	return nil
-}
-
-// counts is the record calls, the Stop calls and the Flush calls so far.
-func (h *heldFlushRecorder) counts() (records, stops, flushes int) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.records, h.stops, h.flushes
-}
-
-// ldRuntime is a one-shard runtime whose sink queues hold 4 (the router never waits on a held sink here) and a fixed
-// clock; ldClose closes it in the test's cleanup.
-func ldRuntime(t *testing.T) *Runtime {
-	t.Helper()
-	r, err := New(Config{Shards: 1, SinkQueue: 4, Now: func() int64 { return cgT0 }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
-}
-
-// ldClose is the cleanup's Close: every goroutine back once the test released what it held.
-func ldClose(t *testing.T, r *Runtime) {
-	t.Helper()
-	if err := r.Close(cgCtx(t)); err != nil {
-		t.Errorf("the cleanup's Close: %v; want nil once every held call is released", err)
-	}
-}
-
-// ldExpired is a context that has already ended (context.Canceled).
-func ldExpired() context.Context {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	return ctx
-}
-
-// ldStarted adds app and activates it.
-func ldStarted(t *testing.T, ctx context.Context, r *Runtime, app App) AppID {
-	t.Helper()
-	id, err := r.Add(ctx, app)
-	if err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	if err := r.Activate(ctx, id); err != nil {
-		t.Fatalf("Activate: %v", err)
-	}
-	return id
-}
-
-// ldParked says goroutine gid is parked in a select with (*Runtime).fn on its stack and none of the frames not.
-func ldParked(gid, fn string, not ...string) bool {
-	for _, s := range rsStacks() {
-		if !strings.HasPrefix(s, "goroutine "+gid+" [select") {
-			continue
-		}
-		if !strings.Contains(s, "internal/runtime.(*Runtime)."+fn+"(") {
-			return false
-		}
-		for _, n := range not {
-			if strings.Contains(s, n) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
-}
-
-// ldWhen runs do on its own goroutine once cond holds; at ctx's end it gives up, and the caller's wait under test then
-// fails at the test's own deadline.
-func ldWhen(ctx context.Context, cond func() bool, do func()) {
-	go func() {
-		if cgUntil(ctx, cond) {
-			do()
-		}
-	}()
-}
-
 // ldInWait are the frames of the calls that precede a lifecycle function's own waits: a goroutine parked under one of
 // them is not yet in the wait under test.
 var ldInWait = []string{"(*Runtime).await(", "(*Runtime).awaitRuns(", "(*Runtime).enqueue(", "(*Runtime).requestCommitted("}
-
-// ldHeldBody returns an on-arrival body whose OnEvent blocks until let; entered closes at the first.
-func ldHeldBody() (body *rsHeld, let func()) {
-	body = &rsHeld{entered: make(chan struct{}), release: make(chan struct{}), once: &sync.Once{}}
-	return body, sync.OnceFunc(func() { close(body.release) })
-}
-
-// ldWait waits for ch under ctx, naming the state.
-func ldWait(t *testing.T, ctx context.Context, ch <-chan struct{}, state string) {
-	t.Helper()
-	select {
-	case <-ch:
-	case <-ctx.Done():
-		t.Fatalf("%s: the ceiling", state)
-	}
-}
-
-// ldErr receives a goroutine's error under ctx, naming it.
-func ldErr(t *testing.T, ctx context.Context, ch <-chan error, what string) error {
-	t.Helper()
-	select {
-	case err := <-ch:
-		return err
-	case <-ctx.Done():
-		t.Fatalf("%s never returned: the ceiling", what)
-		return nil
-	}
-}
 
 // ---- Drain ----
 
@@ -184,14 +29,14 @@ func ldErr(t *testing.T, ctx context.Context, ch <-chan error, what string) erro
 // its phase reverts to inactive and the drain flag clears, so it activates and takes input.
 func TestDrainOfAnInactiveAppWithAnExpiredContextLeavesItInactive(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id, err := r.Add(ctx, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id, err := r.Add(ctx, passThroughApp(t, func(event.Event) error { return nil }))
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if _, err := r.Drain(ldExpired(), id); !errors.Is(err, context.Canceled) {
+	if _, err := r.Drain(cancelledCtx(), id); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Drain with an expired ctx: %v; want context.Canceled", err)
 	}
 	a := r.appList()[id]
@@ -201,7 +46,7 @@ func TestDrainOfAnInactiveAppWithAnExpiredContextLeavesItInactive(t *testing.T) 
 	if err := r.Activate(ctx, id); err != nil {
 		t.Fatalf("Activate after the refused Drain: %v; want nil (the app was never drained)", err)
 	}
-	if err := r.Send(ctx, id, cgEv(1)); err != nil {
+	if err := r.Send(ctx, id, sourceEvent(1)); err != nil {
 		t.Errorf("Send after the refused Drain: %v; want nil (the drain flag is clear)", err)
 	}
 }
@@ -210,17 +55,17 @@ func TestDrainOfAnInactiveAppWithAnExpiredContextLeavesItInactive(t *testing.T) 
 // takes input.
 func TestDrainOfAnActiveAppWithAnExpiredContextLeavesItActive(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
-	if _, err := r.Drain(ldExpired(), id); !errors.Is(err, context.Canceled) {
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil }))
+	if _, err := r.Drain(cancelledCtx(), id); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Drain with an expired ctx: %v; want context.Canceled", err)
 	}
 	if p := appPhase(r.appList()[id].phase.Load()); p != phaseActive {
 		t.Errorf("phase after the refused Drain: %d; want active (%d)", p, phaseActive)
 	}
-	if err := r.Send(ctx, id, cgEv(1)); err != nil {
+	if err := r.Send(ctx, id, sourceEvent(1)); err != nil {
 		t.Errorf("Send after the refused Drain: %v; want nil", err)
 	}
 }
@@ -229,21 +74,21 @@ func TestDrainOfAnActiveAppWithAnExpiredContextLeavesItActive(t *testing.T) {
 // never answers, and Drain returns ctx.Err() — the barrier is queued, so the app stays draining, not reverted.
 func TestDrainGivesUpAtItsDeadlineBeforeTheBarrierAnswers(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	self := rsSelfID()
-	r := ldRuntime(t)
-	body, let := ldHeldBody()
-	t.Cleanup(func() { let(); ldClose(t, r) })
-	app := cgApp(t, func(event.Event) error { return nil })
+	r := oneShardRuntime(t)
+	body, let := heldBody()
+	t.Cleanup(func() { let(); closeOrFail(t, r) })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Rules[0].NewBody = func(func(event.Event)) partition.Body { return body }
-	id := ldStarted(t, ctx, r, app)
-	if err := r.Send(ctx, id, cgEv(1)); err != nil {
+	id := addAndActivate(t, ctx, r, app)
+	if err := r.Send(ctx, id, sourceEvent(1)); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
-	ldWait(t, ctx, body.entered, "the shard never reached the body")
+	waitOrFail(t, ctx, body.entered, "the shard never reached the body")
 	dctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	ldWhen(ctx, func() bool { return ldParked(self, "await") }, cancel)
+	doWhen(ctx, func() bool { return isParkedInSelect(self, "await") }, cancel)
 	res, err := r.Drain(dctx, id)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Drain at its deadline with the barrier unanswered: %v; want context.Canceled", err)
@@ -259,22 +104,22 @@ func TestDrainGivesUpAtItsDeadlineBeforeTheBarrierAnswers(t *testing.T) {
 // Drain waiting on a sink's marker ends with ErrClosed once Close has given up and stopped the runtime.
 func TestDrainWaitingOnASinkIsErrClosedWhenCloseGivesUp(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	self := rsSelfID()
-	r := ldRuntime(t)
-	h := newCGHeld()
-	t.Cleanup(func() { h.let(); ldClose(t, r) })
-	id := ldStarted(t, ctx, r, cgApp(t, h.sink))
-	if err := r.Send(ctx, id, cgEv(1)); err != nil {
+	r := oneShardRuntime(t)
+	h := newHeldSink()
+	t.Cleanup(func() { h.let(); closeOrFail(t, r) })
+	id := addAndActivate(t, ctx, r, passThroughApp(t, h.sink))
+	if err := r.Send(ctx, id, sourceEvent(1)); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
-	ldWait(t, ctx, h.entered, "the sink was never called")
+	waitOrFail(t, ctx, h.entered, "the sink was never called")
 	closed := make(chan error, 1)
-	ldWhen(ctx, func() bool { return ldParked(self, "Drain", ldInWait...) }, func() { closed <- r.Close(ldExpired()) })
+	doWhen(ctx, func() bool { return isParkedInSelect(self, "Drain", ldInWait...) }, func() { closed <- r.Close(cancelledCtx()) })
 	if _, err := r.Drain(ctx, id); !errors.Is(err, ErrClosed) {
 		t.Errorf("Drain waiting on the held sink when Close gave up: %v; want ErrClosed", err)
 	}
-	if err := ldErr(t, ctx, closed, "Close"); !errors.Is(err, context.Canceled) {
+	if err := receiveOrFail(t, ctx, closed, "Close"); !errors.Is(err, context.Canceled) {
 		t.Errorf("Close with an expired ctx: %v; want context.Canceled", err)
 	}
 }
@@ -283,20 +128,20 @@ func TestDrainWaitingOnASinkIsErrClosedWhenCloseGivesUp(t *testing.T) {
 // cut, so the recording is not marked incomplete by this Drain (the recording is waited for only until the deadline).
 func TestDrainWaitingOnTheRecordingReturnsWhenCloseGivesUp(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
 	w := newGatedRecorder()
-	t.Cleanup(func() { w.let(); ldClose(t, r) })
-	app := cgApp(t, func(event.Event) error { return nil })
+	t.Cleanup(func() { w.let(); closeOrFail(t, r) })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Recorder = w
-	id := ldStarted(t, ctx, r, app)
-	ldWait(t, ctx, w.entered, "the recorder never reached its header")
+	id := addAndActivate(t, ctx, r, app)
+	waitOrFail(t, ctx, w.entered, "the recorder never reached its header")
 	closed := make(chan error, 1)
-	r.recordingWait = func() { go func() { closed <- r.Close(ldExpired()) }() }
+	r.recordingWait = func() { go func() { closed <- r.Close(cancelledCtx()) }() }
 	if _, err := r.Drain(ctx, id); err != nil {
 		t.Errorf("Drain waiting on the held recording when Close gave up: %v; want nil", err)
 	}
-	if err := ldErr(t, ctx, closed, "Close"); !errors.Is(err, context.Canceled) {
+	if err := receiveOrFail(t, ctx, closed, "Close"); !errors.Is(err, context.Canceled) {
 		t.Errorf("Close with an expired ctx: %v; want context.Canceled", err)
 	}
 	if rs := r.appList()[id].rec.stats(); rs.Failed {
@@ -309,10 +154,10 @@ func TestDrainWaitingOnTheRecordingReturnsWhenCloseGivesUp(t *testing.T) {
 // Remove calls OnRemoved once, and Close after it does not call it again (the shared sync.Once).
 func TestRemoveCallsOnRemovedOnce(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
 	var n atomic.Int32
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.OnRemoved = func() { n.Add(1) }
 	id, err := r.Add(ctx, app)
 	if err != nil {
@@ -332,39 +177,21 @@ func TestRemoveCallsOnRemovedOnce(t *testing.T) {
 	}
 }
 
-// ldDrainingOnHeldSink activates an app on h's sink, holds an event in it and gives up a Drain at its deadline, so the
-// app is draining (Remove accepts it) with the drain's marker unpassed behind the held sink.
-func ldDrainingOnHeldSink(t *testing.T, ctx context.Context, r *Runtime, h *cgHeld, self string) AppID {
-	t.Helper()
-	id := ldStarted(t, ctx, r, cgApp(t, h.sink))
-	if err := r.Send(ctx, id, cgEv(1)); err != nil {
-		t.Fatalf("Send: %v", err)
-	}
-	ldWait(t, ctx, h.entered, "the sink was never called")
-	dctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	ldWhen(ctx, func() bool { return ldParked(self, "Drain", ldInWait...) }, cancel)
-	if _, err := r.Drain(dctx, id); !errors.Is(err, context.Canceled) {
-		t.Fatalf("Drain behind the held sink at its deadline: %v; want context.Canceled", err)
-	}
-	return id
-}
-
 // Remove waiting on a sink's last marker ends with ErrClosed once Close has given up and stopped the runtime.
 func TestRemoveWaitingOnASinkIsErrClosedWhenCloseGivesUp(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	self := rsSelfID()
-	r := ldRuntime(t)
-	h := newCGHeld()
-	t.Cleanup(func() { h.let(); ldClose(t, r) })
-	id := ldDrainingOnHeldSink(t, ctx, r, h, self)
+	r := oneShardRuntime(t)
+	h := newHeldSink()
+	t.Cleanup(func() { h.let(); closeOrFail(t, r) })
+	id := drainingBehindAHeldSink(t, ctx, r, h, self)
 	closed := make(chan error, 1)
-	ldWhen(ctx, func() bool { return ldParked(self, "Remove", ldInWait...) }, func() { closed <- r.Close(ldExpired()) })
+	doWhen(ctx, func() bool { return isParkedInSelect(self, "Remove", ldInWait...) }, func() { closed <- r.Close(cancelledCtx()) })
 	if err := r.Remove(ctx, id); !errors.Is(err, ErrClosed) {
 		t.Errorf("Remove waiting on the held sink when Close gave up: %v; want ErrClosed", err)
 	}
-	if err := ldErr(t, ctx, closed, "Close"); !errors.Is(err, context.Canceled) {
+	if err := receiveOrFail(t, ctx, closed, "Close"); !errors.Is(err, context.Canceled) {
 		t.Errorf("Close with an expired ctx: %v; want context.Canceled", err)
 	}
 }
@@ -372,50 +199,36 @@ func TestRemoveWaitingOnASinkIsErrClosedWhenCloseGivesUp(t *testing.T) {
 // Remove waiting on a sink's last marker gives up at its deadline with ctx.Err(); the app is removed meanwhile.
 func TestRemoveGivesUpAtItsDeadlineBehindABlockedSink(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	self := rsSelfID()
-	r := ldRuntime(t)
-	h := newCGHeld()
-	t.Cleanup(func() { h.let(); ldClose(t, r) })
-	id := ldDrainingOnHeldSink(t, ctx, r, h, self)
+	r := oneShardRuntime(t)
+	h := newHeldSink()
+	t.Cleanup(func() { h.let(); closeOrFail(t, r) })
+	id := drainingBehindAHeldSink(t, ctx, r, h, self)
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	ldWhen(ctx, func() bool { return ldParked(self, "Remove", ldInWait...) }, cancel)
+	doWhen(ctx, func() bool { return isParkedInSelect(self, "Remove", ldInWait...) }, cancel)
 	if err := r.Remove(rctx, id); !errors.Is(err, context.Canceled) {
 		t.Errorf("Remove behind the held sink at its deadline: %v; want context.Canceled", err)
 	}
-	if !cgRemoved(r, id) {
+	if !isRemoved(r, id) {
 		t.Errorf("the app is not removed after the router's answer")
 	}
-}
-
-// ldDrainedRecording activates an app with no sink and rec as its Recorder and drains it (the stop is written; Flush
-// is not called at a drain), so a Remove then waits only on the recorder goroutine's return.
-func ldDrainedRecording(t *testing.T, ctx context.Context, r *Runtime, rec Recorder) AppID {
-	t.Helper()
-	app := cgApp(t, func(event.Event) error { return nil })
-	app.Sinks = nil
-	app.Recorder = rec
-	id := ldStarted(t, ctx, r, app)
-	if _, err := r.Drain(ctx, id); err != nil {
-		t.Fatalf("Drain: %v", err)
-	}
-	return id
 }
 
 // Remove waiting on the recorder goroutine (held in its last Flush) ends with ErrClosed once Close has given up.
 func TestRemoveWaitingOnTheRecorderIsErrClosedWhenCloseGivesUp(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
 	closed := make(chan error, 1)
-	h := newHeldFlushRecorder(sync.OnceFunc(func() { go func() { closed <- r.Close(ldExpired()) }() }))
-	t.Cleanup(func() { h.let(); ldClose(t, r) })
-	id := ldDrainedRecording(t, ctx, r, h)
+	h := newHeldFlushRecorder(sync.OnceFunc(func() { go func() { closed <- r.Close(cancelledCtx()) }() }))
+	t.Cleanup(func() { h.let(); closeOrFail(t, r) })
+	id := drainedRecordingApp(t, ctx, r, h)
 	if err := r.Remove(ctx, id); !errors.Is(err, ErrClosed) {
 		t.Errorf("Remove waiting on the flushing recorder when Close gave up: %v; want ErrClosed", err)
 	}
-	if err := ldErr(t, ctx, closed, "Close"); !errors.Is(err, context.Canceled) {
+	if err := receiveOrFail(t, ctx, closed, "Close"); !errors.Is(err, context.Canceled) {
 		t.Errorf("Close with an expired ctx: %v; want context.Canceled", err)
 	}
 }
@@ -423,13 +236,13 @@ func TestRemoveWaitingOnTheRecorderIsErrClosedWhenCloseGivesUp(t *testing.T) {
 // Remove waiting on the recorder goroutine (held in its last Flush) gives up at its deadline with ctx.Err().
 func TestRemoveGivesUpAtItsDeadlineWhileTheRecordingFlushes(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	h := newHeldFlushRecorder(cancel)
-	t.Cleanup(func() { h.let(); ldClose(t, r) })
-	id := ldDrainedRecording(t, ctx, r, h)
+	t.Cleanup(func() { h.let(); closeOrFail(t, r) })
+	id := drainedRecordingApp(t, ctx, r, h)
 	if err := r.Remove(rctx, id); !errors.Is(err, context.Canceled) {
 		t.Errorf("Remove while the recording flushes at its deadline: %v; want context.Canceled", err)
 	}
@@ -443,15 +256,15 @@ func TestRemoveGivesUpAtItsDeadlineWhileTheRecordingFlushes(t *testing.T) {
 // Close's Remove gives up at the deadline while the removed recording flushes: Close returns ctx.Err().
 func TestCloseGivesUpWhileARemovedRecordingFlushes(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	h := newHeldFlushRecorder(cancel)
-	t.Cleanup(func() { h.let(); ldClose(t, r) })
-	app := cgApp(t, func(event.Event) error { return nil })
+	t.Cleanup(func() { h.let(); closeOrFail(t, r) })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Recorder = h
-	ldStarted(t, ctx, r, app)
+	addAndActivate(t, ctx, r, app)
 	if err := r.Close(cctx); !errors.Is(err, context.Canceled) {
 		t.Errorf("Close while the removed recording flushes: %v; want context.Canceled", err)
 	}
@@ -463,25 +276,25 @@ func TestCloseGivesUpWhileARemovedRecordingFlushes(t *testing.T) {
 // Close that gives up before removing an app still calls its OnRemoved, once, as it stops the runtime.
 func TestCloseCallsOnRemovedOfAnAppItCouldNotRemove(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
 	var n atomic.Int32
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.OnRemoved = func() { n.Add(1) }
 	id, err := r.Add(ctx, app)
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if err := r.Close(ldExpired()); !errors.Is(err, context.Canceled) {
+	if err := r.Close(cancelledCtx()); !errors.Is(err, context.Canceled) {
 		t.Errorf("Close with an expired ctx: %v; want context.Canceled", err)
 	}
-	if cgRemoved(r, id) {
+	if isRemoved(r, id) {
 		t.Errorf("the app is removed; want it left in place (Close gave up first)")
 	}
 	if got := n.Load(); got != 1 {
 		t.Errorf("OnRemoved calls: %d; want 1", got)
 	}
-	ldClose(t, r)
+	closeOrFail(t, r)
 	if got := n.Load(); got != 1 {
 		t.Errorf("OnRemoved calls after a second Close: %d; want 1", got)
 	}
@@ -491,16 +304,16 @@ func TestCloseCallsOnRemovedOfAnAppItCouldNotRemove(t *testing.T) {
 // held, nil once it is released.
 func TestASecondCloseWaitsUntilItsOwnDeadline(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	h := newCGHeld()
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	h := newHeldSink()
 	t.Cleanup(h.let)
-	id := ldStarted(t, ctx, r, cgApp(t, h.sink))
-	if err := r.Send(ctx, id, cgEv(1)); err != nil {
+	id := addAndActivate(t, ctx, r, passThroughApp(t, h.sink))
+	if err := r.Send(ctx, id, sourceEvent(1)); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
-	ldWait(t, ctx, h.entered, "the sink was never called")
-	if err := r.Close(ldExpired()); !errors.Is(err, context.Canceled) {
+	waitOrFail(t, ctx, h.entered, "the sink was never called")
+	if err := r.Close(cancelledCtx()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("the first Close: %v; want context.Canceled", err)
 	}
 	past, cancel := context.WithDeadline(ctx, time.Unix(0, 0))
@@ -518,11 +331,11 @@ func TestASecondCloseWaitsUntilItsOwnDeadline(t *testing.T) {
 // deadline (the Remove it would otherwise reach returns ctx.Err()).
 func TestCloseReportsTheDrainsStuckRunError(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
 	release := make(chan struct{})
-	t.Cleanup(func() { close(release); ldClose(t, r) })
-	id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
+	t.Cleanup(func() { close(release); closeOrFail(t, r) })
+	id := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil }))
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	run := func(src context.Context) error {
@@ -545,11 +358,11 @@ func TestCloseReportsTheDrainsStuckRunError(t *testing.T) {
 // apps are visited in reverse id order, so app 1's error is the one, and app 0 is not asked.
 func TestCloseReportsTheRemoveErrorItGotAtItsDeadline(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	for range 2 {
-		if _, err := r.Add(ctx, cgApp(t, func(event.Event) error { return nil })); err != nil {
+		if _, err := r.Add(ctx, passThroughApp(t, func(event.Event) error { return nil })); err != nil {
 			t.Fatalf("Add: %v", err)
 		}
 	}
@@ -571,21 +384,21 @@ func TestCloseReportsTheRemoveErrorItGotAtItsDeadline(t *testing.T) {
 // (removeFault, past the deadline).
 func TestCloseRemovesAnAppWhoseDeadlinePassedAsItsDrainEnded(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	self := rsSelfID()
-	r := ldRuntime(t)
-	t.Cleanup(func() { r.recordingWait = nil; ldClose(t, r) })
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { r.recordingWait = nil; closeOrFail(t, r) })
 	h := newHeldFlushRecorder(nil)
 	h.let()
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Sinks = nil
 	app.Recorder = h
-	id := ldStarted(t, ctx, r, app)
+	id := addAndActivate(t, ctx, r, app)
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	r.recordingWait = func() {
 		cancel()
-		if !cgUntil(ctx, func() bool { _, s, _ := h.counts(); return s == 1 && isRecorderIdle(self) }) {
+		if !pollUntil(ctx, func() bool { _, s, _ := h.counts(); return s == 1 && isRecorderIdle(self) }) {
 			t.Error("the recorder never wrote the stop and parked: the ceiling")
 		}
 	}
@@ -604,7 +417,7 @@ func TestCloseRemovesAnAppWhoseDeadlinePassedAsItsDrainEnded(t *testing.T) {
 // An add whose every shard fails keeps the first shard error it received, and its rollback replies with that one.
 func TestAddKeepsTheFirstShardsError(t *testing.T) {
 	t.Parallel()
-	w := igBuild(t, 1, 2, nil)
+	w := buildInPlaceRouter(t, 1, 2, nil)
 	first, second := errors.New("the first shard's error"), errors.New("the second shard's error")
 	wt := &installWait{app: w.a, reply: make(chan reply, 1)}
 	w.rt.installAck(wt, outItem{err: first})
@@ -632,17 +445,17 @@ func TestAddKeepsTheFirstShardsError(t *testing.T) {
 // and Close's stop take. Each runs on its own goroutine, so a lock never released fails this test at its own deadline.
 func TestCloseReturnsAfterAnActivation(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
 	id := addPassThroughApp(t, ctx, r)
 	act := make(chan error, 1)
 	go func() { act <- r.Activate(ctx, id) }()
-	if err := ldErr(t, ctx, act, "Activate"); err != nil {
+	if err := receiveOrFail(t, ctx, act, "Activate"); err != nil {
 		t.Fatalf("Activate: %v", err)
 	}
 	closed := make(chan error, 1)
 	go func() { closed <- r.Close(ctx) }()
-	if err := ldErr(t, ctx, closed, "Close after an Activate"); err != nil {
+	if err := receiveOrFail(t, ctx, closed, "Close after an Activate"); err != nil {
 		t.Errorf("Close: %v; want nil", err)
 	}
 }
@@ -651,9 +464,9 @@ func TestCloseReturnsAfterAnActivation(t *testing.T) {
 // removes the app there) is ErrRemoved: the deterministic form of TestRemoveRacingRemove's window.
 func TestRemoveOfAnAppRemovedAfterItsLookupIsErrRemoved(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	id := addPassThroughApp(t, ctx, r)
 	var inner error
 	r.removeFault = func(app AppID) error { r.removeFault = nil; inner = r.Remove(ctx, app); return nil }
@@ -670,39 +483,39 @@ func TestRemoveOfAnAppRemovedAfterItsLookupIsErrRemoved(t *testing.T) {
 // on the held router, and this test fails at its own deadline.
 func TestActivateIsErrClosedOnceCloseHasBegun(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
 	id := addPassThroughApp(t, ctx, r)
 	hold := make(chan struct{})
 	let := sync.OnceFunc(func() { close(hold) })
 	r.addHold = func() { <-hold }
 	added := make(chan error, 1)
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	go func() { _, err := r.Add(ctx, app); added <- err }()
-	if !cgUntil(ctx, func() bool { _, n := r.inflight.cgRead(); return n == 1 }) {
+	if !pollUntil(ctx, func() bool { _, n := r.inflight.cgRead(); return n == 1 }) {
 		t.Fatal("the Add never entered the in-flight gate: the ceiling")
 	}
 	closed := make(chan error, 1)
 	go func() { closed <- r.Close(ctx) }()
 	t.Cleanup(func() {
 		let()
-		if err := ldErr(t, cgCtx(t), closed, "Close"); err != nil {
+		if err := receiveOrFail(t, ceilingCtx(t), closed, "Close"); err != nil {
 			t.Errorf("Close: %v; want nil once the Add is released", err)
 		}
 	})
-	if !cgUntil(ctx, func() bool { c, _ := r.inflight.cgRead(); return c }) {
+	if !pollUntil(ctx, func() bool { c, _ := r.inflight.cgRead(); return c }) {
 		t.Fatal("Close never closed the in-flight gate: the ceiling")
 	}
 	act := make(chan error, 1)
 	go func() { act <- r.Activate(ctx, id) }()
-	if err := ldErr(t, ctx, act, "Activate"); !errors.Is(err, ErrClosed) {
+	if err := receiveOrFail(t, ctx, act, "Activate"); !errors.Is(err, ErrClosed) {
 		t.Errorf("Activate once Close has begun: %v; want ErrClosed", err)
 	}
 	if r.isStopped() {
 		t.Errorf("the runtime is stopped; want Close still waiting on the Add (the gate alone refused)")
 	}
 	let()
-	if err := ldErr(t, ctx, added, "the held Add"); err != nil && !errors.Is(err, ErrClosed) {
+	if err := receiveOrFail(t, ctx, added, "the held Add"); err != nil && !errors.Is(err, ErrClosed) {
 		t.Errorf("the held Add: %v; want nil or ErrClosed", err)
 	}
 }
@@ -711,10 +524,10 @@ func TestActivateIsErrClosedOnceCloseHasBegun(t *testing.T) {
 // return value is reported by Drain; awaitRuns' repeat reads the collected returns at once): its error, as it is.
 func TestARepeatedDrainReportsTheErrorOfARunThatReturnedMeanwhile(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil }))
 	dctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	release := make(chan struct{})
@@ -732,7 +545,7 @@ func TestARepeatedDrainReportsTheErrorOfARunThatReturnedMeanwhile(t *testing.T) 
 		t.Fatalf("the first Drain: %v; want the stuck-runs error", err)
 	}
 	close(release)
-	ldWait(t, ctx, r.appList()[id].runs[0].done, "the released run never returned")
+	waitOrFail(t, ctx, r.appList()[id].runs[0].done, "the released run never returned")
 	res, err := r.Drain(ctx, id)
 	if err != nil {
 		t.Fatalf("the repeated Drain: %v", err)

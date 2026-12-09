@@ -5,6 +5,7 @@ package runtime
 // gate/bench/compare.py compares the benchmarks built before and after a change by name. Prefix: hp.
 
 import (
+	"math"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -32,11 +33,11 @@ func (b *hpEcho) OnEvent(_ *partition.Instance, e event.Event) {
 	b.emit(event.Event{StreamID: 1, Ts: e.Ts, Values: e.Values})
 }
 
-// hpApp is cgApp with its rule keyed by k (TTL 60 s); emitting picks hpEcho as its body, otherwise hpQuiet; sink is
+// hpApp is passThroughApp with its rule keyed by k (TTL 60 s); emitting picks hpEcho as its body, otherwise hpQuiet; sink is
 // bound to out.
 func hpApp(tb testing.TB, emitting bool, sink Sink) App {
 	tb.Helper()
-	app := cgApp(tb, sink)
+	app := passThroughApp(tb, sink)
 	app.Rules[0].KeyAttrs, app.Rules[0].TTL = [][]int{{0}}, hpTTL
 	app.Rules[0].NewBody = func(emit func(event.Event)) partition.Body {
 		if emitting {
@@ -52,7 +53,7 @@ func hpKey(i int) string { return "k" + string(rune('a'+i%hpKeys)) }
 
 // hpTs is event i's ts as RFC 3339 UTC with milliseconds.
 func hpTs(i int) string {
-	return time.UnixMilli(cgT0 + int64(i)).UTC().Format("2006-01-02T15:04:05.000Z07:00")
+	return time.UnixMilli(fixedStartMs + int64(i)).UTC().Format("2006-01-02T15:04:05.000Z07:00")
 }
 
 // hpPayload is event i as a JSON payload of stream s; rejected: k holds a number, which the decoder refuses.
@@ -86,14 +87,14 @@ func hpStart(b *testing.B, shards int, recorded, emitting bool) *hpWorld {
 	w := &hpWorld{outs: new(atomic.Int64)}
 	app := hpApp(b, emitting, func(event.Event) error { w.outs.Add(1); return nil })
 	if recorded {
-		app.Recorder = igRec{}
+		app.Recorder = acceptingRecorder{}
 	}
-	r, err := Start(Config{Shards: shards, Now: func() int64 { return cgT0 }}, []App{app})
+	r, err := Start(Config{Shards: shards, Now: func() int64 { return fixedStartMs }}, []App{app})
 	if err != nil {
 		b.Fatal(err)
 	}
 	b.Cleanup(func() {
-		if err := r.Close(cgCtx(b)); err != nil {
+		if err := r.Close(ceilingCtx(b)); err != nil {
 			b.Errorf("Close at cleanup: %v (state: every goroutine of the runtime stopped)", err)
 		}
 	})
@@ -106,7 +107,7 @@ func hpStart(b *testing.B, shards int, recorded, emitting bool) *hpWorld {
 // outputs the sink must have had once the app is drained (the drain runs untimed).
 func (w *hpWorld) assertRejectedAndEmitted(b *testing.B, rejected int64, emitted int64) {
 	b.Helper()
-	ctx := cgCtx(b)
+	ctx := ceilingCtx(b)
 	st, err := w.r.Stats(ctx)
 	b.StopTimer()
 	if err != nil {
@@ -132,4 +133,44 @@ type hpKeyCase struct {
 	name   string
 	attrs  []int
 	allocs float64
+}
+
+const (
+	hpTTL  = 60_000 // the rule's TTL, ms: each key sees an event every 5 ms, which re-arms its TTL, so no key is purged
+	hpKeys = 5      // resident keys
+	hpWarm = 2_000  // warm events, before the timer starts
+)
+
+// hpEv is event i of stream s: key hpKey(i), ts fixedStartMs + i ms.
+func hpEv(i int) event.Event {
+	ts := fixedStartMs + int64(i)
+	return event.Event{StreamID: 0, Ts: ts, Values: []event.Value{{Kind: event.TString, Str: hpKey(i)},
+		{Kind: event.TTimestamp, T: ts}}}
+}
+
+// hpEvents is events from to from+n-1.
+func hpEvents(from, n int) []event.Event {
+	evs := make([]event.Event, n)
+	for i := range n {
+		evs[i] = hpEv(from + i)
+	}
+	return evs
+}
+
+// hpKeyValues is an event's values for routeKey's cases: k, ts and a float -0.0.
+func hpKeyValues() []event.Value {
+	return []event.Value{{Kind: event.TString, Str: "ka"}, {Kind: event.TTimestamp, T: fixedStartMs},
+		{Kind: event.TFloat, F: math.Copysign(0, -1)}}
+}
+
+// hpKeyCases are BenchmarkRouteKey's cases, with the allocations TestRouteKeyAllocations pins: a key-less route's
+// pseudo-key and a one-part key are values (0); a two-part key's Rest is fresh per event (1, ADR-0010 §4); a float
+// zero part is +0.0 stored in the returned value (0).
+func hpKeyCases() []hpKeyCase {
+	return []hpKeyCase{
+		{"keyless", nil, 0},
+		{"one-part", []int{0}, 0},
+		{"two-parts", []int{0, 1}, 1},
+		{"float-zero", []int{2}, 0},
+	}
 }

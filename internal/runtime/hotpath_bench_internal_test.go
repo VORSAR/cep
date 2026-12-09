@@ -5,7 +5,7 @@ package runtime
 // matches the two binaries' benchmarks by name, so a renamed benchmark or a changed world leaves nothing to compare.
 // Each reaches only its own path. Prefix: hp.
 //
-// The world: stream s (k string, ts timestamp, event time) and cgApp's derived stream out; one on-arrival rule keyed
+// The world: stream s (k string, ts timestamp, event time) and passThroughApp's derived stream out; one on-arrival rule keyed
 // by k (KeyAttrs [[0]], TTL 60 s) whose body emits nothing (emitting: one output per event, to out's one sink); five
 // resident keys (ka to ke, in turn); 2,000 warm events through the benchmark's own entry point; b.N events prebuilt
 // before the timer starts, ts ascending in 1 ms steps; a Stats cut after the loop, inside the timed region, so every
@@ -16,34 +16,10 @@ package runtime
 // after the loop must be timed, which b.Loop's timer (stopped when it returns false) would leave out.
 
 import (
-	"math"
 	"testing"
 
-	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/partition"
 )
-
-const (
-	hpTTL  = 60_000 // the rule's TTL, ms: each key sees an event every 5 ms, which re-arms its TTL, so no key is purged
-	hpKeys = 5      // resident keys
-	hpWarm = 2_000  // warm events, before the timer starts
-)
-
-// hpEv is event i of stream s: key hpKey(i), ts cgT0 + i ms.
-func hpEv(i int) event.Event {
-	ts := cgT0 + int64(i)
-	return event.Event{StreamID: 0, Ts: ts, Values: []event.Value{{Kind: event.TString, Str: hpKey(i)},
-		{Kind: event.TTimestamp, T: ts}}}
-}
-
-// hpEvents is events from to from+n-1.
-func hpEvents(from, n int) []event.Event {
-	evs := make([]event.Event, n)
-	for i := range n {
-		evs[i] = hpEv(from + i)
-	}
-	return evs
-}
 
 // BenchmarkSendPath is Send's path: the Go boundary's checks, the intake, ingest, route, the shard's process and,
 // emitting, take and the sink's queue.
@@ -61,7 +37,7 @@ func BenchmarkSendPath(b *testing.B) {
 		b.Run(c.name, func(b *testing.B) {
 			b.ReportAllocs()
 			w := hpStart(b, c.shards, c.recorded, c.emitting)
-			ctx := cgCtx(b)
+			ctx := ceilingCtx(b)
 			for _, e := range hpEvents(0, hpWarm) {
 				if err := w.r.Send(ctx, 0, e); err != nil {
 					b.Fatalf("warm Send: %v", err)
@@ -97,7 +73,7 @@ func BenchmarkSendPayloadPath(b *testing.B) {
 		b.Run(c.name, func(b *testing.B) {
 			b.ReportAllocs()
 			w := hpStart(b, 1, c.recorded, false)
-			ctx := cgCtx(b)
+			ctx := ceilingCtx(b)
 			for _, p := range hpPayloads(0, hpWarm, false) {
 				if err := w.r.SendPayload(ctx, 0, 0, p); err != nil {
 					b.Fatalf("warm SendPayload: %v", err)
@@ -116,24 +92,6 @@ func BenchmarkSendPayloadPath(b *testing.B) {
 			}
 			w.assertRejectedAndEmitted(b, rejected, -1)
 		})
-	}
-}
-
-// hpKeyValues is an event's values for routeKey's cases: k, ts and a float -0.0.
-func hpKeyValues() []event.Value {
-	return []event.Value{{Kind: event.TString, Str: "ka"}, {Kind: event.TTimestamp, T: cgT0},
-		{Kind: event.TFloat, F: math.Copysign(0, -1)}}
-}
-
-// hpKeyCases are BenchmarkRouteKey's cases, with the allocations TestRouteKeyAllocations pins: a key-less route's
-// pseudo-key and a one-part key are values (0); a two-part key's Rest is fresh per event (1, ADR-0010 §4); a float
-// zero part is +0.0 stored in the returned value (0).
-func hpKeyCases() []hpKeyCase {
-	return []hpKeyCase{
-		{"keyless", nil, 0},
-		{"one-part", []int{0}, 0},
-		{"two-parts", []int{0, 1}, 1},
-		{"float-zero", []int{2}, 0},
 	}
 }
 

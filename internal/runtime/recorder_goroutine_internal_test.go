@@ -17,24 +17,24 @@ import (
 // (the app was never drained).
 func TestCloseStopsAnIdleRecorderItGaveUpOn(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	self := rsSelfID()
-	r := ldRuntime(t)
+	r := oneShardRuntime(t)
 	h := newHeldFlushRecorder(nil)
 	h.let() // Flush returns at once
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	app.Sinks = nil
 	app.Recorder = h
-	id := ldStarted(t, ctx, r, app)
-	if !cgUntil(ctx, func() bool { n, _, _ := h.counts(); return n == 1 && isRecorderIdle(self) }) {
+	id := addAndActivate(t, ctx, r, app)
+	if !pollUntil(ctx, func() bool { n, _, _ := h.counts(); return n == 1 && isRecorderIdle(self) }) {
 		t.Fatal("the recorder never wrote its header and went idle: the ceiling")
 	}
 	q := r.appList()[id].rec
-	if err := r.Close(ldExpired()); !errors.Is(err, context.Canceled) {
+	if err := r.Close(cancelledCtx()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Close with an expired ctx: %v; want context.Canceled", err)
 	}
-	ldClose(t, r)
-	ldWait(t, ctx, q.returned, "the recorder goroutine never returned")
+	closeOrFail(t, r)
+	waitOrFail(t, ctx, q.returned, "the recorder goroutine never returned")
 	if n, s, f := h.counts(); n != 1 || s != 0 || f != 1 {
 		t.Errorf("records %d, stops %d, flushes %d; want 1, 0, 1 (the header, no stop, the stop's flush)", n, s, f)
 	}
@@ -45,12 +45,12 @@ func TestCloseStopsAnIdleRecorderItGaveUpOn(t *testing.T) {
 func TestAnOverflowedRecordingWritesItsQueuedRecordsThenSettles(t *testing.T) {
 	t.Parallel()
 	self := rsSelfID()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	w, r, id := overflowedRecording(t, ctx)
-	t.Cleanup(func() { w.let(); ldClose(t, r) })
+	t.Cleanup(func() { w.let(); closeOrFail(t, r) })
 	q := r.appList()[id].rec
 	w.let()
-	ldWait(t, ctx, q.settled, "the overflowed recording never settled")
+	waitOrFail(t, ctx, q.settled, "the overflowed recording never settled")
 	if lines, flushedAt := w.written(); lines != 65 || flushedAt != 65 {
 		t.Errorf("lines %d, flushed at %d when settled; want 65 and 65 (the header and the 64 queued events)", lines,
 			flushedAt)
@@ -67,7 +67,7 @@ func TestAnOverflowedRecordingWritesItsQueuedRecordsThenSettles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cgUntil(ctx, func() bool { return isRecorderIdle(self) }) {
+	if !pollUntil(ctx, func() bool { return isRecorderIdle(self) }) {
 		t.Error("the recorder goroutine is not parked in its select after the drain; want it live until its stop")
 	}
 	if rs := st.Recording[id]; rs.Records != 65 || strings.Contains(rs.Err, "incomplete") {

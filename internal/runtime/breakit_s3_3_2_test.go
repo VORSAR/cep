@@ -16,10 +16,10 @@ import (
 // already run: the Add returns an error, so its caller holds no id, yet a second Close (the facade's doc: it waits for
 // what the first left running, nil once all returned) must find no app installed and not removed.
 func TestBreakitAddAfterAClosedDeadlineIsNotLeftInstalled(t *testing.T) {
-	ctx := cgCtx(t)
-	r := cgRuntime(t)
+	ctx := ceilingCtx(t)
+	r := oneSlotRuntime(t)
 	hold := make(chan struct{})
-	h := &cgHeld{}
+	h := &heldSink{}
 	h.release = hold
 	t.Cleanup(h.let)
 	r.addHold = func() { <-hold }
@@ -28,14 +28,14 @@ func TestBreakitAddAfterAClosedDeadlineIsNotLeftInstalled(t *testing.T) {
 		err error
 	}
 	add := make(chan added, 1)
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	go func() {
 		id, err := r.Add(ctx, app)
 		add <- added{id, err}
 	}()
 	gctx, gcancel := context.WithTimeout(ctx, 10*time.Second)
 	defer gcancel()
-	if !cgUntil(gctx, func() bool { _, n := r.inflight.cgRead(); return n == 1 }) {
+	if !pollUntil(gctx, func() bool { _, n := r.inflight.cgRead(); return n == 1 }) {
 		t.Fatal("the Add never entered the in-flight gate within 10 s")
 	}
 	short, cancel := context.WithTimeout(ctx, 200*time.Millisecond)

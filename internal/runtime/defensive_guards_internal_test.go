@@ -125,22 +125,22 @@ func dgNoNilSlot(t *testing.T, r *Runtime, step string) {
 // an app or a removed app's tombstone.
 func TestNoLifecycleStepStoresANilSlot(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r, err := New(Config{Shards: 2, Mailbox: 4, Intake: 4, SinkQueue: 4, Now: func() int64 { return cgT0 }})
+	ctx := ceilingCtx(t)
+	r, err := New(Config{Shards: 2, Mailbox: 4, Intake: 4, SinkQueue: 4, Now: func() int64 { return fixedStartMs }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = r.Close(cgCtx(t)) })
+	t.Cleanup(func() { _ = r.Close(ceilingCtx(t)) })
 	var ids []AppID
 	for i := range 3 {
-		id, err := r.Add(ctx, cgApp(t, func(event.Event) error { return nil }))
+		id, err := r.Add(ctx, passThroughApp(t, func(event.Event) error { return nil }))
 		if err != nil {
 			t.Fatalf("Add %d: %v", i, err)
 		}
 		ids = append(ids, id)
 		dgNoNilSlot(t, r, "Add")
 	}
-	broken := cgApp(t, func(event.Event) error { return nil })
+	broken := passThroughApp(t, func(event.Event) error { return nil })
 	broken.Rules[0].NewBody = func(func(event.Event)) partition.Body { return nil }
 	if _, err := r.Add(ctx, broken); err == nil {
 		t.Fatal("Add of an app no shard can build: nil; want its error (the rollback)")
@@ -152,7 +152,7 @@ func TestNoLifecycleStepStoresANilSlot(t *testing.T) {
 		}
 		dgNoNilSlot(t, r, "Activate")
 	}
-	if err := r.Send(ctx, ids[0], cgEv(1)); err != nil {
+	if err := r.Send(ctx, ids[0], sourceEvent(1)); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 	if _, err := r.Drain(ctx, ids[0]); err != nil {
@@ -177,7 +177,7 @@ func TestNoLifecycleStepStoresANilSlot(t *testing.T) {
 // The router's app is nil only for an id beyond the list; the last id is an app (the witness).
 func TestRouterAppIsNilOnlyBeyondTheList(t *testing.T) {
 	t.Parallel()
-	w := igBuild(t, 1, 1, nil)
+	w := buildInPlaceRouter(t, 1, 1, nil)
 	n := AppID(len(w.r.appList()))
 	if w.rt.app(n-1) == nil || w.rt.app(n) != nil {
 		t.Fatalf("the router's app(%d), app(%d): %p, %p; want the app, then nil", n-1, n, w.rt.app(n-1), w.rt.app(n))
