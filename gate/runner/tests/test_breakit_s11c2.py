@@ -83,7 +83,7 @@ class RuffPinReadsEveryWaiver(support.GateTest):
         with contextlib.chdir(self.repo):
             return row.ruff_pin({})
 
-    def test_the_lint_table_is_red_today_as_a_control(self):
+    def test_a_per_file_ignore_without_an_entry_is_red(self):
         self.assertEqual(
             self.pin(SELECT + '[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n'),
             ["ruff.toml waives TID251 for gate/x.py without an entry in tools/allowlists/ruff.json"],
@@ -95,13 +95,13 @@ class RuffPinReadsEveryWaiver(support.GateTest):
     def test_a_top_level_extend_ignore_is_red(self):
         self.assertEqual(self.pin('extend-ignore = ["TID251"]\n' + SELECT), [TOP.format(key="extend-ignore")])
 
-    def test_a_top_level_per_file_ignores_is_pinned(self):
+    def test_a_top_level_per_file_ignores_is_red(self):
         # the table after the top-level keys, so the waiver is the document's only change
         self.assertEqual(
             self.pin(SELECT + '\n[per-file-ignores]\n"gate/x.py" = ["TID251"]\n'), [TOP.format(key="per-file-ignores")]
         )
 
-    def test_a_waiver_in_an_extended_file_is_pinned(self):
+    def test_a_waiver_in_an_extended_file_is_red(self):
         self.assertEqual(
             self.pin(
                 'extend = "docs/base.toml"\n' + SELECT, base='[lint.per-file-ignores]\n"gate/x.py" = ["TID251"]\n'
