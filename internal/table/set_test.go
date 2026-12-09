@@ -232,7 +232,7 @@ func TestReleaseKeepsTheDeclarationsAndAnEarlierSnapshot(t *testing.T) {
 	}
 }
 
-func bkTable(t *testing.T, name string) *table.Table {
+func twoColumnTable(t *testing.T, name string) *table.Table {
 	t.Helper()
 	tb, err := table.New(name, []event.Attr{{Name: "x", Type: event.TString}, {Name: "n", Type: event.TInt}}, []string{"x"})
 	if err != nil {
@@ -241,17 +241,17 @@ func bkTable(t *testing.T, name string) *table.Table {
 	return tb
 }
 
-func bkRow(x string, n int64) []event.Value {
+func twoColumnRow(x string, n int64) []event.Value {
 	return []event.Value{{Kind: event.TString, Str: x}, {Kind: event.TInt, I: n}}
 }
 
-// TestBreakitGuardFailedWritePublishesNothing: a refused write (a wrong type, a null key, an empty batch) leaves
+// TestSetSnapshotIsUnchangedByARefusedOrEmptyWrite: a refused write (a wrong type, a null key, an empty batch) leaves
 // Set.Snapshot returning the same *Snapshot; a successful one gives a new Snapshot while the old one keeps its rows.
-func TestBreakitGuardFailedWritePublishesNothing(t *testing.T) {
-	a, b := bkTable(t, "A"), bkTable(t, "B")
+func TestSetSnapshotIsUnchangedByARefusedOrEmptyWrite(t *testing.T) {
+	a, b := twoColumnTable(t, "A"), twoColumnTable(t, "B")
 	set := table.NewSet([]*table.Table{a, b})
 	s0 := set.Snapshot()
-	bad := [][]event.Value{bkRow("ok", 1), {{Kind: event.TInt, I: 1}, {Kind: event.TInt, I: 1}}}
+	bad := [][]event.Value{twoColumnRow("ok", 1), {{Kind: event.TInt, I: 1}, {Kind: event.TInt, I: 1}}}
 	if a.Upsert(bad) == nil || a.Delete([][]event.Value{{{Kind: event.TString, Null: true}}}) == nil {
 		t.Fatal("a bad write was accepted")
 	}
@@ -260,7 +260,7 @@ func TestBreakitGuardFailedWritePublishesNothing(t *testing.T) {
 	if s1 := set.Snapshot(); s1 != s0 {
 		t.Errorf("a refused or empty write published a new snapshot")
 	}
-	if err := b.Upsert([][]event.Value{bkRow("k", 7)}); err != nil {
+	if err := b.Upsert([][]event.Value{twoColumnRow("k", 7)}); err != nil {
 		t.Fatal(err)
 	}
 	s2 := set.Snapshot()
@@ -272,13 +272,13 @@ func TestBreakitGuardFailedWritePublishesNothing(t *testing.T) {
 	}
 }
 
-// TestBreakitGuardSnapshotUnderConcurrentWriters: writers on other goroutines (Upsert, Delete, Load) against
+// TestSetSnapshotIsStableUnderConcurrentWriters: writers on other goroutines (Upsert, Delete, Load) against
 // Set.Snapshot on one goroutine; run with -race. Every snapshot is internally stable: a version read twice from one
 // snapshot is the same, and a later snapshot never shows an older version of a table than an earlier one did. Each
 // table's one stamping writer puts its own rising count in row "g" with every Upsert and Load, so a table's "g"
 // never falls from one version to a later one; A's second writer upserts and deletes only row "k".
-func TestBreakitGuardSnapshotUnderConcurrentWriters(t *testing.T) {
-	a, b := bkTable(t, "A"), bkTable(t, "B")
+func TestSetSnapshotIsStableUnderConcurrentWriters(t *testing.T) {
+	a, b := twoColumnTable(t, "A"), twoColumnTable(t, "B")
 	set := table.NewSet([]*table.Table{a, b})
 	var wg sync.WaitGroup
 	stop := make(chan struct{})
@@ -290,17 +290,17 @@ func TestBreakitGuardSnapshotUnderConcurrentWriters(t *testing.T) {
 		return func(i int64) {
 			switch (i + w) % 3 {
 			case 0:
-				_ = tb.Upsert([][]event.Value{bkRow("g", i), bkRow("k", i)})
+				_ = tb.Upsert([][]event.Value{twoColumnRow("g", i), twoColumnRow("k", i)})
 			case 1:
 				_ = tb.Delete([][]event.Value{{{Kind: event.TString, Str: "k"}}})
 			default:
-				_ = tb.Load([][]event.Value{bkRow("g", i), bkRow("k", i), bkRow("j", i)})
+				_ = tb.Load([][]event.Value{twoColumnRow("g", i), twoColumnRow("k", i), twoColumnRow("j", i)})
 			}
 		}
 	}
 	keyOnly := func(i int64) {
 		if i%2 == 0 {
-			_ = a.Upsert([][]event.Value{bkRow("k", i)})
+			_ = a.Upsert([][]event.Value{twoColumnRow("k", i)})
 		} else {
 			_ = a.Delete([][]event.Value{{{Kind: event.TString, Str: "k"}}})
 		}
