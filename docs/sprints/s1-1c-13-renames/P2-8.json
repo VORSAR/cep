@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the allowlist field, fault, check and size-clean classes and helpers are named for what they assert",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_allowlists",
+      "object": "LaneDPackages",
+      "to": "SizeCleanedPackages"
+    },
+    {
+      "module": "gate.runner.tests.test_allowlists",
+      "object": "LaneDPackages.test_lane_d_packages_have_no_size_entry",
+      "to": "test_size_cleaned_packages_have_no_smells_entry"
+    },
+    {
+      "module": "gate.runner.tests.test_allowlists",
+      "object": "LaneDPackages.LANE_D",
+      "to": "SIZE_CLEAN_PACKAGES"
+    },
+    {
+      "module": "gate.runner.tests.test_allowlists",
+      "object": "Faults",
+      "to": "SingleFieldFaults"
+    },
+    {
+      "module": "gate.runner.tests.test_allowlists",
+      "object": "Check",
+      "to": "CheckPrefixesEachFault"
+    },
+    {
+      "module": "gate.runner.tests.test_allowlists",
+      "object": "temp",
+      "to": "temp_entry"
+    },
+    {
+      "module": "gate.runner.tests.test_allowlists",
+      "object": "Fields",
+      "to": "FieldFaults"
+    },
+    {
+      "module": "gate.runner.tests.test_allowlists",
+      "object": "fields",
+      "to": "field_faults"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-5-design-qa.md",
+    "docs/sprints/s1-1c-5-design.md",
+    "docs/sprints/s1-1c-7-design-a1a.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}

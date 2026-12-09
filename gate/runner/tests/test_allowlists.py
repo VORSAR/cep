@@ -51,13 +51,13 @@ def permanent(**over: str) -> dict[str, str]:
     return entry
 
 
-def temp(**over: str) -> dict[str, str]:
+def temp_entry(**over: str) -> dict[str, str]:
     entry = {"kind": "TEMP", "reason": REASON, "ref": "", "expiry": day(30), "issue": "S3.3-2-1", "sprint": "S1.1c-2"}
     entry.update(over)
     return entry
 
 
-def fields(entry: dict[str, str], c: allowlists.EntryContext | None = None) -> list[str]:
+def field_faults(entry: dict[str, str], c: allowlists.EntryContext | None = None) -> list[str]:
     return allowlists.field_faults(
         entry["kind"], entry["reason"], entry["ref"], entry["expiry"], entry["issue"], entry["sprint"], c or ctx()
     )
@@ -234,79 +234,83 @@ class Cap(unittest.TestCase):
         self.assertRefused(list_text(entries=[entry]), PREFIX + "entries[0]: cap is only for smells.json", "purity")
 
 
-class Fields(unittest.TestCase):
+class FieldFaults(unittest.TestCase):
     def test_a_good_permanent_and_a_good_temp_are_green(self):
-        self.assertEqual(fields(permanent()), [])
-        self.assertEqual(fields(temp()), [])
+        self.assertEqual(field_faults(permanent()), [])
+        self.assertEqual(field_faults(temp_entry()), [])
 
     def test_kind(self):
-        self.assertIn("kind must be PERMANENT or TEMP", fields(permanent(kind="SOMETIMES")))
+        self.assertIn("kind must be PERMANENT or TEMP", field_faults(permanent(kind="SOMETIMES")))
 
     def test_reason_twelve_characters_green_eleven_red(self):
-        self.assertEqual(fields(permanent(reason="x" * 12)), [])
-        self.assertEqual(fields(permanent(reason="  " + "x" * 12 + "  ")), [])
-        self.assertEqual(fields(permanent(reason="x" * 11)), ["reason must be at least 12 characters"])
-        self.assertEqual(fields(permanent(reason="  " + "x" * 11 + "   ")), ["reason must be at least 12 characters"])
+        self.assertEqual(field_faults(permanent(reason="x" * 12)), [])
+        self.assertEqual(field_faults(permanent(reason="  " + "x" * 12 + "  ")), [])
+        self.assertEqual(field_faults(permanent(reason="x" * 11)), ["reason must be at least 12 characters"])
+        self.assertEqual(
+            field_faults(permanent(reason="  " + "x" * 11 + "   ")), ["reason must be at least 12 characters"]
+        )
 
     def test_permanent_needs_a_ref(self):
-        self.assertEqual(fields(permanent(ref="")), ["PERMANENT needs ref=<path>#<anchor>"])
+        self.assertEqual(field_faults(permanent(ref="")), ["PERMANENT needs ref=<path>#<anchor>"])
 
     def test_permanent_takes_no_expiry_or_issue(self):
-        self.assertIn("PERMANENT takes no expiry or issue", fields(permanent(expiry=day(10))))
-        self.assertIn("PERMANENT takes no expiry or issue", fields(permanent(issue="BA9")))
+        self.assertIn("PERMANENT takes no expiry or issue", field_faults(permanent(expiry=day(10))))
+        self.assertIn("PERMANENT takes no expiry or issue", field_faults(permanent(issue="BA9")))
 
     def test_permanent_ref_must_resolve(self):
         # A ref that does not resolve is reported with resolve's why verbatim.
-        self.assertEqual(fields(permanent(ref=BAD_REF)), [BAD_WHY])
+        self.assertEqual(field_faults(permanent(ref=BAD_REF)), [BAD_WHY])
 
     def test_temp_needs_expiry_and_issue(self):
         want = "TEMP needs expiry=YYYY-MM-DD and issue=<known issue id>"
-        self.assertEqual(fields(temp(expiry="")), [want])
-        self.assertEqual(fields(temp(issue="")), [want])
+        self.assertEqual(field_faults(temp_entry(expiry="")), [want])
+        self.assertEqual(field_faults(temp_entry(issue="")), [want])
 
     def test_temp_takes_no_ref(self):
-        self.assertEqual(fields(temp(ref=GOOD_REF)), ["TEMP takes no ref"])
+        self.assertEqual(field_faults(temp_entry(ref=GOOD_REF)), ["TEMP takes no ref"])
 
     def test_expiry_form(self):
         for bad in ("2026-13-01", "26-12-01", "2026-12-1", "tomorrow"):
             with self.subTest(expiry=bad):
-                self.assertEqual(fields(temp(expiry=bad)), ["expiry must be YYYY-MM-DD"])
+                self.assertEqual(field_faults(temp_entry(expiry=bad)), ["expiry must be YYYY-MM-DD"])
 
     def test_exactly_ninety_days_green_ninety_one_red(self):
-        self.assertEqual(fields(temp(expiry=day(90))), [])
-        self.assertEqual(fields(temp(expiry=day(91))), [f"expiry {day(91)} is more than 90 days ahead"])
+        self.assertEqual(field_faults(temp_entry(expiry=day(90))), [])
+        self.assertEqual(field_faults(temp_entry(expiry=day(91))), [f"expiry {day(91)} is more than 90 days ahead"])
         self.assertEqual(day(91), "2027-02-11")
 
     def test_today_is_not_expired_at_any_tier(self):
         for tier in ("T2", "T3", "T4", "nightly"):
             with self.subTest(tier=tier):
-                self.assertEqual(fields(temp(expiry=day(0)), ctx(tier)), [])
+                self.assertEqual(field_faults(temp_entry(expiry=day(0)), ctx(tier)), [])
 
     def test_expired_green_at_t3_red_at_t4_and_nightly(self):
         for tier in ("T1", "T2", "T3"):
             with self.subTest(tier=tier):
-                self.assertEqual(fields(temp(expiry=day(-1)), ctx(tier)), [])
+                self.assertEqual(field_faults(temp_entry(expiry=day(-1)), ctx(tier)), [])
         for tier in ("T4", "nightly"):
             with self.subTest(tier=tier):
-                self.assertEqual(fields(temp(expiry=day(-1)), ctx(tier)), [f"expired {day(-1)}"])
+                self.assertEqual(field_faults(temp_entry(expiry=day(-1)), ctx(tier)), [f"expired {day(-1)}"])
 
     def test_issue_must_be_known(self):
-        self.assertEqual(fields(temp(issue="QB99")), ["issue QB99 is not in gate/known-issues.json"])
+        self.assertEqual(field_faults(temp_entry(issue="QB99")), ["issue QB99 is not in gate/known-issues.json"])
 
     def test_sprint_not_a_row(self):
-        self.assertEqual(fields(permanent(sprint="S2.9")), ["sprint S2.9 is not a row of gate/sprints.json"])
+        self.assertEqual(field_faults(permanent(sprint="S2.9")), ["sprint S2.9 is not a row of gate/sprints.json"])
 
     def test_sprint_after_the_current_one(self):
-        self.assertEqual(fields(permanent(sprint="S4.1")), ["sprint S4.1 is after the current sprint S1.1c-2"])
-        self.assertEqual(fields(permanent(sprint="S1.1c-9")), ["sprint S1.1c-9 is after the current sprint S1.1c-2"])
+        self.assertEqual(field_faults(permanent(sprint="S4.1")), ["sprint S4.1 is after the current sprint S1.1c-2"])
+        self.assertEqual(
+            field_faults(permanent(sprint="S1.1c-9")), ["sprint S1.1c-9 is after the current sprint S1.1c-2"]
+        )
 
     def test_sprint_before_or_at_the_current_one_is_green(self):
         for sprint in ("S3.1-2", "S1.1a-1", "S3.3", "S1.1c-1", "S1.1c-2"):
             with self.subTest(sprint=sprint):
-                self.assertEqual(fields(permanent(sprint=sprint)), [])
+                self.assertEqual(field_faults(permanent(sprint=sprint)), [])
 
 
-class Faults(unittest.TestCase):
+class SingleFieldFaults(unittest.TestCase):
     def test_sprint_fault(self):
         self.assertEqual(allowlists.sprint_fault("S3.1-2", ctx()), "")
         self.assertEqual(
@@ -355,10 +359,10 @@ class RefIsARecordedDecision(unittest.TestCase):
         self.assertEqual(allowlists.ref_fault(BAD_REF, ctx()), BAD_WHY)  # and the resolver still says no
 
     def test_a_permanent_entry_citing_another_document_is_red(self):
-        self.assertEqual(fields(permanent(ref="docs/a.md#title")), [self.WHY.format("docs/a.md")])
+        self.assertEqual(field_faults(permanent(ref="docs/a.md#title")), [self.WHY.format("docs/a.md")])
 
 
-class Check(unittest.TestCase):
+class CheckPrefixesEachFault(unittest.TestCase):
     def test_each_entrys_faults_are_prefixed_with_the_file_index_and_target(self):
         lst = allowlists.AllowList(
             "purity",
@@ -393,22 +397,22 @@ class Expiring(unittest.TestCase):
         self.assertEqual(allowlists.expiring([], TODAY), [])
 
 
-class LaneDPackages(unittest.TestCase):
-    """The four packages of LANE_D are clean for the whole smell set, so tools/allowlists/smells.json never holds a
-    size entry for them. Green on an empty file; the mutation proof (an entry planted for internal/table) is
-    test_a_planted_entry_is_seen."""
+class SizeCleanedPackages(unittest.TestCase):
+    """The four packages of SIZE_CLEAN_PACKAGES are clean for the whole smell set, so tools/allowlists/smells.json
+    never holds a size entry for them. Green on an empty file; the mutation proof (an entry planted for
+    internal/table) is test_a_planted_entry_is_seen."""
 
-    LANE_D = ("internal/table", "internal/clock", "io/inmemory", "tools/shape")
+    SIZE_CLEAN_PACKAGES = ("internal/table", "internal/clock", "io/inmemory", "tools/shape")
     PATH = "tools/allowlists/smells.json"
 
     @staticmethod
     def packages(text: str) -> set[str]:
         return {e.target.split(" ")[0] for e in allowlists.load(text, "smells").entries}
 
-    def test_lane_d_packages_have_no_size_entry(self):
+    def test_size_cleaned_packages_have_no_smells_entry(self):
         with open(os.path.join(support.REPO, self.PATH), encoding="utf-8") as f:
             text = f.read()
-        self.assertEqual(sorted(self.packages(text) & set(self.LANE_D)), [])
+        self.assertEqual(sorted(self.packages(text) & set(self.SIZE_CLEAN_PACKAGES)), [])
 
     def test_a_planted_entry_is_seen(self):
         planted = json.dumps(
@@ -429,7 +433,7 @@ class LaneDPackages(unittest.TestCase):
                 ],
             }
         )
-        self.assertEqual(sorted(self.packages(planted) & set(self.LANE_D)), ["internal/table"])
+        self.assertEqual(sorted(self.packages(planted) & set(self.SIZE_CLEAN_PACKAGES)), ["internal/table"])
 
 
 if __name__ == "__main__":
