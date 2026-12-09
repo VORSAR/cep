@@ -117,11 +117,11 @@ class WhenToLook(unittest.TestCase):
         for command in ("git commit -m x", "git pull --ff-only", "cd x && git checkout main", "git -C . merge b"):
             self.assertTrue(gitnexus_reindex.wants_check(bash(command, "/r")), command)
 
-    def test_a_bash_call_without_git_is_not(self):
+    def test_a_bash_call_without_git_is_not_a_moment_to_look(self):
         for command in ("ls", "make check", "gitnexus analyze", "echo digit"):
             self.assertFalse(gitnexus_reindex.wants_check(bash(command, "/r")), command)
 
-    def test_other_tools_and_events_are_not(self):
+    def test_other_tools_and_events_are_not_moments_to_look(self):
         self.assertFalse(gitnexus_reindex.wants_check({"hook_event_name": "PostToolUse", "tool_name": "Grep"}))
         self.assertFalse(gitnexus_reindex.wants_check({"hook_event_name": "Stop"}))
         self.assertFalse(gitnexus_reindex.wants_check({}))
