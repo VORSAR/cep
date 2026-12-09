@@ -80,10 +80,10 @@ func TestBuildPlansExample07sStreamsTableAndKeyedRule(t *testing.T) {
 		t.Errorf("rule %q reads %v, want UnknownAppConsent reading [0]", r.Name, r.Inputs)
 	}
 	if !reflect.DeepEqual(r.KeyAttrs, [][]int{{0}}) || !slices.Equal(r.KeyTypes, []event.Type{event.TString}) || r.TTL != 10*minute {
-		t.Errorf("rule %s: KeyAttrs %v, KeyTypes %v, TTL %d; want [[0]] (tenantId), [string], 10 min (owner D2)", r.Name, r.KeyAttrs, r.KeyTypes, r.TTL)
+		t.Errorf("rule %s: KeyAttrs %v, KeyTypes %v, TTL %d; want [[0]] (tenantId), [string], 10 min", r.Name, r.KeyAttrs, r.KeyTypes, r.TTL)
 	}
 	if !r.OnArrival {
-		t.Errorf("rule %s: OnArrival false; a plain body sees each event on arrival (owner Q1, design §1 step 3)", r.Name)
+		t.Errorf("rule %s: OnArrival false; a plain body sees each event on arrival", r.Name)
 	}
 	if r.NewBody == nil {
 		t.Errorf("rule %s: NewBody is nil", r.Name)
@@ -166,7 +166,7 @@ rule ByK
 
 func TestBuildPlansIntKeysIdleAfterAscendingAndArrivalStreams(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-build.cep", partitionedAndTimedSrc)
+	p := buildChecked(t, "build.cep", partitionedAndTimedSrc)
 	assertStreams(t, p, []wantStream{
 		{"S", []event.Attr{attr("k", event.TString), attr("n", event.TInt), attr("ts", event.TTimestamp)}, 2, 15 * minute, 2 * minute, false},
 		{"Ordered", []event.Attr{attr("k", event.TString), attr("ts", event.TTimestamp)}, 1, 0, 0, false},

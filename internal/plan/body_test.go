@@ -79,7 +79,7 @@ func intAttr(i int64) *int64 { return &i }
 // not an error: nothing is counted.
 func TestFilterTrueFalseNull(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-body.cep", bodyRulesSrc)
+	p := buildChecked(t, "body.cep", bodyRulesSrc)
 	for _, c := range []struct {
 		rule string
 		x    *int64
@@ -104,7 +104,7 @@ func TestFilterTrueFalseNull(t *testing.T) {
 // target stream, at the event's time, its values in the target's attribute order.
 func TestProjectionWidensAndFillsTs(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-body.cep", bodyRulesSrc)
+	p := buildChecked(t, "body.cep", bodyRulesSrc)
 	o1 := streamID(t, p, "O1")
 	x := startRule(t, ruleNamed(t, p, "Divide"))
 	x.offer(sEvent(3*second, "a", 7, 2, nil))
@@ -144,7 +144,7 @@ func TestExample09Projection(t *testing.T) {
 // In the filter (Divide) and in the projection (DivideInSelect) alike.
 func TestDivisionByZeroDropsForThatRule(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-body.cep", bodyRulesSrc)
+	p := buildChecked(t, "body.cep", bodyRulesSrc)
 	zero := sEvent(0, "a", 7, 0, nil)
 	for _, name := range []string{"Divide", "DivideInSelect"} {
 		x := startRule(t, ruleNamed(t, p, name))
@@ -207,7 +207,7 @@ func offerAll(x *ruleRun, k string, ats ...int64) {
 // with 10 min + 1 ms added → [0, 10 min + 1 ms].
 func TestRateLimitSuppressesInsideTheIntervalAndEmitsJustPast(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-rate.cep", rateRulesSrc)
+	p := buildChecked(t, "rate.cep", rateRulesSrc)
 	x := startRule(t, ruleNamed(t, p, "Keyed"))
 	offerAll(x, "k", 0, 4*minute, 10*minute)
 	if got := x.times(); !slices.Equal(got, []int64{0}) {
@@ -226,7 +226,7 @@ func TestRateLimitSuppressesInsideTheIntervalAndEmitsJustPast(t *testing.T) {
 // suppressed (one alert per instant)": 0, 0, 10 min, 10 min + 1 ms → [0, 10 min + 1 ms], 2 suppressed.
 func TestRateLimitSuppressesATie(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-rate.cep", rateRulesSrc)
+	p := buildChecked(t, "rate.cep", rateRulesSrc)
 	x := startRule(t, ruleNamed(t, p, "Keyed"))
 	offerAll(x, "a", 0, 0, 10*minute, 10*minute+1)
 	if got := x.times(); !slices.Equal(got, []int64{0, 10*minute + 1}) {
@@ -242,7 +242,7 @@ func TestRateLimitSuppressesATie(t *testing.T) {
 // carry different k values: a key-less rule has one instance, so k does not split the anchor.
 func TestRateLimitOfAKeylessRuleHasOneGlobalAnchor(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-rate.cep", rateRulesSrc)
+	p := buildChecked(t, "rate.cep", rateRulesSrc)
 	x := startRule(t, ruleNamed(t, p, "Global"))
 	x.offer(keyedEvent(0, "a"))
 	x.offer(keyedEvent(4*minute, "b"))
@@ -260,7 +260,7 @@ func TestRateLimitOfAKeylessRuleHasOneGlobalAnchor(t *testing.T) {
 // one alert, at 10:11; the 10:00 output is inside the interval (10:00 <= 10:11 + 10 min) and suppressed.
 func TestRateArrivalOrder(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-rate.cep", rateRulesSrc)
+	p := buildChecked(t, "rate.cep", rateRulesSrc)
 	x := startRule(t, ruleNamed(t, p, "Keyed"))
 	offerAll(x, "k", 11*minute, 0)
 	if got := x.times(); !slices.Equal(got, []int64{11 * minute}) {
@@ -275,7 +275,7 @@ func TestRateArrivalOrder(t *testing.T) {
 // second output inside its interval is suppressed while b's anchor is untouched.
 func TestRatePerKey(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-rate.cep", rateRulesSrc)
+	p := buildChecked(t, "rate.cep", rateRulesSrc)
 	x := startRule(t, ruleNamed(t, p, "Keyed"))
 	x.offer(keyedEvent(0, "a"))
 	x.offer(keyedEvent(0, "b"))
@@ -295,7 +295,7 @@ func TestRatePerKey(t *testing.T) {
 // (Panics 1). a@1 min, inside 10 min of a@0, must then alert: no stale suppression survives the reset.
 func TestRatePanicResetStartsFresh(t *testing.T) {
 	t.Parallel()
-	p := buildChecked(t, "qa-rate.cep", rateRulesSrc)
+	p := buildChecked(t, "rate.cep", rateRulesSrc)
 	rule := ruleNamed(t, p, "Keyed")
 	calls := 0
 	var out []event.Event
@@ -367,7 +367,7 @@ func TestExample07AlertsOncePerTenantForUnregisteredApps(t *testing.T) {
 // body's row is a long-lived struct passed by pointer). The body's OnEvent is called directly,
 // as partition calls it, on a born instance.
 func TestFilterNoMatchAllocatesNothing(t *testing.T) {
-	p := buildChecked(t, "qa-body.cep", bodyRulesSrc) // not parallel: AllocsPerRun measures the whole process
+	p := buildChecked(t, "body.cep", bodyRulesSrc) // not parallel: AllocsPerRun measures the whole process
 	rule := ruleNamed(t, p, "Gt")
 	var out []event.Event
 	body := rule.NewBody(func(e event.Event) { out = append(out, e) })
