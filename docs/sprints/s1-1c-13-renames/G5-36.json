@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(table): the optional-key-column case of the accepts test is named without a decision id",
+  "literals": [
+    {
+      "file": "internal/table/table_test.go",
+      "line": 84,
+      "from": "an optional key column (its null is refused at write, D3)",
+      "to": "an optional key column (its null is refused at write)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/table.TestNewAccepts"
+      ]
+    }
+  ]
+}
