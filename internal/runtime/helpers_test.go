@@ -14,9 +14,11 @@ package runtime_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	goruntime "runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -28,6 +30,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/partition"
 	"github.com/vorsar/cep/internal/runtime"
+	"github.com/vorsar/cep/internal/table"
 )
 
 const rtSec int64 = 1000
@@ -535,3 +538,50 @@ func (d *lcRec) Stop() error                                       { return d.ad
 func (d *lcRec) BatchEnd(int, string) error                        { return d.add("batch_end") }
 
 var bdNoObj = event.Value{Kind: event.TObject, Null: true}
+
+// rrDouble is a runtime.Recorder that logs each call's kind; it fails its failAt-th call (0: never), blocks every call
+// while hold is open, and counts Flush.
+type rrDouble struct {
+	mu      sync.Mutex
+	calls   []string
+	failAt  int
+	hold    chan struct{}
+	flushed int
+}
+
+func (d *rrDouble) add(kind string) error {
+	if d.hold != nil {
+		<-d.hold
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.calls = append(d.calls, kind)
+	if d.failAt > 0 && len(d.calls) == d.failAt {
+		return errors.New("rrDouble: the disk is full")
+	}
+	return nil
+}
+
+func (d *rrDouble) log() []string { d.mu.Lock(); defer d.mu.Unlock(); return slices.Clone(d.calls) }
+
+func (d *rrDouble) Header(int64) error                                { return d.add("header") }
+func (d *rrDouble) Event(*event.Event, int64, []byte) error           { return d.add("event") }
+func (d *rrDouble) Rejected(int, int64, *event.DecodeError) error     { return d.add("rejected") }
+func (d *rrDouble) Tick(int64) error                                  { return d.add("tick") }
+func (d *rrDouble) Table(int, runtime.TableOp, [][]event.Value) error { return d.add("table") }
+func (d *rrDouble) Stop() error                                       { return d.add("stop") }
+func (d *rrDouble) BatchEnd(int, string) error                        { return d.add("batch_end") }
+func (d *rrDouble) Flush() error                                      { d.mu.Lock(); d.flushed++; d.mu.Unlock(); return nil }
+
+// rrApp is one event-time source S (k string, ts timestamp), a key-less rule emitting each event on O, a table T
+// (k string) and the recorder.
+func rrApp(t *testing.T, rec runtime.Recorder, sink runtime.Sink) runtime.App {
+	t.Helper()
+	tb, err := table.New("T", []event.Attr{rtAttr("k", event.TString)}, []string{"k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := burstApp(t, 1, sink)
+	a.Tables, a.Recorder = table.NewSet([]*table.Table{tb}), rec
+	return a
+}

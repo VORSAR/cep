@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the recorder's intake, error and full-queue tests join recorder_test.go, and the recorder double and its app join helpers_test.go",
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "s3_2b_2_recorder_test.go"
+      ],
+      "to": [
+        "recorder_test.go",
+        "helpers_test.go"
+      ]
+    }
+  ]
+}
