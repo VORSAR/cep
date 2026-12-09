@@ -9,8 +9,6 @@ import (
 
 // Edge cases of IngestFlags (SEMANTICS §5.1).
 
-func bkStr(s string) event.Value { return event.Value{Kind: event.TString, Str: s} }
-
 // TestBreakitIngestFlagsEdges: the edge code points in the table (C0 and C1 controls, BOM, tags, noncharacters,
 // private use, separators), a flag found past clean values of every kind, and malformed UTF-8 shaped like an
 // invisible code point (overlong, CESU surrogate, past U+10FFFF) reading as U+FFFD.
@@ -23,13 +21,13 @@ func TestBreakitIngestFlagsEdges(t *testing.T) {
 		"\xc0\x80": false, "\xc2": false, "\xed\xa0\x80": false, "\xf4\x90\x80\x80": false, "\xe2\x80": false,
 		"\xef\xbb": false, "\xf3\xa0\x80": false, "ok\xff\ufeff": true,
 	} {
-		if got := text.IngestFlags([]event.Value{bkStr(in)}); got != want {
+		if got := text.IngestFlags([]event.Value{str(in)}); got != want {
 			t.Errorf("IngestFlags(%+q) = %v, want %v", in, got, want)
 		}
 	}
 	vals := []event.Value{
 		{Kind: event.TString, Null: true, Str: "\x00"}, {Kind: event.TObject, Obj: "\u200b"}, {Kind: event.TInt, I: 1},
-		{Kind: event.TBool, B: true}, bkStr("clean"), {Kind: event.TFloat, F: 1}, bkStr("late\u200b"),
+		{Kind: event.TBool, B: true}, str("clean"), {Kind: event.TFloat, F: 1}, str("late\u200b"),
 	}
 	if !text.IngestFlags(vals) {
 		t.Fatal("IngestFlags missed an invisible in the last value")
