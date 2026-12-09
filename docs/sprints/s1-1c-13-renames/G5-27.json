@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the shared build, value and run helpers and the expect-block declarations are named for what they are",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqExamples",
+      "to": "examplesDir"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqInt",
+      "to": "intValue"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqNullInt",
+      "to": "nullInt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqKeyless",
+      "to": "keyless"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqBuild",
+      "to": "buildChecked"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqStreamID",
+      "to": "streamID"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqAttr",
+      "to": "attrIndex"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "pqRun",
+      "to": "ruleRun"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "cvDecls",
+      "to": "uncheckedBlockDecls"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "cvRule",
+      "to": "ruleWithBlock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "peDecls",
+      "to": "blockDecls"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/plan_test",
+      "object": "peAt",
+      "to": "blockTs"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-design-cd2.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
