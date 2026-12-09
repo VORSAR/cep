@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the aging, suppressions and testhygiene drivers read their row's files through one support helper, files_in_scope",
+  "changed": [
+    {
+      "id": "py:gate.proofs.drivers.test_aging_planted.AgingPlanted.test_the_real_tree_ages_green",
+      "finding": "G8-merge-files_in_scope",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P5-4.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_expired_temp_entry_is_green_at_t2",
+      "finding": "G8-merge-files_in_scope",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P5-4.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_suppressions_planted.SuppressionsPlanted.test_an_accepted_nolint_with_metadata_passes",
+      "finding": "G8-merge-files_in_scope",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P5-4.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.proofs.drivers.test_testhygiene_planted.TestHygienePlanted.test_bench_is_not_read_and_a_context_cap_is_green",
+      "finding": "G8-merge-files_in_scope",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P5-4.json"
+        ]
+      }
+    }
+  ]
+}

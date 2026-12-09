@@ -469,6 +469,14 @@ class DriverTest(unittest.TestCase):
         self.assertEqual([line for line in lines if line.startswith(("recorded ", "no change"))], [], out)
 
 
+def files_in_scope(test: DriverTest, row_id: str) -> list[str]:
+    """The row's files, from the test's world by the row's own pathspecs: its covered count, never hard-coded."""
+    row = registry_row(row_id)
+    test.assertEqual(row["expected_scope"][0], "git")
+    out = test.world.git("ls-files", "-z", "--", *row["expected_scope"][1:])
+    return [p for p in out.split("\0") if p]
+
+
 class ParityDriver(DriverTest):
     """A parity proof: one planted defect, exactly one reason, and nothing but parity ever starts."""
 
