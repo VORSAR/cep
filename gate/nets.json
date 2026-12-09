@@ -1080,7 +1080,7 @@
       "file": "internal/table/table.go",
       "find": "\ts.last = &Snapshot{versions: versions}\n\treturn s.last\n}\n",
       "replace": "\ts.last = &Snapshot{versions: versions}\n\tif plantOld == nil {\n\t\tplantOld = s.last\n\t}\n\tif plantN++; plantN%2 == 0 {\n\t\treturn plantOld\n\t}\n\treturn s.last\n}\n\nvar (\n\tplantOld *Snapshot\n\tplantN   int\n)\n",
-      "test": "TestBreakitGuardSnapshotUnderConcurrentWriters",
+      "test": "TestSetSnapshotIsStableUnderConcurrentWriters",
       "pkg": "internal/table",
       "timeout": "180s",
       "expect": "caught",
