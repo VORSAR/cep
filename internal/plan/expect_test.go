@@ -34,7 +34,7 @@ func assertExpect(t *testing.T, what string, got, want plan.Expect) {
 
 func TestBuildCarriesEveryExpectBlockAsValues(t *testing.T) {
 	t.Parallel()
-	t.Run("07", func(t *testing.T) {
+	t.Run("example 07's six blocks", func(t *testing.T) {
 		p := buildExampleExpecting(t, "07-consent-gate.cep", 6)
 		// Block 1: a given table, a given list, one then-record naming every attribute.
 		assertExpect(t, "07 block 1", p.Expects[0], plan.Expect{
@@ -61,7 +61,7 @@ func TestBuildCarriesEveryExpectBlockAsValues(t *testing.T) {
 			}
 		}
 	})
-	t.Run("09", func(t *testing.T) {
+	t.Run("example 09's lookback block", func(t *testing.T) {
 		p := buildExampleExpecting(t, "09-params-and-quoting.cep", 4)
 		b2 := p.Expects[1]
 		if b2.Line != 20 || b2.Col != 3 || b2.ThenLine != 24 || b2.ThenCol != 10 || len(b2.Lists) != 1 || len(b2.Lists[0].Events) != 4 || len(b2.Then) != 2 {
