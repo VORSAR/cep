@@ -52,7 +52,7 @@ func TestNoSleepOrPollingInRuntime(t *testing.T) {
 				return true
 			}
 			if x, ok := sel.X.(*ast.Ident); ok && names[x.Name] && banned[sel.Sel.Name] {
-				t.Errorf("%s: time.%s is a sleep or a poll (MUST NOT, design s3-3-1 §2.5)", fset.Position(sel.Pos()), sel.Sel.Name)
+				t.Errorf("%s: time.%s is a sleep or a poll, which the runtime must not use", fset.Position(sel.Pos()), sel.Sel.Name)
 			}
 			return true
 		})
