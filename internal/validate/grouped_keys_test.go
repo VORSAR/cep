@@ -97,10 +97,10 @@ func TestGroupedKeyFindings(t *testing.T) {
 				t.Fatalf("want %s at %d:%d; got %s", c.code, c.line, col, f)
 			}
 			if c.msg != "" && !strings.Contains(f.Msg, c.msg) {
-				t.Errorf("message %q; want it to read %q (design §1.3)", f.Msg, c.msg)
+				t.Errorf("message %q; want it to read %q", f.Msg, c.msg)
 			}
 			if c.fix != "" && f.Fix != c.fix {
-				t.Errorf("fix %q; want %q (design §1.3)", f.Fix, c.fix)
+				t.Errorf("fix %q; want %q", f.Fix, c.fix)
 			}
 		})
 	}
