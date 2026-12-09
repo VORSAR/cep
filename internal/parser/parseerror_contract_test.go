@@ -86,9 +86,9 @@ type parseErrorRow struct {
 	msg       string
 }
 
-// parseErrorRows is one row per branch, with the code, position and message Parse gives. Rows marked "(names a type)"
-// in their name are the fallbacks where participle's own message names a grammar.go type: ruleWords gives what was
-// expected in rule words, and TestParseErrorMessagesNameNoGrammarType checks that no type name is left.
+// parseErrorRows is one row per branch, with the code, position and message Parse gives. The "E-SYN-001 fallback"
+// rows are where participle's own message names a grammar.go type: ruleWords gives what was expected in rule words,
+// and TestParseErrorMessagesNameNoGrammarType checks that no type name is left.
 func parseErrorRows(t testing.TB) []parseErrorRow {
 	return []parseErrorRow{
 		// The valid programs the rows edit (no error).
@@ -212,27 +212,27 @@ func parseErrorRows(t testing.TB) []parseErrorRow {
 		// bareDurationAndMissingStepRows, arrowBeforeAbsenceRows and TestParseErrorFilterPlacedAtTheBracket.
 		// parseError's ruleWords fallback (E-SYN-001), through each wrapped clause
 		// Also parseError's operand row ":205 a name where a duration goes" (a number where a duration goes).
-		{"E-SYN-001 fallback/within (names a type)", editProgram(t, patternProgram, "  within 5 min", "  within min"),
+		{"E-SYN-001 fallback/within", editProgram(t, patternProgram, "  within 5 min", "  within min"),
 			"E-SYN-001", 8, 10, `unexpected token "min"; expected a duration or ${param}`},
-		{"E-SYN-001 fallback/for (names a type)", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y'] for min"),
+		{"E-SYN-001 fallback/for", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "and not S[a == 'y'] for min"),
 			"E-SYN-001", 7, 55, `unexpected token "min"; expected a duration or ${param}`},
-		{"E-SYN-001 fallback/partition ttl (names a type)", editProgram(t, patternProgram, "ttl 1 hour", "ttl hour"),
+		{"E-SYN-001 fallback/partition ttl", editProgram(t, patternProgram, "ttl 1 hour", "ttl hour"),
 			"E-SYN-001", 6, 27, `unexpected token "hour"; expected a duration or ${param}`},
-		{"E-SYN-001 fallback/output first every (names a type)", editProgram(t, patternProgram, "output first every 1 min", "output first every min"),
+		{"E-SYN-001 fallback/output first every", editProgram(t, patternProgram, "output first every 1 min", "output first every min"),
 			"E-SYN-001", 12, 22, `unexpected token "min"; expected a duration or ${param}`},
-		{"E-SYN-001 fallback/output first, no every (names a type)", editProgram(t, patternProgram, "output first every 1 min", "output first 1 min"),
+		{"E-SYN-001 fallback/output first, no every", editProgram(t, patternProgram, "output first every 1 min", "output first 1 min"),
 			"E-SYN-001", 12, 3, `unexpected token "output"; expected insert`},
-		{"E-SYN-001 fallback/late events (names a type)", editProgram(t, patternProgram, "late events drop", "late events keep"),
+		{"E-SYN-001 fallback/late events", editProgram(t, patternProgram, "late events drop", "late events keep"),
 			"E-SYN-001", 10, 15, `unexpected token "keep"; expected drop or allow <duration>`},
-		{"E-SYN-001 fallback/late events allow (names a type)", editProgram(t, patternProgram, "late events drop", "late events allow min"),
+		{"E-SYN-001 fallback/late events allow", editProgram(t, patternProgram, "late events drop", "late events allow min"),
 			"E-SYN-001", 10, 21, `unexpected token "min"; expected a duration or ${param}`},
 		{"E-SYN-001 fallback/after match", editProgram(t, patternProgram, "after match skip past last", "after match skip past first"),
 			"E-SYN-001", 9, 25, `unexpected token "first"; expected last`},
-		{"E-SYN-001 fallback/partition key missing (names a type)", editProgram(t, patternProgram, "partition by a of S", "partition by of S"),
+		{"E-SYN-001 fallback/partition key missing", editProgram(t, patternProgram, "partition by a of S", "partition by of S"),
 			"E-SYN-001", 6, 3, `unexpected token "partition"; expected from`},
-		{"E-SYN-001 fallback/partition key without of (names a type)", editProgram(t, patternProgram, "partition by a of S", "partition by a S"),
+		{"E-SYN-001 fallback/partition key without of", editProgram(t, patternProgram, "partition by a of S", "partition by a S"),
 			"E-SYN-001", 6, 18, `unexpected token "S"; expected of`},
-		{"E-SYN-001 fallback/partition key group (names a type)", editProgram(t, patternProgram, "partition by a of S", "partition by (a, ) of S"),
+		{"E-SYN-001 fallback/partition key group", editProgram(t, patternProgram, "partition by a of S", "partition by (a, ) of S"),
 			"E-SYN-001", 6, 3, `unexpected token "partition"; expected from`},
 		// Bare integers where a duration is taken outside the rule body are pinned in bareDurationAndMissingStepRows.
 
@@ -348,35 +348,35 @@ func bareDurationAndMissingStepRows(t testing.TB) []parseErrorRow {
 		// A bare number as the watermark's bound.
 		// Also parseError's operand row ":219 bounded 1" (the bare-duration check: a bare number found, and a unit
 		// after it gets the parse past it).
-		{"F3/watermark bounded 1", editProgram(t, patternProgram, "bounded 1 min", "bounded 1"),
+		{"bare number/watermark bounded 1", editProgram(t, patternProgram, "bounded 1 min", "bounded 1"),
 			"E-DUR-001", 2, 61, "1 has no unit"},
 		// A bare number after idle after.
-		{"F3/idle after 5", editProgram(t, patternProgram, "bounded 1 min;", "bounded 1 min idle after 5;"),
+		{"bare number/idle after 5", editProgram(t, patternProgram, "bounded 1 min;", "bounded 1 min idle after 5;"),
 			"E-DUR-001", 2, 78, "5 has no unit"},
 		// A bare number in a window's delay.
-		{"F3/window delay(5)", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC') emit on close", "delay(5) emit on due"),
+		{"bare number/window delay(5)", editProgram(t, windowProgram, "cron('0 0 * * *', 'UTC') emit on close", "delay(5) emit on due"),
 			"E-DUR-001", 7, 33, "5 has no unit"},
 		// A `->` straight after a `->`: E-PAT-005 at the second.
-		{"F5/-> ->", editProgram(t, patternProgram, "-> e2 = S", "-> -> e2 = S"),
+		{"no step after ->/-> ->", editProgram(t, patternProgram, "-> e2 = S", "-> -> e2 = S"),
 			"E-PAT-005", 7, 34, "a step must follow ->"},
 		// A trailing `->`: E-PAT-005 at the clause after it.
 		// Also parseError's operand row ":182 a trailing -> before within".
-		{"F5/a trailing -> before within", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "->"),
+		{"no step after ->/a trailing -> before within", editProgram(t, patternProgram, "-> e2 = S[a == 'y']", "->"),
 			"E-PAT-005", 8, 3, "a step must follow ->"},
 		// `-> and S[…]`, no not: the same answer at the and.
 		// Also parseError's operand row ":177/:179 -> and, no not".
-		{"F5/-> and, no not", editProgram(t, arrowBeforeAbsenceProgram, "-> and not B[x == 1] for 5 min", "-> and B[x == 1]"),
+		{"no step after ->/-> and, no not", editProgram(t, arrowBeforeAbsenceProgram, "-> and not B[x == 1] for 5 min", "-> and B[x == 1]"),
 			"E-PAT-005", 7, 31, "a step must follow ->"},
 		// A bare number is named only where participle stopped at the clause it backed out of, and only when a unit
 		// after the number lets the parse get past it: an earlier mistake is named first.
 		// Also parseError's operand row ":191 a name that is neither".
-		{"F3/a missing comma before bounded 1", editProgram(t, patternProgram, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1;"),
+		{"bare number, earlier mistake first/a missing comma before bounded 1", editProgram(t, patternProgram, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1;"),
 			"E-SYN-001", 2, 20, `unexpected token "ts"; expected )`},
-		{"F3/a missing comma before idle after 5", editProgram(t, patternProgram, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1 min idle after 5;"),
+		{"bare number, earlier mistake first/a missing comma before idle after 5", editProgram(t, patternProgram, "stream S (a string, ts timestamp) time ts watermark bounded 1 min;", "stream S (a string ts timestamp) time ts watermark bounded 1 min idle after 5;"),
 			"E-SYN-001", 2, 20, `unexpected token "ts"; expected )`},
 		// Also parseError's operand row ":219 a bare number a unit does not mend" (the bare-duration check: a bare
 		// number found, and a unit after it gets the parse past it).
-		{"F3/a misspelt watermark before bounded 1", editProgram(t, patternProgram, "time ts watermark bounded 1 min;", "time ts watermarkk bounded 1;"),
+		{"bare number, earlier mistake first/a misspelt watermark before bounded 1", editProgram(t, patternProgram, "time ts watermark bounded 1 min;", "time ts watermarkk bounded 1;"),
 			"E-SYN-001", 2, 35, `unexpected token "time"; expected ;`},
 	}
 }

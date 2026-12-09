@@ -36,7 +36,7 @@ func checkPos(t *testing.T, what string, got, want epPos) {
 }
 
 func TestExpectPositions(t *testing.T) {
-	t.Run("07 block 1", func(t *testing.T) {
+	t.Run("the consent-gate example's first block", func(t *testing.T) {
 		src, err := os.ReadFile(filepath.Join("../../docs/language/examples", "07-consent-gate.cep"))
 		if err != nil {
 			t.Fatal(err)

@@ -51,7 +51,7 @@ func TestCheckMarkdownFindsAnArrowBeforeAbsenceHoweverItIsRendered(t *testing.T)
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			if f := markdownFaults(c.md); !anyFaultContains(f, "-> before and/not") {
-				t.Errorf("BK-B1: the incident's shape, rendered as one sentence, gives no -> before and/not fault: %q -> %q", c.md, f)
+				t.Errorf("the incident's shape, rendered as one sentence, gives no -> before and/not fault: %q -> %q", c.md, f)
 			}
 		})
 	}
@@ -63,8 +63,8 @@ func TestCheckMarkdownRefusesRuleTextInAnHTMLBlock(t *testing.T) {
 	t.Parallel()
 	md := "Example:\n\n<pre>\nfrom every a = A -> b = B within\nselect a.x insert into Out;\n</pre>\n\nEnd.\n"
 	if f := markdownFaults(md); len(f) == 0 {
-		t.Errorf("BK-S1: an HTML <pre> block holding a wrong rule (within with no duration) gives no fault; "+
-			"the design refuses HTML blocks by name: %q", md)
+		t.Errorf("an HTML <pre> block holding a wrong rule (within with no duration) gives no fault; "+
+			"HTML blocks are refused by name: %q", md)
 	}
 }
 
@@ -81,7 +81,7 @@ func TestCheckMarkdownRefusesAnIndentedCodeBlockAfterAHeadingBreakOrFence(t *tes
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			if f := markdownFaults(c.md); !anyFaultContains(f, "indented code block") {
-				t.Errorf("BK-S2: an indented code block %s is not refused (a wrong rule in it passes): %q -> %q", c.name, c.md, f)
+				t.Errorf("an indented code block %s is not refused (a wrong rule in it passes): %q -> %q", c.name, c.md, f)
 			}
 		})
 	}
@@ -103,7 +103,7 @@ func TestCheckMarkdownNamesAnUnknownPlaceholderUnderATextMarker(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			if f := markdownFaults(c.md); !anyFaultContains(f, "unknown placeholder <Strem>") {
-				t.Errorf("BK-B2: a misspelt placeholder (%s) silences the text-marker check and is never named: %q -> %q", c.name, c.md, f)
+				t.Errorf("a misspelt placeholder (%s) silences the text-marker check and is never named: %q -> %q", c.name, c.md, f)
 			}
 		})
 	}
@@ -116,7 +116,7 @@ func TestCheckMarkdownOpensNoFenceOnABacktickInfoString(t *testing.T) {
 	t.Parallel()
 	md := "```go `x` is how a Go fence opens.\n\nThe clause `from every a = A -> b = B within`<!--cep:patternbody--> closes it.\n"
 	if f := markdownFaults(md); len(f) == 0 {
-		t.Errorf("BK-S3: a wrong cep-marked span after a line that is not a fence (info string with a backtick) is unjudged: %q", md)
+		t.Errorf("a wrong cep-marked span after a line that is not a fence (info string with a backtick) is unjudged: %q", md)
 	}
 	// control: without the line, the same span is refused
 	if f := markdownFaults("The clause `from every a = A -> b = B within`<!--cep:patternbody--> closes it.\n"); len(f) == 0 {
@@ -137,7 +137,7 @@ func TestCheckMarkdownRefusesASecondOccurrenceOfAListedSpan(t *testing.T) {
 	}
 	md := note + "\nAn absence is written `→ not B for D`<!--cep-invalid:chainelem--> after its step.\n"
 	if f := checkMarkdown("doc.md", md, listed); len(f) == 0 {
-		t.Errorf("BK-S6: a second occurrence of a listed wrong form (the incident's shape, recommended) gives no fault: %q", md)
+		t.Errorf("a second occurrence of a listed wrong form (the incident's shape, recommended) gives no fault: %q", md)
 	}
 }
 
@@ -152,7 +152,7 @@ func TestCheckMarkdownRefusesAnInvalidMarkerOnTextValidAtAnotherKind(t *testing.
 	listed := []invalidExample{{File: "doc.md", Span: "within 5 min", Stage: stageGrammar}}
 	md := "Refused: `within 5 min`<!--cep-invalid:expr-->.\n"
 	if f := checkMarkdown("doc.md", md, listed); len(f) == 0 {
-		t.Errorf("BK-L3: a span valid at another kind, marked cep-invalid at a kind it fails at, passes as documented-invalid: %q", md)
+		t.Errorf("a span valid at another kind, marked cep-invalid at a kind it fails at, passes as documented-invalid: %q", md)
 	}
 }
 
@@ -169,7 +169,7 @@ func TestCheckMarkdownJudgesSpansWrittenInCapitalKeywords(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			if f := markdownFaults(c.md); !anyFaultContains(f, c.want) {
-				t.Errorf("BK-S7: %s gives no %q fault: %q -> %q", c.name, c.want, c.md, f)
+				t.Errorf("%s gives no %q fault: %q -> %q", c.name, c.want, c.md, f)
 			}
 		})
 	}
@@ -185,7 +185,7 @@ func TestCheckMarkdownRefusesADoubledLeadingComma(t *testing.T) {
 	}
 	md := "Fix: `, , k of S`<!--cep-meta:partkey-->.\n"
 	if f := markdownFaults(md); len(f) == 0 {
-		t.Errorf("BK-L4: a doubled leading comma binds away and the span passes: %q", md)
+		t.Errorf("a doubled leading comma binds away and the span passes: %q", md)
 	}
 }
 
