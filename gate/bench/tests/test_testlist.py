@@ -611,6 +611,25 @@ class Subtests(unittest.TestCase):
         after = [(f"{GT}.TestX", "c_d"), (f"{GT}.TestX", "c_d#01"), (f"{GT}.TestX", "c_d/c_d")]
         self.assertEqual(_subtests([m], before, after), ([], []))
 
+    def test_go_subtest_literal_holding_a_slash_maps_every_level_it_spans(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX"], '"case35/pre-epoch day"', '"pre-epoch/one day before"')])
+        before = [
+            (f"{GT}.TestX", "case35/pre-epoch_day"),
+            (f"{GT}.TestX", "case35/pre-epoch_day#01"),
+            (f"{GT}.TestX", "outer/case35/pre-epoch_day"),
+        ]
+        after = [
+            (f"{GT}.TestX", "pre-epoch/one_day_before"),
+            (f"{GT}.TestX", "pre-epoch/one_day_before#01"),
+            (f"{GT}.TestX", "outer/pre-epoch/one_day_before"),
+        ]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_go_subtest_literal_holding_a_slash_leaves_a_partial_match_alone(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX"], '"a/b"', '"c/d"')])
+        before = [(f"{GT}.TestX", "a"), (f"{GT}.TestX", "a/bc"), (f"{GT}.TestX", "b")]
+        self.assertEqual(_subtests([m], before, before), ([], []))
+
     def test_python_subtest_literal_maps_its_message_and_parameter(self) -> None:
         py = "py:gate.x.tests.test_x.X.test_a"
         m = _map(literals=[{"file": "gate/x/tests/test_x.py", "from": "'old'", "to": "'new'", "test": [py]}])
