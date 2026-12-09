@@ -3,7 +3,6 @@ package runtime
 // The router's intake dispatch, driven in place: a built runtime (no goroutines), its router, and ingest called on the
 // test goroutine with each item kind. Internal: the router's state (drained, quiet, removing, the counters) is
 // unexported, and several of these branches are reachable live only by a caller racing a Drain or a Remove.
-// Prefix: ig.
 
 import (
 	"errors"
@@ -16,51 +15,14 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// igNew builds one app (cgApp: a source stream with time attribute ts, a pass-through rule) on one shard, with timeAttr
-// replacing the source stream's time attribute (1, or event.ArrivalTime).
-func igNew(t *testing.T, timeAttr int) *inPlaceRouter {
-	t.Helper()
-	return igBuild(t, timeAttr, 1, nil)
-}
-
-// igBuild is igNew on shards shards, with edit (when not nil) changing the app before it is built.
-func igBuild(t *testing.T, timeAttr, shards int, edit func(*App)) *inPlaceRouter {
-	t.Helper()
-	app := cgApp(t, func(event.Event) error { return nil })
-	attrs := []event.Attr{{Name: "k", Type: event.TString}, {Name: "ts", Type: event.TTimestamp}}
-	s, err := event.NewSchema("s", attrs, timeAttr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	app.Schemas[0] = s
-	if edit != nil {
-		edit(&app)
-	}
-	r, err := build(Config{Shards: shards, Mailbox: 1, Intake: 1, SinkQueue: 1, RecordQueue: 1, Now: func() int64 {
-		return cgT0
-	}}, []App{app})
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := &inPlaceRouter{r: r, rt: newRouter(r), a: r.appList()[0]}
-	w.rt.deliver = func(int, message) { w.msgs++ }
-	return w
-}
-
-// igGone makes the app unreachable the two ways the router checks: its slot nil, or its ingest step gone.
-var igGone = map[string]func(w *inPlaceRouter){
-	"nil slot":   func(w *inPlaceRouter) { list := []*appState{nil}; w.r.apps.Store(&list) },
-	"nil ingest": func(w *inPlaceRouter) { w.a.ing = nil },
-}
-
 func TestRouterActivateAnswersByTheAppsState(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
 		set  func(w *inPlaceRouter)
 		want error
 	}{
-		"nil slot":   {igGone["nil slot"], ErrRemoved},
-		"nil ingest": {igGone["nil ingest"], ErrRemoved},
+		"nil slot":   {goneAppEdits["nil slot"], ErrRemoved},
+		"nil ingest": {goneAppEdits["nil ingest"], ErrRemoved},
 		"removing":   {func(w *inPlaceRouter) { w.a.activated = false; w.a.removing = true }, ErrRemoved},
 		"activated":  {func(*inPlaceRouter) {}, ErrStarted},
 		"inactive":   {func(w *inPlaceRouter) { w.a.activated = false }, nil},
@@ -68,7 +30,7 @@ func TestRouterActivateAnswersByTheAppsState(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igNew(t, 1)
+			w := newInPlaceRouter(t, 1)
 			c.set(w)
 			if rep := w.req(t, item{kind: iActivate, app: 0}); !errors.Is(rep.err, c.want) || (c.want == nil) != (rep.err == nil) {
 				t.Fatalf("iActivate: %v; want %v", rep.err, c.want)
@@ -83,17 +45,17 @@ func TestRouterActivateAnswersByTheAppsState(t *testing.T) {
 // Each per-stream input of a gone app is dropped uncounted; of a drained app, counted in after; otherwise taken.
 func TestRouterStreamInputsOfAGoneOrDrainedApp(t *testing.T) {
 	t.Parallel()
-	ev := cgEv(1)
+	ev := sourceEvent(1)
 	kinds := map[string]item{
 		"event":     {kind: iEvent, app: 0, ev: ev},
 		"reject":    {kind: iReject, app: 0, stream: 0, fault: &event.DecodeError{}},
 		"batch end": {kind: iBatchEnd, app: 0, stream: 0, batch: "b1"},
 	}
 	for kn, it := range kinds {
-		for gn, gone := range igGone {
+		for gn, gone := range goneAppEdits {
 			t.Run(kn+"/"+gn, func(t *testing.T) {
 				t.Parallel()
-				w := igNew(t, 1)
+				w := newInPlaceRouter(t, 1)
 				a := w.a
 				gone(w)
 				w.rt.ingest(it)
@@ -104,7 +66,7 @@ func TestRouterStreamInputsOfAGoneOrDrainedApp(t *testing.T) {
 		}
 		t.Run(kn+"/drained", func(t *testing.T) {
 			t.Parallel()
-			w := igNew(t, 1)
+			w := newInPlaceRouter(t, 1)
 			w.a.drained = true
 			w.rt.ingest(it)
 			if w.msgs != 0 || w.a.after[0] != 1 || w.a.batches[0] != 0 || w.a.ing.counts[0].rejected != 0 {
@@ -113,7 +75,7 @@ func TestRouterStreamInputsOfAGoneOrDrainedApp(t *testing.T) {
 			}
 		})
 	}
-	w := igNew(t, 1)
+	w := newInPlaceRouter(t, 1)
 	w.rt.ingest(kinds["batch end"])
 	if w.a.batches[0] != 1 || w.a.after[0] != 0 {
 		t.Fatalf("a live batch end: batches %d after %d; want batches 1", w.a.batches[0], w.a.after[0])
@@ -126,17 +88,17 @@ func TestRouterStampsAnArrivalTimeEvent(t *testing.T) {
 	for name, c := range map[string]struct {
 		timeAttr int
 		wantTs   int64
-	}{"arrival": {event.ArrivalTime, cgT0}, "attribute": {1, cgT0 + 500}} {
+	}{"arrival": {event.ArrivalTime, fixedStartMs}, "attribute": {1, fixedStartMs + 500}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igNew(t, c.timeAttr)
+			w := newInPlaceRouter(t, c.timeAttr)
 			var got int64 = -1
 			w.rt.deliver = func(_ int, m message) {
 				if m.ev.StreamID == 0 && len(m.offers) > 0 {
 					got = m.ev.Ts
 				}
 			}
-			w.rt.ingest(item{kind: iEvent, app: 0, ev: cgEv(500)})
+			w.rt.ingest(item{kind: iEvent, app: 0, ev: sourceEvent(500)})
 			if got != c.wantTs {
 				t.Fatalf("the offered event's ts %d; want %d", got, c.wantTs)
 			}
@@ -146,11 +108,11 @@ func TestRouterStampsAnArrivalTimeEvent(t *testing.T) {
 
 func TestRouterWriteAndDrainOfAGoneOrDrainedApp(t *testing.T) {
 	t.Parallel()
-	for gn, gone := range igGone {
+	for gn, gone := range goneAppEdits {
 		for kind, k := range map[string]itemKind{"write": iWrite, "drain": iDrain} {
 			t.Run(gn+"/"+kind, func(t *testing.T) {
 				t.Parallel()
-				w := igNew(t, 1)
+				w := newInPlaceRouter(t, 1)
 				gone(w)
 				if rep := w.req(t, item{kind: k, app: 0}); !errors.Is(rep.err, ErrRemoved) || w.msgs != 0 {
 					t.Fatalf("kind %d of a gone app: %v, msgs %d; want ErrRemoved, none", k, rep.err, w.msgs)
@@ -158,7 +120,7 @@ func TestRouterWriteAndDrainOfAGoneOrDrainedApp(t *testing.T) {
 			})
 		}
 	}
-	w := igNew(t, 1)
+	w := newInPlaceRouter(t, 1)
 	w.a.drained = true
 	if rep := w.req(t, item{kind: iWrite, app: 0}); !errors.Is(rep.err, ErrDrained) {
 		t.Fatalf("iWrite of a drained app: %v; want ErrDrained", rep.err)
@@ -169,8 +131,8 @@ func TestRouterWriteAndDrainOfAGoneOrDrainedApp(t *testing.T) {
 func TestRouterTickSkipsEachUnreachableApp(t *testing.T) {
 	t.Parallel()
 	cases := map[string]func(w *inPlaceRouter){
-		"nil slot":    igGone["nil slot"],
-		"nil ingest":  igGone["nil ingest"],
+		"nil slot":    goneAppEdits["nil slot"],
+		"nil ingest":  goneAppEdits["nil ingest"],
 		"inactive":    func(w *inPlaceRouter) { w.a.activated = false },
 		"drained":     func(w *inPlaceRouter) { w.a.drained = true },
 		"quiet":       func(w *inPlaceRouter) { w.a.quiet = true },
@@ -179,11 +141,11 @@ func TestRouterTickSkipsEachUnreachableApp(t *testing.T) {
 	for name, set := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igNew(t, 1)
+			w := newInPlaceRouter(t, 1)
 			g := w.a.ing
 			set(w)
-			w.rt.ingest(item{kind: iTick, now: cgT0 + 60_000})
-			if want := name == "reached (0)"; (g.stamp == cgT0+60_000) != want {
+			w.rt.ingest(item{kind: iTick, now: fixedStartMs + 60_000})
+			if want := name == "reached (0)"; (g.stamp == fixedStartMs+60_000) != want {
 				t.Fatalf("a tick: the app's ingest stamp %d; want reached %v (the positive case is the witness)", g.stamp, want)
 			}
 		})
@@ -193,7 +155,7 @@ func TestRouterTickSkipsEachUnreachableApp(t *testing.T) {
 // A stats cut keeps a never-installed slot as an empty row, so the rows stay indexed by AppID.
 func TestRouterStatsKeepsANilSlotsRow(t *testing.T) {
 	t.Parallel()
-	w := igNew(t, 1)
+	w := newInPlaceRouter(t, 1)
 	list := []*appState{nil, w.a}
 	w.r.apps.Store(&list)
 	w.rt.ingest(item{kind: iStats, reply: make(chan reply, 1)})
@@ -210,14 +172,14 @@ func TestRouterStatsKeepsANilSlotsRow(t *testing.T) {
 // A skipped app does not end the tick: the apps after it in the list are still reached.
 func TestRouterTickReachesTheAppsAfterASkippedOne(t *testing.T) {
 	t.Parallel()
-	w := igNew(t, 1)
-	b := w.r.newAppState(1, w.a.app, cgT0)
+	w := newInPlaceRouter(t, 1)
+	b := w.r.newAppState(1, w.a.app, fixedStartMs)
 	b.activated = true
 	w.a.quiet = true
 	list := []*appState{w.a, b}
 	w.r.apps.Store(&list)
-	w.rt.ingest(item{kind: iTick, now: cgT0 + 60_000})
-	if w.a.ing.stamp == cgT0+60_000 || b.ing.stamp != cgT0+60_000 {
+	w.rt.ingest(item{kind: iTick, now: fixedStartMs + 60_000})
+	if w.a.ing.stamp == fixedStartMs+60_000 || b.ing.stamp != fixedStartMs+60_000 {
 		t.Fatalf("a tick: stamps %d, %d; want the quiet app skipped and the next reached", w.a.ing.stamp, b.ing.stamp)
 	}
 }
@@ -226,7 +188,7 @@ func TestRouterTickReachesTheAppsAfterASkippedOne(t *testing.T) {
 // first's replies; once the result is in, it is answered with that result at once.
 func TestRouterRepeatedDrainJoinsTheFirstBarrier(t *testing.T) {
 	t.Parallel()
-	w := igNew(t, 1)
+	w := newInPlaceRouter(t, 1)
 	first, second := make(chan reply, 1), make(chan reply, 1)
 	w.rt.ingest(item{kind: iDrain, app: 0, reply: first})
 	if w.msgs != 1 || w.rt.token != 1 {
@@ -244,42 +206,17 @@ func TestRouterRepeatedDrainJoinsTheFirstBarrier(t *testing.T) {
 	}
 }
 
-// igRec is a Recorder that accepts every call; the tests read the app's recording queue, never the Recorder.
-type igRec struct{}
-
-func (igRec) Header(int64) error                            { return nil }
-func (igRec) Event(*event.Event, int64, []byte) error       { return nil }
-func (igRec) Rejected(int, int64, *event.DecodeError) error { return nil }
-func (igRec) Tick(int64) error                              { return nil }
-func (igRec) Table(int, TableOp, [][]event.Value) error     { return nil }
-func (igRec) Stop() error                                   { return nil }
-func (igRec) BatchEnd(int, string) error                    { return nil }
-func (igRec) Flush() error                                  { return nil }
-
-// igQueued takes every record queued so far from a's recording queue, without blocking.
-func igQueued(a *appState) []recItem {
-	var out []recItem
-	for {
-		select {
-		case it := <-a.rec.q:
-			out = append(out, it)
-		default:
-			return out
-		}
-	}
-}
-
 // Known issue S3.3-1-3 (docs/product/known-issues.md) as it stands: a batch end queued between Stop (the caller's
 // phase is draining) and the drain item is taken by the router, which reads its own a.drained (still false): counted
 // in Batches and recorded.
 func TestRouterTakesABatchEndBeforeItsDrainItem(t *testing.T) {
 	t.Parallel()
-	w := igBuild(t, 1, 1, func(app *App) { app.Recorder = igRec{} })
+	w := buildInPlaceRouter(t, 1, 1, func(app *App) { app.Recorder = acceptingRecorder{} })
 	w.a.phase.Store(int32(phaseDraining))
 	w.a.draining.Store(true)
-	igQueued(w.a) // the header
+	queuedRecords(w.a) // the header
 	w.rt.ingest(item{kind: iBatchEnd, app: 0, stream: 0, batch: "b1"})
-	recs := igQueued(w.a)
+	recs := queuedRecords(w.a)
 	if w.a.batches[0] != 1 || w.a.after[0] != 0 || len(recs) != 1 || recs[0].kind != rBatchEnd || recs[0].batch != "b1" {
 		t.Fatalf("a batch end before the drain item: batches %d after %d records %+v; want counted and recorded once",
 			w.a.batches[0], w.a.after[0], recs)
@@ -293,7 +230,7 @@ func TestRouterActivatesADrainedAppWithErrDrained(t *testing.T) {
 	for name, activated := range map[string]bool{"activated": true, "never activated": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igNew(t, 1)
+			w := newInPlaceRouter(t, 1)
 			w.a.activated, w.a.drained = activated, true
 			w.a.started.Store(activated) // build starts every app it builds
 			if rep := w.req(t, item{kind: iActivate, app: 0}); !errors.Is(rep.err, ErrDrained) {
@@ -310,11 +247,11 @@ func TestRouterActivatesADrainedAppWithErrDrained(t *testing.T) {
 // barrier still completes.
 func TestShardAcksADrainForAFreedSlot(t *testing.T) {
 	t.Parallel()
-	w := igNew(t, 1)
+	w := newInPlaceRouter(t, 1)
 	sh := w.r.shards[0]
 	sh.uninstall(0)
 	sh.applyMessage(message{kind: mDrain, app: 0, token: 7, admStream: -1, final: true,
-		adv: []clock.WMAdvance{{StreamID: 0, Contribution: cgT0, Moved: true}}})
+		adv: []clock.WMAdvance{{StreamID: 0, Contribution: fixedStartMs, Moved: true}}})
 	if len(sh.outbox) != 1 || sh.outbox[0].kind != oAck || sh.outbox[0].token != 7 || sh.outbox[0].pending != 0 {
 		t.Fatalf("a drain for a freed slot: outbox %+v; want one ack of token 7, nothing pending", sh.outbox)
 	}
@@ -323,11 +260,11 @@ func TestShardAcksADrainForAFreedSlot(t *testing.T) {
 // A walk for a slot this shard freed walks nothing and answers nothing; an offer in it would index the freed slot.
 func TestShardSkipsAWalkForAFreedSlot(t *testing.T) {
 	t.Parallel()
-	w := igNew(t, 1)
+	w := newInPlaceRouter(t, 1)
 	sh := w.r.shards[0]
 	sh.uninstall(0)
-	sh.applyMessage(message{kind: mWalk, app: 0, admStream: 0, adm: cgT0, ev: cgEv(1), offers: []offer{{rule: 0}},
-		adv: []clock.WMAdvance{{StreamID: 0, Contribution: cgT0, Moved: true}}})
+	sh.applyMessage(message{kind: mWalk, app: 0, admStream: 0, adm: fixedStartMs, ev: sourceEvent(1), offers: []offer{{rule: 0}},
+		adv: []clock.WMAdvance{{StreamID: 0, Contribution: fixedStartMs, Moved: true}}})
 	if len(sh.outbox) != 0 {
 		t.Fatalf("a walk for a freed slot: outbox %+v; want nothing", sh.outbox)
 	}
@@ -340,7 +277,7 @@ func TestShardSkipsAWalkForAFreedSlot(t *testing.T) {
 // A walk's advances reach a rule unless it is on-arrival and the message is not final (applyMessage's !arrival || final).
 func TestShardAppliesAWalksAdvancesByTheRulesKind(t *testing.T) {
 	t.Parallel()
-	c := cgT0 + 5_000
+	c := fixedStartMs + 5_000
 	for name, row := range map[string]struct {
 		onArrival, final, want bool
 	}{
@@ -350,7 +287,7 @@ func TestShardAppliesAWalksAdvancesByTheRulesKind(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igBuild(t, 1, 1, func(app *App) { app.Rules[0].OnArrival = row.onArrival })
+			w := buildInPlaceRouter(t, 1, 1, func(app *App) { app.Rules[0].OnArrival = row.onArrival })
 			sh := w.r.shards[0]
 			sh.applyMessage(message{kind: mWalk, app: 0, admStream: -1, final: row.final,
 				adv: []clock.WMAdvance{{StreamID: 0, Contribution: c, Moved: true}}})
@@ -365,7 +302,7 @@ func TestShardAppliesAWalksAdvancesByTheRulesKind(t *testing.T) {
 // only to on-arrival rules: a rule that is not on-arrival waits for the watermark.
 func TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue(t *testing.T) {
 	t.Parallel()
-	c := cgT0 + 5_000
+	c := fixedStartMs + 5_000
 	for name, row := range map[string]struct {
 		stream    int
 		adm       int64
@@ -378,7 +315,7 @@ func TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igBuild(t, 1, 1, func(app *App) { app.Rules[0].OnArrival = row.onArrival })
+			w := buildInPlaceRouter(t, 1, 1, func(app *App) { app.Rules[0].OnArrival = row.onArrival })
 			sh := w.r.shards[0]
 			sh.applyMessage(message{kind: mWalk, app: 0, admStream: row.stream, adm: row.adm})
 			if got := sh.rules[0][0].Clock() == c; got != row.want {
@@ -393,19 +330,19 @@ func TestShardAppliesAnAdmissionOnlyWithAStreamAndAValue(t *testing.T) {
 // each of its stream's sinks (the witness).
 func TestRouterDropsAnOutputOfARemovedApp(t *testing.T) {
 	t.Parallel()
-	out := event.Event{StreamID: 1, Ts: cgT0, Values: cgEv(0).Values}
+	out := event.Event{StreamID: 1, Ts: fixedStartMs, Values: sourceEvent(0).Values}
 	cases := map[string]struct {
 		set  func(w *inPlaceRouter)
 		want int
 	}{
-		"tombstone": {igGone["nil ingest"], 0},
-		"nil slot":  {igGone["nil slot"], 0},
+		"tombstone": {goneAppEdits["nil ingest"], 0},
+		"nil slot":  {goneAppEdits["nil slot"], 0},
 		"live":      {func(*inPlaceRouter) {}, 1},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igNew(t, 1)
+			w := newInPlaceRouter(t, 1)
 			c.set(w)
 			w.rt.take(handoff{shard: 0, items: []outItem{{kind: oEvent, app: 0, ev: out}}})
 			if len(w.rt.pending) != c.want {
@@ -418,7 +355,7 @@ func TestRouterDropsAnOutputOfARemovedApp(t *testing.T) {
 // The drain barrier at 4 shards: the reply waits for every shard's ack and carries the sum of their pending counts.
 func TestRouterDrainBarrierWaitsForEveryShard(t *testing.T) {
 	t.Parallel()
-	w := igBuild(t, 1, 4, nil)
+	w := buildInPlaceRouter(t, 1, 4, nil)
 	rep := make(chan reply, 1)
 	w.rt.ingest(item{kind: iDrain, app: 0, reply: rep})
 	if w.msgs != 4 {
@@ -450,12 +387,12 @@ func TestRouterStatsSumsEveryShardsPart(t *testing.T) {
 	t.Parallel()
 	for name, set := range map[string]func(w *inPlaceRouter){
 		"live":      func(*inPlaceRouter) {},
-		"tombstone": igGone["nil ingest"],
-		"nil slot":  igGone["nil slot"],
+		"tombstone": goneAppEdits["nil ingest"],
+		"nil slot":  goneAppEdits["nil slot"],
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igBuild(t, 1, 4, nil)
+			w := buildInPlaceRouter(t, 1, 4, nil)
 			rep := make(chan reply, 1)
 			w.rt.ingest(item{kind: iStats, reply: rep})
 			tok := w.rt.token
@@ -493,7 +430,7 @@ func TestRouterStatsSumsEveryShardsPart(t *testing.T) {
 // message processed in place by its shard. Both the messages'
 // field and its effect on every shard's rule are checked, and the effect alone catches a zero admission in each
 // subtest: no event is admitted, so the rule's clock stays MinInt64 unless an admission lands. The tick's one
-// advance (stream 0 quiet 60 s past IdleAfter 1 s: its floor, start cgT0 plus the 60 000 ms elapsed, delay 0) is a
+// advance (stream 0 quiet 60 s past IdleAfter 1 s: its floor, start fixedStartMs plus the 60 000 ms elapsed, delay 0) is a
 // walk's, which an on-arrival rule does not take; the drain has no advance (nothing admitted: clock's Drain). A drain
 // after an admitted event would hide the zero admission behind its final advance (one past that event's time).
 func TestBroadcastCarriesNoAdmission(t *testing.T) {
@@ -504,13 +441,13 @@ func TestBroadcastCarriesNoAdmission(t *testing.T) {
 		adv   []clock.WMAdvance
 		final bool
 	}{
-		"tick": {item{kind: iTick, now: cgT0 + 60_000}, mWalk,
-			[]clock.WMAdvance{{StreamID: 0, Contribution: cgT0 + 60_000, Moved: true}}, false},
+		"tick": {item{kind: iTick, now: fixedStartMs + 60_000}, mWalk,
+			[]clock.WMAdvance{{StreamID: 0, Contribution: fixedStartMs + 60_000, Moved: true}}, false},
 		"drain": {item{kind: iDrain, app: 0, reply: make(chan reply, 1)}, mDrain, nil, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := igBuild(t, 1, 4, func(app *App) { app.Streams[0].IdleAfter = 1_000 })
+			w := buildInPlaceRouter(t, 1, 4, func(app *App) { app.Streams[0].IdleAfter = 1_000 })
 			var got []int // the shards delivered to, in order
 			w.rt.deliver = func(sid int, m message) {
 				got = append(got, sid)
@@ -540,8 +477,8 @@ func TestBroadcastCarriesNoAdmission(t *testing.T) {
 // whatever the admission was, and only the message's field shows a missing admission.
 func TestSyncEndBroadcastsAWalkWithNoAdmission(t *testing.T) {
 	t.Parallel()
-	w := igBuild(t, 1, 1, nil)
-	s, err := NewSync(w.a.app, cgT0, false, func(event.Event) {})
+	w := buildInPlaceRouter(t, 1, 1, nil)
+	s, err := NewSync(w.a.app, fixedStartMs, false, func(event.Event) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -560,7 +497,7 @@ func TestSyncEndBroadcastsAWalkWithNoAdmission(t *testing.T) {
 // the shards.
 func TestRouterDrainsANeverActivatedAppWithoutABarrier(t *testing.T) {
 	t.Parallel()
-	w := igNew(t, 1)
+	w := newInPlaceRouter(t, 1)
 	w.a.activated = false
 	if rep := w.req(t, item{kind: iDrain, app: 0}); rep.err != nil || rep.pending != 0 || rep.markers != nil {
 		t.Fatalf("a never-activated app's drain: %+v; want an empty result", rep)
@@ -575,8 +512,8 @@ func TestRouterDrainsANeverActivatedAppWithoutABarrier(t *testing.T) {
 // an earlier ack only counts. Driven in place, so a misrouted ack fails here, on the test goroutine.
 func TestRouterCompletesAnAddOnItsInstallAck(t *testing.T) {
 	t.Parallel()
-	w := igBuild(t, 1, 2, nil)
-	app := cgApp(t, func(event.Event) error { return nil })
+	w := buildInPlaceRouter(t, 1, 2, nil)
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	rep := make(chan reply, 2)
 	w.rt.ingest(item{kind: iAdd, add: &app, reply: rep})
 	tok := w.rt.token
@@ -619,13 +556,13 @@ func TestShardPurgesADueKeyBeforeItsNextEvent(t *testing.T) {
 	t.Parallel()
 	const ttl = 1_000
 	births := 0
-	w := igBuild(t, 1, 1, func(app *App) {
+	w := buildInPlaceRouter(t, 1, 1, func(app *App) {
 		app.Rules[0].KeyAttrs, app.Rules[0].TTL = [][]int{{0}}, ttl
 		app.Rules[0].NewBody = func(func(event.Event)) partition.Body { return &rgCount{births: &births} }
 	})
 	sh := w.r.shards[0]
 	walk := func(i int) {
-		ev := cgEv(i)
+		ev := sourceEvent(i)
 		key, ok := routeKey([]int{0}, ev.Values)
 		if !ok {
 			t.Fatal("the fixture's key")
@@ -638,9 +575,15 @@ func TestShardPurgesADueKeyBeforeItsNextEvent(t *testing.T) {
 		t.Fatalf("the first event: purged %d, %d keys, %d births; want none purged, one key born once",
 			rule.Stats().Purged, rule.Len(), births)
 	}
-	walk(ttl + 1) // its admission passes the key's TTL timer (due at cgT0+ttl)
+	walk(ttl + 1) // its admission passes the key's TTL timer (due at fixedStartMs+ttl)
 	if rule.Stats().Purged != 1 || births != 2 || rule.Len() != 1 {
 		t.Fatalf("an event after the key's TTL: purged %d, %d births, %d keys; want the purge first, then a fresh birth",
 			rule.Stats().Purged, births, rule.Len())
 	}
+}
+
+// goneAppEdits makes the app unreachable the two ways the router checks: its slot nil, or its ingest step gone.
+var goneAppEdits = map[string]func(w *inPlaceRouter){
+	"nil slot":   func(w *inPlaceRouter) { list := []*appState{nil}; w.r.apps.Store(&list) },
+	"nil ingest": func(w *inPlaceRouter) { w.a.ing = nil },
 }

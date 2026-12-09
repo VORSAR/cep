@@ -21,18 +21,18 @@ var bcAttrs = []event.Attr{
 	{Name: "f", Type: event.TFloat, Optional: true}, {Name: "ts", Type: event.TTimestamp, Optional: true},
 }
 
-// bcBuild builds cgApp with the source stream s holding bcAttrs (time attribute timeAttr), on a runtime whose intake
+// bcBuild builds passThroughApp with the source stream s holding bcAttrs (time attribute timeAttr), on a runtime whose intake
 // holds 4 items; rec, when set, records the app.
 func bcBuild(t *testing.T, timeAttr int, rec Recorder) *Runtime {
 	t.Helper()
-	app := cgApp(t, func(event.Event) error { return nil })
+	app := passThroughApp(t, func(event.Event) error { return nil })
 	s, err := event.NewSchema("s", bcAttrs, timeAttr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	app.Schemas[0], app.Recorder = s, rec
 	r, err := build(Config{Shards: 1, Mailbox: 1, Intake: 4, SinkQueue: 1, RecordQueue: 4, Now: func() int64 {
-		return cgT0
+		return fixedStartMs
 	}}, []App{app})
 	if err != nil {
 		t.Fatal(err)
@@ -50,9 +50,9 @@ func bcTaken(r *Runtime) (item, bool) {
 	}
 }
 
-// bcEv is a valid event of stream s at cgT0+i: k, o and f set, ts its time.
+// bcEv is a valid event of stream s at fixedStartMs+i: k, o and f set, ts its time.
 func bcEv(i int) event.Event {
-	ts := cgT0 + int64(i)
+	ts := fixedStartMs + int64(i)
 	return event.Event{StreamID: 0, Ts: ts, Values: []event.Value{
 		{Kind: event.TString, Str: "k"}, {Kind: event.TString, Str: "o"}, {Kind: event.TFloat, F: 1.5},
 		{Kind: event.TTimestamp, T: ts},
@@ -62,7 +62,7 @@ func bcEv(i int) event.Event {
 // bcSend sends e and checks the outcome: an error holding want (and nothing queued), or, with want "", queued.
 func bcSend(t *testing.T, r *Runtime, e event.Event, want string) {
 	t.Helper()
-	err := r.Send(cgCtx(t), 0, e)
+	err := r.Send(ceilingCtx(t), 0, e)
 	_, queued := bcTaken(r)
 	switch {
 	case want == "" && (err != nil || !queued):
@@ -183,8 +183,8 @@ func TestSendRefusesATsThatDiffersFromTheTimeAttribute(t *testing.T) {
 		want     string
 	}{
 		"arrival-time": {event.ArrivalTime, 7, ""},
-		"mismatch":     {3, cgT0, "differs from the time attribute"},
-		"match":        {3, cgT0 + 1, ""},
+		"mismatch":     {3, fixedStartMs, "differs from the time attribute"},
+		"match":        {3, fixedStartMs + 1, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -207,7 +207,7 @@ func TestSendRefusesAnEventOverOneRecordingLine(t *testing.T) {
 // bcPayload sends payload on stream and returns the item it queued; it fails when the call errs or queues nothing.
 func bcPayload(t *testing.T, r *Runtime, stream int, payload []byte) item {
 	t.Helper()
-	if err := r.SendPayload(cgCtx(t), 0, stream, payload); err != nil {
+	if err := r.SendPayload(ceilingCtx(t), 0, stream, payload); err != nil {
 		t.Fatalf("SendPayload: %v; want nil", err)
 	}
 	it, ok := bcTaken(r)
@@ -233,15 +233,15 @@ func TestSendPayloadRefusesEachNonSourceStream(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := bcBuild(t, 3, nil)
-			err := r.SendPayload(cgCtx(t), 0, stream, []byte(bcOK))
+			err := r.SendPayload(ceilingCtx(t), 0, stream, []byte(bcOK))
 			if _, queued := bcTaken(r); err == nil || !strings.Contains(err.Error(), "is not a source stream") || queued {
 				t.Fatalf("SendPayload on stream %d: %v, queued %v; want refused, nothing queued", stream, err, queued)
 			}
 		})
 	}
 	r := bcBuild(t, 3, nil)
-	if it := bcPayload(t, r, 0, []byte(bcOK)); it.kind != iEvent || it.ev.Ts != cgT0 || it.payload != nil {
-		t.Fatalf("a valid payload on the source stream: %+v; want an event at cgT0, no payload kept (no Recorder)", it)
+	if it := bcPayload(t, r, 0, []byte(bcOK)); it.kind != iEvent || it.ev.Ts != fixedStartMs || it.payload != nil {
+		t.Fatalf("a valid payload on the source stream: %+v; want an event at fixedStartMs, no payload kept (no Recorder)", it)
 	}
 }
 
@@ -300,7 +300,7 @@ func TestSendPayloadNamesTheCleanedLengthBeforeTheDepth(t *testing.T) {
 // With a Recorder the payload is kept, cleaned, as the record's own.
 func TestSendPayloadKeepsTheCleanedPayloadForTheRecording(t *testing.T) {
 	t.Parallel()
-	r := bcBuild(t, 3, igRec{})
+	r := bcBuild(t, 3, acceptingRecorder{})
 	p := `{"k": "a",  "ts":"2026-01-01T10:00:00.000Z"}`
 	if it := bcPayload(t, r, 0, []byte(p)); it.kind != iEvent || string(it.payload) != bcOK {
 		t.Fatalf("a recorded app's payload: %q; want the cleaned %q", it.payload, bcOK)
@@ -310,12 +310,12 @@ func TestSendPayloadKeepsTheCleanedPayloadForTheRecording(t *testing.T) {
 // A null time attribute that is also required is named as not optional: the null-required check comes first.
 func TestSendNamesANullRequiredTimeAttributeAsNotOptional(t *testing.T) {
 	t.Parallel()
-	r, err := build(Config{Shards: 1, Intake: 4, Now: func() int64 { return cgT0 }}, []App{
-		cgApp(t, func(event.Event) error { return nil })})
+	r, err := build(Config{Shards: 1, Intake: 4, Now: func() int64 { return fixedStartMs }}, []App{
+		passThroughApp(t, func(event.Event) error { return nil })})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := cgEv(1)
+	e := sourceEvent(1)
 	e.Values[1] = event.Value{Kind: event.TTimestamp, T: e.Ts, Null: true}
 	bcSend(t, r, e, `attribute "ts" is null, and it is not optional`)
 }
@@ -330,10 +330,10 @@ func TestBoundaryRefusalsStateTheirRuleWithNoProcessReference(t *testing.T) {
 	send := func(edit func(e *event.Event)) error {
 		e := bcEv(1)
 		edit(&e)
-		return bcBuild(t, 3, nil).Send(cgCtx(t), 0, e)
+		return bcBuild(t, 3, nil).Send(ceilingCtx(t), 0, e)
 	}
 	str := []event.Attr{{Name: "x", Type: event.TString}}
-	twice := cgApp(t, func(event.Event) error { return nil })
+	twice := passThroughApp(t, func(event.Event) error { return nil })
 	twice.Rules[0].Inputs = []int{0, 0}
 	u8 := " holds malformed UTF-8, which a recording would replace with U+FFFD"
 	for name, c := range map[string]struct {
@@ -342,7 +342,7 @@ func TestBoundaryRefusalsStateTheirRuleWithNoProcessReference(t *testing.T) {
 		suffix bool
 	}{
 		"drained":          {ErrDrained, "runtime: the app is drained: its input has ended", false},
-		"ts":               {send(func(e *event.Event) { e.Ts = cgT0 }), fmt.Sprintf(`runtime: app 0 stream "s": Ts %d differs from the time attribute "ts", %d: an event-time stream's time is its attribute`, cgT0, cgT0+1), false},
+		"ts":               {send(func(e *event.Event) { e.Ts = fixedStartMs }), fmt.Sprintf(`runtime: app 0 stream "s": Ts %d differs from the time attribute "ts", %d: an event-time stream's time is its attribute`, fixedStartMs, fixedStartMs+1), false},
 		"line":             {send(func(e *event.Event) { e.Values[1].Str = long }), fmt.Sprintf(`runtime: app 0 stream "s": the event could not fit one recording line of %d bytes`, event.MaxLogLine), false},
 		"unrecordable":     {send(func(e *event.Event) { e.Values[1].Str = bad }), `runtime: app 0 stream "s": attribute "o"` + u8, false},
 		"required":         {send(func(e *event.Event) { e.Values[0] = event.Value{Kind: event.TString, Null: true} }), `runtime: app 0 stream "s": attribute "k" is null, and it is not optional`, false},
@@ -350,7 +350,7 @@ func TestBoundaryRefusalsStateTheirRuleWithNoProcessReference(t *testing.T) {
 		"row float":        {CheckRows("T", []event.Attr{{Name: "x", Type: event.TFloat}}, [][]event.Value{{{Kind: event.TFloat, F: math.Inf(1)}}}), `row 0: attribute 0 "x": the float +Inf is not finite`, false},
 		"row unrecordable": {CheckRows("T", str, [][]event.Value{{{Kind: event.TString, Str: bad}}}), `row 0: attribute 0 "x"` + u8, false},
 		"row line":         {CheckRows("T", str, [][]event.Value{{{Kind: event.TString, Str: long}}}), fmt.Sprintf("row 0 could not fit one recording line of %d bytes", event.MaxLogLine), false},
-		"tick":             {bcBuild(t, 3, nil).Tick(cgCtx(t), math.MaxInt64), "runtime: Tick at 9223372036854775807 ms: outside the years 0000-9999, which a recording cannot write", false},
+		"tick":             {bcBuild(t, 3, nil).Tick(ceilingCtx(t), math.MaxInt64), "runtime: Tick at 9223372036854775807 ms: outside the years 0000-9999, which a recording cannot write", false},
 		"input twice":      {validateApp(0, &twice), ": input 0 is listed twice", true},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -20,7 +20,7 @@ import (
 // writes before Close returns.
 func TestDrainWaitsForAStoppedRecordingsQueuedRecords(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	w, r, id := overflowedRecording(t, ctx)
 	waiting := make(chan struct{})
 	r.recordingWait = sync.OnceFunc(func() { close(waiting) }) // Close drains again: the seam fires once
@@ -57,7 +57,7 @@ func TestDrainWaitsForAStoppedRecordingsQueuedRecords(t *testing.T) {
 // the recorder, let through at the end.
 func TestDrainMarksAStoppedRecordingIncompleteAtItsDeadline(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	w, r, id := overflowedRecording(t, ctx)
 	dctx, cancel := context.WithCancel(ctx) // the drain's deadline is cancel, called by recordingWait after the barrier
 	defer cancel()

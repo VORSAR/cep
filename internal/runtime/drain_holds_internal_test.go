@@ -22,7 +22,7 @@ const dhSpin = 5 * time.Second
 func dhAwaitDraining(ctx context.Context, a *appState) bool {
 	wctx, cancel := context.WithTimeout(ctx, dhSpin)
 	defer cancel()
-	if !cgUntil(wctx, func() bool { return appPhase(a.phase.Load()) == phaseDraining }) {
+	if !pollUntil(wctx, func() bool { return appPhase(a.phase.Load()) == phaseDraining }) {
 		a.runMu.Unlock()
 		return false
 	}
@@ -46,10 +46,10 @@ func dhStuckRun(t *testing.T, ctx context.Context, r *Runtime, id AppID, cancel 
 // returns nil and the app takes input.
 func TestActivateOvertakenByADrainThatQueuedNothingLeavesTheAppTakingInput(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id, err := r.Add(ctx, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id, err := r.Add(ctx, passThroughApp(t, func(event.Event) error { return nil }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestActivateOvertakenByADrainThatQueuedNothingLeavesTheAppTakingInput(t *te
 	moved := false
 	r.activateHold = func() { // no t.Fatal in here: Activate must reach its last step, or Close waits on its flushers
 		a.runMu.Lock()
-		go func() { _, err := r.Drain(ldExpired(), id); drained <- err }()
+		go func() { _, err := r.Drain(cancelledCtx(), id); drained <- err }()
 		moved = dhAwaitDraining(ctx, a)
 	}
 	if err := r.Activate(ctx, id); err != nil {
@@ -74,7 +74,7 @@ func TestActivateOvertakenByADrainThatQueuedNothingLeavesTheAppTakingInput(t *te
 	if p := appPhase(a.phase.Load()); p != phaseActive {
 		t.Errorf("phase after Activate returned nil and the expired Drain failed: %d; want %d (active)", p, phaseActive)
 	}
-	if err := r.Send(ctx, id, cgEv(1)); err != nil {
+	if err := r.Send(ctx, id, sourceEvent(1)); err != nil {
 		t.Errorf("Send after Activate returned nil: %v; want nil", err)
 	}
 	if err := r.Activate(ctx, id); !errors.Is(err, ErrStarted) {
@@ -86,10 +86,10 @@ func TestActivateOvertakenByADrainThatQueuedNothingLeavesTheAppTakingInput(t *te
 // app's flushers and recorder: the input stays closed until they run, then Activate opens it.
 func TestAnEndedDrainDuringActivateKeepsTheInputClosedUntilTheGoroutinesRun(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id, err := r.Add(ctx, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id, err := r.Add(ctx, passThroughApp(t, func(event.Event) error { return nil }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,8 +99,8 @@ func TestAnEndedDrainDuringActivateKeepsTheInputClosedUntilTheGoroutinesRun(t *t
 		inside        appPhase
 	)
 	r.activateHold = func() {
-		_, drained = r.Drain(ldExpired(), id)
-		inside, sent = appPhase(a.phase.Load()), r.Send(ctx, id, cgEv(1))
+		_, drained = r.Drain(cancelledCtx(), id)
+		inside, sent = appPhase(a.phase.Load()), r.Send(ctx, id, sourceEvent(1))
 	}
 	if err := r.Activate(ctx, id); err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestAnEndedDrainDuringActivateKeepsTheInputClosedUntilTheGoroutinesRun(t *t
 	if p := appPhase(a.phase.Load()); p != phaseActive {
 		t.Errorf("phase after Activate returned nil: %d; want %d (active)", p, phaseActive)
 	}
-	if err := r.Send(ctx, id, cgEv(2)); err != nil {
+	if err := r.Send(ctx, id, sourceEvent(2)); err != nil {
 		t.Errorf("Send after Activate returned nil: %v; want nil", err)
 	}
 }
@@ -124,16 +124,16 @@ func TestAnEndedDrainDuringActivateKeepsTheInputClosedUntilTheGoroutinesRun(t *t
 // active: the Drain's restore finishes the move, so the app takes input.
 func TestAnEndedDrainAfterActivatesMarkStillLeavesTheAppActive(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id, err := r.Add(ctx, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id, err := r.Add(ctx, passThroughApp(t, func(event.Event) error { return nil }))
 	if err != nil {
 		t.Fatal(err)
 	}
 	a := r.appList()[id]
 	var drained error
-	r.openHold = func() { _, drained = r.Drain(ldExpired(), id) }
+	r.openHold = func() { _, drained = r.Drain(cancelledCtx(), id) }
 	if err := r.Activate(ctx, id); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestAnEndedDrainAfterActivatesMarkStillLeavesTheAppActive(t *testing.T) {
 	if p := appPhase(a.phase.Load()); p != phaseActive {
 		t.Errorf("phase after Activate returned nil: %d; want %d (active)", p, phaseActive)
 	}
-	if err := r.Send(ctx, id, cgEv(1)); err != nil {
+	if err := r.Send(ctx, id, sourceEvent(1)); err != nil {
 		t.Errorf("Send after Activate returned nil: %v; want nil", err)
 	}
 }
@@ -152,26 +152,26 @@ func TestAnEndedDrainAfterActivatesMarkStillLeavesTheAppActive(t *testing.T) {
 // draining; when that other Drain then gives up having queued nothing, the app takes input again.
 func TestAnEndedDrainLeavesThePhaseToADrainStillInFlight(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil }))
 	a := r.appList()[id]
 	a.holdDraining() // a Drain in flight, before its first queued item
-	if _, err := r.Drain(ldExpired(), id); !errors.Is(err, context.Canceled) {
+	if _, err := r.Drain(cancelledCtx(), id); !errors.Is(err, context.Canceled) {
 		t.Fatalf("the Drain whose ctx had ended: %v; want context.Canceled", err)
 	}
 	if p := appPhase(a.phase.Load()); p != phaseDraining {
 		t.Fatalf("phase while a Drain is in flight: %d; want %d (draining)", p, phaseDraining)
 	}
-	if err := r.Send(ctx, id, cgEv(1)); !errors.Is(err, ErrDrained) {
+	if err := r.Send(ctx, id, sourceEvent(1)); !errors.Is(err, ErrDrained) {
 		t.Fatalf("Send while a Drain is in flight: %v; want ErrDrained", err)
 	}
 	a.releaseDraining() // the Drain in flight gives up, nothing queued
 	if p := appPhase(a.phase.Load()); p != phaseActive {
 		t.Fatalf("phase once every Drain gave up with nothing queued: %d; want %d (active)", p, phaseActive)
 	}
-	if err := r.Send(ctx, id, cgEv(2)); err != nil {
+	if err := r.Send(ctx, id, sourceEvent(2)); err != nil {
 		t.Fatalf("Send once every Drain gave up with nothing queued: %v; want nil", err)
 	}
 }
@@ -180,17 +180,17 @@ func TestAnEndedDrainLeavesThePhaseToADrainStillInFlight(t *testing.T) {
 // deadline on a stuck run: the app is quieted, so Send and Run are refused after both returned their errors.
 func TestADrainStuckOnARunAfterAnEndedDrainReturnedRefusesInput(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil }))
 	stuck, cancel := context.WithCancel(ctx)
 	release := make(chan struct{})
 	dhStuckRun(t, ctx, r, id, cancel, release)
 	defer close(release)
 	a := r.appList()[id]
 	a.holdDraining() // the stuck Drain has begun
-	if _, err := r.Drain(ldExpired(), id); !errors.Is(err, context.Canceled) {
+	if _, err := r.Drain(cancelledCtx(), id); !errors.Is(err, context.Canceled) {
 		t.Fatalf("the Drain whose ctx had ended: %v; want context.Canceled", err)
 	}
 	if _, err := r.awaitRuns(stuck, a); !errors.Is(err, context.Canceled) { // the stuck Drain's next step
@@ -200,7 +200,7 @@ func TestADrainStuckOnARunAfterAnEndedDrainReturnedRefusesInput(t *testing.T) {
 	if p := appPhase(a.phase.Load()); p != phaseDraining {
 		t.Errorf("phase after a Drain returned its stuck-run error: %d; want %d (draining)", p, phaseDraining)
 	}
-	if err := r.Send(ctx, id, cgEv(1)); !errors.Is(err, ErrDrained) {
+	if err := r.Send(ctx, id, sourceEvent(1)); !errors.Is(err, ErrDrained) {
 		t.Errorf("Send after a Drain returned its stuck-run error: %v; want ErrDrained", err)
 	}
 	if err := r.Run(ctx, id, func(context.Context) error { return nil }); !errors.Is(err, ErrDrained) {
@@ -212,10 +212,10 @@ func TestADrainStuckOnARunAfterAnEndedDrainReturnedRefusesInput(t *testing.T) {
 // back, holds the phase at draining once it has the lock.
 func TestADrainThatMarkedBeforeAReleaseRestoredThePhaseStillHoldsItAtDraining(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil }))
 	a := r.appList()[id]
 	a.runMu.Lock()
 	held := make(chan struct{})
@@ -233,7 +233,7 @@ func TestADrainThatMarkedBeforeAReleaseRestoredThePhaseStillHoldsItAtDraining(t 
 		t.Errorf("phase once the Drain holds the app: %d; want %d (draining)", p, phaseDraining)
 	}
 	a.releaseDraining()
-	if err := r.Send(ctx, id, cgEv(1)); err != nil {
+	if err := r.Send(ctx, id, sourceEvent(1)); err != nil {
 		t.Errorf("Send once that Drain gave up with nothing queued: %v; want nil", err)
 	}
 }
@@ -242,20 +242,20 @@ func TestADrainThatMarkedBeforeAReleaseRestoredThePhaseStillHoldsItAtDraining(t 
 // and the phase refusing input.
 func TestAnEndedDrainOfAQuietedAppLeavesItRefusingInput(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
-	id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
+	id := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil }))
 	stuck, cancel := context.WithCancel(ctx)
 	release := make(chan struct{})
 	dhStuckRun(t, ctx, r, id, cancel, release)
 	if _, err := r.Drain(stuck, id); !errors.Is(err, context.Canceled) {
 		t.Fatalf("the Drain stuck on a run: %v; want context.Canceled", err)
 	}
-	if _, err := r.Drain(ldExpired(), id); !errors.Is(err, context.Canceled) {
+	if _, err := r.Drain(cancelledCtx(), id); !errors.Is(err, context.Canceled) {
 		t.Fatalf("the Drain whose ctx had ended: %v; want context.Canceled", err)
 	}
-	if err := r.Send(ctx, id, cgEv(1)); !errors.Is(err, ErrDrained) {
+	if err := r.Send(ctx, id, sourceEvent(1)); !errors.Is(err, ErrDrained) {
 		t.Errorf("Send to a quieted app: %v; want ErrDrained", err)
 	}
 	close(release)
@@ -271,18 +271,18 @@ func TestAnEndedDrainOfAQuietedAppLeavesItRefusingInput(t *testing.T) {
 // both return errors, and the input is refused from there, whichever takes the run lock first.
 func TestADrainStuckOnARunRacingAnEndedDrainRefusesInput(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	for range dhRounds {
-		id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
+		id := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil }))
 		stuck, cancel := context.WithCancel(ctx)
 		release := make(chan struct{})
 		dhStuckRun(t, ctx, r, id, cancel, release)
-		ended, live := raceCalls(t, ctx, func() error { _, err := r.Drain(ldExpired(), id); return err },
+		ended, live := raceCalls(t, ctx, func() error { _, err := r.Drain(cancelledCtx(), id); return err },
 			func() error { _, err := r.Drain(stuck, id); return err })
 		a := r.appList()[id]
-		phase, errSend := appPhase(a.phase.Load()), r.Send(ctx, id, cgEv(1))
+		phase, errSend := appPhase(a.phase.Load()), r.Send(ctx, id, sourceEvent(1))
 		errRun := r.Run(ctx, id, func(context.Context) error { return nil })
 		close(release)
 		if ended == nil || live == nil {
@@ -298,13 +298,13 @@ func TestADrainStuckOnARunRacingAnEndedDrainRefusesInput(t *testing.T) {
 // Two Drains of one active app at once, one whose ctx had already ended: the app ends draining and Remove takes it.
 func TestTwoDrainsAtOnceOneAlreadyEndedLeaveTheAppRemovable(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	for range dhRounds {
-		id := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil }))
+		id := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil }))
 		live, ended := raceCalls(t, ctx, func() error { _, err := r.Drain(ctx, id); return err },
-			func() error { _, err := r.Drain(ldExpired(), id); return err })
+			func() error { _, err := r.Drain(cancelledCtx(), id); return err })
 		if live != nil || ended == nil {
 			t.Fatalf("the live Drain: %v, the ended Drain: %v; want nil and an error", live, ended)
 		}
@@ -320,13 +320,13 @@ func TestTwoDrainsAtOnceOneAlreadyEndedLeaveTheAppRemovable(t *testing.T) {
 // Two Drains of one never-activated app at once, one whose ctx had already ended: the app ends drained.
 func TestTwoDrainsOfANeverActivatedAppOneAlreadyEndedLeaveItDrained(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	for range dhRounds {
 		id := addPassThroughApp(t, ctx, r)
 		live, ended := raceCalls(t, ctx, func() error { _, err := r.Drain(ctx, id); return err },
-			func() error { _, err := r.Drain(ldExpired(), id); return err })
+			func() error { _, err := r.Drain(cancelledCtx(), id); return err })
 		if live != nil || ended == nil {
 			t.Fatalf("the live Drain: %v, the ended Drain: %v; want nil and an error", live, ended)
 		}
@@ -335,7 +335,7 @@ func TestTwoDrainsOfANeverActivatedAppOneAlreadyEndedLeaveItDrained(t *testing.T
 			t.Fatalf("after a Drain that returned nil: phase %d, drain flag %v; want %d and true", p, a.draining.Load(),
 				phaseDraining)
 		}
-		if err := r.Send(ctx, id, cgEv(1)); !errors.Is(err, ErrDrained) {
+		if err := r.Send(ctx, id, sourceEvent(1)); !errors.Is(err, ErrDrained) {
 			t.Fatalf("Send after a Drain that returned nil: %v; want ErrDrained", err)
 		}
 	}
@@ -345,25 +345,25 @@ func TestTwoDrainsOfANeverActivatedAppOneAlreadyEndedLeaveItDrained(t *testing.T
 // still be activated.
 func TestTwoEndedDrainsAtOnceLeaveTheAppAsItWas(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	for range dhRounds {
-		active, idle := ldStarted(t, ctx, r, cgApp(t, func(event.Event) error { return nil })), addPassThroughApp(t, ctx, r)
+		active, idle := addAndActivate(t, ctx, r, passThroughApp(t, func(event.Event) error { return nil })), addPassThroughApp(t, ctx, r)
 		for _, id := range []AppID{active, idle} {
-			one, two := raceCalls(t, ctx, func() error { _, err := r.Drain(ldExpired(), id); return err },
-				func() error { _, err := r.Drain(ldExpired(), id); return err })
+			one, two := raceCalls(t, ctx, func() error { _, err := r.Drain(cancelledCtx(), id); return err },
+				func() error { _, err := r.Drain(cancelledCtx(), id); return err })
 			if one == nil || two == nil {
 				t.Fatalf("two ended Drains: %v, %v; want an error from each", one, two)
 			}
 		}
-		if err := r.Send(ctx, active, cgEv(1)); err != nil {
+		if err := r.Send(ctx, active, sourceEvent(1)); err != nil {
 			t.Fatalf("Send to an active app after two Drains that queued nothing: %v; want nil", err)
 		}
 		if err := r.Activate(ctx, idle); err != nil {
 			t.Fatalf("Activate after two Drains that queued nothing: %v; want nil", err)
 		}
-		if err := r.Send(ctx, idle, cgEv(1)); err != nil {
+		if err := r.Send(ctx, idle, sourceEvent(1)); err != nil {
 			t.Fatalf("Send after that Activate: %v; want nil", err)
 		}
 	}
@@ -373,12 +373,12 @@ func TestTwoEndedDrainsAtOnceLeaveTheAppAsItWas(t *testing.T) {
 // taking input, and one refused while the Drain was in flight can be repeated.
 func TestActivateRacingAnEndedDrainLeavesTheAppUsable(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := ldRuntime(t)
-	t.Cleanup(func() { ldClose(t, r) })
+	ctx := ceilingCtx(t)
+	r := oneShardRuntime(t)
+	t.Cleanup(func() { closeOrFail(t, r) })
 	for range dhRounds {
 		id := addPassThroughApp(t, ctx, r)
-		ended, act := raceCalls(t, ctx, func() error { _, err := r.Drain(ldExpired(), id); return err },
+		ended, act := raceCalls(t, ctx, func() error { _, err := r.Drain(cancelledCtx(), id); return err },
 			func() error { return r.Activate(ctx, id) })
 		if ended == nil {
 			t.Fatal("the ended Drain returned nil")
@@ -389,7 +389,7 @@ func TestActivateRacingAnEndedDrainLeavesTheAppUsable(t *testing.T) {
 		if act != nil {
 			t.Fatalf("Activate: %v; want nil", act)
 		}
-		if err := r.Send(ctx, id, cgEv(1)); err != nil {
+		if err := r.Send(ctx, id, sourceEvent(1)); err != nil {
 			t.Fatalf("Send after Activate returned nil: %v; want nil", err)
 		}
 	}

@@ -16,12 +16,12 @@ import (
 	"github.com/vorsar/cep/internal/table"
 )
 
-// rrRecorded is a recorded app (igRec) with one table of three starting rows, so its queue is sized above the
+// rrRecorded is a recorded app (acceptingRecorder) with one table of three starting rows, so its queue is sized above the
 // configured RecordQueue: the header and the three rows queued before the recorder starts.
 func rrRecorded(t *testing.T) App {
 	t.Helper()
-	app := cgApp(t, func(event.Event) error { return nil })
-	app.Recorder = igRec{}
+	app := passThroughApp(t, func(event.Event) error { return nil })
+	app.Recorder = acceptingRecorder{}
 	app.Tables = table.NewSet([]*table.Table{startingRowsTable(t, "T")})
 	app.Loads = []TableLoad{{Table: 0, Rows: startingRows(3)}}
 	return app
@@ -32,11 +32,11 @@ func rrRecorded(t *testing.T) App {
 // no recording ends at a full queue. Its cleanup closes it.
 func rrRuntime(t *testing.T) *Runtime {
 	t.Helper()
-	r, err := New(Config{Shards: 1, SinkQueue: 4, RecordQueue: 8, Now: func() int64 { return cgT0 }})
+	r, err := New(Config{Shards: 1, SinkQueue: 4, RecordQueue: 8, Now: func() int64 { return fixedStartMs }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { ldClose(t, r) })
+	t.Cleanup(func() { closeOrFail(t, r) })
 	return r
 }
 
@@ -45,13 +45,13 @@ func rrRuntime(t *testing.T) *Runtime {
 // starting rows, the two events and the stop: 7 records.
 func rrRemoved(t *testing.T, ctx context.Context, r *Runtime) (*appState, AppID) {
 	t.Helper()
-	id := ldStarted(t, ctx, r, rrRecorded(t))
+	id := addAndActivate(t, ctx, r, rrRecorded(t))
 	a, err := r.appOf(id)
 	if err != nil {
 		t.Fatalf("appOf: %v", err)
 	}
 	for i := range 2 {
-		if err := r.Send(ctx, id, cgEv(i)); err != nil {
+		if err := r.Send(ctx, id, sourceEvent(i)); err != nil {
 			t.Fatalf("Send %d: %v", i, err)
 		}
 	}
@@ -81,7 +81,7 @@ func rrStats(t *testing.T, ctx context.Context, r *Runtime, id AppID, records in
 // recording's 7 records (the header, 3 starting rows, 2 events, the stop).
 func TestARemovedAppsRecordingQueueIsReleasedOnceItsRecorderReturns(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	r := rrRuntime(t)
 	a, id := rrRemoved(t, ctx, r)
 	if a.rec.q != nil {
@@ -95,7 +95,7 @@ func TestARemovedAppsRecordingQueueIsReleasedOnceItsRecorderReturns(t *testing.T
 // step read.
 func TestARemovedAppsStartingRowsAreReleased(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	r := rrRuntime(t)
 	a, _ := rrRemoved(t, ctx, r)
 	if a.app.Loads != nil {
@@ -110,7 +110,7 @@ func TestARemovedAppsStartingRowsAreReleased(t *testing.T) {
 // a never-activated app records nothing).
 func TestRemovingANeverActivatedRecordedAppReturnsAndStatsAnswers(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	r := rrRuntime(t)
 	id, err := r.Add(ctx, rrRecorded(t))
 	if err != nil {
@@ -144,16 +144,16 @@ func TestRemovingANeverActivatedRecordedAppReturnsAndStatsAnswers(t *testing.T) 
 // control: the row is held while the app is live.
 func TestARemovedAppsTableRowsAreReleased(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	r := rrRuntime(t)
-	id := ldStarted(t, ctx, r, rrRecorded(t))
+	id := addAndActivate(t, ctx, r, rrRecorded(t))
 	a, err := r.appOf(id)
 	if err != nil {
 		t.Fatalf("appOf: %v", err)
 	}
 	wp := trWeakRow(t, a, "k1")
 	for i := range 2 {
-		if err := r.Send(ctx, id, cgEv(i)); err != nil {
+		if err := r.Send(ctx, id, sourceEvent(i)); err != nil {
 			t.Fatalf("Send %d: %v", i, err)
 		}
 	}
@@ -185,9 +185,9 @@ func TestARemovedAppsTableRowsAreReleased(t *testing.T) {
 // trFreed, which the test above relies on to tell a released row from a kept one.
 func TestARemovedAppsTableRowsStayWhileAnEarlierVersionIsHeld(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
+	ctx := ceilingCtx(t)
 	r := rrRuntime(t)
-	id := ldStarted(t, ctx, r, rrRecorded(t))
+	id := addAndActivate(t, ctx, r, rrRecorded(t))
 	a, err := r.appOf(id)
 	if err != nil {
 		t.Fatalf("appOf: %v", err)

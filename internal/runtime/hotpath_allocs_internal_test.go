@@ -1,6 +1,6 @@
 package runtime
 
-// The hot path's exact allocation pins: each step driven in place on the test goroutine (igBuild's in-place router
+// The hot path's exact allocation pins: each step driven in place on the test goroutine (buildInPlaceRouter's in-place router
 // world, no goroutines) and its allocations per call pinned exactly, each one named where it comes from, so a change
 // that adds or removes an allocation fails here as well as in -benchmem. TestHandoffAllocationBudget stays the live
 // path's ceiling. Prefix: hp (the bench file's world).
@@ -28,11 +28,11 @@ func hpPin(t *testing.T, what string, want float64, f func()) {
 	}
 }
 
-// hpIg is igBuild's world on shards shards with the bench world's rule: keyed by keyAttrs (TTL 60 s), emitting
+// hpIg is buildInPlaceRouter's world on shards shards with the bench world's rule: keyed by keyAttrs (TTL 60 s), emitting
 // nothing.
 func hpIg(t *testing.T, shards int, keyAttrs []int, keyTypes []event.Type) *inPlaceRouter {
 	t.Helper()
-	return igBuild(t, 1, shards, func(app *App) {
+	return buildInPlaceRouter(t, 1, shards, func(app *App) {
 		*app = hpApp(t, false, app.Sinks[0].Sink)
 		app.Rules[0].KeyAttrs, app.Rules[0].KeyTypes = [][]int{keyAttrs}, keyTypes
 	})
@@ -135,7 +135,7 @@ func TestShardProcessAllocations(t *testing.T) {
 // TestRouterTakeAllocations pins take for one output to one sink, the FIFO popped after it as route pops it: 1, the
 // FIFO's re-grow from nil (pop sets an emptied FIFO to nil; push's append allocates it again).
 func TestRouterTakeAllocations(t *testing.T) {
-	w := igNew(t, 1)
+	w := newInPlaceRouter(t, 1)
 	ev := hpEv(0)
 	items := []outItem{{kind: oEvent, app: 0, ev: event.Event{StreamID: 1, Ts: ev.Ts, Values: ev.Values}}}
 	pushed := 0
@@ -156,10 +156,10 @@ func TestRouterTakeAllocations(t *testing.T) {
 // buffer (grown once, in the warm-up), the app's empty table set returns its cached snapshot (taken once, in the
 // warm-up: no table publishes), and each shard's message is a value.
 func TestRouterBroadcastAllocations(t *testing.T) {
-	w := igBuild(t, 1, 4, func(app *App) { app.Streams[0].IdleAfter = 1_000 })
+	w := buildInPlaceRouter(t, 1, 4, func(app *App) { app.Streams[0].IdleAfter = 1_000 })
 	n := 0
 	w.rt.deliver = func(int, message) { n++ }
-	now := cgT0 + 60_000
+	now := fixedStartMs + 60_000
 	tick := func() {
 		w.rt.ingest(item{kind: iTick, now: now})
 		now++

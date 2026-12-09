@@ -23,9 +23,9 @@ import (
 // Close returning is the positive witness that its walk had its chance; the count must then be zero.
 func TestACloseThatMeetsItsDeadlineInTheGateSendsNoDrainOrRemove(t *testing.T) {
 	t.Parallel()
-	ctx := cgCtx(t)
-	r := cgRuntime(t)
-	idle, err := r.Add(ctx, cgApp(t, func(event.Event) error { return nil }))
+	ctx := ceilingCtx(t)
+	r := oneSlotRuntime(t)
+	idle, err := r.Add(ctx, passThroughApp(t, func(event.Event) error { return nil }))
 	if err != nil {
 		t.Fatalf("Add of the inactive app: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestACloseThatMeetsItsDeadlineInTheGateSendsNoDrainOrRemove(t *testing.T) {
 	let := sync.OnceFunc(func() { close(hold) })
 	t.Cleanup(let)
 	r.addHold = func() { close(held); <-hold } // set after the first Add: only the held one calls it
-	second := cgApp(t, func(event.Event) error { return nil })
+	second := passThroughApp(t, func(event.Event) error { return nil })
 	add := make(chan error, 1)
 	go func() {
 		_, err := r.Add(ctx, second)
