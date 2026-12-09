@@ -8,13 +8,6 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// Pieces of the operand cases: a pattern tail, a timed stream with and without idleness, and a givenTs timestamp.
-const (
-	patternTail    = " within 5 min after match skip past last late events drop select "
-	idleTimeClause = " time ts watermark bounded 1 min idle after 1 min;\n"
-	givenTs        = "timestamp '2026-01-01T10:00:00Z'"
-)
-
 // expectRule is a rule over from with the expect sections sections and a then over Out that matches its select.
 func expectRule(from, sections string) string {
 	return "rule R intent 'x' from " + from + " expect " + sections + " then Out [ {k: 'a', ts: " + givenTs +
