@@ -1,8 +1,8 @@
 package validate_test
 
-// A bound slot takes a duration > 0 (errors.md E-DUR-003; SPEC §2.4), as
-// TestBreakitANegativeDurationOverrideInABoundSlotIsRefused shows for an override. Source cannot write a negative
-// duration, but a deployment override or a model built in Go can. A negative ttl is E-DUR-003's alone (not also below
+// A bound slot takes a duration > 0 (errors.md E-DUR-003; SPEC §2.4). Source cannot write a negative duration, but a
+// deployment override or a model built in Go can: a rate-limit interval overridden to -5 sec would turn the rate limit
+// off (plan runs it only for every > 0) and overflow partition's addSat (a + b, for b >= 0). A negative ttl is E-DUR-003's alone (not also below
 // every bound, E-TTL-002), and a negative `idle after` is E-DUR-003 too. Helpers here are prefixed ng.
 
 import (
@@ -51,6 +51,21 @@ func TestANegativeBoundIsEDUR003(t *testing.T) {
 		_, diags := validate.Check(res.App, validate.Options{})
 		if got := ngCodes(diags); !slices.Equal(got, []string{"E-DUR-003"}) {
 			t.Fatalf("codes %v (%v); want E-DUR-003", got, diags)
+		}
+	})
+	t.Run("a negative rate-limit override", func(t *testing.T) {
+		src := "language cep/0.1;\n" +
+			"param D duration = 5 sec;\n" +
+			"stream S (k string, ts timestamp) time ts watermark bounded 1 min;\n" +
+			"stream O (k string, ts timestamp);\n" +
+			"rule R intent 'At most one output per D.' from S select k output first every ${D} insert into O;\n"
+		res, err := parser.Parse("ox-negative.cep", src)
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		_, diags := validate.Check(res.App, validate.Options{Overrides: map[string]model.Literal{"D": {Kind: model.LitDuration, Ms: -5000}}})
+		if len(diags) != 1 || diags[0].Code != "E-DUR-003" || diags[0].Lint {
+			t.Fatalf("diagnostics %+v; want exactly one E-DUR-003, a negative bound refused at deploy as a zero one is", diags)
 		}
 	})
 }

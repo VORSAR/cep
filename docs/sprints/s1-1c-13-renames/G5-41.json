@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the negative-override break-it test becomes the rate-limit case of the negative-bound test; s3_2c_breakit_test.go is gone",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/validate.TestBreakitANegativeDurationOverrideInABoundSlotIsRefused",
+      "finding": "carried-G2-135",
+      "into": [
+        "go:github.com/vorsar/cep/internal/validate.TestANegativeBoundIsEDUR003"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G5-41.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/validate.TestANegativeBoundIsEDUR003",
+      "finding": "carried-G2-135",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G5-41.json"
+        ]
+      }
+    }
+  ]
+}
