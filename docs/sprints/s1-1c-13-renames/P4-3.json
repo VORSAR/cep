@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "commit": "test(gate/canary/tests): the canary tests are named for what they assert, and the pin tests' module for what it tests",
+  "py": [
+    {
+      "module": "gate.canary.tests.test_archive_pins",
+      "object": "ArchivePins",
+      "to": "ArchivePinsAgainstTheInstaller"
+    },
+    {
+      "module": "gate.canary.tests.test_breakit2_s11c4",
+      "object": "BreakIt2",
+      "to": "Summary"
+    },
+    {
+      "module": "gate.canary.tests.test_breakit2_s11c4",
+      "object": "BreakIt2.test_bk2_1_a_subtest_failure_with_a_message_beside_a_pin_red_is_still_a_break",
+      "to": "test_a_subtest_failure_with_a_message_beside_a_pin_red_is_still_a_break"
+    },
+    {
+      "module": "gate.canary.tests.test_breakit2_s11c4",
+      "object": "BreakIt2.test_bk2_2_a_job_whose_artifact_lacks_most_of_its_rows_is_not_pins_only",
+      "to": "test_a_job_whose_artifact_lacks_most_of_its_rows_is_not_pins_only"
+    },
+    {
+      "module": "gate.canary.tests.test_candidate",
+      "object": "TodaysFeeds.test_pbs_build_tag_upgrade_url_and_name",
+      "to": "test_python_build_standalone_build_tag_upgrade_url_and_name"
+    },
+    {
+      "module": "gate.canary.tests.test_candidate",
+      "object": "Stability.test_pbs_cpython_rc_on_line_is_not_stable",
+      "to": "test_python_build_standalone_rc_on_the_line_is_not_stable"
+    },
+    {
+      "module": "gate.canary.tests.test_candidate",
+      "object": "Stability.test_pbs_cpython_patch_move_is_named",
+      "to": "test_python_build_standalone_patch_move_is_named"
+    },
+    {
+      "module": "gate.canary.tests.test_candidate",
+      "object": "Structural.test_pbs_build_tag_in_both_url_places_is_clean",
+      "to": "test_python_build_standalone_build_tag_in_both_url_places_is_clean"
+    },
+    {
+      "module": "gate.canary.tests.test_f1b_summary",
+      "object": "SummaryChoices.test_breaks_are_listed_sorted_after_the_jobs",
+      "to": "test_the_sorts_breaks_follow_the_job_breaks_in_the_order_given"
+    },
+    {
+      "module": "gate.canary.tests.test_fix_s11c4",
+      "object": "ReasonBreaks",
+      "to": "RedByReason"
+    },
+    {
+      "module": "gate.canary.tests.test_fix_s11c4",
+      "object": "GoPatchCandidate",
+      "to": "GoOnlyCandidate"
+    }
+  ],
+  "files": [
+    {
+      "from": "gate/canary/tests/test_f1b_pin_tests.py",
+      "to": "gate/canary/tests/test_pin_tests.py"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-4-design-qa.md",
+    "docs/sprints/s1-1c-12-renames.json",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-4-design.md",
+    "docs/sprints/s1-1c-4-record.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/survey-index.json"
+  ]
+}

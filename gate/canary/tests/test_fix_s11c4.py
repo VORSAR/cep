@@ -50,7 +50,7 @@ def exception_line(trace: str) -> str:
     return next(line for line in said if line != "Traceback (most recent call last):")
 
 
-class ReasonBreaks(unittest.TestCase):
+class RedByReason(unittest.TestCase):
     """verdict.decide ranks a stop, a timeout, left-running processes, a kill by signal and a coverage fault above the
     row's exit code, so a red record whose reason is not `exit …` is a break by its reason, whatever failed lines it
     printed; its pins are not listed as pins."""
@@ -92,7 +92,7 @@ class ReasonBreaks(unittest.TestCase):
         )
 
 
-class GoPatchCandidate(unittest.TestCase):
+class GoOnlyCandidate(unittest.TestCase):
     """A candidate that moves only Go's patch release reds the manifest's file-order pin (pytests and pyfloor) and the
     toolchain-line tests (pytests: pyfloor's registry row runs five files, not that one); all are "pins to update",
     the toolchain-line ones named unmeasured."""

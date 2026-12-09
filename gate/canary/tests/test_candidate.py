@@ -135,7 +135,7 @@ class TodaysFeeds(CandidateTest):
         self.assertNotEqual(linux["tree_sha256"], fs.tool(self.pins, "ruff")["platforms"]["linux-amd64"]["tree_sha256"])
         self.assertIn((RUFF_LINUX, RUFF_LINUX_DIGEST), self.archive.calls)
 
-    def test_pbs_build_tag_upgrade_url_and_name(self):
+    def test_python_build_standalone_build_tag_upgrade_url_and_name(self):
         # The build tag sits twice in the url; 20261110 shipping the same 3.15.2 is an upgrade.
         cand = self.build()
         self.assertIn(Upgrade("python", "3.15.2", "3.15.2", BUILD), cand.upgrades)
@@ -259,7 +259,7 @@ class Stability(CandidateTest):
         self.assertNotIn("go", [u.name for u in cand.upgrades])
         self.assertFalse([u for u in self.archive.urls() if "go1.27.5" in u])
 
-    def test_pbs_cpython_rc_on_line_is_not_stable(self):
+    def test_python_build_standalone_rc_on_the_line_is_not_stable(self):
         # A non-prerelease pbs release shipping 3.15.3rc1: python stays on 3.15.2 (build 20261110); the floor's
         # 3.12.16 moves to the newer build.
         self.pbs_prepend(self.pbs_release("20261117", ["3.12.16", "3.15.3rc1"]))
@@ -269,7 +269,7 @@ class Stability(CandidateTest):
         self.assertNotIn("rc1", json.dumps(fs.tool(cand.tools, "python")))
         self.assertFalse([u for u in self.archive.urls() if "rc1" in u])
 
-    def test_pbs_cpython_patch_move_is_named(self):
+    def test_python_build_standalone_patch_move_is_named(self):
         # A CPython patch move on the line is the upgrade's latest, the build tag moving with it.
         self.pbs_prepend(self.pbs_release("20261117", ["3.12.16", "3.15.3"]))
         cand = self.build()
@@ -401,7 +401,7 @@ class Structural(unittest.TestCase):
         self.assertTrue(all(f.startswith("canary: golangci-lint.") for f in faults), faults)
         self.assertTrue([f for f in faults if ".version changed" in f], faults)
 
-    def test_pbs_build_tag_in_both_url_places_is_clean(self):
+    def test_python_build_standalone_build_tag_in_both_url_places_is_clean(self):
         python = fs.tool(self.cand, "python")
         for entry in python["platforms"].values():
             entry["url"] = entry["url"].replace("20261026", "20261110")
