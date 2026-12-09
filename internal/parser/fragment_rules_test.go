@@ -10,6 +10,7 @@ package parser
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -39,7 +40,7 @@ func assertFaults(t *testing.T, faults []string, want []fragFault) {
 	for _, w := range want {
 		at := fragDoc + ":"
 		if w.line > 0 {
-			at += itoa(w.line) + ":"
+			at += strconv.Itoa(w.line) + ":"
 		}
 		if !hasFault(faults, at, w.sub) {
 			t.Errorf("want a fault naming %s holding %q; got %q", at, w.sub, faults)
