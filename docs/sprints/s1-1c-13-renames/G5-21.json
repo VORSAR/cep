@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "commit": "test(partition): the step-contract, key, refusal, timer-check and hundred-key tests are named for what they assert; the record helpers N, Ev and Tm are bornRec, releasedRec and firedRec",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestStepContract_EventAtPendingTimersInstantIsReleasedFirst",
+      "to": "TestRuleReleasesAnEventAtAPendingTimersInstantFirst"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestKeys_NegativeAndPositiveZeroAreOneKey",
+      "to": "TestRuleNegativeAndPositiveZeroAreOneKey"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestKeys_NullWrongTypeAndNaNPanic",
+      "to": "TestRuleOfferPanicsOnANullAWrongTypeOrANaNKey"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestNewRuleRefuses",
+      "to": "TestNewRuleRefusesABadConfigAndAcceptsEveryScalarKeyType"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestCheckTimers_PlantedFaults",
+      "to": "TestCheckTimersFindsEachPlantedFault"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "TestOneTTLTimerPerInstance_HundredKeys",
+      "to": "TestOneTTLTimerPerInstanceForAHundredKeys"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "N",
+      "to": "bornRec",
+      "unexport": true
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "Ev",
+      "to": "releasedRec",
+      "unexport": true
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/partition_test",
+      "object": "Tm",
+      "to": "firedRec",
+      "unexport": true
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/sprints/s1-1c-7-design-e2.md",
+    "docs/sprints/s1-1c-7-plants/E2-5-expect.json",
+    "docs/sprints/s1-1c-7-plants/precheck-2.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-82",
+      "field": "test",
+      "index": 0,
+      "context": "TestNewRuleRefuses"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-84-message",
+      "field": "test",
+      "index": 0,
+      "context": "TestCheckTimers_PlantedFaults"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-84-swap-hidden",
+      "field": "test",
+      "index": 0,
+      "context": "TestCheckTimers_PlantedFaults"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-84-swap-phantom",
+      "field": "test",
+      "index": 0,
+      "context": "TestCheckTimers_PlantedFaults"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-84-swap-moved",
+      "field": "test",
+      "index": 0,
+      "context": "TestCheckTimers_PlantedFaults"
+    }
+  ]
+}

@@ -21,7 +21,7 @@ import (
 // fire. E2 of a at exactly 1:00 arrives: admitted (1:00 < 1:00 is false). The advance to 1:00.001 finalizes 1:00 —
 // events first, so E2 is released before the Completion fires. An event of a at 1:00 arriving after that (clock
 // 1:00.001) is construct-late: 1:00 < 1:00.001.
-func TestStepContract_EventAtPendingTimersInstantIsReleasedFirst(t *testing.T) {
+func TestRuleReleasesAnEventAtAPendingTimersInstantFirst(t *testing.T) {
 	t.Parallel()
 	b := &body{schedule: func(in *partition.Instance, e event.Event) []clock.Timer {
 		if e.Seq != 1 {
@@ -33,13 +33,13 @@ func TestStepContract_EventAtPendingTimersInstantIsReleasedFirst(t *testing.T) {
 	w.arrive(0, str("a"), ev(0, 0, 1))
 	w.advanceTo(1)
 	w.advanceTo(minute)
-	wantLog(t, b, N("a", 0), Ev("a", 0, 0))
+	wantLog(t, b, bornRec("a", 0), releasedRec("a", 0, 0))
 	if late := w.arrive(minute, str("a"), ev(0, minute, 2)); late {
 		t.Fatal("E2 at its key's pending timer's instant, the clock at that instant: construct-late, want admitted")
 	}
-	wantLog(t, b, N("a", 0), Ev("a", 0, 0))
+	wantLog(t, b, bornRec("a", 0), releasedRec("a", 0, 0))
 	w.advanceTo(minute + 1)
-	wantLog(t, b, N("a", 0), Ev("a", 0, 0), Ev("a", 0, minute), Tm("a", 0, clock.Timer{Due: minute, Kind: clock.Completion, Ref: 7}))
+	wantLog(t, b, bornRec("a", 0), releasedRec("a", 0, 0), releasedRec("a", 0, minute), firedRec("a", 0, clock.Timer{Due: minute, Kind: clock.Completion, Ref: 7}))
 	if late := w.arrive(minute+1, str("a"), ev(0, minute, 3)); !late {
 		t.Error("an event at 1:00 with the clock at 1:00.001: want construct-late")
 	}
@@ -78,7 +78,7 @@ func TestApplyReportsTheClockAndDoesNotWalk(t *testing.T) {
 		t.Fatalf("Apply walked: %+v (step 1 MUST NOT walk)", b.log)
 	}
 	w.advance()
-	wantLog(t, b, N("a", 0), Ev("a", 0, minute))
+	wantLog(t, b, bornRec("a", 0), releasedRec("a", 0, minute))
 	if c := w.r.Clock(); c != 2*minute {
 		t.Errorf("clock %d, want %d", c, 2*minute)
 	}
@@ -87,7 +87,7 @@ func TestApplyReportsTheClockAndDoesNotWalk(t *testing.T) {
 // -0.0 and +0.0 are one key (looked up by value, IEEE ==, as table's key). Instance.Key is stored as +0.0, whichever
 // zero arrives first, so the key a body sees does not depend on how often the rule walks.
 // Events at 0:00 (-0) and 0:01 (+0); clock 0:01.001 releases both.
-func TestKeys_NegativeAndPositiveZeroAreOneKey(t *testing.T) {
+func TestRuleNegativeAndPositiveZeroAreOneKey(t *testing.T) {
 	t.Parallel()
 	b := &body{}
 	w := newWorldKeyed(t, event.TFloat, 5*minute, b, 0)
@@ -98,7 +98,7 @@ func TestKeys_NegativeAndPositiveZeroAreOneKey(t *testing.T) {
 	if w.r.Len() != 1 {
 		t.Fatalf("Len %d, want 1: -0.0 and +0.0 are one key", w.r.Len())
 	}
-	wantLog(t, b, N("0", 0), Ev("0", 0, 0), Ev("0", 0, second))
+	wantLog(t, b, bornRec("0", 0), releasedRec("0", 0, 0), releasedRec("0", 0, second))
 	if in := instances(w.r)[0]; math.Signbit(in.Key.First.F) {
 		t.Errorf("Instance.Key %v: want +0.0 (break-it K1)", in.Key.First.F)
 	}
@@ -106,7 +106,7 @@ func TestKeys_NegativeAndPositiveZeroAreOneKey(t *testing.T) {
 
 // A null key, a key of another type and a NaN float key panic, and leave no instance. One
 // KeyType per rule, so an int 1 and a float 1.0 cannot both arrive: the int panics on a float rule.
-func TestKeys_NullWrongTypeAndNaNPanic(t *testing.T) {
+func TestRuleOfferPanicsOnANullAWrongTypeOrANaNKey(t *testing.T) {
 	t.Parallel()
 	w := newWorldKeyed(t, event.TFloat, 5*minute, &body{}, 0)
 	w.arrive(0, event.Value{Kind: event.TFloat, F: 1}, ev(0, 0, 1))
@@ -122,7 +122,7 @@ func TestKeys_NullWrongTypeAndNaNPanic(t *testing.T) {
 
 // NewRule refuses an empty Inputs, KeyType invalid or object, a negative TTL and a nil Body; it accepts every other
 // KeyType and TTL 0.
-func TestNewRuleRefuses(t *testing.T) {
+func TestNewRuleRefusesABadConfigAndAcceptsEveryScalarKeyType(t *testing.T) {
 	t.Parallel()
 	ok := partition.Config{Inputs: []int{0}, KeyTypes: []event.Type{event.TString}, TTL: minute, Body: &body{t: t}}
 	if r, err := partition.NewRule(ok); err != nil || r == nil {
@@ -161,7 +161,7 @@ func TestNewRuleRefuses(t *testing.T) {
 // The invariant, planted faults (CheckTimers). Keys a, b, c are honest; key d (ordinal 3) breaks it. d's event at
 // 0:03 is released by the advance to 0:04 (0:03 < 0:04); each fault is then found, and the error
 // names the fault exactly.
-func TestCheckTimers_PlantedFaults(t *testing.T) {
+func TestCheckTimersFindsEachPlantedFault(t *testing.T) {
 	t.Parallel()
 	completion := func(in *partition.Instance, e event.Event) []clock.Timer {
 		return []clock.Timer{{Due: e.Ts + minute, Kind: clock.Completion, Ref: 1}}
@@ -238,11 +238,11 @@ func TestOnTimersReceivesAdvanceTables(t *testing.T) {
 	w.advanceTo(minute + 1)
 	w.tables = "s3"
 	w.advanceTo(posInf)
-	t1 := Tm("", 0, clock.Timer{Due: minute, Kind: clock.Completion, Ref: 1})
+	t1 := firedRec("", 0, clock.Timer{Due: minute, Kind: clock.Completion, Ref: 1})
 	t1.Tables = "s2"
-	t2 := Tm("", 0, clock.Timer{Due: 2 * minute, Kind: clock.Completion, Ref: 2})
+	t2 := firedRec("", 0, clock.Timer{Due: 2 * minute, Kind: clock.Completion, Ref: 2})
 	t2.Tables = "s3"
-	wantLog(t, b, N("", 0), Ev("", 0, 0), t1, t2)
+	wantLog(t, b, bornRec("", 0), releasedRec("", 0, 0), t1, t2)
 }
 
 // Instances and Walk go in Ordinal order whatever the keys' values (a Go map's order never reaches any output). 300 int keys v_i = (i·919 mod 1000) − 500, distinct since gcd(919, 1000) = 1, so neither value order
