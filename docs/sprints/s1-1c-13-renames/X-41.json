@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the renamed parse-error branch test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-a",
+      "field": "test",
+      "from": "TestParseErrorContract",
+      "to": "TestParseErrorGivesEachBranchItsCodePositionAndMessage"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G10-16-b",
+      "field": "test",
+      "from": "TestParseErrorContract",
+      "to": "TestParseErrorGivesEachBranchItsCodePositionAndMessage"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "PR3Q-21",
+      "field": "test",
+      "from": "TestParseErrorContract",
+      "to": "TestParseErrorGivesEachBranchItsCodePositionAndMessage"
+    }
+  ]
+}
