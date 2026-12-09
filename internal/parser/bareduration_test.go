@@ -66,7 +66,7 @@ func TestParseNamesTheFirstMistakeBeforeALaterBareDuration(t *testing.T) {
 			t.Fatalf("%q: want a parse error, got %v", src, err)
 		}
 		if got.Line != want.Line || got.Col != want.Col {
-			t.Errorf("BK-S4: %q reports %s at %d:%d (%s); the first mistake, the missing comma, is %s at %d:%d (%s)",
+			t.Errorf("%q reports %s at %d:%d (%s); the first mistake, the missing comma, is %s at %d:%d (%s)",
 				src, got.Code, got.Line, got.Col, got.Msg, want.Code, want.Line, want.Col, want.Msg)
 		}
 	}

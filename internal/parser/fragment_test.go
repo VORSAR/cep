@@ -75,7 +75,7 @@ type invalidExample struct {
 	File, Span, Stage string
 }
 
-var errFragmentNotBuilt = errors.New("not built yet (S1.1c-3 lane B)")
+var errFragmentNotBuilt = errors.New("not built yet")
 
 // The stages a fragment fails at, and the stages the register may list.
 const (
