@@ -3110,7 +3110,7 @@
       "file": "tools/archcheck/main.go",
       "find": "\"purity: channel send: only internal/runtime, io/* and cmd use channels (ADR-0015 §2.2)\"",
       "replace": "\"purity: channel type: only internal/runtime, io/* and cmd use channels (ADR-0015 §2.2)\"",
-      "test": "TestPurity",
+      "test": "TestPurityRuleKeepsConcurrencyAndOSAtTheBoundary",
       "pkg": "tools/archcheck",
       "timeout": "120s",
       "expect": "caught",
