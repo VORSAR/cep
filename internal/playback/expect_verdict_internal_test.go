@@ -18,11 +18,11 @@ func TestDivergeReadsByPositionPastTheAlignmentCap(t *testing.T) {
 	target := mustSchema(t, "O", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	const m = 2000
 	o := make([]event.Event, 0, m+1)
-	o = append(o, event.Event{Values: []event.Value{cnInt(-1)}})
+	o = append(o, event.Event{Values: []event.Value{intValue(-1)}})
 	then := make([]plan.ThenRecord, m)
 	for k := range m {
-		o = append(o, event.Event{Values: []event.Value{cnInt(int64(k))}})
-		then[k] = plan.ThenRecord{Line: 100 + k, Col: 5, Attrs: []int{0}, Values: []event.Value{cnInt(int64(k))}}
+		o = append(o, event.Event{Values: []event.Value{intValue(int64(k))}})
+		then[k] = plan.ThenRecord{Line: 100 + k, Col: 5, Attrs: []int{0}, Values: []event.Value{intValue(int64(k))}}
 	}
 	x := &plan.Expect{Then: then, ThenLine: 7, ThenCol: 8}
 	text, line, col := firstDivergence(target, x, o, Counts{})
@@ -47,13 +47,13 @@ func TestSameValueIsTheExpectEquality(t *testing.T) {
 		want bool
 	}{
 		{"both null, of two kinds", null(event.TInt), null(event.TString), true},
-		{"a null only", null(event.TInt), cnInt(0), false},
-		{"b null only", cnInt(0), null(event.TInt), false},
-		{"kinds differ", cnInt(1), flt(1), false},
+		{"a null only", null(event.TInt), intValue(0), false},
+		{"b null only", intValue(0), null(event.TInt), false},
+		{"kinds differ", intValue(1), flt(1), false},
 		{"string equal", str("a"), str("a"), true},
 		{"string unequal", str("a"), str("b"), false},
-		{"int equal", cnInt(2), cnInt(2), true},
-		{"int unequal", cnInt(2), cnInt(3), false},
+		{"int equal", intValue(2), intValue(2), true},
+		{"int unequal", intValue(2), intValue(3), false},
 		{"float equal", flt(0.5), flt(0.5), true},
 		{"float unequal", flt(0.5), flt(0.25), false},
 		{"+0.0 and -0.0", flt(0), flt(math.Copysign(0, -1)), false},
@@ -92,14 +92,14 @@ func TestDivergeNamesAnotherOrderOnlyWhenEachThenRecordHasItsOwnOutput(t *testin
 	evs := func(vs ...int64) []event.Event {
 		out := make([]event.Event, len(vs))
 		for i, v := range vs {
-			out[i] = event.Event{Values: []event.Value{cnInt(v)}}
+			out[i] = event.Event{Values: []event.Value{intValue(v)}}
 		}
 		return out
 	}
 	then := func(vs ...int64) []plan.ThenRecord {
 		out := make([]plan.ThenRecord, len(vs))
 		for j, v := range vs {
-			out[j] = plan.ThenRecord{Line: 50 + j, Col: 2, Attrs: []int{0}, Values: []event.Value{cnInt(v)}}
+			out[j] = plan.ThenRecord{Line: 50 + j, Col: 2, Attrs: []int{0}, Values: []event.Value{intValue(v)}}
 		}
 		return out
 	}
@@ -159,7 +159,7 @@ func TestASandboxFaultReachesTheDriversErrorThroughErrorsIs(t *testing.T) {
 func dcEvents(vs ...int64) []event.Event {
 	out := make([]event.Event, len(vs))
 	for i, v := range vs {
-		out[i] = event.Event{Values: []event.Value{cnInt(v)}}
+		out[i] = event.Event{Values: []event.Value{intValue(v)}}
 	}
 	return out
 }
@@ -167,7 +167,7 @@ func dcEvents(vs ...int64) []event.Event {
 func dcThen(vs ...int64) []plan.ThenRecord {
 	out := make([]plan.ThenRecord, len(vs))
 	for j, v := range vs {
-		out[j] = plan.ThenRecord{Line: 50 + j, Col: 2, Attrs: []int{0}, Values: []event.Value{cnInt(v)}}
+		out[j] = plan.ThenRecord{Line: 50 + j, Col: 2, Attrs: []int{0}, Values: []event.Value{intValue(v)}}
 	}
 	return out
 }

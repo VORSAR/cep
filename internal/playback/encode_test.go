@@ -133,9 +133,9 @@ func TestAppendValueTimestamps(t *testing.T) {
 	}{
 		{0, `"1970-01-01T00:00:00.000Z"`},
 		{-1, `"1969-12-31T23:59:59.999Z"`},
-		{enMs20261104T10, `"2026-11-04T10:00:00.000Z"`},
-		{enMs20261104T08_123, `"2026-11-04T08:00:00.123Z"`},
-		{enMs20261104T10_1_5, `"2026-11-04T10:00:01.500Z"`},
+		{enT0, `"2026-11-04T10:00:00.000Z"`},
+		{enEarlierMorning, `"2026-11-04T08:00:00.123Z"`},
+		{enT0Plus1500ms, `"2026-11-04T10:00:01.500Z"`},
 		{enMsYear0Start, `"0000-01-01T00:00:00.000Z"`},
 		{enMsYear9999End, `"9999-12-31T23:59:59.999Z"`},
 	}
@@ -207,8 +207,8 @@ func enTrades(t testing.TB) event.Schema {
 }
 
 func enTradesEvent() event.Event {
-	return event.Event{StreamID: 0, Ts: enMs20261104T10, BatchID: "b7", Values: []event.Value{
-		ldStr("alice"), enTs(enMs20261104T10), enInt(3), enFloat(0.75), enBool(true), enNull(event.TString),
+	return event.Event{StreamID: 0, Ts: enT0, BatchID: "b7", Values: []event.Value{
+		ldStr("alice"), enTs(enT0), enInt(3), enFloat(0.75), enBool(true), enNull(event.TString),
 		enDur(90000), enObj(`{"a":[1]}`)}}
 }
 
@@ -250,9 +250,9 @@ func TestAppendEventOptionalKeys(t *testing.T) {
 		e    event.Event
 		want string
 	}{
-		{"arrival, no batch", arr, event.Event{Ts: enMs20261104T10_1_5, Values: []event.Value{enInt(1)}},
+		{"arrival, no batch", arr, event.Event{Ts: enT0Plus1500ms, Values: []event.Value{enInt(1)}},
 			`{"attrs":{"v":1},"stream":"A","ts":"2026-11-04T10:00:01.500Z"}`},
-		{"arrival, batch", arr, event.Event{Ts: enMs20261104T10, BatchID: "b1", Values: []event.Value{enInt(1)}},
+		{"arrival, batch", arr, event.Event{Ts: enT0, BatchID: "b1", Values: []event.Value{enInt(1)}},
 			`{"attrs":{"v":1},"batch":"b1","stream":"A","ts":"2026-11-04T10:00:00.000Z"}`},
 		{"event time, no batch", tr, noBatch,
 			`{"attrs":{"Qty":3,"_x":true,"amount":0.75,"b2":90000,"o":{"a":[1]},"ts":"2026-11-04T10:00:00.000Z",` +

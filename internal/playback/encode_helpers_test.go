@@ -21,12 +21,12 @@ import (
 
 // Epoch milliseconds, derived by hand (and matching internal/event's decode_test constants):
 const (
-	enMs20261104T10     = 1793786400000   // 2026-11-04T10:00:00.000Z
-	enMs20261104T10_1_5 = 1793786401500   // 2026-11-04T10:00:01.500Z: +1500 ms
-	enT0PlusMinute      = 1793786460000   // 2026-11-04T10:01:00.000Z: +60000 ms
-	enMs20261104T08_123 = 1793779200123   // 2026-11-04T08:00:00.123Z
-	enMsYear0Start      = -62167219200000 // 0000-01-01T00:00:00.000Z: the first encodable millisecond
-	enMsYear9999End     = 253402300799999 // 9999-12-31T23:59:59.999Z: the last encodable millisecond
+	enT0             = 1793786400000   // 2026-11-04T10:00:00.000Z
+	enT0Plus1500ms   = 1793786401500   // 2026-11-04T10:00:01.500Z: +1500 ms
+	enT0PlusMinute   = 1793786460000   // 2026-11-04T10:01:00.000Z: +60000 ms
+	enEarlierMorning = 1793779200123   // 2026-11-04T08:00:00.123Z
+	enMsYear0Start   = -62167219200000 // 0000-01-01T00:00:00.000Z: the first encodable millisecond
+	enMsYear9999End  = 253402300799999 // 9999-12-31T23:59:59.999Z: the last encodable millisecond
 )
 
 func enInt(n int64) event.Value       { return event.Value{Kind: event.TInt, I: n} }

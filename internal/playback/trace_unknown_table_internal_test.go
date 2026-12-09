@@ -8,7 +8,7 @@ import (
 // id outside the app is written "#<id>", a known one by its name.
 func TestTraceNamesAnUnknownTableByItsId(t *testing.T) {
 	t.Parallel()
-	tr := NewTrace(cnTableApp())
+	tr := NewTrace(twoTableApp())
 	tr.Step(&Step{Kind: StepTable, Line: 1, Table: -1, Op: OpPut})
 	tr.Step(&Step{Kind: StepTable, Line: 2, Table: 1, Op: OpDelete})
 	tr.Step(&Step{Kind: StepTable, Line: 3, Table: 2, Op: OpPut})

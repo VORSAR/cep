@@ -42,11 +42,11 @@ type enEntry struct {
 
 var enEntries = []enEntry{
 	{"recording", func(tr *playback.Trace) {
-		tr.Step(&playback.Step{Kind: playback.StepHeader, Line: 1, Time: enMs20261104T10})
+		tr.Step(&playback.Step{Kind: playback.StepHeader, Line: 1, Time: enT0})
 	}, `{"at":1,"k":"recording","start":"2026-11-04T10:00:00.000Z"}`},
 	{"stream_late", func(tr *playback.Trace) {
 		tr.Step(&playback.Step{Kind: playback.StepStreamLate, Line: 3, Event: event.Event{StreamID: 0,
-			Ts: enMs20261104T10_1_5, Seq: 2, Values: []event.Value{enTs(enMs20261104T10_1_5), ldStr("u1")}}})
+			Ts: enT0Plus1500ms, Seq: 2, Values: []event.Value{enTs(enT0Plus1500ms), ldStr("u1")}}})
 	}, `{"at":3,"k":"stream_late","seq":2,"stream":"S","ts":"2026-11-04T10:00:01.500Z"}`},
 	{"table put", func(tr *playback.Trace) {
 		tr.Step(&playback.Step{Kind: playback.StepTable, Line: 4, Table: 0, Op: playback.OpPut})
@@ -67,10 +67,10 @@ var enEntries = []enEntry{
 		tr.Step(&playback.Step{Kind: playback.StepEnd, Line: 8})
 	}, `{"at":8,"k":"end"}`},
 	{"event", func(tr *playback.Trace) {
-		tr.Released(3, "r1", ldStr("u1"), event.Event{StreamID: 0, Ts: enMs20261104T10, Seq: 1})
+		tr.Released(3, "r1", ldStr("u1"), event.Event{StreamID: 0, Ts: enT0, Seq: 1})
 	}, `{"at":3,"k":"event","key":"u1","rule":"r1","seq":1,"stream":"S","ts":"2026-11-04T10:00:00.000Z"}`},
 	{"construct_late", func(tr *playback.Trace) {
-		tr.ConstructLate(4, "r1", enInt(42), event.Event{StreamID: 1, Ts: enMs20261104T10_1_5, Seq: 3})
+		tr.ConstructLate(4, "r1", enInt(42), event.Event{StreamID: 1, Ts: enT0Plus1500ms, Seq: 3})
 	}, `{"at":4,"k":"construct_late","key":42,"rule":"r1","seq":3,"stream":"A","ts":"2026-11-04T10:00:01.500Z"}`},
 	{"timer", func(tr *playback.Trace) {
 		tr.Fired(5, "r2", ldStr("u1"), clock.Timer{Due: enT0PlusMinute, Kind: clock.Completion, Ref: 7})
@@ -126,7 +126,7 @@ func TestTraceTimerKinds(t *testing.T) {
 // the rules' (Released), so a StepEvent adds no entry.
 func TestTraceStepEventWritesNothing(t *testing.T) {
 	tr := playback.NewTrace(enTraceApp(t))
-	tr.Step(&playback.Step{Kind: playback.StepEvent, Line: 2, Event: event.Event{StreamID: 0, Ts: enMs20261104T10, Seq: 1}})
+	tr.Step(&playback.Step{Kind: playback.StepEvent, Line: 2, Event: event.Event{StreamID: 0, Ts: enT0, Seq: 1}})
 	if got := enTraceBytes(t, tr); got != "" {
 		t.Fatalf("StepEvent wrote %q; want nothing", got)
 	}

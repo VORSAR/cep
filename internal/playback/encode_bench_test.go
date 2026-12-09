@@ -48,21 +48,21 @@ func hpSchema(t testing.TB) event.Schema {
 
 // hpEvent is S's event {k: "a", n: 1, ts: 1} in batch "b".
 func hpEvent() event.Event {
-	return event.Event{Ts: 1, BatchID: "b", Values: []event.Value{cnStr("a"), cnInt(1),
+	return event.Event{Ts: 1, BatchID: "b", Values: []event.Value{strValue("a"), intValue(1),
 		{Kind: event.TTimestamp, T: 1}}}
 }
 
 // hpRecordingApp is a plan of the stream S (hpSchema) and the table T(k string, v int) keyed by k.
 func hpRecordingApp(t testing.TB) *plan.App {
 	t.Helper()
-	app := cnTableApp()
+	app := twoTableApp()
 	app.Streams = []plan.Stream{{Schema: hpSchema(t)}}
 	return app
 }
 
 // hpRecordedEvent is the event the recording-path nets write: S's {k: "a", n: 7, ts: hpT0} in batch "b".
 func hpRecordedEvent() event.Event {
-	return event.Event{Ts: hpT0, BatchID: "b", Values: []event.Value{cnStr("a"), cnInt(7),
+	return event.Event{Ts: hpT0, BatchID: "b", Values: []event.Value{strValue("a"), intValue(7),
 		{Kind: event.TTimestamp, T: hpT0}}}
 }
 
@@ -118,13 +118,13 @@ func BenchmarkRecorderTable(b *testing.B) {
 		op   runtime.TableOp
 		row  []event.Value
 	}{
-		{"put", runtime.TablePut, []event.Value{cnStr("a"), cnInt(1)}},
-		{"delete", runtime.TableDelete, []event.Value{cnStr("a")}},
+		{"put", runtime.TablePut, []event.Value{strValue("a"), intValue(1)}},
+		{"delete", runtime.TableDelete, []event.Value{strValue("a")}},
 	}
 	for _, c := range cases {
 		b.Run(c.name, func(b *testing.B) {
 			b.ReportAllocs()
-			r := NewRecorder(io.Discard, cnTableApp())
+			r := NewRecorder(io.Discard, twoTableApp())
 			rows := [][]event.Value{c.row}
 			if err := r.Table(0, c.op, rows); err != nil {
 				b.Fatalf("Table(%s): %v", c.name, err)

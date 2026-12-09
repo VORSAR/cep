@@ -42,7 +42,7 @@ func TestAppendValueRefusesAValueOfNoType(t *testing.T) {
 func TestAppendEventRefusesAWrongValueCount(t *testing.T) {
 	t.Parallel()
 	s := mustSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt})
-	for _, vals := range [][]event.Value{{cnInt(1)}, {cnInt(1), cnInt(2), cnInt(3)}} {
+	for _, vals := range [][]event.Value{{intValue(1)}, {intValue(1), intValue(2), intValue(3)}} {
 		got, err := appendEvent([]byte("x"), s, event.Event{Values: vals}, "")
 		want := fmt.Sprintf(`playback: stream "S": an event with %d values for 2 attributes`, len(vals))
 		if err == nil || err.Error() != want {
@@ -64,7 +64,7 @@ func TestAppendEventOrdersMoreThan64Attributes(t *testing.T) {
 	vals := make([]event.Value, n)
 	for i := range n {
 		attrs[i] = event.Attr{Name: fmt.Sprintf("x%02d", n-1-i), Type: event.TInt}
-		vals[i] = cnInt(int64(i))
+		vals[i] = intValue(int64(i))
 	}
 	s := mustSchema(t, "S", event.ArrivalTime, attrs...)
 	var want strings.Builder
@@ -97,7 +97,7 @@ func TestAppendEventLeavesOutTheSkippedAttribute(t *testing.T) {
 	t.Parallel()
 	s := mustSchema(t, "S", event.ArrivalTime, event.Attr{Name: "a", Type: event.TInt}, event.Attr{Name: "b", Type: event.TInt},
 		event.Attr{Name: "c", Type: event.TInt})
-	e := event.Event{Values: []event.Value{cnInt(1), cnInt(2), cnInt(3)}}
+	e := event.Event{Values: []event.Value{intValue(1), intValue(2), intValue(3)}}
 	cases := []struct{ skip, want string }{
 		{"", `{"attrs":{"a":1,"b":2,"c":3},"stream":"S","ts":"1970-01-01T00:00:00.000Z"}`},
 		{"b", `{"attrs":{"a":1,"c":3},"stream":"S","ts":"1970-01-01T00:00:00.000Z"}`},
@@ -118,13 +118,13 @@ func TestAppendEventRefusesAnArrivalTsOutOfRange(t *testing.T) {
 	s := mustSchema(t, "A", event.ArrivalTime, event.Attr{Name: "v", Type: event.TInt})
 	const want = `playback: stream "A": ts: a timestamp outside the years 0000-9999 is not encodable in RFC 3339`
 	for _, ts := range []int64{minTimestamp - 1, maxTimestamp + 1} {
-		_, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{cnInt(1)}}, "")
+		_, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{intValue(1)}}, "")
 		if err == nil || err.Error() != want || !errors.Is(err, errTimeRange) {
 			t.Errorf("appendEvent(ts %d) = %v; want %q", ts, err, want)
 		}
 	}
 	for _, ts := range []int64{minTimestamp, maxTimestamp} {
-		if _, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{cnInt(1)}}, ""); err != nil {
+		if _, err := appendEvent(nil, s, event.Event{Ts: ts, Values: []event.Value{intValue(1)}}, ""); err != nil {
 			t.Errorf("appendEvent(ts %d) = %v; want nil", ts, err)
 		}
 	}

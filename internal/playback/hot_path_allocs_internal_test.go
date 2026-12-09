@@ -97,11 +97,11 @@ func TestRecorderTableAllocatesNothingPerRow(t *testing.T) {
 		row  []event.Value
 		want float64
 	}{
-		{"put", runtime.TablePut, []event.Value{cnStr("a"), cnInt(1)}, 0},
-		{"delete", runtime.TableDelete, []event.Value{cnStr("a")}, deleteWant},
+		{"put", runtime.TablePut, []event.Value{strValue("a"), intValue(1)}, 0},
+		{"delete", runtime.TableDelete, []event.Value{strValue("a")}, deleteWant},
 	}
 	for _, c := range cases {
-		r := NewRecorder(io.Discard, cnTableApp())
+		r := NewRecorder(io.Discard, twoTableApp())
 		rows := [][]event.Value{c.row}
 		var err error
 		hpPin(t, "Recorder.Table "+c.name, c.want, func() { err = r.Table(0, c.op, rows) })
