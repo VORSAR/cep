@@ -9,32 +9,13 @@ import (
 	"github.com/vorsar/cep/internal/parser"
 )
 
+// corpus is every corpus file pattern; corpusFiles (corpus_helpers_test.go) globs them.
 var corpus = []string{
 	filepath.Join("..", "..", "docs", "language", "examples", "*.cep"),
 	filepath.Join("..", "..", "docs", "language", "examples", "torture", "*.cep"),
 	filepath.Join("..", "..", "docs", "language", "eval", "generated", "*.cep"),
 	filepath.Join("..", "..", "docs", "language", "eval", "generated", "torture", "*.cep"),
 	filepath.Join("..", "..", "docs", "language", "eval", "generated", "rev5", "*.cep"), // SPEC rev 5's grouped-key evaluation
-}
-
-// minCorpusFiles is the corpus's file count when the floor was set: fewer files means a corpus directory moved
-// or emptied.
-const minCorpusFiles = 21
-
-func corpusFiles(t *testing.T) []string {
-	t.Helper()
-	var files []string
-	for _, pattern := range corpus {
-		m, err := filepath.Glob(pattern)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, m...)
-	}
-	if len(files) < minCorpusFiles {
-		t.Fatalf("expected the corpus, found %d files", len(files))
-	}
-	return files
 }
 
 // TestTokensAndTriviaReproduceEveryCorpusFile: lexing and re-assembling every corpus file from its
