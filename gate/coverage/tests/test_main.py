@@ -17,7 +17,9 @@ EVENTS_A = (
     '{"Action":"pass","Package":"ex.com/m/internal/a","Test":"TestA","Elapsed":0}\n'
     '{"Action":"pass","Package":"ex.com/m/internal/a","Elapsed":0.1}\n'
 )
-FIX = "fix: each FAIL package needs tests that build, run and cover at least 90% of its statements (ADR-0015 §2.2)"
+COVERAGE_FIX_LINE = (
+    "fix: each FAIL package needs tests that build, run and cover at least 90% of its statements (ADR-0015 §2.2)"
+)
 
 
 class Command(support.CoverageTest):
@@ -74,7 +76,7 @@ class Classes(Command):
         profile = ["--profile", os.path.join(support.TESTDATA, "classes.prof")]
         events = ["--events", os.path.join(support.TESTDATA, "classes.json")]
         code, out = self.main(*profile, *events)
-        self.assertEqual(out, [*CLASSES, FIX, "GATE_COVERED 12"])
+        self.assertEqual(out, [*CLASSES, COVERAGE_FIX_LINE, "GATE_COVERED 12"])
         self.assertEqual(code, 1)
 
     def test_all_passing_exits_0_and_prints_no_fix(self):
@@ -190,7 +192,7 @@ class Scope(Command):
                 "FAIL ex.com/m/rule/x no tests",
             ],
         )
-        self.assertEqual(out[7:], [FIX, "GATE_COVERED 7"])
+        self.assertEqual(out[7:], [COVERAGE_FIX_LINE, "GATE_COVERED 7"])
 
     def test_a_directory_without_go_files_is_not_a_package(self):
         self.package("internal/a")
