@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P4-9#0",
+      "assertion": "gate/toolchain/tests/test_toolchain_lines.py:67",
+      "file": "go.mod",
+      "find": "\ntoolchain go1.27.4\n",
+      "replace": "\ntoolchain go1.27.3\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_both_toolchain_lines_name_tools_jsons_go"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_both_toolchain_lines_name_tools_jsons_go"
+      }
+    },
+    {
+      "id": "P4-9#1",
+      "assertion": "gate/toolchain/tests/test_toolchain_lines.py:71",
+      "file": "gate/proofs/go.mod",
+      "find": "\ntoolchain go1.27.4\n",
+      "replace": "\ntoolchain go1.27.3\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_stale_toolchain_line_is_named_with_both_versions"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_stale_toolchain_line_is_named_with_both_versions"
+      }
+    },
+    {
+      "id": "P4-9#2",
+      "assertion": "gate/toolchain/tests/test_toolchain_lines.py:82",
+      "file": "gate/toolchain/manifest.py",
+      "find": "        version=_file_name(fields[\"version\"], \"version\", where),",
+      "replace": "        version=_file_name(fields[\"version\"], \"version\", where).upper(),",
+      "before": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named"
+      }
+    },
+    {
+      "id": "P4-9#3",
+      "assertion": "gate/toolchain/tests/test_toolchain_lines.py:74",
+      "file": "go.mod",
+      "find": "\ntoolchain go1.27.4\n",
+      "replace": "\ntoolchain  go1.27.4\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_stale_toolchain_line_is_named_with_both_versions"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_stale_toolchain_line_is_named_with_both_versions"
+      }
+    },
+    {
+      "id": "P4-9#4",
+      "assertion": "gate/toolchain/tests/test_toolchain_lines.py:84",
+      "file": "gate/proofs/go.mod",
+      "find": "\ntoolchain go1.27.4\n",
+      "replace": "\ntoolchain  go1.27.4\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named"
+      }
+    },
+    {
+      "id": "P4-9#5",
+      "assertion": "gate/toolchain/tests/test_toolchain_lines.py:75",
+      "file": "gate/toolchain/manifest.py",
+      "find": "    if twice:\n        raise ManifestError(f\"{path}: tool {twice[0]!r} is listed twice\")\n    return tools\n",
+      "replace": "    if twice:\n        raise ManifestError(f\"{path}: tool {twice[0]!r} is listed twice\")\n    seen = load.__dict__.setdefault(\"seen\", {})\n    seen[path] = seen.get(path, 0) + 1\n    if seen[path] == 3:  # planted: the third load of one tools.json pins another go\n        tools = [__import__(\"dataclasses\").replace(t, version=t.version + \"x\") if t.name == \"go\" else t for t in tools]\n    return tools\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_stale_toolchain_line_is_named_with_both_versions"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_stale_toolchain_line_is_named_with_both_versions"
+      }
+    },
+    {
+      "id": "P4-9#6",
+      "assertion": "gate/toolchain/tests/test_toolchain_lines.py:85",
+      "file": "gate/toolchain/manifest.py",
+      "find": "    if twice:\n        raise ManifestError(f\"{path}: tool {twice[0]!r} is listed twice\")\n    return tools\n",
+      "replace": "    if twice:\n        raise ManifestError(f\"{path}: tool {twice[0]!r} is listed twice\")\n    seen = load.__dict__.setdefault(\"seen\", {})\n    seen[path] = seen.get(path, 0) + 1\n    if seen[path] == 3:  # planted: the third load of one tools.json pins another go\n        tools = [__import__(\"dataclasses\").replace(t, version=t.version + \"y\") if t.name == \"go\" else t for t in tools]\n    return tools\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named"
+      }
+    },
+    {
+      "id": "P4-9#7",
+      "assertion": "gate/canary/tests/test_fix_s11c4.py:160",
+      "file": "gate/canary/pin_tests.json",
+      "find": "\"id\": \"gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named\",\n      \"measured\": \"unmeasured\",\n      \"pattern\": \"tools\\\\.json pins go\",",
+      "replace": "\"id\": \"gate.toolchain.tests.test_toolchain_lines.ToolchainLines.test_a_missing_toolchain_line_is_named\",\n      \"measured\": \"unmeasured\",\n      \"pattern\": \"tools\\\\.json pins gopher\",",
+      "before": {
+        "py": "gate.canary.tests.test_fix_s11c4.GoOnlyCandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      },
+      "after": {
+        "py": "gate.canary.tests.test_fix_s11c4.GoOnlyCandidate.test_the_toolchain_line_tests_fail_under_a_go_move_only_by_their_pinned_pattern"
+      }
+    }
+  ]
+}
