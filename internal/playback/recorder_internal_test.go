@@ -10,13 +10,13 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestRecordsDoNotAlias: the Recorder reuses one buffer for every line, so each record
+// TestRecorderStartsEveryLineFromAnEmptyBuffer: the Recorder reuses one buffer for every line, so each record
 // must start from the buffer emptied, whatever it holds. Between records the test changes the reused buffer (its
 // length and its bytes); every record after the change is exactly its own line, and the records before it are
 // unchanged. Each of the six sites that start a line from the reused buffer (Header, Event, Rejected, Tick, Table,
 // BatchEnd) writes one record after a change. The expected lines are the recording format,
 // written out by hand.
-func TestRecordsDoNotAlias(t *testing.T) {
+func TestRecorderStartsEveryLineFromAnEmptyBuffer(t *testing.T) {
 	t.Parallel()
 	schema, err := event.NewSchema("S", []event.Attr{{Name: "k", Type: event.TString}, {Name: "ts", Type: event.TTimestamp}}, 1)
 	if err != nil {
