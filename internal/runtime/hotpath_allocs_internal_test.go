@@ -28,9 +28,9 @@ func hpPin(t *testing.T, what string, want float64, f func()) {
 	}
 }
 
-// hpIg is buildInPlaceRouter's world on shards shards with the bench world's rule: keyed by keyAttrs (TTL 60 s), emitting
+// newHotPathRouter is buildInPlaceRouter's world on shards shards with the bench world's rule: keyed by keyAttrs (TTL 60 s), emitting
 // nothing.
-func hpIg(t *testing.T, shards int, keyAttrs []int, keyTypes []event.Type) *inPlaceRouter {
+func newHotPathRouter(t *testing.T, shards int, keyAttrs []int, keyTypes []event.Type) *inPlaceRouter {
 	t.Helper()
 	return buildInPlaceRouter(t, 1, shards, func(app *App) {
 		*app = hpApp(t, false, app.Sinks[0].Sink)
@@ -64,13 +64,13 @@ func hpIngest(t *testing.T, w *inPlaceRouter, what string, want float64, after f
 	hpPin(t, what, want, step)
 }
 
-// TestRouterIngestAllocations pins ingest's allocations per event (the router's iEvent step: the ingest step, the
+// TestRouterIngestAllocatesOnlyAMultiPartKeysRestAndTheLiveSendsCopies pins ingest's allocations per event (the router's iEvent step: the ingest step, the
 // offers by key, one message per shard reached).
-func TestRouterIngestAllocations(t *testing.T) {
+func TestRouterIngestAllocatesOnlyAMultiPartKeysRestAndTheLiveSendsCopies(t *testing.T) {
 	str := []event.Type{event.TString}
 	for _, shards := range []int{1, 4} {
 		// A no-op deliver: the ingest step, routeKey's one-part key and the reused per-shard offers allocate nothing.
-		w := hpIg(t, shards, []int{0}, str)
+		w := newHotPathRouter(t, shards, []int{0}, str)
 		n := 0
 		w.rt.deliver = func(int, message) { n++ }
 		hpIngest(t, w, fmt.Sprintf("a no-op deliver at %d shards", shards), 0, nil)
@@ -79,7 +79,7 @@ func TestRouterIngestAllocations(t *testing.T) {
 		}
 	}
 	// A two-part key: its Rest, fresh per event (routeKey; ADR-0010 §4), is the one allocation.
-	w := hpIg(t, 1, []int{0, 1}, []event.Type{event.TString, event.TTimestamp})
+	w := newHotPathRouter(t, 1, []int{0, 1}, []event.Type{event.TString, event.TTimestamp})
 	w.rt.deliver = func(int, message) {}
 	hpIngest(t, w, "a two-part key", 1, nil)
 	// The live deliver (rt.send) with the FIFO popped after each event, as route pops it: at 1 shard, the message's
@@ -90,7 +90,7 @@ func TestRouterIngestAllocations(t *testing.T) {
 		shards int
 		want   float64
 	}{{1, 3}, {4, 8}} {
-		w := hpIg(t, c.shards, []int{0}, str)
+		w := newHotPathRouter(t, c.shards, []int{0}, str)
 		w.rt.deliver = w.rt.send
 		hpIngest(t, w, fmt.Sprintf("the live deliver at %d shards", c.shards), c.want, func() {
 			if len(w.rt.pending) != c.shards {
@@ -102,10 +102,10 @@ func TestRouterIngestAllocations(t *testing.T) {
 	}
 }
 
-// TestShardProcessAllocations pins the shard's step for an mWalk with one offer (a resident key's event, its
+// TestShardProcessOfAResidentKeysWalkAllocatesNothing pins the shard's step for an mWalk with one offer (a resident key's event, its
 // advance and its admission, as ingest sends it): 0.
-func TestShardProcessAllocations(t *testing.T) {
-	w := hpIg(t, 1, []int{0}, []event.Type{event.TString})
+func TestShardProcessOfAResidentKeysWalkAllocatesNothing(t *testing.T) {
+	w := newHotPathRouter(t, 1, []int{0}, []event.Type{event.TString})
 	sh := w.r.shards[0]
 	evs := hpEvents(0, hpWarm+hpRuns+1)
 	offers := make([]offer, 1)
@@ -132,9 +132,9 @@ func TestShardProcessAllocations(t *testing.T) {
 	}
 }
 
-// TestRouterTakeAllocations pins take for one output to one sink, the FIFO popped after it as route pops it: 1, the
+// TestRouterTakeOfOneOutputAllocatesOnlyTheFIFOsRegrow pins take for one output to one sink, the FIFO popped after it as route pops it: 1, the
 // FIFO's re-grow from nil (pop sets an emptied FIFO to nil; push's append allocates it again).
-func TestRouterTakeAllocations(t *testing.T) {
+func TestRouterTakeOfOneOutputAllocatesOnlyTheFIFOsRegrow(t *testing.T) {
 	w := newInPlaceRouter(t, 1)
 	ev := hpEv(0)
 	items := []outItem{{kind: oEvent, app: 0, ev: event.Event{StreamID: 1, Ts: ev.Ts, Values: ev.Values}}}
@@ -149,13 +149,13 @@ func TestRouterTakeAllocations(t *testing.T) {
 	}
 }
 
-// TestRouterBroadcastAllocations pins broadcast at 4 shards (a no-op deliver), reached through its caller tickApp by
+// TestRouterTickAtFourShardsAllocatesNothing pins broadcast at 4 shards (a no-op deliver), reached through its caller tickApp by
 // ingest's iTick in place, never called directly (so broadcast's signature is free to change): each tick moves the
 // idle stream's floor (IdleAfter 1 s, now 1 ms later each time), so each tick broadcasts. 0: the app has no
 // recording (its recorder is nil, so the tick record is not queued), the ingest step's Tick refills its advances
 // buffer (grown once, in the warm-up), the app's empty table set returns its cached snapshot (taken once, in the
 // warm-up: no table publishes), and each shard's message is a value.
-func TestRouterBroadcastAllocations(t *testing.T) {
+func TestRouterTickAtFourShardsAllocatesNothing(t *testing.T) {
 	w := buildInPlaceRouter(t, 1, 4, func(app *App) { app.Streams[0].IdleAfter = 1_000 })
 	n := 0
 	w.rt.deliver = func(int, message) { n++ }
@@ -174,8 +174,8 @@ func TestRouterBroadcastAllocations(t *testing.T) {
 	}
 }
 
-// TestRouteKeyAllocations pins BenchmarkRouteKey's cases (hpKeyCases states each count's source).
-func TestRouteKeyAllocations(t *testing.T) {
+// TestRouteKeyAllocatesOnlyAMultiPartKeysRest pins BenchmarkRouteKey's cases (hpKeyCases states each count's source).
+func TestRouteKeyAllocatesOnlyAMultiPartKeysRest(t *testing.T) {
 	values := hpKeyValues()
 	for _, c := range hpKeyCases() {
 		var (
