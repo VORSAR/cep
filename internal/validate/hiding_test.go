@@ -1,37 +1,11 @@
 package validate
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/vorsar/cep/internal/model"
 )
-
-// posOf is where the nth occurrence of tok in src starts, plus off bytes, as line:col (both from 1).
-func posOf(t *testing.T, src, tok string, nth, off int) string {
-	t.Helper()
-	i := -1
-	for range nth {
-		j := strings.Index(src[i+1:], tok)
-		if j < 0 {
-			t.Fatalf("occurrence %d of %q is not in the source", nth, tok)
-		}
-		i += 1 + j
-	}
-	i += off
-	line := 1 + strings.Count(src[:i], "\n")
-	return fmt.Sprintf("%d:%d", line, i-strings.LastIndex(src[:i], "\n"))
-}
-
-// codesAt is every finding as code@line:col, in the order check returns them (sorted by position, code, message).
-func codesAt(diags []Diagnostic) []string {
-	out := make([]string, 0, len(diags))
-	for _, d := range diags {
-		out = append(out, fmt.Sprintf("%s@%d:%d", d.Code, d.Line, d.Col))
-	}
-	return out
-}
 
 // TestOneFindingHidesAnother: in each program one finding suppresses, or stands before, a second fault's. check sorts
 // every finding, so each row is the exact sorted list of code@line:col.
