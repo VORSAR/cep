@@ -39,7 +39,7 @@ func TestSendRefusesNonFiniteFloat(t *testing.T) {
 func TestTickRefusesATimeARecordingCannotWrite(t *testing.T) {
 	t.Parallel()
 	ctx := rtCeiling(t)
-	r := rtStart(t, runtime.Config{Shards: 1}, twApp(t, 0, func(event.Event) error { return nil }))
+	r := rtStart(t, runtime.Config{Shards: 1}, burstApp(t, 0, func(event.Event) error { return nil }))
 	for _, at := range []int64{253402300800000, -62167219200001} {
 		if err := r.Tick(ctx, at); err == nil {
 			t.Errorf("Tick(%d) accepted; want an error", at)

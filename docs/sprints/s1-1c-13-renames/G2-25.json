@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the history-named tripwire tests are stats_test.go; the outbox-high, saturation and timer-table tests and the burst app are named for what they assert and make",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestOutboxHighIsOneAdvancesEmissions",
+      "to": "TestOutboxHighIsTheMostOneMessageEmitted"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestSaturationProgress",
+      "to": "TestTheRouterAndShardsKeepProgressingWhenSaturated"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "TestTimerTablesIndependentOfShards",
+      "to": "TestATimerReadsTheSnapshotOfTheMessageThatFiresIt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/runtime_test",
+      "object": "twApp",
+      "to": "burstApp"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/runtime",
+      "from": [
+        "s3_2b_2_tripwire_test.go"
+      ],
+      "to": [
+        "stats_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2a-2-design-architecture.md",
+    "docs/reviews/s3-2b-2-combined-architecture.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s3-2a-2-design.md",
+    "docs/sprints/s3-2a-2-record.md",
+    "docs/sprints/s3-2b-2-record.md"
+  ]
+}
