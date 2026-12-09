@@ -328,15 +328,6 @@ class TidyExitCode(support.GateTest):
             ["deps: go mod tidy could not run offline in .: go: last: run go mod download in ."],
         )
 
-    def test_gomods_run_status_returns_the_code_and_stdout(self):
-        code, out = gomods.run_status(
-            self.run_dir, dict(os.environ), self.root, "probe", ["git", "--no-such-flag"], ok=(0, 129)
-        )
-        self.assertEqual((code, out), (129, ""))
-        code, out = gomods.run_status(self.run_dir, dict(os.environ), self.root, "probe", ["git", "--version"])
-        self.assertEqual(code, 0)
-        self.assertTrue(out.startswith("git version "), out)
-
 
 def _bulky(entries: int, size: int) -> bytes:
     """A consistent database of `entries` entries, each padded with whitespace to `size` decompressed bytes."""

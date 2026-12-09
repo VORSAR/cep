@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-7#0",
+      "assertion": "gate/runner/tests/test_fix_s11c4.py:336",
+      "file": "gate/runner/rows/gomods.py",
+      "find": "    return code, rows.read_text(out)\n",
+      "replace": "    return code + 1, rows.read_text(out)\n",
+      "before": {
+        "py": "gate.runner.tests.test_fix_s11c4.TidyExitCode.test_gomods_run_status_returns_the_code_and_stdout"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_gomods.GomodsRun.test_run_status_returns_the_code_and_stdout"
+      }
+    },
+    {
+      "id": "P2-7#1",
+      "assertion": "gate/runner/tests/test_fix_s11c4.py:338",
+      "file": "gate/runner/rows/gomods.py",
+      "find": "    return code, rows.read_text(out)\n",
+      "replace": "    return (code or 7), rows.read_text(out)\n",
+      "before": {
+        "py": "gate.runner.tests.test_fix_s11c4.TidyExitCode.test_gomods_run_status_returns_the_code_and_stdout"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_gomods.GomodsRun.test_run_status_returns_the_code_and_stdout"
+      }
+    },
+    {
+      "id": "P2-7#2",
+      "assertion": "gate/runner/tests/test_fix_s11c4.py:339",
+      "file": "gate/runner/rows/gomods.py",
+      "find": "    return code, rows.read_text(out)\n",
+      "replace": "    return code, rows.read_text(out)[1:]\n",
+      "before": {
+        "py": "gate.runner.tests.test_fix_s11c4.TidyExitCode.test_gomods_run_status_returns_the_code_and_stdout"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_gomods.GomodsRun.test_run_status_returns_the_code_and_stdout"
+      }
+    }
+  ]
+}
