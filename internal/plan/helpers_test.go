@@ -145,7 +145,7 @@ func startRule(t testing.TB, rule plan.Rule) *ruleRun {
 	x := &ruleRun{t: t, rule: rule}
 	x.body = rule.NewBody(func(e event.Event) { x.out = append(x.out, e) })
 	if _, ok := x.body.(plan.Counted); !ok {
-		t.Fatalf("rule %s: the body %T does not implement plan.Counted (design §1: every body NewBody returns does)", rule.Name, x.body)
+		t.Fatalf("rule %s: the body %T does not implement plan.Counted (every body NewBody returns does)", rule.Name, x.body)
 	}
 	pr, err := partition.NewRule(partition.Config{Inputs: rule.Inputs, KeyTypes: rule.KeyTypes, TTL: rule.TTL, Body: x.body, OnArrival: rule.OnArrival})
 	if err != nil {
@@ -167,7 +167,7 @@ func (x *ruleRun) offer(e event.Event) {
 		}
 	}
 	if late := x.pr.Offer(partition.Single(key), e); late {
-		x.t.Errorf("Offer(ts %d) was construct-late on an on-arrival rule (design §7.2)", e.Ts)
+		x.t.Errorf("Offer(ts %d) was construct-late on an on-arrival rule (an on-arrival rule admits every event)", e.Ts)
 	}
 }
 
