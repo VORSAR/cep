@@ -81,7 +81,7 @@ func TestNewAccepts(t *testing.T) {
 	}{
 		{"one column", []event.Attr{{Name: "a", Type: event.TString}}, []string{"a"}},
 		{"names differing only in case", []event.Attr{{Name: "a", Type: event.TString}, {Name: "A", Type: event.TInt}}, []string{"A"}},
-		{"an optional key column (its null is refused at write, D3)", []event.Attr{{Name: "a", Type: event.TString, Optional: true}}, []string{"a"}},
+		{"an optional key column (its null is refused at write)", []event.Attr{{Name: "a", Type: event.TString, Optional: true}}, []string{"a"}},
 		{"a composite key in another order than declared", []event.Attr{{Name: "a", Type: event.TInt}, {Name: "b", Type: event.TString}}, []string{"b", "a"}},
 		{"every non-object type as a key", []event.Attr{
 			{Name: "s", Type: event.TString}, {Name: "i", Type: event.TInt}, {Name: "f", Type: event.TFloat},
