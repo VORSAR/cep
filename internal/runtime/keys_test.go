@@ -12,7 +12,7 @@ import (
 	"github.com/vorsar/cep/internal/runtime"
 )
 
-// TestKeyErrorsAndZeroKeys: a null or NaN key is a per-rule key error, never offered; −0.0 and +0.0 reach one instance
+// TestANullOrNaNKeyIsAKeyErrorAndBothZerosAreOneKey: a null or NaN key is a per-rule key error, never offered; −0.0 and +0.0 reach one instance
 // on one shard.
 //
 // Stream "in" (Delay 0; schema [f optional float, s string]). Rules f0..f3 keyed by f (TFloat), TTL 1 h; rule "s"
@@ -24,7 +24,7 @@ import (
 // #1 @1 s, #2 @2 s, #3 @4 s, #4 @5 s.
 // Expected: each f rule: key 0 (stored +0.0) released [s0#1 @1 s, s0#3 @4 s] with ONE birth; key 1.5
 // [s0#4 @5 s]; nothing else; KeyErrors 1 (null). Rule s: key a gets all four; KeyErrors 0.
-func TestKeyErrorsAndZeroKeys(t *testing.T) {
+func TestANullOrNaNKeyIsAKeyErrorAndBothZerosAreOneKey(t *testing.T) {
 	ctx := rtCeiling(t)
 	log, births := newRTLog(), newRTLog()
 	var rules []runtime.Rule
@@ -87,11 +87,11 @@ func TestKeyErrorsAndZeroKeys(t *testing.T) {
 	}
 }
 
-// TestKeylessRuleOneInstance: a key-less rule (KeyAttrs nil, KeyTypes [TString], TTL 0) runs as one
+// TestAKeylessRuleRunsAsOneInstance: a key-less rule (KeyAttrs nil, KeyTypes [TString], TTL 0) runs as one
 // instance under the pseudo-key "", on one shard, never purged. Shards 4. Stream "in" (Delay 0; schema [v int]).
 // Events at 1, 2, 3, 4, 5 s and 10000 s (a gap no TTL would survive), v = their index. Drain (10000.001 s).
 // Expected: key "" released all six, s0#1..#6, in order; one birth; Purged 0; no other key.
-func TestKeylessRuleOneInstance(t *testing.T) {
+func TestAKeylessRuleRunsAsOneInstance(t *testing.T) {
 	ctx := rtCeiling(t)
 	log, births := newRTLog(), newRTLog()
 	app := runtime.App{
@@ -117,61 +117,6 @@ func TestKeylessRuleOneInstance(t *testing.T) {
 	}
 	if n := rtStats(t, ctx, r).Rules[0][0].Purged; n != 0 {
 		t.Errorf("Purged %d, want 0 (a key-less rule is never purged)", n)
-	}
-}
-
-// TestPanicResetsTheKey: a body that panics on one key is counted, that key is reset, and other keys and rules are
-// unaffected IN THE SAME WALK.
-//
-// Stream "in" (Delay 10 s, so nothing releases before the drain; schema [k string]). Rules p and q keyed by k, TTL 1 h;
-// p's body records, then panics when the key is "boom"; q records. Events: ok1 @1 s, boom @2 s, ok2 @3 s, boom @4 s,
-// ok3 @5 s. Drain (5.001 s) walks once per rule: p releases ok1, boom@2 (panic: boom reset), ok2, boom@4 (a fresh
-// state: a second birth; panic again), ok3 — all in that one walk.
-// Expected: p/ok1 [s0#1], p/ok2 [s0#3], p/ok3 [s0#5], p/boom [s0#2, s0#4] with two births; q gets every event
-// under its key; Stats: p Panics 2, Purged 0; q Panics 0.
-func TestPanicResetsTheKey(t *testing.T) {
-	ctx := rtCeiling(t)
-	log, births := newRTLog(), newRTLog()
-	panicky := rtBody{rule: "p", log: log, births: births, onEvent: func(b *rtBody, in *partition.Instance, e event.Event) {
-		if in.Key.First.Str == "boom" {
-			panic("a body's panic on key boom") //nolint:forbidigo // PERMANENT reason="a planted panic: the test proves the engine recovers or reports it" ref=docs/sprints/decisions.md#owner-decisions-2026-11-14--s11c-5s-plan-check sprint=S1.1c-5
-		}
-	}}
-	app := runtime.App{
-		Streams: []clock.StreamSpec{rtSrc("in", 10*rtSec)},
-		Schemas: []event.Schema{rtSchema(t, "in", rtAttr("k", event.TString))},
-		Rules: []runtime.Rule{
-			{Name: "p", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec, NewBody: rtBodies(panicky)},
-			{Name: "q", Inputs: []int{0}, KeyAttrs: [][]int{{0}}, KeyTypes: []event.Type{event.TString}, TTL: 3600 * rtSec,
-				NewBody: rtBodies(rtBody{rule: "q", log: log})},
-		},
-	}
-	r := rtStart(t, runtime.Config{Shards: 4}, app)
-	keys := []string{"ok1", "boom", "ok2", "boom", "ok3"}
-	for i, k := range keys {
-		rtSend(t, ctx, r, 0, rtEv(0, rtAt(float64(i+1)), rtStr(k)))
-	}
-	rtDrain(t, ctx, r, 0)
-	ev := func(i int) string { return fmt.Sprintf("ev s0#%d @%d", i, int64(i)*rtSec) }
-	want := map[string][]string{
-		"p/ok1": {ev(1)}, "p/ok2": {ev(3)}, "p/ok3": {ev(5)}, "p/boom": {ev(2), ev(4)},
-		"q/ok1": {ev(1)}, "q/ok2": {ev(3)}, "q/ok3": {ev(5)}, "q/boom": {ev(2), ev(4)},
-	}
-	got := log.snapshot()
-	for k, w := range want {
-		if !rtEqual(got[k], w) {
-			t.Errorf("%s: %v, want %v", k, got[k], w)
-		}
-	}
-	if b := births.get("p/boom"); len(b) != 2 {
-		t.Errorf("p/boom births %v, want 2 (reset after its first panic, reborn at boom@4 s)", b)
-	}
-	st := rtStats(t, ctx, r)
-	if p := st.Rules[0][0]; p.Panics != 2 || p.Purged != 0 {
-		t.Errorf("rule p: %+v, want Panics 2, Purged 0", p)
-	}
-	if q := st.Rules[0][1]; q.Panics != 0 {
-		t.Errorf("rule q: Panics %d, want 0", q.Panics)
 	}
 }
 

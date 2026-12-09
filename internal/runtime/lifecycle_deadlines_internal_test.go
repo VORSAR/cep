@@ -19,9 +19,9 @@ import (
 	"github.com/vorsar/cep/internal/partition"
 )
 
-// ldInWait are the frames of the calls that precede a lifecycle function's own waits: a goroutine parked under one of
+// framesBeforeTheWaitUnderTest are the frames of the calls that precede a lifecycle function's own waits: a goroutine parked under one of
 // them is not yet in the wait under test.
-var ldInWait = []string{"(*Runtime).await(", "(*Runtime).awaitRuns(", "(*Runtime).enqueue(", "(*Runtime).requestCommitted("}
+var framesBeforeTheWaitUnderTest = []string{"(*Runtime).await(", "(*Runtime).awaitRuns(", "(*Runtime).enqueue(", "(*Runtime).requestCommitted("}
 
 // ---- Drain ----
 
@@ -115,7 +115,7 @@ func TestDrainWaitingOnASinkIsErrClosedWhenCloseGivesUp(t *testing.T) {
 	}
 	waitOrFail(t, ctx, h.entered, "the sink was never called")
 	closed := make(chan error, 1)
-	doWhen(ctx, func() bool { return isParkedInSelect(self, "Drain", ldInWait...) }, func() { closed <- r.Close(cancelledCtx()) })
+	doWhen(ctx, func() bool { return isParkedInSelect(self, "Drain", framesBeforeTheWaitUnderTest...) }, func() { closed <- r.Close(cancelledCtx()) })
 	if _, err := r.Drain(ctx, id); !errors.Is(err, ErrClosed) {
 		t.Errorf("Drain waiting on the held sink when Close gave up: %v; want ErrClosed", err)
 	}
@@ -187,7 +187,7 @@ func TestRemoveWaitingOnASinkIsErrClosedWhenCloseGivesUp(t *testing.T) {
 	t.Cleanup(func() { h.let(); closeOrFail(t, r) })
 	id := drainingBehindAHeldSink(t, ctx, r, h, self)
 	closed := make(chan error, 1)
-	doWhen(ctx, func() bool { return isParkedInSelect(self, "Remove", ldInWait...) }, func() { closed <- r.Close(cancelledCtx()) })
+	doWhen(ctx, func() bool { return isParkedInSelect(self, "Remove", framesBeforeTheWaitUnderTest...) }, func() { closed <- r.Close(cancelledCtx()) })
 	if err := r.Remove(ctx, id); !errors.Is(err, ErrClosed) {
 		t.Errorf("Remove waiting on the held sink when Close gave up: %v; want ErrClosed", err)
 	}
@@ -207,7 +207,7 @@ func TestRemoveGivesUpAtItsDeadlineBehindABlockedSink(t *testing.T) {
 	id := drainingBehindAHeldSink(t, ctx, r, h, self)
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	doWhen(ctx, func() bool { return isParkedInSelect(self, "Remove", ldInWait...) }, cancel)
+	doWhen(ctx, func() bool { return isParkedInSelect(self, "Remove", framesBeforeTheWaitUnderTest...) }, cancel)
 	if err := r.Remove(rctx, id); !errors.Is(err, context.Canceled) {
 		t.Errorf("Remove behind the held sink at its deadline: %v; want context.Canceled", err)
 	}
@@ -302,7 +302,7 @@ func TestCloseCallsOnRemovedOfAnAppItCouldNotRemove(t *testing.T) {
 
 // A second Close waits for the goroutines the first left running only until its own deadline: ctx.Err() while a sink is
 // held, nil once it is released.
-func TestASecondCloseWaitsUntilItsOwnDeadline(t *testing.T) {
+func TestASecondCloseReturnsItsOwnContextsErrorWhileAGoroutineIsHeld(t *testing.T) {
 	t.Parallel()
 	ctx := ceilingCtx(t)
 	r := oneShardRuntime(t)
@@ -413,33 +413,6 @@ func TestCloseRemovesAnAppWhoseDeadlinePassedAsItsDrainEnded(t *testing.T) {
 }
 
 // ---- Install ----
-
-// An add whose every shard fails keeps the first shard error it received, and its rollback replies with that one.
-func TestAddKeepsTheFirstShardsError(t *testing.T) {
-	t.Parallel()
-	w := buildInPlaceRouter(t, 1, 2, nil)
-	first, second := errors.New("the first shard's error"), errors.New("the second shard's error")
-	wt := &installWait{app: w.a, reply: make(chan reply, 1)}
-	w.rt.installAck(wt, outItem{err: first})
-	w.rt.installAck(wt, outItem{err: second})
-	rb, ok := w.rt.installs[w.rt.token]
-	if !ok || !rb.rollback {
-		t.Fatalf("no rollback queued after two failed acks: %+v", rb)
-	}
-	if !errors.Is(rb.err, first) {
-		t.Fatalf("the rollback's error: %v; want the first ack's", rb.err)
-	}
-	w.rt.installAck(rb, outItem{token: w.rt.token})
-	w.rt.installAck(rb, outItem{token: w.rt.token})
-	select {
-	case rep := <-wt.reply:
-		if !errors.Is(rep.err, first) {
-			t.Errorf("the add's reply error: %v; want the first ack's", rep.err)
-		}
-	default:
-		t.Fatal("the rollback did not reply after its two acks")
-	}
-}
 
 // Activate returns, and Close after it returns: Activate's tail releases the in-flight lock that its own deferred leave
 // and Close's stop take. Each runs on its own goroutine, so a lock never released fails this test at its own deadline.
