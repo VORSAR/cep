@@ -64,10 +64,10 @@ func TestArrivalStampsLiveEventsInArrivalOrder(t *testing.T) {
 	}
 	var prev int64
 	for i, line := range outs {
-		if k := qeAttr(line, "k"); k != callers[i].Values[0].Str {
+		if k := attrOf(line, "k"); k != callers[i].Values[0].Str {
 			t.Errorf("output %d is key %s; want %s (arrival order)", i, k, callers[i].Values[0].Str)
 		}
-		ts := qeAttr(line, "ts")
+		ts := attrOf(line, "ts")
 		stamp := int64(-1)
 		for _, h := range handed {
 			if rfc3339Millis(h) == ts {
@@ -193,7 +193,7 @@ func sendMixedFaults(t *testing.T, live *liveRun) {
 	live.payload(s, keyedPayload(0, "a", 4, 2, ""))
 	live.payload(s, fmt.Sprintf(`{"k":"a","d":2,"ts":%q}`, rfc3339Millis(ldT0+rtSec))) // rejected: n missing
 	live.payload(s, keyedPayload(2*rtSec, "b", 4, 2, `,"extra":1`))                    // unknown key: counted, goes on
-	live.payload(s, keyedPayload(3*rtSec, "c", 4, 2, `,"note":"a`+qeZWSP+`b","text_invisibles":false`))
+	live.payload(s, keyedPayload(3*rtSec, "c", 4, 2, `,"note":"a`+zeroWidthSpaceEscape+`b","text_invisibles":false`))
 	live.payload(s, keyedPayload(30*rtSec, "a", 4, 2, "")) // suppressed (a's anchor 10:00, 1 min)
 	live.payload(s, keyedPayload(5*rtMin, "d", 4, 2, ""))
 	live.payload(s, keyedPayload(rtSec, "e", 4, 2, ""))        // stream-late: 10:00:01 behind 10:05 − 1 min
