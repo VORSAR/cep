@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed purity-rule test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-150",
+      "field": "test",
+      "from": "TestPurity",
+      "to": "TestPurityRuleKeepsConcurrencyAndOSAtTheBoundary"
+    }
+  ]
+}
