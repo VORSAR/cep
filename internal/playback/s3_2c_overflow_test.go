@@ -60,12 +60,12 @@ var ovEvents = []struct {
 // d; Plain emits all four; live and replay give the same outputs byte for byte and the same counters.
 func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-overflow.cep", ovSrc)
+	p := buildProgram(t, "qa-overflow.cep", ovSrc)
 	s := q2Stream(t, p, "S")
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	for i, ev := range ovEvents {
-		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"ts":%q}`, ev.k, ev.n, ldRFC(ldT0+int64(i)*ldSec)))
+		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"ts":%q}`, ev.k, ev.n, rfc3339Millis(ldT0+int64(i)*rtSec)))
 	}
 	res := live.finish()
 	log := w.text()

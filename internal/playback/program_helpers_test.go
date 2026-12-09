@@ -31,7 +31,7 @@ type replayedOutput struct {
 }
 
 func (o replayedOutput) String() string {
-	return fmt.Sprintf("line %d: s%d @%s %v", o.Line, o.Ev.StreamID, ldRFC(o.Ev.Ts), o.Ev.Values)
+	return fmt.Sprintf("line %d: s%d @%s %v", o.Line, o.Ev.StreamID, rfc3339Millis(o.Ev.Ts), o.Ev.Values)
 }
 
 // replayWithLines replays log through NewDriverWithOutputs step by step (End included), recording each output with its step's
@@ -73,7 +73,7 @@ func replayWithLines(t testing.TB, p *plan.App, log string) ([]replayedOutput, [
 
 // consentGrantLine is an 07 ConsentGrants line (appId "" → absent: null).
 func consentGrantLine(at int64, tenant, app, extra string) string {
-	attrs := fmt.Sprintf(`"tenantId":%q,"grantedBy":"admin","ts":%q`, tenant, ldRFC(ldT0+at))
+	attrs := fmt.Sprintf(`"tenantId":%q,"grantedBy":"admin","ts":%q`, tenant, rfc3339Millis(ldT0+at))
 	if app != "" {
 		attrs += fmt.Sprintf(`,"appId":%q`, app)
 	}

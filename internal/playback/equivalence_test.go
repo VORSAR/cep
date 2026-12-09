@@ -87,7 +87,7 @@ type eqDouble struct {
 
 func (b *eqDouble) NewState(*partition.Instance) partition.OpState { return &eqState{} }
 func (b *eqDouble) OnEvent(in *partition.Instance, e event.Event) {
-	tm := clock.Timer{Due: e.Ts + 20*ldSec, Kind: clock.Completion, Ref: e.Seq*10 + uint64(e.StreamID)}
+	tm := clock.Timer{Due: e.Ts + 20*rtSec, Kind: clock.Completion, Ref: e.Seq*10 + uint64(e.StreamID)}
 	in.Clock.Schedule(tm.Due, tm.Kind, tm.Ref)
 	st := in.Op.(*eqState)
 	st.timers = append(st.timers, tm)
@@ -110,10 +110,10 @@ func (b *eqDouble) OnPurge(*partition.Instance)             {}
 // bodies in call order: the runtime builds one per shard, shard by shard.
 func eqPlan(t testing.TB, plant bool) *plan.App {
 	t.Helper()
-	p := pbBuild(t, "qa-eq.cep", liveReplaySrc)
+	p := buildProgram(t, "qa-eq.cep", liveReplaySrc)
 	var mu sync.Mutex
 	n := int64(0)
-	p.Rules[2] = plan.Rule{Name: "Double", Inputs: []int{eqA, eqB}, KeyAttrs: [][]int{{0}, {0}}, KeyTypes: []event.Type{event.TString}, TTL: 3 * ldMin,
+	p.Rules[2] = plan.Rule{Name: "Double", Inputs: []int{eqA, eqB}, KeyAttrs: [][]int{{0}, {0}}, KeyTypes: []event.Type{event.TString}, TTL: 3 * rtMin,
 		NewBody: func(emit func(event.Event)) partition.Body {
 			mu.Lock()
 			defer mu.Unlock()
@@ -130,20 +130,20 @@ func eqPlan(t testing.TB, plant bool) *plan.App {
 func eqGenerate(seed uint64) string {
 	rng := rand.New(rand.NewPCG(seed, 0x5eed))
 	keys := []string{"a", "b", "c", "d", "e"}
-	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, ldRFC(ldT0))}
+	lines := []string{fmt.Sprintf(`{"recording":{"start":%q}}`, rfc3339Millis(ldT0))}
 	wall := ldT0
 	for range 40 {
-		wall += rng.Int64N(20 * ldSec)
+		wall += rng.Int64N(20 * rtSec)
 		switch r := rng.IntN(100); {
 		case r < 55:
-			attrs := fmt.Sprintf(`"v":%d,"d":%d,"ts":%q`, rng.IntN(10), rng.IntN(4), ldRFC(wall-rng.Int64N(90*ldSec)))
+			attrs := fmt.Sprintf(`"v":%d,"d":%d,"ts":%q`, rng.IntN(10), rng.IntN(4), rfc3339Millis(wall-rng.Int64N(90*rtSec)))
 			if rng.IntN(10) > 0 {
 				attrs += fmt.Sprintf(`,"k":%q`, keys[rng.IntN(len(keys))])
 			}
-			lines = append(lines, fmt.Sprintf(`{"stream":"A","arrival":%q,"attrs":{%s}}`, ldRFC(wall), attrs))
+			lines = append(lines, fmt.Sprintf(`{"stream":"A","arrival":%q,"attrs":{%s}}`, rfc3339Millis(wall), attrs))
 		case r < 88:
 			lines = append(lines, fmt.Sprintf(`{"stream":"B","arrival":%q,"attrs":{"k":%q,"v":%d,"ts":%q}}`,
-				ldRFC(wall), keys[rng.IntN(len(keys))], rng.IntN(10), ldRFC(wall-rng.Int64N(60*ldSec))))
+				rfc3339Millis(wall), keys[rng.IntN(len(keys))], rng.IntN(10), rfc3339Millis(wall-rng.Int64N(60*rtSec))))
 		case r < 94:
 			op := "put"
 			if rng.IntN(2) == 0 {
@@ -151,7 +151,7 @@ func eqGenerate(seed uint64) string {
 			}
 			lines = append(lines, fmt.Sprintf(`{"table":"T","op":%q,"row":{"k":%q}}`, op, keys[rng.IntN(len(keys))]))
 		default:
-			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, ldRFC(wall)))
+			lines = append(lines, fmt.Sprintf(`{"tick":%q}`, rfc3339Millis(wall)))
 		}
 	}
 	return ldLog(append(lines, `{"stop":true}`)...)
@@ -172,7 +172,7 @@ func eqKey(e event.Event) string {
 	return fmt.Sprintf("s%d/%s", e.StreamID, k.Str)
 }
 
-func eqRender(e event.Event) string { return fmt.Sprintf("@%s %v", ldRFC(e.Ts), e.Values[1:]) }
+func eqRender(e event.Event) string { return fmt.Sprintf("@%s %v", rfc3339Millis(e.Ts), e.Values[1:]) }
 
 func (r *eqResult) add(e event.Event) {
 	r.out[eqKey(e)] = append(r.out[eqKey(e)], eqRender(e))
@@ -207,7 +207,7 @@ func eqLive(t testing.TB, p *plan.App, recs []playback.Record, n int) (*eqResult
 	}
 	sink := func(e event.Event) error { mu.Lock(); res.add(e); mu.Unlock(); return nil }
 	sinks := []runtime.SinkBinding{{Stream: eqOK, Sink: sink}, {Stream: eqOG, Sink: sink}, {Stream: eqOD, Sink: sink}}
-	r, err := runtime.Start(runtime.Config{Shards: n, Now: now, TickEvery: 0}, []runtime.App{runtime.FromPlan(p, pbTables(t, p), sinks)})
+	r, err := runtime.Start(runtime.Config{Shards: n, Now: now, TickEvery: 0}, []runtime.App{runtime.FromPlan(p, freshTables(t, p), sinks)})
 	if err != nil {
 		return nil, err
 	}
@@ -268,14 +268,14 @@ func eqSync(t testing.TB, p *plan.App, recs []playback.Record) *eqResult {
 					}
 				}()
 				var err error
-				s, err = runtime.NewSync(runtime.FromPlan(p, pbTables(t, p), nil), rec.Time, false, res.add)
+				s, err = runtime.NewSync(runtime.FromPlan(p, freshTables(t, p), nil), rec.Time, false, res.add)
 				if err != nil {
 					t.Fatalf("NewSync: %v", err)
 				}
 			}()
 		case playback.RecEvent:
 			e := rec.Event
-			pbSyncEvent(s, &e, rec.Arrival)
+			stepSyncEvent(s, &e, rec.Arrival)
 		case playback.RecTable:
 			op := runtime.TablePut
 			if rec.Op == playback.OpDelete {
@@ -349,7 +349,7 @@ func eqDiff(a, b *eqResult, counters bool) string {
 func eqCompare(t testing.TB, seed uint64, n int, plant bool) (diff, log string) {
 	t.Helper()
 	log = eqGenerate(seed)
-	recs := readAllRecords(t, pbBuild(t, "qa-eq.cep", liveReplaySrc), log)
+	recs := readAllRecords(t, buildProgram(t, "qa-eq.cep", liveReplaySrc), log)
 	live, err := eqLive(t, eqPlan(t, plant), recs, n)
 	if err != nil {
 		t.Fatalf("seed %d, %d shards: live: %v\nrecording:\n%s", seed, n, err, log)
@@ -377,7 +377,7 @@ func TestLiveEqualsReplay(t *testing.T) {
 				t.Fatalf("seed %d, %d shards: %s\nrecording:\n%s", seed, n, d, log)
 			}
 		}
-		res := eqSync(t, eqPlan(t, false), readAllRecords(t, pbBuild(t, "qa-eq.cep", liveReplaySrc), eqGenerate(seed)))
+		res := eqSync(t, eqPlan(t, false), readAllRecords(t, buildProgram(t, "qa-eq.cep", liveReplaySrc), eqGenerate(seed)))
 		for _, rs := range res.rules {
 			total.Suppressed += rs.Suppressed
 			total.Errored += rs.Errored

@@ -117,7 +117,7 @@ func TestDriverLatenessAndAbsenceOnHandWorkedCases(t *testing.T) {
 	if sl, cl := lateLines(w); !slices.Equal(sl, []int{3}) || !slices.Equal(cl, []int{4}) {
 		t.Errorf("lateness: stream-late %v construct-late %v, want [3] and [4]%s", sl, cl, ldEntries(w.log))
 	}
-	spec := absenceRule(5 * ldSec)
+	spec := absenceRule(5 * rtSec)
 	spec.Inputs = []int{0, 1}
 	w = replayThroughRules(t, app, ldLog(eventLine("A", ldAt(0), "a", "", ""), eventLine("B", ldAt(5), "b", "", ""), eventLine("B", ldAt(6), "b", "", "")), spec)
 	if got, want := completions(w), []oracleCompletion{{At: 3, Key: "a", Due: ldAt(5)}}; !slices.Equal(got, want) {

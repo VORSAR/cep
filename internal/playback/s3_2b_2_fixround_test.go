@@ -35,12 +35,12 @@ func (w *frGated) Write(b []byte) (int, error) {
 // holds whole lines only, Records counts them, the message names the last record queued, and the file replays.
 func TestARecordingThatOverflowsStaysReadable(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-recorder.cep", rcSrc)
+	p := buildProgram(t, "qa-recorder.cep", rcSrc)
 	w := &frGated{gate: make(chan struct{})}
 	bw := bufio.NewWriterSize(w, 4096)
-	app := runtime.FromPlan(p, pbTables(t, p), nil)
+	app := runtime.FromPlan(p, freshTables(t, p), nil)
 	app.Recorder = playback.NewRecorder(bw, p)
-	r, err := runtime.Start(runtime.Config{Shards: 1, Now: q2NewClock(ldT0, ldSec).now, RecordQueue: 64}, []runtime.App{app})
+	r, err := runtime.Start(runtime.Config{Shards: 1, Now: q2NewClock(ldT0, rtSec).now, RecordQueue: 64}, []runtime.App{app})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestARecordingThatOverflowsStaysReadable(t *testing.T) {
 		}
 	}()
 	for i := range 2000 {
-		if err := r.SendPayload(ctx, 0, 0, []byte(rcS(int64(i)*ldSec, fmt.Sprintf("k%04d-%s", i, strings.Repeat("x", 40)), 4, 2, ""))); err != nil {
+		if err := r.SendPayload(ctx, 0, 0, []byte(rcS(int64(i)*rtSec, fmt.Sprintf("k%04d-%s", i, strings.Repeat("x", 40)), 4, 2, ""))); err != nil {
 			t.Fatal(err)
 		}
 	}

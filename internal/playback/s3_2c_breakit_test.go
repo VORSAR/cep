@@ -60,12 +60,12 @@ var oxEvents = []struct {
 // agree byte for byte with the same counters.
 func TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	t.Parallel()
-	p := pbBuild(t, "qa-breakit-overflow.cep", oxSrc)
+	p := buildProgram(t, "qa-breakit-overflow.cep", oxSrc)
 	s := q2Stream(t, p, "S")
 	w := &rcRec{}
-	live := q2Start(t, p, 1, q2NewClock(ldT0, ldSec).now, playback.NewRecorder(w, p))
+	live := q2Start(t, p, 1, q2NewClock(ldT0, rtSec).now, playback.NewRecorder(w, p))
 	for i, ev := range oxEvents {
-		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"d":%d,"ts":%q}`, ev.k, ev.n, ev.d, ldRFC(ldT0+int64(i)*ldSec)))
+		live.payload(s, fmt.Sprintf(`{"k":%q,"n":%d,"d":%d,"ts":%q}`, ev.k, ev.n, ev.d, rfc3339Millis(ldT0+int64(i)*rtSec)))
 	}
 	res := live.finish()
 	log := w.text()
