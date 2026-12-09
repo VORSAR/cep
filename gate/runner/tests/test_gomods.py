@@ -267,6 +267,15 @@ class GomodsRun(support.GateTest):
         with self.assertRaises(gomods.Failed):
             self.child(2, ok=(0, 1))
 
+    def test_run_status_returns_the_code_and_stdout(self):
+        code, out = gomods.run_status(
+            self.run_dir, dict(os.environ), self.root, "probe", ["git", "--no-such-flag"], ok=(0, 129)
+        )
+        self.assertEqual((code, out), (129, ""))
+        code, out = gomods.run_status(self.run_dir, dict(os.environ), self.root, "probe", ["git", "--version"])
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("git version "), out)
+
 
 class BuiltMark(unittest.TestCase):
     """The register's optional `"built": false`."""
