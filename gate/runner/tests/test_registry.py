@@ -225,7 +225,7 @@ class NightlyTier(unittest.TestCase):
             registry.select(rows, "T4", None)
 
 
-class T0Kinds(unittest.TestCase):
+class T0NeedsAGitScope(unittest.TestCase):
     def test_a_t0_row_must_use_a_git_scope(self):
         # T0 cuts scopes to staged paths, which only a git scope has.
         doc = {"schema": 1, "rows": [row(tiers=["T0", "T2"], expected_scope=["go", "./..."])]}

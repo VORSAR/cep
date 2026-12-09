@@ -6,12 +6,12 @@ from gate.runner import workers
 
 
 class Parse(unittest.TestCase):
-    def test_accepted(self):
+    def test_a_count_from_1_to_512_is_accepted(self):
         for text, want in (("1", 1), ("7", 7), ("512", 512)):
             with self.subTest(text):
                 self.assertEqual(workers.parse({"VORSAR_CEP_WORKERS": text}, lambda: 99), want)
 
-    def test_refused(self):
+    def test_any_other_text_is_refused_naming_the_variable(self):
         for text in ("0", "513", "999", "1000", " 4", "4 ", "+4", "-1", "04", "4_0", "٤", "", "abc", "4\n", "0x4"):
             with self.subTest(text):
                 with self.assertRaises(workers.WorkersError) as caught:
