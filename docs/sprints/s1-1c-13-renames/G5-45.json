@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the shared program pieces move from operands_test.go to helpers_test.go",
+  "reshapes": [
+    {
+      "dir": "internal/validate",
+      "from": [
+        "operands_test.go"
+      ],
+      "to": [
+        "helpers_test.go"
+      ]
+    }
+  ]
+}
