@@ -65,11 +65,11 @@ rule DivideInSelect
 
 // s is an event of S at pqT0+at: k, n, d, x (nil: null), ts.
 func qaS(at int64, k string, n, d int64, x *int64) event.Event {
-	xv := pqNullInt()
+	xv := nullInt()
 	if x != nil {
-		xv = pqInt(*x)
+		xv = intValue(*x)
 	}
-	return pqEv(0, pqT0+at, pqStr(k), pqInt(n), pqInt(d), xv, pqTs(pqT0+at))
+	return pqEv(0, pqT0+at, pqStr(k), intValue(n), intValue(d), xv, pqTs(pqT0+at))
 }
 
 func pqI(i int64) *int64 { return &i }
@@ -79,7 +79,7 @@ func pqI(i int64) *int64 { return &i }
 // not an error: nothing is counted.
 func TestFilterTrueFalseNull(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-body.cep", qaBodySrc)
+	p := buildChecked(t, "qa-body.cep", qaBodySrc)
 	for _, c := range []struct {
 		rule string
 		x    *int64
@@ -104,8 +104,8 @@ func TestFilterTrueFalseNull(t *testing.T) {
 // target stream, at the event's time, its values in the target's attribute order.
 func TestProjectionWidensAndFillsTs(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-body.cep", qaBodySrc)
-	o1 := pqStreamID(t, p, "O1")
+	p := buildChecked(t, "qa-body.cep", qaBodySrc)
+	o1 := streamID(t, p, "O1")
 	x := pqStart(t, pqRuleNamed(t, p, "Divide"))
 	x.offer(qaS(3*pqSec, "a", 7, 2, nil))
 	if len(x.out) != 1 {
@@ -124,7 +124,7 @@ func TestProjectionWidensAndFillsTs(t *testing.T) {
 // 1 h 30 min rate limit suppresses nothing.
 func TestExample09Projection(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "09-params-and-quoting.cep", pqExample(t, "09-params-and-quoting.cep"))
+	p := buildChecked(t, "09-params-and-quoting.cep", pqExample(t, "09-params-and-quoting.cep"))
 	x := pqStart(t, pqRuleNamed(t, p, "HighRisk"))
 	ev := func(at int64, agent string, risk float64, env string) event.Event {
 		return pqEv(0, pqT0+at, pqStr(agent), pqFloat(risk), pqStr(env), pqTs(pqT0+at))
@@ -144,7 +144,7 @@ func TestExample09Projection(t *testing.T) {
 // In the filter (Divide) and in the projection (DivideInSelect) alike.
 func TestDivisionByZeroDropsForThatRule(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-body.cep", qaBodySrc)
+	p := buildChecked(t, "qa-body.cep", qaBodySrc)
 	zero := qaS(0, "a", 7, 0, nil)
 	for _, name := range []string{"Divide", "DivideInSelect"} {
 		x := pqStart(t, pqRuleNamed(t, p, name))
@@ -194,7 +194,7 @@ rule Global
 
 func qaK(at int64, k string) event.Event { return pqEv(0, pqT0+at, pqStr(k), pqTs(pqT0+at)) }
 
-func pqOfferAll(x *pqRun, k string, ats ...int64) {
+func pqOfferAll(x *ruleRun, k string, ats ...int64) {
 	for _, at := range ats {
 		x.offer(qaK(at, k))
 	}
@@ -205,7 +205,7 @@ func pqOfferAll(x *pqRun, k string, ats ...int64) {
 // with 10 min + 1 ms added → [0, 10 min + 1 ms].
 func TestRatePortWorkedExample(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-rate.cep", qaRateSrc)
+	p := buildChecked(t, "qa-rate.cep", qaRateSrc)
 	x := pqStart(t, pqRuleNamed(t, p, "Keyed"))
 	pqOfferAll(x, "k", 0, 4*pqMin, 10*pqMin)
 	if got := x.times(); !slices.Equal(got, []int64{0}) {
@@ -224,7 +224,7 @@ func TestRatePortWorkedExample(t *testing.T) {
 // suppressed (one alert per instant)": 0, 0, 10 min, 10 min + 1 ms → [0, 10 min + 1 ms], 2 suppressed.
 func TestRatePortTie(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-rate.cep", qaRateSrc)
+	p := buildChecked(t, "qa-rate.cep", qaRateSrc)
 	x := pqStart(t, pqRuleNamed(t, p, "Keyed"))
 	pqOfferAll(x, "a", 0, 0, 10*pqMin, 10*pqMin+1)
 	if got := x.times(); !slices.Equal(got, []int64{0, 10*pqMin + 1}) {
@@ -240,7 +240,7 @@ func TestRatePortTie(t *testing.T) {
 // carry different k values: a key-less rule has one instance, so k does not split the anchor.
 func TestRatePortGlobalAnchor(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-rate.cep", qaRateSrc)
+	p := buildChecked(t, "qa-rate.cep", qaRateSrc)
 	x := pqStart(t, pqRuleNamed(t, p, "Global"))
 	x.offer(qaK(0, "a"))
 	x.offer(qaK(4*pqMin, "b"))
@@ -258,7 +258,7 @@ func TestRatePortGlobalAnchor(t *testing.T) {
 // one alert, at 10:11; the 10:00 output is inside the interval (10:00 <= 10:11 + 10 min) and suppressed.
 func TestRateArrivalOrder(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-rate.cep", qaRateSrc)
+	p := buildChecked(t, "qa-rate.cep", qaRateSrc)
 	x := pqStart(t, pqRuleNamed(t, p, "Keyed"))
 	pqOfferAll(x, "k", 11*pqMin, 0)
 	if got := x.times(); !slices.Equal(got, []int64{11 * pqMin}) {
@@ -273,7 +273,7 @@ func TestRateArrivalOrder(t *testing.T) {
 // second output inside its interval is suppressed while b's anchor is untouched.
 func TestRatePerKey(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-rate.cep", qaRateSrc)
+	p := buildChecked(t, "qa-rate.cep", qaRateSrc)
 	x := pqStart(t, pqRuleNamed(t, p, "Keyed"))
 	x.offer(qaK(0, "a"))
 	x.offer(qaK(0, "b"))
@@ -293,7 +293,7 @@ func TestRatePerKey(t *testing.T) {
 // (Panics 1). a@1 min, inside 10 min of a@0, must then alert: no stale suppression survives the reset.
 func TestRatePanicResetStartsFresh(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-rate.cep", qaRateSrc)
+	p := buildChecked(t, "qa-rate.cep", qaRateSrc)
 	rule := pqRuleNamed(t, p, "Keyed")
 	calls := 0
 	var out []event.Event
@@ -323,7 +323,7 @@ func TestRatePanicResetStartsFresh(t *testing.T) {
 // (its own alert: UnknownAppConsent is limited per tenant), and a same-tenant grant inside them (suppressed).
 func TestExample07Material(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "07-consent-gate.cep", pqExample(t, "07-consent-gate.cep"))
+	p := buildChecked(t, "07-consent-gate.cep", pqExample(t, "07-consent-gate.cep"))
 	reg, err := table.New("RegisteredApps", []event.Attr{{Name: "appId", Type: event.TString}}, []string{"appId"})
 	if err != nil {
 		t.Fatal(err)
@@ -365,7 +365,7 @@ func TestExample07Material(t *testing.T) {
 // body's row is a long-lived struct passed by pointer). The body's OnEvent is called directly,
 // as partition calls it, on a born instance.
 func TestFilterNoMatchAllocatesNothing(t *testing.T) {
-	p := pqBuild(t, "qa-body.cep", qaBodySrc) // not parallel: AllocsPerRun measures the whole process
+	p := buildChecked(t, "qa-body.cep", qaBodySrc) // not parallel: AllocsPerRun measures the whole process
 	rule := pqRuleNamed(t, p, "Gt")
 	var out []event.Event
 	body := rule.NewBody(func(e event.Event) { out = append(out, e) })
