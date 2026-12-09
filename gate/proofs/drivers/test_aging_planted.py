@@ -71,13 +71,6 @@ class AgingPlanted(support.DriverTest):
         self.world.git("update-ref", "refs/heads/main", "HEAD")
         return self.world.run(registry=self.world.registry(support.registry_row(ROW)), tier=TIER)
 
-    def in_scope(self) -> list[str]:
-        """The row's files, from the world by the row's own pathspecs: its covered count, never hard-coded."""
-        row = support.registry_row(ROW)
-        self.assertEqual(row["expected_scope"][0], "git")
-        out = self.world.git("ls-files", "-z", "--", *row["expected_scope"][1:])
-        return [p for p in out.split("\0") if p]
-
     def failed_lines(self, run: support.Run) -> list[str]:
         out = run.row_stdout(JOB, ROW)
         return [line.removeprefix("failed: ") for line in out.split("\n") if line.startswith("failed: ")]
@@ -118,7 +111,7 @@ class AgingPlanted(support.DriverTest):
 
     def test_the_real_tree_ages_green(self):
         run = self.run_row()
-        files = self.in_scope()
+        files = support.files_in_scope(self, ROW)
         self.assertIn(KNOWN, files)
         # A literal row id: the teeth count a pass only on one (teeth.py's strength rule).
         self.assertRow(run, JOB, "aging", True, f"covered {len(files)}")
