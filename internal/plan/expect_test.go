@@ -35,14 +35,13 @@ func TestBuildCarriesExpects(t *testing.T) {
 	t.Parallel()
 	t.Run("07", func(t *testing.T) {
 		p := peExample(t, "07-consent-gate.cep", 6)
-		at := func(m int64) event.Value { return pqTs(pqT0 + m) }
 		// Block 1: a given table, a given list, one then-record naming every attribute.
 		peEqual(t, "07 block 1", p.Expects[0], plan.Expect{
 			Rule: 0, Block: 1, Line: 17, Col: 3, ThenLine: 19, ThenCol: 10,
 			Tables: []plan.GivenTable{{Table: 0, Rows: [][]event.Value{{pqStr("crm")}}}},
 			Lists: []plan.GivenList{{Stream: 0, Events: []plan.GivenEvent{
-				{Ts: pqT0, Values: []event.Value{pqStr("t1"), pqStr("rogue"), pqStr("admin"), at(0)}}}}},
-			Then: []plan.ThenRecord{{Line: 19, Col: 31, Attrs: []int{0, 1, 2}, Values: []event.Value{pqStr("t1"), pqStr("rogue"), at(0)}}},
+				{Ts: pqT0, Values: []event.Value{pqStr("t1"), pqStr("rogue"), pqStr("admin"), pqTs(pqT0)}}}}},
+			Then: []plan.ThenRecord{{Line: 19, Col: 31, Attrs: []int{0, 1, 2}, Values: []event.Value{pqStr("t1"), pqStr("rogue"), pqTs(pqT0)}}},
 		})
 		// Block 3: appId: null is a typed null.
 		if got := p.Expects[2].Lists[0].Events[0].Values[1]; got != pqNullStr() {
