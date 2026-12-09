@@ -1,0 +1,26 @@
+{
+ "schema": 2,
+ "commit": "test(bench): the rename proof tests import their map and compare builders and lookup harness from the bench support module",
+ "moves": [
+  {
+   "from": "gate.bench.tests.test_renamecheck_fixround",
+   "to": "gate.bench.tests.support",
+   "decls": [
+    "rename_map_of",
+    "compare_changed"
+   ],
+   "qualifiers": {},
+   "copies": []
+  },
+  {
+   "from": "gate.bench.tests.test_rename_lookups",
+   "to": "gate.bench.tests.support",
+   "decls": [
+    "_rename_map",
+    "lookup_refusals_of"
+   ],
+   "qualifiers": {},
+   "copies": []
+  }
+ ]
+}
