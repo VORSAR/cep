@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed build-info experiment-suffix test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-36",
+      "field": "py",
+      "from": "gate.runner.tests.test_vulns_row.BuildInfo.test_an_experiment_suffix_is_parsed_or_red",
+      "to": "gate.runner.tests.test_vulns_row.BuildInfo.test_an_experiment_suffix_is_red_naming_the_version"
+    }
+  ]
+}

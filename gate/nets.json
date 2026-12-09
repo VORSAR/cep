@@ -316,7 +316,7 @@
       "file": "gate/runner/rows/vulns.py",
       "find": "    head, sep, go = lines[0].rpartition(\": \")\n",
       "replace": "    head, sep, go = lines[0].rpartition(\": \")\n    go = go.split(\" \")[0]  # planted: the experiment suffix stripped in silence\n",
-      "py": "gate.runner.tests.test_vulns_row.BuildInfo.test_an_experiment_suffix_is_parsed_or_red",
+      "py": "gate.runner.tests.test_vulns_row.BuildInfo.test_an_experiment_suffix_is_red_naming_the_version",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the experiment suffix stripped in silence"
