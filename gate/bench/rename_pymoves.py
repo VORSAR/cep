@@ -3,6 +3,7 @@ borrowers onto it, a test move between test modules, and a base split with the i
 
 import ast
 import dataclasses
+import re
 from collections.abc import Callable, Collection, Mapping
 
 from gate.bench import rename_map, rename_scopes
@@ -231,6 +232,57 @@ def _only_read_by(side: _Side, module: str, k: int, name: str, objects: Collecti
     )
 
 
+def _from_source(importer: rename_scopes.PyModule, node: ast.ImportFrom) -> str:
+    """The module a from-import reads, a relative one resolved against the importer's package."""
+    if not node.level:
+        return node.module or ""
+    package = importer.module if importer.path.endswith("/__init__.py") else importer.module.rpartition(".")[0]
+    for _ in range(node.level - 1):
+        package = package.rpartition(".")[0]
+    return f"{package}.{node.module}" if node.module else package
+
+
+def _read_unseen(side: _Side, module: str) -> Callable[[str], bool]:
+    """Whether a name a module binds may be read at a side in a way the module's own statements do not show: another
+    module imports it from the module (or imports * from it), or reads it as an attribute through an import of the
+    module, or the module names it in a string or reads its own namespace (globals(), vars(), sys.modules[__name__])."""
+    imported: set[str] = set()
+    every = False
+    for other in sorted(side.index):
+        tree = side.index[other].tree
+        through: set[str] = set()  # the spellings that name the module in other: an alias, or its dotted path
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                source = _from_source(side.index[other], node)
+                for alias in node.names:
+                    if source == module:
+                        every |= alias.name == "*"
+                        imported.add(alias.name)
+                    elif f"{source}.{alias.name}" == module:
+                        through.add(alias.asname or alias.name)
+            elif isinstance(node, ast.Import):
+                through.update(alias.asname or alias.name for alias in node.names if alias.name == module)
+        if through:
+            imported.update(
+                node.attr
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Attribute) and ast.unparse(node.value) in through
+            )
+    tree = side.index[module].tree if module in side.index else ast.Module(body=[], type_ignores=[])
+    strings = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    every |= any(
+        (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("globals", "vars"))
+        or (isinstance(n, (ast.Subscript, ast.Attribute)) and ast.unparse(n).startswith("sys.modules"))
+        for n in ast.walk(tree)
+    )
+
+    def unseen(name: str) -> bool:
+        word = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])")
+        return every or name in imported or any(word.search(text) for text in strings)
+
+    return unseen
+
+
 def _arriving_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> dict[int, frozenset[str]]:
     """The imported names a module gains for what arrives in it, by the import statement's position at the after
     side: a copy's objects in a support module, a test move's in a test module. Each is a name the module did not
@@ -257,11 +309,13 @@ def _arriving_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> 
 
 def _departing_imports(module: str, before: _Side, after: _Side, plan: _Plan) -> dict[int, frozenset[str]]:
     """The imported names a module drops with what leaves it, by the import statement's position at the before side:
-    each a name only the leaving objects read, that the module neither binds nor reads after."""
+    each a name only the leaving objects read, that the module neither binds nor reads after, and that nothing reads
+    after in a way its statements do not show (_read_unseen)."""
     leaving = {x for (m, x) in plan.leaves if m == module}
     if not leaving:
         return {}
     still = set().union(*after.names[module], *after.uses[module])
+    unseen = _read_unseen(after, module)
     found: dict[int, frozenset[str]] = {}
     for k in range(len(before.nodes[module])):
         if before.imports[module][k]:
@@ -269,7 +323,7 @@ def _departing_imports(module: str, before: _Side, after: _Side, plan: _Plan) ->
         dropped = frozenset(
             name
             for name in _alias_names(before, module, k)
-            if name not in still and _only_read_by(before, module, k, name, leaving)
+            if name not in still and _only_read_by(before, module, k, name, leaving) and not unseen(name)
         )
         if dropped:
             found[k] = dropped
@@ -416,17 +470,19 @@ def _module_switches(
 
 def _leaving_reads(module: str, before: _Side, after: _Side, plan: _Plan, at: Mapping[int, set[str]]) -> set[str]:
     """The names a module's imports of the moves' modules bind (at: each import statement's position → its names) that
-    it may drop with what leaves it: each read at the before side, and only by the leaving objects, and neither bound
-    nor read at the after side (the rule _departing_imports applies to every other import)."""
+    it may drop with what leaves it: each read at the before side, and only by the leaving objects, neither bound nor
+    read at the after side, and read after in no way its statements do not show (_read_unseen; the rule
+    _departing_imports applies to every other import)."""
     leaving = {x for (m, x) in plan.leaves if m == module}
     if not leaving:
         return set()
     still = set().union(*after.names[module], *after.uses[module])
+    unseen = _read_unseen(after, module)
     return {
         name
         for k, names in at.items()
         for name in names
-        if name not in still and _only_read_by(before, module, k, name, leaving)
+        if name not in still and _only_read_by(before, module, k, name, leaving) and not unseen(name)
     }
 
 

@@ -250,7 +250,9 @@ A_ROOT_AFTER = (
 
 class RepointSourceImportTest(unittest.TestCase):
     """The re-point's source module may drop a name it imports from a support module when every read of it at the
-    before side is inside the objects that leave, and nothing reads it after; every other drop differs."""
+    before side is inside the objects that leave, nothing reads it after, no other module imports it from the source or
+    reads it through the source, and the source neither names it in a string nor reads its own namespace; every other
+    drop differs."""
 
     def test_repoint_dropping_the_support_import_only_the_leaving_object_read_is_equal(self) -> None:
         code, lines = _verdict({A: A_ROOT, S: S_ROOT}, {A: A_ROOT_AFTER, S: S_ROOT}, _moves(_repoint("PATH")))
@@ -286,6 +288,54 @@ class RepointSourceImportTest(unittest.TestCase):
         before = A_ROOT.replace("import ROOT\n", "import ROOT, helper\n")
         code, lines = _verdict({A: before, S: S_ROOT}, {A: A_ROOT_AFTER, S: S_ROOT}, _moves(_repoint("PATH")))
         self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_repoint_dropping_a_support_import_a_staying_test_looks_up_by_name_is_unequal(self) -> None:
+        lookup = (
+            'root = getattr(sys.modules[__name__], "ROOT", None)\n        if root is not None:\n'
+            "            self.assertTrue(root)\n        self.assertTrue(PATH)"
+        )
+
+        def looking(text: str) -> str:
+            return text.replace("import unittest\n", "import sys\nimport unittest\n").replace(
+                "self.assertTrue(PATH)", lookup
+            )
+
+        before, after = looking(A_ROOT), looking(A_ROOT_AFTER)
+        code, lines = _verdict({A: before, S: S_ROOT}, {A: after, S: S_ROOT}, _moves(_repoint("PATH")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 3 differs"]))
+
+    B_ROOT = (
+        f"import unittest\n\nfrom {MA} import ROOT\n\n\n"
+        "class BTest(unittest.TestCase):\n    def test_b(self):\n        self.assertTrue(ROOT)\n"
+    )
+
+    def test_repoint_dropping_a_support_import_another_module_imports_from_the_source_is_unequal(self) -> None:
+        before = {A: A_ROOT, S: S_ROOT, B: self.B_ROOT}
+        code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    def test_repoint_dropping_a_support_import_another_module_reads_through_the_source_is_unequal(self) -> None:
+        b = self.B_ROOT.replace(f"from {MA} import ROOT", "from gate.zz.tests import test_a as a").replace(
+            "assertTrue(ROOT)", "assertTrue(a.ROOT)"
+        )
+        before = {A: A_ROOT, S: S_ROOT, B: b}
+        code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: statement 2 differs"]))
+
+    S_SEP = '"""Helpers of the a tests."""\n\nimport os\n\nPATH = os.sep + "/x"\n'
+    A_SEP = A_ROOT.replace(f"from {MS} import ROOT", "import os").replace("ROOT +", "os.sep +")
+
+    def test_repoint_dropping_a_standard_import_only_the_leaving_object_read_is_equal(self) -> None:
+        code, lines = _verdict(
+            {A: self.A_SEP, S: self.S_SEP}, {A: A_ROOT_AFTER, S: self.S_SEP}, _moves(_repoint("PATH"))
+        )
+        self.assertEqual(code, 0, lines)
+
+    def test_repoint_dropping_a_standard_import_another_module_imports_from_the_source_is_unequal(self) -> None:
+        b = self.B_ROOT.replace("import ROOT", "import os").replace("assertTrue(ROOT)", "assertTrue(os.sep)")
+        before = {A: self.A_SEP, S: self.S_SEP, B: b}
+        code, lines = _verdict(before, {**before, A: A_ROOT_AFTER}, _moves(_repoint("PATH")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MA}: ATest differs"]))
 
 
 MOVED = (
