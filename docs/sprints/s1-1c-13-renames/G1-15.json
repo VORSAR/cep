@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the writer-from-a-panicking-fill test joins its twin in row_test.go",
+  "reshapes": [
+    {
+      "dir": ".",
+      "from": [
+        "breakit_s3_3_1_test.go"
+      ],
+      "to": [
+        "row_test.go"
+      ]
+    }
+  ]
+}
