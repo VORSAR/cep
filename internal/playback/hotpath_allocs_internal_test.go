@@ -2,7 +2,7 @@ package playback
 
 // The hot paths' exact allocation pins: the encoder, the recorder's table and event
 // lines, the trace's steps, and the reader's Next and readLine per record kind, each pinned exactly and each
-// allocation named where it comes from. TestAppendEventIntoAReusedBufferAllocatesNothing (encode_test.go) and breakit2_test.go's
+// allocation named where it comes from. TestAppendEventIntoAReusedBufferAllocatesNothing (encode_test.go) and encode_roundtrip_test.go's
 // TestAppendEventAllocatesNothingWhileEscaping pin AppendEvent's allocations too. Prefix: hp (the bench files' world).
 //
 // Not parallel: testing.AllocsPerRun counts every goroutine's allocations (runtime.MemStats.Mallocs), so a parallel
