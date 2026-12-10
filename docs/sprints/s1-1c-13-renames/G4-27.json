@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the join-pragma tests' token renderer opens helpers_test.go as tokenShapes",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "jpShape",
+      "to": "tokenShapes"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/parser",
+      "from": [
+        "joinpragma_test.go"
+      ],
+      "to": [
+        "joinpragma_test.go",
+        "helpers_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
