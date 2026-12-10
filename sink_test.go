@@ -1,6 +1,6 @@
 package cep_test
 
-// Sinks and emitters.
+// Sinks and emitters, and the row reader a sink reads each output through.
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/playback"
 	cepio "github.com/vorsar/cep/io"
+	"github.com/vorsar/cep/io/inmemory"
 )
 
 // TestEmitIsSafeForConcurrentUse: 8 goroutines × 1000 Emit inside one Open; 8000 outputs.
@@ -181,4 +182,69 @@ func TestKeptCanonicalSurvivesTheNextWrite(t *testing.T) {
 	if string(kept) != keptText {
 		t.Errorf("the kept Canonical changed to %q; want %q unchanged", kept, keptText)
 	}
+}
+
+// TestRowReaderNullsAndTypes: a null reads as (zero, false) and IsNull; a wrong type is false; Len is
+// the schema's; an unknown name is -1; outside the schema is Invalid and null.
+func TestRowReaderNullsAndTypes(t *testing.T) {
+	t.Parallel()
+	ctx := fcCeiling(t)
+	r := fcNew(t, cep.Config{})
+	var mu sync.Mutex
+	var fails []string
+	var writes int
+	sink := &fcFuncSink{mode: cepio.Append, write: func(_ context.Context, e cepio.OutEvent) error {
+		mu.Lock()
+		defer mu.Unlock()
+		writes++
+		row := e.Row
+		f, s, i := row.AttrIndex("f"), row.AttrIndex("s"), row.AttrIndex("i")
+		if v, ok := row.Float(f); v != 0 || ok {
+			fails = append(fails, fmt.Sprintf("Float(f) = %v, %v; want 0, false", v, ok))
+		}
+		if !row.IsNull(f) {
+			fails = append(fails, "IsNull(f) false; want true")
+		}
+		if v, ok := row.Int(s); v != 0 || ok {
+			fails = append(fails, fmt.Sprintf("Int(s) = %v, %v; want 0, false (wrong type)", v, ok))
+		}
+		if v, ok := row.String(s); v != "a" || !ok {
+			fails = append(fails, fmt.Sprintf("String(s) = %q, %v; want a, true", v, ok))
+		}
+		if v, ok := row.Int(i); v != 7 || !ok {
+			fails = append(fails, fmt.Sprintf("Int(i) = %v, %v; want 7, true", v, ok))
+		}
+		if row.Len() != 5 {
+			fails = append(fails, fmt.Sprintf("Len() = %d; want 5", row.Len()))
+		}
+		if row.AttrIndex("zzz") != -1 {
+			fails = append(fails, "AttrIndex(zzz) != -1")
+		}
+		if row.AttrType(s) != cepio.String || row.AttrType(f) != cepio.Float || row.AttrType(99) != cepio.Invalid {
+			fails = append(fails, "AttrType wrong for s, f or 99")
+		}
+		if !row.IsNull(99) {
+			fails = append(fails, "IsNull(99) false; want true outside the schema")
+		}
+		if v, ok := row.Timestamp(row.AttrIndex("ts")); v != fcAt(1) || !ok {
+			fails = append(fails, fmt.Sprintf("Timestamp(ts) = %v, %v; want %d, true", v, ok, fcAt(1)))
+		}
+		return nil
+	}}
+	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, cep.WithSink("O", sink))
+	fcStart(t, ctx, h)
+	fcSend(t, ctx, fcInput(t, h, "S"), fcRow("a", 7, fcAt(1)))
+	fcStop(t, ctx, h)
+	mu.Lock()
+	defer mu.Unlock()
+	if writes != 1 {
+		t.Errorf("the sink's Write ran %d times; want 1 (every check runs inside it)", writes)
+	}
+	for _, f := range fails {
+		t.Error(f)
+	}
+	if st := fcStats(t, ctx, h); st.Sinks["O"][0].Errors != 0 {
+		t.Errorf("sink errors %d; want 0", st.Sinks["O"][0].Errors)
+	}
+	_ = inmemory.Sink{}
 }

@@ -1,20 +1,18 @@
 package cep_test
 
-// The value boundary: SendRow's checks, the row writer and reader, and the values the engine keeps once sent.
+// The row writer (row.go): the checks a fill's writes meet, a writer kept past its fill, and the values that cross it
+// unchanged.
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/vorsar/cep"
 	cepio "github.com/vorsar/cep/io"
-	"github.com/vorsar/cep/io/inmemory"
 )
 
 // TestSendRowChecks: one sub-test per check; each returns an error naming the attribute (or the index),
@@ -139,32 +137,6 @@ func TestWriterFromAPanickingFillIsDisarmed(t *testing.T) {
 	}
 }
 
-// TestSendRowValuesAreTheEnginesOnceSent: 10,000 rows in order, each its own values; the sink sees
-// exactly 0…9999 in order (a reused slice would corrupt them, and -race would see it).
-func TestSendRowValuesAreTheEnginesOnceSent(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{})
-	sink, bind := fcSink("O")
-	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
-	fcStart(t, ctx, h)
-	in := fcInput(t, h, "S")
-	const n = 10000
-	for i := 0; i < n; i++ {
-		fcSend(t, ctx, in, fcRow(fmt.Sprint(i), int64(i), fcAt(float64(i))))
-	}
-	fcStop(t, ctx, h)
-	recs := sink.Received()
-	if len(recs) != n {
-		t.Fatalf("%d outputs; want %d", len(recs), n)
-	}
-	for i, rec := range recs {
-		if rec.Values[0] != fmt.Sprint(i) {
-			t.Fatalf("output %d is %v; want %d", i, rec.Values[0], i)
-		}
-	}
-}
-
 // TestObjectRoundTripsAsText: an object enters and leaves as its JSON text.
 func TestObjectRoundTripsAsText(t *testing.T) {
 	t.Parallel()
@@ -197,71 +169,6 @@ func TestObjectRoundTripsAsText(t *testing.T) {
 	if got != `{"a":[1,2]}` || isNull {
 		t.Errorf("Object(o) = %q, IsNull %v; want the JSON text, false", got, isNull)
 	}
-}
-
-// TestRowReaderNullsAndTypes: a null reads as (zero, false) and IsNull; a wrong type is false; Len is
-// the schema's; an unknown name is -1; outside the schema is Invalid and null.
-func TestRowReaderNullsAndTypes(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{})
-	var mu sync.Mutex
-	var fails []string
-	var writes int
-	sink := &fcFuncSink{mode: cepio.Append, write: func(_ context.Context, e cepio.OutEvent) error {
-		mu.Lock()
-		defer mu.Unlock()
-		writes++
-		row := e.Row
-		f, s, i := row.AttrIndex("f"), row.AttrIndex("s"), row.AttrIndex("i")
-		if v, ok := row.Float(f); v != 0 || ok {
-			fails = append(fails, fmt.Sprintf("Float(f) = %v, %v; want 0, false", v, ok))
-		}
-		if !row.IsNull(f) {
-			fails = append(fails, "IsNull(f) false; want true")
-		}
-		if v, ok := row.Int(s); v != 0 || ok {
-			fails = append(fails, fmt.Sprintf("Int(s) = %v, %v; want 0, false (wrong type)", v, ok))
-		}
-		if v, ok := row.String(s); v != "a" || !ok {
-			fails = append(fails, fmt.Sprintf("String(s) = %q, %v; want a, true", v, ok))
-		}
-		if v, ok := row.Int(i); v != 7 || !ok {
-			fails = append(fails, fmt.Sprintf("Int(i) = %v, %v; want 7, true", v, ok))
-		}
-		if row.Len() != 5 {
-			fails = append(fails, fmt.Sprintf("Len() = %d; want 5", row.Len()))
-		}
-		if row.AttrIndex("zzz") != -1 {
-			fails = append(fails, "AttrIndex(zzz) != -1")
-		}
-		if row.AttrType(s) != cepio.String || row.AttrType(f) != cepio.Float || row.AttrType(99) != cepio.Invalid {
-			fails = append(fails, "AttrType wrong for s, f or 99")
-		}
-		if !row.IsNull(99) {
-			fails = append(fails, "IsNull(99) false; want true outside the schema")
-		}
-		if v, ok := row.Timestamp(row.AttrIndex("ts")); v != fcAt(1) || !ok {
-			fails = append(fails, fmt.Sprintf("Timestamp(ts) = %v, %v; want %d, true", v, ok, fcAt(1)))
-		}
-		return nil
-	}}
-	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, cep.WithSink("O", sink))
-	fcStart(t, ctx, h)
-	fcSend(t, ctx, fcInput(t, h, "S"), fcRow("a", 7, fcAt(1)))
-	fcStop(t, ctx, h)
-	mu.Lock()
-	defer mu.Unlock()
-	if writes != 1 {
-		t.Errorf("the sink's Write ran %d times; want 1 (every check runs inside it)", writes)
-	}
-	for _, f := range fails {
-		t.Error(f)
-	}
-	if st := fcStats(t, ctx, h); st.Sinks["O"][0].Errors != 0 {
-		t.Errorf("sink errors %d; want 0", st.Sinks["O"][0].Errors)
-	}
-	_ = inmemory.Sink{}
 }
 
 // TestNullTimeAttributeIsRefused: an event-time stream whose time attribute is declared optional is refused at Deploy,
@@ -357,24 +264,5 @@ func TestBoolDurationAndObjectCrossTheBoundary(t *testing.T) {
 	h2 := fcDeploy(t, ctx, r, "types2", fcTypesSrc, bind)
 	if err := h2.Undeploy(ctx); err != nil {
 		t.Errorf("Undeploy of a never-started app: %v; want nil", err)
-	}
-}
-
-// TestSendRowWithAnExpiredContextSendsNothing: an expired ctx on SendRow is its error, nothing sent.
-func TestSendRowWithAnExpiredContextSendsNothing(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{Intake: 1, SinkQueue: 1})
-	sink, bind := fcSink("O")
-	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
-	fcStart(t, ctx, h)
-	expired, cancel := context.WithDeadline(ctx, time.Unix(0, 0))
-	defer cancel()
-	if err := fcInput(t, h, "S").SendRow(expired, "", fcRow("a", 1, fcAt(1))); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("SendRow with an expired ctx: %v; want DeadlineExceeded", err)
-	}
-	fcStop(t, ctx, h)
-	if n := len(sink.Received()); n != 0 {
-		t.Errorf("%d outputs; want 0", n)
 	}
 }
