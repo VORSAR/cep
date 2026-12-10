@@ -1,0 +1,28 @@
+test_a_second_interrupt_during_the_grace_still_kills_the_group (gate.bench.tests.test_gorun.SecondInterruptInTheGrace.test_a_second_interrupt_during_the_grace_still_kills_the_group) ... ERROR
+
+======================================================================
+ERROR: test_a_second_interrupt_during_the_grace_still_kills_the_group (gate.bench.tests.test_gorun.SecondInterruptInTheGrace.test_a_second_interrupt_during_the_grace_still_kills_the_group)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/work/gate/bench/tests/test_gorun.py", line 291, in test_a_second_interrupt_during_the_grace_still_kills_the_group
+    self.check_a_second_interrupt_during_the_grace_still_kills_the_group(DEAF)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/work/gate/bench/tests/test_gorun.py", line 330, in check_a_second_interrupt_during_the_grace_still_kills_the_group
+    wait.until(
+    ~~~~~~~~~~^
+        "the child and grandchild gone after the grace",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        lambda: gone(child) and gone(grandchild),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        cap_s=5.0,
+        ^^^^^^^^^^
+    )
+    ^
+  File "/work/gate/wait.py", line 43, in until
+    raise WaitTimeout(f"timed out after {cap_s}s waiting for {state}")
+gate.wait.WaitTimeout: timed out after 5.0s waiting for the child and grandchild gone after the grace
+
+----------------------------------------------------------------------
+Ran 1 test in 5.781s
+
+FAILED (errors=1)

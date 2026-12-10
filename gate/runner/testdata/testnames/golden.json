@@ -102,7 +102,11 @@
     {"row": "§3", "path": "bench/b_test.go", "in_scope": true},
     {"row": "§3", "path": "docs/language/checks/test_c.py", "in_scope": true},
     {"row": "§3", "path": "testdata/c_test.go", "in_scope": false},
-    {"row": "§3", "path": "gate/runner/tests/support.py", "in_scope": false},
-    {"row": "§3", "path": "gate/runner/testnames.py", "in_scope": false}
+    {"row": "§3", "path": "gate/runner/tests/support.py", "in_scope": true},
+    {"row": "§3", "path": "gate/runner/testnames.py", "in_scope": false},
+    {"row": "32", "path": "gate/x/tests/support_rows.py", "in_scope": true},
+    {"row": "32", "path": "gate/proofs/drivers/support.py", "in_scope": true},
+    {"row": "32", "path": "gate/x/tests/testdata/support.py", "in_scope": false},
+    {"row": "32", "path": "gate/x/tests/supports.py", "in_scope": false}
   ]
 }

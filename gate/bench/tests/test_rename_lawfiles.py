@@ -461,3 +461,100 @@ class SharedOthersFixturesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FLOOR_REGISTRY = (
+    '{"schema": 1, "rows": [{"id": "unit", "expected_scope": ["git", "x"], "min_wants": 3}, '
+    '{"id": "pytests-runner", "expected_scope": ["git", "y"], "min_wants": 86}]}'
+)
+FLOOR_LAW = (
+    '{"schema": 1, "instruments": [{"id": "i-unit", "row": "unit", "min_wants": 3}, '
+    '{"id": "i-runner", "row": "pytests-runner", "min_wants": 86}]}'
+)
+
+
+def floor_edit(file: str, pointer: str, from_: int, to: int) -> rename_map.LawEdit:
+    """An integer min_wants edit of file at pointer."""
+    return rename_map.LawEdit(file=file, from_=from_, to=to, pointer=pointer, has_pointer=True)
+
+
+def floor_map(*edits: rename_map.LawEdit) -> rename_map.RenameMap:
+    return rename_map.RenameMap(schema=2, commit="test: floors", edits=edits)
+
+
+class IntegerEditTwinsTest(unittest.TestCase):
+    """lawfiles_int_test.go, one method per Go case: an integer edit of a row's min_wants, and the pairing of a
+    registry floor with its law instrument's."""
+
+    def check_rule_j(self, before: str, after: str, rmap: rename_map.RenameMap) -> tuple[list[str], list[str]]:
+        anchor = rename_lawfiles.PathFormsAnchor(MODULE, frozenset())
+        return rename_lawfiles.compare_rule_j("gate/registry.json", before.encode(), after.encode(), rmap, anchor)
+
+    def test_integer_floor_edit_is_applied(self) -> None:
+        after = FLOOR_REGISTRY.replace('"min_wants": 86', '"min_wants": 85', 1)
+        edit = floor_edit("gate/registry.json", "/rows/1/min_wants", 86, 85)
+        self.assertEqual(self.check_rule_j(FLOOR_REGISTRY, after, floor_map(edit)), ([], []))
+        self.assertEqual(
+            self.check_rule_j(FLOOR_REGISTRY, after, floor_map()),
+            (["gate/registry.json: /rows/1/min_wants: 86 → 85, want 86"], []),
+        )
+
+    def test_integer_edit_against_another_value_is_refused(self) -> None:
+        after = FLOOR_REGISTRY.replace('"min_wants": 86', '"min_wants": 84', 1)
+        edit = floor_edit("gate/registry.json", "/rows/1/min_wants", 85, 84)
+        self.assertEqual(
+            self.check_rule_j(FLOOR_REGISTRY, after, floor_map(edit)),
+            ([], ["edits[0]: gate/registry.json /rows/1/min_wants holds 86, not 85"]),
+        )
+
+    def test_integer_edit_of_a_boolean_is_refused(self) -> None:
+        before = FLOOR_REGISTRY.replace('"min_wants": 86', '"min_wants": true', 1)
+        after = FLOOR_REGISTRY.replace('"min_wants": 86', '"min_wants": 2', 1)
+        edit = floor_edit("gate/registry.json", "/rows/1/min_wants", 1, 2)
+        self.assertEqual(
+            self.check_rule_j(before, after, floor_map(edit)),
+            ([], ["edits[0]: gate/registry.json /rows/1/min_wants holds true, not 1"]),
+        )
+
+    def test_integer_floor_edits_pair_across_registry_and_law(self) -> None:
+        registry = floor_edit("gate/registry.json", "/rows/1/min_wants", 86, 85)
+        law = floor_edit("gate/law.json", "/instruments/1/min_wants", 86, 85)
+        other_row = floor_edit("gate/law.json", "/instruments/0/min_wants", 86, 85)
+        nets = rename_map.LawEdit(file="gate/nets.json", from_="a", to="b")
+        cases = {
+            "paired": ((registry, law), []),
+            "the law edit missing": (
+                (registry,),
+                [
+                    "edits[0]: min_wants of row pytests-runner moves 86 → 85 in gate/registry.json and not in "
+                    "gate/law.json"
+                ],
+            ),
+            "the registry edit missing": (
+                (nets, law),
+                [
+                    "edits[1]: min_wants of row pytests-runner moves 86 → 85 in gate/law.json and not in "
+                    "gate/registry.json"
+                ],
+            ),
+            "the law edit on another row": (
+                (registry, other_row),
+                [
+                    "edits[0]: min_wants of row pytests-runner moves 86 → 85 in gate/registry.json and not in "
+                    "gate/law.json",
+                    "edits[1]: min_wants of row unit moves 86 → 85 in gate/law.json and not in gate/registry.json",
+                ],
+            ),
+        }
+        for name, (edits, want) in cases.items():
+            with self.subTest(case=name):
+                got = rename_lawfiles.min_wants_pair_refusals(
+                    FLOOR_REGISTRY.encode(), FLOOR_LAW.encode(), floor_map(*edits)
+                )
+                self.assertEqual(got, want)
+
+    def test_a_schema_1_map_holds_no_integer_edit(self) -> None:
+        edit = {"file": "gate/registry.json", "pointer": "/rows/1/min_wants", "from": 86, "to": 85}
+        with self.assertRaises(rename_map.MapError) as caught:
+            loaded_map(edits=[edit], files=[{"from": "gate/zz/a.py", "to": "gate/zz/b.py"}])
+        self.assertEqual(str(caught.exception), "map test: edits[0]: from must be a string")

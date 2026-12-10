@@ -120,6 +120,17 @@ class ChangedFileRuleTest(unittest.TestCase):
             ),
         )
 
+    def test_a_schema_2_map_is_the_map_and_a_misnamed_one_is_not(self) -> None:
+        added = {
+            "docs/sprints/s1-1c-13-renames/TR-1.json": "{}\n",
+            "docs/sprints/s1-1c-13-renames/Q-1.json": "{}\n",
+        }
+        verdict = _compare({}, added, _map())
+        self.assertEqual(
+            verdict.refused,
+            ("docs/sprints/s1-1c-13-renames/Q-1.json is added or deleted and no files or packages entry pairs it",),
+        )
+
     def test_deleted_path_is_refused(self) -> None:
         verdict = _compare({"docs/notes.txt": "first\n"}, {}, _map())
         self.assertEqual(

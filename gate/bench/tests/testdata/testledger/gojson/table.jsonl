@@ -1,0 +1,17 @@
+{"Time":"2026-12-06T11:37:14.285519+05:30","Action":"start","Package":"example.com/probe/p"}
+{"Time":"2026-12-06T11:37:15.495782+05:30","Action":"run","Package":"example.com/probe/p","Test":"TestTable"}
+{"Time":"2026-12-06T11:37:15.49584+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestTable","Output":"=== RUN   TestTable\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:15.495877+05:30","Action":"run","Package":"example.com/probe/p","Test":"TestTable/one"}
+{"Time":"2026-12-06T11:37:15.495879+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestTable/one","Output":"=== RUN   TestTable/one\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:15.495885+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestTable/one","Output":"--- PASS: TestTable/one (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:15.495895+05:30","Action":"pass","Package":"example.com/probe/p","Test":"TestTable/one","Elapsed":0}
+{"Time":"2026-12-06T11:37:15.4959+05:30","Action":"run","Package":"example.com/probe/p","Test":"TestTable/two"}
+{"Time":"2026-12-06T11:37:15.495901+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestTable/two","Output":"=== RUN   TestTable/two\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:15.495902+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestTable/two","Output":"    table_test.go:13: Add(1, 2) = 3, want 4\n","OutputType":"error"}
+{"Time":"2026-12-06T11:37:15.495905+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestTable/two","Output":"--- FAIL: TestTable/two (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:15.495906+05:30","Action":"fail","Package":"example.com/probe/p","Test":"TestTable/two","Elapsed":0}
+{"Time":"2026-12-06T11:37:15.495907+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestTable","Output":"--- FAIL: TestTable (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:15.495908+05:30","Action":"fail","Package":"example.com/probe/p","Test":"TestTable","Elapsed":0}
+{"Time":"2026-12-06T11:37:15.495909+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:15.49621+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\texample.com/probe/p\t1.211s\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:15.496226+05:30","Action":"fail","Package":"example.com/probe/p","Elapsed":1.211}

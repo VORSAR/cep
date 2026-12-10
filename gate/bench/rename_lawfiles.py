@@ -140,6 +140,40 @@ def compare_rule_j(
     return law_file.compare_values("", law_file.before, law_file.projected, law_file.after), []
 
 
+def min_wants_pair_refusals(before_registry: bytes, before_law: bytes, rmap: rename_map.RenameMap) -> list[str]:
+    """The pairing of a map's integer edits (Go's minWantsPairRefusals): each min_wants edit of a gate/registry.json row
+    moves with an equal edit of the min_wants of the gate/law.json instrument whose row is that row's id, and the
+    reverse. The files are the before side's; an edit whose row cannot be read is left to rule J's own refusal."""
+    row_key = {rename_map.REGISTRY_FILE: "id", rename_map.LAW_FILE: "row"}
+    other = {rename_map.REGISTRY_FILE: rename_map.LAW_FILE, rename_map.LAW_FILE: rename_map.REGISTRY_FILE}
+    docs = {
+        rename_map.REGISTRY_FILE: _decode_law_file(rename_map.REGISTRY_FILE, before_registry)[0],
+        rename_map.LAW_FILE: _decode_law_file(rename_map.LAW_FILE, before_law)[0],
+    }
+    moves: list[tuple[str, str, int, int] | None] = []
+    for edit in rmap.edits:
+        steps = _resolve_law_pointer(docs.get(edit.file), edit.pointer) if edit.file in row_key else None
+        is_int = isinstance(edit.from_, int) and isinstance(edit.to, int)
+        owner = _law_value_at(docs[edit.file], steps[:-1]) if is_int and steps else None
+        if not isinstance(owner, rename_map.JSONObject):
+            moves.append(None)
+            continue
+        row = owner.vals.get(row_key[edit.file])
+        assert isinstance(edit.from_, int) and isinstance(edit.to, int)
+        moves.append((edit.file, row if isinstance(row, str) else "", edit.from_, edit.to))
+    held = {move for move in moves if move is not None}
+    refused = []
+    for i, move in enumerate(moves):
+        if move is None:
+            continue
+        file, row, from_, to = move
+        if (other[file], row, from_, to) not in held:
+            refused.append(
+                f"edits[{i}]: min_wants of row {row} moves {from_} → {to} in {file} and not in {other[file]}"
+            )
+    return refused
+
+
 def _decode_law_file(path: str, data: bytes) -> tuple[object, str]:
     """One side of a rule-J file, decoded as Go's decodeLawFile does; a duplicate key at any depth is refused."""
     try:
@@ -196,6 +230,8 @@ class _RuleJFile:
         """Apply edits[i] to the projection: its pointer names a string value of the before side, from occurs there
         once (on its line when given), the after side changed that value, the path forms alone do not make the
         change, and the edited value passes the token rule. Returns the refusal, or "" when the edit is applied."""
+        if isinstance(edit.from_, int) and isinstance(edit.to, int):
+            return self.apply_integer_edit(i, edit)
         not_found = f'edits[{i}]: "{edit.from_}" not found in {self.path} {edit.pointer}'
         steps = _resolve_law_pointer(self.before, edit.pointer)
         if steps is None:
@@ -224,6 +260,17 @@ class _RuleJFile:
         if not is_rename:
             return f'edits[{i}]: "{edit.from_}" → "{edit.to}" is not a rename under this map ({reason})'
         self.projected = _set_law_value(self.projected, steps, edited)
+        return ""
+
+    def apply_integer_edit(self, i: int, edit: rename_map.LawEdit) -> str:
+        """Apply an integer edit (a row's min_wants, schema 2) to the projection: the before side's value at its
+        pointer is the JSON number from, written as from is (a boolean or 86.0 is not); no token rule applies, since
+        there is no text. Returns the refusal, or "" when the edit is applied."""
+        steps = _resolve_law_pointer(self.before, edit.pointer)
+        held = "nothing" if steps is None else law_json(_law_value_at(self.before, steps))
+        if steps is None or held != str(edit.from_):
+            return f"edits[{i}]: {self.path} {edit.pointer} holds {held}, not {edit.from_}"
+        self.projected = _set_law_value(self.projected, steps, rename_map.JSONNumber(str(edit.to)))
         return ""
 
     def compare_values(self, pointer: str, before: object, projected: object, after: object) -> list[str]:

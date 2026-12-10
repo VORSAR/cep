@@ -141,14 +141,14 @@ func TestImports(t *testing.T) {
 		runtime := "import _ \"" + mod + "internal/runtime\"\n"
 		wantOne(t, check(t, "internal/plan/x_test.go", "package plan_test\n"+runtime), "may not import internal/runtime")
 	})
-	t.Run("runtime's and playback's tests may import goleak, their production code may not", func(t *testing.T) {
-		// goleak is test-only: a test_external edge, test files only.
+	t.Run("goleak: the tests of five packages may import it, their production code may not", func(t *testing.T) {
+		// goleak is test-only: a test_external edge, test files only; a package with no entry may not import it at all.
 		goleak := "import _ \"go.uber.org/goleak\"\n"
-		wantNone(t, check(t, "internal/runtime/x_test.go", "package runtime_test\n"+goleak))
-		wantNone(t, check(t, "internal/playback/x_test.go", "package playback_test\n"+goleak))
-		wantOne(t, check(t, "internal/runtime/x.go", "package runtime\n"+goleak), "third-party")
-		wantOne(t, check(t, "internal/playback/x.go", "package playback\n"+goleak), "third-party")
-		wantOne(t, check(t, "internal/plan/x_test.go", "package plan_test\n"+goleak), "third-party")
+		for _, pkg := range []string{"runtime", "playback", "validate", "event", "plan"} {
+			wantNone(t, check(t, "internal/"+pkg+"/x_test.go", "package "+pkg+"_test\n"+goleak))
+			wantOne(t, check(t, "internal/"+pkg+"/x.go", "package "+pkg+"\n"+goleak), "third-party")
+		}
+		wantOne(t, check(t, "internal/parser/x_test.go", "package parser_test\n"+goleak), "third-party")
 	})
 	t.Run("expr's tests may also build tables, its production code may not", func(t *testing.T) {
 		// A test_fences entry: test files only, these identifiers only.

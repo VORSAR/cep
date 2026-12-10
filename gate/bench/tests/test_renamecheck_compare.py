@@ -283,3 +283,91 @@ class CompareTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+GUARD = "gate/runner/tests/test_run_guard.py"
+GUARD_MOVED = "gate/tests/test_run_guard.py"
+GUARD_TEXT = (
+    "import os\n\nREPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname("
+    "os.path.abspath(__file__)))))\n\n\ndef root():\n    return REPO\n"
+)
+GUARD_THREE = GUARD_TEXT.replace(
+    "os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(",
+    "os.path.dirname(os.path.dirname(os.path.dirname(",
+).replace(")))))", "))))")
+
+
+def _files_v2(*pairs: tuple[str, str]) -> RenameMap:
+    data = {"schema": 2, "commit": "test: a move", "files": [{"from": f, "to": t} for f, t in pairs]}
+    return rename_map.load_map("test", json.dumps(data).encode())
+
+
+class PathsTest(unittest.TestCase):
+    """The design note's §3.2 through compare: a schema-2 move across directories compares the repository paths a
+    module builds from its own location, not their text."""
+
+    def test_run_guard_moved_with_repo_unchanged_is_unequal(self) -> None:
+        verdict = _compare({GUARD: GUARD_TEXT}, {GUARD_MOVED: GUARD_TEXT}, _files_v2((GUARD, GUARD_MOVED)))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ("gate.tests.test_run_guard: statement 2 differs",)))
+
+    def test_run_guard_moved_with_repo_rebased_is_equal(self) -> None:
+        verdict = _compare({GUARD: GUARD_TEXT}, {GUARD_MOVED: GUARD_THREE}, _files_v2((GUARD, GUARD_MOVED)))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_a_schema_1_map_moving_across_directories_keeps_its_verdict(self) -> None:
+        verdict = _compare({GUARD: GUARD_TEXT}, {GUARD_MOVED: GUARD_TEXT}, _map(files=((GUARD, GUARD_MOVED),)))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_file_used_in_a_form_the_proof_does_not_evaluate_is_refused(self) -> None:
+        text = 'HERE = __file__.rsplit("/", 1)[0]\n'
+        verdict = _compare({GUARD: text}, {GUARD_MOVED: text}, _files_v2((GUARD, GUARD_MOVED)))
+        self.assertEqual(
+            verdict.refused[0],
+            "files[0]: gate.runner.tests.test_run_guard:1: __file__ is used in a form the proof does not evaluate; "
+            "a move across directories needs the plant proof",
+        )
+
+    def test_path_kept_inside_another_call_is_rebased_alone(self) -> None:
+        before = "import os\n\nOK = str(os.path.dirname(__file__)).endswith('tests')\n"
+        after = "import os\n\nOK = str(os.path.dirname(__file__)).endswith('tests')\n"
+        moved = "gate/runner/tests/test_x.py", "gate/canary/tests/test_x.py"
+        verdict = _compare({moved[0]: before}, {moved[1]: after}, _files_v2(moved))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ("gate.canary.tests.test_x: statement 2 differs",)))
+
+
+ROWS = "gate/zz/rows.py"
+USER = "gate/zz/tests/test_r.py"
+ALIAS_BEFORE = {
+    ROWS: "def run():\n    return 1\n",
+    USER: "from gate.zz import rows as rows_mod\nfrom gate.zz.rows import run as go\n\n\n"
+    "def t():\n    return rows_mod.run() + go()\n",
+}
+
+
+def _alias_map(old: str, to: str) -> RenameMap:
+    data = {
+        "schema": 2,
+        "commit": "test: an alias",
+        "py": [{"module": "gate.zz.tests.test_r", "object": old, "to": to}],
+    }
+    return rename_map.load_map("test", json.dumps(data).encode())
+
+
+class ImportAliasTest(unittest.TestCase):
+    """An import alias renamed in place (a K3 rename): the alias and every use renamed is equal; a missed use
+    differs."""
+
+    def test_module_alias_renamed_with_every_use_is_equal(self) -> None:
+        after = {**ALIAS_BEFORE, USER: ALIAS_BEFORE[USER].replace("rows_mod", "row")}
+        verdict = _compare(ALIAS_BEFORE, after, _alias_map("rows_mod", "row"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_name_alias_renamed_with_every_use_is_equal(self) -> None:
+        after = {**ALIAS_BEFORE, USER: ALIAS_BEFORE[USER].replace("as go", "as go_run").replace("go()", "go_run()")}
+        verdict = _compare(ALIAS_BEFORE, after, _alias_map("go", "go_run"))
+        self.assertEqual((verdict.refused, verdict.differ), ((), ()))
+
+    def test_module_alias_renamed_with_a_missed_use_differs(self) -> None:
+        text = ALIAS_BEFORE[USER].replace("as rows_mod", "as row")
+        verdict = _compare(ALIAS_BEFORE, {**ALIAS_BEFORE, USER: text}, _alias_map("rows_mod", "row"))
+        self.assertEqual(verdict.differ, ("gate.zz.tests.test_r: t differs",))

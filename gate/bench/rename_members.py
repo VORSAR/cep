@@ -48,7 +48,15 @@ def member_refusals(
         entry = rmap.py[i]
         key = f"{entry.module}:{entry.object}"
         if binding.holder < 0 and _is_test(repo, binding, entry.to):
-            refused.append(f"py[{i}]: {key}: {binding.name} → {entry.to} renames a test (unittest finds tests by name)")
+            if rmap.schema == 1:
+                refused.append(
+                    f"py[{i}]: {key}: {binding.name} → {entry.to} renames a test (unittest finds tests by name)"
+                )
+            elif not repo.hierarchy.is_class(binding) and binding.name.startswith("test") != entry.to.startswith(
+                "test"
+            ):
+                # a schema-2 map renames tests; a def must stay on its side of the name unittest finds tests by
+                refused.append(f"py[{i}]: {key}: {binding.name} → {entry.to} changes whether it is a test")
         if not binding.scope:
             refused += _untyped_refusals(repo, (i, key, entry.to), binding)
             continue

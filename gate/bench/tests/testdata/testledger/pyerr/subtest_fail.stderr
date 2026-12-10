@@ -1,0 +1,16 @@
+test_cases (gate.bench.tests.test_zz_probe.Probe.test_cases) ... 
+  test_cases (gate.bench.tests.test_zz_probe.Probe.test_cases) (n=2) ... FAIL
+
+======================================================================
+FAIL: test_cases (gate.bench.tests.test_zz_probe.Probe.test_cases) (n=2)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/work/gate/bench/tests/test_zz_probe.py", line 8, in test_cases
+    self.assertEqual(n, 1)
+    ~~~~~~~~~~~~~~~~^^^^^^
+AssertionError: 2 != 1
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)

@@ -1,6 +1,6 @@
-"""The naming tool: history names in tests, report only.
+"""The naming tool: no test file is named for a sprint, review, lane, wave, decision or finding id.
 
-    python3.15 -I -B gate/runner/testnames.py [--json <out>] [<path>...]
+    python3.15 -I -B gate/runner/testnames.py [--report] [--json <out>] [<path>...]
 
 A pure matcher, names in and verdicts out. Each name is normalised to a run of lowercase tokens (split on `_`, `-`
 and `.`, and at lower->Upper, Upper->Upper-lower and digit->Upper), and a rule of the word list gate/testnames.json
@@ -8,10 +8,11 @@ matches a whole run of tokens. The names are those of test files: the file's own
 methods and the types, vars and consts of top-level declarations (grouped and multi-name included); Python classes
 and their methods, top-level functions and module-level names. Subtest strings stay manual.
 
-With no paths, `main` reads every tracked `*_test.go` and `test_*.py` outside `testdata` (from the working
-directory's git index). It prints one line per hit, sorted, then a count line, and exits 0 with or without hits
-(report only). A file or word list it cannot read, a Python file that does not
-parse and a git failure exit 2, with `error: ...` as the last line.
+With no paths, `main` reads every tracked `*_test.go`, `test_*.py`, `support.py` and `support_<topic>.py` outside
+`testdata` (from the working directory's git index). It prints one line per hit, sorted, then a count line, and exits 1
+when there is a hit and 0 when there is none. `--report` lists the same lines and exits 0 with hits too, its count line
+ending `(report only)`, for a survey of the tree. A file or word list it cannot read, a Python file that does not parse
+and a git failure exit 2, with `error: ...` as the last line.
 
 Standard library only and no `gate` import, so it stays a leaf.
 """
@@ -32,7 +33,7 @@ from collections.abc import Sequence
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORDS = os.path.join(REPO, "gate", "testnames.json")
-USAGE = "usage: testnames.py [--json <out>] [<path>...]"
+USAGE = "usage: testnames.py [--report] [--json <out>] [<path>...]"
 GIT_CEILING_S = 60
 GIT_GRACE_S = 5
 
@@ -131,12 +132,16 @@ def match(rules: Sequence[Rule], name: str) -> tuple[str, ...]:
     return tuple(sorted(r.id for r in rules if re.search(_anchored(r.rx.pattern), tok)))
 
 
+PY_SCOPE = ("test_*.py", "support.py", "support_*.py")
+
+
 def in_scope(path: str) -> bool:
-    """A test file the rule reads: a `*_test.go` or a `test_*.py`, with no `testdata` directory on its path."""
+    """A file the rule reads: a `*_test.go`, a `test_*.py` or a support module (`support.py`, `support_<topic>.py`),
+    with no `testdata` directory on its path."""
     parts = path.split("/")
     if "testdata" in parts[:-1]:
         return False
-    return parts[-1].endswith("_test.go") or fnmatch.fnmatchcase(parts[-1], "test_*.py")
+    return parts[-1].endswith("_test.go") or any(fnmatch.fnmatchcase(parts[-1], glob) for glob in PY_SCOPE)
 
 
 def _blank(src: str) -> str:
@@ -345,8 +350,9 @@ def _write_json(path: str, hits: Sequence[Hit]) -> None:
         raise
 
 
-def _parse_args(argv: Sequence[str]) -> tuple[str | None, list[str]] | None:
-    """(the --json path or None, the paths); None for --help."""
+def _parse_args(argv: Sequence[str]) -> tuple[bool, str | None, list[str]] | None:
+    """(whether --report was given, the --json path or None, the paths); None for --help."""
+    report_only = False
     out_json: str | None = None
     paths: list[str] = []
     args = list(argv)
@@ -354,7 +360,9 @@ def _parse_args(argv: Sequence[str]) -> tuple[str | None, list[str]] | None:
         arg = args.pop(0)
         if arg in ("-h", "--help"):
             return None
-        if arg == "--json":
+        if arg == "--report":
+            report_only = True
+        elif arg == "--json":
             if not args or out_json is not None:
                 raise ValueError(f"--json takes one output path, once; {USAGE}")
             out_json = args.pop(0)
@@ -365,20 +373,20 @@ def _parse_args(argv: Sequence[str]) -> tuple[str | None, list[str]] | None:
             raise ValueError(f"unknown option {arg}; {USAGE}")
         else:
             paths.append(arg)
-    return out_json, paths
+    return report_only, out_json, paths
 
 
-def report(paths: Sequence[str], rules: Sequence[Rule]) -> tuple[list[str], list[Hit]]:
-    """The report's lines and its hits, both sorted, for these files."""
+def report(paths: Sequence[str], rules: Sequence[Rule], *, report_only: bool = False) -> tuple[list[str], list[Hit]]:
+    """The report's lines and its hits, both sorted, for these files: one line per hit, then the count line, which
+    ends `(report only)` when the hits do not fail the run."""
     found: list[Name] = []
     for path in paths:
         found += names(path, _read(path))
     hits = sorted(judge(rules, found), key=lambda h: (h.name.path, h.name.line, h.name.kind, h.name.name))
     lines = [f"{h.name.path}:{h.name.line}: {h.name.kind} {h.name.name}: {', '.join(h.rules)}" for h in hits]
     files_hit = len({h.name.path for h in hits})
-    lines.append(
-        f"testnames: {len(paths)} files, {len(found)} names; {len(hits)} hits in {files_hit} files (report only)"
-    )
+    count = f"testnames: {len(paths)} files, {len(found)} names; {len(hits)} hits in {files_hit} files"
+    lines.append(f"{count} (report only)" if report_only else count)
     return lines, hits
 
 
@@ -394,10 +402,10 @@ def main(argv: Sequence[str]) -> int:
         if parsed is None:
             _emit([USAGE])
             return 0
-        out_json, given = parsed
+        report_only, out_json, given = parsed
         rules = load_rules(WORDS)
         paths = sorted(set(given)) if given else [p for p in tracked() if in_scope(p)]
-        lines, hits = report(paths, rules)
+        lines, hits = report(paths, rules, report_only=report_only)
         if out_json is not None:
             _write_json(out_json, hits)
     except (Fault, OSError, ValueError) as e:
@@ -407,7 +415,7 @@ def main(argv: Sequence[str]) -> int:
         _emit([f"error: internal error: {type(e).__name__}: {e}"])
         raise SystemExit(2) from e
     _emit(lines)
-    return 0
+    return 1 if hits and not report_only else 0
 
 
 if __name__ == "__main__":

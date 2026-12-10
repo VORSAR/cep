@@ -1,0 +1,505 @@
+"""The Python proof's moves (gate/bench/rename_pymoves.py, through renamecheck.compare_group): the copy into a support
+module, the re-point of its borrowers, and the test move between test modules, on in-memory module sets."""
+
+import json
+import unittest
+
+from gate.bench import rename_map, renamecheck
+
+A = "gate/zz/tests/test_a.py"
+B = "gate/zz/tests/test_b.py"
+S = "gate/zz/tests/support_a.py"
+MA, MB, MS = "gate.zz.tests.test_a", "gate.zz.tests.test_b", "gate.zz.tests.support_a"
+
+HELPER = "def helper(case, x):\n    case.assertEqual(x, 1)\n    case.assertTrue(x)\n"
+WEAK_HELPER = "def helper(case, x):\n    case.assertEqual(x, 1)\n"
+A_TEXT = (
+    '"""Tests of a."""\n\nimport unittest\n\nLIMIT = 3\n\n\n' + HELPER + "\n\n"
+    "class ATest(unittest.TestCase):\n    def test_a(self):\n        helper(self, 1)\n"
+)
+A_WITHOUT_HELPER = (
+    '"""Tests of a."""\n\nimport unittest\n\nLIMIT = 3\n\n\n'
+    "class ATest(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(LIMIT)\n"
+)
+A_NOT_USING = A_WITHOUT_HELPER.replace("class ATest", HELPER + "\n\nclass ATest")
+S_TEXT = '"""Helpers of the a tests."""\n\n\n' + HELPER
+B_FROM_A = (
+    "import unittest\n\nfrom gate.zz.tests.test_a import helper\n\n\n"
+    "class BTest(unittest.TestCase):\n    def test_b(self):\n        helper(self, 1)\n"
+)
+B_FROM_S = B_FROM_A.replace("gate.zz.tests.test_a", "gate.zz.tests.support_a")
+
+
+def _moves(*entries: dict[str, object]) -> rename_map.RenameMap:
+    data = {"schema": 2, "commit": "test: a move", "moves": list(entries)}
+    return rename_map.load_map("test", json.dumps(data).encode())
+
+
+def _copy(*names: str, to: str = MS) -> dict[str, object]:
+    return {"from": MA, "to": to, "decls": [], "copies": [{"from": f"{MA}:{n}", "to": f"{to}:{n}"} for n in names]}
+
+
+def _repoint(*names: str, frm: str = MA) -> dict[str, object]:
+    return {"from": frm, "to": MS, "decls": list(names), "qualifiers": {}, "copies": []}
+
+
+def _verdict(before: dict[str, str], after: dict[str, str], rmap: rename_map.RenameMap) -> tuple[int, list[str]]:
+    changed = frozenset(p for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    verdict = renamecheck.compare_group(before, after, rmap, changed)
+    return renamecheck.verdict_lines(verdict)
+
+
+class CopyTest(unittest.TestCase):
+    """The copy (the design note's §3.3): a support module gains copies of a test module's names, nothing else moves."""
+
+    def test_copy_into_a_support_module_is_equal(self) -> None:
+        code, lines = _verdict({A: A_TEXT}, {A: A_TEXT, S: S_TEXT}, _moves(_copy("helper")))
+        self.assertEqual((code, lines[-1]), (0, "renamecheck: 2 modules, 5 statements equal; move: 1 objects"))
+
+    def test_copy_weakened_on_the_way_is_unequal(self) -> None:
+        weak = S_TEXT.replace(HELPER, WEAK_HELPER)
+        code, lines = _verdict({A: A_TEXT}, {A: A_TEXT, S: weak}, _moves(_copy("helper")))
+        self.assertEqual(
+            (code, lines),
+            (1, [f"renamecheck: moves[0]: {MS}:helper is not a copy of {MA}:helper: statement 2"]),
+        )
+
+    def test_copy_referring_to_a_name_that_stays_is_refused(self) -> None:
+        before = {A: A_TEXT.replace("case.assertTrue(x)", "case.assertTrue(x < LIMIT)")}
+        after = {**before, S: S_TEXT}
+        code, lines = _verdict(before, after, _moves(_copy("helper")))
+        self.assertEqual(code, 2)
+        self.assertEqual(
+            lines[0],
+            f"renamecheck: moves[0]: {MA}:helper refers to {MA}:LIMIT, which does not move; add it to decls or copies",
+        )
+
+    def test_copy_onto_an_existing_name_is_refused(self) -> None:
+        code, lines = _verdict({A: A_TEXT, S: S_TEXT}, {A: A_TEXT, S: S_TEXT + "\n\nX = 1\n"}, _moves(_copy("helper")))
+        self.assertEqual(code, 2)
+        self.assertEqual(lines[0], f"renamecheck: moves[0]: {MS}:helper exists before the copy; a copy adds a name")
+
+    def test_copy_onto_another_name_is_refused(self) -> None:
+        entry = {"from": MA, "to": MS, "decls": [], "copies": [{"from": f"{MA}:helper", "to": f"{MS}:check"}]}
+        after = {A: A_TEXT, S: S_TEXT.replace("def helper", "def check")}
+        code, lines = _verdict({A: A_TEXT}, after, _moves(entry))
+        self.assertEqual(code, 2)
+        self.assertEqual(
+            lines[0], f"renamecheck: moves[0]: copies[0]: {MA}:helper copies onto {MS}:check; rename it in place first"
+        )
+
+    def test_support_module_importing_a_test_module_is_refused(self) -> None:
+        after = {A: A_TEXT, S: S_TEXT.replace('"""\n\n\n', f'"""\n\nfrom {MA} import LIMIT\n\n\n')}
+        code, lines = _verdict({A: A_TEXT}, after, _moves(_copy("helper")))
+        self.assertEqual(code, 2)
+        self.assertEqual(lines[0], f"renamecheck: moves[0]: {MS} imports the test module {MA}")
+
+
+HELPER_OS = "def helper(case, x):\n    case.assertEqual(x, os.sep)\n"
+A_OS = '"""Tests of a."""\n\nimport os\nimport unittest\n\n\n' + HELPER_OS
+S_EXISTING = '"""Helpers of the a tests."""\n\nX = 1\n'
+
+
+class ExtendedSupportTest(unittest.TestCase):
+    """A copy into a support module that exists before: it may also gain the imports only the copied objects use."""
+
+    def test_copy_into_an_existing_support_module_with_its_import_is_equal(self) -> None:
+        after = S_EXISTING.replace('"""\n\n', '"""\n\nimport os\n\n') + "\n\n" + HELPER_OS
+        code, lines = _verdict({A: A_OS, S: S_EXISTING}, {A: A_OS, S: after}, _moves(_copy("helper")))
+        self.assertEqual(code, 0, lines)
+
+    def test_copy_import_another_statement_of_the_support_module_uses_is_unequal(self) -> None:
+        after = S_EXISTING.replace('"""\n\nX = 1', '"""\n\nimport os\n\nX = os.sep') + "\n\n" + HELPER_OS
+        code, lines = _verdict({A: A_OS, S: S_EXISTING}, {A: A_OS, S: after}, _moves(_copy("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MS}: statement 1 differs"]))
+
+    def test_copy_import_colliding_with_a_name_of_the_support_module_is_unequal(self) -> None:
+        before = S_EXISTING.replace("X = 1", "os = None")
+        after = before.replace('"""\n\nos = None', '"""\n\nimport os\n\nos = None') + "\n\n" + HELPER_OS
+        code, lines = _verdict({A: A_OS, S: before}, {A: A_OS, S: after}, _moves(_copy("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MS}: statement 1 differs"]))
+
+
+class RepointTest(unittest.TestCase):
+    """The re-point (the design note's §3.3 and §3.1's re-point row): the borrowers import the support module's copy and
+    the test module's definition is deleted."""
+
+    def test_repoint_with_the_definition_deleted_is_equal(self) -> None:
+        before = {A: A_NOT_USING, S: S_TEXT, B: B_FROM_A}
+        after = {A: A_WITHOUT_HELPER, S: S_TEXT, B: B_FROM_S}
+        code, lines = _verdict(before, after, _moves(_repoint("helper")))
+        self.assertEqual((code, lines[-1].endswith("; move: 1 objects")), (0, True), lines)
+
+    def test_repoint_with_the_source_module_still_using_the_helper_is_equal(self) -> None:
+        a_after = A_TEXT.replace(HELPER + "\n\n", "").replace(
+            "import unittest\n", f"import unittest\n\nfrom {MS} import helper\n"
+        )
+        code, _ = _verdict(
+            {A: A_TEXT, S: S_TEXT, B: B_FROM_A}, {A: a_after, S: S_TEXT, B: B_FROM_S}, _moves(_repoint("helper"))
+        )
+        self.assertEqual(code, 0)
+
+    def test_repoint_leaving_the_definition_in_place_is_unequal(self) -> None:
+        before = {A: A_NOT_USING, S: S_TEXT, B: B_FROM_A}
+        code, lines = _verdict(before, {**before, B: B_FROM_S}, _moves(_repoint("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: moves[0]: a re-point leaves {MA}:helper in place"]))
+
+    def test_deleted_definition_still_imported_from_the_test_module_is_unequal(self) -> None:
+        before = {A: A_NOT_USING, S: S_TEXT, B: B_FROM_A}
+        code, lines = _verdict(before, {**before, A: A_WITHOUT_HELPER}, _moves(_repoint("helper")))
+        self.assertEqual(code, 1)
+        self.assertIn(f"renamecheck: moves[0]: {MA}:helper is deleted but {B}:3 still imports it from {MA}", lines)
+
+    def test_repoint_of_a_helper_changed_since_its_copy_is_named(self) -> None:
+        weak = S_TEXT.replace(HELPER, WEAK_HELPER)
+        before = {A: A_NOT_USING, S: weak, B: B_FROM_A}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: weak, B: B_FROM_S}, _moves(_repoint("helper")))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: moves[0]: {MS}:helper is not a copy of {MA}:helper: statement 2"])
+        )
+
+    def test_repoint_equal_to_its_copy_passes(self) -> None:
+        before = {A: A_NOT_USING, S: S_TEXT, B: B_FROM_A}
+        code, _ = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: B_FROM_S}, _moves(_repoint("helper")))
+        self.assertEqual(code, 0)
+
+    def test_repoint_splitting_a_borrowers_import_is_equal(self) -> None:
+        b_before = B_FROM_A.replace("import helper\n", "import LIMIT, helper\n") + "\n\nX = LIMIT\n"
+        b_after = b_before.replace("import LIMIT, helper\n", f"import LIMIT\nfrom {MS} import helper\n")
+        before = {A: A_NOT_USING, S: S_TEXT, B: b_before}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual(code, 0, lines)
+
+    def test_repoint_adding_an_import_of_another_name_is_unequal(self) -> None:
+        s_text = S_TEXT + "\n\nEXTRA = 1\n"
+        b_after = B_FROM_S.replace("import helper\n", "import EXTRA, helper\n")
+        before = {A: A_NOT_USING, S: s_text, B: B_FROM_A}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: s_text, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 2 differs"]))
+
+    def test_repoint_adding_an_unrelated_import_is_unequal(self) -> None:
+        b_after = B_FROM_S.replace("import unittest\n", "import os\nimport unittest\n")
+        before = {A: A_NOT_USING, S: S_TEXT, B: B_FROM_A}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 1 differs"]))
+
+    def test_repoint_import_label_counts_after_the_module_docstring(self) -> None:
+        s_text = S_TEXT + "\n\nEXTRA = 1\n"
+        b_before = '"""Tests of b."""\n\n' + B_FROM_A
+        b_after = '"""Tests of b."""\n\n' + B_FROM_S.replace("import helper\n", "import EXTRA, helper\n")
+        before = {A: A_NOT_USING, S: s_text, B: b_before}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: s_text, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 2 differs"]))
+
+    def test_two_new_imports_from_one_support_module_are_unequal(self) -> None:
+        a2 = "gate/zz/tests/test_a2.py"
+        a2_before = "def other(case):\n    case.assertTrue(case)\n"
+        s_text = S_TEXT + "\n\n" + a2_before
+        b_before = B_FROM_A.replace("import helper\n", "import helper\nfrom gate.zz.tests.test_a2 import other\n")
+        b_after = B_FROM_A.replace(f"from {MA} import helper\n", f"from {MS} import helper\nfrom {MS} import other\n")
+        before = {A: A_NOT_USING, a2: a2_before + "\n\nY = 1\n", S: s_text, B: b_before}
+        after = {A: A_WITHOUT_HELPER, a2: "Y = 1\n", S: s_text, B: b_after}
+        moves = _moves(_repoint("helper"), _repoint("other", frm="gate.zz.tests.test_a2"))
+        code, lines = _verdict(before, after, moves)
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 3 differs"]))
+
+    B_ROWS = (
+        "import unittest\n\nfrom gate.zz.tests import test_a as rows\n\n\n"
+        "class BTest(unittest.TestCase):\n    def test_b(self):\n        rows.helper(self, 1)\n"
+    )
+
+    def test_module_form_import_switched_with_the_same_alias_is_equal(self) -> None:
+        b_after = self.B_ROWS.replace("import test_a as rows", "import support_a as rows")
+        before = {A: A_NOT_USING, S: S_TEXT, B: self.B_ROWS}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual(code, 0, lines)
+
+    def test_module_form_import_switched_while_it_reads_an_unmoved_name_is_unequal(self) -> None:
+        b_before = self.B_ROWS.replace("rows.helper(self, 1)", "rows.helper(self, rows.LIMIT)")
+        b_after = b_before.replace("import test_a as rows", "import support_a as rows")
+        before = {A: A_NOT_USING, S: S_TEXT, B: b_before}
+        code, lines = _verdict(before, {A: A_WITHOUT_HELPER, S: S_TEXT, B: b_after}, _moves(_repoint("helper")))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: {MB}: BTest differs", f"renamecheck: {MB}: statement 2 differs"])
+        )
+
+    def test_one_import_serving_two_repoints_is_equal(self) -> None:
+        a2 = "gate/zz/tests/test_a2.py"
+        a2_before = "def other(case):\n    case.assertTrue(case)\n"
+        s_text = S_TEXT + "\n\n" + a2_before
+        b_before = B_FROM_A.replace("import helper\n", "import helper\nfrom gate.zz.tests.test_a2 import other\n")
+        b_after = B_FROM_A.replace(f"from {MA} import helper\n", f"from {MS} import helper, other\n")
+        before = {A: A_NOT_USING, a2: a2_before + "\n\nY = 1\n", S: s_text, B: b_before}
+        after = {A: A_WITHOUT_HELPER, a2: "Y = 1\n", S: s_text, B: b_after}
+        code, lines = _verdict(
+            before, after, _moves(_repoint("helper"), _repoint("other", frm="gate.zz.tests.test_a2"))
+        )
+        self.assertEqual(code, 0, lines)
+
+
+MOVED = (
+    "class MovedTest(unittest.TestCase):\n    def test_m(self):\n        self.assertEqual(1, 1)\n"
+    "        self.assertTrue(1)\n"
+)
+STAYS = "class StaysTest(unittest.TestCase):\n    def test_s(self):\n        self.assertTrue(2)\n"
+B_ONLY = "class BTest(unittest.TestCase):\n    def test_b(self):\n        self.assertTrue(3)\n"
+HEAD = "import unittest\n\n\n"
+T_A_BEFORE = HEAD + MOVED + "\n\n" + STAYS
+T_A_AFTER = HEAD + STAYS
+T_B_BEFORE = HEAD + B_ONLY
+T_B_AFTER = HEAD + B_ONLY + "\n\n" + MOVED
+
+
+def _test_move(*names: str, to: str = MB) -> dict[str, object]:
+    return {"from": MA, "to": to, "decls": list(names), "qualifiers": {}, "copies": []}
+
+
+class TestMoveTest(unittest.TestCase):
+    """The test move (the design note's §3.3a): named classes and helpers move from one test module to another."""
+
+    def test_test_move_of_a_whole_class_is_equal(self) -> None:
+        code, lines = _verdict(
+            {A: T_A_BEFORE, B: T_B_BEFORE}, {A: T_A_AFTER, B: T_B_AFTER}, _moves(_test_move("MovedTest"))
+        )
+        self.assertEqual(code, 0, lines)
+
+    def test_test_move_adding_the_import_its_moved_class_reads_is_equal(self) -> None:
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(os.sep)")
+        before = {A: "import os\n" + HEAD + uses + "\n\n" + STAYS, B: T_B_BEFORE}
+        after = {A: HEAD + STAYS, B: "import os\n" + HEAD + B_ONLY + "\n\n" + uses}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
+
+    def test_test_move_moving_one_name_of_a_from_import_is_equal(self) -> None:
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(sep)")
+        stays = STAYS.replace("self.assertTrue(2)", "self.assertTrue(path)")
+        reads = B_ONLY.replace("self.assertTrue(3)", "self.assertTrue(path)")
+        before = {
+            A: "from os import path, sep\n" + HEAD + uses + "\n\n" + stays,
+            B: "from os import path\n" + HEAD + reads,
+        }
+        after = {
+            A: "from os import path\n" + HEAD + stays,
+            B: "from os import path, sep\n" + HEAD + reads + "\n\n" + uses,
+        }
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
+
+    def test_test_move_dropping_an_import_a_kept_test_reads_is_unequal(self) -> None:
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(os.sep)")
+        stays = STAYS.replace("self.assertTrue(2)", "self.assertTrue(os.sep)")
+        before = {A: "import os\n" + HEAD + uses + "\n\n" + stays, B: T_B_BEFORE}
+        after = {A: HEAD + stays, B: "import os\n" + HEAD + B_ONLY + "\n\n" + uses}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 1, lines)
+
+    def test_test_move_adding_an_import_nothing_moved_reads_is_unequal(self) -> None:
+        after = {A: T_A_AFTER, B: "import os\n" + T_B_AFTER}
+        code, lines = _verdict({A: T_A_BEFORE, B: T_B_BEFORE}, after, _moves(_test_move("MovedTest")))
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: statement 1 differs"]))
+
+    def test_test_move_adding_an_import_an_unmoved_test_reads_too_is_unequal(self) -> None:
+        uses = MOVED.replace("self.assertTrue(1)", "self.assertTrue(os.sep)")
+        before = {A: "import os\n" + HEAD + uses + "\n\n" + STAYS, B: T_B_BEFORE}
+        reads = B_ONLY.replace("self.assertTrue(3)", "self.assertTrue(os.sep)")
+        after = {A: HEAD + STAYS, B: "import os\n" + HEAD + reads + "\n\n" + uses}
+        code, lines = _verdict(before, after, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 1, lines)
+
+    def test_test_move_weakening_a_class_is_named(self) -> None:
+        weak = T_B_AFTER.replace("        self.assertTrue(1)\n", "")
+        code, lines = _verdict({A: T_A_BEFORE, B: T_B_BEFORE}, {A: T_A_AFTER, B: weak}, _moves(_test_move("MovedTest")))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: moves[0]: {MB}:MovedTest is not a copy of {MA}:MovedTest: test_m"])
+        )
+
+    def test_test_move_leaving_the_class_in_place_is_named(self) -> None:
+        code, lines = _verdict(
+            {A: T_A_BEFORE, B: T_B_BEFORE}, {A: T_A_BEFORE, B: T_B_AFTER}, _moves(_test_move("MovedTest"))
+        )
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: moves[0]: {MA}:MovedTest is still declared after the move"])
+        )
+
+    def test_test_move_onto_an_existing_name_is_refused(self) -> None:
+        b_before = HEAD + B_ONLY + "\n\nMovedTest = None\n"
+        code, lines = _verdict(
+            {A: T_A_BEFORE, B: b_before}, {A: T_A_AFTER, B: T_B_AFTER}, _moves(_test_move("MovedTest"))
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(lines[0], f"renamecheck: moves[0]: decls[0]: MovedTest is already declared in {MB}")
+
+    def test_test_move_with_a_base_left_behind_is_refused(self) -> None:
+        base = "class Base(unittest.TestCase):\n    pass\n\n\n"
+        a_before = HEAD + base + MOVED.replace("(unittest.TestCase)", "(Base)") + "\n\n" + STAYS
+        b_after = T_B_AFTER.replace("class MovedTest(unittest.TestCase)", "class MovedTest(Base)")
+        code, lines = _verdict(
+            {A: a_before, B: T_B_BEFORE}, {A: HEAD + base + STAYS, B: b_after}, _moves(_test_move("MovedTest"))
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(
+            lines[0],
+            f"renamecheck: moves[0]: {MA}:MovedTest refers to {MA}:Base, which does not move; "
+            "add it to decls or copies",
+        )
+
+    def test_test_move_changing_setupmodule_is_named(self) -> None:
+        b_after = T_B_AFTER + "\n\ndef setUpModule():\n    pass\n"
+        code, lines = _verdict(
+            {A: T_A_BEFORE, B: T_B_BEFORE}, {A: T_A_AFTER, B: b_after}, _moves(_test_move("MovedTest"))
+        )
+        self.assertEqual(code, 1)
+        self.assertIn(
+            f"renamecheck: harness {MA} -> {MB}: setUpModule: before none; after def setUpModule():", lines[0]
+        )
+
+    def test_test_move_changing_the_source_modules_harness_is_unequal(self) -> None:
+        a_after = T_A_AFTER + "\n\nunittest.addModuleCleanup(print)\n"
+        code, lines = _verdict(
+            {A: T_A_BEFORE, B: T_B_BEFORE}, {A: a_after, B: T_B_AFTER}, _moves(_test_move("MovedTest"))
+        )
+        self.assertEqual(code, 1)
+        self.assertIn(
+            f"renamecheck: harness {MA} -> {MA}: expression 1: before none; after unittest.addModuleCleanup(print)",
+            lines,
+        )
+
+    def test_test_move_emptying_and_deleting_its_module_is_accounted(self) -> None:
+        code, lines = _verdict({A: HEAD + MOVED, B: T_B_BEFORE}, {B: T_B_AFTER}, _moves(_test_move("MovedTest")))
+        self.assertEqual(code, 0, lines)
+
+    def test_module_split_as_two_test_moves_is_equal(self) -> None:
+        b2 = "gate/zz/tests/test_b2.py"
+        moves = _moves(_test_move("MovedTest"), _test_move("StaysTest", to="gate.zz.tests.test_b2"))
+        code, lines = _verdict({A: T_A_BEFORE}, {B: HEAD + MOVED, b2: HEAD + STAYS}, moves)
+        self.assertEqual(code, 0, lines)
+
+    def test_test_move_changing_an_unmoved_test_of_the_destination_is_unequal(self) -> None:
+        b_after = T_B_AFTER.replace("assertTrue(3)", "assertTrue(4)")
+        code, lines = _verdict(
+            {A: T_A_BEFORE, B: T_B_BEFORE}, {A: T_A_AFTER, B: b_after}, _moves(_test_move("MovedTest"))
+        )
+        self.assertEqual((code, lines), (1, [f"renamecheck: {MB}: BTest differs"]))
+
+    def test_test_move_mixed_with_a_copy_routes_each_entry(self) -> None:
+        a_before = T_A_BEFORE + "\n\n" + HELPER
+        moves = _moves(_test_move("MovedTest"), _copy("helper"))
+        after = {A: T_A_AFTER + "\n\n" + HELPER, B: T_B_AFTER, S: S_TEXT}
+        code, lines = _verdict({A: a_before, B: T_B_BEFORE}, after, moves)
+        self.assertEqual(code, 0, lines)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+SUPPORT_UP = "gate/zz/support_a.py"
+MSU = "gate.zz.support_a"
+DATA = 'def data():\n    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata")\n'
+A_DATA = '"""Tests of a."""\n\nimport os\n\n\n' + DATA
+
+
+class CopyPathsTest(unittest.TestCase):
+    """A copy into a module of another directory compares the repository paths its objects build (§3.2 under §3.3)."""
+
+    def test_copy_into_another_directory_rebases_its_paths(self) -> None:
+        rebased = DATA.replace('"testdata"', '"tests", "testdata"')
+        after = {A: A_DATA, SUPPORT_UP: '"""Helpers."""\n\nimport os\n\n\n' + rebased}
+        code, lines = _verdict({A: A_DATA}, after, _moves(_copy("data", to=MSU)))
+        self.assertEqual(code, 0, lines)
+
+    def test_copy_into_another_directory_with_an_unrebased_path_is_unequal(self) -> None:
+        after = {A: A_DATA, SUPPORT_UP: '"""Helpers."""\n\nimport os\n\n\n' + DATA}
+        code, lines = _verdict({A: A_DATA}, after, _moves(_copy("data", to=MSU)))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: moves[0]: {MSU}:data is not a copy of {MA}:data: statement 1"])
+        )
+
+
+VULNS = "gate/zz/tests/test_vulns.py"
+SUP = "gate/zz/tests/support_vulns.py"
+MV, MSV = "gate.zz.tests.test_vulns", "gate.zz.tests.support_vulns"
+SCAN_BEFORE = (
+    "import unittest\n\n\nclass Scan(unittest.TestCase):\n    LIMIT = 1\n\n    def setUp(self):\n        self.n = 1\n\n"
+    "    def test_a(self):\n        self.assertEqual(self.n, 1)\n\n"
+    "    def test_b(self):\n        self.assertTrue(self.n)\n"
+    "\n\nclass Exempt(Scan):\n    def test_own(self):\n        self.assertTrue(self.LIMIT)\n"
+)
+SCAN_BASE = (
+    '"""Test-free bases."""\n\nimport unittest\n\n\nclass Scan(unittest.TestCase):\n    LIMIT = 1\n\n'
+    "    def setUp(self):\n        self.n = 1\n"
+)
+SCAN_AFTER = (
+    "import unittest\n\nfrom gate.zz.tests.support_vulns import Scan as ScanBase\n"
+    "import gate.zz.tests.support_vulns\n\n\n"
+    "class Scan(gate.zz.tests.support_vulns.Scan):\n    def test_a(self):\n        self.assertEqual(self.n, 1)\n\n"
+    "    def test_b(self):\n        self.assertTrue(self.n)\n\n\nclass Exempt(ScanBase):\n    def test_own(self):\n"
+    "        self.assertTrue(self.LIMIT)\n"
+)
+
+
+def _split(*removed: str) -> rename_map.RenameMap:
+    data = {
+        "schema": 2,
+        "commit": "test: a split",
+        "moves": [
+            {
+                "from": MV,
+                "to": MSV,
+                "decls": [],
+                "copies": [{"from": f"{MV}:Scan", "to": f"{MSV}:Scan"}],
+                "split": ["Scan"],
+            }
+        ],
+        "removed": [
+            {"id": i, "what": "inherited-run", "proof": {"plants": ["docs/sprints/s1-1c-13-plants/TR-1.json"]}}
+            for i in removed
+        ],
+    }
+    return rename_map.load_map("test", json.dumps(data).encode())
+
+
+LOST = (f"py:{MV}.Exempt.test_a", f"py:{MV}.Exempt.test_b")
+
+
+class SplitTest(unittest.TestCase):
+    """The base split (the design note's §3.4): a test-free copy of a borrowed base, the tests left on the test
+    module's class, and each borrower rebased on the copy losing the runs it inherited."""
+
+    def test_inherited_run_removed_by_rebasing_on_a_split_base_is_equal(self) -> None:
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: SCAN_BASE}, _split(*LOST))
+        self.assertEqual(code, 0, lines)
+
+    def test_base_split_leaving_setup_in_the_test_module_is_refused(self) -> None:
+        after = SCAN_AFTER.replace(
+            "support_vulns.Scan):\n", "support_vulns.Scan):\n    def setUp(self):\n        pass\n\n"
+        )
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: after, SUP: SCAN_BASE}, _split(*LOST))
+        self.assertEqual(code, 2)
+        self.assertEqual(
+            lines[0],
+            "renamecheck: moves[0]: split Scan: setUp stays in the test module; a split moves every statement but the "
+            "tests",
+        )
+
+    def test_base_split_with_a_changed_method_is_unequal(self) -> None:
+        base = SCAN_BASE.replace("self.n = 1", "self.n = 2")
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: base}, _split(*LOST))
+        self.assertEqual((code, lines), (1, ["renamecheck: moves[0]: split Scan: setUp"]))
+
+    def test_rebase_dropping_an_own_test_is_unequal(self) -> None:
+        after = SCAN_AFTER.replace("self.assertTrue(self.LIMIT)", "pass")
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: after, SUP: SCAN_BASE}, _split(*LOST))
+        self.assertEqual((code, lines), (1, [f"renamecheck: split Scan: {MV}.Exempt: test_own"]))
+
+    def test_inherited_runs_lost_without_removed_entries_are_named(self) -> None:
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: SCAN_BASE}, _split(LOST[0]))
+        self.assertEqual(
+            (code, lines), (1, [f"renamecheck: split Scan: {LOST[1]} is no longer run and removed does not list it"])
+        )
+
+    def test_removed_inherited_run_the_split_does_not_cause_is_refused(self) -> None:
+        stray = f"py:{MV}.Scan.test_a"
+        code, lines = _verdict({VULNS: SCAN_BEFORE}, {VULNS: SCAN_AFTER, SUP: SCAN_BASE}, _split(*LOST, stray))
+        self.assertEqual(code, 2)
+        self.assertEqual(lines[0], f"renamecheck: removed[2]: {stray} is not an inherited run this split removes")

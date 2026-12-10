@@ -22,8 +22,42 @@ RULE_IDS = (
     "lane or wave",
     "review id with a digit",
     "review-role or sprint-shorthand prefix",
+    "decision id",
+    "review word alone",
 )
 PREFIX = "review-role or sprint-shorthand prefix"
+DECISION = "decision id"
+DIGIT = "review id with a digit"
+WORD = "review word alone"
+# The names the word list was widened for, each with the rules it must hit, written by hand from the rule before the
+# list changed: decision ids, review ids with a digit (a lane's f1 and f1b among them), the vsc and Bk prefixes and
+# the review word as a whole name; and the green names beside them that hold a fix, a digit or a d inside a word.
+WIDENED = (
+    ("TestRuleClock_D1_NoSealedInstant", (DECISION,)),
+    ("TestQuiet_D5_DrainsOnce", (DECISION,)),
+    ("d1", (DECISION,)),
+    ("TestVSCF1PragmaUnchanged", (DIGIT,)),
+    ("test_pr3_case", (DIGIT,)),
+    ("test_f1_feeds", (DIGIT,)),
+    ("test_f1b_feeds", (DIGIT,)),
+    ("TestF3Holds", (DIGIT,)),
+    ("test_r2_holds", (DIGIT,)),
+    ("TestH1Holds", (DIGIT,)),
+    ("pecG1Rows", (DIGIT,)),
+    ("test_w1_feeds", (DIGIT,)),
+    ("vscRule", (PREFIX,)),
+    ("BkWorld", (PREFIX,)),
+    ("bkStr", (PREFIX,)),
+    ("Fix", (WORD,)),
+    ("Review", (WORD,)),
+    ("test_the_refusal_names_the_fix", ()),
+    ("TestFixes", ()),
+    ("TestUTF8Decodes", ()),
+    ("TestInt64Range", ()),
+    ("TestMD5Sum", ()),
+    ("TestSHA256Sum", ()),
+    ("TestDrainHolds", ()),
+)
 TOOL_CEILING_S = 120
 GOOD_WORDS = {
     "schema": 1,
@@ -92,9 +126,16 @@ class Golden(support.GateTest):
         present = {row["row"] for part in ("names", "sources", "scope") for row in table[part]}
         missing = sorted({str(n) for n in range(20, 32)} - present, key=int)
         self.assertEqual(missing, [])
-        # Every rule of the word list has a red row: the golden table is the spec.
-        red = {rule for row in table["names"] for rule in row["rules"]}
+        # Every rule of the word list has a red row, in the golden table or among the names it was widened for.
+        red = {rule for row in table["names"] for rule in row["rules"]} | {rule for _, ids in WIDENED for rule in ids}
         self.assertEqual(sorted(red), sorted(RULE_IDS))
+
+    def test_every_name_the_list_was_widened_for_gets_the_verdict_written_beside_it(self) -> None:
+        rules = testnames.load_rules(WORDS)
+        self.assertTrue(any(ids for _, ids in WIDENED) and any(not ids for _, ids in WIDENED))
+        for name, ids in WIDENED:
+            with self.subTest(name=name):
+                self.assertEqual(testnames.match(rules, name), ids)
 
     def test_tokens_split_on_separators_and_case_changes(self) -> None:
         cases = {
@@ -159,7 +200,7 @@ class Golden(support.GateTest):
         self.write("pkg/test_broken.py", "def test_holds(:\n    pass\n")
         code, out, err = run_tool(self.repo, "pkg/test_good.py")
         self.assertEqual((code, err), (0, ""), out)
-        self.assertEqual(out, "testnames: 1 files, 2 names; 0 hits in 0 files (report only)\n")
+        self.assertEqual(out, "testnames: 1 files, 2 names; 0 hits in 0 files\n")
         code, out, err = run_tool(self.repo, "pkg/test_good.py", "pkg/test_broken.py")
         self.assertEqual((code, err), (2, ""), out)
         self.assertRegex(out.splitlines()[-1], r"^error: pkg/test_broken\.py: ")
@@ -175,13 +216,13 @@ class Golden(support.GateTest):
         self.write("e_test.go", go)  # on disk, never added: git does not list it
         out_json = os.path.join(self.root, "hits.json")
         code, out, err = run_tool(self.repo, "--json", out_json)
-        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual((code, err), (1, ""), out)
         self.assertEqual(
             out.splitlines(),
             [
                 f"a_test.go:3: func bkHelper: {PREFIX}",
                 f"pkg/test_d.py:1: func bk_helper: {PREFIX}",
-                "testnames: 2 files, 4 names; 2 hits in 2 files (report only)",
+                "testnames: 2 files, 4 names; 2 hits in 2 files",
             ],
         )
         want = [
@@ -193,6 +234,46 @@ class Golden(support.GateTest):
         pinned = json.dumps(want, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n"
         self.assertEqual(data, pinned.encode())
         self.assertEqual(sorted(os.listdir(self.root)), ["hits.json", "repo", "run"])  # no temporary file left
+
+
+class Exit(support.GateTest):
+    """The failing exit: 1 with a hit, 0 with none, 2 as before; --report keeps 0 with hits."""
+
+    HIT = "def bk_helper():\n    pass\n"
+    CLEAN = "def test_holds():\n    pass\n"
+
+    def test_main_exits_1_on_a_hit(self) -> None:
+        self.write("pkg/test_d.py", self.HIT)
+        code, out, err = run_tool(self.repo, "pkg/test_d.py")
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertEqual(
+            out.splitlines(),
+            [f"pkg/test_d.py:1: func bk_helper: {PREFIX}", "testnames: 1 files, 2 names; 1 hits in 1 files"],
+        )
+
+    def test_main_exits_0_on_a_clean_tree(self) -> None:
+        self.track("a_test.go", "package a\n\nfunc TestHolds(t *testing.T) {}\n")
+        self.track("pkg/test_d.py", self.CLEAN)
+        code, out, err = run_tool(self.repo)
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(out, "testnames: 2 files, 4 names; 0 hits in 0 files\n")
+        # The witness that the same listing would have failed: one history name added to the tree is exit 1.
+        self.track("pkg/test_e.py", self.HIT)
+        code, out, err = run_tool(self.repo)
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertEqual(out.splitlines()[-1], "testnames: 3 files, 6 names; 1 hits in 1 files")
+
+    def test_report_keeps_exit_0_with_hits(self) -> None:
+        self.write("pkg/test_d.py", self.HIT)
+        code, out, err = run_tool(self.repo, "--report", "pkg/test_d.py")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(
+            out.splitlines(),
+            [
+                f"pkg/test_d.py:1: func bk_helper: {PREFIX}",
+                "testnames: 1 files, 2 names; 1 hits in 1 files (report only)",
+            ],
+        )
 
 
 if __name__ == "__main__":
