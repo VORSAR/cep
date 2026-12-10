@@ -1,4 +1,4 @@
-package cep_test
+package scenario_test
 
 // One snapshot per event under concurrent table writes, through the facade (the demonstration half; the
 // deterministic half lives in internal/runtime with a parked body). Four rules

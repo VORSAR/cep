@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "commit": "test(scenario): the table-snapshot test moves to the scenario package with its program and row helper",
+  "moves": [
+    {
+      "from": ".",
+      "to": "conformance/scenario",
+      "decls": [
+        "cep_test.fcSnapshotSrc",
+        "cep_test.fcAB",
+        "cep_test.TestTwoInPredicatesAgreeUnderUpserts"
+      ],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "cep_test.fcCeilingDur",
+          "to": "conformance/scenario/scenario_test.fcCeilingDur"
+        },
+        {
+          "from": "cep_test.fcT0",
+          "to": "conformance/scenario/scenario_test.fcT0"
+        },
+        {
+          "from": "cep_test.fcAt",
+          "to": "conformance/scenario/scenario_test.fcAt"
+        },
+        {
+          "from": "cep_test.fcNow",
+          "to": "conformance/scenario/scenario_test.fcNow"
+        },
+        {
+          "from": "cep_test.fcCeiling",
+          "to": "conformance/scenario/scenario_test.fcCeiling"
+        },
+        {
+          "from": "cep_test.fcNew",
+          "to": "conformance/scenario/scenario_test.fcNew"
+        },
+        {
+          "from": "cep_test.fcDeploy",
+          "to": "conformance/scenario/scenario_test.fcDeploy"
+        },
+        {
+          "from": "cep_test.fcStart",
+          "to": "conformance/scenario/scenario_test.fcStart"
+        },
+        {
+          "from": "cep_test.fcStop",
+          "to": "conformance/scenario/scenario_test.fcStop"
+        },
+        {
+          "from": "cep_test.fcInput",
+          "to": "conformance/scenario/scenario_test.fcInput"
+        },
+        {
+          "from": "cep_test.fcSend",
+          "to": "conformance/scenario/scenario_test.fcSend"
+        },
+        {
+          "from": "cep_test.fcSink",
+          "to": "conformance/scenario/scenario_test.fcSink"
+        }
+      ]
+    }
+  ]
+}
