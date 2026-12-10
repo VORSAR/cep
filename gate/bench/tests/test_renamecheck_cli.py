@@ -12,13 +12,15 @@ import unittest
 from unittest import mock
 
 from gate.bench import gorun, renamecheck
-from gate.bench.tests.support import REPO
+from gate.bench.tests.support import (
+    GIT_TIMEOUT_S,
+    RENAMECHECK_GIT_ENV,
+    RENAMECHECK_MAP_PATH,
+    RENAMECHECK_TIMEOUT_S,
+    RENAMECHECK_TOOL,
+)
 
-RENAMECHECK_TOOL = os.path.join(REPO, "gate", "bench", "renamecheck.py")
 CEILING_S = 60.0
-GIT_TIMEOUT_S = 30.0
-RENAMECHECK_TIMEOUT_S = 40.0
-RENAMECHECK_MAP_PATH = "docs/sprints/s1-1c-12-renames/TP-1.json"
 MODULE = "gate/canary/a.py"
 WORKFLOW = "conf/ci.yml"
 PAIR = "def first():\n    return 1\n\n\ndef second():\n    return 2\n\n\ndef use():\n    return first() - second()\n"
@@ -27,16 +29,6 @@ RENAME_MAP = {
     "schema": 1,
     "commit": "refactor: names",
     "py": [{"module": "gate.canary.a", "object": "first", "to": "third"}],
-}
-RENAMECHECK_GIT_ENV = {
-    "PATH": os.environ.get("PATH", ""),
-    "HOME": "/nonexistent",
-    "GIT_CONFIG_GLOBAL": os.devnull,
-    "GIT_CONFIG_NOSYSTEM": "1",
-    "GIT_AUTHOR_NAME": "test",
-    "GIT_AUTHOR_EMAIL": "test@example.invalid",
-    "GIT_COMMITTER_NAME": "test",
-    "GIT_COMMITTER_EMAIL": "test@example.invalid",
 }
 
 
