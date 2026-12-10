@@ -163,7 +163,7 @@ func checkRejection(t *testing.T, s event.Schema, b []byte, got decodeResult, c 
 		t.Errorf("Decode(%s) = %s on %q (%s); want %s on %q", clip(b), reasonName(de.Reason), de.Attr, de.Msg, reasonName(c.reason), c.attr)
 	}
 	if f := c.offsetFault(b, de.Offset); f != "" {
-		t.Errorf("Decode(%s): %s (§4.3)", clip(b), f)
+		t.Errorf("Decode(%s): %s (a rejection's Offset is where its fault starts)", clip(b), f)
 	}
 	// The decode rule: on error the returned slice is nil and Decoded is zero, whatever dst was.
 	if got.values != nil || got.dec != (event.Decoded{}) {

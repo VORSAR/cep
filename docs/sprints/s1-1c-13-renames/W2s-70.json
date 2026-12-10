@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "commit": "test(event): the decode failure messages say the rule a bare section number stood for: a rejection returns a nil slice and a zero Decoded, and its Offset is where its fault starts",
+  "literals": [
+    {
+      "file": "internal/event/decode_test.go",
+      "line": 166,
+      "from": "Decode(%s): %s (§4.3)",
+      "to": "Decode(%s): %s (a rejection's Offset is where its fault starts)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.TestDecodeCases"
+      ]
+    },
+    {
+      "file": "internal/event/oracle_helpers_test.go",
+      "line": 378,
+      "from": "a rejection returned %d values (nil: %v) and Decoded %+v; §4.1: a nil slice and a zero Decoded",
+      "to": "a rejection returned %d values (nil: %v) and Decoded %+v; a rejection returns a nil slice and a zero Decoded",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.FuzzDecode",
+        "go:github.com/vorsar/cep/internal/event.TestDecodeAgreesWithTheOracleOnEdgePayloads",
+        "go:github.com/vorsar/cep/internal/event.TestDecodeDifferential"
+      ]
+    },
+    {
+      "file": "internal/event/oracle_helpers_test.go",
+      "line": 390,
+      "from": "%v on %q at Offset %d; §4.3 wants %d",
+      "to": "%v on %q at Offset %d; the fault starts at %d",
+      "test": [
+        "go:github.com/vorsar/cep/internal/event.FuzzDecode",
+        "go:github.com/vorsar/cep/internal/event.TestDecodeAgreesWithTheOracleOnEdgePayloads",
+        "go:github.com/vorsar/cep/internal/event.TestDecodeDifferential"
+      ]
+    }
+  ]
+}
