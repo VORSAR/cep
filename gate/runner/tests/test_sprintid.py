@@ -140,9 +140,6 @@ class TheOrder(unittest.TestCase):
 
 
 class ThePlanTable(unittest.TestCase):
-    def test_plan_rows_equal_todays_sprints_json(self):
-        self.assertEqual(sprintid.plan_rows(read(PLAN)), list(order().rows))
-
     def test_a_changed_header_is_an_error_naming_the_line(self):
         text = read(PLAN)
         self.assertEqual(text.count(HEADER), 1, "the header anchor moved")

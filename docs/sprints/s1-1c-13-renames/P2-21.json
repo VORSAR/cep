@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the plan-rows test that repeats the sprints pin is removed; test_sprints_pin holds its check",
+  "removed": [
+    {
+      "id": "py:gate.runner.tests.test_sprintid.ThePlanTable.test_plan_rows_equal_todays_sprints_json",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-21.json"
+        ]
+      }
+    }
+  ]
+}
