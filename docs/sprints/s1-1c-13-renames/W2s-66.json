@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the research-span counts' failure messages say the fragment research counted them, not a finding id",
+  "literals": [
+    {
+      "file": "internal/parser/fragment_research_test.go",
+      "line": 78,
+      "from": "research-spans.jsonl holds %d %s spans; R-F3 counted %d",
+      "to": "research-spans.jsonl holds %d %s spans; the fragment research counted %d",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestTheDetectorClassifiesTheResearchSpans"
+      ]
+    },
+    {
+      "file": "internal/parser/fragment_research_test.go",
+      "line": 82,
+      "from": "research-spans.jsonl holds %d spans; R-F3 counted 224",
+      "to": "research-spans.jsonl holds %d spans; the fragment research counted 224",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestTheDetectorClassifiesTheResearchSpans"
+      ]
+    }
+  ]
+}
