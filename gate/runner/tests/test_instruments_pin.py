@@ -299,17 +299,16 @@ class RealTree(unittest.TestCase):
     is red here at T2."""
 
     def test_the_real_tree_holds_its_teeth(self):
-        repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-        with open(os.path.join(repo, "gate", "law.json"), encoding="utf-8") as f:
+        with open(os.path.join(REPO, "gate", "law.json"), encoding="utf-8") as f:
             manifest = law.load_manifest(f.read())
-        rows = registry.load(os.path.join(repo, "gate", "registry.json"))
-        listed = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, check=True, timeout=60).stdout
+        rows = registry.load(os.path.join(REPO, "gate", "registry.json"))
+        listed = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, check=True, timeout=60).stdout
         tracked = {p.decode() for p in listed.split(b"\0") if p}
         go_files = sorted({p.path for i in manifest.instruments for p in i.proofs if p.path.endswith("_test.go")})
         self.assertTrue(go_files, "no Go proof file is pinned")
         cases = subprocess.run(
             ["go", "run", "./tools/archcheck", "-cases", *go_files],
-            cwd=repo,
+            cwd=REPO,
             capture_output=True,
             text=True,
             env=support.go_env(),  # the pinned go, not whatever is first on the caller's PATH
@@ -317,19 +316,16 @@ class RealTree(unittest.TestCase):
         )
         self.assertEqual(cases.returncode, 0, cases.stderr)
         counted = dict(teeth.go_cases(cases.stdout))
-        for inst in manifest.instruments:
-            for proof in inst.proofs:
-                if proof.path.endswith(".py"):
-                    with open(os.path.join(repo, proof.path), encoding="utf-8") as f:
-                        counted[proof.path] = teeth.python_cases(f.read(), proof.path)
-        with open(os.path.join(repo, "tools", "allowlists", "teeth.json"), encoding="utf-8") as f:
-            targets = {e["target"] for e in json.load(f)["entries"]}
         red_rows = {}
         for inst in manifest.instruments:
             for proof in inst.proofs:
                 if proof.path.endswith(".py"):
-                    with open(os.path.join(repo, proof.path), encoding="utf-8") as f:
-                        red_rows[proof.path] = teeth.red_rows(f.read())
+                    with open(os.path.join(REPO, proof.path), encoding="utf-8") as f:
+                        text = f.read()  # each Python proof file read once, for its cases and its red rows
+                    counted[proof.path] = teeth.python_cases(text, proof.path)
+                    red_rows[proof.path] = teeth.red_rows(text)
+        with open(os.path.join(REPO, "tools", "allowlists", "teeth.json"), encoding="utf-8") as f:
+            targets = {e["target"] for e in json.load(f)["entries"]}
         self.assertEqual(teeth.pin(manifest, rows, tracked, counted, targets, red_rows_by_proof=red_rows), [])
         self.assertGreaterEqual(len(manifest.instruments), len(rows))
         # every tracked driver no instrument names is held to the same strength rule.
@@ -339,7 +335,7 @@ class RealTree(unittest.TestCase):
         )
         faults = []
         for path in unnamed:
-            with open(os.path.join(repo, path), encoding="utf-8") as f:
+            with open(os.path.join(REPO, path), encoding="utf-8") as f:
                 faults += teeth.python_cases(f.read(), path)[1]
         self.assertEqual(faults, [])
 
