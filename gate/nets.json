@@ -556,7 +556,7 @@
       "file": "gate/tripwire.json",
       "find": "\"partial-count\": {\"ceiling\": \"none\",",
       "replace": "\"partial-count\": {\"ceiling\": 0,",
-      "test": "TestTripwire",
+      "test": "TestCorpusHighWaterMarksStayUnderTheirCeilings",
       "pkg": "internal/playback",
       "timeout": "120s",
       "expect": "caught",

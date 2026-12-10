@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed tripwire test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-98",
+      "field": "test",
+      "from": "TestTripwire",
+      "to": "TestCorpusHighWaterMarksStayUnderTheirCeilings"
+    }
+  ]
+}
