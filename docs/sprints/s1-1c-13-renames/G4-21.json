@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the slash-decimal and pragma tests open lexer_test.go under names that say what they assert",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCF1NameSlashDecimalDivides",
+      "to": "TestLexerReadsANameBeforeSlashDecimalAsADivision"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/parser",
+      "object": "TestVSCF1PragmaUnchanged",
+      "to": "TestThePragmaIDStillJoinsAfterLanguage"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/parser",
+      "from": [
+        "vsc_known_issues_test.go"
+      ],
+      "to": [
+        "lexer_test.go"
+      ]
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/tests/test_testnames.py",
+      "line": 39,
+      "index": 0,
+      "text": "\"TestVSCF1PragmaUnchanged\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-plants/G4-20.json"
+  ]
+}

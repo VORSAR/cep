@@ -1,0 +1,38 @@
+{
+  "schema": 2,
+  "commit": "test(archcheck): the build-constrained-file and unused-testhygiene break-it tests are removed; TestFixCasesBuildConstraints and TestFixUnusedTargets hold their checks",
+  "removed": [
+    {
+      "id": "go:github.com/vorsar/cep/tools/archcheck.TestBreakitCasesBuildConstrainedFile",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G6-3.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/tools/archcheck.TestBreakitUnusedTestHygieneTarget",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G6-3.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "tools/archcheck/breakit_s11c2_test.go:41",
+            "reason": "listRoot fails only on an os.MkdirAll or os.WriteFile error in the test's own temporary directory."
+          },
+          {
+            "unit": "tools/archcheck/breakit_s11c2_test.go:42",
+            "reason": "touch fails only on an os.MkdirAll or os.WriteFile error in the test's own temporary directory."
+          },
+          {
+            "unit": "tools/archcheck/breakit_s11c2_test.go:43",
+            "reason": "runCLI fails only when os.WriteFile into the test's own temporary directory returns an OS error."
+          }
+        ]
+      }
+    }
+  ]
+}

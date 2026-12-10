@@ -8,7 +8,7 @@ package parser
 
 import "testing"
 
-func TestStrEachOperand(t *testing.T) {
+func TestStrDecodesEscapesAndRecordsBadOnes(t *testing.T) {
 	t.Parallel()
 	at := Position{Filename: "t.cep", Line: 3, Column: 7}
 	for _, r := range []struct {

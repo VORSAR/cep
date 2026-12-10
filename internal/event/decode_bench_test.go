@@ -1,43 +1,12 @@
 package event
 
-import "testing"
+import (
+	"testing"
+)
 
 // The leaf benchmarks of the decoder: each reaches one function and the helpers a split
 // gives it, makes one pass over a fixed list per iteration, and keeps its name, so a split commit's measure is
 // comparable with the original's. BenchmarkParseRFC3339 lives in rfc3339_operands_test.go.
-
-// leafPayload is the 8-attribute payload of BenchmarkDecoderValue, BenchmarkScannerDocument and the Decode pin.
-const leafPayload = `{"s":"alpha","i":7,"d":1500,"f":2.5,"b":true,"ts":"2026-01-01T10:00:00Z","o":{"x":[1,2]},"x":null}`
-
-// leafSchema declares the payload's eight keys, then an optional attribute the payload leaves out and the reserved
-// InvisiblesAttr slot: ten attributes, each value accepted. ts is the time attribute.
-func leafSchema(tb testing.TB) Schema {
-	tb.Helper()
-	s, err := NewSchema("S", []Attr{
-		{Name: "s", Type: TString}, {Name: "i", Type: TInt}, {Name: "d", Type: TDuration}, {Name: "f", Type: TFloat},
-		{Name: "b", Type: TBool}, {Name: "ts", Type: TTimestamp}, {Name: "o", Type: TObject},
-		{Name: "x", Type: TString, Optional: true}, {Name: "absent", Type: TInt, Optional: true},
-		{Name: InvisiblesAttr, Type: TBool},
-	}, 5)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return s
-}
-
-// leafSpans scans payload whole for d and returns each attribute's span and the closing brace's offset, the state
-// (*Decoder).value reads.
-func leafSpans(tb testing.TB, d *Decoder, payload []byte) ([]span, int) {
-	tb.Helper()
-	spans := make([]span, d.schema.NumAttrs())
-	var info Decoded
-	s := scanner{b: payload}
-	closing, err := s.document(d, spans, &info)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return spans, closing
-}
 
 // BenchmarkDecoderValue: (*Decoder).value over leafPayload's precomputed spans, every attribute: the eight keys,
 // the absent optional and the reserved slot, 10 accepts.
@@ -86,17 +55,6 @@ func BenchmarkDecoderValueFaults(b *testing.B) {
 	}
 }
 
-// leafObjects are the walkers' six objects: compact; spaced with a tab, a newline and a carriage return; escapes
-// and é, compact; a malformed \xff; a literal U+FFFD; a valid é, spaced.
-var leafObjects = [][]byte{
-	[]byte(`{"a":1,"b":[true,null],"c":"x"}`),
-	[]byte("{\t\"a\":\n1,\r\"b\": [true,null]}"),
-	[]byte(`{"k":"a\"b\\c\/déé"}`),
-	[]byte("{\"k\":\"\xffab\"}"),
-	[]byte("{\"k\":\"\xef\xbf\xbd\"}"),
-	[]byte(`{"é": "é"}`),
-}
-
 // BenchmarkCleanObject: cleanObject over leafObjects.
 func BenchmarkCleanObject(b *testing.B) {
 	b.ReportAllocs()
@@ -107,8 +65,8 @@ func BenchmarkCleanObject(b *testing.B) {
 	}
 }
 
-// BenchmarkCleanLen: CleanObjectLen over leafObjects.
-func BenchmarkCleanLen(b *testing.B) {
+// BenchmarkCleanObjectLen: CleanObjectLen over leafObjects.
+func BenchmarkCleanObjectLen(b *testing.B) {
 	n := 0
 	b.ReportAllocs()
 	for b.Loop() {
@@ -131,18 +89,6 @@ func BenchmarkCompactAndValid(b *testing.B) {
 		}
 	}
 	_ = n
-}
-
-// leafEscaped are appendUnescaped's inputs, scanned string bodies: every simple escape; a valid é (a multi-byte
-// rune kept); a surrogate pair written as two \u escapes (😀); a high surrogate followed by x (U+FFFD); a malformed
-// byte (U+FFFD); a 40-byte ASCII run with one \n escape.
-var leafEscaped = [][]byte{
-	[]byte(`a\"b\\c\/d\n\t\r\b\f`),
-	[]byte("é"),
-	[]byte(`\ud83d\ude00`),
-	[]byte(`\ud800x`),
-	[]byte("\xffab"),
-	[]byte(`abcdefghijklmnopqrst\nuvwxyzABCDEFGHIJKL`),
 }
 
 // BenchmarkAppendUnescaped: appendUnescaped over leafEscaped, each into one reused [128]byte.
@@ -170,28 +116,10 @@ func TestTheSurrogatePairInputIsWrittenAsTwoEscapes(t *testing.T) {
 	}
 }
 
-// leafJSONValues are (*scanner).value's inputs, each accepted whole: nested objects and arrays with every literal,
-// a signed exponent and a string with é and an escape; an array of numbers and a string; a negative zero with a
-// fraction and a signed exponent.
-var leafJSONValues = [][]byte{
-	[]byte(`{"a":{"b":[1,-2.5e+3,true,false,null]},"c":"xé\n"}`),
-	[]byte(`[0,1e5,"s"]`),
-	[]byte(`-0.0E-1`),
-}
-
-// BenchmarkScannerValue: (*scanner).value over leafJSONValues, a fresh scanner each.
+// BenchmarkScannerValue: (*scanner).value over each leafJSONValues input, one sub-benchmark named by the input.
 func BenchmarkScannerValue(b *testing.B) {
 	for _, in := range leafJSONValues {
-		if s := (scanner{b: in}); s.value() != nil || s.i != len(in) {
-			b.Fatalf("%q not accepted whole", in)
-		}
-	}
-	b.ReportAllocs()
-	for b.Loop() {
-		for _, in := range leafJSONValues {
-			s := scanner{b: in}
-			_ = s.value()
-		}
+		b.Run(string(in), func(b *testing.B) { benchScannerValue(b, in) })
 	}
 }
 
@@ -209,29 +137,7 @@ func BenchmarkScannerDocument(b *testing.B) {
 	}
 }
 
-// leafSyntaxFaults are the rows of TestScannerFaultsEachOperand (scanner_operands_test.go) that end in a scanner
-// syntax fault before the whole payload is read as one value: 16 of its 28 rows. The other 12 are 4 accepted
-// objects and 8 numbers that scan whole and are then refused as no object at offset 0.
-var leafSyntaxFaults = [][]byte{
-	[]byte(`{`),
-	[]byte(`{"o":{`),
-	[]byte(`{"a":1,`),
-	[]byte(`{"a":1,x`),
-	[]byte(`{"o":{"a":1,`),
-	[]byte(`{"o":{"a":1,x`),
-	[]byte(`-`),
-	[]byte(`/`),
-	[]byte(`:`),
-	[]byte(`"\`),
-	[]byte(`"\u12`),
-	[]byte(`"\u12g4"`),
-	[]byte(`12x`),
-	[]byte(`1.`),
-	[]byte(`1x`),
-	[]byte(`1e`),
-}
-
-// BenchmarkScannerFaults: (*scanner).document over leafSyntaxFaults, the schema of TestScannerFaultsEachOperand,
+// BenchmarkScannerFaults: (*scanner).document over leafSyntaxFaults, the schema of TestScannerReportsEachSyntaxFaultAtItsOffset,
 // each refused.
 func BenchmarkScannerFaults(b *testing.B) {
 	s, err := NewSchema("S", []Attr{{Name: "a", Type: TInt, Optional: true}, {Name: "o", Type: TObject, Optional: true}},

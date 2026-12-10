@@ -1,0 +1,33 @@
+{
+  "schema": 2,
+  "commit": "test(archcheck): two subtests are named for what they check: an operator package may not import time, and -cases on a missing file",
+  "literals": [
+    {
+      "file": "tools/archcheck/main_test.go",
+      "line": 181,
+      "from": "\"an operator package may not import time, except window/cron.go\"",
+      "to": "\"an operator package may not import time\"",
+      "test": [
+        "go:github.com/vorsar/cep/tools/archcheck.TestClockRuleAllowsTheWallClockOnlyWhereListed"
+      ]
+    },
+    {
+      "file": "tools/archcheck/main_test.go",
+      "line": 1711,
+      "from": "\"-cases\"",
+      "to": "\"-cases on a missing file\"",
+      "test": [
+        "go:github.com/vorsar/cep/tools/archcheck.TestCLIWriteFailureIsExit2"
+      ]
+    },
+    {
+      "file": "tools/archcheck/main_test.go",
+      "line": 1756,
+      "from": "\"-cases\"",
+      "to": "\"-cases on a missing file\"",
+      "test": [
+        "go:github.com/vorsar/cep/tools/archcheck.TestCLIWriteFailureIsExit2"
+      ]
+    }
+  ]
+}

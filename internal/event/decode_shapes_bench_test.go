@@ -1,77 +1,12 @@
 package event
 
 import (
-	"fmt"
-	"strings"
 	"testing"
 )
 
 // The payload shapes that stress the object walkers and the scanner: a heavily indented object for the walkers, and an
 // escape-dense string, a \u-dense string and a document with many members for the scanner. Each input is built once,
 // before its benchmark's loop.
-
-// indentedObject is a pretty-printed object indented 8 spaces per level, four levels deep, six members a level (one
-// of them the next level's object), its values short strings, numbers and literals: about half its bytes are
-// whitespace outside strings.
-func indentedObject() []byte {
-	values := []string{`"alpha-value"`, `12345.678`, `true`, `"beta-value"`, `null`}
-	var b []byte
-	var obj func(depth int)
-	obj = func(depth int) {
-		pad := strings.Repeat(" ", 8*(depth+1))
-		b = append(b, "{\n"...)
-		for k := range 6 {
-			if k > 0 {
-				b = append(b, ",\n"...)
-			}
-			b = fmt.Appendf(b, "%s\"member%d\": ", pad, k)
-			if k == 5 && depth < 3 {
-				obj(depth + 1)
-				continue
-			}
-			b = append(b, values[k%len(values)]...)
-		}
-		b = append(b, '\n')
-		b = append(b, strings.Repeat(" ", 8*depth)...)
-		b = append(b, '}')
-	}
-	obj(0)
-	return b
-}
-
-// escapeDenseString is a JSON string of 64 runs of `ab\"cd\n`: an escaped quote or line feed every three bytes.
-func escapeDenseString() []byte {
-	return []byte(`"` + strings.Repeat(`ab\"cd\n`, 64) + `"`)
-}
-
-// unicodeDenseString is a JSON string of 32 runs of a, a \u escape of U+00E9, b and a surrogate pair's two \u escapes
-// (U+1F600): a \u escape every few bytes, half of the escaped characters surrogate pairs.
-func unicodeDenseString() []byte {
-	return []byte(`"` + strings.Repeat("a\\u00e9b\\ud83d\\ude00", 32) + `"`)
-}
-
-// manyMembers is a schema of 48 optional attributes, m00 to m47, an int, a string, a float and a bool in turn, and a
-// compact payload holding each once, in order.
-func manyMembers(tb testing.TB) (Schema, []byte) {
-	tb.Helper()
-	types := []Type{TInt, TString, TFloat, TBool}
-	values := []string{`-421`, `"member text"`, `3.25e-2`, `false`}
-	attrs := make([]Attr, 0, 48)
-	b := []byte{'{'}
-	for k := range 48 {
-		attrs = append(attrs, Attr{Name: fmt.Sprintf("m%02d", k), Type: types[k%4], Optional: true})
-		if k > 0 {
-			b = append(b, ',')
-		}
-		b = fmt.Appendf(b, "\"m%02d\":%s", k, values[k%4])
-	}
-	b = append(b, '}')
-	s, err := NewSchema("Many", attrs, ArrivalTime)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return s, b
-}
 
 // BenchmarkCleanIndentedObject: cleanObject, CleanObjectLen and compactAndValid over indentedObject.
 func BenchmarkCleanIndentedObject(b *testing.B) {

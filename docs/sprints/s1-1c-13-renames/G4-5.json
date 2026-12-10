@@ -1,0 +1,110 @@
+{
+  "schema": 2,
+  "commit": "test(event): the decode, generator and oracle helpers open decode_helpers_test.go, generator_helpers_test.go and oracle_helpers_test.go under names that say what they are; the shared leaf inputs open helpers_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "hcase",
+      "to": "decodeCase"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "gen",
+      "to": "payloadGen"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "entry",
+      "to": "member"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "classes",
+      "to": "mutationClasses"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "trailing",
+      "to": "trailingBytes"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "leading",
+      "to": "leadingBytes"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "topLevel",
+      "to": "topLevelDocuments"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "rfc3339Ms",
+      "to": "oracleRFC3339Ms"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "daysIn",
+      "to": "oracleDaysIn"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "daysFromCivil",
+      "to": "oracleDaysFromCivil"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/event",
+      "from": [
+        "decode_test.go",
+        "gen_test.go",
+        "rfc3339_test.go",
+        "decode_bench_test.go",
+        "decode_shapes_bench_test.go"
+      ],
+      "to": [
+        "decode_helpers_test.go",
+        "generator_helpers_test.go",
+        "oracle_helpers_test.go",
+        "helpers_test.go"
+      ]
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/proofs/drivers/test_smells_planted.py",
+      "line": 325,
+      "index": 0,
+      "text": "\"gen/g.go\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_smells_planted.py",
+      "line": 325,
+      "index": 0,
+      "text": "\"package gen\\n\\n\""
+    },
+    {
+      "file": "internal/event/gen_test.go",
+      "line": 189,
+      "index": 0,
+      "text": "\"gen: no values for %v\""
+    },
+    {
+      "file": "internal/event/gen_test.go",
+      "line": 424,
+      "index": 0,
+      "text": "\"trailing\""
+    },
+    {
+      "file": "internal/event/gen_test.go",
+      "line": 426,
+      "index": 0,
+      "text": "\"leading\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-6-design.md"
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "commit": "test(event): the break-it, round-2 and extra tests join decode_test.go, object_test.go, schema_test.go and order_test.go, the generator's test generator_test.go and its methods generator_helpers_test.go; the allocation and oracle files are named for what they test; each moved test is named for what it asserts",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "TestBreakitDecodeEdgesAgreeWithOracle",
+      "to": "TestDecodeAgreesWithTheOracleOnEdgePayloads"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "TestBreakitSyntaxOffsets",
+      "to": "TestDecodeReportsASyntaxFaultAtTheOffendingByte"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "TestBreakitDecoderSharedConcurrently",
+      "to": "TestDecoderSharedByGoroutinesAgreesWithASerialRun"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "TestBreakitGuardObjectCompactRandom",
+      "to": "TestDecodeStoresRandomObjectsInTheCleanForm"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "TestExactObject",
+      "to": "TestIsRecordableObjectAcceptsOnlyCleanTextWithinTheLineDepth"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "TestRFC3339ReferenceAgainstTimeParse",
+      "to": "TestTheTimestampOracleAgreesWithTimeParse"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "breakitPayloads",
+      "to": "edgePayloads"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "bkBS",
+      "to": "backslash"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/event_test",
+      "object": "bkFix",
+      "to": "replaceBadUTF8ThenCompact"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/event",
+      "from": [
+        "breakit_test.go",
+        "breakit2_test.go",
+        "s3_2b_2_test.go",
+        "event_extra_test.go",
+        "gen_test.go",
+        "s3_2b_2_alloc_test.go",
+        "rfc3339_test.go"
+      ],
+      "to": [
+        "decode_test.go",
+        "object_test.go",
+        "event_extra_test.go",
+        "order_test.go",
+        "schema_test.go",
+        "generator_helpers_test.go",
+        "generator_test.go",
+        "decode_allocs_test.go",
+        "rfc3339_oracle_test.go"
+      ]
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-68",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestBreakitDecoderSharedConcurrently\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-6-decoder-value-review.md",
+    "docs/reviews/s1-1c-6-event-walkers-review.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-1-2-breakit-qa.md",
+    "docs/reviews/s3-2a-1-breakit-qa.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-6-design.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-plants/CD1-event-K2.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md"
+  ]
+}

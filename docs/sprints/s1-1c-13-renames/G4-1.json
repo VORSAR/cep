@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "commit": "test(conformance): the notbuilt.json loader joins notbuilt_test.go, its tests named for what they assert; the refusal formatter says what it does",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/conformance_test",
+      "object": "TestNotBuiltListIsLaw",
+      "to": "TestParseNotBuiltRefusesMalformedListsAndReadsTheRealFile"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/conformance_test",
+      "object": "TestSprintRowGrammar",
+      "to": "TestSprintRowAcceptsRowsAndRefusesParts"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/conformance_test",
+      "object": "describe",
+      "to": "formatRefusal"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "conformance",
+      "from": [
+        "corpus_test.go"
+      ],
+      "to": [
+        "notbuilt_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-1-combined-architecture.md",
+    "docs/reviews/s1-1c-1-design-architecture.md",
+    "docs/reviews/s1-1c-1-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-1-design.md",
+    "docs/sprints/s1-1c-1-record.md"
+  ]
+}

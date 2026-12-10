@@ -1,0 +1,120 @@
+{
+  "schema": 2,
+  "commit": "test(archcheck): the cli tables of TestCLI and TestFixUnusedTargets share one case type and one runner, which keeps the one-line rule for an internal error",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/tools/archcheck.TestCLI",
+      "finding": "G8-180",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G6-5.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "tools/archcheck/archcheck_test.go:693",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:699",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:706",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:714",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:722",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:730",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:741",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:749",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:751",
+            "reason": "The check fails only when os.Remove of the fixture's own purity.json in the test's temporary directory returns an OS error."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:762",
+            "reason": "runCLI fails only when os.WriteFile into the test's own temporary directory returns an OS error."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:692",
+            "reason": "runCLI fails only when os.WriteFile into the test's own temporary directory returns an OS error."
+          }
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/tools/archcheck.TestFixUnusedTargets",
+      "finding": "G8-180",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G6-5.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1404",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1412",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1425",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1427",
+            "reason": "The check fails only when os.MkdirAll in the test's own temporary directory returns an OS error."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1437",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1445",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1453",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1461",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1469",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1477",
+            "reason": "cliRoot fails only on an OS error while it writes the fixture into the test's own temporary directory, or on reading the tracked ../importcheck/rules.json, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:1487",
+            "reason": "runCLI fails only when os.WriteFile into the test's own temporary directory returns an OS error."
+          },
+          {
+            "unit": "tools/archcheck/archcheck_test.go:692",
+            "reason": "runCLI fails only when os.WriteFile into the test's own temporary directory returns an OS error."
+          }
+        ]
+      }
+    }
+  ]
+}

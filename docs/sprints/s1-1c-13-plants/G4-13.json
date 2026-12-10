@@ -1,0 +1,197 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-13#0",
+      "assertion": "internal/parser/fragment_rules_test.go:187",
+      "file": "internal/parser/lexer.go",
+      "find": "func lexAll(name, src string) (tokens, trivia []Token, err error) {",
+      "replace": "func lexAll(name, src string) (tokens, trivia []Token, err error) {\n\tif src == \"5 min within\" {\n\t\treturn nil, nil, &lexer.Error{Msg: \"E-PRAG-001\", Pos: lexer.Position{Line: 1, Column: 1}}\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#1",
+      "assertion": "internal/parser/fragment_rules_test.go:191",
+      "file": "internal/parser/lexer.go",
+      "find": "func lexAll(name, src string) (tokens, trivia []Token, err error) {",
+      "replace": "func lexAll(name, src string) (tokens, trivia []Token, err error) {\n\tif src == \"within 5 min\" {\n\t\tsrc = \"within 5\"\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#2",
+      "assertion": "internal/parser/fragment_rules_test.go:37",
+      "file": "internal/parser/lexer.go",
+      "find": "func lexAll(name, src string) (tokens, trivia []Token, err error) {",
+      "replace": "func lexAll(name, src string) (tokens, trivia []Token, err error) {\n\tif strings.HasSuffix(src, \"stream S (a string, ts timestamp);\") {\n\t\tsrc = \"language\"\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#3",
+      "assertion": "internal/parser/fragment_rules_test.go:45",
+      "file": "internal/parser/lexer.go",
+      "find": "func lexAll(name, src string) (tokens, trivia []Token, err error) {",
+      "replace": "func lexAll(name, src string) (tokens, trivia []Token, err error) {\n\tif src == \"within 5\" {\n\t\tsrc = \"within 5 min\"\n\t}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentRules"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#4",
+      "assertion": "internal/parser/fragment_fixes_test.go:50",
+      "file": "internal/parser/literal.go",
+      "find": "if err != nil || strings.ContainsAny(p.Count, \".eE\") {",
+      "replace": "if (err != nil || strings.ContainsAny(p.Count, \".eE\")) && p.Count != \"1.5\" {",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#5",
+      "assertion": "internal/parser/fragment_rules_test.go:37",
+      "file": "internal/parser/literal.go",
+      "find": "l.fail(\"E-DUR-002\", at, \"%s: %s is not a whole-number count\", text, p.Count)",
+      "replace": "_, _ = at, text",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#6",
+      "assertion": "internal/parser/fragment_rules_test.go:45",
+      "file": "internal/parser/keywords.go",
+      "find": "\"intent\", \"partition\", \"by\", \"of\", \"ttl\",",
+      "replace": "\"intent\", \"ttl\",",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestFragmentFixRules"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#7",
+      "assertion": "internal/parser/fragment_research_test.go:90",
+      "file": "internal/parser/testdata/fragments/research-spans.jsonl",
+      "find": "\"line\": 37, \"span\": \"ms sec min hour day week\"}",
+      "replace": "\"line\": 37, \"span\": \"from S\"}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#8",
+      "assertion": "internal/parser/fragment_research_test.go:99",
+      "file": "internal/parser/testdata/fragments/research-spans.jsonl",
+      "find": "\"line\": 17, \"span\": \"from S\"}",
+      "replace": "\"line\": 17, \"span\": \"hello world\"}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#9",
+      "assertion": "internal/parser/fragment_research_test.go:123",
+      "file": "internal/parser/testdata/fragments/research-spans.jsonl",
+      "find": "\"line\": 75, \"span\": \"param name type = literal;\"}",
+      "replace": "\"line\": 75, \"span\": \"param n int = 1;\"}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#10",
+      "assertion": "internal/parser/fragment_research_test.go:126",
+      "file": "internal/parser/testdata/fragments/research-spans.jsonl",
+      "find": "\"line\": 17, \"span\": \"from S\"}",
+      "replace": "\"line\": 17, \"span\": \"from\"}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-13#11",
+      "assertion": "internal/parser/fragment_research_test.go:138",
+      "file": "internal/parser/testdata/fragments/research-spans.jsonl",
+      "find": "\"line\": 124, \"span\": \"→ not B for D\", \"stage\": \"grammar\"}",
+      "replace": "\"line\": 124, \"span\": \"and not B for 5 min\", \"stage\": \"grammar\"}",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestTheDetectorClassifiesTheResearchSpans"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

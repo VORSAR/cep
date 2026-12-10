@@ -23,9 +23,9 @@ const corpusRoot = "../../docs/language"
 // The code and the hand-derived line:col are the oracle; the parser is not.
 var expectLine = regexp.MustCompile(`^-- expect: (E-[A-Z]+-\d{3}) \(.*\) @ (\d+):(\d+)$`)
 
-// TestInvalidCorpus: each invalid file yields exactly its [parse] code at
+// TestEveryInvalidCorpusFileFailsWithItsExpectedCode: each invalid file yields exactly its [parse] code at
 // exactly its @ line:col, with fix text.
-func TestInvalidCorpus(t *testing.T) {
+func TestEveryInvalidCorpusFileFailsWithItsExpectedCode(t *testing.T) {
 	t.Parallel()
 	for _, path := range glob(t, filepath.Join(corpusRoot, "invalid", "*.cep")) {
 		t.Run(filepath.Base(path), func(t *testing.T) {
@@ -54,16 +54,7 @@ func TestInvalidCorpus(t *testing.T) {
 // eval file parses with no error.
 func TestValidCorpus(t *testing.T) {
 	t.Parallel()
-	var files []string
-	for _, pattern := range []string{
-		filepath.Join(corpusRoot, "examples", "*.cep"),
-		filepath.Join(corpusRoot, "examples", "torture", "*.cep"),
-		filepath.Join(corpusRoot, "eval", "generated", "*.cep"),
-		filepath.Join(corpusRoot, "eval", "generated", "rev5", "*.cep"), // SPEC rev 5's grouped-key evaluation
-	} {
-		files = append(files, glob(t, pattern)...)
-	}
-	for _, path := range files {
+	for _, path := range corpusFiles(t) {
 		rel, err := filepath.Rel(corpusRoot, path)
 		if err != nil {
 			t.Fatal(err)

@@ -1,0 +1,157 @@
+{
+  "schema": 2,
+  "commit": "test(archcheck): the second-import-name, dot-import and Lit-prefix tests join the purity, fence and clock tests under names that say what each asserts; the check helpers and the module prefix are named for what they hold",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestBreakitNamedSyncSecondImportName",
+      "to": "TestNamedSyncChecksEverySecondImportName"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestBreakitExprFenceSecondImportName",
+      "to": "TestFenceChecksASecondImportName"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestBreakitExprFenceLitPrefix",
+      "to": "TestExprFenceRefusesTheModelsLitHelpers"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestBreakitClockSecondImportName",
+      "to": "TestClockChecksASecondImportName"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "TestBreakitFenceDotImport",
+      "to": "TestFenceRefusesADotImport"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "checkNamed",
+      "to": "checkWithNamedExceptions"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "mod",
+      "to": "modulePrefix"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "wantFindingAll",
+      "to": "wantSomeFindingWithAll"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/tools/archcheck",
+      "object": "check",
+      "to": "checkSource"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "tools/archcheck",
+      "from": [
+        "breakit_test.go"
+      ],
+      "to": [
+        "archcheck_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-architecture.md",
+    "docs/reviews/s1-1c-13-plan-check-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-1-2-breakit-qa.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-6-record.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ],
+  "kept": [
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 525,
+      "index": 0,
+      "text": "\"\"\"An empty directory for each package tools/allowlists/purity.json names, so archcheck's stale-target check sees\n    the lists as live in a world that holds only some packages. Stale reads\n    the file system, so an empty directory is enough, and it adds no file to any row's scope.\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_archcheck_planted.py",
+      "line": 1,
+      "index": 0,
+      "text": "\"\"\"The archcheck row's planted proof.\n\nPlanted: internal/event, which tools/importcheck/rules.json lets import no module package, importing internal/model.\nThe world holds the real tools/archcheck, its rules and the allowlists, the root go.mod, and a clean internal/model\nthat imports internal/event as the rules allow. The archcheck row fails naming the planted file, its line and the\nimports check; the clean file adds nothing to the reason.\n\"\"\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 31,
+      "index": 0,
+      "text": "\"check: other holds %d strings, want path, source pairs\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1375,
+      "index": 0,
+      "text": "\"func check(t *testing.T) {\\n\\tif false {\\n\\t\\tt.Fatal(\\\"x\\\")\\n\\t}\\n}\\n\\nfunc TestA(t *testing.T) { check(t) }\\n\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1535,
+      "index": 0,
+      "text": "\"a listed, marked file skips the globals check\""
+    },
+    {
+      "file": "tools/archcheck/archcheck_test.go",
+      "line": 1543,
+      "index": 0,
+      "text": "\"a marked file not listed gets every check and a finding naming it\""
+    },
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 305,
+      "index": 0,
+      "text": "\"\"\"gate/proofs's go.mod and the named planted packages, at this repository's root: the coverage rows then\n        run exactly as registered, and their real default scope (./internal/...) sees the plants.\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 307,
+      "index": 0,
+      "text": "\"gate/proofs/go.mod\""
+    },
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 307,
+      "index": 0,
+      "text": "\"go.mod\""
+    },
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 502,
+      "index": 0,
+      "text": "\"\"\"The tracked .githooks/ launchers, gate/hooks/ (no tests) and the Makefile, byte for byte with their modes, so\n    the hook proofs run the real hooks. Also what the registry's T0 rows run: go.mod and tools/archcheck with its\n    rules (archcheck is a T0 row; without them its row fails in the world), and tools/allowlists/, which archcheck\n    reads. Gives the copied paths.\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/support.py",
+      "line": 510,
+      "index": 0,
+      "text": "\"go.mod\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_archcheck_planted.py",
+      "line": 36,
+      "index": 0,
+      "text": "\"go.mod\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_testhygiene_planted.py",
+      "line": 1,
+      "index": 0,
+      "text": "\"\"\"The testhygiene row's planted proofs (testing.md rule 1).\n\nThe world holds the gate, the module's go.mod and go.sum, archcheck's sources with the import law it reads, and\ntools/allowlists/ (its testhygiene list). Planted: a `_test.go` under internal/runtime/ calling time.Sleep (red with\nthe row's text, naming the file and the line); the same call in bench/x_test.go, which the row's scope excludes and\nso never reads; and a test that waits only on a context.WithTimeout cap (green).\n\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_testhygiene_planted.py",
+      "line": 40,
+      "index": 0,
+      "text": "\"go.mod\""
+    }
+  ]
+}

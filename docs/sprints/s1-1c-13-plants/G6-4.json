@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G6-4#0",
+      "assertion": "tools/archcheck/archcheck_test.go:1333",
+      "file": "tools/archcheck/main.go",
+      "find": "\tcase *ast.ReturnStmt, *ast.BranchStmt:\n\t\treturn true",
+      "replace": "\tcase *ast.BranchStmt:\n\t\treturn true",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-4#1",
+      "assertion": "tools/archcheck/archcheck_test.go:1357",
+      "file": "tools/archcheck/main.go",
+      "find": "\t\t\t\tif _, label := rest.(*ast.LabeledStmt); label {\n\t\t\t\t\tbreak\n\t\t\t\t}\n",
+      "replace": "",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-4#2",
+      "assertion": "tools/archcheck/archcheck_test.go:1366",
+      "file": "tools/archcheck/main.go",
+      "find": "\t\tast.Inspect(fd.Body, func(n ast.Node) bool {\n\t\t\tif r.dead[n] {\n\t\t\t\treturn false\n\t\t\t}\n",
+      "replace": "\t\tast.Inspect(fd.Body, func(n ast.Node) bool {\n",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-4#3",
+      "assertion": "tools/archcheck/archcheck_test.go:1374",
+      "file": "tools/archcheck/main.go",
+      "find": "\tif dead || body == nil || !r.reaches(body) {",
+      "replace": "\tif body == nil || !r.reaches(body) {",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-4#4",
+      "assertion": "tools/archcheck/breakit_s11c2_test.go:24",
+      "file": "tools/archcheck/main.go",
+      "find": "\tr.cases = append(r.cases, name)\n\tif dead || body == nil || !r.reaches(body) {\n\t\tr.faults = append(r.faults, name+\": \"+noVerdict)\n\t}\n",
+      "replace": "\tif dead || body == nil || !r.reaches(body) {\n\t\tr.faults = append(r.faults, name+\": \"+noVerdict)\n\t} else {\n\t\tr.cases = append(r.cases, name)\n\t}\n",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestBreakitCasesDeadVerdicts"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-4#5",
+      "assertion": "tools/archcheck/breakit_s11c2_test.go:27",
+      "file": "tools/archcheck/main.go",
+      "find": "\t\tif e.Name == \"true\" || e.Name == \"false\" {",
+      "replace": "\t\tif e.Name == \"true\" {",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestBreakitCasesDeadVerdicts"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-4#6",
+      "assertion": "subtest:go:github.com/vorsar/cep/tools/archcheck.TestBreakitCasesDeadVerdicts/the_Fatal_under_if_false",
+      "file": "tools/archcheck/main.go",
+      "find": "\t\tcase *ast.IfStmt:\n\t\t\tif v, ok := constBool(n.Cond); ok && !v {\n\t\t\t\tr.dead[n.Body] = true\n",
+      "replace": "\t\tcase *ast.IfStmt:\n\t\t\tif v, ok := constBool(n.Cond); ok && !v {\n\t\t\t\t_ = n.Body\n",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestBreakitCasesDeadVerdicts",
+        "subtest": "the_Fatal_under_if_false"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-4#7",
+      "assertion": "subtest:go:github.com/vorsar/cep/tools/archcheck.TestBreakitCasesDeadVerdicts/the_Fatal_in_a_closure_never_called",
+      "file": "tools/archcheck/main.go",
+      "find": "(id.Name == \"_\" || !r.called(lit, id.Name))",
+      "replace": "(id.Name != \"_\" && !r.called(lit, id.Name))",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestBreakitCasesDeadVerdicts",
+        "subtest": "the_Fatal_in_a_closure_never_called"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixCasesLiveVerdicts"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

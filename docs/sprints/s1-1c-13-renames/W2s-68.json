@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "commit": "test(event): the empty-attribute-list refusal of NewSchema moves from playback to the event package's schema tests",
+  "moves": [
+    {
+      "from": "internal/playback",
+      "to": "internal/event",
+      "decls": [
+        "internal/playback/playback.TestNewSchemaRefusesAStreamWithNoAttributes"
+      ],
+      "qualifiers": {
+        "event": ""
+      },
+      "copies": []
+    }
+  ]
+}

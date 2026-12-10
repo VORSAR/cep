@@ -202,6 +202,26 @@
       "kind": "code"
     },
     {
+      "path": "internal/parser/fragment_detector_helpers_test.go",
+      "kind": "code"
+    },
+    {
+      "path": "internal/parser/fragment_markdown_helpers_test.go",
+      "kind": "code"
+    },
+    {
+      "path": "internal/parser/fragment_parse_helpers_test.go",
+      "kind": "code"
+    },
+    {
+      "path": "internal/parser/fragment_placeholders_helpers_test.go",
+      "kind": "code"
+    },
+    {
+      "path": "internal/parser/fragment_register_helpers_test.go",
+      "kind": "code"
+    },
+    {
       "path": "internal/parser/fragment_rules_test.go",
       "kind": "code"
     },
@@ -2058,6 +2078,11 @@
       "lands_in": "S1.1c-3",
       "code": [
         "internal/parser/fragment_test.go",
+        "internal/parser/fragment_detector_helpers_test.go",
+        "internal/parser/fragment_markdown_helpers_test.go",
+        "internal/parser/fragment_parse_helpers_test.go",
+        "internal/parser/fragment_placeholders_helpers_test.go",
+        "internal/parser/fragment_register_helpers_test.go",
         "internal/parser/fragment_rules_test.go",
         "internal/parser/fragment_research_test.go",
         "internal/parser/fragment_validator_test.go",

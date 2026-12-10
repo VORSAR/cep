@@ -115,28 +115,28 @@ func scenarioFile(t *testing.T, path, pkg string, imports ...string) []string {
 	for _, p := range imports {
 		src.WriteString("import _ \"" + p + "\"\n")
 	}
-	return checkWith(t, testLists(t), path, map[string]string{path: src.String()})
+	return checkWithLists(t, testLists(t), path, map[string]string{path: src.String()})
 }
 
 // A scenario reaches the engine through the facade only: its tests may not import the runtime.
 func TestScenarioTestImportingInternalRuntimeIsRed(t *testing.T) {
 	t.Parallel()
-	got := scenarioFile(t, "conformance/scenario/x_test.go", "scenario_test", mod+"internal/runtime")
+	got := scenarioFile(t, "conformance/scenario/x_test.go", "scenario_test", modulePrefix+"internal/runtime")
 	wantOne(t, got, "imports: conformance/scenario may not import internal/runtime")
 }
 
 // conformance keeps its own rule: its tests may not import playback either.
 func TestConformanceTestImportingPlaybackIsRed(t *testing.T) {
 	t.Parallel()
-	got := scenarioFile(t, "conformance/x_test.go", "conformance_test", mod+"internal/playback")
+	got := scenarioFile(t, "conformance/x_test.go", "conformance_test", modulePrefix+"internal/playback")
 	wantOne(t, got, "imports: conformance may not import internal/playback")
 }
 
 // A scenario test deploys through cep, drives through a connector and checks for leaked goroutines with goleak.
 func TestScenarioTestImportingTheFacadeAndInmemoryIsGreen(t *testing.T) {
 	t.Parallel()
-	wantNone(t, scenarioFile(t, "conformance/scenario/x_test.go", "scenario_test", strings.TrimSuffix(mod, "/"),
-		mod+"io/inmemory", "go.uber.org/goleak"))
+	wantNone(t, scenarioFile(t, "conformance/scenario/x_test.go", "scenario_test", strings.TrimSuffix(modulePrefix, "/"),
+		modulePrefix+"io/inmemory", "go.uber.org/goleak"))
 }
 
 // goleak is a test-only import: a production file of the package may not import it.

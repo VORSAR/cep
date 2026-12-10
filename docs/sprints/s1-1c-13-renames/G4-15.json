@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the bracket-placement and verbatim-token tests check code, place and message start through one helper, checkParseErrorPrefix, instead of their own copies",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestParseErrorFilterPlacedAtTheBracket",
+      "finding": "G8-124",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-15.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestParseErrorKeepsTheTokenVerbatim",
+      "finding": "G8-124",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-15.json"
+        ]
+      }
+    }
+  ]
+}

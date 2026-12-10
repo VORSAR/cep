@@ -1,0 +1,446 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-17#0",
+      "assertion": "internal/parser/parseerror_operands_test.go:136",
+      "file": "internal/parser/parseerror.go",
+      "find": "\t\treturn newError(name, \"E-SYN-002\", cur.Pos, \"= is not an operator here\")",
+      "replace": "\t\treturn newError(name, \"E-SYN-002\", cur.Pos, \"= is not an operator\")",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#1",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:129_at_the_start",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":129_at_the_start"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#2",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:129_a_column_a_token_on_line_1_shares,_a_line_another_token_starts",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":129_a_column_a_token_on_line_1_shares,_a_line_another_token_starts"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#3",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:148/:191_a_filter_refused_inside",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":148/:191_a_filter_refused_inside"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#4",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:160_the_clause_written_later_in_the_statement",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":160_the_clause_written_later_in_the_statement"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#5",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:172_reserved",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":172_reserved"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#6",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:172/:184_a_keyword_where_a_name_goes",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":172/:184_a_keyword_where_a_name_goes"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#7",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:177_the_incident",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":177_the_incident"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#8",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:177/:179_->_and,_no_not",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":177/:179_->_and,_no_not"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#9",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:179_->_not",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":179_->_not"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#10",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:182_a_trailing_->_before_within",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":182_a_trailing_->_before_within"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#11",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:182/:184_a_mixed-case_keyword_before_a_keyword",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":182/:184_a_mixed-case_keyword_before_a_keyword"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#12",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:188_a_synonym",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":188_a_synonym"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#13",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:191_a_name_that_is_neither",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":191_a_name_that_is_neither"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#14",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:193_the_restart_marker",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":193_the_restart_marker"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#15",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:193_=_in_a_filter",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":193_=_in_a_filter"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#16",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:197_a_list_after_in",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":197_a_list_after_in"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#17",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:199_select_*",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":199_select_*"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#18",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:201_no_positive_step",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":201_no_positive_step"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#19",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:203_cron_without_its_timezone",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":203_cron_without_its_timezone"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#20",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:205_for_5",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":205_for_5"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#21",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:205_a_name_where_a_duration_goes",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":205_a_name_where_a_duration_goes"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#22",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:207_no_bound",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":207_no_bound"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#23",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:207_a_missing_clause",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":207_a_missing_clause"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#24",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:219_bounded_1",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":219_bounded_1"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-17#25",
+      "assertion": "subtest:go:github.com/vorsar/cep/internal/parser.TestParseErrorEachOperand/:219_a_bare_number_a_unit_does_not_mend",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand",
+        "subtest": ":219_a_bare_number_a_unit_does_not_mend"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorEachOperand"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

@@ -6,15 +6,16 @@ package parser
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/alecthomas/participle/v2"
 	"github.com/alecthomas/participle/v2/lexer"
 )
 
-// TestExpectsName: what must be a whole name, the first thing participle expected (a prefix match would
+// TestExpectsNameMatchesOnlyAWholeFirstName: what must be a whole name, the first thing participle expected (a prefix match would
 // take DurationOrParam for Duration, and a renamed DurationBound for it too).
-func TestExpectsName(t *testing.T) {
+func TestExpectsNameMatchesOnlyAWholeFirstName(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		msg, what string
@@ -51,7 +52,7 @@ var neverNamed = []string{
 // never-named list — not both. A new production joins one or the other, or this is red.
 func TestProductionWordsCoversEveryGrammarType(t *testing.T) {
 	t.Parallel()
-	types := pecGrammarTypes(t)
+	types := grammarTypeNames(t)
 	for _, ty := range types {
 		_, worded := productionWords[ty]
 		never := slices.Contains(neverNamed, ty)
@@ -66,7 +67,7 @@ func TestProductionWordsCoversEveryGrammarType(t *testing.T) {
 		if !slices.Contains(types, name) {
 			t.Errorf("productionWords names %s, which grammar.go does not declare", name)
 		}
-		if found := pecTypesIn(words, types); len(found) > 0 {
+		if found := grammarTypesIn(words, types); len(found) > 0 {
 			t.Errorf("productionWords[%s] = %q names grammar type(s) %v", name, words, found)
 		}
 	}
@@ -77,16 +78,16 @@ func TestProductionWordsCoversEveryGrammarType(t *testing.T) {
 	}
 }
 
-// ute is participle's unexpected-token error for a token found where expect was expected.
-func ute(found string, typ lexer.TokenType, expect string) error {
+// unexpectedTokenError is participle's unexpected-token error for a token found where expect was expected.
+func unexpectedTokenError(found string, typ lexer.TokenType, expect string) error {
 	return &participle.UnexpectedTokenError{Unexpected: lexer.Token{Type: typ, Value: found}, Expect: expect}
 }
 
-// TestRuleWords: the token found is kept as written, even when it is spelled like a type; what is expected is named
+// TestRuleWordsRewritesOnlyTheExpectedPart: the token found is kept as written, even when it is spelled like a type; what is expected is named
 // by its first item only, in rule words — a production by its productionWords entry, a literal as written without
 // its quotes, a token type by its words, a group by its own first item — with no grammar operator, quote or
 // quantifier: `unexpected token "x"; expected a duration`.
-func TestRuleWords(t *testing.T) {
+func TestRuleWordsRewritesOnlyTheExpectedPart(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name string
@@ -94,34 +95,34 @@ func TestRuleWords(t *testing.T) {
 		want string
 	}{
 		{"a quoted token spelled like a type stays as written",
-			ute("DurationOrParam", 1, "DurationOrParam"),
+			unexpectedTokenError("DurationOrParam", 1, "DurationOrParam"),
 			`unexpected token "DurationOrParam"; expected a duration or ${param}`},
 		{"the longest name wins",
-			ute("min", 1, "DurationOrParam"),
+			unexpectedTokenError("min", 1, "DurationOrParam"),
 			`unexpected token "min"; expected a duration or ${param}`},
 		{"only the first of two names is named",
-			ute("keep", 1, `DurationOrParam ("after" "match") LateClause`),
+			unexpectedTokenError("keep", 1, `DurationOrParam ("after" "match") LateClause`),
 			`unexpected token "keep"; expected a duration or ${param}`},
 		{"a literal is written without its quotes, never replaced",
-			ute("x", 1, `"Duration" Duration`),
+			unexpectedTokenError("x", 1, `"Duration" Duration`),
 			`unexpected token "x"; expected Duration`},
 		{"a name that only begins like a type is not that type",
-			ute("x", 1, `Durations`),
+			unexpectedTokenError("x", 1, `Durations`),
 			`unexpected token "x"; expected Durations`},
 		{"a quantified first item is named without its quantifier",
-			ute("partition", 1, `Body Extra* SelectClause RateClause? "insert" "into" NameTok ";"`),
+			unexpectedTokenError("partition", 1, `Body Extra* SelectClause RateClause? "insert" "into" NameTok ";"`),
 			`unexpected token "partition"; expected from`},
 		{"a starred first item",
-			ute("x", 1, `Extra* SelectClause`),
+			unexpectedTokenError("x", 1, `Extra* SelectClause`),
 			`unexpected token "x"; expected expect or todo`},
 		{"a group's first item",
-			ute("first", 1, `("after" "match" "skip" "past" "last")? "late"`),
+			unexpectedTokenError("first", 1, `("after" "match" "skip" "past" "last")? "late"`),
 			`unexpected token "first"; expected after`},
 		{"an alternation's first branch, a token type in words",
-			ute("<EOF>", 1, `(<ident> | <backticked>)`),
+			unexpectedTokenError("<EOF>", 1, `(<ident> | <backticked>)`),
 			`unexpected token "<EOF>"; expected a name`},
 		{"a literal holding a quote",
-			ute("x", 1, `"\"" ";"`),
+			unexpectedTokenError("x", 1, `"\"" ";"`),
 			`unexpected token "x"; expected "`},
 		{"no expected part", &participle.UnexpectedTokenError{Unexpected: lexer.Token{Type: 1, Value: "Step"}},
 			`unexpected token "Step"`},
@@ -135,5 +136,48 @@ func TestRuleWords(t *testing.T) {
 				t.Errorf("ruleWords = %q\n            want %q", got, c.want)
 			}
 		})
+	}
+}
+
+// TestParseErrorMessageHoldsNoGrammarQuantifier: ruleWords puts what participle expected into words and keeps none of its
+// grammar notation: the message holds no quantifier (`?`, `*`, `+`, `|`) outside its quoted tokens.
+func TestParseErrorMessageHoldsNoGrammarQuantifier(t *testing.T) {
+	t.Parallel()
+	_, err := Parse("p.cep", "language cep/0.1;\nstream S (a string ts timestamp) time ts;\n")
+	var got *Error
+	if !errors.As(err, &got) {
+		t.Fatalf("want a parse error, got %v", err)
+	}
+	unquoted := quotedRun.ReplaceAllString(got.Msg, `""`)
+	if strings.ContainsAny(unquoted, "?*+|") {
+		t.Errorf("the message holds a grammar quantifier outside its quoted tokens: %s", got.Msg)
+	}
+}
+
+// TestFirstExpectedReadsEachNotation: firstExpected reads each notation participle writes for what it expected
+// to its first item, in words.
+func TestFirstExpectedReadsEachNotation(t *testing.T) {
+	t.Parallel()
+	for _, r := range []struct{ expect, want string }{
+		{"", ""},
+		// A whitespace-only notation other than spaces alone, such as a tab or a newline, gives "", as the empty
+		// notation does: strings.Fields gives it no first item. A notation of spaces alone is returned as written.
+		{"\t", ""},
+		{"\t \n", ""},
+		{" ~", " ~"},
+		{`"for"`, "for"},
+		{`"unterminated`, `"unterminated`},
+		{"(<ident>", "a name"},
+		{"<string>", "a string"},
+		{"<foo>", "foo"},
+		{"<noclose", "<noclose"},
+		{"Duration", "a duration"},
+		{"Duration | x", "a duration"},
+		{"Foo?", "Foo"},
+		{"[x]", "[x]"},
+	} {
+		if got := firstExpected(r.expect); got != r.want {
+			t.Errorf("firstExpected(%q) = %q; want %q", r.expect, got, r.want)
+		}
 	}
 }

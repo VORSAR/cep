@@ -19,7 +19,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
+	"strconv"
 	"testing"
 )
 
@@ -60,10 +60,10 @@ func readResearchSpans(t *testing.T) []researchSpan {
 }
 
 // incidentRe is the incident's shape, word-bounded: an arrow, then `not` or `and not`. The checker and this test
-// share one definition: this variable is fragment_test.go's incidentPattern.
-var incidentRe = incidentPattern
+// share one definition: this variable is fragment_markdown_helpers_test.go's arrowBeforeAbsencePattern.
+var incidentRe = arrowBeforeAbsencePattern
 
-func incidentShape(s string) bool { return incidentRe.MatchString(s) }
+func isArrowBeforeAbsence(s string) bool { return incidentRe.MatchString(s) }
 
 func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 	rows := readResearchSpans(t)
@@ -74,14 +74,14 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 	want := map[string]int{"cep": 57, "cep-meta": 33, "text": 26, "exempt": 40, "cep-invalid": 8, "red": 60}
 	for class, n := range want {
 		if counts[class] != n {
-			t.Fatalf("research-spans.jsonl holds %d %s spans; R-F3 counted %d", counts[class], class, n)
+			t.Fatalf("research-spans.jsonl holds %d %s spans; the fragment research counted %d", counts[class], class, n)
 		}
 	}
 	if len(rows) != 224 {
-		t.Fatalf("research-spans.jsonl holds %d spans; R-F3 counted 224", len(rows))
+		t.Fatalf("research-spans.jsonl holds %d spans; the fragment research counted 224", len(rows))
 	}
 	for _, r := range rows {
-		name := r.Class + "/" + filepath.Base(r.File) + ":" + itoa(r.Line) + "/" + r.Span
+		name := r.Class + "/" + filepath.Base(r.File) + ":" + strconv.Itoa(r.Line) + "/" + r.Span
 		quoted := "`" + r.Span + "`"
 		t.Run(name+"/unmarked", func(t *testing.T) {
 			faults := checkMarkdown(r.File, "Prose: "+quoted+" in a sentence.\n", nil)
@@ -92,7 +92,7 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 				return
 			}
 			want := "mark its kind"
-			if incidentShape(r.Span) {
+			if isArrowBeforeAbsence(r.Span) {
 				want = "mark its kind | -> before and/not" // one fault per line: either names the span
 			}
 			if !hasFault(faults, r.File+":1:", want) {
@@ -118,7 +118,7 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 				t.Fatalf("unknown class %q", r.Class)
 			}
 			faults := checkMarkdown(r.File, "Prose: "+quoted+marker+" in a sentence.\n", invalid)
-			red := r.Class == "red" || (r.Class == "text" && incidentShape(r.Span))
+			red := r.Class == "red" || (r.Class == "text" && isArrowBeforeAbsence(r.Span))
 			if red && !hasFault(faults, r.File+":1:", "") {
 				t.Errorf("%s marked %s: want a fault naming %s:1:; got %q", r.Span, marker, r.File, faults)
 			}
@@ -139,34 +139,4 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 			}
 		})
 	}
-}
-
-// hasFault: some fault begins with at — "file:line:" (the colon, so line 1 is not line 12), or "file:" for any
-// line — and holds sub ("" for any); sub may list alternatives split by " | ". Faults are "file:line: text".
-func hasFault(faults []string, at, sub string) bool {
-	for _, f := range faults {
-		if !strings.HasPrefix(f, at) {
-			continue
-		}
-		if sub == "" {
-			return true
-		}
-		for _, alt := range strings.Split(sub, " | ") {
-			if strings.Contains(f, alt) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for ; n > 0; n /= 10 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-	}
-	return string(b)
 }

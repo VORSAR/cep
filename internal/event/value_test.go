@@ -94,8 +94,8 @@ func TestTypeStringOutOfRange(t *testing.T) {
 	}
 }
 
-// TestArrivalTime pins the TimeAttr value of a stream declared `time arrival`.
-func TestArrivalTime(t *testing.T) {
+// TestArrivalTimeIsMinusOne pins the TimeAttr value of a stream declared `time arrival`.
+func TestArrivalTimeIsMinusOne(t *testing.T) {
 	t.Parallel()
 	// ARCH §4 note 2: ArrivalTime == -1.
 	if ArrivalTime != -1 {

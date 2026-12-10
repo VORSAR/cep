@@ -2,10 +2,10 @@ package event
 
 import "testing"
 
-// TestNewSchemaEachOperand: NewSchema refuses an attribute type below TString or above TObject (checkAttrs' type
+// TestNewSchemaAcceptsOnlyDeclaredTypesAndInRangeTimeIndexes: NewSchema refuses an attribute type below TString or above TObject (checkAttrs' type
 // check, the bounds accepted) and a timeAttr below 0 other than ArrivalTime or at len(attrs) and past
 // (checkTimeAttr's index check, the last index accepted), each with its exact message.
-func TestNewSchemaEachOperand(t *testing.T) {
+func TestNewSchemaAcceptsOnlyDeclaredTypesAndInRangeTimeIndexes(t *testing.T) {
 	t.Parallel()
 	const types = "want one of string, int, float, bool, timestamp, duration, object"
 	rows := []struct {
@@ -37,21 +37,6 @@ func TestNewSchemaEachOperand(t *testing.T) {
 				len(r.attrs), r.timeAttr)
 		case r.err != "" && (err == nil || err.Error() != r.err):
 			t.Errorf("%s: NewSchema error %v; want %q", r.name, err, r.err)
-		}
-	}
-}
-
-// TestNewSchemaNamesTheFirstFault: with several rules broken, NewSchema reports the first in its documented order
-// (NewSchema's doc: each attribute's name, then its type, before timeAttr): a duplicate attribute is named, not the
-// time attribute that is no timestamp or out of range.
-func TestNewSchemaNamesTheFirstFault(t *testing.T) {
-	t.Parallel()
-	const dup = `event: invalid schema for stream "S": attribute 1 "x": duplicate attribute name, first declared as ` +
-		`attribute 0 (names are case-sensitive)`
-	attrs := []Attr{{Name: "x", Type: TInt}, {Name: "x", Type: TInt}}
-	for _, timeAttr := range []int{0, 5} {
-		if _, err := NewSchema("S", attrs, timeAttr); err == nil || err.Error() != dup {
-			t.Errorf("NewSchema(%v, %d) error %v; want %q", attrs, timeAttr, err, dup)
 		}
 	}
 }

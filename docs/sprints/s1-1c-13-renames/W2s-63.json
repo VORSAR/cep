@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "commit": "test(conformance): the corpus count is wantCorpusFiles, named for what it counts",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/conformance_test",
+      "object": "wantFiles",
+      "to": "wantCorpusFiles"
+    }
+  ]
+}

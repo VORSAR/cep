@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G6-5#0",
+      "assertion": "tools/archcheck/archcheck_test.go:768",
+      "file": "tools/archcheck/main.go",
+      "find": "-tests reads _test.go files only\", path)",
+      "replace": "-tests reads test files only\", path)",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestCLI"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestCLI"
+      },
+      "timeout": "120s",
+      "successor": "tools/archcheck/archcheck_test.go:698"
+    },
+    {
+      "id": "G6-5#1",
+      "assertion": "tools/archcheck/archcheck_test.go:777",
+      "file": "tools/archcheck/main.go",
+      "find": "if !tests && (len(args) != 1 || strings.HasPrefix(args[0], \"-\")) {",
+      "replace": "if !tests && len(args) != 1 {",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestCLI"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestCLI"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-5#2",
+      "assertion": "tools/archcheck/archcheck_test.go:768",
+      "file": "tools/archcheck/main.go",
+      "find": "\tdata, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"%s: %w\", rel, err)",
+      "replace": "\tdata, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"%s %w\", rel, err)",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestCLI"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestCLI"
+      },
+      "timeout": "120s",
+      "successor": "tools/archcheck/archcheck_test.go:781"
+    },
+    {
+      "id": "G6-5#3",
+      "assertion": "tools/archcheck/archcheck_test.go:768",
+      "file": "tools/archcheck/main.go",
+      "find": "time.%s in a test: wait for a state",
+      "replace": "time.%s in test: wait for a state",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestCLI"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestCLI"
+      },
+      "timeout": "120s",
+      "successor": "tools/archcheck/archcheck_test.go:698"
+    },
+    {
+      "id": "G6-5#4",
+      "assertion": "tools/archcheck/archcheck_test.go:1489",
+      "file": "tools/archcheck/main.go",
+      "find": "unused(\"clock\", file+\": time\")",
+      "replace": "unused(\"clock\", file+\": tim\")",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixUnusedTargets"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixUnusedTargets"
+      },
+      "timeout": "120s",
+      "successor": "tools/archcheck/archcheck_test.go:698"
+    },
+    {
+      "id": "G6-5#5",
+      "assertion": "tools/archcheck/archcheck_test.go:1489",
+      "file": "tools/archcheck/main.go",
+      "find": "unused(\"testhygiene\", file)",
+      "replace": "unused(\"testhygiene\", file+\" \")",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixUnusedTargets"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixUnusedTargets"
+      },
+      "timeout": "120s",
+      "successor": "tools/archcheck/archcheck_test.go:1487"
+    },
+    {
+      "id": "G6-5#6",
+      "assertion": "tools/archcheck/archcheck_test.go:1497",
+      "file": "tools/archcheck/main.go",
+      "find": "locals := c.localNames(imp)",
+      "replace": "locals, _ := []string{imp}, c",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixUnusedTargets"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixUnusedTargets"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G6-5#7",
+      "assertion": "tools/archcheck/archcheck_test.go:1489",
+      "file": "tools/archcheck/main.go",
+      "find": "if !exists(root, pkg, true) || !holdsGo(root, pkg) {",
+      "replace": "if !exists(root, pkg, true) {",
+      "before": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixUnusedTargets"
+      },
+      "after": {
+        "pkg": "tools/archcheck",
+        "test": "TestFixUnusedTargets"
+      },
+      "timeout": "120s",
+      "successor": "tools/archcheck/archcheck_test.go:698"
+    }
+  ]
+}

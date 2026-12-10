@@ -148,7 +148,7 @@ func TestSpecAppendixBListsEveryReservedWord(t *testing.T) {
 		t.Fatal(d)
 	}
 	if !slices.IsSorted(words) {
-		t.Fatal("SPEC Appendix B's reserved words are not in alphabetical order, as its text says (S3.2c review R5)")
+		t.Fatal("SPEC Appendix B's reserved words are not in alphabetical order, as its text says")
 	}
 }
 

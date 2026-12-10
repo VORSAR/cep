@@ -33,11 +33,11 @@ func TestComparePairs(t *testing.T) {
 		want int
 	}{
 		// SEMANTICS §2.2: Ts dominates StreamID and Seq.
-		{"case31/ts dominates", key(1, 5, 9), key(2, 0, 0), -1},
+		{"key order/ts dominates", key(1, 5, 9), key(2, 0, 0), -1},
 		// SEMANTICS §2.2: StreamID (declaration order) breaks a Ts tie.
-		{"case32/stream id breaks a ts tie", key(5, 0, 9), key(5, 1, 0), -1},
+		{"key order/stream id breaks a ts tie", key(5, 0, 9), key(5, 1, 0), -1},
 		// SEMANTICS §2.2: Seq breaks the rest.
-		{"case33/seq breaks the rest", key(5, 1, 3), key(5, 1, 4), -1},
+		{"key order/seq breaks the rest", key(5, 1, 3), key(5, 1, 4), -1},
 
 		// The int64 extremes: Ts at both ends; MinInt64-MaxInt64 overflows to +1.
 		{"case34/ts min vs max", key(math.MinInt64, 0, 0), key(math.MaxInt64, 0, 0), -1},
@@ -53,23 +53,23 @@ func TestComparePairs(t *testing.T) {
 		{"design/stream id min vs max", key(0, math.MinInt, 0), key(0, math.MaxInt, 0), -1},
 
 		// SEMANTICS §1 (UTC ms instants): a Ts before 1970 sorts before one after it.
-		{"case35/negative ts first", key(-1, 0, 0), key(1, 0, 0), -1},
+		{"pre-epoch/negative ts first", key(-1, 0, 0), key(1, 0, 0), -1},
 		// Pre-epoch: one day before the epoch vs the epoch; the larger keys elsewhere must not matter.
-		{"case35/pre-epoch day", key(-86_400_000, 9, 9), key(0, 0, 0), -1},
+		{"pre-epoch/one day before the epoch", key(-86_400_000, 9, 9), key(0, 0, 0), -1},
 
 		// Compare's doc: exactly -1/+1, not a difference (a subtracting int(a.Ts-b.Ts) gives -990 here).
-		{"design/exact sign on a large ts gap", key(10, 0, 0), key(1000, 0, 0), -1},
+		{"exact sign/large ts gap", key(10, 0, 0), key(1000, 0, 0), -1},
 		// Compare's doc: exactly -1/+1 on a large StreamID gap.
-		{"design/exact sign on a large stream id gap", key(7, 2, 0), key(7, 40, 0), -1},
+		{"exact sign/large stream id gap", key(7, 2, 0), key(7, 40, 0), -1},
 		// Compare's doc: exactly -1/+1 on a large Seq gap.
-		{"design/exact sign on a large seq gap", key(7, 2, 5), key(7, 2, 500), -1},
+		{"exact sign/large seq gap", key(7, 2, 5), key(7, 2, 500), -1},
 
 		// Reflexivity: equal keys held in two distinct events compare 0.
-		{"c37/equal keys", key(5, 1, 3), key(5, 1, 3), 0},
+		{"equal keys/two distinct events", key(5, 1, 3), key(5, 1, 3), 0},
 		// Reflexivity: equal keys at the low extremes compare 0.
-		{"c37/equal keys at minimums", key(math.MinInt64, math.MinInt, 0), key(math.MinInt64, math.MinInt, 0), 0},
+		{"equal keys/at minimums", key(math.MinInt64, math.MinInt, 0), key(math.MinInt64, math.MinInt, 0), 0},
 		// Reflexivity: equal keys at the high extremes compare 0.
-		{"c37/equal keys at maximums", key(math.MaxInt64, math.MaxInt, math.MaxUint64), key(math.MaxInt64, math.MaxInt, math.MaxUint64), 0},
+		{"equal keys/at maximums", key(math.MaxInt64, math.MaxInt, math.MaxUint64), key(math.MaxInt64, math.MaxInt, math.MaxUint64), 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -310,5 +310,38 @@ func TestCompareIsATotalOrder(t *testing.T) {
 	}
 	if violations > 5 {
 		t.Errorf("%d violations in all (first 5 shown)", violations)
+	}
+}
+
+// TestCompareDoesNotAllocate: ADR-0010 §1, Compare runs per event on the hot path, inside every
+// release buffer's sort, so neither a comparison nor a sort with it may allocate.
+//
+// Not parallel: testing.AllocsPerRun counts the whole process's allocations, so another test running
+// at the same time would be counted against Compare.
+func TestCompareDoesNotAllocate(t *testing.T) {
+	a := &Event{Ts: 5, StreamID: 1, Seq: 3, BatchID: "b", Values: []Value{{Kind: TInt, I: 1}}}
+	b := &Event{Ts: 5, StreamID: 1, Seq: 4}
+	sum := 0
+	if n := testing.AllocsPerRun(1000, func() { sum += Compare(a, b) + Compare(b, a) }); n != 0 {
+		t.Errorf("Compare allocated %v times per run; want 0 (ADR-0010 §1)", n)
+	}
+	_ = sum
+
+	src := sevenInOrder()
+	slices.Reverse(src)
+	buf := make([]*Event, len(src))
+	if n := testing.AllocsPerRun(1000, func() {
+		copy(buf, src)
+		slices.SortFunc(buf, Compare)
+	}); n != 0 {
+		t.Errorf("sorting %d events with Compare allocated %v times per run; want 0 (ADR-0010 §1)", len(src), n)
+	}
+	// The measured sort did sort: sevenInOrder's BatchIDs run "g" down to "a" in the hand-written order.
+	got := make([]string, len(buf))
+	for i, e := range buf {
+		got[i] = e.BatchID
+	}
+	if want := []string{"g", "f", "e", "d", "c", "b", "a"}; !slices.Equal(got, want) {
+		t.Errorf("the measured sort left BatchIDs %v; want %v", got, want)
 	}
 }

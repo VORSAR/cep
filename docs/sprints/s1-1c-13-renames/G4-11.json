@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "commit": "test(parser): TestValidCorpus reads the one corpus list, corpusFiles, so the generated torture files its comment names are parsed too",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestValidCorpus",
+      "finding": "G8-114",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-11.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/parser/corpus_test.go:64",
+            "reason": "glob fails only on a malformed constant pattern or a corpus directory holding no .cep file, which no in-place edit of a tracked file causes."
+          },
+          {
+            "unit": "internal/parser/corpus_test.go:69",
+            "reason": "filepath.Rel fails only on a path outside corpusRoot, and every path here was globbed under corpusRoot."
+          }
+        ]
+      }
+    }
+  ]
+}

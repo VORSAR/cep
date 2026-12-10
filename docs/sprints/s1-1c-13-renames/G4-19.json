@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the corpus floor and corpusFiles open corpus_helpers_test.go, shared by the trivia, golden and corpus tests",
+  "reshapes": [
+    {
+      "dir": "internal/parser",
+      "from": [
+        "trivia_test.go"
+      ],
+      "to": [
+        "corpus_helpers_test.go"
+      ]
+    }
+  ]
+}

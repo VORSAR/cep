@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the fragment rule and fix tests hold their faults through one helper, assertFaults",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestFragmentRules",
+      "finding": "G8-119",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-12.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "internal/parser/fragment_rules_test.go:165",
+            "reason": "the fault-prefix check: checkMarkdown, test code, writes every fault as doc.md:<line>:, so no change to production code or a data file can give a fault another prefix"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/parser.TestFragmentFixRules",
+      "finding": "G8-119",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G4-12.json"
+        ]
+      }
+    }
+  ]
+}
