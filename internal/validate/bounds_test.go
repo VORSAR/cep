@@ -1,6 +1,7 @@
-package playback_test
+package validate_test
 
-// A partition clause that keys one stream twice is refused at the check.
+// A partition clause that keys one stream twice is refused at deploy (E-PART-004, reported by bounds.go), so no plan
+// ever keeps one key of the two and drops the other.
 
 import (
 	"testing"
