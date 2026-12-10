@@ -72,6 +72,29 @@ func buildChecked(t testing.TB, name, src string) *plan.App {
 	return p
 }
 
+// buildProgram is parse → validate.Check → plan.Build; a panic in plan.Build fails the test with its value.
+func buildProgram(t testing.TB, name, src string) (p *plan.App) {
+	t.Helper()
+	res, err := parser.Parse(name, src)
+	if err != nil {
+		t.Fatalf("%s: parse: %v", name, err)
+	}
+	app, diags := validate.Check(res.App, validate.Options{})
+	if app == nil {
+		t.Fatalf("%s: validate.Check refused the program: %v", name, diags)
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("plan.Build panicked: %v", r)
+		}
+	}()
+	p, err = plan.Build(app)
+	if err != nil || p == nil {
+		t.Fatalf("%s: plan.Build: %v, %v", name, p, err)
+	}
+	return p
+}
+
 // tryBuild calls plan.Build; a panic fails the test with its value (the stub panics until the build), so one
 // test's panic does not end the package's run.
 func tryBuild(t testing.TB, app *model.App) (p *plan.App, err error) {

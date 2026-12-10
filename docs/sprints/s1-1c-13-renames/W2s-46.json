@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the rate-limit purge test and its program move from the playback package to plan's body_test.go, beside the reset test; plan's tests copy the playback build helper",
+  "moves": [
+    {
+      "from": "internal/playback",
+      "to": "internal/plan",
+      "decls": [
+        "internal/playback/playback_test.keyedRateLimitProgram",
+        "internal/playback/playback_test.TestAPurgeClearsTheRateLimitAnchor"
+      ],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "internal/playback/playback_test.buildProgram",
+          "to": "internal/plan/plan_test.buildProgram"
+        },
+        {
+          "from": "internal/playback/playback_test.ldT0",
+          "to": "internal/plan/plan_test.t0"
+        },
+        {
+          "from": "internal/playback/playback_test.ldStr",
+          "to": "internal/plan/plan_test.strValue"
+        },
+        {
+          "from": "internal/playback/playback_test.rtMin",
+          "to": "internal/plan/plan_test.minute"
+        },
+        {
+          "from": "internal/playback/playback_test.rtSec",
+          "to": "internal/plan/plan_test.second"
+        }
+      ]
+    }
+  ]
+}

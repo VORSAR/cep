@@ -1,14 +1,15 @@
 package plan_test
 
 // The built plain body: the filter, the three SEMANTICS §8 rate-limit checks of the semantics harness, the rate
-// limit at the body (arrival order, per key, the anchor in the body's OpState; a purge's fresh anchor is in
-// playback's tests: plan's may not import clock) and no allocation on a non-matching event. Each rule runs alone on
-// one partition.Rule with OnArrival (helpers_test.go): an emission happens inside Offer.
+// limit at the body (arrival order, per key, the anchor in the body's OpState, which a key's reset or purge clears)
+// and no allocation on a non-matching event. Each rule runs alone on one partition.Rule with OnArrival
+// (helpers_test.go): an emission happens inside Offer.
 
 import (
 	"slices"
 	"testing"
 
+	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/partition"
 	"github.com/vorsar/cep/internal/plan"
@@ -317,6 +318,52 @@ func TestRatePanicResetStartsFresh(t *testing.T) {
 	pr.Offer(partition.Single(strValue("a")), keyedEvent(minute, "a"))
 	if len(out) != 1 || out[0].Ts != t0+minute {
 		t.Errorf("outputs %+v after the reset, want a@1 min (no stale anchor)", out)
+	}
+}
+
+// keyedRateLimitProgram: one keyed rule, `first every 10 min`, TTL 10 min (= D, the §11.3 minimum).
+const keyedRateLimitProgram = `language cep/0.1;
+
+stream S (k string, ts timestamp)
+  time ts watermark bounded 15 min;
+
+stream O (k string, ts timestamp);
+
+rule Keyed
+  intent 'One alert per key per 10 minutes.'
+  partition by k of S ttl 10 min
+  from S
+  select k
+  output first every 10 min
+  insert into O;
+`
+
+// TestAPurgeClearsTheRateLimitAnchor: SEMANTICS §8, §9 — the anchor is per-key state and dies with the purge. The
+// built rule on one partition.Rule (single input, driven by hand): a@0 emits; the clock passes 0 + TTL and a purges
+// (Purged 1); a@5 min, behind the clock, reaches the on-arrival body and must alert: inside 0 + 10 min a
+// surviving anchor would suppress it. (The case needs an event behind the clock.)
+func TestAPurgeClearsTheRateLimitAnchor(t *testing.T) {
+	t.Parallel()
+	p := buildProgram(t, "rate.cep", keyedRateLimitProgram)
+	rule := p.Rules[0]
+	var out []event.Event
+	body := rule.NewBody(func(e event.Event) { out = append(out, e) })
+	pr, err := partition.NewRule(partition.Config{Inputs: rule.Inputs, KeyTypes: rule.KeyTypes, TTL: rule.TTL, Body: body, OnArrival: rule.OnArrival})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := func(at int64) event.Event {
+		return event.Event{StreamID: 0, Ts: t0 + at, Values: []event.Value{strValue("a"), {Kind: event.TTimestamp, T: t0 + at}}}
+	}
+	pr.Offer(partition.Single(strValue("a")), ev(0))
+	pr.Apply(clock.WMAdvance{StreamID: 0, Contribution: t0 + 10*minute + 1, Moved: true})
+	pr.Advance(nil)
+	if pr.Stats().Purged != 1 {
+		t.Fatalf("Purged %d, want 1", pr.Stats().Purged)
+	}
+	pr.Offer(partition.Single(strValue("a")), ev(5*minute))
+	if len(out) != 2 || out[1].Ts != t0+5*minute {
+		t.Errorf("outputs %v, want a@0 and a@5 min (a purge clears the anchor)", out)
 	}
 }
 

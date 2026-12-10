@@ -2,8 +2,8 @@ package playback_test
 
 // playback.NewDriverWithOutputs (replay through the runtime on one shard) and runtime.Sync: a replay byte for byte,
 // a lone event's output at its own step, a table record from the next event with example 07's table, the per-rule
-// error, a purge's fresh anchor, no allocation on a non-matching event. Programs are read through the parser (a
-// test-only import: tools/importcheck/rules.json's test_imports) and the validator.
+// error, no allocation on a non-matching event. Programs are read through the parser (a test-only import:
+// tools/importcheck/rules.json's test_imports) and the validator.
 
 import (
 	"bytes"
@@ -17,7 +17,6 @@ import (
 	"github.com/vorsar/cep/internal/clock"
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/parser"
-	"github.com/vorsar/cep/internal/partition"
 	"github.com/vorsar/cep/internal/plan"
 	"github.com/vorsar/cep/internal/playback"
 	"github.com/vorsar/cep/internal/runtime"
@@ -208,50 +207,4 @@ func freshTables(t testing.TB, p *plan.App) *table.Set {
 		tabs = append(tabs, x)
 	}
 	return table.NewSet(tabs)
-}
-
-// keyedRateLimitProgram: one keyed rule, `first every 10 min`, TTL 10 min (= D, the §11.3 minimum).
-const keyedRateLimitProgram = `language cep/0.1;
-
-stream S (k string, ts timestamp)
-  time ts watermark bounded 15 min;
-
-stream O (k string, ts timestamp);
-
-rule Keyed
-  intent 'One alert per key per 10 minutes.'
-  partition by k of S ttl 10 min
-  from S
-  select k
-  output first every 10 min
-  insert into O;
-`
-
-// TestAPurgeClearsTheRateLimitAnchor: SEMANTICS §8, §9 — the anchor is per-key state and dies with the purge. The
-// built rule on one partition.Rule (single input, driven by hand): a@0 emits; the clock passes 0 + TTL and a purges
-// (Purged 1); a@5 min, behind the clock, reaches the on-arrival body and must alert: inside 0 + 10 min a
-// surviving anchor would suppress it. (The case needs an event behind the clock.)
-func TestAPurgeClearsTheRateLimitAnchor(t *testing.T) {
-	t.Parallel()
-	p := buildProgram(t, "rate.cep", keyedRateLimitProgram)
-	rule := p.Rules[0]
-	var out []event.Event
-	body := rule.NewBody(func(e event.Event) { out = append(out, e) })
-	pr, err := partition.NewRule(partition.Config{Inputs: rule.Inputs, KeyTypes: rule.KeyTypes, TTL: rule.TTL, Body: body, OnArrival: rule.OnArrival})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ev := func(at int64) event.Event {
-		return event.Event{StreamID: 0, Ts: ldT0 + at, Values: []event.Value{ldStr("a"), {Kind: event.TTimestamp, T: ldT0 + at}}}
-	}
-	pr.Offer(partition.Single(ldStr("a")), ev(0))
-	pr.Apply(clock.WMAdvance{StreamID: 0, Contribution: ldT0 + 10*rtMin + 1, Moved: true})
-	pr.Advance(nil)
-	if pr.Stats().Purged != 1 {
-		t.Fatalf("Purged %d, want 1", pr.Stats().Purged)
-	}
-	pr.Offer(partition.Single(ldStr("a")), ev(5*rtMin))
-	if len(out) != 2 || out[1].Ts != ldT0+5*rtMin {
-		t.Errorf("outputs %v, want a@0 and a@5 min (a purge clears the anchor)", out)
-	}
 }
