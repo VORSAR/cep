@@ -39,6 +39,7 @@
     "internal/validate": ["internal/parser"],
     "internal/plan": ["internal/parser", "internal/validate"],
     "internal/playback": ["internal/parser"],
+    "internal/runtime": ["internal/parser", "internal/validate", "internal/plan"],
     "": ["io/*"]
   },
   "test_fences": {
