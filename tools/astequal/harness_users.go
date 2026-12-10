@@ -52,19 +52,24 @@ func declHarnessRoots(c *typeCheckedSide, k *symbolicKeyer, info *types.Info, de
 func varHarnessRoots(c *typeCheckedSide, k *symbolicKeyer, info *types.Info, d *ast.GenDecl) []harnessRoot {
 	var roots []harnessRoot
 	for _, spec := range d.Specs {
-		vs, ok := spec.(*ast.ValueSpec)
-		if !ok {
-			continue
+		if vs, ok := spec.(*ast.ValueSpec); ok {
+			roots = append(roots, specHarnessRoots(c, k, info, vs)...)
 		}
-		called := initialiserCalls(c, k, info, vs)
-		if len(called) == 0 {
-			continue
-		}
-		roots = append(roots, called...)
-		for _, n := range vs.Names {
-			if obj := info.Defs[n]; obj != nil && n.Name != "_" {
-				roots = append(roots, harnessRoot{k.key(obj), called[0].at})
-			}
+	}
+	return roots
+}
+
+// specHarnessRoots are the test-file functions one value spec's initialisers call, and each named var of the spec
+// when they call one.
+func specHarnessRoots(c *typeCheckedSide, k *symbolicKeyer, info *types.Info, vs *ast.ValueSpec) []harnessRoot {
+	called := initialiserCalls(c, k, info, vs)
+	if len(called) == 0 {
+		return nil
+	}
+	roots := called
+	for _, n := range vs.Names {
+		if obj := info.Defs[n]; obj != nil && n.Name != "_" {
+			roots = append(roots, harnessRoot{k.key(obj), called[0].at})
 		}
 	}
 	return roots
@@ -125,16 +130,21 @@ func (cs *changeState) harnessUser(sym string) string {
 // harnessHelpers are the test-file declarations of dir at the rewritten side r that its harness roots reach in the
 // reference graph, TestMain and init functions left out, by package-relative key: canonical texts and sources.
 func harnessHelpers(r *rewrittenSide, dir string) (texts, sources map[string]string) {
-	texts, sources = map[string]string{}, map[string]string{}
-	only := map[string]bool{dir: true}
 	var keys []string
-	for _, root := range harnessRoots(r.side, only) {
+	for _, root := range harnessRoots(r.side, map[string]bool{dir: true}) {
 		keys = append(keys, root.key)
 	}
+	return helpersReached(r, dir, keys)
+}
+
+// helpersReached are the test-file declarations of dir at the rewritten side r that the roots keys reach in the
+// reference graph, TestMain and init functions left out, by package-relative key: canonical texts and sources.
+func helpersReached(r *rewrittenSide, dir string, keys []string) (texts, sources map[string]string) {
+	texts, sources = map[string]string{}, map[string]string{}
 	if len(keys) == 0 {
 		return texts, sources
 	}
-	reached := newReferenceGraph(r.side, only).reached(keys...)
+	reached := newReferenceGraph(r.side, map[string]bool{dir: true}).reached(keys...)
 	k := newSymbolicKeyer(r.side, map[string]string{})
 	for _, name := range slices.Sorted(maps.Keys(r.side.files)) {
 		if path.Dir(name) == dir && strings.HasSuffix(name, "_test.go") {
