@@ -32,15 +32,41 @@ func (mp *moveProof) harnessLines() (printed, differ, refused []string) {
 				packageRelative(ka.key(p.after), p.after.Pkg().Path())
 		}
 	}
+	movedBefore, movedAfter := mp.movedKeys(kb, ka)
 	for _, mv := range mp.m.moves {
-		p, d, r := entryHarnessLines(mv, hb[mv.from], ha[mv.to], moved)
+		e := entryHarness{b: hb[mv.from], a: ha[mv.to]}
+		if mv.from != mv.to {
+			e.bh, e.ah = entryHelpers(rb, mv.from, movedBefore), entryHelpers(ra, mv.to, movedAfter)
+		}
+		p, d, r := entryHarnessLines(mv, e, moved)
 		printed, differ, refused = append(printed, p...), append(differ, d...), append(refused, r...)
 	}
 	return printed, append(differ, harnessChangeLines(dirs, hb, ha, moved)...), refused
 }
 
-// entryHarnessLines are checks 1 and 2 for one move: from's harness before (b) against to's after (a).
-func entryHarnessLines(mv testMove, b, a harness, moved map[string]string) (printed, differ, refused []string) {
+// movedKeys are the symbolic keys of the moved and copied declarations at each side.
+func (mp *moveProof) movedKeys(kb, ka *symbolicKeyer) (before, after []string) {
+	for _, p := range mp.pairs {
+		if p.before != nil {
+			before = append(before, kb.key(p.before))
+		}
+		if p.after != nil {
+			after = append(after, ka.key(p.after))
+		}
+	}
+	return before, after
+}
+
+// entryHarness is what checks 1 and 2 compare for one move: from's harness before (b) and to's after (a), and check
+// 1's helpers of each (entryHelpers).
+type entryHarness struct {
+	b, a   harness
+	bh, ah entryHelperSet
+}
+
+// entryHarnessLines are checks 1 and 2 for one move.
+func entryHarnessLines(mv testMove, e entryHarness, moved map[string]string) (printed, differ, refused []string) {
+	b, a := e.b, e.a
 	at := fmt.Sprintf("harness %s -> %s: ", mv.from, mv.to)
 	if mv.from != mv.to {
 		switch {
@@ -59,7 +85,7 @@ func entryHarnessLines(mv testMove, b, a harness, moved map[string]string) (prin
 			differ = append(differ, fmt.Sprintf("%sblank vars: before %s; after %s", at, listSource(b.blankSources),
 				listSource(a.blankSources)))
 		}
-		differ = append(differ, helperLines(at, b, a)...)
+		differ = append(differ, helperLines(at, e.bh, e.ah)...)
 	}
 	for _, before := range slices.Sorted(maps.Keys(b.flags)) {
 		after, isMoved := moved[before]
@@ -71,15 +97,21 @@ func entryHarnessLines(mv testMove, b, a harness, moved map[string]string) (prin
 	return printed, differ, registeredTwice(mv.to, a)
 }
 
-// helperLines name each helper the two harnesses reach whose body differs, or that only one reaches.
-func helperLines(at string, b, a harness) []string {
-	keys := slices.AppendSeq(slices.Collect(maps.Keys(b.helpers)), maps.Keys(a.helpers))
+// helperLines name each helper the two sides' check 1 roots reach whose body differs, or that only one reaches; a
+// variable compared for its start-up's effect names the effect.
+func helperLines(at string, b, a entryHelperSet) []string {
+	keys := slices.AppendSeq(slices.Collect(maps.Keys(b.texts)), maps.Keys(a.texts))
 	var differ []string
 	for _, key := range slices.Compact(slices.Sorted(slices.Values(keys))) {
-		if b.helpers[key] != a.helpers[key] {
-			differ = append(differ, fmt.Sprintf("%shelper %s: before %s; after %s", at, strings.TrimPrefix(key, "§."),
-				cmp.Or(b.helperSources[key], "absent"), cmp.Or(a.helperSources[key], "absent")))
+		if b.texts[key] == a.texts[key] {
+			continue
 		}
+		line := fmt.Sprintf("%shelper %s: before %s; after %s", at, strings.TrimPrefix(key, "§."),
+			cmp.Or(b.sources[key], "absent"), cmp.Or(a.sources[key], "absent"))
+		if effect := cmp.Or(b.effects[key], a.effects[key]); effect != "" {
+			line += "; its start-up " + effect
+		}
+		differ = append(differ, line)
 	}
 	return differ
 }

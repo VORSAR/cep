@@ -1,0 +1,167 @@
+package main
+
+import (
+	"go/token"
+	"slices"
+	"testing"
+)
+
+// varFile is a test file of package pkg declaring each of vars ("t0 = int64(0)") in order, then funcs.
+func varFile(pkg string, vars []string, funcs string) string {
+	src := "package " + pkg + "\n\nimport \"testing\"\n"
+	for _, v := range vars {
+		src += "\nvar " + v + "\n"
+	}
+	return src + funcs
+}
+
+// mainFile is a test file of package pkg holding only TestMain.
+func mainFile(pkg string) string {
+	return "package " + pkg + "\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) { m.Run() }\n"
+}
+
+// varMoveOutcome proves m over module sides holding the before and after path, source pairs, every Go path changed.
+func varMoveOutcome(t *testing.T, m *renameMap, before, after []string) renameOutcome {
+	t.Helper()
+	fset := token.NewFileSet()
+	b, a := module(t, fset, before...), module(t, fset, after...)
+	o, err := compareKindSides(b, a, m, fset)
+	if err != nil {
+		t.Fatalf("compareKindSides: %v", err)
+	}
+	return o
+}
+
+// varCopy moves TestA from p to q, copying each named var of p_test to q_test.
+func varCopy(names ...string) *renameMap {
+	mv := testMove{from: "p", to: "q", decls: []string{"p/p_test.TestA"}}
+	for _, n := range names {
+		mv.copies = append(mv.copies, pathMove{from: "p/p_test." + n, to: "q/q_test." + n})
+	}
+	return &renameMap{schema: 2, moves: []testMove{mv}}
+}
+
+// The source p_test at both sides: t0 and t1 initialise in that order; TestA reads both and moves, TestB stays.
+var (
+	pVars    = []string{"t0 = int64(0)", "t1 = int64(1)"}
+	testA    = "\nfunc TestA(t *testing.T) { _, _ = t0, t1 }\n"
+	testB    = "\nfunc TestB(t *testing.T) { _, _ = t0, t1 }\n"
+	pBefore  = varFile("p_test", pVars, testA+testB)
+	pAfter   = varFile("p_test", pVars, testB)
+	qQ0Q1    = varFile("q_test", []string{"q0 = int64(10)", "q1 = int64(11)"}, "\nfunc TestQ(t *testing.T) { _, _ = q0, q1 }\n")
+	qQ1Q0    = varFile("q_test", []string{"q1 = int64(11)", "q0 = int64(10)"}, "\nfunc TestQ(t *testing.T) { _, _ = q0, q1 }\n")
+	arriving = varFile("q_test", pVars, testA)
+	reversed = varFile("q_test", []string{"t1 = int64(1)", "t0 = int64(0)"}, testA)
+)
+
+// noOutcome fails unless o neither differs nor refuses.
+func noOutcome(t *testing.T, o renameOutcome) {
+	t.Helper()
+	if len(o.differ)+len(o.refused) > 0 {
+		t.Fatalf("differ %q, refused %q; want neither", o.differ, o.refused)
+	}
+}
+
+// refusedOnly fails unless o refuses exactly want and differs in nothing.
+func refusedOnly(t *testing.T, o renameOutcome, want ...string) {
+	t.Helper()
+	if len(o.differ) > 0 || !slices.Equal(o.refused, want) {
+		t.Fatalf("differ %q, refused %q; want refused %q alone", o.differ, o.refused, want)
+	}
+}
+
+func TestCopiedVarArrivingBesideOnlyTestMainIsEqual(t *testing.T) {
+	t.Parallel()
+	o := varMoveOutcome(t, varCopy("t0", "t1"),
+		[]string{"p/main_test.go", mainFile("p_test"), "p/a_test.go", pBefore, "q/main_test.go", mainFile("q_test")},
+		[]string{"p/main_test.go", mainFile("p_test"), "p/a_test.go", pAfter, "q/main_test.go", mainFile("q_test"),
+			"q/a_test.go", arriving})
+	noOutcome(t, o)
+}
+
+func TestCopiedVarArrivingAfterTheDestinationsOwnVarsIsEqual(t *testing.T) {
+	t.Parallel()
+	o := varMoveOutcome(t, varCopy("t0", "t1"),
+		[]string{"p/a_test.go", pBefore, "q/b_test.go", qQ0Q1},
+		[]string{"p/a_test.go", pAfter, "q/b_test.go", qQ0Q1, "q/z_test.go", arriving})
+	noOutcome(t, o)
+}
+
+func TestArrivalThatSwapsTwoExistingVarsIsRefused(t *testing.T) {
+	t.Parallel()
+	// q0 and q1 read qBase, so their order counts (a variable with no effect and no read may change its place).
+	q := func(vars ...string) string {
+		return varFile("q_test", append([]string{"qBase = int64(10)"}, vars...),
+			"\nfunc TestQ(t *testing.T) { _, _ = q0, q1 }\n")
+	}
+	o := varMoveOutcome(t, varCopy("t0", "t1"),
+		[]string{"p/a_test.go", pBefore, "q/b_test.go", q("q0 = qBase", "q1 = qBase + 1")},
+		[]string{"p/a_test.go", pAfter, "q/b_test.go", q("q1 = qBase + 1", "q0 = qBase"), "q/z_test.go", arriving})
+	refusedOnly(t, o, "package example.com/m/q_test: variable initialisation order differs")
+}
+
+// movedVar moves TestA and t0 from p to q, p keeping tBase, t1 and t2 (in the order left) for TestB; t1 and t2 read
+// tBase, so their order counts (a variable with no effect and no read may change its place).
+func movedVar(t *testing.T, left []string) renameOutcome {
+	t.Helper()
+	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA",
+		"p/p_test.t0"}}}}
+	keepB := "\nfunc TestB(t *testing.T) { _, _ = t1, t2 }\n"
+	return varMoveOutcome(t, m,
+		[]string{"p/a_test.go", varFile("p_test", []string{"t0 = int64(0)", "tBase = int64(5)", "t1 = tBase + 1",
+			"t2 = tBase + 2"},
+			"\nfunc TestA(t *testing.T) { _ = t0 }\n"+keepB), "q/b_test.go", qQ0Q1},
+		[]string{"p/a_test.go", varFile("p_test", left, keepB), "q/b_test.go", qQ0Q1,
+			"q/z_test.go", varFile("q_test", []string{"t0 = int64(0)"}, "\nfunc TestA(t *testing.T) { _ = t0 }\n")})
+}
+
+func TestMovedVarBetweenExistingUnitsIsEqual(t *testing.T) {
+	t.Parallel()
+	noOutcome(t, movedVar(t, []string{"tBase = int64(5)", "t1 = tBase + 1", "t2 = tBase + 2"}))
+}
+
+func TestMovedVarWithASwapAtItsSourceIsRefused(t *testing.T) {
+	t.Parallel()
+	refusedOnly(t, movedVar(t, []string{"tBase = int64(5)", "t2 = tBase + 2", "t1 = tBase + 1"}),
+		"package example.com/m/p_test: variable initialisation order differs")
+}
+
+// reversedArrivals is the refusal of t0 and t1 arriving in q_test in the reverse of their order in p_test.
+const reversedArrivals = "package example.com/m/q_test: the arriving variables initialise in another order than in " +
+	"example.com/m/p_test: before [t0 t1]; after [t1 t0]"
+
+func TestArrivalsInReversedOrderInAnExistingUnitAreRefused(t *testing.T) {
+	t.Parallel()
+	o := varMoveOutcome(t, varCopy("t0", "t1"),
+		[]string{"p/a_test.go", pBefore, "q/b_test.go", qQ0Q1},
+		[]string{"p/a_test.go", pAfter, "q/b_test.go", qQ0Q1, "q/z_test.go", reversed})
+	refusedOnly(t, o, reversedArrivals)
+}
+
+func TestArrivalsInReversedOrderInANewUnitAreRefused(t *testing.T) {
+	t.Parallel()
+	o := varMoveOutcome(t, varCopy("t0", "t1"),
+		[]string{"p/a_test.go", pBefore},
+		[]string{"p/a_test.go", pAfter, "q/a_test.go", reversed})
+	refusedOnly(t, o, reversedArrivals)
+}
+
+func TestArrivalsFromTwoSourcesKeepEachSourcesOrder(t *testing.T) {
+	t.Parallel()
+	rVars := []string{"r0 = int64(20)", "r1 = int64(21)"}
+	testR, testS := "\nfunc TestR(t *testing.T) { _, _ = r0, r1 }\n", "\nfunc TestS(t *testing.T) { _, _ = r0, r1 }\n"
+	m := varCopy("t0", "t1")
+	m.moves = append(m.moves, testMove{from: "r", to: "q", decls: []string{"r/r_test.TestR"},
+		copies: []pathMove{{from: "r/r_test.r0", to: "q/q_test.r0"}, {from: "r/r_test.r1", to: "q/q_test.r1"}}})
+	interleaved := func(vars ...string) []string {
+		return []string{"p/a_test.go", pAfter, "r/a_test.go", varFile("r_test", rVars, testS),
+			"q/z_test.go", varFile("q_test", vars, testA+testR)}
+	}
+	before := []string{"p/a_test.go", pBefore, "r/a_test.go", varFile("r_test", rVars, testR+testS)}
+	noOutcome(t, varMoveOutcome(t, m, before,
+		interleaved("r0 = int64(20)", "t0 = int64(0)", "r1 = int64(21)", "t1 = int64(1)")))
+	refusedOnly(t, varMoveOutcome(t, m, before,
+		interleaved("t0 = int64(0)", "r1 = int64(21)", "t1 = int64(1)", "r0 = int64(20)")),
+		"package example.com/m/q_test: the arriving variables initialise in another order than in "+
+			"example.com/m/r_test: before [r0 r1]; after [r1 r0]")
+}

@@ -96,14 +96,19 @@ func bothSides(before, after map[string]*ast.File) (map[string]*ast.File, map[st
 
 // exemptions are what a kind's own steps have proven, so the whole compare skips them: declarations (canonical keys)
 // that may be absent after, added after, or differ; the added or deleted _test.go files every declaration of which is
-// accounted for; the symbolic-key rewrite of the before side (a move's closure map, a merge's drop → keep); and the
-// test functions left out of both run orders.
+// accounted for; the symbolic-key rewrite of the before side (a move's closure map, a merge's drop → keep); the keys
+// left out of both sides' orders; and the order refusals the kind's own steps found.
 type exemptions struct {
 	absentAfter, addedAfter, mayDiffer map[string]bool // canonical declaration keys, "<ctx>: <decl key>"
 	absentObjects, addedObjects        []types.Object  // declarations absent after or added after, by object
 	accounted                          map[string]bool // repo paths
 	beforeKey                          func(string) string
-	orderSkip                          map[string]bool // test function keys left out of both run orders
+	// orderSkip holds the symbolic keys left out of both sides' orders: the test functions a kind moves, removes or
+	// lists, and the package-level variables a move brings into a package (judged by orderRefused instead).
+	orderSkip map[string]bool
+	// orderRefused are order refusals the kind's own steps found (a move's arriving variables initialising in
+	// another order than in their source), judged with the order check: a refusal only when nothing differs.
+	orderRefused []string
 }
 
 // kindSteps is one kind's own proof: its exemptions for the whole compare, the lines it prints with exit 0 too, its
@@ -242,14 +247,14 @@ func judgeKindOtherFiles(before, after side, m *renameMap, accounted map[string]
 // compareUnderExemptions is compareRewritten's compare for a schema-2 kind: the directories holding a changed .go file,
 // both sides rewritten to symbolic keys (the before side's then passed through ex.beforeKey), the canonical forms with
 // the exempt declarations taken out, non-blank imports not compared (each side's type check already holds every import
-// used), and compareCanon on the rest; a differing run order of the tests left after ex.orderSkip is a refusal when
-// nothing else differs.
+// used), and compareCanon on the rest; a differing order of what ex.orderSkip leaves, and each of ex.orderRefused, is
+// a refusal when nothing else differs.
 func compareUnderExemptions(bc, ac *typeCheckedSide, before, after side, ex exemptions) (differ, refused []string) {
 	dirs := comparedPackageDirs(bc, slices.Concat(before.changed, after.changed), nil)
 	b := rewriteToSymbolicKeys(bc, newSymbolicKeyer(bc, map[string]string{}), dirs)
 	a := rewriteToSymbolicKeys(ac, newSymbolicKeyer(ac, map[string]string{}), dirs)
 	remapKeys(b, ex.beforeKey)
-	refused = kindOrderRefusals(b, a, dirs, ex.orderSkip)
+	refused = slices.Sorted(slices.Values(slices.Concat(kindOrderRefusals(b, a, dirs, ex.orderSkip), ex.orderRefused)))
 	bHeads, aHeads := fileHeads(b), fileHeads(a)
 	absent, added := declKeysHolding(b, ex.absentObjects), declKeysHolding(a, ex.addedObjects)
 	bForm, aForm := b.canonicalForm(before), a.canonicalForm(after)
@@ -359,12 +364,14 @@ func onlyAccounted(dir string, lines, other map[string]bool, heads map[string]st
 	return true
 }
 
-// kindOrderRefusals is orderRefusals with the test functions of skip left out of both sides' run orders: "package <p>:
+// kindOrderRefusals is orderRefusals with the keys of skip (test functions, arriving variables) left out of both
+// sides' orders, and each side's order-free variables (orderFreeEntries) out of its initialisation order: "package <p>:
 // <kind> order differs" per package and kind, sorted.
 func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string {
 	before, after := b.packageOrders(dirs), a.packageOrders(dirs)
-	kept := func(keys []string) []string {
-		return slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return skip[key] })
+	freeBefore, freeAfter := b.orderFreeEntries(dirs), a.orderFreeEntries(dirs)
+	kept := func(keys []string, free map[string]bool) []string {
+		return slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return skip[key] || free[key] })
 	}
 	var refused []string
 	for _, cu := range b.side.units {
@@ -373,7 +380,11 @@ func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string
 			continue
 		}
 		for i, kind := range orderedKinds {
-			if !slices.Equal(kept(before[cu.unit.variant][i]), kept(afterOrders[i])) {
+			fb, fa := freeBefore, freeAfter
+			if i > 0 {
+				fb, fa = nil, nil // only the initialisation order holds variables
+			}
+			if !slices.Equal(kept(before[cu.unit.variant][i], fb), kept(afterOrders[i], fa)) {
 				refused = append(refused, fmt.Sprintf("package %s: %s order differs", cu.unit.path, kind))
 			}
 		}

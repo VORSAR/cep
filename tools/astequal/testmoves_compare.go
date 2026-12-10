@@ -17,6 +17,7 @@ type movedPair struct {
 	path, afterPath string
 	before, after   types.Object
 	copied          bool
+	move            int // the index of its move in the map
 }
 
 // String is a test object path in the map's grammar: [<dir>/]<package>.<Name>[.<Member>].
@@ -37,7 +38,8 @@ func resolvedMovePairs(bc, ac *typeCheckedSide, i int, mv testMove) []movedPair 
 		if !ok {
 			continue
 		}
-		p := movedPair{at: fmt.Sprintf("moves[%d]: decls[%d]:", i, j), path: d, before: lookupTestObject(bc, o)}
+		p := movedPair{at: fmt.Sprintf("moves[%d]: decls[%d]:", i, j), path: d, before: lookupTestObject(bc, o),
+			move: i}
 		if pkgs := packagesDeclaring(ac, mv.to, o); len(pkgs) == 1 {
 			to := testObject{dir: mv.to, pkg: pkgs[0], name: o.name, member: o.member}
 			p.afterPath, p.after = to.String(), lookupTestObject(ac, to)
@@ -49,7 +51,8 @@ func resolvedMovePairs(bc, ac *typeCheckedSide, i int, mv testMove) []movedPair 
 		to, okTo := parseTestObject(cp.to)
 		if okFrom && okTo {
 			pairs = append(pairs, movedPair{at: fmt.Sprintf("moves[%d]: copies[%d]:", i, j), path: cp.from,
-				afterPath: cp.to, before: lookupTestObject(bc, from), after: lookupTestObject(ac, to), copied: true})
+				afterPath: cp.to, before: lookupTestObject(bc, from), after: lookupTestObject(ac, to), copied: true,
+				move: i})
 		}
 	}
 	return pairs
@@ -99,7 +102,7 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 			mp.kappa[mp.kb.key(p.before)] = mp.ka.key(p.after)
 		}
 	}
-	movedNodes := declNodes(bc, mp.pairs)
+	movedNodes, copied := declNodes(bc, mp.pairs), copiedFroms(m)
 	for _, p := range mp.pairs {
 		refused = append(refused, reachRefusals(bc, mp.kb, p, movedNodes)...)
 		refused = append(refused, embedRefusal(bc, p))
@@ -107,7 +110,7 @@ func proveTestMoves(bc, ac *typeCheckedSide, before, after side, m *renameMap) (
 		if !p.copied {
 			refused = append(refused, landingRefusal(bc, p))
 		} else {
-			refused = append(refused, copyUseRefusal(ac, p))
+			refused = append(refused, copyUseRefusal(ac, p, copied[p.move]))
 		}
 	}
 	for i, mv := range m.moves {
@@ -415,10 +418,11 @@ func firstDifferingToken(bText, aText string) string {
 
 // exemptions are what the moves prove for the whole compare: each moved declaration absent at its before place and
 // added at its after place, each copy's to added when the before side lacks it, every file the moves empty or fill
-// accounted for, the before side read through moved (κ without the copies), and the moved tests left out of both run
-// orders.
+// accounted for, the before side read through moved (κ without the copies), and the moved tests and arriving
+// variables left out of both sides' orders, the arrivals' own order judged against their source's.
 func (mp *moveProof) exemptions(moved closureMap) exemptions {
 	ex := exemptions{accounted: map[string]bool{}, beforeKey: moved.apply, orderSkip: map[string]bool{}}
+	ex.orderRefused = mp.skipArrivals(ex.orderSkip)
 	var beforeObjs, afterObjs []types.Object
 	for _, p := range mp.pairs {
 		if p.before != nil && !p.copied {
