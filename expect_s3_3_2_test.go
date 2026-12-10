@@ -180,9 +180,9 @@ const (
 	ex10 = "10-grouped-keys.cep"
 )
 
-// TestExpectCorpusDeploys (guard): the three corpus files that build today deploy with every
+// TestExpectCorpusFilesDeployWithEveryBlockPassing (guard): the three corpus files that build today deploy with every
 // block run — 07's six, 09's four and 10's five.
-func TestExpectCorpusDeploys(t *testing.T) {
+func TestExpectCorpusFilesDeployWithEveryBlockPassing(t *testing.T) {
 	t.Parallel()
 	for _, f := range []string{ex07, ex09, ex10} {
 		t.Run(f, func(t *testing.T) {
@@ -192,9 +192,9 @@ func TestExpectCorpusDeploys(t *testing.T) {
 	}
 }
 
-// TestExpectPlantedWrongExpects: each planted wrong expect — a one-line change to one corpus block —
+// TestExpectAWrongBlockFailsDeployAtThatBlock: each planted wrong expect — a one-line change to one corpus block —
 // fails Deploy with E-EXP-001 at that block, naming the rule and, for a wrong value or timestamp, the attribute.
-func TestExpectPlantedWrongExpects(t *testing.T) {
+func TestExpectAWrongBlockFailsDeployAtThatBlock(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
@@ -377,7 +377,7 @@ func TestExpectOmittedGivenAttributeIsNull(t *testing.T) {
 	})
 }
 
-// TestExpectRunsWithTheDeploymentsParams (SPEC §6.8): the blocks run the plan built with the
+// TestExpectBlocksRunWithTheDeploymentsParams (SPEC §6.8): the blocks run the plan built with the
 // deployment's overrides.
 //
 // Refused: `lookback` at 2 hours. 09's rule is rate-limited without a partition, so block 2's four events share one
@@ -392,7 +392,7 @@ func TestExpectOmittedGivenAttributeIsNull(t *testing.T) {
 //     01:30:01 suppressed and 01:30:01.001 alerting, so lookback is exactly 1 h 30 min at ms resolution.)
 //   - lookback `90 min`: the default's value written another way.
 //   - strict false: the rule never reads ${strict}.
-func TestExpectRunsWithTheDeploymentsParams(t *testing.T) {
+func TestExpectBlocksRunWithTheDeploymentsParams(t *testing.T) {
 	t.Parallel()
 	t.Run("lookback 2 hour refused", func(t *testing.T) {
 		t.Parallel()

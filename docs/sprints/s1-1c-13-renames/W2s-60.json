@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "commit": "test: the expect-block and UTF-8 tests bound for conformance are named for what they assert",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitRequiredObjectAttributeAllowsABlock",
+      "to": "TestExpectBlockAcceptsARequiredObjectAttribute"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestBreakitNonUTF8StringInABlockIsRefused",
+      "to": "TestDeployRefusesANonUTF8StringLiteral"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestExpectCorpusDeploys",
+      "to": "TestExpectCorpusFilesDeployWithEveryBlockPassing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestExpectPlantedWrongExpects",
+      "to": "TestExpectAWrongBlockFailsDeployAtThatBlock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestExpectRunsWithTheDeploymentsParams",
+      "to": "TestExpectBlocksRunWithTheDeploymentsParams"
+    },
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestObjectFieldFlowsThroughABlock",
+      "to": "TestExpectThenComparesAnObjectFieldByValue"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-3-2-breakit-qa.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s3-3-2-record.md"
+  ]
+}

@@ -4,9 +4,9 @@ package cep_test
 
 import "testing"
 
-// TestBreakitRequiredObjectAttributeAllowsABlock: a source stream may declare a required `object` attribute, and a
+// TestExpectBlockAcceptsARequiredObjectAttribute: a source stream may declare a required `object` attribute, and a
 // rule reading it can carry a block: the block gives the object as a string holding its JSON text.
-func TestBreakitRequiredObjectAttributeAllowsABlock(t *testing.T) {
+func TestExpectBlockAcceptsARequiredObjectAttribute(t *testing.T) {
 	t.Parallel()
 	const src = "language cep/0.1;\n\n" +
 		"stream S (k string, doc object, ts timestamp)\n  time ts watermark bounded 1 min;\n\n" +
@@ -20,11 +20,11 @@ func TestBreakitRequiredObjectAttributeAllowsABlock(t *testing.T) {
 	}
 }
 
-// TestBreakitNonUTF8StringInABlockIsRefused: SPEC §2.1 says source is UTF-8, yet a string literal holding a raw 0xFF
+// TestDeployRefusesANonUTF8StringLiteral: SPEC §2.1 says source is UTF-8, yet a string literal holding a raw 0xFF
 // byte lexes, and a block giving it passes: the filter and the then-record compare the same malformed bytes. No live
 // event can carry them (a payload's malformed UTF-8 becomes U+FFFD; a Go entry point refuses it), so the block proves
 // a path the deployed rule can never take. Deploy must refuse the source.
-func TestBreakitNonUTF8StringInABlockIsRefused(t *testing.T) {
+func TestDeployRefusesANonUTF8StringLiteral(t *testing.T) {
 	t.Parallel()
 	const bad = "\xff"
 	src := "language cep/0.1;\n\n" +
