@@ -11,9 +11,9 @@ import (
 	"github.com/vorsar/cep"
 )
 
-// TestObjectFieldFlowsThroughABlock (SPEC §6.8): an object field in a block takes a string holding its JSON text; the
+// TestExpectThenComparesAnObjectFieldByValue (SPEC §6.8): an object field in a block takes a string holding its JSON text; the
 // then-record compares the object.
-func TestObjectFieldFlowsThroughABlock(t *testing.T) {
+func TestExpectThenComparesAnObjectFieldByValue(t *testing.T) {
 	t.Parallel()
 	prog := func(then string) string {
 		return "language cep/0.1;\n\n" +
