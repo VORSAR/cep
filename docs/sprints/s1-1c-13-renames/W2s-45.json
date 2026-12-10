@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the stream-keyed-twice partition test and its program move from the playback package to validate's bounds_test.go, beside the check they pin",
+  "moves": [
+    {
+      "from": "internal/playback",
+      "to": "internal/validate",
+      "decls": [
+        "internal/playback/playback_test.streamKeyedTwiceProgram",
+        "internal/playback/playback_test.TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ]
+}
