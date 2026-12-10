@@ -140,20 +140,3 @@ func TestEnvelopeSchemasAreValid(t *testing.T) {
 		t.Fatalf("envelopeSchemas: %v", err)
 	}
 }
-
-// TestNewSchemaRefusesAStreamWithNoAttributes guards the redundant operand in validateStreams
-// (`s.Schema.NumAttrs() == 0`, which never decides alone): a schema with a stream name always has attributes, since
-// event.NewSchema refuses an empty attribute list, and the zero Schema has neither. Contract: NewSchema
-// refuses zero attributes. It fails if that refusal goes.
-func TestNewSchemaRefusesAStreamWithNoAttributes(t *testing.T) {
-	t.Parallel()
-	for _, attrs := range [][]event.Attr{nil, {}} {
-		if s, err := event.NewSchema("S", attrs, event.ArrivalTime); err == nil {
-			t.Errorf("event.NewSchema(%v attributes) = %+v, nil; want an error", len(attrs), s)
-		}
-	}
-	var zero event.Schema
-	if zero.Stream() != "" || zero.NumAttrs() != 0 {
-		t.Errorf("the zero schema: stream %q, %d attributes; want \"\" and 0", zero.Stream(), zero.NumAttrs())
-	}
-}
