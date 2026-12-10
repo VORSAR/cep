@@ -24,6 +24,18 @@ This is the test contract for complex-events-engine. The gate that runs it is in
 | **Integration and the demo** | The pieces together: connectors, sinks, the binary runner | The demo scenario end to end (the Agent Kill Switch); kill-and-resume once snapshots exist. |
 | **LLM judge fixtures** | Judge-dependent rules, with no live model | Recorded judge calls replayed as fixtures. CI never calls a live model (O5). |
 
+## Where a test lives
+
+What a test's assertions check decides its level and its home; the harness it uses does not ([S1.1c-13's plan check](../sprints/decisions.md#owner-decisions-2026-12-04--s11c-13s-plan-check)).
+
+| Level | It checks | It lives in |
+|---|---|---|
+| **Unit** | one package's own logic; in the root package, one facade file's contract | that package, in the file named for what it tests ([naming rule 12](naming.md#test-names)) |
+| **Semantics or document check** | one SPEC or SEMANTICS clause, or a document against the code (the grammar, the error catalogue, the fragments) | `conformance/` when it needs public packages only; otherwise the package whose code it needs, in a file named for the clause or document |
+| **Scenario** | a whole story whose assertions span the public API: several apps' lifecycles together, a recording and its replay through public calls, a multi-rule concurrency story (one call's contract, such as `Runtime.Close` stopping apps in reverse order, stays a unit test) | `conformance/scenario`, which imports public packages only and runs under the same leak, race and stress checks as the root package |
+
+There is no separate integration home: a test that wires internal packages is the wiring package's unit test, or a scenario. The gate's Python follows the same split: a unit test lives in its package's `tests/` directory, shared fixtures live in support modules, and no test module imports another. Worked examples: the root's two replay tests check what the recording facade wrote (unit, root); `io/inmemory`'s app-driven tests check the source's and sink's contract (unit, `io/inmemory`); the upsert race across two `in` predicates tells a multi-rule story (scenario).
+
 ## How to write a waiting test
 
 1. Name the state in words, then wait for it: "the kill-switch event to be emitted", not "100 ms".
@@ -46,4 +58,4 @@ Fixtures are synthetic: generated agent traffic, scripted event streams, stub en
 
 ---
 
-**Last updated:** 2026-11-06
+**Last updated:** 2026-12-04
