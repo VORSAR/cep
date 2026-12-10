@@ -3,6 +3,7 @@ package main
 import (
 	"go/token"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -20,11 +21,13 @@ func mainFile(pkg string) string {
 	return "package " + pkg + "\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) { m.Run() }\n"
 }
 
-// varMoveOutcome proves m over module sides holding the before and after path, source pairs, every Go path changed.
+// varMoveOutcome proves m over module sides holding the before and after path, source pairs, every test file changed.
 func varMoveOutcome(t *testing.T, m *renameMap, before, after []string) renameOutcome {
 	t.Helper()
 	fset := token.NewFileSet()
 	b, a := module(t, fset, before...), module(t, fset, after...)
+	notTest := func(name string) bool { return !strings.HasSuffix(name, "_test.go") }
+	b.changed, a.changed = slices.DeleteFunc(b.changed, notTest), slices.DeleteFunc(a.changed, notTest)
 	o, err := compareKindSides(b, a, m, fset)
 	if err != nil {
 		t.Fatalf("compareKindSides: %v", err)
@@ -127,8 +130,8 @@ func TestMovedVarWithASwapAtItsSourceIsRefused(t *testing.T) {
 }
 
 // reversedArrivals is the refusal of t0 and t1 arriving in q_test in the reverse of their order in p_test.
-const reversedArrivals = "package example.com/m/q_test: the arriving variables initialise in another order than in " +
-	"example.com/m/p_test: before [t0 t1]; after [t1 t0]"
+const reversedArrivals = "order p -> q: the arriving variables initialise in another order: " +
+	"before [p_test.t0 p_test.t1]; after [q_test.t1 q_test.t0]"
 
 func TestArrivalsInReversedOrderInAnExistingUnitAreRefused(t *testing.T) {
 	t.Parallel()
@@ -162,6 +165,59 @@ func TestArrivalsFromTwoSourcesKeepEachSourcesOrder(t *testing.T) {
 		interleaved("r0 = int64(20)", "t0 = int64(0)", "r1 = int64(21)", "t1 = int64(1)")))
 	refusedOnly(t, varMoveOutcome(t, m, before,
 		interleaved("t0 = int64(0)", "r1 = int64(21)", "t1 = int64(1)", "r0 = int64(20)")),
-		"package example.com/m/q_test: the arriving variables initialise in another order than in "+
-			"example.com/m/r_test: before [r0 r1]; after [r1 r0]")
+		"order r -> q: the arriving variables initialise in another order: "+
+			"before [r_test.r0 r_test.r1]; after [q_test.r1 q_test.r0]")
+}
+
+// counterProd is package c's production file: Next counts its calls, so the order of the variables it initialises
+// decides their values.
+const counterProd = "package c\n\nvar n int\n\n// Next counts its calls.\nfunc Next() int {\n\tn++\n\treturn n\n}\n"
+
+// counterFile is a test file of package pkg declaring each of vars ("t0 = c.Next()") in order, then funcs; it imports
+// testing when it holds funcs and c when it holds vars.
+func counterFile(pkg string, vars []string, funcs string) string {
+	src := "package " + pkg + "\n"
+	if funcs != "" {
+		src += "\nimport \"testing\"\n"
+	}
+	if len(vars) > 0 {
+		src += "\nimport \"example.com/m/c\"\n"
+	}
+	for _, v := range vars {
+		src += "\nvar " + v + "\n"
+	}
+	return src + funcs
+}
+
+// keepB is p_test's staying test, which reads none of the moved variables.
+const keepB = "\nfunc TestB(t *testing.T) {}\n"
+
+func TestArrivalsSplitAcrossTheDestinationsTwoTestPackagesKeepTheirOrder(t *testing.T) {
+	t.Parallel()
+	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA",
+		"p/p_test.t0", "p/p_test.t1"}}}}
+	testA := "\nfunc TestA(t *testing.T) { _ = t0 }\n"
+	o := varMoveOutcome(t, m,
+		[]string{"c/c.go", counterProd, "p/a_test.go", counterFile("p_test", []string{"t0 = c.Next()", "t1 = c.Next()"},
+			testA), "p/b_test.go", counterFile("p_test", nil, keepB)},
+		[]string{"c/c.go", counterProd, "p/b_test.go", counterFile("p_test", nil, keepB),
+			"q/i_test.go", counterFile("q", []string{"t1 = c.Next()"}, ""),
+			"q/x_test.go", counterFile("q_test", []string{"t0 = c.Next()"}, testA)})
+	refusedOnly(t, o, "order p -> q: the arriving variables initialise in another order: "+
+		"before [p_test.t0 p_test.t1]; after [q.t1 q_test.t0]")
+}
+
+func TestArrivalsFromTheSourcesTwoTestPackagesKeepTheirOrder(t *testing.T) {
+	t.Parallel()
+	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA",
+		"p/p_test.t0", "p/p.u0"}}}}
+	testA := "\nfunc TestA(t *testing.T) { _ = t0 }\n"
+	o := varMoveOutcome(t, m,
+		[]string{"c/c.go", counterProd, "p/i_test.go", counterFile("p", []string{"u0 = c.Next()"}, ""),
+			"p/a_test.go", counterFile("p_test", []string{"t0 = c.Next()"}, testA),
+			"p/b_test.go", counterFile("p_test", nil, keepB)},
+		[]string{"c/c.go", counterProd, "p/b_test.go", counterFile("p_test", nil, keepB),
+			"q/x_test.go", counterFile("q_test", []string{"t0 = c.Next()", "u0 = c.Next()"}, testA)})
+	refusedOnly(t, o, "order p -> q: the arriving variables initialise in another order: "+
+		"before [p.u0 p_test.t0]; after [q_test.t0 q_test.u0]")
 }
