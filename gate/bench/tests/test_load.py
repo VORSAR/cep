@@ -29,7 +29,7 @@ SLOWEST_CI_ENTRY_S: dict[tuple[str, str], float] = {
     ("internal/playback", "TestArrivalStampsLiveEventsInArrivalOrder"): 0.7,
     ("internal/playback", "TestConcurrentPayloadSendsReplayToTheLiveOutputs"): 0.9,
     ("internal/playback", "TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay"): 0.9,
-    ("internal/playback", "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"): 0.7,
+    ("internal/playback", "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly"): 0.7,
     ("internal/playback", "TestATextInvisiblesKeyPartReplaysAsLive"): 0.7,
     ("internal/playback", "TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays"): 4.9,
     ("internal/playback", "TestRecordingStatsCountOneRecordPerWrittenLine"): 0.6,
