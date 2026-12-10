@@ -6,7 +6,7 @@
     {"pkg": "internal/playback", "test": "TestArrivalStampsLiveEventsInArrivalOrder", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestConcurrentPayloadSendsReplayToTheLiveOutputs", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestTheDeepestAcceptedPayloadAndObjectRecordAndReplay", "count": 10, "timeout_s": 300},
-    {"pkg": "internal/playback", "test": "TestBreakitDurationAndTimestampOverflowDropsTheEventForThatRuleOnly", "count": 10, "timeout_s": 300},
+    {"pkg": "internal/playback", "test": "TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestATextInvisiblesKeyPartReplaysAsLive", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestAPayloadWhoseCleanedTextOutgrowsTheLineIsRejectedOrReplays", "count": 10, "timeout_s": 300},
     {"pkg": "internal/playback", "test": "TestRecordingStatsCountOneRecordPerWrittenLine", "count": 10, "timeout_s": 300},
