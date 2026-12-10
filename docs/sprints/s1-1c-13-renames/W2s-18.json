@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the divergence-text tests join verdict_test.go, verdict.go's internal tests are verdict_internal_test.go, and the sandbox-fault chain tests expect_internal_test.go",
+  "reshapes": [
+    {
+      "dir": "internal/playback",
+      "from": [
+        "expect_test.go"
+      ],
+      "to": [
+        "verdict_test.go"
+      ]
+    },
+    {
+      "dir": "internal/playback",
+      "from": [
+        "expect_verdict_internal_test.go"
+      ],
+      "to": [
+        "verdict_internal_test.go",
+        "expect_internal_test.go"
+      ]
+    }
+  ]
+}
