@@ -513,12 +513,70 @@ def _changed_regions(sides: _Sides, module: str, changed: Collection[str]) -> se
     return regions
 
 
+def _source_module(importer: rename_scopes.PyModule, node: ast.ImportFrom) -> str:
+    """The module a from-import reads, a relative one resolved against the importer's package."""
+    if not node.level:
+        return node.module or ""
+    package = importer.module if importer.path.endswith("/__init__.py") else importer.module.rpartition(".")[0]
+    for _ in range(node.level - 1):
+        package = package.rpartition(".")[0]
+    return f"{package}.{node.module}" if node.module else package
+
+
+def _is_constant(value: ast.expr | None) -> bool:
+    """Whether an assigned value is a constant, never a class: a literal, an f-string, a container display or
+    comprehension, an operator expression or comparison, or a call other than type(...). A name, an attribute, a
+    subscript, a conditional or a boolean operator may hand on a class, so none is a constant."""
+    match value:
+        case ast.Call(func=ast.Name(id="type")):
+            return False
+        case (
+            ast.Constant()
+            | ast.JoinedStr()
+            | ast.Tuple()
+            | ast.List()
+            | ast.Set()
+            | ast.Dict()
+            | ast.ListComp()
+            | ast.SetComp()
+            | ast.DictComp()
+            | ast.GeneratorExp()
+            | ast.BinOp()
+            | ast.UnaryOp()
+            | ast.Compare()
+            | ast.Call()
+        ):
+            return True
+    return False
+
+
+def _brings_no_class(
+    index: Mapping[str, rename_scopes.PyModule], importer: str, node: ast.Import | ast.ImportFrom, alias: ast.alias
+) -> bool:
+    """Whether an import's alias brings a module, or a function or constant its repository module defines once at the
+    top level. unittest's loader runs every TestCase class a test module holds, so an imported class, or a name the
+    proof cannot resolve to one of these (a name of a module outside the repository, a re-export), is never such a
+    name."""
+    if isinstance(node, ast.Import):
+        return True
+    source = _source_module(index[importer], node)
+    if f"{source}.{alias.name}" in index:
+        return True
+    if source not in index or _module_bindings(index[source].tree).count(alias.name) != 1:
+        return False
+    statement = definitions(index[source].tree.body).get(alias.name)
+    if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return True
+    return isinstance(statement, (ast.Assign, ast.AnnAssign)) and _is_constant(statement.value)
+
+
 def _added_imports(
     sides: _Sides, module: str, changed: Collection[str]
 ) -> tuple[dict[str, tuple[str, ...]], list[str]]:
     """The names a body change adds to a module's imports, by the after side's import element: each a name the module
-    did not bind before, no builtin, bound at the after side by that import alone, and read, every occurrence of it
-    inside a changed body (_changed_regions); and the printed line of each."""
+    did not bind before, no builtin and no unittest harness name (unittest looks setUpModule, tearDownModule and
+    load_tests up on the module), bound at the after side by that import alone, bringing no class (_brings_no_class),
+    and read, every occurrence of it inside a changed body (_changed_regions); and the printed line of each."""
     before_bound = set(_module_bindings(sides.index[0][module].tree))
     tree = sides.index[1][module].tree
     after_bound = _module_bindings(tree)
@@ -537,11 +595,13 @@ def _added_imports(
             continue
         names = tuple(
             name
-            for name in _import_names(node)
+            for alias, name in zip(node.names, _import_names(node), strict=True)
             if name != "*"
+            and name not in HARNESS_FUNCTIONS
             and name not in before_bound
             and name not in BUILTIN_NAMES
             and after_bound.count(name) == 1
+            and _brings_no_class(sides.index[1], module, node, alias)
             and only_changed_bodies_read(name)
         )
         if names:
