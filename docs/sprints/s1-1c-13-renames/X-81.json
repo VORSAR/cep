@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the stream-keyed-twice partition test onto the validate package",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90a",
+      "field": "pkg",
+      "from": "internal/playback",
+      "to": "internal/validate"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90b",
+      "field": "pkg",
+      "from": "internal/playback",
+      "to": "internal/validate"
+    }
+  ]
+}
