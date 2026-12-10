@@ -27,7 +27,7 @@ REGISTRY_SHA256 = "f" * 64
 HIDDEN = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "VORSAR_CEP_WORKERS")
 
 
-def fix(*actions: object) -> list[str]:
+def rowfix_command(*actions: object) -> list[str]:
     """The command of a fixture row running these actions under this interpreter."""
     return [sys.executable, "-I", "-B", ROWFIX, *map(str, actions)]
 
@@ -233,7 +233,7 @@ class FakeToolchain:
 FROZEN = clock.Clock(wall_ms=lambda: 0, mono_ns=lambda: 0)
 
 
-class Handle:
+class RunnerThread:
     """A Runner running in a background thread, so a test body can drive it line by line."""
 
     def __init__(self, test: unittest.TestCase, runner: scheduler.Runner) -> None:
@@ -350,7 +350,7 @@ class GateTest(unittest.TestCase):
             "min_wants": 0,
             "lands_in": "S1.1a-1",
             "exclusive": False,
-            "command": tuple(fix(*(actions or ("print", "GATE_COVERED 1")))),
+            "command": tuple(rowfix_command(*(actions or ("print", "GATE_COVERED 1")))),
         }
         fields.update(over)
         return registry.Row(**fields)
@@ -380,8 +380,8 @@ class GateTest(unittest.TestCase):
         args.update(over)
         return scheduler.Runner(**args)
 
-    def start(self, rows: list[registry.Row], **over: object) -> Handle:
-        return Handle(self, self.runner(rows, **over))
+    def start(self, rows: list[registry.Row], **over: object) -> RunnerThread:
+        return RunnerThread(self, self.runner(rows, **over))
 
     def run_rows(self, rows: list[registry.Row], **over: object) -> scheduler.Result:
         return self.start(rows, **over).join()

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the runner support's rowfix command and runner thread are named for what they are",
+  "py": [
+    {
+      "module": "gate.runner.tests.support",
+      "object": "fix",
+      "to": "rowfix_command"
+    },
+    {
+      "module": "gate.runner.tests.support",
+      "object": "Handle",
+      "to": "RunnerThread"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/runner/tests/test_deps_rows.py",
+      "line": 227,
+      "index": 0,
+      "text": "f\"deps: {name} differs from HEAD at T4: commit it, or fix the step that wrote it\""
+    },
+    {
+      "file": "gate/runner/tests/test_rows_go.py",
+      "line": 101,
+      "index": 0,
+      "text": "\"exit 1: p/bad.go is not formatted: fix it with gofmt -w p/bad.go\""
+    },
+    {
+      "file": "gate/runner/tests/test_testnames_schema.py",
+      "line": 190,
+      "index": 0,
+      "text": "\"a why with the plain words fix and review\""
+    },
+    {
+      "file": "gate/runner/tests/test_testnames_schema.py",
+      "line": 190,
+      "index": 0,
+      "text": "\"each code's fix text, in review order\""
+    }
+  ]
+}
