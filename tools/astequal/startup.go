@@ -14,8 +14,9 @@ import (
 // variable and mutates no argument, starts nothing, does no I/O and calls no function it is given before it returns
 // (sync.OnceValue keeps its function for a later call). A panic on bad input is allowed (regexp.MustCompile): a test
 // binary whose start-up panics fails every test it holds. fmt's functions qualify only with arguments fmt calls no
-// method of (startupWalk.function). Left off: flag's functions (they register a flag, which check 2 judges) and
-// functions outside the standard library.
+// method of (startupWalk.function). (time.Time).Format qualifies for no effect, but a Local time makes it read the
+// process time zone, loaded on first use, so a call of it is a read for the order rule (processReads). Left off:
+// flag's functions (they register a flag, which check 2 judges) and functions outside the standard library.
 var pureFuncs = map[string]bool{
 	"errors.New":            true,
 	"fmt.Sprintf":           true,
@@ -32,6 +33,12 @@ var pureFuncs = map[string]bool{
 	"(time.Time).Format":    true,
 	"(time.Time).UTC":       true,
 	"(time.Time).UnixMilli": true,
+}
+
+// processReads are the functions of pureFuncs whose result may depend on process state read on first use, by
+// types.Func.FullName, with what they read: a call of one is no effect, but its variable is not order-free.
+var processReads = map[string]string{
+	"(time.Time).Format": "the process time zone",
 }
 
 // pureBuiltins are the built-in functions a start-up may call with no effect; append, copy, clear and delete are
