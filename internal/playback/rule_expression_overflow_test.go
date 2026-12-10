@@ -87,7 +87,7 @@ func TestDurationAndTimestampOverflowDropsTheEventForThatRuleOnly(t *testing.T) 
 	for _, name := range []string{"OL", "OM", "OD", "OP"} {
 		o := streamIndex(t, p, name)
 		if !slices.Equal(res.outs[o], replay.outs[o]) {
-			t.Errorf("%s: live %v vs replay %v (MUST 10)\nrecording:\n%s", name, res.outs[o], replay.outs[o], log)
+			t.Errorf("%s: live %v vs replay %v; want equal\nrecording:\n%s", name, res.outs[o], replay.outs[o], log)
 		}
 	}
 	assertCountersEqual(t, res, replay, len(p.Streams), len(p.Rules))
@@ -160,7 +160,7 @@ func TestOverflowDropsTheEventForThatRuleOnly(t *testing.T) {
 	for _, name := range []string{"OS", "OW", "OP"} {
 		o := streamIndex(t, p, name)
 		if !slices.Equal(res.outs[o], replay.outs[o]) {
-			t.Errorf("%s: live %v vs replay %v (MUST 10)\nrecording:\n%s", name, res.outs[o], replay.outs[o], log)
+			t.Errorf("%s: live %v vs replay %v; want equal\nrecording:\n%s", name, res.outs[o], replay.outs[o], log)
 		}
 	}
 	assertCountersEqual(t, res, replay, len(p.Streams), len(p.Rules))
@@ -184,7 +184,7 @@ func checkOverflowRun(t *testing.T, p *plan.App, run string, r *runOutputs, orde
 		wr := want[name]
 		rs := comparableRuleStats(t, r.stats, ruleIndex(t, p, name))
 		if rs.Errored != wr.errored {
-			t.Errorf("%s: %s's Errored %d (RuleStats %+v); want %d — an overflow is an expression error for that rule, counted (owner, 2026-11-06)", run, name, rs.Errored, rs, wr.errored)
+			t.Errorf("%s: %s's Errored %d (RuleStats %+v); want %d — an overflow is an expression error for that rule, counted", run, name, rs.Errored, rs, wr.errored)
 		}
 		lines := r.outs[streamIndex(t, p, wr.out)]
 		var keys []string
@@ -192,7 +192,7 @@ func checkOverflowRun(t *testing.T, p *plan.App, run string, r *runOutputs, orde
 			keys = append(keys, outputKey(l))
 		}
 		if !slices.Equal(keys, wr.keys) {
-			t.Errorf("%s: %s emitted for keys %v %v; want %v — \"No rule acts on a wrong number\" (owner, 2026-11-06), and the other rules still see the event (SEMANTICS §10)", run, name, keys, lines, wr.keys)
+			t.Errorf("%s: %s emitted for keys %v %v; want %v — \"No rule acts on a wrong number\", and the other rules still see the event (SEMANTICS §10)", run, name, keys, lines, wr.keys)
 		}
 		for i, sub := range wr.has {
 			if i >= len(lines) || !strings.Contains(lines[i], sub) {

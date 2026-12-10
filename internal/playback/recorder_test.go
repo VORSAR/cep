@@ -217,13 +217,13 @@ func assertCountersEqual(t *testing.T, live, replay *runOutputs, nStreams, nRule
 		a, b := streamStatsOf(t, live.stats, s), streamStatsOf(t, replay.stats, s)
 		a.AfterDrain, b.AfterDrain = 0, 0
 		if a != b {
-			t.Errorf("stream %d: live %+v vs replay %+v (MUST 10)", s, a, b)
+			t.Errorf("stream %d: live %+v vs replay %+v; want equal", s, a, b)
 		}
 	}
 	for r := range nRules {
 		a, b := comparableRuleStats(t, live.stats, r), comparableRuleStats(t, replay.stats, r)
 		if a != b {
-			t.Errorf("rule %d: live %+v vs replay %+v (MUST 10)", r, a, b)
+			t.Errorf("rule %d: live %+v vs replay %+v; want equal", r, a, b)
 		}
 	}
 }
@@ -242,7 +242,7 @@ func TestRecorderReplayGivesTheLiveRun(t *testing.T) {
 	res := live.finish()
 	log := w.text()
 	if !strings.Contains(log, `"rejected"`) {
-		t.Errorf("the recording has no rejected line (owner Q1):\n%s", log)
+		t.Errorf("the recording has no rejected line; want the rejected payload recorded:\n%s", log)
 	}
 	replay := replayWithOutputs(t, p, log)
 	for _, name := range []string{"OK", "OA"} {
@@ -282,7 +282,7 @@ func TestRecorderFailureLeavesDetectionRunning(t *testing.T) {
 		for _, name := range []string{"OK", "OA"} {
 			o := streamIndex(t, p, name)
 			if !slices.Equal(res.outs[o], want.outs[o]) {
-				t.Errorf("fail at %d: %s: %v; want the unrecorded run's %v (detection goes on, owner Q2)", n, name, res.outs[o], want.outs[o])
+				t.Errorf("fail at %d: %s: %v; want the unrecorded run's %v (detection goes on)", n, name, res.outs[o], want.outs[o])
 			}
 		}
 		assertCountersEqual(t, res, want, len(p.Streams), len(p.Rules))
@@ -297,7 +297,7 @@ func TestRecorderFailureLeavesDetectionRunning(t *testing.T) {
 		writes, after := w.writes, w.after
 		w.mu.Unlock()
 		if writes != n || after != 0 {
-			t.Errorf("fail at %d: the writer was called %d times (%d after the failure); want exactly %d (MUST 9)", n, writes, after, n)
+			t.Errorf("fail at %d: the writer was called %d times (%d after the failure); want exactly %d: no call after the failure", n, writes, after, n)
 		}
 	}
 }
@@ -410,7 +410,7 @@ func TestRecorderCallOrder(t *testing.T) {
 	n := len(f.calls)
 	f.mu.Unlock()
 	if n != 3 {
-		t.Errorf("a recorder that failed its 3rd call was called %d times; want 3 (MUST 9)", n)
+		t.Errorf("a recorder that failed its 3rd call was called %d times; want 3: no call after the failure", n)
 	}
 	if got := len(res.outs[streamIndex(t, p, "OK")]); got != 6 {
 		t.Errorf("Keyed gave %d outputs after the recorder failed; want 6 (detection goes on)", got)
