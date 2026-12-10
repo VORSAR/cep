@@ -18,15 +18,6 @@ func tokenAt(typ, value string, off int) Token {
 	return Token{Type: t, Value: value, Pos: Position{Filename: "t.cep", Offset: off, Line: 1, Column: off + 1}}
 }
 
-// jpShape is each token as its type name and its text.
-func jpShape(toks []Token) []string {
-	out := make([]string, 0, len(toks))
-	for _, t := range toks {
-		out = append(out, tokenTypeName(t.Type)+":"+t.Value)
-	}
-	return out
-}
-
 // TestJoinPragmaReportsARelexFailure: a number whose rest after the version holds a character no lexer rule takes is
 // refused by relex, and joinPragma returns that error and no tokens. Through Parse this block stays unreachable: the
 // rest relex is given is what the Number rule took after the version (digits, `.`, `e`, a sign) plus a name written
@@ -39,7 +30,7 @@ func TestJoinPragmaReportsARelexFailure(t *testing.T) {
 	}
 	out, err := joinPragma("t.cep", code)
 	if out != nil {
-		t.Errorf("joinPragma gave tokens %v with its error; want none", jpShape(out))
+		t.Errorf("joinPragma gave tokens %v with its error; want none", tokenShapes(out))
 	}
 	perr, ok := errors.AsType[participle.Error](err)
 	if !ok {
@@ -87,7 +78,7 @@ func TestJoinPragmaJoinsOnlyAnAdjacentIDAfterLanguage(t *testing.T) {
 			if err != nil {
 				t.Fatalf("lexAll(%q): %v", r.src, err)
 			}
-			if got := jpShape(code); !slices.Equal(got, r.want) {
+			if got := tokenShapes(code); !slices.Equal(got, r.want) {
 				t.Errorf("lexAll(%q) = %v; want %v", r.src, got, r.want)
 			}
 		})
@@ -117,7 +108,7 @@ func TestJoinPragmaJoinsOnlyAnAdjacentIDAfterLanguage(t *testing.T) {
 			if err != nil {
 				t.Fatalf("joinPragma: %v", err)
 			}
-			if got := jpShape(out); !slices.Equal(got, r.want) {
+			if got := tokenShapes(out); !slices.Equal(got, r.want) {
 				t.Errorf("joinPragma = %v; want %v", got, r.want)
 			}
 		})
