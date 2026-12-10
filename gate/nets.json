@@ -606,7 +606,7 @@
       "find": "c.report(\"E-PART-004\", k.Pos,",
       "replace": "c.report(\"E-PART-007\", k.Pos,",
       "test": "TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause",
-      "pkg": "internal/playback",
+      "pkg": "internal/validate",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#0"
@@ -618,7 +618,7 @@
       "find": "f, twice := first[k.Stream]",
       "replace": "f, twice := first[k.Stream]\n\t\ttwice = false",
       "test": "TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause",
-      "pkg": "internal/playback",
+      "pkg": "internal/validate",
       "timeout": "120s",
       "expect": "caught",
       "guards": "the plant from docs/sprints/s1-1c-7-plants/B-K2a.json#1"
