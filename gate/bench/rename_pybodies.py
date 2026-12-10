@@ -2,6 +2,7 @@
 shares: which helpers only the listed tests reach."""
 
 import ast
+import builtins
 import copy
 import dataclasses
 from collections.abc import Callable, Collection, Mapping
@@ -448,11 +449,134 @@ def _without_unused_imports(
     return kept, printed
 
 
+BUILTIN_NAMES = frozenset(dir(builtins))
+
+
+def _module_bindings(tree: ast.Module) -> list[str]:
+    """Each binding of a name in a module's own scope, once per binding: what a statement outside every function and
+    class body binds (a def's or class's name, an assignment's, an import's, a loop's, a with's, an except's, a
+    pattern's), and each name a global statement anywhere declares. A comprehension's names count too, which only
+    makes the rules reading this stricter."""
+    names = [name for node in ast.walk(tree) if isinstance(node, ast.Global) for name in node.names]
+    stack: list[ast.AST] = [tree]
+    while stack:
+        node = stack.pop()
+        for child in ast.iter_child_nodes(node):
+            match child:
+                case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef():
+                    names.append(child.name)
+                    # its decorators, defaults, annotations and bases run in the module's scope; its body does not
+                    stack += [part for part in ast.iter_child_nodes(child) if not any(part is s for s in child.body)]
+                case ast.Lambda():
+                    stack.append(child.args)
+                case ast.Name(ctx=ast.Store() | ast.Del()):
+                    names.append(child.id)
+                case ast.alias():
+                    names.append((child.asname or child.name).partition(".")[0])
+                case ast.ExceptHandler(name=str()) | ast.MatchAs(name=str()) | ast.MatchStar(name=str()):
+                    names.append(child.name)
+                    stack.append(child)
+                case ast.MatchMapping(rest=str()):
+                    names.append(child.rest)
+                    stack.append(child)
+                case _:
+                    stack.append(child)
+    return names
+
+
+def _occurs(node: ast.AST, name: str) -> bool:
+    """Whether a node names name as a variable: reads, binds, declares or takes it as a parameter (an import's alias
+    and a call's keyword are not variables)."""
+    if isinstance(node, (ast.alias, ast.keyword)):
+        return False
+    if isinstance(node, (ast.Global, ast.Nonlocal)):
+        return name in node.names
+    return any(getattr(node, field, None) == name for field in ("id", "arg", "name", "rest"))
+
+
+def _changed_regions(sides: _Sides, module: str, changed: Collection[str]) -> set[int]:
+    """The nodes (by id) of a module's after side that lie in a changed body: a listed test or a function the proof
+    accepts as changed with them, or the header of an accepted class. A module-level or class-level statement is never
+    one: it runs as the module loads, for every test."""
+    regions: set[int] = set()
+    for element in sides.elements[1][module]:
+        if element.key not in changed:
+            continue
+        node = element.node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            parts: list[ast.AST] = [node]
+        elif isinstance(node, ast.ClassDef) and element.kind == "class":
+            parts = [*node.bases, *node.keywords, *node.decorator_list]
+        else:
+            continue
+        regions.update(id(inner) for part in parts for inner in ast.walk(part))
+    return regions
+
+
+def _added_imports(
+    sides: _Sides, module: str, changed: Collection[str]
+) -> tuple[dict[str, tuple[str, ...]], list[str]]:
+    """The names a body change adds to a module's imports, by the after side's import element: each a name the module
+    did not bind before, no builtin, bound at the after side by that import alone, and read, every occurrence of it
+    inside a changed body (_changed_regions); and the printed line of each."""
+    before_bound = set(_module_bindings(sides.index[0][module].tree))
+    tree = sides.index[1][module].tree
+    after_bound = _module_bindings(tree)
+    regions = _changed_regions(sides, module, changed)
+
+    def only_changed_bodies_read(name: str) -> bool:
+        found = [node for node in ast.walk(tree) if _occurs(node, name)]
+        read = any(isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) for node in found)
+        return read and all(id(node) in regions for node in found)
+
+    added: dict[str, tuple[str, ...]] = {}
+    printed: list[str] = []
+    for element in sides.elements[1][module]:
+        node = element.node
+        if element.kind != "import" or not isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        names = tuple(
+            name
+            for name in _import_names(node)
+            if name != "*"
+            and name not in before_bound
+            and name not in BUILTIN_NAMES
+            and after_bound.count(name) == 1
+            and only_changed_bodies_read(name)
+        )
+        if names:
+            added[element.key] = names
+            printed += [f"{module}: import {name} added; only changed bodies read it" for name in names]
+    return added, printed
+
+
+def _without_added_imports(elements: list[_Element], added: Mapping[str, tuple[str, ...]]) -> list[tuple[str, str]]:
+    """An after side's elements as (label, text) with each name of added taken out of its import (the whole statement
+    when it binds no other name)."""
+    kept: list[tuple[str, str]] = []
+    for element in elements:
+        node = element.node
+        if element.key not in added or not isinstance(node, (ast.Import, ast.ImportFrom)):
+            kept.append((element.label, element.dump))
+            continue
+        reduced = copy.deepcopy(node)
+        names = _import_names(node)
+        reduced.names = [alias for alias, name in zip(node.names, names, strict=True) if name not in added[element.key]]
+        if reduced.names:
+            kept.append((element.label, _dump(reduced)))
+    return kept
+
+
 def _order_differences(
-    sides: _Sides, skip: set[str], first_difference: Callable[[list[tuple[str, str]], list[tuple[str, str]]], str]
+    sides: _Sides,
+    skip: set[str],
+    first_difference: Callable[[list[tuple[str, str]], list[tuple[str, str]]], str],
+    changed: Collection[str] = (),
 ) -> tuple[list[str], list[str]]:
     """Each module present at both sides whose elements, those judged above taken out, are not equal in order, an
-    import name nothing uses after dropped from the before side (printed); (differ, printed)."""
+    import name nothing uses after dropped from the before side and, with changed (a body change's listed tests and
+    accepted helpers), an import name only changed bodies read taken out of the after side (both printed); (differ,
+    printed)."""
     differ: list[str] = []
     printed: list[str] = []
     for module in sides.modules:
@@ -461,11 +585,12 @@ def _order_differences(
         old, dropped = _without_unused_imports(
             [e for e in sides.elements[0][module] if e.key not in skip], sides.index[1][module].tree, module
         )
-        new = [(e.label, e.dump) for e in sides.elements[1][module] if e.key not in skip]
+        added, gained = _added_imports(sides, module, changed) if changed else ({}, [])
+        new = _without_added_imports([e for e in sides.elements[1][module] if e.key not in skip], added)
         if difference := first_difference(old, new):
             differ.append(f"{module}: {difference} differs")
         else:
-            printed += dropped
+            printed += dropped + gained
     return differ, printed
 
 
@@ -587,7 +712,9 @@ def compare_changed(
     if found:
         return found, [], [], 0, 0, 0
     differ = unlisted_runs + differ
-    order_differ, dropped = _order_differences(sides, (keys[0] ^ keys[1]) | set(accepted) | reported, first_difference)
+    order_differ, dropped = _order_differences(
+        sides, (keys[0] ^ keys[1]) | set(accepted) | reported, first_difference, keys[1] | set(accepted)
+    )
     differ += order_differ
     statements = sum(len(elements) for elements in sides.elements[1].values())
     return [], _unique(differ), dropped, len(modules), statements, len(rmap.changed)
