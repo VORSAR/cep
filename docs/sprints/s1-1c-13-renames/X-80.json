@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the renamed stream-keyed-twice partition test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90a",
+      "field": "test",
+      "from": "TestBreakitPartitionKeyNotDropped",
+      "to": "TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90b",
+      "field": "test",
+      "from": "TestBreakitPartitionKeyNotDropped",
+      "to": "TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause"
+    }
+  ]
+}
