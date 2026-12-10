@@ -146,7 +146,7 @@ func keyCases() []keyCase {
 			name: "worked examples 1 and 2",
 			log: ldLog(grantLine(0, "t1", "alice", 0), grantLine(rtMin, "t1", "bob", 0), grantLine(2*rtMin, "t1", "alice", 0),
 				grantLine(3*rtMin, "t2", "alice", 0), grantLine(4*rtMin, "t1", "", 0), grantLine(6*rtMin, "t1", "alice", 0)),
-			want: map[string][]string{"OGrant": sorted(expectedOutput(0, "t1", "alice"), expectedOutput(rtMin, "t1", "bob"),
+			want: map[string][]string{"OGrant": sortedStrings(expectedOutput(0, "t1", "alice"), expectedOutput(rtMin, "t1", "bob"),
 				expectedOutput(3*rtMin, "t2", "alice"), expectedOutput(6*rtMin, "t1", "alice"))},
 			parts:    map[string]int{"OGrant": 2},
 			keyErrs:  map[string]int64{"PerPair": 1},
@@ -156,7 +156,7 @@ func keyCases() []keyCase {
 			// No cross-part interaction: ("a", "bc") and ("ab", "c") are different keys → two outputs.
 			name:     "parts do not run together",
 			log:      ldLog(grantLine(0, "a", "bc", 0), grantLine(rtSec, "ab", "c", 0)),
-			want:     map[string][]string{"OGrant": sorted(expectedOutput(0, "a", "bc"), expectedOutput(rtSec, "ab", "c"))},
+			want:     map[string][]string{"OGrant": sortedStrings(expectedOutput(0, "a", "bc"), expectedOutput(rtSec, "ab", "c"))},
 			parts:    map[string]int{"OGrant": 2},
 			keyErrs:  map[string]int64{},
 			suppress: map[string]int64{},
@@ -168,7 +168,7 @@ func keyCases() []keyCase {
 			name: "three parts, each its own type",
 			log: ldLog(attemptLine(0, "ag", 1, "", true, 0), attemptLine(rtMin, "ag", 1, "", false, 0),
 				attemptLine(2*rtMin, "ag", 1, "", true, 0), attemptLine(3*rtMin, "ag", 2, "", true, 0)),
-			want: map[string][]string{"OAttempt": sorted(expectedOutput(0, "ag", "1", "true"), expectedOutput(rtMin, "ag", "1", "false"),
+			want: map[string][]string{"OAttempt": sortedStrings(expectedOutput(0, "ag", "1", "true"), expectedOutput(rtMin, "ag", "1", "false"),
 				expectedOutput(3*rtMin, "ag", "2", "true")), "OScore": nil},
 			parts:    map[string]int{"OAttempt": 3, "OScore": 2},
 			keyErrs:  map[string]int64{"PerScore": 4, "PerTriple": 0},
@@ -181,8 +181,8 @@ func keyCases() []keyCase {
 			name: "a float part, -0.0 equal to +0.0",
 			log: ldLog(attemptLine(0, "ag", 1, "-0.0", true, 0), attemptLine(rtMin, "ag", 1, "0.0", true, 0),
 				attemptLine(2*rtMin, "ag", 1, "1.5", true, 0)),
-			want: map[string][]string{"OScore": sorted(expectedOutput(0, "ag", "-0"), expectedOutput(2*rtMin, "ag", "1.5")),
-				"OAttempt": sorted(expectedOutput(0, "ag", "1", "true"))},
+			want: map[string][]string{"OScore": sortedStrings(expectedOutput(0, "ag", "-0"), expectedOutput(2*rtMin, "ag", "1.5")),
+				"OAttempt": sortedStrings(expectedOutput(0, "ag", "1", "true"))},
 			parts:    map[string]int{"OScore": 2, "OAttempt": 3},
 			keyErrs:  map[string]int64{},
 			suppress: map[string]int64{"PerScore": 1, "PerTriple": 2},
@@ -190,7 +190,7 @@ func keyCases() []keyCase {
 	}
 }
 
-func sorted(s ...string) []string { slices.Sort(s); return s }
+func sortedStrings(s ...string) []string { slices.Sort(s); return s }
 
 // checkKeyCase compares one run with a case's hand-derived outputs and counters.
 func checkKeyCase(t *testing.T, p *plan.App, c keyCase, res *runOutputs, how string) {
