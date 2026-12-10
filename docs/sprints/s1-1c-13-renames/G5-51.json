@@ -1,0 +1,195 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the hiding cases, grouped-key messages and harness program names drop their survey ids and design citations",
+  "literals": [
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 28,
+      "from": "H1 an unknown partition attribute: no E-PART-002 for the stream it may have meant",
+      "to": "an unknown partition attribute: no E-PART-002 for the stream it may have meant",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 30,
+      "from": "H2 part counts differ: no type finding (the design's spelling)",
+      "to": "part counts differ: no type finding",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 32,
+      "from": "H2 part counts differ: no bracket finding for the single key in brackets",
+      "to": "part counts differ: no bracket finding for the single key in brackets",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 34,
+      "from": "H3 count() in a filter: no type finding for its comparison",
+      "to": "count() in a filter: no type finding for its comparison",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 37,
+      "from": "H5 a text operator against a two-column table: its siblings are not checked",
+      "to": "a text operator against a two-column table: its siblings are not checked",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 40,
+      "from": "H6 chain() outside a pattern select: no finding for its argument",
+      "to": "chain() outside a pattern select: no finding for its argument",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 43,
+      "from": "H7 a bare name a capture has: one finding, the hint",
+      "to": "a bare name a capture has: one finding, the hint",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 46,
+      "from": "H8 an item that does not type: no unbound-attribute finding",
+      "to": "an item that does not type: no unbound-attribute finding",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 49,
+      "from": "H9 an attribute bound twice: no type finding for the second item",
+      "to": "an attribute bound twice: no type finding for the second item",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 52,
+      "from": "H10 an undeclared param in a select item: no placement finding",
+      "to": "an undeclared param in a select item: no placement finding",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 55,
+      "from": "H11 a written source and a derived read: both found",
+      "to": "a written source and a derived read: both found",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 60,
+      "from": "H12 an unknown target: its expect block is not checked",
+      "to": "an unknown target: its expect block is not checked",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 64,
+      "from": "H13 an unknown sort attribute: the rule's filter is not checked",
+      "to": "an unknown sort attribute: the rule's filter is not checked",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 68,
+      "from": "H14 a bad override: reported at the param, its slot not typed with the default",
+      "to": "a bad override: reported at the param, its slot not typed with the default",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 71,
+      "from": "H15 an undeclared param in a text operand: one finding",
+      "to": "an undeclared param in a text operand: one finding",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 95,
+      "from": "H17 a sort window emitting on due, over an unknown sort attribute",
+      "to": "a Go-built sort window emitting on due, over an unknown sort attribute",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 97,
+      "from": "H17 a batch window",
+      "to": "a Go-built batch window",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestOneFindingHidesAnother"
+      ]
+    },
+    {
+      "file": "internal/validate/grouped_keys_test.go",
+      "line": 100,
+      "from": "message %q; want it to read %q (design §1.3)",
+      "to": "message %q; want it to read %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestGroupedKeyFindings"
+      ]
+    },
+    {
+      "file": "internal/validate/grouped_keys_test.go",
+      "line": 103,
+      "from": "fix %q; want %q (design §1.3)",
+      "to": "fix %q; want %q",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestGroupedKeyFindings"
+      ]
+    },
+    {
+      "file": "internal/validate/check_test.go",
+      "line": 208,
+      "from": "rt07.cep",
+      "to": "rate-limit-ttl.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestStaticChecksAgreeWithTheSemanticsHarness"
+      ]
+    },
+    {
+      "file": "internal/validate/check_test.go",
+      "line": 199,
+      "from": "rt07.cep",
+      "to": "rate-limit-ttl.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestStaticChecksAgreeWithTheSemanticsHarness"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,486 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the operand cases' pieces are idleTimeClause, givenTs and patternTail, the finding-position type findingAt, and the two pattern builders patternWithFilter and patternKeyedBy",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "clocked",
+      "to": "idleTimeClause"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "given",
+      "to": "givenTs"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "patTail",
+      "to": "patternTail"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestEachConditionOperandDecides#at",
+      "to": "findingAt"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestFindings#pattern",
+      "to": "patternWithFilter"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/validate",
+      "object": "TestOneFindingHidesAnother#pattern",
+      "to": "patternKeyedBy"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-6-design.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-138",
+      "field": "subtest",
+      "index": 0,
+      "context": "ult: reported once, at the declaration"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-138",
+      "field": "guards",
+      "index": 0,
+      "context": "am default reported at no position"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-139",
+      "field": "patch",
+      "index": 0,
+      "context": "\t\tCode: code, Line: at.Line, Col: at.Col, "
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-139",
+      "field": "patch",
+      "index": 1,
+      "context": "Line: at.Line, Col: at.Col, Msg: fmt.Sprin"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-137",
+      "field": "guards",
+      "index": 0,
+      "context": " on the deleted row at old, red on H3 at n"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-137",
+      "field": "guards",
+      "index": 1,
+      "context": "w at old, red on H3 at new"
+    },
+    {
+      "file": "gate/proofs/drivers/test_racestress_validate_planted.py",
+      "line": 1,
+      "index": 0,
+      "text": "\"\"\"The race-stress-validate row's planted proof and its green twin. Each copies one of the proofs module's packages to\ninternal/validate, the one package the row names, and runs the real race-stress-validate row over it at the nightly\ntier.\n\nPlanted: the race row's own racy package (gate/proofs/internal/racy, two goroutines writing one counter unsynchronised;\nits test passes without the race detector). The row fails naming the racy test, and go ran that test 20 times: the row's\n--repeat=20 reached go.\n\nGreen: the coverage proofs' good package (gate/proofs/internal/control, one pure function and its test, with no\ngoroutine and no shared state, so no race). The row passes, and go ran its test 20 times: the green is the race\ndetector's judgement of 20 runs, not a run that never reached go.\n\"\"\""
+    },
+    {
+      "file": "gate/proofs/drivers/test_racestress_validate_planted.py",
+      "line": 24,
+      "index": 0,
+      "text": "\"\"\"The real row at the nightly tier, over gate/proofs/internal/<package>'s two files in the row's package.\"\"\""
+    },
+    {
+      "file": "internal/validate/bounds.go",
+      "line": 270,
+      "index": 0,
+      "text": "\"pattern bound `within`\""
+    },
+    {
+      "file": "internal/validate/expects.go",
+      "line": 83,
+      "index": 0,
+      "text": "\"%s is given twice; give each stream one list\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 18,
+      "index": 0,
+      "text": "\"given-unknown-stream\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 20,
+      "index": 0,
+      "text": "\"given-table-unknown-table\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 21,
+      "index": 0,
+      "text": "\"given-unknown-field\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 23,
+      "index": 0,
+      "text": "\"given-table-unknown-column\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 24,
+      "index": 0,
+      "text": "\"given-wrong-type\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 26,
+      "index": 0,
+      "text": "\"given-table-wrong-type\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 27,
+      "index": 0,
+      "text": "\"given-null-required\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 28,
+      "index": 0,
+      "text": "\"given-omitted-required\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 29,
+      "index": 0,
+      "text": "\"given-null-time\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 30,
+      "index": 0,
+      "text": "\"given-omitted-time\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 31,
+      "index": 0,
+      "text": "\"given-table-null-key\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 32,
+      "index": 0,
+      "text": "\"given-table-omitted-column\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 34,
+      "index": 0,
+      "text": "\"given-duplicate-field\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 35,
+      "index": 0,
+      "text": "\"given-unread-stream\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 36,
+      "index": 0,
+      "text": "\"given-table-unread\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 38,
+      "index": 0,
+      "text": "\"given-arrival-stream\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 39,
+      "index": 0,
+      "text": "\"given-stream-twice\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 39,
+      "index": 0,
+      "text": "\"S is given twice; give each stream one list\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 40,
+      "index": 0,
+      "text": "\"given-text-invisibles\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 41,
+      "index": 0,
+      "text": "\"given-object-not-json\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 80,
+      "index": 0,
+      "text": "\"a given record without text_invisibles: %v; want no finding\""
+    },
+    {
+      "file": "internal/validate/exprs.go",
+      "line": 117,
+      "index": 0,
+      "text": "\"%s() belongs in a pattern rule's select\""
+    },
+    {
+      "file": "internal/validate/exprs.go",
+      "line": 172,
+      "index": 0,
+      "text": "\"unknown attribute %s; a pattern select names a capture's: did you mean %s.%s?\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 66,
+      "index": 0,
+      "text": "\"H6 chain() outside a pattern select: no finding for its argument\""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 87,
+      "index": 0,
+      "text": "\"rule R intent 'x' from S expect given S [ {k: 'a', n: 1, ts: \""
+    },
+    {
+      "file": "internal/validate/hiding_test.go",
+      "line": 94,
+      "index": 0,
+      "text": "\"H14 a bad override: reported at the param, its slot not typed with the default\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 71,
+      "index": 0,
+      "text": "\"given table TI [ {k: 'a', text_invisibles: true} ] given S [ {k: 'a', n: 1, ts: \""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 74,
+      "index": 0,
+      "text": "\"given table TI [ {k: 'a'} ] given S [ {k: 'a', n: 1, ts: \""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 77,
+      "index": 0,
+      "text": "\"given SI [ {k: 'a', text_invisibles: true, ts: \""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 79,
+      "index": 0,
+      "text": "\"given S [ {k: 'a', n: 1, note: null, ts: \""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 81,
+      "index": 0,
+      "text": "\"given SO [ {k: 'a', ts: null} ]\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 84,
+      "index": 0,
+      "text": "\"given SO [ {k: 'a'} ]\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 103,
+      "index": 0,
+      "text": "\"unknown attribute k; a pattern select names a capture's: did you mean a.k?\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 106,
+      "index": 0,
+      "text": "\"a pattern select names\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 138,
+      "index": 0,
+      "text": "\"stream TT (k string, ts string, at timestamp)\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 139,
+      "index": 0,
+      "text": "\" time at watermark bounded 1 min idle after 1 min;\\nrule P intent 'x' from S select k, ts as at insert into TT;\\n\""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 249,
+      "index": 0,
+      "text": "\"given SI [ {k: 'a', text_invisibles: 'x', ts: \""
+    },
+    {
+      "file": "internal/validate/operands_test.go",
+      "line": 251,
+      "index": 0,
+      "text": "\"given S [ {k: 'a', n: 1, n: 'x', ts: \""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 33,
+      "index": 0,
+      "text": "\"a pattern capture's optional attribute\""
+    },
+    {
+      "file": "internal/validate/outputs_test.go",
+      "line": 51,
+      "index": 0,
+      "text": "\"stream Q (k string, ts string, at timestamp) time at watermark ascending idle after 1 min;\\nrule P intent 'x' from Q select k insert into Out;\\n\""
+    },
+    {
+      "file": "internal/validate/regex.go",
+      "line": 19,
+      "index": 0,
+      "text": "\"the pattern %q uses %s at offset %d: regex is linear-time (RE2) only\""
+    },
+    {
+      "file": "internal/validate/regex_test.go",
+      "line": 24,
+      "index": 0,
+      "text": "\"a clean pattern\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 73,
+      "index": 0,
+      "text": "\"types differ at part 2\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 93,
+      "index": 0,
+      "text": "\"want exactly one finding, %s at %d:%d; got %d: %v\""
+    },
+    {
+      "file": "internal/validate/s3_2b_2_test.go",
+      "line": 97,
+      "index": 0,
+      "text": "\"want %s at %d:%d; got %s\""
+    },
+    {
+      "file": "internal/validate/s3_2c_negative_test.go",
+      "line": 68,
+      "index": 0,
+      "text": "\"diagnostics %+v; want exactly one E-DUR-003, a negative bound refused at deploy as a zero one is\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 32,
+      "index": 0,
+      "text": "\"%s at %d:%d: %s\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 87,
+      "index": 0,
+      "text": "\"want exactly one finding, %s at %d:%d; got %d: %v\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 92,
+      "index": 0,
+      "text": "\"want %s at %d:%d; got %s\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 140,
+      "index": 0,
+      "text": "\"E-IDLE-001 at 5:3\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 140,
+      "index": 0,
+      "text": "\"E-LATE-002 at 14:15\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 141,
+      "index": 0,
+      "text": "\"E-IDLE-001 at 5:3\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 142,
+      "index": 0,
+      "text": "\"E-IDLE-001 at 5:3\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 143,
+      "index": 0,
+      "text": "\"E-IDLE-001 at 5:3\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 152,
+      "index": 0,
+      "text": "\"%s at %d:%d\""
+    },
+    {
+      "file": "internal/validate/static_test.go",
+      "line": 199,
+      "index": 0,
+      "text": "\"%s is raised at deploy, not by Check, but has a test program\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 60,
+      "index": 0,
+      "text": "\"a pattern with no partition: no E-PART-002\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 76,
+      "index": 0,
+      "text": "\"a cycle through clocked streams: E-GRAPH-002, never E-GRAPH-001\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 87,
+      "index": 0,
+      "text": "\"a bad param default: reported once, at the declaration\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 121,
+      "index": 0,
+      "text": "\"a bare name in a pattern select, with the capture's name suggested\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 221,
+      "index": 0,
+      "text": "\"9: TTL 3 min below the pattern bound 5 min is rejected, both numbers named\""
+    },
+    {
+      "file": "internal/validate/units_test.go",
+      "line": 270,
+      "index": 0,
+      "text": "\"Check wrote the App it was given\""
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 62,
+      "index": 0,
+      "text": "`language cep/0.1;\n\nstream S (k string, text_invisibles bool, ts timestamp)\n  time ts watermark bounded 1 min;\n\ntable T (k string) primary key (k);\n\nstream Out (k string, ts timestamp);\n\nrule R\n  intent 'Forward the keys not in T.'\n  from S[k not in T]\n  expect given S [ {k: 'a', ts: timestamp '2026-01-01T10:00:00Z'} ]\n         then Out [ {k: 'a', ts: timestamp '2026-01-01T10:00:00Z'} ]\n  select k\n  insert into Out;\n`"
+    }
+  ]
+}

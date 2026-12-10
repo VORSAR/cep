@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "commit": "test(clock): the rule-clock, quiet-floor and timer-contract failure messages say what they expect instead of citing a decision id",
+  "literals": [
+    {
+      "file": "internal/clock/floors_test.go",
+      "line": 91,
+      "from": "clock 600000 delivered %v; D1: the event at 600000 waits for the floor to pass it",
+      "to": "clock 600000 delivered %v; the event at 600000 waits for the floor to pass it",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestQuietFloorOfALaggingSourceKeepsItsEvents"
+      ]
+    },
+    {
+      "file": "internal/clock/rule_test.go",
+      "line": 34,
+      "from": "clock 500 delivered %v; D1: the event at 500 waits for the clock to pass 500",
+      "to": "clock 500 delivered %v; the event at 500 waits for the clock to pass 500",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestRuleClock_KeyBornLateStartsAtTheRuleClock"
+      ]
+    },
+    {
+      "file": "internal/clock/rule_test.go",
+      "line": 58,
+      "from": "clock 100 delivered %v; D1: the instant 100 waits for the clock to pass it",
+      "to": "clock 100 delivered %v; the instant 100 waits for the clock to pass it",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestRuleClockConstructLateIsOnlyBehindTheClock"
+      ]
+    },
+    {
+      "file": "internal/clock/rule_test.go",
+      "line": 104,
+      "from": "clock 0 delivered %v; D1: the event at 0 waits for the clock to pass 0",
+      "to": "clock 0 delivered %v; the event at 0 waits for the clock to pass 0",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestRuleClockAPurgeInsideAJumpKeepsTheBufferedEvents"
+      ]
+    },
+    {
+      "file": "internal/clock/timers_test.go",
+      "line": 61,
+      "from": "kind %d fired at clock = due 100: %v; D1: only once the clock is past it",
+      "to": "kind %d fired at clock = due 100: %v; want it to fire only once the clock is past it",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestTimerContract_KindTable_StrictnessAndCallback"
+      ]
+    },
+    {
+      "file": "internal/clock/timers_test.go",
+      "line": 238,
+      "from": "clock 300000 delivered %v, want nothing (D1: 300000 is not past 300000)",
+      "to": "clock 300000 delivered %v, want nothing (300000 is not past 300000)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestTimerContract_CompletionBeforeDiscardAtOneInstant"
+      ]
+    }
+  ]
+}

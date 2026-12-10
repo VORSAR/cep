@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the expects test reads the given time as pqTs(pqT0); the at closure, only ever called with 0, is gone",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/plan.TestBuildCarriesExpects",
+      "finding": "G4-146",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G5-25.json"
+        ]
+      }
+    }
+  ]
+}

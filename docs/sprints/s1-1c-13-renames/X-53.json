@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the renamed partition refusal and planted-timer-fault tests",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-82",
+      "field": "test",
+      "from": "TestNewRuleRefuses",
+      "to": "TestNewRuleRefusesABadConfigAndAcceptsEveryScalarKeyType"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-84-message",
+      "field": "test",
+      "from": "TestCheckTimers_PlantedFaults",
+      "to": "TestCheckTimersFindsEachPlantedFault"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-84-swap-hidden",
+      "field": "test",
+      "from": "TestCheckTimers_PlantedFaults",
+      "to": "TestCheckTimersFindsEachPlantedFault"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-84-swap-moved",
+      "field": "test",
+      "from": "TestCheckTimers_PlantedFaults",
+      "to": "TestCheckTimersFindsEachPlantedFault"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-84-swap-phantom",
+      "field": "test",
+      "from": "TestCheckTimers_PlantedFaults",
+      "to": "TestCheckTimersFindsEachPlantedFault"
+    }
+  ]
+}

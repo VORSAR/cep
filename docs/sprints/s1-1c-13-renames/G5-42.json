@@ -1,0 +1,37 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the fix-round test splits into the stream-keyed-twice test and the own-key-is-never-nullable test in partition_keys_test.go, sharing checkCodes",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/validate.TestFixRoundS3_2b_1",
+      "finding": "G3-236",
+      "into": [
+        "go:github.com/vorsar/cep/internal/validate.TestCheckRefusesAStreamKeyedTwice",
+        "go:github.com/vorsar/cep/internal/validate.TestCheckNeverReportsARulesOwnKeyAsNullable"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G5-42.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/validate.TestCheckRefusesAStreamKeyedTwice",
+      "finding": "G3-236",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G5-42.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/validate.TestCheckNeverReportsARulesOwnKeyAsNullable",
+      "finding": "G3-236",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G5-42.json"
+        ]
+      }
+    }
+  ]
+}

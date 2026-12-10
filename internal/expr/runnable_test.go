@@ -9,21 +9,21 @@ import (
 	"github.com/vorsar/cep/internal/model"
 )
 
-// TestBuildRunnable: BuildRunnable refuses, with a *NotRunnableError naming the construct, an expression that holds
+// TestBuildRunnableRefusesAConstructThisReleaseCannotRun: BuildRunnable refuses, with a *NotRunnableError naming the construct, an expression that holds
 // a node this release cannot evaluate — a text operator, count(), chain() — wherever it sits in the tree;
 // it builds everything else exactly as Build does.
-func TestBuildRunnable(t *testing.T) {
-	textOp := text("has_ci", a("s"), model.TextOperand{Strings: []string{"x"}})
+func TestBuildRunnableRefusesAConstructThisReleaseCannotRun(t *testing.T) {
+	textOp := text("has_ci", attrRef("s"), model.TextOperand{Strings: []string{"x"}})
 	refused := []struct {
 		name string
 		node model.Expr
 		what string
 	}{
 		{"a text operator", textOp, "a text operator"},
-		{"a text operator under `or`", or(textOp, cmp("==", a("n"), lit(1))), "a text operator"},
+		{"a text operator under `or`", or(textOp, compareExpr("==", attrRef("n"), lit(1))), "a text operator"},
 		{"count", call("count"), "count()"},
-		{"count in arithmetic", ar("+", call("count"), lit(1)), "count()"},
-		{"chain", call("chain", a("read"), a("egress")), "chain()"},
+		{"count in arithmetic", arith("+", call("count"), lit(1)), "count()"},
+		{"chain", call("chain", attrRef("read"), attrRef("egress")), "chain()"},
 	}
 	for _, c := range refused {
 		t.Run(c.name, func(t *testing.T) {
@@ -41,16 +41,16 @@ func TestBuildRunnable(t *testing.T) {
 		})
 	}
 	runnable := []model.Expr{
-		cmp("==", a("n"), lit(1)),
-		and(cmp(">", a("n"), lit(0)), not(isNull(a("s"), false))),
-		call("coalesce", a("s"), lit("x")),
+		compareExpr("==", attrRef("n"), lit(1)),
+		and(compareExpr(">", attrRef("n"), lit(0)), not(isNull(attrRef("s"), false))),
+		call("coalesce", attrRef("s"), lit("x")),
 	}
 	for _, node := range runnable {
 		if _, err := expr.BuildRunnable(node, testScope); err != nil {
 			t.Errorf("BuildRunnable(%v) = %v; want it built", node.Kind, err)
 		}
 	}
-	if _, err := expr.BuildRunnable(a("nope"), testScope); err == nil || errors.Is(err, nil) {
+	if _, err := expr.BuildRunnable(attrRef("nope"), testScope); err == nil || errors.Is(err, nil) {
 		t.Errorf("an unknown name: %v; want Build's own error", err)
 	} else if _, ok := errors.AsType[*expr.NotRunnableError](err); ok {
 		t.Errorf("an unknown name gave a NotRunnableError; want Build's own error")

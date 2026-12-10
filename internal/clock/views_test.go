@@ -6,10 +6,9 @@ package clock_test
 // due, kind and ref can differ); Instance.Events in event.Compare order; Instance.Birth; RuleClock.State;
 // StreamRegistry.Walk and Drain; a replacing Schedule that allocates nothing.
 //
-// This file keeps its own small helpers (prefixed v) and uses none of the package's other test files.
+// Its own helpers are prefixed v; the event helpers ev and negInf are the package's (helpers_test.go).
 
 import (
-	"math"
 	"slices"
 	"testing"
 
@@ -17,16 +16,10 @@ import (
 	"github.com/vorsar/cep/internal/event"
 )
 
-const vNegInf int64 = math.MinInt64
-
 type vKey struct {
 	StreamID int
 	Ts       int64
 	Seq      uint64
-}
-
-func vEv(sid int, ts int64, seq uint64) event.Event {
-	return event.Event{StreamID: sid, Ts: ts, Seq: seq}
 }
 
 func vKeys(es []event.Event) []vKey {
@@ -45,24 +38,24 @@ type vFired struct {
 
 // vWalk moves a rule clock reading the given streams to c and walks it, returning the timers and discards it
 // delivered (a discard as a Discard timer due 0: OnDiscard carries no due) and the events it released.
-func vWalk(rc *clock.RuleClock, c int64, sids ...int) (fired []vFired, released []vKey) {
+func vWalk(rc *clock.RuleClock, c int64, sids ...int) (timers []vFired, events []vKey) {
 	for _, s := range sids {
 		rc.ApplyAdvance(clock.WMAdvance{StreamID: s, Contribution: c, Moved: true})
 	}
 	rc.Advance(clock.Callbacks{
-		OnEvent: func(in *clock.Instance, e event.Event) { released = append(released, vKey{e.StreamID, e.Ts, e.Seq}) },
+		OnEvent: func(in *clock.Instance, e event.Event) { events = append(events, vKey{e.StreamID, e.Ts, e.Seq}) },
 		OnTimers: func(in *clock.Instance, fs []clock.Timer) {
 			for _, f := range fs {
-				fired = append(fired, vFired{in.Ordinal(), f})
+				timers = append(timers, vFired{in.Ordinal(), f})
 			}
 		},
 		OnDiscard: func(in *clock.Instance, refs []uint64) {
 			for _, r := range refs {
-				fired = append(fired, vFired{in.Ordinal(), clock.Timer{Kind: clock.Discard, Ref: r}})
+				timers = append(timers, vFired{in.Ordinal(), clock.Timer{Kind: clock.Discard, Ref: r}})
 			}
 		},
 	})
-	return fired, released
+	return timers, events
 }
 
 // K0 (ordinal 0) and K1 (ordinal 1); K1 schedules first. K0's timers, scheduled scrambled:
@@ -104,9 +97,9 @@ func TestInstanceTimersInWalkOrder(t *testing.T) {
 	if got1 := k1.Timers(nil); !slices.Equal(got1, want1) {
 		t.Fatalf("K1.Timers %+v, want %+v", got1, want1)
 	}
-	fired, _ := vWalk(rc, 300, 0)
+	delivered, _ := vWalk(rc, 300, 0)
 	var walked []clock.Timer
-	for _, f := range fired {
+	for _, f := range delivered {
 		if f.Key == 0 {
 			if f.Timer.Kind == clock.Discard {
 				f.Timer.Due = 100 // K0's one discard is due 100
@@ -137,14 +130,14 @@ func TestInstanceEventsInCompareOrder(t *testing.T) {
 		in *clock.Instance
 		e  event.Event
 	}{
-		{k0, vEv(1, 100, 1)}, {k1, vEv(0, 75, 4)}, {k0, vEv(0, 100, 3)}, {k1, vEv(1, 100, 2)}, {k0, vEv(0, 50, 1)},
-		{k1, vEv(0, 20, 5)}, {k0, vEv(0, 100, 2)},
+		{k0, ev(1, 100, 1)}, {k1, ev(0, 75, 4)}, {k0, ev(0, 100, 3)}, {k1, ev(1, 100, 2)}, {k0, ev(0, 50, 1)},
+		{k1, ev(0, 20, 5)}, {k0, ev(0, 100, 2)},
 	} {
 		if b.in.Buffer(b.e) {
 			t.Fatalf("Buffer(%+v) construct-late at clock −∞", b.e)
 		}
 	}
-	head := vEv(9, -1, 9)
+	head := ev(9, -1, 9)
 	got0 := vKeys(k0.Events([]event.Event{head}))
 	want0 := []vKey{{9, -1, 9}, {0, 50, 1}, {0, 100, 2}, {0, 100, 3}, {1, 100, 1}}
 	if !slices.Equal(got0, want0) {
@@ -195,7 +188,7 @@ func TestInstanceBirth(t *testing.T) {
 	if b1, born1 = k1.Birth(); !born1 || !(b1 > b0) {
 		t.Fatalf("K1 reborn: (%d, %v); want born after K0 (%d)", b1, born1, b0)
 	}
-	if k2.Buffer(vEv(0, 10, 1)) {
+	if k2.Buffer(ev(0, 10, 1)) {
 		t.Fatal("K2's event construct-late at clock −∞")
 	}
 	if _, born := k2.Birth(); born {
@@ -214,11 +207,11 @@ func TestRuleClockState(t *testing.T) {
 	t.Parallel()
 	rc := clock.NewRuleClock([]int{2, 0})
 	st := rc.State()
-	if !slices.Equal(st.Inputs, []int{2, 0}) || !slices.Equal(st.Contributions, []int64{vNegInf, vNegInf}) || st.Clock != vNegInf {
+	if !slices.Equal(st.Inputs, []int{2, 0}) || !slices.Equal(st.Contributions, []int64{negInf, negInf}) || st.Clock != negInf {
 		t.Fatalf("fresh State %+v, want Inputs [2 0], Contributions [−∞ −∞], Clock −∞", st)
 	}
 	rc.ApplyAdvance(clock.WMAdvance{StreamID: 0, Contribution: 500, Moved: true})
-	if st = rc.State(); !slices.Equal(st.Contributions, []int64{vNegInf, 500}) || st.Clock != vNegInf {
+	if st = rc.State(); !slices.Equal(st.Contributions, []int64{negInf, 500}) || st.Clock != negInf {
 		t.Fatalf("after stream 0 → 500: %+v, want [−∞ 500], clock −∞", st)
 	}
 	rc.ApplyAdvance(clock.WMAdvance{StreamID: 2, Contribution: 300, Moved: true})
@@ -276,12 +269,12 @@ func TestScheduleReplacementKeepsWalkOrder(t *testing.T) {
 	if got := k.Timers(nil); !slices.Equal(got, want) {
 		t.Fatalf("Timers %+v, want %+v", got, want)
 	}
-	if fired, _ := vWalk(rc, 150, 0); len(fired) != 0 {
-		t.Fatalf("walk to 150 fired %v: the replaced due 100 must be gone", fired)
+	if at150, _ := vWalk(rc, 150, 0); len(at150) != 0 {
+		t.Fatalf("walk to 150 fired %v: the replaced due 100 must be gone", at150)
 	}
-	fired, _ := vWalk(rc, 301, 0)
-	if w := []vFired{{0, want[0]}, {0, want[1]}}; !slices.Equal(fired, w) {
-		t.Errorf("walk to 301: %v, want %v", fired, w)
+	at301, _ := vWalk(rc, 301, 0)
+	if w := []vFired{{0, want[0]}, {0, want[1]}}; !slices.Equal(at301, w) {
+		t.Errorf("walk to 301: %v, want %v", at301, w)
 	}
 }
 
@@ -341,7 +334,7 @@ func TestStreamRegistryDrainNothingAdmittedAndNeverLowers(t *testing.T) {
 	if got := empty.Drain(nil); len(got) != 0 {
 		t.Errorf("Drain with nothing admitted: %+v, want no advance", got)
 	}
-	if a, b := empty.Contribution(0), empty.Contribution(1); a != vNegInf || b != vNegInf {
+	if a, b := empty.Contribution(0), empty.Contribution(1); a != negInf || b != negInf {
 		t.Errorf("contributions %d, %d after an empty Drain, want −∞", a, b)
 	}
 	reg := clock.NewStreamRegistry([]clock.StreamSpec{{Name: "A", Delay: 60_000}, {Name: "B"}}, 0)

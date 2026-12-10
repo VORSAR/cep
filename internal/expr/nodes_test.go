@@ -2,6 +2,7 @@ package expr_test
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -26,13 +27,13 @@ func TestRuntimeErrorsPropagate(t *testing.T) {
 		"or left":           or(failBool, lit(false)),
 		"or right":          or(lit(false), failBool),
 		"is null":           isNull(failInt, false),
-		"compare left":      cmp("<", failInt, lit(1)),
-		"compare right":     cmp("<", lit(1), failInt),
-		"arith left":        ar("+", failInt, lit(1)),
-		"arith right":       ar("+", lit(1), failInt),
+		"compare left":      compareExpr("<", failInt, lit(1)),
+		"compare right":     compareExpr("<", lit(1), failInt),
+		"arith left":        arith("+", failInt, lit(1)),
+		"arith right":       arith("+", lit(1), failInt),
 		"neg":               neg(failInt),
 		"coalesce first":    call("coalesce", failInt, lit(1)),
-		"coalesce second":   call("coalesce", a("x"), failInt),
+		"coalesce second":   call("coalesce", attrRef("x"), failInt),
 		"minimum first":     call("minimum", failInt, lit(1)),
 		"minimum second":    call("minimum", lit(1), failInt),
 		"abs":               call("abs", failInt),
@@ -54,21 +55,21 @@ func TestRuntimeErrorsPropagate(t *testing.T) {
 
 // TestBuildErrorsPropagate: an unknown name inside any node kind surfaces as that E-NAME-001, from either side.
 func TestBuildErrorsPropagate(t *testing.T) {
-	bad := a("nope")
-	badBool := cmp("==", bad, lit(1))
+	bad := attrRef("nope")
+	badBool := compareExpr("==", bad, lit(1))
 	cases := map[string]model.Expr{
 		"neg":              neg(bad),
 		"not":              not(badBool),
 		"and left":         and(badBool, lit(true)),
 		"and right":        and(lit(true), badBool),
-		"compare":          cmp("<", bad, lit(1)),
-		"arith":            ar("+", lit(1), bad),
+		"compare":          compareExpr("<", bad, lit(1)),
+		"arith":            arith("+", lit(1), bad),
 		"is null":          isNull(bad, false),
 		"in":               in(bad, "Hosts", false),
 		"text":             text("has_ci", bad, model.TextOperand{Strings: []string{"x"}}),
 		"call argument":    call("abs", bad),
 		"qualified name":   qa("nope", "x"),
-		"text table":       text("has_ci", a("s"), model.TextOperand{Table: "Nope"}),
+		"text table":       text("has_ci", attrRef("s"), model.TextOperand{Table: "Nope"}),
 		"unknown function": call("nope:fn"),
 	}
 	for name, node := range cases {
@@ -80,7 +81,7 @@ func TestBuildErrorsPropagate(t *testing.T) {
 	if err == nil || err.Error() != "E-NAME-001: unknown attribute nope.x" {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := expr.Build(text("has_ci", a("s"), model.TextOperand{Table: "Hosts"}), testScope); err != nil {
+	if _, err := expr.Build(text("has_ci", attrRef("s"), model.TextOperand{Table: "Hosts"}), testScope); err != nil {
 		t.Fatalf("a text operand naming a known table: %v", err)
 	}
 	wantCode(t, model.Expr{Kind: model.ExprKind("bogus")}, "E-TYPE-001")
@@ -94,27 +95,27 @@ func TestCompareEveryTypeAndOperator(t *testing.T) {
 		node model.Expr
 		want bool
 	}{
-		{"int ==", cmp("==", lit(3), lit(3)), true},
-		{"int !=", cmp("!=", lit(3), lit(3)), false},
-		{"int <=", cmp("<=", lit(3), lit(3)), true},
-		{"int >=", cmp(">=", lit(2), lit(3)), false},
-		{"int >", cmp(">", lit(4), lit(3)), true},
-		{"float == promoted", cmp("==", f(3), lit(3)), true},
-		{"float >", cmp(">", f(3.5), f(3)), true},
-		{"float <", cmp("<", f(3.5), f(3)), false},
-		{"string == ", cmp("==", lit("a"), lit("a")), true},
-		{"string >", cmp(">", lit("b"), lit("a")), true},
-		{"bool == true", cmp("==", lit(true), a("b")), true},
-		{"bool != false", cmp("!=", lit(false), a("b")), true},
-		{"bool false < true as ==", cmp("==", lit(false), lit(false)), true},
-		{"timestamp <", cmp("<", ts(1), a("ts")), true},
-		{"timestamp == self", cmp("==", a("ts"), a("ts")), true},
-		{"duration >", cmp(">", a("d"), dur(1)), true},
-		{"duration == self", cmp("==", a("d"), a("d")), true},
+		{"int ==", compareExpr("==", lit(3), lit(3)), true},
+		{"int !=", compareExpr("!=", lit(3), lit(3)), false},
+		{"int <=", compareExpr("<=", lit(3), lit(3)), true},
+		{"int >=", compareExpr(">=", lit(2), lit(3)), false},
+		{"int >", compareExpr(">", lit(4), lit(3)), true},
+		{"float == promoted", compareExpr("==", f(3), lit(3)), true},
+		{"float >", compareExpr(">", f(3.5), f(3)), true},
+		{"float <", compareExpr("<", f(3.5), f(3)), false},
+		{"string == ", compareExpr("==", lit("a"), lit("a")), true},
+		{"string >", compareExpr(">", lit("b"), lit("a")), true},
+		{"bool == true", compareExpr("==", lit(true), attrRef("b")), true},
+		{"bool != false", compareExpr("!=", lit(false), attrRef("b")), true},
+		{"bool false < true as ==", compareExpr("==", lit(false), lit(false)), true},
+		{"timestamp <", compareExpr("<", ts(1), attrRef("ts")), true},
+		{"timestamp == self", compareExpr("==", attrRef("ts"), attrRef("ts")), true},
+		{"duration >", compareExpr(">", attrRef("d"), dur(1)), true},
+		{"duration == self", compareExpr("==", attrRef("d"), attrRef("d")), true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got.B != c.want {
+			if got := mustEval(t, c.node); got.B != c.want {
 				t.Fatalf("got %+v, want %v", got, c.want)
 			}
 		})
@@ -128,34 +129,34 @@ func TestArithmeticEveryBranch(t *testing.T) {
 		node model.Expr
 		want event.Value
 	}{
-		{"int +", ar("+", lit(2), lit(3)), event.Value{Kind: event.TInt, I: 5}},
-		{"int -", ar("-", lit(2), lit(3)), event.Value{Kind: event.TInt, I: -1}},
-		{"int *", ar("*", lit(2), lit(3)), event.Value{Kind: event.TInt, I: 6}},
-		{"float -", ar("-", f(2.5), lit(1)), event.Value{Kind: event.TFloat, F: 1.5}},
-		{"float *", ar("*", f(2.5), lit(2)), event.Value{Kind: event.TFloat, F: 5}},
-		{"duration + duration", ar("+", a("d"), dur(1)), event.Value{Kind: event.TDuration, D: 60_001}},
-		{"duration - duration", ar("-", a("d"), dur(1)), event.Value{Kind: event.TDuration, D: 59_999}},
-		{"int * duration", ar("*", lit(2), a("d")), event.Value{Kind: event.TDuration, D: 120_000}},
-		{"neg float", neg(a("f")), event.Value{Kind: event.TFloat, F: -2.5}},
-		{"neg duration", neg(a("d")), event.Value{Kind: event.TDuration, D: -60_000}},
-		{"neg of null stays null", neg(a("x")), event.Value{Kind: event.TInt, Null: true}},
+		{"int +", arith("+", lit(2), lit(3)), event.Value{Kind: event.TInt, I: 5}},
+		{"int -", arith("-", lit(2), lit(3)), event.Value{Kind: event.TInt, I: -1}},
+		{"int *", arith("*", lit(2), lit(3)), event.Value{Kind: event.TInt, I: 6}},
+		{"float -", arith("-", f(2.5), lit(1)), event.Value{Kind: event.TFloat, F: 1.5}},
+		{"float *", arith("*", f(2.5), lit(2)), event.Value{Kind: event.TFloat, F: 5}},
+		{"duration + duration", arith("+", attrRef("d"), dur(1)), event.Value{Kind: event.TDuration, D: 60_001}},
+		{"duration - duration", arith("-", attrRef("d"), dur(1)), event.Value{Kind: event.TDuration, D: 59_999}},
+		{"int * duration", arith("*", lit(2), attrRef("d")), event.Value{Kind: event.TDuration, D: 120_000}},
+		{"neg float", neg(attrRef("f")), event.Value{Kind: event.TFloat, F: -2.5}},
+		{"neg duration", neg(attrRef("d")), event.Value{Kind: event.TDuration, D: -60_000}},
+		{"neg of null stays null", neg(attrRef("x")), event.Value{Kind: event.TInt, Null: true}},
 		{"minimum of floats", call("minimum", f(1.5), f(0.5)), event.Value{Kind: event.TFloat, F: 0.5}},
 		{"maximum promotes", call("maximum", lit(1), f(0.5)), event.Value{Kind: event.TFloat, F: 1}},
-		{"abs of a null", call("abs", a("x")), event.Value{Kind: event.TInt, Null: true}},
+		{"abs of a null", call("abs", attrRef("x")), event.Value{Kind: event.TInt, Null: true}},
 		{"abs of a positive int", call("abs", lit(4)), event.Value{Kind: event.TInt, I: 4}},
-		{"round of a null", call("math:round", call("cast", a("x"), lit("float"))), event.Value{Kind: event.TFloat, Null: true}},
-		{"not nested keeps its type", and(not(a("b")), lit(true)), event.Value{Kind: event.TBool, B: false}},
-		{"round nested keeps its type", cmp("==", call("math:round", f(2.5)), f(3)), event.Value{Kind: event.TBool, B: true}},
-		{"ifThenElse nested keeps its type", ar("+", call("ifThenElse", a("b"), lit(1), lit(2)), lit(1)), event.Value{Kind: event.TInt, I: 2}},
+		{"round of a null", call("math:round", call("cast", attrRef("x"), lit("float"))), event.Value{Kind: event.TFloat, Null: true}},
+		{"not nested keeps its type", and(not(attrRef("b")), lit(true)), event.Value{Kind: event.TBool, B: false}},
+		{"round nested keeps its type", compareExpr("==", call("math:round", f(2.5)), f(3)), event.Value{Kind: event.TBool, B: true}},
+		{"ifThenElse nested keeps its type", arith("+", call("ifThenElse", attrRef("b"), lit(1), lit(2)), lit(1)), event.Value{Kind: event.TInt, I: 2}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got != c.want {
+			if got := mustEval(t, c.node); got != c.want {
 				t.Fatalf("got %+v, want %+v", got, c.want)
 			}
 		})
 	}
-	if _, err := eval(t, ar("/", a("d"), lit(0))); err == nil {
+	if _, err := eval(t, arith("/", attrRef("d"), lit(0))); err == nil {
 		t.Fatal("duration / 0 passed")
 	}
 }
@@ -175,7 +176,7 @@ func TestCastEveryPair(t *testing.T) {
 	}
 	for _, c := range ok {
 		t.Run(c.name, func(t *testing.T) {
-			if got := must(t, c.node); got != c.want {
+			if got := mustEval(t, c.node); got != c.want {
 				t.Fatalf("got %+v, want %+v", got, c.want)
 			}
 		})
@@ -194,99 +195,50 @@ func TestCastEveryPair(t *testing.T) {
 	}
 }
 
-func TestRegistryArityAndLookup(t *testing.T) {
-	r := expr.NewRegistry()
-	err := r.Register(expr.Descriptor{Name: "pick", Kind: expr.Scalar, MinArgs: 1, MaxArgs: 2,
-		Factory: func(args []expr.Expr, _ model.Expr) (expr.Expr, error) { return args[0], nil }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = r.Build(call("pick"), testScope)
-	if err == nil || err.Error() != "E-FN-001: pick takes 1 to 2 arguments, got 0" {
-		t.Fatalf("got %v", err)
-	}
-	if _, ok := r.Lookup("nope"); ok {
-		t.Fatal("found nope")
-	}
-	if _, err := r.Build(call("abs", lit(1)), testScope); err == nil {
-		t.Fatal("a registry without abs built abs")
-	}
-}
-
-// TestRegisterRefusesADescriptorBuildCannotCall: Register refuses a nil Factory for a scalar or an aggregate, and
-// MinArgs above MaxArgs for every kind, registering nothing; a pattern-only callable needs no Factory (chain has none).
-func TestRegisterRefusesADescriptorBuildCannotCall(t *testing.T) {
-	first := func(args []expr.Expr, _ model.Expr) (expr.Expr, error) { return args[0], nil }
-	refused := []struct {
-		name string
-		d    expr.Descriptor
-		want string
-	}{
-		{"a scalar with no Factory", expr.Descriptor{Name: "s", Kind: expr.Scalar, MinArgs: 1, MaxArgs: 1},
-			"expr: s: a nil Factory; only a pattern-only callable has none"},
-		{"an aggregate with no Factory", expr.Descriptor{Name: "g", Kind: expr.Aggregate},
-			"expr: g: a nil Factory; only a pattern-only callable has none"},
-		{"MinArgs above MaxArgs", expr.Descriptor{Name: "m", Kind: expr.Scalar, MinArgs: 2, MaxArgs: 1, Factory: first},
-			"expr: m: MinArgs 2 is above MaxArgs 1"},
-		{"a pattern-only callable with MinArgs above MaxArgs", expr.Descriptor{Name: "q", Kind: expr.PatternOnly, MinArgs: 2, MaxArgs: 1},
-			"expr: q: MinArgs 2 is above MaxArgs 1"},
-		{"an aggregate with MinArgs above MaxArgs", expr.Descriptor{Name: "h", Kind: expr.Aggregate, MinArgs: 2, MaxArgs: 1, Factory: first},
-			"expr: h: MinArgs 2 is above MaxArgs 1"},
-	}
-	for _, c := range refused {
-		t.Run(c.name, func(t *testing.T) {
-			r := expr.NewRegistry()
-			if err := r.Register(c.d); err == nil || err.Error() != c.want {
-				t.Errorf("Register = %v, want %q", err, c.want)
-			}
-			if _, ok := r.Lookup(c.d.Name); ok {
-				t.Errorf("the refused descriptor %s is registered", c.d.Name)
+// TestCastOfAWholeFloatOutsideTheIntRangeIsARuntimeError: cast(x as int) of a whole float outside the int64 range is a
+// runtime error (SPEC Appendix F: "failed cast = runtime error"). Go's int64(f) of an out-of-range value is
+// implementation-defined (MaxInt64 on arm64, MinInt64 on amd64), so converting it would give the same event different
+// values on two machines and break deterministic replay. 2^63 is whole, so a Trunc check alone would let it through.
+func TestCastOfAWholeFloatOutsideTheIntRangeIsARuntimeError(t *testing.T) {
+	for name, f := range map[string]float64{
+		"1e19":          1e19,
+		"2^63":          math.Ldexp(1, 63), // float64(math.MaxInt64) rounds up to this
+		"-1e19":         -1e19,
+		"MaxFloat64":    math.MaxFloat64,
+		"-2^63 - 2^11":  -math.Ldexp(1, 63) - 2048,
+		"-MaxFloat64":   -math.MaxFloat64,
+		"a large 1e300": 1e300,
+	} {
+		t.Run(name, func(t *testing.T) {
+			v, err := eval(t, call("cast", lit(f), lit("int")))
+			var re *expr.RuntimeError
+			if !errors.As(err, &re) {
+				t.Fatalf("cast(%v as int) = %+v, %v; want a RuntimeError (the value is not an int64)", f, v, err)
 			}
 		})
 	}
-	r := expr.NewRegistry()
-	if err := r.Register(expr.Descriptor{Name: "p", Kind: expr.PatternOnly, MinArgs: 1, MaxArgs: 2}); err != nil {
-		t.Errorf("a pattern-only callable with no Factory: %v, want it registered", err)
-	}
-	if err := r.Register(expr.Descriptor{Name: "e", Kind: expr.Scalar, MinArgs: 1, MaxArgs: 1, Factory: first}); err != nil {
-		t.Errorf("MinArgs equal to MaxArgs: %v, want it registered", err)
-	}
+	t.Run("-2^63 is an int64 and stays a value", func(t *testing.T) {
+		v, err := eval(t, call("cast", lit(-math.Ldexp(1, 63)), lit("int")))
+		if err != nil || v.I != math.MinInt64 {
+			t.Fatalf("cast(-2^63 as int) = %+v, %v; want MinInt64", v, err)
+		}
+	})
 }
 
-// TestErrorsCarryThePosition: an error is placed at the innermost node that failed; an unknown name is structured
-// (the validator reports Line:Col and suggests the nearest name from Name and What).
-func TestErrorsCarryThePosition(t *testing.T) {
-	at := func(e model.Expr, line, col int) model.Expr { e.Pos.Line, e.Pos.Col = line, col; return e } // inside the fence
-	cases := []struct {
-		name               string
-		node               model.Expr
-		line, col          int
-		code, nameOf, what string
+// TestRoundIsExactlyHalfUp: math:round is half-up (SPEC Appendix F) and exact: math.Floor(x + 0.5) would be wrong
+// because the addition itself rounds. 0.49999999999999994 is below one half and must give 0, not 1; 2^52 + 1 is
+// already whole and must stay itself, not become 2^52 + 2.
+func TestRoundIsExactlyHalfUp(t *testing.T) {
+	for _, c := range []struct {
+		in, want float64
 	}{
-		{"a type error at the comparison", at(cmp("<", at(a("s"), 3, 5), at(a("n"), 3, 9)), 3, 5), 3, 5, "E-TYPE-001", "", ""},
-		{"an unknown attribute at itself, not its parent",
-			at(cmp("<", at(a("n"), 4, 2), at(a("nope"), 4, 6)), 4, 2), 4, 6, "E-NAME-001", "nope", "attribute"},
-		{"an unknown table at the table's name",
-			func() model.Expr {
-				e := at(in(at(a("s"), 5, 3), "Nope", false), 5, 3)
-				e.TablePos.Line, e.TablePos.Col = 5, 8
-				return e
-			}(),
-			5, 8, "E-NAME-001", "Nope", "table"},
-		{"an unknown function", at(call("ns:nope", lit(1)), 6, 1), 6, 1, "E-NAME-001", "ns:nope", "function"},
-		{"an unknown capture in chain", at(call("chain", at(a("ghost"), 7, 7)), 7, 1), 7, 7, "E-NAME-001", "ghost", "capture"},
-		{"no position: a Go-API model", cmp("<", a("s"), a("n")), 0, 0, "E-TYPE-001", "", ""},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			_, err := expr.Build(c.node, testScope)
-			var e *expr.Error
-			if !errors.As(err, &e) {
-				t.Fatalf("want an *expr.Error, got %v", err)
-			}
-			if e.Code != c.code || e.Line != c.line || e.Col != c.col || e.Name != c.nameOf || e.What != c.what {
-				t.Fatalf("got %s at %d:%d name %q what %q", e.Code, e.Line, e.Col, e.Name, e.What)
-			}
-		})
+		{0.49999999999999994, 0},
+		{4503599627370497, 4503599627370497},   // 2^52 + 1
+		{-4503599627370497, -4503599627370497}, // -(2^52 + 1)
+	} {
+		v, err := eval(t, call("math:round", lit(c.in)))
+		if err != nil || v.F != c.want {
+			t.Errorf("math:round(%v) = %v, %v; want %v", c.in, v.F, err, c.want)
+		}
 	}
 }

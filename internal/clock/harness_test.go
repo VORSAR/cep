@@ -5,6 +5,7 @@ package clock_test
 // in the comment beside it.
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 // Harness check "2.1/6.5" — late drop: 10:01 arriving after 10:06 (wm = 10:04) is dropped + counted. Plus ADR-0004 §4's
 // strictness pin: an equal timestamp is admitted, one ms below is stream-late. The admitted event at the clock's
 // instant is kept, and released only once the clock is past it.
-func TestHarness_2_1_6_5_LateDropAndEqualTimestampAdmitted(t *testing.T) {
+func TestStreamRegistryDropsALateEventAndAdmitsAnEqualTimestamp(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false, []clock.StreamSpec{{Name: "S", Delay: 2 * minute}}, 0, 0)
 	k := w.rc.NewInstance()
@@ -39,7 +40,7 @@ func TestHarness_2_1_6_5_LateDropAndEqualTimestampAdmitted(t *testing.T) {
 		t.Fatalf("10:06: late=%v cl=%v contrib=%d clock=%d, want false false 240000 240000",
 			late, cl, w.reg.Contribution(0), w.rc.Clock())
 	}
-	if want := []item{E(0, 0, 0, 1)}; !slices.Equal(got, want) {
+	if want := []item{released(0, 0, 0, 1)}; !slices.Equal(got, want) {
 		t.Fatalf("clock 10:04 delivered %v, want %v", got, want)
 	}
 	// B at 10:01: 60000 < 240000 → stream-late; the watermark does not move.
@@ -54,22 +55,22 @@ func TestHarness_2_1_6_5_LateDropAndEqualTimestampAdmitted(t *testing.T) {
 		t.Fatalf("10:04 at wm 10:04: streamLate=%v constructLate=%v, want admitted", late, cl)
 	}
 	if len(got) != 0 {
-		t.Fatalf("clock 10:04 delivered %v; D1: the event at 10:04 waits for the clock to pass 10:04", got)
+		t.Fatalf("clock 10:04 delivered %v; the event at 10:04 waits for the clock to pass 10:04", got)
 	}
 	// One ms below: 239999 < 240000 → stream-late.
 	if late, _ := w.reg.ObserveEvent(0, 4*minute-1, 6*minute+3); !late {
 		t.Fatalf("239999 at wm 240000 admitted, want stream-late")
 	}
 	// Y at 10:06:00.001: adm = 360001 − 120000 = 240001 > 240000 → the 10:04 event is released; X and Y wait.
-	if _, _, got := w.arrive(k, ev(0, 6*minute+1, 4), 6*minute+4); !slices.Equal(got, []item{E(0, 0, 4*minute, 3)}) {
-		t.Fatalf("clock 240001 delivered %v, want %v", got, []item{E(0, 0, 4*minute, 3)})
+	if _, _, got := w.arrive(k, ev(0, 6*minute+1, 4), 6*minute+4); !slices.Equal(got, []item{released(0, 0, 4*minute, 3)}) {
+		t.Fatalf("clock 240001 delivered %v, want %v", got, []item{released(0, 0, 4*minute, 3)})
 	}
 }
 
 // Harness check "2.1" — watermark firing: absence due 10:01:30 fires only when wm reaches 10:02.
 // d = 2 min; arrivals 10:00 (A, the anchor), 10:01, 10:04. When A is released the operator's match waits out its
 // absence: a Completion due 0 + 90000 (only a match waiting out an absence schedules one).
-func TestHarness_2_1_WatermarkFiring_AbsenceDue10_01_30(t *testing.T) {
+func TestRuleClockFiresADueAbsenceOnlyOnceTheWatermarkPassesIt(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false, []clock.StreamSpec{{Name: "S", Delay: 2 * minute}}, 0, 0)
 	k := w.rc.NewInstance()
@@ -92,30 +93,9 @@ func TestHarness_2_1_WatermarkFiring_AbsenceDue10_01_30(t *testing.T) {
 	if late || w.rc.Clock() != 2*minute {
 		t.Fatalf("10:04: late=%v clock=%d, want false 120000", late, w.rc.Clock())
 	}
-	want := []item{E(0, 0, 0, 1), E(0, 0, 1*minute, 2), T(0, 90*second, clock.Completion, 1)}
+	want := []item{released(0, 0, 0, 1), released(0, 0, 1*minute, 2), fired(0, 90*second, clock.Completion, 1)}
 	if !slices.Equal(got, want) {
 		t.Fatalf("at wm 10:02 delivered\n  %v\nwant\n  %v", got, want)
-	}
-}
-
-// The deadline boundary (SEMANTICS §6.4: the absence holds once the clock is past the
-// deadline, so an event exactly at it can still defeat it): a Completion due 90000 does not fire at clock 89999 nor
-// at clock 90000, and fires at clock 90001.
-func TestFiring_DueFiresOnceTheClockIsPastIt(t *testing.T) {
-	t.Parallel()
-	rc := clock.NewRuleClock([]int{0})
-	k := rc.NewInstance()
-	r := &recorder{t: t}
-	k.Schedule(90*second, clock.Completion, 1)
-	for _, c := range []int64{90*second - 1, 90 * second} {
-		to(rc, c, 0)
-		if got := r.advance(rc); len(got) != 0 {
-			t.Fatalf("clock %d delivered %v; the due 90000 waits until the clock is past it", c, got)
-		}
-	}
-	to(rc, 90*second+1, 0)
-	if got, want := r.advance(rc), []item{T(0, 90*second, clock.Completion, 1)}; !slices.Equal(got, want) {
-		t.Fatalf("clock 90001 delivered %v, want %v", got, want)
 	}
 }
 
@@ -123,7 +103,7 @@ func TestFiring_DueFiresOnceTheClockIsPastIt(t *testing.T) {
 // separately. Live, as the check runs it: S1 = stream 0, S2 = stream 1, d = 0, idle after 1 min each; start = wall 0;
 // arrival stamps default to the event time; one tick at wall 10:10. An instant is released only once the clock is past
 // it.
-func TestHarness_2_1_ClampedMinAndIdleResumeConstructLate(t *testing.T) {
+func TestStreamRegistryClampsTheMinAndAnIdleResumeIsConstructLate(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false, []clock.StreamSpec{{Name: "S1", IdleAfter: 1 * minute}, {Name: "S2", IdleAfter: 1 * minute}}, 0, 0, 1)
 	k := w.rc.NewInstance()
@@ -145,7 +125,7 @@ func TestHarness_2_1_ClampedMinAndIdleResumeConstructLate(t *testing.T) {
 		t.Fatalf("[2] contributions %d %d clock %d, want 600000 600000 600000",
 			w.reg.Contribution(0), w.reg.Contribution(1), w.rc.Clock())
 	}
-	if want := []item{E(0, 0, 0, 1), E(0, 1, 0, 1)}; !slices.Equal(got, want) {
+	if want := []item{released(0, 0, 0, 1), released(0, 1, 0, 1)}; !slices.Equal(got, want) {
 		t.Fatalf("[2] delivered %v, want %v", got, want)
 	}
 	// [3] S1 X@10:10 (arr 600000): adm 600000; 600000 < 600000 is false → kept; the clock is ON 10:10 → not released.
@@ -170,7 +150,7 @@ func TestHarness_2_1_ClampedMinAndIdleResumeConstructLate(t *testing.T) {
 // when virtual time passes 10:05 + d, before the sentinel. AgentActions = 0, HumanApprovals = 1 (declaration
 // order), d = 1 min each; HumanApprovals contributes no events. An instant is released, and a due fires, only once
 // the clock is past it.
-func TestHarness_2_1_RT01_EmptyStreamNeverStallsTheMin(t *testing.T) {
+func TestStreamRegistryAnEmptyStreamNeverStallsThePlaybackMin(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true, []clock.StreamSpec{
 		{Name: "AgentActions", Delay: 1 * minute}, {Name: "HumanApprovals", Delay: 1 * minute},
@@ -189,9 +169,9 @@ func TestHarness_2_1_RT01_EmptyStreamNeverStallsTheMin(t *testing.T) {
 		{ev(0, 0, 1), -1 * minute, nil}, // SensitiveRead 10:00
 		{ev(0, 1*minute, 2), 0, nil},    // Egress 10:01: clock 0 is ON 10:00, not past it
 		{ev(0, 4*minute, 3), 3 * minute, // X 10:04: clock 180000: 0 and 60000 < 180000; 300000 waits
-			[]item{E(0, 0, 0, 1), E(0, 0, 1*minute, 2)}},
+			[]item{released(0, 0, 0, 1), released(0, 0, 1*minute, 2)}},
 		{ev(0, 6*minute+30*second, 4), 5*minute + 30*second, // X 10:06:30: clock 330000 > 300000
-			[]item{E(0, 0, 4*minute, 3), T(0, 5*minute, clock.Completion, 1)}}, // 240000 before 300000
+			[]item{released(0, 0, 4*minute, 3), fired(0, 5*minute, clock.Completion, 1)}}, // 240000 before 300000
 	}
 	for i, s := range steps {
 		sl, cl, got := w.arrive(k, s.e, s.e.Ts)
@@ -222,7 +202,7 @@ func TestVirtualFloorsArePerStreamAndNeverTouchAdmission(t *testing.T) {
 		return m
 	}
 	// now 600000: S0 600000 − 60000 = 540000; S1 600000 − 180000 = 420000.
-	if got, want := moved(reg.ObserveVirtual(10*minute, nil)), map[int]int64{0: 9 * minute, 1: 7 * minute}; !mapsEqual(got, want) {
+	if got, want := moved(reg.ObserveVirtual(10*minute, nil)), map[int]int64{0: 9 * minute, 1: 7 * minute}; !maps.Equal(got, want) {
 		t.Fatalf("ObserveVirtual(600000) moved %v, want %v", got, want)
 	}
 	// A smaller now moves nothing (monotone).
@@ -234,7 +214,7 @@ func TestVirtualFloorsArePerStreamAndNeverTouchAdmission(t *testing.T) {
 		t.Fatalf("ObserveEvent(0, 1200000) = (%v, %+v), want (false, {0 1140000 true})", late, adv)
 	}
 	// now 1200000: S0 floor 1140000 = adm → no rise; S1 1200000 − 180000 = 1020000.
-	if got, want := moved(reg.ObserveVirtual(20*minute, nil)), map[int]int64{1: 17 * minute}; !mapsEqual(got, want) {
+	if got, want := moved(reg.ObserveVirtual(20*minute, nil)), map[int]int64{1: 17 * minute}; !maps.Equal(got, want) {
 		t.Fatalf("ObserveVirtual(1200000) moved %v, want %v", got, want)
 	}
 	// S1's admission is its own events only: 60000 is admitted far behind its floor; adm = 60000 − 180000 = −120000.
@@ -249,23 +229,11 @@ func TestVirtualFloorsArePerStreamAndNeverTouchAdmission(t *testing.T) {
 	}
 }
 
-func mapsEqual(a, b map[int]int64) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if bv, ok := b[k]; !ok || bv != v {
-			return false
-		}
-	}
-	return true
-}
-
 // Harness check "2.1" — playback admission = live admission: an active stream's event behind the merged virtual
 // clock but within its OWN watermark is admitted in both modes; construct-late: playback [1, 2], live [].
 // S1 = 0, S2 = 1, d = 1 min each; no ticks in live (the arrivals are back to back). The check runs to the end of
 // input (+∞), where live's match completes.
-func TestHarness_2_1_PlaybackAdmissionEqualsLiveAdmission(t *testing.T) {
+func TestStreamRegistryPlaybackAdmissionEqualsLiveAdmission(t *testing.T) {
 	t.Parallel()
 	specs := []clock.StreamSpec{{Name: "S1", Delay: 1 * minute}, {Name: "S2", Delay: 1 * minute}}
 	arrivals := []event.Event{ev(0, 20*minute, 1), ev(1, 5*minute, 1), ev(1, 6*minute, 2)}
@@ -295,10 +263,10 @@ func TestHarness_2_1_PlaybackAdmissionEqualsLiveAdmission(t *testing.T) {
 		t.Fatalf("live: sl %v cl %v clock %d, want [] [] 300000", sll, cll, wl.rc.Clock())
 	}
 	if len(wl.rec.items) != 0 {
-		t.Fatalf("live delivered %v at clock 300000, want nothing yet (D1)", wl.rec.items)
+		t.Fatalf("live delivered %v at clock 300000, want nothing yet (an event waits for the clock to pass it)", wl.rec.items)
 	}
 	// End of input (+∞): every instant — S1's X@1200000 and S2's A, B, in event.Compare order.
-	if got, want := wl.end(), []item{E(0, 1, 5*minute, 1), E(0, 1, 6*minute, 2), E(0, 0, 20*minute, 1)}; !slices.Equal(got, want) {
+	if got, want := wl.end(), []item{released(0, 1, 5*minute, 1), released(0, 1, 6*minute, 2), released(0, 0, 20*minute, 1)}; !slices.Equal(got, want) {
 		t.Fatalf("live at +∞ delivered %v, want %v", got, want)
 	}
 }
@@ -307,7 +275,7 @@ func TestHarness_2_1_PlaybackAdmissionEqualsLiveAdmission(t *testing.T) {
 // the alert FIRES. d = 0. The operator schedules the partial's discard at t_first + within = 300000 (strict) and,
 // when egress makes it a match waiting out its absence, cancels it and schedules the Completion at 300000. Each
 // arrival at d = 0 moves the clock ONTO its own instant, so it releases the previous event.
-func TestHarness_6_4_RT10_EqualBoundsTheAlertFires(t *testing.T) {
+func TestRuleClockEqualWithinAndForBoundsFireTheAlert(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, false, []clock.StreamSpec{{Name: "AgentActions"}}, 0, 0)
 	k := w.rc.NewInstance()
@@ -328,8 +296,8 @@ func TestHarness_6_4_RT10_EqualBoundsTheAlertFires(t *testing.T) {
 		want []item
 	}{
 		{ev(0, 0, 1), nil},
-		{ev(0, 3*minute, 2), []item{E(0, 0, 0, 1)}},
-		{ev(0, 4*minute, 3), []item{E(0, 0, 3*minute, 2)}},
+		{ev(0, 3*minute, 2), []item{released(0, 0, 0, 1)}},
+		{ev(0, 4*minute, 3), []item{released(0, 0, 3*minute, 2)}},
 	}
 	for _, s := range steps {
 		if _, _, got := w.arrive(k, s.e, s.e.Ts); !slices.Equal(got, s.want) {
@@ -339,7 +307,7 @@ func TestHarness_6_4_RT10_EqualBoundsTheAlertFires(t *testing.T) {
 	// 240000 → 360000: instant 240000 releases X@10:04, instant 300000 fires the Completion (300000 < 360000);
 	// X@10:06 waits. No discard ever.
 	_, _, got := w.arrive(k, ev(0, 6*minute, 4), 6*minute)
-	if want := []item{E(0, 0, 4*minute, 3), T(0, 5*minute, clock.Completion, 1)}; !slices.Equal(got, want) {
+	if want := []item{released(0, 0, 4*minute, 3), fired(0, 5*minute, clock.Completion, 1)}; !slices.Equal(got, want) {
 		t.Fatalf("delivered %v, want %v (match_end 10:05)", got, want)
 	}
 }
@@ -354,7 +322,7 @@ func TestHarness_6_4_RT10_EqualBoundsTheAlertFires(t *testing.T) {
 //	S1 X@10:06 (seq 3): clock 360000 → instant 300000 in (Ts, StreamID, Seq): S1 seq 1, S1 seq 2, then S2 seq 1
 //
 // In arrival order S2's B would precede S1's A; finalizing at the clock would release each as it arrived.
-func TestHarness_2_2_D1_SameMillisecondTwoStreamsInDeclaredOrder(t *testing.T) {
+func TestRuleClockReleasesOneMillisecondOfTwoStreamsInDeclaredOrder(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, true, []clock.StreamSpec{{Name: "S1"}, {Name: "S2"}}, 0, 0, 1)
 	k := w.rc.NewInstance()
@@ -362,11 +330,11 @@ func TestHarness_2_2_D1_SameMillisecondTwoStreamsInDeclaredOrder(t *testing.T) {
 		sl, cl, got := w.arrive(k, e, e.Ts)
 		if sl || cl || len(got) != 0 || w.rc.Clock() != 5*minute {
 			t.Fatalf("%v: sl=%v cl=%v delivered %v clock %d, want kept, nothing released, clock 300000",
-				keyOf(e), sl, cl, got, w.rc.Clock())
+				evKeyOf(e), sl, cl, got, w.rc.Clock())
 		}
 	}
 	_, _, got := w.arrive(k, ev(0, 6*minute, 3), 6*minute)
-	if want := []item{E(0, 0, 5*minute, 1), E(0, 0, 5*minute, 2), E(0, 1, 5*minute, 1)}; !slices.Equal(got, want) {
+	if want := []item{released(0, 0, 5*minute, 1), released(0, 0, 5*minute, 2), released(0, 1, 5*minute, 1)}; !slices.Equal(got, want) {
 		t.Fatalf("clock 360000 delivered %v, want %v (declared order within 10:05)", got, want)
 	}
 	if w.rc.Clock() != 6*minute {

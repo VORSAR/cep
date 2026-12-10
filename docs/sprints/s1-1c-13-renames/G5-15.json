@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "commit": "test(model): the canonical-encoding tests are named for what each asserts; object is rawMembers",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalGoldenSmallApp",
+      "to": "TestMarshalCanonicalMatchesTheSmallAppGolden"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalKeyOrder",
+      "to": "TestMarshalCanonicalSortsKeysBytewise"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalFloats",
+      "to": "TestMarshalCanonicalWritesShortestGFloats"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalNonFinite",
+      "to": "TestMarshalCanonicalRefusesANonFiniteFloatInAnySlot"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalNonFiniteErrorNamesSlot",
+      "to": "TestMarshalCanonicalNamesTheSlotOfANonFiniteFloat"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalTimestamps",
+      "to": "TestMarshalCanonicalWritesTimestampsAsRFC3339Millis"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalStrings",
+      "to": "TestMarshalCanonicalEscapesStringsWithoutHTMLEscaping"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalDeterminism",
+      "to": "TestMarshalCanonicalIsByteStable"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalPatternRule",
+      "to": "TestMarshalCanonicalEncodesAPatternRulesBody"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "TestMarshalCanonicalWindowRule",
+      "to": "TestMarshalCanonicalEncodesAWindowRuleWithAnExpectBlock"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/model_test",
+      "object": "object",
+      "to": "rawMembers"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s2-2b-design-architecture.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-7-design-cd1.md",
+    "docs/sprints/s1-1c-7-plants/CD1-model-K2.json",
+    "docs/sprints/s2-2b-design.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-74",
+      "field": "test",
+      "index": 0,
+      "context": "TestMarshalCanonicalKeyOrder"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-74",
+      "field": "subtest",
+      "index": 0,
+      "context": "every object's keys ascend bytew"
+    },
+    {
+      "file": "internal/model/canonical_test.go",
+      "line": 214,
+      "index": 0,
+      "text": "`{\"name\":\"g\",\"optional\":false,\"type\":\"duration\"},{\"name\":\"h\",\"optional\":false,\"type\":\"object\"}]`"
+    },
+    {
+      "file": "internal/model/canonical_test.go",
+      "line": 219,
+      "index": 0,
+      "text": "\"every object's keys ascend bytewise\""
+    },
+    {
+      "file": "internal/model/canonical_test.go",
+      "line": 721,
+      "index": 0,
+      "text": "\"not a JSON object: %v: %s\""
+    }
+  ]
+}

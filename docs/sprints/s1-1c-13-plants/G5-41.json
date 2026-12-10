@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G5-41#0",
+      "assertion": "internal/validate/s3_2c_breakit_test.go:31",
+      "file": "internal/validate/bounds.go",
+      "find": "(d.Ms < 0 || d.Ms == 0 && present(*d))",
+      "replace": "(d.Ms == 0 && present(*d))",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestBreakitANegativeDurationOverrideInABoundSlotIsRefused"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003",
+        "subtest": "a_negative_rate-limit_override"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-41#1",
+      "assertion": "internal/validate/s3_2c_breakit_test.go:31",
+      "file": "internal/validate/bounds.go",
+      "find": "c.report(\"E-DUR-003\", d.Pos, \"a bound slot",
+      "replace": "c.report(\"E-DUR-002\", d.Pos, \"a bound slot",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestBreakitANegativeDurationOverrideInABoundSlotIsRefused"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003",
+        "subtest": "a_negative_rate-limit_override"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-41#2",
+      "assertion": "internal/validate/s3_2c_breakit_test.go:31",
+      "file": "internal/validate/validate.go",
+      "find": "Lint: code == \"E-NULL-002\"",
+      "replace": "Lint: code == \"E-NULL-002\" || code == \"E-DUR-003\"",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestBreakitANegativeDurationOverrideInABoundSlotIsRefused"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003",
+        "subtest": "a_negative_rate-limit_override"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-41#3",
+      "assertion": "internal/validate/s3_2c_breakit_test.go:27",
+      "file": "internal/parser/grammar.go",
+      "find": "Every *DurationOrParam `parser:\"'output' 'first' 'every' @@\"`",
+      "replace": "Every *DurationOrParam `parser:\"'output' 'firstx' 'every' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestBreakitANegativeDurationOverrideInABoundSlotIsRefused"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003",
+        "subtest": "a_negative_rate-limit_override"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-41#4",
+      "assertion": "internal/validate/s3_2c_negative_test.go:34",
+      "file": "internal/parser/grammar.go",
+      "find": "TTL *DurationOrParam `parser:\"'ttl' @@\"`",
+      "replace": "TTL *DurationOrParam `parser:\"'ttlx' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003",
+        "subtest": "a_negative_ttl_override"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-41#5",
+      "assertion": "internal/validate/s3_2c_negative_test.go:38",
+      "file": "internal/validate/bounds.go",
+      "find": "slots = append(slots, &r.Partition.TTL)",
+      "replace": "_ = r.Partition.TTL",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003",
+        "subtest": "a_negative_ttl_override"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-41#6",
+      "assertion": "internal/validate/s3_2c_negative_test.go:48",
+      "file": "internal/parser/grammar.go",
+      "find": "D *Duration `parser:\"'idle' 'after' @@\"`",
+      "replace": "D *Duration `parser:\"'idle' 'afterx' @@\"`",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003",
+        "subtest": "a_negative_idle_after_in_a_model_built_in_Go"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-41#7",
+      "assertion": "internal/validate/s3_2c_negative_test.go:53",
+      "file": "internal/validate/bounds.go",
+      "find": "t.IdleAfter < 0 || t.IdleAfter == 0 && t.IdlePos != (model.Pos{})",
+      "replace": "t.IdleAfter == 0 && t.IdlePos != (model.Pos{})",
+      "before": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003"
+      },
+      "after": {
+        "pkg": "internal/validate",
+        "test": "TestANegativeBoundIsEDUR003",
+        "subtest": "a_negative_idle_after_in_a_model_built_in_Go"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

@@ -61,15 +61,17 @@ type rec struct {
 	Pending []clock.Timer
 }
 
-func N(key string, ord uint64) rec { return rec{Cb: "new", Key: key, Ord: ord} }
+func bornRec(key string, ord uint64) rec { return rec{Cb: "new", Key: key, Ord: ord} }
 
-func Ev(key string, ord uint64, ts int64) rec { return rec{Cb: "event", Key: key, Ord: ord, Ts: ts} }
+func releasedRec(key string, ord uint64, ts int64) rec {
+	return rec{Cb: "event", Key: key, Ord: ord, Ts: ts}
+}
 
-func Tm(key string, ord uint64, fires ...clock.Timer) rec {
+func firedRec(key string, ord uint64, fires ...clock.Timer) rec {
 	return rec{Cb: "timers", Key: key, Ord: ord, Fires: fires}
 }
 
-func P(key string, ord uint64, last int64, pending ...clock.Timer) rec {
+func purgedRec(key string, ord uint64, last int64, pending ...clock.Timer) rec {
 	return rec{Cb: "purge", Key: key, Ord: ord, OpSet: true, Last: last, Pending: pending}
 }
 
@@ -106,7 +108,7 @@ type body struct {
 
 func (b *body) NewState(in *partition.Instance) partition.OpState {
 	k := keyName(in.Key.First)
-	b.log = append(b.log, N(k, in.Clock.Ordinal()))
+	b.log = append(b.log, bornRec(k, in.Clock.Ordinal()))
 	st := &state{key: k}
 	if b.plant != nil {
 		b.plant(k, st)
@@ -115,13 +117,13 @@ func (b *body) NewState(in *partition.Instance) partition.OpState {
 }
 
 func (b *body) OnEvent(in *partition.Instance, e event.Event) {
-	b.log = append(b.log, Ev(keyName(in.Key.First), in.Clock.Ordinal(), e.Ts))
+	b.log = append(b.log, releasedRec(keyName(in.Key.First), in.Clock.Ordinal(), e.Ts))
 	if in.Op == nil {
-		b.t.Errorf("OnEvent(%s, ts %d) with Op nil: the birth comes first (design §3)", keyName(in.Key.First), e.Ts)
+		b.t.Errorf("OnEvent(%s, ts %d) with Op nil: the birth comes first", keyName(in.Key.First), e.Ts)
 		return
 	}
 	if in.LastActivity != e.Ts {
-		b.t.Errorf("OnEvent(%s, ts %d): LastActivity %d, want the event's time (set before OnEvent, design §3)",
+		b.t.Errorf("OnEvent(%s, ts %d): LastActivity %d, want the event's time (set before OnEvent)",
 			keyName(in.Key.First), e.Ts, in.LastActivity)
 	}
 	if b.schedule == nil {
@@ -136,12 +138,12 @@ func (b *body) OnEvent(in *partition.Instance, e event.Event) {
 }
 
 func (b *body) OnTimers(in *partition.Instance, fires []clock.Timer, tables any) {
-	r := Tm(keyName(in.Key.First), in.Clock.Ordinal(), slices.Clone(fires)...)
+	r := firedRec(keyName(in.Key.First), in.Clock.Ordinal(), slices.Clone(fires)...)
 	r.Tables = tables
 	b.log = append(b.log, r)
 	for _, tm := range fires {
 		if tm.Kind == clock.TTLPurge {
-			b.t.Errorf("Body.OnTimers received a TTLPurge %+v: never (design §3)", tm)
+			b.t.Errorf("Body.OnTimers received a TTLPurge %+v: a body never sees one", tm)
 		}
 	}
 	if st, ok := in.Op.(*state); ok {
@@ -229,8 +231,8 @@ func (w *world) arrive(c int64, key event.Value, e event.Event) (constructLate b
 	return constructLate
 }
 
-// to is an advance with no event: steps 1 and 3.
-func (w *world) to(c int64) {
+// advanceTo is an advance with no event: steps 1 and 3.
+func (w *world) advanceTo(c int64) {
 	w.t.Helper()
 	w.apply(c)
 	w.advance()
@@ -259,7 +261,7 @@ func wantLog(t *testing.T, b *body, want ...rec) {
 	}
 }
 
-func ttl(due int64) clock.Timer { return clock.Timer{Due: due, Kind: clock.TTLPurge} }
+func ttlTimer(due int64) clock.Timer { return clock.Timer{Due: due, Kind: clock.TTLPurge} }
 
 func mustPanic(t *testing.T, what string, f func()) {
 	t.Helper()
@@ -269,4 +271,34 @@ func mustPanic(t *testing.T, what string, f func()) {
 		}
 	}()
 	f()
+}
+
+// oaBody records "new k" at birth and "ev k @ts" per event; onEvent runs after the record.
+type oaBody struct {
+	log     []string
+	onEvent func(in *partition.Instance, e event.Event)
+}
+
+func (b *oaBody) NewState(in *partition.Instance) partition.OpState {
+	b.log = append(b.log, "new "+keyName(in.Key.First))
+	return oaState{}
+}
+
+func (b *oaBody) OnEvent(in *partition.Instance, e event.Event) {
+	b.log = append(b.log, "ev "+keyName(in.Key.First)+" @"+itoa(e.Ts))
+	if b.onEvent != nil {
+		b.onEvent(in, e)
+	}
+}
+func (b *oaBody) OnTimers(*partition.Instance, []clock.Timer, any) {}
+func (b *oaBody) OnDiscard(*partition.Instance, []uint64)          {}
+func (b *oaBody) OnPurge(in *partition.Instance) {
+	b.log = append(b.log, "purge "+keyName(in.Key.First))
+}
+
+func wantArrivals(t *testing.T, b *oaBody, want ...string) {
+	t.Helper()
+	if !slices.Equal(b.log, want) {
+		t.Fatalf("body log\n got %q\nwant %q", b.log, want)
+	}
 }

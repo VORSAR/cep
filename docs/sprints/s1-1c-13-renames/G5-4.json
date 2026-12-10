@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "commit": "test(clock): the walk-property tests' failure messages say what they expect instead of citing decision ids and design sections",
+  "literals": [
+    {
+      "file": "internal/clock/walk_property_test.go",
+      "line": 331,
+      "from": "clock 5 delivered %+v; D1: the instant 5 waits for the clock to pass it",
+      "to": "clock 5 delivered %+v; the instant 5 waits for the clock to pass it",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestRuleClockATimerScheduledForAnotherKeyJoinsTheWalkInBirthOrder"
+      ]
+    },
+    {
+      "file": "internal/clock/walk_property_test.go",
+      "line": 358,
+      "from": "key %d: event at 5 = clock construct-late; D1: kept (the seal is retired)",
+      "to": "key %d: event at 5 = clock construct-late; want it kept (no instant is sealed)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestRuleClockEveryKeyKeepsAnEventAtAPendingTimersInstant"
+      ]
+    },
+    {
+      "file": "internal/clock/walk_property_test.go",
+      "line": 430,
+      "from": "clock 5 delivered %+v; D1: the Completion due 5 waits",
+      "to": "clock 5 delivered %+v; the Completion due 5 waits for the clock to pass it",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestRuleClockFreeingAnEmptyKeyLosesNothing"
+      ]
+    },
+    {
+      "file": "internal/clock/walk_property_test.go",
+      "line": 443,
+      "from": "not Empty after its event and timer went (D1: no seal to keep)",
+      "to": "not Empty after its event and timer went (no instant is sealed, so nothing keeps the key)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestRuleClockFreeingAnEmptyKeyLosesNothing"
+      ]
+    },
+    {
+      "file": "internal/clock/walk_property_test.go",
+      "line": 535,
+      "from": "nothing is sealed (design §2, D7)",
+      "to": "nothing is sealed",
+      "test": [
+        "go:github.com/vorsar/cep/internal/clock.TestInstanceKeepsAnEventAtMinInt64OnAFreshClock"
+      ]
+    }
+  ]
+}

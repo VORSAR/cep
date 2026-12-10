@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the run helpers' failure messages say what they expect instead of citing design sections",
+  "literals": [
+    {
+      "file": "internal/plan/helpers_test.go",
+      "line": 148,
+      "from": "rule %s: the body %T does not implement plan.Counted (design §1: every body NewBody returns does)",
+      "to": "rule %s: the body %T does not implement plan.Counted (every body NewBody returns does)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestBuildTakesTheRateLimitIntervalFromTheLookbackParam",
+        "go:github.com/vorsar/cep/internal/plan.TestDivisionByZeroDropsForThatRule",
+        "go:github.com/vorsar/cep/internal/plan.TestExample07AlertsOncePerTenantForUnregisteredApps",
+        "go:github.com/vorsar/cep/internal/plan.TestExample09Projection",
+        "go:github.com/vorsar/cep/internal/plan.TestFilterTrueFalseNull",
+        "go:github.com/vorsar/cep/internal/plan.TestProjectionWidensAndFillsTs",
+        "go:github.com/vorsar/cep/internal/plan.TestRateArrivalOrder",
+        "go:github.com/vorsar/cep/internal/plan.TestRatePerKey",
+        "go:github.com/vorsar/cep/internal/plan.TestRateLimitOfAKeylessRuleHasOneGlobalAnchor",
+        "go:github.com/vorsar/cep/internal/plan.TestRateLimitSuppressesATie",
+        "go:github.com/vorsar/cep/internal/plan.TestRateLimitSuppressesInsideTheIntervalAndEmitsJustPast"
+      ]
+    },
+    {
+      "file": "internal/plan/helpers_test.go",
+      "line": 170,
+      "from": "Offer(ts %d) was construct-late on an on-arrival rule (design §7.2)",
+      "to": "Offer(ts %d) was construct-late on an on-arrival rule (an on-arrival rule admits every event)",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestBuildTakesTheRateLimitIntervalFromTheLookbackParam",
+        "go:github.com/vorsar/cep/internal/plan.TestDivisionByZeroDropsForThatRule",
+        "go:github.com/vorsar/cep/internal/plan.TestExample07AlertsOncePerTenantForUnregisteredApps",
+        "go:github.com/vorsar/cep/internal/plan.TestExample09Projection",
+        "go:github.com/vorsar/cep/internal/plan.TestFilterTrueFalseNull",
+        "go:github.com/vorsar/cep/internal/plan.TestProjectionWidensAndFillsTs",
+        "go:github.com/vorsar/cep/internal/plan.TestRatePerKey",
+        "go:github.com/vorsar/cep/internal/plan.TestRateLimitOfAKeylessRuleHasOneGlobalAnchor",
+        "go:github.com/vorsar/cep/internal/plan.TestRateArrivalOrder",
+        "go:github.com/vorsar/cep/internal/plan.TestRateLimitSuppressesATie",
+        "go:github.com/vorsar/cep/internal/plan.TestRateLimitSuppressesInsideTheIntervalAndEmitsJustPast"
+      ]
+    }
+  ]
+}

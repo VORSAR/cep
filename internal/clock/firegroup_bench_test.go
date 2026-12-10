@@ -38,7 +38,7 @@ func (w *fireGroupWorld) fire() {
 }
 
 // Not parallel: testing.AllocsPerRun refuses to run in a parallel test.
-func TestFireGroupAllocs(t *testing.T) {
+func TestFireGroupAllocatesNothingWhenWarm(t *testing.T) {
 	w := newFireGroupWorld(8)
 	w.fire() // grows the reused fires buffer once
 	if w.fired != 8 || len(w.rc.timers) != 0 {

@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the negative-bound net onto the rate-limit case of the negative-bound test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-135",
+      "field": "test",
+      "from": "TestBreakitANegativeDurationOverrideInABoundSlotIsRefused",
+      "to": "TestANegativeBoundIsEDUR003"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-135",
+      "field": "subtest",
+      "from": "",
+      "to": "a negative rate-limit override"
+    }
+  ]
+}

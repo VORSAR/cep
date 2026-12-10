@@ -37,7 +37,7 @@
   "test_imports": {
     "internal/parser": ["internal/validate"],
     "internal/validate": ["internal/parser"],
-    "internal/plan": ["internal/parser", "internal/validate"],
+    "internal/plan": ["internal/parser", "internal/validate", "internal/clock"],
     "internal/playback": ["internal/parser"],
     "internal/runtime": ["internal/parser", "internal/validate", "internal/plan"],
     "": ["io/*"]

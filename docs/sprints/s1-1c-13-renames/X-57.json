@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the hiding net onto its renamed count-in-a-filter case",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-137",
+      "field": "subtest",
+      "from": "H3 count() in a filter: no type finding for its comparison",
+      "to": "count() in a filter: no type finding for its comparison"
+    }
+  ]
+}

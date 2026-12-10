@@ -15,7 +15,7 @@ import (
 	"github.com/vorsar/cep/internal/plan"
 )
 
-type pqWantStream struct {
+type wantStream struct {
 	name     string
 	attrs    []event.Attr
 	timeAttr int // the time attribute's index, or event.ArrivalTime: a `time arrival` source, or a derived stream (plan.Stream's doc)
@@ -24,7 +24,7 @@ type pqWantStream struct {
 	derived  bool
 }
 
-func pqCheckStreams(t *testing.T, p *plan.App, want []pqWantStream) {
+func assertStreams(t *testing.T, p *plan.App, want []wantStream) {
 	t.Helper()
 	if len(p.Streams) != len(want) {
 		t.Fatalf("%d streams, want %d (declaration order, SEMANTICS §2.2)", len(p.Streams), len(want))
@@ -51,25 +51,25 @@ func pqCheckStreams(t *testing.T, p *plan.App, want []pqWantStream) {
 	}
 }
 
-func pqA(name string, ty event.Type) event.Attr { return event.Attr{Name: name, Type: ty} }
-func pqOpt(name string, ty event.Type) event.Attr {
+func attr(name string, ty event.Type) event.Attr { return event.Attr{Name: name, Type: ty} }
+func optAttr(name string, ty event.Type) event.Attr {
 	return event.Attr{Name: name, Type: ty, Optional: true}
 }
 
-// TestBuildExample07: one source stream (bound 1 min), one derived stream, one table, one rule keyed by tenant
+// TestBuildPlansExample07sStreamsTableAndKeyedRule: one source stream (bound 1 min), one derived stream, one table, one rule keyed by tenant
 // (`partition by tenantId of ConsentGrants ttl 10 min`).
-func TestBuildExample07(t *testing.T) {
+func TestBuildPlansExample07sStreamsTableAndKeyedRule(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "07-consent-gate.cep", pqExample(t, "07-consent-gate.cep"))
-	pqCheckStreams(t, p, []pqWantStream{
-		{"ConsentGrants", []event.Attr{pqA("tenantId", event.TString), pqOpt("appId", event.TString), pqA("grantedBy", event.TString), pqA("ts", event.TTimestamp)}, 3, pqMin, 0, false},
-		{"ConsentAlerts", []event.Attr{pqA("tenantId", event.TString), pqA("appId", event.TString), pqA("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
+	p := buildChecked(t, "07-consent-gate.cep", readExample(t, "07-consent-gate.cep"))
+	assertStreams(t, p, []wantStream{
+		{"ConsentGrants", []event.Attr{attr("tenantId", event.TString), optAttr("appId", event.TString), attr("grantedBy", event.TString), attr("ts", event.TTimestamp)}, 3, minute, 0, false},
+		{"ConsentAlerts", []event.Attr{attr("tenantId", event.TString), attr("appId", event.TString), attr("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
 	})
 	if len(p.Tables) != 1 {
 		t.Fatalf("%d tables, want 1", len(p.Tables))
 	}
 	tb := p.Tables[0]
-	if tb.Name != "RegisteredApps" || !slices.Equal(tb.Attrs, []event.Attr{pqA("appId", event.TString)}) || !slices.Equal(tb.Key, []string{"appId"}) {
+	if tb.Name != "RegisteredApps" || !slices.Equal(tb.Attrs, []event.Attr{attr("appId", event.TString)}) || !slices.Equal(tb.Key, []string{"appId"}) {
 		t.Errorf("table %+v, want RegisteredApps(appId string) primary key (appId)", tb)
 	}
 	if len(p.Rules) != 1 {
@@ -79,24 +79,24 @@ func TestBuildExample07(t *testing.T) {
 	if r.Name != "UnknownAppConsent" || !slices.Equal(r.Inputs, []int{0}) {
 		t.Errorf("rule %q reads %v, want UnknownAppConsent reading [0]", r.Name, r.Inputs)
 	}
-	if !reflect.DeepEqual(r.KeyAttrs, [][]int{{0}}) || !slices.Equal(r.KeyTypes, []event.Type{event.TString}) || r.TTL != 10*pqMin {
-		t.Errorf("rule %s: KeyAttrs %v, KeyTypes %v, TTL %d; want [[0]] (tenantId), [string], 10 min (owner D2)", r.Name, r.KeyAttrs, r.KeyTypes, r.TTL)
+	if !reflect.DeepEqual(r.KeyAttrs, [][]int{{0}}) || !slices.Equal(r.KeyTypes, []event.Type{event.TString}) || r.TTL != 10*minute {
+		t.Errorf("rule %s: KeyAttrs %v, KeyTypes %v, TTL %d; want [[0]] (tenantId), [string], 10 min", r.Name, r.KeyAttrs, r.KeyTypes, r.TTL)
 	}
 	if !r.OnArrival {
-		t.Errorf("rule %s: OnArrival false; a plain body sees each event on arrival (owner Q1, design §1 step 3)", r.Name)
+		t.Errorf("rule %s: OnArrival false; a plain body sees each event on arrival", r.Name)
 	}
 	if r.NewBody == nil {
 		t.Errorf("rule %s: NewBody is nil", r.Name)
 	}
 }
 
-// TestBuildExample09: a backticked stream name, params resolved by validate.Check, a key-less rate-limited rule.
-func TestBuildExample09(t *testing.T) {
+// TestBuildPlansExample09sQuotedStreamAndKeylessRule: a backticked stream name, params resolved by validate.Check, a key-less rate-limited rule.
+func TestBuildPlansExample09sQuotedStreamAndKeylessRule(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "09-params-and-quoting.cep", pqExample(t, "09-params-and-quoting.cep"))
-	pqCheckStreams(t, p, []pqWantStream{
-		{"agent-events", []event.Attr{pqA("agentId", event.TString), pqA("risk", event.TFloat), pqA("env", event.TString), pqA("ts", event.TTimestamp)}, 3, 2 * pqMin, 0, false},
-		{"RiskAlerts", []event.Attr{pqA("agentId", event.TString), pqA("scaled", event.TFloat), pqA("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
+	p := buildChecked(t, "09-params-and-quoting.cep", readExample(t, "09-params-and-quoting.cep"))
+	assertStreams(t, p, []wantStream{
+		{"agent-events", []event.Attr{attr("agentId", event.TString), attr("risk", event.TFloat), attr("env", event.TString), attr("ts", event.TTimestamp)}, 3, 2 * minute, 0, false},
+		{"RiskAlerts", []event.Attr{attr("agentId", event.TString), attr("scaled", event.TFloat), attr("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
 	})
 	if len(p.Tables) != 0 {
 		t.Errorf("%d tables, want 0", len(p.Tables))
@@ -110,21 +110,21 @@ func TestBuildExample09(t *testing.T) {
 	}
 }
 
-// TestBuildExample09Lookback: 09's `output first every ${lookback}` with lookback = 1 hour 30 min (the param's
+// TestBuildTakesTheRateLimitIntervalFromTheLookbackParam: 09's `output first every ${lookback}` with lookback = 1 hour 30 min (the param's
 // default) — a firing event at 0, then firing events (same agent) at 1 h 30 min (suppressed: t ≤ anchor + D,
 // SEMANTICS §8) and 1 h 30 min + 1 ms (emits). With D taken as anything shorter, the 1 h 30 min event emits; with
 // anything longer, the last one is suppressed.
-func TestBuildExample09Lookback(t *testing.T) {
+func TestBuildTakesTheRateLimitIntervalFromTheLookbackParam(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "09-params-and-quoting.cep", pqExample(t, "09-params-and-quoting.cep"))
-	x := pqStart(t, pqRuleNamed(t, p, "HighRisk"))
+	p := buildChecked(t, "09-params-and-quoting.cep", readExample(t, "09-params-and-quoting.cep"))
+	x := startRule(t, ruleNamed(t, p, "HighRisk"))
 	fire := func(at int64) event.Event {
-		return pqEv(0, pqT0+at, pqStr("a1"), pqFloat(0.9), pqStr("prod"), pqTs(pqT0+at))
+		return newEvent(0, t0+at, strValue("a1"), floatValue(0.9), strValue("prod"), tsValue(t0+at))
 	}
 	x.offer(fire(0))
-	x.offer(fire(90 * pqMin))
-	x.offer(fire(90*pqMin + 1))
-	if got, want := x.times(), []int64{0, 90*pqMin + 1}; !slices.Equal(got, want) {
+	x.offer(fire(90 * minute))
+	x.offer(fire(90*minute + 1))
+	if got, want := x.times(), []int64{0, 90*minute + 1}; !slices.Equal(got, want) {
 		t.Errorf("emitted at %v, want %v (D = ${lookback} = 1 h 30 min, ties suppressed)", got, want)
 	}
 	if st := x.stats(); st.Suppressed != 1 || st.Errored != 0 {
@@ -132,9 +132,9 @@ func TestBuildExample09Lookback(t *testing.T) {
 	}
 }
 
-// qaBuildSrc covers what 07 and 09 do not: a partitioned rule with an int key, an `idle after`, an ascending
+// partitionedAndTimedSrc covers what 07 and 09 do not: a partitioned rule with an int key, an `idle after`, an ascending
 // stream and a `time arrival` stream (both bound 0).
-const qaBuildSrc = `language cep/0.1;
+const partitionedAndTimedSrc = `language cep/0.1;
 
 stream S (k string, n int, ts timestamp)
   time ts watermark bounded 15 min idle after 2 min;
@@ -164,36 +164,36 @@ rule ByK
   insert into P;
 `
 
-func TestBuildPartitionedAndTimeClauses(t *testing.T) {
+func TestBuildPlansIntKeysIdleAfterAscendingAndArrivalStreams(t *testing.T) {
 	t.Parallel()
-	p := pqBuild(t, "qa-build.cep", qaBuildSrc)
-	pqCheckStreams(t, p, []pqWantStream{
-		{"S", []event.Attr{pqA("k", event.TString), pqA("n", event.TInt), pqA("ts", event.TTimestamp)}, 2, 15 * pqMin, 2 * pqMin, false},
-		{"Ordered", []event.Attr{pqA("k", event.TString), pqA("ts", event.TTimestamp)}, 1, 0, 0, false},
-		{"Arr", []event.Attr{pqA("k", event.TString), pqA("n", event.TInt)}, event.ArrivalTime, 0, 0, false},
-		{"O", []event.Attr{pqA("k", event.TString), pqA("n", event.TInt), pqA("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
-		{"P", []event.Attr{pqA("k", event.TString), pqA("n", event.TInt), pqA("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
+	p := buildChecked(t, "build.cep", partitionedAndTimedSrc)
+	assertStreams(t, p, []wantStream{
+		{"S", []event.Attr{attr("k", event.TString), attr("n", event.TInt), attr("ts", event.TTimestamp)}, 2, 15 * minute, 2 * minute, false},
+		{"Ordered", []event.Attr{attr("k", event.TString), attr("ts", event.TTimestamp)}, 1, 0, 0, false},
+		{"Arr", []event.Attr{attr("k", event.TString), attr("n", event.TInt)}, event.ArrivalTime, 0, 0, false},
+		{"O", []event.Attr{attr("k", event.TString), attr("n", event.TInt), attr("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
+		{"P", []event.Attr{attr("k", event.TString), attr("n", event.TInt), attr("ts", event.TTimestamp)}, event.ArrivalTime, 0, 0, true},
 	})
 	if len(p.Rules) != 2 {
 		t.Fatalf("%d rules, want 2", len(p.Rules))
 	}
 	byN, byK := p.Rules[0], p.Rules[1]
-	if byN.Name != "ByN" || !slices.Equal(byN.Inputs, []int{0}) || !reflect.DeepEqual(byN.KeyAttrs, [][]int{{1}}) || !slices.Equal(byN.KeyTypes, []event.Type{event.TInt}) || byN.TTL != pqHr || !byN.OnArrival {
+	if byN.Name != "ByN" || !slices.Equal(byN.Inputs, []int{0}) || !reflect.DeepEqual(byN.KeyAttrs, [][]int{{1}}) || !slices.Equal(byN.KeyTypes, []event.Type{event.TInt}) || byN.TTL != hour || !byN.OnArrival {
 		t.Errorf("rule %+v; want ByN reading [0], KeyAttr [1] (n), KeyType int, TTL 1 h, OnArrival", byN)
 	}
-	if byK.Name != "ByK" || !slices.Equal(byK.Inputs, []int{2}) || !reflect.DeepEqual(byK.KeyAttrs, [][]int{{0}}) || !slices.Equal(byK.KeyTypes, []event.Type{event.TString}) || byK.TTL != 20*pqMin || !byK.OnArrival {
+	if byK.Name != "ByK" || !slices.Equal(byK.Inputs, []int{2}) || !reflect.DeepEqual(byK.KeyAttrs, [][]int{{0}}) || !slices.Equal(byK.KeyTypes, []event.Type{event.TString}) || byK.TTL != 20*minute || !byK.OnArrival {
 		t.Errorf("rule %+v; want ByK reading [2], KeyAttr [0] (k), KeyType string, TTL 20 min, OnArrival", byK)
 	}
 }
 
-// TestBuildRefusesNotBuilt: Build refuses with ErrUnsupported a body kind this release cannot run (01: a pattern;
+// TestBuildRefusesWhatThisReleaseCannotRun: Build refuses with ErrUnsupported a body kind this release cannot run (01: a pattern;
 // 02: a cron window) and a plain rule whose filter or select uses an expression it cannot run yet (05: text
 // operators).
-func TestBuildRefusesNotBuilt(t *testing.T) {
+func TestBuildRefusesWhatThisReleaseCannotRun(t *testing.T) {
 	t.Parallel()
 	for _, file := range []string{"01-agent-kill-switch.cep", "02-cron-digest.cep", "05-text-operators.cep"} {
-		app := pqChecked(t, file, pqExample(t, file))
-		p, err := pqTryBuild(t, app)
+		app := checkedModel(t, file, readExample(t, file))
+		p, err := tryBuild(t, app)
 		if !errors.Is(err, plan.ErrUnsupported) || p != nil {
 			t.Errorf("Build(%s) = %v, %v; want nil and ErrUnsupported", file, p, err)
 		}

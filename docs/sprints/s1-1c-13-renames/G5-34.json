@@ -1,0 +1,340 @@
+{
+  "schema": 2,
+  "commit": "test(table): the snapshot and check-value allocation tests are named for what they assert; the value helpers i, f and b are intv, floatv and boolv, and ok is mustOK",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "TestOldSnapshotNeverChanges",
+      "to": "TestAPublishedVersionNeverChanges"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table",
+      "object": "TestCheckValueAllocs",
+      "to": "TestCheckValueAllocatesNothingForAValidRow"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "i",
+      "to": "intv"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "f",
+      "to": "floatv"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "b",
+      "to": "boolv"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/table_test",
+      "object": "ok",
+      "to": "mustOK"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-5-design-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-12-renames.md",
+    "docs/sprints/s1-1c-5-design.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "g10-22-revert",
+      "field": "patch",
+      "index": 0,
+      "context": "/table/table.go\n+++ b/internal/table/tabl"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "g10-22-revert",
+      "field": "patch",
+      "index": 1,
+      "context": "@ -46,6 +46,12 @@\n \tb    bool\n \trest stri"
+    },
+    {
+      "file": "internal/table/check_test.go",
+      "line": 48,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/check_test.go",
+      "line": 53,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/check_test.go",
+      "line": 63,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/check_test.go",
+      "line": 68,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/check_test.go",
+      "line": 73,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/check_test.go",
+      "line": 103,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/checkvalue_bench_test.go",
+      "line": 16,
+      "index": 0,
+      "text": "\"f\""
+    },
+    {
+      "file": "internal/table/checkvalue_bench_test.go",
+      "line": 18,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/set_test.go",
+      "line": 254,
+      "index": 0,
+      "text": "\"ok\""
+    },
+    {
+      "file": "internal/table/table.go",
+      "line": 310,
+      "index": 0,
+      "text": "\"i\""
+    },
+    {
+      "file": "internal/table/table.go",
+      "line": 320,
+      "index": 0,
+      "text": "\"f\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 81,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 82,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 85,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 87,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 119,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 119,
+      "index": 1,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 121,
+      "index": 0,
+      "text": "\"i\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 121,
+      "index": 0,
+      "text": "\"f\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 122,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 124,
+      "index": 0,
+      "text": "\"i\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 124,
+      "index": 0,
+      "text": "\"f\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 124,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 184,
+      "index": 0,
+      "text": "\"good-b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 382,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 393,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 406,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 408,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 410,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 411,
+      "index": 0,
+      "text": "\"Delete(b, nope): Len %d\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 442,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 445,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 446,
+      "index": 0,
+      "text": "\"Load must replace everything: Len %d, a %v, b %v\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 446,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 487,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 532,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 535,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 536,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 545,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 548,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 551,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 565,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 567,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 678,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 682,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 683,
+      "index": 0,
+      "text": "\"b\""
+    },
+    {
+      "file": "internal/table/table_test.go",
+      "line": 683,
+      "index": 0,
+      "text": "\"1:a1:b\""
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the nets of the renamed plan build tests",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-85:07",
+      "field": "test",
+      "from": "TestBuildExample07",
+      "to": "TestBuildPlansExample07sStreamsTableAndKeyedRule"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-85:09",
+      "field": "test",
+      "from": "TestBuildExample09",
+      "to": "TestBuildPlansExample09sQuotedStreamAndKeylessRule"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-85:clauses",
+      "field": "test",
+      "from": "TestBuildPartitionedAndTimeClauses",
+      "to": "TestBuildPlansIntKeysIdleAfterAscendingAndArrivalStreams"
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-88",
+      "field": "test",
+      "from": "TestBuildRefusesNotBuilt",
+      "to": "TestBuildRefusesWhatThisReleaseCannotRun"
+    }
+  ]
+}

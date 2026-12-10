@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "commit": "test(expr): the runtime-error, allocation and runnable tests are named for what they assert; must is mustEval; dur, ts, text and mustEval join helpers_test.go",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestRuntimeErrorsAreCountedNotPanics",
+      "to": "TestFailedOperationsReturnARuntimeError"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestAllocgateScalarEval",
+      "to": "TestScalarEvalAllocatesNothing"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestBuildRunnable",
+      "to": "TestBuildRunnableRefusesAConstructThisReleaseCannotRun"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "must",
+      "to": "mustEval"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestAllocgateScalarEval#err2",
+      "to": "evalErr"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": "internal/expr",
+      "from": [
+        "expr_test.go"
+      ],
+      "to": [
+        "helpers_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/s1-1c-7-design-cd2.md",
+    "docs/sprints/s1-1c-7-plants/CD2-C2.json",
+    "docs/sprints/s1-1c-7-record.md",
+    "docs/sprints/s2-2a-record.md"
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "test",
+      "index": 0,
+      "context": "TestBuildRunnable"
+    },
+    {
+      "file": "internal/expr/expr_test.go",
+      "line": 152,
+      "index": 0,
+      "text": "\"cast target must be a literal name\""
+    },
+    {
+      "file": "internal/expr/runnable_test.go",
+      "line": 31,
+      "index": 0,
+      "text": "\"Build: %v; the validator's typing must still accept it\""
+    }
+  ]
+}

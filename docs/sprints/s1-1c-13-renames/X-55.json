@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed table snapshot test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-133",
+      "field": "test",
+      "from": "TestBreakitGuardSnapshotUnderConcurrentWriters",
+      "to": "TestSetSnapshotIsStableUnderConcurrentWriters"
+    }
+  ]
+}

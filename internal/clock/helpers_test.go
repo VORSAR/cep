@@ -28,7 +28,7 @@ func ev(sid int, ts int64, seq uint64) event.Event {
 	return event.Event{StreamID: sid, Ts: ts, Seq: seq}
 }
 
-func keyOf(e event.Event) evKey { return evKey{e.StreamID, e.Ts, e.Seq} }
+func evKeyOf(e event.Event) evKey { return evKey{e.StreamID, e.Ts, e.Seq} }
 
 // item is one thing the walk delivered: an event, a fired timer or a discarded ref, with its key's ordinal.
 type item struct {
@@ -39,15 +39,15 @@ type item struct {
 	Ref   uint64
 }
 
-func E(key uint64, sid int, ts int64, seq uint64) item {
+func released(key uint64, sid int, ts int64, seq uint64) item {
 	return item{Cb: "event", Key: key, Ev: evKey{sid, ts, seq}}
 }
 
-func T(key uint64, due int64, k clock.TimerKind, ref uint64) item {
+func fired(key uint64, due int64, k clock.TimerKind, ref uint64) item {
 	return item{Cb: "timer", Key: key, Timer: clock.Timer{Due: due, Kind: k, Ref: ref}}
 }
 
-func D(key uint64, ref uint64) item { return item{Cb: "discard", Key: key, Ref: ref} }
+func discarded(key uint64, ref uint64) item { return item{Cb: "discard", Key: key, Ref: ref} }
 
 // call is one callback invocation, kept to check batching (one OnTimers call per key's inclusive group).
 type call struct {
@@ -70,7 +70,7 @@ type recorder struct {
 func (r *recorder) callbacks() clock.Callbacks {
 	return clock.Callbacks{
 		OnEvent: func(in *clock.Instance, e event.Event) {
-			r.items = append(r.items, item{Cb: "event", Key: in.Ordinal(), Ev: keyOf(e)})
+			r.items = append(r.items, item{Cb: "event", Key: in.Ordinal(), Ev: evKeyOf(e)})
 			r.calls = append(r.calls, call{Cb: "event", Key: in.Ordinal()})
 			if r.onEvent != nil {
 				r.onEvent(in, e)
@@ -118,7 +118,7 @@ func (r *recorder) advance(rc *clock.RuleClock) []item {
 }
 
 // to moves a rule clock reading the given streams to exactly t (each stream's contribution set to t).
-func to(rc *clock.RuleClock, t int64, sids ...int) {
+func moveClockTo(rc *clock.RuleClock, t int64, sids ...int) {
 	for _, s := range sids {
 		rc.ApplyAdvance(clock.WMAdvance{StreamID: s, Contribution: t, Moved: true})
 	}
@@ -177,4 +177,27 @@ func (w *world) end() []item {
 	w.buf = w.reg.EndOfInput(w.buf[:0])
 	w.apply(w.buf)
 	return w.rec.advance(w.rc)
+}
+
+// xorshift is a tiny deterministic generator (xorshift64*), so a failing seed reproduces exactly.
+type xorshift struct{ s uint64 }
+
+func (r *xorshift) next() uint64 {
+	r.s ^= r.s >> 12
+	r.s ^= r.s << 25
+	r.s ^= r.s >> 27
+	return r.s * 2685821657736338717
+}
+
+func (r *xorshift) intn(n int) int { return int(r.next() % uint64(n)) }
+
+// mixHash hashes a few numbers into one, so the test-double operator's choices are a pure function of what it saw.
+func mixHash(xs ...uint64) uint64 {
+	h := uint64(1469598103934665603)
+	for _, x := range xs {
+		h ^= x
+		h *= 1099511628211
+		h ^= h >> 29
+	}
+	return h
 }

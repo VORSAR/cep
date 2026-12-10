@@ -2031,7 +2031,7 @@
         {
           "path": "internal/expr/docsync_test.go",
           "cases": 4,
-          "test": "TestDocsyncSeesPlantedDrift"
+          "test": "TestAppendixFDriftIsNamed"
         }
       ],
       "go_test": "internal/expr.TestDocsyncAppendixF"

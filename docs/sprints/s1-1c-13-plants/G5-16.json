@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G5-16#0",
+      "assertion": "internal/partition/ttl_test.go:142",
+      "successor": "internal/partition/breakit2_test.go:267",
+      "file": "internal/partition/partition.go",
+      "find": "\tin.LastActivity = e.Ts\n\tif r.ttl > 0 {",
+      "replace": "\tin.LastActivity = e.Ts\n\t_ = fmt.Sprint(e.Ts)\n\tif r.ttl > 0 {",
+      "before": {
+        "pkg": "internal/partition",
+        "test": "TestOneTTLTimerPerInstance_ReArmAllocatesNothing"
+      },
+      "after": {
+        "pkg": "internal/partition",
+        "test": "TestRuleResidentKeyOfferAndAdvanceAllocateNothing"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-16#1",
+      "assertion": "internal/partition/ttl_test.go:145",
+      "successor": "internal/partition/breakit2_test.go:270",
+      "file": "internal/partition/partition.go",
+      "find": "ci.Schedule(addSat(e.Ts, r.ttl), clock.TTLPurge, 0)",
+      "replace": "ci.Schedule(addSat(e.Ts, r.ttl+1), clock.TTLPurge, 0)",
+      "before": {
+        "pkg": "internal/partition",
+        "test": "TestOneTTLTimerPerInstance_ReArmAllocatesNothing"
+      },
+      "after": {
+        "pkg": "internal/partition",
+        "test": "TestRuleResidentKeyOfferAndAdvanceAllocateNothing"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-16#2",
+      "assertion": "internal/partition/ttl_test.go:148",
+      "successor": "internal/partition/breakit2_test.go:273",
+      "file": "internal/partition/partition.go",
+      "find": "ci.Schedule(addSat(e.Ts, r.ttl), clock.TTLPurge, 0)",
+      "replace": "ci.Schedule(e.Ts, clock.TTLPurge, 0)",
+      "before": {
+        "pkg": "internal/partition",
+        "test": "TestOneTTLTimerPerInstance_ReArmAllocatesNothing"
+      },
+      "after": {
+        "pkg": "internal/partition",
+        "test": "TestRuleResidentKeyOfferAndAdvanceAllocateNothing"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-16#3",
+      "assertion": "internal/partition/ttl_test.go:126",
+      "successor": "internal/partition/breakit2_test.go:250",
+      "file": "internal/partition/partition.go",
+      "find": "\tcase cfg.TTL < 0:\n\t\treturn nil, errNegTTL",
+      "replace": "\tcase cfg.TTL > 0:\n\t\treturn nil, errNegTTL",
+      "before": {
+        "pkg": "internal/partition",
+        "test": "TestOneTTLTimerPerInstance_ReArmAllocatesNothing"
+      },
+      "after": {
+        "pkg": "internal/partition",
+        "test": "TestRuleResidentKeyOfferAndAdvanceAllocateNothing"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-16#4",
+      "assertion": "internal/partition/breakit2_test.go:248",
+      "successor": "internal/partition/breakit2_test.go:267",
+      "file": "internal/partition/partition.go",
+      "find": "\tin.LastActivity = e.Ts\n\tif r.ttl > 0 {",
+      "replace": "\tin.LastActivity = e.Ts\n\t_ = fmt.Sprint(e.Ts)\n\tif r.ttl > 0 {",
+      "before": {
+        "pkg": "internal/partition",
+        "test": "TestBreakitGuardResidentKeyAllocatesNothing"
+      },
+      "after": {
+        "pkg": "internal/partition",
+        "test": "TestRuleResidentKeyOfferAndAdvanceAllocateNothing"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G5-16#5",
+      "assertion": "internal/partition/breakit2_test.go:233",
+      "successor": "internal/partition/breakit2_test.go:250",
+      "file": "internal/partition/partition.go",
+      "find": "\tcase cfg.TTL < 0:\n\t\treturn nil, errNegTTL",
+      "replace": "\tcase cfg.TTL > 0:\n\t\treturn nil, errNegTTL",
+      "before": {
+        "pkg": "internal/partition",
+        "test": "TestBreakitGuardResidentKeyAllocatesNothing"
+      },
+      "after": {
+        "pkg": "internal/partition",
+        "test": "TestRuleResidentKeyOfferAndAdvanceAllocateNothing"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

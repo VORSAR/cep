@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(validate): units_test.go is check_test.go, the corpus tests open corpus_test.go, the shared helpers join helpers_test.go, and the s3_2b_2 and s3_2c_negative files are named for what they test",
+  "reshapes": [
+    {
+      "dir": "internal/validate",
+      "from": [
+        "hiding_test.go",
+        "s3_2b_2_test.go",
+        "s3_2c_negative_test.go",
+        "static_test.go",
+        "units_test.go"
+      ],
+      "to": [
+        "check_test.go",
+        "corpus_test.go",
+        "grouped_keys_test.go",
+        "helpers_test.go",
+        "negative_duration_test.go",
+        "static_test.go"
+      ]
+    }
+  ]
+}

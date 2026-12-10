@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "commit": "test(table): the break-it tests join set_test.go and table_test.go, beside the tests of what they check",
+  "reshapes": [
+    {
+      "dir": "internal/table",
+      "from": [
+        "breakit2_test.go",
+        "breakit_test.go"
+      ],
+      "to": [
+        "set_test.go",
+        "table_test.go"
+      ]
+    }
+  ]
+}

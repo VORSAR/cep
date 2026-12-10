@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "W2s-47#0",
+      "assertion": "internal/plan/body_test.go:353",
+      "file": "internal/partition/partition.go",
+      "find": "case cfg.OnArrival && len(cfg.Inputs) != 1:",
+      "replace": "case cfg.OnArrival && len(cfg.Inputs) == 1:",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-47#1",
+      "assertion": "internal/plan/body_test.go:362",
+      "file": "internal/partition/partition.go",
+      "find": "if r.ttl > 0 {\n\t\tin.Clock.Schedule",
+      "replace": "if r.ttl < 0 {\n\t\tin.Clock.Schedule",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-47#2",
+      "assertion": "internal/plan/body_test.go:366",
+      "file": "internal/partition/partition.go",
+      "find": "\tin.Op = nil\n\tin.LastActivity = math.MinInt64",
+      "replace": "\tin.LastActivity = math.MinInt64",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-47#3",
+      "assertion": "internal/plan/body_test.go:347",
+      "file": "internal/plan/plan.go",
+      "find": "func Build(app *model.App) (*App, error) {",
+      "replace": "func Build(app *model.App) (*App, error) {\n\treturn nil, errors.New(\"planted: Build refuses every app\")",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-47#4",
+      "assertion": "internal/plan/helpers_test.go:80",
+      "file": "internal/parser/parse.go",
+      "find": "if len(tokens) == 0 {",
+      "replace": "if len(tokens) != 0 {",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-47#5",
+      "assertion": "internal/plan/helpers_test.go:84",
+      "file": "internal/validate/bounds.go",
+      "find": "f, twice := first[k.Stream]",
+      "replace": "f, twice := k, true",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-47#6",
+      "assertion": "internal/plan/helpers_test.go:88",
+      "file": "internal/plan/plan.go",
+      "find": "func Build(app *model.App) (*App, error) {",
+      "replace": "func Build(app *model.App) (*App, error) {\n\tpanic(\"planted: Build panics\")",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-47#7",
+      "assertion": "internal/plan/helpers_test.go:93",
+      "file": "internal/plan/plan.go",
+      "find": "func Build(app *model.App) (*App, error) {",
+      "replace": "func Build(app *model.App) (*App, error) {\n\treturn nil, errors.New(\"planted: Build refuses every app\")",
+      "before": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "W2s-47#8",
+      "assertion": "internal/plan/body_test.go:347",
+      "file": "internal/plan/plan.go",
+      "find": "func Build(app *model.App) (*App, error) {",
+      "replace": "func Build(app *model.App) (*App, error) {\n\treturn nil, errors.New(\"planted: Build refuses every app\")",
+      "added": true,
+      "after": {
+        "pkg": "internal/plan",
+        "test": "TestAPurgeClearsTheRateLimitAnchor"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

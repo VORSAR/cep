@@ -1,0 +1,141 @@
+{
+  "schema": 2,
+  "commit": "test(plan): the expects test's subtests are named for the example blocks they check, the build and body tests' failure messages drop owner and design citations, and their sources are named body.cep, rate.cep and build.cep",
+  "literals": [
+    {
+      "file": "internal/plan/expect_test.go",
+      "line": 37,
+      "from": "07",
+      "to": "example 07's six blocks",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestBuildCarriesEveryExpectBlockAsValues"
+      ]
+    },
+    {
+      "file": "internal/plan/expect_test.go",
+      "line": 64,
+      "from": "09",
+      "to": "example 09's lookback block",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestBuildCarriesEveryExpectBlockAsValues"
+      ]
+    },
+    {
+      "file": "internal/plan/plan_test.go",
+      "line": 83,
+      "from": "rule %s: KeyAttrs %v, KeyTypes %v, TTL %d; want [[0]] (tenantId), [string], 10 min (owner D2)",
+      "to": "rule %s: KeyAttrs %v, KeyTypes %v, TTL %d; want [[0]] (tenantId), [string], 10 min",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestBuildPlansExample07sStreamsTableAndKeyedRule"
+      ]
+    },
+    {
+      "file": "internal/plan/plan_test.go",
+      "line": 86,
+      "from": "rule %s: OnArrival false; a plain body sees each event on arrival (owner Q1, design §1 step 3)",
+      "to": "rule %s: OnArrival false; a plain body sees each event on arrival",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestBuildPlansExample07sStreamsTableAndKeyedRule"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 82,
+      "from": "qa-body.cep",
+      "to": "body.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestFilterTrueFalseNull"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 107,
+      "from": "qa-body.cep",
+      "to": "body.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestProjectionWidensAndFillsTs"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 147,
+      "from": "qa-body.cep",
+      "to": "body.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestDivisionByZeroDropsForThatRule"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 210,
+      "from": "qa-rate.cep",
+      "to": "rate.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestRateLimitSuppressesInsideTheIntervalAndEmitsJustPast"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 229,
+      "from": "qa-rate.cep",
+      "to": "rate.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestRateLimitSuppressesATie"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 245,
+      "from": "qa-rate.cep",
+      "to": "rate.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestRateLimitOfAKeylessRuleHasOneGlobalAnchor"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 263,
+      "from": "qa-rate.cep",
+      "to": "rate.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestRateArrivalOrder"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 278,
+      "from": "qa-rate.cep",
+      "to": "rate.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestRatePerKey"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 298,
+      "from": "qa-rate.cep",
+      "to": "rate.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestRatePanicResetStartsFresh"
+      ]
+    },
+    {
+      "file": "internal/plan/body_test.go",
+      "line": 370,
+      "from": "qa-body.cep",
+      "to": "body.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestFilterNoMatchAllocatesNothing"
+      ]
+    },
+    {
+      "file": "internal/plan/plan_test.go",
+      "line": 169,
+      "from": "qa-build.cep",
+      "to": "build.cep",
+      "test": [
+        "go:github.com/vorsar/cep/internal/plan.TestBuildPlansIntKeysIdleAfterAscendingAndArrivalStreams"
+      ]
+    }
+  ]
+}

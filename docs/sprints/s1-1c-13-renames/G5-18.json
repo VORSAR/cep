@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "test(partition): the object-key, on-arrival and timer-free tests join rule_test.go, onarrival_test.go and panic_test.go; their one-test files are gone",
+  "reshapes": [
+    {
+      "dir": "internal/partition",
+      "from": [
+        "objectkey_test.go",
+        "onarrival_inputs_test.go",
+        "onarrival_ttl_test.go",
+        "timerfree_test.go"
+      ],
+      "to": [
+        "onarrival_test.go",
+        "panic_test.go",
+        "rule_test.go"
+      ]
+    }
+  ]
+}

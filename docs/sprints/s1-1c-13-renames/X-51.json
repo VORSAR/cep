@@ -1,0 +1,13 @@
+{
+  "schema": 2,
+  "commit": "chore(nets): re-anchor the net of the renamed expr runnable test",
+  "edits": [
+    {
+      "file": "gate/nets.json",
+      "net": "g7a-3-revert-runnable",
+      "field": "test",
+      "from": "TestBuildRunnable",
+      "to": "TestBuildRunnableRefusesAConstructThisReleaseCannotRun"
+    }
+  ]
+}

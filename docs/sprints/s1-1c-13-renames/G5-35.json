@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "commit": "test(table): the value, row and table builders and mustOK move from table_test.go to helpers_test.go",
+  "reshapes": [
+    {
+      "dir": "internal/table",
+      "from": [
+        "table_test.go"
+      ],
+      "to": [
+        "helpers_test.go",
+        "table_test.go"
+      ]
+    }
+  ]
+}

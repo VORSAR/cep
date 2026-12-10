@@ -31,7 +31,7 @@ func checkValueWorld(tb testing.TB) (*Table, []event.Value) {
 }
 
 // Not parallel: testing.AllocsPerRun refuses to run in a parallel test.
-func TestCheckValueAllocs(t *testing.T) {
+func TestCheckValueAllocatesNothingForAValidRow(t *testing.T) {
 	tab, row := checkValueWorld(t)
 	var failed error
 	// A value that passes builds no error, so the check allocates nothing.
