@@ -210,8 +210,8 @@ func freshTables(t testing.TB, p *plan.App) *table.Set {
 	return table.NewSet(tabs)
 }
 
-// qaPBRateSrc: one keyed rule, `first every 10 min`, TTL 10 min (= D, the §11.3 minimum).
-const qaPBRateSrc = `language cep/0.1;
+// keyedRateLimitProgram: one keyed rule, `first every 10 min`, TTL 10 min (= D, the §11.3 minimum).
+const keyedRateLimitProgram = `language cep/0.1;
 
 stream S (k string, ts timestamp)
   time ts watermark bounded 15 min;
@@ -227,13 +227,13 @@ rule Keyed
   insert into O;
 `
 
-// TestRatePurgeStartsFreshAnchor: SEMANTICS §8, §9 — the anchor is per-key state and dies with the purge. The
+// TestAPurgeClearsTheRateLimitAnchor: SEMANTICS §8, §9 — the anchor is per-key state and dies with the purge. The
 // built rule on one partition.Rule (single input, driven by hand): a@0 emits; the clock passes 0 + TTL and a purges
 // (Purged 1); a@5 min, behind the clock, reaches the on-arrival body and must alert: inside 0 + 10 min a
 // surviving anchor would suppress it. (The case needs an event behind the clock.)
-func TestRatePurgeStartsFreshAnchor(t *testing.T) {
+func TestAPurgeClearsTheRateLimitAnchor(t *testing.T) {
 	t.Parallel()
-	p := buildProgram(t, "rate.cep", qaPBRateSrc)
+	p := buildProgram(t, "rate.cep", keyedRateLimitProgram)
 	rule := p.Rules[0]
 	var out []event.Event
 	body := rule.NewBody(func(e event.Event) { out = append(out, e) })
