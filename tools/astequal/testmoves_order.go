@@ -3,14 +3,19 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"go/ast"
 	"go/types"
 	"path"
 	"slices"
 	"strings"
 )
 
-// arrival is a package-level variable a move brings into a package: its object at each side.
-type arrival struct{ before, after *types.Var }
+// arrival is a package-level variable a move brings into a package: its object at each side, and whether it is a copy
+// (whose from stays) rather than a moved variable (which departs from its source).
+type arrival struct {
+	before, after *types.Var
+	copied        bool
+}
 
 // arrivals are the package-level variables the moves bring into a package: each moved one, and each copied one whose
 // to the before side lacks (a copy an earlier move made is already in the package, so its order is judged as any of
@@ -23,19 +28,21 @@ func (mp *moveProof) arrivals() []arrival {
 		if !isVar || !isVarAfter || p.copied && lookupTestObject(mp.bc, mustTestObject(p.afterPath)) != nil {
 			continue
 		}
-		out = append(out, arrival{before: before, after: after})
+		out = append(out, arrival{before: before, after: after, copied: p.copied})
 	}
 	return out
 }
 
 // skipArrivals adds each arriving variable's after key to skip, so the order check leaves it out of both sides, and
-// returns the refusals of the arrivals' own order (arrivalOrderRefusals).
+// returns the refusals of the arrivals' own order (arrivalOrderRefusals) and of their place against the staying
+// variables (startLastRefusals), sorted.
 func (mp *moveProof) skipArrivals(skip map[string]bool) []string {
 	arrivals := mp.arrivals()
 	for _, a := range arrivals {
 		skip[mp.ka.key(a.after)] = true
 	}
-	return mp.arrivalOrderRefusals(arrivals)
+	return slices.Sorted(slices.Values(slices.Concat(mp.arrivalOrderRefusals(arrivals),
+		mp.startLastRefusals(arrivals))))
 }
 
 // initPlace is a variable's place in the start-up of its directory's test binary: the package under test (compiled
@@ -72,9 +79,17 @@ func binaryUnits(c *typeCheckedSide) []typeCheckedUnit {
 	})
 }
 
+// binaryVar is a variable an initialiser of a test binary sets: its place, and the initialiser's value with the syntax
+// information of its unit, which the start-up judge reads.
+type binaryVar struct {
+	initPlace
+	value ast.Expr
+	info  *types.Info
+}
+
 // initPlaces maps each variable an initialiser of c sets to its place in its directory's test binary.
-func initPlaces(c *typeCheckedSide) map[*types.Var]initPlace {
-	places := map[*types.Var]initPlace{}
+func initPlaces(c *typeCheckedSide) map[*types.Var]binaryVar {
+	places := map[*types.Var]binaryVar{}
 	for _, cu := range binaryUnits(c) {
 		place := initPlace{dir: path.Dir(cu.unit.files[0])}
 		if isExternalTestUnit(cu.unit) {
@@ -82,13 +97,73 @@ func initPlaces(c *typeCheckedSide) map[*types.Var]initPlace {
 		}
 		for _, initializer := range cu.info.InitOrder {
 			for _, v := range initializer.Lhs {
-				places[v] = place
+				places[v] = binaryVar{initPlace: place, value: initializer.Rhs, info: cu.info}
 				place.index++
 			}
 		}
 	}
 	return places
 }
+
+// startLastRefusals judge each moved variable whose start-up has an effect (startupJudge): an arriving one initialises
+// after every variable that stays in its destination's test binary, and a departing one (moved, not copied)
+// initialised after every variable that stays in its source's, so every staying initialiser sees the state it saw
+// before. A moved variable with no effect may initialise anywhere: no staying initialiser named it before the move,
+// so none can see where it runs.
+func (mp *moveProof) startLastRefusals(arrivals []arrival) []string {
+	before, after := initPlaces(mp.bc), initPlaces(mp.ac)
+	arriving, departing := map[*types.Var]bool{}, map[*types.Var]bool{}
+	for _, a := range arrivals {
+		arriving[a.after] = true
+		if !a.copied {
+			departing[a.before] = true
+		}
+	}
+	jb, ja := newStartupJudge(mp.bc), newStartupJudge(mp.ac)
+	var refused []string
+	for _, a := range arrivals {
+		order := fmt.Sprintf("order %s -> %s:", before[a.before].dir, after[a.after].dir)
+		if effect, staying := firstStayingAfter(ja, after, a.after, arriving); staying != nil {
+			refused = append(refused, fmt.Sprintf("%s the arriving %s has a start-up effect (%s) and initialises "+
+				"before %s, which stays; an arriving variable with an effect must initialise after every variable "+
+				"that stays", order, qualifiedName(a.after), effect, qualifiedName(staying)))
+		}
+		if effect, staying := firstStayingAfter(jb, before, a.before, departing); !a.copied && staying != nil {
+			refused = append(refused, fmt.Sprintf("%s the departing %s had a start-up effect (%s) and initialised "+
+				"before %s, which stays; a departing variable with an effect must have initialised after every "+
+				"variable that stays", order, qualifiedName(a.before), effect, qualifiedName(staying)))
+		}
+	}
+	return refused
+}
+
+// firstStayingAfter is the first effect of v's start-up and the first variable of v's test binary in vars that
+// initialises after v and is not moving; "" and nil when v has no initialiser, its start-up has no effect, or no
+// staying variable initialises after it.
+func firstStayingAfter(j *startupJudge, vars map[*types.Var]binaryVar, v *types.Var, moving map[*types.Var]bool) (
+	effect string, staying *types.Var) {
+	bv, held := vars[v]
+	if !held {
+		return "", nil
+	}
+	start := j.exprs(bv.info, bv.value)
+	if start.effectFree() {
+		return "", nil
+	}
+	for w, wv := range vars {
+		if !moving[w] && wv.dir == bv.dir && wv.compare(bv.initPlace) > 0 &&
+			(staying == nil || wv.compare(vars[staying].initPlace) < 0) {
+			staying = w
+		}
+	}
+	if staying == nil {
+		return "", nil
+	}
+	return start.effects[0], staying
+}
+
+// qualifiedName is a package-level variable's name after its package's: p_test.t0.
+func qualifiedName(v *types.Var) string { return v.Pkg().Name() + "." + v.Name() }
 
 // arrivalOrderRefusals judge the start-up order of the arriving variables, which the order check leaves out of both
 // sides: those that came from one directory's test binary initialise in the destination's binary in the order they
@@ -110,10 +185,10 @@ func (mp *moveProof) arrivalOrderRefusals(arrivals []arrival) []string {
 	var refused []string
 	for pair, group := range groups {
 		before := slices.SortedFunc(slices.Values(group), func(x, y arrival) int {
-			return beforePlaces[x.before].compare(beforePlaces[y.before])
+			return beforePlaces[x.before].compare(beforePlaces[y.before].initPlace)
 		})
 		after := slices.SortedFunc(slices.Values(group), func(x, y arrival) int {
-			return afterPlaces[x.after].compare(afterPlaces[y.after])
+			return afterPlaces[x.after].compare(afterPlaces[y.after].initPlace)
 		})
 		if !slices.Equal(before, after) {
 			refused = append(refused, fmt.Sprintf("order %s -> %s: the arriving variables initialise in another "+
@@ -132,8 +207,7 @@ func afterVar(a arrival) *types.Var  { return a.after }
 func varNames(arrivals []arrival, side func(arrival) *types.Var) string {
 	names := make([]string, len(arrivals))
 	for i, a := range arrivals {
-		v := side(a)
-		names[i] = v.Pkg().Name() + "." + v.Name()
+		names[i] = qualifiedName(side(a))
 	}
 	return "[" + strings.Join(names, " ") + "]"
 }
