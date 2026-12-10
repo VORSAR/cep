@@ -21,8 +21,16 @@ Each rule has a name from this tree that breaks it and the name that keeps it. W
 9. **Python idiom.** PEP 8 cases; a leading underscore for a module-private name; no module named the same as its main function (no stutter).
 10. **Numbers carry units; booleans carry their direction.** A duration or size held in a plain number names its unit (`timeout_s`, not `seconds` alone when it is not obvious which seconds). A boolean says which way is true (`removing`, not `flag`).
 
+## Test names
+
+Rules 1–10 hold for tests too; these four say what a test's name must carry ([S1.1c-13's plan check](../sprints/decisions.md#owner-decisions-2026-12-04--s11c-13s-plan-check)).
+
+11. **A test's name states the behaviour it asserts, read in its file.** Go: `Test<Subject><Behaviour>`, the subject being the production thing under test. Python: `test_<behaviour>` in a class named for the subject. A subtest's literal names its case, never a review or finding id. ✗ `TestRuleClock_D1_…` (a decision id), `TestVSCF1…` (a review id) → the behaviour each asserts.
+12. **A file is named for what it tests.** Go: `<file>_test.go` beside the production file `<file>.go` it tests, or `<topic>_test.go` for a topic in the table's word index; Python: `test_<module>.py` for the module it tests, or `test_<topic>.py`. ✗ `breakit_s3_3_1_test.go`, `test_fix_s11c4.py`.
+13. **Shared helpers live in helper files.** A Go package's helpers used by more than one test file live in `helpers_test.go` or `<topic>_helpers_test.go`; a Python test package's in `support.py` or `support_<topic>.py`. A test module never imports another test module. Helper names follow rules 1–10: no review-role prefixes (`bk…`, `qa…`, `pq…`).
+14. **Ids are data, never names.** A sprint, review or decision id that a test uses as input stays in its body. ✗ `test_a_forward_past_s1_1c_7_is_red` → ✓ `test_a_forward_past_the_last_part_is_red`.
+
 ## What the guide does not do
 
 - It does not change behaviour. A name that cannot get better without changing what the code does is forwarded, not forced.
-- It does not rename tests: S1.1c-13 does, after the production names settle.
 - Every rename is proven by the rename proof ([S1.1c-12's plan check §2](../sprints/s1-1c-12-plan-check.md#2-seams)), never by review alone.
