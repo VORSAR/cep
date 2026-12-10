@@ -61,8 +61,8 @@ func readResearchSpans(t *testing.T) []researchSpan {
 }
 
 // incidentRe is the incident's shape, word-bounded: an arrow, then `not` or `and not`. The checker and this test
-// share one definition: this variable is fragment_test.go's incidentPattern.
-var incidentRe = incidentPattern
+// share one definition: this variable is fragment_test.go's arrowBeforeAbsencePattern.
+var incidentRe = arrowBeforeAbsencePattern
 
 func incidentShape(s string) bool { return incidentRe.MatchString(s) }
 
