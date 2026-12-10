@@ -174,6 +174,11 @@ class Base(support.GateTest):
 
 
 class Pytests(Base):
+    # What the walk says of any other file in a tests directory: it names the four kinds of file one may hold.
+    NOT_A_TEST_MODULE = (
+        "not a test module: a tests directory holds test_*.py, __init__.py, support.py and support_<topic>.py"
+    )
+
     def test_every_tracked_module_runs(self):
         self.track("gate/x/test_a.py", GOOD)
         self.track("gate/x/test_b.py", GOOD)
@@ -255,11 +260,34 @@ class Pytests(Base):
         self.track("gate/tests/support.py", "")
         self.track("gate/tests/test_a.py", GOOD)
         self.track("gate/tests/helpers.py", "x = 1\n")
-        want = "gate/tests/helpers.py: not a test module: a tests directory holds test_*.py, __init__.py and support.py"
+        want = f"gate/tests/helpers.py: {self.NOT_A_TEST_MODULE}"
         self.assertEqual(self.pytests(), f"exit 1: {want}")
         out = self.out()
         self.assertIn("gate/tests/helpers.py", out)
         self.assertNotIn("gate/tests/support.py", out)
+
+    def test_another_helper_module_in_tests_is_named(self):
+        # The walk names helpers.py beside support_rows.py: it read the directory, and the support module passed it.
+        self.track("gate/x/tests/__init__.py", "")
+        self.track("gate/x/tests/support_rows.py", "x = 1\n")
+        self.track("gate/x/tests/test_a.py", GOOD)
+        self.track("gate/x/tests/helpers.py", "x = 1\n")
+        self.assertEqual(self.pytests(), f"exit 1: gate/x/tests/helpers.py: {self.NOT_A_TEST_MODULE}")
+        out = self.out()
+        self.assertIn(f"failed: gate/x/tests/helpers.py: {self.NOT_A_TEST_MODULE}", out)
+        self.assertNotIn("support_rows.py", out)
+
+    def test_a_support_name_without_a_snake_case_topic_is_named(self):
+        # support_<topic>.py needs a topic in snake case: none, a hyphen in place of the underscore, or a capital is
+        # named like any other stray file.
+        names = ("support-.py", "support_.py", "support_Rows.py")  # in the order the row sorts its failures
+        self.track("gate/x/tests/__init__.py", "")
+        self.track("gate/x/tests/test_a.py", GOOD)
+        for name in names:
+            self.track(f"gate/x/tests/{name}", "x = 1\n")
+        self.assertEqual(self.pytests(), f"exit 1: gate/x/tests/support-.py: {self.NOT_A_TEST_MODULE}")
+        failed = [line for line in self.out().splitlines() if line.startswith("failed: ")]
+        self.assertEqual(failed, [f"failed: gate/x/tests/{name}: {self.NOT_A_TEST_MODULE}" for name in names])
 
     def test_a_dotted_directory_under_gate_is_named_by_the_walk(self):
         # The walk of gate/ judges every Python file, tracked or not, in or out of this row's scope;
@@ -273,6 +301,12 @@ class Pytests(Base):
         self.track("gate/tests/__init__.py", "")
         self.track("gate/tests/support.py", "x = 1\n")
         self.track("gate/tests/test_a.py", GOOD)
+        self.assertEqual(self.pytests(), "covered 1")
+
+    def test_a_support_module_with_a_topic_is_allowed_in_tests(self):
+        self.track("gate/x/tests/__init__.py", "")
+        self.track("gate/x/tests/support_rows.py", "x = 1\n")
+        self.track("gate/x/tests/test_a.py", GOOD)
         self.assertEqual(self.pytests(), "covered 1")
 
     def test_a_row_narrowed_by_one_module_is_red(self):

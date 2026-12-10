@@ -18,6 +18,7 @@ be read, that is the failure, and no module is named as run by no row or by two:
 """
 
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
@@ -27,6 +28,7 @@ from gate.runner.rows import scopes
 
 PYTHON = "python3.15"
 ALLOWED_IN_TESTS = frozenset({"__init__.py", "support.py"})
+SUPPORT_MODULE = re.compile(r"support_[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.py")  # support_<topic>.py, the topic in snake case
 WRAPPER = "gate/runner/rows/pytests.py"  # the command argument that marks a registry row as one running this wrapper
 
 
@@ -75,9 +77,15 @@ def misplaced(tracked: set[str], runs: set[str]) -> list[str]:
             walked.append(path)
             if name.endswith("_test.py"):
                 found.append(f"{path}: misnamed: test modules are test_*.py")
-            elif "tests" in path.split("/")[:-1] and not name.startswith("test_") and name not in ALLOWED_IN_TESTS:
+            elif (
+                "tests" in path.split("/")[:-1]
+                and not name.startswith("test_")
+                and name not in ALLOWED_IN_TESTS
+                and not SUPPORT_MODULE.fullmatch(name)
+            ):
                 found.append(
-                    f"{path}: not a test module: a tests directory holds test_*.py, __init__.py and support.py"
+                    f"{path}: not a test module: "
+                    "a tests directory holds test_*.py, __init__.py, support.py and support_<topic>.py"
                 )
             elif name.startswith("test_") and path not in tracked:
                 found.append(f"{path}: untracked, so it never runs: git add it")
