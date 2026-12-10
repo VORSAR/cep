@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from gate.bench import gorun, rename_map, renamecheck
-from gate.bench.tests import test_renamecheck_cli as cli_harness
+from gate.bench.tests import support as cli_harness
 
 SORTER = "gate/canary/sorter.py"
 TRIAGE = "gate/canary/triage.py"
