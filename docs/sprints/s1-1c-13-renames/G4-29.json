@@ -1,0 +1,12 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the lexer tests render tokens through the shared tokenShapes; their copy, vscTokens, goes",
+  "merges": [
+    {
+      "keep": "internal/parser/parser.tokenShapes",
+      "drop": [
+        "internal/parser/parser.vscTokens"
+      ]
+    }
+  ]
+}

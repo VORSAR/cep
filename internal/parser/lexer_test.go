@@ -24,7 +24,7 @@ func TestLexerReadsANameBeforeSlashDecimalAsADivision(t *testing.T) {
 			t.Errorf("[%s] select %s: %v; want it accepted as a division", tc.filter, tc.sel, err)
 			continue
 		}
-		if toks := vscTokens(res.Tokens); !hasRun(toks, tc.want) {
+		if toks := tokenShapes(res.Tokens); !hasRun(toks, tc.want) {
 			t.Errorf("[%s] select %s: tokens %v; want the run %v", tc.filter, tc.sel, toks, tc.want)
 		}
 	}
@@ -39,7 +39,7 @@ func TestThePragmaIDStillJoinsAfterLanguage(t *testing.T) {
 			t.Errorf("%q: %v; want it accepted", src, err)
 			continue
 		}
-		if toks := vscTokens(res.Tokens); len(toks) < 2 || toks[1] != "Pragma:cep/0.1" {
+		if toks := tokenShapes(res.Tokens); len(toks) < 2 || toks[1] != "Pragma:cep/0.1" {
 			t.Errorf("%q: tokens %v; want Pragma:cep/0.1 second", src, toks)
 		}
 	}
@@ -77,15 +77,6 @@ const ruleHead = "language cep/0.1;\n" +
 
 func ruleWithFilter(filter, sel string) string {
 	return ruleHead + "rule R\n  intent 'x'\n  from S[" + filter + "]\n  select " + sel + " as r\n  insert into T;\n"
-}
-
-// vscTokens renders each code token as "Type:Value".
-func vscTokens(toks []Token) []string {
-	out := make([]string, 0, len(toks))
-	for _, t := range toks {
-		out = append(out, tokenTypeName(t.Type)+":"+t.Value)
-	}
-	return out
 }
 
 // hasRun reports whether want appears in toks as consecutive entries.
