@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the real-tree teeth pin reads each Python proof file once and the module's REPO",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth",
+      "finding": "G8-74",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-19.json"
+        ]
+      }
+    }
+  ]
+}

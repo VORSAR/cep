@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-19#0",
+      "assertion": "gate/runner/tests/test_instruments_pin.py:309",
+      "file": "gate/runner/law.py",
+      "find": "    return Proof(item[\"path\"], item[\"cases\"], item.get(\"test\", \"\"))\n",
+      "replace": "    return Proof(item[\"path\"].removesuffix(\".go\"), item[\"cases\"], item.get(\"test\", \"\"))\n",
+      "before": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      }
+    },
+    {
+      "id": "P2-19#1",
+      "assertion": "gate/runner/tests/test_instruments_pin.py:318",
+      "file": "tools/archcheck/main.go",
+      "find": "\t\tlistCases(root, args[1:], out)\n\t\treturn out.exit(0)\n",
+      "replace": "\t\tlistCases(root, args[1:], out)\n\t\treturn out.exit(1)\n",
+      "before": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      }
+    },
+    {
+      "id": "P2-19#2",
+      "assertion": "gate/runner/tests/test_instruments_pin.py:333",
+      "file": "gate/runner/teeth.py",
+      "find": "    return faults\n",
+      "replace": "    return [*faults, \"a planted fault\"]\n",
+      "before": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      }
+    },
+    {
+      "id": "P2-19#3",
+      "assertion": "gate/runner/tests/test_instruments_pin.py:334",
+      "file": "gate/runner/registry.py",
+      "find": "    return load_with_digest(path)[0]\n",
+      "replace": "    return load_with_digest(path)[0] * 2\n",
+      "before": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      }
+    },
+    {
+      "id": "P2-19#4",
+      "assertion": "gate/runner/tests/test_instruments_pin.py:337",
+      "file": "gate/runner/teeth.py",
+      "find": "        and path not in named\n    )\n",
+      "replace": "        and path not in named\n        and False\n    )\n",
+      "before": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      }
+    },
+    {
+      "id": "P2-19#5",
+      "assertion": "gate/runner/tests/test_instruments_pin.py:344",
+      "file": "gate/runner/teeth.py",
+      "find": "        if posixpath.dirname(path) == DRIVERS\n",
+      "replace": "        if posixpath.dirname(path).startswith(\"gate/\")\n",
+      "before": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_instruments_pin.RealTree.test_the_real_tree_holds_its_teeth"
+      }
+    }
+  ]
+}
