@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "commit": "test(conformance): the expect-block tests join conformance/expect_test.go and the UTF-8 source test conformance/lexical_test.go, with their helpers in expect_helpers_test.go",
+  "moves": [
+    {
+      "from": ".",
+      "to": "conformance",
+      "decls": [
+        "cep_test.TestExpectBlockAcceptsARequiredObjectAttribute",
+        "cep_test.TestDeployRefusesANonUTF8StringLiteral",
+        "cep_test.TestExpectCorpusFilesDeployWithEveryBlockPassing",
+        "cep_test.TestExpectAWrongBlockFailsDeployAtThatBlock",
+        "cep_test.TestExpectEveryFailingBlockInSourceOrder",
+        "cep_test.TestExpectFreshSandboxPerBlock",
+        "cep_test.TestExpectGivenTableSeedsBeforeAnyEvent",
+        "cep_test.TestExpectListOrderIsArrivalOrder",
+        "cep_test.TestExpectThenChecksOnlyNamedAttributes",
+        "cep_test.TestExpectOmittedGivenAttributeIsNull",
+        "cep_test.TestExpectBlocksRunWithTheDeploymentsParams",
+        "cep_test.TestExpectMistakeIsReportedAloneBeforeAnyBlockRuns",
+        "cep_test.TestExpectThenTypoIsAMistake",
+        "cep_test.TestExpectThenComparesAnObjectFieldByValue",
+        "cep_test.exThen",
+        "cep_test.exPosOf",
+        "cep_test.exPlantRe",
+        "cep_test.exDeploy",
+        "cep_test.exDeploys",
+        "cep_test.exRefusedDeploy",
+        "cep_test.ex10",
+        "cep_test.exSandboxSrc",
+        "cep_test.exSandbox"
+      ],
+      "qualifiers": {},
+      "copies": [
+        {
+          "from": "cep_test.exWant",
+          "to": "conformance/conformance_test.exWant"
+        },
+        {
+          "from": "cep_test.exAtExpect",
+          "to": "conformance/conformance_test.exAtExpect"
+        },
+        {
+          "from": "cep_test.exAt",
+          "to": "conformance/conformance_test.exAt"
+        },
+        {
+          "from": "cep_test.exExpectPos",
+          "to": "conformance/conformance_test.exExpectPos"
+        },
+        {
+          "from": "cep_test.exPlant",
+          "to": "conformance/conformance_test.exPlant"
+        },
+        {
+          "from": "cep_test.exNames",
+          "to": "conformance/conformance_test.exNames"
+        },
+        {
+          "from": "cep_test.exRefused",
+          "to": "conformance/conformance_test.exRefused"
+        },
+        {
+          "from": "cep_test.ex07",
+          "to": "conformance/conformance_test.ex07"
+        },
+        {
+          "from": "cep_test.ex09",
+          "to": "conformance/conformance_test.ex09"
+        },
+        {
+          "from": "cep_test.fcCeilingDur",
+          "to": "conformance/conformance_test.fcCeilingDur"
+        },
+        {
+          "from": "cep_test.fcT0",
+          "to": "conformance/conformance_test.fcT0"
+        },
+        {
+          "from": "cep_test.fcNow",
+          "to": "conformance/conformance_test.fcNow"
+        },
+        {
+          "from": "cep_test.fcCeiling",
+          "to": "conformance/conformance_test.fcCeiling"
+        },
+        {
+          "from": "cep_test.fcNew",
+          "to": "conformance/conformance_test.fcNew"
+        },
+        {
+          "from": "cep_test.fcExample",
+          "to": "conformance/conformance_test.fcExample"
+        }
+      ]
+    }
+  ]
+}
