@@ -89,20 +89,27 @@ func TestCopiedVarArrivingAfterTheDestinationsOwnVarsIsEqual(t *testing.T) {
 
 func TestArrivalThatSwapsTwoExistingVarsIsRefused(t *testing.T) {
 	t.Parallel()
+	// q0 and q1 read qBase, so their order counts (a variable with no effect and no read may change its place).
+	q := func(vars ...string) string {
+		return varFile("q_test", append([]string{"qBase = int64(10)"}, vars...),
+			"\nfunc TestQ(t *testing.T) { _, _ = q0, q1 }\n")
+	}
 	o := varMoveOutcome(t, varCopy("t0", "t1"),
-		[]string{"p/a_test.go", pBefore, "q/b_test.go", qQ0Q1},
-		[]string{"p/a_test.go", pAfter, "q/b_test.go", qQ1Q0, "q/z_test.go", arriving})
+		[]string{"p/a_test.go", pBefore, "q/b_test.go", q("q0 = qBase", "q1 = qBase + 1")},
+		[]string{"p/a_test.go", pAfter, "q/b_test.go", q("q1 = qBase + 1", "q0 = qBase"), "q/z_test.go", arriving})
 	refusedOnly(t, o, "package example.com/m/q_test: variable initialisation order differs")
 }
 
-// movedVar moves TestA and t0 from p to q, p keeping t1 and t2 (in the order left) for TestB.
+// movedVar moves TestA and t0 from p to q, p keeping tBase, t1 and t2 (in the order left) for TestB; t1 and t2 read
+// tBase, so their order counts (a variable with no effect and no read may change its place).
 func movedVar(t *testing.T, left []string) renameOutcome {
 	t.Helper()
 	m := &renameMap{schema: 2, moves: []testMove{{from: "p", to: "q", decls: []string{"p/p_test.TestA",
 		"p/p_test.t0"}}}}
 	keepB := "\nfunc TestB(t *testing.T) { _, _ = t1, t2 }\n"
 	return varMoveOutcome(t, m,
-		[]string{"p/a_test.go", varFile("p_test", []string{"t0 = int64(0)", "t1 = int64(1)", "t2 = int64(2)"},
+		[]string{"p/a_test.go", varFile("p_test", []string{"t0 = int64(0)", "tBase = int64(5)", "t1 = tBase + 1",
+			"t2 = tBase + 2"},
 			"\nfunc TestA(t *testing.T) { _ = t0 }\n"+keepB), "q/b_test.go", qQ0Q1},
 		[]string{"p/a_test.go", varFile("p_test", left, keepB), "q/b_test.go", qQ0Q1,
 			"q/z_test.go", varFile("q_test", []string{"t0 = int64(0)"}, "\nfunc TestA(t *testing.T) { _ = t0 }\n")})
@@ -110,12 +117,12 @@ func movedVar(t *testing.T, left []string) renameOutcome {
 
 func TestMovedVarBetweenExistingUnitsIsEqual(t *testing.T) {
 	t.Parallel()
-	noOutcome(t, movedVar(t, []string{"t1 = int64(1)", "t2 = int64(2)"}))
+	noOutcome(t, movedVar(t, []string{"tBase = int64(5)", "t1 = tBase + 1", "t2 = tBase + 2"}))
 }
 
 func TestMovedVarWithASwapAtItsSourceIsRefused(t *testing.T) {
 	t.Parallel()
-	refusedOnly(t, movedVar(t, []string{"t2 = int64(2)", "t1 = int64(1)"}),
+	refusedOnly(t, movedVar(t, []string{"tBase = int64(5)", "t2 = tBase + 2", "t1 = tBase + 1"}),
 		"package example.com/m/p_test: variable initialisation order differs")
 }
 
