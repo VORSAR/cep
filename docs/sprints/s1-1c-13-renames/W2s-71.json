@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the fragment check's machinery opens five fragment_<topic>_helpers_test.go files, one per part it serves; fragment_test.go keeps the real documents' check",
+  "reshapes": [
+    {
+      "dir": "internal/parser",
+      "from": [
+        "fragment_test.go",
+        "fragment_research_test.go"
+      ],
+      "to": [
+        "fragment_markdown_helpers_test.go",
+        "fragment_parse_helpers_test.go",
+        "fragment_placeholders_helpers_test.go",
+        "fragment_detector_helpers_test.go",
+        "fragment_register_helpers_test.go"
+      ]
+    }
+  ]
+}
