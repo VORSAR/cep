@@ -18,8 +18,8 @@ import (
 // set true, plants a nondeterminism in this path — 64 keys in map iteration order — for the gate's proof.
 func TestDeterminismGolden(t *testing.T) {
 	var b strings.Builder
-	for _, prog := range cgCorpus(t) {
-		for seed := uint64(1); seed <= cgSeeds; seed++ {
+	for _, prog := range corpusPrograms(t) {
+		for seed := uint64(1); seed <= corpusSeeds; seed++ {
 			var lines []string
 			d, err := playback.NewDriverWithOutputs(prog.p, func(e event.Event) {
 				line, err := playback.AppendEvent(nil, prog.p.Streams[e.StreamID].Schema, e)
