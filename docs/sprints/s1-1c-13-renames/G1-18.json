@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "commit": "test(cep): the options tests share options_test.go, and the nil-option test is named for its repeated-WithConnectors check too",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep_test",
+      "object": "TestDeployOptionsRefuseNil",
+      "to": "TestDeployOptionsRefuseNilAndARepeatedWithConnectors"
+    }
+  ],
+  "reshapes": [
+    {
+      "dir": ".",
+      "from": [
+        "deploy_test.go"
+      ],
+      "to": [
+        "deploy_test.go",
+        "options_test.go"
+      ]
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}
