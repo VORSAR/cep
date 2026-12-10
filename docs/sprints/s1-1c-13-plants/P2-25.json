@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-25#0",
+      "assertion": "gate/runner/tests/test_aging.py:398",
+      "file": "gate/known-issues.json",
+      "find": "\"correctness\": false,\n      \"opened\": \"2026-11-03\"",
+      "replace": "\"correctness\": 0,\n      \"opened\": \"2026-11-03\"",
+      "before": {
+        "py": "gate.runner.tests.test_aging.RealTree.test_the_real_tree_ages_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_aging.RealTree.test_the_real_tree_ages_green"
+      }
+    },
+    {
+      "id": "P2-25#1",
+      "assertion": "gate/runner/tests/test_aging.py:399",
+      "file": "gate/known-issues.json",
+      "find": "\"opened\": \"2026-11-03\"",
+      "replace": "\"opened\": \"2026/11/03\"",
+      "before": {
+        "py": "gate.runner.tests.test_aging.RealTree.test_the_real_tree_ages_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_aging.RealTree.test_the_real_tree_ages_green"
+      }
+    },
+    {
+      "id": "P2-25#2",
+      "assertion": "gate/runner/tests/test_aging.py:403",
+      "file": "gate/runner/aging.py",
+      "find": "if rows[forward].closed else []",
+      "replace": "if not rows[forward].closed else []",
+      "before": {
+        "py": "gate.runner.tests.test_aging.RealTree.test_the_real_tree_ages_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_aging.RealTree.test_the_real_tree_ages_green"
+      }
+    },
+    {
+      "id": "P2-25#3",
+      "assertion": "gate/runner/tests/test_aging.py:533",
+      "file": "gate/runner/sprintid.py",
+      "find": "        rows.append(Row(item[\"id\"], item[\"closed\"]))\n",
+      "replace": "        if parse(item[\"id\"]).n == 0:\n            rows.append(Row(item[\"id\"], item[\"closed\"]))\n",
+      "before": {
+        "py": "gate.runner.tests.test_aging.PrintedPartsAgeOnlyUndecided.test_at_the_last_parts_close_aging_names_no_undecided_issue"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_aging.PrintedPartsAgeOnlyUndecided.test_at_the_last_parts_close_aging_names_no_undecided_issue"
+      }
+    },
+    {
+      "id": "P2-25#4",
+      "assertion": "gate/runner/tests/test_aging.py:545",
+      "file": "gate/runner/aging.py",
+      "find": "    if not decision or anchors.resolves(decision, read):\n        return False\n",
+      "replace": "    if True:\n        return False\n",
+      "before": {
+        "py": "gate.runner.tests.test_aging.PrintedPartsAgeOnlyUndecided.test_at_the_last_parts_close_aging_names_no_undecided_issue"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_aging.PrintedPartsAgeOnlyUndecided.test_at_the_last_parts_close_aging_names_no_undecided_issue"
+      }
+    },
+    {
+      "id": "P2-25#5",
+      "assertion": "gate/runner/tests/test_aging.py:571",
+      "file": "gate/runner/aging.py",
+      "find": "    return knownissues.names(knownissues.section(read(path) or \"\", anchor), issue_id)\n",
+      "replace": "    return True\n",
+      "before": {
+        "py": "gate.runner.tests.test_aging.PrintedPartsAgeOnlyUndecided.test_at_the_last_parts_close_aging_names_no_undecided_issue"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_aging.PrintedPartsAgeOnlyUndecided.test_at_the_last_parts_close_aging_names_no_undecided_issue"
+      }
+    },
+    {
+      "id": "P2-25#6",
+      "assertion": "gate/runner/tests/test_known_issues_pin.py:203",
+      "file": "gate/known-issues.json",
+      "find": "\"entries\": [",
+      "replace": "\"entries\": [], \"spare\": [",
+      "before": {
+        "py": "gate.runner.tests.test_known_issues_pin.RealTree.test_the_real_files_agree"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_known_issues_pin.RealTree.test_the_real_files_agree"
+      }
+    },
+    {
+      "id": "P2-25#7",
+      "assertion": "gate/runner/tests/test_known_issues_pin.py:206",
+      "file": "gate/runner/knownissues.py",
+      "find": "        if not names(section(read(path) or \"\", anchor), issue_id):\n",
+      "replace": "        if names(section(read(path) or \"\", anchor), issue_id):\n",
+      "before": {
+        "py": "gate.runner.tests.test_known_issues_pin.RealTree.test_the_real_files_agree"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_known_issues_pin.RealTree.test_the_real_files_agree"
+      }
+    }
+  ]
+}
