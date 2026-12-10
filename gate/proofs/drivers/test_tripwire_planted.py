@@ -11,7 +11,7 @@ import os
 
 from gate.proofs.drivers import support
 
-CORPUS_TEST = "internal/playback/s3_2b_2_corpus_test.go"
+CORPUS_TEST = "internal/playback/rule_corpus_helpers_test.go"
 PLANT_SWITCH = "const plantNondeterminism = false"
 PLANTED = "const plantNondeterminism = true"
 PLAYBACK = "github.com/vorsar/cep/internal/playback"
