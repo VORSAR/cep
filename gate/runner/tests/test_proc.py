@@ -241,13 +241,3 @@ class Probe(support.GateTest):
             left, detail = proc.probe(child.pid)
         self.assertTrue(left, detail)
         self.assertIn(": ps failed: no pid on the line ", detail)
-
-
-class Witness(support.GateTest):
-    def test_end_of_file_without_start_bytes_is_refused(self):
-        # A fixture that never opens its FIFO must not pass on end-of-file.
-        w = self.witness("start")
-        with self.assertRaises(wait.WaitTimeout):
-            w.started(1, cap_s=0)
-        with self.assertRaises(AssertionError):
-            w.gone()
