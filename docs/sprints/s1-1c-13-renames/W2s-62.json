@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test: the root's remaining expect helpers join expect_helpers_test.go; expect_s3_3_2_test.go goes",
+  "reshapes": [
+    {
+      "dir": ".",
+      "from": [
+        "expect_s3_3_2_test.go"
+      ],
+      "to": [
+        "expect_helpers_test.go"
+      ]
+    }
+  ]
+}
