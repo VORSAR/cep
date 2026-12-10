@@ -1,4 +1,4 @@
-"""The loader both scan rows read, and the register's `built` mark.
+"""The loader both scan rows read.
 
 `gomods.load` reads the `go list` output of each module root through its one `run(row_dir, env, cwd, name, argv, *,
 ok=(0,))`, patched here; the fake answers by argv, the module directory and the platform read from the env's
@@ -9,13 +9,10 @@ itself is tested on a real child process.
 import json
 import os
 import sys
-import unittest
 from unittest import mock
 
-from gate.runner import deps
 from gate.runner.rows import gomods
 from gate.runner.tests import support
-from gate.runner.tests.test_deps import CTX, entry, listing
 
 ROOT_LIST_M = (
     '{"Path": "example.com/main", "Main": true, "Dir": "/m"}\n'
@@ -275,32 +272,3 @@ class GomodsRun(support.GateTest):
         code, out = gomods.run_status(self.run_dir, dict(os.environ), self.root, "probe", ["git", "--version"])
         self.assertEqual(code, 0)
         self.assertTrue(out.startswith("git version "), out)
-
-
-class BuiltMark(unittest.TestCase):
-    """The register's optional `"built": false`."""
-
-    def test_built_false_is_accepted(self):
-        loaded = deps.load_allowlist(listing({**entry("golang.org/x/net"), "built": False}))
-        self.assertEqual([e.module for e in loaded], ["golang.org/x/net"])
-        self.assertIs(loaded[0].built, False)
-
-    def test_built_true_is_refused_as_the_default(self):
-        with self.assertRaisesRegex(ValueError, r'deps: golang.org/x/net: "built": true is the default: remove it'):
-            deps.load_allowlist(listing({**entry("golang.org/x/net"), "built": True}))
-
-    def test_built_of_any_other_value_is_refused(self):
-        for bad in ("false", 0, None, [], {}):
-            with (
-                self.subTest(repr(bad)),
-                self.assertRaisesRegex(ValueError, r"deps: golang.org/x/net: built must be false"),
-            ):
-                deps.load_allowlist(listing({**entry("golang.org/x/net"), "built": bad}))
-
-    def test_a_marked_module_that_a_package_compiles_is_red(self):
-        entries = deps.load_allowlist(listing({**entry("golang.org/x/net"), "built": False}))
-        modules = [deps.Module("golang.org/x/net", "v1.0.0", "", True)]
-        failed = deps.compare(modules, frozenset(), entries, list(deps.GOMODS), lambda d: None, CTX)
-        self.assertIn(
-            'deps: golang.org/x/net is marked never built, but a package compiles it: remove "built": false', failed
-        )

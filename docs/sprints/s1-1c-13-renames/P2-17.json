@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "commit": "test(gate): support.py's world and witness tests move to test_support.py, and the deps built-mark tests to test_deps.py",
+  "moves": [
+    {
+      "from": "gate.runner.tests.test_main",
+      "to": "gate.runner.tests.test_support",
+      "decls": [
+        "SupportWorld"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_proc",
+      "to": "gate.runner.tests.test_support",
+      "decls": [
+        "Witness"
+      ],
+      "qualifiers": {},
+      "copies": []
+    },
+    {
+      "from": "gate.runner.tests.test_gomods",
+      "to": "gate.runner.tests.test_deps",
+      "decls": [
+        "BuiltMark"
+      ],
+      "qualifiers": {},
+      "copies": []
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/registry.json",
+      "pointer": "/rows/23/min_wants",
+      "from": 91,
+      "to": 92
+    },
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/22/min_wants",
+      "from": 91,
+      "to": 92
+    }
+  ]
+}
