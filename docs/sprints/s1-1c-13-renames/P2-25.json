@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the aging and known-issues real-tree tests read the tracked Markdown through support.tracked_markdown_reader",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_aging.RealTree.test_the_real_tree_ages_green",
+      "finding": "G8-61",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-25.json"
+        ],
+        "exceptions": [
+          {
+            "unit": "gate/runner/tests/test_aging.py:387",
+            "reason": "approved exception: git ls-files' own exit status"
+          },
+          {
+            "unit": "gate/runner/tests/test_aging.py:389",
+            "reason": "approved exception: git's tracked list of the real repository (witness assertIn)"
+          },
+          {
+            "unit": "gate/runner/tests/test_aging.py:395",
+            "reason": "approved exception: the real known-issues JSON's own content"
+          }
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_aging.PrintedPartsAgeOnlyUndecided.test_at_the_last_parts_close_aging_names_no_undecided_issue",
+      "finding": "G8-61",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-25.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_known_issues_pin.RealTree.test_the_real_files_agree",
+      "finding": "G8-61",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-25.json"
+        ]
+      }
+    }
+  ]
+}

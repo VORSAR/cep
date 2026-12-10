@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from collections.abc import Callable
 
 from gate import wait
 from gate.runner import clock, main, records, registry, scheduler
@@ -76,6 +77,23 @@ def run_tool(argv: list[str], cwd: str, env: dict[str, str] | None = None) -> tu
         out.seek(0)
         err.seek(0)
         return code, out.read(), err.read()
+
+
+def tracked_markdown_reader() -> tuple[frozenset[str], Callable[[str], str | None]]:
+    """The Markdown files git tracks in the repository, and the reader knownissues.check and aging.aged take over them:
+    a tracked file's text, None for any other path."""
+    code, out, err = run_tool(["git", "ls-files", "-z", "--", "*.md"], REPO)
+    if code != 0:
+        raise AssertionError(f"git ls-files exit {code}: {err.decode('utf-8', errors='replace')}")
+    tracked = frozenset(p for p in out.decode("utf-8", errors="replace").split("\0") if p)
+
+    def read(path: str) -> str | None:
+        if path not in tracked:
+            return None
+        with open(os.path.join(REPO, path), encoding="utf-8") as f:
+            return f.read()
+
+    return tracked, read
 
 
 # Child code, run at module level before anything can send the signal, that defines `wait_for_signal_handlers()`: a
