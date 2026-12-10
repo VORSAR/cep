@@ -1,0 +1,16 @@
+{
+ "schema": 2,
+ "commit": "test(runtime): TestRouterDrops moves to the external test package",
+ "moves": [
+  {
+   "from": "internal/runtime",
+   "to": "internal/runtime",
+   "decls": [
+    "internal/runtime/runtime.TestRouterDrops"
+   ],
+   "qualifiers": {
+    "runtime": "runtime"
+   }
+  }
+ ]
+}

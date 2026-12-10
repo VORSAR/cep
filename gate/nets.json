@@ -1984,23 +1984,25 @@
       "id": "a",
       "from": "docs/sprints/s1-1c-7-plants/PR1-F1.json#0",
       "file": "gate/bench/mutate.py",
-      "find": "    return run_go(e, side, args, trees.at(rev, changes))",
-      "replace": "    return run_go(e, side, args, os.getcwd())",
+      "find": "    return run_go(e, side, args, trees.at(rev, changes), raw=raw)",
+      "replace": "    return run_go(e, side, args, os.getcwd(), raw=raw)",
       "py": "gate.bench.tests.test_mutate_runs.OneTree.test_an_uncommitted_edit_never_reaches_a_go_run",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "counter-example a: Go runs in the working tree (the feature off)"
+      "guards": "counter-example a: Go runs in the working tree (the feature off)",
+      "reanchored": true
     },
     {
       "id": "b",
       "from": "docs/sprints/s1-1c-7-plants/PR1-F1.json#1",
       "file": "gate/bench/mutate.py",
-      "find": "    return run_go(e, side, args, trees.at(rev, changes))",
-      "replace": "    return run_go(e, side, args, os.getcwd())",
+      "find": "    return run_go(e, side, args, trees.at(rev, changes), raw=raw)",
+      "replace": "    return run_go(e, side, args, os.getcwd(), raw=raw)",
       "py": "gate.bench.tests.test_mutate_runs.OneTree.test_a_plant_in_a_data_file_the_test_reads_is_red",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "counter-example b: Go runs in the working tree, the data file unplanted"
+      "guards": "counter-example b: Go runs in the working tree, the data file unplanted",
+      "reanchored": true
     },
     {
       "id": "c",
@@ -2039,12 +2041,13 @@
       "id": "d",
       "from": "docs/sprints/s1-1c-7-plants/PR1-F1.json#5",
       "file": "gate/bench/mutate.py",
-      "find": "    return run_go(e, side, args, trees.at(rev, changes))",
-      "replace": "    return run_go(e, side, args, os.getcwd())",
+      "find": "    return run_go(e, side, args, trees.at(rev, changes), raw=raw)",
+      "replace": "    return run_go(e, side, args, os.getcwd(), raw=raw)",
       "py": "gate.bench.tests.test_mutate_runs.OneTree.test_a_plain_batch_of_go_and_py_entries_prints_one_head_and_runs_both_at_it",
       "timeout": "120s",
       "expect": "caught",
-      "guards": "counter-example d: the batch's Go entry runs in the working tree"
+      "guards": "counter-example d: the batch's Go entry runs in the working tree",
+      "reanchored": true
     },
     {
       "id": "Q1-newline",
@@ -2871,7 +2874,7 @@
     {
       "id": "W0-2-2",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#2",
-      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", shown(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
+      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", view(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
       "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_subtest_that_does_not_exist_is_invalid",
       "timeout": "120s",
       "expect": "caught",
@@ -2915,7 +2918,7 @@
     {
       "id": "W0-2-6",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#6",
-      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", shown(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
+      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", view(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
       "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_parent_failing_before_t_run_is_invalid_never_red",
       "timeout": "120s",
       "expect": "caught",
@@ -2925,7 +2928,7 @@
     {
       "id": "W0-2-7",
       "from": "docs/sprints/s1-1c-7-plants/W0-2.json#7",
-      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", shown(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
+      "patch": "--- a/gate/bench/mutate.py\n+++ b/gate/bench/mutate.py\n@@ -1,3 +1,3 @@\n         n = len(runs(events(probe.stdout), side))\n-        if n != 1:\n+        if n > 1:\n             return \"invalid\", view(probe), [f\"probe: {n} subtests run as {side.full}\"]\n@@ -1,3 +1,3 @@\n         return \"timeout\"\n-    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.full}\n+    mine = {e.get(\"Action\") for e in evs if e.get(\"Test\") == t.test}\n     if \"run\" not in mine or \"skip\" in mine:\n",
       "py": "gate.bench.tests.test_mutate_subtests.Subtests.test_a_skipped_subtest_is_invalid",
       "timeout": "120s",
       "expect": "caught",

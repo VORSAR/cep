@@ -517,6 +517,82 @@ class UnreadFormTest(unittest.TestCase):
                     ),
                 )
 
+    def test_mapping_passed_to_a_string_s_format_is_read(self) -> None:
+        # str.format and str.format_map build a string from the mapping's keys, never a member: on a string literal
+        # (implicitly joined parts too) or on a module-level name one assignment binds to one
+        self.assertEqual(
+            self.built(
+                'SHAPE = (\n    "def {a}():\\n"\n    "    return {b}\\n"\n)\nTAGGED: str = "{a}"\n'
+                'NAMES = {"a": "a", "b": "b"}\n\n\n'
+                "def gen(**names):\n    spelled = NAMES | names\n    uses = {'c': names.get('c', 'c')}\n"
+                "    return SHAPE.format(**spelled, **uses)\n\n\n"
+                "def scope(**names):\n    return SHAPE.format(**(NAMES | names)), SHAPE.format_map(**names)\n\n\n"
+                "def literal(d):\n    return '{a}'.format(**d), ('{a}' '{b}').format_map(**d), TAGGED.format(**d)\n"
+            ),
+            ((), ()),
+        )
+
+    def test_the_fixround_module_s_format_shapes_are_read(self) -> None:
+        # test_renamecheck_fixround.py builds its source fixtures by GEN_SHAPE.format(**spelled, **uses) and
+        # SCOPE_SHAPE.format(**(SCOPE_NAMES | names)); either one read as unread refused every member rename
+        path = "gate/bench/tests/test_renamecheck_fixround.py"
+        text = (pathlib.Path(rename_escapes.__file__).parent / "tests" / "test_renamecheck_fixround.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("GEN_SHAPE.format(**spelled, **uses)", text)
+        self.assertIn("SCOPE_SHAPE.format(**(SCOPE_NAMES | names))", text)
+        repo = rename_repo.Repo(rename_scopes.index_modules({path: text}))
+        self.assertEqual(rename_escapes.unread_forms(repo), [])
+
+    def test_mapping_passed_to_format_on_anything_but_a_string_constant_is_refused(self) -> None:
+        for text, callee, line in (
+            ("def call(obj, d):\n    return obj.format(**d)\n", "obj.format", 2),
+            ("def call(d):\n    shape = '{a}'\n    return shape.format(**d)\n", "shape.format", 3),
+            ("SHAPE = '{a}'\nSHAPE = '{b}'\n\n\ndef call(d):\n    return SHAPE.format(**d)\n", "SHAPE.format", 6),
+            ("SHAPE = 3\n\n\ndef call(d):\n    return SHAPE.format(**d)\n", "SHAPE.format", 5),
+            ("SHAPE = '{a}'\nSHAPE += '{b}'\n\n\ndef call(d):\n    return SHAPE.format(**d)\n", "SHAPE.format", 6),
+            (
+                "SHAPE = '{a}'\n\n\ndef reset(make):\n    global SHAPE\n    SHAPE = make()\n\n\n"
+                "def call(d):\n    return SHAPE.format(**d)\n",
+                "SHAPE.format",
+                10,
+            ),
+            (
+                "SHAPE = '{a}'\n\n\ndef SHAPE():\n    pass\n\n\ndef call(d):\n    return SHAPE.format(**d)\n",
+                "SHAPE.format",
+                9,
+            ),
+            ("def call(p, d):\n    return f'{p}'.format(**d)\n", "f'{p}'.format", 2),
+            ("SHAPE = '{a}'\n\n\ndef call(d):\n    return SHAPE.replace(**d)\n", "SHAPE.replace", 5),
+        ):
+            with self.subTest(callee=callee, line=line):
+                self.assert_unread(text, f"{callee}(…)", line)
+
+    def test_format_of_a_string_another_module_rebinds_is_refused(self) -> None:
+        use = "SHAPE = '{a}'\n\n\ndef call(d):\n    return SHAPE.format(**d)\n"
+        expected = (
+            f"py[0]: pkg.rec:Widget.zq_p: the tree builds members at run time at {USE}:5 (SHAPE.format(…)); the proof "
+            "cannot read their names"
+        )
+        self.assertEqual(
+            _kept({REC: WIDGET, USE: use, "pkg/other.py": "from pkg import use\n\nuse.SHAPE = 1\n"}, "Widget.zq_p"),
+            ((expected,), ()),
+        )
+
+    def test_member_builders_beside_a_string_s_format_are_refused(self) -> None:
+        text = (
+            "import types\n\nSHAPE = '{a}'\n\n\n"
+            "def call(o, d, ns):\n"
+            "    o.__dict__.update(**d)\n"
+            "    return SHAPE.format(**d), types.SimpleNamespace(**d), type(SHAPE.format(**d), (), ns)\n"
+        )
+        expected = tuple(
+            f"py[0]: pkg.rec:Widget.zq_p: the tree builds members at run time at {USE}:{line} ({form}); the proof "
+            "cannot read their names"
+            for line, form in ((7, "o.__dict__.update(…)"), (8, "type(…)"), (8, "types.SimpleNamespace(…)"))
+        )
+        self.assertEqual(self.built(text), (expected, ()))
+
     def test_mapping_passed_to_a_dict_s_method_is_equal(self) -> None:
         for value in ("{}", '{"b": 2}', "{k: d[k] for k in d}", "dict(d)"):
             with self.subTest(value=value):

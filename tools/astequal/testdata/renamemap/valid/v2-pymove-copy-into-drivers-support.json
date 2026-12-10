@@ -1,0 +1,17 @@
+{
+ "schema": 2,
+ "commit": "test(proofs): the api driver's world copied to the drivers' support module",
+ "moves": [
+  {
+   "from": "gate.proofs.drivers.test_api_planted",
+   "to": "gate.proofs.drivers.support",
+   "decls": [],
+   "copies": [
+    {
+     "from": "gate.proofs.drivers.test_api_planted:world",
+     "to": "gate.proofs.drivers.support:world"
+    }
+   ]
+  }
+ ]
+}

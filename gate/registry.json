@@ -798,7 +798,7 @@
         "git",
         ":(glob)gate/runner/**/test_*.py"
       ],
-      "min_wants": 86,
+      "min_wants": 91,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
@@ -830,7 +830,7 @@
         "git",
         ":(glob)gate/bench/**/test_*.py"
       ],
-      "min_wants": 30,
+      "min_wants": 36,
       "lands_in": "S1.1a-1",
       "exclusive": false,
       "command": [
@@ -926,6 +926,7 @@
         "go",
         ".",
         "./conformance",
+        "./conformance/scenario",
         "./internal/clock",
         "./internal/expr",
         "./internal/metrics",
@@ -957,6 +958,7 @@
         "gate/runner/rows/race.py",
         ".",
         "./conformance",
+        "./conformance/scenario",
         "./internal/clock",
         "./internal/expr",
         "./internal/metrics",
@@ -1259,7 +1261,7 @@
         ":(glob,exclude)gate/proofs/drivers/test_shim_forged_pass.py",
         ":(glob,exclude)gate/proofs/drivers/test_tripwire_planted.py"
       ],
-      "min_wants": 11,
+      "min_wants": 17,
       "lands_in": "S1.1a-1",
       "exclusive": true,
       "command": [
@@ -1637,6 +1639,134 @@
         "--repeat=20",
         "--timeout=5m",
         "."
+      ]
+    },
+    {
+      "id": "race-stress-conformance",
+      "job": "race-stress-conformance",
+      "tiers": [
+        "nightly"
+      ],
+      "blocking": true,
+      "timeout_s": 480,
+      "needs": [],
+      "scope": [
+        "prod",
+        "test"
+      ],
+      "expected_scope": [
+        "go",
+        "./conformance"
+      ],
+      "min_wants": 0,
+      "lands_in": "S1.1c-13",
+      "exclusive": false,
+      "command": [
+        "python3.15",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "gate/runner/rows/race.py",
+        "--repeat=20",
+        "--timeout=5m",
+        "./conformance"
+      ]
+    },
+    {
+      "id": "race-stress-validate",
+      "job": "race-stress-validate",
+      "tiers": [
+        "nightly"
+      ],
+      "blocking": true,
+      "timeout_s": 480,
+      "needs": [],
+      "scope": [
+        "prod",
+        "test"
+      ],
+      "expected_scope": [
+        "go",
+        "./internal/validate"
+      ],
+      "min_wants": 0,
+      "lands_in": "S1.1c-13",
+      "exclusive": false,
+      "command": [
+        "python3.15",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "gate/runner/rows/race.py",
+        "--repeat=20",
+        "--timeout=5m",
+        "./internal/validate"
+      ]
+    },
+    {
+      "id": "race-stress-event",
+      "job": "race-stress-event",
+      "tiers": [
+        "nightly"
+      ],
+      "blocking": true,
+      "timeout_s": 3180,
+      "needs": [],
+      "scope": [
+        "prod",
+        "test"
+      ],
+      "expected_scope": [
+        "go",
+        "./internal/event"
+      ],
+      "min_wants": 0,
+      "lands_in": "S1.1c-13",
+      "exclusive": false,
+      "command": [
+        "python3.15",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "gate/runner/rows/race.py",
+        "--repeat=20",
+        "--timeout=50m",
+        "./internal/event"
+      ]
+    },
+    {
+      "id": "race-stress-plan",
+      "job": "race-stress-plan",
+      "tiers": [
+        "nightly"
+      ],
+      "blocking": true,
+      "timeout_s": 480,
+      "needs": [],
+      "scope": [
+        "prod",
+        "test"
+      ],
+      "expected_scope": [
+        "go",
+        "./internal/plan"
+      ],
+      "min_wants": 0,
+      "lands_in": "S1.1c-13",
+      "exclusive": false,
+      "command": [
+        "python3.15",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "gate/runner/rows/race.py",
+        "--repeat=20",
+        "--timeout=5m",
+        "./internal/plan"
       ]
     },
     {

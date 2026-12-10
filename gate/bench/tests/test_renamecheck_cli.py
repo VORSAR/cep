@@ -40,8 +40,8 @@ GIT_ENV = {
 }
 
 
-class CommandLineTest(unittest.TestCase):
-    """Each test builds a repo of two commits and runs the tool on them."""
+class RepoCase(unittest.TestCase):
+    """A temporary git repository per test, and the tool run in it."""
 
     def setUp(self) -> None:
         faulthandler.dump_traceback_later(CEILING_S, exit=True)
@@ -76,6 +76,10 @@ class CommandLineTest(unittest.TestCase):
         self.assertFalse(result.timed_out)
         return result
 
+
+class CommandLineTest(RepoCase):
+    """Each test builds a repo of two commits and runs the tool on them."""
+
     def test_cli_consistent_rename_exit_0(self) -> None:
         before = self.commit({MODULE: PAIR, "docs/x.md": "first\n"})
         after = self.commit({MODULE: RENAMED, "docs/x.md": "third\n", MAP: json.dumps(RENAME_MAP)})
@@ -108,6 +112,30 @@ class CommandLineTest(unittest.TestCase):
             ),
             result.stderr,
         )
+
+    def test_cli_test_method_rename_beside_a_format_shape_exit_0(self) -> None:
+        """A tree that builds source text by str.format(**…) on a module-level string (as
+        gate/bench/tests/test_renamecheck_fixround.py does) builds no member: a test method's rename is compared."""
+        shape = (
+            'SHAPE = (\n    "def {a}():\\n"\n    "    return {b}\\n"\n)\nNAMES = {"a": "a", "b": "b"}\n\n\n'
+            "def gen(**names):\n    spelled = NAMES | names\n    return SHAPE.format(**spelled)\n\n\n"
+            "def scope(**names):\n    return SHAPE.format(**(NAMES | names))\n"
+        )
+        case = (
+            "import unittest\n\n\nclass BoxTest(unittest.TestCase):\n    def {m}(self):\n        self.assertTrue(1)\n"
+        )
+        test_box = "gate/canary/tests/test_box.py"
+        map_path = "docs/sprints/s1-1c-13-renames/TR-1.json"
+        rmap = {
+            "schema": 2,
+            "commit": "test: a name",
+            "py": [{"module": "gate.canary.tests.test_box", "object": "BoxTest.test_first", "to": "test_third"}],
+        }
+        before = self.commit({test_box: case.format(m="test_first"), "gate/canary/shape.py": shape})
+        after = self.commit({test_box: case.format(m="test_third"), map_path: json.dumps(rmap) + "\n"})
+        result = self.run_tool(map_path, before, after)
+        self.assertEqual((result.exit, result.stderr), (0, ""), result.stdout)
+        self.assertTrue(result.stdout.endswith(" 1 objects renamed (0 linked)\n"), result.stdout)
 
     def test_cli_rename_beside_a_generic_function_and_class_exit_0(self) -> None:
         """A module holding a PEP 695 generic def and class (as gate/wait.py does) is compared, never an internal
@@ -298,3 +326,234 @@ class PackageImportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+TEST_A = "gate/zz/tests/test_a.py"
+TEST_A_TEXT = "import unittest\n\n\nclass ATest(unittest.TestCase):\n    def test_old(self):\n        pass\n"
+PACKAGES = {"gate/__init__.py": "", "gate/zz/__init__.py": "", "gate/zz/tests/__init__.py": ""}
+NET = (
+    '{{"retired":[],"nets":[{{"id":"G2-1","file":"gate/zz/x.py","find":"a","replace":"b",'
+    '"py":"{py}","test":"{go}","expect":"caught"}}]}}\n'
+)
+OLD_ID, NEW_ID = "gate.zz.tests.test_a.ATest.test_old", "gate.zz.tests.test_a.ATest.test_new"
+RENAMED_MAP = {
+    "schema": 2,
+    "commit": "test: a rename",
+    "py": [{"module": "gate.zz.tests.test_a", "object": "ATest.test_old", "to": "test_new"}],
+}
+
+
+class ReanchorCommandLineTest(RepoCase):
+    """A re-anchor map end to end: the pairs from the maps committed before it, the Python ids at its after side."""
+
+    def reanchor(self, edits: list[dict[str, str]], nets_after: str) -> gorun.Result:
+        self.commit({**PACKAGES, TEST_A: TEST_A_TEXT, "gate/nets.json": NET.format(py=OLD_ID, go="TestA")})
+        renamed = TEST_A_TEXT.replace("test_old", "test_new")
+        before = self.commit(
+            {TEST_A: renamed, "docs/sprints/s1-1c-13-renames/TR-1.json": json.dumps(RENAMED_MAP) + "\n"}
+        )
+        reanchor = {"schema": 2, "commit": "chore(nets): re-anchor", "edits": edits}
+        after = self.commit(
+            {"gate/nets.json": nets_after, "docs/sprints/s1-1c-13-renames/X-1.json": json.dumps(reanchor) + "\n"}
+        )
+        return self.run_tool("docs/sprints/s1-1c-13-renames/X-1.json", before, after)
+
+    def test_reanchor_onto_the_renamed_test_exit_0_with_the_go_field_printed(self) -> None:
+        edits = [
+            {"file": "gate/nets.json", "net": "G2-1", "field": "py", "from": OLD_ID, "to": NEW_ID},
+            {"file": "gate/nets.json", "net": "G2-1", "field": "test", "from": "TestA", "to": "TestB"},
+        ]
+        result = self.reanchor(edits, NET.format(py=NEW_ID, go="TestB"))
+        self.assertEqual(result.exit, 0, result.stdout + result.stderr)
+        self.assertIn("renamecheck: re-anchor: net G2-1: test judged by astequal -renames\n", result.stdout)
+
+    def test_reanchor_onto_an_unmapped_test_exit_2(self) -> None:
+        other = "gate.zz.tests.test_a.ATest.test_other"
+        edits = [{"file": "gate/nets.json", "net": "G2-1", "field": "py", "from": OLD_ID, "to": other}]
+        result = self.reanchor(edits, NET.format(py=other, go="TestA"))
+        self.assertEqual(result.exit, 2, result.stdout + result.stderr)
+        self.assertIn(f"py:{OLD_ID} -> py:{other}", result.stdout)
+
+
+def _rows_registry(runner: int, pytests: int) -> str:
+    command = ["python3.15", "gate/runner/rows/pytests.py"]
+    return json.dumps(
+        {
+            "schema": 1,
+            "rows": [
+                {
+                    "id": "pytests-runner",
+                    "command": command,
+                    "expected_scope": ["git", ":(glob)gate/runner/tests/test_*.py"],
+                    "min_wants": runner,
+                },
+                {
+                    "id": "pytests",
+                    "command": command,
+                    "expected_scope": ["git", ":(glob)gate/tests/test_*.py"],
+                    "min_wants": pytests,
+                },
+            ],
+        },
+        indent=2,
+    )
+
+
+def _rows_law(runner: int, pytests: int) -> str:
+    instruments = [
+        {"id": "pytests-runner", "row": "pytests-runner", "min_wants": runner},
+        {"id": "pytests", "row": "pytests", "min_wants": pytests},
+    ]
+    return json.dumps({"schema": 1, "instruments": instruments}, indent=2)
+
+
+ROWS_BASE = {
+    "gate/runner/tests/test_x.py": "X = 1\n",
+    "gate/runner/tests/test_y.py": "Y = 1\n",
+    "gate/tests/test_z.py": "Z = 1\n",
+    "gate/registry.json": _rows_registry(2, 1),
+    "gate/law.json": _rows_law(2, 1),
+}
+MOVED_FROM = "gate/runner/tests/test_x.py"
+
+
+class RowsRepoCase(RepoCase):
+    """A repository of two pytests rows, and a commit moving gate/runner/tests/test_x.py under a map."""
+
+    def move(self, to: str, rmap: dict, map_path: str, extra: dict[str, str]) -> gorun.Result:
+        before = self.commit(ROWS_BASE)
+        self.git("rm", "-q", MOVED_FROM)
+        after = self.commit({to: "X = 1\n", map_path: json.dumps(rmap) + "\n", **extra})
+        return self.run_tool(map_path, before, after)
+
+
+class RunnerRowsCommandLineTest(RowsRepoCase):
+    """The rows that run a moved module and the exact floors (the design note's §3.7), end to end."""
+
+    def test_a_module_moved_out_of_every_pytests_row_is_unequal(self) -> None:
+        to = "gate/other/test_x.py"
+        rmap = {"schema": 2, "commit": "test: a move", "files": [{"from": MOVED_FROM, "to": to}]}
+        result = self.move(to, rmap, "docs/sprints/s1-1c-13-renames/TR-1.json", {})
+        self.assertEqual(result.exit, 1, result.stdout + result.stderr)
+        self.assertIn(f"renamecheck: rows {MOVED_FROM} -> {to}: before [pytests]; after []\n", result.stdout)
+        self.assertIn(
+            "renamecheck: floors: pytests-runner: its scope lists 2 files before and 1 after, and no edit moves its "
+            "min_wants\n",
+            result.stdout,
+        )
+
+    def test_modules_swapped_between_rows_are_equal_and_print_their_rows(self) -> None:
+        to, back, back_to = "gate/tests/test_x.py", "gate/tests/test_z.py", "gate/runner/tests/test_z.py"
+        rmap = {
+            "schema": 2,
+            "commit": "test: a swap",
+            "files": [{"from": MOVED_FROM, "to": to}, {"from": back, "to": back_to}],
+        }
+        before = self.commit(ROWS_BASE)
+        self.git("rm", "-q", MOVED_FROM, back)
+        map_path = "docs/sprints/s1-1c-13-renames/TR-1.json"
+        after = self.commit({to: "X = 1\n", back_to: "Z = 1\n", map_path: json.dumps(rmap) + "\n"})
+        result = self.run_tool(map_path, before, after)
+        self.assertEqual(result.exit, 0, result.stdout + result.stderr)
+        self.assertIn(f"renamecheck: rows {MOVED_FROM} -> {to}: pytests: pytests-runner -> pytests\n", result.stdout)
+        self.assertIn(f"renamecheck: rows {back} -> {back_to}: pytests: pytests -> pytests-runner\n", result.stdout)
+
+    def test_a_copy_into_a_new_support_module_is_equal(self) -> None:
+        """A support module a copy creates is no moved test module: no pytests row runs it, by design, so its rows are
+        not compared with the test module's; the floors still count the files."""
+        helper = "def helper(case, x):\n    case.assertEqual(x, 1)\n"
+        test_x = (
+            '"""Tests of x."""\n\nimport unittest\n\n\n' + helper + "\n\n"
+            "class XTest(unittest.TestCase):\n    def test_x(self):\n        helper(self, 1)\n"
+        )
+        support = "gate/runner/tests/support_x.py"
+        rmap = {
+            "schema": 2,
+            "commit": "test: a copy",
+            "moves": [
+                {
+                    "from": "gate.runner.tests.test_x",
+                    "to": "gate.runner.tests.support_x",
+                    "decls": [],
+                    "copies": [{"from": "gate.runner.tests.test_x:helper", "to": "gate.runner.tests.support_x:helper"}],
+                }
+            ],
+        }
+        map_path = "docs/sprints/s1-1c-13-renames/TR-1.json"
+        before = self.commit({**ROWS_BASE, MOVED_FROM: test_x})
+        after = self.commit(
+            {support: '"""Helpers of the x tests."""\n\n\n' + helper, map_path: json.dumps(rmap) + "\n"}
+        )
+        result = self.run_tool(map_path, before, after)
+        self.assertEqual((result.exit, result.stderr), (0, ""), result.stdout)
+        self.assertNotIn("renamecheck: rows ", result.stdout)
+        self.assertNotIn("renamecheck: floors", result.stdout)
+
+    def test_a_schema_1_map_prints_no_rows_line(self) -> None:
+        to = "gate/other/test_x.py"
+        rmap = {"schema": 1, "commit": "test: a move", "files": [{"from": MOVED_FROM, "to": to}]}
+        result = self.move(to, rmap, "docs/sprints/s1-1c-12-renames/TP-1.json", {})
+        self.assertEqual(result.exit, 0, result.stdout + result.stderr)
+        self.assertNotIn("renamecheck: rows ", result.stdout)
+        self.assertNotIn("renamecheck: floors", result.stdout)
+
+
+FLOOR_EDITS = [
+    {"file": "gate/registry.json", "pointer": "/rows/0/min_wants", "from": 2, "to": 1},
+    {"file": "gate/law.json", "pointer": "/instruments/0/min_wants", "from": 2, "to": 1},
+    {"file": "gate/registry.json", "pointer": "/rows/1/min_wants", "from": 1, "to": 2},
+    {"file": "gate/law.json", "pointer": "/instruments/1/min_wants", "from": 1, "to": 2},
+]
+BETWEEN_ROWS = "gate/tests/test_x.py"
+
+
+class FloorEditCommandLineTest(RowsRepoCase):
+    """A module moved between two pytests rows with the integer min_wants edits that move their floors, end to end."""
+
+    def between_rows(self, edits: list[dict], runner: int, pytests: int) -> gorun.Result:
+        rmap = {"schema": 2, "commit": "test: a move", "files": [{"from": MOVED_FROM, "to": BETWEEN_ROWS}]}
+        if edits:
+            rmap["edits"] = edits
+        floors = {"gate/registry.json": _rows_registry(runner, pytests), "gate/law.json": _rows_law(runner, pytests)}
+        if (runner, pytests) == (2, 1):
+            floors = {}
+        return self.move(BETWEEN_ROWS, rmap, "docs/sprints/s1-1c-13-renames/TR-1.json", floors)
+
+    def test_a_module_moved_between_rows_with_its_floor_edits_is_equal(self) -> None:
+        result = self.between_rows(FLOOR_EDITS, 1, 2)
+        self.assertEqual(result.exit, 0, result.stdout + result.stderr)
+        line = f"renamecheck: rows {MOVED_FROM} -> {BETWEEN_ROWS}: pytests: pytests-runner -> pytests\n"
+        self.assertIn(line, result.stdout)
+
+    def test_a_module_moved_between_rows_without_its_floor_edits_is_unequal(self) -> None:
+        result = self.between_rows([], 2, 1)
+        self.assertEqual(result.exit, 1, result.stdout + result.stderr)
+        self.assertIn(
+            "renamecheck: floors: pytests-runner: its scope lists 2 files before and 1 after, and no edit moves its "
+            "min_wants\n",
+            result.stdout,
+        )
+
+    def test_a_floor_edit_to_a_count_the_scope_does_not_list_is_unequal(self) -> None:
+        edits = [*FLOOR_EDITS[:2], {**FLOOR_EDITS[2], "to": 3}, {**FLOOR_EDITS[3], "to": 3}]
+        result = self.between_rows(edits, 1, 3)
+        self.assertEqual(result.exit, 1, result.stdout + result.stderr)
+        self.assertIn(
+            "renamecheck: edits[2]: pytests min_wants 3, but its scope lists 2 tracked files after\n", result.stdout
+        )
+
+    def test_a_registry_floor_edit_without_its_law_edit_is_refused(self) -> None:
+        rmap = {
+            "schema": 2,
+            "commit": "test: a move",
+            "files": [{"from": MOVED_FROM, "to": BETWEEN_ROWS}],
+            "edits": [FLOOR_EDITS[0], FLOOR_EDITS[2]],
+        }
+        floors = {"gate/registry.json": _rows_registry(1, 2)}
+        result = self.move(BETWEEN_ROWS, rmap, "docs/sprints/s1-1c-13-renames/TR-1.json", floors)
+        self.assertEqual(result.exit, 2, result.stdout + result.stderr)
+        self.assertIn(
+            "renamecheck: edits[0]: min_wants of row pytests-runner moves 2 → 1 in gate/registry.json and not in "
+            "gate/law.json\n",
+            result.stdout,
+        )

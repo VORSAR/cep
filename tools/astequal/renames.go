@@ -34,36 +34,36 @@ func runRenames(dir string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 3 {
 		after = args[2]
 	}
-	v, err := renamesVerdict(dir, mapPath, before, after)
+	o, err := renamesVerdict(dir, mapPath, before, after)
 	if err != nil {
-		v = verdict{refused: []string{err.Error()}}
+		o = renameOutcome{refused: []string{err.Error()}}
 	}
-	return printRenameVerdict(v, stdout)
+	return printOutcome(o, stdout)
 }
 
 // renamesVerdict verifies both revisions, loads the map from the after side, and, when the map loads, the after side
 // adds it, no mode changes and no text entry needs the work tree (modes.go), compares the two sides under it.
-func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
+func renamesVerdict(dir, mapPath, before, after string) (renameOutcome, error) {
 	for _, rev := range []string{before, after} {
 		if rev == "" {
 			continue // the work tree
 		}
 		if _, err := git(dir, "rev-parse", "--verify", rev+"^{commit}"); err != nil {
-			return verdict{}, err
+			return renameOutcome{}, err
 		}
 	}
 	changed, err := changedPaths(dir, before, after)
 	if err != nil {
-		return verdict{}, err
+		return renameOutcome{}, err
 	}
 	m, refused, err := loadRenameMap(dir, mapPath, before, after, changed)
 	if err != nil || len(refused) > 0 {
-		return verdict{refused: refused}, err
+		return renameOutcome{refused: refused}, err
 	}
 	refused, err = modeRefusals(dir, before, after, m)
 	refused = append(refused, workTreeTextRefusals(after, m)...)
 	if err != nil || len(refused) > 0 {
-		return verdict{refused: refused}, err
+		return renameOutcome{refused: refused}, err
 	}
 	return compareRevisionSides(dir, before, after, m, changed)
 }
@@ -72,28 +72,31 @@ func renamesVerdict(dir, mapPath, before, after string) (verdict, error) {
 // of its tracked files, and compares them under the map; when the compare finds no difference, the leftover scan at the
 // after side; when nothing is refused, rule G's check 1 and rule R run in the after side's tree, kept until they have
 // run. The nothing-compared refusal names the two revisions.
-func compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (verdict, error) {
+func compareRevisionSides(dir, before, after string, m *renameMap, changed []string) (renameOutcome, error) {
 	fset := token.NewFileSet()
 	b, beforeTree, cleanupBefore, err := loadRevisionSide(dir, before, fset)
 	if err != nil {
-		return verdict{}, err
+		return renameOutcome{}, err
 	}
 	defer cleanupBefore()
 	a, afterTree, cleanupAfter, err := loadRevisionSide(dir, after, fset)
 	if err != nil {
-		return verdict{}, err
+		return renameOutcome{}, err
 	}
 	defer cleanupAfter()
 	b.changed, a.changed = changed, changed
 	if err := loadTrackedFiles(dir, beforeTree, before, &b); err != nil {
-		return verdict{}, err
+		return renameOutcome{}, err
 	}
 	if err := loadTrackedFiles(dir, afterTree, after, &a); err != nil {
-		return verdict{}, err
+		return renameOutcome{}, err
+	}
+	if m.kind() != kindRename {
+		return compareKindRevisions(b, a, m, fset, [2]string{before, after})
 	}
 	v, compared, err := compareRenamedSides(b, a, m, fset)
 	if err != nil {
-		return verdict{}, renamesErrorAt(err, b, before, revisionName(after))
+		return renameOutcome{}, renamesErrorAt(err, b, before, revisionName(after))
 	}
 	if len(v.refused) == 0 && len(v.differ) == 0 {
 		scan := scanAfterSide(compared.before, compared.moved, a, compared.renames, compared.targets)
@@ -103,7 +106,9 @@ func compareRevisionSides(dir, before, after string, m *renameMap, changed []str
 		v.refused = afterTreeRefusals(afterTree, b, a, m)
 	}
 	nameRevisions(v.refused, before, after)
-	return v, nil
+	o, err := withRenameV2Checks(v, b, a, m, fset)
+	o.printed = slices.Concat(compared.printed, o.printed)
+	return o, err
 }
 
 // nameRevisions rewrites the nothing-compared refusal among refused to name the two revisions, and a move target's to
@@ -189,6 +194,8 @@ func loadRenameMap(dir, mapPath, before, after string, changed []string) (*renam
 	if found {
 		if m, err = loadMap(mapPath, data); err != nil {
 			refused = append(refused, err.Error())
+		} else {
+			m.path = mapPath
 		}
 	}
 	atBefore, err := gitPaths(dir, "ls-tree", "-z", "--name-only", before, "--", mapPath)

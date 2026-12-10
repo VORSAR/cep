@@ -1,0 +1,10 @@
+{"Time":"2026-12-06T11:37:15.841069+05:30","Action":"start","Package":"example.com/probe/p"}
+{"Time":"2026-12-06T11:37:16.130849+05:30","Action":"run","Package":"example.com/probe/p","Test":"TestLogf"}
+{"Time":"2026-12-06T11:37:16.130908+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestLogf","Output":"=== RUN   TestLogf\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:16.130935+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestLogf","Output":"    logf_test.go:6: logf_test.go:99: a log line that looks like a failure\n"}
+{"Time":"2026-12-06T11:37:16.130951+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestLogf","Output":"    logf_test.go:8: Add(1, 1) != 3\n","OutputType":"error"}
+{"Time":"2026-12-06T11:37:16.130958+05:30","Action":"output","Package":"example.com/probe/p","Test":"TestLogf","Output":"--- FAIL: TestLogf (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:16.13096+05:30","Action":"fail","Package":"example.com/probe/p","Test":"TestLogf","Elapsed":0}
+{"Time":"2026-12-06T11:37:16.130965+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:16.131878+05:30","Action":"output","Package":"example.com/probe/p","Output":"FAIL\texample.com/probe/p\t0.290s\n","OutputType":"frame"}
+{"Time":"2026-12-06T11:37:16.131893+05:30","Action":"fail","Package":"example.com/probe/p","Elapsed":0.291}

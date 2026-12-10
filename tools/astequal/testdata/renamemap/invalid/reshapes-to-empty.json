@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "test(event): s3_2b_2_test.go splits into decode_test.go and object_test.go",
+ "reshapes": [
+  {
+   "dir": "internal/event",
+   "from": [
+    "s3_2b_2_test.go"
+   ],
+   "to": []
+  }
+ ]
+}

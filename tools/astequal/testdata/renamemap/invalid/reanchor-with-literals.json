@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "commit": "chore(nets): re-anchor the nets of the root tests moved to the scenario package",
+ "edits": [
+  {
+   "file": "gate/nets.json",
+   "net": "G2-98",
+   "field": "pkg",
+   "from": ".",
+   "to": "conformance/scenario"
+  }
+ ],
+ "literals": [
+  {
+   "file": "gate/timing.json",
+   "from": "\".\"",
+   "to": "\"conformance/scenario\"",
+   "line": 3
+  }
+ ]
+}

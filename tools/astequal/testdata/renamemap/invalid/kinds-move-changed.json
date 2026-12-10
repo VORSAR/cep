@@ -1,0 +1,41 @@
+{
+ "schema": 2,
+ "commit": "test(scenario): the upsert race moves to the scenario package",
+ "moves": [
+  {
+   "from": ".",
+   "to": "conformance/scenario",
+   "decls": [
+    "cep_test.TestTwoInPredicatesAgreeUnderUpserts",
+    "cep_test.fcSnapshotSrc",
+    "cep_test.fcAB"
+   ],
+   "qualifiers": {},
+   "copies": [
+    {
+     "from": "cep_test.fcNew",
+     "to": "conformance/scenario/scenario_test.fcNew"
+    },
+    {
+     "from": "cep_test.fcFuncSink",
+     "to": "conformance/scenario/scenario_test.fcFuncSink"
+    },
+    {
+     "from": "cep_test.fcFuncSink.Write",
+     "to": "conformance/scenario/scenario_test.fcFuncSink.Write"
+    }
+   ]
+  }
+ ],
+ "changed": [
+  {
+   "id": "go:github.com/vorsar/cep/internal/expr.TestCompareNulls",
+   "finding": "G8-41",
+   "proof": {
+    "plants": [
+     "docs/sprints/s1-1c-13-plants/G5-7.json"
+    ]
+   }
+  }
+ ]
+}

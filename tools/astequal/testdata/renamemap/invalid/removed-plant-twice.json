@@ -1,0 +1,16 @@
+{
+ "schema": 2,
+ "commit": "test(validate): TestValidCorpus is removed; TestCorpusClean covers it",
+ "removed": [
+  {
+   "id": "go:github.com/vorsar/cep/internal/validate.TestValidCorpus",
+   "what": "test",
+   "proof": {
+    "plants": [
+     "docs/sprints/s1-1c-13-plants/G5-7.json",
+     "docs/sprints/s1-1c-13-plants/G5-7.json"
+    ]
+   }
+  }
+ ]
+}

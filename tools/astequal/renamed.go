@@ -7,7 +7,6 @@ import (
 	"go/token"
 	"go/types"
 	"maps"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -318,6 +317,7 @@ type renamedSides struct {
 	moved   side
 	renames *renameMap
 	targets []target
+	printed []string // the reshapes' lines, printed with exit 0 too
 }
 
 // compareRenamedSides is compareRenamed, keeping the before side's type check and the targets for the leftover scan
@@ -330,6 +330,7 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	if len(refused) > 0 {
 		return verdict{refused: append(refused, others.refused...)}, renamedSides{}, nil
 	}
+	original, originalMap := before, m
 	before, m = movedSide(before, m), movedMap(before, m)
 	bc, err := checkSide(before, fset)
 	if err != nil {
@@ -339,6 +340,8 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	if err != nil {
 		return verdict{}, renamedSides{}, err
 	}
+	reshaped := judgeReshapes(typedSides{original, after, bc, ac}, originalMap, m, others)
+	others = reshaped.others
 	targets, refused := bc.resolveTargets(m)
 	spellings := newSpellings(targets, m)
 	refused = append(refused, scopeRefusals(bc, m, targets, spellings)...)
@@ -351,8 +354,9 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 		refused = append(refused, nothingComparedRefusal)
 	}
 	literals, literalRefused := locateGoLiterals(bc, before, after, m)
-	refused = append(append(refused, literalRefused...), others.refused...)
-	kept := renamedSides{before: bc, moved: before, renames: m, targets: targets}
+	refused = slices.Concat(refused, literalRefused, others.refused, reshaped.refused,
+		minWantsPairRefusals(original.files[registryPath], original.files[lawFilePath], m.edits))
+	kept := renamedSides{before: bc, moved: before, renames: m, targets: targets, printed: reshaped.printed}
 	if len(refused) > 0 {
 		return verdict{refused: refused}, kept, nil
 	}
@@ -362,16 +366,11 @@ func compareRenamedSides(before, after side, m *renameMap, fset *token.FileSet) 
 	if goldenRefusal != "" {
 		return verdict{refused: []string{goldenRefusal}}, kept, nil
 	}
-	v := compareRewritten(typedSides{before, after, bc, ac}, targets, spellings)
-	v.differ = slices.Concat(v.differ, grammarNames, others.differ, golden)
+	v := compareRewrittenSkipping(typedSides{before, after, bc, ac}, targets, spellings, reshaped.orderSkip)
+	v.differ = slices.Concat(v.differ, grammarNames, others.differ, golden, reshaped.differ)
 	v.linked, v.read = linked, others.read
 	return v, kept, nil
 }
-
-// renameMapDir is where the maps live; renameMapName is the pattern for a map's file name.
-const renameMapDir = "docs/sprints/s1-1c-12-renames/"
-
-var renameMapName = regexp.MustCompile(`^(TG|TP|L[1-6]|X)-[1-9][0-9]*\.json$`)
 
 // otherFilesJudgement is the changed-file table over every changed path that is not a compared Go file of the main
 // module.

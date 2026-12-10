@@ -59,13 +59,15 @@ def _member_refusals(source: str, *entries: tuple[str, str]) -> tuple[list[str],
     return rename_members.member_refusals(index, rmap, resolved)
 
 
-def _refusals_over(sources: dict[str, str], *entries: tuple[str, str, str]) -> tuple[list[str], list[str]]:
+def _refusals_over(
+    sources: dict[str, str], *entries: tuple[str, str, str], schema: int = 1
+) -> tuple[list[str], list[str]]:
     """member_refusals over several modules (path to source), each entry (module, object, to) resolved first."""
     index = rename_scopes.index_modules(sources)
     rmap = rename_map.load_map(
         "test",
         (
-            '{"schema":1,"commit":"refactor: names","py":['
+            f'{{"schema":{schema},"commit":"refactor: names","py":['
             + ",".join(f'{{"module":"{m}","object":"{o}","to":"{t}"}}' for m, o, t in entries)
             + "]}"
         ).encode(),
@@ -626,6 +628,62 @@ class RenamedTestTest(unittest.TestCase):
         self.assertEqual(
             _refusals_over({"gate/x/probe.py": source}, ("gate.x.probe", "test_like", "probe_like")), ([], [])
         )
+
+
+def _kind_refusal(i: int, key: str, old: str, new: str) -> str:
+    return f"py[{i}]: {key}: {old} → {new} changes whether it is a test"
+
+
+TWO_TESTS = """\
+import unittest
+
+
+class TestThing(unittest.TestCase):
+    def test_a(self):
+        self.assertEqual(1, 1)
+
+    def test_b(self):
+        self.assertEqual(2, 2)
+"""
+
+
+class SchemaTwoRenamedTestTest(unittest.TestCase):
+    """A schema-2 map renames tests: a test method or a TestCase class may take a new name that keeps it a test; a
+    rename that makes a test of a helper, or a helper of a test, is refused."""
+
+    def refusals(self, source: str, obj: str, to: str) -> list[str]:
+        return _refusals_over({TEST_PATH: source}, (TEST_MODULE, obj, to), schema=2)[0]
+
+    def test_test_method_renamed_to_another_test_name_is_equal(self) -> None:
+        self.assertEqual(self.refusals(THING_TESTS, "TestThing.test_old", "test_sums"), [])
+
+    def test_testcase_class_renamed_is_equal(self) -> None:
+        self.assertEqual(self.refusals(THING_TESTS, "TestThing", "ThingCases"), [])
+
+    def test_test_method_renamed_to_a_name_unittest_does_not_run_is_refused(self) -> None:
+        self.assertEqual(
+            self.refusals(THING_TESTS, "TestThing.test_old", "check_old"),
+            [_kind_refusal(0, f"{TEST_MODULE}:TestThing.test_old", "test_old", "check_old")],
+        )
+
+    def test_helper_method_renamed_to_a_test_name_is_refused(self) -> None:
+        self.assertEqual(
+            self.refusals(THING_TESTS, "TestThing.helper", "test_helper"),
+            [_kind_refusal(0, f"{TEST_MODULE}:TestThing.helper", "helper", "test_helper")],
+        )
+
+    def test_module_function_renamed_to_a_test_name_is_refused(self) -> None:
+        self.assertEqual(
+            self.refusals(THING_TESTS, "check_x", "test_x"),
+            [_kind_refusal(0, f"{TEST_MODULE}:check_x", "check_x", "test_x")],
+        )
+
+    def test_test_method_renamed_onto_another_test_of_its_class_is_refused(self) -> None:
+        self.assertNotEqual(self.refusals(TWO_TESTS, "TestThing.test_a", "test_b"), [])
+
+    def test_schema_1_still_refuses_a_test_rename(self) -> None:
+        refused, _ = _refusals_over({TEST_PATH: THING_TESTS}, (TEST_MODULE, "TestThing.test_old", "test_sums"))
+        self.assertEqual(refused, [_test_refusal(0, f"{TEST_MODULE}:TestThing.test_old", "test_old", "test_sums")])
 
 
 NAMESPACE_OWNER = """\
