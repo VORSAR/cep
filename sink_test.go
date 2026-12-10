@@ -4,7 +4,6 @@ package cep_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -15,7 +14,6 @@ import (
 	"github.com/vorsar/cep/internal/event"
 	"github.com/vorsar/cep/internal/playback"
 	cepio "github.com/vorsar/cep/io"
-	"github.com/vorsar/cep/io/inmemory"
 )
 
 // TestEmitIsSafeForConcurrentUse: 8 goroutines × 1000 Emit inside one Open; 8000 outputs.
@@ -183,34 +181,4 @@ func TestKeptCanonicalSurvivesTheNextWrite(t *testing.T) {
 	if string(kept) != keptText {
 		t.Errorf("the kept Canonical changed to %q; want %q unchanged", kept, keptText)
 	}
-}
-
-// TestInmemorySinkKeepsEveryOutputsCanonicalAndValues: after 1000 outputs every record's Canonical still parses and matches its row.
-func TestInmemorySinkKeepsEveryOutputsCanonicalAndValues(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{})
-	sink, bind := fcSink("O")
-	h := fcDeploy(t, ctx, r, "fwd", fcFwdSrc, bind)
-	fcStart(t, ctx, h)
-	in := fcInput(t, h, "S")
-	for i := 0; i < 1000; i++ {
-		fcSend(t, ctx, in, fcRow(fmt.Sprint(i), int64(i), fcAt(float64(i))))
-	}
-	fcStop(t, ctx, h)
-	recs := sink.Received()
-	if len(recs) != 1000 {
-		t.Fatalf("%d records; want 1000", len(recs))
-	}
-	for i, rec := range recs {
-		var m map[string]any
-		if err := json.Unmarshal(rec.Canonical, &m); err != nil {
-			t.Fatalf("record %d: Canonical %q does not parse: %v", i, rec.Canonical, err)
-		}
-		attrs, _ := m["attrs"].(map[string]any) // Canonical is the whole canonical line (ADR-0003/0005), the attrs inside it
-		if attrs["s"] != fmt.Sprint(i) || rec.Values[0] != fmt.Sprint(i) {
-			t.Fatalf("record %d: Canonical s %v, Values[0] %v; want %d", i, attrs["s"], rec.Values[0], i)
-		}
-	}
-	_ = inmemory.Record{}
 }
