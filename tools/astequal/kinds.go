@@ -371,7 +371,7 @@ func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string
 	before, after := b.packageOrders(dirs), a.packageOrders(dirs)
 	freeBefore, freeAfter := b.orderFreeEntries(dirs), a.orderFreeEntries(dirs)
 	kept := func(keys []string, free map[string]bool) []string {
-		return slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return skip[key] || free[key] })
+		return slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return skippedEntry(key, skip) || free[key] })
 	}
 	var refused []string
 	for _, cu := range b.side.units {
@@ -391,6 +391,12 @@ func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string
 	}
 	slices.Sort(refused)
 	return slices.Compact(refused)
+}
+
+// skippedEntry reports whether skip holds an order entry, or every key of an initialisation-order entry, which joins
+// with "," the keys of the variables one initialiser sets (a var spec of several names moves whole).
+func skippedEntry(entry string, skip map[string]bool) bool {
+	return skip[entry] || !slices.ContainsFunc(strings.Split(entry, ","), func(key string) bool { return !skip[key] })
 }
 
 // isLiteralsOnly reports a string-only commit's map: literals and no rename-group key, so each listed literal edit is
