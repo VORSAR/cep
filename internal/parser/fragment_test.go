@@ -84,10 +84,10 @@ const (
 	stageValidator = "validator"
 )
 
-// incidentPattern is the incident's shape, declared once: an arrow, then `not` or `and not`, word-bounded, in any
+// arrowBeforeAbsencePattern is the incident's shape, declared once: an arrow, then `not` or `and not`, word-bounded, in any
 // case, with any white space between — ASCII, every Unicode space separator, the zero-width space — as a reader
 // sees it rendered. fragment_research_test.go's incidentRe is this one.
-var incidentPattern = regexp.MustCompile(`(?i)(->|→)[\s\p{Zs}\x{200B}]*(and[\s\p{Zs}\x{200B}]+)?not\b`)
+var arrowBeforeAbsencePattern = regexp.MustCompile(`(?i)(->|→)[\s\p{Zs}\x{200B}]*(and[\s\p{Zs}\x{200B}]+)?not\b`)
 
 // entityAt is an HTML entity at the head of a text: named, decimal or hexadecimal.
 var entityAt = regexp.MustCompile(`^&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`)
@@ -129,10 +129,10 @@ func rendered(s string) (string, []int) {
 	return string(b), at
 }
 
-// incidentIn finds the incident's shape in text as rendered: the byte of text it starts at and the shape as read.
-func incidentIn(text string) (int, string, bool) {
+// arrowBeforeAbsenceIn finds the incident's shape in text as rendered: the byte of text it starts at and the shape as read.
+func arrowBeforeAbsenceIn(text string) (int, string, bool) {
 	r, at := rendered(text)
-	m := incidentPattern.FindStringIndex(r)
+	m := arrowBeforeAbsencePattern.FindStringIndex(r)
 	if m == nil {
 		return 0, "", false
 	}
@@ -465,9 +465,9 @@ type spanTraits struct {
 	unbound  error // the binding's error: an angle name outside the table
 }
 
-// keywordTok reports whether t is a reserved word in any case: a keyword written in capitals is still one to a
+// isKeywordTok reports whether t is a reserved word in any case: a keyword written in capitals is still one to a
 // reader, and the language refuses it (E-KW-002).
-func keywordTok(t fragTok) bool { return t.typ == tokKeyword || t.typ == tokMixedKeyword }
+func isKeywordTok(t fragTok) bool { return t.typ == tokKeyword || t.typ == tokMixedKeyword }
 
 // minMixedKeywords is how many reserved words in another case make a span rule-like on their own: one capitalised
 // word is an acronym, a catalogue code's segment or a placeholder (`TTL ≥ D`, `E-TIME-001`, `name = Stream[filter]`
@@ -507,7 +507,7 @@ func detect(span string) spanTraits {
 		if t.notation {
 			tr.notation = true
 		}
-		if !keywordTok(t) && t.typ != tokArrow {
+		if !isKeywordTok(t) && t.typ != tokArrow {
 			kwOnly = false
 		}
 	}
@@ -608,7 +608,7 @@ func checkMarkdown(file, markdown string, invalid []invalidExample) []string {
 		blankOut(text, m[0], m[1]-m[0])
 	}
 	for _, u := range proseTexts(string(text)) {
-		checkIncident(u.text, lineAt[u.start], add)
+		checkArrowBeforeAbsence(u.text, lineAt[u.start], add)
 	}
 	for _, span := range slices.Sorted(maps.Keys(listed)) {
 		switch n, want := found[span], len(listed[span]); {
@@ -658,7 +658,7 @@ func readBlocks(markdown string, add addFault) (string, []int, map[int]bool) {
 				add(ln, 2, "indented code block: fence it with a tag")
 			}
 			inIndent = true
-			checkIncident(l, ln, add)
+			checkArrowBeforeAbsence(l, ln, add)
 			blankOut(masked, offset, len(l))
 		case opens:
 			inFence, mark, tag, at, body, inHTML, inIndent = true, fMark, fTag, ln, nil, false, false
@@ -813,11 +813,11 @@ func closingRun(prose string, j, n int) int {
 	return -1
 }
 
-// checkIncident gives the incident's fault for each place text, which starts at line ln, holds its shape as
-// rendered (incidentIn), at the line the shape starts on.
-func checkIncident(text string, ln int, add addFault) {
+// checkArrowBeforeAbsence gives the incident's fault for each place text, which starts at line ln, holds its shape as
+// rendered (arrowBeforeAbsenceIn), at the line the shape starts on.
+func checkArrowBeforeAbsence(text string, ln int, add addFault) {
 	for off := 0; off < len(text); {
-		at, m, ok := incidentIn(text[off:])
+		at, m, ok := arrowBeforeAbsenceIn(text[off:])
 		if !ok {
 			return
 		}
@@ -842,7 +842,7 @@ func parsesAt(src string) fragmentKind {
 func judgeSpan(s codeSpan, listed map[string][]string, found map[string]int, add addFault) {
 	tr := detect(s.text)
 	quoted := "`" + s.text + "`"
-	_, _, incident := incidentIn(s.text)
+	_, _, incident := arrowBeforeAbsenceIn(s.text)
 	if !s.hasMarker || s.marker == "text" {
 		if incident {
 			add(s.line, 0, "-> before and/not: %s", quoted)
@@ -926,7 +926,7 @@ func judgeSpan(s codeSpan, listed map[string][]string, found map[string]int, add
 // judgeFence judges one fence by its tag: cep is a program, cep-<kind> a kind, text line by line under the
 // inline text rule, go not read; any other tag is refused. The incident's shape is checked on the whole body.
 func judgeFence(tag string, at int, body []string, add addFault) {
-	checkIncident(strings.Join(body, "\n"), at+1, add) // the body as one text
+	checkArrowBeforeAbsence(strings.Join(body, "\n"), at+1, add) // the body as one text
 	switch {
 	case tag == "":
 		add(at, 2, "untagged fence: tag it cep, cep-<kind>, text or go")
@@ -940,7 +940,7 @@ func judgeFence(tag string, at int, body []string, add addFault) {
 			if tr.unbound != nil { // bound and judged on the bound tokens
 				add(at+1+i, 2, "%v: `%s`", tr.unbound, strings.TrimSpace(l))
 			}
-			if _, _, incident := incidentIn(l); !tr.notation && !incident {
+			if _, _, incident := arrowBeforeAbsenceIn(l); !tr.notation && !incident {
 				add(at+1+i, 2, "text marker on grammar tokens: mark its kind: `%s`", strings.TrimSpace(l))
 			}
 		}
