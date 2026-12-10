@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-23#0",
+      "assertion": "gate/runner/tests/test_breakit_s11c2.py:292",
+      "file": "gate/runner/anchors.py",
+      "find": "comment = \"-->\" not in line[line.index(\"<!--\") + 4 :]",
+      "replace": "comment = False",
+      "before": {
+        "py": "gate.runner.tests.test_breakit_s11c2.RefToACommentedHeading.test_a_heading_inside_an_html_comment_does_not_resolve"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_anchors.Resolves.test_a_heading_beside_an_html_comment"
+      }
+    }
+  ]
+}
