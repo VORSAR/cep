@@ -53,6 +53,9 @@ def clean_db() -> bytes:
 
 
 class Scan(support.GateTest):
+    """The vulns row's world: a clean copy, a register and an empty waivers list, with gomods.load faked; it holds
+    no test, so each class built on it runs only its own."""
+
     def setUp(self) -> None:
         super().setUp()
         self.copy = os.path.join(self.root, "vulndb")
@@ -77,18 +80,6 @@ class Scan(support.GateTest):
         with mock.patch.object(gomods, "load", lambda row_dir, env: result):
             return vulns.scan(self.run_dir, {}, repo=self.repo, copy_root=self.copy, now=NOW)
 
-    def test_one_module_read_and_no_finding_is_green(self):
-        # The positive witness: this copy, register and waivers list give no fault once a module is read.
-        dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
-        faults, lines = self.scan(loaded(dep))
-        self.assertEqual(faults, [])
-        self.assertTrue(any("1 entries; 1 modules (1 built); stdlib and toolchain at go1.27.4" in x for x in lines))
-
-    def test_an_empty_module_set_is_red_by_name(self):
-        # An empty module set is `vulns: no module read`, never a clean scan of nothing.
-        faults, _ = self.scan(loaded())
-        self.assertEqual(faults, ["vulns: no module read"])
-
     def waive(self, *targets: str) -> None:
         entries = [
             {
@@ -103,6 +94,22 @@ class Scan(support.GateTest):
         ]
         with open(os.path.join(self.repo, vulns.WAIVERS), "w", encoding="utf-8") as f:
             json.dump({"schema": 1, "note": "the vulns row's exemptions", "rule": "vulns", "entries": entries}, f)
+
+
+class VulnsScan(Scan):
+    """vulns.scan over the copy: one module read and no finding is green, an empty module set is red."""
+
+    def test_one_module_read_and_no_finding_is_green(self):
+        # The positive witness: this copy, register and waivers list give no fault once a module is read.
+        dep = gomods.Module("example.com/dep", "v1.0.0", "", "", "", True)
+        faults, lines = self.scan(loaded(dep))
+        self.assertEqual(faults, [])
+        self.assertTrue(any("1 entries; 1 modules (1 built); stdlib and toolchain at go1.27.4" in x for x in lines))
+
+    def test_an_empty_module_set_is_red_by_name(self):
+        # An empty module set is `vulns: no module read`, never a clean scan of nothing.
+        faults, _ = self.scan(loaded())
+        self.assertEqual(faults, ["vulns: no module read"])
 
 
 class Exempt(Scan):
