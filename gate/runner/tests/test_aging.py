@@ -381,16 +381,8 @@ class RealTree(unittest.TestCase):
             return f.read()
 
     def test_the_real_tree_ages_green(self):
-        done = subprocess.run(
-            ["git", "ls-files", "-z", "--", "*.md"], cwd=REPO, capture_output=True, timeout=60, check=False
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        tracked = {p for p in done.stdout.decode("utf-8", errors="replace").split("\0") if p}
+        tracked, read = support.tracked_markdown_reader()
         self.assertIn(DECISIONS, tracked)  # the witness: the reader sees the decisions the entries cite
-
-        def read(path: str) -> str | None:
-            return self.read_repo(path) if path in tracked else None
-
         entries = json.loads(self.read_repo(knownissues.JSON))["entries"]
         self.assertTrue(entries, "the case needs entries to judge")
         for e in entries:
@@ -522,10 +514,7 @@ class PrintedPartsAgeOnlyUndecided(unittest.TestCase):
             with open(os.path.join(REPO, rel), encoding="utf-8") as f:
                 return f.read()
 
-        done = subprocess.run(
-            ["git", "ls-files", "-z", "--", "*.md"], cwd=REPO, capture_output=True, timeout=60, check=False
-        )
-        tracked = {p for p in done.stdout.decode("utf-8", errors="replace").split("\0") if p}
+        tracked, read = support.tracked_markdown_reader()
         self.assertIn(DECISIONS, tracked)
         printed = sprintid.load_order(read_repo(sprintid.SPRINTS))
         ids = [row.id for row in printed.rows]
@@ -539,7 +528,7 @@ class PrintedPartsAgeOnlyUndecided(unittest.TestCase):
             order,
             marker,
             today=date(2026, 12, 1),
-            read=lambda p: read_repo(p) if p in tracked else None,
+            read=read,
         )
         named = sorted({line.split()[1] for line in lines if AGE in line})
         self.assertEqual(named, [])
@@ -565,7 +554,7 @@ class PrintedPartsAgeOnlyUndecided(unittest.TestCase):
             order,
             marker,
             today=date(2026, 12, 1),
-            read=lambda p: read_repo(p) if p in tracked else None,
+            read=read,
         )
         witnessed = sorted({line.split()[1] for line in undecided if AGE in line})
         self.assertEqual(witnessed, ["WITNESS-1", "WITNESS-2"], undecided)
