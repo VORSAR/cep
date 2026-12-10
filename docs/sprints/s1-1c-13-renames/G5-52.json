@@ -1,0 +1,222 @@
+{
+  "schema": 2,
+  "commit": "test(validate): the expect-mistake cases are labelled by the check each trips instead of a design table's row ids",
+  "literals": [
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 18,
+      "from": "X1",
+      "to": "unknown-stream-or-table",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 19,
+      "from": "X1",
+      "to": "unknown-stream-or-table",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 20,
+      "from": "X1",
+      "to": "unknown-stream-or-table",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 21,
+      "from": "X2",
+      "to": "unknown-attribute",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 22,
+      "from": "X2",
+      "to": "unknown-attribute",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 23,
+      "from": "X2",
+      "to": "unknown-attribute",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 24,
+      "from": "X3",
+      "to": "wrong-type",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 25,
+      "from": "X3",
+      "to": "wrong-type",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 26,
+      "from": "X3",
+      "to": "wrong-type",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 27,
+      "from": "X4",
+      "to": "required-attribute-missing",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 28,
+      "from": "X4",
+      "to": "required-attribute-missing",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 29,
+      "from": "X4",
+      "to": "required-attribute-missing",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 30,
+      "from": "X4",
+      "to": "required-attribute-missing",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 31,
+      "from": "X4",
+      "to": "required-attribute-missing",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 32,
+      "from": "X4",
+      "to": "required-attribute-missing",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 33,
+      "from": "X5",
+      "to": "null-for-a-never-null-attribute",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 34,
+      "from": "X6",
+      "to": "field-written-twice",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 35,
+      "from": "X7",
+      "to": "outside-the-rule",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 36,
+      "from": "X7",
+      "to": "outside-the-rule",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 37,
+      "from": "X7",
+      "to": "outside-the-rule",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 38,
+      "from": "X8",
+      "to": "arrival-stamped-stream",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 39,
+      "from": "X9",
+      "to": "stream-given-twice",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 40,
+      "from": "X10",
+      "to": "engine-computed",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    },
+    {
+      "file": "internal/validate/expects_test.go",
+      "line": 41,
+      "from": "X3",
+      "to": "wrong-type",
+      "test": [
+        "go:github.com/vorsar/cep/internal/validate.TestExpectMistakeMessages"
+      ]
+    }
+  ]
+}
