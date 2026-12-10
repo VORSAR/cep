@@ -1,6 +1,9 @@
 """testlist: the Go and Python test ids of two revisions compared."""
 
+import contextlib
 import faulthandler
+import io
+import json
 import os
 import subprocess
 import sys
@@ -8,7 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from gate.bench import testlist
+from gate.bench import rename_map, testlist
 from gate.bench.tests.support import GIT_ENV, REPO, git_env
 
 CAP_S = 300.0  # two cold `go test -list` builds of a two-package module, two worktrees, one Python listing each
@@ -194,3 +197,968 @@ class OuterRepositoryTest(unittest.TestCase):
                 ["git", "-C", sentinel, "status", "--porcelain"], env=clean, capture_output=True, text=True
             )
             self.assertEqual(status.stdout, "")
+
+
+CEP = "github.com/vorsar/cep"
+RT = f"go:{CEP}/internal/runtime"
+NULLS, ORDERING = f"go:{CEP}/internal/expr.TestCompareNulls", f"go:{CEP}/internal/expr.TestCompareNullsOrdering"
+PLANTS = {"plants": ["docs/sprints/s1-1c-13-plants/G5-7.json"]}
+VULNS = "py:gate.runner.tests.test_vulns_row"
+
+
+def _map(**lists: object) -> rename_map.RenameMap:
+    data = json.dumps({"schema": 2, "commit": "test(x): one change"} | lists).encode()
+    return rename_map.load_map("m.json", data)
+
+
+def _go(pkg: str, obj: str, to: str) -> dict[str, str]:
+    return {"pkg": f"{CEP}/{pkg}", "object": obj, "to": to}
+
+
+def _changed(tid: str, into: list[str] | None = None) -> dict[str, object]:
+    return {"id": tid, "finding": "G8-41", "proof": PLANTS} | ({"into": into} if into else {})
+
+
+def _compare(maps: list[rename_map.RenameMap], before: list[str], after: list[str]) -> tuple[int, list[str]]:
+    idmap = testlist.id_map_of([(f"m{i}.json", m) for i, m in enumerate(maps)], before, before_rev="B")
+    removed, added = testlist.compare_ids(before, after, idmap)
+    return testlist.mapped_verdict(removed, added, testlist.successor_findings(after, idmap))
+
+
+LOAD, BOMB = "gate.bench.tests.test_load", "EntriesReadUnderADecompressionBomb"
+
+
+def _py(obj: str, to: str) -> dict[str, str]:
+    return {"module": LOAD, "object": obj, "to": to}
+
+
+def _refusal(maps: list[rename_map.RenameMap], before: list[str]) -> str:
+    try:
+        testlist.id_map_of([(f"m{i}.json", m) for i, m in enumerate(maps)], before, before_rev="B")
+    except testlist.Failure as e:
+        return str(e)
+    return "no refusal"
+
+
+class CanonicalId(unittest.TestCase):
+    def test_canonical_id_keeps_an_import_path_id(self) -> None:
+        for tid in (f"{RT}.TestX", f"go:{CEP}.TestX", f"go:{CEP}/gate/proofs/drivers.TestY", "py:a.B.test_c"):
+            with self.subTest(tid=tid):
+                self.assertEqual(testlist.canonical_id(tid), tid)
+
+    def test_canonical_id_refuses_a_directory_id(self) -> None:
+        for tid in ("go:internal/runtime.TestX", f"{RT}.TestX/sub", f"{RT}.helper", "py:a.test_b", "TestX"):
+            with self.subTest(tid=tid), self.assertRaises(testlist.Failure) as caught:
+                testlist.canonical_id(tid)
+            self.assertEqual(str(caught.exception), f"not a test id: {tid}")
+
+
+class IdMapCompare(unittest.TestCase):
+    def test_renamed_test_with_its_pair_mapped_is_equal(self) -> None:
+        m = _map(go=[_go("internal/runtime_test", "TestOld", "TestNew")])
+        self.assertEqual(_compare([m], [f"{RT}.TestOld", f"{RT}.TestA"], [f"{RT}.TestA", f"{RT}.TestNew"])[0], 0)
+
+    def test_renamed_test_without_its_pair_names_both_ids(self) -> None:
+        m = _map(go=[_go("internal/runtime", "TestA", "TestB")])
+        before, after = [f"{RT}.TestA", f"{RT}.TestOld"], [f"{RT}.TestB", f"{RT}.TestNew"]
+        self.assertEqual(_compare([m], before, after), (1, [f"testlist: - {RT}.TestOld", f"testlist: + {RT}.TestNew"]))
+
+    def test_two_old_ids_onto_one_new_id_are_refused(self) -> None:
+        m = _map(go=[_go("internal/runtime", "TestA", "TestC"), _go("internal/runtime_test", "TestB", "TestC")])
+        want = f"map m0.json: {RT}.TestA and {RT}.TestB both map onto {RT}.TestC"
+        self.assertEqual(_refusal([m], [f"{RT}.TestA", f"{RT}.TestB"]), want)
+        onto_present = _map(go=[_go("internal/runtime", "TestA", "TestB")])
+        want = f"map m0.json: {RT}.TestA and {RT}.TestB both map onto {RT}.TestB"
+        self.assertEqual(_refusal([onto_present], [f"{RT}.TestA", f"{RT}.TestB"]), want)
+
+    def test_mapped_old_id_absent_before_is_refused(self) -> None:
+        m = _map(go=[_go("internal/runtime", "TestGone", "TestNew")])
+        self.assertEqual(_refusal([m], [f"{RT}.TestA"]), f"map m0.json: {RT}.TestGone is not a test at B")
+        removal = _map(removed=[{"id": f"{RT}.TestGone", "what": "test", "proof": {"covered": "unchanged"}}])
+        self.assertEqual(_refusal([removal], [f"{RT}.TestA"]), f"map m0.json: {RT}.TestGone is not a test at B")
+
+    def test_test_added_in_a_rename_commit_is_named(self) -> None:
+        m = _map(go=[_go("internal/runtime", "TestOld", "TestNew")])
+        self.assertEqual(
+            _compare([m], [f"{RT}.TestOld"], [f"{RT}.TestNew", f"{RT}.TestExtra"]), (1, [f"testlist: + {RT}.TestExtra"])
+        )
+
+    def test_go_test_moved_by_a_moves_entry_maps_its_package(self) -> None:
+        move = {"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestTwo", "cep_test.fcHelper"]}
+        before, after = (
+            [f"go:{CEP}.TestTwo", f"go:{CEP}.TestOne"],
+            [f"go:{CEP}.TestOne", f"go:{CEP}/conformance/scenario.TestTwo"],
+        )
+        self.assertEqual(_compare([_map(moves=[move])], before, after)[0], 0)
+
+    def test_go_test_moved_without_its_entry_is_named(self) -> None:
+        before, after = [f"go:{CEP}.TestTwo"], [f"go:{CEP}/conformance/scenario.TestTwo"]
+        self.assertEqual(
+            _compare([], before, after),
+            (1, [f"testlist: - go:{CEP}.TestTwo", f"testlist: + go:{CEP}/conformance/scenario.TestTwo"]),
+        )
+
+    def test_python_module_moved_maps_every_id_under_it(self) -> None:
+        m = _map(files=[{"from": "gate/a/tests/test_x.py", "to": "gate/b/tests/test_x.py"}])
+        before = [
+            "py:gate.a.tests.test_x.X.test_one",
+            "py:gate.a.tests.test_x.Y.test_two",
+            "py:gate.a.tests.test_xy.X.test_one",
+        ]
+        after = [
+            "py:gate.b.tests.test_x.X.test_one",
+            "py:gate.b.tests.test_x.Y.test_two",
+            "py:gate.a.tests.test_xy.X.test_one",
+        ]
+        self.assertEqual(_compare([m], before, after)[0], 0)
+
+    def test_renamed_class_holding_tests_maps_its_ids_and_keeps_its_borrowers(self) -> None:
+        m = _map(py=[{"module": "gate.runner.tests.test_vulns_row", "object": "Scan", "to": "ScanWorld"}])
+        before = [f"{VULNS}.Scan.test_a", f"{VULNS}.Exempt.test_a", f"{VULNS}.Scanner.test_b"]
+        after = [f"{VULNS}.ScanWorld.test_a", f"{VULNS}.Exempt.test_a", f"{VULNS}.Scanner.test_b"]
+        self.assertEqual(_compare([m], before, after)[0], 0)
+        method = _map(py=[{"module": "gate.runner.tests.test_vulns_row", "object": "Scan.test_a", "to": "test_all"}])
+        self.assertEqual(_compare([method], before[:1], [f"{VULNS}.Scan.test_all"])[0], 0)
+
+    def test_removed_inherited_run_with_its_entry_is_equal(self) -> None:
+        split = {
+            "from": "gate.runner.tests.test_vulns_row",
+            "to": "gate.runner.tests.support_vulns",
+            "decls": [],
+            "copies": [{"from": "gate.runner.tests.test_vulns_row:Scan", "to": "gate.runner.tests.support_vulns:Scan"}],
+            "split": ["Scan"],
+        }
+        removed = {"id": f"{VULNS}.Exempt.test_a_scan", "what": "inherited-run", "proof": PLANTS}
+        m = _map(moves=[split], removed=[removed])
+        before, after = [f"{VULNS}.Exempt.test_a_scan", f"{VULNS}.Exempt.test_b"], [f"{VULNS}.Exempt.test_b"]
+        self.assertEqual(_compare([m], before, after)[0], 0)
+
+    def test_removed_inherited_run_without_its_entry_is_named(self) -> None:
+        before, after = [f"{VULNS}.Exempt.test_a_scan", f"{VULNS}.Exempt.test_b"], [f"{VULNS}.Exempt.test_b"]
+        self.assertEqual(_compare([], before, after), (1, [f"testlist: - {VULNS}.Exempt.test_a_scan"]))
+
+    def test_split_listed_with_into_is_equal(self) -> None:
+        m = _map(changed=[_changed(NULLS, [NULLS, ORDERING]), _changed(ORDERING)])
+        self.assertEqual(_compare([m], [NULLS], [NULLS, ORDERING])[0], 0)
+
+    def test_split_without_a_changed_entry_is_named(self) -> None:
+        self.assertEqual(_compare([], [NULLS], [NULLS, ORDERING]), (1, [f"testlist: + {ORDERING}"]))
+
+    def test_changed_and_renamed_id_is_refused(self) -> None:
+        g = rename_map.GoRename(
+            f"{CEP}/internal/expr", "TestCompareNulls", rename_map.parse_object_path("TestCompareNulls"), "TestNulls"
+        )
+        c = rename_map.Change(NULLS, "G8-41", rename_map.Proof(("plants",), ("p.json",)))
+        m = rename_map.RenameMap(schema=2, commit="x", go=(g,), changed=(c,))
+        want = f"map m0.json: {NULLS} is changed and renamed; a body change is its own commit"
+        self.assertEqual(_refusal([m], [NULLS]), want)
+        r = rename_map.Removal(NULLS, "test", rename_map.Proof(("covered",), covered="unchanged"))
+        renamed_removed = rename_map.RenameMap(schema=2, commit="x", go=(g,), removed=(r,))
+        self.assertEqual(_refusal([renamed_removed], [NULLS]), f"map m0.json: {NULLS} is renamed and removed")
+
+    def test_split_old_id_present_after_without_into_keeping_it_is_named(self) -> None:
+        a1, a2 = f"{RT}.TestA1", f"{RT}.TestA2"
+        m = _map(changed=[_changed(f"{RT}.TestA", [a1, a2]), _changed(a1), _changed(a2)])
+        self.assertEqual(
+            _compare([m], [f"{RT}.TestA"], [f"{RT}.TestA", a1, a2]),
+            (1, [f"testlist: changed {RT}.TestA is still present; into does not keep it"]),
+        )
+
+    def test_split_successor_missing_after_is_named(self) -> None:
+        a1, a2 = f"{RT}.TestA1", f"{RT}.TestA2"
+        m = _map(changed=[_changed(f"{RT}.TestA", [a1, a2]), _changed(a1), _changed(a2)])
+        self.assertEqual(
+            _compare([m], [f"{RT}.TestA"], [a1]), (1, [f"testlist: changed {RT}.TestA: successor {a2} is missing"])
+        )
+        kept = _map(changed=[_changed(NULLS)])
+        self.assertEqual(_compare([kept], [NULLS], []), (1, [f"testlist: changed {NULLS} is missing"]))
+
+    def test_into_naming_an_id_the_map_does_not_list_is_refused(self) -> None:
+        c = rename_map.Change(NULLS, "G8-41", rename_map.Proof(("plants",), ("p.json",)), (NULLS, ORDERING))
+        m = rename_map.RenameMap(schema=2, commit="x", changed=(c,))
+        want = f"map m0.json: changed {NULLS}: into {ORDERING} is not a changed entry of this map"
+        self.assertEqual(_refusal([m], [NULLS]), want)
+
+    def test_merge_of_two_tests_into_one_is_equal(self) -> None:
+        a, b = f"{RT}.TestA", f"{RT}.TestB"
+        m = _map(changed=[_changed(a), _changed(b, [a])])
+        self.assertEqual(_compare([m], [a, b], [a])[0], 0)
+
+    def test_new_test_listed_in_changed_is_equal(self) -> None:
+        new = f"{RT}.TestNew"
+        self.assertEqual(_compare([_map(changed=[_changed(new)])], [f"{RT}.TestA"], [f"{RT}.TestA", new])[0], 0)
+
+    def test_test_move_maps_each_moved_class_ids(self) -> None:
+        move = {
+            "from": "gate.runner.tests.test_gomods",
+            "to": "gate.runner.tests.test_deps",
+            "decls": ["BuiltMark", "helper"],
+        }
+        before = ["py:gate.runner.tests.test_gomods.BuiltMark.test_a", "py:gate.runner.tests.test_gomods.Other.test_b"]
+        after = ["py:gate.runner.tests.test_deps.BuiltMark.test_a", "py:gate.runner.tests.test_gomods.Other.test_b"]
+        self.assertEqual(_compare([_map(moves=[move])], before, after)[0], 0)
+
+    def test_maps_compose_in_the_order_given(self) -> None:
+        first, second = (
+            _map(go=[_go("internal/runtime", "TestA", "TestB")]),
+            _map(go=[_go("internal/runtime", "TestB", "TestC")]),
+        )
+        idmap = testlist.id_map_of([("1.json", first), ("2.json", second)], [f"{RT}.TestA"], before_rev="B")
+        self.assertEqual(dict(idmap.renamed), {f"{RT}.TestA": f"{RT}.TestC"})
+        self.assertEqual(_compare([first, second], [f"{RT}.TestA"], [f"{RT}.TestC"])[0], 0)
+
+    def test_literals_with_test_ids_hold_their_contents(self) -> None:
+        literal = {
+            "file": "internal/runtime/drain_test.go",
+            "line": 60,
+            "from": '"G2-98: the barrier"',
+            "to": '"the barrier"',
+            "test": [f"{RT}.TestDrain"],
+        }
+        idmap = testlist.id_map_of([("m.json", _map(literals=[literal]))], [f"{RT}.TestDrain"], before_rev="B")
+        self.assertEqual(dict(idmap.literals), {f"{RT}.TestDrain": (("G2-98: the barrier", "the barrier"),)})
+
+    def test_package_move_maps_every_test_under_its_import_path(self) -> None:
+        m = _map(packages=[{"from": "internal/io", "to": "internal/cepio"}])
+        before = [f"go:{CEP}/internal/io.TestA", f"go:{CEP}/internal/io/sub.TestB", f"go:{CEP}/internal/iox.TestC"]
+        after = [f"go:{CEP}/internal/cepio.TestA", f"go:{CEP}/internal/cepio/sub.TestB", f"go:{CEP}/internal/iox.TestC"]
+        self.assertEqual(_compare([m], before, after)[0], 0)
+        self.assertEqual(
+            _compare([m], before, before),
+            (
+                1,
+                [
+                    f"testlist: - go:{CEP}/internal/cepio.TestA",
+                    f"testlist: - go:{CEP}/internal/cepio/sub.TestB",
+                    f"testlist: + go:{CEP}/internal/io.TestA",
+                    f"testlist: + go:{CEP}/internal/io/sub.TestB",
+                ],
+            ),
+        )
+
+    def test_reshapes_change_no_id(self) -> None:
+        reshape = {"dir": "internal/event", "from": ["a_test.go"], "to": ["b_test.go"]}
+        idmap = testlist.id_map_of(
+            [("m.json", _map(reshapes=[reshape]))], [f"go:{CEP}/internal/event.TestX"], before_rev="B"
+        )
+        self.assertEqual((dict(idmap.renamed), dict(idmap.removed), idmap.changed), ({}, {}, frozenset()))
+
+    def test_class_and_method_renamed_in_one_map_compose(self) -> None:
+        m = _map(py=[_py("BreakIt2", BOMB), _py("BreakIt2.test_entries_of", "test_entries_of_a_bomb")])
+        before = [f"py:{LOAD}.BreakIt2.test_entries_of", f"py:{LOAD}.BreakIt2.test_other"]
+        after = [f"py:{LOAD}.{BOMB}.test_entries_of_a_bomb", f"py:{LOAD}.{BOMB}.test_other"]
+        self.assertEqual(_compare([m], before, after), (0, ["testlist: 0 Go and 0 Python tests equal"]))
+
+    def test_method_entry_before_its_class_entry_composes_the_same(self) -> None:
+        m = _map(py=[_py("BreakIt2.test_entries_of", "test_entries_of_a_bomb"), _py("BreakIt2", BOMB)])
+        before = [f"py:{LOAD}.BreakIt2.test_entries_of", f"py:{LOAD}.BreakIt2.test_other"]
+        after = [f"py:{LOAD}.{BOMB}.test_entries_of_a_bomb", f"py:{LOAD}.{BOMB}.test_other"]
+        self.assertEqual(_compare([m], before, after), (0, ["testlist: 0 Go and 0 Python tests equal"]))
+
+    def test_method_renamed_with_its_class_unrenamed_keeps_the_class(self) -> None:
+        m = _map(py=[_py("BreakIt2.test_entries_of", "test_entries_of_a_bomb")])
+        own = f"py:{LOAD}.Other.test_entries_of"  # its own method of the same name: not renamed
+        idmap = testlist.id_map_of([("m.json", m)], [f"py:{LOAD}.BreakIt2.test_entries_of", own], before_rev="B")
+        self.assertEqual(
+            dict(idmap.renamed),
+            {f"py:{LOAD}.BreakIt2.test_entries_of": f"py:{LOAD}.BreakIt2.test_entries_of_a_bomb"},
+        )
+
+    def test_inherited_run_follows_its_base_methods_rename_under_its_own_class(self) -> None:
+        base, sub, own = (f"py:{LOAD}.{c}.test_entries_of" for c in ("BreakIt2", "Sub", "Other"))
+        far = "py:gate.bench.tests.test_far.Far.test_entries_of"  # a subclass in another module
+        inherits = {sub: base, far: base}
+        before = [base, sub, own, far, f"py:{LOAD}.Sub.test_other"]
+        method = _py("BreakIt2.test_entries_of", "test_entries_of_a_bomb")
+        idmap = testlist.id_map_of([("m.json", _map(py=[method]))], before, before_rev="B", inherits=inherits)
+        self.assertEqual(
+            dict(idmap.renamed),
+            {
+                base: f"py:{LOAD}.BreakIt2.test_entries_of_a_bomb",
+                sub: f"py:{LOAD}.Sub.test_entries_of_a_bomb",
+                far: "py:gate.bench.tests.test_far.Far.test_entries_of_a_bomb",
+            },
+        )
+        both = _map(py=[_py("BreakIt2", BOMB), method])
+        idmap = testlist.id_map_of([("m.json", both)], before, before_rev="B", inherits=inherits)
+        self.assertEqual(idmap.renamed[base], f"py:{LOAD}.{BOMB}.test_entries_of_a_bomb")
+        self.assertEqual(idmap.renamed[sub], f"py:{LOAD}.Sub.test_entries_of_a_bomb")
+        later = _map(py=[_py(f"{BOMB}.test_entries_of", "test_entries_of_a_bomb")])
+        maps = [("1.json", _map(py=[_py("BreakIt2", BOMB)])), ("2.json", later)]
+        idmap = testlist.id_map_of(maps, before, before_rev="B", inherits=inherits)
+        self.assertEqual(idmap.renamed[sub], f"py:{LOAD}.Sub.test_entries_of_a_bomb")
+        self.assertNotIn(own, idmap.renamed)
+
+
+class CommandLine(unittest.TestCase):
+    def test_maps_and_flags_are_read_in_order(self) -> None:
+        self.assertEqual(testlist.parse_args(["a", "b"]), ("a", "b", [], True))
+        self.assertEqual(
+            testlist.parse_args(["a", "--map", "x.json", "b", "--no-subtests", "--map", "y.json"]),
+            ("a", "b", ["x.json", "y.json"], False),
+        )
+        for argv in (["a"], ["a", "b", "c"], ["a", "b", "--map"], ["a", "b", "--subtests"]):
+            with self.subTest(argv=argv), self.assertRaises(testlist.Failure) as caught:
+                testlist.parse_args(argv)
+            self.assertEqual(str(caught.exception), testlist.USAGE)
+
+    def test_a_map_that_cannot_be_read_exits_2(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = testlist.main(["no-such-rev-a", "no-such-rev-b", "--map", "x.json"])
+        self.assertEqual(code, 2)
+        self.assertTrue(
+            out.getvalue().startswith("testlist: map x.json: git show at no-such-rev-b: exit "), out.getvalue()
+        )
+
+
+GT = f"go:{CEP}/internal/parser"
+
+
+def _subtests(maps: list[rename_map.RenameMap], before: list[tuple[str, str]], after: list[tuple[str, str]]):
+    ids = sorted({t for t, _ in before})
+    idmap = testlist.id_map_of([(f"m{i}.json", m) for i, m in enumerate(maps)], ids, before_rev="B")
+    return testlist.subtest_lines(before, after, idmap)
+
+
+def _literal(tests: list[str], old: str = '"old case"', new: str = '"new case"') -> dict[str, object]:
+    return {"file": "internal/parser/fragment_test.go", "line": 9, "from": old, "to": new, "test": tests}
+
+
+class Subtests(unittest.TestCase):
+    def test_go_run_events_are_the_elements(self) -> None:
+        events = "\n".join(
+            json.dumps(e)
+            for e in (
+                {"Action": "start", "Package": f"{CEP}/internal/parser"},
+                {"Action": "run", "Package": f"{CEP}/internal/parser", "Test": "TestX"},
+                {"Action": "run", "Package": f"{CEP}/internal/parser", "Test": "TestX/a_b"},
+                {"Action": "run", "Package": f"{CEP}/internal/parser", "Test": "TestX/a_b/deeper#01"},
+                {"Action": "output", "Package": f"{CEP}/internal/parser", "Test": "TestX", "Output": "x\n"},
+                {"Action": "pass", "Package": f"{CEP}/internal/parser", "Test": "TestX"},
+                {"Action": "skip", "Package": f"{CEP}/internal/parser", "Test": "TestY"},
+            )
+        )
+        elements, failed = testlist.go_run_elements("build note\n" + events + "\n")
+        self.assertEqual(elements, [(f"{GT}.TestX", ""), (f"{GT}.TestX", "a_b"), (f"{GT}.TestX", "a_b/deeper#01")])
+        self.assertEqual(failed, [f"{GT}.TestY"])
+
+    def test_python_sub_path_is_the_subtest_ids_tail(self) -> None:
+        tid = "gate.x.tests.test_x.X.test_a"
+        for tail in ("[case a] (n=1)", "[msg]", "(n=1)", "(<subtest>)"):
+            with self.subTest(tail=tail):
+                self.assertEqual(testlist.py_sub_path(tid, f"{tid} {tail}"), tail)
+        with self.assertRaises(testlist.Failure):
+            testlist.py_sub_path(tid, "gate.x.tests.test_x.X.test_b [msg]")
+
+    def test_k3s_literal_renames_one_subtest_is_equal(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX"])])
+        before = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "old_case"), (f"{GT}.TestX", "kept")]
+        after = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "new_case"), (f"{GT}.TestX", "kept")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_same_literal_changed_in_a_second_test_is_named(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX"])])
+        before = [(f"{GT}.TestX", "old_case"), (f"{GT}.TestY", "old_case")]
+        after = [(f"{GT}.TestX", "new_case"), (f"{GT}.TestY", "new_case")]
+        self.assertEqual(
+            _subtests([m], before, after),
+            ([f"testlist: - {GT}.TestY/old_case", f"testlist: + {GT}.TestY/new_case"], []),
+        )
+
+    def test_k3s_literal_in_a_package_level_table_maps_each_test_that_runs_it(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX", f"{GT}.TestY"])])
+        before = [(f"{GT}.TestX", "old_case"), (f"{GT}.TestY", "old_case")]
+        after = [(f"{GT}.TestX", "new_case"), (f"{GT}.TestY", "new_case")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_moved_table_test_running_one_subtest_fewer_is_named(self) -> None:
+        m = _map(moves=[{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestT"]}])
+        moved = f"go:{CEP}/conformance/scenario.TestT"
+        before = [(f"go:{CEP}.TestT", ""), (f"go:{CEP}.TestT", "a"), (f"go:{CEP}.TestT", "b")]
+        self.assertEqual(_subtests([m], before, [(moved, ""), (moved, "a")]), ([f"testlist: - {moved}/b"], []))
+
+    def test_moved_table_test_with_the_same_subtests_is_equal(self) -> None:
+        m = _map(moves=[{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestT"]}])
+        moved = f"go:{CEP}/conformance/scenario.TestT"
+        before = [(f"go:{CEP}.TestT", ""), (f"go:{CEP}.TestT", "a"), (f"go:{CEP}.TestT", "b")]
+        self.assertEqual(_subtests([m], before, [(moved, ""), (moved, "a"), (moved, "b")]), ([], []))
+
+    def test_body_change_dropping_a_table_case_prints_the_lost_subtest(self) -> None:
+        m = _map(changed=[_changed(f"{GT}.TestX")])
+        before = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "case_1"), (f"{GT}.TestX", "case_2")]
+        after = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "case_1")]
+        self.assertEqual(_subtests([m], before, after), ([], [f"testlist: lost {GT}.TestX/case_2"]))
+
+    def test_body_change_keeping_every_case_prints_nothing_lost(self) -> None:
+        m = _map(changed=[_changed(f"{GT}.TestX")])
+        before = [(f"{GT}.TestX", ""), (f"{GT}.TestX", "case_1"), (f"{GT}.TestX", "case_2")]
+        self.assertEqual(_subtests([m], before, list(reversed(before))), ([], []))
+
+    def test_split_group_compares_its_old_tests_with_its_successors(self) -> None:
+        a1, a2 = f"{GT}.TestA1", f"{GT}.TestA2"
+        m = _map(changed=[_changed(f"{GT}.TestA", [a1, a2]), _changed(a1), _changed(a2)])
+        before = [(f"{GT}.TestA", "x"), (f"{GT}.TestA", "y"), (f"{GT}.TestA", "z")]
+        after = [(a1, "x"), (a2, "y"), (a2, "w")]
+        self.assertEqual(
+            _subtests([m], before, after),
+            ([], [f"testlist: lost {GT}.TestA/z", f"testlist: gained {a2}/w"]),
+        )
+
+    def test_go_subtest_names_follow_go_rewrite_and_ordinals(self) -> None:
+        m = _map(literals=[_literal([f"{GT}.TestX"], '"a b"', '"c d"')])
+        before = [(f"{GT}.TestX", "a_b"), (f"{GT}.TestX", "a_b#01"), (f"{GT}.TestX", "a_b/a_b")]
+        after = [(f"{GT}.TestX", "c_d"), (f"{GT}.TestX", "c_d#01"), (f"{GT}.TestX", "c_d/c_d")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_python_subtest_literal_maps_its_message_and_parameter(self) -> None:
+        py = "py:gate.x.tests.test_x.X.test_a"
+        m = _map(literals=[{"file": "gate/x/tests/test_x.py", "from": "'old'", "to": "'new'", "test": [py]}])
+        before = [(py, "[old]"), (py, "(case='old')"), (py, "[kept] (n=1)")]
+        after = [(py, "[new]"), (py, "(case='new')"), (py, "[kept] (n=1)")]
+        self.assertEqual(_subtests([m], before, after), ([], []))
+
+    def test_python_subtest_dropped_by_a_move_is_named(self) -> None:
+        m = _map(files=[{"from": "gate/a/tests/test_x.py", "to": "gate/b/tests/test_x.py"}])
+        old, new = "py:gate.a.tests.test_x.X.test_a", "py:gate.b.tests.test_x.X.test_a"
+        before = [(old, ""), (old, "[one]"), (old, "[two]")]
+        self.assertEqual(_subtests([m], before, [(new, ""), (new, "[one]")]), ([f"testlist: - {new}/[two]"], []))
+
+    def test_removed_tests_elements_are_dropped(self) -> None:
+        removed = {"id": f"{GT}.TestGone", "what": "test", "proof": {"covered": "unchanged"}}
+        before = [(f"{GT}.TestGone", ""), (f"{GT}.TestGone", "a"), (f"{GT}.TestX", "b")]
+        self.assertEqual(_subtests([_map(removed=[removed])], before, [(f"{GT}.TestX", "b")]), ([], []))
+
+
+SUB_MODULE = """import unittest
+
+
+class X(unittest.TestCase):
+    def test_a(self):
+        with self.subTest("one"):
+            pass
+        with self.subTest(n=1):
+            pass
+
+    def test_b(self):
+        with self.subTest("bad"):
+            self.fail("planted")
+"""
+
+
+class PythonSubtestRun(unittest.TestCase):
+    def test_python_passing_subtests_are_recorded(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "test_sub.py"), "w", encoding="utf-8") as f:
+                f.write(SUB_MODULE)
+            elements, failed = testlist.py_run_elements(tmp, ["test_sub"], "rev")
+        a = "py:test_sub.X.test_a"
+        self.assertEqual(
+            sorted(elements),
+            [(a, ""), (a, "(n=1)"), (a, "[one]"), ("py:test_sub.X.test_b", ""), ("py:test_sub.X.test_b", "[bad]")],
+        )
+        self.assertEqual(failed, ["py:test_sub.X.test_b/[bad]"])
+
+
+INHERIT_MODULE = """import unittest
+
+
+class Base(unittest.TestCase):
+    def test_a(self):
+        pass
+
+
+class Sub(Base):
+    def test_b(self):
+        pass
+
+
+class Own(Base):
+    def test_a(self):
+        pass
+"""
+
+
+class PythonListing(unittest.TestCase):
+    def test_listing_names_the_class_each_inherited_run_takes_its_method_from(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "test_inherit.py"), "w", encoding="utf-8") as f:
+                f.write(INHERIT_MODULE)
+            ids, inherits = testlist.py_listing(tmp, ["test_inherit"], "rev")
+        p = "py:test_inherit"
+        self.assertEqual(sorted(ids), [f"{p}.Base.test_a", f"{p}.Own.test_a", f"{p}.Sub.test_a", f"{p}.Sub.test_b"])
+        self.assertEqual(inherits, {f"{p}.Sub.test_a": f"{p}.Base.test_a"})
+
+
+def _spellings(old: str, new: list[str], before: list[str], after: list[str]) -> list[tuple[str, str, str | None]]:
+    return [(s.text, s.kind, s.near) for s in testlist.selector_spellings(old, new, before, after)]
+
+
+NETS = "py:gate.bench.tests.test_nets"
+
+
+class Spellings(unittest.TestCase):
+    def test_go_renamed_test_is_its_name_as_a_word(self) -> None:
+        old = f"{RT}.TestOld"
+        self.assertEqual(_spellings(old, [f"{RT}.TestNew"], [old], [f"{RT}.TestNew"]), [("TestOld", "word", None)])
+
+    def test_go_name_another_package_shares_is_near_its_directory(self) -> None:
+        old, other = f"{RT}.TestOld", f"go:{CEP}/internal/plan.TestOld"
+        self.assertEqual(_spellings(old, [], [old, other], [other]), [("TestOld", "word", "internal/runtime")])
+
+    def test_go_moved_test_is_its_name_near_the_old_directory(self) -> None:
+        old, new = f"go:{CEP}.TestTwo", f"go:{CEP}/conformance/scenario.TestTwo"
+        self.assertEqual(_spellings(old, [new], [old], [new]), [("TestTwo", "moved", ".")])
+        moved = f"{RT}.TestTwo"
+        self.assertEqual(_spellings(moved, [new], [moved], [new]), [("TestTwo", "moved", "internal/runtime")])
+
+    def test_go_subtest_literal_is_spelled_under_its_test(self) -> None:
+        old = f"{RT}.TestX/a b"
+        self.assertEqual(_spellings(old, [f"{RT}.TestX/c d"], [], []), [("TestX/a_b", "subtest", None)])
+
+    def test_module_keeping_other_tests_is_no_stale_selector(self) -> None:
+        old = f"{NETS}.NetsTest.test_a"
+        before = [old, f"{NETS}.NetsTest.test_b", f"{NETS}.Other.test_a"]
+        after = [f"{NETS}.NetsTest.test_b", f"{NETS}.Other.test_a"]
+        self.assertEqual(
+            _spellings(old, [], before, after), [("gate.bench.tests.test_nets.NetsTest.test_a", "dotted", None)]
+        )
+        unique = f"{NETS}.NetsTest.test_only_here"
+        self.assertEqual(
+            _spellings(unique, [], [*before, unique], before),
+            [
+                ("gate.bench.tests.test_nets.NetsTest.test_only_here", "dotted", None),
+                ("test_only_here", "word", None),
+            ],
+        )
+
+    def test_module_renamed_whole_leaves_its_dotted_name_stale(self) -> None:
+        old, new = f"{NETS}.NetsTest.test_a", "py:gate.bench.tests.test_nets_rows.NetsTest.test_a"
+        self.assertEqual(
+            _spellings(old, [new], [old], [new]),
+            [("gate.bench.tests.test_nets", "dotted", None), ("gate/bench/tests/test_nets.py", "path", None)],
+        )
+
+    def test_class_moved_whole_is_spelled_as_module_and_class(self) -> None:
+        old, new = f"{NETS}.NetsTest.test_a", "py:gate.bench.tests.test_rows.NetsTest.test_a"
+        before, after = [old, f"{NETS}.Other.test_b"], [new, f"{NETS}.Other.test_b"]
+        self.assertEqual(
+            _spellings(old, [new], before, after), [("gate.bench.tests.test_nets.NetsTest", "dotted", None)]
+        )
+
+    def test_reshape_deleted_path_is_a_spelling(self) -> None:
+        m = _map(
+            reshapes=[
+                {
+                    "dir": "internal/event",
+                    "from": ["s3_2b_2_test.go", "keep_test.go"],
+                    "to": ["keep_test.go", "decode_test.go"],
+                }
+            ]
+        )
+        self.assertEqual(
+            [(old, s.text, s.kind, s.near) for old, s in testlist.map_spellings(m)],
+            [
+                ("internal/event/s3_2b_2_test.go", "internal/event/s3_2b_2_test.go", "path", None),
+                ("internal/event/s3_2b_2_test.go", "s3_2b_2_test.go", "path", "internal/event"),
+            ],
+        )
+
+    def test_test_move_spells_each_moved_name_under_its_old_module(self) -> None:
+        move = {
+            "from": "gate.runner.tests.test_gomods",
+            "to": "gate.runner.tests.test_deps",
+            "decls": ["BuiltMark"],
+            "copies": [{"from": "gate.runner.tests.test_gomods:helper", "to": "gate.runner.tests.test_deps:helper"}],
+        }
+        self.assertEqual(
+            [(old, s.text, s.kind, s.near) for old, s in testlist.map_spellings(_map(moves=[move]))],
+            [
+                ("gate.runner.tests.test_gomods.BuiltMark", "gate.runner.tests.test_gomods.BuiltMark", "dotted", None),
+                ("gate.runner.tests.test_gomods.helper", "gate.runner.tests.test_gomods.helper", "dotted", None),
+            ],
+        )
+
+
+class RunSelection(unittest.TestCase):
+    def test_importers_of_a_changed_support_module_run(self) -> None:
+        sources = {
+            "gate.x.tests.support_rows": "import json\n",
+            "gate.x.tests.helper": "from gate.x.tests import support_rows\n",
+            "gate.x.tests.test_a": "from gate.x.tests.helper import thing\n",
+            "gate.x.tests.test_b": "from . import support_rows\n",
+            "gate.x.tests.test_c": "import gate.x.tests.support_rows as s\n",
+            "gate.x.tests.test_d": "import json\n",
+        }
+        self.assertEqual(
+            testlist.py_importers(sources, {"gate.x.tests.support_rows"}),
+            {
+                "gate.x.tests.support_rows",
+                "gate.x.tests.helper",
+                "gate.x.tests.test_a",
+                "gate.x.tests.test_b",
+                "gate.x.tests.test_c",
+            },
+        )
+
+    def test_changed_packages_and_mapped_tests_are_run(self) -> None:
+        m = _map(moves=[{"from": ".", "to": "conformance/scenario", "decls": ["cep_test.TestTwo"]}])
+        idmap = testlist.id_map_of([("m.json", m)], [f"go:{CEP}.TestTwo"], before_rev="B")
+        changed = [
+            "internal/plan/plan_test.go",
+            "internal/plan/plan.go",
+            "gate/x/tests/test_a.py",
+            "docs/x.md",
+            "gate/proofs/internal/control/c_test.go",
+        ]
+        self.assertEqual(
+            testlist.go_run_dirs(changed, idmap),
+            [".", "conformance/scenario", "gate/proofs/internal/control", "internal/plan"],
+        )
+
+    def test_a_test_that_fails_at_either_side_exits_2(self) -> None:
+        events = "\n".join(
+            json.dumps(e)
+            for e in (
+                {"Action": "run", "Package": f"{CEP}/internal/plan", "Test": "TestX"},
+                {"Action": "output", "Package": f"{CEP}/internal/plan", "Test": "TestX", "Output": "=== RUN   TestX\n"},
+                {
+                    "Action": "output",
+                    "Package": f"{CEP}/internal/plan",
+                    "Test": "TestX",
+                    "Output": "    x_test.go:9: boom\n",
+                },
+                {"Action": "fail", "Package": f"{CEP}/internal/plan", "Test": "TestX"},
+            )
+        )
+        with self.assertRaises(testlist.Failure) as caught:
+            testlist.ensure_passed(events, "abc123")
+        self.assertEqual(
+            str(caught.exception), f"go:{CEP}/internal/plan.TestX did not pass at abc123: x_test.go:9: boom"
+        )
+        testlist.ensure_passed(json.dumps({"Action": "run", "Package": "p", "Test": "TestY"}), "abc123")
+
+    def test_the_unit_rows_timeout_bounds_a_go_run(self) -> None:
+        registry = json.dumps({"rows": [{"id": "lint", "timeout_s": 60}, {"id": "unit", "timeout_s": 600}]})
+        self.assertEqual(testlist.unit_timeout_s(registry), 600)
+        with self.assertRaises(testlist.Failure):
+            testlist.unit_timeout_s(json.dumps({"rows": []}))
+
+
+CEP_MODULE = "module github.com/vorsar/cep\n\ngo 1.22\n"
+CEP_PROOFS = "module github.com/vorsar/cep/gate/proofs\n\ngo 1.22\n"
+CASES_TEST = """package a
+
+import "testing"
+
+func Test{name}(t *testing.T) {{
+	for _, c := range []string{{{cases}}} {{
+		t.Run(c, func(t *testing.T) {{}})
+	}}
+}}
+"""
+SUBTEST_PY = """import unittest
+
+
+class X(unittest.TestCase):
+    def test_one(self):
+        for n in (1, 2):
+            with self.subTest(n=n):
+                pass
+"""
+
+
+INHERIT_PY = """import unittest
+
+
+class Base(unittest.TestCase):
+    def {name}(self):
+        pass
+
+
+class Sub(Base):
+    pass
+"""
+
+
+class MappedAdapter(unittest.TestCase):
+    """compare_revisions with a map, on a temporary repository of the github.com/vorsar/cep module: the ids mapped,
+    then each changed or mapped package and module run for its subtests at both sides."""
+
+    write = Adapter.write
+    git = Adapter.git
+    commit = Adapter.commit
+    run_testlist = Adapter.run_testlist
+
+    def setUp(self) -> None:
+        faulthandler.dump_traceback_later(CAP_S, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = os.path.join(tmp.name, "repo")
+        self.env = git_env()
+        files = {
+            "go.mod": CEP_MODULE,
+            "a/a.go": "package a\n",
+            "a/a_test.go": CASES_TEST.format(name="Old", cases='"case one", "case two"'),
+            "gate/proofs/go.mod": CEP_PROOFS,
+            "gate/proofs/p/p_test.go": P_TEST,
+            "gate/registry.json": json.dumps({"rows": [{"id": "unit", "timeout_s": 120}]}),
+            "gate/__init__.py": "",
+            "gate/x/__init__.py": "",
+            "gate/x/tests/__init__.py": "",
+            "gate/x/tests/test_x.py": SUBTEST_PY,
+        }
+        for name, text in files.items():
+            self.write(name, text)
+        self.git("init", "-q", "-b", "main")
+        self.commit("good")
+        self.good = self.git("rev-parse", "HEAD").strip()
+
+    def go_rename(self, cases: str) -> None:
+        self.write("a/a_test.go", CASES_TEST.format(name="New", cases=cases))
+        self.write(
+            "m.json",
+            json.dumps(
+                {
+                    "schema": 2,
+                    "commit": "test(a): TestOld is TestNew",
+                    "go": [{"pkg": f"{CEP}/a", "object": "TestOld", "to": "TestNew"}],
+                }
+            ),
+        )
+        self.commit("rename")
+
+    def test_adapter_go_rename_with_its_map_exits_0(self) -> None:
+        self.go_rename('"case one", "case two"')
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"), (0, "testlist: 2 Go and 1 Python tests equal\n")
+        )
+
+    def test_adapter_go_rename_dropping_a_subtest_is_named(self) -> None:
+        self.go_rename('"case one"')
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"), (1, f"testlist: - go:{CEP}/a.TestNew/case_two\n")
+        )
+
+    def test_adapter_timing_entry_left_on_an_old_id_is_named(self) -> None:
+        stale = json.dumps(
+            {"schema": 1, "go": [{"pkg": "a", "test": "TestOld", "count": 3, "timeout_s": 60}], "py": []}
+        )
+        self.write("gate/timing.json", stale)
+        self.commit("timed")
+        self.good = self.git("rev-parse", "HEAD").strip()
+        self.go_rename('"case one", "case two"')
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"),
+            (1, "testlist: gate/timing.json a.TestOld: no entry after; its tests lose the stress row\n"),
+        )
+
+    def test_adapter_python_method_rename_carries_its_inherited_run(self) -> None:
+        self.write("gate/x/tests/test_x.py", INHERIT_PY.format(name="test_old"))
+        self.commit("inherit")
+        self.good = self.git("rev-parse", "HEAD").strip()
+        self.write("gate/x/tests/test_x.py", INHERIT_PY.format(name="test_new"))
+        entry = {"module": "gate.x.tests.test_x", "object": "Base.test_old", "to": "test_new"}
+        self.write("m.json", json.dumps({"schema": 2, "commit": "test(x): test_old is test_new", "py": [entry]}))
+        self.commit("rename")
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"), (0, "testlist: 2 Go and 2 Python tests equal\n")
+        )
+
+    def test_adapter_python_move_with_its_map_exits_0(self) -> None:
+        self.git("mv", "gate/x/tests/test_x.py", "gate/x/tests/test_y.py")
+        self.write(
+            "m.json",
+            json.dumps(
+                {
+                    "schema": 2,
+                    "commit": "test(x): test_x is test_y",
+                    "files": [{"from": "gate/x/tests/test_x.py", "to": "gate/x/tests/test_y.py"}],
+                }
+            ),
+        )
+        self.commit("move")
+        self.assertEqual(
+            self.run_testlist(self.good, "HEAD", "--map", "m.json"), (0, "testlist: 2 Go and 1 Python tests equal\n")
+        )
+
+
+STOP = "gate.runner.tests.test_stop_children"
+EX = f"go:{CEP}/internal/expr"
+PLAYBACK = f"go:{CEP}/internal/playback"
+
+
+def _timing(go: list[tuple[str, str]], py: list[str]) -> str:
+    return json.dumps(
+        {
+            "schema": 1,
+            "go": [{"pkg": p, "test": t, "count": 3, "timeout_s": 60} for p, t in go],
+            "py": [{"id": i, "runs": 20} for i in py],
+        }
+    )
+
+
+def _nets(*nets: dict[str, str]) -> str:
+    return json.dumps({"schema": 1, "nets": list(nets), "retired": []})
+
+
+def _coarse(maps: list[rename_map.RenameMap], before: tuple[str, list[str]], after: tuple[str, list[str]]) -> list[str]:
+    idmap = testlist.id_map_of([(f"m{i}.json", m) for i, m in enumerate(maps)], before[1], before_rev="B")
+    b = testlist.expand_entries(before[0], _nets(), before[1], {})
+    a = testlist.expand_entries(after[0], _nets(), after[1], {})
+    return testlist.timing_findings(b, a, idmap)
+
+
+class CoarseIds(unittest.TestCase):
+    def test_entries_expand_to_the_tests_they_select(self) -> None:
+        ids = [f"py:{STOP}.StressHarness.test_a", f"py:{STOP}.Other.test_b", f"py:{STOP}x.Y.test_c", f"{EX}.TestA"]
+        nets = _nets(
+            {"id": "G1", "test": "TestA", "pkg": "internal/expr"},
+            {"id": "G2", "test": "TestA", "subtest": "a b", "pkg": "internal/expr"},
+            {"id": "G3", "py": f"{STOP}.Other.test_b"},
+        )
+        subtests = {f"{EX}.TestA": ["a_b", "a_b/deep", "a_bc", "c"]}
+        got = testlist.expand_entries(
+            _timing([("internal/expr", "TestA"), ("internal/expr", "TestGone")], [STOP]), nets, ids, subtests
+        )
+        self.assertEqual(
+            got,
+            {
+                "timing:go:internal/expr.TestA": frozenset({f"{EX}.TestA"}),
+                "timing:go:internal/expr.TestGone": frozenset(),
+                f"timing:py:{STOP}": frozenset({f"py:{STOP}.StressHarness.test_a", f"py:{STOP}.Other.test_b"}),
+                "nets:G1": frozenset({f"{EX}.TestA"}),
+                "nets:G2": frozenset({f"{EX}.TestA/a_b", f"{EX}.TestA/a_b/deep"}),
+                "nets:G3": frozenset({f"py:{STOP}.Other.test_b"}),
+            },
+        )
+
+    def test_class_moved_out_of_a_timing_module_id_is_named(self) -> None:
+        move = {"from": STOP, "to": "gate.runner.tests.test_stress_harness", "decls": ["StressHarness"]}
+        before = [f"py:{STOP}.StressHarness.test_a", f"py:{STOP}.Other.test_b"]
+        after = ["py:gate.runner.tests.test_stress_harness.StressHarness.test_a", f"py:{STOP}.Other.test_b"]
+        self.assertEqual(
+            _coarse([_map(moves=[move])], (_timing([], [STOP]), before), (_timing([], [STOP]), after)),
+            [
+                f"testlist: gate/timing.json {STOP}: selects 1 tests after, not the 2 mapped from before: "
+                "- py:gate.runner.tests.test_stress_harness.StressHarness.test_a"
+            ],
+        )
+
+    def test_timing_module_id_renamed_with_its_module_is_equal(self) -> None:
+        m = _map(files=[{"from": "gate/runner/tests/test_stop_children.py", "to": "gate/runner/tests/test_stops.py"}])
+        before, after = [f"py:{STOP}.X.test_a"], ["py:gate.runner.tests.test_stops.X.test_a"]
+        self.assertEqual(
+            _coarse([m], (_timing([], [STOP]), before), (_timing([], ["gate.runner.tests.test_stops"]), after)), []
+        )
+
+    def test_timing_entry_dropped_is_named(self) -> None:
+        before = [f"py:{STOP}.X.test_a"]
+        self.assertEqual(
+            _coarse([], (_timing([], [STOP]), before), (_timing([], []), before)),
+            [f"testlist: gate/timing.json {STOP}: no entry after; its tests lose the stress row"],
+        )
+
+    def test_timing_entry_deleted_with_the_only_test_it_names_is_equal(self) -> None:
+        gone = f"{PLAYBACK}.TestIngestFlagDeclaredStream"
+        m = _map(removed=[{"id": gone, "what": "test", "proof": {"covered": "unchanged"}}])
+        before, after = [gone, f"{PLAYBACK}.TestKept"], [f"{PLAYBACK}.TestKept"]
+        timed = _timing([("internal/playback", "TestIngestFlagDeclaredStream")], [])
+        self.assertEqual(_coarse([m], (timed, before), (_timing([], []), after)), [])
+
+    def test_timing_entry_deleted_with_every_inherited_run_it_names_is_equal(self) -> None:
+        split = {
+            "from": "gate.runner.tests.test_vulns_row",
+            "to": "gate.runner.tests.support_vulns",
+            "decls": [],
+            "copies": [{"from": "gate.runner.tests.test_vulns_row:Scan", "to": "gate.runner.tests.support_vulns:Scan"}],
+            "split": ["Scan"],
+        }
+        runs = [f"{VULNS}.Exempt.test_a_scan", f"{VULNS}.Exempt.test_b_scan"]
+        m = _map(moves=[split], removed=[{"id": i, "what": "inherited-run", "proof": PLANTS} for i in runs])
+        before, after = [*runs, f"{VULNS}.Scan.test_a_scan"], [f"{VULNS}.Scan.test_a_scan"]
+        timed = _timing([], [f"{VULNS.removeprefix('py:')}.Exempt"])
+        self.assertEqual(_coarse([m], (timed, before), (_timing([], []), after)), [])
+
+    def test_timing_entry_kept_on_its_removed_test_is_the_load_rows_finding(self) -> None:
+        # The kept entry selects no test after: testlist has nothing to say, and the nightly load row
+        # (gate/bench/load.py) is red on "<entry>: selects no test", as the stress row is on a Python entry.
+        gone = f"{PLAYBACK}.TestIngestFlagDeclaredStream"
+        m = _map(removed=[{"id": gone, "what": "test", "proof": {"covered": "unchanged"}}])
+        before, after = [gone, f"{PLAYBACK}.TestKept"], [f"{PLAYBACK}.TestKept"]
+        timed = _timing([("internal/playback", "TestIngestFlagDeclaredStream")], [])
+        self.assertEqual(_coarse([m], (timed, before), (timed, after)), [])
+
+    def test_timing_entry_deleted_while_it_names_a_kept_test_is_named(self) -> None:
+        m = _map(removed=[{"id": f"py:{STOP}.X.test_a", "what": "test", "proof": {"covered": "unchanged"}}])
+        before, after = [f"py:{STOP}.X.test_a", f"py:{STOP}.X.test_b"], [f"py:{STOP}.X.test_b"]
+        self.assertEqual(
+            _coarse([m], (_timing([], [STOP]), before), (_timing([], []), after)),
+            [f"testlist: gate/timing.json {STOP}: no entry after; its tests lose the stress row"],
+        )
+        renamed = _map(py=[{"module": STOP, "object": "X.test_b", "to": "test_c"}])
+        self.assertEqual(
+            _coarse(
+                [renamed],
+                (_timing([], [f"{STOP}.X.test_b"]), before),
+                (_timing([], []), [*after, f"py:{STOP}.X.test_c"]),
+            ),
+            [f"testlist: gate/timing.json {STOP}.X.test_b: no entry after; its tests lose the stress row"],
+        )
+
+    def test_split_of_a_timed_test_keeping_its_old_id_is_named(self) -> None:
+        m = _map(changed=[_changed(f"{EX}.TestA", [f"{EX}.TestA", f"{EX}.TestA2"]), _changed(f"{EX}.TestA2")])
+        before, after = [f"{EX}.TestA"], [f"{EX}.TestA", f"{EX}.TestA2"]
+        timed = _timing([("internal/expr", "TestA")], [])
+        self.assertEqual(
+            _coarse([m], (timed, before), (timed, after)),
+            [
+                f"testlist: gate/timing.json internal/expr.TestA: selects 1 tests after, not the 2 mapped from before: "
+                f"- {EX}.TestA2"
+            ],
+        )
+
+    def test_split_with_every_successor_timed_passes(self) -> None:
+        m = _map(changed=[_changed(f"{EX}.TestA", [f"{EX}.TestA", f"{EX}.TestA2"]), _changed(f"{EX}.TestA2")])
+        before, after = [f"{EX}.TestA"], [f"{EX}.TestA", f"{EX}.TestA2"]
+        both = _timing([("internal/expr", "TestA"), ("internal/expr", "TestA2")], [])
+        self.assertEqual(_coarse([m], (_timing([("internal/expr", "TestA")], []), before), (both, after)), [])
+
+    def test_net_judged_from_the_before_side_while_stale_is_equal(self) -> None:
+        m = _map(go=[_go("internal/expr", "TestOld", "TestNew")])
+        idmap = testlist.id_map_of([("m.json", m)], [f"{EX}.TestOld"], before_rev="B")
+        nets = _nets({"id": "G1", "test": "TestOld", "pkg": "internal/expr"})
+        before = testlist.expand_entries(_timing([], []), nets, [f"{EX}.TestOld"], {})
+        self.assertEqual(testlist.nets_findings(before, [f"{EX}.TestNew"], idmap), [])
+
+    def test_net_target_gone_after_the_map_is_named(self) -> None:
+        removed = {"id": f"{EX}.TestOld", "what": "test", "proof": {"covered": "unchanged"}}
+        idmap = testlist.id_map_of([("m.json", _map(removed=[removed]))], [f"{EX}.TestOld"], before_rev="B")
+        nets = _nets({"id": "G1", "test": "TestOld", "pkg": "internal/expr"})
+        before = testlist.expand_entries(_timing([], []), nets, [f"{EX}.TestOld"], {})
+        self.assertEqual(
+            testlist.nets_findings(before, [], idmap),
+            [f"testlist: gate/nets.json G1: {EX}.TestOld selects no test after the map"],
+        )
+
+    def test_net_on_a_split_old_id_mapped_to_its_successors_is_equal(self) -> None:
+        m = _map(
+            changed=[
+                _changed(f"{EX}.TestA", [f"{EX}.TestA1", f"{EX}.TestA2"]),
+                _changed(f"{EX}.TestA1"),
+                _changed(f"{EX}.TestA2"),
+            ]
+        )
+        idmap = testlist.id_map_of([("m.json", m)], [f"{EX}.TestA"], before_rev="B")
+        nets = _nets(
+            {"id": "G1", "test": "TestA", "pkg": "internal/expr"},
+            {"id": "G2", "test": "TestA", "subtest": "case", "pkg": "internal/expr"},
+        )
+        before = testlist.expand_entries(_timing([], []), nets, [f"{EX}.TestA"], {f"{EX}.TestA": ["case"]})
+        after = [f"{EX}.TestA1", f"{EX}.TestA2", f"{EX}.TestA2/case"]
+        self.assertEqual(testlist.nets_findings(before, after, idmap), [])
