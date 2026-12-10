@@ -375,7 +375,7 @@ func disagreement(s event.Schema, b []byte, want outcome, got decodeResult) stri
 			return "a malformed rejection: " + shape
 		}
 		if got.values != nil || got.dec != (event.Decoded{}) {
-			return fmt.Sprintf("a rejection returned %d values (nil: %v) and Decoded %+v; §4.1: a nil slice and a zero Decoded",
+			return fmt.Sprintf("a rejection returned %d values (nil: %v) and Decoded %+v; a rejection returns a nil slice and a zero Decoded",
 				len(got.values), got.values == nil, got.dec)
 		}
 		if want.ok {
@@ -387,7 +387,7 @@ func disagreement(s event.Schema, b []byte, want outcome, got decodeResult) stri
 				reasonName(de.Reason), de.Attr, de.Msg, reasonName(want.reason), want.attr)
 		}
 		if want.offset >= 0 && de.Offset != want.offset {
-			return fmt.Sprintf("%v on %q at Offset %d; §4.3 wants %d", reasonName(de.Reason), de.Attr, de.Offset, want.offset)
+			return fmt.Sprintf("%v on %q at Offset %d; the fault starts at %d", reasonName(de.Reason), de.Attr, de.Offset, want.offset)
 		}
 		return ""
 	}
