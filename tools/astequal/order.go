@@ -46,14 +46,7 @@ func orderRefusals(b, a *rewrittenSide, dirs map[string]bool) []string {
 // packageOrders maps each unit's variant to its orders, for the units of the compared directories; a unit with no
 // files (a directory holding only external tests) has none.
 func (r *rewrittenSide) packageOrders(dirs map[string]bool) map[string]packageOrders {
-	initialisers := map[ast.Expr]string{} // an initialiser → its declaration's canonical key and its place in it
-	for key, node := range r.decls {
-		if spec, ok := node.(*ast.ValueSpec); ok {
-			for i, rhs := range spec.Values {
-				initialisers[rhs] = fmt.Sprintf("%s[%d]", key, i)
-			}
-		}
-	}
+	initialisers := r.initialiserKeys()
 	orders := map[string]packageOrders{}
 	for _, cu := range r.side.units {
 		if len(cu.unit.files) > 0 && dirs[path.Dir(cu.unit.files[0])] {
@@ -61,6 +54,39 @@ func (r *rewrittenSide) packageOrders(dirs map[string]bool) map[string]packageOr
 		}
 	}
 	return orders
+}
+
+// initialiserKeys maps each initialiser to its declaration's canonical key and its place in it.
+func (r *rewrittenSide) initialiserKeys() map[ast.Expr]string {
+	initialisers := map[ast.Expr]string{}
+	for key, node := range r.decls {
+		if spec, ok := node.(*ast.ValueSpec); ok {
+			for i, rhs := range spec.Values {
+				initialisers[rhs] = fmt.Sprintf("%s[%d]", key, i)
+			}
+		}
+	}
+	return initialisers
+}
+
+// orderFreeEntries are the entries of the compared units' initialisation orders whose start-up is order-free
+// (startup.orderFree): with no effect and no package-level variable read, the initialiser gives the same value at any
+// place in the order, and no other initialiser can observe where it ran.
+func (r *rewrittenSide) orderFreeEntries(dirs map[string]bool) map[string]bool {
+	initialisers := r.initialiserKeys()
+	j := newStartupJudge(r.side)
+	free := map[string]bool{}
+	for _, cu := range r.side.units {
+		if len(cu.unit.files) == 0 || !dirs[path.Dir(cu.unit.files[0])] {
+			continue
+		}
+		for _, initializer := range cu.info.InitOrder {
+			if j.exprs(cu.info, initializer.Rhs).orderFree() {
+				free[r.initializerKey(initializer, initialisers)] = true
+			}
+		}
+	}
+	return free
 }
 
 // ordersOf is one unit's orders.
@@ -85,23 +111,28 @@ func (r *rewrittenSide) ordersOf(cu typeCheckedUnit, initialisers map[ast.Expr]s
 	return orders
 }
 
-// initialisationOrder is the unit's types.Info.InitOrder: each initialiser by its variables' symbolic keys, one that
-// sets only blank variables by its declaration's canonical key and its place in it.
+// initialisationOrder is the unit's types.Info.InitOrder, each initialiser by its initializerKey.
 func (r *rewrittenSide) initialisationOrder(cu typeCheckedUnit, initialisers map[ast.Expr]string) []string {
 	var order []string
 	for _, initializer := range cu.info.InitOrder {
-		var keys []string
-		for _, v := range initializer.Lhs {
-			if v.Name() != "_" {
-				keys = append(keys, r.keyer.key(v))
-			}
-		}
-		if len(keys) == 0 {
-			keys = []string{initialisers[initializer.Rhs]}
-		}
-		order = append(order, strings.Join(keys, ","))
+		order = append(order, r.initializerKey(initializer, initialisers))
 	}
 	return order
+}
+
+// initializerKey names an initialiser by its variables' symbolic keys, one that sets only blank variables by its
+// declaration's canonical key and its place in it.
+func (r *rewrittenSide) initializerKey(initializer *types.Initializer, initialisers map[ast.Expr]string) string {
+	var keys []string
+	for _, v := range initializer.Lhs {
+		if v.Name() != "_" {
+			keys = append(keys, r.keyer.key(v))
+		}
+	}
+	if len(keys) == 0 {
+		return initialisers[initializer.Rhs]
+	}
+	return strings.Join(keys, ",")
 }
 
 // goTestKind is the orderedKinds index of a package-level function go test runs by its name, 0 for any other

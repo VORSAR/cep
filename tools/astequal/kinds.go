@@ -365,11 +365,13 @@ func onlyAccounted(dir string, lines, other map[string]bool, heads map[string]st
 }
 
 // kindOrderRefusals is orderRefusals with the keys of skip (test functions, arriving variables) left out of both
-// sides' orders: "package <p>: <kind> order differs" per package and kind, sorted.
+// sides' orders, and each side's order-free variables (orderFreeEntries) out of its initialisation order: "package <p>:
+// <kind> order differs" per package and kind, sorted.
 func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string {
 	before, after := b.packageOrders(dirs), a.packageOrders(dirs)
-	kept := func(keys []string) []string {
-		return slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return skip[key] })
+	freeBefore, freeAfter := b.orderFreeEntries(dirs), a.orderFreeEntries(dirs)
+	kept := func(keys []string, free map[string]bool) []string {
+		return slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return skip[key] || free[key] })
 	}
 	var refused []string
 	for _, cu := range b.side.units {
@@ -378,7 +380,11 @@ func kindOrderRefusals(b, a *rewrittenSide, dirs, skip map[string]bool) []string
 			continue
 		}
 		for i, kind := range orderedKinds {
-			if !slices.Equal(kept(before[cu.unit.variant][i]), kept(afterOrders[i])) {
+			fb, fa := freeBefore, freeAfter
+			if i > 0 {
+				fb, fa = nil, nil // only the initialisation order holds variables
+			}
+			if !slices.Equal(kept(before[cu.unit.variant][i], fb), kept(afterOrders[i], fa)) {
 				refused = append(refused, fmt.Sprintf("package %s: %s order differs", cu.unit.path, kind))
 			}
 		}
