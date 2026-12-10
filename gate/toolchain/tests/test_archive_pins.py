@@ -28,6 +28,17 @@ MEMBERS = [
 ]
 
 
+def recording_mkdtemp(made: list[str]):
+    """A side effect for tempfile.mkdtemp: it makes the real directory and appends its path to made."""
+    real = tempfile.mkdtemp
+
+    def recording(*args, **kwargs) -> str:
+        made.append(real(*args, **kwargs))
+        return made[-1]
+
+    return recording
+
+
 class ArchivePinsTest(support.ToolchainTest):
     def setUp(self) -> None:
         super().setUp()
@@ -73,13 +84,7 @@ class ArchivePinsTest(support.ToolchainTest):
 
     def test_archive_pins_leaves_no_temporary_directory(self) -> None:
         made: list[str] = []
-        real = tempfile.mkdtemp
-
-        def recording(*args, **kwargs) -> str:
-            made.append(real(*args, **kwargs))
-            return made[-1]
-
-        with mock.patch.object(install.tempfile, "mkdtemp", side_effect=recording):
+        with mock.patch.object(install.tempfile, "mkdtemp", side_effect=recording_mkdtemp(made)):
             install.archive_pins(self.archive, "demo/", ["bin/demo"])
         self.assertEqual(len(made), 1, "archive_pins extracts into a directory of its own")
         self.assertFalse(os.path.lexists(made[0]))
@@ -90,14 +95,8 @@ class ArchivePinsTest(support.ToolchainTest):
             [Member("demo", kind="d", mode=0o755), Member("demo/bin/demo", data=TOOL_BYTES), Member("demo/../evil")],
         )
         made: list[str] = []
-        real = tempfile.mkdtemp
-
-        def recording(*args, **kwargs) -> str:
-            made.append(real(*args, **kwargs))
-            return made[-1]
-
         with (
-            mock.patch.object(install.tempfile, "mkdtemp", side_effect=recording),
+            mock.patch.object(install.tempfile, "mkdtemp", side_effect=recording_mkdtemp(made)),
             self.assertRaisesRegex(install._Rejected, r"'demo/\.\./evil' refused: a `\.\.` component"),
         ):
             install.archive_pins(hostile, "demo/", ["bin/demo"])

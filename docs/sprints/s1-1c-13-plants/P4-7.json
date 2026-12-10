@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P4-7#0",
+      "assertion": "gate/toolchain/tests/test_archive_pins.py:84",
+      "file": "gate/toolchain/install.py",
+      "find": "    tmp = tempfile.mkdtemp(prefix=\"archive-pins.\")\n",
+      "replace": "    tmp = os.path.join(tempfile.gettempdir(), f\"archive-pins.{os.getpid()}\")\n    os.makedirs(tmp)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_archive_pins_leaves_no_temporary_directory"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_archive_pins_leaves_no_temporary_directory"
+      }
+    },
+    {
+      "id": "P4-7#1",
+      "assertion": "gate/toolchain/tests/test_archive_pins.py:85",
+      "file": "gate/toolchain/install.py",
+      "find": "    finally:\n        _restore_write(tmp)\n        shutil.rmtree(tmp)\n",
+      "replace": "    finally:\n        shutil.rmtree(tmp, ignore_errors=True)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_archive_pins_leaves_no_temporary_directory"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_archive_pins_leaves_no_temporary_directory"
+      }
+    },
+    {
+      "id": "P4-7#2",
+      "assertion": "gate/toolchain/tests/test_archive_pins.py:99",
+      "file": "gate/toolchain/install.py",
+      "find": "        return \"a `..` component\"",
+      "replace": "        return \"a parent component\"",
+      "before": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_rejected_archive_leaves_no_temporary_directory"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_rejected_archive_leaves_no_temporary_directory"
+      }
+    },
+    {
+      "id": "P4-7#3",
+      "assertion": "gate/toolchain/tests/test_archive_pins.py:104",
+      "file": "gate/toolchain/install.py",
+      "find": "    tmp = tempfile.mkdtemp(prefix=\"archive-pins.\")\n",
+      "replace": "    os.rmdir(tempfile.mkdtemp(prefix=\"archive-pins.\"))\n    tmp = tempfile.mkdtemp(prefix=\"archive-pins.\")\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_rejected_archive_leaves_no_temporary_directory"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_rejected_archive_leaves_no_temporary_directory"
+      }
+    },
+    {
+      "id": "P4-7#4",
+      "assertion": "gate/toolchain/tests/test_archive_pins.py:105",
+      "file": "gate/toolchain/install.py",
+      "find": "    tmp = tempfile.mkdtemp(prefix=\"archive-pins.\")\n    try:\n        _seal(tmp, _extract(archive, strip, tmp))\n",
+      "replace": "    tmp = tempfile.mkdtemp(prefix=\"archive-pins.\")\n    extracted = _extract(archive, strip, tmp)\n    try:\n        _seal(tmp, extracted)\n",
+      "before": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_rejected_archive_leaves_no_temporary_directory"
+      },
+      "after": {
+        "py": "gate.toolchain.tests.test_archive_pins.ArchivePinsTest.test_rejected_archive_leaves_no_temporary_directory"
+      }
+    }
+  ]
+}

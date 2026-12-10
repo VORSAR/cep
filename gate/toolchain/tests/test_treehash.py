@@ -27,7 +27,7 @@ class TreeChild(support.ToolchainTest):
         os.symlink("bin/tool", os.path.join(root, "alias"))
         return root
 
-    def child(self, *args: str) -> support.Child:
+    def child(self, *args: str) -> support.ChildResult:
         return support.run_child(
             [sys.executable, "-I", "-B", TREEHASH, *args],
             env={"PATH": os.defpath},

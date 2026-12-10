@@ -31,7 +31,7 @@ def tar_bytes(*members: tuple[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-class QB5TruncatedArchive(InstallTest):
+class TruncatedArchive(InstallTest):
     MEMBERS = (("demo/bin/demo", b"A" * BLOCK), ("demo/bin/second", b"B" * BLOCK))
 
     def pin_bytes(self, data: bytes) -> str:
@@ -43,13 +43,13 @@ class QB5TruncatedArchive(InstallTest):
         digest = entry["platforms"][manifest.platform_key()]["archive_sha256"]
         return os.path.join(self.cache, f"{entry['name']}-{entry['version']}-{digest[:12]}")
 
-    def test_qb5_witness_the_whole_archive_installs_both_members(self):
+    def test_the_whole_archive_installs_both_members(self):
         home = self.pin_bytes(gzip.compress(tar_bytes(*self.MEMBERS)))
         code, lines = self.run_main("install")
         self.assertEqual((code, lines), (0, ["demo 1.0: installed"]))
         self.assertEqual(sorted(os.listdir(os.path.join(home, "bin"))), ["demo", "second"])
 
-    def test_qb5_a_tar_stream_cut_inside_a_header_is_refused(self):
+    def test_a_tar_stream_cut_inside_a_header_is_refused(self):
         whole = tar_bytes(*self.MEMBERS)
         self.assertEqual(whole[2 * BLOCK : 2 * BLOCK + 15], b"demo/bin/second")  # the second header starts here
         home = self.pin_bytes(gzip.compress(whole[: 2 * BLOCK + 200]))

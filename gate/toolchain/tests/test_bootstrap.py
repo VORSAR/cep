@@ -42,18 +42,18 @@ class BootstrapTest(support.ToolchainTest):
         self.env = {"VORSAR_CEP_TOOLS_CACHE": self.cache, "HOME": self.world, "PATH": os.defpath}
         self.logs = os.path.join(self.world, "logs")
 
-    def child(self, *argv: str, env: dict[str, str] | None = None) -> support.Child:
+    def child(self, *argv: str, env: dict[str, str] | None = None) -> support.ChildResult:
         return support.run_child(
             [sys.executable, *argv], env=self.env if env is None else env, cwd=self.world, out_dir=self.logs
         )
 
-    def run_bootstrap(self, *args: str, env: dict[str, str] | None = None) -> support.Child:
+    def run_bootstrap(self, *args: str, env: dict[str, str] | None = None) -> support.ChildResult:
         return self.child("-I", "-B", self.bootstrap, *args, env=env)
 
-    def under_version(self, version: str, *args: str) -> support.Child:
+    def under_version(self, version: str, *args: str) -> support.ChildResult:
         return self.child("-I", "-B", "-c", PATCHED_VERSION, "x", version, self.bootstrap, *args)
 
-    def assert_refused(self, child: support.Child, *needles: str) -> None:
+    def assert_refused(self, child: support.ChildResult, *needles: str) -> None:
         self.assertEqual(child.code, 2, child)
         self.assertEqual(child.lines[-2:], ["GATE FAILED", "exit: 2"], child)
         for needle in needles:
@@ -232,7 +232,7 @@ class Isolation(BootstrapTest):
         self.assertEqual(found, [])
 
 
-class ExecForReal(BootstrapTest):
+class ExecGateForReal(BootstrapTest):
     """`exec`: the process really becomes the pinned interpreter."""
 
     def pin_interpreter(self) -> tuple[str, str]:
@@ -279,11 +279,7 @@ class ExecForReal(BootstrapTest):
         # The test above is the witness that the record appears when it runs.
         python, record = self.pin_interpreter()
         os.chmod(python, 0o755)
-        with open(python, "r+b") as f:
-            f.seek(-1, os.SEEK_END)
-            byte = f.read(1)
-            f.seek(-1, os.SEEK_END)
-            f.write(bytes([byte[0] ^ 1]))
+        support.flip_byte(python)
         self.assert_refused(self.run_bootstrap("exec", "--", "--tier", "T2"), "run make tools")
         self.assertFalse(os.path.exists(record))
 

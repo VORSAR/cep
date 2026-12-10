@@ -51,7 +51,7 @@ def stored(data: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
-class Fix(unittest.TestCase):
+class FetchRefusals(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

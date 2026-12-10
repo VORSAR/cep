@@ -109,7 +109,7 @@ class HandoffTest(ParityTest):
             "tree_sha256": tool.tree_sha256,
         }
 
-    def written(self, scratch: str) -> str:
+    def handoff_path(self, scratch: str) -> str:
         """Check A's hand-off, which the later checks are given."""
         path = os.path.join(scratch, "handoff.json")
         self.assertTrue(os.path.exists(path), f"no hand-off at {path}")
@@ -122,7 +122,7 @@ class Writer(HandoffTest):
         outcome, children, scratch = self.run_check(tools, "a", run_id=RUN_A)
         self.assertEqual(outcome, parity.Outcome(reasons=(), covered=2, taken=0, taken_from=""))
         self.assertEqual(children.trees, [self.home("ruff"), self.home("go")])
-        path = self.written(scratch)
+        path = self.handoff_path(scratch)
         want = {"details_format": 1, "run_id": RUN_A, "schema": 1, "tools": [self.entry(tool) for tool in tools]}
         with open(path, "rb") as f:
             self.assertEqual(f.read(), canonical(want))
@@ -145,7 +145,7 @@ class Writer(HandoffTest):
     def test_a_run_that_took_every_tree_writes_no_hand_off(self):
         tools = self.tools()
         _, _, scratch_a = self.run_check(tools, "a", run_id=RUN_A)
-        outcome, children, scratch_b = self.run_check(tools, "b", run_id=RUN_B, handoff_in=self.written(scratch_a))
+        outcome, children, scratch_b = self.run_check(tools, "b", run_id=RUN_B, handoff_in=self.handoff_path(scratch_a))
         self.assertEqual((outcome.reasons, outcome.taken), ((), 2))  # the witness: B passed and took both
         self.assertEqual(children.trees, [])
         self.assertFalse(os.path.exists(os.path.join(scratch_b, "handoff.json")))
@@ -162,7 +162,7 @@ class Reader(HandoffTest):
         # The writer and the reader together, over the same untouched trees.
         tools = self.tools()
         _, _, scratch_a = self.run_check(tools, "a", run_id=RUN_A)
-        outcome, children, _ = self.run_check(tools, "b", run_id=RUN_B, handoff_in=self.written(scratch_a))
+        outcome, children, _ = self.run_check(tools, "b", run_id=RUN_B, handoff_in=self.handoff_path(scratch_a))
         self.assertEqual(outcome, parity.Outcome(reasons=(), covered=2, taken=2, taken_from=RUN_A))
         self.assertEqual(children.trees, [])
         self.assertEqual(children.details, [[self.home("ruff"), self.home("go")]])
@@ -176,7 +176,7 @@ class Reader(HandoffTest):
         for tool in tools:
             os.symlink(self.home(tool.name), os.path.join(linked, os.path.basename(self.home(tool.name))))
         outcome, children, _ = self.run_check(
-            tools, "b", run_id=RUN_B, handoff_in=self.written(scratch_a), cache=linked
+            tools, "b", run_id=RUN_B, handoff_in=self.handoff_path(scratch_a), cache=linked
         )
         self.assertEqual(outcome, parity.Outcome(reasons=(), covered=2, taken=2, taken_from=RUN_A))
         self.assertEqual(children.trees, [])
@@ -220,22 +220,19 @@ class Reader(HandoffTest):
                 _, _, scratch_a = self.run_check(tools, f"{change.__name__}-a", run_id=RUN_A)
                 home = self.home("go")
                 planted = os.path.join(home, rel)
-                ctime = support.past_the_ctime_of(planted, os.path.join(self.world, "probe"))
+                ctime = support.wait_past_ctime_of(planted, os.path.join(self.world, "probe"))
                 change(home)
                 self.assertGreater(os.lstat(planted).st_ctime_ns, ctime, "the witness: the change moved its ctime")
                 outcome, children, _ = self.run_check(
-                    tools, f"{change.__name__}-b", run_id=RUN_B, handoff_in=self.written(scratch_a)
+                    tools, f"{change.__name__}-b", run_id=RUN_B, handoff_in=self.handoff_path(scratch_a)
                 )
                 self.assertEqual(children.details, [[self.home("ruff"), home]])
                 self.assertEqual(children.trees, [home])  # exactly that tool gets a real tree child
                 want = () if passes else (f"go: tree differs: {RECOVER}",)
                 self.assertEqual((outcome.reasons, outcome.taken, outcome.taken_from), (want, 1, RUN_A))
-        for other in (self.realpath_differs, self.pin_differs, self.details_child_fails):
-            with self.subTest(change=other.__name__):
-                other()
 
-    def realpath_differs(self) -> None:
-        """go's home in B's cache links to a real copy: the same bytes, another realpath. Only ruff is a candidate."""
+    def test_a_home_with_another_realpath_is_hashed_for_real(self):
+        # go's home in B's cache links to a real copy: the same bytes, another realpath. Only ruff is a candidate.
         tools = self.fresh("realpath")
         _, _, scratch_a = self.run_check(tools, "realpath-a", run_id=RUN_A)
         copy = os.path.join(self.world, "elsewhere", os.path.basename(self.home("go")))
@@ -247,27 +244,27 @@ class Reader(HandoffTest):
         os.symlink(copy, homes["go"])
         self.env["PATH"] = os.pathsep.join(os.path.join(homes[name], "bin") for name in ("ruff", "go"))
         outcome, children, _ = self.run_check(
-            tools, "realpath-b", run_id=RUN_B, handoff_in=self.written(scratch_a), cache=linked
+            tools, "realpath-b", run_id=RUN_B, handoff_in=self.handoff_path(scratch_a), cache=linked
         )
         self.assertEqual(outcome, parity.Outcome(reasons=(), covered=2, taken=1, taken_from=RUN_A))
         self.assertEqual(children.details, [[homes["ruff"]]])
         self.assertEqual(children.trees, [homes["go"]])
 
-    def pin_differs(self) -> None:
-        """B's own pin for go is not the entry's: go is no candidate, and its real hash names the difference."""
+    def test_a_repinned_tool_is_hashed_for_real(self):
+        # B's own pin for go is not the entry's: go is no candidate, and its real hash names the difference.
         ruff, go = self.fresh("pin")
         _, _, scratch_a = self.run_check([ruff, go], "pin-a", run_id=RUN_A)
         repinned = dataclasses.replace(go, tree_sha256="ee" * 32)
         outcome, children, _ = self.run_check(
-            [ruff, repinned], "pin-b", run_id=RUN_B, handoff_in=self.written(scratch_a)
+            [ruff, repinned], "pin-b", run_id=RUN_B, handoff_in=self.handoff_path(scratch_a)
         )
         self.assertEqual(outcome.reasons, (f"go: tree differs: {RECOVER}",))
         self.assertEqual((outcome.covered, outcome.taken, outcome.taken_from), (1, 1, RUN_A))
         self.assertEqual(children.details, [[self.home("ruff")]])
         self.assertEqual(children.trees, [self.home("go")])
 
-    def details_child_fails(self) -> None:
-        """One capped child reads every candidate's details, so when it fails, each of them is hashed."""
+    def test_a_failed_details_child_hashes_every_candidate(self):
+        # One capped child reads every candidate's details, so when it fails, each of them is hashed.
         tools = self.fresh("details")
         _, _, scratch_a = self.run_check(tools, "details-a", run_id=RUN_A)
 
@@ -275,13 +272,13 @@ class Reader(HandoffTest):
             return [argv[0], "-I", "-B", "-c", "import sys; sys.exit(1)"] if DETAILS in argv else None
 
         outcome, children, _ = self.run_check(
-            tools, "details-b", run_id=RUN_B, handoff_in=self.written(scratch_a), plant=fails
+            tools, "details-b", run_id=RUN_B, handoff_in=self.handoff_path(scratch_a), plant=fails
         )
         self.assertEqual(children.details, [[self.home("ruff"), self.home("go")]])  # the witness: it was started
         self.assertEqual(children.trees, [self.home("ruff"), self.home("go")])
         self.assertEqual(outcome, parity.Outcome(reasons=(), covered=2, taken=0, taken_from=""))
 
-    def test_a_home_retargeted_during_the_hash_is_not_listed(self):
+    def test_the_hand_off_lists_the_tree_the_child_hashed_not_the_restored_link(self):
         # The entry's home is the realpath the child resolved and hashed, so a later check of the restored
         # link resolves elsewhere and hashes for real.
         (go,) = [tool for tool in self.tools() if tool.name == "go"]
@@ -303,7 +300,7 @@ class Reader(HandoffTest):
             return proc
 
         _, _, scratch_a = self.run_check([go], "a", run_id=RUN_A, spawn=retargeting)
-        path = self.written(scratch_a)
+        path = self.handoff_path(scratch_a)
         with open(path, "rb") as f:
             listed = json.loads(f.read())["tools"]
         self.assertEqual([entry["home"] for entry in listed], [os.path.realpath(second)])

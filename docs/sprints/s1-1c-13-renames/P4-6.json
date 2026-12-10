@@ -1,0 +1,19 @@
+{
+  "schema": 2,
+  "commit": "test(gate/coverage/tests): the coverage tests' driver-count test and fix line are named for what they assert and hold",
+  "py": [
+    {
+      "module": "gate.coverage.tests.test_proofs_row",
+      "object": "ProofsRow.test_ten_passing_drivers_pass",
+      "to": "test_the_minimum_number_of_passing_drivers_passes"
+    },
+    {
+      "module": "gate.coverage.tests.test_main",
+      "object": "FIX",
+      "to": "COVERAGE_FIX_LINE"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-7-survey-findings.md"
+  ]
+}

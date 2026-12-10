@@ -42,31 +42,31 @@ def make_fifo(path: str) -> None:
     os.mkfifo(path)
 
 
-class QB3ParityFifo(ParityTest):
+class ParityFifo(ParityTest):
     def gofmt(self):
         tool = self.tool("go", files={"bin/gofmt": b"#!a fake gofmt\n"})
         return tool, os.path.join(self.home("go"), "bin", "gofmt")
 
-    def test_qb3_witness_other_bytes_at_the_path_are_named_at_once(self):
+    def test_other_bytes_at_the_path_are_named_at_once(self):
         tool, path = self.gofmt()
         os.chmod(path, 0o755)
         with open(path, "wb") as f:
             f.write(b"#!other bytes\n")
         self.assertEqual(self.check(tool), [f"go: sha256 of bin/gofmt differs: {RECOVER}"])
 
-    def test_qb3_parity_names_a_fifo_at_a_hashed_path_instead_of_hanging(self):
+    def test_a_fifo_at_a_hashed_path_is_named_instead_of_hanging(self):
         tool, path = self.gofmt()
         make_fifo(path)
         reasons = returns_within_cap(self, lambda: self.check(tool), path)
         self.assertEqual(reasons, [f"go: sha256 of bin/gofmt differs: {RECOVER}"])
 
 
-class QB3ExecFifo(InstallTest):
+class ExecGateFifo(InstallTest):
     INTERPRETER = Exec.INTERPRETER
     pin_python = Exec.pin_python  # borrowed helpers only: inheriting Exec would run its tests again here
     recorder = Exec.recorder
 
-    def test_qb3_witness_other_bytes_are_refused_at_once(self):
+    def test_other_bytes_are_refused_at_once(self):
         python = self.pin_python()
         os.chmod(python, 0o755)
         with open(python, "wb") as f:
@@ -76,7 +76,7 @@ class QB3ExecFifo(InstallTest):
         self.assert_refused(code, lines, "bin/python3.15")
         self.assertEqual(calls, [])
 
-    def test_qb3_exec_refuses_a_fifo_interpreter_instead_of_hanging(self):
+    def test_a_fifo_interpreter_is_refused_instead_of_hanging(self):
         python = self.pin_python()
         make_fifo(python)
         calls, execv = self.recorder()

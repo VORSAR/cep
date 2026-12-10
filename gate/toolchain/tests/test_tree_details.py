@@ -45,7 +45,7 @@ class TreeDetails(support.ToolchainTest):
         want = hashlib.sha256(b"".join(sorted(line(root, rel) for rel in ENTRIES))).hexdigest()
         self.assertEqual(manifest.tree_details(root), want)
 
-    def test_hashing_the_tree_leaves_its_details(self):
+    def test_hashing_the_tree_leaves_its_details_unchanged(self):
         # The witness the next test's negatives need: reading every file's content (atime aside) changes no detail,
         # so the outer run's hash between its details and a nested run's details moves nothing by itself.
         root = self.tree("tree")
@@ -94,7 +94,7 @@ class TreeDetails(support.ToolchainTest):
                 root = self.tree(change.__name__)
                 before = manifest.tree_details(root)
                 planted = os.path.join(root, rel)
-                ctime = support.past_the_ctime_of(planted, os.path.join(self.world, "probe"))
+                ctime = support.wait_past_ctime_of(planted, os.path.join(self.world, "probe"))
                 change(root)
                 self.assertGreater(os.lstat(planted).st_ctime_ns, ctime, "the witness: the change moved its ctime")
                 self.assertNotEqual(manifest.tree_details(root), before)

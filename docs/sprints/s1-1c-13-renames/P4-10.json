@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(gate/ci/tests): the apidiff history test is removed; the merge-base rows test checks the same render for apidiff, and the nightly aging test the same fetch-depth lines",
+  "removed": [
+    {
+      "id": "py:gate.ci.tests.test_generate.Render.test_the_job_running_apidiff_checks_out_mains_history",
+      "what": "test",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P4-10.json"
+        ]
+      }
+    }
+  ]
+}

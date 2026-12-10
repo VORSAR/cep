@@ -29,8 +29,8 @@ def proofs_row(row_id):
 
 ROWS = [row("gofmt", "lint"), row("unit", "test"), proofs_row("proofs"), row("t0only", "early", ("T0",))]
 NIGHTLY = [*ROWS, row("fuzz-parser", "nightly", ("nightly",))]
-RESTORE = "      - run: git checkout -- go.sum gate/proofs/go.sum\n"
-CANARY = ".github/workflows/canary.yml"
+GO_SUM_RESTORE_STEP = "      - run: git checkout -- go.sum gate/proofs/go.sum\n"
+CANARY_WORKFLOW = ".github/workflows/canary.yml"
 
 
 def jobs_of(text: str) -> dict[str, str]:
@@ -71,16 +71,10 @@ class Render(unittest.TestCase):
                 ref, r"^actions/(checkout|cache(/restore|/save)?|upload-artifact|download-artifact)@[0-9a-f]{40}$"
             )
 
-    def test_the_job_running_apidiff_checks_out_mains_history(self):
-        # The apidiff row compares against the merge base with main; a shallow checkout has no main, so the
-        # row would pass on every CI run with nothing compared. Only that job pays for the full history.
-        text = generate.render([*ROWS, row("apidiff", "lint", ("T4",))])
-        lint = text[text.index("  lint:") : text.index("  test:")]
-        self.assertIn("          fetch-depth: 0", lint)
-        self.assertNotIn("fetch-depth", text[text.index("  test:") :])
-
     def test_every_merge_base_row_checks_out_history_in_its_job_only(self):
-        # The set is pinned whole, and each member's job pays for the history, no other.
+        # A merge-base row such as apidiff compares against the merge base with main; a shallow checkout has no
+        # main, so the row would pass on every CI run with nothing compared. The set is pinned whole, and each
+        # member's job pays for the full history, no other.
         self.assertEqual(generate.NEEDS_HISTORY, frozenset({"aging", "apidiff", "lawdelta"}))
         for row_id in sorted(generate.NEEDS_HISTORY):
             with self.subTest(row_id):
@@ -134,13 +128,15 @@ class Render(unittest.TestCase):
         self.assertGreater(lint.index("go mod download"), lint.index("make setup tools"), lint)
         self.assertLess(lint.index("go mod download"), lint.index("bootstrap.py exec"), lint)
         # Both go.sum files are restored right after the download.
-        self.assertIn(generate.MODULE_DOWNLOAD + "\n        working-directory: gate/proofs\n" + RESTORE, lint)
+        self.assertIn(
+            generate.MODULE_DOWNLOAD + "\n        working-directory: gate/proofs\n" + GO_SUM_RESTORE_STEP, lint
+        )
         # A job holding a NEEDS_MODULES row downloads modules (lint: deps; proofs: the deps driver); no other does.
         for job, body in jobs_of(text).items():
             self.assertEqual(
                 body.count("      - run: go mod download all\n"), 2 if job in ("lint", "proofs") else 0, job
             )
-            self.assertEqual(body.count(RESTORE), 1 if job in ("lint", "proofs") else 0, job)
+            self.assertEqual(body.count(GO_SUM_RESTORE_STEP), 1 if job in ("lint", "proofs") else 0, job)
         default = jobs_of(self.text)  # no deps row: only the proofs job warms (the driver reads the real modules)
         self.assertNotIn("go mod download", default["lint"])
         self.assertEqual(default["proofs"].count("      - run: go mod download all\n"), 2)
@@ -156,7 +152,9 @@ class Render(unittest.TestCase):
                 warms = job in ("proofs", "proofs-2", "proofs-3")
                 self.assertEqual(body.count("      - run: go mod download all\n"), 2 if warms else 0, body)
                 self.assertEqual(
-                    body.count(generate.MODULE_DOWNLOAD + "\n        working-directory: gate/proofs\n" + RESTORE),
+                    body.count(
+                        generate.MODULE_DOWNLOAD + "\n        working-directory: gate/proofs\n" + GO_SUM_RESTORE_STEP
+                    ),
                     1 if warms else 0,
                     body,
                 )
@@ -187,7 +185,9 @@ class Render(unittest.TestCase):
     def test_a_nightly_tier_gives_a_second_scheduled_workflow_with_only_its_rows(self):
         # The nightly workflow is generated like the gate's, from the registry.
         targets = dict(generate.targets(NIGHTLY))
-        self.assertEqual(sorted(targets), [CANARY, ".github/workflows/gate.yml", ".github/workflows/nightly.yml"])
+        self.assertEqual(
+            sorted(targets), [CANARY_WORKFLOW, ".github/workflows/gate.yml", ".github/workflows/nightly.yml"]
+        )
         gate, nightly = targets[".github/workflows/gate.yml"], targets[".github/workflows/nightly.yml"]
         self.assertEqual(gate, generate.render(ROWS))  # the pull-request workflow never sees a nightly row
         jobs = re.findall(r"^  ([a-z][a-z0-9-]*):$", nightly[nightly.index("\njobs:\n") :], re.M)
@@ -226,7 +226,7 @@ class Render(unittest.TestCase):
             },
         )
 
-    def test_runners_are_keyed_by_tier_and_job(self):
+    def test_runner_overrides_are_keyed_by_tier_and_job(self):
         # A runner belongs to a (tier, job), so job j's nightly run goes to macOS while its T4
         # run stays on Linux.
         rows = [*ROWS, row("jrow", "j", ("T4", "nightly"))]
@@ -287,9 +287,9 @@ class Render(unittest.TestCase):
         )
 
     def test_without_nightly_rows_there_is_the_gate_and_its_canary(self):
-        self.assertEqual([p for p, _ in generate.targets(ROWS)], [".github/workflows/gate.yml", CANARY])
+        self.assertEqual([p for p, _ in generate.targets(ROWS)], [".github/workflows/gate.yml", CANARY_WORKFLOW])
 
-    def test_the_posture(self):
+    def test_the_gate_workflow_is_read_only_and_runs_on_every_change(self):
         needles = (
             "runs-on: ubuntu-latest",
             "permissions:\n  contents: read",
@@ -305,7 +305,7 @@ class Render(unittest.TestCase):
         self.assertNotIn("paths:", self.text)
 
 
-class Scans(unittest.TestCase):
+class ScanRowSteps(unittest.TestCase):
     """The vulns row's CI steps: the module download, the vulndb copy and the module cache key."""
 
     def lint(self) -> str:
@@ -331,7 +331,7 @@ class Scans(unittest.TestCase):
         self.assertIn(f"          key: go-${{{{ runner.os }}}}-lint-${{{{ {files} }}}}-", lint)
         self.assertIn(f"          restore-keys: go-${{{{ runner.os }}}}-lint-${{{{ {files} }}}}-", lint)
 
-    def test_the_download_step_is_not_the_form_that_writes_go_sum(self):
+    def test_both_go_sums_are_restored_after_the_download_and_before_the_runner(self):
         # `go mod download all` writes 14 lines into the root go.sum in CI, and no single download form both leaves
         # go.sum unchanged and lets every offline go read run, so the download is followed by restoring both go.sum
         # files, in the root. No go.sum-writing step may follow the restore.
@@ -342,8 +342,8 @@ class Scans(unittest.TestCase):
                 if "go mod download" not in body:
                     continue
                 checked.append(job)
-                self.assertEqual(body.count(RESTORE), 1, body)
-                restore = body.index(RESTORE)
+                self.assertEqual(body.count(GO_SUM_RESTORE_STEP), 1, body)
+                restore = body.index(GO_SUM_RESTORE_STEP)
                 self.assertGreater(restore, body.rindex("go mod download all"), body)
                 self.assertLess(restore, body.index("bootstrap.py exec"), body)
                 self.assertNotIn("working-directory", body[restore : body.index("bootstrap.py exec")], body)
@@ -448,14 +448,14 @@ class Canary(unittest.TestCase):
 
     def setUp(self):
         targets = dict(generate.targets(self.ROWS))
-        self.gate, self.text = targets[".github/workflows/gate.yml"], targets[CANARY]
+        self.gate, self.text = targets[".github/workflows/gate.yml"], targets[CANARY_WORKFLOW]
         self.jobs = jobs_of(self.text)
 
     def steps(self, job: str) -> list[str]:
         return self.jobs[job].split("\n      - ")[1:]
 
     def test_the_canary_is_a_target_beside_the_gate(self):
-        self.assertEqual([p for p, _ in generate.targets(self.ROWS)], [".github/workflows/gate.yml", CANARY])
+        self.assertEqual([p for p, _ in generate.targets(self.ROWS)], [".github/workflows/gate.yml", CANARY_WORKFLOW])
         self.assertEqual(self.text, generate.render_canary(list(self.ROWS)))
 
     def test_triggers_permissions_and_concurrency(self):
@@ -492,8 +492,8 @@ class Canary(unittest.TestCase):
                 self.assertLess(cp, body.index("make setup tools"))
 
     def test_the_gates_setup_steps_survive_in_the_canarys_jobs(self):
-        self.assertEqual(self.jobs["lint"].count(RESTORE), 1)
-        self.assertEqual(self.jobs["proofs"].count(RESTORE), 1)
+        self.assertEqual(self.jobs["lint"].count(GO_SUM_RESTORE_STEP), 1)
+        self.assertEqual(self.jobs["proofs"].count(GO_SUM_RESTORE_STEP), 1)
         self.assertNotIn("go mod download", self.jobs["test"])
 
     def test_caches_are_restored_never_saved(self):
