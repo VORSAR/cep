@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-18#0",
+      "assertion": "gate/runner/tests/test_deps.py:417",
+      "file": "gate/runner/deps.py",
+      "find": "        if module.replace and entry.replace != module.replace:",
+      "replace": "        if False:",
+      "before": {
+        "py": "gate.runner.tests.test_deps.ReplaceApproval.test_an_unapproved_replace_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_deps.ReplaceApproval.test_an_unapproved_replace_is_red"
+      }
+    },
+    {
+      "id": "P2-18#1",
+      "assertion": "gate/runner/tests/test_deps.py:447",
+      "file": "gate/runner/deps.py",
+      "find": "replaced in go.mod by {module.replace}; not approved",
+      "replace": "replaced in go.mod by {entry.replace}; not approved",
+      "before": {
+        "py": "gate.runner.tests.test_deps.ReplaceApproval.test_a_different_target_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_deps.ReplaceApproval.test_a_different_target_is_red"
+      }
+    },
+    {
+      "id": "P2-18#2",
+      "assertion": "gate/runner/tests/test_deps.py:430",
+      "file": "gate/runner/deps.py",
+      "find": "module.replace and entry.replace != module.replace:",
+      "replace": "module.replace and entry.replace == module.replace:",
+      "before": {
+        "py": "gate.runner.tests.test_deps.ReplaceApproval.test_an_approved_replace_passes"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_deps.ReplaceApproval.test_an_approved_replace_passes"
+      }
+    },
+    {
+      "id": "P2-18#3",
+      "assertion": "gate/runner/tests/test_deps.py:436",
+      "file": "gate/runner/deps.py",
+      "find": "        elif entry.replace and not module.replace:",
+      "replace": "        elif False:",
+      "before": {
+        "py": "gate.runner.tests.test_deps.ReplaceApproval.test_an_approval_without_a_replace_is_red"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_deps.ReplaceApproval.test_an_approval_without_a_replace_is_red"
+      }
+    }
+  ]
+}
