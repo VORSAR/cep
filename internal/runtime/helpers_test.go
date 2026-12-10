@@ -434,6 +434,34 @@ func (b *lcFwd) OnEvent(_ *partition.Instance, e event.Event) {
 	b.emit(event.Event{StreamID: 1, Ts: e.Ts, Values: []event.Value{e.Values[0], {Kind: event.TTimestamp, T: e.Ts}}})
 }
 
+// checkEveryEntryPointErrClosed calls each entry point of r, which Close has stopped, on app id (Add offers an empty
+// App: a closed runtime refuses it before reading it) and returns nil when every one returns ErrClosed, else one error
+// per entry point that did not, joined in call order.
+func checkEveryEntryPointErrClosed(ctx context.Context, r *runtime.Runtime, id runtime.AppID) error {
+	calls := []struct {
+		name string
+		call func() error
+	}{
+		{"Add", func() error { _, err := r.Add(ctx, runtime.App{}); return err }},
+		{"Activate", func() error { return r.Activate(ctx, id) }},
+		{"Run", func() error { return r.Run(ctx, id, func(context.Context) error { return nil }) }},
+		{"Send", func() error { return r.Send(ctx, id, rtEv(0, rtAt(1), rtStr("a"))) }},
+		{"Tick", func() error { return r.Tick(ctx, rtAt(1)) }},
+		{"TableWrite", func() error { return r.TableWrite(ctx, id, 0, runtime.TablePut, nil) }},
+		{"BatchEnd", func() error { return r.BatchEnd(ctx, id, 0, "b") }},
+		{"Drain", func() error { _, err := r.Drain(ctx, id); return err }},
+		{"Stats", func() error { _, err := r.Stats(ctx); return err }},
+		{"Remove", func() error { return r.Remove(ctx, id) }},
+	}
+	var errs []error
+	for _, c := range calls {
+		if err := c.call(); !errors.Is(err, runtime.ErrClosed) {
+			errs = append(errs, fmt.Errorf("%s after Close: %v; want ErrClosed", c.name, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
 // lcApp is one event-time source S (k string, ts timestamp), a forwarding rule on O and the sinks given.
 func lcApp(t testing.TB, sinks ...runtime.Sink) runtime.App {
 	t.Helper()
