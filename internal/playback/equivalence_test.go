@@ -6,7 +6,7 @@ package playback_test
 // and key-error counts. The construct-late count is compared but not exercised: no seed drops an event
 // construct-late, and TestLiveEqualsReplay's coverage guard does not ask for one. Each rule has its own derived
 // stream with the key projected into it, so an output names its rule and key. No stream here is `time arrival`:
-// arrival stamping is pinned in s3_2b_2_recorder_test.go. Teeth: a planted body whose output depends on the shard
+// arrival stamping is pinned in recorder_test.go. Teeth: a planted body whose output depends on the shard
 // that built it turns the comparison red for N > 1.
 
 import (
