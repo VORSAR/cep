@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the gorun tests check a process is gone through support.alive",
+  "changed": [
+    {
+      "id": "py:gate.bench.tests.test_gorun.Run.test_a_child_past_the_limit_is_killed_with_its_grandchild",
+      "finding": "G8-15",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P3-4.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.bench.tests.test_gorun.Run.test_a_stopped_parent_kills_the_child_group_first",
+      "finding": "G8-15",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P3-4.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.bench.tests.test_gorun.Run.test_a_parent_whose_term_is_handled_outside_its_wait_still_kills_the_child_group",
+      "finding": "G8-15",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P3-4.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.bench.tests.test_gorun.Run.test_a_stop_while_the_child_starts_kills_the_child_group_first",
+      "finding": "G8-15",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P3-4.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.bench.tests.test_gorun.StopAfterTheLeaderExits.test_a_stop_after_the_leader_exits_still_kills_its_group",
+      "finding": "G8-15",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P3-4.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.bench.tests.test_gorun.SecondInterruptInTheGrace.test_a_second_interrupt_during_the_grace_still_kills_the_group",
+      "finding": "G8-15",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P3-4.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.bench.tests.test_gorun.SecondInterruptInTheGrace.test_a_group_term_a_thread_of_the_child_takes_still_reaches_its_handler",
+      "finding": "G8-15",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P3-4.json"
+        ]
+      }
+    }
+  ]
+}
