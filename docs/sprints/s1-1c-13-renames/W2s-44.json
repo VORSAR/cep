@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the rate-limit purge test is named for what it asserts: a purge clears the rate-limit anchor; its program is keyedRateLimitProgram",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestRatePurgeStartsFreshAnchor",
+      "to": "TestAPurgeClearsTheRateLimitAnchor"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "qaPBRateSrc",
+      "to": "keyedRateLimitProgram"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-table-architecture.md",
+    "docs/reviews/s1-1c-13-table-qa.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/sprints/decisions.md",
+    "docs/sprints/s1-1c-13-design.md",
+    "docs/sprints/s1-1c-13-record.md",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json"
+  ]
+}
