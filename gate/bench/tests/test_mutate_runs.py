@@ -8,6 +8,7 @@ The fixture Go module and Base, the repository each test owns, are support.py's.
 import contextlib
 import json
 import os
+import re
 import signal
 import stat
 import subprocess
@@ -241,6 +242,105 @@ class Compiled(Base):
         self.assertEqual(code, 1, out)  # the fake go test prints nothing: invalid
         self.assertEqual([call[0] for call in calls], ["list", "version", "test"], out)  # version: the record
         self.assertIn("-race", calls[0], out)
+
+
+# One run_side call in a process of its own, cwd the fixture repo (mutate reads git and paths from its cwd): argv is
+# the repo, the spec's JSON, "raw" or "default", the result file and the scratch directory. The default call passes no
+# raw keyword, as every existing caller does.
+SIDE_PROGRAM = """\
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from gate.bench import mutate
+spec, mode, out, scratch = json.loads(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5]
+e = mutate.entry(spec, "120s")
+head = mutate.head_commit()
+with mutate.Worktrees() as trees:
+    keywords = {"raw": True} if mode == "raw" else {}
+    args = mutate.run_args()
+    outcome, result, notes = mutate.run_side(e, e.target, args, scratch, trees, head, e.changes, **keywords)
+with open(out, "w", encoding="utf-8") as f:
+    json.dump({"outcome": outcome, "stdout": result.stdout, "notes": notes}, f)
+"""
+
+# TestAdd's t.Fatal under the CAUGHT plant: m_test.go's line 14 in support.TESTS (package, a blank line, the import
+# block's eight lines, a blank line, the func line, the if line, then the call).
+ADD_FAILURE = "    m_test.go:14: Add(2, 3) != 5\n"
+
+
+class RawEvents(Base):
+    """run_side(..., raw=True), the ledger's plant runs: go test -json without -v, its stdout the events unchanged (go
+    writes OutputType "error" only without -v); without raw, every existing caller's path: -v and the shown text."""
+
+    PLANT = {"file": "m/m.go", "find": FIND, "replace": CAUGHT, "test": "TestAdd"}
+
+    def side(self, spec: dict[str, object], mode: str, env: dict[str, str] | None = None) -> dict[str, object]:
+        out = os.path.join(self.tmp, f"side-{mode}.json")
+        scratch = os.path.join(self.tmp, f"scratch-{mode}")
+        os.makedirs(scratch, exist_ok=True)
+        argv = [sys.executable, "-I", "-B", "-c", SIDE_PROGRAM, support.REPO, json.dumps(spec), mode, out, scratch]
+        done = subprocess.run(
+            argv,
+            cwd=self.repo,
+            env=self.env if env is None else env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=600,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", errors="replace"))
+        with open(out, encoding="utf-8") as f:
+            return json.load(f)
+
+    def go_tests(self, spec: dict[str, object], mode: str) -> list[list[str]]:
+        """The arguments of each go test call one run_side makes under the logging fake go."""
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(self.log)
+        self.side(spec, mode, self.fake_env)
+        with open(self.log, encoding="utf-8") as f:
+            calls = [line.split()[1:] for line in f]
+        return [call for call in calls if call[:1] == ["test"]]
+
+    def test_a_raw_go_run_has_no_v_and_keeps_its_run_events(self):
+        self.assertEqual(
+            self.go_tests(self.PLANT, "raw"),
+            [["test", "-json", "-count=1", "-run", "^TestAdd$", "-timeout", "120s", "./m"]],
+        )
+        table = {**self.PLANT, "test": "TestTable", "subtest": "F3"}  # the probe goes through the raw path too
+        self.assertEqual(
+            self.go_tests(table, "raw"),
+            [["test", "-json", "-count=1", "-run", "^TestTable$/^F3(#[0-9]{2,})?$", "-timeout", "120s", "./m"]],
+        )
+        events = [json.loads(line) for line in str(self.side(self.PLANT, "raw")["stdout"]).splitlines()]
+        mine = [(e["Action"], e.get("Output"), e.get("OutputType")) for e in events if e.get("Test") == "TestAdd"]
+        self.assertIn(("run", None, None), mine)
+        self.assertIn(("output", "=== RUN   TestAdd\n", "frame"), mine)
+        self.assertIn(("fail", None, None), mine)
+
+    def test_run_side_raw_returns_the_json_events(self):
+        got = self.side(self.PLANT, "raw")
+        self.assertEqual(got["outcome"], "red", got)
+        lines = str(got["stdout"]).splitlines()
+        self.assertTrue(lines, got)
+        events = [json.loads(line) for line in lines]  # every line one event: nothing rewritten as text
+        self.assertTrue(all(isinstance(e, dict) and "Action" in e for e in events), got)
+        errors = [e["Output"] for e in events if e.get("OutputType") == "error" and e.get("Test") == "TestAdd"]
+        self.assertEqual(errors, [ADD_FAILURE], got)
+
+    def test_a_default_go_run_keeps_v_and_its_shown_output(self):
+        self.assertEqual(
+            self.go_tests(self.PLANT, "default"),
+            [["test", "-json", "-count=1", "-v", "-run", "^TestAdd$", "-timeout", "120s", "./m"]],
+        )
+        got = self.side(self.PLANT, "default")
+        self.assertEqual(got["outcome"], "red", got)
+        timeless = [re.sub(r"\(\d+\.\d+s\)$|\t\d+\.\d+s$", "<t>", line) for line in str(got["stdout"]).splitlines()]
+        want = [
+            "=== RUN   TestAdd",
+            ADD_FAILURE.removesuffix("\n"),
+            "--- FAIL: TestAdd <t>",
+            "FAIL",
+            "FAIL\texample.com/m/m<t>",
+        ]
+        self.assertEqual(timeless, want, got)
 
 
 class Terminated(Base):
