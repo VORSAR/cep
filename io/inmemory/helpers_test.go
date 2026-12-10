@@ -1,7 +1,8 @@
 package inmemory_test
 
 // The helpers the inmemory tests share: a forwarding program deployed through the facade only (the import law: cep
-// and io, never internal/*).
+// and io, never internal/*). The fc* helpers deploy the five-attribute program fcFwdSrc and send its rows, as the
+// root package's facade tests do.
 
 import (
 	"context"
