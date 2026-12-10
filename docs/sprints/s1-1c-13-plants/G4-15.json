@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "G4-15#0",
+      "assertion": "internal/parser/parseerror_contract_test.go:403",
+      "file": "internal/parser/parse.go",
+      "find": "\t\treturn nil, parseError(name, tokens, err)",
+      "replace": "\t\treturn nil, errors.New(parseError(name, tokens, err).Error())",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorFilterPlacedAtTheBracket"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorFilterPlacedAtTheBracket"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/parseerror_contract_test.go:276"
+    },
+    {
+      "id": "G4-15#1",
+      "assertion": "internal/parser/parseerror_contract_test.go:406",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorFilterPlacedAtTheBracket"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorFilterPlacedAtTheBracket"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/parseerror_contract_test.go:279"
+    },
+    {
+      "id": "G4-15#2",
+      "assertion": "internal/parser/parseerror_contract_test.go:406",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line + 1, Col: pos.Column, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorFilterPlacedAtTheBracket"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorFilterPlacedAtTheBracket"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/parseerror_contract_test.go:415"
+    },
+    {
+      "id": "G4-15#3",
+      "assertion": "internal/parser/parseerror_contract_test.go:409",
+      "file": "internal/parser/parseerror.go",
+      "find": "\t\t\t\t\t\tute.Unexpected = s.toks[close]\n",
+      "replace": "\t\t\t\t\t\t_ = close\n",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorFilterPlacedAtTheBracket"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorFilterPlacedAtTheBracket"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-15#4",
+      "assertion": "internal/parser/parseerror_contract_test.go:445",
+      "file": "internal/parser/parse.go",
+      "find": "\t\treturn nil, parseError(name, tokens, err)",
+      "replace": "\t\treturn nil, errors.New(parseError(name, tokens, err).Error())",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/parseerror_contract_test.go:276"
+    },
+    {
+      "id": "G4-15#5",
+      "assertion": "internal/parser/parseerror_contract_test.go:448",
+      "file": "internal/parser/parse.go",
+      "find": "Line: pos.Line, Col: pos.Column, Msg: msg",
+      "replace": "Line: pos.Line, Col: pos.Column + 1, Msg: msg",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/parseerror_contract_test.go:279"
+    },
+    {
+      "id": "G4-15#6",
+      "assertion": "internal/parser/parseerror_contract_test.go:448",
+      "file": "internal/parser/rulewords.go",
+      "find": "found := fmt.Sprintf(\"unexpected token %q\", ute.Unexpected)",
+      "replace": "found := fmt.Sprintf(\"unexpected token %s\", ute.Unexpected)",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "timeout": "120s",
+      "successor": "internal/parser/parseerror_contract_test.go:450"
+    },
+    {
+      "id": "G4-15#7",
+      "assertion": "internal/parser/parseerror_contract_test.go:451",
+      "file": "internal/parser/rulewords.go",
+      "find": "\t\treturn found + \"; expected \" + firstExpected(strings.TrimSuffix(expect, \")\"))",
+      "replace": "\t\treturn found + \"; expected \" + firstExpected(strings.TrimSuffix(expect, \")\")) + \".\"",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "timeout": "120s"
+    },
+    {
+      "id": "G4-15#8",
+      "assertion": "internal/parser/parseerror_contract_test.go:454",
+      "file": "internal/parser/rulewords.go",
+      "find": "\t\treturn found + \"; expected \" + firstExpected(strings.TrimSuffix(expect, \")\"))",
+      "replace": "\t\treturn found + \"; expected \" + strings.TrimSuffix(expect, \")\")",
+      "before": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "after": {
+        "pkg": "internal/parser",
+        "test": "TestParseErrorKeepsTheTokenVerbatim"
+      },
+      "timeout": "120s"
+    }
+  ]
+}

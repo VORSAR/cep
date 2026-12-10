@@ -266,6 +266,21 @@ func checkParseError(t *testing.T, r parseErrorRow) {
 	}
 }
 
+// checkParseErrorPrefix holds Parse on r.src to r's code and position and to a message that begins with r.msg (any
+// message when r.msg is empty), and returns the *Error for the caller's own message checks.
+func checkParseErrorPrefix(t *testing.T, r parseErrorRow) *Error {
+	t.Helper()
+	_, err := Parse("t.cep", r.src)
+	var e *Error
+	if !errors.As(err, &e) {
+		t.Fatalf("Parse gave %v (%T); want %s at %d:%d", err, err, r.code, r.line, r.col)
+	}
+	if e.Code != r.code || e.Line != r.line || e.Col != r.col || !strings.HasPrefix(e.Msg, r.msg) {
+		t.Errorf("Parse gave\n  %s at %d:%d %q\nwant\n  %s at %d:%d, the message beginning %q", e.Code, e.Line, e.Col, e.Msg, r.code, r.line, r.col, r.msg)
+	}
+	return e
+}
+
 // TestParseErrorGivesEachBranchItsCodePositionAndMessage pins, for one input per parseError branch through each wrapped clause, the code, the
 // position and the message Parse gives.
 func TestParseErrorGivesEachBranchItsCodePositionAndMessage(t *testing.T) {
@@ -397,14 +412,7 @@ func TestParseErrorFilterPlacedAtTheBracket(t *testing.T) {
 		{"a window rule's filter", editProgram(t, windowProgram, "a == 'x'", "a == "), "E-SYN-001", 7, 15, ""},
 	} {
 		t.Run(r.name, func(t *testing.T) {
-			_, err := Parse("t.cep", r.src)
-			var e *Error
-			if !errors.As(err, &e) {
-				t.Fatalf("Parse gave %v (%T); want %s at %d:%d", err, err, r.code, r.line, r.col)
-			}
-			if e.Code != r.code || e.Line != r.line || e.Col != r.col {
-				t.Errorf("Parse gave %s at %d:%d %q; want %s at %d:%d (the ])", e.Code, e.Line, e.Col, e.Msg, r.code, r.line, r.col)
-			}
+			e := checkParseErrorPrefix(t, r)
 			if !strings.Contains(e.Msg, `unexpected token "]"`) || strings.Contains(e.Msg, "<EOF>") {
 				t.Errorf("the message %q: want it to name the ] (unexpected token \"]\"), not <EOF>", e.Msg)
 			}
@@ -439,14 +447,7 @@ func TestParseErrorKeepsTheTokenVerbatim(t *testing.T) {
 	types := grammarTypeNames(t)
 	for _, r := range verbatimTokenRows(t) {
 		t.Run(r.name, func(t *testing.T) {
-			_, err := Parse("t.cep", r.src)
-			var e *Error
-			if !errors.As(err, &e) {
-				t.Fatalf("Parse gave %v (%T); want %s at %d:%d", err, err, r.code, r.line, r.col)
-			}
-			if e.Code != r.code || e.Line != r.line || e.Col != r.col || !strings.HasPrefix(e.Msg, r.msg) {
-				t.Errorf("Parse gave\n  %s at %d:%d %q\nwant\n  %s at %d:%d, the message beginning %q", e.Code, e.Line, e.Col, e.Msg, r.code, r.line, r.col, r.msg)
-			}
+			e := checkParseErrorPrefix(t, r)
 			if !strings.HasSuffix(r.msg, "; expected ") && e.Msg != r.msg {
 				t.Errorf("the message %q moved; want %q", e.Msg, r.msg)
 			}
