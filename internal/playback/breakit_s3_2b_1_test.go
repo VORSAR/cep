@@ -9,9 +9,9 @@ import (
 	"github.com/vorsar/cep/internal/validate"
 )
 
-// bkTwoKeysSrc keys stream S twice in one partition clause: by k and by j. validate.Check refuses it: E-PART-004 at
-// the second key.
-const bkTwoKeysSrc = `language cep/0.1;
+// streamKeyedTwiceProgram keys stream S twice in one partition clause: by k and by j. validate.Check refuses it:
+// E-PART-004 at the second key.
+const streamKeyedTwiceProgram = `language cep/0.1;
 
 stream S (k string, j string, ts timestamp)
   time ts watermark bounded 1 min;
@@ -27,12 +27,12 @@ rule Pair
   insert into O;
 `
 
-// TestBreakitPartitionKeyNotDropped: a partition clause naming two keys of one stream is refused at deploy (a stream
-// named twice in a partition clause is refused, E-PART-004): validate.Check returns no app and that one diagnostic,
-// so no plan ever keeps one key of the two and drops the other.
-func TestBreakitPartitionKeyNotDropped(t *testing.T) {
+// TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause: a partition clause naming two keys of one stream is refused
+// at deploy (a stream named twice in a partition clause is refused, E-PART-004): validate.Check returns no app and
+// that one diagnostic, so no plan ever keeps one key of the two and drops the other.
+func TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause(t *testing.T) {
 	t.Parallel()
-	res, err := parser.Parse("bk-twokeys.cep", bkTwoKeysSrc)
+	res, err := parser.Parse("bk-twokeys.cep", streamKeyedTwiceProgram)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
