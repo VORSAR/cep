@@ -20,7 +20,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 )
 
@@ -61,7 +60,7 @@ func readResearchSpans(t *testing.T) []researchSpan {
 }
 
 // incidentRe is the incident's shape, word-bounded: an arrow, then `not` or `and not`. The checker and this test
-// share one definition: this variable is fragment_test.go's arrowBeforeAbsencePattern.
+// share one definition: this variable is fragment_markdown_helpers_test.go's arrowBeforeAbsencePattern.
 var incidentRe = arrowBeforeAbsencePattern
 
 func isArrowBeforeAbsence(s string) bool { return incidentRe.MatchString(s) }
@@ -140,23 +139,4 @@ func TestTheDetectorClassifiesTheResearchSpans(t *testing.T) {
 			}
 		})
 	}
-}
-
-// hasFault: some fault begins with at — "file:line:" (the colon, so line 1 is not line 12), or "file:" for any
-// line — and holds sub ("" for any); sub may list alternatives split by " | ". Faults are "file:line: text".
-func hasFault(faults []string, at, sub string) bool {
-	for _, f := range faults {
-		if !strings.HasPrefix(f, at) {
-			continue
-		}
-		if sub == "" {
-			return true
-		}
-		for _, alt := range strings.Split(sub, " | ") {
-			if strings.Contains(f, alt) {
-				return true
-			}
-		}
-	}
-	return false
 }
