@@ -1,0 +1,153 @@
+{
+  "schema": 2,
+  "commit": "test(gate): main's real-part tests are their own RealParts class; SupportWorld keeps the support-world git test",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_main.SupportWorld.test_the_commit_is_head",
+      "finding": "G8-76",
+      "into": [
+        "py:gate.runner.tests.test_main.RealParts.test_the_commit_is_head"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.SupportWorld.test_the_commit_at_t0_is_the_index",
+      "finding": "G8-76",
+      "into": [
+        "py:gate.runner.tests.test_main.RealParts.test_the_commit_at_t0_is_the_index"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.SupportWorld.test_a_repository_with_no_head_is_refused",
+      "finding": "G8-76",
+      "into": [
+        "py:gate.runner.tests.test_main.RealParts.test_a_repository_with_no_head_is_refused"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.SupportWorld.test_the_real_defaults_are_the_real_modules",
+      "finding": "G8-76",
+      "into": [
+        "py:gate.runner.tests.test_main.RealParts.test_the_real_defaults_are_the_real_modules"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.SupportWorld.test_the_real_toolchain_calls_the_seam",
+      "finding": "G8-76",
+      "into": [
+        "py:gate.runner.tests.test_main.RealParts.test_the_real_toolchain_calls_the_seam"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.SupportWorld.test_a_manifest_error_is_exit_2",
+      "finding": "G8-76",
+      "into": [
+        "py:gate.runner.tests.test_main.RealParts.test_a_manifest_error_is_exit_2"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.SupportWorld.test_run_json_records_the_run_id",
+      "finding": "G8-76",
+      "into": [
+        "py:gate.runner.tests.test_main.RealParts.test_run_json_records_the_run_id"
+      ],
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.RealParts.test_the_commit_is_head",
+      "finding": "G8-76",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.RealParts.test_the_commit_at_t0_is_the_index",
+      "finding": "G8-76",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.RealParts.test_a_repository_with_no_head_is_refused",
+      "finding": "G8-76",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.RealParts.test_the_real_defaults_are_the_real_modules",
+      "finding": "G8-76",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.RealParts.test_the_real_toolchain_calls_the_seam",
+      "finding": "G8-76",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.RealParts.test_a_manifest_error_is_exit_2",
+      "finding": "G8-76",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_main.RealParts.test_run_json_records_the_run_id",
+      "finding": "G8-76",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-16.json"
+        ]
+      }
+    }
+  ]
+}
