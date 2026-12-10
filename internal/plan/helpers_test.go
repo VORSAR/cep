@@ -5,7 +5,7 @@ package plan_test
 // this package's tests.
 //
 // A built rule is driven through partition.Rule with OnArrival set (the body sees each event at Offer),
-// never through the runtime (plan's tests may not import it). Times are int64 ms; 10:00 is pqT0.
+// never through the runtime (plan's tests may not import it). Times are int64 ms; 10:00 is t0.
 
 import (
 	"os"
@@ -173,7 +173,7 @@ func (x *ruleRun) offer(e event.Event) {
 
 func (x *ruleRun) stats() plan.Stats { return x.body.(plan.Counted).Stats() }
 
-// times is the emitted outputs' Ts, relative to pqT0.
+// times is the emitted outputs' Ts, relative to t0.
 func (x *ruleRun) times() []int64 {
 	var out []int64
 	for _, e := range x.out {

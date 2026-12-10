@@ -63,7 +63,7 @@ rule DivideInSelect
   insert into O5;
 `
 
-// s is an event of S at pqT0+at: k, n, d, x (nil: null), ts.
+// sEvent is an event of S at t0+at: k, n, d, x (nil: null), ts.
 func sEvent(at int64, k string, n, d int64, x *int64) event.Event {
 	xv := nullInt()
 	if x != nil {
