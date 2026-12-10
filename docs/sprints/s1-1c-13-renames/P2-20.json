@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the pin tests copy the pinned document with copy.deepcopy",
+  "changed": [
+    {
+      "id": "py:gate.runner.tests.test_pin.Differences.test_equal_is_empty",
+      "finding": "G8-77",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-20.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_pin.Differences.test_added_removed_changed_paths",
+      "finding": "G8-77",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-20.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_pin.Differences.test_list_order_counts",
+      "finding": "G8-77",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-20.json"
+        ]
+      }
+    },
+    {
+      "id": "py:gate.runner.tests.test_pin.Differences.test_a_list_path_is_indexed",
+      "finding": "G8-77",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/P2-20.json"
+        ]
+      }
+    }
+  ]
+}
