@@ -191,14 +191,8 @@ class RealTree(unittest.TestCase):
             return f.read()
 
     def test_the_real_files_agree(self):
-        code, out, err = support.run_tool(["git", "ls-files", "-z", "--", "*.md"], support.REPO)
-        self.assertEqual(code, 0, err)
-        tracked = {p for p in out.decode("utf-8", errors="replace").split("\0") if p}
+        tracked, read = support.tracked_markdown_reader()
         self.assertIn(knownissues.TABLE, tracked)  # the witness: the reader sees the table it pins
-
-        def read(path: str) -> str | None:
-            return self.read_repo(path) if path in tracked else None
-
         data = self.read_repo(knownissues.JSON)
         self.assertTrue(json.loads(data)["entries"], "the pin needs entries to compare")
         order = sprintid.load_order(self.read_repo(sprintid.SPRINTS))
