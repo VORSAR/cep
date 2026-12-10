@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "plants": [
+    {
+      "id": "P2-22#0",
+      "assertion": "gate/runner/tests/test_vulns_row.py:98",
+      "file": "gate/runner/rows/vulns.py",
+      "find": "        if not loaded.modules:\n",
+      "replace": "        if len(loaded.modules) < 2:\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.Scan.test_one_module_read_and_no_finding_is_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsScan.test_one_module_read_and_no_finding_is_green"
+      }
+    },
+    {
+      "id": "P2-22#1",
+      "assertion": "gate/runner/tests/test_vulns_row.py:98",
+      "file": "gate/runner/rows/vulns.py",
+      "find": "        if not loaded.modules:\n",
+      "replace": "        if len(loaded.modules) < 2:\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.Exempt.test_one_module_read_and_no_finding_is_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsScan.test_one_module_read_and_no_finding_is_green"
+      }
+    },
+    {
+      "id": "P2-22#2",
+      "assertion": "gate/runner/tests/test_vulns_row.py:98",
+      "file": "gate/runner/rows/vulns.py",
+      "find": "        if not loaded.modules:\n",
+      "replace": "        if len(loaded.modules) < 2:\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.UnreadableCopyFile.test_one_module_read_and_no_finding_is_green"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsScan.test_one_module_read_and_no_finding_is_green"
+      }
+    },
+    {
+      "id": "P2-22#3",
+      "assertion": "gate/runner/tests/test_vulns_row.py:104",
+      "file": "gate/runner/rows/vulns.py",
+      "find": "            faults.append(\"vulns: no module read\")\n",
+      "replace": "            pass\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.Scan.test_an_empty_module_set_is_red_by_name"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsScan.test_an_empty_module_set_is_red_by_name"
+      }
+    },
+    {
+      "id": "P2-22#4",
+      "assertion": "gate/runner/tests/test_vulns_row.py:104",
+      "file": "gate/runner/rows/vulns.py",
+      "find": "            faults.append(\"vulns: no module read\")\n",
+      "replace": "            pass\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.Exempt.test_an_empty_module_set_is_red_by_name"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsScan.test_an_empty_module_set_is_red_by_name"
+      }
+    },
+    {
+      "id": "P2-22#5",
+      "assertion": "gate/runner/tests/test_vulns_row.py:104",
+      "file": "gate/runner/rows/vulns.py",
+      "find": "            faults.append(\"vulns: no module read\")\n",
+      "replace": "            pass\n",
+      "before": {
+        "py": "gate.runner.tests.test_vulns_row.UnreadableCopyFile.test_an_empty_module_set_is_red_by_name"
+      },
+      "after": {
+        "py": "gate.runner.tests.test_vulns_row.VulnsScan.test_an_empty_module_set_is_red_by_name"
+      }
+    }
+  ]
+}
