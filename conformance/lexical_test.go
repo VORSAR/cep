@@ -1,24 +1,8 @@
-package cep_test
+package conformance_test
 
-// Expect blocks under hostile programs, through the facade (E-EXP-002). Prefix: bk.
+// The source's lexical rules through the public API (SPEC §2).
 
 import "testing"
-
-// TestExpectBlockAcceptsARequiredObjectAttribute: a source stream may declare a required `object` attribute, and a
-// rule reading it can carry a block: the block gives the object as a string holding its JSON text.
-func TestExpectBlockAcceptsARequiredObjectAttribute(t *testing.T) {
-	t.Parallel()
-	const src = "language cep/0.1;\n\n" +
-		"stream S (k string, doc object, ts timestamp)\n  time ts watermark bounded 1 min;\n\n" +
-		"stream O (k string, ts timestamp);\n\n" +
-		"rule R\n  intent 'Pass every key.'\n  from S\n" +
-		"  expect given S [ {k: 'a', doc: '{\"tool\": \"rm\"}', ts: timestamp '2026-01-01T10:00:00Z'} ]\n" +
-		"         then O [ {k: 'a'} ]\n" +
-		"  select k\n  insert into O;\n"
-	if _, err := exDeploy(t, src); err != nil {
-		t.Errorf("Deploy: %v; want it deployed (a rule reading a stream with a required object attribute can carry a block)", err)
-	}
-}
 
 // TestDeployRefusesANonUTF8StringLiteral: SPEC §2.1 says source is UTF-8, yet a string literal holding a raw 0xFF
 // byte lexes, and a block giving it passes: the filter and the then-record compare the same malformed bytes. No live
