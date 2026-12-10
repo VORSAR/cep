@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the divergence-case and rate-limit-trap tests are named for what they assert",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestDivergenceTexts",
+      "to": "TestEachDivergenceCaseGivesItsTextAndPosition"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestAlignedReportOnRateLimitTraps",
+      "to": "TestAlertsARateLimitWouldSuppressReadAsExtraOutputs"
+    }
+  ],
+  "checked": [
+    "docs/reviews/s3-3-2-combined-architecture.md",
+    "docs/reviews/s3-3-2-design-qa.md",
+    "docs/sprints/s3-3-2-design.md"
+  ]
+}
