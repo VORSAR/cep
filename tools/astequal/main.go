@@ -77,15 +77,19 @@ func run(dir string, args []string, stdout, stderr io.Writer) int {
 	for _, key := range keys {
 		_, _ = fmt.Fprintf(stdout, "astequal: %s differs\n", key)
 	}
-	if len(keys) > 0 {
+	directives := directiveListDiffers(parsedGoFiles(before), parsedGoFiles(after))
+	for _, line := range directives {
+		_, _ = fmt.Fprintln(stdout, "astequal:", line)
+	}
+	if len(keys)+len(directives) > 0 {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "astequal: %d files, %d declarations equal\n", countFiles(before, after), decls)
 	return 0
 }
 
-// runMode runs the mode args[0] names, astequal -renames … or astequal -project-golden …, and returns its exit code;
-// ok is false when args names no mode.
+// runMode runs the mode args[0] names, astequal -renames …, astequal -covered … or astequal -project-golden …, and
+// returns its exit code; ok is false when args names no mode.
 func runMode(dir string, args []string, stdout, stderr io.Writer) (code int, ok bool) {
 	if len(args) == 0 {
 		return 0, false
@@ -93,6 +97,8 @@ func runMode(dir string, args []string, stdout, stderr io.Writer) (code int, ok 
 	switch args[0] {
 	case "-renames":
 		return runRenames(dir, args[1:], stdout, stderr), true
+	case "-covered":
+		return runCovered(dir, args[1:], stdout, stderr), true
 	case "-project-golden":
 		return runProjectGolden(dir, args[1:], stdout, stderr), true
 	}

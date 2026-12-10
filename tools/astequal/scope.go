@@ -29,7 +29,7 @@ const (
 func scopeRefusals(before *typeCheckedSide, m *renameMap, targets []target, spellings map[string]string) []string {
 	var refused []string
 	for _, t := range targets {
-		j := &scopeJudgement{side: before, spellings: spellings, target: t, rename: m.goNames[t.entry]}
+		j := &scopeJudgement{side: before, spellings: spellings, target: t, rename: m.goNames[t.entry], schema: m.schema}
 		j.testFunctionRefusal()
 		refused = append(refused, j.refusals()...)
 	}
@@ -43,6 +43,7 @@ type scopeJudgement struct {
 	target    target
 	rename    goRename
 	lines     []string // the refusals found so far, without the go[<i>] prefix
+	schema    int      // the map's schema: 2 lets a test function be renamed within its kind
 }
 
 // refusals runs rules 4, 1–3 (an object in a scope) or 5 (a field or method), and 7, and returns the target's

@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "chore(nets): re-anchor G2-135 onto the upsert case of the merged test",
+ "edits": [
+  {
+   "file": "gate/nets.json",
+   "net": "G2-135",
+   "field": "test",
+   "from": "",
+   "to": "TestUpserts"
+  }
+ ]
+}

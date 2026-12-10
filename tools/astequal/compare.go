@@ -25,11 +25,21 @@ type typedSides struct {
 // the before side's under spellings, the two canonical forms compared, a differing key followed by its identifier
 // lines, and the counts of the exit-0 line. When nothing differs, a differing order (orderRefusals) is the refusal.
 func compareRewritten(sides typedSides, targets []target, spellings map[string]string) verdict {
+	return compareRewrittenSkipping(sides, targets, spellings, nil)
+}
+
+// compareRewrittenSkipping is compareRewritten with the test functions of orderSkip (symbolic keys) left out of both
+// sides' run orders, as a rename map's reshapes ask; a nil orderSkip judges every order as orderRefusals does.
+func compareRewrittenSkipping(sides typedSides, targets []target, spellings map[string]string,
+	orderSkip map[string]bool) verdict {
 	bc, ac := sides.beforeTypeChecked, sides.afterTypeChecked
 	dirs := comparedPackageDirs(bc, slices.Concat(sides.before.changed, sides.after.changed), targets)
 	b := rewriteToSymbolicKeys(bc, newSymbolicKeyer(bc, spellings), dirs)
 	a := rewriteToSymbolicKeys(ac, newSymbolicKeyer(ac, map[string]string{}), dirs)
 	orders := orderRefusals(b, a, dirs)
+	if orderSkip != nil {
+		orders = kindOrderRefusals(b, a, dirs, orderSkip)
+	}
 	differ, decls := compareCanon(b.canonicalForm(sides.before), a.canonicalForm(sides.after))
 	if len(differ) == 0 && len(orders) > 0 {
 		return verdict{refused: orders}
@@ -246,7 +256,8 @@ func locateGoLiterals(bc *typeCheckedSide, before, after side, m *renameMap) ([]
 		offset, refusal := locateLiteral(i, edit, src)
 		if refusal == "" {
 			var l goLiteral
-			if l, refusal = (goLiteralSource{bc.fset, file, src}).locate(i, offset, edit, pairs); refusal == "" {
+			source := goLiteralSource{bc.fset, file, src, m.isLiteralsOnly()}
+			if l, refusal = source.locate(i, offset, edit, pairs); refusal == "" {
 				located = append(located, l)
 			}
 		}
@@ -280,11 +291,13 @@ func overlappingGoLiterals(located []goLiteral) []string {
 	return refused
 }
 
-// goLiteralSource is one type-checked Go file of the before side: its syntax tree, in fset, and its bytes.
+// goLiteralSource is one type-checked Go file of the before side: its syntax tree, in fset, and its bytes; editAllowed
+// is set for a literals-only map, whose listed edit is itself the change the token check allows.
 type goLiteralSource struct {
-	fset *token.FileSet
-	file *ast.File
-	src  []byte
+	fset        *token.FileSet
+	file        *ast.File
+	src         []byte
+	editAllowed bool
 }
 
 // locate checks literals entry i, found at offset of the file's bytes, and returns its string literal.
@@ -306,7 +319,7 @@ func (g goLiteralSource) locate(i, offset int, edit literalEdit, pairs map[strin
 	if err != nil || !isOneStringToken(edited) {
 		return goLiteral{}, fmt.Sprintf(`literals[%d]: "%s" does not keep one string literal`, i, edit.to)
 	}
-	if reason, ok := applyTokenRule(beforeValue, afterValue, pairs); !ok {
+	if reason, ok := applyTokenRule(beforeValue, afterValue, pairs); !ok && !g.editAllowed {
 		return goLiteral{}, fmt.Sprintf(`literals[%d]: "%s" → "%s" is not a rename under this map (%s)`, i, edit.from,
 			edit.to, reason)
 	}

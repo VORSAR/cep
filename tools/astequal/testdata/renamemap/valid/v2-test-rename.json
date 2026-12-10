@@ -1,0 +1,11 @@
+{
+ "schema": 2,
+ "commit": "test(runtime): TestBkEmitOnUnknownStreamCrashesProcess -> TestEmitOnAnUnknownStreamIsCounted",
+ "go": [
+  {
+   "pkg": "github.com/vorsar/cep/internal/runtime_test",
+   "object": "TestBkEmitOnUnknownStreamCrashesProcess",
+   "to": "TestEmitOnAnUnknownStreamIsCounted"
+  }
+ ]
+}
