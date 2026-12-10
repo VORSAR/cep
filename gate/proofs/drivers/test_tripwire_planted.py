@@ -12,10 +12,10 @@ import os
 from gate.proofs.drivers import support
 
 CORPUS_TEST = "internal/playback/s3_2b_2_corpus_test.go"
-PLANT_SWITCH = "const determinismPlant = false"
-PLANTED = "const determinismPlant = true"
+PLANT_SWITCH = "const plantNondeterminism = false"
+PLANTED = "const plantNondeterminism = true"
 PLAYBACK = "github.com/vorsar/cep/internal/playback"
-TRIPWIRE_RED = f"exit 1: {PLAYBACK}: TestTripwire"
+TRIPWIRE_RED = f"exit 1: {PLAYBACK}: TestCorpusHighWaterMarksStayUnderTheirCeilings"
 
 
 class TripwireAndDeterminismPlanted(support.DriverTest):
@@ -45,7 +45,7 @@ class TripwireAndDeterminismPlanted(support.DriverTest):
         run = self.run_row("test", "tripwire")
         record = run.record("test", "tripwire")
         self.assertEqual(record["verdict"], "fail", run.stdout)
-        self.assertIn("TestTripwire", record["reason"], record)
+        self.assertIn("TestCorpusHighWaterMarksStayUnderTheirCeilings", record["reason"], record)
         self.assertRed(run, "test", "tripwire", TRIPWIRE_RED)  # the exact reason
         self.assertIn("over its blocking ceiling 0", run.row_file("test", "tripwire", "test.json"))
 

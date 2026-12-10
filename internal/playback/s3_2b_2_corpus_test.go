@@ -6,7 +6,6 @@ package playback_test
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"math/rand/v2"
@@ -184,157 +183,12 @@ func cgLive(t testing.TB, p *plan.App, recs []playback.Record) (runtime.Stats, r
 	return st, drained
 }
 
-// twCeiling is one metric's entry in gate/tripwire.json (ADR-0015 §3.11): a ceiling
-// (a number, or "none" with a reason), blocking or advisory, and per-rule overrides.
-type twCeiling struct {
-	Ceiling  any              `json:"ceiling"`
-	Blocking bool             `json:"blocking"`
-	Reason   string           `json:"reason"`
-	Rules    map[string]int64 `json:"rules"`
-}
+// trackedMetrics are the metrics the tripwire tracks; each MUST have an entry (zero-config-is-failure).
+var trackedMetrics = []string{"outbox", "sink-depth", "drained_pending", "partial-count"}
 
-// twTracked are the metrics the tripwire tracks; each MUST have an entry (zero-config-is-failure).
-var twTracked = []string{"outbox", "sink-depth", "drained_pending", "partial-count"}
+// updateDeterminismGolden rewrites the determinism golden: go test ./internal/playback -run TestDeterminismGolden -args -update.
+var updateDeterminismGolden = flag.Bool("update", false, "rewrite testdata/determinism.golden from the corpus")
 
-// TestTripwire is the T4 tripwire row: every tracked metric has a
-// ceiling, and on a live run of the corpus no high-water mark is over a blocking ceiling; one over an advisory
-// ceiling is reported. The ceilings are gate/tripwire.json's; the gate's proofs plant that file in their world.
-func TestTripwire(t *testing.T) {
-	path := filepath.Join("..", "..", "gate", "tripwire.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var file map[string]twCeiling
-	if err := json.Unmarshal(data, &file); err != nil {
-		t.Fatalf("%s: %v", path, err)
-	}
-	ceilings := map[string]twCeiling{}
-	for _, m := range twTracked {
-		c, ok := file[m]
-		switch {
-		case !ok:
-			t.Errorf("no ceiling configured for %s (%s)", m, path)
-			continue
-		case c.Ceiling == "none" && c.Reason == "":
-			t.Errorf("%s: ceiling none needs a reason (%s)", m, path)
-			continue
-		}
-		ceilings[m] = c
-	}
-	measured := map[string]bool{}
-	check := func(metric, name string, v int64) {
-		measured[metric] = true
-		c, ok := ceilings[metric]
-		if !ok || c.Ceiling == "none" {
-			return
-		}
-		limit, isNum := c.Ceiling.(float64)
-		if !isNum {
-			t.Errorf("%s: ceiling %v is neither a number nor none", metric, c.Ceiling)
-			return
-		}
-		if o, ok := c.Rules[name]; ok {
-			limit = float64(o)
-		}
-		if float64(v) <= limit {
-			return
-		}
-		if c.Blocking {
-			t.Errorf("%s/%s = %d, over its blocking ceiling %v", metric, name, v, limit)
-		} else {
-			t.Logf("advisory: %s/%s = %d, over its ceiling %v", metric, name, v, limit)
-		}
-	}
-	for _, prog := range cgCorpus(t) {
-		for seed := uint64(1); seed <= cgSeeds; seed++ {
-			st, drained := cgLive(t, prog.p, readAllRecords(t, prog.p, prog.log(seed)))
-			for ri, rs := range st.Rules[0] {
-				check("outbox", prog.p.Rules[ri].Name, rs.OutboxHigh)
-			}
-			if len(st.SinkHigh) == 0 {
-				t.Fatalf("Stats.SinkHigh %v has no app 0", st.SinkHigh)
-			}
-			b := 0
-			for _, s := range prog.p.Streams {
-				if s.Derived {
-					if b >= len(st.SinkHigh[0]) {
-						t.Fatalf("Stats.SinkHigh[0] has %d sinks; derived stream %s has none", len(st.SinkHigh[0]), s.Schema.Stream())
-					}
-					check("sink-depth", s.Schema.Stream(), int64(st.SinkHigh[0][b]))
-					b++
-				}
-			}
-			check("drained_pending", prog.name, drained.Pending)
-		}
-	}
-	for _, m := range twTracked {
-		if c, ok := ceilings[m]; ok && c.Ceiling != "none" && !measured[m] {
-			t.Errorf("%s: a numeric ceiling and no measurement: the tripwire measures nothing for it (%s)", m, path)
-		}
-	}
-}
-
-// update rewrites the determinism golden: go test ./internal/playback -run TestDeterminismGolden -args -update.
-var update = flag.Bool("update", false, "rewrite testdata/determinism.golden from the corpus")
-
-// determinismPlant is the determinism proofs' anchor: their drivers rewrite this exact line to true in their world
+// plantNondeterminism is the determinism proofs' anchor: their drivers rewrite this exact line to true in their world
 // (gate/proofs/drivers/test_tripwire_planted.py, test_determinism_macos_planted.py).
-const determinismPlant = false
-
-// TestDeterminismGolden is the T4 determinism row: the corpus replayed through NewDriverWithOutputs gives, byte for
-// byte, the committed golden — on Linux in CI and on macOS. The -update flag rewrites the golden; determinismPlant,
-// set true, plants a nondeterminism in this path — 64 keys in map iteration order — for the gate's proof.
-func TestDeterminismGolden(t *testing.T) {
-	var b strings.Builder
-	for _, prog := range cgCorpus(t) {
-		for seed := uint64(1); seed <= cgSeeds; seed++ {
-			var lines []string
-			d, err := playback.NewDriverWithOutputs(prog.p, func(e event.Event) {
-				line, err := playback.AppendEvent(nil, prog.p.Streams[e.StreamID].Schema, e)
-				if err != nil {
-					t.Fatalf("%s seed %d: %v", prog.name, seed, err)
-				}
-				lines = append(lines, string(line))
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, rec := range readAllRecords(t, prog.p, prog.log(seed)) {
-				d.Step(rec)
-			}
-			d.End()
-			for _, l := range lines {
-				fmt.Fprintf(&b, "%s %d %s\n", prog.name, seed, l)
-			}
-		}
-	}
-	if determinismPlant {
-		keys := map[string]bool{}
-		for i := range 64 {
-			keys[fmt.Sprintf("k%02d", i)] = true
-		}
-		for k := range keys {
-			fmt.Fprintf(&b, "plant %s\n", k)
-		}
-	}
-	golden := filepath.Join("testdata", "determinism.golden")
-	if *update {
-		if err := os.WriteFile(golden, []byte(b.String()), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	want, err := os.ReadFile(golden)
-	if err != nil {
-		t.Fatalf("%v (-args -update writes it)", err)
-	}
-	if got := b.String(); got != string(want) {
-		g, w := strings.Split(got, "\n"), strings.Split(string(want), "\n")
-		for i := range min(len(g), len(w)) {
-			if g[i] != w[i] {
-				t.Fatalf("the replayed corpus differs from %s at line %d:\n got  %s\n want %s", golden, i+1, g[i], w[i])
-			}
-		}
-		t.Fatalf("the replayed corpus has %d lines, %s %d", len(g), golden, len(w))
-	}
-}
+const plantNondeterminism = false
