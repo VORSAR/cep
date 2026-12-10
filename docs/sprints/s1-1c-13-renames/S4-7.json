@@ -1,0 +1,13 @@
+{
+ "schema": 2,
+ "commit": "test(bench): the rename proof's command-line tests import their constants from the bench support module",
+ "moves": [
+  {
+   "from": "gate.bench.tests.test_renamecheck_cli",
+   "to": "gate.bench.tests.support",
+   "decls": ["RENAMECHECK_TOOL", "GIT_TIMEOUT_S", "RENAMECHECK_TIMEOUT_S", "RENAMECHECK_MAP_PATH", "RENAMECHECK_GIT_ENV"],
+   "qualifiers": {},
+   "copies": []
+  }
+ ]
+}
