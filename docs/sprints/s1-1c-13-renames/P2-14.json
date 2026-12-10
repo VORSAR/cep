@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "commit": "test(gate): the docsync row-process test class is named for what it runs",
+  "py": [
+    {
+      "module": "gate.runner.tests.test_docsync",
+      "object": "Row",
+      "to": "DocsyncRowProcess"
+    }
+  ]
+}
