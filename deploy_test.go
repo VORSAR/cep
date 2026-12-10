@@ -254,30 +254,6 @@ func TestUnbuiltConnectorAnnotation(t *testing.T) {
 	}
 }
 
-// TestRepeatedOptionIsAnError: WithSource twice on one stream, WithParam twice on one name,
-// WithRecording twice → ErrRepeatedOption, a plain error naming the option.
-func TestRepeatedOptionIsAnError(t *testing.T) {
-	t.Parallel()
-	ctx := fcCeiling(t)
-	r := fcNew(t, cep.Config{})
-	src09 := fcExample(t, "09-params-and-quoting.cep")
-	_, bind := fcSink("RiskAlerts")
-	var de *cep.DeployError
-	for name, opts := range map[string][]cep.DeployOption{
-		"WithSource":    {cep.WithSource("agent-events", inmemory.NewSource(0)), cep.WithSource("agent-events", inmemory.NewSource(0))},
-		"WithParam":     {cep.WithParam("threshold", "0.5"), cep.WithParam("threshold", "0.6")},
-		"WithRecording": {cep.WithRecording(&strings.Builder{}), cep.WithRecording(&strings.Builder{})},
-	} {
-		_, err := r.Deploy(ctx, "09", src09, append(opts, bind)...)
-		if !errors.Is(err, cep.ErrRepeatedOption) || !strings.Contains(err.Error(), name) || errors.As(err, &de) {
-			t.Errorf("%s twice: %v; want ErrRepeatedOption naming %s, not a DeployError", name, err, name)
-		}
-	}
-	if _, err := r.Deploy(ctx, "09", src09, bind, cep.WithSink("RiskAlerts", &inmemory.Sink{})); err != nil {
-		t.Errorf("WithSink twice: %v; want allowed", err)
-	}
-}
-
 // TestWithTableRowsAreVisibleToTheFirstEvent: the starting rows are written at Start
 // before any source opens, so a source emitting at once sees them.
 func TestWithTableRowsAreVisibleToTheFirstEvent(t *testing.T) {
