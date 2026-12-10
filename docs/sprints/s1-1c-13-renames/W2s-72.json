@@ -1,0 +1,15 @@
+{
+  "schema": 2,
+  "commit": "test(parser): the fragment-kind count's failure message names the file that declares the kinds, fragment_parse_helpers_test.go",
+  "literals": [
+    {
+      "file": "internal/parser/fragment_parse_test.go",
+      "line": 14,
+      "from": "the table holds %d kinds; fragment_test.go declares 36",
+      "to": "the table holds %d kinds; fragment_parse_helpers_test.go declares 36 kinds",
+      "test": [
+        "go:github.com/vorsar/cep/internal/parser.TestParseFragmentParsesEachKindAtItsEntryPoint"
+      ]
+    }
+  ]
+}

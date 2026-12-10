@@ -11,7 +11,7 @@ import (
 // lowerer takes the sub-tree; an error at the first token carries participle's own position.
 func TestParseFragmentParsesEachKindAtItsEntryPoint(t *testing.T) {
 	if len(fragKinds) != 36 {
-		t.Fatalf("the table holds %d kinds; fragment_test.go declares 36", len(fragKinds))
+		t.Fatalf("the table holds %d kinds; fragment_parse_helpers_test.go declares 36 kinds", len(fragKinds))
 	}
 	for _, k := range fragKinds {
 		t.Run(string(k.kind)+"/parses", func(t *testing.T) {
