@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "commit": "test(expr): the Appendix F drift test is named for what it asserts: each planted drift is named",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/expr_test",
+      "object": "TestDocsyncSeesPlantedDrift",
+      "to": "TestAppendixFDriftIsNamed"
+    }
+  ],
+  "edits": [
+    {
+      "file": "gate/law.json",
+      "pointer": "/instruments/57/proofs/0/test",
+      "from": "TestDocsyncSeesPlantedDrift",
+      "to": "TestAppendixFDriftIsNamed"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/law.json",
+      "line": 1969,
+      "index": 0,
+      "text": "\"TestDocsyncSeesPlantedDrift\""
+    }
+  ],
+  "scan": [
+    "gate/law.json"
+  ]
+}

@@ -82,8 +82,8 @@ func TestDocsyncAppendixF(t *testing.T) {
 	}
 }
 
-// TestDocsyncSeesPlantedDrift: each kind of drift, planted in a fixture, is named.
-func TestDocsyncSeesPlantedDrift(t *testing.T) {
+// TestAppendixFDriftIsNamed: each kind of drift, planted in a fixture, is named.
+func TestAppendixFDriftIsNamed(t *testing.T) {
 	const fixture = "## Appendix F. Functions\n\n| Function | Kind | Notes |\n|---|---|---|\n" +
 		"| `abs(x)` | scalar | |\n| `cast(x, t)` | scalar | |\n| `chain(a, b…)` | pattern-only | |\n" +
 		"| `coalesce(x, y)` | scalar | |\n| `count()` | aggregate | |\n| `ifThenElse(c, a, b)` | scalar | |\n" +
