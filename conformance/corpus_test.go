@@ -17,9 +17,9 @@ import (
 // corpus is the language's valid corpus (SPEC's header: normative).
 const corpus = "../docs/language/examples"
 
-// wantFiles is every corpus file: the ten examples and the two torture files. A corpus file added or removed moves
+// wantCorpusFiles is every corpus file: the ten examples and the two torture files. A corpus file added or removed moves
 // it (and the differential swap proof's pinned count).
-const wantFiles = 12
+const wantCorpusFiles = 12
 
 // TestCorpus is the conformance runner: every corpus file deploys through the public API with its expect blocks
 // passing, or is refused as not built yet with the construct its entry names. It never skips: the gate judges a skip
@@ -27,8 +27,8 @@ const wantFiles = 12
 func TestCorpus(t *testing.T) {
 	notBuilt := loadNotBuilt(t)
 	files := corpusFiles(t)
-	if len(files) != wantFiles {
-		t.Fatalf("read %d corpus files under %s, want %d: %v", len(files), corpus, wantFiles, files)
+	if len(files) != wantCorpusFiles {
+		t.Fatalf("read %d corpus files under %s, want %d: %v", len(files), corpus, wantCorpusFiles, files)
 	}
 	for _, name := range files {
 		t.Run(name, func(t *testing.T) {
