@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "commit": "test(playback): the partition-key test is named for what it asserts: validate.Check refuses a stream keyed twice in one partition clause; its program is streamKeyedTwiceProgram",
+  "go": [
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "TestBreakitPartitionKeyNotDropped",
+      "to": "TestCheckRefusesAStreamKeyedTwiceInOnePartitionClause"
+    },
+    {
+      "pkg": "github.com/vorsar/cep/internal/playback_test",
+      "object": "bkTwoKeysSrc",
+      "to": "streamKeyedTwiceProgram"
+    }
+  ],
+  "kept": [
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90a",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestBreakitPartitionKeyNotDropped\""
+    },
+    {
+      "file": "gate/nets.json",
+      "net": "G2-90b",
+      "field": "test",
+      "index": 0,
+      "context": "\"test\": \"TestBreakitPartitionKeyNotDropped\""
+    }
+  ],
+  "checked": [
+    "docs/reviews/s1-1c-13-plan-check-architecture.md",
+    "docs/reviews/s1-1c-7-survey-findings.md",
+    "docs/reviews/s3-2b-1-breakit-qa.md",
+    "docs/sprints/s1-1c-13-plan-check.md",
+    "docs/sprints/s1-1c-7-design-b.md",
+    "docs/sprints/s1-1c-7-plants/B-K2a.json",
+    "docs/sprints/s1-1c-7-plants/naming-prototype.json",
+    "docs/sprints/s1-1c-7-plants/precheck-1.md"
+  ]
+}
