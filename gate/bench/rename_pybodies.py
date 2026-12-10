@@ -576,16 +576,30 @@ def _added_imports(
     """The names a body change adds to a module's imports, by the after side's import element: each a name the module
     did not bind before, no builtin and no unittest harness name (unittest looks setUpModule, tearDownModule and
     load_tests up on the module), bound at the after side by that import alone, bringing no class (_brings_no_class),
-    and read, every occurrence of it inside a changed body (_changed_regions); and the printed line of each."""
+    and only read, every read inside a changed body (_changed_regions); and the printed line of each."""
     before_bound = set(_module_bindings(sides.index[0][module].tree))
     tree = sides.index[1][module].tree
     after_bound = _module_bindings(tree)
     regions = _changed_regions(sides, module, changed)
 
-    def only_changed_bodies_read(name: str) -> bool:
-        found = [node for node in ast.walk(tree) if _occurs(node, name)]
-        read = any(isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) for node in found)
-        return read and all(id(node) in regions for node in found)
+    def only_changed_bodies_read(name: str, statement: ast.Import | ast.ImportFrom) -> bool:
+        """Whether name is read, and only read, only in changed bodies: a body that binds it again (an assignment, a
+        parameter, a def or class, an import, a comprehension or except target, a global) would read its own binding,
+        leaving the module's import unread. A read through a string (globals()["os"], getattr(module, "os")) is no
+        occurrence, so a test that looks the name up that way is not seen."""
+        own = {id(alias) for alias in statement.names}
+        found = [
+            node
+            for node in ast.walk(tree)
+            if _occurs(node, name)
+            or (
+                isinstance(node, ast.alias)
+                and id(node) not in own
+                and (node.asname or node.name).partition(".")[0] == name
+            )
+        ]
+        reads = [node for node in found if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)]
+        return bool(reads) and len(reads) == len(found) and all(id(node) in regions for node in reads)
 
     added: dict[str, tuple[str, ...]] = {}
     printed: list[str] = []
@@ -602,7 +616,7 @@ def _added_imports(
             and name not in BUILTIN_NAMES
             and after_bound.count(name) == 1
             and _brings_no_class(sides.index[1], module, node, alias)
-            and only_changed_bodies_read(name)
+            and only_changed_bodies_read(name, node)
         )
         if names:
             added[element.key] = names
