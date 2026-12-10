@@ -1,6 +1,7 @@
 """gate/runner/pin.py: the type-strict whole-document diff behind the .golangci.toml pin and the ruff pin. Every
 expected line is written by hand."""
 
+import copy
 import unittest
 
 from gate.runner import pin
@@ -11,20 +12,12 @@ PINNED = {
 }
 
 
-def _copy(value):
-    if isinstance(value, dict):
-        return {k: _copy(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_copy(v) for v in value]
-    return value
-
-
 class Differences(unittest.TestCase):
     def test_equal_is_empty(self):
-        self.assertEqual(pin.differences(_copy(PINNED), PINNED, "x.toml"), [])
+        self.assertEqual(pin.differences(copy.deepcopy(PINNED), PINNED, "x.toml"), [])
 
     def test_added_removed_changed_paths(self):
-        doc = _copy(PINNED)
+        doc = copy.deepcopy(PINNED)
         doc["run"]["timeout"] = "1m"
         del doc["run"]["tests"]
         doc["issues"] = {"new-from-rev": "HEAD"}
@@ -47,7 +40,7 @@ class Differences(unittest.TestCase):
                 )
 
     def test_list_order_counts(self):
-        doc = _copy(PINNED)
+        doc = copy.deepcopy(PINNED)
         doc["linters"]["enable"] = ["lll", "errcheck"]
         self.assertEqual(
             pin.differences(doc, PINNED, "x.toml"),
@@ -68,7 +61,7 @@ class Differences(unittest.TestCase):
         )
 
     def test_a_list_path_is_indexed(self):
-        doc = _copy(PINNED)
+        doc = copy.deepcopy(PINNED)
         doc["linters"]["settings"]["revive"]["rules"][1]["name"] = "c"
         self.assertEqual(
             pin.differences(doc, PINNED, "x.toml"),
