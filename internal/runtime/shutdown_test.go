@@ -65,8 +65,10 @@ func TestCloseStopsAHeldFlusherFromDeliveringQueuedOutputs(t *testing.T) {
 	}
 }
 
-// Close during traffic: a Send racing it is refused, Close twice is nil, and no goroutine is left (every entry point
-// after Close is TestEveryEntryPointOfAClosedRuntimeIsErrClosed's).
+// Close during traffic: a Send racing it is refused, Close twice is nil, every entry point of either app is then
+// ErrClosed, and no goroutine is left. The runtime has 4 shards and a ticker, two Send loops and a Drain race Close,
+// 20 times: the state a Close leaves after it raced traffic is checked, beside the quiet runtime's
+// (TestEveryEntryPointOfAClosedRuntimeIsErrClosed).
 func TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine(t *testing.T) {
 	ctx := rtCeiling(t)
 	base := goruntime.NumGoroutine()
@@ -103,6 +105,11 @@ func TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine(t *testing.T) {
 		wg.Wait()
 		if err := r.Close(ctx); err != nil {
 			t.Fatalf("second Close: %v", err)
+		}
+		for a := range 2 {
+			if err := checkEveryEntryPointErrClosed(ctx, r, runtime.AppID(a)); err != nil {
+				t.Fatalf("try %d, app %d, closed during traffic:\n%v", try, a, err)
+			}
 		}
 	}
 	awaitGoroutinesAtMost(t, base+2, "after 20 runtimes closed during traffic") // +2: a Drain goroutine may still be returning

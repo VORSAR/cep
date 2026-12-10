@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "commit": "test(runtime): the Close-during-traffic test checks every entry point of either app is ErrClosed after the race, through the helper the closed-runtime table now calls",
+  "changed": [
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestEveryEntryPointOfAClosedRuntimeIsErrClosed",
+      "finding": "G8-160",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-30.json"
+        ]
+      }
+    },
+    {
+      "id": "go:github.com/vorsar/cep/internal/runtime.TestCloseDuringTrafficReturnsNilAndLeaksNoGoroutine",
+      "finding": "G8-160",
+      "proof": {
+        "plants": [
+          "docs/sprints/s1-1c-13-plants/G2-30.json"
+        ]
+      }
+    }
+  ]
+}
